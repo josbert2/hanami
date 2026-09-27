@@ -31,6 +31,8 @@ interface DestinationOption {
 const DESTINATION_STORAGE_KEY = "react-scan-agentation-destination-v1";
 const ANY_AGENT_LABEL = "Cualquier sesión";
 
+export const readSavedDestination = () => readLocalStorage<string>(DESTINATION_STORAGE_KEY) ?? ANY_AGENT;
+
 export const getDestinationLabel = (destination: string) =>
   destination === ANY_AGENT ? ANY_AGENT_LABEL : destination;
 
@@ -48,7 +50,7 @@ export const SelectionCheckbox = ({ isChecked, isPartial }: SelectionCheckboxPro
 );
 
 export const AgentationSendBar = (props: AgentationSendBarProps) => {
-  const destination = useSignal(readLocalStorage<string>(DESTINATION_STORAGE_KEY) ?? ANY_AGENT);
+  const destination = useSignal(readSavedDestination());
   const isPickerOpen = useSignal(false);
   const feedback = useSignal<string | null>(null);
   const isSending = useSignal(false);

@@ -22,6 +22,7 @@ import { getAppliedStyles } from "~web/utils/get-applied-styles";
 import { getMediaConditions } from "~web/utils/get-media-conditions";
 import { cn } from "~web/utils/helpers";
 import { parseTranslate } from "~web/utils/parse-translate";
+import { sendEditorChanges } from "~web/utils/send-editor-changes";
 import {
   applyStyleEdit,
   duplicateElement,
@@ -34,6 +35,7 @@ import {
 } from "~web/utils/style-edits";
 import { type EditorTab, editorCommands, signalEditorTab } from "~web/state";
 import { CodeRules } from "./code-rules";
+import { getDestinationLabel, readSavedDestination } from "../toolbar/agentation-send-bar";
 import { LENGTH_UNITS, SPACING_UNITS, convertLength } from "~web/utils/convert-length";
 import { ColorSwatchButton } from "./color-swatch-button";
 import { EditableValue } from "./editable-value";
@@ -249,6 +251,7 @@ export const DesignPanel = ({
   const selectedMedia = useSignal<string | null>(null);
   const selectedState = useSignal<string | null>(null);
   const chatInstruction = useSignal("");
+  const isSendingChanges = useSignal(false);
   const editsVersion = signalStyleEditsVersion.value;
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   const appliedStyles = useMemo(() => getAppliedStyles(element), [element, editsVersion]);
@@ -322,6 +325,18 @@ export const DesignPanel = ({
       : "";
     const componentLine = componentName ? ` que renderiza el componente <${componentName}>` : "";
     return `${chatInstruction.value.trim()}\n\nElemento: \`${selector}\`${componentLine}.\nCSS actual:\n\`\`\`css\n${selector} {\n${currentCss}\n}\n\`\`\`${pendingEdits}`;
+  };
+
+  const sendChangesToAgent = () => {
+    isSendingChanges.value = true;
+    sendEditorChanges(element, readSavedDestination(), chatInstruction.value)
+      .then(
+        () => showFeedback(`Enviado a ${getDestinationLabel(readSavedDestination())}`),
+        () => showFeedback("No se pudo conectar con Agentation"),
+      )
+      .finally(() => {
+        isSendingChanges.value = false;
+      });
   };
 
   const convertUnit = (property: string) => (unit: string) =>
@@ -843,6 +858,15 @@ export const DesignPanel = ({
                   className="px-2.5 h-8 rounded bg-[#1e1e1e] hover:bg-[#262626] transition-colors"
                 >
                   Copiar para IA
+                </button>
+                <button
+                  type="button"
+                  disabled={isSendingChanges.value || styleEdits.length === 0}
+                  onClick={sendChangesToAgent}
+                  className="flex items-center gap-1.5 px-2.5 h-8 rounded bg-[#8e61e3] text-white hover:bg-[#7c4fd6] transition-colors disabled:opacity-40"
+                >
+                  <Icon name="icon-send" size={12} />
+                  Enviar a {getDestinationLabel(readSavedDestination())}
                 </button>
                 <button
                   type="button"

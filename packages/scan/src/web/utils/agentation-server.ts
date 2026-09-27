@@ -122,3 +122,31 @@ export const updateAnnotationStatus = (annotation: AgentationAnnotation, status:
 
 export const deleteAnnotation = (annotation: AgentationAnnotation) =>
   fetchJson(`/annotations/${annotation.id}`, { method: "DELETE" });
+
+const findOrCreatePageSession = async () => {
+  const sessions = await fetchJson<Array<AgentationSession>>("/sessions");
+  return (
+    sessions.find((session) => isCurrentPage(session.url)) ??
+    (await fetchJson<AgentationSession>("/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: window.location.href }),
+    }))
+  );
+};
+
+export interface NewAnnotation {
+  comment: string;
+  element: string;
+  elementPath: string;
+  attributes: Record<string, string>;
+}
+
+export const createAnnotation = async (newAnnotation: NewAnnotation) => {
+  const pageSession = await findOrCreatePageSession();
+  return fetchJson<AgentationAnnotation>(`/sessions/${pageSession.id}/annotations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...newAnnotation, x: 0, y: 0, timestamp: Date.now() }),
+  });
+};

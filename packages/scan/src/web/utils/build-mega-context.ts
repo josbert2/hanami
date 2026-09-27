@@ -3,7 +3,6 @@ import { getCompositeComponentFromElement } from "~web/views/inspector/utils";
 import { describeElement } from "./describe-element";
 import { getCleanOuterHtml } from "./format-style-edits";
 import { getAppliedStyles } from "./get-applied-styles";
-import { getStyleEdits } from "./style-edits";
 
 const MAX_COMPONENT_CHAIN = 8;
 const MAX_PROPS = 20;
@@ -58,7 +57,6 @@ export const buildMegaContext = (element: Element) => {
   const sourceLocation = readDebugSource(
     componentFiber ? Reflect.get(componentFiber, "_debugSource") : null,
   );
-  const elementEdits = getStyleEdits().filter((styleEdit) => styleEdit.element === element);
   const cleanHtml = element instanceof HTMLElement ? getCleanOuterHtml(element) : element.outerHTML;
 
   const sections = [
@@ -82,11 +80,6 @@ export const buildMegaContext = (element: Element) => {
                 .map((declaration) => `${declaration.property}: ${declaration.value};`)
                 .join(" ")} } /* ${matchedRule.source} */`,
           )
-          .join("\n")}\n\`\`\``
-      : "",
-    elementEdits.length
-      ? `### Cambios probados en el editor\n\`\`\`css\n${elementEdits
-          .map((styleEdit) => `${styleEdit.property}: ${styleEdit.value};`)
           .join("\n")}\n\`\`\``
       : "",
     `### HTML\n\`\`\`html\n${cleanHtml.length > MAX_HTML_LENGTH ? `${cleanHtml.slice(0, MAX_HTML_LENGTH)}…` : cleanHtml}\n\`\`\``,

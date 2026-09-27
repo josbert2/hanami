@@ -10,7 +10,10 @@ import {
 import {
   AFTER_CAPTURE_ATTRIBUTE,
   BEFORE_CAPTURE_ATTRIBUTE,
+  EDITOR_ORIGIN,
   MEGA_CONTEXT_ATTRIBUTE,
+  ORIGIN_ATTRIBUTE,
+  PAGE_EDITS_ATTRIBUTE,
   RESOLUTION_DIFF_ATTRIBUTE,
   RESOLUTION_SUMMARY_ATTRIBUTE,
 } from "~web/utils/enrich-annotation";
@@ -115,6 +118,8 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
   const resolutionDiff = annotation.attributes?.[RESOLUTION_DIFF_ATTRIBUTE];
   const beforeCapture = annotation.attributes?.[BEFORE_CAPTURE_ATTRIBUTE];
   const afterCapture = annotation.attributes?.[AFTER_CAPTURE_ATTRIBUTE];
+  const pageEdits = annotation.attributes?.[PAGE_EDITS_ATTRIBUTE];
+  const isFromEditor = annotation.attributes?.[ORIGIN_ATTRIBUTE] === EDITOR_ORIGIN;
   const isCompleted = isCompletedAnnotation(annotation);
 
   const showFeedback = (message: string) => {
@@ -173,6 +178,18 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
         <dd className="m-0 text-[#ccc]">{formatCreatedAt(annotation)}</dd>
       </dl>
 
+      {pageEdits && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] text-[#b8a2f0]">Cambios diseñados en la página</div>
+          <pre
+            className="m-0 p-2 overflow-auto rounded bg-[#141414] text-[10.5px] leading-4 text-[#ddd] whitespace-pre-wrap break-words"
+            style={{ border: "1px solid #222" }}
+          >
+            {pageEdits}
+          </pre>
+        </div>
+      )}
+
       {resolutionSummary && (
         <div className="flex flex-col gap-1">
           <div className="text-[11px] text-[#7ee2b8]">Respuesta de la sesión</div>
@@ -200,8 +217,8 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
 
       {(beforeCapture || afterCapture) && (
         <div className="grid grid-cols-2 gap-2">
-          <CaptureFigure label="Antes" capture={beforeCapture} />
-          <CaptureFigure label="Después" capture={afterCapture} />
+          <CaptureFigure label={isFromEditor ? "Diseñado" : "Antes"} capture={beforeCapture} />
+          <CaptureFigure label={isFromEditor ? "En el código" : "Después"} capture={afterCapture} />
         </div>
       )}
 

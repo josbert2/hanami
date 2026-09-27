@@ -28,9 +28,13 @@ import { type SoundEvent, playEventSound } from "~web/utils/agentation-sounds";
 import {
   AFTER_CAPTURE_ATTRIBUTE,
   BEFORE_CAPTURE_ATTRIBUTE,
+  EDITOR_ORIGIN,
+  ORIGIN_ATTRIBUTE,
   attachElementCapture,
+  attachPageEdits,
   enrichWithMegaContext,
 } from "~web/utils/enrich-annotation";
+import { resetStyleEdits, resetStyleEditsWithin } from "~web/utils/style-edits";
 import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { flashElement } from "~web/utils/flash-element";
 import { cn } from "~web/utils/helpers";
@@ -134,10 +138,13 @@ const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPositi
 };
 
 // HACK: the dev server needs a moment to hot-reload the agent's edit before the element reflects it.
+// The editor's live preview is dropped first so the "after" capture shows the real code, not the preview.
 const showResolvedChange = (annotation: AgentationAnnotation) =>
   window.setTimeout(() => {
     const annotatedElement = findAnnotatedElement(annotation);
     if (!annotatedElement) return;
+    if (annotation.attributes?.[ORIGIN_ATTRIBUTE] === EDITOR_ORIGIN) resetStyleEdits();
+    else resetStyleEditsWithin(annotatedElement);
     void attachElementCapture(annotation, AFTER_CAPTURE_ATTRIBUTE).finally(() =>
       flashElement(annotatedElement, "#3ecf8e", AGENTATION_RESOLVED_FLASH_MS),
     );
@@ -176,7 +183,10 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
             showResolvedChange(annotation);
           }
           if (didStatusChange && annotation.status === "acknowledged") soundEvents.add("working");
-          if (isNewAnnotation) void attachElementCapture(annotation, BEFORE_CAPTURE_ATTRIBUTE);
+          if (isNewAnnotation) {
+            void attachElementCapture(annotation, BEFORE_CAPTURE_ATTRIBUTE);
+            void attachPageEdits(annotation);
+          }
           if (isNewAnnotation && readDetailLevel() === "Mega") {
             void enrichWithMegaContext(annotation);
           }

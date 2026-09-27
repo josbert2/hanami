@@ -6,6 +6,7 @@ export interface StyleEdit {
   element: HTMLElement;
   property: string;
   value: string;
+  previousValue: string | null;
   media: string | null;
   state: string | null;
 }
@@ -37,6 +38,7 @@ const FORCED_STATE_ATTRIBUTE = "data-react-scan-force-state";
 const EDITS_STYLESHEET_ID = "react-scan-style-edits";
 
 const originalInlineValues = new Map<HTMLElement, Map<string, string>>();
+const originalComputedValues = new Map<HTMLElement, Map<string, string>>();
 const scopedEdits = new Map<string, StyleEdit>();
 const insertedElements = new Map<HTMLElement, string>();
 const originalLocations = new Map<HTMLElement, OriginalLocation>();
@@ -102,7 +104,7 @@ export const applyStyleEdit = (
 ) => {
   if (scope.media || scope.state) {
     const editKey = `${getEditId(element)}|${scope.media ?? ""}|${scope.state ?? ""}|${property}`;
-    scopedEdits.set(editKey, { element, property, value, media: scope.media, state: scope.state });
+    scopedEdits.set(editKey, { element, property, value, previousValue: null, media: scope.media, state: scope.state });
     renderScopedEdits();
     notifyChange();
     return;
@@ -110,6 +112,9 @@ export const applyStyleEdit = (
   const elementOriginals = originalInlineValues.get(element) ?? new Map<string, string>();
   if (!elementOriginals.has(property)) {
     elementOriginals.set(property, element.style.getPropertyValue(property));
+    const elementComputedOriginals = originalComputedValues.get(element) ?? new Map<string, string>();
+    elementComputedOriginals.set(property, getComputedStyle(element).getPropertyValue(property));
+    originalComputedValues.set(element, elementComputedOriginals);
   }
   originalInlineValues.set(element, elementOriginals);
   element.style.setProperty(property, value);
@@ -181,20 +186,44 @@ export const getStyleEdits = (): Array<StyleEdit> => {
   for (const [element, elementOriginals] of originalInlineValues) {
     for (const [property, originalValue] of elementOriginals) {
       const value = element.style.getPropertyValue(property);
-      if (value !== originalValue) styleEdits.push({ element, property, value, media: null, state: null });
+      if (value === originalValue) continue;
+      const previousValue = originalComputedValues.get(element)?.get(property) ?? null;
+      styleEdits.push({ element, property, value, previousValue, media: null, state: null });
     }
   }
   return [...styleEdits, ...scopedEdits.values()];
 };
 
+const restoreInlineValues = (element: HTMLElement, elementOriginals: Map<string, string>) => {
+  for (const [property, originalValue] of elementOriginals) {
+    if (originalValue) element.style.setProperty(property, originalValue);
+    else element.style.removeProperty(property);
+  }
+};
+
+export const getStyleEditsWithin = (rootElement: Element) =>
+  getStyleEdits().filter((styleEdit) => rootElement.contains(styleEdit.element));
+
+export const resetStyleEditsWithin = (rootElement: Element) => {
+  for (const [element, elementOriginals] of originalInlineValues) {
+    if (!rootElement.contains(element)) continue;
+    restoreInlineValues(element, elementOriginals);
+    originalInlineValues.delete(element);
+    originalComputedValues.delete(element);
+  }
+  for (const [editKey, scopedEdit] of scopedEdits) {
+    if (rootElement.contains(scopedEdit.element)) scopedEdits.delete(editKey);
+  }
+  renderScopedEdits();
+  notifyChange();
+};
+
 export const resetStyleEdits = () => {
   for (const [element, elementOriginals] of originalInlineValues) {
-    for (const [property, originalValue] of elementOriginals) {
-      if (originalValue) element.style.setProperty(property, originalValue);
-      else element.style.removeProperty(property);
-    }
+    restoreInlineValues(element, elementOriginals);
   }
   originalInlineValues.clear();
+  originalComputedValues.clear();
   scopedEdits.clear();
   renderScopedEdits();
   for (const insertedElement of insertedElements.keys()) insertedElement.remove();

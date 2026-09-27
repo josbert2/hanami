@@ -124,6 +124,26 @@ export const formatEditsAsPrompt = (
   return `${styleSection}${formatInsertedElements(insertedElements)}${formatMovedElements(movedElements)}`;
 };
 
+const formatScope = (editGroup: EditGroup) =>
+  [editGroup.state && `en ${editGroup.state}`, editGroup.media && `con @media ${editGroup.media}`]
+    .filter(Boolean)
+    .join(", ");
+
+export const formatEditsAsChangeList = (styleEdits: Array<StyleEdit>) =>
+  groupEdits(styleEdits)
+    .map((editGroup) => {
+      const componentName = getComponentName(editGroup.element);
+      const scope = formatScope(editGroup);
+      const heading = `\`${getCssSelector(editGroup.element)}\`${componentName ? ` en <${componentName}>` : ""}${scope ? ` (${scope})` : ""}`;
+      const changeLines = editGroup.edits.map((styleEdit) =>
+        styleEdit.previousValue
+          ? `  ${styleEdit.property}: ${styleEdit.previousValue} → ${styleEdit.value}`
+          : `  ${styleEdit.property}: ${styleEdit.value}`,
+      );
+      return `${heading}\n${changeLines.join("\n")}`;
+    })
+    .join("\n\n");
+
 export const getElementContext = (element: Element) => {
   const componentName = getComponentName(element);
   return {
