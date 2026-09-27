@@ -146,6 +146,11 @@ export const SvgSprite = () => {
         <path d="M9 10h6" />
       </symbol>
 
+      <symbol id="icon-smartphone" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+        <path d="M12 18h.01" />
+      </symbol>
+
       <symbol id="icon-layout" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <rect width="18" height="18" x="3" y="3" rx="2" />
         <path d="M3 9h18" />

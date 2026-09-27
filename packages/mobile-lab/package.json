@@ -1,0 +1,23 @@
+{
+  "name": "@react-scan/mobile-lab",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Laboratorio mobile: emula teléfonos con Chromium, transmite la pantalla y junta consola, red y desbordes",
+  "scripts": {
+    "dev": "node --watch-path=server server/index.ts"
+  },
+  "dependencies": {
+    "playwright-core": "1.59.1",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@types/ws": "^8.18.1",
+    "@vitejs/plugin-react": "^6.0.1",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "vite": "^6.3.0"
+  }
+}

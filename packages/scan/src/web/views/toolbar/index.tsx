@@ -19,6 +19,7 @@ import {
   watchAnnotationPopups,
 } from "~web/utils/agentation-bridge";
 import { AgentationMenu } from "./agentation-menu";
+import { MOBILE_LAB_URL } from "~web/constants";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import { constant } from "~web/utils/preact/constant";
 import { FPSMeter } from "~web/widget/fps-meter";
@@ -224,6 +225,22 @@ export const Toolbar = constant(() => {
             onFeedbackEnded={() => syncAnnotationState(false)}
           />
         )}
+      </div>
+
+      <div className="h-full flex items-center justify-center">
+        <button
+          type="button"
+          id="react-scan-mobile-lab"
+          title="Abrir en mobile-lab"
+          onClick={() => {
+            const labUrl = `${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`;
+            window.open(labUrl, "react-scan-mobile-lab");
+          }}
+          className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
+          style={{ color: "#999" }}
+        >
+          <Icon name="icon-smartphone" size={16} />
+        </button>
       </div>
 
       <div className="h-full flex items-center justify-center">

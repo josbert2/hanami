@@ -53,6 +53,7 @@ export const HOVER_EDITOR_COLOR_TOOLTIP_WIDTH_PX = 240;
 export const HOVER_EDITOR_TOOLTIP_ARROW_PX = 10;
 export const HOVER_EDITOR_TOOLTIP_OPEN_MS = 180;
 export const AGENTATION_ENDPOINT = "http://localhost:4747";
+export const MOBILE_LAB_URL = "http://localhost:4340";
 export const AGENTATION_POLL_MS = 1500;
 export const AGENTATION_DETAIL_LEVEL_KEY = "react-scan-agentation-detail-v1";
 export const AGENTATION_HISTORY_MAX_HEIGHT_PX = 360;
