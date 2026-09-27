@@ -11,6 +11,11 @@ import { playEventSound } from "~web/utils/agentation-sounds";
 import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { flashElement } from "~web/utils/flash-element";
 import { AnnotationDetail } from "./agentation-annotation-detail";
+import {
+  getWorkState,
+  isRecentlyCompleted,
+  readUpdatedTime,
+} from "~web/utils/agentation-work-state";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import { AgentationSendBar, SelectionCheckbox, getDestinationLabel } from "./agentation-send-bar";
@@ -104,47 +109,6 @@ interface DoneProgressProps {
 interface WorkingBadgeProps {
   agentName?: string;
 }
-
-const readUpdatedTime = (annotation: AgentationAnnotation) =>
-  Date.parse(annotation.updatedAt ?? "") || 0;
-
-const isRecentlyCompleted = (annotation: AgentationAnnotation) =>
-  isCompletedAnnotation(annotation) &&
-  Date.now() - readUpdatedTime(annotation) < AGENTATION_RECENTLY_DONE_MS;
-
-interface WorkState {
-  kind: "working" | "queued";
-  queuePosition: number;
-}
-
-const readCreatedTime = (annotation: AgentationAnnotation) =>
-  annotation.timestamp ?? (Date.parse(annotation.createdAt ?? "") || 0);
-
-const isExplicitlyWorking = (annotation: AgentationAnnotation) =>
-  annotation.attributes?.estado === "trabajando";
-
-// A session works one annotation at a time: the one it marked "trabajando" (or its oldest claim) runs, the rest queue.
-const getWorkState = (
-  annotation: AgentationAnnotation,
-  annotations: Array<AgentationAnnotation>,
-): WorkState | null => {
-  if (isCompletedAnnotation(annotation)) return null;
-  const claimedBy = annotation.attributes?.tomadoPor;
-  if (!claimedBy)
-    return annotation.status === "acknowledged" ? { kind: "working", queuePosition: 0 } : null;
-  const sessionClaims = annotations
-    .filter(
-      (candidate) =>
-        !isCompletedAnnotation(candidate) && candidate.attributes?.tomadoPor === claimedBy,
-    )
-    .sort((first, second) => readCreatedTime(first) - readCreatedTime(second));
-  const workingClaims = sessionClaims.some(isExplicitlyWorking)
-    ? sessionClaims.filter(isExplicitlyWorking)
-    : sessionClaims.slice(0, 1);
-  if (workingClaims.includes(annotation)) return { kind: "working", queuePosition: 0 };
-  const queuedClaims = sessionClaims.filter((candidate) => !workingClaims.includes(candidate));
-  return { kind: "queued", queuePosition: queuedClaims.indexOf(annotation) + 1 };
-};
 
 interface QueuedBadgeProps {
   agentName?: string;

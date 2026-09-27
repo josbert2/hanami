@@ -8,6 +8,9 @@ import { ViewInspector } from './inspector';
 import { Toolbar } from './toolbar';
 import { NotificationWrapper } from './notifications/notifications';
 import { EditorView } from './hover-editor/editor-view';
+import { MusicView } from './toolbar/music-view';
+import { MusicMiniStatus } from './toolbar/music-mini-status';
+import { AgentationMiniStatus } from './toolbar/agentation-mini-status';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -34,6 +37,7 @@ const isNotificationsViewOpen = computed(
 );
 
 const isEditorViewOpen = computed(() => signalWidgetViews.value.view === 'editor');
+const isMusicViewOpen = computed(() => signalWidgetViews.value.view === 'music');
 
 export const Content = () => {
   return (
@@ -75,8 +79,14 @@ export const Content = () => {
           <ContentView isOpen={isEditorViewOpen}>
             <EditorView />
           </ContentView>
+
+          <ContentView isOpen={isMusicViewOpen}>
+            <MusicView />
+          </ContentView>
         </div>
       </div>
+      <AgentationMiniStatus />
+      <MusicMiniStatus />
       <Toolbar />
     </div>
   );

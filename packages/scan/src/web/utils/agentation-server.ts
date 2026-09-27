@@ -1,4 +1,8 @@
-import { AGENTATION_AGENT_ALIVE_MS, AGENTATION_ENDPOINT } from "~web/constants";
+import {
+  AGENTATION_AGENT_ALIVE_MS,
+  AGENTATION_AGENT_OPEN_MS,
+  AGENTATION_ENDPOINT,
+} from "~web/constants";
 
 export interface AgentationAnnotation {
   id: string;
@@ -16,6 +20,7 @@ export interface AgentationAnnotation {
 export interface ClaudeAgent {
   name: string;
   isAlive: boolean;
+  isOpen: boolean;
 }
 
 interface AgentationSession {
@@ -91,15 +96,24 @@ export const fetchClaudeAgents = async (): Promise<Array<ClaudeAgent>> => {
       const presence = (agentSession.annotations ?? []).find(
         (annotation) => annotation.comment === PRESENCE_COMMENT,
       );
+      const lastSeenAgoMs = presence
+        ? Date.now() - readLastSeen(presence)
+        : Number.POSITIVE_INFINITY;
       return {
         name: agentSession.url.slice(AGENT_URL_PREFIX.length),
         hasPresence: Boolean(presence),
-        isAlive: presence ? Date.now() - readLastSeen(presence) < AGENTATION_AGENT_ALIVE_MS : false,
+        isAlive: lastSeenAgoMs < AGENTATION_AGENT_ALIVE_MS,
+        isOpen: lastSeenAgoMs < AGENTATION_AGENT_OPEN_MS,
       };
     })
     .filter((agent) => Boolean(agent.name) && agent.hasPresence)
-    .map(({ name, isAlive }) => ({ name, isAlive }))
-    .sort((first, second) => Number(second.isAlive) - Number(first.isAlive) || first.name.localeCompare(second.name));
+    .map(({ name, isAlive, isOpen }) => ({ name, isAlive, isOpen }))
+    .sort(
+      (first, second) =>
+        Number(second.isAlive) - Number(first.isAlive) ||
+        Number(second.isOpen) - Number(first.isOpen) ||
+        first.name.localeCompare(second.name),
+    );
 };
 
 export const sendAnnotationsToAgent = (annotations: Array<AgentationAnnotation>, agentName: string) =>

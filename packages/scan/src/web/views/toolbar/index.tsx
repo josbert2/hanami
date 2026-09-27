@@ -19,6 +19,8 @@ import {
   watchAnnotationPopups,
 } from "~web/utils/agentation-bridge";
 import { AgentationMenu } from "./agentation-menu";
+import { signalIsMusicPlaying } from "~web/utils/music-player";
+import { startAgentationStatusPolling } from "~web/utils/agentation-status";
 import { MOBILE_LAB_URL } from "~web/constants";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import { constant } from "~web/utils/preact/constant";
@@ -33,7 +35,7 @@ const syncAnnotationState = (isActive: boolean) => {
   if (isActive) signalIsPlaying.value = false;
 };
 
-const setAnnotationActive = (isActive: boolean) => {
+export const setAnnotationActive = (isActive: boolean) => {
   if (isActive) hideAgentationToolbar();
   setAgentationFeedbackActive(isActive);
   syncAnnotationState(isActive);
@@ -61,6 +63,8 @@ export const Toolbar = constant(() => {
   const [seenEvents, setSeenEvents] = useState<Array<string>>([]);
   const isPlaying = signalIsPlaying.value;
   const refAnnotateButton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => startAgentationStatusPolling(), []);
 
   useEffect(() => {
     const prepareAgentation = () => {
@@ -240,6 +244,30 @@ export const Toolbar = constant(() => {
           style={{ color: "#999" }}
         >
           <Icon name="icon-smartphone" size={16} />
+        </button>
+      </div>
+
+      <div className="h-full flex items-center justify-center">
+        <button
+          type="button"
+          id="react-scan-music"
+          title="Música para trabajar"
+          onClick={() => {
+            if (Store.inspectState.value.kind !== "inspect-off") {
+              Store.inspectState.value = { kind: "inspect-off" };
+            }
+            signalWidgetViews.value =
+              signalWidgetViews.value.view === "music" ? { view: "none" } : { view: "music" };
+          }}
+          className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
+          style={{
+            color:
+              signalIsMusicPlaying.value || signalWidgetViews.value.view === "music"
+                ? "#8e61e3"
+                : "#999",
+          }}
+        >
+          <Icon name="icon-music" size={16} />
         </button>
       </div>
 

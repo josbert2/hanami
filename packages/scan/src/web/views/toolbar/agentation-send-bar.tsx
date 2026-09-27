@@ -26,7 +26,20 @@ interface DestinationOption {
   value: string;
   label: string;
   isAlive: boolean;
+  isOpen: boolean;
 }
+
+const getPresenceColor = (option: DestinationOption) => {
+  if (option.isAlive) return "#3ecf8e";
+  if (option.isOpen) return "#f5b544";
+  return "#555";
+};
+
+const getPresenceLabel = (option: DestinationOption) => {
+  if (option.isAlive) return "escuchando";
+  if (option.isOpen) return "abierta";
+  return "inactiva";
+};
 
 const DESTINATION_STORAGE_KEY = "react-scan-agentation-destination-v1";
 const ANY_AGENT_LABEL = "Cualquier sesión";
@@ -62,8 +75,14 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
       value: ANY_AGENT,
       label: ANY_AGENT_LABEL,
       isAlive: props.agents.some((agent) => agent.isAlive),
+      isOpen: props.agents.some((agent) => agent.isOpen),
     },
-    ...props.agents.map((agent) => ({ value: agent.name, label: agent.name, isAlive: agent.isAlive })),
+    ...props.agents.map((agent) => ({
+      value: agent.name,
+      label: agent.name,
+      isAlive: agent.isAlive,
+      isOpen: agent.isOpen,
+    })),
   ];
   const currentOption =
     destinationOptions.find((option) => option.value === destination.value) ?? destinationOptions[0];
@@ -143,7 +162,7 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
             <span className="shrink-0 text-[#777]">Enviar a</span>
             <span
               className="w-1.5 h-1.5 shrink-0 rounded-full"
-              style={{ background: currentOption.isAlive ? "#3ecf8e" : "#555" }}
+              style={{ background: getPresenceColor(currentOption) }}
             />
             <span className="flex-1 truncate text-white">{currentOption.label}</span>
             <Icon name="icon-chevron-right" size={11} className="rotate-90 text-[#777]" />
@@ -181,18 +200,24 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
             >
               <span
                 className="w-1.5 h-1.5 shrink-0 rounded-full"
-                style={{ background: option.isAlive ? "#3ecf8e" : "#555" }}
+                style={{ background: getPresenceColor(option) }}
               />
               <span className="flex-1 truncate">{option.label}</span>
-              <span className="text-[10px] text-[#666]">
-                {option.isAlive ? "escuchando" : "inactiva"}
+              <span
+                className="text-[10px] text-[#666]"
+                title={
+                  option.isOpen && !option.isAlive
+                    ? "La sesión está abierta: recibe las anotaciones la próxima vez que le escribas"
+                    : undefined
+                }
+              >
+                {getPresenceLabel(option)}
               </span>
             </button>
           ))}
           {props.agents.length === 0 && (
             <div className="px-2.5 py-2 text-[11px] leading-4 text-[#777]">
-              Ninguna sesión registrada. En Claude Code di:{" "}
-              <span className="text-white">escucha anotaciones como relay</span>
+              Ninguna sesión abierta. Abre Claude Code en tu proyecto y aparecerá aquí sola.
             </div>
           )}
         </div>

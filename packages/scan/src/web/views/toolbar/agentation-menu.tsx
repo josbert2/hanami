@@ -39,6 +39,7 @@ import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { flashElement } from "~web/utils/flash-element";
 import { cn } from "~web/utils/helpers";
 import { signalIsAgentationHistoryOpen, signalIsAgentationSettingsOpen } from "~web/state";
+import { signalAgentationStatusAnnotations } from "~web/utils/agentation-status";
 import { AgentationSettings } from "./agentation-settings";
 import { AgentationHistory } from "./agentation-history";
 
@@ -171,6 +172,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
         if (isDisposed) return;
         isServerAvailable.value = true;
         annotations.value = pageAnnotations;
+        signalAgentationStatusAnnotations.value = pageAnnotations;
         agents.value = claudeAgents;
         const soundEvents = new Set<SoundEvent>();
         for (const annotation of pageAnnotations) {

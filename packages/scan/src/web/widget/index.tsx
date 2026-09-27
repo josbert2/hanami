@@ -13,6 +13,9 @@ import { HoverEditor } from "~web/views/hover-editor";
 import {
   HOVER_EDITOR_PANEL_WIDTH_PX,
   HOVER_EDITOR_WIDGET_MAX_HEIGHT_PX,
+  MINI_STATUS_HEIGHT_PX,
+  MUSIC_VIEW_HEIGHT_PX,
+  MUSIC_VIEW_MIN_WIDTH_PX,
   LOCALSTORAGE_KEY,
   LOCALSTORAGE_COLLAPSED_KEY,
   MIN_SIZE,
@@ -34,6 +37,8 @@ import {
   getBestCorner,
 } from "./helpers";
 import { ResizeHandle } from "./resize-handle";
+import { signalIsAgentationMiniStatusVisible } from "~web/utils/agentation-status";
+import { signalIsMusicMiniStatusVisible } from "~web/utils/music-player";
 import { signalIsPlaying, signalWidgetCollapsed } from "~web/state";
 import { Icon } from "~web/components/icon";
 import { Corner } from "./types";
@@ -72,6 +77,13 @@ export const Widget = () => {
         HOVER_EDITOR_WIDGET_MAX_HEIGHT_PX,
         window.innerHeight - safeArea.top - safeArea.bottom,
       );
+    } else if (refShouldOpen.current && signalWidgetViews.value.view === "music") {
+      const safeArea = getSafeArea();
+      newWidth = Math.max(refInitialMinimizedWidth.current, MUSIC_VIEW_MIN_WIDTH_PX);
+      newHeight = Math.min(
+        refInitialMinimizedHeight.current + MUSIC_VIEW_HEIGHT_PX,
+        window.innerHeight - safeArea.top - safeArea.bottom,
+      );
     } else if (refShouldOpen.current) {
       const lastDims = signalWidget.value.lastDimensions;
       newWidth = calculateBoundedSize(lastDims.width, 0, true);
@@ -82,7 +94,10 @@ export const Widget = () => {
       }
     } else {
       newWidth = refInitialMinimizedWidth.current;
-      newHeight = refInitialMinimizedHeight.current;
+      const visibleMiniStatusCount =
+        Number(signalIsMusicMiniStatusVisible.value) +
+        Number(signalIsAgentationMiniStatusVisible.value);
+      newHeight = refInitialMinimizedHeight.current + visibleMiniStatusCount * MINI_STATUS_HEIGHT_PX;
     }
 
     const newPosition = calculatePosition(corner, newWidth, newHeight);
@@ -633,6 +648,13 @@ export const Widget = () => {
       }
     );
 
+    const unsubscribeMusicMiniStatus = signalIsMusicMiniStatusVisible.subscribe(() =>
+      updateWidgetPosition(),
+    );
+    const unsubscribeAgentationMiniStatus = signalIsAgentationMiniStatusVisible.subscribe(() =>
+      updateWidgetPosition(),
+    );
+
     const unsubscribeStoreInspectState = Store.inspectState.subscribe(
       (state) => {
         refShouldOpen.current = state.kind === "focused";
@@ -650,6 +672,8 @@ export const Widget = () => {
       window.removeEventListener("resize", handleWindowResize);
       unsubscribeSignalWidgetViews();
       unsubscribeStoreInspectState();
+      unsubscribeMusicMiniStatus();
+      unsubscribeAgentationMiniStatus();
       unsubscribeSignalWidget();
 
       saveLocalStorage(LOCALSTORAGE_KEY, {

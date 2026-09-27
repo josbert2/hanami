@@ -776,3 +776,25 @@ svg {
   background-size: 8px 8px;
   background-position: 0 0, 0 4px, 4px -4px, -4px 0;
 }
+
+@keyframes musicEqualizerBar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.music-equalizer-bar {
+  transform-origin: bottom;
+  animation: musicEqualizerBar 900ms ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-equalizer-bar {
+    animation: none;
+    transform: scaleY(0.6);
+  }
+}

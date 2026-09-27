@@ -127,6 +127,9 @@ export type WidgetStates =
     }
   | {
       view: "editor";
+    }
+  | {
+      view: "music";
     };
 // | {
 //     view: 'summary';
