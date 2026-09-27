@@ -7,7 +7,13 @@ import {
   isCompletedAnnotation,
   updateAnnotationStatus,
 } from "~web/utils/agentation-server";
-import { MEGA_CONTEXT_ATTRIBUTE } from "~web/utils/enrich-annotation";
+import {
+  AFTER_CAPTURE_ATTRIBUTE,
+  BEFORE_CAPTURE_ATTRIBUTE,
+  MEGA_CONTEXT_ATTRIBUTE,
+  RESOLUTION_DIFF_ATTRIBUTE,
+  RESOLUTION_SUMMARY_ATTRIBUTE,
+} from "~web/utils/enrich-annotation";
 import { cn } from "~web/utils/helpers";
 
 interface AnnotationDetailProps {
@@ -25,7 +31,37 @@ interface DetailActionProps {
   isDanger?: boolean;
 }
 
+interface CaptureFigureProps {
+  label: string;
+  capture?: string;
+}
+
 const MEGA_CONTEXT_MAX_HEIGHT_PX = 180;
+const DIFF_MAX_HEIGHT_PX = 220;
+
+const getDiffLineColor = (diffLine: string) => {
+  if (diffLine.startsWith("+++") || diffLine.startsWith("---")) return "#666";
+  if (diffLine.startsWith("+")) return "#7ee2b8";
+  if (diffLine.startsWith("-")) return "#f87171";
+  if (diffLine.startsWith("@@")) return "#8e61e3";
+  return "#999";
+};
+
+const CaptureFigure = ({ label, capture }: CaptureFigureProps) => (
+  <figure className="flex flex-col gap-1 m-0 min-w-0">
+    <figcaption className="text-[10.5px] text-[#666]">{label}</figcaption>
+    <div
+      className="flex items-center justify-center min-h-[56px] rounded bg-[#141414] overflow-hidden"
+      style={{ border: "1px solid #222" }}
+    >
+      {capture ? (
+        <img src={capture} alt={label} className="block w-full h-auto" />
+      ) : (
+        <span className="text-[10.5px] text-[#555]">sin captura</span>
+      )}
+    </div>
+  </figure>
+);
 
 const formatCreatedAt = (annotation: AgentationAnnotation) => {
   const createdTime =
@@ -75,6 +111,10 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
   const feedback = useSignal<string | null>(null);
   const { annotation } = props;
   const megaContext = annotation.attributes?.[MEGA_CONTEXT_ATTRIBUTE];
+  const resolutionSummary = annotation.attributes?.[RESOLUTION_SUMMARY_ATTRIBUTE];
+  const resolutionDiff = annotation.attributes?.[RESOLUTION_DIFF_ATTRIBUTE];
+  const beforeCapture = annotation.attributes?.[BEFORE_CAPTURE_ATTRIBUTE];
+  const afterCapture = annotation.attributes?.[AFTER_CAPTURE_ATTRIBUTE];
   const isCompleted = isCompletedAnnotation(annotation);
 
   const showFeedback = (message: string) => {
@@ -132,6 +172,38 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
         <dt className="text-[#666]">Creada</dt>
         <dd className="m-0 text-[#ccc]">{formatCreatedAt(annotation)}</dd>
       </dl>
+
+      {resolutionSummary && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] text-[#7ee2b8]">Respuesta de la sesión</div>
+          <div className="whitespace-pre-wrap break-words text-[12px] leading-5 text-[#ddd]">
+            {resolutionSummary}
+          </div>
+        </div>
+      )}
+
+      {resolutionDiff && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] text-[#999]">Cambios en el código</div>
+          <pre
+            className="m-0 p-2 overflow-auto rounded bg-[#141414] text-[10.5px] leading-4"
+            style={{ maxHeight: DIFF_MAX_HEIGHT_PX, border: "1px solid #222" }}
+          >
+            {resolutionDiff.split("\n").map((diffLine, lineIndex) => (
+              <div key={lineIndex} style={{ color: getDiffLineColor(diffLine) }}>
+                {diffLine || " "}
+              </div>
+            ))}
+          </pre>
+        </div>
+      )}
+
+      {(beforeCapture || afterCapture) && (
+        <div className="grid grid-cols-2 gap-2">
+          <CaptureFigure label="Antes" capture={beforeCapture} />
+          <CaptureFigure label="Después" capture={afterCapture} />
+        </div>
+      )}
 
       {megaContext && (
         <div className="flex flex-col gap-1">

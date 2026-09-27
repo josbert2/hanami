@@ -216,6 +216,7 @@
     "bippy": "^0.5.39",
     "commander": "^14.0.0",
     "cuelume": "^0.2.2",
+    "modern-screenshot": "^4.7.0",
     "picocolors": "^1.1.1",
     "preact": "^10.29.1",
     "prompts": "^2.4.2",

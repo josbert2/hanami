@@ -3,7 +3,9 @@ import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "~web/components/icon";
 import {
+  AGENTATION_AFTER_CAPTURE_DELAY_MS,
   AGENTATION_POLL_MS,
+  AGENTATION_RESOLVED_FLASH_MS,
   HOVER_EDITOR_TOOLBAR_GAP_PX,
   HOVER_EDITOR_TOOLTIP_OPEN_MS,
   HOVER_EDITOR_WIDGET_EASING,
@@ -23,7 +25,14 @@ import {
   isCompletedAnnotation,
 } from "~web/utils/agentation-server";
 import { type SoundEvent, playEventSound } from "~web/utils/agentation-sounds";
-import { enrichWithMegaContext } from "~web/utils/enrich-annotation";
+import {
+  AFTER_CAPTURE_ATTRIBUTE,
+  BEFORE_CAPTURE_ATTRIBUTE,
+  attachElementCapture,
+  enrichWithMegaContext,
+} from "~web/utils/enrich-annotation";
+import { findAnnotatedElement } from "~web/utils/find-annotated-element";
+import { flashElement } from "~web/utils/flash-element";
 import { cn } from "~web/utils/helpers";
 import { signalIsAgentationHistoryOpen, signalIsAgentationSettingsOpen } from "~web/state";
 import { AgentationSettings } from "./agentation-settings";
@@ -124,6 +133,16 @@ const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPositi
   };
 };
 
+// HACK: the dev server needs a moment to hot-reload the agent's edit before the element reflects it.
+const showResolvedChange = (annotation: AgentationAnnotation) =>
+  window.setTimeout(() => {
+    const annotatedElement = findAnnotatedElement(annotation);
+    if (!annotatedElement) return;
+    void attachElementCapture(annotation, AFTER_CAPTURE_ATTRIBUTE).finally(() =>
+      flashElement(annotatedElement, "#3ecf8e", AGENTATION_RESOLVED_FLASH_MS),
+    );
+  }, AGENTATION_AFTER_CAPTURE_DELAY_MS);
+
 const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps) => {
   const refMenu = useRef<HTMLDivElement>(null);
   const controls = useSignal<Array<AgentationControlState>>(readAllControls());
@@ -152,8 +171,12 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           const didStatusChange = lastStatusById.get(annotation.id) !== annotation.status;
           lastStatusById.set(annotation.id, annotation.status);
           if (isFirstFetch) continue;
-          if (didStatusChange && annotation.status === "resolved") soundEvents.add("done");
+          if (didStatusChange && annotation.status === "resolved") {
+            soundEvents.add("done");
+            showResolvedChange(annotation);
+          }
           if (didStatusChange && annotation.status === "acknowledged") soundEvents.add("working");
+          if (isNewAnnotation) void attachElementCapture(annotation, BEFORE_CAPTURE_ATTRIBUTE);
           if (isNewAnnotation && readDetailLevel() === "Mega") {
             void enrichWithMegaContext(annotation);
           }

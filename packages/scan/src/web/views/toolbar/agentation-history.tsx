@@ -8,6 +8,8 @@ import {
 } from "~web/constants";
 import { openAgentationMarker } from "~web/utils/agentation-bridge";
 import { playEventSound } from "~web/utils/agentation-sounds";
+import { findAnnotatedElement } from "~web/utils/find-annotated-element";
+import { flashElement } from "~web/utils/flash-element";
 import { AnnotationDetail } from "./agentation-annotation-detail";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
@@ -65,15 +67,6 @@ const formatRelativeTime = (annotation: AgentationAnnotation) => {
   return `hace ${Math.round(elapsed / HOUR_MS)} h`;
 };
 
-const findAnnotatedElement = (annotation: AgentationAnnotation) => {
-  if (!annotation.elementPath) return null;
-  try {
-    return document.querySelector(annotation.elementPath);
-  } catch {
-    return null;
-  }
-};
-
 const getOccurrenceIndex = (
   annotation: AgentationAnnotation,
   annotations: Array<AgentationAnnotation>,
@@ -98,13 +91,7 @@ const openAnnotation = (
         Math.max(0, getOccurrenceIndex(annotation, annotations)),
       );
     if (didOpenMarker || !annotatedElement) return;
-    annotatedElement.animate(
-      [
-        { outline: "2px solid #8e61e3", outlineOffset: "4px" },
-        { outline: "2px solid transparent", outlineOffset: "8px" },
-      ],
-      { duration: AGENTATION_REVEAL_FLASH_MS, easing: "ease-out" },
-    );
+    flashElement(annotatedElement, "#8e61e3", AGENTATION_REVEAL_FLASH_MS);
   }, AGENTATION_OPEN_AFTER_SCROLL_MS);
 };
 
