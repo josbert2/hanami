@@ -18,6 +18,7 @@ import {
   signalIsMusicPlaying,
   signalMusicError,
   signalMusicVolume,
+  signalPlaylistPosition,
   signalRainLevel,
   skipStation,
   toggleMusic,
@@ -162,7 +163,11 @@ export const MusicView = () => {
             {isPlaying && !isLoading && <EqualizerBars />}
           </span>
           <span className="block truncate text-[11px] text-[#777]">
-            {isLoading ? "Conectando…" : currentStation.description}
+            {isLoading
+              ? "Conectando…"
+              : signalPlaylistPosition.value
+                ? `Tema ${signalPlaylistPosition.value.trackNumber} de ${signalPlaylistPosition.value.trackCount} · ${currentStation.name}`
+                : currentStation.description}
           </span>
         </span>
       </div>

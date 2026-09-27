@@ -2,7 +2,7 @@ import { computed, signal } from "@preact/signals";
 import { signalWidgetViews } from "~web/state";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 
-export type MusicCategoryId = "lofi-cafe" | "lofi" | "rain" | "sleep";
+export type MusicCategoryId = "lofito" | "lofi-cafe" | "lofi" | "rain" | "sleep";
 type NoiseColor = "white" | "pink" | "brown";
 
 interface NoiseRecipe {
@@ -18,6 +18,7 @@ export interface MusicStation {
   description: string;
   categoryId: MusicCategoryId;
   streamUrl?: string;
+  trackUrls?: Array<string>;
   youtubeId?: string;
   isEmbedBlocked?: boolean;
   noise?: NoiseRecipe;
@@ -33,6 +34,11 @@ export interface FrameRect {
 interface YoutubePlayerMessage {
   event?: string;
   info?: { playerState?: number } | number;
+}
+
+export interface PlaylistPosition {
+  trackNumber: number;
+  trackCount: number;
 }
 
 export interface MusicCategory {
@@ -63,11 +69,14 @@ const BACKGROUND_RAIN_RECIPE: NoiseRecipe = {
   gain: 0.5,
 };
 
+const LOFITO_ASSETS_URL = "https://pub-0f8ed9369cd240529d7b35eac377f1f9.r2.dev/ogtracks";
+
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 const YOUTUBE_PLAYING_STATE = 1;
 const YOUTUBE_FRAME_ELEMENT_ID = "react-scan-music-youtube";
 
 export const MUSIC_CATEGORIES: Array<MusicCategory> = [
+  { id: "lofito", label: "Lofito" },
   { id: "lofi-cafe", label: "lofi.cafe" },
   { id: "lofi", label: "Lo-fi" },
   { id: "rain", label: "Lluvia" },
@@ -89,7 +98,26 @@ const createYoutubeStation = (
   isEmbedBlocked,
 });
 
+const createLofitoPlaylist = (
+  folder: string,
+  trackCount: number,
+  name: string,
+  description: string,
+): MusicStation => ({
+  id: `lofito-${folder}`,
+  name,
+  description,
+  categoryId: "lofito",
+  trackUrls: Array.from(
+    { length: trackCount },
+    (_, trackIndex) => `${LOFITO_ASSETS_URL}/${folder}/${folder}_${trackIndex + 1}.mp3`,
+  ),
+});
+
 export const MUSIC_STATIONS: Array<MusicStation> = [
+  createLofitoPlaylist("chill", 24, "Chill", "24 temas · playlist de Lofito"),
+  createLofitoPlaylist("jazzy", 25, "Jazzy", "25 temas · playlist de Lofito"),
+  createLofitoPlaylist("sleepy", 19, "Sleepy", "19 temas · playlist de Lofito"),
   createYoutubeStation("1wckb-eWOxw", "Jazz lofi radio", "Abao in Tokyo · lofi.cafe", "lofi-cafe", true),
   createYoutubeStation("5yx6BWlEVcY", "Chillhop Radio", "Jazzy & lofi hip hop · lofi.cafe", "lofi-cafe"),
   createYoutubeStation("lP26UCnoH9s", "Coffee Shop Radio", "Lofi y jazzy hip-hop · lofi.cafe", "lofi-cafe", true),
@@ -184,6 +212,7 @@ export const signalRainLevel = /* @__PURE__ */ signal(storedPreferences?.rainLev
 export const signalIsMusicPlaying = /* @__PURE__ */ signal(false);
 export const signalIsMusicLoading = /* @__PURE__ */ signal(false);
 export const signalMusicError = /* @__PURE__ */ signal<string | null>(null);
+export const signalPlaylistPosition = /* @__PURE__ */ signal<PlaylistPosition | null>(null);
 export const signalIsMusicMiniStatusVisible = /* @__PURE__ */ computed(
   () => signalIsMusicPlaying.value && signalWidgetViews.value.view === "none",
 );
@@ -194,6 +223,8 @@ let stationNoise: NoiseChain | null = null;
 let backgroundRain: NoiseChain | null = null;
 let youtubeFrame: HTMLIFrameElement | null = null;
 let isYoutubeListenerAttached = false;
+let playlistQueue: Array<string> = [];
+let playlistIndex = 0;
 const noiseBuffers = new Map<NoiseColor, AudioBuffer>();
 
 const savePreferences = () =>
@@ -291,10 +322,15 @@ const getAudioElement = () => {
   audioElement.addEventListener("waiting", () => {
     signalIsMusicLoading.value = true;
   });
+  audioElement.addEventListener("ended", () => {
+    if (playlistQueue.length) stepPlaylist(1);
+  });
   audioElement.addEventListener("error", () => {
     if (!audioElement?.getAttribute("src")) return;
     signalIsMusicLoading.value = false;
-    signalMusicError.value = "No se pudo conectar con la radio. Prueba otra estación.";
+    signalMusicError.value = playlistQueue.length
+      ? "No se pudo cargar este tema. Pasa al siguiente."
+      : "No se pudo conectar con la radio. Prueba otra estación.";
   });
   return audioElement;
 };
@@ -369,6 +405,38 @@ export const placeYoutubeFrame = (frameRect: FrameRect | null) => {
   });
 };
 
+const shuffleTracks = (trackUrls: Array<string>) => {
+  const shuffledTracks = [...trackUrls];
+  for (let trackIndex = shuffledTracks.length - 1; trackIndex > 0; trackIndex--) {
+    const swapIndex = Math.floor(Math.random() * (trackIndex + 1));
+    [shuffledTracks[trackIndex], shuffledTracks[swapIndex]] = [shuffledTracks[swapIndex], shuffledTracks[trackIndex]];
+  }
+  return shuffledTracks;
+};
+
+const playAudioSource = (sourceUrl: string, blockedMessage: string) => {
+  const audio = getAudioElement();
+  audio.src = sourceUrl;
+  audio.volume = signalMusicVolume.value;
+  signalIsMusicLoading.value = true;
+  audio.play().catch(() => {
+    signalIsMusicLoading.value = false;
+    signalIsMusicPlaying.value = false;
+    signalMusicError.value = blockedMessage;
+  });
+};
+
+const playPlaylistTrack = () => {
+  signalPlaylistPosition.value = { trackNumber: playlistIndex + 1, trackCount: playlistQueue.length };
+  signalMusicError.value = null;
+  playAudioSource(playlistQueue[playlistIndex], "El navegador bloqueó el audio. Toca play otra vez.");
+};
+
+const stepPlaylist = (direction: 1 | -1) => {
+  playlistIndex = (playlistIndex + direction + playlistQueue.length) % playlistQueue.length;
+  playPlaylistTrack();
+};
+
 const stopCurrentSource = () => {
   youtubeFrame?.remove();
   youtubeFrame = null;
@@ -379,6 +447,8 @@ const stopCurrentSource = () => {
   }
   stopNoise(stationNoise);
   stationNoise = null;
+  playlistQueue = [];
+  signalPlaylistPosition.value = null;
 };
 
 export const pauseMusic = () => {
@@ -408,15 +478,13 @@ export const playMusic = () => {
     startYoutube(station.youtubeId);
     return;
   }
-  const audio = getAudioElement();
-  audio.src = station.streamUrl ?? "";
-  audio.volume = signalMusicVolume.value;
-  signalIsMusicLoading.value = true;
-  audio.play().catch(() => {
-    signalIsMusicLoading.value = false;
-    signalIsMusicPlaying.value = false;
-    signalMusicError.value = "El navegador bloqueó el audio. Toca play otra vez.";
-  });
+  if (station.trackUrls) {
+    playlistQueue = shuffleTracks(station.trackUrls);
+    playlistIndex = 0;
+    playPlaylistTrack();
+    return;
+  }
+  playAudioSource(station.streamUrl ?? "", "El navegador bloqueó el audio. Toca play otra vez.");
 };
 
 export const toggleMusic = () => (signalIsMusicPlaying.value ? pauseMusic() : playMusic());
@@ -428,6 +496,10 @@ export const selectStation = (stationId: string) => {
 };
 
 export const skipStation = (direction: 1 | -1) => {
+  if (playlistQueue.length) {
+    stepPlaylist(direction);
+    return;
+  }
   const currentIndex = PLAYABLE_STATIONS.indexOf(getCurrentStation());
   const nextIndex = (currentIndex + direction + PLAYABLE_STATIONS.length) % PLAYABLE_STATIONS.length;
   selectStation(PLAYABLE_STATIONS[nextIndex].id);
