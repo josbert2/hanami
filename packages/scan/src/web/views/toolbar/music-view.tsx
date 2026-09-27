@@ -24,6 +24,9 @@ import {
   toggleMusic,
 } from "~web/utils/music-player";
 import { DotMatrixLoader } from "./dot-matrix-loader";
+import { LofitoAmbienceList } from "./lofito-ambience-list";
+import { LofitoSceneList } from "./lofito-scene-list";
+import { LofitoScenePlayer } from "./lofito-scene-player";
 
 interface VolumeSliderProps {
   label: string;
@@ -31,6 +34,13 @@ interface VolumeSliderProps {
   value: number;
   onChange: (value: number) => void;
 }
+
+type MusicTabId = MusicCategoryId | "scenes" | "ambience";
+
+const LOFITO_TABS: Array<{ id: MusicTabId; label: string }> = [
+  { id: "scenes", label: "Escenas" },
+  { id: "ambience", label: "Ambiente" },
+];
 
 const NOW_PLAYING_LOADER_SIZE_PX = 30;
 const NOW_PLAYING_LOADER_DOT_PX = 4.5;
@@ -69,7 +79,7 @@ const VolumeSlider = ({ label, icon, value, onChange }: VolumeSliderProps) => (
 
 export const MusicView = () => {
   const currentStation = getCurrentStation();
-  const activeCategoryId = useSignal<MusicCategoryId>(currentStation.categoryId);
+  const activeCategoryId = useSignal<MusicTabId>(currentStation.categoryId);
   const refView = useRef<HTMLDivElement>(null);
   const refVideoSlot = useRef<HTMLDivElement>(null);
   const isPlaying = signalIsMusicPlaying.value;
@@ -135,12 +145,14 @@ export const MusicView = () => {
           <Icon name="icon-close" size={12} />
         </button>
       </div>
-      {currentStation.youtubeId && isPlaying && (
+      {currentStation.youtubeId && isPlaying ? (
         <div
           ref={refVideoSlot}
           className="shrink-0 mx-3 mt-3 aspect-video rounded-md bg-[#141414]"
           style={{ border: "1px solid #1f1f1f" }}
         />
+      ) : (
+        <LofitoScenePlayer />
       )}
       <div className="flex items-center gap-3 p-3 shrink-0">
         <span
@@ -222,10 +234,10 @@ export const MusicView = () => {
       </div>
 
       <div
-        className="flex gap-1 px-3 pt-2.5 pb-2 shrink-0"
-        style={{ borderTop: "1px solid #1a1a1a" }}
+        className="flex gap-1 px-3 pt-2.5 pb-2 shrink-0 overflow-x-auto"
+        style={{ borderTop: "1px solid #1a1a1a", scrollbarWidth: "none" }}
       >
-        {MUSIC_CATEGORIES.map((musicCategory) => (
+        {[...MUSIC_CATEGORIES, ...LOFITO_TABS].map((musicCategory) => (
           <button
             key={musicCategory.id}
             type="button"
@@ -234,7 +246,7 @@ export const MusicView = () => {
               activeCategoryId.value = musicCategory.id;
             }}
             className={cn(
-              "flex-1 h-7 px-1 rounded whitespace-nowrap transition-colors",
+              "flex-none h-7 px-2 rounded whitespace-nowrap transition-colors",
               activeCategoryId.value === musicCategory.id
                 ? "bg-[#8e61e3]/25 text-white"
                 : "text-[#999] hover:text-white hover:bg-[#1e1e1e]",
@@ -249,13 +261,19 @@ export const MusicView = () => {
         className="flex flex-col flex-1 min-h-0 pb-2.5 overflow-y-auto"
         style={{ scrollbarWidth: "thin" }}
       >
+        {activeCategoryId.value === "scenes" && <LofitoSceneList />}
+        {activeCategoryId.value === "ambience" && <LofitoAmbienceList />}
         {categoryStations.map((station) => {
           const isCurrent = station.id === currentStation.id;
           return (
             <button
               key={station.id}
               type="button"
-              title={station.isEmbedBlocked ? "Este canal no permite reproducirse aquí: se abre en YouTube" : undefined}
+              title={
+                station.isEmbedBlocked
+                  ? "Este canal no permite reproducirse aquí: se abre en YouTube"
+                  : undefined
+              }
               onClick={() =>
                 station.isEmbedBlocked ? openStationOnYoutube(station) : selectStation(station.id)
               }
@@ -272,9 +290,7 @@ export const MusicView = () => {
                 )}
               </span>
               <span className="flex-1 min-w-0">
-                <span
-                  className={cn("block truncate", isCurrent ? "text-[#cdb8ff]" : "text-white")}
-                >
+                <span className={cn("block truncate", isCurrent ? "text-[#cdb8ff]" : "text-white")}>
                   {station.name}
                 </span>
                 <span className="block truncate text-[10.5px] text-[#666]">
@@ -296,4 +312,3 @@ export const MusicView = () => {
     </div>
   );
 };
-

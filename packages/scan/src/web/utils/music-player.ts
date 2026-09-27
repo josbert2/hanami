@@ -1,4 +1,5 @@
 import { computed, signal } from "@preact/signals";
+import { LOFITO_ASSETS_URL } from "~web/constants";
 import { signalWidgetViews } from "~web/state";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 
@@ -69,8 +70,6 @@ const BACKGROUND_RAIN_RECIPE: NoiseRecipe = {
   gain: 0.5,
 };
 
-const LOFITO_ASSETS_URL = "https://pub-0f8ed9369cd240529d7b35eac377f1f9.r2.dev/ogtracks";
-
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 const YOUTUBE_PLAYING_STATE = 1;
 const YOUTUBE_FRAME_ELEMENT_ID = "react-scan-music-youtube";
@@ -110,7 +109,7 @@ const createLofitoPlaylist = (
   categoryId: "lofito",
   trackUrls: Array.from(
     { length: trackCount },
-    (_, trackIndex) => `${LOFITO_ASSETS_URL}/${folder}/${folder}_${trackIndex + 1}.mp3`,
+    (_, trackIndex) => `${LOFITO_ASSETS_URL}/ogtracks/${folder}/${folder}_${trackIndex + 1}.mp3`,
   ),
 });
 
@@ -118,13 +117,52 @@ export const MUSIC_STATIONS: Array<MusicStation> = [
   createLofitoPlaylist("chill", 24, "Chill", "24 temas · playlist de Lofito"),
   createLofitoPlaylist("jazzy", 25, "Jazzy", "25 temas · playlist de Lofito"),
   createLofitoPlaylist("sleepy", 19, "Sleepy", "19 temas · playlist de Lofito"),
-  createYoutubeStation("1wckb-eWOxw", "Jazz lofi radio", "Abao in Tokyo · lofi.cafe", "lofi-cafe", true),
-  createYoutubeStation("5yx6BWlEVcY", "Chillhop Radio", "Jazzy & lofi hip hop · lofi.cafe", "lofi-cafe"),
-  createYoutubeStation("lP26UCnoH9s", "Coffee Shop Radio", "Lofi y jazzy hip-hop · lofi.cafe", "lofi-cafe", true),
-  createYoutubeStation("7NOSDKb0HlU", "Chillhop · study", "Beats to study/relax · lofi.cafe", "lofi-cafe"),
-  createYoutubeStation("tNkZsRW7h2c", "Space Ambient", "Ambient espacial 24/7 · lofi.cafe", "lofi-cafe", true),
-  createYoutubeStation("apCom1TeTiA", "nourish. radio", "Beats to study/chill · lofi.cafe", "lofi-cafe", true),
-  createYoutubeStation("qH3fETPsqXU", "Chill with Taiki", "Beats to sleep/relax · lofi.cafe", "lofi-cafe"),
+  createYoutubeStation(
+    "1wckb-eWOxw",
+    "Jazz lofi radio",
+    "Abao in Tokyo · lofi.cafe",
+    "lofi-cafe",
+    true,
+  ),
+  createYoutubeStation(
+    "5yx6BWlEVcY",
+    "Chillhop Radio",
+    "Jazzy & lofi hip hop · lofi.cafe",
+    "lofi-cafe",
+  ),
+  createYoutubeStation(
+    "lP26UCnoH9s",
+    "Coffee Shop Radio",
+    "Lofi y jazzy hip-hop · lofi.cafe",
+    "lofi-cafe",
+    true,
+  ),
+  createYoutubeStation(
+    "7NOSDKb0HlU",
+    "Chillhop · study",
+    "Beats to study/relax · lofi.cafe",
+    "lofi-cafe",
+  ),
+  createYoutubeStation(
+    "tNkZsRW7h2c",
+    "Space Ambient",
+    "Ambient espacial 24/7 · lofi.cafe",
+    "lofi-cafe",
+    true,
+  ),
+  createYoutubeStation(
+    "apCom1TeTiA",
+    "nourish. radio",
+    "Beats to study/chill · lofi.cafe",
+    "lofi-cafe",
+    true,
+  ),
+  createYoutubeStation(
+    "qH3fETPsqXU",
+    "Chill with Taiki",
+    "Beats to sleep/relax · lofi.cafe",
+    "lofi-cafe",
+  ),
   createYoutubeStation("jfKfPfyJRdk", "Lofi Girl", "Beats to relax/study · YouTube", "lofi", true),
   createYoutubeStation("HuFYqnbVbzY", "Lofi Girl · jazz", "Jazz lofi · YouTube", "lofi", true),
   createYoutubeStation("Na0w3Mz46GA", "Lofi Girl · asian", "Asian lofi · YouTube", "lofi", true),
@@ -178,9 +216,25 @@ export const MUSIC_STATIONS: Array<MusicStation> = [
     categoryId: "rain",
     noise: { color: "brown", lowpassHz: 1400, highpassHz: 60, gain: 0.9 },
   },
-  createYoutubeStation("mPZkdNFkNps", "Lluvia y truenos", "Lluvia fuerte en la ventana · YouTube", "rain"),
-  createYoutubeStation("28KRPhVzCus", "Lofi Girl · sleep", "Beats to sleep/chill · YouTube", "sleep", true),
-  createYoutubeStation("S_MOd40zlYU", "Lofi Girl · dark ambient", "Música para soñar · YouTube", "sleep"),
+  createYoutubeStation(
+    "mPZkdNFkNps",
+    "Lluvia y truenos",
+    "Lluvia fuerte en la ventana · YouTube",
+    "rain",
+  ),
+  createYoutubeStation(
+    "28KRPhVzCus",
+    "Lofi Girl · sleep",
+    "Beats to sleep/chill · YouTube",
+    "sleep",
+    true,
+  ),
+  createYoutubeStation(
+    "S_MOd40zlYU",
+    "Lofi Girl · dark ambient",
+    "Música para soñar · YouTube",
+    "sleep",
+  ),
   {
     id: "soma-dronezone",
     name: "Drone Zone",
@@ -206,8 +260,12 @@ export const MUSIC_STATIONS: Array<MusicStation> = [
 
 const storedPreferences = readLocalStorage<MusicPreferences>(PREFERENCES_STORAGE_KEY);
 
-export const signalMusicStationId = /* @__PURE__ */ signal(storedPreferences?.stationId ?? MUSIC_STATIONS[0].id);
-export const signalMusicVolume = /* @__PURE__ */ signal(storedPreferences?.volume ?? DEFAULT_VOLUME);
+export const signalMusicStationId = /* @__PURE__ */ signal(
+  storedPreferences?.stationId ?? MUSIC_STATIONS[0].id,
+);
+export const signalMusicVolume = /* @__PURE__ */ signal(
+  storedPreferences?.volume ?? DEFAULT_VOLUME,
+);
 export const signalRainLevel = /* @__PURE__ */ signal(storedPreferences?.rainLevel ?? 0);
 export const signalIsMusicPlaying = /* @__PURE__ */ signal(false);
 export const signalIsMusicLoading = /* @__PURE__ */ signal(false);
@@ -409,7 +467,10 @@ const shuffleTracks = (trackUrls: Array<string>) => {
   const shuffledTracks = [...trackUrls];
   for (let trackIndex = shuffledTracks.length - 1; trackIndex > 0; trackIndex--) {
     const swapIndex = Math.floor(Math.random() * (trackIndex + 1));
-    [shuffledTracks[trackIndex], shuffledTracks[swapIndex]] = [shuffledTracks[swapIndex], shuffledTracks[trackIndex]];
+    [shuffledTracks[trackIndex], shuffledTracks[swapIndex]] = [
+      shuffledTracks[swapIndex],
+      shuffledTracks[trackIndex],
+    ];
   }
   return shuffledTracks;
 };
@@ -427,9 +488,15 @@ const playAudioSource = (sourceUrl: string, blockedMessage: string) => {
 };
 
 const playPlaylistTrack = () => {
-  signalPlaylistPosition.value = { trackNumber: playlistIndex + 1, trackCount: playlistQueue.length };
+  signalPlaylistPosition.value = {
+    trackNumber: playlistIndex + 1,
+    trackCount: playlistQueue.length,
+  };
   signalMusicError.value = null;
-  playAudioSource(playlistQueue[playlistIndex], "El navegador bloqueó el audio. Toca play otra vez.");
+  playAudioSource(
+    playlistQueue[playlistIndex],
+    "El navegador bloqueó el audio. Toca play otra vez.",
+  );
 };
 
 const stepPlaylist = (direction: 1 | -1) => {
@@ -501,7 +568,8 @@ export const skipStation = (direction: 1 | -1) => {
     return;
   }
   const currentIndex = PLAYABLE_STATIONS.indexOf(getCurrentStation());
-  const nextIndex = (currentIndex + direction + PLAYABLE_STATIONS.length) % PLAYABLE_STATIONS.length;
+  const nextIndex =
+    (currentIndex + direction + PLAYABLE_STATIONS.length) % PLAYABLE_STATIONS.length;
   selectStation(PLAYABLE_STATIONS[nextIndex].id);
 };
 
