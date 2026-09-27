@@ -14,7 +14,7 @@ let nextLayerId = 1;
 
 export const createLayerId = () => nextLayerId++;
 
-const splitTopLevel = (value: string) => {
+export const splitShadowLayers = (value: string) => {
   const parts: Array<string> = [];
   let current = "";
   let parenDepth = 0;
@@ -39,7 +39,7 @@ const normalizeLength = (token: string | undefined) => {
 
 export const parseTextShadow = (textShadow: string): Array<TextShadowLayer> => {
   if (!textShadow || textShadow === "none") return [];
-  return splitTopLevel(textShadow).map((rawLayer) => {
+  return splitShadowLayers(textShadow).map((rawLayer) => {
     const tokens = rawLayer.match(LAYER_TOKEN_PATTERN) ?? [];
     const lengths = tokens.filter((token) => LENGTH_TOKEN_PATTERN.test(token));
     const color = tokens.find((token) => !LENGTH_TOKEN_PATTERN.test(token)) ?? "currentcolor";

@@ -39,6 +39,7 @@ import { getDestinationLabel, readSavedDestination } from "../toolbar/agentation
 import { LENGTH_UNITS, SPACING_UNITS, convertLength } from "~web/utils/convert-length";
 import { ColorSwatchButton } from "./color-swatch-button";
 import { EditableValue } from "./editable-value";
+import { BoxShadowSection } from "./box-shadow-section";
 import { TextShadowSection } from "./text-shadow-section";
 import { SpacingHandle, type SpacingSide } from "./spacing-handle";
 import { FilterSliders } from "./filter-sliders";
@@ -92,6 +93,14 @@ const PANEL_TABS: Array<PanelTabOption> = [
   { id: "code", label: "Code" },
   { id: "html", label: "HTML" },
   { id: "chat", label: "Chat" },
+];
+
+const POSITION_OPTIONS = ["static", "relative", "absolute", "sticky", "fixed"];
+const POSITION_OFFSETS = [
+  { property: "top", label: "T" },
+  { property: "right", label: "R" },
+  { property: "bottom", label: "B" },
+  { property: "left", label: "L" },
 ];
 
 const STATE_OPTIONS = [":hover", ":focus", ":active", ":focus-visible", "::before", "::after"];
@@ -559,6 +568,52 @@ export const DesignPanel = ({
               </Field>
             </div>
 
+            <Section title="Positioning">
+              <div
+                role="radiogroup"
+                aria-label="position"
+                className="flex gap-0.5 p-0.5 rounded bg-[#141414]"
+                style={{ border: PANEL_BORDER }}
+              >
+                {POSITION_OPTIONS.map((positionOption) => {
+                  const isSelected = computedStyle.position === positionOption;
+                  return (
+                    <button
+                      key={positionOption}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => editProperty("position")(positionOption)}
+                      className={cn(
+                        "flex-auto h-7 px-1.5 rounded-[3px] text-[11px] transition-colors",
+                        isSelected
+                          ? "bg-[#8e61e3] text-white"
+                          : "text-[#999] hover:text-white hover:bg-[#1e1e1e]",
+                      )}
+                    >
+                      {positionOption}
+                    </button>
+                  );
+                })}
+              </div>
+              {computedStyle.position !== "static" && (
+                <div className="grid grid-cols-4 gap-x-2 gap-y-3 pt-3">
+                  {POSITION_OFFSETS.map((positionOffset) => (
+                    <Field key={positionOffset.property} label={positionOffset.label}>
+                      {renderLength(positionOffset.property, readDeclaredOrAuto)}
+                    </Field>
+                  ))}
+                  <Field label="Z">
+                    <EditableValue
+                      value={computedStyle.zIndex}
+                      onChange={editProperty("z-index")}
+                      defaultUnit=""
+                    />
+                  </Field>
+                </div>
+              )}
+            </Section>
+
             <Section title="Spacing">
               <div
                 className="relative px-3 py-3 rounded-lg text-center"
@@ -729,17 +784,11 @@ export const DesignPanel = ({
             </Section>
 
             <Section title="Box shadow" isInitiallyOpen={false}>
-              <div
-                className="flex px-2 py-1.5 rounded bg-[#141414]"
-                style={{ border: PANEL_BORDER }}
-              >
-                <EditableValue
-                  value={computedStyle.boxShadow}
-                  onChange={editProperty("box-shadow")}
-                  isNumeric={false}
-                  className="truncate font-normal"
-                />
-              </div>
+              <BoxShadowSection
+                key={getElementKey(element)}
+                boxShadow={computedStyle.boxShadow}
+                onChange={editProperty("box-shadow")}
+              />
             </Section>
 
             <Section title="Filters" isInitiallyOpen={false}>
