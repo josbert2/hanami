@@ -62,9 +62,10 @@ export const Header = () => {
     };
   }, []);
 
-  const isHeaderIsNotifications = signalWidgetViews.value.view === "notifications";
+  const hasOwnHeader =
+    signalWidgetViews.value.view === "notifications" || signalWidgetViews.value.view === "editor";
 
-  if (isHeaderIsNotifications) {
+  if (hasOwnHeader) {
     return;
   }
 

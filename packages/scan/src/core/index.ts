@@ -37,6 +37,8 @@ const initRootContainer = (): RootContainer => {
 
   rootContainer = document.createElement("div");
   rootContainer.id = "react-scan-root";
+  // Agentation (and similar annotators) skip anything marked as their own toolbar, so React Scan's UI stays clickable while annotating.
+  rootContainer.setAttribute("data-feedback-toolbar", "");
 
   shadowRoot = rootContainer.attachShadow({ mode: "open" });
 

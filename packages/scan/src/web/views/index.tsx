@@ -7,6 +7,7 @@ import { Header } from '~web/widget/header';
 import { ViewInspector } from './inspector';
 import { Toolbar } from './toolbar';
 import { NotificationWrapper } from './notifications/notifications';
+import { EditorView } from './hover-editor/editor-view';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -31,6 +32,8 @@ const isInspectorViewOpen = computed(
 const isNotificationsViewOpen = computed(
   () => signalWidgetViews.value.view === 'notifications',
 );
+
+const isEditorViewOpen = computed(() => signalWidgetViews.value.view === 'editor');
 
 export const Content = () => {
   return (
@@ -67,6 +70,10 @@ export const Content = () => {
 
           <ContentView isOpen={isNotificationsViewOpen}>
             <NotificationWrapper />
+          </ContentView>
+
+          <ContentView isOpen={isEditorViewOpen}>
+            <EditorView />
           </ContentView>
         </div>
       </div>

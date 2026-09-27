@@ -215,6 +215,7 @@
     "@rollup/pluginutils": "^5.3.0",
     "bippy": "^0.5.39",
     "commander": "^14.0.0",
+    "cuelume": "^0.2.2",
     "picocolors": "^1.1.1",
     "preact": "^10.29.1",
     "prompts": "^2.4.2",
@@ -242,6 +243,7 @@
     "tailwindcss": "^4.2.4",
     "terser": "^5.46.2",
     "tsup": "^8.5.1",
+    "typescript": "~5.9.3",
     "vitest": "^3.0.0"
   },
   "peerDependencies": {

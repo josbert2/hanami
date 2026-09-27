@@ -23,6 +23,7 @@ import {
   getStateChanges,
   OldRenderData,
 } from "~core/instrumentation";
+import { isAgentationElement } from "~web/utils/is-agentation-element";
 import { log, logIntro } from "~web/utils/log";
 import { inspectorUpdateSignal } from "~web/views/inspector/states";
 import { OUTLINE_ARRAY_SIZE, drawCanvas, initCanvas, updateOutlines, updateScroll } from "./canvas";
@@ -48,6 +49,7 @@ const outlineFiber = (fiber: Fiber) => {
   if (!name) return;
   const blueprint = blueprintMap.get(fiber);
   const nearestFibers = getNearestHostFibers(fiber);
+  if (nearestFibers.some((hostFiber) => isAgentationElement(hostFiber.stateNode))) return;
   const didCommit = didFiberCommit(fiber);
 
   if (!blueprint) {

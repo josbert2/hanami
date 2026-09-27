@@ -1,0 +1,348 @@
+import { useSignal } from "@preact/signals";
+import { createPortal } from "preact/compat";
+import { useEffect, useRef } from "preact/hooks";
+import { Icon } from "~web/components/icon";
+import {
+  AGENTATION_POLL_MS,
+  HOVER_EDITOR_TOOLBAR_GAP_PX,
+  HOVER_EDITOR_TOOLTIP_OPEN_MS,
+  HOVER_EDITOR_WIDGET_EASING,
+} from "~web/constants";
+import {
+  type AgentationControlState,
+  clickAgentationControl,
+  isAgentationFeedbackActive,
+  readAgentationControl,
+  readDetailLevel,
+} from "~web/utils/agentation-bridge";
+import {
+  type AgentationAnnotation,
+  type ClaudeAgent,
+  fetchClaudeAgents,
+  fetchPageAnnotations,
+  isCompletedAnnotation,
+} from "~web/utils/agentation-server";
+import { type SoundEvent, playEventSound } from "~web/utils/agentation-sounds";
+import { enrichWithMegaContext } from "~web/utils/enrich-annotation";
+import { cn } from "~web/utils/helpers";
+import { signalIsAgentationHistoryOpen, signalIsAgentationSettingsOpen } from "~web/state";
+import { AgentationSettings } from "./agentation-settings";
+import { AgentationHistory } from "./agentation-history";
+
+interface AgentationMenuProps {
+  anchor: HTMLElement;
+  onFeedbackEnded: () => void;
+}
+
+interface AgentationMenuItem {
+  id: string;
+  labels: Array<string>;
+  title: string;
+  icon: string;
+  activeLabel?: string;
+  activeIcon?: string;
+  activeTitle?: string;
+  hasSeparatorAfter?: boolean;
+}
+
+interface MenuPosition {
+  left: number;
+  bottom: number;
+  width: number;
+}
+
+const MENU_Z_INDEX = 124124124125;
+const MENU_OFFSET_PX = 6;
+const MENU_HEIGHT_PX = 36;
+const HISTORY_MIN_WIDTH_PX = 320;
+
+const AGENTATION_MENU_ITEMS: Array<AgentationMenuItem> = [
+  {
+    id: "pause",
+    labels: ["Pause animations", "Resume animations"],
+    activeLabel: "Resume animations",
+    title: "Pausar animaciones",
+    icon: "icon-pause",
+    activeIcon: "icon-play",
+    activeTitle: "Reanudar animaciones",
+    hasSeparatorAfter: true,
+  },
+  {
+    id: "layout",
+    labels: ["Layout mode", "Exit layout mode"],
+    activeLabel: "Exit layout mode",
+    title: "Modo layout",
+    activeTitle: "Salir del modo layout",
+    icon: "icon-layout",
+  },
+  {
+    id: "markers",
+    labels: ["Hide markers", "Show markers"],
+    activeLabel: "Show markers",
+    title: "Ocultar marcadores",
+    icon: "icon-eye",
+    activeIcon: "icon-eye-off",
+    activeTitle: "Mostrar marcadores",
+  },
+  { id: "copy", labels: ["Copy feedback"], title: "Copiar feedback", icon: "icon-copy" },
+  { id: "send", labels: ["Send Annotations"], title: "Enviar al agente", icon: "icon-send" },
+  {
+    id: "clear",
+    labels: ["Clear all"],
+    title: "Limpiar todo",
+    icon: "icon-trash",
+    hasSeparatorAfter: true,
+  },
+  { id: "settings", labels: ["Settings"], title: "Ajustes de Agentation", icon: "icon-settings" },
+];
+
+const readAllControls = () =>
+  AGENTATION_MENU_ITEMS.map((menuItem) => readAgentationControl(menuItem.labels));
+
+const isSameControls = (
+  previous: Array<AgentationControlState>,
+  next: Array<AgentationControlState>,
+) =>
+  previous.length === next.length &&
+  previous.every(
+    (previousControl, controlIndex) =>
+      previousControl.isActive === next[controlIndex].isActive &&
+      previousControl.isDisabled === next[controlIndex].isDisabled &&
+      previousControl.matchedLabel === next[controlIndex].matchedLabel,
+  );
+
+const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPosition => {
+  const widgetElement = anchor.closest("#react-scan-toolbar") ?? anchor;
+  const widgetRect = widgetElement.getBoundingClientRect();
+  return {
+    left: Math.max(
+      HOVER_EDITOR_TOOLBAR_GAP_PX,
+      Math.min(widgetRect.left, window.innerWidth - menuWidth - HOVER_EDITOR_TOOLBAR_GAP_PX),
+    ),
+    bottom: window.innerHeight - widgetRect.top + MENU_OFFSET_PX,
+    width: Math.max(menuWidth, widgetRect.width),
+  };
+};
+
+const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps) => {
+  const refMenu = useRef<HTMLDivElement>(null);
+  const controls = useSignal<Array<AgentationControlState>>(readAllControls());
+  const position = useSignal<MenuPosition | null>(null);
+  const annotations = useSignal<Array<AgentationAnnotation>>([]);
+  const isServerAvailable = useSignal(true);
+  const agents = useSignal<Array<ClaudeAgent>>([]);
+
+  useEffect(() => {
+    const lastStatusById = new Map<string, string | undefined>();
+    let isFirstFetch = true;
+    let isDisposed = false;
+    const pollServer = async () => {
+      try {
+        const [pageAnnotations, claudeAgents] = await Promise.all([
+          fetchPageAnnotations(),
+          fetchClaudeAgents(),
+        ]);
+        if (isDisposed) return;
+        isServerAvailable.value = true;
+        annotations.value = pageAnnotations;
+        agents.value = claudeAgents;
+        const soundEvents = new Set<SoundEvent>();
+        for (const annotation of pageAnnotations) {
+          const isNewAnnotation = !lastStatusById.has(annotation.id);
+          const didStatusChange = lastStatusById.get(annotation.id) !== annotation.status;
+          lastStatusById.set(annotation.id, annotation.status);
+          if (isFirstFetch) continue;
+          if (didStatusChange && annotation.status === "resolved") soundEvents.add("done");
+          if (didStatusChange && annotation.status === "acknowledged") soundEvents.add("working");
+          if (isNewAnnotation && readDetailLevel() === "Mega") {
+            void enrichWithMegaContext(annotation);
+          }
+        }
+        soundEvents.forEach(playEventSound);
+        isFirstFetch = false;
+      } catch {
+        if (isDisposed) return;
+        if (isServerAvailable.value) playEventSound("error");
+        isServerAvailable.value = false;
+      }
+    };
+    void pollServer();
+    const pollIntervalId = window.setInterval(pollServer, AGENTATION_POLL_MS);
+    return () => {
+      isDisposed = true;
+      window.clearInterval(pollIntervalId);
+    };
+  }, []);
+
+  useEffect(() => {
+    let frameId = 0;
+    let hasSeenFeedbackActive = false;
+    const syncWithAgentation = () => {
+      const isFeedbackActive = isAgentationFeedbackActive();
+      if (isFeedbackActive) hasSeenFeedbackActive = true;
+      if (hasSeenFeedbackActive && !isFeedbackActive) {
+        onFeedbackEnded();
+        return;
+      }
+      const nextControls = readAllControls();
+      if (!isSameControls(controls.peek(), nextControls)) controls.value = nextControls;
+      const nextPosition = computeMenuPosition(anchor, refMenu.current?.scrollWidth ?? 0);
+      const previousPosition = position.peek();
+      if (
+        previousPosition?.left !== nextPosition.left ||
+        previousPosition?.bottom !== nextPosition.bottom ||
+        previousPosition?.width !== nextPosition.width
+      ) {
+        position.value = nextPosition;
+      }
+      frameId = requestAnimationFrame(syncWithAgentation);
+    };
+    syncWithAgentation();
+    return () => cancelAnimationFrame(frameId);
+  }, [anchor, onFeedbackEnded]);
+
+  useEffect(() => {
+    refMenu.current?.animate(
+      [
+        { opacity: 0, transform: "translateY(6px) scale(0.96)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: HOVER_EDITOR_TOOLTIP_OPEN_MS, easing: HOVER_EDITOR_WIDGET_EASING },
+    );
+  }, []);
+
+  const pendingCount = annotations.value.filter(
+    (annotation) => !isCompletedAnnotation(annotation),
+  ).length;
+
+  return (
+    <>
+      {signalIsAgentationHistoryOpen.value && position.value && (
+        <div
+          role="dialog"
+          aria-label="Historial de anotaciones"
+          onPointerDown={(event) => event.stopPropagation()}
+          className="fixed rounded-lg bg-[#0a0a0a] font-mono text-white shadow-lg pointer-events-auto overflow-hidden"
+          style={{
+            left: position.value.left,
+            bottom: position.value.bottom + MENU_HEIGHT_PX + MENU_OFFSET_PX,
+            width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
+            border: "1px solid #222",
+            zIndex: MENU_Z_INDEX,
+          }}
+        >
+          <AgentationHistory
+            annotations={annotations.value}
+            agents={agents.value}
+            isServerAvailable={isServerAvailable.value}
+          />
+        </div>
+      )}
+      {signalIsAgentationSettingsOpen.value && position.value && (
+        <div
+          role="dialog"
+          aria-label="Ajustes de Agentation"
+          onPointerDown={(event) => event.stopPropagation()}
+          className="fixed rounded-lg bg-[#0a0a0a] font-mono text-white shadow-lg pointer-events-auto overflow-hidden"
+          style={{
+            left: position.value.left,
+            bottom: position.value.bottom + MENU_HEIGHT_PX + MENU_OFFSET_PX,
+            width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
+            border: "1px solid #222",
+            zIndex: MENU_Z_INDEX,
+          }}
+        >
+          <AgentationSettings isServerAvailable={isServerAvailable.value} />
+        </div>
+      )}
+      <div
+        ref={refMenu}
+        role="toolbar"
+        aria-label="Agentation"
+        onPointerDown={(event) => event.stopPropagation()}
+        className="fixed flex items-center justify-between gap-0.5 h-9 px-1.5 rounded-lg bg-[#0a0a0a] font-mono shadow-lg pointer-events-auto"
+        style={{
+          left: position.value?.left ?? -9999,
+          bottom: position.value?.bottom ?? -9999,
+          width: position.value?.width,
+          border: "1px solid #222",
+          zIndex: MENU_Z_INDEX,
+          transformOrigin: "bottom left",
+        }}
+      >
+        {AGENTATION_MENU_ITEMS.map((menuItem, itemIndex) => {
+          const control = controls.value[itemIndex];
+          if (!control?.isAvailable) return null;
+          const isActive =
+            menuItem.id === "settings"
+              ? signalIsAgentationSettingsOpen.value
+              : control.isActive || control.matchedLabel === menuItem.activeLabel;
+          const title = isActive && menuItem.activeTitle ? menuItem.activeTitle : menuItem.title;
+          const icon = isActive && menuItem.activeIcon ? menuItem.activeIcon : menuItem.icon;
+          return (
+            <div key={menuItem.id} className="flex shrink-0 items-center h-full">
+              <button
+                type="button"
+                title={title}
+                aria-label={title}
+                aria-pressed={isActive}
+                disabled={control.isDisabled}
+                onClick={() => {
+                  if (menuItem.id !== "settings") {
+                    clickAgentationControl(menuItem.labels);
+                    return;
+                  }
+                  signalIsAgentationHistoryOpen.value = false;
+                  signalIsAgentationSettingsOpen.value = !signalIsAgentationSettingsOpen.value;
+                }}
+                className={cn(
+                  "flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
+                  isActive
+                    ? "bg-[#8e61e3]/15 text-[#8e61e3]"
+                    : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
+                  "disabled:text-[#3a3a3a] disabled:hover:bg-transparent disabled:cursor-default",
+                )}
+              >
+                <Icon name={icon} size={15} />
+              </button>
+              {menuItem.hasSeparatorAfter && <span className="w-px h-4 mx-1 shrink-0 bg-[#222]" />}
+            </div>
+          );
+        })}
+        <span className="w-px h-4 mx-1 shrink-0 bg-[#222]" />
+        <button
+          type="button"
+          title="Historial de anotaciones"
+          aria-label="Historial de anotaciones"
+          aria-pressed={signalIsAgentationHistoryOpen.value}
+          onClick={() => {
+            signalIsAgentationSettingsOpen.value = false;
+            signalIsAgentationHistoryOpen.value = !signalIsAgentationHistoryOpen.value;
+          }}
+          className={cn(
+            "relative flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
+            signalIsAgentationHistoryOpen.value
+              ? "bg-[#8e61e3]/15 text-[#8e61e3]"
+              : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
+          )}
+        >
+          <Icon name="icon-history" size={15} />
+          {pendingCount > 0 && (
+            <span className="absolute -top-1 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#8e61e3] text-[9px] leading-[14px] text-white text-center">
+              {pendingCount}
+            </span>
+          )}
+        </button>
+      </div>
+    </>
+  );
+};
+
+export const AgentationMenu = ({ anchor, onFeedbackEnded }: AgentationMenuProps) => {
+  const rootNode = anchor.getRootNode();
+  if (!(rootNode instanceof ShadowRoot)) return null;
+  return createPortal(
+    <AgentationMenuContent anchor={anchor} onFeedbackEnded={onFeedbackEnded} />,
+    rootNode,
+  );
+};

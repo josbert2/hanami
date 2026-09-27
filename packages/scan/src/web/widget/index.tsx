@@ -9,7 +9,10 @@ import {
 } from "~web/utils/helpers";
 import { Content } from "~web/views";
 import { ScanOverlay } from "~web/views/inspector/overlay";
+import { HoverEditor } from "~web/views/hover-editor";
 import {
+  HOVER_EDITOR_PANEL_WIDTH_PX,
+  HOVER_EDITOR_WIDGET_MAX_HEIGHT_PX,
   LOCALSTORAGE_KEY,
   LOCALSTORAGE_COLLAPSED_KEY,
   MIN_SIZE,
@@ -31,7 +34,7 @@ import {
   getBestCorner,
 } from "./helpers";
 import { ResizeHandle } from "./resize-handle";
-import { signalWidgetCollapsed } from "~web/state";
+import { signalIsPlaying, signalWidgetCollapsed } from "~web/state";
 import { Icon } from "~web/components/icon";
 import { Corner } from "./types";
 import type { CollapsedPosition } from "./types";
@@ -62,6 +65,13 @@ export const Widget = () => {
       const size = COLLAPSED_SIZE[orientation];
       newWidth = size.width;
       newHeight = size.height;
+    } else if (refShouldOpen.current && signalWidgetViews.value.view === "editor") {
+      const safeArea = getSafeArea();
+      newWidth = HOVER_EDITOR_PANEL_WIDTH_PX;
+      newHeight = Math.min(
+        HOVER_EDITOR_WIDGET_MAX_HEIGHT_PX,
+        window.innerHeight - safeArea.top - safeArea.bottom,
+      );
     } else if (refShouldOpen.current) {
       const lastDims = signalWidget.value.lastDimensions;
       newWidth = calculateBoundedSize(lastDims.width, 0, true);
@@ -672,6 +682,7 @@ export const Widget = () => {
   return (
     <>
       <ScanOverlay />
+      {signalIsPlaying.value && <HoverEditor />}
       <ToolbarElementContext.Provider value={refWidget.current}>
         <div
           id="react-scan-toolbar"

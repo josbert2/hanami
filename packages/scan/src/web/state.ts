@@ -12,6 +12,29 @@ import { getSafeArea } from "./utils/safe-area";
 import type { CollapsedPosition, Corner, WidgetConfig, WidgetSettings } from "./widget/types";
 
 export const signalIsSettingsOpen = /* @__PURE__ */ signal(false);
+export const signalIsPlaying = /* @__PURE__ */ signal(false);
+export const signalIsAnnotating = /* @__PURE__ */ signal(false);
+export const signalIsAgentationMenuOpen = /* @__PURE__ */ signal(false);
+export const signalIsAgentationHistoryOpen = /* @__PURE__ */ signal(false);
+export const signalIsAgentationSettingsOpen = /* @__PURE__ */ signal(false);
+
+export interface EditorTarget {
+  element: Element;
+  box: { top: number; left: number; width: number; height: number };
+}
+
+export type EditorTab = "design" | "code" | "html" | "chat";
+
+export interface EditorCommands {
+  selectElement: (element: Element) => void;
+}
+
+export const signalIsElementPinned = /* @__PURE__ */ signal(false);
+export const signalEditorTab = /* @__PURE__ */ signal<EditorTab>("design");
+
+// HACK: the hover editor owns the hovered-element ref; it registers this on mount so the widget view can drive selection.
+export const editorCommands: EditorCommands = { selectElement: () => {} };
+export const signalEditorTarget = /* @__PURE__ */ signal<EditorTarget | null>(null);
 export const signalRefWidget = /* @__PURE__ */ signal<HTMLDivElement | null>(null);
 
 // Use the raw SAFE_AREA constant (not getSafeArea()) here: this runs at
@@ -101,6 +124,9 @@ export type WidgetStates =
   | {
       view: "notifications";
       // extra params
+    }
+  | {
+      view: "editor";
     };
 // | {
 //     view: 'summary';

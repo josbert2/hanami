@@ -1,0 +1,26 @@
+{
+  "name": "@react-scan/lens",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Inspector visual para React: hover, drag para rediseñar y renders en vivo durante el drag",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "vp dev",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "bippy": "^0.5.39"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "agentation": "^3.1.2",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "react-scan": "workspace:*",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.0"
+  }
+}

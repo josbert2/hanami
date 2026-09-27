@@ -98,7 +98,7 @@ export default defineConfig([
     target: "es2019",
     platform: "browser",
     treeshake: true,
-    dts: true,
+    dts: process.env.NODE_ENV !== "development",
     minify: process.env.NODE_ENV === "production" ? "terser" : false,
     env: {
       NODE_ENV: process.env.NODE_ENV ?? "development",
@@ -138,7 +138,7 @@ export default defineConfig([
     // FIXME: tree shaking removes use client directive
     // Info: vercel analytics does the same thing- https://github.com/vercel/analytics/blob/main/packages/web/tsup.config.js
     treeshake: false,
-    dts: true,
+    dts: process.env.NODE_ENV !== "development",
     watch: process.env.NODE_ENV === "development",
     async onSuccess() {
       await addDirectivesToChunkFiles(DIST_PATH);
@@ -227,7 +227,7 @@ export default defineConfig([
       "rspack",
       "vite",
     ],
-    dts: true,
+    dts: process.env.NODE_ENV !== "development",
     minify: false,
     treeshake: true,
     env: {
