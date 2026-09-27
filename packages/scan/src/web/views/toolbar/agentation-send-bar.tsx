@@ -78,7 +78,11 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
       { duration: HOVER_EDITOR_MENU_OPEN_MS, easing: HOVER_EDITOR_WIDGET_EASING },
     );
     const handlePointerDown = (event: PointerEvent) => {
-      if (refPicker.current && !event.composedPath().includes(refPicker.current)) {
+      const eventPath = event.composedPath();
+      const isInsidePicker = [refPicker.current, refMenu.current].some(
+        (pickerElement) => pickerElement && eventPath.includes(pickerElement),
+      );
+      if (!isInsidePicker) {
         isPickerOpen.value = false;
       }
     };
@@ -125,7 +129,7 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
           <SelectionCheckbox isChecked={props.isAllSelected} isPartial={props.selectedCount > 0} />
         </button>
 
-        <div ref={refPicker} className="relative flex-1 min-w-0">
+        <div ref={refPicker} className="flex-1 min-w-0">
           <button
             type="button"
             aria-haspopup="listbox"
@@ -144,43 +148,6 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
             <span className="flex-1 truncate text-white">{currentOption.label}</span>
             <Icon name="icon-chevron-right" size={11} className="rotate-90 text-[#777]" />
           </button>
-          {isPickerOpen.value && (
-            <div
-              ref={refMenu}
-              role="listbox"
-              className="absolute left-0 right-0 top-full z-10 mt-1 py-1 rounded bg-[#141414] shadow-lg"
-              style={{ border: "1px solid #222", transformOrigin: "top" }}
-            >
-              {destinationOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  role="option"
-                  aria-selected={option.value === currentOption.value}
-                  onClick={() => chooseDestination(option.value)}
-                  className={cn(
-                    "flex items-center gap-2 w-full px-2.5 py-1.5 text-left transition-colors hover:bg-[#1e1e1e]",
-                    option.value === currentOption.value ? "text-[#cdb8ff]" : "text-[#ccc]",
-                  )}
-                >
-                  <span
-                    className="w-1.5 h-1.5 shrink-0 rounded-full"
-                    style={{ background: option.isAlive ? "#3ecf8e" : "#555" }}
-                  />
-                  <span className="flex-1 truncate">{option.label}</span>
-                  <span className="text-[10px] text-[#666]">
-                    {option.isAlive ? "escuchando" : "inactiva"}
-                  </span>
-                </button>
-              ))}
-              {props.agents.length === 0 && (
-                <div className="px-2.5 py-2 text-[11px] leading-4 text-[#777]">
-                  Ninguna sesión registrada. En Claude Code di:{" "}
-                  <span className="text-white">escucha anotaciones como relay</span>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         <button
@@ -193,6 +160,43 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
           Enviar{props.selectedCount ? ` (${props.selectedCount})` : ""}
         </button>
       </div>
+      {isPickerOpen.value && (
+        <div
+          ref={refMenu}
+          role="listbox"
+          className="py-1 rounded bg-[#141414]"
+          style={{ border: "1px solid #222", transformOrigin: "top" }}
+        >
+          {destinationOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="option"
+              aria-selected={option.value === currentOption.value}
+              onClick={() => chooseDestination(option.value)}
+              className={cn(
+                "flex items-center gap-2 w-full px-2.5 py-1.5 text-left transition-colors hover:bg-[#1e1e1e]",
+                option.value === currentOption.value ? "text-[#cdb8ff]" : "text-[#ccc]",
+              )}
+            >
+              <span
+                className="w-1.5 h-1.5 shrink-0 rounded-full"
+                style={{ background: option.isAlive ? "#3ecf8e" : "#555" }}
+              />
+              <span className="flex-1 truncate">{option.label}</span>
+              <span className="text-[10px] text-[#666]">
+                {option.isAlive ? "escuchando" : "inactiva"}
+              </span>
+            </button>
+          ))}
+          {props.agents.length === 0 && (
+            <div className="px-2.5 py-2 text-[11px] leading-4 text-[#777]">
+              Ninguna sesión registrada. En Claude Code di:{" "}
+              <span className="text-white">escucha anotaciones como relay</span>
+            </div>
+          )}
+        </div>
+      )}
       {feedback.value && <div className="pl-8 text-[11px] text-[#b8a2f0]">{feedback.value}</div>}
     </div>
   );
