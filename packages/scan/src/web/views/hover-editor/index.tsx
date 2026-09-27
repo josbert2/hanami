@@ -19,6 +19,7 @@ import {
   signalEditorTab,
   signalEditorTarget,
   signalIsElementPinned,
+  signalIsInspectPaused,
   signalIsPlaying,
   signalWidgetViews,
 } from "~web/state";
@@ -235,7 +236,13 @@ export const HoverEditor = () => {
     signalWidgetViews.value = { view: "editor" };
   };
 
-  useEffect(() => () => closeEditorView(), []);
+  useEffect(
+    () => () => {
+      closeEditorView();
+      signalIsInspectPaused.value = false;
+    },
+    [],
+  );
 
   useEffect(() => {
     editorCommands.selectElement = (element: Element) => {
@@ -281,7 +288,7 @@ export const HoverEditor = () => {
       toolbarFeedback.value = null;
     }, COPY_FEEDBACK_DURATION_MS * 2);
   };
-  const isPaused = useSignal(false);
+  const isPaused = signalIsInspectPaused;
   const openInsertMenu = useSignal<OpenInsertMenu | null>(null);
   const isCopyMenuOpen = useSignal(false);
   const toolbarFeedback = useSignal<string | null>(null);

@@ -47,7 +47,7 @@ const SWATCHES = [
 
 const clampRatio = (value: number) => Math.min(1, Math.max(0, value));
 
-const getEyeDropper = (): EyeDropperConstructor | null => {
+export const getEyeDropper = (): EyeDropperConstructor | null => {
   const eyeDropper: unknown = Reflect.get(window, "EyeDropper");
   return typeof eyeDropper === "function" ? (eyeDropper as EyeDropperConstructor) : null;
 };

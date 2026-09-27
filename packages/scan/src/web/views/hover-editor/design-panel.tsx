@@ -34,13 +34,17 @@ import {
   signalStyleEditsVersion,
 } from "~web/utils/style-edits";
 import { type EditorTab, editorCommands, signalEditorTab } from "~web/state";
+import { CodeEditor } from "./code-editor";
 import { CodeRules } from "./code-rules";
 import { getDestinationLabel, readSavedDestination } from "../toolbar/agentation-send-bar";
 import { LENGTH_UNITS, SPACING_UNITS, convertLength } from "~web/utils/convert-length";
 import { ColorSwatchButton } from "./color-swatch-button";
 import { EditableValue } from "./editable-value";
+import { BackgroundSection } from "./background-section";
 import { BoxShadowSection } from "./box-shadow-section";
 import { TextShadowSection } from "./text-shadow-section";
+import { TypographySection } from "./typography-section";
+import { rgbToHex } from "~web/utils/color";
 import { SpacingHandle, type SpacingSide } from "./spacing-handle";
 import { FilterSliders } from "./filter-sliders";
 import {
@@ -104,7 +108,6 @@ const POSITION_OFFSETS = [
 ];
 
 const STATE_OPTIONS = [":hover", ":focus", ":active", ":focus-visible", "::before", "::after"];
-const TEXT_ALIGN_VALUES = ["left", "center", "right", "justify"];
 const BORDER_STYLE_VALUES = ["none", "solid", "dashed", "dotted", "double"];
 const TRANSPARENT_COLOR = "rgba(0, 0, 0, 0)";
 
@@ -151,15 +154,6 @@ const getAncestors = (element: Element) => {
 };
 
 const formatNumber = (value: number) => `${Math.round(value * 100) / 100}`;
-
-const toHexChannel = (channel: string) =>
-  Number.parseInt(channel, 10).toString(16).padStart(2, "0");
-
-const rgbToHex = (rgb: string) => {
-  const channels = rgb.match(/\d+/g);
-  if (!channels || channels.length < 3) return "#000000";
-  return `#${channels.slice(0, 3).map(toHexChannel).join("")}`;
-};
 
 const Section = ({ title, children, isInitiallyOpen = true }: SectionProps) => {
   const isOpen = useSignal(isInitiallyOpen);
@@ -644,69 +638,13 @@ export const DesignPanel = ({
             </Section>
 
             <Section title="Typography">
-              <div className="flex flex-col gap-2">
-                <div
-                  className="flex px-2 py-1.5 rounded bg-[#141414]"
-                  style={{ border: PANEL_BORDER }}
-                >
-                  <EditableValue
-                    value={readDeclared("font-family")}
-                    onChange={editProperty("font-family")}
-                    isNumeric={false}
-                    className="truncate font-normal"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-2">
-                  <Field label="Aa">
-                    <EditableValue
-                      value={readDeclared("font-size")}
-                      onChange={editProperty("font-size")}
-                      units={SPACING_UNITS}
-                      onUnitChange={convertUnit("font-size")}
-                      fallbackNumber={readComputedNumber("font-size")}
-                      min={0}
-                    />
-                  </Field>
-                  <Field label="B">
-                    <EditableValue
-                      value={computedStyle.fontWeight}
-                      onChange={editProperty("font-weight")}
-                      step={100}
-                      min={100}
-                      max={900}
-                    />
-                  </Field>
-                  <Field label="↕">
-                    <EditableValue
-                      value={readDeclared("line-height")}
-                      onChange={editProperty("line-height")}
-                      fallbackNumber={1.2}
-                      defaultUnit=""
-                      step={0.1}
-                      min={0}
-                    />
-                  </Field>
-                  <Field label="↔">
-                    <EditableValue
-                      value={readDeclared("letter-spacing")}
-                      onChange={editProperty("letter-spacing")}
-                      units={SPACING_UNITS}
-                      onUnitChange={convertUnit("letter-spacing")}
-                      step={0.1}
-                    />
-                  </Field>
-                  <Field label="≡">
-                    <CycleField
-                      value={computedStyle.textAlign}
-                      options={TEXT_ALIGN_VALUES}
-                      onChange={editProperty("text-align")}
-                    />
-                  </Field>
-                  <Field label="●">
-                    <ColorField value={computedStyle.color} onChange={editProperty("color")} />
-                  </Field>
-                </div>
-              </div>
+              <TypographySection
+                computedStyle={computedStyle}
+                readDeclared={readDeclared}
+                readComputedNumber={readComputedNumber}
+                editProperty={editProperty}
+                convertUnit={convertUnit}
+              />
             </Section>
 
             <Section title="Text shadow" isInitiallyOpen={false}>
@@ -735,17 +673,16 @@ export const DesignPanel = ({
                     max={1}
                   />
                 </Field>
-                <div
-                  className="flex px-2 py-1.5 rounded bg-[#141414]"
-                  style={{ border: PANEL_BORDER }}
-                >
-                  <EditableValue
-                    value={readDeclared("background-image")}
-                    onChange={editProperty("background-image")}
-                    isNumeric={false}
-                    className="truncate font-normal"
-                  />
-                </div>
+              </div>
+              <div className="pt-3">
+                <BackgroundSection
+                  key={getElementKey(element)}
+                  backgroundImage={computedStyle.backgroundImage}
+                  backgroundBlendMode={computedStyle.backgroundBlendMode}
+                  onImageChange={editProperty("background-image")}
+                  onBlendModeChange={editProperty("background-blend-mode")}
+                  onColorChange={editProperty("background-color")}
+                />
               </div>
             </Section>
 
@@ -799,7 +736,26 @@ export const DesignPanel = ({
 
         {activeTab.value === "code" && (
           <div className="px-4 py-3" style={{ borderTop: PANEL_BORDER }}>
-            <CodeRules matchedRules={appliedStyles.matchedRules} />
+            {editableElement && (
+              <CodeEditor
+                key={getElementKey(element)}
+                element={editableElement}
+                appliedStyles={appliedStyles}
+              />
+            )}
+            <details className="mt-4 group">
+              <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[#999] hover:text-white">
+                <Icon
+                  name="icon-chevron-right"
+                  size={11}
+                  className="transition-transform group-open:rotate-90"
+                />
+                Reglas de origen
+              </summary>
+              <div className="mt-3">
+                <CodeRules matchedRules={appliedStyles.matchedRules} />
+              </div>
+            </details>
           </div>
         )}
 

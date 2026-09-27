@@ -30,6 +30,7 @@ export interface EditorCommands {
 }
 
 export const signalIsElementPinned = /* @__PURE__ */ signal(false);
+export const signalIsInspectPaused = /* @__PURE__ */ signal(false);
 export const signalEditorTab = /* @__PURE__ */ signal<EditorTab>("design");
 
 // HACK: the hover editor owns the hovered-element ref; it registers this on mount so the widget view can drive selection.

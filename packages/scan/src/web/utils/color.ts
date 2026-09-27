@@ -109,3 +109,12 @@ export const formatColor = (rgba: Rgba, colorFormat: ColorFormat) => {
   const { hue } = rgbaToHsva(rgba);
   return `hsla(${Math.round(hue)}, ${Math.round(saturation * 100)}%, ${Math.round(lightness * 100)}%, ${alpha})`;
 };
+
+export const rgbToHex = (rgb: string) => {
+  const channels = rgb.match(/\d+/g);
+  if (!channels || channels.length < 3) return "#000000";
+  return `#${channels
+    .slice(0, 3)
+    .map((channel) => toHexChannel(Number.parseInt(channel, 10)))
+    .join("")}`;
+};

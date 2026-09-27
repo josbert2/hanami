@@ -10,6 +10,7 @@ import {
 import { Content } from "~web/views";
 import { ScanOverlay } from "~web/views/inspector/overlay";
 import { HoverEditor } from "~web/views/hover-editor";
+import { EditorDock } from "~web/views/hover-editor/editor-dock";
 import {
   HOVER_EDITOR_PANEL_WIDTH_PX,
   HOVER_EDITOR_WIDGET_MAX_HEIGHT_PX,
@@ -707,6 +708,7 @@ export const Widget = () => {
     <>
       <ScanOverlay />
       {signalIsPlaying.value && <HoverEditor />}
+      {signalIsPlaying.value && <EditorDock />}
       <ToolbarElementContext.Provider value={refWidget.current}>
         <div
           id="react-scan-toolbar"
