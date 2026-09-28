@@ -1,5 +1,5 @@
 import { MINI_STATUS_HEIGHT_PX } from "~web/constants";
-import { signalIsAgentationHistoryOpen } from "~web/state";
+import { signalIsWorkBoardOpen } from "~web/state";
 import {
   signalAgentationStatus,
   signalIsAgentationMiniStatusVisible,
@@ -7,7 +7,6 @@ import {
 import { cn } from "~web/utils/helpers";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
-import { setAnnotationActive } from "./index";
 
 const STATUS_LOADER_SIZE_PX = 20;
 const STATUS_LOADER_DOT_PX = 3.6;
@@ -26,10 +25,9 @@ export const AgentationMiniStatus = () => {
   return (
     <button
       type="button"
-      title="Abrir historial de anotaciones"
+      title="Abrir el panel de trabajo"
       onClick={() => {
-        setAnnotationActive(true);
-        signalIsAgentationHistoryOpen.value = true;
+        signalIsWorkBoardOpen.value = true;
       }}
       className="flex items-end gap-2 w-full shrink-0 pl-3 pr-4 pb-2.5 font-mono text-[11px] text-left bg-[#0a0a0a] hover:bg-[#101010] transition-colors"
       style={{ height: MINI_STATUS_HEIGHT_PX, borderBottom: "1px solid #1a1a1a" }}

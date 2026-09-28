@@ -15,7 +15,6 @@ import {
   clickAgentationControl,
   isAgentationFeedbackActive,
   readAgentationControl,
-  readDetailLevel,
 } from "~web/utils/agentation-bridge";
 import {
   type AgentationAnnotation,
@@ -27,13 +26,11 @@ import {
 import { type SoundEvent, playEventSound } from "~web/utils/agentation-sounds";
 import {
   AFTER_CAPTURE_ATTRIBUTE,
-  BEFORE_CAPTURE_ATTRIBUTE,
   EDITOR_ORIGIN,
   ORIGIN_ATTRIBUTE,
   attachElementCapture,
-  attachPageEdits,
-  enrichWithMegaContext,
 } from "~web/utils/enrich-annotation";
+import { enrichNewAnnotation } from "~web/utils/enrich-new-annotation";
 import { resetStyleEdits, resetStyleEditsWithin } from "~web/utils/style-edits";
 import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { flashElement } from "~web/utils/flash-element";
@@ -185,13 +182,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
             showResolvedChange(annotation);
           }
           if (didStatusChange && annotation.status === "acknowledged") soundEvents.add("working");
-          if (isNewAnnotation) {
-            void attachElementCapture(annotation, BEFORE_CAPTURE_ATTRIBUTE);
-            void attachPageEdits(annotation);
-          }
-          if (isNewAnnotation && readDetailLevel() === "Mega") {
-            void enrichWithMegaContext(annotation);
-          }
+          if (isNewAnnotation) void enrichNewAnnotation(annotation);
         }
         soundEvents.forEach(playEventSound);
         isFirstFetch = false;

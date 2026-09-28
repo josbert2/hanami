@@ -4,17 +4,45 @@ import {
   AGENTATION_ENDPOINT,
 } from "~web/constants";
 
+export interface AgentationBoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface AgentationThreadMessage {
+  id: string;
+  role: string;
+  content: string;
+  timestamp: number;
+}
+
 export interface AgentationAnnotation {
   id: string;
   url?: string;
   comment?: string;
   element?: string;
   elementPath?: string;
+  fullPath?: string;
+  cssClasses?: string | null;
+  boundingBox?: AgentationBoundingBox | null;
+  x?: number;
+  y?: number;
+  selectedText?: string | null;
+  nearbyText?: string | null;
+  nearbyElements?: string | null;
+  computedStyles?: string | null;
+  accessibility?: string | null;
+  reactComponents?: string | null;
+  sourceFile?: string | null;
+  isMultiSelect?: boolean;
   status?: string;
   createdAt?: string;
   timestamp?: number;
   updatedAt?: string;
   attributes?: Record<string, string>;
+  thread?: Array<AgentationThreadMessage>;
 }
 
 export interface ClaudeAgent {
@@ -56,15 +84,48 @@ const fetchJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
   return response.json();
 };
 
+interface PendingAnnotationsResponse {
+  annotations?: Array<AgentationAnnotation>;
+}
+
+// In single-page apps Agentation keeps the session of the first URL, so annotations made after navigating are matched by their own URL.
+const trackedAnnotationIds = new Set<string>();
+
 export const fetchPageAnnotations = async (): Promise<Array<AgentationAnnotation>> => {
-  const sessions = await fetchJson<Array<AgentationSession>>("/sessions");
+  const [sessions, pendingResponse] = await Promise.all([
+    fetchJson<Array<AgentationSession>>("/sessions"),
+    fetchJson<PendingAnnotationsResponse>("/pending"),
+  ]);
   const pageSessions = sessions.filter((session) => isCurrentPage(session.url));
   const sessionDetails = await Promise.all(
     pageSessions.map((session) => fetchJson<AgentationSession>(`/sessions/${session.id}`)),
   );
-  return sessionDetails
-    .flatMap((session) => session.annotations ?? [])
-    .filter((annotation) => Boolean(annotation.id));
+  const annotationsById = new Map<string, AgentationAnnotation>();
+  for (const annotation of sessionDetails.flatMap((session) => session.annotations ?? [])) {
+    if (annotation.id) annotationsById.set(annotation.id, annotation);
+  }
+  for (const annotation of pendingResponse.annotations ?? []) {
+    if (annotation.id && annotation.url && isCurrentPage(annotation.url)) {
+      annotationsById.set(annotation.id, annotation);
+      trackedAnnotationIds.add(annotation.id);
+    }
+  }
+  const missingTrackedIds = Array.from(trackedAnnotationIds).filter(
+    (annotationId) => !annotationsById.has(annotationId),
+  );
+  const trackedAnnotations = await Promise.all(
+    missingTrackedIds.map((annotationId) =>
+      fetchJson<AgentationAnnotation>(`/annotations/${annotationId}`).catch(() => {
+        trackedAnnotationIds.delete(annotationId);
+        return null;
+      }),
+    ),
+  );
+  for (const annotation of trackedAnnotations) {
+    if (annotation?.url && isCurrentPage(annotation.url))
+      annotationsById.set(annotation.id, annotation);
+  }
+  return Array.from(annotationsById.values());
 };
 
 export const updateAnnotationAttributes = async (
@@ -73,7 +134,9 @@ export const updateAnnotationAttributes = async (
 ) => {
   const freshAnnotation = await fetchJson<AgentationAnnotation>(`/annotations/${annotation.id}`);
   const mergedAttributes = Object.fromEntries(
-    Object.entries({ ...freshAnnotation.attributes, ...attributes }).filter(([, value]) => value !== undefined),
+    Object.entries({ ...freshAnnotation.attributes, ...attributes }).filter(
+      ([, value]) => value !== undefined,
+    ),
   );
   return fetchJson(`/annotations/${annotation.id}`, {
     method: "PATCH",
@@ -116,12 +179,21 @@ export const fetchClaudeAgents = async (): Promise<Array<ClaudeAgent>> => {
     );
 };
 
-export const sendAnnotationsToAgent = (annotations: Array<AgentationAnnotation>, agentName: string) =>
+export type DeliveryMode = "ahora" | "cola";
+
+export const DELIVERY_MODE_ATTRIBUTE = "modoEnvio";
+
+export const sendAnnotationsToAgent = (
+  annotations: Array<AgentationAnnotation>,
+  agentName: string,
+  deliveryMode: DeliveryMode = "ahora",
+) =>
   Promise.all(
     annotations.map((annotation) =>
       updateAnnotationAttributes(annotation, {
         destino: agentName,
         enviadoEn: new Date().toISOString(),
+        [DELIVERY_MODE_ATTRIBUTE]: deliveryMode,
         tomadoPor: undefined,
       }),
     ),
@@ -133,6 +205,43 @@ export const updateAnnotationStatus = (annotation: AgentationAnnotation, status:
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status }),
   });
+
+export const updateAnnotationComment = (annotation: AgentationAnnotation, comment: string) =>
+  fetchJson(`/annotations/${annotation.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ comment }),
+  });
+
+export const THREAD_REPLY_ATTRIBUTE = "respuestaEnHilo";
+const LOCAL_GENERATOR_NAMES = new Set(["claude -p", "__claude-p__"]);
+
+const readReplyDestination = (annotation: AgentationAnnotation) => {
+  const claimedBy = annotation.attributes?.tomadoPor;
+  if (claimedBy && !LOCAL_GENERATOR_NAMES.has(claimedBy)) return claimedBy;
+  const destination = annotation.attributes?.destino;
+  if (destination && !LOCAL_GENERATOR_NAMES.has(destination)) return destination;
+  return ANY_AGENT;
+};
+
+// A reply goes back to the session that worked on the annotation, reopening it if it was already done.
+export const replyInThread = async (annotation: AgentationAnnotation, content: string) => {
+  await fetchJson(`/annotations/${annotation.id}/thread`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: "human", content }),
+  });
+  const sentAt = new Date().toISOString();
+  await updateAnnotationAttributes(annotation, {
+    destino: readReplyDestination(annotation),
+    tomadoPor: undefined,
+    estado: undefined,
+    enviadoEn: sentAt,
+    [DELIVERY_MODE_ATTRIBUTE]: "ahora",
+    [THREAD_REPLY_ATTRIBUTE]: sentAt,
+  });
+  if (isCompletedAnnotation(annotation)) await updateAnnotationStatus(annotation, "pending");
+};
 
 export const deleteAnnotation = (annotation: AgentationAnnotation) =>
   fetchJson(`/annotations/${annotation.id}`, { method: "DELETE" });

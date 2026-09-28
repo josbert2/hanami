@@ -10,6 +10,21 @@ import { IS_CLIENT } from "./utils/constants";
 import { readLocalStorage, saveLocalStorage } from "./utils/helpers";
 import { getSafeArea } from "./utils/safe-area";
 import type { CollapsedPosition, Corner, WidgetConfig, WidgetSettings } from "./widget/types";
+import type { AgentationDetailLevel } from "./utils/agentation-bridge";
+import type { AgentationAnnotation } from "./utils/agentation-server";
+
+export interface OutputPreviewRequest {
+  annotation: AgentationAnnotation;
+  detailLevel: AgentationDetailLevel;
+}
+
+export const signalOutputPreview = /* @__PURE__ */ signal<OutputPreviewRequest | null>(null);
+
+export const signalMockupRequestTarget = /* @__PURE__ */ signal<Element | null>(null);
+
+export const signalIsWorkBoardOpen = /* @__PURE__ */ signal(false);
+
+export const signalThreadModalAnnotationId = /* @__PURE__ */ signal<string | null>(null);
 
 export const signalIsSettingsOpen = /* @__PURE__ */ signal(false);
 export const signalIsPlaying = /* @__PURE__ */ signal(false);

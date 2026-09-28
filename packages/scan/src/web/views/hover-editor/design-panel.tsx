@@ -33,7 +33,7 @@ import {
   resetStyleEdits,
   signalStyleEditsVersion,
 } from "~web/utils/style-edits";
-import { type EditorTab, editorCommands, signalEditorTab } from "~web/state";
+import { type EditorTab, editorCommands, signalEditorTab, signalMockupRequestTarget } from "~web/state";
 import { CodeEditor } from "./code-editor";
 import { CodeRules } from "./code-rules";
 import { getDestinationLabel, readSavedDestination } from "../toolbar/agentation-send-bar";
@@ -410,6 +410,16 @@ export const DesignPanel = ({
             className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
           >
             <Icon name="icon-duplicate" size={14} />
+          </button>
+          <button
+            type="button"
+            title="Pedir mockup a Claude"
+            onClick={() => {
+              signalMockupRequestTarget.value = element;
+            }}
+            className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
+          >
+            <Icon name="icon-images" size={14} />
           </button>
           <button
             type="button"

@@ -22,10 +22,12 @@ import { AgentationSendBar, SelectionCheckbox, getDestinationLabel } from "./age
 import {
   type AgentationAnnotation,
   type ClaudeAgent,
+  type DeliveryMode,
   isCompletedAnnotation,
   sendAnnotationsToAgent,
 } from "~web/utils/agentation-server";
 import { cn } from "~web/utils/helpers";
+import { MOCKUP_TYPE, MOCKUP_TYPE_ATTRIBUTE } from "~web/utils/mockup-modes";
 
 interface AgentationHistoryProps {
   annotations: Array<AgentationAnnotation>;
@@ -210,8 +212,8 @@ export const AgentationHistory = ({
       : [...checkedAnnotationIds.value, annotationId];
   };
 
-  const sendChecked = (agentName: string) =>
-    sendAnnotationsToAgent(checkedPendingAnnotations, agentName).then(() => {
+  const sendChecked = (agentName: string, deliveryMode: DeliveryMode) =>
+    sendAnnotationsToAgent(checkedPendingAnnotations, agentName, deliveryMode).then(() => {
       playEventSound("sent");
       checkedAnnotationIds.value = [];
     });
@@ -342,6 +344,16 @@ export const AgentationHistory = ({
                     className="w-1.5 h-1.5 shrink-0 rounded-full"
                     style={{ background: STATUS_COLORS[status] ?? "#666" }}
                   />
+                  {annotation.attributes?.[MOCKUP_TYPE_ATTRIBUTE] === "grabacion" && (
+                    <span className="shrink-0 px-1.5 rounded bg-[#f87171]/15 text-[10px] leading-4 text-[#fca5a5]">
+                      Grabación
+                    </span>
+                  )}
+                  {annotation.attributes?.[MOCKUP_TYPE_ATTRIBUTE] === MOCKUP_TYPE && (
+                    <span className="shrink-0 px-1.5 rounded bg-[#8e61e3]/20 text-[10px] leading-4 text-[#cdb8ff]">
+                      Mockup
+                    </span>
+                  )}
                   <span className="truncate text-white">
                     {annotation.comment || "(sin comentario)"}
                   </span>
@@ -355,6 +367,9 @@ export const AgentationHistory = ({
                   </span>
                   <span className="shrink-0">· {formatRelativeTime(annotation)}</span>
                   {hasMegaContext && <span className="shrink-0 text-[#b8a2f0]">✦</span>}
+                  {Boolean(annotation.thread?.length) && (
+                    <span className="shrink-0">· {annotation.thread?.length} msj</span>
+                  )}
                 </span>
                 {isCompletedAnnotation(annotation) && status === "resolved" ? (
                   <span className="flex items-center pl-3.5 pr-1 pt-0.5 text-[10.5px]">

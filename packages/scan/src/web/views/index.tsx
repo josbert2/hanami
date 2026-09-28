@@ -11,6 +11,14 @@ import { EditorView } from './hover-editor/editor-view';
 import { MusicView } from './toolbar/music-view';
 import { MusicMiniStatus } from './toolbar/music-mini-status';
 import { AgentationMiniStatus } from './toolbar/agentation-mini-status';
+import { OutputPreviewModal } from './toolbar/output-preview-modal';
+import { MockupRequestModal } from './toolbar/mockup-request-modal';
+import { WorkBoardModal } from './toolbar/work-board-modal';
+import { ThreadModal } from './toolbar/thread-modal';
+import { RecordingModal } from './toolbar/recording-modal';
+import { CapturePicker } from './toolbar/capture-picker';
+import { CaptureEditor } from './toolbar/capture-editor';
+import { VideoEditor } from './toolbar/video-editor';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -86,6 +94,14 @@ export const Content = () => {
         </div>
       </div>
       <AgentationMiniStatus />
+      <OutputPreviewModal />
+      <MockupRequestModal />
+      <WorkBoardModal />
+      <ThreadModal />
+      <RecordingModal />
+      <CapturePicker />
+      <CaptureEditor />
+      <VideoEditor />
       <MusicMiniStatus />
       <Toolbar />
     </div>

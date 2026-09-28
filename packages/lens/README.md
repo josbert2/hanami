@@ -29,3 +29,7 @@ pnpm --filter @react-scan/lens dev   # http://localhost:4330
 ```
 
 Casos incluidos: lista ordenable con el estado en el padre (con y sin `memo`), dos cajas arrastrables (`useState` vs `useRef`), un slider que re-renderiza 24 muestras y una fila flex para el modo Mover.
+
+## Integración con Agentation y Claude
+
+Editor, mejora de requerimientos, vista previa, mockups y sesiones de Claude: ver [docs/lens-agentation.md](../../docs/lens-agentation.md).

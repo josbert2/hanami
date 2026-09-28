@@ -6,7 +6,7 @@ import {
   HOVER_EDITOR_MENU_OPEN_MS,
   HOVER_EDITOR_WIDGET_EASING,
 } from "~web/constants";
-import { ANY_AGENT, type ClaudeAgent } from "~web/utils/agentation-server";
+import { ANY_AGENT, type ClaudeAgent, type DeliveryMode } from "~web/utils/agentation-server";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 
 interface AgentationSendBarProps {
@@ -14,7 +14,7 @@ interface AgentationSendBarProps {
   selectedCount: number;
   isAllSelected: boolean;
   onToggleAll: () => void;
-  onSend: (agentName: string) => Promise<unknown>;
+  onSend: (agentName: string, deliveryMode: DeliveryMode) => Promise<unknown>;
 }
 
 interface SelectionCheckboxProps {
@@ -115,14 +115,17 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
     isPickerOpen.value = false;
   };
 
-  const send = () => {
+  const send = (deliveryMode: DeliveryMode) => {
     if (!props.selectedCount || isSending.value) return;
     isSending.value = true;
     props
-      .onSend(currentOption.value)
+      .onSend(currentOption.value, deliveryMode)
       .then(
         () => {
-          feedback.value = `Enviadas a ${currentOption.label}`;
+          feedback.value =
+            deliveryMode === "cola"
+              ? `En la cola de ${currentOption.label}: entra cuando termine lo que está haciendo`
+              : `Enviadas a ${currentOption.label}`;
         },
         () => {
           feedback.value = "No se pudo enviar";
@@ -169,15 +172,29 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
           </button>
         </div>
 
-        <button
-          type="button"
-          disabled={!props.selectedCount || isSending.value}
-          onClick={send}
-          className="flex items-center gap-1.5 h-7 px-2.5 shrink-0 rounded bg-[#8e61e3] text-white transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-default"
-        >
-          <Icon name="icon-send" size={12} />
-          Enviar{props.selectedCount ? ` (${props.selectedCount})` : ""}
-        </button>
+        <div className="flex shrink-0">
+          <button
+            type="button"
+            title="La sesión lo recibe ya, aunque esté trabajando en otra cosa"
+            disabled={!props.selectedCount || isSending.value}
+            onClick={() => send("ahora")}
+            className="flex items-center gap-1.5 h-7 px-2.5 rounded-l bg-[#8e61e3] text-white transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-default"
+          >
+            <Icon name="icon-send" size={12} />
+            Enviar{props.selectedCount ? ` (${props.selectedCount})` : ""}
+          </button>
+          <button
+            type="button"
+            title="Espera a que la sesión termine lo que está haciendo y entra de a uno"
+            disabled={!props.selectedCount || isSending.value}
+            onClick={() => send("cola")}
+            className="flex items-center gap-1 h-7 px-2 rounded-r bg-[#6f4bb8] text-white transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-default"
+            style={{ borderLeft: "1px solid #5a3d96" }}
+          >
+            <Icon name="icon-history" size={12} />
+            A la cola
+          </button>
+        </div>
       </div>
       {isPickerOpen.value && (
         <div
@@ -220,6 +237,13 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
               Ninguna sesión abierta. Abre Claude Code en tu proyecto y aparecerá aquí sola.
             </div>
           )}
+          <div
+            className="px-2.5 pt-2 pb-1.5 mt-1 text-[10.5px] leading-4 text-[#666]"
+            style={{ borderTop: "1px solid #222" }}
+          >
+            Para renombrar una sesión, escribe en ella{" "}
+            <code className="text-[#b8a2f0]">/nombre-sesion Nombre</code>
+          </div>
         </div>
       )}
       {feedback.value && <div className="pl-8 text-[11px] text-[#b8a2f0]">{feedback.value}</div>}

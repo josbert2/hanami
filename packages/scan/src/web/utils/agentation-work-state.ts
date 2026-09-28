@@ -1,5 +1,9 @@
 import { AGENTATION_RECENTLY_DONE_MS } from "~web/constants";
-import { type AgentationAnnotation, isCompletedAnnotation } from "./agentation-server";
+import {
+  type AgentationAnnotation,
+  DELIVERY_MODE_ATTRIBUTE,
+  isCompletedAnnotation,
+} from "./agentation-server";
 
 export interface WorkState {
   kind: "working" | "queued";
@@ -16,6 +20,15 @@ export const isRecentlyCompleted = (annotation: AgentationAnnotation) =>
 const readCreatedTime = (annotation: AgentationAnnotation) =>
   annotation.timestamp ?? (Date.parse(annotation.createdAt ?? "") || 0);
 
+const readSentTime = (annotation: AgentationAnnotation) =>
+  Date.parse(annotation.attributes?.enviadoEn ?? "") || readCreatedTime(annotation);
+
+const isWaitingInQueue = (annotation: AgentationAnnotation) =>
+  !isCompletedAnnotation(annotation) &&
+  !annotation.attributes?.tomadoPor &&
+  Boolean(annotation.attributes?.destino) &&
+  annotation.attributes?.[DELIVERY_MODE_ATTRIBUTE] === "cola";
+
 const isExplicitlyWorking = (annotation: AgentationAnnotation) =>
   annotation.attributes?.estado === "trabajando";
 
@@ -26,8 +39,17 @@ export const getWorkState = (
 ): WorkState | null => {
   if (isCompletedAnnotation(annotation)) return null;
   const claimedBy = annotation.attributes?.tomadoPor;
-  if (!claimedBy)
-    return annotation.status === "acknowledged" ? { kind: "working", queuePosition: 0 } : null;
+  if (!claimedBy) {
+    if (annotation.status === "acknowledged") return { kind: "working", queuePosition: 0 };
+    if (!isWaitingInQueue(annotation)) return null;
+    const waitingAnnotations = annotations
+      .filter(
+        (candidate) =>
+          isWaitingInQueue(candidate) && candidate.attributes?.destino === annotation.attributes?.destino,
+      )
+      .sort((first, second) => readSentTime(first) - readSentTime(second));
+    return { kind: "queued", queuePosition: waitingAnnotations.indexOf(annotation) + 1 };
+  }
   const sessionClaims = annotations
     .filter(
       (candidate) =>

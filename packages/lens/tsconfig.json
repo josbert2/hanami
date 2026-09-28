@@ -9,5 +9,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "playground"]
+  "include": ["src", "playground", "requirement-assistant.ts", "mockup-generator.ts", "lens-cors.ts", "screen-recorder.ts", "capture-library.ts", "vite.config.ts"]
 }

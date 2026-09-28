@@ -21,7 +21,7 @@ const formatPropValue = (value: unknown): string => {
   return text.length > MAX_PROP_VALUE_LENGTH ? `${text.slice(0, MAX_PROP_VALUE_LENGTH)}…` : text;
 };
 
-const getComponentChain = (element: Element) => {
+export const getComponentChain = (element: Element) => {
   const { parentCompositeFiber } = getCompositeComponentFromElement(element);
   const componentNames: Array<string> = [];
   let currentFiber = parentCompositeFiber ?? null;

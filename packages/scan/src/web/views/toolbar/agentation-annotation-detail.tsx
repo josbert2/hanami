@@ -17,7 +17,14 @@ import {
   RESOLUTION_DIFF_ATTRIBUTE,
   RESOLUTION_SUMMARY_ATTRIBUTE,
 } from "~web/utils/enrich-annotation";
+import { formatAnnotationDetail } from "~web/utils/format-annotation-detail";
 import { cn } from "~web/utils/helpers";
+import { MOCKUP_TYPE, MOCKUP_TYPE_ATTRIBUTE } from "~web/utils/mockup-modes";
+import { openOutputPreview } from "~web/utils/open-output-preview";
+import { AnnotationThread } from "./annotation-thread";
+import { MockupResultSection } from "./mockup-result-section";
+import { RecordingSection } from "./recording-section";
+import { RequirementAssistantPanel } from "./requirement-assistant-panel";
 
 interface AnnotationDetailProps {
   annotation: AgentationAnnotation;
@@ -83,16 +90,6 @@ const formatPagePath = (annotation: AgentationAnnotation) => {
   }
 };
 
-const buildCopyText = (annotation: AgentationAnnotation) =>
-  [
-    `**Comentario:** ${annotation.comment ?? ""}`,
-    `**Elemento:** ${annotation.element ?? ""}`,
-    `**Ruta:** \`${annotation.elementPath ?? ""}\``,
-    annotation.attributes?.[MEGA_CONTEXT_ATTRIBUTE] ?? "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
 const DetailAction = ({ icon, label, onClick, isDanger }: DetailActionProps) => (
   <button
     type="button"
@@ -112,6 +109,7 @@ const DetailAction = ({ icon, label, onClick, isDanger }: DetailActionProps) => 
 
 export const AnnotationDetail = (props: AnnotationDetailProps) => {
   const feedback = useSignal<string | null>(null);
+  const acceptedComment = useSignal<string | null>(null);
   const { annotation } = props;
   const megaContext = annotation.attributes?.[MEGA_CONTEXT_ATTRIBUTE];
   const resolutionSummary = annotation.attributes?.[RESOLUTION_SUMMARY_ATTRIBUTE];
@@ -121,6 +119,7 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
   const pageEdits = annotation.attributes?.[PAGE_EDITS_ATTRIBUTE];
   const isFromEditor = annotation.attributes?.[ORIGIN_ATTRIBUTE] === EDITOR_ORIGIN;
   const isCompleted = isCompletedAnnotation(annotation);
+  const isMockupRequest = annotation.attributes?.[MOCKUP_TYPE_ATTRIBUTE] === MOCKUP_TYPE;
 
   const showFeedback = (message: string) => {
     feedback.value = message;
@@ -164,8 +163,24 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
       </div>
 
       <div className="whitespace-pre-wrap break-words text-[13px] leading-5 text-white">
-        {annotation.comment || "(sin comentario)"}
+        {acceptedComment.value ?? (annotation.comment || "(sin comentario)")}
       </div>
+
+      <RecordingSection annotation={annotation} />
+
+      {isMockupRequest && <MockupResultSection annotation={annotation} />}
+
+      {!isCompleted && !isMockupRequest && (
+        <RequirementAssistantPanel
+          annotation={annotation}
+          onAccepted={(comment) => {
+            acceptedComment.value = comment;
+            showFeedback("Requerimiento actualizado");
+          }}
+        />
+      )}
+
+      <AnnotationThread annotation={annotation} />
 
       <dl className="grid grid-cols-[64px_1fr] gap-x-2 gap-y-1 text-[11px]">
         <dt className="text-[#666]">Elemento</dt>
@@ -270,10 +285,20 @@ export const AnnotationDetail = (props: AnnotationDetailProps) => {
           </>
         )}
         <DetailAction
+          icon="icon-eye"
+          label="Vista previa"
+          onClick={() =>
+            openOutputPreview({
+              ...annotation,
+              comment: acceptedComment.value ?? annotation.comment,
+            })
+          }
+        />
+        <DetailAction
           icon="icon-copy"
           label="Copiar"
           onClick={() =>
-            navigator.clipboard.writeText(buildCopyText(annotation)).then(
+            navigator.clipboard.writeText(formatAnnotationDetail(annotation, acceptedComment.value ?? undefined)).then(
               () => showFeedback("Copiada"),
               () => showFeedback("No se pudo copiar"),
             )

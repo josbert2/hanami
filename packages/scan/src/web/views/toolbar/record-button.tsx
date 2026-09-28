@@ -1,0 +1,283 @@
+import { useSignal } from "@preact/signals";
+import { useEffect, useRef } from "preact/hooks";
+import { createPortal } from "preact/compat";
+import {
+  OUTPUT_PREVIEW_Z_INDEX,
+  REACT_SCAN_ROOT_ID,
+  RECORDING_MICROPHONE_KEY,
+  RECORDING_TIMER_TICK_MS,
+} from "~web/constants";
+import { readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
+import {
+  createWorkspace,
+  fetchWorkspaces,
+  setActiveWorkspace,
+  signalActiveWorkspace,
+} from "~web/utils/recording-workspaces";
+import {
+  type RecordingSource,
+  signalScreenRecording,
+  startScreenRecording,
+  stopScreenRecording,
+} from "~web/utils/screen-recording";
+
+const SECONDS_PER_MINUTE = 60;
+const MILLISECONDS_PER_SECOND = 1000;
+
+const formatElapsed = (elapsedMs: number) => {
+  const totalSeconds = Math.floor(elapsedMs / MILLISECONDS_PER_SECOND);
+  const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE);
+  const seconds = totalSeconds % SECONDS_PER_MINUTE;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+};
+
+export const RecordingTimer = ({ startedAt }: { startedAt: number }) => {
+  const now = useSignal(Date.now());
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      now.value = Date.now();
+    }, RECORDING_TIMER_TICK_MS);
+    return () => window.clearInterval(intervalId);
+  }, []);
+  return <span className="tabular-nums text-[11px]">{formatElapsed(now.value - startedAt)}</span>;
+};
+
+interface SourceOption {
+  value: RecordingSource;
+  label: string;
+  description: string;
+}
+
+interface MenuPosition {
+  left: number;
+  bottom: number;
+}
+
+const SOURCE_OPTIONS: Array<SourceOption> = [
+  { value: "esta", label: "Esta pestaña", description: "Con pasos y zoom en los clics" },
+  { value: "otra", label: "Otra pestaña o ventana", description: "Elige cualquier pestaña, ventana o pantalla" },
+];
+
+const MENU_GAP_PX = 8;
+
+export const RecordButton = () => {
+  const isMenuOpen = useSignal(false);
+  const isMicrophoneOn = useSignal(readLocalStorage<boolean>(RECORDING_MICROPHONE_KEY) ?? false);
+  const workspaces = useSignal<Array<string>>([]);
+  const newWorkspaceName = useSignal<string | null>(null);
+  const workspaceError = useSignal<string | null>(null);
+  const menuPosition = useSignal<MenuPosition | null>(null);
+  const refContainer = useRef<HTMLDivElement>(null);
+  const refMenu = useRef<HTMLDivElement>(null);
+  const recordingState = signalScreenRecording.value;
+  const isRecording = recordingState.status === "recording";
+
+  useEffect(() => {
+    if (!isMenuOpen.value) return;
+    fetchWorkspaces().then(
+      (workspaceNames) => {
+        workspaces.value = workspaceNames;
+      },
+      () => {
+        workspaces.value = [];
+      },
+    );
+  }, [isMenuOpen.value]);
+
+  const saveNewWorkspace = () => {
+    const workspaceName = (newWorkspaceName.value ?? "").trim();
+    if (!workspaceName) {
+      newWorkspaceName.value = null;
+      return;
+    }
+    createWorkspace(workspaceName).then(
+      (workspaceNames) => {
+        workspaces.value = workspaceNames;
+        newWorkspaceName.value = null;
+        workspaceError.value = null;
+      },
+      (error: unknown) => {
+        workspaceError.value = error instanceof Error ? error.message : "No se pudo crear";
+      },
+    );
+  };
+
+  useEffect(() => {
+    if (!isMenuOpen.value) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const eventPath = event.composedPath();
+      const isInside = [refContainer.current, refMenu.current].some(
+        (insideElement) => insideElement && eventPath.includes(insideElement),
+      );
+      if (!isInside) isMenuOpen.value = false;
+    };
+    document.addEventListener("pointerdown", handlePointerDown, true);
+    return () => document.removeEventListener("pointerdown", handlePointerDown, true);
+  }, [isMenuOpen.value]);
+
+  const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
+  return (
+    <div ref={refContainer} className="h-full flex items-center justify-center">
+      <button
+        type="button"
+        id="react-scan-record"
+        title={isRecording ? "Terminar la grabación" : "Grabar pantalla para Claude"}
+        aria-haspopup={isRecording ? undefined : "menu"}
+        aria-expanded={isRecording ? undefined : isMenuOpen.value}
+        onClick={(event) => {
+          if (isRecording) {
+            stopScreenRecording();
+            return;
+          }
+          const buttonRect = event.currentTarget.getBoundingClientRect();
+          menuPosition.value = {
+            left: buttonRect.left + buttonRect.width / 2,
+            bottom: window.innerHeight - buttonRect.top + MENU_GAP_PX,
+          };
+          isMenuOpen.value = !isMenuOpen.value;
+        }}
+        className="button flex items-center justify-center gap-1.5 h-full pl-2.5 pr-2.5"
+        style={{ color: isRecording ? "#f87171" : isMenuOpen.value ? "#8e61e3" : "#999" }}
+      >
+        {isRecording ? (
+          <>
+            <span className="w-2.5 h-2.5 rounded-[2px] bg-[#f87171]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#f87171] animate-pulse" />
+            <span className="text-[11px] text-white">
+              Grabando{signalActiveWorkspace.value ? ` · ${signalActiveWorkspace.value}` : ""}
+            </span>
+            <RecordingTimer startedAt={recordingState.startedAt} />
+          </>
+        ) : (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
+          </svg>
+        )}
+      </button>
+      {isMenuOpen.value &&
+        !isRecording &&
+        menuPosition.value &&
+        shadowRoot &&
+        createPortal(
+          <div
+            ref={refMenu}
+            role="menu"
+            className="fixed -translate-x-1/2 flex flex-col w-[230px] py-1 rounded-lg bg-[#0a0a0a] font-mono text-[11.5px] shadow-2xl"
+            style={{
+              left: `${menuPosition.value.left}px`,
+              bottom: `${menuPosition.value.bottom}px`,
+              zIndex: OUTPUT_PREVIEW_Z_INDEX,
+              border: "1px solid #2a2a2a",
+            }}
+          >
+            <div className="flex flex-col gap-1.5 px-3 pt-1.5 pb-2" style={{ borderBottom: "1px solid #1f1f1f" }}>
+              <span className="text-[10px] uppercase tracking-wide text-[#777]">Espacio de trabajo</span>
+              {newWorkspaceName.value === null ? (
+                <div className="flex gap-1">
+                  <select
+                    value={signalActiveWorkspace.value}
+                    onChange={(event) => setActiveWorkspace(event.currentTarget.value)}
+                    className="box-border flex-1 min-w-0 h-7 px-1.5 rounded bg-[#141414] text-white outline-none"
+                    style={{ border: "1px solid #262626" }}
+                  >
+                    <option value="">Sin espacio</option>
+                    {Array.from(new Set([...workspaces.value, signalActiveWorkspace.value].filter(Boolean))).map(
+                      (workspaceName) => (
+                        <option key={workspaceName} value={workspaceName}>
+                          {workspaceName}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  <button
+                    type="button"
+                    title="Nuevo espacio"
+                    aria-label="Nuevo espacio"
+                    onClick={() => {
+                      newWorkspaceName.value = "";
+                    }}
+                    className="flex items-center justify-center w-7 h-7 shrink-0 rounded bg-[#141414] text-[#cdb8ff] hover:bg-[#1e1e1e]"
+                    style={{ border: "1px solid #262626" }}
+                  >
+                    +
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-1">
+                  <input
+                    type="text"
+                    value={newWorkspaceName.value}
+                    onInput={(event) => {
+                      newWorkspaceName.value = event.currentTarget.value;
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") saveNewWorkspace();
+                      if (event.key === "Escape") {
+                        event.stopPropagation();
+                        newWorkspaceName.value = null;
+                      }
+                    }}
+                    placeholder="Meta review"
+                    className="box-border flex-1 min-w-0 h-7 px-1.5 rounded bg-[#141414] text-white outline-none focus:border-[#8e61e3]"
+                    style={{ border: "1px solid #262626" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={saveNewWorkspace}
+                    className="h-7 px-2 shrink-0 rounded bg-[#8e61e3] text-white hover:opacity-90"
+                  >
+                    Crear
+                  </button>
+                </div>
+              )}
+              {workspaceError.value && <span className="text-[10px] text-[#f87171]">{workspaceError.value}</span>}
+            </div>
+            {SOURCE_OPTIONS.map((sourceOption) => (
+              <button
+                key={sourceOption.value}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  isMenuOpen.value = false;
+                  void startScreenRecording(sourceOption.value, isMicrophoneOn.value);
+                }}
+                className="flex flex-col items-start gap-0.5 px-3 py-1.5 text-left hover:bg-[#1a1a1a]"
+              >
+                <span className="text-white">{sourceOption.label}</span>
+                <span className="text-[10px] text-[#777]">{sourceOption.description}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={isMicrophoneOn.value}
+              onClick={() => {
+                isMicrophoneOn.value = !isMicrophoneOn.value;
+                saveLocalStorage(RECORDING_MICROPHONE_KEY, isMicrophoneOn.value);
+              }}
+              className="flex items-center gap-2 mt-1 px-3 pt-2 pb-1.5 text-left hover:bg-[#1a1a1a]"
+              style={{ borderTop: "1px solid #1f1f1f" }}
+            >
+              <span
+                className="flex items-center w-7 h-4 shrink-0 rounded-full transition-colors"
+                style={{ background: isMicrophoneOn.value ? "#8e61e3" : "#333", padding: "2px" }}
+              >
+                <span
+                  className="w-3 h-3 rounded-full bg-white transition-transform"
+                  style={{ transform: isMicrophoneOn.value ? "translateX(12px)" : "none" }}
+                />
+              </span>
+              <span className="flex flex-col">
+                <span className="text-white">Micrófono</span>
+                <span className="text-[10px] text-[#777]">
+                  {isMicrophoneOn.value ? "Graba tu voz y queda en el MP4" : "Sin audio"}
+                </span>
+              </span>
+            </button>
+          </div>,
+          shadowRoot,
+        )}
+    </div>
+  );
+};

@@ -1,3 +1,4 @@
+import { signalScreenRecording } from "~web/utils/screen-recording";
 import { createContext, type JSX } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { Store, ReactScanInternals } from "~core/index";
@@ -717,6 +718,7 @@ export const Widget = () => {
           onPointerDown={!isCollapsed ? handleDrag : handleCollapsedDrag}
           className={cn(
             "fixed inset-0",
+            signalScreenRecording.value.status === "recording" && "!w-auto",
             isCollapsed
               ? (() => {
                   const { orientation = "horizontal", corner } = isCollapsed;

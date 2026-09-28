@@ -19,6 +19,9 @@ import {
   watchAnnotationPopups,
 } from "~web/utils/agentation-bridge";
 import { AgentationMenu } from "./agentation-menu";
+import { RecordButton } from "./record-button";
+import { signalScreenRecording } from "~web/utils/screen-recording";
+import { CaptureButton } from "./capture-button";
 import { signalIsMusicPlaying } from "~web/utils/music-player";
 import { startAgentationStatusPolling } from "~web/utils/agentation-status";
 import { MOBILE_LAB_URL } from "~web/constants";
@@ -177,6 +180,14 @@ export const Toolbar = constant(() => {
     setSeenEvents([...ids.values()]);
   }, [events.length, signalWidgetViews.value.view]);
 
+  if (signalScreenRecording.value.status === "recording") {
+    return (
+      <div className="flex max-h-9 min-h-9 items-stretch overflow-hidden">
+        <RecordButton />
+      </div>
+    );
+  }
+
   return (
     <div className="flex max-h-9 min-h-9 flex-1 items-stretch overflow-hidden">
       <div className="h-full flex items-center min-w-fit">
@@ -230,6 +241,9 @@ export const Toolbar = constant(() => {
           />
         )}
       </div>
+
+      <CaptureButton />
+      <RecordButton />
 
       <div className="h-full flex items-center justify-center">
         <button

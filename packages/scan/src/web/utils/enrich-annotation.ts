@@ -12,6 +12,7 @@ export const RESOLUTION_SUMMARY_ATTRIBUTE = "resumen";
 export const RESOLUTION_DIFF_ATTRIBUTE = "cambios";
 export const PAGE_EDITS_ATTRIBUTE = "cambiosEnPagina";
 export const ORIGIN_ATTRIBUTE = "origen";
+export const ORIGINAL_COMMENT_ATTRIBUTE = "comentarioOriginal";
 export const EDITOR_ORIGIN = "editor";
 
 export const attachPageEdits = async (annotation: AgentationAnnotation) => {

@@ -11,8 +11,7 @@ const collectPageCss = () =>
     })
     .join("\n");
 
-export const exportElementHtml = (element: Element) => {
-  const exportedHtml = `<!doctype html>
+export const buildStandaloneHtml = (element: Element) => `<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8" />
@@ -26,6 +25,9 @@ ${collectPageCss()}
 ${element.outerHTML}
 </body>
 </html>`;
+
+export const exportElementHtml = (element: Element) => {
+  const exportedHtml = buildStandaloneHtml(element);
   const blobUrl = URL.createObjectURL(new Blob([exportedHtml], { type: "text/html" }));
   window.open(blobUrl, "_blank", "noopener");
   return exportedHtml;
