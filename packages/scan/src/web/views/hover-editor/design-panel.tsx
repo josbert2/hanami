@@ -33,7 +33,13 @@ import {
   resetStyleEdits,
   signalStyleEditsVersion,
 } from "~web/utils/style-edits";
-import { type EditorTab, editorCommands, signalEditorTab, signalMockupRequestTarget } from "~web/state";
+import {
+  type EditorTab,
+  editorCommands,
+  signalEditorTab,
+  signalMockupRequestTarget,
+  signalSaveComponentTarget,
+} from "~web/state";
 import { CodeEditor } from "./code-editor";
 import { CodeRules } from "./code-rules";
 import { getDestinationLabel, readSavedDestination } from "../toolbar/agentation-send-bar";
@@ -44,8 +50,12 @@ import { BackgroundSection } from "./background-section";
 import { BoxShadowSection } from "./box-shadow-section";
 import { TextShadowSection } from "./text-shadow-section";
 import { TypographySection } from "./typography-section";
-import { rgbToHex } from "~web/utils/color";
+import { findBackgroundAncestor, formatCssColor, isTransparentColor } from "~web/utils/read-css-color";
 import { SpacingHandle, type SpacingSide } from "./spacing-handle";
+import { SpacingPresets } from "./spacing-presets";
+import { RadiusSection } from "./radius-section";
+import { SizeSection } from "./size-section";
+import { StyleTemplateBar } from "./style-template-bar";
 import { FilterSliders } from "./filter-sliders";
 import {
   DeclarationList,
@@ -109,7 +119,6 @@ const POSITION_OFFSETS = [
 
 const STATE_OPTIONS = [":hover", ":focus", ":active", ":focus-visible", "::before", "::after"];
 const BORDER_STYLE_VALUES = ["none", "solid", "dashed", "dotted", "double"];
-const TRANSPARENT_COLOR = "rgba(0, 0, 0, 0)";
 
 const PANEL_CORNER_RADIUS = "12px";
 const COLLAPSED_CLIP_PATH = `inset(0 calc(100% - ${HOVER_EDITOR_PANEL_COLLAPSED_WIDTH_PX}px) calc(100% - ${HOVER_EDITOR_PANEL_COLLAPSED_HEIGHT_PX}px) 0 round ${PANEL_CORNER_RADIUS})`;
@@ -186,12 +195,39 @@ const Field = ({ label, children }: FieldProps) => (
 );
 
 const ColorField = ({ value, onChange }: ColorFieldProps) => (
-  <ColorSwatchButton
-    value={value}
-    onChange={onChange}
-    label={value === TRANSPARENT_COLOR ? "none" : rgbToHex(value)}
-  />
+  <ColorSwatchButton value={value} onChange={onChange} label={formatCssColor(value)} />
 );
+
+const InheritedBackground = ({ element }: { element: Element }) => {
+  const backgroundAncestor = findBackgroundAncestor(element);
+  if (!backgroundAncestor) return null;
+  const ancestorStyle = getComputedStyle(backgroundAncestor);
+  const ancestorLabel = `${backgroundAncestor.tagName.toLowerCase()}${
+    backgroundAncestor.classList[0] ? `.${backgroundAncestor.classList[0]}` : ""
+  }`;
+  return (
+    <button
+      type="button"
+      title="Seleccionar el elemento que pinta este fondo"
+      onClick={() => editorCommands.selectElement(backgroundAncestor)}
+      className="flex items-center gap-2 min-w-0 h-7 px-2 rounded bg-[#141414] text-left text-[11px] text-[#aaa] hover:text-white hover:bg-[#1e1e1e]"
+      style={{ border: "1px solid #222" }}
+    >
+      <span
+        className="w-3.5 h-3.5 shrink-0 rounded-sm"
+        style={{
+          background: ancestorStyle.backgroundImage !== "none" ? ancestorStyle.backgroundImage : ancestorStyle.backgroundColor,
+          border: "1px solid #333",
+        }}
+      />
+      <span className="min-w-0 truncate">
+        Viene de <span className="text-white">{ancestorLabel}</span>
+        {ancestorStyle.backgroundImage === "none" && ` · ${formatCssColor(ancestorStyle.backgroundColor)}`}
+      </span>
+      <span className="ml-auto shrink-0 text-[#8e61e3]">Ir</span>
+    </button>
+  );
+};
 
 const CycleField = ({ value, options, onChange }: CycleFieldProps) => (
   <button
@@ -277,11 +313,42 @@ export const DesignPanel = ({
     return () => forceElementState(editableElement, null);
   }, [editableElement]);
 
-  const readDeclared = (property: string) =>
-    appliedStyles.longhands.get(property) ?? computedStyle.getPropertyValue(property);
-  const readDeclaredOrAuto = (property: string) => appliedStyles.longhands.get(property) ?? "auto";
+  // Tokens like var(--text-xs) don't fit the fields and can't be dragged; show what they resolve to.
+  const readDeclared = (property: string) => {
+    const declaredValue = appliedStyles.longhands.get(property);
+    return declaredValue && !declaredValue.includes("var(")
+      ? declaredValue
+      : computedStyle.getPropertyValue(property);
+  };
+  const readDeclaredOrAuto = (property: string) => {
+    const declaredValue = appliedStyles.longhands.get(property);
+    if (!declaredValue) return "auto";
+    return declaredValue.includes("var(") ? computedStyle.getPropertyValue(property) : declaredValue;
+  };
   const readComputedNumber = (property: string) =>
     Number.parseFloat(computedStyle.getPropertyValue(property)) || 0;
+
+  const refPreviewOriginals = useRef(new Map<string, { value: string; priority: string }>());
+  // Hover previews write straight to the inline style and put the original back; only a click becomes an edit.
+  const previewProperty = (property: string) => (value: string | null) => {
+    if (!editableElement) return;
+    const previewOriginals = refPreviewOriginals.current;
+    if (value === null) {
+      const original = previewOriginals.get(property);
+      if (!original) return;
+      editableElement.style.setProperty(property, original.value, original.priority);
+      if (!original.value) editableElement.style.removeProperty(property);
+      previewOriginals.delete(property);
+      return;
+    }
+    if (!previewOriginals.has(property)) {
+      previewOriginals.set(property, {
+        value: editableElement.style.getPropertyValue(property),
+        priority: editableElement.style.getPropertyPriority(property),
+      });
+    }
+    editableElement.style.setProperty(property, value, "important");
+  };
 
   const editProperty = (property: string) => (value: string) => {
     if (editableElement) applyStyleEdit(editableElement, property, value, scope);
@@ -423,6 +490,17 @@ export const DesignPanel = ({
           </button>
           <button
             type="button"
+            title="Guardar en la galería de componentes"
+            onClick={() => {
+              signalSaveComponentTarget.value = element;
+            }}
+            className="flex items-center gap-1 h-6 px-1.5 rounded-md text-[11px] text-[#cdb8ff] bg-[#8e61e3]/15 hover:bg-[#8e61e3]/30"
+          >
+            <Icon name="icon-layers" size={13} />
+            Guardar
+          </button>
+          <button
+            type="button"
             title="Exportar a HTML"
             onClick={() => exportElementHtml(element)}
             className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
@@ -481,6 +559,7 @@ export const DesignPanel = ({
 
         {activeTab.value === "design" && (
           <div style={{ borderTop: PANEL_BORDER }}>
+            <StyleTemplateBar element={element} />
             <div className="flex flex-col px-4 pt-1 pb-3">
               <label
                 className="relative flex items-center justify-between px-1 py-3 cursor-pointer hover:bg-[#141414] transition-colors"
@@ -645,6 +724,20 @@ export const DesignPanel = ({
                 </div>
                 <div className="py-1">{renderLength("margin-bottom")}</div>
               </div>
+              <SpacingPresets editProperty={editProperty} />
+            </Section>
+
+            <Section title="Size">
+              <SizeSection
+                readDeclared={readDeclared}
+                readComputedNumber={readComputedNumber}
+                editProperty={editProperty}
+                previewProperty={previewProperty}
+              />
+            </Section>
+
+            <Section title="Radius">
+              <RadiusSection computedStyle={computedStyle} editProperty={editProperty} />
             </Section>
 
             <Section title="Typography">
@@ -654,6 +747,7 @@ export const DesignPanel = ({
                 readComputedNumber={readComputedNumber}
                 editProperty={editProperty}
                 convertUnit={convertUnit}
+                previewProperty={previewProperty}
               />
             </Section>
 
@@ -673,6 +767,8 @@ export const DesignPanel = ({
                     onChange={editProperty("background-color")}
                   />
                 </Field>
+                {isTransparentColor(computedStyle.backgroundColor) &&
+                  computedStyle.backgroundImage === "none" && <InheritedBackground element={element} />}
                 <Field label="α">
                   <EditableValue
                     value={computedStyle.opacity}

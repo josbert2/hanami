@@ -21,6 +21,7 @@ export interface OutputPreviewRequest {
 export const signalOutputPreview = /* @__PURE__ */ signal<OutputPreviewRequest | null>(null);
 
 export const signalMockupRequestTarget = /* @__PURE__ */ signal<Element | null>(null);
+export const signalSaveComponentTarget = /* @__PURE__ */ signal<Element | null>(null);
 
 export const signalIsWorkBoardOpen = /* @__PURE__ */ signal(false);
 
@@ -45,6 +46,7 @@ export interface EditorCommands {
 }
 
 export const signalIsElementPinned = /* @__PURE__ */ signal(false);
+export const signalIsEditorLocked = /* @__PURE__ */ signal(false);
 export const signalIsInspectPaused = /* @__PURE__ */ signal(false);
 export const signalEditorTab = /* @__PURE__ */ signal<EditorTab>("design");
 

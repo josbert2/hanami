@@ -220,3 +220,15 @@ Las sesiones ya abiertas toman los hooks al reiniciarse, o después de entrar un
 - **Puerto 5173 ocupado**: el kitchen-sink usa 5173 y ahí suele estar el ERP. El playground del lens usa 4330 y no choca.
 - **Todo esto solo corre en el playground del lens**: los endpoints viven en su `vite.config.ts`. Para usarlo en otra app (relay, por ejemplo) hay que registrar `requirementAssistant()` y `mockupGenerator()` en su Vite.
 - **`pkill -f` con nombres del proyecto** puede matar la propia shell que lo ejecuta. Mejor matar por PID (`ss -ltnp` para ver el puerto).
+
+## Novedades (septiembre 2026)
+
+- **Estado sobre el elemento**: trabajando (puntos y brillo), en cola, listo, y "esperando tu respuesta" en amarillo cuando Claude pregunta en el hilo. En elementos grandes queda solo el borde.
+- **Preguntas con botones**: `agentation-presence.mjs responder <id> "pregunta" --opciones "A|B|C"` muestra las opciones como botones en el hilo y en la tarjeta.
+- **Mockup listo**: tarjeta con vista previa, Abrir, Variar (3 variantes, más compacto, más aire, estados o texto libre), Pasar al código (pide la variante si hay varias) y Ocultar. Los mockups de otras rutas aparecen arriba a la derecha.
+- **Envío rápido**: al anotar aparece una franja con Enviar, A la cola y Después; se envía sola a los 6 s (se apaga en Configuración).
+- **Íconos**: pestaña Diseño en Configuración para elegir la librería y el estilo de mobbin-clone-pro. Va en cada anotación y en los mockups.
+- **Referencias**: "Ver cómo lo hacen otros" en el popup busca pantallas reales en mobbin-clone y las adjunta.
+- **Alarma de rendimiento**: aviso "Render lento" (más de 200 ms) con Enviar, A la cola o Ignorar por 1 a 6 h o para siempre.
+- **Galería de componentes**: botón Guardar en el editor; galería en `/__react-scan/componentes`. Claude y los mockups la usan como referencia.
+- **Editor**: presets de spacing, Size con arrastre, Radius con esquinas arrastrables, barra de tamaño de fuente, vista previa del grosor, modo lock (L), controles que se ocultan mientras editas, panel del lado opuesto al clic y plantilla de estilo (copiar el estilo de un elemento y pegarlo aquí, en todos los iguales o pedir a Claude que lo aplique en el proyecto).

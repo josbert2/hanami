@@ -1,5 +1,5 @@
 import { MINI_STATUS_HEIGHT_PX } from "~web/constants";
-import { signalIsWorkBoardOpen } from "~web/state";
+import { signalIsWorkBoardOpen, signalThreadModalAnnotationId } from "~web/state";
 import {
   signalAgentationStatus,
   signalIsAgentationMiniStatusVisible,
@@ -13,6 +13,7 @@ const STATUS_LOADER_DOT_PX = 3.6;
 
 const STATUS_LABELS = {
   working: "trabajando",
+  waiting: "esperando tu respuesta",
   queued: "en cola",
   done: "hecho",
 };
@@ -25,22 +26,32 @@ export const AgentationMiniStatus = () => {
   return (
     <button
       type="button"
-      title="Abrir el panel de trabajo"
+      title={status.kind === "waiting" ? "Responder la pregunta" : "Abrir el panel de trabajo"}
       onClick={() => {
+        if (status.kind === "waiting" && status.annotationId) {
+          signalThreadModalAnnotationId.value = status.annotationId;
+          return;
+        }
         signalIsWorkBoardOpen.value = true;
       }}
       className="flex items-end gap-2 w-full shrink-0 pl-3 pr-4 pb-2.5 font-mono text-[11px] text-left bg-[#0a0a0a] hover:bg-[#101010] transition-colors"
       style={{ height: MINI_STATUS_HEIGHT_PX, borderBottom: "1px solid #1a1a1a" }}
     >
       <span className="flex items-center h-5 shrink-0">
-        {isDone ? <DotMatrixCheck /> : <DotMatrixLoader
+        {status.kind === "waiting" ? (
+          <span className="w-2 h-2 rounded-full bg-[#f59e0b] lens-working-ping" />
+        ) : isDone ? <DotMatrixCheck /> : <DotMatrixLoader
             size={STATUS_LOADER_SIZE_PX}
             dotSize={STATUS_LOADER_DOT_PX}
             animated={status.kind === "working"}
           />}
       </span>
       <span className="flex-1 min-w-0 truncate leading-[18px]">
-        <span className={cn(isDone ? "text-[#7ee2b8]" : "text-[#cdb8ff]")}>
+        <span
+          className={cn(
+            isDone ? "text-[#7ee2b8]" : status.kind === "waiting" ? "text-[#fbbf24]" : "text-[#cdb8ff]",
+          )}
+        >
           {STATUS_LABELS[status.kind]}
           {status.agentName ? ` · ${status.agentName}` : ""}
         </span>

@@ -27,6 +27,14 @@ import {
 } from "~web/utils/agentation-sounds";
 import { cn } from "~web/utils/helpers";
 import { DOT_MATRIX_LOADERS } from "./dot-matrix";
+import { IconLibraryPicker } from "./icon-library-picker";
+import { setQuickSendEnabled, signalQuickSendEnabled } from "~web/utils/quick-send";
+import {
+  clearSilencedAlarms,
+  setPerformanceAutoSend,
+  signalPerformanceAutoSend,
+  signalSilencedForeverCount,
+} from "~web/utils/performance-alarm";
 import {
   DOT_MATRIX_COLOR_OPTIONS,
   DotMatrixLoader,
@@ -38,7 +46,7 @@ interface AgentationSettingsProps {
   isServerAvailable: boolean;
 }
 
-type SettingsTabId = "annotation" | "loader" | "sounds";
+type SettingsTabId = "annotation" | "design" | "loader" | "sounds";
 
 interface SettingsTab {
   id: SettingsTabId;
@@ -333,6 +341,7 @@ const SoundPanel = () => {
 
 const SETTINGS_TABS: Array<SettingsTab> = [
   { id: "annotation", label: "Anotación" },
+  { id: "design", label: "Diseño" },
   { id: "loader", label: "Loader" },
   { id: "sounds", label: "Sonidos" },
 ];
@@ -440,6 +449,44 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
             })}
           </div>
 
+          <div style={{ borderTop: "1px solid #1a1a1a" }}>
+            <SettingRow
+              title="Envío rápido al anotar"
+              hint="Al crear una anotación aparece arriba para enviarla; si no haces nada se envía en 6 s"
+            >
+              <Switch
+                label="Envío rápido al anotar"
+                isChecked={signalQuickSendEnabled.value}
+                onToggle={() => setQuickSendEnabled(!signalQuickSendEnabled.value)}
+              />
+            </SettingRow>
+            <SettingRow
+              title="Alarma de rendimiento: enviar sola"
+              hint="Si un render pasa de 200 ms, lo manda a la cola de Claude sin preguntar"
+            >
+              <Switch
+                label="Enviar sola la alarma de rendimiento"
+                isChecked={signalPerformanceAutoSend.value}
+                onToggle={() => setPerformanceAutoSend(!signalPerformanceAutoSend.value)}
+              />
+            </SettingRow>
+            {signalSilencedForeverCount.value > 0 && (
+              <SettingRow
+                title={`Alarmas ignoradas para siempre: ${signalSilencedForeverCount.value}`}
+                hint="Vuelven a avisar si las reactivas"
+              >
+                <button
+                  type="button"
+                  onClick={clearSilencedAlarms}
+                  className="h-6 px-2 rounded bg-[#141414] text-[#ccc] hover:text-white hover:bg-[#1e1e1e]"
+                  style={{ border: "1px solid #222" }}
+                >
+                  Reactivar
+                </button>
+              </SettingRow>
+            )}
+          </div>
+
           <div className="px-3 py-2.5" style={{ borderTop: "1px solid #1a1a1a" }}>
             <div className="mb-2 text-white">Color de marcadores</div>
             <div className="flex gap-2">
@@ -470,6 +517,8 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
           </div>
         </div>
       )}
+
+      {activeTab.value === "design" && <IconLibraryPicker />}
 
       {activeTab.value === "loader" && <LoaderPicker />}
 

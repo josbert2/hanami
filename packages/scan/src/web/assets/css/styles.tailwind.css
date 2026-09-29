@@ -866,3 +866,209 @@ svg {
     animation: none;
   }
 }
+
+.lens-working-overlay.is-working {
+  background-color: rgba(244, 244, 245, 0.8);
+  backdrop-filter: grayscale(1);
+  -webkit-backdrop-filter: grayscale(1);
+  box-shadow: inset 0 0 0 1.5px rgba(142, 97, 227, 0.6);
+}
+
+.lens-working-overlay.is-queued {
+  background-color: rgba(244, 244, 245, 0.5);
+  backdrop-filter: grayscale(0.8);
+  -webkit-backdrop-filter: grayscale(0.8);
+  box-shadow: inset 0 0 0 1.5px rgba(161, 161, 170, 0.7);
+}
+
+.lens-working-overlay.is-waiting {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(245, 158, 11, 0.8),
+    0 0 0 3px rgba(245, 158, 11, 0.12);
+}
+
+.lens-working-overlay.is-large {
+  background-color: rgba(142, 97, 227, 0.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.lens-working-overlay.is-large .lens-working-dots,
+.lens-working-overlay.is-large .lens-working-glow {
+  opacity: 0.35;
+}
+
+.lens-working-overlay.is-queued .lens-working-dots {
+  opacity: 0.5;
+}
+
+.lens-working-overlay.is-mockup {
+  box-shadow:
+    inset 0 0 0 1.5px #3ecf8e,
+    0 0 0 3px rgba(62, 207, 142, 0.15);
+}
+
+.lens-working-overlay.is-done {
+  box-shadow: inset 0 0 0 1.5px #3ecf8e;
+  animation: lensDoneFade 6s ease-in forwards;
+}
+
+.lens-working-dots {
+  background-image: radial-gradient(rgba(113, 113, 122, 0.35) 1.1px, transparent 1.6px);
+  background-size: 12px 12px;
+}
+
+.lens-working-dots-lit {
+  background-image: radial-gradient(#8e61e3 1.3px, transparent 1.8px);
+  background-size: 12px 12px;
+  -webkit-mask-image: radial-gradient(circle at center, #000 0, transparent 70%);
+  mask-image: radial-gradient(circle at center, #000 0, transparent 70%);
+  -webkit-mask-size: 220px 220px;
+  mask-size: 220px 220px;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: lensDotsWave 3.2s ease-in-out infinite;
+}
+
+.lens-working-glow {
+  left: 0;
+  top: 50%;
+  width: 200px;
+  height: 200px;
+  margin-top: -100px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(142, 97, 227, 0.4), rgba(142, 97, 227, 0) 70%);
+  filter: blur(6px);
+  animation: lensGlowDrift 5s ease-in-out infinite;
+}
+
+.lens-working-scan {
+  width: 2px;
+  background: linear-gradient(transparent, rgba(142, 97, 227, 0.9), transparent);
+  animation: lensScan 2.4s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+}
+
+.lens-working-spin {
+  border: 2px solid #2a2140;
+  border-top-color: #8e61e3;
+  animation: lensSpin 0.8s linear infinite;
+}
+
+.lens-working-ping {
+  animation: lensPing 1.6s ease-out infinite;
+}
+
+.lens-working-ellipsis {
+  animation: lensEllipsis 1.4s steps(4) infinite;
+}
+
+.lens-working-ticker {
+  animation: lensTickerIn 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes lensQuickSendDrain {
+  to {
+    width: 0;
+  }
+}
+
+@keyframes lensDotsWave {
+  0% {
+    -webkit-mask-position: -220px 50%;
+    mask-position: -220px 50%;
+  }
+  50% {
+    -webkit-mask-position: calc(100% + 220px) 30%;
+    mask-position: calc(100% + 220px) 30%;
+  }
+  100% {
+    -webkit-mask-position: -220px 70%;
+    mask-position: -220px 70%;
+  }
+}
+
+@keyframes lensGlowDrift {
+  0%,
+  100% {
+    transform: translate(-40%, -10%) scale(0.9);
+  }
+  33% {
+    transform: translate(120%, 12%) scale(1.15);
+  }
+  66% {
+    transform: translate(60%, -18%) scale(1);
+  }
+}
+
+@keyframes lensScan {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes lensSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lensPing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(182, 156, 255, 0.7);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 8px rgba(182, 156, 255, 0);
+  }
+}
+
+@keyframes lensEllipsis {
+  from {
+    width: 0;
+  }
+  to {
+    width: 14px;
+  }
+}
+
+@keyframes lensTickerIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lensDoneFade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lens-working-dots-lit,
+  .lens-working-glow,
+  .lens-working-scan,
+  .lens-working-spin,
+  .lens-working-ping,
+  .lens-working-ellipsis,
+  .lens-working-ticker {
+    animation: none;
+  }
+}

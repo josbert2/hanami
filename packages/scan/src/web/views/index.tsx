@@ -19,6 +19,10 @@ import { RecordingModal } from './toolbar/recording-modal';
 import { CapturePicker } from './toolbar/capture-picker';
 import { CaptureEditor } from './toolbar/capture-editor';
 import { VideoEditor } from './toolbar/video-editor';
+import { WorkingElementOverlays } from './toolbar/working-element-overlays';
+import { PerformanceAlarmToast } from './toolbar/performance-alarm-toast';
+import { QuickSendStrip } from './toolbar/quick-send-strip';
+import { SaveComponentModal } from './toolbar/save-component-modal';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -93,15 +97,19 @@ export const Content = () => {
           </ContentView>
         </div>
       </div>
+      <QuickSendStrip />
       <AgentationMiniStatus />
       <OutputPreviewModal />
       <MockupRequestModal />
+      <SaveComponentModal />
       <WorkBoardModal />
       <ThreadModal />
       <RecordingModal />
       <CapturePicker />
       <CaptureEditor />
       <VideoEditor />
+      <WorkingElementOverlays />
+      <PerformanceAlarmToast />
       <MusicMiniStatus />
       <Toolbar />
     </div>

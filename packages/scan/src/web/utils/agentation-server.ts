@@ -225,6 +225,19 @@ const readReplyDestination = (annotation: AgentationAnnotation) => {
 };
 
 // A reply goes back to the session that worked on the annotation, reopening it if it was already done.
+export const QUESTION_OPTIONS_ATTRIBUTE = "opcionesPregunta";
+
+// Options the agent attached to its last question; they only apply while that question is still unanswered.
+export const readQuestionOptions = (annotation: AgentationAnnotation): Array<string> => {
+  if (annotation.thread?.at(-1)?.role !== "agent") return [];
+  try {
+    const options: unknown = JSON.parse(annotation.attributes?.[QUESTION_OPTIONS_ATTRIBUTE] || "[]");
+    return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 export const replyInThread = async (annotation: AgentationAnnotation, content: string) => {
   await fetchJson(`/annotations/${annotation.id}/thread`, {
     method: "POST",
@@ -239,6 +252,7 @@ export const replyInThread = async (annotation: AgentationAnnotation, content: s
     enviadoEn: sentAt,
     [DELIVERY_MODE_ATTRIBUTE]: "ahora",
     [THREAD_REPLY_ATTRIBUTE]: sentAt,
+    [QUESTION_OPTIONS_ATTRIBUTE]: undefined,
   });
   if (isCompletedAnnotation(annotation)) await updateAnnotationStatus(annotation, "pending");
 };

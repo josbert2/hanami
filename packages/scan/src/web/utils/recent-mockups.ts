@@ -1,0 +1,77 @@
+import { signal } from "@preact/signals";
+import {
+  AGENTATION_ENDPOINT,
+  MOCKUP_READY_VISIBLE_MS,
+  RECENT_MOCKUPS_MAX_SESSIONS,
+  RECENT_MOCKUPS_POLL_MS,
+} from "~web/constants";
+import { type AgentationAnnotation, isCompletedAnnotation } from "./agentation-server";
+import { readUpdatedTime } from "./agentation-work-state";
+
+interface AgentationSessionSummary {
+  id: string;
+  url: string;
+  createdAt?: string;
+  updatedAt?: string | null;
+}
+
+interface AgentationSessionDetail {
+  annotations?: Array<AgentationAnnotation>;
+}
+
+export const signalRecentMockups = /* @__PURE__ */ signal<Array<AgentationAnnotation>>([]);
+
+const fetchJson = async <Result>(path: string): Promise<Result> => {
+  const response = await fetch(`${AGENTATION_ENDPOINT}${path}`);
+  if (!response.ok) throw new Error(`Agentation ${response.status}`);
+  return response.json();
+};
+
+const isSameOrigin = (url: string | undefined) => {
+  try {
+    return new URL(url ?? "").origin === window.location.origin;
+  } catch {
+    return false;
+  }
+};
+
+const isReadyMockup = (annotation: AgentationAnnotation) =>
+  isCompletedAnnotation(annotation) &&
+  Boolean(annotation.attributes?.enlaceMockup) &&
+  isSameOrigin(annotation.url) &&
+  Date.now() - readUpdatedTime(annotation) < MOCKUP_READY_VISIBLE_MS;
+
+const readSessionTime = (session: AgentationSessionSummary) =>
+  Date.parse(session.updatedAt ?? session.createdAt ?? "") || 0;
+
+// A mockup can finish while the user is on another route of the SPA, so look across every session of this app.
+const fetchRecentMockups = async () => {
+  const sessions = await fetchJson<Array<AgentationSessionSummary>>("/sessions");
+  const appSessions = sessions
+    .filter((session) => isSameOrigin(session.url))
+    .sort((first, second) => readSessionTime(second) - readSessionTime(first))
+    .slice(0, RECENT_MOCKUPS_MAX_SESSIONS);
+  const sessionDetails = await Promise.all(
+    appSessions.map((session) =>
+      fetchJson<AgentationSessionDetail>(`/sessions/${session.id}`).catch(() => ({ annotations: [] })),
+    ),
+  );
+  return sessionDetails.flatMap((sessionDetail) => (sessionDetail.annotations ?? []).filter(isReadyMockup));
+};
+
+export const startRecentMockupsPolling = () => {
+  let isDisposed = false;
+  const poll = () =>
+    fetchRecentMockups().then(
+      (recentMockups) => {
+        if (!isDisposed) signalRecentMockups.value = recentMockups;
+      },
+      () => {},
+    );
+  void poll();
+  const intervalId = window.setInterval(poll, RECENT_MOCKUPS_POLL_MS);
+  return () => {
+    isDisposed = true;
+    window.clearInterval(intervalId);
+  };
+};

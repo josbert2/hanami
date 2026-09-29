@@ -3,7 +3,11 @@ import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "~web/components/icon";
 import {
   COPY_FEEDBACK_DURATION_MS,
+  HOVER_EDITOR_BUBBLE_GAP_PX,
   HOVER_EDITOR_BUBBLE_SIZE_PX,
+  HOVER_EDITOR_CONTROLS_REVEAL_MARGIN_PX,
+  HOVER_EDITOR_IDLE_GUIDES_OPACITY,
+  HOVER_EDITOR_LOCKED_HINT_MS,
   HOVER_EDITOR_DROP_LINE_PX,
   HOVER_EDITOR_MOVING_OPACITY,
   HOVER_EDITOR_EASING,
@@ -18,12 +22,16 @@ import {
   editorCommands,
   signalEditorTab,
   signalEditorTarget,
+  signalIsEditorLocked,
   signalIsElementPinned,
   signalIsInspectPaused,
   signalIsPlaying,
+  signalSaveComponentTarget,
   signalWidgetViews,
 } from "~web/state";
+import { moveEditorPanelAwayFrom } from "~web/utils/editor-panel-side";
 import { exportElementHtml } from "~web/utils/export-element-html";
+import { cn } from "~web/utils/helpers";
 import { getCleanOuterHtml, getElementContext } from "~web/utils/format-style-edits";
 import { getAppliedStyles } from "~web/utils/get-applied-styles";
 import { describeElement } from "~web/utils/describe-element";
@@ -101,11 +109,15 @@ const getCopyText = (element: HTMLElement, copyOptionId: CopyOptionId) => {
   return `${selector} {\n${declarations}\n}`;
 };
 
+// Agentation renders its popup and markers in the page's light DOM; they are tools, not page content.
+const TOOLING_SELECTOR = "[data-agentation-portal], [data-annotation-popup], [data-annotation-marker]";
+
 const isPageElement = (element: Element | null): element is Element =>
   Boolean(element) &&
   element?.id !== "react-scan-root" &&
   element !== document.documentElement &&
-  element !== document.body;
+  element !== document.body &&
+  !element?.closest(TOOLING_SELECTOR);
 
 const glideTransition = ["top", "left", "width", "height"]
   .map((property) => `${property} ${HOVER_EDITOR_GLIDE_MS}ms ${HOVER_EDITOR_EASING}`)
@@ -165,22 +177,34 @@ const INSERT_SIDE_TITLES: Record<InsertSide, string> = {
   left: "Agregar a la izquierda",
 };
 
+// Bubbles sit outside the edges so they never cover a small element's own content.
+const BUBBLE_OUTSET_PX = HOVER_EDITOR_BUBBLE_SIZE_PX / 2 + HOVER_EDITOR_BUBBLE_GAP_PX;
+
 const getBubbleCenter = (box: HoveredBox, insertSide: InsertSide) => {
   const centerX = box.left + box.width / 2;
   const centerY = box.top + box.height / 2;
-  if (insertSide === "top") return { x: centerX, y: box.top };
-  if (insertSide === "bottom") return { x: centerX, y: box.top + box.height };
-  if (insertSide === "left") return { x: box.left, y: centerY };
-  return { x: box.left + box.width, y: centerY };
+  if (insertSide === "top") return { x: centerX, y: box.top - BUBBLE_OUTSET_PX };
+  if (insertSide === "bottom") return { x: centerX, y: box.top + box.height + BUBBLE_OUTSET_PX };
+  if (insertSide === "left") return { x: box.left - BUBBLE_OUTSET_PX, y: centerY };
+  return { x: box.left + box.width + BUBBLE_OUTSET_PX, y: centerY };
 };
 
 const TYPING_TAG_NAMES = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
-const isTypingTarget = (element: Element | null) =>
-  element instanceof HTMLElement &&
-  (element.isContentEditable || TYPING_TAG_NAMES.has(element.tagName));
+// Focus inside the lens overlay reports the shadow host as document.activeElement, so look inside it.
+const readFocusedElement = (element: Element | null): Element | null =>
+  element?.shadowRoot?.activeElement ? readFocusedElement(element.shadowRoot.activeElement) : element;
+
+const isTypingTarget = (element: Element | null) => {
+  const focusedElement = readFocusedElement(element);
+  return (
+    focusedElement instanceof HTMLElement &&
+    (focusedElement.isContentEditable || TYPING_TAG_NAMES.has(focusedElement.tagName))
+  );
+};
 
 const CURRENT_ELEMENT_ATTRIBUTE = "data-react-scan-current";
+const CONTROLS_ATTRIBUTE = "data-hover-editor-controls";
 
 const hasOwnText = (element: Element) =>
   Array.from(element.childNodes).some(
@@ -220,6 +244,7 @@ export const HoverEditor = () => {
   const refHoveredElement = useRef<Element | null>(null);
   const refElementUnderPointer = useRef<Element | null>(null);
   const refIsMoving = useRef(false);
+  const refLastPointerX = useRef<number | null>(null);
   const refMovePlan = useRef<MovePlan | null>(null);
   const isPinned = signalIsElementPinned;
 
@@ -233,6 +258,7 @@ export const HoverEditor = () => {
         box: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
       };
     }
+    if (hoveredElement) moveEditorPanelAwayFrom(hoveredElement, refLastPointerX.current ?? undefined);
     signalWidgetViews.value = { view: "editor" };
   };
 
@@ -296,6 +322,16 @@ export const HoverEditor = () => {
   const dropIndicator = useSignal<DropIndicator | null>(null);
   const inspectedElement = useSignal<Element | null>(null);
   const refGlideTimeout = useRef(0);
+  const isPointerNearControls = useSignal(true);
+  const isLockedHintVisible = useSignal(false);
+  const refLockedHintTimeout = useRef(0);
+  const flashLockedHint = () => {
+    isLockedHintVisible.value = true;
+    window.clearTimeout(refLockedHintTimeout.current);
+    refLockedHintTimeout.current = window.setTimeout(() => {
+      isLockedHintVisible.value = false;
+    }, HOVER_EDITOR_LOCKED_HINT_MS);
+  };
 
   const setHoveredElement = (nextElement: Element) => {
     if (nextElement === refHoveredElement.current) return;
@@ -316,6 +352,21 @@ export const HoverEditor = () => {
 
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
+      refLastPointerX.current = event.clientX;
+      const currentBox = hoveredBox.peek();
+      const isOverControls = event
+        .composedPath()
+        .some((pathTarget) => pathTarget instanceof Element && pathTarget.hasAttribute(CONTROLS_ATTRIBUTE));
+      if (isOverControls) {
+        isPointerNearControls.value = true;
+      } else if (currentBox) {
+        const revealMargin = HOVER_EDITOR_CONTROLS_REVEAL_MARGIN_PX;
+        isPointerNearControls.value =
+          event.clientX >= currentBox.left - revealMargin &&
+          event.clientX <= currentBox.left + currentBox.width + revealMargin &&
+          event.clientY >= currentBox.top - revealMargin &&
+          event.clientY <= currentBox.top + currentBox.height + revealMargin;
+      }
       if (refIsMoving.current || isPinned.peek() || isPaused.peek() || openInsertMenu.peek())
         return;
       const elementUnderPointer = document.elementFromPoint(event.clientX, event.clientY);
@@ -333,7 +384,11 @@ export const HoverEditor = () => {
     const handleClick = (event: MouseEvent) => {
       const isOverlayClick = event
         .composedPath()
-        .some((pathTarget) => pathTarget instanceof Element && pathTarget.id === "react-scan-root");
+        .some(
+          (pathTarget) =>
+            pathTarget instanceof Element &&
+            (pathTarget.id === "react-scan-root" || pathTarget.matches(TOOLING_SELECTOR)),
+        );
       if (isOverlayClick) return;
       if (openInsertMenu.peek()) {
         event.preventDefault();
@@ -344,6 +399,12 @@ export const HoverEditor = () => {
       const clickedElement = document.elementFromPoint(event.clientX, event.clientY);
       if (!isPageElement(clickedElement)) return;
       if (isPinned.peek() && refHoveredElement.current?.contains(clickedElement)) return;
+      if (isPinned.peek() && signalIsEditorLocked.peek()) {
+        event.preventDefault();
+        event.stopPropagation();
+        flashLockedHint();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       refElementUnderPointer.current = clickedElement;
@@ -363,6 +424,10 @@ export const HoverEditor = () => {
       if (isTypingTarget(document.activeElement)) return;
       if (event.key === "Shift" && !event.repeat) {
         isPaused.value = !isPaused.value;
+        return;
+      }
+      if (event.key.toLowerCase() === "l" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        signalIsEditorLocked.value = !signalIsEditorLocked.value;
         return;
       }
       const hoveredElement = refHoveredElement.current;
@@ -461,18 +526,36 @@ export const HoverEditor = () => {
   if (!box) return null;
 
   const toolbarAreaHeight = HOVER_EDITOR_TOOLBAR_HEIGHT_PX + HOVER_EDITOR_TOOLBAR_GAP_PX;
-  const isToolbarAbove = box.top - toolbarAreaHeight >= 0;
+  const isToolbarAbove =
+    box.top - toolbarAreaHeight - HOVER_EDITOR_BUBBLE_SIZE_PX - HOVER_EDITOR_BUBBLE_GAP_PX >= 0;
   const transition = isGliding.value ? glideTransition : "none";
   const bubbleScaleTransition = `transform ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}`;
   const bubbleTransition = isGliding.value
     ? `${glideTransition}, ${bubbleScaleTransition}`
     : bubbleScaleTransition;
+  // While an element is being edited the controls step aside so the page stays workable; they return when the pointer comes back.
+  const areControlsVisible =
+    !isPinned.value ||
+    isPointerNearControls.value ||
+    isCopyMenuOpen.value ||
+    Boolean(openInsertMenu.value) ||
+    Boolean(dropIndicator.value);
+  const controlsStyle = {
+    opacity: areControlsVisible ? 1 : 0,
+    visibility: areControlsVisible ? "visible" : "hidden",
+    transition: `opacity ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}, visibility ${HOVER_EDITOR_FADE_IN_MS}ms`,
+  } as const;
+  const guidesStyle = {
+    opacity: areControlsVisible ? 1 : HOVER_EDITOR_IDLE_GUIDES_OPACITY,
+    transition: `opacity ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}`,
+  };
 
   return (
     <div
       className="fixed inset-0 pointer-events-none z-[124124124123] font-mono"
       style={{ animation: `fadeIn ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}` }}
     >
+      <div style={guidesStyle}>
       <div
         className="absolute inset-x-0"
         style={{ top: box.top, borderTop: guideBorder, transition }}
@@ -502,10 +585,30 @@ export const HoverEditor = () => {
         }}
       />
 
+      {isPinned.value && signalIsEditorLocked.value && (
+        <div
+          className="absolute flex items-center gap-1 h-5 px-1.5 rounded bg-[#f97316] text-white text-[10.5px] whitespace-nowrap"
+          style={{
+            top: Math.max(0, box.top - 22),
+            left: box.left,
+            transition,
+            transform: isLockedHintVisible.value ? "scale(1.12)" : "none",
+            transformOrigin: "left bottom",
+          }}
+        >
+          <Icon name="icon-lock" size={10} />
+          {isLockedHintVisible.value ? "Bloqueado · L para soltar" : "Bloqueado"}
+        </div>
+      )}
+      </div>
+
+      <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
       <div
         className="absolute pointer-events-auto"
         style={{
-          top: isToolbarAbove ? box.top - toolbarAreaHeight : box.top + box.height,
+          top: isToolbarAbove
+            ? box.top - toolbarAreaHeight - HOVER_EDITOR_BUBBLE_SIZE_PX - HOVER_EDITOR_BUBBLE_GAP_PX
+            : box.top + box.height + HOVER_EDITOR_BUBBLE_SIZE_PX + HOVER_EDITOR_BUBBLE_GAP_PX,
           left: Math.max(HOVER_EDITOR_TOOLBAR_GAP_PX, box.left),
           paddingTop: isToolbarAbove ? 0 : HOVER_EDITOR_TOOLBAR_GAP_PX,
           paddingBottom: isToolbarAbove ? HOVER_EDITOR_TOOLBAR_GAP_PX : 0,
@@ -581,6 +684,31 @@ export const HoverEditor = () => {
           )}
           <button
             type="button"
+            title="Guardar en la galería de componentes"
+            onClick={() => {
+              if (refHoveredElement.current) signalSaveComponentTarget.value = refHoveredElement.current;
+            }}
+            className="flex items-center gap-1.5 h-7 px-2 rounded-md text-[13px] text-[#cdb8ff] bg-[#8e61e3]/15 hover:bg-[#8e61e3]/30"
+          >
+            <Icon name="icon-layers" size={14} />
+            Guardar
+          </button>
+          <button
+            type="button"
+            title={signalIsEditorLocked.value ? "Desbloquear (L)" : "Bloquear la selección para no cambiarla con clics sin querer (L)"}
+            aria-pressed={signalIsEditorLocked.value}
+            onClick={() => {
+              signalIsEditorLocked.value = !signalIsEditorLocked.value;
+            }}
+            className={cn(
+              "flex items-center justify-center w-7 h-7 rounded-md",
+              signalIsEditorLocked.value ? "bg-[#f97316]/20 text-[#fb923c]" : "hover:bg-white/10",
+            )}
+          >
+            <Icon name={signalIsEditorLocked.value ? "icon-lock" : "icon-lock-open"} size={14} />
+          </button>
+          <button
+            type="button"
             title="Cerrar"
             onClick={() => {
               signalIsPlaying.value = false;
@@ -590,6 +718,7 @@ export const HoverEditor = () => {
             <Icon name="icon-close" size={14} />
           </button>
         </div>
+      </div>
       </div>
 
       {inspectedElement.value && !dropIndicator.value && !isPinned.value && (
@@ -645,6 +774,7 @@ export const HoverEditor = () => {
         </>
       )}
 
+      <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
       {INSERT_SIDES.map((insertSide) => {
         const bubbleCenter = getBubbleCenter(box, insertSide);
         return (
@@ -673,6 +803,7 @@ export const HoverEditor = () => {
           </button>
         );
       })}
+      </div>
 
       {openInsertMenu.value && (
         <InsertMenu
@@ -685,6 +816,7 @@ export const HoverEditor = () => {
         />
       )}
 
+      <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
       <button
         type="button"
         title="Seleccionar el padre"
@@ -693,14 +825,14 @@ export const HoverEditor = () => {
         style={{
           width: HOVER_EDITOR_BUBBLE_SIZE_PX,
           height: HOVER_EDITOR_BUBBLE_SIZE_PX,
-          top: box.top + box.height - HOVER_EDITOR_BUBBLE_SIZE_PX - HOVER_EDITOR_TOOLBAR_GAP_PX / 2,
-          left:
-            box.left + box.width - HOVER_EDITOR_BUBBLE_SIZE_PX - HOVER_EDITOR_TOOLBAR_GAP_PX / 2,
+          top: box.top + box.height + HOVER_EDITOR_BUBBLE_GAP_PX,
+          left: box.left + box.width + HOVER_EDITOR_BUBBLE_GAP_PX,
           transition: bubbleTransition,
         }}
       >
         <Icon name="icon-arrow-up" size={12} />
       </button>
+      </div>
     </div>
   );
 };

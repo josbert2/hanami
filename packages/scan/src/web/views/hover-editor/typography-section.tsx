@@ -1,7 +1,9 @@
+import { FONT_SIZE_SLIDER_MAX_PX, FONT_SIZE_SLIDER_MIN_PX } from "~web/constants";
 import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "~web/components/icon";
-import { rgbToHex } from "~web/utils/color";
+import { formatCssColor } from "~web/utils/read-css-color";
 import { cn } from "~web/utils/helpers";
 import { ColorSwatchButton } from "./color-swatch-button";
 import { EditableValue } from "./editable-value";
@@ -12,6 +14,7 @@ interface TypographySectionProps {
   readComputedNumber: (property: string) => number;
   editProperty: (property: string) => (value: string) => void;
   convertUnit: (property: string) => (unit: string) => string;
+  previewProperty: (property: string) => (value: string | null) => void;
 }
 
 interface SegmentOption {
@@ -354,12 +357,156 @@ const FontPicker = ({ value, onChange }: FontPickerProps) => {
   );
 };
 
+const TAILWIND_FONT_SIZES = [
+  { label: "xs", px: 12 },
+  { label: "sm", px: 14 },
+  { label: "base", px: 16 },
+  { label: "lg", px: 18 },
+  { label: "xl", px: 20 },
+  { label: "2xl", px: 24 },
+  { label: "3xl", px: 30 },
+  { label: "4xl", px: 36 },
+];
+
+const FontSizeSlider = ({ fontSizePx, onChange }: { fontSizePx: number; onChange: (value: string) => void }) => {
+  const fillPercent =
+    ((Math.min(Math.max(fontSizePx, FONT_SIZE_SLIDER_MIN_PX), FONT_SIZE_SLIDER_MAX_PX) - FONT_SIZE_SLIDER_MIN_PX) /
+      (FONT_SIZE_SLIDER_MAX_PX - FONT_SIZE_SLIDER_MIN_PX)) *
+    100;
+  return (
+    <div className="col-span-2 flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <input
+          type="range"
+          min={FONT_SIZE_SLIDER_MIN_PX}
+          max={FONT_SIZE_SLIDER_MAX_PX}
+          step={1}
+          value={Math.round(fontSizePx)}
+          aria-label="Tamaño de la fuente"
+          onInput={(event) => onChange(`${event.currentTarget.value}px`)}
+          className="hover-editor-range flex-1"
+          style={{ "--range-fill": `${fillPercent}%` }}
+        />
+        <span className="w-10 shrink-0 text-right tabular-nums text-[11px] text-[#ccc]">{Math.round(fontSizePx)}px</span>
+      </div>
+      <div className="flex gap-0.5">
+        {TAILWIND_FONT_SIZES.map((fontSize) => (
+          <button
+            key={fontSize.label}
+            type="button"
+            title={`text-${fontSize.label} · ${fontSize.px}px`}
+            onClick={() => onChange(`${fontSize.px}px`)}
+            className={cn(
+              "flex-1 h-5 rounded text-[10px] transition-colors",
+              Math.round(fontSizePx) === fontSize.px
+                ? "bg-[#8e61e3]/25 text-[#cdb8ff]"
+                : "text-[#777] hover:text-white hover:bg-[#1e1e1e]",
+            )}
+          >
+            {fontSize.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+interface FontWeightPickerProps {
+  value: string;
+  onChange: (value: string) => void;
+  onPreview: (value: string | null) => void;
+}
+
+// A native <select> gives no hover events, so this list previews each weight on the element while the pointer is over it.
+const FontWeightPicker = ({ value, onChange, onPreview }: FontWeightPickerProps) => {
+  const isOpen = useSignal(false);
+  const refPicker = useRef<HTMLDivElement>(null);
+  const selectedWeight = FONT_WEIGHTS.find((fontWeight) => fontWeight.value === value);
+
+  useEffect(() => {
+    if (!isOpen.value) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (refPicker.current && event.composedPath().includes(refPicker.current)) return;
+      onPreview(null);
+      isOpen.value = false;
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      onPreview(null);
+      isOpen.value = false;
+    };
+    document.addEventListener("pointerdown", closeOnOutside, true);
+    document.addEventListener("keydown", closeOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside, true);
+      document.removeEventListener("keydown", closeOnEscape, true);
+    };
+  }, [isOpen.value]);
+
+  return (
+    <div ref={refPicker} className="relative min-w-0">
+      <button
+        type="button"
+        title="Grosor"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen.value}
+        onClick={() => {
+          isOpen.value = !isOpen.value;
+        }}
+        className="flex items-center w-full h-8 pl-2 pr-6 rounded bg-[#141414] text-left text-white outline-none cursor-pointer"
+        style={{ border: `1px solid ${isOpen.value ? "#8e61e3" : "#222"}` }}
+      >
+        <span className="truncate">{selectedWeight?.label ?? value}</span>
+      </button>
+      <Icon
+        name="icon-chevron-right"
+        size={11}
+        className="absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-[#777] pointer-events-none"
+      />
+      {isOpen.value && (
+        <div
+          role="listbox"
+          aria-label="Grosor"
+          onPointerLeave={() => onPreview(null)}
+          className="absolute left-0 top-full z-10 flex flex-col w-full mt-1 py-1 rounded bg-[#0a0a0a] shadow-2xl"
+          style={{ border: "1px solid #222" }}
+        >
+          {FONT_WEIGHTS.map((fontWeight) => (
+            <button
+              key={fontWeight.value}
+              type="button"
+              role="option"
+              aria-selected={fontWeight.value === value}
+              onPointerEnter={() => onPreview(fontWeight.value)}
+              onClick={() => {
+                onPreview(null);
+                onChange(fontWeight.value);
+                isOpen.value = false;
+              }}
+              className={cn(
+                "flex items-center justify-between h-7 px-2 text-left hover:bg-[#1e1e1e]",
+                fontWeight.value === value ? "text-[#cdb8ff]" : "text-[#ccc]",
+              )}
+              style={{ fontWeight: Number(fontWeight.value) }}
+            >
+              {fontWeight.label}
+              {fontWeight.value === value && <span className="text-[10px]">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const TypographySection = ({
   computedStyle,
   readDeclared,
   readComputedNumber,
   editProperty,
   convertUnit,
+  previewProperty,
 }: TypographySectionProps) => {
   const decorationLine = computedStyle.textDecorationLine || "none";
   const hasBackgroundImage = computedStyle.backgroundImage !== "none";
@@ -379,26 +526,11 @@ export const TypographySection = ({
       <FontPicker value={computedStyle.fontFamily} onChange={editProperty("font-family")} />
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="relative min-w-0">
-          <select
-            value={computedStyle.fontWeight}
-            title="Grosor"
-            onChange={(event) => editProperty("font-weight")(event.currentTarget.value)}
-            className="w-full h-8 pl-2 pr-6 rounded bg-[#141414] text-white outline-none appearance-none cursor-pointer"
-            style={{ border: PANEL_BORDER }}
-          >
-            {FONT_WEIGHTS.map((fontWeight) => (
-              <option key={fontWeight.value} value={fontWeight.value}>
-                {fontWeight.label}
-              </option>
-            ))}
-          </select>
-          <Icon
-            name="icon-chevron-right"
-            size={11}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rotate-90 text-[#777] pointer-events-none"
-          />
-        </div>
+        <FontWeightPicker
+          value={computedStyle.fontWeight}
+          onChange={editProperty("font-weight")}
+          onPreview={previewProperty("font-weight")}
+        />
 
         <LabeledField icon={<FontSizeIcon />} title="Tamaño (arrastra para cambiar)">
           <EditableValue
@@ -418,11 +550,16 @@ export const TypographySection = ({
           <ColorSwatchButton
             value={computedStyle.color}
             onChange={editProperty("color")}
-            label={rgbToHex(computedStyle.color)}
+            label={formatCssColor(computedStyle.color)}
             swatchSize={14}
             className="min-w-0 truncate"
           />
         </div>
+
+        <FontSizeSlider
+          fontSizePx={readComputedNumber("font-size")}
+          onChange={editProperty("font-size")}
+        />
 
         <LabeledField icon={<LineHeightIcon />} title="Interlineado">
           <EditableValue

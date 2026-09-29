@@ -167,10 +167,10 @@ export const useThreadReply = (annotation: AgentationAnnotation) => {
       ),
   );
 
-  const send = () => {
-    const content = draft.value.trim();
+  const send = (contentOverride?: string) => {
+    const content = (contentOverride ?? draft.value).trim();
     if (!content) return;
-    draft.value = "";
+    if (contentOverride === undefined) draft.value = "";
     errorMessage.value = null;
     pendingMessages.value = [...pendingMessages.value, { content, timestamp: Date.now() }];
     replyInThread(annotation, content).catch(() => {
@@ -178,9 +178,34 @@ export const useThreadReply = (annotation: AgentationAnnotation) => {
       pendingMessages.value = pendingMessages.value.filter(
         (pendingMessage) => pendingMessage.content !== content,
       );
-      draft.value = content;
+      if (contentOverride === undefined) draft.value = content;
     });
   };
 
   return { draft, errorMessage, thread, unsyncedMessages, send };
 };
+
+export const QuestionOptions = ({
+  options,
+  onChoose,
+}: {
+  options: Array<string>;
+  onChoose: (option: string) => void;
+}) => (
+  <div className="flex flex-col gap-1.5 pl-9">
+    {options.map((option, optionIndex) => (
+      <button
+        key={option}
+        type="button"
+        onClick={() => onChoose(option)}
+        className="flex items-center gap-2.5 w-fit max-w-full min-h-8 px-3 py-1.5 rounded-lg bg-[#141414] text-left text-[12px] leading-4 text-[#ddd] hover:text-white hover:bg-[#1a1426] hover:border-[#3a2a5c] transition-colors"
+        style={{ border: "1px solid #262626" }}
+      >
+        <span className="flex items-center justify-center w-5 h-5 shrink-0 rounded bg-[#1e1e1e] text-[10.5px] text-[#cdb8ff]">
+          {optionIndex + 1}
+        </span>
+        {option}
+      </button>
+    ))}
+  </div>
+);

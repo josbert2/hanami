@@ -1,6 +1,8 @@
 import type { AgentationDetailLevel } from "./agentation-bridge";
 import type { AgentationAnnotation } from "./agentation-server";
 import { MEGA_CONTEXT_ATTRIBUTE, PAGE_EDITS_ATTRIBUTE } from "./enrich-annotation";
+import { DESIGN_REFERENCES_ATTRIBUTE } from "./design-references";
+import { formatIconLibraryLine, ICON_LIBRARY_ATTRIBUTE, signalIconLibrary } from "./icon-library";
 
 const CONTEXT_MAX_CHARS = 100;
 const COMPACT_SELECTED_TEXT_MAX_CHARS = 30;
@@ -19,6 +21,14 @@ const formatField = (label: string, value: string | null | undefined) =>
 
 const joinLines = (lines: Array<string | null | undefined | false>) =>
   lines.filter((line): line is string => typeof line === "string").join("\n");
+
+// Saved on the annotation when it was created; before that, the library picked right now.
+const formatIcons = (annotation: AgentationAnnotation) => {
+  const iconLine =
+    annotation.attributes?.[ICON_LIBRARY_ATTRIBUTE] ??
+    (signalIconLibrary.value.status === "ready" ? formatIconLibraryLine(signalIconLibrary.value.choice) : null);
+  return iconLine ? `**Iconos:** ${iconLine}` : null;
+};
 
 const formatCompact = (annotation: AgentationAnnotation, feedback: string) => {
   const selectedText = annotation.selectedText;
@@ -48,6 +58,8 @@ const formatStandardOrDetailed = (
       !annotation.selectedText &&
       formatField("Context", annotation.nearbyText?.slice(0, CONTEXT_MAX_CHARS)),
     `**Feedback:** ${feedback}`,
+    formatIcons(annotation),
+    annotation.attributes?.[DESIGN_REFERENCES_ATTRIBUTE],
   ]);
 };
 
@@ -71,6 +83,8 @@ const formatForensic = (annotation: AgentationAnnotation, feedback: string) => {
     formatField("Source", annotation.sourceFile),
     formatField("React", annotation.reactComponents),
     `**Feedback:** ${feedback}`,
+    formatIcons(annotation),
+    annotation.attributes?.[DESIGN_REFERENCES_ATTRIBUTE],
   ]);
 };
 

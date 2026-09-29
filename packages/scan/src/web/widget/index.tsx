@@ -16,6 +16,7 @@ import {
   HOVER_EDITOR_PANEL_WIDTH_PX,
   HOVER_EDITOR_WIDGET_MAX_HEIGHT_PX,
   MINI_STATUS_HEIGHT_PX,
+  QUICK_SEND_STRIP_HEIGHT_PX,
   MUSIC_VIEW_HEIGHT_PX,
   MUSIC_VIEW_MIN_WIDTH_PX,
   LOCALSTORAGE_KEY,
@@ -41,6 +42,7 @@ import {
 import { ResizeHandle } from "./resize-handle";
 import { signalIsAgentationMiniStatusVisible } from "~web/utils/agentation-status";
 import { signalIsMusicMiniStatusVisible } from "~web/utils/music-player";
+import { signalIsQuickSendVisible } from "~web/utils/quick-send";
 import { signalIsPlaying, signalWidgetCollapsed } from "~web/state";
 import { Icon } from "~web/components/icon";
 import { Corner } from "./types";
@@ -99,7 +101,10 @@ export const Widget = () => {
       const visibleMiniStatusCount =
         Number(signalIsMusicMiniStatusVisible.value) +
         Number(signalIsAgentationMiniStatusVisible.value);
-      newHeight = refInitialMinimizedHeight.current + visibleMiniStatusCount * MINI_STATUS_HEIGHT_PX;
+      newHeight =
+        refInitialMinimizedHeight.current +
+        visibleMiniStatusCount * MINI_STATUS_HEIGHT_PX +
+        Number(signalIsQuickSendVisible.value) * QUICK_SEND_STRIP_HEIGHT_PX;
     }
 
     const newPosition = calculatePosition(corner, newWidth, newHeight);
@@ -656,6 +661,7 @@ export const Widget = () => {
     const unsubscribeAgentationMiniStatus = signalIsAgentationMiniStatusVisible.subscribe(() =>
       updateWidgetPosition(),
     );
+    const unsubscribeQuickSend = signalIsQuickSendVisible.subscribe(() => updateWidgetPosition());
 
     const unsubscribeStoreInspectState = Store.inspectState.subscribe(
       (state) => {
@@ -676,6 +682,7 @@ export const Widget = () => {
       unsubscribeStoreInspectState();
       unsubscribeMusicMiniStatus();
       unsubscribeAgentationMiniStatus();
+      unsubscribeQuickSend();
       unsubscribeSignalWidget();
 
       saveLocalStorage(LOCALSTORAGE_KEY, {

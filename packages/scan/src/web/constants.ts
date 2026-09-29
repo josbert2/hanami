@@ -77,6 +77,21 @@ export const RECORDING_UPLOAD_ENDPOINT = "/__react-scan/grabacion";
 export const RECORDING_LOCATION_POLL_MS = 500;
 export const RECORDING_CHUNK_MS = 1000;
 export const RECORDING_MICROPHONE_KEY = "react-scan-recording-microphone-v1";
+export const WORKING_OVERLAY_Z_INDEX = 2147483000;
+export const WORKING_OVERLAY_SMALL_HEIGHT_PX = 64;
+export const WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX = 56;
+export const WORKING_OVERLAY_CHIP_MIN_WIDTH_PX = 150;
+export const WORKING_OVERLAY_META_WIDTH_PX = 270;
+export const WORKING_OVERLAY_GAP_PX = 10;
+export const WORKING_OVERLAY_ACTIVITY_ROTATE_MS = 2500;
+export const WORKING_OVERLAY_META_HEIGHT_PX = 96;
+export const MOCKUP_READY_CARD_WIDTH_PX = 320;
+export const MOCKUP_READY_CARD_HEIGHT_PX = 262;
+export const MOCKUP_PREVIEW_SOURCE_WIDTH_PX = 1280;
+export const MOCKUP_PREVIEW_SOURCE_HEIGHT_PX = 760;
+export const DISMISSED_MOCKUPS_STORAGE_KEY = "react-scan-dismissed-mockups-v1";
+export const DISMISSED_MOCKUPS_MAX = 200;
+export const MOCKUP_READY_VISIBLE_MS = 12 * 60 * 60 * 1000;
 export const RECORDING_WORKSPACE_KEY = "react-scan-recording-workspace-v1";
 export const WORKSPACES_ENDPOINT = "/__react-scan/espacios";
 export const RECORDING_MAX_STEPS = 200;
@@ -133,3 +148,40 @@ export const EDITOR_DOCK_PANEL_MAX_HEIGHT_VH = 60;
 export const EDITOR_DOCK_FEEDBACK_MS = 1800;
 export const PAGE_SCAN_ELEMENT_LIMIT = 4000;
 export const DOM_NAVIGATOR_INDENT_PX = 12;
+
+export const PERFORMANCE_ALARM_LATENCY_MS = 200;
+export const PERFORMANCE_ALARM_COOLDOWN_MS = 30 * 60 * 1000;
+export const PERFORMANCE_ALARM_TOP_COMPONENTS = 5;
+export const PERFORMANCE_ALARM_SENT_STORAGE_KEY = "react-scan-performance-alarms-v1";
+export const PERFORMANCE_ALARM_AUTO_SEND_STORAGE_KEY = "react-scan-performance-auto-send-v1";
+export const PERFORMANCE_ALARM_SILENCE_HOURS = [1, 2, 3, 4, 5, 6];
+export const MS_PER_HOUR = 60 * 60 * 1000;
+export const QUICK_SEND_COUNTDOWN_MS = 6000;
+export const QUICK_SEND_TICK_MS = 250;
+export const QUICK_SEND_STRIP_HEIGHT_PX = 64;
+export const QUICK_SEND_ENABLED_STORAGE_KEY = "react-scan-quick-send-v1";
+export const HOVER_EDITOR_CONTROLS_REVEAL_MARGIN_PX = 56;
+export const HOVER_EDITOR_IDLE_GUIDES_OPACITY = 0.1;
+export const SPACING_SCALE_STEP_PX = 4;
+export const SPACING_PRESET_STEPS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12];
+export const RADIUS_PREVIEW_HEIGHT_PX = 96;
+export const RADIUS_DRAG_MAX_PX = 200;
+export const RADIUS_PRESETS = [
+  { label: "none", px: 0 },
+  { label: "sm", px: 4 },
+  { label: "md", px: 6 },
+  { label: "lg", px: 8 },
+  { label: "xl", px: 12 },
+  { label: "2xl", px: 16 },
+  { label: "3xl", px: 24 },
+  { label: "full", px: 9999 },
+];
+export const HOVER_EDITOR_LOCKED_HINT_MS = 1200;
+export const FONT_SIZE_SLIDER_MIN_PX = 8;
+export const FONT_SIZE_SLIDER_MAX_PX = 96;
+export const RECENT_MOCKUPS_POLL_MS = 15000;
+export const RECENT_MOCKUPS_MAX_SESSIONS = 25;
+export const MOCKUP_DOCK_MAX_CARDS = 2;
+export const WORKING_OVERLAY_LARGE_AREA_RATIO = 0.25;
+export const HOVER_EDITOR_BUBBLE_GAP_PX = 4;
+export const STYLE_TEMPLATE_STORAGE_KEY = "react-scan-style-template-v1";

@@ -1,4 +1,5 @@
-import { consumeArmedMockup, readDetailLevel } from "./agentation-bridge";
+import { consumeArmedMockup, consumeArmedReferences, readDetailLevel } from "./agentation-bridge";
+import { attachDesignReferences } from "./design-references";
 import type { AgentationAnnotation } from "./agentation-server";
 import {
   attachElementCapture,
@@ -6,14 +7,18 @@ import {
   BEFORE_CAPTURE_ATTRIBUTE,
   enrichWithMegaContext,
 } from "./enrich-annotation";
+import { attachIconLibrary } from "./icon-library";
 import { markAnnotationAsMockup } from "./mark-annotation-mockup";
 
 // Each step re-reads and merges the attributes, so running them one after another keeps them from overwriting each other.
 export const enrichNewAnnotation = async (annotation: AgentationAnnotation) => {
   const mockupMode = consumeArmedMockup(annotation);
+  const designReferences = consumeArmedReferences(annotation);
   const ignoreFailure = () => false;
   if (mockupMode) await markAnnotationAsMockup(annotation, mockupMode).catch(ignoreFailure);
   await attachPageEdits(annotation).catch(ignoreFailure);
+  await attachIconLibrary(annotation).catch(ignoreFailure);
+  await attachDesignReferences(annotation, designReferences).catch(ignoreFailure);
   if (readDetailLevel() === "Mega") await enrichWithMegaContext(annotation).catch(ignoreFailure);
   await attachElementCapture(annotation, BEFORE_CAPTURE_ATTRIBUTE).catch(ignoreFailure);
 };

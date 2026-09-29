@@ -31,6 +31,8 @@ import {
   attachElementCapture,
 } from "~web/utils/enrich-annotation";
 import { enrichNewAnnotation } from "~web/utils/enrich-new-annotation";
+import { offerQuickSend } from "~web/utils/quick-send";
+import { readSavedDestination } from "./agentation-send-bar";
 import { resetStyleEdits, resetStyleEditsWithin } from "~web/utils/style-edits";
 import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { flashElement } from "~web/utils/flash-element";
@@ -182,7 +184,10 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
             showResolvedChange(annotation);
           }
           if (didStatusChange && annotation.status === "acknowledged") soundEvents.add("working");
-          if (isNewAnnotation) void enrichNewAnnotation(annotation);
+          if (isNewAnnotation) {
+            void enrichNewAnnotation(annotation);
+            offerQuickSend(annotation, readSavedDestination());
+          }
         }
         soundEvents.forEach(playEventSound);
         isFirstFetch = false;

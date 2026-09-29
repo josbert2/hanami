@@ -38,6 +38,13 @@ export const parseColor = (value: string): Rgba | null => {
       alpha: 1,
     };
   }
+  // Recent Chrome keeps oklch()/color() as-is in fillStyle (Tailwind 4 palettes), so paint a pixel to get sRGB channels.
+  if (!normalized.startsWith("rgb")) {
+    context.clearRect(0, 0, 1, 1);
+    context.fillRect(0, 0, 1, 1);
+    const [red, green, blue, alphaByte] = context.getImageData(0, 0, 1, 1).data;
+    return { red, green, blue, alpha: Math.round((alphaByte / 255) * 100) / 100 };
+  }
   const channels = normalized.match(/[\d.]+/g)?.map(Number) ?? [];
   return {
     red: channels[0] ?? 0,
@@ -110,11 +117,8 @@ export const formatColor = (rgba: Rgba, colorFormat: ColorFormat) => {
   return `hsla(${Math.round(hue)}, ${Math.round(saturation * 100)}%, ${Math.round(lightness * 100)}%, ${alpha})`;
 };
 
-export const rgbToHex = (rgb: string) => {
-  const channels = rgb.match(/\d+/g);
-  if (!channels || channels.length < 3) return "#000000";
-  return `#${channels
-    .slice(0, 3)
-    .map((channel) => toHexChannel(Number.parseInt(channel, 10)))
-    .join("")}`;
+export const rgbToHex = (color: string) => {
+  const rgba = parseColor(color);
+  if (!rgba) return "#000000";
+  return `#${[rgba.red, rgba.green, rgba.blue].map((channel) => toHexChannel(Math.round(channel))).join("")}`;
 };

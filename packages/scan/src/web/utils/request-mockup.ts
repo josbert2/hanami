@@ -90,3 +90,41 @@ export const requestMockupImplementation = async (
   });
   playEventSound("sent");
 };
+
+const INHERITED_MOCKUP_ATTRIBUTES = [
+  MEGA_CONTEXT_ATTRIBUTE,
+  MOCKUP_HTML_ATTRIBUTE,
+  MOCKUP_TOKENS_ATTRIBUTE,
+  MOCKUP_REFERENCE_ATTRIBUTE,
+  BEFORE_CAPTURE_ATTRIBUTE,
+];
+
+export const requestMockupIteration = async (
+  previousAnnotation: AgentationAnnotation,
+  feedback: string,
+  mode: MockupMode,
+  destination: string,
+) => {
+  const previousAttributes = previousAnnotation.attributes ?? {};
+  const modeOption = getMockupMode(mode);
+  const mockupAnnotation = await createAnnotation({
+    comment: `Mockup (${modeOption.label}), nueva versión: ${feedback.trim() || modeOption.description}`,
+    element: previousAnnotation.element ?? "",
+    elementPath: previousAnnotation.elementPath ?? "",
+    attributes: {
+      ...Object.fromEntries(
+        INHERITED_MOCKUP_ATTRIBUTES.filter((attributeName) => previousAttributes[attributeName]).map(
+          (attributeName) => [attributeName, previousAttributes[attributeName]],
+        ),
+      ),
+      destino: destination,
+      enviadoEn: new Date().toISOString(),
+      [MOCKUP_TYPE_ATTRIBUTE]: MOCKUP_TYPE,
+      [MOCKUP_MODE_ATTRIBUTE]: mode,
+      mockupAnterior: previousAttributes[MOCKUP_FILE_ATTRIBUTE] ?? previousAttributes[MOCKUP_LINK_ATTRIBUTE] ?? "",
+      mockupOrigen: previousAnnotation.id,
+    },
+  });
+  if (destination === LOCAL_MOCKUP_DESTINATION) await startLocalGeneration(mockupAnnotation.id);
+  playEventSound("sent");
+};

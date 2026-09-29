@@ -8,8 +8,11 @@ import { signalOutputPreview } from "~web/state";
 import type { AgentationAnnotation } from "./agentation-server";
 import { AGENTATION_TRANSLATIONS } from "./agentation-translations";
 import { buildDraftAnnotation } from "./build-draft-annotation";
+import { buildLensApiUrl } from "./build-lens-api-url";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 import { DEFAULT_MOCKUP_MODE, MOCKUP_MODES, type MockupMode } from "./mockup-modes";
+import { DESIGN_REFERENCES_PATH, type DesignReference } from "./design-references";
+import { findIconSet, loadIconLibrary, saveIconChoice, signalIconLibrary } from "./icon-library";
 
 export interface AgentationControlState {
   isAvailable: boolean;
@@ -516,14 +519,263 @@ const createMockupControls = (popup: Element) => {
   return { mockupChip, modesRow };
 };
 
+const ICON_PICKER_ATTRIBUTE = "data-react-scan-icon-picker";
+
+// Shows the default icon library and lets the style be picked right from the popup; the choice becomes the new default.
+const createIconPicker = () => {
+  const pickerContainer = document.createElement("div");
+  pickerContainer.setAttribute(ICON_PICKER_ATTRIBUTE, "");
+  Object.assign(pickerContainer.style, { display: "flex", flexDirection: "column", gap: "4px", marginBottom: "6px" });
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.setAttribute("aria-haspopup", "listbox");
+  trigger.title = "Librería y estilo de iconos que usa Claude";
+  const triggerLabel = document.createElement("span");
+  triggerLabel.textContent = "Iconos";
+  triggerLabel.style.color = "#777";
+  const triggerValue = document.createElement("span");
+  Object.assign(triggerValue.style, {
+    flex: "1",
+    minWidth: "0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    textAlign: "left",
+    color: "#fff",
+  });
+  const triggerChevron = document.createElement("span");
+  triggerChevron.innerHTML = CHEVRON_SVG;
+  Object.assign(triggerChevron.style, { display: "flex", color: "#777" });
+  trigger.append(triggerLabel, triggerValue, triggerChevron);
+  const optionList = document.createElement("div");
+  optionList.setAttribute("role", "listbox");
+  optionList.setAttribute("aria-label", "Estilo de iconos");
+  Object.assign(optionList.style, {
+    display: "none",
+    flexWrap: "wrap",
+    gap: "4px",
+    padding: "6px",
+    borderRadius: "4px",
+    background: "#141414",
+    border: `1px solid ${SCAN_BORDER}`,
+  });
+
+  let isOpen = false;
+  const render = () => {
+    const { status, choice } = signalIconLibrary.peek();
+    const iconSet = findIconSet(choice?.set);
+    styleScanButton(trigger, false);
+    Object.assign(trigger.style, {
+      justifyContent: "flex-start",
+      gap: "8px",
+      width: "100%",
+      padding: "0 8px",
+      border: `1px solid ${isOpen ? SCAN_ACCENT : SCAN_BORDER}`,
+    });
+    trigger.setAttribute("aria-expanded", String(isOpen));
+    triggerValue.textContent =
+      status === "ready"
+        ? choice
+          ? `${choice.nombre} · ${choice.estilo}`
+          : "Sin librería fija"
+        : status === "error"
+          ? "Sin conexión con el lens"
+          : "Cargando…";
+    triggerChevron.style.transform = isOpen ? "rotate(180deg)" : "none";
+    optionList.style.display = isOpen && iconSet ? "flex" : "none";
+    optionList.replaceChildren(
+      ...(iconSet?.styles ?? []).map((styleSlug) => {
+        const styleButton = document.createElement("button");
+        styleButton.type = "button";
+        styleButton.textContent = styleSlug;
+        styleButton.setAttribute("role", "option");
+        styleButton.setAttribute("aria-selected", String(choice?.estilo === styleSlug));
+        styleScanButton(styleButton, choice?.estilo === styleSlug);
+        Object.assign(styleButton.style, { height: "24px", padding: "0 8px" });
+        styleButton.addEventListener(
+          "click",
+          stopAndRun(() => {
+            isOpen = false;
+            saveIconChoice(iconSet?.set ?? "", styleSlug).then(render, render);
+          }),
+        );
+        return styleButton;
+      }),
+    );
+  };
+
+  trigger.addEventListener(
+    "click",
+    stopAndRun(() => {
+      isOpen = !isOpen;
+      render();
+    }),
+  );
+  pickerContainer.append(trigger, optionList);
+  render();
+  loadIconLibrary().then(render, render);
+  return pickerContainer;
+};
+
+interface ArmedReferences {
+  references: Array<DesignReference>;
+  armedAt: number;
+  closedAt: number | null;
+  comment: string;
+}
+
+const REFERENCES_PANEL_ATTRIBUTE = "data-react-scan-references";
+let armedReferences: ArmedReferences | null = null;
+
+// Same claim rule as the mockup chip: the next new annotation with the same comment takes the picked references.
+export const consumeArmedReferences = (annotation: AgentationAnnotation): Array<DesignReference> => {
+  if (armedReferences?.closedAt && Date.now() - armedReferences.closedAt > MOCKUP_ARM_GRACE_MS) {
+    armedReferences = null;
+  }
+  if (!armedReferences?.references.length) return [];
+  const createdAt = annotation.timestamp ?? (Date.parse(annotation.createdAt ?? "") || 0);
+  const windowEnd = (armedReferences.closedAt ?? Date.now()) + MOCKUP_ARM_GRACE_MS;
+  if (createdAt < armedReferences.armedAt || createdAt > windowEnd) return [];
+  if ((annotation.comment ?? "").trim() !== armedReferences.comment) return [];
+  const { references } = armedReferences;
+  armedReferences = null;
+  return references;
+};
+
+const createReferenceControls = (popup: Element) => {
+  const searchButton = document.createElement("button");
+  searchButton.type = "button";
+  searchButton.innerHTML = `${IMAGES_SVG}<span>Ver cómo lo hacen otros</span>`;
+  searchButton.title = "Busca pantallas reales parecidas en tu librería de Mobbin";
+  const panel = document.createElement("div");
+  panel.setAttribute(REFERENCES_PANEL_ATTRIBUTE, "");
+  Object.assign(panel.style, { display: "none", flexDirection: "column", gap: "6px", marginBottom: "6px" });
+  const status = document.createElement("div");
+  Object.assign(status.style, { font: SCAN_FONT, fontSize: "10.5px", color: "#777" });
+  const grid = document.createElement("div");
+  Object.assign(grid.style, { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "4px" });
+  panel.append(status, grid);
+
+  let foundReferences: Array<DesignReference> = [];
+  const selectedIds = new Set<number>();
+
+  const syncArmed = () => {
+    const references = foundReferences.filter((reference) => selectedIds.has(reference.id));
+    armedReferences = references.length
+      ? { references, armedAt: armedReferences?.armedAt ?? Date.now(), closedAt: null, comment: readPopupComment(popup) }
+      : null;
+  };
+
+  const renderGrid = () => {
+    grid.replaceChildren(
+      ...foundReferences.map((reference) => {
+        const isSelected = selectedIds.has(reference.id);
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.title = `${reference.app} · ${reference.titulo}`;
+        tile.setAttribute("aria-pressed", String(isSelected));
+        Object.assign(tile.style, {
+          position: "relative",
+          height: "96px",
+          padding: "0",
+          overflow: "hidden",
+          borderRadius: "4px",
+          cursor: "pointer",
+          background: "#141414",
+          border: `1.5px solid ${isSelected ? SCAN_ACCENT : SCAN_BORDER}`,
+        });
+        const thumb = document.createElement("img");
+        thumb.src = buildLensApiUrl(reference.miniatura);
+        thumb.alt = reference.titulo;
+        thumb.loading = "lazy";
+        Object.assign(thumb.style, { width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" });
+        const caption = document.createElement("span");
+        caption.textContent = reference.app;
+        Object.assign(caption.style, {
+          position: "absolute",
+          left: "0",
+          right: "0",
+          bottom: "0",
+          padding: "2px 4px",
+          font: SCAN_FONT,
+          fontSize: "9.5px",
+          color: "#fff",
+          background: "rgba(0, 0, 0, 0.7)",
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          textAlign: "left",
+        });
+        tile.append(thumb, caption);
+        tile.addEventListener(
+          "click",
+          stopAndRun(() => {
+            if (selectedIds.has(reference.id)) selectedIds.delete(reference.id);
+            else selectedIds.add(reference.id);
+            syncArmed();
+            renderStatus();
+            renderGrid();
+          }),
+        );
+        return tile;
+      }),
+    );
+  };
+
+  const renderStatus = (message?: string) => {
+    status.textContent =
+      message ??
+      (selectedIds.size
+        ? `${selectedIds.size} elegida${selectedIds.size === 1 ? "" : "s"}: van adjuntas a la anotación`
+        : "Toca las que quieras adjuntar como referencia");
+  };
+
+  const search = () => {
+    const comment = readPopupComment(popup);
+    if (!comment) {
+      panel.style.display = "flex";
+      renderStatus("Escribe primero qué quieres cambiar");
+      return;
+    }
+    panel.style.display = "flex";
+    renderStatus("Buscando pantallas parecidas…");
+    grid.replaceChildren();
+    fetch(buildLensApiUrl(DESIGN_REFERENCES_PATH), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ comentario: comment, elemento: lastAnnotationTarget?.tagName.toLowerCase() ?? "" }),
+    })
+      .then((response) => response.json())
+      .then((result: { referencias?: Array<DesignReference>; error?: string }) => {
+        foundReferences = result.referencias ?? [];
+        selectedIds.clear();
+        syncArmed();
+        if (result.error) renderStatus(`No se pudo buscar: ${result.error}`);
+        else if (!foundReferences.length) renderStatus("No encontré pantallas parecidas");
+        else renderStatus();
+        renderGrid();
+      })
+      .catch(() => renderStatus("No se pudo buscar. ¿Está corriendo el playground del lens (:4330)?"));
+  };
+
+  styleScanButton(searchButton, false);
+  Object.assign(searchButton.style, { width: "100%", marginBottom: "6px" });
+  searchButton.addEventListener("click", stopAndRun(search));
+  popup.addEventListener("input", () => {
+    if (armedReferences && !armedReferences.closedAt) armedReferences.comment = readPopupComment(popup);
+  });
+  return { searchButton, panel };
+};
+
 const injectDetailTabs = (popup: Element) => {
   if (popup.querySelector(`[${DETAIL_TABS_ATTRIBUTE}]`)) return;
   if (armedMockup && !armedMockup.closedAt) armedMockup = null;
+  if (armedReferences && !armedReferences.closedAt) armedReferences = null;
   const { mockupChip, modesRow } = createMockupControls(popup);
+  const { searchButton, panel } = createReferenceControls(popup);
   const actionsRow = document.createElement("div");
   Object.assign(actionsRow.style, { display: "flex", gap: "6px", marginBottom: "6px" });
   actionsRow.append(mockupChip, createPreviewButton(popup));
-  popup.prepend(createDetailPicker(), actionsRow, modesRow);
+  popup.prepend(createDetailPicker(), createIconPicker(), actionsRow, modesRow, searchButton, panel);
 };
 
 const detailTabRoots = new WeakSet<ShadowRoot>();
@@ -536,6 +788,9 @@ export const watchAnnotationPopups = () => {
     const openPopups = Array.from(agentationRoot.querySelectorAll("[data-annotation-popup]"));
     if (!openPopups.length && armedMockup && !armedMockup.closedAt) {
       armedMockup = { ...armedMockup, closedAt: Date.now() };
+    }
+    if (!openPopups.length && armedReferences && !armedReferences.closedAt) {
+      armedReferences = { ...armedReferences, closedAt: Date.now() };
     }
     for (const popup of openPopups) {
       injectDetailTabs(popup);

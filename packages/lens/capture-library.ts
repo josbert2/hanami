@@ -328,6 +328,7 @@ ${filterLink(null, "Todo", allItems.length)}
 ${filterLink("captura", "Capturas", countByKind("captura"))}
 ${filterLink("grabacion", "Grabaciones", countByKind("grabacion"))}
 ${filterLink("mockup", "Mockups", countByKind("mockup"))}
+<a href="/__react-scan/componentes">Componentes →</a>
 </nav>
 ${items.length ? `<div class="grid">${items.map(renderCard).join("\n")}</div>` : `<div class="none">Todavía no hay nada acá. Usa Capturar o Grabar en la toolbar de react-scan.</div>`}
 </main>

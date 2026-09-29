@@ -21,6 +21,7 @@ import { DotMatrixLoader } from "./dot-matrix-loader";
 import { AgentationSendBar, SelectionCheckbox, getDestinationLabel } from "./agentation-send-bar";
 import {
   type AgentationAnnotation,
+  ANY_AGENT,
   type ClaudeAgent,
   type DeliveryMode,
   isCompletedAnnotation,
@@ -28,6 +29,9 @@ import {
 } from "~web/utils/agentation-server";
 import { cn } from "~web/utils/helpers";
 import { MOCKUP_TYPE, MOCKUP_TYPE_ATTRIBUTE } from "~web/utils/mockup-modes";
+
+const hasNoOpenSession = (destination: string, agents: Array<ClaudeAgent>) =>
+  destination !== ANY_AGENT && !agents.some((agent) => agent.name === destination && agent.isAlive);
 
 interface AgentationHistoryProps {
   annotations: Array<AgentationAnnotation>;
@@ -391,8 +395,22 @@ export const AgentationHistory = ({
                   (destination || workState) && (
                     <span className="flex items-center gap-1.5 pl-3.5 text-[10.5px]">
                       {destination && !claimedBy && (
-                        <span className="px-1.5 h-5 flex items-center rounded bg-[#8e61e3]/15 text-[#cdb8ff]">
+                        <span
+                          className={cn(
+                            "px-1.5 h-5 flex items-center rounded",
+                            hasNoOpenSession(destination, agents)
+                              ? "bg-[#f87171]/15 text-[#fca5a5]"
+                              : "bg-[#8e61e3]/15 text-[#cdb8ff]",
+                          )}
+                          title={
+                            hasNoOpenSession(destination, agents)
+                              ? "No hay ninguna sesión abierta con ese nombre: reenvíala a otra"
+                              : undefined
+                          }
+                        >
                           → {getDestinationLabel(destination)}
+                          {hasNoOpenSession(destination, agents) &&
+                            " · sin sesión abierta"}
                         </span>
                       )}
                       {workState?.kind === "working" && <WorkingBadge agentName={claimedBy} />}

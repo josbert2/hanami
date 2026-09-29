@@ -75,7 +75,7 @@ export const AnnotationThread = (props: AnnotationThreadProps) => {
         <button
           type="button"
           disabled={!draft.value.trim()}
-          onClick={send}
+          onClick={() => send()}
           className="flex items-center gap-1.5 self-end h-7 px-2.5 rounded bg-[#8e61e3] text-white transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-default"
         >
           <Icon name="icon-send" size={12} />

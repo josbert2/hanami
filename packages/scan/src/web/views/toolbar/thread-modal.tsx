@@ -8,7 +8,11 @@ import {
   THREAD_MODAL_MAX_WIDTH_PX,
 } from "~web/constants";
 import { signalThreadModalAnnotationId } from "~web/state";
-import { type AgentationAnnotation, isCompletedAnnotation } from "~web/utils/agentation-server";
+import {
+  type AgentationAnnotation,
+  isCompletedAnnotation,
+  readQuestionOptions,
+} from "~web/utils/agentation-server";
 import { signalAgentationStatusAnnotations } from "~web/utils/agentation-status";
 import { getWorkState } from "~web/utils/agentation-work-state";
 import { BEFORE_CAPTURE_ATTRIBUTE } from "~web/utils/enrich-annotation";
@@ -16,6 +20,7 @@ import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import { ThreadThinking } from "./thread-thinking";
 import {
+  QuestionOptions,
   readResponseSeconds,
   readThreadAgentName,
   ThreadBubble,
@@ -177,6 +182,9 @@ const ThreadDialog = ({ annotation }: ThreadDialogProps) => {
                   isLarge
                 />
               ))}
+              {unsyncedMessages.length === 0 && readQuestionOptions(annotation).length > 0 && (
+                <QuestionOptions options={readQuestionOptions(annotation)} onChoose={(option) => send(option)} />
+              )}
               <ThreadThinking annotation={annotation} />
             </>
           ) : (

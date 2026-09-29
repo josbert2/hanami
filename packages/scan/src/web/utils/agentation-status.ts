@@ -3,9 +3,11 @@ import { AGENTATION_STATUS_POLL_MS } from "~web/constants";
 import { signalIsAgentationMenuOpen, signalWidgetViews } from "~web/state";
 import { type AgentationAnnotation, fetchPageAnnotations } from "./agentation-server";
 import { getWorkState, isRecentlyCompleted, readUpdatedTime } from "./agentation-work-state";
+import { readPendingQuestion } from "./read-pending-question";
 
 export interface AgentationStatusSummary {
-  kind: "working" | "queued" | "done";
+  kind: "working" | "waiting" | "queued" | "done";
+  annotationId?: string;
   agentName?: string;
   comment: string;
   queuedCount: number;
@@ -26,7 +28,8 @@ export const signalAgentationStatus = /* @__PURE__ */ computed<AgentationStatusS
     const working = workStates.find(({ workState }) => workState?.kind === "working");
     if (working) {
       return {
-        kind: "working",
+        kind: readPendingQuestion(working.annotation) ? "waiting" : "working",
+        annotationId: working.annotation.id,
         agentName: working.annotation.attributes?.tomadoPor,
         comment: working.annotation.comment ?? "",
         queuedCount,
@@ -50,9 +53,7 @@ export const signalAgentationStatus = /* @__PURE__ */ computed<AgentationStatusS
 
 export const signalIsAgentationMiniStatusVisible = /* @__PURE__ */ computed(
   () =>
-    signalAgentationStatus.value !== null &&
-    !signalIsAgentationMenuOpen.value &&
-    signalWidgetViews.value.view === "none",
+    signalAgentationStatus.value !== null && signalWidgetViews.value.view === "none",
 );
 
 // While the menu is open it polls on its own and feeds signalAgentationStatusAnnotations.

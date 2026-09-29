@@ -4,6 +4,8 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Plugin } from "vite";
+import { buildGalleryInstructions } from "./component-gallery";
+import { buildIconInstructions } from "./icon-library";
 
 interface AgentationAnnotation {
   id: string;
@@ -74,6 +76,8 @@ const ALLOWED_TOOLS = [
   "mcp__mobbin-clone__search_screens",
   "mcp__mobbin-clone__get_screen",
   "mcp__mobbin-clone__reference_pack",
+  "mcp__mobbin-clone__search_icons",
+  "mcp__mobbin-clone__get_icon",
 ];
 
 const MODE_INSTRUCTIONS: Record<MockupMode, string> = {
@@ -120,7 +124,8 @@ const readConfiguredModel = (designPrompt: string) => {
 };
 
 const buildSystemPrompt = (designPrompt: string) => {
-  if (!designPrompt) return BASE_SYSTEM_PROMPT;
+  const iconInstructions = buildIconInstructions();
+  if (!designPrompt) return [BASE_SYSTEM_PROMPT, iconInstructions].filter(Boolean).join("\n\n");
   const skillsLine = /^skills:\s*(.*)$/m.exec(designPrompt);
   const skillNames = (skillsLine?.[1] ?? "")
     .split(",")
@@ -132,6 +137,7 @@ const buildSystemPrompt = (designPrompt: string) => {
   return [
     BASE_SYSTEM_PROMPT,
     `# Reglas de diseño del usuario (mandan sobre todo lo demás)\n\n${designPrompt.replace(/^(skills|modelo):.*$/gm, "").trim()}`,
+    iconInstructions,
     skillTexts.length &&
       `# Skills de diseño de referencia\n\nÚsalas como criterio de calidad, siempre por debajo de las reglas del usuario y del formato de salida pedido.\n\n${truncate(skillTexts.join("\n\n"), SKILLS_MAX_CHARS)}`,
   ]
@@ -191,6 +197,9 @@ const buildPrompt = (annotation: AgentationAnnotation, captureFileName: string |
     `Qué armar: ${MODE_INSTRUCTIONS[mockupMode] ?? MODE_INSTRUCTIONS.variantes}`,
     attributes.referenciaMobbin &&
       `Referencia de Mobbin a buscar: "${attributes.referenciaMobbin}"`,
+    attributes.referenciasDiseno,
+    attributes.mockupAnterior &&
+      `Es una nueva versión: parte del mockup anterior (léelo con Read: ${attributes.mockupAnterior}). Aplica solo lo que pide el pedido y conserva el resto.`,
     `Componente: ${annotation.element ?? ""} (${annotation.elementPath ?? ""})`,
     captureFileName &&
       `Captura de cómo se ve hoy: lee el archivo ./${captureFileName} con Read antes de diseñar.`,
@@ -314,7 +323,7 @@ const generateMockup = async (annotationId: string, origin: string) => {
       await runClaude(
         buildPrompt(annotation, captureFileName),
         annotationDir,
-        buildSystemPrompt(designPrompt),
+        [buildSystemPrompt(designPrompt), buildGalleryInstructions(annotation.url)].filter(Boolean).join("\n\n"),
         claudeModel,
       ),
     );

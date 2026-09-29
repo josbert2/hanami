@@ -10,7 +10,7 @@
 //   4. la carpeta donde se abrió la sesión
 // Se decide la primera vez que se ve la sesión y no cambia si después hace cd a otra carpeta.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -20,7 +20,7 @@ const AGENT_URL_PREFIX = "claude-agent://";
 const PRESENCE_COMMENT = "__presence__";
 const ANY_AGENT = "*";
 const CONTEXT_MAX_CHARS = 4000;
-const DETAIL_ATTRIBUTES = ["cambiosEnPagina", "react-scan"];
+const DETAIL_ATTRIBUTES = ["cambiosEnPagina", "react-scan", "rendimiento", "referenciasDiseno", "plantillaCss"];
 const NAMES_FILE = join(homedir(), ".config", "agentation", "nombres.json");
 const SESSIONS_FILE = join(homedir(), ".cache", "agentation", "sesiones.json");
 const RENAME_COMMAND = /^\/nombre-sesion\s+(.+)$/s;
@@ -28,6 +28,9 @@ const MAX_REMEMBERED_SESSIONS = 200;
 const ANNOTATION_ID_PATTERN = /^[a-z0-9-]+$/;
 const MOCKUP_FILES_DIR = join(homedir(), ".cache", "agentation", "mockups");
 const SCRIPT_PATH = "~/.local/bin/agentation-presence.mjs";
+const DESIGN_CONFIG_FILE = join(homedir(), ".config", "agentation", "diseno.json");
+const COMPONENTS_DIR = join(homedir(), ".cache", "agentation", "componentes");
+const MAX_LISTED_COMPONENTS = 40;
 
 const readJsonFile = (filePath) => {
   try {
@@ -170,6 +173,8 @@ const formatMockupRequest = (annotation) => {
     `**Tipo:** pedido de MOCKUP · modo \`${mockupMode}\` · id \`${annotation.id}\`. No toques el código del proyecto.`,
     `**Cómo resolverlo:** usa el comando \`mockup\` (herramienta Skill, nombre "mockup") con el id \`${annotation.id}\`. Tiene el proceso completo: estilo del usuario, skills, Mobbin, entrega y registro en el historial.`,
     reference && `**Referencia de Mobbin:** "${reference}"`,
+    annotation.attributes?.mockupAnterior &&
+      `**Es una nueva versión:** parte del mockup anterior (ábrelo con Read: ${annotation.attributes.mockupAnterior}). Aplica solo lo que pide y conserva el resto.`,
     annotation.attributes?.tokensDiseno &&
       `**Tokens de diseño de la página (úsalos tal cual):**\n${truncate(annotation.attributes.tokensDiseno, CONTEXT_MAX_CHARS)}`,
     ...saveMockupFiles(annotation).map((savedFile) => `- ${savedFile}`),
@@ -222,6 +227,14 @@ const formatThread = (annotation) => {
   ].join("\n");
 };
 
+// The icon library picked in the lens: saved on the annotation, or the current default for older ones.
+const formatIconLibrary = (annotation) => {
+  if (annotation.attributes?.iconos) return `**Iconos:** ${annotation.attributes.iconos}`;
+  const iconChoice = readJsonFile(DESIGN_CONFIG_FILE)?.iconos;
+  if (!iconChoice?.set) return null;
+  return `**Iconos:** ${iconChoice.nombre} (set \`${iconChoice.set}\`, estilo \`${iconChoice.estilo}\`). Búscalos con mcp__mobbin-clone__search_icons y pega el SVG de mcp__mobbin-clone__get_icon; nada de emojis ni de otra librería.`;
+};
+
 const formatAnnotation = (annotation, index) =>
   [
     `### ${index + 1}. ${annotation.element ?? "(elemento)"} — id \`${annotation.id}\``,
@@ -232,6 +245,7 @@ const formatAnnotation = (annotation, index) =>
     annotation.computedStyles && `**Estilos computados:** ${annotation.computedStyles}`,
     `**Pedido:** ${annotation.comment ?? ""}`,
     formatThread(annotation),
+    formatIconLibrary(annotation),
     annotation.attributes?.tipo === "mockup" && formatMockupRequest(annotation),
     annotation.attributes?.tipo === "implementar-mockup" && formatMockupImplementation(annotation),
     annotation.attributes?.tipo === "grabacion" && formatRecording(annotation),
@@ -356,15 +370,55 @@ const CONTEXT_INTROS = {
     `Mientras trabajabas, el usuario te mandó ${count} anotación(es) nueva(s) desde react-scan para hacer YA. Termina el paso en el que estás, resuélvelas y después sigue con lo que venías haciendo.`,
 };
 
+const readOrigin = (url) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+};
+
+// Components the user saved in the lens gallery for the same app, so new UI reuses them instead of reinventing them.
+const formatComponentGallery = (annotations) => {
+  if (!existsSync(COMPONENTS_DIR)) return null;
+  const origins = new Set(annotations.map((annotation) => readOrigin(annotation.url ?? "")).filter(Boolean));
+  const savedComponents = readdirSync(COMPONENTS_DIR)
+    .sort()
+    .reverse()
+    .map((componentId) => ({ componentId, record: readJsonFile(join(COMPONENTS_DIR, componentId, "meta.json")) }))
+    .filter(({ record }) => record.titulo && (!origins.size || origins.has(readOrigin(record.pagina ?? ""))))
+    .slice(0, MAX_LISTED_COMPONENTS);
+  if (!savedComponents.length) return null;
+  const byCategory = new Map();
+  for (const savedComponent of savedComponents) {
+    const category = savedComponent.record.categoria || "Sin categoría";
+    byCategory.set(category, [...(byCategory.get(category) ?? []), savedComponent]);
+  }
+  return [
+    "### Galería de componentes del usuario",
+    "Son piezas que el usuario guardó como referencia de esta app. Si el pedido necesita algo parecido, reutiliza ese componente (o su estilo) en vez de inventar uno nuevo. El HTML con su CSS está en el archivo indicado: ábrelo con Read si lo necesitas.",
+    ...[...byCategory.entries()].flatMap(([category, components]) => [
+      `- **${category}:**`,
+      ...components.map(
+        ({ componentId, record }) =>
+          `  - ${record.titulo}${record.componente ? ` (<${record.componente}>)` : ""}${record.notas ? ` — ${record.notas}` : ""} · ${join(COMPONENTS_DIR, componentId, "componente.html")}`,
+      ),
+    ]),
+  ].join("\n");
+};
+
 const buildContext = (agentName, annotations, arrival = "mensaje") =>
   [
     `## Anotaciones de Agentation enviadas a esta sesión (${agentName})`,
     CONTEXT_INTROS[arrival](annotations.length),
     `Para cada una: haz lo que pide y después márcala resuelta con \`node ${SCRIPT_PATH} resolver <id> --resumen "<lo que hiciste, en una línea>"\` (el resumen aparece en react-scan). Si no la puedes hacer, explícalo y déjala abierta.`,
-    `Si necesitas preguntarle algo o avisarle algo sin cerrarla, escríbele en el hilo con \`node ${SCRIPT_PATH} responder <id> "<mensaje>"\`: lo ve en react-scan y su respuesta te llega sola.`,
+    `Si necesitas preguntarle algo o avisarle algo sin cerrarla, escríbele en el hilo con \`node ${SCRIPT_PATH} responder <id> "<mensaje>"\`: lo ve en react-scan y su respuesta te llega sola. Si la respuesta es elegir entre alternativas, agrega \`--opciones "Opción A|Opción B|Opción C"\` y le aparecen como botones.`,
     "",
     annotations.map(formatAnnotation).join("\n\n"),
-  ].join("\n");
+    formatComponentGallery(annotations),
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 
 const removePresenceOf = async (agentName, sessionId) => {
   const sessions = await request("/sessions");
@@ -444,14 +498,30 @@ const postAgentMessage = (annotationId, content) =>
     body: JSON.stringify({ role: "agent", content }),
   });
 
+const OPTIONS_FLAG = "--opciones";
+
+// Options become buttons under the question in react-scan, like AskUserQuestion in the terminal.
 const replyFromCommandLine = async (argumentList) => {
-  const [annotationId, ...messageParts] = argumentList;
+  const optionsIndex = argumentList.indexOf(OPTIONS_FLAG);
+  const messageArguments = optionsIndex === -1 ? argumentList : argumentList.slice(0, optionsIndex);
+  const [annotationId, ...messageParts] = messageArguments;
   const content = messageParts.join(" ").trim();
   if (!annotationId || !ANNOTATION_ID_PATTERN.test(annotationId) || !content) {
-    throw new Error('Uso: agentation-presence.mjs responder <id> "mensaje"');
+    throw new Error('Uso: agentation-presence.mjs responder <id> "mensaje" [--opciones "opción 1|opción 2|opción 3"]');
   }
+  const options = (readFlag(argumentList, OPTIONS_FLAG) ?? "")
+    .split("|")
+    .map((option) => option.trim())
+    .filter(Boolean);
   await postAgentMessage(annotationId, content);
-  process.stdout.write(`Mensaje enviado al hilo de ${annotationId}.\n`);
+  const annotation = await request(`/annotations/${annotationId}`);
+  await request(`/annotations/${annotationId}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      attributes: { ...annotation.attributes, opcionesPregunta: options.length ? JSON.stringify(options) : "" },
+    }),
+  });
+  process.stdout.write(`Mensaje enviado al hilo de ${annotationId}${options.length ? ` con ${options.length} opciones` : ""}.\n`);
 };
 
 const registerFromCommandLine = (argumentList) => {
@@ -491,13 +561,15 @@ const listenForAnnotations = async () => {
   const hookInput = await readStdin();
   const sessionId = hookInput.session_id;
   if (!sessionId) return;
-  const { agentName } = resolveAgentName(hookInput);
+  const { agentName: initialName } = resolveAgentName(hookInput);
   const listenerOwner = String(process.pid);
   writeListenerOwner(sessionId, listenerOwner);
   const startedAt = Date.now();
   let lastHeartbeatAt = 0;
   while (Date.now() - startedAt < LISTEN_MAX_MS) {
     if (readListenerOwner(sessionId) !== listenerOwner) return;
+    // The session can be renamed while it waits (/nombre-sesion or by hand), so follow the current name.
+    const agentName = readJsonFile(SESSIONS_FILE)[sessionId]?.nombre ?? initialName;
     try {
       if (Date.now() - lastHeartbeatAt >= LISTEN_HEARTBEAT_MS) {
         await touchPresence(await findOrCreateAgentSession(agentName), sessionId);

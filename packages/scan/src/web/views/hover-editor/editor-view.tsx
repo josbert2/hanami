@@ -1,8 +1,10 @@
+import { restoreEditorPanelSide } from "~web/utils/editor-panel-side";
 import { signalEditorTarget, signalIsElementPinned, signalWidgetViews } from "~web/state";
 import { DesignPanel } from "./design-panel";
 
 export const closeEditorView = () => {
   signalIsElementPinned.value = false;
+  restoreEditorPanelSide();
   if (signalWidgetViews.peek().view === "editor") signalWidgetViews.value = { view: "none" };
 };
 
