@@ -307,12 +307,33 @@ fn stop_started_services(children: &StartedChildren) {
     started.clear();
 }
 
+// The project's own page runs in an iframe of this window. WebKit treats it as third-party and would drop its
+// session cookies, so logins would never stick; this is a local dev tool, so every cookie is accepted.
+#[cfg(target_os = "linux")]
+fn allow_embedded_sessions(app: &tauri::App) {
+    use webkit2gtk::{CookieManagerExt, WebContextExt, WebViewExt, WebsiteDataManagerExt};
+    let Some(window) = app.get_webview_window("main") else { return };
+    let _ = window.with_webview(|webview| {
+        let Some(context) = webview.inner().context() else { return };
+        if let Some(cookie_manager) = context.cookie_manager() {
+            cookie_manager.set_accept_policy(webkit2gtk::CookieAcceptPolicy::Always);
+        }
+        if let Some(data_manager) = context.website_data_manager() {
+            data_manager.set_itp_enabled(false);
+        }
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+fn allow_embedded_sessions(_app: &tauri::App) {}
+
 fn main() {
     let app = tauri::Builder::default()
         .manage(StartedChildren::default())
         .manage(Ptys::default())
         .setup(|app| {
             start_missing_services(&app.state::<StartedChildren>());
+            allow_embedded_sessions(app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

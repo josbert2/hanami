@@ -35,6 +35,24 @@ svg { flex-shrink: 0; }
 .titlebar { display: flex; align-items: center; gap: 12px; height: 40px; flex-shrink: 0; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; pointer-events: none; }
 .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
+.pixels { display: grid; grid-template-columns: repeat(3, 3px); gap: 1.5px; flex-shrink: 0; }
+.pixels i { width: 3px; height: 3px; border-radius: 1px; background: #8a8a8a; opacity: 0.18; }
+.pixels.is-off i:nth-child(5) { opacity: 1; }
+.pixels.is-ready i { background: var(--ok); }
+.pixels.is-ready i:nth-child(2n) , .pixels.is-ready i:nth-child(5) { opacity: 1; }
+.pixels.is-working i { background: var(--accent); animation: pixelWave 900ms ease-in-out infinite; }
+.pixels.is-waiting i { background: var(--warn); animation: pixelBlink 1200ms steps(2) infinite; }
+.pixels.is-done i { background: var(--ok); }
+.pixels.is-done i:nth-child(3), .pixels.is-done i:nth-child(5), .pixels.is-done i:nth-child(7), .pixels.is-done i:nth-child(8) { opacity: 1; }
+.pixels i:nth-child(2), .pixels i:nth-child(4) { animation-delay: 110ms; }
+.pixels i:nth-child(3), .pixels i:nth-child(5), .pixels i:nth-child(7) { animation-delay: 220ms; }
+.pixels i:nth-child(6), .pixels i:nth-child(8) { animation-delay: 330ms; }
+.pixels i:nth-child(9) { animation-delay: 440ms; }
+@keyframes pixelWave { 0%, 100% { opacity: 0.18; } 50% { opacity: 1; } }
+@keyframes pixelBlink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+.tab-state { max-width: 190px; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; }
+.phone { position: absolute; left: 50%; top: 50%; border-radius: 40px; border: 1px solid #2a2a2a; background: #111; padding: 10px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); transform-origin: center; }
+.stage .phone iframe { position: static; display: block; width: 390px; height: 844px; border-radius: 30px; background: #fff; }
 .project-tabs { display: flex; align-self: flex-end; gap: 2px; height: 32px; }
 .project-tab { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0; background: transparent; color: var(--muted); }
 .project-tab:hover { color: #fff; background: #111; }
@@ -223,24 +241,43 @@ const state = {
   activeTerminalId: null,
   isClaudeOpen: false,
   sheetId: null,
-  activity: { text: "", kind: "idle" },
+  activityByProject: {},
+  engine: saved.engine ?? "native",
 };
-const persist = () => localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind }));
+const IDLE_ACTIVITY = { text: "", kind: "idle" };
+const DONE_VISIBLE_MS = 90000;
+const PHONE = { width: 390, height: 844, bezelPx: 10 };
+const getActivity = (projectName) => state.activityByProject[projectName] ?? IDLE_ACTIVITY;
+const setActivity = (projectName, activity) => {
+  state.activityByProject[projectName] = activity;
+};
+const persist = () =>
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine }));
 const svg = (iconName, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
 const byId = (id) => document.getElementById(id);
 const currentProject = () => state.projects.find((project) => project.nombre === state.projectName) ?? state.projects[0];
 const isServiceRunning = (serviceId) => state.statuses.find((status) => status.id === serviceId)?.is_running;
 const projectTerminals = () => state.terminals.filter((terminal) => terminal.projectName === currentProject()?.nombre);
-const sendToLab = (command) => document.querySelector("#view iframe")?.contentWindow?.postMessage({ source: "lens-app", ...command }, "*");
+const sendToPage = (command) => document.querySelector("#view iframe")?.contentWindow?.postMessage({ source: "lens-app", ...command }, "*");
+
+// One word (or the live activity) per project: what Claude is doing there right now.
+const readTabState = (project) => {
+  const activity = getActivity(project.nombre);
+  if (activity.kind === "waiting") return { kind: "waiting", text: "espera tu respuesta" };
+  if (activity.kind === "working") return { kind: "working", text: activity.text || "trabajando" };
+  if (activity.kind === "done") return { kind: "done", text: "terminó" };
+  if (!state.projectIsUp[project.nombre]) return { kind: "off", text: "apagado" };
+  return { kind: "ready", text: "listo" };
+};
 
 const renderTitlebar = () => {
   const project = currentProject();
   byId("project-tabs").innerHTML = state.projects
-    .map(
-      (candidate) =>
-        `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}" data-tip="${candidate.url.replace("http://", "")}${state.projectIsUp[candidate.nombre] ? "" : " · apagado"}" data-tip-side="bottom"><span class="state-dot${state.projectIsUp[candidate.nombre] ? " is-up" : ""}"></span>${candidate.nombre}</button>`,
-    )
+    .map((candidate) => {
+      const tabState = readTabState(candidate);
+      return `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}" data-tip="${candidate.url.replace("http://", "")}" data-tip-side="bottom"><span class="pixels is-${tabState.kind}">${"<i></i>".repeat(9)}</span>${candidate.nombre}<span class="tab-state">${tabState.text}</span></button>`;
+    })
     .join("");
   byId("view-toggle").innerHTML = Object.entries(LABS)
     .map(
@@ -254,6 +291,14 @@ const renderTitlebar = () => {
 };
 
 let shownViewKey = "";
+const fitPhone = () => {
+  const phone = document.querySelector(".phone");
+  if (!phone) return;
+  const stage = byId("view").getBoundingClientRect();
+  const scale = Math.min(1, (stage.height - 40) / (PHONE.height + PHONE.bezelPx * 2), (stage.width - 40) / (PHONE.width + PHONE.bezelPx * 2));
+  phone.style.transform = `translate(-50%, -50%) scale(${scale})`;
+};
+
 const renderStage = () => {
   const project = currentProject();
   const view = byId("view");
@@ -262,20 +307,30 @@ const renderStage = () => {
     return;
   }
   const lab = LABS[state.labKind];
-  const isLabUp = isServiceRunning(lab.service);
+  const isEmulated = state.engine === "emulated";
+  const isLabUp = !isEmulated || isServiceRunning(lab.service);
   const isProjectUp = state.projectIsUp[project.nombre];
-  const viewKey = `${project.nombre}:${state.labKind}:${isLabUp}:${isProjectUp}`;
+  const viewKey = `${project.nombre}:${state.labKind}:${state.engine}:${isLabUp}:${isProjectUp}`;
   if (viewKey === shownViewKey) return;
   shownViewKey = viewKey;
   if (!isLabUp) {
-    view.innerHTML = `<div class="notice">Preparando la vista…</div>`;
+    view.innerHTML = `<div class="notice">Preparando la emulación…</div>`;
     return;
   }
   if (!isProjectUp) {
     view.innerHTML = `<div class="notice">${project.nombre} no está levantado (${project.url.replace("http://", "")}).<br />Pídele a Claude que lo levante o hazlo desde una terminal.<button type="button" class="primary" data-action="recheck">Reintentar</button></div>`;
     return;
   }
-  view.innerHTML = `<iframe src="${lab.base}?embed=clean&url=${encodeURIComponent(project.url)}" title="${project.nombre}"></iframe>`;
+  if (isEmulated) {
+    view.innerHTML = `<iframe src="${lab.base}?embed=clean&url=${encodeURIComponent(project.url)}" title="${project.nombre}"></iframe>`;
+    return;
+  }
+  // Native: the page itself runs in this window, so it is as fast and sharp as a browser tab.
+  view.innerHTML =
+    state.labKind === "mobile"
+      ? `<div class="phone"><iframe src="${project.url}" title="${project.nombre}" width="${PHONE.width}" height="${PHONE.height}"></iframe></div>`
+      : `<iframe src="${project.url}" title="${project.nombre}"></iframe>`;
+  fitPhone();
 };
 
 const renderDock = () => {
@@ -287,10 +342,11 @@ const renderDock = () => {
     <div class="menu" id="more-menu" role="menu" hidden>
       <button type="button" role="menuitem" data-tool="react-scan-inspect-element">Inspeccionar componentes</button>
       <button type="button" role="menuitem" data-tool="react-scan-notifications">Renders lentos</button>
-      <button type="button" role="menuitem" data-lab-command="inspector">Consola y red</button>
       <hr />
-      <button type="button" role="menuitem" data-lab-command="reload">Recargar la página</button>
+      <button type="button" role="menuitem" data-action="reload">Recargar la página</button>
       <button type="button" role="menuitem" data-action="browser">Abrir en el navegador</button>
+      <button type="button" role="menuitem" data-action="toggle-engine">${state.engine === "emulated" ? "Volver a la vista rápida" : "Emular con Chromium (red, CPU, touch)"}</button>
+      ${state.engine === "emulated" ? '<button type="button" role="menuitem" data-lab-command="inspector">Consola y red</button>' : ""}
       <hr />
       <button type="button" role="menuitem" data-sheet="mockups">Mockups</button>
       <button type="button" role="menuitem" data-sheet="componentes">Componentes guardados</button>
@@ -317,10 +373,10 @@ const renderClaude = () => {
   byId("claude").classList.toggle("is-open", state.isClaudeOpen);
   byId("claude-toggle").innerHTML = svg(state.isClaudeOpen ? "chevron" : "expand", 15);
   byId("claude-toggle").dataset.tip = state.isClaudeOpen ? "Minimizar" : "Abrir la terminal";
+  const activity = getActivity(currentProject()?.nombre);
   byId("claude-dot").style.background =
-    state.activity.kind === "waiting" ? "var(--warn)" : state.activity.kind === "working" ? "var(--accent)" : hasClaude ? "var(--ok)" : "#555";
-  byId("claude-status").textContent = state.activity.text || (hasClaude ? "lista para tus pedidos" : "sin sesión en este proyecto");
-  byId("claude-status").title = state.activity.text;
+    activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude ? "var(--ok)" : "#555";
+  byId("claude-status").textContent = activity.text || (hasClaude ? "lista para tus pedidos" : "sin sesión en este proyecto");
   byId("prompt-input").placeholder = "Pídele algo a Claude…";
   byId("tabs").innerHTML =
     terminals
@@ -402,14 +458,16 @@ const sendPrompt = async (text) => {
   state.activeTerminalId = terminal.id;
   const bootRemainingMs = CLAUDE_BOOT_MS - (Date.now() - terminal.startedAt);
   if (bootRemainingMs > 0) {
-    state.activity = { text: "abriendo Claude…", kind: "working" };
+    setActivity(terminal.projectName, { text: "abriendo Claude…", kind: "working", isLocal: true });
+    renderTitlebar();
     renderClaude();
     // HACK: Claude Code needs a few seconds to draw its prompt before it accepts typed input.
     await new Promise((resolve) => setTimeout(resolve, bootRemainingMs));
   }
   await invoke("pty_write", { id: terminal.id, data: text });
   await invoke("pty_write", { id: terminal.id, data: "\r" });
-  state.activity = { text: "recibió tu pedido", kind: "working" };
+  setActivity(terminal.projectName, { text: "recibió tu pedido", kind: "working", isLocal: true, since: Date.now() });
+  renderTitlebar();
   renderClaude();
 };
 
@@ -423,23 +481,29 @@ listen("pty-exit", (event) => {
   renderClaude();
 });
 
-// What the project's session is doing, read from the annotations it has claimed in Agentation.
+// What each project's session is doing, read from the annotations it has claimed in Agentation.
+const LOCAL_ACTIVITY_MS = 20000;
 const refreshActivity = async () => {
-  const project = currentProject();
-  if (!project) return;
+  let annotations = [];
   try {
-    const { annotations = [] } = await (await fetch(`${AGENTATION_URL}/pending`)).json();
+    annotations = (await (await fetch(`${AGENTATION_URL}/pending`)).json()).annotations ?? [];
+  } catch {
+    return;
+  }
+  for (const project of state.projects) {
+    const previous = getActivity(project.nombre);
     const claimed = annotations.filter((annotation) => annotation.attributes?.tomadoPor === project.nombre);
     const waiting = claimed.find((annotation) => annotation.thread?.at(-1)?.role === "agent");
     const working = claimed.find((annotation) => annotation.attributes?.estado === "trabajando");
-    const previousText = state.activity.text;
-    if (waiting) state.activity = { text: `te preguntó: ${waiting.thread.at(-1).content}`, kind: "waiting" };
-    else if (working) state.activity = { text: working.attributes.actividad ?? "trabajando", kind: "working" };
-    else if (state.activity.kind !== "working" || previousText !== "recibió tu pedido") state.activity = { text: "", kind: "idle" };
-    if (previousText !== state.activity.text) renderClaude();
-  } catch {
-    // Agentation may still be starting; the card keeps showing the session state.
+    if (waiting) setActivity(project.nombre, { text: `te preguntó: ${waiting.thread.at(-1).content}`, kind: "waiting" });
+    else if (working) setActivity(project.nombre, { text: working.attributes.actividad ?? "trabajando", kind: "working" });
+    else if (previous.isLocal && Date.now() - (previous.since ?? Date.now()) < LOCAL_ACTIVITY_MS) continue;
+    else if (previous.kind === "working" || previous.kind === "waiting") setActivity(project.nombre, { text: "", kind: "done", since: Date.now() });
+    else if (previous.kind === "done" && Date.now() - previous.since < DONE_VISIBLE_MS) continue;
+    else setActivity(project.nombre, IDLE_ACTIVITY);
   }
+  renderTitlebar();
+  renderClaude();
 };
 
 const refresh = async () => {
@@ -450,7 +514,7 @@ const refresh = async () => {
   });
   renderTitlebar();
   renderStage();
-  refreshActivity();
+  await refreshActivity();
 };
 
 const closeMenus = () => {
@@ -481,7 +545,6 @@ document.addEventListener("click", (event) => {
   if (projectButton) {
     state.projectName = projectButton.dataset.project;
     state.activeTerminalId = projectTerminals()[0]?.id ?? null;
-    state.activity = { text: "", kind: "idle" };
     persist();
     renderTitlebar();
     renderStage();
@@ -496,9 +559,9 @@ document.addEventListener("click", (event) => {
     renderStage();
   }
   const toolButton = target.closest("[data-tool]");
-  if (toolButton) sendToLab({ type: "lens", buttonId: toolButton.dataset.tool });
+  if (toolButton) sendToPage({ type: "lens", buttonId: toolButton.dataset.tool });
   const labCommand = target.closest("[data-lab-command]")?.dataset.labCommand;
-  if (labCommand) sendToLab({ type: labCommand });
+  if (labCommand) sendToPage({ type: labCommand });
   const sheetButton = target.closest("[data-sheet]");
   if (sheetButton) {
     state.sheetId = sheetButton.dataset.sheet;
@@ -516,6 +579,19 @@ document.addEventListener("click", (event) => {
   if (action === "sheet-browser") invoke("open_in_browser", { url: SHEETS[state.sheetId].url });
   if (action === "browser") invoke("open_in_browser", { url: currentProject().url });
   if (action === "recheck") refresh();
+  if (action === "reload") {
+    if (state.engine === "emulated") sendToPage({ type: "reload" });
+    else {
+      shownViewKey = "";
+      renderStage();
+    }
+  }
+  if (action === "toggle-engine") {
+    state.engine = state.engine === "emulated" ? "native" : "emulated";
+    persist();
+    renderDock();
+    renderStage();
+  }
   if (action === "new-claude") openTerminal("claude");
   if (action === "new-shell") openTerminal("shell");
   if (action === "toggle-claude") {
@@ -535,7 +611,16 @@ byId("prompt").addEventListener("submit", (event) => {
   sendPrompt(text);
 });
 
+// The lens inside the page hides its own toolbar once it knows the app is driving it.
+window.addEventListener("message", (event) => {
+  if (event.data?.source === "react-scan-lens" && event.data.type === "ready") sendToPage({ type: "embed" });
+});
+setInterval(() => {
+  if (state.engine === "native") sendToPage({ type: "embed" });
+}, 1500);
+
 window.addEventListener("resize", () => {
+  fitPhone();
   const activeTerminal = state.terminals.find((terminal) => terminal.id === state.activeTerminalId);
   if (activeTerminal) fitTerminal(activeTerminal);
 });
