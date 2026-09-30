@@ -15,7 +15,9 @@
         "height": 920,
         "minWidth": 960,
         "minHeight": 600,
-        "backgroundColor": "#0a0a0a"
+        "backgroundColor": "#0a0a0a",
+        "decorations": false,
+        "label": "main"
       }
     ],
     "security": {
@@ -24,6 +26,8 @@
   },
   "bundle": {
     "active": false,
-    "icon": ["icons/icon.png"]
+    "icon": [
+      "icons/icon.png"
+    ]
   }
 }

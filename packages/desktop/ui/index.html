@@ -4,272 +4,520 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Lens</title>
+<link rel="stylesheet" href="vendor/xterm.css" />
 <style>
 :root {
   --bg: #0a0a0a;
   --panel: #0f0f0f;
   --card: #141414;
   --border: #222;
+  --line: #1a1a1a;
   --text: #f2f2f2;
   --muted: #8a8a8a;
   --accent: #8e61e3;
   --soft: #cdb8ff;
   --ok: #3ecf8e;
   --bad: #f87171;
+  --titlebar: 38px;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
   display: flex;
+  flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   overflow: hidden;
+  user-select: none;
 }
-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 210px;
-  flex-shrink: 0;
-  padding: 16px 10px;
-  border-right: 1px solid #1a1a1a;
-  background: var(--bg);
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 8px 16px;
-  font-size: 14px;
-  font-weight: 600;
-}
-.brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--accent);
-  box-shadow: 0 0 0 4px rgba(142, 97, 227, 0.18);
-}
-.nav-button {
+button { font: inherit; color: inherit; cursor: pointer; }
+
+/* Title bar */
+.titlebar {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: #aaa;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.nav-button svg {
-  width: 26px;
-  height: 26px;
-  padding: 5px;
+  height: var(--titlebar);
   flex-shrink: 0;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; pointer-events: none; }
+.brand-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 4px rgba(142, 97, 227, 0.18); }
+.projects { display: flex; gap: 2px; margin-left: 10px; }
+.project {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: var(--card);
-  border: 1px solid var(--border);
+  background: transparent;
   color: #999;
 }
-.nav-button:hover { color: #fff; background: #121212; }
-.nav-button[aria-current="page"] { color: #fff; background: #121212; border-color: #1f1f1f; }
-.nav-button[aria-current="page"] svg,
-.nav-button:hover svg {
-  color: var(--soft);
-  background: rgba(142, 97, 227, 0.15);
-  border-color: rgba(142, 97, 227, 0.45);
-}
-.nav-spacer { flex: 1; }
-.services {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 8px 0;
-  border-top: 1px solid #1a1a1a;
-  font-size: 11px;
-}
-.service { display: flex; align-items: center; gap: 8px; color: var(--muted); }
-.service-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--bad); flex-shrink: 0; }
+.project:hover { color: #fff; background: #141414; }
+.project[aria-current="true"] { color: #fff; background: #141414; border-color: var(--border); }
+.project-dot { width: 6px; height: 6px; border-radius: 999px; background: #444; }
+.project.is-up .project-dot { background: var(--ok); }
+.drag { flex: 1; align-self: stretch; }
+.services { display: flex; align-items: center; gap: 10px; font-size: 10.5px; color: #666; pointer-events: none; }
+.service { display: flex; align-items: center; gap: 5px; }
+.service-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--bad); }
 .service.is-running .service-dot { background: var(--ok); }
-.service-port { margin-left: auto; color: #555; }
-main { position: relative; flex: 1; min-width: 0; }
-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
-.home { height: 100%; overflow-y: auto; padding: 40px; }
-.home h1 { margin: 0 0 6px; font-size: 22px; }
-.home p { margin: 0 0 28px; color: var(--muted); }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.card:hover { border-color: rgba(142, 97, 227, 0.5); }
-.card strong { font-size: 13.5px; }
-.card span { color: var(--muted); font-size: 12px; }
-.waiting {
+.window-controls { display: flex; margin-left: 8px; }
+.window-controls button {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
-  color: var(--muted);
-}
-.primary {
-  height: 32px;
-  padding: 0 14px;
+  width: 34px;
+  height: 26px;
   border: 0;
   border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  cursor: pointer;
+  background: transparent;
+  color: #888;
 }
-.toolbar {
-  position: absolute;
-  top: 10px;
-  right: 14px;
-  z-index: 2;
+.window-controls button:hover { color: #fff; background: #1e1e1e; }
+.window-controls button[data-window="close"]:hover { background: #b91c1c; }
+.window-controls svg { width: 12px; height: 12px; }
+
+/* Layout */
+.shell { display: flex; flex: 1; min-height: 0; }
+.rail {
   display: flex;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
+  width: 52px;
+  flex-shrink: 0;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
 }
-.toolbar button {
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--card);
-  color: #ccc;
-  font: inherit;
-  font-size: 11.5px;
-  cursor: pointer;
+.rail button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #888;
 }
-.toolbar button:hover { color: #fff; border-color: #333; }
+.rail button:hover { color: #fff; background: #141414; }
+.rail button[aria-current="page"] { color: var(--soft); background: rgba(142, 97, 227, 0.15); border-color: rgba(142, 97, 227, 0.45); }
+.rail svg { width: 17px; height: 17px; }
+.rail-spacer { flex: 1; }
+
+.stage { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.stage-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.segmented { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); }
+.segmented button { height: 24px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: #888; }
+.segmented button:hover { color: #fff; }
+.segmented button[aria-pressed="true"] { background: rgba(142, 97, 227, 0.22); color: var(--soft); }
+.stage-url { flex: 1; min-width: 0; overflow: hidden; color: #666; text-overflow: ellipsis; white-space: nowrap; user-select: text; }
+.ghost { height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: #ccc; }
+.ghost:hover { color: #fff; border-color: #333; }
+.view { position: relative; flex: 1; min-height: 0; }
+.view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+.notice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; height: 100%; color: var(--muted); text-align: center; }
+.primary { height: 30px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; }
+
+/* Terminal side */
+.resizer { width: 5px; flex-shrink: 0; cursor: col-resize; background: transparent; border-left: 1px solid var(--line); }
+.resizer:hover, .resizer.is-dragging { background: rgba(142, 97, 227, 0.35); }
+.side { display: flex; flex-direction: column; width: 520px; flex-shrink: 0; min-width: 320px; background: var(--bg); }
+.side.is-hidden, .resizer.is-hidden { display: none; }
+.tabs { display: flex; align-items: center; gap: 2px; height: 40px; flex-shrink: 0; padding: 0 8px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tab { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #888; white-space: nowrap; }
+.tab:hover { color: #fff; background: #141414; }
+.tab[aria-selected="true"] { color: #fff; background: #141414; border-color: var(--border); }
+.tab-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+.tab.is-shell .tab-dot { background: #666; }
+.tab.is-done .tab-dot { background: #444; }
+.tab-close { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 4px; color: #666; }
+.tab-close:hover { color: #fff; background: #2a2a2a; }
+.tabs-spacer { flex: 1; }
+.terminals { position: relative; flex: 1; min-height: 0; padding: 8px 0 8px 10px; }
+/* xterm puts a "terminal" class on its own root, so the pane needs a different name. */
+.term-pane { position: absolute; inset: 8px 0 8px 10px; visibility: hidden; }
+.term-pane.is-active { visibility: visible; }
+.xterm-viewport { scrollbar-width: thin; }
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--muted); text-align: center; padding: 0 24px; }
 </style>
 </head>
 <body>
-<nav aria-label="Secciones">
+<div class="titlebar" data-tauri-drag-region>
   <div class="brand"><span class="brand-dot"></span>Lens</div>
-  <div id="nav-items"></div>
-  <div class="nav-spacer"></div>
+  <div class="projects" id="projects"></div>
+  <div class="drag" data-tauri-drag-region></div>
   <div class="services" id="services"></div>
-</nav>
-<main id="content"></main>
+  <div class="window-controls">
+    <button type="button" data-window="minimize" title="Minimizar"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6h8"/></svg></button>
+    <button type="button" data-window="maximize" title="Maximizar"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2"/></svg></button>
+    <button type="button" data-window="close" title="Cerrar"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+  </div>
+</div>
 
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Secciones"></nav>
+  <section class="stage">
+    <div class="stage-bar" id="stage-bar"></div>
+    <div class="view" id="view"></div>
+  </section>
+  <div class="resizer" id="resizer"></div>
+  <aside class="side" id="side">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div class="terminals" id="terminals"></div>
+  </aside>
+</div>
+
+<script src="vendor/xterm.js"></script>
+<script src="vendor/addon-fit.js"></script>
 <script>
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const appWindow = window.__TAURI__.window.getCurrentWindow();
+
 const ICONS = {
-  home: "M3 11l9-8 9 8M5 10v10h14V10",
-  phone: "M7 2h10v20H7zM11 18h2",
-  desktop: "M3 4h18v12H3zM8 20h8M12 16v4",
+  app: "M3 4h18v12H3zM8 20h8M12 16v4",
   mockups: "M3 3h18v18H3zM3 9h18M9 9v12",
   gallery: "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
   library: "M4 4h6v16H4zM14 4h6v16h-6z",
-  playground: "M7 4l13 8-13 8z",
+  terminal: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
 };
-
 const SECTIONS = [
-  { id: "inicio", label: "Inicio", icon: "home" },
-  { id: "mobile", label: "Mobile lab", icon: "phone", url: "http://localhost:4340/", service: "mobile-lab" },
-  { id: "desktop", label: "Desktop lab", icon: "desktop", url: "http://localhost:4341/", service: "desktop-lab" },
-  { id: "mockups", label: "Mockups", icon: "mockups", url: "http://localhost:4330/__react-scan/mockups", service: "lens" },
-  { id: "galeria", label: "Componentes", icon: "gallery", url: "http://localhost:4330/__react-scan/componentes", service: "lens" },
-  { id: "biblioteca", label: "Biblioteca", icon: "library", url: "http://localhost:4330/__react-scan/biblioteca", service: "lens" },
-  { id: "playground", label: "Playground", icon: "playground", url: "http://localhost:4330/", service: "lens" },
+  { id: "app", label: "App del proyecto", icon: "app" },
+  { id: "mockups", label: "Mockups", icon: "mockups", url: "http://localhost:4330/__react-scan/mockups" },
+  { id: "galeria", label: "Componentes", icon: "gallery", url: "http://localhost:4330/__react-scan/componentes" },
+  { id: "biblioteca", label: "Biblioteca", icon: "library", url: "http://localhost:4330/__react-scan/biblioteca" },
 ];
-
-const DESCRIPTIONS = {
-  mobile: "La app en un teléfono emulado, con el panel del lens al costado.",
-  desktop: "La app en tamaño de escritorio, con las mismas herramientas.",
-  mockups: "Todo lo que armó Claude, por sesión.",
-  galeria: "Los componentes que guardaste desde el editor.",
-  biblioteca: "Capturas, grabaciones, dibujos y mockups.",
-  playground: "El playground del lens para probar herramientas.",
+const LABS = {
+  desktop: { label: "Escritorio", base: "http://localhost:4341/", service: "desktop-lab" },
+  mobile: { label: "Móvil", base: "http://localhost:4340/", service: "mobile-lab" },
 };
+const STORAGE_KEY = "lens-orchestrator-v1";
 
-const invoke = (command, args) => window.__TAURI__.core.invoke(command, args);
-let activeSectionId = "inicio";
-let statuses = [];
+const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+const state = {
+  projects: [],
+  projectName: saved.projectName ?? null,
+  sectionId: "app",
+  labKind: saved.labKind ?? "desktop",
+  statuses: [],
+  projectIsUp: {},
+  terminals: [],
+  activeTerminalId: null,
+  isSideVisible: saved.isSideVisible ?? true,
+};
+const persist = () =>
+  localStorage.setItem(
+    STORAGE_KEY,
+    JSON.stringify({ projectName: state.projectName, labKind: state.labKind, isSideVisible: state.isSideVisible, sideWidth: document.getElementById("side").offsetWidth }),
+  );
 
 const svg = (iconName) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
+const currentProject = () => state.projects.find((project) => project.nombre === state.projectName) ?? state.projects[0];
+const isServiceRunning = (serviceId) => state.statuses.find((status) => status.id === serviceId)?.is_running;
 
-const isServiceRunning = (serviceId) => statuses.find((status) => status.id === serviceId)?.is_running;
-
-const renderNav = () => {
-  document.getElementById("nav-items").innerHTML = SECTIONS.map(
-    (section) =>
-      `<button type="button" class="nav-button" data-section="${section.id}"${section.id === activeSectionId ? ' aria-current="page"' : ""}>${svg(section.icon)}${section.label}</button>`,
-  ).join("");
-};
-
-const renderServices = () => {
-  document.getElementById("services").innerHTML = statuses
+// ---- Rendering ----
+const renderProjects = () => {
+  document.getElementById("projects").innerHTML = state.projects
     .map(
-      (status) =>
-        `<div class="service${status.is_running ? " is-running" : ""}" title="${status.started_by_app ? "La levantó esta app" : "Ya estaba corriendo"}"><span class="service-dot"></span>${status.name}<span class="service-port">:${status.port}</span></div>`,
+      (project) =>
+        `<button type="button" class="project${state.projectIsUp[project.nombre] ? " is-up" : ""}" data-project="${project.nombre}" aria-current="${project.nombre === currentProject()?.nombre}" title="${project.url}"><span class="project-dot"></span>${project.nombre}</button>`,
     )
     .join("");
 };
-
-const renderContent = () => {
-  const content = document.getElementById("content");
-  const section = SECTIONS.find((candidate) => candidate.id === activeSectionId);
-  if (!section.url) {
-    content.innerHTML = `<div class="home"><h1>Centro de control</h1><p>Los servidores del lens arrancan solos al abrir la app. Elige una sección.</p><div class="cards">${SECTIONS.filter((candidate) => candidate.url)
-      .map(
-        (candidate) =>
-          `<button type="button" class="card" data-section="${candidate.id}"><strong>${candidate.label}</strong><span>${DESCRIPTIONS[candidate.id]}</span></button>`,
-      )
-      .join("")}</div></div>`;
-    return;
-  }
-  if (!isServiceRunning(section.service)) {
-    content.innerHTML = `<div class="waiting">Levantando ${section.label}…<button type="button" class="primary" data-action="start">Reintentar</button></div>`;
-    return;
-  }
-  if (content.dataset.url === section.url && content.querySelector("iframe")) return;
-  content.dataset.url = section.url;
-  content.innerHTML = `<div class="toolbar"><button type="button" data-action="reload">Recargar</button><button type="button" data-action="browser">Abrir en el navegador</button></div><iframe src="${section.url}" title="${section.label}"></iframe>`;
+const renderServices = () => {
+  document.getElementById("services").innerHTML = state.statuses
+    .map((status) => `<span class="service${status.is_running ? " is-running" : ""}" title=":${status.port}"><span class="service-dot"></span>${status.name.split(" ")[0]}</span>`)
+    .join("");
+};
+const renderRail = () => {
+  document.getElementById("rail").innerHTML =
+    SECTIONS.map(
+      (section) =>
+        `<button type="button" data-section="${section.id}" title="${section.label}"${section.id === state.sectionId ? ' aria-current="page"' : ""}>${svg(section.icon)}</button>`,
+    ).join("") +
+    `<div class="rail-spacer"></div><button type="button" data-action="toggle-side" title="Mostrar u ocultar la terminal"${state.isSideVisible ? ' aria-current="page"' : ""}>${svg("terminal")}</button>`;
 };
 
-const refreshStatuses = async () => {
-  statuses = await invoke("service_statuses");
+let shownViewKey = "";
+const renderStage = () => {
+  const project = currentProject();
+  const section = SECTIONS.find((candidate) => candidate.id === state.sectionId);
+  const bar = document.getElementById("stage-bar");
+  const view = document.getElementById("view");
+  if (section.id !== "app") {
+    bar.innerHTML = `<strong>${section.label}</strong><span class="stage-url">${section.url}</span><button type="button" class="ghost" data-action="reload">Recargar</button><button type="button" class="ghost" data-action="browser">Abrir en el navegador</button>`;
+    const viewKey = `section:${section.id}:${isServiceRunning("lens")}`;
+    if (viewKey === shownViewKey) return;
+    shownViewKey = viewKey;
+    view.innerHTML = isServiceRunning("lens")
+      ? `<iframe src="${section.url}" title="${section.label}"></iframe>`
+      : `<div class="notice">Levantando el lens…</div>`;
+    return;
+  }
+  if (!project) {
+    bar.innerHTML = "";
+    view.innerHTML = `<div class="notice">No hay proyectos. Agrégalos en ~/.config/agentation/proyectos.json</div>`;
+    return;
+  }
+  const lab = LABS[state.labKind];
+  bar.innerHTML = `<div class="segmented">${Object.entries(LABS)
+    .map(([labKind, labOption]) => `<button type="button" data-lab="${labKind}" aria-pressed="${labKind === state.labKind}">${labOption.label}</button>`)
+    .join("")}</div><span class="stage-url">${project.url}</span><button type="button" class="ghost" data-action="reload">Recargar</button><button type="button" class="ghost" data-action="browser">Abrir en el navegador</button>`;
+  const isLabUp = isServiceRunning(lab.service);
+  const isProjectUp = state.projectIsUp[project.nombre];
+  const viewKey = `app:${project.nombre}:${state.labKind}:${isLabUp}:${isProjectUp}`;
+  if (viewKey === shownViewKey) return;
+  shownViewKey = viewKey;
+  if (!isLabUp) {
+    view.innerHTML = `<div class="notice">Levantando la vista de ${lab.label.toLowerCase()}…</div>`;
+    return;
+  }
+  if (!isProjectUp) {
+    view.innerHTML = `<div class="notice">${project.nombre} no responde en ${project.url}.<br />Levántalo desde la terminal de la derecha y vuelve a intentar.<button type="button" class="primary" data-action="recheck">Reintentar</button></div>`;
+    return;
+  }
+  view.innerHTML = `<iframe src="${lab.base}?embed=1&url=${encodeURIComponent(project.url)}" title="${project.nombre}"></iframe>`;
+};
+
+// ---- Terminals ----
+const decodeBase64 = (data) => Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+
+const fitTerminal = (terminal) => {
+  if (!terminal.element.classList.contains("is-active")) return;
+  terminal.fit.fit();
+  invoke("pty_resize", { id: terminal.id, cols: terminal.xterm.cols, rows: terminal.xterm.rows }).catch(() => {});
+};
+
+const renderTabs = () => {
+  const project = currentProject();
+  const projectTerminals = state.terminals.filter((terminal) => terminal.projectName === project?.nombre);
+  document.getElementById("tabs").innerHTML =
+    projectTerminals
+      .map(
+        (terminal) =>
+          `<button type="button" role="tab" class="tab${terminal.kind === "shell" ? " is-shell" : ""}${terminal.hasExited ? " is-done" : ""}" data-terminal="${terminal.id}" aria-selected="${terminal.id === state.activeTerminalId}"><span class="tab-dot"></span>${terminal.title}<span class="tab-close" data-close="${terminal.id}" title="Cerrar">✕</span></button>`,
+      )
+      .join("") +
+    `<span class="tabs-spacer"></span><button type="button" class="ghost" data-action="new-claude" title="Abrir Claude Code en ${project?.ruta ?? ""}">+ Claude</button><button type="button" class="ghost" data-action="new-shell">+ Terminal</button>`;
+  for (const terminal of state.terminals) terminal.element.classList.toggle("is-active", terminal.id === state.activeTerminalId);
+  const emptyNotice = document.getElementById("terminals-empty");
+  if (emptyNotice) emptyNotice.style.display = projectTerminals.length ? "none" : "flex";
+  const activeTerminal = state.terminals.find((terminal) => terminal.id === state.activeTerminalId);
+  if (activeTerminal) {
+    requestAnimationFrame(() => {
+      fitTerminal(activeTerminal);
+      activeTerminal.xterm.focus();
+    });
+  }
+};
+
+const openTerminal = async (kind) => {
+  const project = currentProject();
+  if (!project) return;
+  const element = document.createElement("div");
+  element.className = "term-pane is-active";
+  document.getElementById("terminals").appendChild(element);
+  const xterm = new Terminal({
+    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+    fontSize: 12.5,
+    cursorBlink: true,
+    allowProposedApi: true,
+    scrollback: 8000,
+    theme: { background: "#0a0a0a", foreground: "#e5e5e5", cursor: "#cdb8ff", selectionBackground: "rgba(142, 97, 227, 0.35)" },
+  });
+  const fit = new FitAddon.FitAddon();
+  xterm.loadAddon(fit);
+  xterm.open(element);
+  fit.fit();
+  const id = await invoke("pty_spawn", {
+    cwd: project.ruta,
+    command: kind === "claude" ? "claude" : null,
+    cols: xterm.cols,
+    rows: xterm.rows,
+  });
+  const sameKindCount = state.terminals.filter((terminal) => terminal.projectName === project.nombre && terminal.kind === kind).length;
+  const terminal = {
+    id,
+    kind,
+    projectName: project.nombre,
+    title: `${kind === "claude" ? "Claude" : "Terminal"}${sameKindCount ? ` ${sameKindCount + 1}` : ""}`,
+    xterm,
+    fit,
+    element,
+    hasExited: false,
+  };
+  xterm.onData((data) => invoke("pty_write", { id, data }).catch(() => {}));
+  state.terminals.push(terminal);
+  state.activeTerminalId = id;
+  renderTabs();
+};
+
+const closeTerminal = (terminalId) => {
+  const terminal = state.terminals.find((candidate) => candidate.id === terminalId);
+  if (!terminal) return;
+  invoke("pty_kill", { id: terminalId });
+  terminal.xterm.dispose();
+  terminal.element.remove();
+  state.terminals = state.terminals.filter((candidate) => candidate.id !== terminalId);
+  if (state.activeTerminalId === terminalId) {
+    state.activeTerminalId = state.terminals.find((candidate) => candidate.projectName === currentProject()?.nombre)?.id ?? null;
+  }
+  renderTabs();
+};
+
+listen("pty-data", (event) => {
+  state.terminals.find((terminal) => terminal.id === event.payload.id)?.xterm.write(decodeBase64(event.payload.data));
+});
+listen("pty-exit", (event) => {
+  const terminal = state.terminals.find((candidate) => candidate.id === event.payload);
+  if (!terminal) return;
+  terminal.hasExited = true;
+  renderTabs();
+});
+
+// ---- Status polling ----
+const refresh = async () => {
+  state.statuses = await invoke("service_statuses");
+  const projectChecks = await invoke("urls_up", { urls: state.projects.map((project) => project.url) });
+  state.projects.forEach((project, projectIndex) => {
+    state.projectIsUp[project.nombre] = projectChecks[projectIndex];
+  });
   renderServices();
-  renderContent();
+  renderProjects();
+  renderStage();
+};
+
+// ---- Events ----
+const applySideVisibility = () => {
+  document.getElementById("side").classList.toggle("is-hidden", !state.isSideVisible);
+  document.getElementById("resizer").classList.toggle("is-hidden", !state.isSideVisible);
 };
 
 document.addEventListener("click", (event) => {
-  const sectionButton = event.target.closest("[data-section]");
-  if (sectionButton) {
-    activeSectionId = sectionButton.dataset.section;
-    document.getElementById("content").dataset.url = "";
-    renderNav();
-    renderContent();
+  const windowButton = event.target.closest("[data-window]");
+  if (windowButton) {
+    if (windowButton.dataset.window === "minimize") appWindow.minimize();
+    if (windowButton.dataset.window === "maximize") appWindow.toggleMaximize();
+    if (windowButton.dataset.window === "close") appWindow.close();
     return;
   }
-  const actionButton = event.target.closest("[data-action]");
-  if (!actionButton) return;
-  const section = SECTIONS.find((candidate) => candidate.id === activeSectionId);
-  if (actionButton.dataset.action === "start") invoke("start_services").then(refreshStatuses);
-  if (actionButton.dataset.action === "reload") document.querySelector("#content iframe")?.setAttribute("src", section.url);
-  if (actionButton.dataset.action === "browser") invoke("open_in_browser", { url: section.url });
+  const closeButton = event.target.closest("[data-close]");
+  if (closeButton) {
+    event.stopPropagation();
+    closeTerminal(Number(closeButton.dataset.close));
+    return;
+  }
+  const projectButton = event.target.closest("[data-project]");
+  if (projectButton) {
+    state.projectName = projectButton.dataset.project;
+    state.sectionId = "app";
+    state.activeTerminalId = state.terminals.find((terminal) => terminal.projectName === state.projectName)?.id ?? null;
+    persist();
+    renderProjects();
+    renderRail();
+    renderStage();
+    renderTabs();
+    return;
+  }
+  const sectionButton = event.target.closest("[data-section]");
+  if (sectionButton) {
+    state.sectionId = sectionButton.dataset.section;
+    renderRail();
+    renderStage();
+    return;
+  }
+  const labButton = event.target.closest("[data-lab]");
+  if (labButton) {
+    state.labKind = labButton.dataset.lab;
+    persist();
+    renderStage();
+    return;
+  }
+  const tabButton = event.target.closest("[data-terminal]");
+  if (tabButton) {
+    state.activeTerminalId = Number(tabButton.dataset.terminal);
+    renderTabs();
+    return;
+  }
+  const action = event.target.closest("[data-action]")?.dataset.action;
+  if (action === "new-claude") openTerminal("claude");
+  if (action === "new-shell") openTerminal("shell");
+  if (action === "recheck") refresh();
+  if (action === "reload") {
+    shownViewKey = "";
+    renderStage();
+  }
+  if (action === "browser") {
+    const section = SECTIONS.find((candidate) => candidate.id === state.sectionId);
+    invoke("open_in_browser", { url: section.url ?? currentProject().url });
+  }
+  if (action === "toggle-side") {
+    state.isSideVisible = !state.isSideVisible;
+    applySideVisibility();
+    persist();
+    renderRail();
+    renderTabs();
+  }
 });
 
-renderNav();
-refreshStatuses();
-setInterval(refreshStatuses, 3000);
+// Dragging the divider resizes the terminal side; iframes must not swallow the pointer meanwhile.
+const resizer = document.getElementById("resizer");
+resizer.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  resizer.classList.add("is-dragging");
+  resizer.setPointerCapture(event.pointerId);
+  document.getElementById("view").style.pointerEvents = "none";
+  const side = document.getElementById("side");
+  const onMove = (moveEvent) => {
+    side.style.width = `${Math.min(Math.max(window.innerWidth - moveEvent.clientX, 320), window.innerWidth - 420)}px`;
+  };
+  const onUp = () => {
+    resizer.classList.remove("is-dragging");
+    document.getElementById("view").style.pointerEvents = "";
+    resizer.removeEventListener("pointermove", onMove);
+    resizer.removeEventListener("pointerup", onUp);
+    persist();
+    const activeTerminal = state.terminals.find((terminal) => terminal.id === state.activeTerminalId);
+    if (activeTerminal) fitTerminal(activeTerminal);
+  };
+  resizer.addEventListener("pointermove", onMove);
+  resizer.addEventListener("pointerup", onUp);
+});
+window.addEventListener("resize", () => {
+  const activeTerminal = state.terminals.find((terminal) => terminal.id === state.activeTerminalId);
+  if (activeTerminal) fitTerminal(activeTerminal);
+});
+
+// ---- Start ----
+(async () => {
+  if (saved.sideWidth) document.getElementById("side").style.width = `${saved.sideWidth}px`;
+  document.getElementById("terminals").innerHTML =
+    `<div class="empty" id="terminals-empty">Abre Claude Code en este proyecto y mándale pedidos desde aquí.<br />Lo que anotes en la app con el lens le llega a esta misma sesión.<button type="button" class="primary" data-action="new-claude">Abrir Claude</button></div>`;
+  state.projects = await invoke("projects");
+  if (!currentProject() && state.projects.length) state.projectName = state.projects[0].nombre;
+  state.projectName = currentProject()?.nombre ?? null;
+  applySideVisibility();
+  renderProjects();
+  renderRail();
+  renderTabs();
+  await refresh();
+  setInterval(refresh, 4000);
+})();
 </script>
 </body>
 </html>

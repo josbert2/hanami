@@ -1,14 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::collections::HashMap;
+use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::Serialize;
-use tauri::{Manager, RunEvent, State};
+use base64::Engine;
+use portable_pty::{native_pty_system, Child as PtyChild, CommandBuilder, MasterPty, PtySize};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 
 const PORT_CHECK_TIMEOUT: Duration = Duration::from_millis(300);
 
@@ -145,6 +150,150 @@ fn open_in_browser(url: String) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
+// ---- Projects: what the orchestrator can open (name, repo path and dev URL) ----
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Project {
+    nombre: String,
+    ruta: String,
+    url: String,
+}
+
+fn expand_home(path: &str) -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_default();
+    match path.strip_prefix("~") {
+        Some(rest) => PathBuf::from(format!("{home}{rest}")),
+        None => PathBuf::from(path),
+    }
+}
+
+#[tauri::command]
+fn projects() -> Vec<Project> {
+    let config_path = expand_home("~/.config/agentation/proyectos.json");
+    std::fs::read_to_string(config_path)
+        .ok()
+        .and_then(|content| serde_json::from_str(&content).ok())
+        .unwrap_or_default()
+}
+
+// Reachability is checked here instead of with fetch(): the webview blocks plain-http requests from the app's own origin.
+#[tauri::command]
+fn urls_up(urls: Vec<String>) -> Vec<bool> {
+    urls.iter()
+        .map(|url| {
+            let authority = url.split("//").nth(1).unwrap_or("").split('/').next().unwrap_or("");
+            let (host, port) = match authority.rsplit_once(':') {
+                Some((host, port)) => (host, port.parse().unwrap_or(80)),
+                None => (authority, 80),
+            };
+            let host = if host == "localhost" { "127.0.0.1" } else { host };
+            format!("{host}:{port}")
+                .parse::<SocketAddr>()
+                .map(|address| TcpStream::connect_timeout(&address, PORT_CHECK_TIMEOUT).is_ok())
+                .unwrap_or(false)
+        })
+        .collect()
+}
+
+// ---- Terminals: a real pty per tab, so `claude` runs inside the app exactly like in a terminal ----
+
+struct PtySession {
+    writer: Box<dyn Write + Send>,
+    master: Box<dyn MasterPty + Send>,
+    child: Box<dyn PtyChild + Send + Sync>,
+}
+
+#[derive(Default)]
+struct Ptys {
+    sessions: Mutex<HashMap<u32, PtySession>>,
+    next_id: AtomicU32,
+}
+
+#[derive(Serialize, Clone)]
+struct PtyData {
+    id: u32,
+    data: String,
+}
+
+#[tauri::command]
+fn pty_spawn(
+    app: AppHandle,
+    ptys: State<Ptys>,
+    cwd: String,
+    command: Option<String>,
+    cols: u16,
+    rows: u16,
+) -> Result<u32, String> {
+    let pair = native_pty_system()
+        .openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
+        .map_err(|error| error.to_string())?;
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+    let mut builder = CommandBuilder::new(&shell);
+    // An interactive login shell, so the user's PATH, nvm and aliases are there; a command runs and then leaves the shell open.
+    match command {
+        Some(command) => builder.args(["-lic", &format!("{command}; exec {shell} -li")]),
+        None => builder.args(["-li"]),
+    }
+    builder.cwd(expand_home(&cwd));
+    builder.env("TERM", "xterm-256color");
+    builder.env("COLORTERM", "truecolor");
+    let child = pair.slave.spawn_command(builder).map_err(|error| error.to_string())?;
+    drop(pair.slave);
+    let mut reader = pair.master.try_clone_reader().map_err(|error| error.to_string())?;
+    let writer = pair.master.take_writer().map_err(|error| error.to_string())?;
+    let id = ptys.next_id.fetch_add(1, Ordering::SeqCst) + 1;
+    ptys.sessions
+        .lock()
+        .expect("pty lock")
+        .insert(id, PtySession { writer, master: pair.master, child });
+
+    std::thread::spawn(move || {
+        let mut buffer = [0u8; 8192];
+        loop {
+            match reader.read(&mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(read_bytes) => {
+                    // Base64 keeps multi-byte characters intact when a read splits them.
+                    let data = base64::engine::general_purpose::STANDARD.encode(&buffer[..read_bytes]);
+                    let _ = app.emit("pty-data", PtyData { id, data });
+                }
+            }
+        }
+        let _ = app.emit("pty-exit", id);
+    });
+    Ok(id)
+}
+
+#[tauri::command]
+fn pty_write(ptys: State<Ptys>, id: u32, data: String) -> Result<(), String> {
+    let mut sessions = ptys.sessions.lock().expect("pty lock");
+    let session = sessions.get_mut(&id).ok_or("terminal cerrada")?;
+    session.writer.write_all(data.as_bytes()).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn pty_resize(ptys: State<Ptys>, id: u32, cols: u16, rows: u16) -> Result<(), String> {
+    let sessions = ptys.sessions.lock().expect("pty lock");
+    let session = sessions.get(&id).ok_or("terminal cerrada")?;
+    session
+        .master
+        .resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn pty_kill(ptys: State<Ptys>, id: u32) {
+    if let Some(mut session) = ptys.sessions.lock().expect("pty lock").remove(&id) {
+        let _ = session.child.kill();
+    }
+}
+
+fn kill_all_ptys(ptys: &Ptys) {
+    for (_, mut session) in ptys.sessions.lock().expect("pty lock").drain() {
+        let _ = session.child.kill();
+    }
+}
+
 // Only what the app started is stopped: servers that were already running keep running.
 fn stop_started_services(children: &StartedChildren) {
     let mut started = children.0.lock().expect("children lock");
@@ -161,17 +310,29 @@ fn stop_started_services(children: &StartedChildren) {
 fn main() {
     let app = tauri::Builder::default()
         .manage(StartedChildren::default())
+        .manage(Ptys::default())
         .setup(|app| {
             start_missing_services(&app.state::<StartedChildren>());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![service_statuses, start_services, open_in_browser])
+        .invoke_handler(tauri::generate_handler![
+            service_statuses,
+            start_services,
+            open_in_browser,
+            projects,
+            urls_up,
+            pty_spawn,
+            pty_write,
+            pty_resize,
+            pty_kill
+        ])
         .build(tauri::generate_context!())
         .expect("no se pudo crear la app");
 
     app.run(|app_handle, event| {
         if let RunEvent::Exit = event {
             stop_started_services(&app_handle.state::<StartedChildren>());
+            kill_all_ptys(&app_handle.state::<Ptys>());
         }
     });
 }

@@ -101,6 +101,7 @@ const LENS_ACTIONS: Array<LensAction> = [
 const SETTINGS_STORAGE_KEY = "mobile-lab-settings-v1";
 const MAX_LOG_ENTRIES = 500;
 const BEZEL_PX = 12;
+const IS_EMBEDDED = new URLSearchParams(location.search).has("embed");
 const WINDOW_BAR_PX = 30;
 const STAGE_PADDING_PX = 40;
 const NOTICE_DURATION_MS = 3500;
@@ -264,6 +265,8 @@ export const App = () => {
   const [labMode, setLabMode] = useState<"mobile" | "desktop">("mobile");
   const [labName, setLabName] = useState("mobile-lab");
   const bezelPx = labMode === "desktop" ? 0 : BEZEL_PX;
+  // Inside the Lens app the lab is one panel among others, so the inspector starts folded to leave room for the page.
+  const [isInspectorOpen, setIsInspectorOpen] = useState(!IS_EMBEDDED);
   const [activeTab, setActiveTab] = useState<PanelTab>("structure");
   const [tree, setTree] = useState<TreeNode | null>(null);
   const [isTreeTruncated, setIsTreeTruncated] = useState(false);
@@ -626,7 +629,7 @@ export const App = () => {
   return (
     <div className="lab">
       <header className="topbar">
-        <div className="brand">
+        <div className="brand" style={{ display: IS_EMBEDDED ? "none" : undefined }}>
           <span className={isConnected ? "status-dot is-alive" : "status-dot"} />
           {labName}
         </div>
@@ -769,6 +772,15 @@ export const App = () => {
               <Icon name="close" size={13} />
               Limpiar marcas
             </button>
+            <button
+              type="button"
+              className="ghost-button"
+              style={{ marginLeft: "auto" }}
+              onClick={() => setIsInspectorOpen((isOpen) => !isOpen)}
+            >
+              <Icon name="inspect" size={13} />
+              {isInspectorOpen ? "Ocultar panel" : "Consola y red"}
+            </button>
           </div>
 
           {viewport && (
@@ -827,7 +839,7 @@ export const App = () => {
           </div>
         </section>
 
-        <aside className="panel">
+        <aside className="panel" style={{ display: isInspectorOpen ? undefined : "none" }}>
           <div className="tabs">
             {panelTabs.map((panelTab) => (
               <button
