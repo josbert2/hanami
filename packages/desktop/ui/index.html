@@ -40,16 +40,22 @@ svg { flex-shrink: 0; }
 .pixels.is-off i:nth-child(5) { opacity: 1; }
 .pixels.is-ready i { background: var(--ok); }
 .pixels.is-ready i:nth-child(2n) , .pixels.is-ready i:nth-child(5) { opacity: 1; }
-.pixels.is-working i { background: var(--accent); animation: pixelWave 900ms ease-in-out infinite; }
-.pixels.is-waiting i { background: var(--warn); animation: pixelBlink 1200ms steps(2) infinite; }
+/* The loaders tick from JS a few times a second: a CSS animation makes WebKitGTK repaint the whole window every frame. */
+.pixels.is-working i { background: var(--accent); }
+.pixels.is-working[data-frame="0"] i:is(:nth-child(1)) { opacity: 1; }
+.pixels.is-working[data-frame="0"] i:is(:nth-child(9)) { opacity: 0.5; }
+.pixels.is-working[data-frame="1"] i:is(:nth-child(2), :nth-child(4)) { opacity: 1; }
+.pixels.is-working[data-frame="1"] i:is(:nth-child(1)) { opacity: 0.5; }
+.pixels.is-working[data-frame="2"] i:is(:nth-child(3), :nth-child(5), :nth-child(7)) { opacity: 1; }
+.pixels.is-working[data-frame="2"] i:is(:nth-child(2), :nth-child(4)) { opacity: 0.5; }
+.pixels.is-working[data-frame="3"] i:is(:nth-child(6), :nth-child(8)) { opacity: 1; }
+.pixels.is-working[data-frame="3"] i:is(:nth-child(3), :nth-child(5), :nth-child(7)) { opacity: 0.5; }
+.pixels.is-working[data-frame="4"] i:is(:nth-child(9)) { opacity: 1; }
+.pixels.is-working[data-frame="4"] i:is(:nth-child(6), :nth-child(8)) { opacity: 0.5; }
+.pixels.is-waiting i { background: var(--warn); opacity: 1; }
+.pixels.is-waiting[data-blink="1"] i { opacity: 0.25; }
 .pixels.is-done i { background: var(--ok); }
 .pixels.is-done i:nth-child(3), .pixels.is-done i:nth-child(5), .pixels.is-done i:nth-child(7), .pixels.is-done i:nth-child(8) { opacity: 1; }
-.pixels i:nth-child(2), .pixels i:nth-child(4) { animation-delay: 110ms; }
-.pixels i:nth-child(3), .pixels i:nth-child(5), .pixels i:nth-child(7) { animation-delay: 220ms; }
-.pixels i:nth-child(6), .pixels i:nth-child(8) { animation-delay: 330ms; }
-.pixels i:nth-child(9) { animation-delay: 440ms; }
-@keyframes pixelWave { 0%, 100% { opacity: 0.18; } 50% { opacity: 1; } }
-@keyframes pixelBlink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
 .pixels.is-queued i { background: #8a8a8a; }
 .pixels.is-queued i:nth-child(4), .pixels.is-queued i:nth-child(5), .pixels.is-queued i:nth-child(6) { opacity: 1; }
 .favicon { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; border-radius: 3px; overflow: hidden; color: var(--muted); font-size: 10px; font-weight: 600; }
@@ -413,6 +419,8 @@ const state = {
   destinations: saved.destinations ?? {},
   // Claude sessions alive in the user's terminals, by name.
   agentSessions: [],
+  // Sessions working on a request right now; anything else sent to them waits in their queue.
+  busySessions: new Set(),
   // Requests on each project's pages that no one has finished yet.
   pendingByProject: {},
   closedProjects: saved.closedProjects ?? [],
@@ -679,7 +687,12 @@ const loadCompleted = async (project) => {
 const sendQueued = async (deliveryMode) => {
   const ids = [...queueState.selectedIds];
   queueState.selectedIds.clear();
-  await addressAnnotations(ids, deliveryMode).catch(() => showToast("No se pudieron enviar: Agentation no responde."));
+  await addressAnnotations(ids, deliveryMode).then(
+    (sent) => {
+      if (deliveryMode === "ahora" && sent.deliveryMode === "cola") showToast(`${sent.target} está trabajando: quedaron en su cola.`);
+    },
+    () => showToast("No se pudieron enviar: Agentation no responde."),
+  );
   await refreshActivity();
 };
 
@@ -698,10 +711,13 @@ const deleteQueued = async () => {
 // A new annotation made in the page waits a few seconds here before going to the chosen session; hovering pauses it.
 const QUICK_OFFER_MS = 6000;
 const quickOffer = { current: null, timerId: 0 };
-const addressAnnotations = async (ids, deliveryMode) => {
+// "Enviar" to a session that is already working queues instead: it finishes one thing before starting the next.
+const deliveryModeFor = (target, deliveryMode) => (deliveryMode === "ahora" && state.busySessions.has(target) ? "cola" : deliveryMode);
+const addressAnnotations = async (ids, requestedMode) => {
   const project = currentProject();
   const destination = destinationFor(project.nombre);
   const target = destination === APP_DESTINATION ? project.nombre : destination;
+  const deliveryMode = deliveryModeFor(target, requestedMode);
   await Promise.all(
     ids.map(async (annotationId) => {
       const fresh = await agentation(`/annotations/${annotationId}`);
@@ -712,7 +728,7 @@ const addressAnnotations = async (ids, deliveryMode) => {
       });
     }),
   );
-  return target;
+  return { target, deliveryMode };
 };
 const renderQuickOffer = () => {
   const offer = quickOffer.current;
@@ -721,7 +737,8 @@ const renderQuickOffer = () => {
   const project = currentProject();
   const destination = destinationFor(project?.nombre);
   byId("quick-offer-text").textContent = `“${offer.comment}”`;
-  byId("quick-offer-to").textContent = `→ ${destination === APP_DESTINATION ? "Claude en la app" : destination}`;
+  const offerTarget = destination === APP_DESTINATION ? project?.nombre : destination;
+  byId("quick-offer-to").textContent = `→ ${destination === APP_DESTINATION ? "Claude en la app" : destination}${state.busySessions.has(offerTarget) ? " · a la cola" : ""}`;
   const remainingMs = offer.pausedRemainingMs ?? Math.max(0, offer.deadline - Date.now());
   byId("quick-offer-time").textContent = offer.pausedRemainingMs === undefined ? `${Math.ceil(remainingMs / 1000)} s` : "en pausa";
   const progress = byId("quick-offer-progress");
@@ -755,8 +772,14 @@ const settleQuickOffer = async (deliveryMode) => {
   renderQuickOffer();
   if (!offer || !deliveryMode) return;
   try {
-    const target = await addressAnnotations([offer.id], deliveryMode);
-    showToast(deliveryMode === "cola" ? `Quedó en la cola de ${target}.` : `Enviado a ${target}.`);
+    const sent = await addressAnnotations([offer.id], deliveryMode);
+    showToast(
+      sent.deliveryMode === "cola"
+        ? deliveryMode === "cola"
+          ? `Quedó en la cola de ${sent.target}.`
+          : `${sent.target} está trabajando: quedó en su cola.`
+        : `Enviado a ${sent.target}.`,
+    );
   } catch {
     showToast("No se pudo enviar: Agentation no responde.");
   }
@@ -923,7 +946,7 @@ const sendToTerminalSession = async (project, text) => {
       x: 0,
       y: 0,
       timestamp: Date.now(),
-      attributes: { destino: destinationFor(project.nombre), enviadoEn: new Date().toISOString(), modoEnvio: "ahora", tipo: "pedido" },
+      attributes: { destino: destinationFor(project.nombre), enviadoEn: new Date().toISOString(), modoEnvio: deliveryModeFor(destinationFor(project.nombre), "ahora"), tipo: "pedido" },
     },
   });
   setActivity(project.nombre, { text: "pedido enviado a tu terminal", kind: "working", isLocal: true, since: Date.now() });
@@ -993,6 +1016,7 @@ const refreshActivity = async () => {
     }
     // A session busy with a request stops sending presence until it finishes; holding one means it is open.
     const busyNames = annotations.map((annotation) => annotation.attributes?.tomadoPor).filter(Boolean);
+    state.busySessions = new Set(busyNames);
     state.agentSessions = [...new Set([...aliveNames, ...busyNames])];
     for (const project of state.projects) {
       state.externalSessions[project.nombre] = aliveNames.includes(project.nombre) && !hasLocalClaude(project.nombre);
@@ -1375,6 +1399,21 @@ window.addEventListener("message", (event) => {
   }
   if (event.data.type === "console") addConsoleLine({ level: event.data.level, text: event.data.text ?? "", at: event.data.at ?? Date.now() });
 });
+const PIXEL_FRAME_MS = 160;
+const PIXEL_WAVE_FRAMES = 5;
+const PIXEL_FRAMES_PER_BLINK = 4;
+let pixelTick = 0;
+const tickPixelLoaders = () => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const loaders = document.querySelectorAll(".pixels.is-working, .pixels.is-waiting");
+  if (!loaders.length) return;
+  pixelTick += 1;
+  for (const loader of loaders) {
+    if (loader.classList.contains("is-working")) loader.dataset.frame = String(pixelTick % PIXEL_WAVE_FRAMES);
+    else loader.dataset.blink = String(Math.floor(pixelTick / PIXEL_FRAMES_PER_BLINK) % 2);
+  }
+};
+setInterval(tickPixelLoaders, PIXEL_FRAME_MS);
 setInterval(() => {
   if (state.engine === "native") sendToPage({ type: "embed" });
 }, 1500);
