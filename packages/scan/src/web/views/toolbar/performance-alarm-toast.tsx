@@ -15,6 +15,7 @@ import {
   signalPerformanceAlarm,
   startPerformanceAlarm,
 } from "~web/utils/performance-alarm";
+import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import { signalScreenRecording } from "~web/utils/screen-recording";
 import { cn } from "~web/utils/helpers";
 import { readSavedDestination } from "./agentation-send-bar";
@@ -129,7 +130,7 @@ const PerformanceAlarmCard = () => {
 };
 
 export const PerformanceAlarmToast = () => {
-  useEffect(() => startPerformanceAlarm(readSavedDestination), []);
+  useEffect(() => (isEmbeddedInMobileLab() ? undefined : startPerformanceAlarm(readSavedDestination)), []);
 
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   if (!shadowRoot || !signalPerformanceAlarm.value || signalScreenRecording.value.status === "recording") {

@@ -187,6 +187,9 @@ const createLabSession = (socket: WebSocket) => {
       hasTouch: device.hasTouch,
       ignoreHTTPSErrors: true,
     });
+    await newContext.addInitScript(() => {
+      (window as any).__REACT_SCAN_MOBILE_LAB__ = true;
+    });
     await newContext.addInitScript(installPageTools);
     const newPage = await newContext.newPage();
     const newCdp = await newContext.newCDPSession(newPage);

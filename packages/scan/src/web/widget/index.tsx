@@ -27,6 +27,7 @@ import {
 } from "../constants";
 import {
   getDefaultWidgetConfig,
+  signalIsAgentationMenuOpen,
   signalRefWidget,
   signalWidget,
   signalWidgetViews,
@@ -43,6 +44,7 @@ import { ResizeHandle } from "./resize-handle";
 import { signalIsAgentationMiniStatusVisible } from "~web/utils/agentation-status";
 import { signalIsMusicMiniStatusVisible } from "~web/utils/music-player";
 import { signalIsQuickSendVisible } from "~web/utils/quick-send";
+import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import { signalIsPlaying, signalWidgetCollapsed } from "~web/state";
 import { Icon } from "~web/components/icon";
 import { Corner } from "./types";
@@ -726,6 +728,10 @@ export const Widget = () => {
           className={cn(
             "fixed inset-0",
             signalScreenRecording.value.status === "recording" && "!w-auto",
+            isEmbeddedInMobileLab() &&
+              signalWidgetViews.value.view === "none" &&
+              !signalIsAgentationMenuOpen.value &&
+              "invisible pointer-events-none",
             isCollapsed
               ? (() => {
                   const { orientation = "horizontal", corner } = isCollapsed;
