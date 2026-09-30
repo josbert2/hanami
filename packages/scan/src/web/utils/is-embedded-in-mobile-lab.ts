@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import { REACT_SCAN_ROOT_ID } from "~web/constants";
+import { isAgentationMounted } from "./agentation-bridge";
 
 declare global {
   interface Window {
@@ -14,6 +15,8 @@ interface LensAppCommand {
 }
 
 const LENS_APP_SOURCE = "lens-app";
+const LENS_SOURCE = "react-scan-lens";
+const ANNOTATE_BUTTON_ID = "react-scan-annotate";
 
 const signalIsDrivenByLensApp = /* @__PURE__ */ signal(false);
 
@@ -28,6 +31,17 @@ export const startLensAppBridge = () => {
     const command = event.data;
     if (command?.source !== LENS_APP_SOURCE) return;
     if (command.type === "embed") signalIsDrivenByLensApp.value = true;
+    if (command.type === "lens" && command.buttonId === ANNOTATE_BUTTON_ID && !isAgentationMounted()) {
+      window.parent.postMessage(
+        {
+          source: LENS_SOURCE,
+          type: "notice",
+          text: "En esta pantalla no se puede anotar: la app no cargó Agentation aquí. Entra a una pantalla donde sí esté (en Wasin, dentro del dashboard).",
+        },
+        "*",
+      );
+      return;
+    }
     if (command.type === "lens" && command.buttonId) {
       const toolbarButton = document
         .getElementById(REACT_SCAN_ROOT_ID)
@@ -36,6 +50,6 @@ export const startLensAppBridge = () => {
     }
   };
   window.addEventListener("message", handleMessage);
-  window.parent.postMessage({ source: "react-scan-lens", type: "ready" }, "*");
+  window.parent.postMessage({ source: LENS_SOURCE, type: "ready" }, "*");
   return () => window.removeEventListener("message", handleMessage);
 };

@@ -88,6 +88,8 @@ svg { flex-shrink: 0; }
 .dock > button:hover { background: rgba(142, 97, 227, 0.22); color: var(--soft); }
 .dock .menu { left: 58px; bottom: 0; }
 
+.toast { position: absolute; left: 50%; top: 16px; z-index: 25; max-width: 520px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.45); background: var(--bg); color: #f2f2f2; line-height: 19px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); transform: translateX(-50%); }
+.toast[hidden] { display: none; }
 .sheet { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--bg); }
 .sheet[hidden] { display: none; }
 .sheet-bar { display: flex; align-items: center; gap: 10px; height: 40px; flex-shrink: 0; padding: 0 12px; border-bottom: 1px solid var(--line); }
@@ -175,6 +177,7 @@ svg { flex-shrink: 0; }
 <div class="stage">
   <div class="fill" id="view"></div>
   <div class="dock" id="dock"></div>
+  <div class="toast" id="toast" role="status" hidden></div>
 
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-bar"><strong id="sheet-title"></strong><button type="button" class="ghost" data-action="sheet-browser">Abrir en el navegador</button><button type="button" class="ghost" data-action="sheet-close">Cerrar</button></div>
@@ -234,6 +237,7 @@ const AGENTATION_URL = "http://localhost:4747";
 const STORAGE_KEY = "lens-orchestrator-v2";
 const CLAUDE_BOOT_MS = 5000;
 const REFRESH_MS = 4000;
+const TOAST_MS = 6000;
 
 const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
 const state = {
@@ -606,6 +610,17 @@ const refresh = async () => {
   await refreshActivity();
 };
 
+let toastTimeoutId = 0;
+const showToast = (text) => {
+  const toast = byId("toast");
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimeoutId);
+  toastTimeoutId = setTimeout(() => {
+    toast.hidden = true;
+  }, TOAST_MS);
+};
+
 const closeMenus = () => {
   byId("more-menu").hidden = true;
 };
@@ -708,7 +723,9 @@ byId("prompt").addEventListener("submit", (event) => {
 
 // The lens inside the page hides its own toolbar once it knows the app is driving it.
 window.addEventListener("message", (event) => {
-  if (event.data?.source === "react-scan-lens" && event.data.type === "ready") sendToPage({ type: "embed" });
+  if (event.data?.source !== "react-scan-lens") return;
+  if (event.data.type === "ready") sendToPage({ type: "embed" });
+  if (event.data.type === "notice") showToast(event.data.text);
 });
 setInterval(() => {
   if (state.engine === "native") sendToPage({ type: "embed" });
