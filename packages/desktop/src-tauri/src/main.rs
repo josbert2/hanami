@@ -339,6 +339,27 @@ fn allow_embedded_sessions(app: &tauri::App) {
     });
 }
 
+// LENS_DEBUG_SNAPSHOT=<png> saves what the window shows every 3 s, to inspect the app from a terminal.
+#[cfg(target_os = "linux")]
+fn start_debug_snapshots(app: &tauri::App) {
+    let Ok(path) = std::env::var("LENS_DEBUG_SNAPSHOT") else { return };
+    let Some(window) = app.get_webview_window("main") else { return };
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(3));
+        let path = path.clone();
+        let _ = window.with_webview(move |webview| {
+            use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
+            webview.inner().snapshot(SnapshotRegion::Visible, SnapshotOptions::NONE, None::<&gio::Cancellable>, move |result| {
+                if let Ok(surface) = result {
+                    if let Ok(mut file) = std::fs::File::create(&path) {
+                        let _ = surface.write_to_png(&mut file);
+                    }
+                }
+            });
+        });
+    });
+}
+
 #[cfg(not(target_os = "linux"))]
 fn allow_embedded_sessions(_app: &tauri::App) {}
 
@@ -353,6 +374,8 @@ fn main() {
         .setup(|app| {
             start_missing_services(&app.state::<StartedChildren>());
             allow_embedded_sessions(app);
+            #[cfg(target_os = "linux")]
+            start_debug_snapshots(app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

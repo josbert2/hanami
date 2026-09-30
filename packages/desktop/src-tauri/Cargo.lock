@@ -1681,6 +1681,8 @@ name = "lens-desktop"
 version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
+ "cairo-rs",
+ "gio",
  "portable-pty",
  "serde",
  "serde_json",

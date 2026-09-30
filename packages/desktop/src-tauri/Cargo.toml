@@ -16,6 +16,8 @@ ureq = { version = "2", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "=2.0.2", features = ["v2_30"] }
+cairo-rs = { version = "0.18", features = ["png"] }
+gio = "0.18"
 
 [profile.dev]
 # Dependencies compile once with optimizations; the app itself stays fast to rebuild.

@@ -68,21 +68,34 @@ const startConsoleRelay = () => {
   });
 };
 
-// Agentation draws its toolbar inside the open shadow root of <agentation-toolbar>; older builds used the light DOM.
-const AGENTATION_TOOLBAR_SELECTOR = "[data-agentation-toolbar], [data-feedback-toolbar]";
-const findAgentationToolbarBounds = () => {
-  const searchRoots: Array<Document | ShadowRoot> = [document];
-  for (const host of document.querySelectorAll("agentation-toolbar")) {
-    if (host.shadowRoot) searchRoots.push(host.shadowRoot);
-  }
-  for (const searchRoot of searchRoots) {
-    const toolbar = searchRoot.querySelector(AGENTATION_TOOLBAR_SELECTOR);
-    for (const candidate of [toolbar?.firstElementChild, toolbar]) {
-      const bounds = candidate?.getBoundingClientRect();
-      if (bounds && bounds.width > 0 && bounds.height > 0) return bounds;
-    }
-  }
-  return null;
+// What floats over the lower half of the page: the lens's widget and whatever Agentation shows (its toolbar lives in
+// the open shadow root of <agentation-toolbar>). Their layout changes with the mode, so every visible fixed box counts.
+const FLOATING_MIN_WIDTH_PX = 30;
+const FLOATING_MIN_HEIGHT_PX = 20;
+const collectFloatingBounds = (searchRoot: ShadowRoot | null | undefined) =>
+  [...(searchRoot?.querySelectorAll("*") ?? [])].flatMap((element) => {
+    const style = getComputedStyle(element);
+    if (style.position !== "fixed" || style.visibility === "hidden" || style.display === "none") return [];
+    const bounds = element.getBoundingClientRect();
+    const isFloatingBox =
+      bounds.width >= FLOATING_MIN_WIDTH_PX &&
+      bounds.height >= FLOATING_MIN_HEIGHT_PX &&
+      bounds.width < window.innerWidth / 2 &&
+      bounds.top > window.innerHeight / 2;
+    return isFloatingBox ? [bounds] : [];
+  });
+const findCornerToolbarsBounds = () => {
+  const floatingBounds = [
+    document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot,
+    ...[...document.querySelectorAll("agentation-toolbar")].map((host) => host.shadowRoot),
+  ].flatMap(collectFloatingBounds);
+  if (!floatingBounds.length) return null;
+  return {
+    left: Math.min(...floatingBounds.map((bounds) => bounds.left)),
+    top: Math.min(...floatingBounds.map((bounds) => bounds.top)),
+    right: Math.max(...floatingBounds.map((bounds) => bounds.right)),
+    bottom: Math.max(...floatingBounds.map((bounds) => bounds.bottom)),
+  };
 };
 
 // The Lens app shows the page in an iframe of another origin, so it can only reach the toolbar with messages.
@@ -111,22 +124,21 @@ export const startLensAppBridge = () => {
     reportedHref = window.location.href;
     window.parent.postMessage({ source: LENS_SOURCE, type: "location", href: reportedHref }, "*");
   };
-  // The app seats its Claude bar next to Agentation's toolbar, which lives in this page and changes width as it opens.
-  let reportedToolbar = "";
-  const reportAgentationToolbar = () => {
-    const bounds = findAgentationToolbarBounds();
-    const rect =
-      bounds && bounds.width > 0
-        ? { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom }
-        : null;
-    const report = JSON.stringify({ rect, width: window.innerWidth, height: window.innerHeight });
-    if (report === reportedToolbar) return;
-    reportedToolbar = report;
-    window.parent.postMessage({ source: LENS_SOURCE, type: "agentation-toolbar", ...JSON.parse(report) }, "*");
+  // The app seats its Claude bar beside the toolbars floating in this page, which change size as they open.
+  let reportedToolbars = "";
+  const reportCornerToolbars = () => {
+    const report = JSON.stringify({
+      rect: findCornerToolbarsBounds(),
+      width: window.innerWidth,
+      height: window.innerHeight,
+    });
+    if (report === reportedToolbars) return;
+    reportedToolbars = report;
+    window.parent.postMessage({ source: LENS_SOURCE, type: "corner-toolbars", ...JSON.parse(report) }, "*");
   };
   const reportPageState = () => {
     reportLocation();
-    reportAgentationToolbar();
+    reportCornerToolbars();
   };
   reportPageState();
   const reportIntervalId = window.setInterval(reportPageState, LENS_PAGE_REPORT_MS);

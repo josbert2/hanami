@@ -322,7 +322,7 @@ const state = {
   activeTerminalId: null,
   // closed: only the row; prompt: the sheet with the request field; terminal: the sheet grown into terminal tabs.
   claudeView: "closed",
-  // Agentation's toolbar inside the page, in the page's own pixels, so the Claude row can sit beside it.
+  // The toolbars floating in the page's corner, in the page's own pixels, so the Claude row can sit beside them.
   agentationToolbar: null,
   sheetId: null,
   activityByProject: {},
@@ -952,6 +952,7 @@ const setClaudeView = (view) => {
 // Page pixels become stage pixels through the iframe's box, which also covers the scaled phone frame.
 const CLAUDE_SLOT_GAP_PX = 8;
 const CLAUDE_MIN_ROOM_PX = 300;
+const CLAUDE_ROW_MAX_PX = 44;
 const placeClaude = () => {
   const claude = byId("claude");
   const stageBox = document.querySelector(".stage").getBoundingClientRect();
@@ -964,7 +965,8 @@ const placeClaude = () => {
     const left = iframeBox.left - stageBox.left + toolbar.rect.left * scale;
     const right = iframeBox.left - stageBox.left + toolbar.rect.right * scale;
     const bottom = iframeBox.top - stageBox.top + toolbar.rect.bottom * scale;
-    const height = (toolbar.rect.bottom - toolbar.rect.top) * scale;
+    // Several toolbars can stack in the corner; the Claude row matches one bar and sits on the lowest edge.
+    const height = Math.min((toolbar.rect.bottom - toolbar.rect.top) * scale, CLAUDE_ROW_MAX_PX);
     if (left > CLAUDE_MIN_ROOM_PX + 80 && height > 20) {
       placement = { right: stageBox.width - right, bottom: stageBox.height - bottom, slot: right - left, rowHeight: height };
     }
@@ -1004,7 +1006,7 @@ window.addEventListener("message", (event) => {
   if (event.data?.source !== "react-scan-lens") return;
   if (event.data.type === "ready") sendToPage({ type: "embed" });
   if (event.data.type === "notice") showToast(event.data.text);
-  if (event.data.type === "agentation-toolbar") {
+  if (event.data.type === "corner-toolbars") {
     state.agentationToolbar = { rect: event.data.rect, width: event.data.width, height: event.data.height };
     placeClaude();
   }
