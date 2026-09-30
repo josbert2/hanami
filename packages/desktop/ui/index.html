@@ -101,6 +101,10 @@ svg { flex-shrink: 0; }
 .claude-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .claude-head strong { font-weight: 600; }
 .claude-status { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.link-button { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid #3a2a5c; background: #1a1426; color: var(--soft); font-size: 11.5px; white-space: nowrap; }
+.link-button:hover { background: #221a33; }
+.link-button[hidden] { display: none; }
+.link-button.is-linked { border-color: var(--border); background: var(--card); color: var(--muted); }
 .icon-button { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
 .icon-button:hover { color: #fff; background: #1e1e1e; }
 .tabs { display: none; align-items: center; gap: 2px; overflow-x: auto; }
@@ -181,6 +185,7 @@ svg { flex-shrink: 0; }
     <div class="claude-head">
       <span class="dot" id="claude-dot"></span><strong>Claude</strong>
       <span class="claude-status" id="claude-status"></span>
+      <button type="button" class="link-button" id="claude-link" data-action="toggle-link" hidden></button>
       <button type="button" class="icon-button" data-action="toggle-claude" id="claude-toggle" data-tip-side="top-end" aria-label="Abrir la terminal"></button>
     </div>
     <div class="tabs" id="tabs" role="tablist"></div>
@@ -242,9 +247,15 @@ const state = {
   isClaudeOpen: false,
   sheetId: null,
   activityByProject: {},
+  // Projects with a Claude session already running in a terminal outside the app.
+  externalSessions: {},
+  linkedProjects: saved.linkedProjects ?? {},
   engine: saved.engine ?? "native",
 };
 const IDLE_ACTIVITY = { text: "", kind: "idle" };
+const AGENT_URL_PREFIX = "claude-agent://";
+const PRESENCE_COMMENT = "__presence__";
+const AGENT_ALIVE_MS = 90000;
 const DONE_VISIBLE_MS = 90000;
 const PHONE = { width: 390, height: 844, bezelPx: 10 };
 const getActivity = (projectName) => state.activityByProject[projectName] ?? IDLE_ACTIVITY;
@@ -252,7 +263,7 @@ const setActivity = (projectName, activity) => {
   state.activityByProject[projectName] = activity;
 };
 const persist = () =>
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, linkedProjects: state.linkedProjects }));
 const svg = (iconName, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
 const byId = (id) => document.getElementById(id);
@@ -367,6 +378,12 @@ const fitTerminal = (terminal) => {
   invoke("pty_resize", { id: terminal.id, cols: terminal.xterm.cols, rows: terminal.xterm.rows }).catch(() => {});
 };
 
+const hasLocalClaude = (projectName) =>
+  state.terminals.some((terminal) => terminal.projectName === projectName && terminal.kind === "claude" && !terminal.hasExited);
+// Linked: the prompt goes to the session in the user's own terminal instead of opening a new one here.
+const isLinkedToTerminal = (projectName) =>
+  Boolean(state.linkedProjects[projectName]) && Boolean(state.externalSessions[projectName]) && !hasLocalClaude(projectName);
+
 const renderClaude = () => {
   const terminals = projectTerminals();
   const hasClaude = terminals.some((terminal) => terminal.kind === "claude" && !terminal.hasExited);
@@ -376,7 +393,23 @@ const renderClaude = () => {
   const activity = getActivity(currentProject()?.nombre);
   byId("claude-dot").style.background =
     activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude ? "var(--ok)" : "#555";
-  byId("claude-status").textContent = activity.text || (hasClaude ? "lista para tus pedidos" : "sin sesión en este proyecto");
+  const projectName = currentProject()?.nombre;
+  const hasExternal = Boolean(state.externalSessions[projectName]) && !hasClaude;
+  const isLinked = isLinkedToTerminal(projectName);
+  byId("claude-status").textContent =
+    activity.text ||
+    (hasClaude
+      ? "lista para tus pedidos"
+      : isLinked
+        ? "conectada a tu terminal"
+        : hasExternal
+          ? "hay una sesión abierta en tu terminal"
+          : "sin sesión en este proyecto");
+  if (!hasClaude && isLinked && activity.kind === "idle") byId("claude-dot").style.background = "var(--ok)";
+  const linkButton = byId("claude-link");
+  linkButton.hidden = !hasExternal;
+  linkButton.textContent = isLinked ? "Desconectar" : "Conectar";
+  linkButton.classList.toggle("is-linked", isLinked);
   byId("prompt-input").placeholder = "Pídele algo a Claude…";
   byId("tabs").innerHTML =
     terminals
@@ -451,7 +484,48 @@ const closeTerminal = (terminalId) => {
 };
 
 // The prompt types into the Claude session of this project, opening one first when there is none.
+// A request for a session that lives in another terminal travels as an Agentation annotation: its hooks deliver it.
+const sendToTerminalSession = async (project, text) => {
+  const sessions = await (await fetch(`${AGENTATION_URL}/sessions`)).json();
+  const pageSession =
+    sessions.find((session) => session.url.startsWith(project.url)) ??
+    (await (
+      await fetch(`${AGENTATION_URL}/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: project.url }),
+      })
+    ).json());
+  await fetch(`${AGENTATION_URL}/sessions/${pageSession.id}/annotations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      comment: text,
+      element: "Pedido desde Lens",
+      elementPath: "",
+      url: project.url,
+      x: 0,
+      y: 0,
+      timestamp: Date.now(),
+      attributes: { destino: project.nombre, enviadoEn: new Date().toISOString(), modoEnvio: "ahora", tipo: "pedido" },
+    }),
+  });
+  setActivity(project.nombre, { text: "pedido enviado a tu terminal", kind: "working", isLocal: true, since: Date.now() });
+  renderTitlebar();
+  renderClaude();
+};
+
 const sendPrompt = async (text) => {
+  const project = currentProject();
+  if (project && isLinkedToTerminal(project.nombre)) {
+    try {
+      await sendToTerminalSession(project, text);
+    } catch {
+      setActivity(project.nombre, { text: "no se pudo enviar: Agentation no responde", kind: "waiting", isLocal: true, since: Date.now() });
+      renderClaude();
+    }
+    return;
+  }
   const terminal =
     projectTerminals().find((candidate) => candidate.kind === "claude" && !candidate.hasExited) ?? (await openTerminal("claude"));
   if (!terminal) return;
@@ -489,6 +563,21 @@ const refreshActivity = async () => {
     annotations = (await (await fetch(`${AGENTATION_URL}/pending`)).json()).annotations ?? [];
   } catch {
     return;
+  }
+  try {
+    const sessions = await (await fetch(`${AGENTATION_URL}/sessions`)).json();
+    for (const project of state.projects) {
+      const agentSession = sessions.find((session) => session.url === `${AGENT_URL_PREFIX}${project.nombre}`);
+      const presence = agentSession
+        ? ((await (await fetch(`${AGENTATION_URL}/sessions/${agentSession.id}`)).json()).annotations ?? []).find(
+            (annotation) => annotation.comment === PRESENCE_COMMENT,
+          )
+        : null;
+      const lastSeen = Date.parse(presence?.updatedAt ?? presence?.createdAt ?? "") || 0;
+      state.externalSessions[project.nombre] = Date.now() - lastSeen < AGENT_ALIVE_MS && !hasLocalClaude(project.nombre);
+    }
+  } catch {
+    // Presence is a nicety; the rest of the status still works without it.
   }
   for (const project of state.projects) {
     const previous = getActivity(project.nombre);
@@ -586,6 +675,12 @@ document.addEventListener("click", (event) => {
       renderStage();
     }
   }
+  if (action === "toggle-link") {
+    const projectName = currentProject().nombre;
+    state.linkedProjects[projectName] = !state.linkedProjects[projectName];
+    persist();
+    renderClaude();
+  }
   if (action === "toggle-engine") {
     state.engine = state.engine === "emulated" ? "native" : "emulated";
     persist();
@@ -596,7 +691,7 @@ document.addEventListener("click", (event) => {
   if (action === "new-shell") openTerminal("shell");
   if (action === "toggle-claude") {
     state.isClaudeOpen = !state.isClaudeOpen;
-    if (state.isClaudeOpen && !projectTerminals().length) openTerminal("claude");
+    if (state.isClaudeOpen && !projectTerminals().length && !isLinkedToTerminal(currentProject()?.nombre)) openTerminal("claude");
     renderClaude();
   }
   closeMenus();
