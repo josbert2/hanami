@@ -15,7 +15,8 @@ use portable_pty::{native_pty_system, Child as PtyChild, CommandBuilder, MasterP
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
 
-const PORT_CHECK_TIMEOUT: Duration = Duration::from_millis(300);
+// Dev servers stall while they compile; a short timeout made healthy projects look down for a moment.
+const PORT_CHECK_TIMEOUT: Duration = Duration::from_millis(1500);
 
 struct Service {
     id: &'static str,

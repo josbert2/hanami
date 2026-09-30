@@ -50,6 +50,11 @@ svg { flex-shrink: 0; }
 .pixels i:nth-child(9) { animation-delay: 440ms; }
 @keyframes pixelWave { 0%, 100% { opacity: 0.18; } 50% { opacity: 1; } }
 @keyframes pixelBlink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+.pixels.is-queued i { background: #8a8a8a; }
+.pixels.is-queued i:nth-child(4), .pixels.is-queued i:nth-child(5), .pixels.is-queued i:nth-child(6) { opacity: 1; }
+.favicon { display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; border-radius: 3px; overflow: hidden; color: var(--muted); font-size: 10px; font-weight: 600; }
+.favicon img { width: 14px; height: 14px; }
+.favicon.is-off { filter: grayscale(1); opacity: 0.45; }
 .tab-state { max-width: 190px; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; }
 .phone { position: absolute; left: 50%; top: 50%; border-radius: 40px; border: 1px solid #2a2a2a; background: #111; padding: 10px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); transform-origin: center; }
 .stage .phone iframe { position: static; display: block; width: 390px; height: 844px; border-radius: 30px; background: #fff; }
@@ -90,10 +95,27 @@ svg { flex-shrink: 0; }
 .primary { height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
 
 .dock { position: absolute; left: 16px; top: 50%; z-index: 10; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); transform: translateY(-50%); }
-.dock > button { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #c4c4c4; }
+.dock > button { position: relative; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: #c4c4c4; }
 .dock > button:hover { background: rgba(142, 97, 227, 0.22); color: var(--soft); }
 .dock .menu { left: 58px; bottom: 0; }
 
+.drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 18; display: flex; flex-direction: column; height: 280px; border-top: 1px solid var(--border); background: var(--bg); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.45); }
+.drawer[hidden] { display: none; }
+.stage.has-drawer .claude { bottom: 300px; }
+.stage.has-drawer .claude.is-open { height: min(620px, calc(100% - 320px)); }
+.drawer-bar { display: flex; align-items: center; gap: 10px; height: 38px; flex-shrink: 0; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); }
+.drawer-spacer { flex: 1; }
+.segmented { display: flex; gap: 2px; padding: 2px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); }
+.segmented button { height: 22px; padding: 0 9px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 11.5px; }
+.segmented button[aria-pressed="true"] { background: rgba(142, 97, 227, 0.22); color: var(--soft); }
+.drawer-body { flex: 1; overflow-y: auto; padding: 6px 0; font-size: 12px; user-select: text; scrollbar-width: thin; scrollbar-color: #2a2a2a transparent; }
+.console-line { display: flex; gap: 10px; padding: 3px 14px; border-bottom: 1px solid #111; line-height: 18px; white-space: pre-wrap; word-break: break-word; color: #d4d4d4; }
+.console-line time { flex-shrink: 0; color: #555; }
+.console-line.is-warn { color: var(--warn); background: rgba(251, 191, 36, 0.05); }
+.console-line.is-error { color: #fca5a5; background: rgba(248, 113, 113, 0.07); }
+.console-empty { padding: 24px 14px; color: var(--muted); }
+.dock-badge { position: absolute; top: 4px; right: 4px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 9.5px; line-height: 15px; text-align: center; }
+.dock-badge[hidden] { display: none; }
 .toast { position: absolute; left: 50%; top: 16px; z-index: 25; max-width: 520px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(251, 191, 36, 0.45); background: var(--bg); color: #f2f2f2; line-height: 19px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); transform: translateX(-50%); }
 .toast[hidden] { display: none; }
 .sheet { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; background: var(--bg); }
@@ -135,6 +157,8 @@ svg { flex-shrink: 0; }
 .prompt input::placeholder { color: #6b6b6b; }
 .prompt button { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
 .claude.is-open .prompt { display: none; }
+.claude.is-minimized { width: auto; max-width: 360px; padding: 6px 8px 6px 12px; border-radius: 999px; cursor: pointer; }
+.claude.is-minimized .prompt, .claude.is-minimized .tabs, .claude.is-minimized .terminals, .claude.is-minimized .icon-button, .claude.is-minimized .link-button { display: none; }
 
 /* Tooltips: the native ones look like the OS and show up late. */
 [data-tip] { position: relative; }
@@ -184,6 +208,16 @@ svg { flex-shrink: 0; }
   <div class="fill" id="view"></div>
   <div class="dock" id="dock"></div>
   <div class="toast" id="toast" role="status" hidden></div>
+  <div class="drawer" id="drawer" hidden>
+    <div class="drawer-bar">
+      <strong>Consola</strong>
+      <div class="segmented" id="console-filter"></div>
+      <span class="drawer-spacer"></span>
+      <button type="button" class="ghost" data-action="console-clear">Limpiar</button>
+      <button type="button" class="icon-button" data-action="toggle-console" aria-label="Cerrar la consola">✕</button>
+    </div>
+    <div class="drawer-body" id="console-lines"></div>
+  </div>
 
   <div class="sheet" id="sheet" hidden>
     <div class="sheet-bar"><strong id="sheet-title"></strong><button type="button" class="ghost" data-action="sheet-browser">Abrir en el navegador</button><button type="button" class="ghost" data-action="sheet-close">Cerrar</button></div>
@@ -196,6 +230,7 @@ svg { flex-shrink: 0; }
       <span class="claude-status" id="claude-status"></span>
       <button type="button" class="link-button" id="claude-link" data-action="toggle-link" hidden></button>
       <button type="button" class="icon-button" data-action="toggle-claude" id="claude-toggle" data-tip-side="top-end" aria-label="Abrir la terminal"></button>
+      <button type="button" class="icon-button" data-action="minimize-claude" id="claude-minimize" data-tip="Minimizar" data-tip-side="top-end" aria-label="Minimizar"></button>
     </div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="terminals" id="terminals"></div>
@@ -222,6 +257,8 @@ const ICONS = {
   record: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   chevron: "M6 9l6 6 6-6",
+  minimize: "M5 12h14",
+  console: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
   expand: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
 };
 const LABS = {
@@ -259,6 +296,7 @@ const state = {
   activityByProject: {},
   // Projects with a Claude session already running in a terminal outside the app.
   externalSessions: {},
+  isClaudeMinimized: saved.isClaudeMinimized ?? false,
   linkedProjects: saved.linkedProjects ?? {},
   closedProjects: saved.closedProjects ?? [],
   engine: saved.engine ?? "native",
@@ -274,7 +312,7 @@ const setActivity = (projectName, activity) => {
   state.activityByProject[projectName] = activity;
 };
 const persist = () =>
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, linkedProjects: state.linkedProjects, closedProjects: state.closedProjects }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, isClaudeMinimized: state.isClaudeMinimized, linkedProjects: state.linkedProjects, closedProjects: state.closedProjects }));
 const svg = (iconName, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
 const byId = (id) => document.getElementById(id);
@@ -289,10 +327,17 @@ const readTabState = (project) => {
   const activity = getActivity(project.nombre);
   if (activity.kind === "waiting") return { kind: "waiting", text: "espera tu respuesta" };
   if (activity.kind === "working") return { kind: "working", text: activity.text || "trabajando" };
+  if (activity.kind === "queued") return { kind: "queued", text: activity.text };
   if (activity.kind === "done") return { kind: "done", text: "terminó" };
   if (!state.projectIsUp[project.nombre]) return { kind: "off", text: "apagado" };
-  return { kind: "ready", text: "listo" };
+  return { kind: "idle", text: "" };
 };
+
+// At rest a tab shows the project's own favicon; the pixel loader is kept for when Claude is doing something.
+const renderTabMark = (project, tabState) =>
+  tabState.kind === "idle" || tabState.kind === "off"
+    ? `<span class="favicon${tabState.kind === "off" ? " is-off" : ""}"><img src="${project.url}/favicon.ico" alt="" onerror="this.replaceWith(document.createTextNode('${project.nombre.charAt(0).toUpperCase()}'))" /></span>`
+    : `<span class="pixels is-${tabState.kind}">${"<i></i>".repeat(9)}</span>`;
 
 const renderTitlebar = () => {
   const project = currentProject();
@@ -302,7 +347,7 @@ const renderTitlebar = () => {
     openProjects()
       .map((candidate) => {
         const tabState = readTabState(candidate);
-        return `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}"><span class="pixels is-${tabState.kind}">${"<i></i>".repeat(9)}</span>${candidate.nombre}<span class="tab-state">${tabState.text}</span><span class="tab-close" data-close-project="${candidate.nombre}" role="button" aria-label="Cerrar ${candidate.nombre}">✕</span></button>`;
+        return `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}">${renderTabMark(candidate, tabState)}${candidate.nombre}${tabState.text ? `<span class="tab-state">${tabState.text}</span>` : ""}<span class="tab-close" data-close-project="${candidate.nombre}" role="button" aria-label="Cerrar ${candidate.nombre}">✕</span></button>`;
       })
       .join("") +
     (closedProjects.length
@@ -342,7 +387,10 @@ const renderStage = () => {
   const isEmulated = state.engine === "emulated";
   const isLabUp = !isEmulated || isServiceRunning(lab.service);
   const isProjectUp = state.projectIsUp[project.nombre];
-  const viewKey = `${project.nombre}:${state.labKind}:${state.engine}:${isLabUp}:${isProjectUp}`;
+  const pageKey = `${project.nombre}:${state.labKind}:${state.engine}`;
+  // A page that is already on screen stays: reloading it because a health check blinked would lose its state.
+  if (shownViewKey === `${pageKey}:loaded`) return;
+  const viewKey = isLabUp && isProjectUp ? `${pageKey}:loaded` : `${pageKey}:${isLabUp}:${isProjectUp}`;
   if (viewKey === shownViewKey) return;
   shownViewKey = viewKey;
   if (!isLabUp) {
@@ -370,7 +418,8 @@ const renderDock = () => {
     DOCK_TOOLS.map(
       (tool) => `<button type="button" data-tool="${tool.buttonId}" data-tip="${tool.label}" data-tip-side="right" aria-label="${tool.label}">${svg(tool.icon, 18)}</button>`,
     ).join("") +
-    `<button type="button" data-action="toggle-more" data-tip="Más herramientas" data-tip-side="right" aria-label="Más herramientas" aria-haspopup="menu">${svg("more", 18)}</button>
+    `<button type="button" data-action="toggle-console" data-tip="Consola de la página" data-tip-side="right" aria-label="Consola de la página">${svg("console", 18)}<span class="dock-badge" id="console-badge" hidden></span></button>
+    <button type="button" data-action="toggle-more" data-tip="Más herramientas" data-tip-side="right" aria-label="Más herramientas" aria-haspopup="menu">${svg("more", 18)}</button>
     <div class="menu" id="more-menu" role="menu" hidden>
       <button type="button" role="menuitem" data-tool="react-scan-inspect-element">Inspeccionar componentes</button>
       <button type="button" role="menuitem" data-tool="react-scan-notifications">Renders lentos</button>
@@ -408,7 +457,9 @@ const isLinkedToTerminal = (projectName) =>
 const renderClaude = () => {
   const terminals = projectTerminals();
   const hasClaude = terminals.some((terminal) => terminal.kind === "claude" && !terminal.hasExited);
-  byId("claude").classList.toggle("is-open", state.isClaudeOpen);
+  byId("claude").classList.toggle("is-open", state.isClaudeOpen && !state.isClaudeMinimized);
+  byId("claude").classList.toggle("is-minimized", state.isClaudeMinimized);
+  byId("claude-minimize").innerHTML = svg("minimize", 15);
   byId("claude-toggle").innerHTML = svg(state.isClaudeOpen ? "chevron" : "expand", 15);
   byId("claude-toggle").dataset.tip = state.isClaudeOpen ? "Minimizar" : "Abrir la terminal";
   const activity = getActivity(currentProject()?.nombre);
@@ -578,6 +629,8 @@ listen("pty-exit", (event) => {
 
 // What each project's session is doing, read from the annotations it has claimed in Agentation.
 const LOCAL_ACTIVITY_MS = 20000;
+const queuedCount = (annotations, projectName) =>
+  annotations.filter((annotation) => annotation.attributes?.destino === projectName && !annotation.attributes?.tomadoPor).length;
 const refreshActivity = async () => {
   let annotations = [];
   try {
@@ -607,8 +660,9 @@ const refreshActivity = async () => {
     const working = claimed.find((annotation) => annotation.attributes?.estado === "trabajando");
     if (waiting) setActivity(project.nombre, { text: `te preguntó: ${waiting.thread.at(-1).content}`, kind: "waiting" });
     else if (working) setActivity(project.nombre, { text: working.attributes.actividad ?? "trabajando", kind: "working" });
+    else if (queuedCount(annotations, project.nombre)) setActivity(project.nombre, { text: `${queuedCount(annotations, project.nombre)} en cola`, kind: "queued" });
     else if (previous.isLocal && Date.now() - (previous.since ?? Date.now()) < LOCAL_ACTIVITY_MS) continue;
-    else if (previous.kind === "working" || previous.kind === "waiting") setActivity(project.nombre, { text: "", kind: "done", since: Date.now() });
+    else if (previous.kind === "working" || previous.kind === "waiting" || previous.kind === "queued") setActivity(project.nombre, { text: "", kind: "done", since: Date.now() });
     else if (previous.kind === "done" && Date.now() - previous.since < DONE_VISIBLE_MS) continue;
     else setActivity(project.nombre, IDLE_ACTIVITY);
   }
@@ -616,15 +670,61 @@ const refreshActivity = async () => {
   renderClaude();
 };
 
+const DOWN_AFTER_FAILED_CHECKS = 3;
+const failedChecks = {};
+
 const refresh = async () => {
   state.statuses = await invoke("service_statuses");
   const projectChecks = await invoke("urls_up", { urls: state.projects.map((project) => project.url) });
   state.projects.forEach((project, projectIndex) => {
-    state.projectIsUp[project.nombre] = projectChecks[projectIndex];
+    // One failed check is not "down": a dev server often stalls for a second while it compiles.
+    failedChecks[project.nombre] = projectChecks[projectIndex] ? 0 : (failedChecks[project.nombre] ?? DOWN_AFTER_FAILED_CHECKS) + 1;
+    state.projectIsUp[project.nombre] = failedChecks[project.nombre] < DOWN_AFTER_FAILED_CHECKS;
   });
   renderTitlebar();
   renderStage();
   await refreshActivity();
+};
+
+const CONSOLE_MAX_LINES = 500;
+const CONSOLE_FILTERS = [
+  { id: "all", label: "Todo" },
+  { id: "error", label: "Errores" },
+  { id: "warn", label: "Avisos" },
+];
+const consoleState = { lines: [], filter: "all", isOpen: false, unseenErrors: 0 };
+const escapeHtml = (text) => text.replace(/[&<>]/g, (character) => `&#${character.charCodeAt(0)};`);
+
+const renderConsole = () => {
+  byId("drawer").hidden = !consoleState.isOpen;
+  document.querySelector(".stage").classList.toggle("has-drawer", consoleState.isOpen);
+  const badge = byId("console-badge");
+  if (badge) {
+    badge.hidden = consoleState.unseenErrors === 0;
+    badge.textContent = consoleState.unseenErrors > 99 ? "99+" : String(consoleState.unseenErrors);
+  }
+  if (!consoleState.isOpen) return;
+  byId("console-filter").innerHTML = CONSOLE_FILTERS.map(
+    (filter) => `<button type="button" data-console-filter="${filter.id}" aria-pressed="${filter.id === consoleState.filter}">${filter.label}</button>`,
+  ).join("");
+  const lines = consoleState.lines.filter((line) => consoleState.filter === "all" || line.level === consoleState.filter);
+  const body = byId("console-lines");
+  const isAtBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 40;
+  body.innerHTML = lines.length
+    ? lines
+        .map(
+          (line) =>
+            `<div class="console-line is-${line.level}"><time>${new Date(line.at).toLocaleTimeString("es", { hour12: false })}</time><span>${escapeHtml(line.text)}</span></div>`,
+        )
+        .join("")
+    : `<div class="console-empty">Todavía no hay mensajes. Aquí aparece lo que la página escribe en su consola y sus errores.</div>`;
+  if (isAtBottom) body.scrollTop = body.scrollHeight;
+};
+
+const addConsoleLine = (line) => {
+  consoleState.lines = [...consoleState.lines, line].slice(-CONSOLE_MAX_LINES);
+  if (line.level === "error" && !consoleState.isOpen) consoleState.unseenErrors += 1;
+  renderConsole();
 };
 
 let toastTimeoutId = 0;
@@ -731,6 +831,35 @@ document.addEventListener("click", (event) => {
       renderStage();
     }
   }
+  if (action === "toggle-console") {
+    consoleState.isOpen = !consoleState.isOpen;
+    if (consoleState.isOpen) consoleState.unseenErrors = 0;
+    renderConsole();
+    return;
+  }
+  if (action === "console-clear") {
+    consoleState.lines = [];
+    renderConsole();
+    return;
+  }
+  const consoleFilter = target.closest("[data-console-filter]")?.dataset.consoleFilter;
+  if (consoleFilter) {
+    consoleState.filter = consoleFilter;
+    renderConsole();
+    return;
+  }
+  if (action === "minimize-claude") {
+    state.isClaudeMinimized = true;
+    persist();
+    renderClaude();
+    return;
+  }
+  if (state.isClaudeMinimized && target.closest("#claude")) {
+    state.isClaudeMinimized = false;
+    persist();
+    renderClaude();
+    return;
+  }
   if (action === "toggle-link") {
     const projectName = currentProject().nombre;
     state.linkedProjects[projectName] = !state.linkedProjects[projectName];
@@ -767,6 +896,7 @@ window.addEventListener("message", (event) => {
   if (event.data?.source !== "react-scan-lens") return;
   if (event.data.type === "ready") sendToPage({ type: "embed" });
   if (event.data.type === "notice") showToast(event.data.text);
+  if (event.data.type === "console") addConsoleLine({ level: event.data.level, text: event.data.text ?? "", at: event.data.at ?? Date.now() });
 });
 setInterval(() => {
   if (state.engine === "native") sendToPage({ type: "embed" });

@@ -22,13 +22,62 @@ const signalIsDrivenByLensApp = /* @__PURE__ */ signal(false);
 export const isEmbeddedInMobileLab = () =>
   typeof window !== "undefined" && (Boolean(window.__REACT_SCAN_MOBILE_LAB__) || signalIsDrivenByLensApp.value);
 
+const CONSOLE_LEVELS = ["log", "info", "warn", "error", "debug"] as const;
+const CONSOLE_TEXT_MAX_CHARS = 2000;
+let isConsoleRelayStarted = false;
+
+const describeConsoleValue = (value: unknown) => {
+  if (typeof value === "string") return value;
+  if (value instanceof Error) return value.stack ?? value.message;
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+};
+
+const relayConsole = (level: string, values: Array<unknown>) => {
+  window.parent.postMessage(
+    {
+      source: LENS_SOURCE,
+      type: "console",
+      level,
+      text: values.map(describeConsoleValue).join(" ").slice(0, CONSOLE_TEXT_MAX_CHARS),
+      at: Date.now(),
+    },
+    "*",
+  );
+};
+
+// The app cannot read the console of a page from another origin, so the lens forwards it from inside.
+const startConsoleRelay = () => {
+  if (isConsoleRelayStarted) return;
+  isConsoleRelayStarted = true;
+  for (const level of CONSOLE_LEVELS) {
+    const original = console[level].bind(console);
+    console[level] = (...values: Array<unknown>) => {
+      original(...values);
+      relayConsole(level, values);
+    };
+  }
+  window.addEventListener("error", (event) => {
+    relayConsole("error", [event.error ?? event.message]);
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    relayConsole("error", ["Promesa sin manejar:", event.reason]);
+  });
+};
+
 // The Lens app shows the page in an iframe of another origin, so it can only reach the toolbar with messages.
 export const startLensAppBridge = () => {
   if (window.parent === window) return () => {};
   const handleMessage = (event: MessageEvent<LensAppCommand>) => {
     const command = event.data;
     if (command?.source !== LENS_APP_SOURCE) return;
-    if (command.type === "embed") signalIsDrivenByLensApp.value = true;
+    if (command.type === "embed") {
+      signalIsDrivenByLensApp.value = true;
+      startConsoleRelay();
+    }
     if (command.type === "lens" && command.buttonId) {
       const toolbarButton = document
         .getElementById(REACT_SCAN_ROOT_ID)
