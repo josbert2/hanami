@@ -56,6 +56,12 @@ svg { flex-shrink: 0; }
 .project-tabs { display: flex; align-self: flex-end; gap: 2px; height: 32px; }
 .project-tab { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0; background: transparent; color: var(--muted); }
 .project-tab:hover { color: #fff; background: #111; }
+.project-tab .tab-close { visibility: hidden; margin-right: -6px; }
+.project-tab:hover .tab-close, .project-tab[aria-selected="true"] .tab-close { visibility: visible; }
+.reopen { position: relative; display: flex; align-items: center; }
+.reopen .menu { top: 34px; left: 0; }
+.project-add { width: 26px; height: 26px; margin-left: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
+.project-add:hover { color: #fff; background: #1e1e1e; }
 .project-tab[aria-selected="true"] { color: #fff; background: var(--card); border-color: var(--border); box-shadow: 0 1px 0 var(--card); }
 .state-dot { width: 6px; height: 6px; border-radius: 999px; background: #555; flex-shrink: 0; }
 .state-dot.is-up { background: var(--ok); }
@@ -254,6 +260,7 @@ const state = {
   // Projects with a Claude session already running in a terminal outside the app.
   externalSessions: {},
   linkedProjects: saved.linkedProjects ?? {},
+  closedProjects: saved.closedProjects ?? [],
   engine: saved.engine ?? "native",
 };
 const IDLE_ACTIVITY = { text: "", kind: "idle" };
@@ -267,11 +274,12 @@ const setActivity = (projectName, activity) => {
   state.activityByProject[projectName] = activity;
 };
 const persist = () =>
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, linkedProjects: state.linkedProjects }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, linkedProjects: state.linkedProjects, closedProjects: state.closedProjects }));
 const svg = (iconName, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
 const byId = (id) => document.getElementById(id);
-const currentProject = () => state.projects.find((project) => project.nombre === state.projectName) ?? state.projects[0];
+const openProjects = () => state.projects.filter((project) => !state.closedProjects.includes(project.nombre));
+const currentProject = () => openProjects().find((project) => project.nombre === state.projectName) ?? openProjects()[0];
 const isServiceRunning = (serviceId) => state.statuses.find((status) => status.id === serviceId)?.is_running;
 const projectTerminals = () => state.terminals.filter((terminal) => terminal.projectName === currentProject()?.nombre);
 const sendToPage = (command) => document.querySelector("#view iframe")?.contentWindow?.postMessage({ source: "lens-app", ...command }, "*");
@@ -288,12 +296,21 @@ const readTabState = (project) => {
 
 const renderTitlebar = () => {
   const project = currentProject();
-  byId("project-tabs").innerHTML = state.projects
-    .map((candidate) => {
-      const tabState = readTabState(candidate);
-      return `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}" data-tip="${candidate.url.replace("http://", "")}" data-tip-side="bottom"><span class="pixels is-${tabState.kind}">${"<i></i>".repeat(9)}</span>${candidate.nombre}<span class="tab-state">${tabState.text}</span></button>`;
-    })
-    .join("");
+  const closedProjects = state.projects.filter((candidate) => state.closedProjects.includes(candidate.nombre));
+  const wasReopenMenuOpen = byId("reopen-menu")?.hidden === false;
+  byId("project-tabs").innerHTML =
+    openProjects()
+      .map((candidate) => {
+        const tabState = readTabState(candidate);
+        return `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}"><span class="pixels is-${tabState.kind}">${"<i></i>".repeat(9)}</span>${candidate.nombre}<span class="tab-state">${tabState.text}</span><span class="tab-close" data-close-project="${candidate.nombre}" role="button" aria-label="Cerrar ${candidate.nombre}">✕</span></button>`;
+      })
+      .join("") +
+    (closedProjects.length
+      ? `<div class="reopen"><button type="button" class="project-add" data-action="toggle-reopen" aria-label="Abrir un proyecto" data-tip="Abrir un proyecto" data-tip-side="bottom">+</button><div class="menu" id="reopen-menu" role="menu" hidden>${closedProjects
+          .map((candidate) => `<button type="button" role="menuitem" data-reopen="${candidate.nombre}">${candidate.nombre}<small>${candidate.url.replace("http://", "")}</small></button>`)
+          .join("")}</div></div>`
+      : "");
+  if (wasReopenMenuOpen && byId("reopen-menu")) byId("reopen-menu").hidden = false;
   byId("view-toggle").innerHTML = Object.entries(LABS)
     .map(
       ([labKind, lab]) =>
@@ -318,7 +335,7 @@ const renderStage = () => {
   const project = currentProject();
   const view = byId("view");
   if (!project) {
-    view.innerHTML = `<div class="notice">Agrega tus proyectos en ~/.config/agentation/proyectos.json</div>`;
+    view.innerHTML = `<div class="notice">${state.projects.length ? "No hay proyectos abiertos. Ábrelos con el + de arriba." : "Agrega tus proyectos en ~/.config/agentation/proyectos.json"}</div>`;
     return;
   }
   const lab = LABS[state.labKind];
@@ -623,6 +640,8 @@ const showToast = (text) => {
 
 const closeMenus = () => {
   byId("more-menu").hidden = true;
+  const reopenMenu = byId("reopen-menu");
+  if (reopenMenu) reopenMenu.hidden = true;
 };
 
 const toggleMenu = (menuId) => {
@@ -642,6 +661,28 @@ document.addEventListener("click", (event) => {
   }
   const action = target.closest("[data-action]")?.dataset.action;
   if (action === "toggle-more") return toggleMenu("more-menu");
+  if (action === "toggle-reopen") return toggleMenu("reopen-menu");
+  const closeProject = target.closest("[data-close-project]")?.dataset.closeProject;
+  if (closeProject) {
+    state.closedProjects = [...state.closedProjects, closeProject];
+    state.projectName = currentProject()?.nombre ?? null;
+    shownViewKey = "";
+    persist();
+    renderTitlebar();
+    renderStage();
+    renderClaude();
+    return;
+  }
+  const reopenProject = target.closest("[data-reopen]")?.dataset.reopen;
+  if (reopenProject) {
+    state.closedProjects = state.closedProjects.filter((projectName) => projectName !== reopenProject);
+    state.projectName = reopenProject;
+    persist();
+    renderTitlebar();
+    renderStage();
+    renderClaude();
+    return;
+  }
   const closeButton = target.closest("[data-close]");
   if (closeButton) return closeTerminal(Number(closeButton.dataset.close));
 

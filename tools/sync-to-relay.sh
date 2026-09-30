@@ -22,7 +22,8 @@ if [ "$NEWEST_SOURCE" -gt "$BUILD_TIME" ]; then
 fi
 
 mkdir -p "$VENDOR_DIR"
-rsync -a --delete "$LENS_DIR/packages/scan/dist/" "$VENDOR_DIR/dist/"
+# --inplace keeps the same inode, so the Vite watcher inside the container keeps seeing the file change.
+rsync -a --inplace --delete "$LENS_DIR/packages/scan/dist/" "$VENDOR_DIR/dist/"
 cp "$LENS_DIR/packages/scan/package.json" "$VENDOR_DIR/package.json"
 
 if [ -f "$EXCLUDE_FILE" ] && ! grep -qx "frontend/vendor/react-scan-lens/" "$EXCLUDE_FILE"; then
