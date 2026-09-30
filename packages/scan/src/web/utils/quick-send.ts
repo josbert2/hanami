@@ -3,6 +3,7 @@ import { QUICK_SEND_COUNTDOWN_MS, QUICK_SEND_ENABLED_STORAGE_KEY } from "~web/co
 import { type AgentationAnnotation, type DeliveryMode, sendAnnotationsToAgent } from "./agentation-server";
 import { playEventSound } from "./agentation-sounds";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
+import { isEmbeddedInMobileLab, postToLensApp } from "./is-embedded-in-mobile-lab";
 
 export interface QuickSendOffer {
   annotation: AgentationAnnotation;
@@ -17,8 +18,7 @@ export const signalQuickSendEnabled = /* @__PURE__ */ signal<boolean>(
   readLocalStorage<boolean>(QUICK_SEND_ENABLED_STORAGE_KEY) ?? true,
 );
 
-let countdownTimeoutId: number | undefined;
-// Each annotation is offered once; polling sees it as "new" again after a remount and must not restart the countdown.
+// Cada anotación se ofrece una sola vez; el polling la vuelve a ver "nueva" tras un remount y no debe re-ofrecerla.
 const offeredAnnotationIds = new Set<string>();
 
 export const setQuickSendEnabled = (isEnabled: boolean) => {
@@ -26,13 +26,7 @@ export const setQuickSendEnabled = (isEnabled: boolean) => {
   saveLocalStorage(QUICK_SEND_ENABLED_STORAGE_KEY, isEnabled);
 };
 
-const clearCountdown = () => {
-  window.clearTimeout(countdownTimeoutId);
-  countdownTimeoutId = undefined;
-};
-
 export const dismissQuickSend = () => {
-  clearCountdown();
   signalQuickSend.value = null;
 };
 
@@ -48,26 +42,13 @@ export const sendQuickOffer = async (deliveryMode: DeliveryMode) => {
   }
 };
 
-const startCountdown = (remainingMs: number) => {
-  clearCountdown();
-  const offer = signalQuickSend.peek();
-  if (!offer) return;
-  signalQuickSend.value = { ...offer, deadline: Date.now() + remainingMs, remainingMs };
-  countdownTimeoutId = window.setTimeout(() => void sendQuickOffer("ahora"), remainingMs);
-};
-
-export const pauseQuickSend = () => {
-  const offer = signalQuickSend.peek();
-  if (!offer?.deadline) return;
-  clearCountdown();
-  signalQuickSend.value = { ...offer, deadline: null, remainingMs: Math.max(0, offer.deadline - Date.now()) };
-};
-
-export const resumeQuickSend = () => {
-  const offer = signalQuickSend.peek();
-  if (!offer || offer.deadline) return;
-  startCountdown(offer.remainingMs);
-};
+// Antes había una cuenta regresiva que, al llegar a cero, enviaba sola la
+// anotación (`sendQuickOffer("ahora")`). Eso hacía que anotaciones se fueran a
+// la sesión sin que nadie apretara Enviar. Ahora la oferta sólo espera el clic:
+// se queda visible hasta que se elige Enviar / A la cola / Después. `pause` y
+// `resume` quedan como no-op para no romper a quien las llama.
+export const pauseQuickSend = () => {};
+export const resumeQuickSend = () => {};
 
 export const setQuickSendDestination = (destination: string) => {
   const offer = signalQuickSend.peek();
@@ -79,11 +60,15 @@ export const offerQuickSend = (annotation: AgentationAnnotation, destination: st
   if (!signalQuickSendEnabled.peek() || annotation.attributes?.destino) return;
   if (offeredAnnotationIds.has(annotation.id)) return;
   offeredAnnotationIds.add(annotation.id);
+  // Inside the Lens app the countdown and the destination belong to the app, which sends it itself.
+  if (isEmbeddedInMobileLab()) {
+    postToLensApp({ type: "new-annotation", id: annotation.id, comment: annotation.comment ?? "" });
+    return;
+  }
   signalQuickSend.value = {
     annotation,
     destination,
     deadline: null,
     remainingMs: QUICK_SEND_COUNTDOWN_MS,
   };
-  startCountdown(QUICK_SEND_COUNTDOWN_MS);
 };

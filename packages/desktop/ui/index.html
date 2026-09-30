@@ -146,6 +146,20 @@ svg { flex-shrink: 0; }
 .claude.is-prompt .claude-chevron, .claude.is-terminal .claude-chevron { background: rgba(142, 97, 227, 0.25); color: var(--soft); }
 .claude-mark { display: flex; align-items: center; flex-shrink: 0; }
 .claude-mark .dot { width: 7px; height: 7px; }
+.quick-offer { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 10px 11px 12px; overflow: hidden; border-radius: 10px; border: 1px solid #3a2a5c; background: var(--bg); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); font-size: 11.5px; pointer-events: auto; }
+.quick-offer[hidden] { display: none; }
+.quick-offer-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.quick-offer-label { flex-shrink: 0; color: var(--soft); }
+.quick-offer-text { flex: 1; min-width: 0; overflow: hidden; color: #ddd; text-overflow: ellipsis; white-space: nowrap; }
+.quick-offer-to { flex-shrink: 0; padding: 1px 7px; border-radius: 6px; background: #1a1426; color: var(--soft); }
+.quick-offer-actions { display: flex; align-items: center; gap: 6px; }
+.quick-offer-actions button { height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent; font-size: 11px; }
+.quick-offer-send { background: var(--accent); color: #fff; }
+.quick-offer-queue { border-color: #3a2a5c !important; background: #1a1426; color: var(--soft); }
+.quick-offer-dismiss { background: transparent; color: var(--muted); }
+.quick-offer-dismiss:hover { color: #fff; }
+.quick-offer-time { margin-left: auto; color: #666; font-variant-numeric: tabular-nums; }
+.quick-offer-progress { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: left; }
 .claude-sheet { display: none; flex-direction: column; gap: 9px; min-height: 0; padding: 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: auto; }
 .claude.is-prompt .claude-sheet { display: flex; }
 .claude.is-terminal .claude-sheet { display: flex; flex: 1; }
@@ -314,6 +328,16 @@ svg { flex-shrink: 0; }
         <input id="prompt-input" aria-label="Pedido para Claude" autocomplete="off" spellcheck="false" />
         <button type="submit" aria-label="Enviar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
       </form>
+    </div>
+    <div class="quick-offer" id="quick-offer" hidden>
+      <div class="quick-offer-head"><span class="quick-offer-label">Nueva</span><span class="quick-offer-text" id="quick-offer-text"></span><span class="quick-offer-to" id="quick-offer-to"></span></div>
+      <div class="quick-offer-actions">
+        <button type="button" class="quick-offer-send" data-action="quick-offer" data-mode="ahora">Enviar</button>
+        <button type="button" class="quick-offer-queue" data-action="quick-offer" data-mode="cola">A la cola</button>
+        <button type="button" class="quick-offer-dismiss" data-action="quick-offer-dismiss">Dejar sin enviar</button>
+        <span class="quick-offer-time" id="quick-offer-time"></span>
+      </div>
+      <span class="quick-offer-progress" id="quick-offer-progress"></span>
     </div>
     <div class="claude-row">
       <button type="button" class="claude-bar" data-action="toggle-claude" aria-label="Claude"><span class="claude-mark" id="claude-mark"></span><strong>Claude</strong><span class="claude-status" id="claude-status"></span><span class="claude-sep"></span><span class="claude-chevron" id="claude-chevron"></span></button>
@@ -638,21 +662,9 @@ const loadCompleted = async (project) => {
 
 // Same as the lens: sending re-addresses the request and releases whoever held it.
 const sendQueued = async (deliveryMode) => {
-  const project = currentProject();
-  const destination = destinationFor(project.nombre);
-  const target = destination === APP_DESTINATION ? project.nombre : destination;
   const ids = [...queueState.selectedIds];
   queueState.selectedIds.clear();
-  await Promise.all(
-    ids.map(async (annotationId) => {
-      const fresh = await agentation(`/annotations/${annotationId}`);
-      const { tomadoPor, ...attributes } = fresh.attributes ?? {};
-      await agentation(`/annotations/${annotationId}`, {
-        method: "PATCH",
-        body: { attributes: { ...attributes, destino: target, enviadoEn: new Date().toISOString(), modoEnvio: deliveryMode } },
-      });
-    }),
-  ).catch(() => showToast("No se pudieron enviar: Agentation no responde."));
+  await addressAnnotations(ids, deliveryMode).catch(() => showToast("No se pudieron enviar: Agentation no responde."));
   await refreshActivity();
 };
 
@@ -667,6 +679,89 @@ const deleteQueued = async () => {
   delete queueState.completedByProject[currentProject()?.nombre];
   await refreshActivity();
 };
+
+// A new annotation made in the page waits a few seconds here before going to the chosen session; hovering pauses it.
+const QUICK_OFFER_MS = 6000;
+const quickOffer = { current: null, timerId: 0 };
+const addressAnnotations = async (ids, deliveryMode) => {
+  const project = currentProject();
+  const destination = destinationFor(project.nombre);
+  const target = destination === APP_DESTINATION ? project.nombre : destination;
+  await Promise.all(
+    ids.map(async (annotationId) => {
+      const fresh = await agentation(`/annotations/${annotationId}`);
+      const { tomadoPor, ...attributes } = fresh.attributes ?? {};
+      await agentation(`/annotations/${annotationId}`, {
+        method: "PATCH",
+        body: { attributes: { ...attributes, destino: target, enviadoEn: new Date().toISOString(), modoEnvio: deliveryMode } },
+      });
+    }),
+  );
+  return target;
+};
+const renderQuickOffer = () => {
+  const offer = quickOffer.current;
+  byId("quick-offer").hidden = !offer;
+  if (!offer) return;
+  const project = currentProject();
+  const destination = destinationFor(project?.nombre);
+  byId("quick-offer-text").textContent = `“${offer.comment}”`;
+  byId("quick-offer-to").textContent = `→ ${destination === APP_DESTINATION ? "Claude en la app" : destination}`;
+  const remainingMs = offer.pausedRemainingMs ?? Math.max(0, offer.deadline - Date.now());
+  byId("quick-offer-time").textContent = offer.pausedRemainingMs === undefined ? `se envía en ${Math.ceil(remainingMs / 1000)} s` : "en pausa";
+  const progress = byId("quick-offer-progress");
+  progress.style.transition = "none";
+  progress.style.transform = `scaleX(${remainingMs / QUICK_OFFER_MS})`;
+  if (offer.pausedRemainingMs === undefined) {
+    requestAnimationFrame(() => {
+      progress.style.transition = `transform ${remainingMs}ms linear`;
+      progress.style.transform = "scaleX(0)";
+    });
+  }
+};
+const tickQuickOffer = () => {
+  window.clearTimeout(quickOffer.timerId);
+  const offer = quickOffer.current;
+  if (!offer || offer.pausedRemainingMs !== undefined) return;
+  const remainingMs = offer.deadline - Date.now();
+  if (remainingMs <= 0) return settleQuickOffer("ahora");
+  byId("quick-offer-time").textContent = `se envía en ${Math.ceil(remainingMs / 1000)} s`;
+  quickOffer.timerId = window.setTimeout(tickQuickOffer, Math.min(remainingMs, 250));
+};
+const startQuickOffer = (id, comment) => {
+  quickOffer.current = { id, comment, deadline: Date.now() + QUICK_OFFER_MS };
+  renderQuickOffer();
+  tickQuickOffer();
+};
+const settleQuickOffer = async (deliveryMode) => {
+  const offer = quickOffer.current;
+  window.clearTimeout(quickOffer.timerId);
+  quickOffer.current = null;
+  renderQuickOffer();
+  if (!offer || !deliveryMode) return;
+  try {
+    const target = await addressAnnotations([offer.id], deliveryMode);
+    showToast(deliveryMode === "cola" ? `Quedó en la cola de ${target}.` : `Enviado a ${target}.`);
+  } catch {
+    showToast("No se pudo enviar: Agentation no responde.");
+  }
+  await refreshActivity();
+};
+byId("quick-offer").addEventListener("mouseenter", () => {
+  const offer = quickOffer.current;
+  if (!offer || offer.pausedRemainingMs !== undefined) return;
+  offer.pausedRemainingMs = Math.max(0, offer.deadline - Date.now());
+  window.clearTimeout(quickOffer.timerId);
+  renderQuickOffer();
+});
+byId("quick-offer").addEventListener("mouseleave", () => {
+  const offer = quickOffer.current;
+  if (!offer || offer.pausedRemainingMs === undefined) return;
+  offer.deadline = Date.now() + offer.pausedRemainingMs;
+  delete offer.pausedRemainingMs;
+  renderQuickOffer();
+  tickQuickOffer();
+});
 
 const renderClaude = () => {
   const terminals = projectTerminals();
@@ -1130,6 +1225,14 @@ document.addEventListener("click", (event) => {
     renderQueue(currentProject()?.nombre);
     return;
   }
+  if (action === "quick-offer") {
+    settleQuickOffer(target.closest("[data-mode]").dataset.mode);
+    return;
+  }
+  if (action === "quick-offer-dismiss") {
+    settleQuickOffer(null);
+    return;
+  }
   if (action === "queue-delete") {
     deleteQueued();
     return;
@@ -1244,6 +1347,7 @@ window.addEventListener("message", (event) => {
   if (event.data?.source !== "react-scan-lens") return;
   if (event.data.type === "ready") sendToPage({ type: "embed" });
   if (event.data.type === "notice") showToast(event.data.text);
+  if (event.data.type === "new-annotation" && event.data.id) startQuickOffer(event.data.id, event.data.comment || "(sin comentario)");
   if (event.data.type === "corner-toolbars") {
     state.agentationToolbar = { rect: event.data.rect, width: event.data.width, height: event.data.height };
     placeClaude();

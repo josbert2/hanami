@@ -19,6 +19,7 @@ import {
   watchAnnotationPopups,
 } from "~web/utils/agentation-bridge";
 import { AgentationMenu } from "./agentation-menu";
+import { AgentationQueueBadge } from "./agentation-queue-badge";
 import { RecordButton } from "./record-button";
 import { signalScreenRecording } from "~web/utils/screen-recording";
 import { CaptureButton } from "./capture-button";
@@ -222,7 +223,8 @@ export const Toolbar = constant(() => {
         </button>
       </div>
 
-      <div className="h-full flex items-center justify-center">
+      <div className="relative h-full flex items-center justify-center">
+        <AgentationQueueBadge />
         <button
           type="button"
           id="react-scan-annotate"

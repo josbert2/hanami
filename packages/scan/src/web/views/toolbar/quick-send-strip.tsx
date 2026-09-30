@@ -1,6 +1,6 @@
 import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
-import { QUICK_SEND_COUNTDOWN_MS, QUICK_SEND_STRIP_HEIGHT_PX, QUICK_SEND_TICK_MS } from "~web/constants";
+import { QUICK_SEND_STRIP_HEIGHT_PX } from "~web/constants";
 import { ANY_AGENT, type ClaudeAgent, fetchClaudeAgents } from "~web/utils/agentation-server";
 import {
   dismissQuickSend,
@@ -14,15 +14,7 @@ import { getDestinationLabel } from "./agentation-send-bar";
 
 export const QuickSendStrip = () => {
   const agents = useSignal<Array<ClaudeAgent>>([]);
-  const clockTick = useSignal(0);
   const offer = signalQuickSend.value;
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      clockTick.value = clockTick.peek() + 1;
-    }, QUICK_SEND_TICK_MS);
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   useEffect(() => {
     if (!offer) return;
@@ -37,10 +29,6 @@ export const QuickSendStrip = () => {
   }, [offer?.annotation.id]);
 
   if (!offer) return null;
-  void clockTick.value;
-  const isPaused = offer.deadline === null;
-  const liveRemainingMs = offer.deadline === null ? offer.remainingMs : Math.max(0, offer.deadline - Date.now());
-  const remainingRatio = offer.remainingMs / QUICK_SEND_COUNTDOWN_MS;
   const destinationOptions = [
     ANY_AGENT,
     ...agents.value.map((agent) => agent.name).filter((agentName) => agentName !== ANY_AGENT),
@@ -95,19 +83,9 @@ export const QuickSendStrip = () => {
           Después
         </button>
         <span className="ml-auto text-[10.5px] text-[#666]">
-          {isPaused ? "en pausa" : `se envía en ${Math.ceil(liveRemainingMs / 1000)} s`}
+          no se envía solo
         </span>
       </div>
-      <span className="absolute left-0 bottom-0 h-[2px] w-full bg-[#1a1a1a]">
-        <span
-          key={`${offer.annotation.id}-${offer.deadline ?? "paused"}`}
-          className="block h-full bg-[#8e61e3] origin-left"
-          style={{
-            width: `${remainingRatio * 100}%`,
-            animation: isPaused ? "none" : `lensQuickSendDrain ${offer.remainingMs}ms linear forwards`,
-          }}
-        />
-      </span>
     </div>
   );
 };

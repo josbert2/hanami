@@ -18,6 +18,9 @@ const LENS_SOURCE = "react-scan-lens";
 
 const signalIsDrivenByLensApp = /* @__PURE__ */ signal(false);
 
+export const postToLensApp = (message: Record<string, unknown>) =>
+  window.parent.postMessage({ source: LENS_SOURCE, ...message }, "*");
+
 // Inside the labs or the Lens desktop app the lens is driven from outside, so its own floating toolbar stays hidden.
 export const isEmbeddedInMobileLab = () =>
   typeof window !== "undefined" && (Boolean(window.__REACT_SCAN_MOBILE_LAB__) || signalIsDrivenByLensApp.value);
