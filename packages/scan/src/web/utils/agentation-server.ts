@@ -2,6 +2,7 @@ import {
   AGENTATION_AGENT_ALIVE_MS,
   AGENTATION_AGENT_OPEN_MS,
   AGENTATION_ENDPOINT,
+  AGENTATION_RECENT_PAGE_SESSIONS,
 } from "~web/constants";
 
 export interface AgentationBoundingBox {
@@ -54,6 +55,7 @@ export interface ClaudeAgent {
 interface AgentationSession {
   id: string;
   url: string;
+  createdAt?: string;
   annotations?: Array<AgentationAnnotation>;
 }
 
@@ -96,7 +98,12 @@ export const fetchPageAnnotations = async (): Promise<Array<AgentationAnnotation
     fetchJson<Array<AgentationSession>>("/sessions"),
     fetchJson<PendingAnnotationsResponse>("/pending"),
   ]);
-  const pageSessions = sessions.filter((session) => isCurrentPage(session.url));
+  // Agentation opens a session on every page load, so only the latest ones can hold what matters now;
+  // older pending annotations still arrive through /pending.
+  const pageSessions = sessions
+    .filter((session) => isCurrentPage(session.url))
+    .sort((first, second) => (Date.parse(second.createdAt ?? "") || 0) - (Date.parse(first.createdAt ?? "") || 0))
+    .slice(0, AGENTATION_RECENT_PAGE_SESSIONS);
   const sessionDetails = await Promise.all(
     pageSessions.map((session) => fetchJson<AgentationSession>(`/sessions/${session.id}`)),
   );
