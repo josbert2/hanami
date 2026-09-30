@@ -17,7 +17,24 @@ const DEVICE_GROUPS: Array<[string, Array<string>]> = [
   ["Tablet", ["iPad Mini", "iPad (gen 11)", "iPad Pro 11", "Galaxy Tab S9"]],
 ];
 
-export const LAB_DEVICES: Array<LabDevice> = DEVICE_GROUPS.flatMap(([group, names]) =>
+const DESKTOP_USER_AGENT =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+
+// Desktop viewports, shown scaled down in the lab next to the phones.
+const DESKTOP_DEVICES: Array<LabDevice> = [
+  { name: "Laptop", width: 1366, height: 768 },
+  { name: "Escritorio", width: 1440, height: 900 },
+  { name: "Full HD", width: 1920, height: 1080 },
+].map((desktop) => ({
+  ...desktop,
+  group: "Escritorio",
+  deviceScaleFactor: 1,
+  userAgent: DESKTOP_USER_AGENT,
+  isMobile: false,
+  hasTouch: false,
+}));
+
+const PHONE_DEVICES: Array<LabDevice> = DEVICE_GROUPS.flatMap(([group, names]) =>
   names
     .filter((name) => name in devices)
     .map((name) => {
@@ -34,6 +51,8 @@ export const LAB_DEVICES: Array<LabDevice> = DEVICE_GROUPS.flatMap(([group, name
       };
     }),
 );
+
+export const LAB_DEVICES: Array<LabDevice> = [...PHONE_DEVICES, ...DESKTOP_DEVICES];
 
 export const findDevice = (name: string) =>
   LAB_DEVICES.find((device) => device.name === name) ?? LAB_DEVICES[0];

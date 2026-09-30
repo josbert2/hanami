@@ -359,6 +359,8 @@ export const getReport = (type?: ComponentType<unknown>) => {
   return Store.legacyReportData;
 };
 
+const LENS_DEFAULT_OFF_KEY = "react-scan-lens-default-off-v1";
+
 export const setOptions = (userOptions: Partial<Options>) => {
   try {
     const validOptions = validateOptions(userOptions);
@@ -389,9 +391,13 @@ export const setOptions = (userOptions: Partial<Options>) => {
         "react-scan-options",
       )?.enabled;
 
-      if (typeof existing === "boolean") {
-        newOptions.enabled = existing;
-      }
+      // The lens starts with render highlighting off: it is a toolbox first. Whatever the app passes or an
+      // older run stored is overridden once; after that the toolbar switch is the only thing that decides.
+      const hasAppliedLensDefault = readLocalStorage<boolean>(LENS_DEFAULT_OFF_KEY) === true;
+      newOptions.enabled = hasAppliedLensDefault && typeof existing === "boolean" ? existing : false;
+      if (!hasAppliedLensDefault) saveLocalStorage(LENS_DEFAULT_OFF_KEY, true);
+      if (instrumentation) instrumentation.isPaused.value = !newOptions.enabled;
+      ReactScanInternals.options.value = newOptions;
     } catch (e) {
       if (ReactScanInternals.options.value._debug === "verbose") {
         // oxlint-disable-next-line no-console
