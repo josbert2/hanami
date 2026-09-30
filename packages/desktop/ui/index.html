@@ -153,12 +153,12 @@ svg { flex-shrink: 0; }
 .quick-offer-text { flex: 1; min-width: 0; overflow: hidden; color: #ddd; text-overflow: ellipsis; white-space: nowrap; }
 .quick-offer-to { flex-shrink: 0; padding: 1px 7px; border-radius: 6px; background: #1a1426; color: var(--soft); }
 .quick-offer-actions { display: flex; align-items: center; gap: 6px; }
-.quick-offer-actions button { height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent; font-size: 11px; }
+.quick-offer-actions button { display: flex; align-items: center; justify-content: center; height: 24px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
 .quick-offer-send { background: var(--accent); color: #fff; }
 .quick-offer-queue { border-color: #3a2a5c !important; background: #1a1426; color: var(--soft); }
-.quick-offer-dismiss { background: transparent; color: var(--muted); }
-.quick-offer-dismiss:hover { color: #fff; }
-.quick-offer-time { margin-left: auto; color: #666; font-variant-numeric: tabular-nums; }
+.quick-offer-actions .quick-offer-dismiss { width: 24px; padding: 0; background: transparent; color: var(--muted); }
+.quick-offer-dismiss:hover { background: #1e1e1e; color: #fff; }
+.quick-offer-time { margin-left: auto; color: #666; font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .quick-offer-progress { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: left; }
 .claude-sheet { display: none; flex-direction: column; gap: 9px; min-height: 0; padding: 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: auto; }
 .claude.is-prompt .claude-sheet { display: flex; }
@@ -334,8 +334,8 @@ svg { flex-shrink: 0; }
       <div class="quick-offer-actions">
         <button type="button" class="quick-offer-send" data-action="quick-offer" data-mode="ahora">Enviar</button>
         <button type="button" class="quick-offer-queue" data-action="quick-offer" data-mode="cola">A la cola</button>
-        <button type="button" class="quick-offer-dismiss" data-action="quick-offer-dismiss">Dejar sin enviar</button>
         <span class="quick-offer-time" id="quick-offer-time"></span>
+        <button type="button" class="quick-offer-dismiss" data-action="quick-offer-dismiss" data-tip="Dejar sin enviar" data-tip-side="top-end" aria-label="Dejar sin enviar"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <span class="quick-offer-progress" id="quick-offer-progress"></span>
     </div>
@@ -708,7 +708,7 @@ const renderQuickOffer = () => {
   byId("quick-offer-text").textContent = `“${offer.comment}”`;
   byId("quick-offer-to").textContent = `→ ${destination === APP_DESTINATION ? "Claude en la app" : destination}`;
   const remainingMs = offer.pausedRemainingMs ?? Math.max(0, offer.deadline - Date.now());
-  byId("quick-offer-time").textContent = offer.pausedRemainingMs === undefined ? `se envía en ${Math.ceil(remainingMs / 1000)} s` : "en pausa";
+  byId("quick-offer-time").textContent = offer.pausedRemainingMs === undefined ? `${Math.ceil(remainingMs / 1000)} s` : "en pausa";
   const progress = byId("quick-offer-progress");
   progress.style.transition = "none";
   progress.style.transform = `scaleX(${remainingMs / QUICK_OFFER_MS})`;
@@ -725,7 +725,7 @@ const tickQuickOffer = () => {
   if (!offer || offer.pausedRemainingMs !== undefined) return;
   const remainingMs = offer.deadline - Date.now();
   if (remainingMs <= 0) return settleQuickOffer("ahora");
-  byId("quick-offer-time").textContent = `se envía en ${Math.ceil(remainingMs / 1000)} s`;
+  byId("quick-offer-time").textContent = `${Math.ceil(remainingMs / 1000)} s`;
   quickOffer.timerId = window.setTimeout(tickQuickOffer, Math.min(remainingMs, 250));
 };
 const startQuickOffer = (id, comment) => {
@@ -976,7 +976,9 @@ const refreshActivity = async () => {
       const lastSeen = Date.parse(presence?.updatedAt ?? presence?.createdAt ?? "") || 0;
       if (Date.now() - lastSeen < AGENT_ALIVE_MS) aliveNames.push(agentSession.url.slice(AGENT_URL_PREFIX.length));
     }
-    state.agentSessions = aliveNames;
+    // A session busy with a request stops sending presence until it finishes; holding one means it is open.
+    const busyNames = annotations.map((annotation) => annotation.attributes?.tomadoPor).filter(Boolean);
+    state.agentSessions = [...new Set([...aliveNames, ...busyNames])];
     for (const project of state.projects) {
       state.externalSessions[project.nombre] = aliveNames.includes(project.nombre) && !hasLocalClaude(project.nombre);
     }
