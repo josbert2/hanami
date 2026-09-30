@@ -130,7 +130,7 @@ svg { flex-shrink: 0; }
 
 /* The Claude line sits right above the bars in the page's corner, as wide as they are; alone, it takes the corner. */
 .claude { position: absolute; right: var(--claude-right, 20px); bottom: var(--claude-bottom, 20px); z-index: 20; display: flex; flex-direction: column; gap: 6px; width: var(--claude-width, 300px); pointer-events: none; }
-.claude.is-prompt { width: max(var(--claude-width, 300px), 420px); }
+.claude.is-prompt { width: max(var(--claude-width, 300px), 470px); }
 .claude.is-terminal { width: min(720px, calc(100% - 120px)); height: min(620px, calc(100% - var(--claude-bottom, 20px) - 20px)); }
 .claude-row { display: flex; height: 30px; flex-shrink: 0; }
 .claude-bar { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 6px 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); font-size: 11.5px; text-align: left; pointer-events: auto; }
@@ -150,23 +150,39 @@ svg { flex-shrink: 0; }
 .claude-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .claude-title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .claude.is-terminal .claude-title { display: none; }
-.claude-destination { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11.5px; }
-.claude.is-terminal .claude-destination, .claude.is-terminal .claude-pending { display: none; }
-.claude-destination select { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: #ddd; font: inherit; }
-.claude-pending { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; }
-.claude-pending[hidden] { display: none; }
-.pending-title { color: var(--muted); padding: 0 2px 4px; }
-.pending-title b { padding: 1px 7px; border-radius: 999px; background: #1a1426; color: var(--soft); font-weight: 600; }
-.pending-item { display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 0 8px; border-radius: 7px; background: var(--card); }
-.pending-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; background: var(--warn); }
-.pending-dot.is-working { background: var(--accent); }
-.pending-text { flex: 1; min-width: 0; overflow: hidden; color: #ddd; text-overflow: ellipsis; white-space: nowrap; }
-.pending-state { flex-shrink: 0; color: #666; font-size: 11px; }
-.pending-more { padding: 2px 8px; color: #666; font-size: 11px; }
-.claude-activity { padding: 9px 11px; border-radius: 9px; background: var(--card); color: #ddd; line-height: 18px; }
-.claude-activity small { display: block; color: #666; font-size: 11px; }
-.claude.is-terminal .claude-activity { display: none; }
-.link-button { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid #3a2a5c; background: #1a1426; color: var(--soft); font-size: 11.5px; white-space: nowrap; }
+.queue { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.claude.is-terminal .queue { display: none; }
+.queue-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 9px; background: var(--card); }
+.queue-tabs button { height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; }
+.queue-tabs button[aria-selected="true"] { background: #1a1426; color: #fff; }
+.queue-tabs b { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #2a1f40; color: var(--soft); font-size: 10.5px; font-weight: 600; }
+.queue-actions { display: flex; align-items: center; gap: 6px; }
+.queue-check { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 7px; border: 1px solid var(--border); }
+.queue-check input, .queue-item input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.queue-destination { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 30px; padding: 0 9px 0 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; }
+.queue-destination span { flex-shrink: 0; }
+.queue-destination select { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: #ddd; font: inherit; text-overflow: ellipsis; appearance: none; cursor: pointer; }
+.queue-destination i { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; background: #555; }
+.queue-destination i.is-alive { background: var(--ok); }
+.queue-send { display: flex; flex-shrink: 0; border-radius: 7px; overflow: hidden; background: #2a1f40; }
+.queue-send button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; border: 0; background: transparent; color: var(--soft); font-size: 11.5px; }
+.queue-send button + button { border-left: 1px solid #3a2a5c; }
+.queue-send button:disabled { opacity: 0.45; cursor: default; }
+.queue-send button:not(:disabled):hover { background: #3a2a5c; color: #fff; }
+.queue-list { display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #2a2a2a transparent; }
+.queue-item { display: flex; gap: 10px; padding: 9px 4px 9px 8px; border-bottom: 1px solid #161616; }
+.queue-item:last-child { border-bottom: 0; }
+.queue-item input { margin-top: 2px; flex-shrink: 0; }
+.queue-body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.queue-title { display: flex; align-items: center; gap: 8px; min-width: 0; color: #fff; }
+.queue-title i { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; }
+.queue-title span, .queue-meta span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-meta { display: flex; gap: 5px; padding-left: 14px; color: #777; font-size: 11px; white-space: nowrap; }
+.queue-chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 7px; height: 22px; margin-left: 14px; padding: 0 8px; border-radius: 6px; background: #1a1426; color: var(--soft); font-size: 11px; }
+.queue-chip.is-missing { background: rgba(248, 113, 113, 0.14); color: #fca5a5; }
+.queue-chip.is-done { background: rgba(62, 207, 142, 0.12); color: #6ee7b7; }
+.queue-empty { padding: 18px 8px; color: #666; font-size: 11.5px; text-align: center; }
+.claude.is-terminal .link-button { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid #3a2a5c; background: #1a1426; color: var(--soft); font-size: 11.5px; white-space: nowrap; }
 .link-button:hover { background: #221a33; }
 .link-button[hidden] { display: none; }
 .link-button.is-linked { border-color: var(--border); background: var(--card); color: var(--muted); }
@@ -270,9 +286,18 @@ svg { flex-shrink: 0; }
         <button type="button" class="icon-button" data-action="toggle-terminal" id="claude-toggle" data-tip-side="top-end"></button>
         <button type="button" class="icon-button" data-action="close-claude" id="claude-close" data-tip="Cerrar" data-tip-side="top-end" aria-label="Cerrar"></button>
       </div>
-      <label class="claude-destination">Enviar a<select id="claude-destination" aria-label="Sesión que recibe los pedidos"></select></label>
-      <div class="claude-activity" id="claude-activity"></div>
-      <div class="claude-pending" id="claude-pending" hidden></div>
+      <div class="queue">
+        <div class="queue-tabs" id="queue-tabs" role="tablist"></div>
+        <div class="queue-actions">
+          <label class="queue-check" aria-label="Seleccionar todas"><input type="checkbox" id="queue-select-all" /></label>
+          <label class="queue-destination"><span>Enviar a</span><select id="claude-destination" aria-label="Sesión que recibe los pedidos"></select><i id="queue-destination-dot"></i></label>
+          <span class="queue-send">
+            <button type="button" data-action="queue-send" data-mode="ahora" id="queue-send-now"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Enviar</button>
+            <button type="button" data-action="queue-send" data-mode="cola" id="queue-send-later"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>A la cola</button>
+          </span>
+        </div>
+        <div class="queue-list" id="queue-list"></div>
+      </div>
       <div class="terminals" id="terminals"></div>
       <form class="prompt" id="prompt">
         <input id="prompt-input" aria-label="Pedido para Claude" autocomplete="off" spellcheck="false" />
@@ -521,10 +546,103 @@ const hasLocalClaude = (projectName) =>
   state.terminals.some((terminal) => terminal.projectName === projectName && terminal.kind === "claude" && !terminal.hasExited);
 // Linked: the prompt goes to a session in the user's own terminal instead of opening a new one here.
 const APP_DESTINATION = "app";
-const PENDING_VISIBLE_COUNT = 4;
 const destinationFor = (projectName) =>
   state.destinations[projectName] ?? (state.linkedProjects[projectName] ? projectName : APP_DESTINATION);
 const isLinkedToTerminal = (projectName) => state.agentSessions.includes(destinationFor(projectName));
+
+const QUEUE_STATUS_COLORS = { pending: "#f5a524", acknowledged: "#8e61e3", resolved: "#3ecf8e", dismissed: "#666" };
+const QUEUE_STATUS_LABELS = { pending: "Pendiente", acknowledged: "En curso", resolved: "Resuelta", dismissed: "Descartada" };
+const queueState = { tab: "pending", selectedIds: new Set(), completedByProject: {} };
+const formatAnnotationAge = (annotation) => {
+  const createdTime = annotation.timestamp ?? Date.parse(annotation.createdAt ?? "");
+  if (!createdTime || Number.isNaN(createdTime)) return "";
+  const elapsed = Date.now() - createdTime;
+  return elapsed < 60000 ? "recién" : `hace ${formatAgo(elapsed)}`;
+};
+const pixelsMarkup = (kind) => `<span class="pixels is-${kind}">${"<i></i>".repeat(9)}</span>`;
+const renderQueueItem = (annotation) => {
+  const attributes = annotation.attributes ?? {};
+  const status = annotation.status ?? "pending";
+  const isCompleted = status === "resolved" || status === "dismissed";
+  const isQueued = !attributes.tomadoPor && attributes.modoEnvio === "cola" && Boolean(attributes.destino);
+  const statusLabel = isQueued ? "En cola" : (QUEUE_STATUS_LABELS[status] ?? status);
+  let chip = "";
+  if (isCompleted && status === "resolved") chip = `<span class="queue-chip is-done">${pixelsMarkup("done")}hecho${attributes.tomadoPor ? ` · ${escapeHtml(attributes.tomadoPor)}` : ""}</span>`;
+  else if (attributes.tomadoPor) chip = `<span class="queue-chip">${pixelsMarkup(attributes.estado === "esperando" ? "waiting" : "working")}trabajando · ${escapeHtml(attributes.tomadoPor)}</span>`;
+  else if (attributes.destino) {
+    const isMissing = attributes.destino !== "*" && !state.agentSessions.includes(attributes.destino);
+    chip = `<span class="queue-chip${isMissing ? " is-missing" : ""}">→ ${escapeHtml(attributes.destino === "*" ? "cualquier sesión" : attributes.destino)}${isMissing ? " · sin sesión abierta" : ""}</span>`;
+  }
+  const checkbox = isCompleted ? "" : `<input type="checkbox" data-queue-select="${annotation.id}"${queueState.selectedIds.has(annotation.id) ? " checked" : ""} aria-label="Seleccionar" />`;
+  return `<div class="queue-item">${checkbox}<div class="queue-body"><div class="queue-title"><i style="background:${QUEUE_STATUS_COLORS[status] ?? "#666"}"></i><span>${escapeHtml(annotation.comment || "(sin comentario)")}</span></div><div class="queue-meta"><span>${escapeHtml(annotation.element ?? annotation.elementPath ?? "")}</span>· ${statusLabel} · ${formatAnnotationAge(annotation)}</div>${chip}</div></div>`;
+};
+const renderQueue = (projectName) => {
+  const pending = state.pendingByProject[projectName] ?? [];
+  const completed = queueState.completedByProject[projectName];
+  const pendingIds = new Set(pending.map((annotation) => annotation.id));
+  for (const selectedId of queueState.selectedIds) if (!pendingIds.has(selectedId)) queueState.selectedIds.delete(selectedId);
+  const tabsHtml = [
+    ["pending", "Pendientes", pending.length],
+    ["completed", "Completadas", completed?.length],
+  ]
+    .map(([tab, label, count]) => `<button type="button" role="tab" data-queue-tab="${tab}" aria-selected="${queueState.tab === tab}">${label}${count === undefined ? "" : `<b>${count}</b>`}</button>`)
+    .join("");
+  if (byId("queue-tabs").innerHTML !== tabsHtml) byId("queue-tabs").innerHTML = tabsHtml;
+  const shown = queueState.tab === "pending" ? pending : (completed ?? []);
+  const listHtml = shown.length
+    ? shown.map(renderQueueItem).join("")
+    : `<div class="queue-empty">${queueState.tab === "pending" ? "No hay pedidos pendientes en esta página." : completed ? "Todavía no hay pedidos completados." : "Cargando…"}</div>`;
+  if (byId("queue-list").dataset.html !== listHtml) {
+    byId("queue-list").innerHTML = listHtml;
+    byId("queue-list").dataset.html = listHtml;
+  }
+  const selectedCount = queueState.selectedIds.size;
+  byId("queue-select-all").checked = selectedCount > 0 && selectedCount === pending.length;
+  byId("queue-select-all").indeterminate = selectedCount > 0 && selectedCount < pending.length;
+  byId("queue-send-now").disabled = selectedCount === 0;
+  byId("queue-send-later").disabled = selectedCount === 0;
+};
+
+// Completed requests are not in /pending; they are read from the newest sessions of the project's pages.
+const COMPLETED_SESSION_LIMIT = 12;
+const COMPLETED_VISIBLE_COUNT = 30;
+const loadCompleted = async (project) => {
+  try {
+    const sessions = (await agentation("/sessions"))
+      .filter((session) => session.url?.startsWith(project.url))
+      .sort((first, second) => Date.parse(second.createdAt ?? "") - Date.parse(first.createdAt ?? ""))
+      .slice(0, COMPLETED_SESSION_LIMIT);
+    const details = await Promise.all(sessions.map((session) => agentation(`/sessions/${session.id}`)));
+    queueState.completedByProject[project.nombre] = details
+      .flatMap((detail) => detail.annotations ?? [])
+      .filter((annotation) => (annotation.status === "resolved" || annotation.status === "dismissed") && annotation.comment !== PRESENCE_COMMENT)
+      .sort((first, second) => Date.parse(second.updatedAt ?? "") - Date.parse(first.updatedAt ?? ""))
+      .slice(0, COMPLETED_VISIBLE_COUNT);
+  } catch {
+    queueState.completedByProject[project.nombre] = [];
+  }
+  renderQueue(project.nombre);
+};
+
+// Same as the lens: sending re-addresses the request and releases whoever held it.
+const sendQueued = async (deliveryMode) => {
+  const project = currentProject();
+  const destination = destinationFor(project.nombre);
+  const target = destination === APP_DESTINATION ? project.nombre : destination;
+  const ids = [...queueState.selectedIds];
+  queueState.selectedIds.clear();
+  await Promise.all(
+    ids.map(async (annotationId) => {
+      const fresh = await agentation(`/annotations/${annotationId}`);
+      const { tomadoPor, ...attributes } = fresh.attributes ?? {};
+      await agentation(`/annotations/${annotationId}`, {
+        method: "PATCH",
+        body: { attributes: { ...attributes, destino: target, enviadoEn: new Date().toISOString(), modoEnvio: deliveryMode } },
+      });
+    }),
+  ).catch(() => showToast("No se pudieron enviar: Agentation no responde."));
+  await refreshActivity();
+};
 
 const renderClaude = () => {
   const terminals = projectTerminals();
@@ -561,52 +679,19 @@ const renderClaude = () => {
     : escapeHtml(activity.text || idleStatus);
   byId("claude-sheet-dot").style.background = dotColor;
   byId("claude-detail").textContent = `${isLinked ? "sesión en tu terminal" : hasClaude ? "sesión en la app" : "sin sesión"} · ${projectName ?? ""}`;
-  const activityTitle = activity.task
-    ? activity.text && activity.text !== "trabajando"
-      ? activity.text
-      : `Trabajando en “${activity.task}”`
-    : activity.text;
-  const activityDetail = [activity.since ? `hace ${formatAgo(Date.now() - activity.since)}` : "", activity.by ? `lo tomó ${activity.by}` : ""]
-    .filter(Boolean)
-    .join(" · ");
-  byId("claude-activity").innerHTML = activityTitle
-    ? `${escapeHtml(activityTitle)}${activityDetail ? `<small>${escapeHtml(activityDetail)}</small>` : ""}`
-    : isLinked
-      ? "Tus pedidos van a la sesión de tu terminal."
-      : hasClaude
-        ? "Tus pedidos van a la sesión abierta en la app."
-        : "Tu primer pedido abre Claude aquí mismo.";
   const destination = destinationFor(projectName);
   const destinationNames = [...new Set([...state.agentSessions, ...(destination === APP_DESTINATION ? [] : [destination])])];
   const destinationHtml =
     `<option value="${APP_DESTINATION}">Claude en la app</option>` +
-    destinationNames
-      .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}${state.agentSessions.includes(name) ? " · tu terminal" : " · sin conexión"}</option>`)
-      .join("");
+    destinationNames.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
   const destinationSelect = byId("claude-destination");
   if (destinationSelect.dataset.html !== destinationHtml) {
     destinationSelect.innerHTML = destinationHtml;
     destinationSelect.dataset.html = destinationHtml;
   }
   if (document.activeElement !== destinationSelect) destinationSelect.value = destination;
-  const pending = state.pendingByProject[projectName] ?? [];
-  byId("claude-pending").hidden = pending.length === 0;
-  byId("claude-pending").innerHTML = pending.length
-    ? `<div class="pending-title">Pendientes <b>${pending.length}</b></div>` +
-      pending
-        .slice(0, PENDING_VISIBLE_COUNT)
-        .map((annotation) => {
-          const attributes = annotation.attributes ?? {};
-          const stateLabel = attributes.tomadoPor
-            ? `${attributes.estado === "trabajando" ? "trabajando" : "tomado"} · ${attributes.tomadoPor}`
-            : attributes.destino
-              ? `en cola · ${attributes.destino}`
-              : "sin enviar";
-          return `<div class="pending-item"><span class="pending-dot${attributes.tomadoPor ? " is-working" : ""}"></span><span class="pending-text">${escapeHtml(annotation.comment)}</span><span class="pending-state">${escapeHtml(stateLabel)}</span></div>`;
-        })
-        .join("") +
-      (pending.length > PENDING_VISIBLE_COUNT ? `<div class="pending-more">y ${pending.length - PENDING_VISIBLE_COUNT} más</div>` : "")
-    : "";
+  byId("queue-destination-dot").classList.toggle("is-alive", destination === APP_DESTINATION ? hasClaude : state.agentSessions.includes(destination));
+  renderQueue(projectName);
   byId("prompt-input").placeholder = "Pídele algo a Claude…";
   byId("tabs").innerHTML =
     terminals
@@ -990,6 +1075,17 @@ document.addEventListener("click", (event) => {
     setClaudeView(state.claudeView === "closed" && action === "toggle-claude" ? "prompt" : "closed");
     return;
   }
+  const queueTab = target.closest("[data-queue-tab]")?.dataset.queueTab;
+  if (queueTab) {
+    queueState.tab = queueTab;
+    if (queueTab === "completed") loadCompleted(currentProject());
+    renderQueue(currentProject()?.nombre);
+    return;
+  }
+  if (action === "queue-send") {
+    sendQueued(target.closest("[data-mode]").dataset.mode);
+    return;
+  }
   if (action === "toggle-terminal") {
     const willShowTerminal = state.claudeView !== "terminal";
     if (willShowTerminal && !projectTerminals().length && !isLinkedToTerminal(currentProject()?.nombre)) openTerminal("claude");
@@ -1015,6 +1111,19 @@ byId("prompt").addEventListener("submit", (event) => {
   input.value = "";
   setClaudeView("closed");
   sendPrompt(text);
+});
+byId("queue-list").addEventListener("change", (event) => {
+  const annotationId = event.target.dataset?.queueSelect;
+  if (!annotationId) return;
+  if (event.target.checked) queueState.selectedIds.add(annotationId);
+  else queueState.selectedIds.delete(annotationId);
+  renderQueue(currentProject()?.nombre);
+});
+byId("queue-select-all").addEventListener("change", (event) => {
+  const pending = state.pendingByProject[currentProject()?.nombre] ?? [];
+  queueState.selectedIds = new Set(event.target.checked ? pending.map((annotation) => annotation.id) : []);
+  byId("queue-list").dataset.html = "";
+  renderQueue(currentProject()?.nombre);
 });
 byId("claude-destination").addEventListener("change", (event) => {
   const projectName = currentProject()?.nombre;
