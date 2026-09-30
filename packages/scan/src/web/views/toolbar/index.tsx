@@ -25,6 +25,7 @@ import { CaptureButton } from "./capture-button";
 import { signalIsMusicPlaying } from "~web/utils/music-player";
 import { startAgentationStatusPolling } from "~web/utils/agentation-status";
 import { startLensAppBridge } from "~web/utils/is-embedded-in-mobile-lab";
+import { ensureAgentationMounted } from "~web/utils/own-agentation";
 import { MOBILE_LAB_URL } from "~web/constants";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import { constant } from "~web/utils/preact/constant";
@@ -228,8 +229,13 @@ export const Toolbar = constant(() => {
           ref={refAnnotateButton}
           title="Anotar para agentes (Agentation · Ctrl+Shift+F)"
           onClick={() => {
-            if (!isAgentationMounted()) return;
-            setAnnotationActive(!signalIsAnnotating.value);
+            if (isAgentationMounted()) {
+              setAnnotationActive(!signalIsAnnotating.value);
+              return;
+            }
+            void ensureAgentationMounted().then((isMounted) => {
+              if (isMounted) setAnnotationActive(true);
+            });
           }}
           className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
           style={{ color: signalIsAnnotating.value ? "#8e61e3" : "#999" }}

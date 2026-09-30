@@ -187,3 +187,5 @@ export const HOVER_EDITOR_BUBBLE_GAP_PX = 4;
 export const STYLE_TEMPLATE_STORAGE_KEY = "react-scan-style-template-v1";
 export const DRAW_OVERLAY_Z_INDEX = 2147483200;
 export const AGENTATION_RECENT_PAGE_SESSIONS = 8;
+export const OWN_AGENTATION_MOUNT_TIMEOUT_MS = 4000;
+export const OWN_AGENTATION_POLL_MS = 60;
