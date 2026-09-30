@@ -68,33 +68,31 @@ const startConsoleRelay = () => {
   });
 };
 
-// What floats over the lower half of the page: the lens's widget and whatever Agentation shows (its toolbar lives in
-// the open shadow root of <agentation-toolbar>). Their layout changes with the mode, so every visible fixed box counts.
-const FLOATING_MIN_WIDTH_PX = 30;
-const FLOATING_MIN_HEIGHT_PX = 20;
-const collectFloatingBounds = (searchRoot: ShadowRoot | null | undefined) =>
-  [...(searchRoot?.querySelectorAll("*") ?? [])].flatMap((element) => {
-    const style = getComputedStyle(element);
-    if (style.position !== "fixed" || style.visibility === "hidden" || style.display === "none") return [];
-    const bounds = element.getBoundingClientRect();
-    const isFloatingBox =
-      bounds.width >= FLOATING_MIN_WIDTH_PX &&
-      bounds.height >= FLOATING_MIN_HEIGHT_PX &&
-      bounds.width < window.innerWidth / 2 &&
-      bounds.top > window.innerHeight / 2;
-    return isFloatingBox ? [bounds] : [];
-  });
+// The bars in the page's corner the app's Claude line sits on: the lens's Agentation menu, the lens widget when a view
+// is open, and Agentation's own toolbar (in the open shadow root of <agentation-toolbar>) when it shows.
+const AGENTATION_TOOLBAR_SELECTOR = "[data-agentation-toolbar], [data-feedback-toolbar]";
+const readVisibleBounds = (element: Element | null | undefined) => {
+  if (!element) return null;
+  const bounds = element.getBoundingClientRect();
+  if (bounds.width === 0 || bounds.height === 0) return null;
+  return getComputedStyle(element).visibility === "hidden" ? null : bounds;
+};
 const findCornerToolbarsBounds = () => {
-  const floatingBounds = [
-    document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot,
-    ...[...document.querySelectorAll("agentation-toolbar")].map((host) => host.shadowRoot),
-  ].flatMap(collectFloatingBounds);
-  if (!floatingBounds.length) return null;
+  const lensRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
+  const agentationToolbars = Array.from(document.querySelectorAll("agentation-toolbar")).map((host) =>
+    host.shadowRoot?.querySelector(AGENTATION_TOOLBAR_SELECTOR),
+  );
+  const visibleBounds = [
+    lensRoot?.querySelector('[role="toolbar"][aria-label="Agentation"]'),
+    lensRoot?.getElementById("react-scan-toolbar"),
+    ...agentationToolbars.map((toolbar) => toolbar?.firstElementChild ?? toolbar),
+  ].flatMap((element) => readVisibleBounds(element) ?? []);
+  if (!visibleBounds.length) return null;
   return {
-    left: Math.min(...floatingBounds.map((bounds) => bounds.left)),
-    top: Math.min(...floatingBounds.map((bounds) => bounds.top)),
-    right: Math.max(...floatingBounds.map((bounds) => bounds.right)),
-    bottom: Math.max(...floatingBounds.map((bounds) => bounds.bottom)),
+    left: Math.min(...visibleBounds.map((bounds) => bounds.left)),
+    top: Math.min(...visibleBounds.map((bounds) => bounds.top)),
+    right: Math.max(...visibleBounds.map((bounds) => bounds.right)),
+    bottom: Math.max(...visibleBounds.map((bounds) => bounds.bottom)),
   };
 };
 

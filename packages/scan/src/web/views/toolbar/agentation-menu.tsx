@@ -37,6 +37,7 @@ import { resetStyleEdits, resetStyleEditsWithin } from "~web/utils/style-edits";
 import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { flashElement } from "~web/utils/flash-element";
 import { cn } from "~web/utils/helpers";
+import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import { signalIsAgentationHistoryOpen, signalIsAgentationSettingsOpen } from "~web/state";
 import { signalAgentationStatusAnnotations } from "~web/utils/agentation-status";
 import { AgentationSettings } from "./agentation-settings";
@@ -124,7 +125,16 @@ const isSameControls = (
       previousControl.matchedLabel === next[controlIndex].matchedLabel,
   );
 
+// Inside the Lens app the lens toolbar is hidden (its tools live in the app's dock), so the menu takes its corner.
+const EMBEDDED_MENU_INSET_PX = 20;
 const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPosition => {
+  if (isEmbeddedInMobileLab()) {
+    return {
+      left: window.innerWidth - menuWidth - EMBEDDED_MENU_INSET_PX,
+      bottom: EMBEDDED_MENU_INSET_PX,
+      width: menuWidth,
+    };
+  }
   const widgetElement = anchor.closest("#react-scan-toolbar") ?? anchor;
   const widgetRect = widgetElement.getBoundingClientRect();
   return {
@@ -260,6 +270,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
             width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
             border: "1px solid #222",
             zIndex: MENU_Z_INDEX,
+            visibility: "visible",
           }}
         >
           <AgentationHistory
@@ -281,6 +292,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
             width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
             border: "1px solid #222",
             zIndex: MENU_Z_INDEX,
+            visibility: "visible",
           }}
         >
           <AgentationSettings isServerAvailable={isServerAvailable.value} />
@@ -298,6 +310,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           width: position.value?.width,
           border: "1px solid #222",
           zIndex: MENU_Z_INDEX,
+          visibility: "visible",
           transformOrigin: "bottom left",
         }}
       >

@@ -5,6 +5,7 @@ import {
   signalIsAgentationMiniStatusVisible,
 } from "~web/utils/agentation-status";
 import { cn } from "~web/utils/helpers";
+import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 
@@ -20,7 +21,8 @@ const STATUS_LABELS = {
 
 export const AgentationMiniStatus = () => {
   const status = signalAgentationStatus.value;
-  if (!signalIsAgentationMiniStatusVisible.value || !status) return null;
+  // Inside the Lens app its Claude line already shows this state.
+  if (!signalIsAgentationMiniStatusVisible.value || !status || isEmbeddedInMobileLab()) return null;
   const isDone = status.kind === "done";
 
   return (

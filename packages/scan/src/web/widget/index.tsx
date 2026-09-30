@@ -27,7 +27,6 @@ import {
 } from "../constants";
 import {
   getDefaultWidgetConfig,
-  signalIsAgentationMenuOpen,
   signalRefWidget,
   signalWidget,
   signalWidgetViews,
@@ -728,10 +727,9 @@ export const Widget = () => {
           className={cn(
             "fixed inset-0",
             signalScreenRecording.value.status === "recording" && "!w-auto",
-            isEmbeddedInMobileLab() &&
-              signalWidgetViews.value.view === "none" &&
-              !signalIsAgentationMenuOpen.value &&
-              "invisible pointer-events-none",
+            // Embedded, the toolbar's tools live in the app's dock; only an open view (and the Agentation menu,
+            // which keeps itself visible) shows through.
+            isEmbeddedInMobileLab() && signalWidgetViews.value.view === "none" && "invisible pointer-events-none",
             isCollapsed
               ? (() => {
                   const { orientation = "horizontal", corner } = isCollapsed;

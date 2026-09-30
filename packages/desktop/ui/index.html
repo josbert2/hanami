@@ -128,22 +128,32 @@ svg { flex-shrink: 0; }
 .ghost:hover { color: #fff; border-color: #3a3a3a; }
 .sheet-body { position: relative; flex: 1; }
 
-/* The Claude row sits on Agentation's toolbar baseline, to its left; the slot is the toolbar's footprint and lets clicks through. */
-.claude { position: absolute; right: var(--claude-right, 20px); bottom: var(--claude-bottom, 20px); z-index: 20; display: flex; flex-direction: column; gap: 8px; width: calc(var(--bar-width) + var(--slot-width, 0px) + var(--slot-gap, 0px)); pointer-events: none; --bar-width: 300px; }
+/* The Claude line sits right above the bars in the page's corner, as wide as they are; alone, it takes the corner. */
+.claude { position: absolute; right: var(--claude-right, 20px); bottom: var(--claude-bottom, 20px); z-index: 20; display: flex; flex-direction: column; gap: 6px; width: var(--claude-width, 300px); pointer-events: none; }
+.claude.is-prompt { width: max(var(--claude-width, 300px), 420px); }
 .claude.is-terminal { width: min(720px, calc(100% - 120px)); height: min(620px, calc(100% - var(--claude-bottom, 20px) - 20px)); }
-.claude-row { display: flex; gap: var(--slot-gap, 0px); height: var(--row-height, 40px); flex-shrink: 0; }
-.claude-slot { width: var(--slot-width, 0px); flex-shrink: 0; }
-.claude-bar { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); text-align: left; pointer-events: auto; }
+.claude-row { display: flex; height: 30px; flex-shrink: 0; }
+.claude-bar { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 6px 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); font-size: 11.5px; text-align: left; pointer-events: auto; }
 .claude-bar:hover { border-color: #3a3a3a; }
 .claude.is-prompt .claude-bar, .claude.is-terminal .claude-bar { border-color: rgba(142, 97, 227, 0.7); background: #120d1d; }
 .claude-bar strong, .claude-head strong { font-weight: 600; color: #fff; }
 .claude-status { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.claude-sheet { display: none; flex-direction: column; gap: 10px; min-height: 0; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+.claude-status q { color: var(--soft); }
+.claude-sep { width: 1px; height: 14px; background: var(--line); flex-shrink: 0; }
+.claude-chevron { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 5px; color: var(--muted); }
+.claude.is-prompt .claude-chevron, .claude.is-terminal .claude-chevron { background: rgba(142, 97, 227, 0.25); color: var(--soft); }
+.claude-mark { display: flex; align-items: center; flex-shrink: 0; }
+.claude-mark .dot { width: 7px; height: 7px; }
+.claude-sheet { display: none; flex-direction: column; gap: 9px; min-height: 0; padding: 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: auto; }
 .claude.is-prompt .claude-sheet { display: flex; }
 .claude.is-terminal .claude-sheet { display: flex; flex: 1; }
 .claude-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .claude-title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .claude.is-terminal .claude-title { display: none; }
+.claude-queue { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 2px; color: var(--muted); font-size: 11.5px; }
+.claude-queue[hidden], .claude.is-terminal .claude-queue { display: none; }
+.claude-queue b { padding: 1px 7px; border-radius: 999px; background: #1a1426; color: var(--soft); font-weight: 600; }
+.claude-queue span { min-width: 0; overflow: hidden; color: #666; text-overflow: ellipsis; white-space: nowrap; }
 .claude-activity { padding: 9px 11px; border-radius: 9px; background: var(--card); color: #ddd; line-height: 18px; }
 .claude-activity small { display: block; color: #666; font-size: 11px; }
 .claude.is-terminal .claude-activity { display: none; }
@@ -253,6 +263,7 @@ svg { flex-shrink: 0; }
         <button type="button" class="icon-button" data-action="close-claude" id="claude-close" data-tip="Cerrar" data-tip-side="top-end" aria-label="Cerrar"></button>
       </div>
       <div class="claude-activity" id="claude-activity"></div>
+      <div class="claude-queue" id="claude-queue" hidden></div>
       <div class="terminals" id="terminals"></div>
       <form class="prompt" id="prompt">
         <input id="prompt-input" aria-label="Pedido para Claude" autocomplete="off" spellcheck="false" />
@@ -260,8 +271,7 @@ svg { flex-shrink: 0; }
       </form>
     </div>
     <div class="claude-row">
-      <button type="button" class="claude-bar" data-action="toggle-claude" aria-label="Claude"><span class="dot" id="claude-dot"></span><strong>Claude</strong><span class="claude-status" id="claude-status"></span></button>
-      <span class="claude-slot" aria-hidden="true"></span>
+      <button type="button" class="claude-bar" data-action="toggle-claude" aria-label="Claude"><span class="claude-mark" id="claude-mark"></span><strong>Claude</strong><span class="claude-status" id="claude-status"></span><span class="claude-sep"></span><span class="claude-chevron" id="claude-chevron"></span></button>
     </div>
   </div>
 </div>
@@ -282,6 +292,7 @@ const ICONS = {
   record: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   chevron: "M6 9l6 6 6-6",
+  chevronUp: "M6 15l6-6 6 6",
   minimize: "M5 12h14",
   console: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
   expand: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
@@ -324,6 +335,8 @@ const state = {
   claudeView: "closed",
   // The toolbars floating in the page's corner, in the page's own pixels, so the Claude row can sit beside them.
   agentationToolbar: null,
+  // Requests waiting for each project's session, oldest first.
+  queueByProject: {},
   sheetId: null,
   activityByProject: {},
   // Projects with a Claude session already running in a terminal outside the app.
@@ -508,30 +521,50 @@ const renderClaude = () => {
   byId("claude-toggle").dataset.tip = isTerminalView ? "Achicar" : "Ver la terminal";
   byId("claude-toggle").setAttribute("aria-label", byId("claude-toggle").dataset.tip);
   const activity = getActivity(currentProject()?.nombre);
-  byId("claude-dot").style.background =
-    activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude ? "var(--ok)" : "#555";
   const projectName = currentProject()?.nombre;
   const hasExternal = Boolean(state.externalSessions[projectName]) && !hasClaude;
   const isLinked = isLinkedToTerminal(projectName);
-  byId("claude-status").textContent =
-    activity.text ||
-    (hasClaude
-      ? "lista para tus pedidos"
-      : isLinked
-        ? "conectada a tu terminal"
-        : hasExternal
-          ? "hay una sesión abierta en tu terminal"
-          : "sin sesión en este proyecto");
-  if (!hasClaude && isLinked && activity.kind === "idle") byId("claude-dot").style.background = "var(--ok)";
-  byId("claude-sheet-dot").style.background = byId("claude-dot").style.background;
+  const dotColor =
+    activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude || isLinked ? "var(--ok)" : "#555";
+  const isBusy = activity.kind === "working" || activity.kind === "waiting" || activity.kind === "queued";
+  const markHtml = isBusy ? `<span class="pixels is-${activity.kind}">${"<i></i>".repeat(9)}</span>` : `<span class="dot" style="background:${dotColor}"></span>`;
+  if (byId("claude-mark").dataset.html !== markHtml) {
+    byId("claude-mark").innerHTML = markHtml;
+    byId("claude-mark").dataset.html = markHtml;
+  }
+  byId("claude-chevron").innerHTML = svg(state.claudeView === "closed" ? "chevronUp" : "chevron", 13);
+  const idleStatus = hasClaude
+    ? "lista para tus pedidos"
+    : isLinked
+      ? "conectada a tu terminal"
+      : hasExternal
+        ? "hay una sesión abierta en tu terminal"
+        : "sin sesión en este proyecto";
+  byId("claude-status").innerHTML = activity.task
+    ? `trabajando en <q>${escapeHtml(activity.task)}</q>${activity.by ? ` · ${escapeHtml(activity.by)}` : ""}`
+    : escapeHtml(activity.text || idleStatus);
+  byId("claude-sheet-dot").style.background = dotColor;
   byId("claude-detail").textContent = `${isLinked ? "sesión en tu terminal" : hasClaude ? "sesión en la app" : "sin sesión"} · ${projectName ?? ""}`;
-  byId("claude-activity").innerHTML = activity.text
-    ? `${escapeHtml(activity.text)}<small>${activity.since ? `hace ${formatAgo(Date.now() - activity.since)}` : ""}</small>`
+  const activityTitle = activity.task
+    ? activity.text && activity.text !== "trabajando"
+      ? activity.text
+      : `Trabajando en “${activity.task}”`
+    : activity.text;
+  const activityDetail = [activity.since ? `hace ${formatAgo(Date.now() - activity.since)}` : "", activity.by ? `lo tomó ${activity.by}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  byId("claude-activity").innerHTML = activityTitle
+    ? `${escapeHtml(activityTitle)}${activityDetail ? `<small>${escapeHtml(activityDetail)}</small>` : ""}`
     : isLinked
       ? "Tus pedidos van a la sesión de tu terminal."
       : hasClaude
         ? "Tus pedidos van a la sesión abierta en la app."
         : "Tu primer pedido abre Claude aquí mismo.";
+  const queue = state.queueByProject[projectName] ?? [];
+  byId("claude-queue").hidden = queue.length === 0;
+  byId("claude-queue").innerHTML = queue.length
+    ? `En cola <b>${queue.length}</b><span>${queue.map((comment) => `“${escapeHtml(comment)}”`).join(" · ")}</span>`
+    : "";
   const linkButton = byId("claude-link");
   linkButton.hidden = !hasExternal;
   linkButton.textContent = isLinked ? "Desconectar" : "Conectar";
@@ -701,12 +734,22 @@ const refreshActivity = async () => {
     // Presence is a nicety; the rest of the status still works without it.
   }
   for (const project of state.projects) {
+    state.queueByProject[project.nombre] = annotations
+      .filter((annotation) => annotation.attributes?.destino === project.nombre && !annotation.attributes?.tomadoPor)
+      .map((annotation) => annotation.comment);
     const previous = getActivity(project.nombre);
     const claimed = annotations.filter((annotation) => annotation.attributes?.tomadoPor === project.nombre);
     const waiting = claimed.find((annotation) => annotation.thread?.at(-1)?.role === "agent");
     const working = claimed.find((annotation) => annotation.attributes?.estado === "trabajando");
     if (waiting) setActivity(project.nombre, { text: `te preguntó: ${waiting.thread.at(-1).content}`, kind: "waiting" });
-    else if (working) setActivity(project.nombre, { text: working.attributes.actividad ?? "trabajando", kind: "working" });
+    else if (working)
+      setActivity(project.nombre, {
+        text: working.attributes.actividad ?? "trabajando",
+        kind: "working",
+        task: working.comment,
+        by: working.attributes.tomadoPor,
+        since: Date.parse(working.attributes.tomadoEn ?? working.updatedAt ?? "") || undefined,
+      });
     else if (queuedCount(annotations, project.nombre)) setActivity(project.nombre, { text: `${queuedCount(annotations, project.nombre)} en cola`, kind: "queued" });
     else if (previous.isLocal && Date.now() - (previous.since ?? Date.now()) < LOCAL_ACTIVITY_MS) continue;
     else if (previous.kind === "working" || previous.kind === "waiting" || previous.kind === "queued") setActivity(project.nombre, { text: "", kind: "done", since: Date.now() });
@@ -950,32 +993,24 @@ const setClaudeView = (view) => {
 };
 
 // Page pixels become stage pixels through the iframe's box, which also covers the scaled phone frame.
-const CLAUDE_SLOT_GAP_PX = 8;
-const CLAUDE_MIN_ROOM_PX = 300;
-const CLAUDE_ROW_MAX_PX = 44;
+const CLAUDE_LINE_GAP_PX = 6;
+const CLAUDE_MIN_WIDTH_PX = 300;
 const placeClaude = () => {
   const claude = byId("claude");
   const stageBox = document.querySelector(".stage").getBoundingClientRect();
   const iframeBox = document.querySelector("#view iframe")?.getBoundingClientRect();
   const toolbar = state.agentationToolbar;
-  const fallbackBottom = consoleState.isOpen ? 300 : 20;
-  let placement = { right: 20, bottom: fallbackBottom, slot: 0, rowHeight: 40 };
+  let placement = { right: 20, bottom: consoleState.isOpen ? 300 : 20, width: CLAUDE_MIN_WIDTH_PX };
   if (toolbar?.rect && iframeBox && !consoleState.isOpen && state.engine === "native") {
     const scale = iframeBox.width / toolbar.width;
     const left = iframeBox.left - stageBox.left + toolbar.rect.left * scale;
     const right = iframeBox.left - stageBox.left + toolbar.rect.right * scale;
-    const bottom = iframeBox.top - stageBox.top + toolbar.rect.bottom * scale;
-    // Several toolbars can stack in the corner; the Claude row matches one bar and sits on the lowest edge.
-    const height = Math.min((toolbar.rect.bottom - toolbar.rect.top) * scale, CLAUDE_ROW_MAX_PX);
-    if (left > CLAUDE_MIN_ROOM_PX + 80 && height > 20) {
-      placement = { right: stageBox.width - right, bottom: stageBox.height - bottom, slot: right - left, rowHeight: height };
-    }
+    const top = iframeBox.top - stageBox.top + toolbar.rect.top * scale;
+    placement = { right: stageBox.width - right, bottom: stageBox.height - top + CLAUDE_LINE_GAP_PX, width: Math.max(right - left, CLAUDE_MIN_WIDTH_PX) };
   }
+  claude.style.setProperty("--claude-width", `${placement.width}px`);
   claude.style.setProperty("--claude-right", `${placement.right}px`);
   claude.style.setProperty("--claude-bottom", `${placement.bottom}px`);
-  claude.style.setProperty("--slot-width", `${placement.slot}px`);
-  claude.style.setProperty("--slot-gap", placement.slot ? `${CLAUDE_SLOT_GAP_PX}px` : "0px");
-  claude.style.setProperty("--row-height", `${placement.rowHeight}px`);
 };
 
 // A bare path stays on the project's server; anything else without a scheme is taken as a host.
