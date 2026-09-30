@@ -10,6 +10,7 @@ import {
   signalCapturePicker,
   signalCaptureStatus,
 } from "~web/utils/page-capture";
+import { startScreenDrawing } from "~web/utils/screen-drawing";
 
 interface CaptureOption {
   label: string;
@@ -18,6 +19,11 @@ interface CaptureOption {
 }
 
 const CAPTURE_OPTIONS: Array<CaptureOption> = [
+  {
+    label: "Dibujar encima",
+    description: "Flechas, recuadros y texto sobre la pantalla, y se lo mandas a Claude",
+    run: startScreenDrawing,
+  },
   {
     label: "Elemento",
     description: "Haz clic en un componente",

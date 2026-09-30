@@ -28,7 +28,30 @@ import {
   sendAnnotationsToAgent,
 } from "~web/utils/agentation-server";
 import { cn } from "~web/utils/helpers";
+import { DEFAULT_PRIORITY, getPriorityOption, readLabels, readPriority } from "~web/utils/annotation-priority";
 import { MOCKUP_TYPE, MOCKUP_TYPE_ATTRIBUTE } from "~web/utils/mockup-modes";
+
+const AnnotationTagBadges = ({ annotation }: { annotation: AgentationAnnotation }) => {
+  const priority = readPriority(annotation);
+  const priorityOption = getPriorityOption(priority);
+  return (
+    <>
+      {priority !== DEFAULT_PRIORITY && (
+        <span
+          className="shrink-0 px-1.5 rounded text-[10px] leading-4"
+          style={{ color: priorityOption.color, background: `${priorityOption.color}26` }}
+        >
+          {priorityOption.label}
+        </span>
+      )}
+      {readLabels(annotation).map((label) => (
+        <span key={label} className="shrink-0 px-1.5 rounded bg-[#1e1e1e] text-[10px] leading-4 text-[#aaa]">
+          {label}
+        </span>
+      ))}
+    </>
+  );
+};
 
 const hasNoOpenSession = (destination: string, agents: Array<ClaudeAgent>) =>
   destination !== ANY_AGENT && !agents.some((agent) => agent.name === destination && agent.isAlive);
@@ -358,6 +381,7 @@ export const AgentationHistory = ({
                       Mockup
                     </span>
                   )}
+                  <AnnotationTagBadges annotation={annotation} />
                   <span className="truncate text-white">
                     {annotation.comment || "(sin comentario)"}
                   </span>

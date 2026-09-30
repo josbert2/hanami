@@ -55,6 +55,7 @@ const CAPTURE_TYPE_LABELS: Record<string, string> = {
   visible: "Pantalla visible",
   pagina: "Página completa",
   editada: "Captura editada",
+  dibujo: "Dibujo sobre la pantalla",
 };
 
 const readJsonFile = (filePath: string): Record<string, string> => {

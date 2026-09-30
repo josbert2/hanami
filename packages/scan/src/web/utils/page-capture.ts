@@ -38,7 +38,9 @@ const readCaptureScale = (width: number, height: number) =>
     Math.sqrt(AGENTATION_CAPTURE_MAX_PIXELS / Math.max(width * height, 1)),
   );
 
-const captureVisibleCanvas = (scale: number) =>
+export const readViewportCaptureScale = () => readCaptureScale(window.innerWidth, window.innerHeight);
+
+export const captureVisibleCanvas = (scale: number) =>
   domToCanvas(document.documentElement, {
     width: window.innerWidth,
     height: window.innerHeight,

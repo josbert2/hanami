@@ -9,6 +9,12 @@ import type { AgentationAnnotation } from "./agentation-server";
 import { AGENTATION_TRANSLATIONS } from "./agentation-translations";
 import { buildDraftAnnotation } from "./build-draft-annotation";
 import { buildLensApiUrl } from "./build-lens-api-url";
+import {
+  ANNOTATION_LABELS,
+  type AnnotationPriority,
+  DEFAULT_PRIORITY,
+  PRIORITY_OPTIONS,
+} from "./annotation-priority";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 import { DEFAULT_MOCKUP_MODE, MOCKUP_MODES, type MockupMode } from "./mockup-modes";
 import { DESIGN_REFERENCES_PATH, type DesignReference } from "./design-references";
@@ -766,16 +772,127 @@ const createReferenceControls = (popup: Element) => {
   return { searchButton, panel };
 };
 
+interface ArmedTags {
+  priority: AnnotationPriority;
+  labels: Array<string>;
+  armedAt: number;
+  closedAt: number | null;
+  comment: string;
+}
+
+const TAGS_ROW_ATTRIBUTE = "data-react-scan-tags";
+let armedTags: ArmedTags | null = null;
+
+export const consumeArmedTags = (annotation: AgentationAnnotation) => {
+  if (armedTags?.closedAt && Date.now() - armedTags.closedAt > MOCKUP_ARM_GRACE_MS) armedTags = null;
+  if (!armedTags) return null;
+  const createdAt = annotation.timestamp ?? (Date.parse(annotation.createdAt ?? "") || 0);
+  const windowEnd = (armedTags.closedAt ?? Date.now()) + MOCKUP_ARM_GRACE_MS;
+  if (createdAt < armedTags.armedAt || createdAt > windowEnd) return null;
+  if ((annotation.comment ?? "").trim() !== armedTags.comment) return null;
+  const { priority, labels } = armedTags;
+  armedTags = null;
+  return priority === DEFAULT_PRIORITY && !labels.length ? null : { priority, labels };
+};
+
+const createTagControls = (popup: Element) => {
+  const row = document.createElement("div");
+  row.setAttribute(TAGS_ROW_ATTRIBUTE, "");
+  Object.assign(row.style, { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px", marginBottom: "6px" });
+  let priority: AnnotationPriority = DEFAULT_PRIORITY;
+  const selectedLabels = new Set<string>();
+
+  const syncArmed = () => {
+    armedTags = {
+      priority,
+      labels: ANNOTATION_LABELS.filter((label) => selectedLabels.has(label)),
+      armedAt: armedTags?.armedAt ?? Date.now(),
+      closedAt: null,
+      comment: readPopupComment(popup),
+    };
+  };
+
+  const styleChip = (chip: HTMLButtonElement, isActive: boolean, activeColor: string) => {
+    Object.assign(chip.style, {
+      height: "22px",
+      padding: "0 7px",
+      borderRadius: "4px",
+      font: SCAN_FONT,
+      fontSize: "10.5px",
+      cursor: "pointer",
+      background: isActive ? `${activeColor}26` : "#141414",
+      border: `1px solid ${isActive ? `${activeColor}99` : SCAN_BORDER}`,
+      color: isActive ? activeColor : "#888",
+    });
+  };
+
+  const priorityChips = PRIORITY_OPTIONS.map((priorityOption) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.textContent = priorityOption.label;
+    chip.title = `Prioridad ${priorityOption.label.toLowerCase()}`;
+    chip.addEventListener(
+      "click",
+      stopAndRun(() => {
+        priority = priorityOption.id;
+        syncArmed();
+        render();
+      }),
+    );
+    return { chip, priorityOption };
+  });
+  const separator = document.createElement("span");
+  Object.assign(separator.style, { width: "1px", height: "14px", margin: "0 2px", background: SCAN_BORDER });
+  const labelChips = ANNOTATION_LABELS.map((label) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.textContent = label;
+    chip.addEventListener(
+      "click",
+      stopAndRun(() => {
+        if (selectedLabels.has(label)) selectedLabels.delete(label);
+        else selectedLabels.add(label);
+        syncArmed();
+        render();
+      }),
+    );
+    return { chip, label };
+  });
+
+  const render = () => {
+    for (const { chip, priorityOption } of priorityChips) {
+      styleChip(chip, priorityOption.id === priority, priorityOption.id === DEFAULT_PRIORITY ? "#cdb8ff" : priorityOption.color);
+    }
+    for (const { chip, label } of labelChips) styleChip(chip, selectedLabels.has(label), "#cdb8ff");
+  };
+
+  row.append(...priorityChips.map(({ chip }) => chip), separator, ...labelChips.map(({ chip }) => chip));
+  popup.addEventListener("input", () => {
+    if (armedTags && !armedTags.closedAt) armedTags.comment = readPopupComment(popup);
+  });
+  render();
+  return row;
+};
+
 const injectDetailTabs = (popup: Element) => {
   if (popup.querySelector(`[${DETAIL_TABS_ATTRIBUTE}]`)) return;
   if (armedMockup && !armedMockup.closedAt) armedMockup = null;
   if (armedReferences && !armedReferences.closedAt) armedReferences = null;
+  if (armedTags && !armedTags.closedAt) armedTags = null;
   const { mockupChip, modesRow } = createMockupControls(popup);
   const { searchButton, panel } = createReferenceControls(popup);
   const actionsRow = document.createElement("div");
   Object.assign(actionsRow.style, { display: "flex", gap: "6px", marginBottom: "6px" });
   actionsRow.append(mockupChip, createPreviewButton(popup));
-  popup.prepend(createDetailPicker(), createIconPicker(), actionsRow, modesRow, searchButton, panel);
+  popup.prepend(
+    createDetailPicker(),
+    createIconPicker(),
+    createTagControls(popup),
+    actionsRow,
+    modesRow,
+    searchButton,
+    panel,
+  );
 };
 
 const detailTabRoots = new WeakSet<ShadowRoot>();
@@ -788,6 +905,9 @@ export const watchAnnotationPopups = () => {
     const openPopups = Array.from(agentationRoot.querySelectorAll("[data-annotation-popup]"));
     if (!openPopups.length && armedMockup && !armedMockup.closedAt) {
       armedMockup = { ...armedMockup, closedAt: Date.now() };
+    }
+    if (!openPopups.length && armedTags && !armedTags.closedAt) {
+      armedTags = { ...armedTags, closedAt: Date.now() };
     }
     if (!openPopups.length && armedReferences && !armedReferences.closedAt) {
       armedReferences = { ...armedReferences, closedAt: Date.now() };

@@ -243,6 +243,10 @@ const formatAnnotation = (annotation, index) =>
     annotation.sourceFile && `**Fuente:** ${annotation.sourceFile}`,
     annotation.reactComponents && `**React:** ${annotation.reactComponents}`,
     annotation.computedStyles && `**Estilos computados:** ${annotation.computedStyles}`,
+    annotation.attributes?.prioridad &&
+      annotation.attributes.prioridad !== "normal" &&
+      `**Prioridad:** ${annotation.attributes.prioridad.toUpperCase()}${annotation.attributes.prioridad === "urgente" ? " (hazla primero)" : ""}`,
+    annotation.attributes?.etiquetas && `**Etiquetas:** ${annotation.attributes.etiquetas}`,
     `**Pedido:** ${annotation.comment ?? ""}`,
     formatThread(annotation),
     formatIconLibrary(annotation),
@@ -324,6 +328,10 @@ const readSentTime = (annotation) =>
   Date.parse(annotation.attributes?.enviadoEn ?? annotation.createdAt ?? "") || 0;
 
 // Immediate ones always go; queued ones wait until the session is idle and enter one at a time, oldest first.
+const PRIORITY_RANKS = { normal: 0, alta: 1, urgente: 2 };
+
+const readPriorityRank = (annotation) => PRIORITY_RANKS[annotation.attributes?.prioridad] ?? 0;
+
 const claimAnnotations = async (agentName, { queuedLimit = 0 } = {}) => {
   const { annotations = [] } = await request("/pending");
   const sentToMe = annotations.filter((annotation) => {
@@ -334,10 +342,10 @@ const claimAnnotations = async (agentName, { queuedLimit = 0 } = {}) => {
       !annotation.attributes?.tomadoPor
     );
   });
-  const immediateAnnotations = sentToMe.filter((annotation) => !isQueued(annotation));
-  const queuedAnnotations = sentToMe
-    .filter(isQueued)
-    .sort((first, second) => readSentTime(first) - readSentTime(second));
+  const byPriorityThenTime = (first, second) =>
+    readPriorityRank(second) - readPriorityRank(first) || readSentTime(first) - readSentTime(second);
+  const immediateAnnotations = sentToMe.filter((annotation) => !isQueued(annotation)).sort(byPriorityThenTime);
+  const queuedAnnotations = sentToMe.filter(isQueued).sort(byPriorityThenTime);
   const annotationsToClaim = immediateAnnotations.length
     ? immediateAnnotations
     : queuedAnnotations.slice(0, queuedLimit);

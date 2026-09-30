@@ -18,6 +18,8 @@ export const signalQuickSendEnabled = /* @__PURE__ */ signal<boolean>(
 );
 
 let countdownTimeoutId: number | undefined;
+// Each annotation is offered once; polling sees it as "new" again after a remount and must not restart the countdown.
+const offeredAnnotationIds = new Set<string>();
 
 export const setQuickSendEnabled = (isEnabled: boolean) => {
   signalQuickSendEnabled.value = isEnabled;
@@ -75,6 +77,8 @@ export const setQuickSendDestination = (destination: string) => {
 // Annotations created by the lens itself (mockups, recordings, alarms) already carry a destination and are skipped.
 export const offerQuickSend = (annotation: AgentationAnnotation, destination: string) => {
   if (!signalQuickSendEnabled.peek() || annotation.attributes?.destino) return;
+  if (offeredAnnotationIds.has(annotation.id)) return;
+  offeredAnnotationIds.add(annotation.id);
   signalQuickSend.value = {
     annotation,
     destination,

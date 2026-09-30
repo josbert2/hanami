@@ -185,3 +185,4 @@ export const MOCKUP_DOCK_MAX_CARDS = 2;
 export const WORKING_OVERLAY_LARGE_AREA_RATIO = 0.25;
 export const HOVER_EDITOR_BUBBLE_GAP_PX = 4;
 export const STYLE_TEMPLATE_STORAGE_KEY = "react-scan-style-template-v1";
+export const DRAW_OVERLAY_Z_INDEX = 2147483200;

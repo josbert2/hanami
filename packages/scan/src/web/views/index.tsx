@@ -23,6 +23,7 @@ import { WorkingElementOverlays } from './toolbar/working-element-overlays';
 import { PerformanceAlarmToast } from './toolbar/performance-alarm-toast';
 import { QuickSendStrip } from './toolbar/quick-send-strip';
 import { SaveComponentModal } from './toolbar/save-component-modal';
+import { DrawOverlay } from './toolbar/draw-overlay';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -102,6 +103,7 @@ export const Content = () => {
       <OutputPreviewModal />
       <MockupRequestModal />
       <SaveComponentModal />
+      <DrawOverlay />
       <WorkBoardModal />
       <ThreadModal />
       <RecordingModal />
