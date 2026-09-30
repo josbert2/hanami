@@ -11,6 +11,12 @@ const ICON_PATHS: Record<string, string> = {
   send: "M22 2L11 13M22 2l-7 20-4-9-9-4z",
   trash: "M4 7h16M10 11v6M14 11v6M5 7l1 13h12l1-13M9 7V4h6v3",
   chevron: "M6 9l6 6 6-6",
+  "lens-inspect": "M5 3h2M11 3h2M17 3h2M3 5v2M3 11v2M21 5v2M5 21h2M3 17v2M11 11l9 3.5-4 1.5-1.5 4z",
+  play: "M7 4l13 8-13 8z",
+  annotate: "M4 5h16v11H9l-5 4zM12 8v5M9.5 10.5h5",
+  record: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0",
+  music: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
 };
 
 export const Icon = ({ name, size = 14 }: { name: string; size?: number }) => (

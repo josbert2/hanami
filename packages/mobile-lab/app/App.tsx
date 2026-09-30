@@ -82,19 +82,20 @@ type PointerMode = "mouse" | "touch" | "inspect";
 
 interface LensAction {
   buttonId: string;
+  icon: string;
   label: string;
   hint: string;
 }
 
 // Buttons of the react-scan toolbar running inside the emulated page.
 const LENS_ACTIONS: Array<LensAction> = [
-  { buttonId: "react-scan-inspect-element", label: "Inspeccionar", hint: "Inspector de componentes de react-scan" },
-  { buttonId: "react-scan-play-pause", label: "Editor", hint: "Editar estilos del elemento" },
-  { buttonId: "react-scan-annotate", label: "Anotar", hint: "Anotar para Claude con Agentation" },
-  { buttonId: "react-scan-capture", label: "Capturar", hint: "Capturas y dibujo encima" },
-  { buttonId: "react-scan-record", label: "Grabar", hint: "Grabar la pantalla" },
-  { buttonId: "react-scan-notifications", label: "Rendimiento", hint: "Renders lentos detectados" },
-  { buttonId: "react-scan-music", label: "Música", hint: "Reproductor de react-scan" },
+  { buttonId: "react-scan-inspect-element", icon: "lens-inspect", label: "Inspeccionar", hint: "Inspector de componentes de react-scan" },
+  { buttonId: "react-scan-play-pause", icon: "play", label: "Editor", hint: "Editar estilos del elemento" },
+  { buttonId: "react-scan-annotate", icon: "annotate", label: "Anotar", hint: "Anotar para Claude con Agentation" },
+  { buttonId: "react-scan-capture", icon: "camera", label: "Capturar", hint: "Capturas y dibujo encima" },
+  { buttonId: "react-scan-record", icon: "record", label: "Grabar", hint: "Grabar la pantalla" },
+  { buttonId: "react-scan-notifications", icon: "bell", label: "Rendimiento", hint: "Renders lentos detectados" },
+  { buttonId: "react-scan-music", icon: "music", label: "Música", hint: "Reproductor de react-scan" },
 ];
 
 const SETTINGS_STORAGE_KEY = "mobile-lab-settings-v1";
@@ -714,6 +715,9 @@ export const App = () => {
               title={lensAction.hint}
               onClick={() => sendMessage({ type: "lens", buttonId: lensAction.buttonId })}
             >
+              <span className="lens-panel-icon">
+                <Icon name={lensAction.icon} size={15} />
+              </span>
               {lensAction.label}
             </button>
           ))}
