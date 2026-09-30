@@ -17,7 +17,7 @@ import { installPageTools } from "./page-tools.ts";
 const PORT = Number(process.env.PORT ?? 4340);
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CAPTURES_DIR = path.join(PACKAGE_DIR, "captures");
-const SCREENCAST_QUALITY = 80;
+const SCREENCAST_QUALITY = 95;
 const MAX_RECENT_ERRORS = 10;
 
 const findChromium = () => {
@@ -267,6 +267,33 @@ const createLabSession = (socket: WebSocket) => {
           touchPoints: message.phase === "end" ? [] : [{ x: message.x, y: message.y }],
         }),
       );
+    },
+    mouse: (message) => {
+      const mouseType = { move: "mouseMoved", down: "mousePressed", up: "mouseReleased" }[message.phase as string];
+      if (!mouseType) return;
+      enqueueInput(async () =>
+        cdp?.send("Input.dispatchMouseEvent", {
+          type: mouseType as "mouseMoved",
+          x: message.x,
+          y: message.y,
+          button: message.phase === "move" ? "none" : "left",
+          buttons: message.phase === "down" || message.isDragging ? 1 : 0,
+          clickCount: message.phase === "move" ? 0 : 1,
+        }),
+      );
+    },
+    // Clicks a react-scan toolbar button inside the emulated page, so the lens can be driven from the side panel.
+    lens: async (message) => {
+      if (!page) return;
+      const wasClicked = await page
+        .evaluate((buttonId) => {
+          const button = document.getElementById("react-scan-root")?.shadowRoot?.getElementById(buttonId);
+          if (!(button instanceof HTMLElement)) return false;
+          button.click();
+          return true;
+        }, String(message.buttonId))
+        .catch(() => false);
+      if (!wasClicked) notify("error", "Esta página no tiene react-scan-lens cargado");
     },
     wheel: (message) => {
       enqueueInput(async () =>

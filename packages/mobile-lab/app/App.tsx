@@ -78,7 +78,24 @@ interface Notice {
 }
 
 type PanelTab = "structure" | "console" | "network" | "overflow" | "annotate";
-type PointerMode = "touch" | "inspect";
+type PointerMode = "mouse" | "touch" | "inspect";
+
+interface LensAction {
+  buttonId: string;
+  label: string;
+  hint: string;
+}
+
+// Buttons of the react-scan toolbar running inside the emulated page.
+const LENS_ACTIONS: Array<LensAction> = [
+  { buttonId: "react-scan-inspect-element", label: "Inspeccionar", hint: "Inspector de componentes de react-scan" },
+  { buttonId: "react-scan-play-pause", label: "Editor", hint: "Editar estilos del elemento" },
+  { buttonId: "react-scan-annotate", label: "Anotar", hint: "Anotar para Claude con Agentation" },
+  { buttonId: "react-scan-capture", label: "Capturar", hint: "Capturas y dibujo encima" },
+  { buttonId: "react-scan-record", label: "Grabar", hint: "Grabar la pantalla" },
+  { buttonId: "react-scan-notifications", label: "Rendimiento", hint: "Renders lentos detectados" },
+  { buttonId: "react-scan-music", label: "Música", hint: "Reproductor de react-scan" },
+];
 
 const SETTINGS_STORAGE_KEY = "mobile-lab-settings-v1";
 const MAX_LOG_ENTRIES = 500;
@@ -240,7 +257,8 @@ export const App = () => {
   const [frame, setFrame] = useState<string | null>(null);
   const [pageTitle, setPageTitle] = useState("");
   const [isConnected, setIsConnected] = useState(false);
-  const [pointerMode, setPointerMode] = useState<PointerMode>("touch");
+  const [pointerMode, setPointerMode] = useState<PointerMode>("mouse");
+  const mouseMoveFrameRef = useRef(0);
   const [activeTab, setActiveTab] = useState<PanelTab>("structure");
   const [tree, setTree] = useState<TreeNode | null>(null);
   const [isTreeTruncated, setIsTreeTruncated] = useState(false);
@@ -487,18 +505,38 @@ export const App = () => {
     }
     event.currentTarget.setPointerCapture(event.pointerId);
     isPointerDownRef.current = true;
+    if (pointerMode === "mouse") {
+      sendMessage({ type: "mouse", phase: "down", ...point });
+      return;
+    }
     sendMessage({ type: "touch", phase: "start", ...point });
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (pointerMode === "mouse") {
+      // Hover matters with a mouse, so moves go out even without a button pressed, one per frame.
+      if (mouseMoveFrameRef.current) return;
+      const { clientX, clientY } = event;
+      mouseMoveFrameRef.current = requestAnimationFrame(() => {
+        mouseMoveFrameRef.current = 0;
+        const point = toViewportPoint(clientX, clientY);
+        if (point) sendMessage({ type: "mouse", phase: "move", isDragging: isPointerDownRef.current, ...point });
+      });
+      return;
+    }
     if (!isPointerDownRef.current) return;
     const point = toViewportPoint(event.clientX, event.clientY);
     if (point) sendMessage({ type: "touch", phase: "move", ...point });
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     if (!isPointerDownRef.current) return;
     isPointerDownRef.current = false;
+    if (pointerMode === "mouse") {
+      const point = toViewportPoint(event.clientX, event.clientY);
+      if (point) sendMessage({ type: "mouse", phase: "up", ...point });
+      return;
+    }
     sendMessage({ type: "touch", phase: "end" });
   };
 
@@ -666,9 +704,32 @@ export const App = () => {
       </header>
 
       <main className="workspace">
+        <aside className="lens-panel" aria-label="Herramientas de react-scan">
+          <span className="lens-panel-title">Lens</span>
+          {LENS_ACTIONS.map((lensAction) => (
+            <button
+              key={lensAction.buttonId}
+              type="button"
+              className="lens-panel-button"
+              title={lensAction.hint}
+              onClick={() => sendMessage({ type: "lens", buttonId: lensAction.buttonId })}
+            >
+              {lensAction.label}
+            </button>
+          ))}
+        </aside>
         <section className="stage" ref={stageRef}>
           <div className="stage-tools">
             <div className="segmented">
+              <button
+                type="button"
+                className={pointerMode === "mouse" ? "is-active" : ""}
+                onClick={() => setPointerMode("mouse")}
+                title="Mouse normal: hover, clic y arrastre como en escritorio"
+              >
+                <Icon name="inspect" size={13} />
+                Mouse
+              </button>
               <button
                 type="button"
                 className={pointerMode === "touch" ? "is-active" : ""}
@@ -701,7 +762,7 @@ export const App = () => {
               <div className="device-frame" style={{ padding: BEZEL_PX }}>
                 <div
                   ref={screenRef}
-                  className={pointerMode === "inspect" ? "screen is-inspecting" : "screen"}
+                  className={`screen is-${pointerMode === "inspect" ? "inspecting" : pointerMode}`}
                   style={{ width: viewport.width * screenScale, height: viewport.height * screenScale }}
                   tabIndex={0}
                   onPointerDown={handlePointerDown}
