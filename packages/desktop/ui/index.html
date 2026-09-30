@@ -35,14 +35,14 @@ svg { flex-shrink: 0; }
 .titlebar { display: flex; align-items: center; gap: 12px; height: 40px; flex-shrink: 0; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; pointer-events: none; }
 .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
-.picker { position: relative; }
-.picker-button { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); }
-.picker-button:hover { border-color: #3a3a3a; }
+.project-tabs { display: flex; align-self: flex-end; gap: 2px; height: 32px; }
+.project-tab { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0; background: transparent; color: var(--muted); }
+.project-tab:hover { color: #fff; background: #111; }
+.project-tab[aria-selected="true"] { color: #fff; background: var(--card); border-color: var(--border); box-shadow: 0 1px 0 var(--card); }
 .state-dot { width: 6px; height: 6px; border-radius: 999px; background: #555; flex-shrink: 0; }
 .state-dot.is-up { background: var(--ok); }
 .menu { position: absolute; z-index: 30; display: flex; flex-direction: column; gap: 2px; min-width: 220px; padding: 6px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
 .menu[hidden] { display: none; }
-.picker .menu { top: 34px; left: 0; }
 .menu button { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #ddd; text-align: left; white-space: nowrap; }
 .menu button:hover { background: #1a1a1a; color: #fff; }
 .menu small { margin-left: auto; padding-left: 16px; color: #666; font-size: 11px; }
@@ -105,22 +105,48 @@ svg { flex-shrink: 0; }
 .prompt input::placeholder { color: #6b6b6b; }
 .prompt button { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
 .claude.is-open .prompt { display: none; }
+
+/* Tooltips: the native ones look like the OS and show up late. */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 40;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #161616;
+  color: #f2f2f2;
+  font-size: 11.5px;
+  line-height: 16px;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease-out, transform 120ms ease-out;
+}
+[data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; transition-delay: 250ms; }
+[data-tip][data-tip-side="right"]::after { left: calc(100% + 12px); top: 50%; transform: translate(-4px, -50%); }
+[data-tip][data-tip-side="right"]:hover::after { transform: translate(0, -50%); }
+[data-tip][data-tip-side="bottom"]::after { top: calc(100% + 8px); left: 50%; transform: translate(-50%, -4px); }
+[data-tip][data-tip-side="bottom"]:hover::after { transform: translate(-50%, 0); }
+[data-tip][data-tip-side="bottom-end"]::after { top: calc(100% + 8px); right: 0; transform: translateY(-4px); }
+[data-tip][data-tip-side="bottom-end"]:hover::after { transform: translateY(0); }
+[data-tip][data-tip-side="top-end"]::after { bottom: calc(100% + 8px); right: 0; transform: translateY(4px); }
+[data-tip][data-tip-side="top-end"]:hover::after { transform: translateY(0); }
 </style>
 </head>
 <body>
 <div class="titlebar" data-tauri-drag-region>
   <div class="brand"><span class="dot"></span>Lens</div>
-  <div class="picker">
-    <button type="button" class="picker-button" id="project-button" aria-haspopup="menu"></button>
-    <div class="menu" id="project-menu" role="menu" hidden></div>
-  </div>
+  <div class="project-tabs" id="project-tabs" role="tablist" aria-label="Proyectos"></div>
   <div class="view-toggle" id="view-toggle"></div>
   <div class="drag" data-tauri-drag-region></div>
   <div class="alert" id="alert" hidden></div>
   <div class="window-controls">
-    <button type="button" data-window="minimize" title="Minimizar" aria-label="Minimizar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6h8"/></svg></button>
-    <button type="button" data-window="maximize" title="Maximizar" aria-label="Maximizar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2"/></svg></button>
-    <button type="button" data-window="close" title="Cerrar" aria-label="Cerrar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
+    <button type="button" data-window="minimize" data-tip="Minimizar" data-tip-side="bottom-end" aria-label="Minimizar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6h8"/></svg></button>
+    <button type="button" data-window="maximize" data-tip="Maximizar" data-tip-side="bottom-end" aria-label="Maximizar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="2.5" width="7" height="7" rx="1.2"/></svg></button>
+    <button type="button" data-window="close" data-tip="Cerrar" data-tip-side="bottom-end" aria-label="Cerrar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3l6 6M9 3l-6 6"/></svg></button>
   </div>
 </div>
 
@@ -137,7 +163,7 @@ svg { flex-shrink: 0; }
     <div class="claude-head">
       <span class="dot" id="claude-dot"></span><strong>Claude</strong>
       <span class="claude-status" id="claude-status"></span>
-      <button type="button" class="icon-button" data-action="toggle-claude" id="claude-toggle" aria-label="Abrir la terminal"></button>
+      <button type="button" class="icon-button" data-action="toggle-claude" id="claude-toggle" data-tip-side="top-end" aria-label="Abrir la terminal"></button>
     </div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div class="terminals" id="terminals"></div>
@@ -210,19 +236,16 @@ const sendToLab = (command) => document.querySelector("#view iframe")?.contentWi
 
 const renderTitlebar = () => {
   const project = currentProject();
-  byId("project-button").innerHTML = project
-    ? `<span class="state-dot${state.projectIsUp[project.nombre] ? " is-up" : ""}"></span>${project.nombre}${svg("chevron", 12)}`
-    : "Sin proyectos";
-  byId("project-menu").innerHTML = state.projects
+  byId("project-tabs").innerHTML = state.projects
     .map(
       (candidate) =>
-        `<button type="button" role="menuitem" data-project="${candidate.nombre}"><span class="state-dot${state.projectIsUp[candidate.nombre] ? " is-up" : ""}"></span>${candidate.nombre}<small>${candidate.url.replace("http://", "")}</small></button>`,
+        `<button type="button" role="tab" class="project-tab" data-project="${candidate.nombre}" aria-selected="${candidate.nombre === project?.nombre}" data-tip="${candidate.url.replace("http://", "")}${state.projectIsUp[candidate.nombre] ? "" : " · apagado"}" data-tip-side="bottom"><span class="state-dot${state.projectIsUp[candidate.nombre] ? " is-up" : ""}"></span>${candidate.nombre}</button>`,
     )
     .join("");
   byId("view-toggle").innerHTML = Object.entries(LABS)
     .map(
       ([labKind, lab]) =>
-        `<button type="button" data-lab="${labKind}" aria-pressed="${labKind === state.labKind}" aria-label="${lab.label}" title="${lab.label}">${svg(labKind, 14)}</button>`,
+        `<button type="button" data-lab="${labKind}" aria-pressed="${labKind === state.labKind}" aria-label="${lab.label}" data-tip="${lab.label}" data-tip-side="bottom">${svg(labKind, 14)}</button>`,
     )
     .join("");
   const stopped = state.statuses.filter((status) => !status.is_running).map((status) => status.name.split(" ")[0]);
@@ -258,9 +281,9 @@ const renderStage = () => {
 const renderDock = () => {
   byId("dock").innerHTML =
     DOCK_TOOLS.map(
-      (tool) => `<button type="button" data-tool="${tool.buttonId}" title="${tool.label}" aria-label="${tool.label}">${svg(tool.icon, 18)}</button>`,
+      (tool) => `<button type="button" data-tool="${tool.buttonId}" data-tip="${tool.label}" data-tip-side="right" aria-label="${tool.label}">${svg(tool.icon, 18)}</button>`,
     ).join("") +
-    `<button type="button" data-action="toggle-more" title="Más herramientas" aria-label="Más herramientas" aria-haspopup="menu">${svg("more", 18)}</button>
+    `<button type="button" data-action="toggle-more" data-tip="Más herramientas" data-tip-side="right" aria-label="Más herramientas" aria-haspopup="menu">${svg("more", 18)}</button>
     <div class="menu" id="more-menu" role="menu" hidden>
       <button type="button" role="menuitem" data-tool="react-scan-inspect-element">Inspeccionar componentes</button>
       <button type="button" role="menuitem" data-tool="react-scan-notifications">Renders lentos</button>
@@ -293,7 +316,7 @@ const renderClaude = () => {
   const hasClaude = terminals.some((terminal) => terminal.kind === "claude" && !terminal.hasExited);
   byId("claude").classList.toggle("is-open", state.isClaudeOpen);
   byId("claude-toggle").innerHTML = svg(state.isClaudeOpen ? "chevron" : "expand", 15);
-  byId("claude-toggle").title = state.isClaudeOpen ? "Minimizar" : "Abrir la terminal";
+  byId("claude-toggle").dataset.tip = state.isClaudeOpen ? "Minimizar" : "Abrir la terminal";
   byId("claude-dot").style.background =
     state.activity.kind === "waiting" ? "var(--warn)" : state.activity.kind === "working" ? "var(--accent)" : hasClaude ? "var(--ok)" : "#555";
   byId("claude-status").textContent = state.activity.text || (hasClaude ? "lista para tus pedidos" : "sin sesión en este proyecto");
@@ -431,7 +454,6 @@ const refresh = async () => {
 };
 
 const closeMenus = () => {
-  byId("project-menu").hidden = true;
   byId("more-menu").hidden = true;
 };
 
@@ -450,7 +472,6 @@ document.addEventListener("click", (event) => {
     if (windowButton.dataset.window === "close") appWindow.close();
     return;
   }
-  if (target.closest("#project-button")) return toggleMenu("project-menu");
   const action = target.closest("[data-action]")?.dataset.action;
   if (action === "toggle-more") return toggleMenu("more-menu");
   const closeButton = target.closest("[data-close]");
