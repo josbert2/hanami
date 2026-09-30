@@ -1,4 +1,4 @@
-import { useSignal } from "@preact/signals";
+import { signal, useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import {
@@ -17,14 +17,55 @@ import {
 } from "~web/utils/performance-alarm";
 import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import { signalScreenRecording } from "~web/utils/screen-recording";
-import { cn } from "~web/utils/helpers";
+import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import { readSavedDestination } from "./agentation-send-bar";
+
+const ALARM_MINIMIZED_STORAGE_KEY = "react-scan-perf-alarm-minimized-v1";
+
+// Minimizado queda recordado: quien lo achica una vez no quiere que el próximo
+// aviso le vuelva a saltar entero. Se guarda en localStorage y arranca de ahí.
+const signalAlarmMinimized = /* @__PURE__ */ signal<boolean>(
+  readLocalStorage<boolean>(ALARM_MINIMIZED_STORAGE_KEY) ?? false,
+);
+const setAlarmMinimized = (isMinimized: boolean) => {
+  signalAlarmMinimized.value = isMinimized;
+  saveLocalStorage(ALARM_MINIMIZED_STORAGE_KEY, isMinimized);
+};
 
 const PerformanceAlarmCard = () => {
   const isSending = useSignal(false);
   const isSilenceMenuOpen = useSignal(false);
   const alarm = signalPerformanceAlarm.value;
   if (!alarm) return null;
+
+  // Minimizado: una pastilla chica arriba a la derecha. Un clic la vuelve a
+  // abrir; la × la silencia una hora (el mismo gesto de "ya lo vi").
+  if (signalAlarmMinimized.value) {
+    return (
+      <div
+        className="fixed top-4 right-4 flex items-center gap-2 box-border px-2.5 h-7 rounded-full bg-[#0a0a0a] text-white font-mono text-[11px] pointer-events-auto lens-message-in"
+        style={{ zIndex: WORKING_OVERLAY_Z_INDEX + 2, border: "1px solid #222", boxShadow: "0 8px 20px rgba(0,0,0,0.35)" }}
+      >
+        <button
+          type="button"
+          title="Ver el aviso de render lento"
+          onClick={() => setAlarmMinimized(false)}
+          className="flex items-center gap-2 text-[#fbbf24] hover:text-white"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
+          <span className="tabular-nums">{alarm.latencyMs} ms</span>
+        </button>
+        <button
+          type="button"
+          title="Ocultar por una hora"
+          onClick={() => dismissPerformanceAlarm(MS_PER_HOUR)}
+          className="text-[#666] hover:text-white leading-none"
+        >
+          ×
+        </button>
+      </div>
+    );
+  }
 
   const send = (deliveryMode: DeliveryMode) => {
     if (isSending.value) return;
@@ -45,6 +86,14 @@ const PerformanceAlarmCard = () => {
         <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
         Render lento
         <span className="ml-auto tabular-nums text-[#fbbf24]">{alarm.latencyMs} ms</span>
+        <button
+          type="button"
+          title="Minimizar"
+          onClick={() => setAlarmMinimized(true)}
+          className="shrink-0 -mr-1 w-5 h-5 flex items-center justify-center rounded text-[#888] hover:text-white hover:bg-[#1e1e1e] leading-none"
+        >
+          <span className="block w-2.5 h-px bg-current" />
+        </button>
       </div>
       <div className="leading-4 text-[#bbb]">
         {mainComponent ? (
