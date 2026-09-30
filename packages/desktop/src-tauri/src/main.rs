@@ -139,6 +139,50 @@ fn start_services(children: State<StartedChildren>) {
     start_missing_services(&children);
 }
 
+// ---- Session proxies: each local project is framed through one (see session-proxy.mjs) ----
+
+const SESSION_PROXY_PORT_OFFSET: u16 = 40000;
+const SESSION_PROXY_START_ATTEMPTS: u32 = 30;
+
+fn local_port(url: &str) -> Option<u16> {
+    let rest = url.strip_prefix("http://localhost:").or_else(|| url.strip_prefix("http://127.0.0.1:"))?;
+    rest.split(['/', '?', '#']).next()?.parse().ok()
+}
+
+#[tauri::command(async)]
+fn session_proxy(url: String, children: State<StartedChildren>) -> String {
+    let Some(proxy_port) = local_port(&url).and_then(|port| port.checked_add(SESSION_PROXY_PORT_OFFSET)) else {
+        return url;
+    };
+    let proxy_url = format!("http://localhost:{proxy_port}");
+    if is_port_open(proxy_port) {
+        return proxy_url;
+    }
+    let script = repo_root().join("packages/desktop/session-proxy.mjs");
+    let target = url.split(['?', '#']).next().unwrap_or(&url).trim_end_matches('/').to_string();
+    let Ok(child) = Command::new("node")
+        .arg(script)
+        .arg(&target)
+        .arg(proxy_port.to_string())
+        .env("PATH", node_path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+    else {
+        return url;
+    };
+    children.0.lock().expect("children lock").push((format!("proxy:{proxy_port}"), child));
+    for _ in 0..SESSION_PROXY_START_ATTEMPTS {
+        if is_port_open(proxy_port) {
+            return proxy_url;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    url
+}
+
 #[tauri::command]
 fn open_in_browser(url: String) -> Result<(), String> {
     if !(url.starts_with("http://localhost") || url.starts_with("http://127.0.0.1")) {
@@ -197,6 +241,9 @@ fn urls_up(urls: Vec<String>) -> Vec<bool> {
 }
 
 const AGENTATION_URL: &str = "http://localhost:4747";
+// The UI is served from http://localhost so the projects it frames (also on localhost) are the same site: their
+// SameSite=Strict session cookies would never reach a page embedded in tauri://localhost, so logins would not stick.
+const UI_PORT: u16 = 4350;
 
 // Agentation rejects the tauri:// origin (CORS 403), so the UI reaches it through here.
 #[tauri::command(async)]
@@ -339,6 +386,12 @@ fn allow_embedded_sessions(app: &tauri::App) {
     });
 }
 
+// LENS_DEBUG_URL=<url> opens that page in the current project at start, to test the app from a terminal.
+#[tauri::command]
+fn debug_url() -> Option<String> {
+    std::env::var("LENS_DEBUG_URL").ok()
+}
+
 // LENS_DEBUG_SNAPSHOT=<png> saves what the window shows every 3 s, to inspect the app from a terminal.
 #[cfg(target_os = "linux")]
 fn start_debug_snapshots(app: &tauri::App) {
@@ -369,10 +422,19 @@ fn main() {
     // reloads. Without the system bus the thread stays on the normal scheduler.
     std::env::set_var("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent");
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_localhost::Builder::new(UI_PORT).build())
         .manage(StartedChildren::default())
         .manage(Ptys::default())
         .setup(|app| {
             start_missing_services(&app.state::<StartedChildren>());
+            let ui_url = format!("http://localhost:{UI_PORT}").parse().expect("valid UI url");
+            tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::External(ui_url))
+                .title("Lens")
+                .inner_size(1440.0, 920.0)
+                .min_inner_size(960.0, 600.0)
+                .decorations(false)
+                .background_color(tauri::window::Color(10, 10, 10, 255))
+                .build()?;
             allow_embedded_sessions(app);
             #[cfg(target_os = "linux")]
             start_debug_snapshots(app);
@@ -385,6 +447,8 @@ fn main() {
             projects,
             urls_up,
             agentation_request,
+            session_proxy,
+            debug_url,
             pty_spawn,
             pty_write,
             pty_resize,

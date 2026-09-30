@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-service-statuses"
+description = "Enables the service_statuses command without any pre-configured scope."
+commands.allow = ["service_statuses"]
+
+[[permission]]
+identifier = "deny-service-statuses"
+description = "Denies the service_statuses command without any pre-configured scope."
+commands.deny = ["service_statuses"]

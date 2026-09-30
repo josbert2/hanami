@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agentation-request"
+description = "Enables the agentation_request command without any pre-configured scope."
+commands.allow = ["agentation_request"]
+
+[[permission]]
+identifier = "deny-agentation-request"
+description = "Denies the agentation_request command without any pre-configured scope."
+commands.deny = ["agentation_request"]

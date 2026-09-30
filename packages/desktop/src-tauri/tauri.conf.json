@@ -8,18 +8,7 @@
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [
-      {
-        "title": "Lens",
-        "width": 1440,
-        "height": 920,
-        "minWidth": 960,
-        "minHeight": 600,
-        "backgroundColor": "#0a0a0a",
-        "decorations": false,
-        "label": "main"
-      }
-    ],
+    "windows": [],
     "security": {
       "csp": null
     }

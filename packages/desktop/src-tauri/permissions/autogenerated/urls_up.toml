@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-urls-up"
+description = "Enables the urls_up command without any pre-configured scope."
+commands.allow = ["urls_up"]
+
+[[permission]]
+identifier = "deny-urls-up"
+description = "Denies the urls_up command without any pre-configured scope."
+commands.deny = ["urls_up"]

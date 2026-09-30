@@ -419,6 +419,8 @@ const state = {
   engine: saved.engine ?? "native",
   // Where each project's page currently is, as typed in the URL bar or reported by the lens inside it.
   pageUrls: {},
+  // Session proxy origin per project (see session-proxy.mjs).
+  proxyOrigins: {},
 };
 const IDLE_ACTIVITY = { text: "", kind: "idle" };
 const AGENT_URL_PREFIX = "claude-agent://";
@@ -440,6 +442,19 @@ const currentProject = () => openProjects().find((project) => project.nombre ===
 const isServiceRunning = (serviceId) => state.statuses.find((status) => status.id === serviceId)?.is_running;
 const projectTerminals = () => state.terminals.filter((terminal) => terminal.projectName === currentProject()?.nombre);
 const pageUrl = (project) => state.pageUrls[project.nombre] ?? project.url;
+// The native view loads each project through its session proxy (same page, but logins stick); URLs shown and
+// stored stay the project's own.
+const projectOrigin = (project) => new URL(project.url).origin;
+const toProxied = (project, url) => {
+  const proxyOrigin = state.proxyOrigins[project.nombre];
+  return proxyOrigin && url.startsWith(projectOrigin(project)) ? proxyOrigin + url.slice(projectOrigin(project).length) : url;
+};
+const fromProxied = (project, url) => {
+  const proxyOrigin = state.proxyOrigins[project.nombre];
+  return proxyOrigin && url.startsWith(proxyOrigin) ? projectOrigin(project) + url.slice(proxyOrigin.length) : url;
+};
+const isProjectPageUrl = (project, url) =>
+  Boolean(url) && (url.startsWith(projectOrigin(project)) || Boolean(state.proxyOrigins[project.nombre] && url.startsWith(state.proxyOrigins[project.nombre])));
 const renderUrlBar = () => {
   const project = currentProject();
   byId("url-bar").hidden = !project;
@@ -535,8 +550,8 @@ const renderStage = () => {
   // Native: the page itself runs in this window, so it is as fast and sharp as a browser tab.
   view.innerHTML =
     state.labKind === "mobile"
-      ? `<div class="phone"><iframe src="${pageUrl(project)}" title="${project.nombre}" width="${PHONE.width}" height="${PHONE.height}"></iframe></div>`
-      : `<iframe src="${pageUrl(project)}" title="${project.nombre}"></iframe>`;
+      ? `<div class="phone"><iframe src="${toProxied(project, pageUrl(project))}" title="${project.nombre}" width="${PHONE.width}" height="${PHONE.height}"></iframe></div>`
+      : `<iframe src="${toProxied(project, pageUrl(project))}" title="${project.nombre}"></iframe>`;
   fitPhone();
   state.agentationToolbar = null;
   placeClaude();
@@ -645,7 +660,7 @@ const COMPLETED_VISIBLE_COUNT = 30;
 const loadCompleted = async (project) => {
   try {
     const sessions = (await agentation("/sessions"))
-      .filter((session) => session.url?.startsWith(project.url))
+      .filter((session) => isProjectPageUrl(project, session.url))
       .sort((first, second) => Date.parse(second.createdAt ?? "") - Date.parse(first.createdAt ?? ""))
       .slice(0, COMPLETED_SESSION_LIMIT);
     const details = await Promise.all(sessions.map((session) => agentation(`/sessions/${session.id}`)));
@@ -987,7 +1002,7 @@ const refreshActivity = async () => {
   }
   for (const project of state.projects) {
     state.pendingByProject[project.nombre] = annotations.filter(
-      (annotation) => annotation.comment !== PRESENCE_COMMENT && annotation.url?.startsWith(project.url),
+      (annotation) => annotation.comment !== PRESENCE_COMMENT && isProjectPageUrl(project, annotation.url),
     );
     const previous = getActivity(project.nombre);
     // A project's work is what was asked on its pages or sent to its session, whoever took it.
@@ -995,7 +1010,7 @@ const refreshActivity = async () => {
     const related = annotations.filter(
       (annotation) =>
         annotation.comment !== PRESENCE_COMMENT &&
-        (annotation.url?.startsWith(project.url) ||
+        (isProjectPageUrl(project, annotation.url) ||
           annotation.attributes?.destino === project.nombre ||
           annotation.attributes?.tomadoPor === project.nombre ||
           (destination !== APP_DESTINATION && annotation.attributes?.destino === destination)),
@@ -1355,7 +1370,7 @@ window.addEventListener("message", (event) => {
     placeClaude();
   }
   if (event.data.type === "location" && currentProject()) {
-    state.pageUrls[currentProject().nombre] = event.data.href;
+    state.pageUrls[currentProject().nombre] = fromProxied(currentProject(), event.data.href);
     renderUrlBar();
   }
   if (event.data.type === "console") addConsoleLine({ level: event.data.level, text: event.data.text ?? "", at: event.data.at ?? Date.now() });
@@ -1373,6 +1388,12 @@ window.addEventListener("resize", () => {
 
 (async () => {
   state.projects = await invoke("projects");
+  const proxyUrls = await Promise.all(state.projects.map((project) => invoke("session_proxy", { url: project.url }).catch(() => project.url)));
+  state.projects.forEach((project, projectIndex) => {
+    if (proxyUrls[projectIndex] !== project.url) state.proxyOrigins[project.nombre] = new URL(proxyUrls[projectIndex]).origin;
+  });
+  const debugUrl = await invoke("debug_url");
+  if (debugUrl) state.pageUrls[(state.projects.find((project) => project.nombre === state.projectName) ?? state.projects[0]).nombre] = debugUrl;
   state.projectName = currentProject()?.nombre ?? null;
   renderDock();
   renderTitlebar();

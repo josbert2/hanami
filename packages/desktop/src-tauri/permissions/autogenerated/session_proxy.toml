@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-session-proxy"
+description = "Enables the session_proxy command without any pre-configured scope."
+commands.allow = ["session_proxy"]
+
+[[permission]]
+identifier = "deny-session-proxy"
+description = "Denies the session_proxy command without any pre-configured scope."
+commands.deny = ["session_proxy"]
