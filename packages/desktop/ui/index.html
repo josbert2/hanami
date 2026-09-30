@@ -105,8 +105,6 @@ svg { flex-shrink: 0; }
 
 .drawer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 18; display: flex; flex-direction: column; height: 280px; border-top: 1px solid var(--border); background: var(--bg); box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.45); }
 .drawer[hidden] { display: none; }
-.stage.has-drawer .claude { bottom: 300px; }
-.stage.has-drawer .claude.is-open { height: min(620px, calc(100% - 320px)); }
 .drawer-bar { display: flex; align-items: center; gap: 10px; height: 38px; flex-shrink: 0; padding: 0 8px 0 14px; border-bottom: 1px solid var(--line); }
 .drawer-spacer { flex: 1; }
 .segmented { display: flex; gap: 2px; padding: 2px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); }
@@ -130,19 +128,33 @@ svg { flex-shrink: 0; }
 .ghost:hover { color: #fff; border-color: #3a3a3a; }
 .sheet-body { position: relative; flex: 1; }
 
-.claude { position: absolute; right: 20px; bottom: 20px; z-index: 20; display: flex; flex-direction: column; gap: 10px; width: 400px; padding: 12px; border-radius: 16px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); }
-.claude.is-open { width: min(720px, calc(100% - 120px)); height: min(620px, calc(100% - 40px)); }
-.claude-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
-.claude-head strong { font-weight: 600; }
+/* The Claude row sits on Agentation's toolbar baseline, to its left; the slot is the toolbar's footprint and lets clicks through. */
+.claude { position: absolute; right: var(--claude-right, 20px); bottom: var(--claude-bottom, 20px); z-index: 20; display: flex; flex-direction: column; gap: 8px; width: calc(var(--bar-width) + var(--slot-width, 0px) + var(--slot-gap, 0px)); pointer-events: none; --bar-width: 300px; }
+.claude.is-terminal { width: min(720px, calc(100% - 120px)); height: min(620px, calc(100% - var(--claude-bottom, 20px) - 20px)); }
+.claude-row { display: flex; gap: var(--slot-gap, 0px); height: var(--row-height, 40px); flex-shrink: 0; }
+.claude-slot { width: var(--slot-width, 0px); flex-shrink: 0; }
+.claude-bar { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); text-align: left; pointer-events: auto; }
+.claude-bar:hover { border-color: #3a3a3a; }
+.claude.is-prompt .claude-bar, .claude.is-terminal .claude-bar { border-color: rgba(142, 97, 227, 0.7); background: #120d1d; }
+.claude-bar strong, .claude-head strong { font-weight: 600; color: #fff; }
 .claude-status { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.claude-sheet { display: none; flex-direction: column; gap: 10px; min-height: 0; padding: 12px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+.claude.is-prompt .claude-sheet { display: flex; }
+.claude.is-terminal .claude-sheet { display: flex; flex: 1; }
+.claude-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.claude-title { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.claude.is-terminal .claude-title { display: none; }
+.claude-activity { padding: 9px 11px; border-radius: 9px; background: var(--card); color: #ddd; line-height: 18px; }
+.claude-activity small { display: block; color: #666; font-size: 11px; }
+.claude.is-terminal .claude-activity { display: none; }
 .link-button { height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid #3a2a5c; background: #1a1426; color: var(--soft); font-size: 11.5px; white-space: nowrap; }
 .link-button:hover { background: #221a33; }
 .link-button[hidden] { display: none; }
 .link-button.is-linked { border-color: var(--border); background: var(--card); color: var(--muted); }
 .icon-button { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
 .icon-button:hover { color: #fff; background: #1e1e1e; }
-.tabs { display: none; align-items: center; gap: 2px; overflow-x: auto; }
-.claude.is-open .tabs { display: flex; }
+.tabs { display: none; flex: 1; min-width: 0; align-items: center; gap: 2px; overflow-x: auto; }
+.claude.is-terminal .tabs { display: flex; }
 .tab { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #888; white-space: nowrap; }
 .tab:hover { color: #fff; background: var(--card); }
 .tab[aria-selected="true"] { color: #fff; background: var(--card); border-color: var(--border); }
@@ -150,7 +162,7 @@ svg { flex-shrink: 0; }
 .tab-close:hover { color: #fff; background: #2a2a2a; }
 .tabs-spacer { flex: 1; }
 .terminals { position: relative; display: none; flex: 1; min-height: 0; }
-.claude.is-open .terminals { display: block; }
+.claude.is-terminal .terminals { display: block; }
 /* xterm puts a "terminal" class on its own root, so the pane needs a different name. */
 .term-pane { position: absolute; inset: 0; visibility: hidden; }
 .term-pane.is-active { visibility: visible; }
@@ -160,9 +172,7 @@ svg { flex-shrink: 0; }
 .prompt input { flex: 1; min-width: 0; height: 28px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; user-select: text; }
 .prompt input::placeholder { color: #6b6b6b; }
 .prompt button { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; }
-.claude.is-open .prompt { display: none; }
-.claude.is-minimized { width: auto; max-width: 360px; padding: 6px 8px 6px 12px; border-radius: 999px; cursor: pointer; }
-.claude.is-minimized .prompt, .claude.is-minimized .tabs, .claude.is-minimized .terminals, .claude.is-minimized .icon-button, .claude.is-minimized .link-button { display: none; }
+.claude.is-terminal .prompt { display: none; }
 
 /* Tooltips: the native ones look like the OS and show up late. */
 [data-tip] { position: relative; }
@@ -234,19 +244,25 @@ svg { flex-shrink: 0; }
   </div>
 
   <div class="claude" id="claude">
-    <div class="claude-head">
-      <span class="dot" id="claude-dot"></span><strong>Claude</strong>
-      <span class="claude-status" id="claude-status"></span>
-      <button type="button" class="link-button" id="claude-link" data-action="toggle-link" hidden></button>
-      <button type="button" class="icon-button" data-action="toggle-claude" id="claude-toggle" data-tip-side="top-end" aria-label="Abrir la terminal"></button>
-      <button type="button" class="icon-button" data-action="minimize-claude" id="claude-minimize" data-tip="Minimizar" data-tip-side="top-end" aria-label="Minimizar"></button>
+    <div class="claude-sheet">
+      <div class="claude-head">
+        <span class="claude-title"><span class="dot" id="claude-sheet-dot"></span><strong>Claude</strong><span class="claude-status" id="claude-detail"></span></span>
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <button type="button" class="link-button" id="claude-link" data-action="toggle-link" hidden></button>
+        <button type="button" class="icon-button" data-action="toggle-terminal" id="claude-toggle" data-tip-side="top-end"></button>
+        <button type="button" class="icon-button" data-action="close-claude" id="claude-close" data-tip="Cerrar" data-tip-side="top-end" aria-label="Cerrar"></button>
+      </div>
+      <div class="claude-activity" id="claude-activity"></div>
+      <div class="terminals" id="terminals"></div>
+      <form class="prompt" id="prompt">
+        <input id="prompt-input" aria-label="Pedido para Claude" autocomplete="off" spellcheck="false" />
+        <button type="submit" aria-label="Enviar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+      </form>
     </div>
-    <div class="tabs" id="tabs" role="tablist"></div>
-    <div class="terminals" id="terminals"></div>
-    <form class="prompt" id="prompt">
-      <input id="prompt-input" aria-label="Pedido para Claude" autocomplete="off" spellcheck="false" />
-      <button type="submit" aria-label="Enviar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
-    </form>
+    <div class="claude-row">
+      <button type="button" class="claude-bar" data-action="toggle-claude" aria-label="Claude"><span class="dot" id="claude-dot"></span><strong>Claude</strong><span class="claude-status" id="claude-status"></span></button>
+      <span class="claude-slot" aria-hidden="true"></span>
+    </div>
   </div>
 </div>
 
@@ -269,6 +285,9 @@ const ICONS = {
   minimize: "M5 12h14",
   console: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
   expand: "M4 5h16v14H4zM7 9l3 3-3 3M12 15h5",
+  grow: "M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7",
+  shrink: "M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7",
+  close: "M6 6l12 12M18 6L6 18",
 };
 const LABS = {
   desktop: { label: "Escritorio", base: "http://localhost:4341/", service: "desktop-lab" },
@@ -301,12 +320,14 @@ const state = {
   projectIsUp: {},
   terminals: [],
   activeTerminalId: null,
-  isClaudeOpen: false,
+  // closed: only the row; prompt: the sheet with the request field; terminal: the sheet grown into terminal tabs.
+  claudeView: "closed",
+  // Agentation's toolbar inside the page, in the page's own pixels, so the Claude row can sit beside it.
+  agentationToolbar: null,
   sheetId: null,
   activityByProject: {},
   // Projects with a Claude session already running in a terminal outside the app.
   externalSessions: {},
-  isClaudeMinimized: saved.isClaudeMinimized ?? false,
   linkedProjects: saved.linkedProjects ?? {},
   closedProjects: saved.closedProjects ?? [],
   engine: saved.engine ?? "native",
@@ -324,7 +345,7 @@ const setActivity = (projectName, activity) => {
   state.activityByProject[projectName] = activity;
 };
 const persist = () =>
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, isClaudeMinimized: state.isClaudeMinimized, linkedProjects: state.linkedProjects, closedProjects: state.closedProjects }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ projectName: state.projectName, labKind: state.labKind, engine: state.engine, linkedProjects: state.linkedProjects, closedProjects: state.closedProjects }));
 const svg = (iconName, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
 const byId = (id) => document.getElementById(id);
@@ -431,6 +452,8 @@ const renderStage = () => {
       ? `<div class="phone"><iframe src="${pageUrl(project)}" title="${project.nombre}" width="${PHONE.width}" height="${PHONE.height}"></iframe></div>`
       : `<iframe src="${pageUrl(project)}" title="${project.nombre}"></iframe>`;
   fitPhone();
+  state.agentationToolbar = null;
+  placeClaude();
 };
 
 const renderDock = () => {
@@ -477,11 +500,13 @@ const isLinkedToTerminal = (projectName) =>
 const renderClaude = () => {
   const terminals = projectTerminals();
   const hasClaude = terminals.some((terminal) => terminal.kind === "claude" && !terminal.hasExited);
-  byId("claude").classList.toggle("is-open", state.isClaudeOpen && !state.isClaudeMinimized);
-  byId("claude").classList.toggle("is-minimized", state.isClaudeMinimized);
-  byId("claude-minimize").innerHTML = svg("minimize", 15);
-  byId("claude-toggle").innerHTML = svg(state.isClaudeOpen ? "chevron" : "expand", 15);
-  byId("claude-toggle").dataset.tip = state.isClaudeOpen ? "Minimizar" : "Abrir la terminal";
+  const isTerminalView = state.claudeView === "terminal";
+  byId("claude").classList.toggle("is-prompt", state.claudeView === "prompt");
+  byId("claude").classList.toggle("is-terminal", isTerminalView);
+  byId("claude-close").innerHTML = svg("close", 14);
+  byId("claude-toggle").innerHTML = svg(isTerminalView ? "shrink" : "grow", 14);
+  byId("claude-toggle").dataset.tip = isTerminalView ? "Achicar" : "Ver la terminal";
+  byId("claude-toggle").setAttribute("aria-label", byId("claude-toggle").dataset.tip);
   const activity = getActivity(currentProject()?.nombre);
   byId("claude-dot").style.background =
     activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude ? "var(--ok)" : "#555";
@@ -498,6 +523,15 @@ const renderClaude = () => {
           ? "hay una sesión abierta en tu terminal"
           : "sin sesión en este proyecto");
   if (!hasClaude && isLinked && activity.kind === "idle") byId("claude-dot").style.background = "var(--ok)";
+  byId("claude-sheet-dot").style.background = byId("claude-dot").style.background;
+  byId("claude-detail").textContent = `${isLinked ? "sesión en tu terminal" : hasClaude ? "sesión en la app" : "sin sesión"} · ${projectName ?? ""}`;
+  byId("claude-activity").innerHTML = activity.text
+    ? `${escapeHtml(activity.text)}<small>${activity.since ? `hace ${formatAgo(Date.now() - activity.since)}` : ""}</small>`
+    : isLinked
+      ? "Tus pedidos van a la sesión de tu terminal."
+      : hasClaude
+        ? "Tus pedidos van a la sesión abierta en la app."
+        : "Tu primer pedido abre Claude aquí mismo.";
   const linkButton = byId("claude-link");
   linkButton.hidden = !hasExternal;
   linkButton.textContent = isLinked ? "Desconectar" : "Conectar";
@@ -512,10 +546,10 @@ const renderClaude = () => {
       .join("") +
     `<span class="tabs-spacer"></span><button type="button" class="ghost" data-action="new-claude">+ Claude</button><button type="button" class="ghost" data-action="new-shell">+ Terminal</button>`;
   for (const terminal of state.terminals) {
-    terminal.element.classList.toggle("is-active", state.isClaudeOpen && terminal.id === state.activeTerminalId);
+    terminal.element.classList.toggle("is-active", isTerminalView && terminal.id === state.activeTerminalId);
   }
   const activeTerminal = state.terminals.find((terminal) => terminal.id === state.activeTerminalId);
-  if (state.isClaudeOpen && activeTerminal) {
+  if (isTerminalView && activeTerminal) {
     requestAnimationFrame(() => {
       fitTerminal(activeTerminal);
       activeTerminal.xterm.focus();
@@ -706,11 +740,18 @@ const CONSOLE_FILTERS = [
   { id: "warn", label: "Avisos" },
 ];
 const consoleState = { lines: [], filter: "all", isOpen: false, unseenErrors: 0 };
+const formatAgo = (elapsedMs) => {
+  const seconds = Math.max(1, Math.round(elapsedMs / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+};
 const escapeHtml = (text) => text.replace(/[&<>]/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const renderConsole = () => {
   byId("drawer").hidden = !consoleState.isOpen;
   document.querySelector(".stage").classList.toggle("has-drawer", consoleState.isOpen);
+  placeClaude();
   const badge = byId("console-badge");
   if (badge) {
     badge.hidden = consoleState.unseenErrors === 0;
@@ -861,16 +902,14 @@ document.addEventListener("click", (event) => {
     renderConsole();
     return;
   }
-  if (action === "minimize-claude") {
-    state.isClaudeMinimized = true;
-    persist();
-    renderClaude();
+  if (action === "toggle-claude" || action === "close-claude") {
+    setClaudeView(state.claudeView === "closed" && action === "toggle-claude" ? "prompt" : "closed");
     return;
   }
-  if (state.isClaudeMinimized && target.closest("#claude")) {
-    state.isClaudeMinimized = false;
-    persist();
-    renderClaude();
+  if (action === "toggle-terminal") {
+    const willShowTerminal = state.claudeView !== "terminal";
+    if (willShowTerminal && !projectTerminals().length && !isLinkedToTerminal(currentProject()?.nombre)) openTerminal("claude");
+    setClaudeView(willShowTerminal ? "terminal" : "prompt");
     return;
   }
   if (action === "toggle-link") {
@@ -887,11 +926,6 @@ document.addEventListener("click", (event) => {
   }
   if (action === "new-claude") openTerminal("claude");
   if (action === "new-shell") openTerminal("shell");
-  if (action === "toggle-claude") {
-    state.isClaudeOpen = !state.isClaudeOpen;
-    if (state.isClaudeOpen && !projectTerminals().length && !isLinkedToTerminal(currentProject()?.nombre)) openTerminal("claude");
-    renderClaude();
-  }
   closeMenus();
 });
 
@@ -901,8 +935,46 @@ byId("prompt").addEventListener("submit", (event) => {
   const text = input.value.trim();
   if (!text) return;
   input.value = "";
+  setClaudeView("closed");
   sendPrompt(text);
 });
+byId("prompt-input").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") setClaudeView("closed");
+});
+
+const setClaudeView = (view) => {
+  state.claudeView = view;
+  renderClaude();
+  placeClaude();
+  if (view === "prompt") requestAnimationFrame(() => byId("prompt-input").focus());
+};
+
+// Page pixels become stage pixels through the iframe's box, which also covers the scaled phone frame.
+const CLAUDE_SLOT_GAP_PX = 8;
+const CLAUDE_MIN_ROOM_PX = 300;
+const placeClaude = () => {
+  const claude = byId("claude");
+  const stageBox = document.querySelector(".stage").getBoundingClientRect();
+  const iframeBox = document.querySelector("#view iframe")?.getBoundingClientRect();
+  const toolbar = state.agentationToolbar;
+  const fallbackBottom = consoleState.isOpen ? 300 : 20;
+  let placement = { right: 20, bottom: fallbackBottom, slot: 0, rowHeight: 40 };
+  if (toolbar?.rect && iframeBox && !consoleState.isOpen && state.engine === "native") {
+    const scale = iframeBox.width / toolbar.width;
+    const left = iframeBox.left - stageBox.left + toolbar.rect.left * scale;
+    const right = iframeBox.left - stageBox.left + toolbar.rect.right * scale;
+    const bottom = iframeBox.top - stageBox.top + toolbar.rect.bottom * scale;
+    const height = (toolbar.rect.bottom - toolbar.rect.top) * scale;
+    if (left > CLAUDE_MIN_ROOM_PX + 80 && height > 20) {
+      placement = { right: stageBox.width - right, bottom: stageBox.height - bottom, slot: right - left, rowHeight: height };
+    }
+  }
+  claude.style.setProperty("--claude-right", `${placement.right}px`);
+  claude.style.setProperty("--claude-bottom", `${placement.bottom}px`);
+  claude.style.setProperty("--slot-width", `${placement.slot}px`);
+  claude.style.setProperty("--slot-gap", placement.slot ? `${CLAUDE_SLOT_GAP_PX}px` : "0px");
+  claude.style.setProperty("--row-height", `${placement.rowHeight}px`);
+};
 
 // A bare path stays on the project's server; anything else without a scheme is taken as a host.
 const resolveTypedUrl = (typed, project) => {
@@ -932,6 +1004,10 @@ window.addEventListener("message", (event) => {
   if (event.data?.source !== "react-scan-lens") return;
   if (event.data.type === "ready") sendToPage({ type: "embed" });
   if (event.data.type === "notice") showToast(event.data.text);
+  if (event.data.type === "agentation-toolbar") {
+    state.agentationToolbar = { rect: event.data.rect, width: event.data.width, height: event.data.height };
+    placeClaude();
+  }
   if (event.data.type === "location" && currentProject()) {
     state.pageUrls[currentProject().nombre] = event.data.href;
     renderUrlBar();
@@ -944,6 +1020,7 @@ setInterval(() => {
 
 window.addEventListener("resize", () => {
   fitPhone();
+  placeClaude();
   const activeTerminal = state.terminals.find((terminal) => terminal.id === state.activeTerminalId);
   if (activeTerminal) fitTerminal(activeTerminal);
 });

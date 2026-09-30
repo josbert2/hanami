@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { LENS_LOCATION_POLL_MS, REACT_SCAN_ROOT_ID } from "~web/constants";
+import { LENS_PAGE_REPORT_MS, REACT_SCAN_ROOT_ID } from "~web/constants";
 
 declare global {
   interface Window {
@@ -94,10 +94,28 @@ export const startLensAppBridge = () => {
     reportedHref = window.location.href;
     window.parent.postMessage({ source: LENS_SOURCE, type: "location", href: reportedHref }, "*");
   };
-  reportLocation();
-  const locationIntervalId = window.setInterval(reportLocation, LENS_LOCATION_POLL_MS);
+  // The app seats its Claude bar next to Agentation's toolbar, which lives in this page and changes width as it opens.
+  let reportedToolbar = "";
+  const reportAgentationToolbar = () => {
+    const toolbar = document.querySelector("[data-agentation-toolbar], [data-feedback-toolbar]")?.firstElementChild;
+    const bounds = toolbar?.getBoundingClientRect();
+    const rect =
+      bounds && bounds.width > 0
+        ? { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom }
+        : null;
+    const report = JSON.stringify({ rect, width: window.innerWidth, height: window.innerHeight });
+    if (report === reportedToolbar) return;
+    reportedToolbar = report;
+    window.parent.postMessage({ source: LENS_SOURCE, type: "agentation-toolbar", ...JSON.parse(report) }, "*");
+  };
+  const reportPageState = () => {
+    reportLocation();
+    reportAgentationToolbar();
+  };
+  reportPageState();
+  const reportIntervalId = window.setInterval(reportPageState, LENS_PAGE_REPORT_MS);
   return () => {
     window.removeEventListener("message", handleMessage);
-    window.clearInterval(locationIntervalId);
+    window.clearInterval(reportIntervalId);
   };
 };
