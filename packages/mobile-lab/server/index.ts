@@ -11,10 +11,10 @@ import { createServer as createViteServer } from "vite";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 import { createMobileAnnotation, fetchClaudeAgents } from "./agentation.ts";
-import { LAB_DEVICES, NETWORK_PRESETS, findDevice } from "./devices.ts";
+import { LAB_DEVICES, LAB_MODE, LAB_NAME, NETWORK_PRESETS, findDevice } from "./devices.ts";
 import { installPageTools } from "./page-tools.ts";
 
-const PORT = Number(process.env.PORT ?? 4340);
+const PORT = Number(process.env.PORT ?? (LAB_MODE === "desktop" ? 4341 : 4340));
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CAPTURES_DIR = path.join(PACKAGE_DIR, "captures");
 const SCREENCAST_QUALITY = 95;
@@ -64,7 +64,7 @@ const createLabSession = (socket: WebSocket) => {
   let context: BrowserContext | null = null;
   let page: Page | null = null;
   let cdp: CDPSession | null = null;
-  let device = LAB_DEVICES[0];
+  let device = findDevice("");
   let isLandscape = false;
   let networkKey = "none";
   let cpuRate = 1;
@@ -407,6 +407,8 @@ const createLabSession = (socket: WebSocket) => {
 
   send({
     type: "init",
+    mode: LAB_MODE,
+    name: LAB_NAME,
     devices: LAB_DEVICES.map(({ name, group, width, height, deviceScaleFactor }) => ({
       name,
       group,
@@ -425,6 +427,8 @@ const vite = await createViteServer({
   root: path.join(PACKAGE_DIR, "app"),
   plugins: [react()],
   appType: "spa",
+  // Both labs serve the same app from their own process, so each keeps its own dependency cache.
+  cacheDir: path.join(PACKAGE_DIR, "node_modules", `.vite-${LAB_MODE}`),
   server: { middlewareMode: true, hmr: { server: httpServer } },
 });
 viteMiddlewares = vite.middlewares;
@@ -437,7 +441,7 @@ httpServer.on("upgrade", (request, socket, head) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`mobile-lab listo en http://localhost:${PORT}`);
+  console.log(`${LAB_NAME} listo en http://localhost:${PORT}`);
 });
 
 const shutdown = async () => {

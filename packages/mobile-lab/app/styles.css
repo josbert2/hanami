@@ -313,6 +313,46 @@ button:focus-visible {
     0 0 60px rgb(142 97 227 / 0.08);
 }
 
+.device.is-desktop .device-frame {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.device.is-desktop .screen {
+  border-radius: 0;
+}
+
+.window-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid #1f1f1f;
+  background: #141414;
+}
+
+.window-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.window-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #333;
+}
+
+.window-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  color: #777;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .screen {
   position: relative;
   overflow: hidden;

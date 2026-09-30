@@ -101,6 +101,7 @@ const LENS_ACTIONS: Array<LensAction> = [
 const SETTINGS_STORAGE_KEY = "mobile-lab-settings-v1";
 const MAX_LOG_ENTRIES = 500;
 const BEZEL_PX = 12;
+const WINDOW_BAR_PX = 30;
 const STAGE_PADDING_PX = 40;
 const NOTICE_DURATION_MS = 3500;
 const ANY_AGENT = "*";
@@ -260,6 +261,9 @@ export const App = () => {
   const [isConnected, setIsConnected] = useState(false);
   const [pointerMode, setPointerMode] = useState<PointerMode>("mouse");
   const mouseMoveFrameRef = useRef(0);
+  const [labMode, setLabMode] = useState<"mobile" | "desktop">("mobile");
+  const [labName, setLabName] = useState("mobile-lab");
+  const bezelPx = labMode === "desktop" ? 0 : BEZEL_PX;
   const [activeTab, setActiveTab] = useState<PanelTab>("structure");
   const [tree, setTree] = useState<TreeNode | null>(null);
   const [isTreeTruncated, setIsTreeTruncated] = useState(false);
@@ -331,10 +335,15 @@ export const App = () => {
         const message = JSON.parse(event.data);
         switch (message.type) {
           case "init":
+            setLabMode(message.mode === "desktop" ? "desktop" : "mobile");
+            setLabName(message.name ?? "mobile-lab");
+            document.title = message.name ?? "mobile-lab";
             setDevices(message.devices);
             setNetworkPresets(message.networkPresets);
             break;
           case "viewport":
+            // The server falls back to its default when the saved device does not exist in this lab.
+            if (message.device !== settingsRef.current.device) updateSettings({ device: message.device });
             setViewport(message);
             setFrame(null);
             break;
@@ -481,10 +490,11 @@ export const App = () => {
 
   const screenScale = useMemo(() => {
     if (!viewport || !stageSize.width) return 1;
-    const availableWidth = stageSize.width - STAGE_PADDING_PX * 2 - BEZEL_PX * 2;
-    const availableHeight = stageSize.height - STAGE_PADDING_PX * 2 - BEZEL_PX * 2 - 24;
+    const windowBarPx = labMode === "desktop" ? WINDOW_BAR_PX : 0;
+    const availableWidth = stageSize.width - STAGE_PADDING_PX * 2 - bezelPx * 2;
+    const availableHeight = stageSize.height - STAGE_PADDING_PX * 2 - bezelPx * 2 - 24 - windowBarPx;
     return Math.min(1, availableWidth / viewport.width, availableHeight / viewport.height);
-  }, [viewport, stageSize]);
+  }, [viewport, stageSize, labMode, bezelPx]);
 
   const toViewportPoint = (clientX: number, clientY: number) => {
     const screen = screenRef.current;
@@ -618,7 +628,7 @@ export const App = () => {
       <header className="topbar">
         <div className="brand">
           <span className={isConnected ? "status-dot is-alive" : "status-dot"} />
-          mobile-lab
+          {labName}
         </div>
 
         <div className="button-group">
@@ -762,8 +772,18 @@ export const App = () => {
           </div>
 
           {viewport && (
-            <div className="device">
-              <div className="device-frame" style={{ padding: BEZEL_PX }}>
+            <div className={labMode === "desktop" ? "device is-desktop" : "device"}>
+              <div className="device-frame" style={{ padding: bezelPx }}>
+                {labMode === "desktop" && (
+                  <div className="window-bar" style={{ height: WINDOW_BAR_PX }}>
+                    <span className="window-dots" aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="window-url">{settings.url}</span>
+                  </div>
+                )}
                 <div
                   ref={screenRef}
                   className={`screen is-${pointerMode === "inspect" ? "inspecting" : pointerMode}`}

@@ -21,7 +21,7 @@ struct Service {
     command: &'static str,
 }
 
-const SERVICES: [Service; 3] = [
+const SERVICES: [Service; 4] = [
     Service {
         id: "agentation",
         name: "Agentation",
@@ -41,6 +41,13 @@ const SERVICES: [Service; 3] = [
         name: "Mobile lab",
         port: 4340,
         workdir: "packages/mobile-lab",
+        command: "pnpm dev",
+    },
+    Service {
+        id: "desktop-lab",
+        name: "Desktop lab",
+        port: 4341,
+        workdir: "packages/desktop-lab",
         command: "pnpm dev",
     },
 ];

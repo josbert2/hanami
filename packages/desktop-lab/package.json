@@ -1,0 +1,10 @@
+{
+  "name": "@react-scan/desktop-lab",
+  "version": "0.0.1",
+  "private": true,
+  "description": "El mobile-lab para escritorio: mismas herramientas (inspeccionar, consola, red, capturas, anotar, panel del lens) con viewports de escritorio.",
+  "type": "module",
+  "scripts": {
+    "dev": "LAB_MODE=desktop PORT=4341 node --watch-path=../mobile-lab/server ../mobile-lab/server/index.ts"
+  }
+}

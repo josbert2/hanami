@@ -172,6 +172,7 @@ iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; bac
 const ICONS = {
   home: "M3 11l9-8 9 8M5 10v10h14V10",
   phone: "M7 2h10v20H7zM11 18h2",
+  desktop: "M3 4h18v12H3zM8 20h8M12 16v4",
   mockups: "M3 3h18v18H3zM3 9h18M9 9v12",
   gallery: "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5",
   library: "M4 4h6v16H4zM14 4h6v16h-6z",
@@ -181,6 +182,7 @@ const ICONS = {
 const SECTIONS = [
   { id: "inicio", label: "Inicio", icon: "home" },
   { id: "mobile", label: "Mobile lab", icon: "phone", url: "http://localhost:4340/", service: "mobile-lab" },
+  { id: "desktop", label: "Desktop lab", icon: "desktop", url: "http://localhost:4341/", service: "desktop-lab" },
   { id: "mockups", label: "Mockups", icon: "mockups", url: "http://localhost:4330/__react-scan/mockups", service: "lens" },
   { id: "galeria", label: "Componentes", icon: "gallery", url: "http://localhost:4330/__react-scan/componentes", service: "lens" },
   { id: "biblioteca", label: "Biblioteca", icon: "library", url: "http://localhost:4330/__react-scan/biblioteca", service: "lens" },
@@ -189,6 +191,7 @@ const SECTIONS = [
 
 const DESCRIPTIONS = {
   mobile: "La app en un teléfono emulado, con el panel del lens al costado.",
+  desktop: "La app en tamaño de escritorio, con las mismas herramientas.",
   mockups: "Todo lo que armó Claude, por sesión.",
   galeria: "Los componentes que guardaste desde el editor.",
   biblioteca: "Capturas, grabaciones, dibujos y mockups.",
