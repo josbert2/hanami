@@ -84,8 +84,31 @@ const createLabSession = (socket: WebSocket) => {
     if (recentErrors.length > MAX_RECENT_ERRORS) recentErrors.shift();
   };
 
+  // Set by the Lens app's clean view: the page takes exactly the room it has on screen, at real size.
+  let fittedViewport: { width: number; height: number } | null = null;
+
   const getViewport = () =>
-    isLandscape ? { width: device.height, height: device.width } : { width: device.width, height: device.height };
+    fittedViewport ??
+    (isLandscape ? { width: device.height, height: device.width } : { width: device.width, height: device.height });
+
+  const startScreencast = async () => {
+    if (!cdp) return;
+    const viewport = getViewport();
+    await cdp.send("Page.startScreencast", {
+      format: "jpeg",
+      quality: SCREENCAST_QUALITY,
+      maxWidth: Math.round(viewport.width * device.deviceScaleFactor),
+      maxHeight: Math.round(viewport.height * device.deviceScaleFactor),
+    });
+    send({
+      type: "viewport",
+      device: device.name,
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: device.deviceScaleFactor,
+      isLandscape,
+    });
+  };
 
   const sendState = async () => {
     if (!page) return;
@@ -202,20 +225,7 @@ const createLabSession = (socket: WebSocket) => {
       send({ type: "frame", data: frame.data });
       newCdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
     });
-    await newCdp.send("Page.startScreencast", {
-      format: "jpeg",
-      quality: SCREENCAST_QUALITY,
-      maxWidth: Math.round(viewport.width * device.deviceScaleFactor),
-      maxHeight: Math.round(viewport.height * device.deviceScaleFactor),
-    });
-    send({
-      type: "viewport",
-      device: device.name,
-      width: viewport.width,
-      height: viewport.height,
-      deviceScaleFactor: device.deviceScaleFactor,
-      isLandscape,
-    });
+    await startScreencast();
     await navigate(targetUrl);
   };
 
@@ -241,7 +251,18 @@ const createLabSession = (socket: WebSocket) => {
       cpuRate = Number(message.cpuRate) || 1;
       await openDevice(message.url ?? "");
     },
+    // Resizes the live page instead of reopening it, so the state of the app survives a window resize.
+    fitViewport: async (message) => {
+      const width = Math.round(Number(message.width));
+      const height = Math.round(Number(message.height));
+      if (!page || !cdp || !(width >= 320) || !(height >= 320)) return;
+      fittedViewport = { width, height };
+      await cdp.send("Page.stopScreencast").catch(() => {});
+      await page.setViewportSize(fittedViewport);
+      await startScreencast();
+    },
     setDevice: async (message) => {
+      fittedViewport = null;
       device = findDevice(message.device);
       isLandscape = Boolean(message.isLandscape);
       await openDevice(page?.url() ?? "");

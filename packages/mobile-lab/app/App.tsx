@@ -101,7 +101,11 @@ const LENS_ACTIONS: Array<LensAction> = [
 const SETTINGS_STORAGE_KEY = "mobile-lab-settings-v1";
 const MAX_LOG_ENTRIES = 500;
 const BEZEL_PX = 12;
-const IS_EMBEDDED = new URLSearchParams(location.search).has("embed");
+const EMBED_MODE = new URLSearchParams(location.search).get("embed");
+const IS_EMBEDDED = EMBED_MODE !== null;
+// "clean": only the page, driven from the Lens app through postMessage.
+const IS_CLEAN = EMBED_MODE === "clean";
+const FIT_DEBOUNCE_MS = 250;
 const WINDOW_BAR_PX = 30;
 const STAGE_PADDING_PX = 40;
 const NOTICE_DURATION_MS = 3500;
@@ -488,11 +492,35 @@ export const App = () => {
     else sendMessage({ type: "clearMarks" });
   };
 
+  useEffect(() => {
+    if (!IS_CLEAN || labMode !== "desktop" || !isConnected || !stageSize.width) return;
+    const timeoutId = window.setTimeout(() => {
+      sendMessage({ type: "fitViewport", width: stageSize.width, height: stageSize.height });
+    }, FIT_DEBOUNCE_MS);
+    return () => window.clearTimeout(timeoutId);
+  }, [stageSize.width, stageSize.height, labMode, isConnected, viewport?.device]);
+
+  useEffect(() => {
+    if (!IS_EMBEDDED) return;
+    const handleCommand = (event: MessageEvent) => {
+      const command = event.data;
+      if (command?.source !== "lens-app") return;
+      if (command.type === "lens") sendMessage({ type: "lens", buttonId: command.buttonId });
+      if (command.type === "reload") sendMessage({ type: "reload" });
+      if (command.type === "inspector") setIsInspectorOpen((isOpen) => command.isOpen ?? !isOpen);
+      if (command.type === "pointerMode") setPointerMode(command.mode);
+      if (command.type === "device") changeDevice(command.name, false);
+    };
+    window.addEventListener("message", handleCommand);
+    return () => window.removeEventListener("message", handleCommand);
+  }, []);
+
   const normalizedTreeFilter = treeFilter.trim().toLowerCase();
   const treeMatches = tree && normalizedTreeFilter ? findMatchingNodes(tree, normalizedTreeFilter) : [];
 
   const screenScale = useMemo(() => {
     if (!viewport || !stageSize.width) return 1;
+    if (IS_CLEAN && labMode === "desktop") return 1;
     const windowBarPx = labMode === "desktop" ? WINDOW_BAR_PX : 0;
     const availableWidth = stageSize.width - STAGE_PADDING_PX * 2 - bezelPx * 2;
     const availableHeight = stageSize.height - STAGE_PADDING_PX * 2 - bezelPx * 2 - 24 - windowBarPx;
@@ -627,7 +655,7 @@ export const App = () => {
   ];
 
   return (
-    <div className="lab">
+    <div className={IS_CLEAN ? "lab is-clean" : "lab"}>
       <header className="topbar">
         <div className="brand" style={{ display: IS_EMBEDDED ? "none" : undefined }}>
           <span className={isConnected ? "status-dot is-alive" : "status-dot"} />

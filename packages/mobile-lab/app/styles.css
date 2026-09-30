@@ -966,3 +966,23 @@ button:focus-visible {
 .instruction-copy:hover {
   background: rgb(142 97 227 / 0.2);
 }
+
+/* Clean embed: only the page. The Lens app provides the chrome around it. */
+.lab.is-clean .topbar,
+.lab.is-clean .lens-panel,
+.lab.is-clean .stage-tools,
+.lab.is-clean .device-caption,
+.lab.is-clean .window-bar {
+  display: none;
+}
+
+.lab.is-clean .stage {
+  padding: 0;
+  background: var(--color-bg, #0a0a0a);
+}
+
+.lab.is-clean .device.is-desktop .device-frame {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
