@@ -196,6 +196,20 @@ fn urls_up(urls: Vec<String>) -> Vec<bool> {
         .collect()
 }
 
+const AGENTATION_URL: &str = "http://localhost:4747";
+
+// Agentation rejects the tauri:// origin (CORS 403), so the UI reaches it through here.
+#[tauri::command(async)]
+fn agentation_request(method: String, path: String, body: Option<String>) -> Result<String, String> {
+    let request = ureq::request(&method, &format!("{AGENTATION_URL}{path}"))
+        .timeout(Duration::from_millis(PORT_CHECK_TIMEOUT.as_millis() as u64 * 2));
+    let response = match body {
+        Some(body) => request.set("Content-Type", "application/json").send_string(&body),
+        None => request.call(),
+    };
+    response.map_err(|error| error.to_string())?.into_string().map_err(|error| error.to_string())
+}
+
 // ---- Terminals: a real pty per tab, so `claude` runs inside the app exactly like in a terminal ----
 
 struct PtySession {
@@ -329,6 +343,10 @@ fn allow_embedded_sessions(app: &tauri::App) {
 fn allow_embedded_sessions(_app: &tauri::App) {}
 
 fn main() {
+    // WebKitGTK asks rtkit (on the system bus) to make its network process's storage thread realtime, with a 200 ms
+    // CPU budget; a dev server's hundreds of modules blow that budget, the kernel SIGKILLs the process and every page
+    // reloads. Without the system bus the thread stays on the normal scheduler.
+    std::env::set_var("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent");
     let app = tauri::Builder::default()
         .manage(StartedChildren::default())
         .manage(Ptys::default())
@@ -343,6 +361,7 @@ fn main() {
             open_in_browser,
             projects,
             urls_up,
+            agentation_request,
             pty_spawn,
             pty_write,
             pty_resize,

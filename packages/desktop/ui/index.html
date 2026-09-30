@@ -81,6 +81,10 @@ svg { flex-shrink: 0; }
 .view-toggle button:hover { color: #fff; }
 .view-toggle button[aria-pressed="true"] { background: rgba(142, 97, 227, 0.22); color: var(--soft); }
 .drag { flex: 1; align-self: stretch; }
+.url-bar { display: flex; align-items: center; gap: 8px; flex: 0 1 520px; min-width: 180px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+.url-bar:focus-within { border-color: rgba(142, 97, 227, 0.6); color: var(--soft); }
+.url-bar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: #ddd; font: inherit; font-size: 12px; user-select: text; }
+.url-bar[hidden] { display: none; }
 .alert { font-size: 11.5px; color: var(--warn); pointer-events: none; }
 .alert[hidden] { display: none; }
 .window-controls { display: flex; }
@@ -196,6 +200,11 @@ svg { flex-shrink: 0; }
   <div class="project-tabs" id="project-tabs" role="tablist" aria-label="Proyectos"></div>
   <div class="view-toggle" id="view-toggle"></div>
   <div class="drag" data-tauri-drag-region></div>
+  <form class="url-bar" id="url-bar" hidden>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+    <input id="url-input" type="text" spellcheck="false" autocomplete="off" aria-label="Dirección de la página" />
+  </form>
+  <div class="drag" data-tauri-drag-region></div>
   <div class="alert" id="alert" hidden></div>
   <div class="window-controls">
     <button type="button" data-window="minimize" data-tip="Minimizar" data-tip-side="bottom-end" aria-label="Minimizar"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 6h8"/></svg></button>
@@ -276,7 +285,8 @@ const SHEETS = {
   componentes: { label: "Componentes guardados", url: "http://localhost:4330/__react-scan/componentes" },
   biblioteca: { label: "Biblioteca", url: "http://localhost:4330/__react-scan/biblioteca" },
 };
-const AGENTATION_URL = "http://localhost:4747";
+const agentation = async (path, { method = "GET", body } = {}) =>
+  JSON.parse(await invoke("agentation_request", { method, path, body: body ? JSON.stringify(body) : null }));
 const STORAGE_KEY = "lens-orchestrator-v2";
 const CLAUDE_BOOT_MS = 5000;
 const REFRESH_MS = 4000;
@@ -300,6 +310,8 @@ const state = {
   linkedProjects: saved.linkedProjects ?? {},
   closedProjects: saved.closedProjects ?? [],
   engine: saved.engine ?? "native",
+  // Where each project's page currently is, as typed in the URL bar or reported by the lens inside it.
+  pageUrls: {},
 };
 const IDLE_ACTIVITY = { text: "", kind: "idle" };
 const AGENT_URL_PREFIX = "claude-agent://";
@@ -320,6 +332,13 @@ const openProjects = () => state.projects.filter((project) => !state.closedProje
 const currentProject = () => openProjects().find((project) => project.nombre === state.projectName) ?? openProjects()[0];
 const isServiceRunning = (serviceId) => state.statuses.find((status) => status.id === serviceId)?.is_running;
 const projectTerminals = () => state.terminals.filter((terminal) => terminal.projectName === currentProject()?.nombre);
+const pageUrl = (project) => state.pageUrls[project.nombre] ?? project.url;
+const renderUrlBar = () => {
+  const project = currentProject();
+  byId("url-bar").hidden = !project;
+  const input = byId("url-input");
+  if (project && document.activeElement !== input) input.value = pageUrl(project);
+};
 const sendToPage = (command) => document.querySelector("#view iframe")?.contentWindow?.postMessage({ source: "lens-app", ...command }, "*");
 
 // One word (or the live activity) per project: what Claude is doing there right now.
@@ -377,6 +396,7 @@ const fitPhone = () => {
 };
 
 const renderStage = () => {
+  renderUrlBar();
   const project = currentProject();
   const view = byId("view");
   if (!project) {
@@ -402,14 +422,14 @@ const renderStage = () => {
     return;
   }
   if (isEmulated) {
-    view.innerHTML = `<iframe src="${lab.base}?embed=clean&url=${encodeURIComponent(project.url)}" title="${project.nombre}"></iframe>`;
+    view.innerHTML = `<iframe src="${lab.base}?embed=clean&url=${encodeURIComponent(pageUrl(project))}" title="${project.nombre}"></iframe>`;
     return;
   }
   // Native: the page itself runs in this window, so it is as fast and sharp as a browser tab.
   view.innerHTML =
     state.labKind === "mobile"
-      ? `<div class="phone"><iframe src="${project.url}" title="${project.nombre}" width="${PHONE.width}" height="${PHONE.height}"></iframe></div>`
-      : `<iframe src="${project.url}" title="${project.nombre}"></iframe>`;
+      ? `<div class="phone"><iframe src="${pageUrl(project)}" title="${project.nombre}" width="${PHONE.width}" height="${PHONE.height}"></iframe></div>`
+      : `<iframe src="${pageUrl(project)}" title="${project.nombre}"></iframe>`;
   fitPhone();
 };
 
@@ -558,20 +578,13 @@ const closeTerminal = (terminalId) => {
 // The prompt types into the Claude session of this project, opening one first when there is none.
 // A request for a session that lives in another terminal travels as an Agentation annotation: its hooks deliver it.
 const sendToTerminalSession = async (project, text) => {
-  const sessions = await (await fetch(`${AGENTATION_URL}/sessions`)).json();
+  const sessions = await agentation("/sessions");
   const pageSession =
     sessions.find((session) => session.url.startsWith(project.url)) ??
-    (await (
-      await fetch(`${AGENTATION_URL}/sessions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: project.url }),
-      })
-    ).json());
-  await fetch(`${AGENTATION_URL}/sessions/${pageSession.id}/annotations`, {
+    (await agentation("/sessions", { method: "POST", body: { url: project.url } }));
+  await agentation(`/sessions/${pageSession.id}/annotations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+    body: {
       comment: text,
       element: "Pedido desde Lens",
       elementPath: "",
@@ -580,7 +593,7 @@ const sendToTerminalSession = async (project, text) => {
       y: 0,
       timestamp: Date.now(),
       attributes: { destino: project.nombre, enviadoEn: new Date().toISOString(), modoEnvio: "ahora", tipo: "pedido" },
-    }),
+    },
   });
   setActivity(project.nombre, { text: "pedido enviado a tu terminal", kind: "working", isLocal: true, since: Date.now() });
   renderTitlebar();
@@ -634,16 +647,16 @@ const queuedCount = (annotations, projectName) =>
 const refreshActivity = async () => {
   let annotations = [];
   try {
-    annotations = (await (await fetch(`${AGENTATION_URL}/pending`)).json()).annotations ?? [];
+    annotations = (await agentation("/pending")).annotations ?? [];
   } catch {
     return;
   }
   try {
-    const sessions = await (await fetch(`${AGENTATION_URL}/sessions`)).json();
+    const sessions = await agentation("/sessions");
     for (const project of state.projects) {
       const agentSession = sessions.find((session) => session.url === `${AGENT_URL_PREFIX}${project.nombre}`);
       const presence = agentSession
-        ? ((await (await fetch(`${AGENTATION_URL}/sessions/${agentSession.id}`)).json()).annotations ?? []).find(
+        ? ((await agentation(`/sessions/${agentSession.id}`)).annotations ?? []).find(
             (annotation) => annotation.comment === PRESENCE_COMMENT,
           )
         : null;
@@ -891,11 +904,38 @@ byId("prompt").addEventListener("submit", (event) => {
   sendPrompt(text);
 });
 
+// A bare path stays on the project's server; anything else without a scheme is taken as a host.
+const resolveTypedUrl = (typed, project) => {
+  const text = typed.trim();
+  if (!text) return project.url;
+  if (text.startsWith("/")) return new URL(text, project.url).href;
+  return /^[a-z]+:\/\//i.test(text) ? text : `http://${text}`;
+};
+byId("url-bar").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const project = currentProject();
+  if (!project) return;
+  state.pageUrls[project.nombre] = resolveTypedUrl(byId("url-input").value, project);
+  byId("url-input").blur();
+  shownViewKey = "";
+  renderStage();
+});
+byId("url-input").addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  event.target.blur();
+  renderUrlBar();
+});
+byId("url-input").addEventListener("focus", (event) => event.target.select());
+
 // The lens inside the page hides its own toolbar once it knows the app is driving it.
 window.addEventListener("message", (event) => {
   if (event.data?.source !== "react-scan-lens") return;
   if (event.data.type === "ready") sendToPage({ type: "embed" });
   if (event.data.type === "notice") showToast(event.data.text);
+  if (event.data.type === "location" && currentProject()) {
+    state.pageUrls[currentProject().nombre] = event.data.href;
+    renderUrlBar();
+  }
   if (event.data.type === "console") addConsoleLine({ level: event.data.level, text: event.data.text ?? "", at: event.data.at ?? Date.now() });
 });
 setInterval(() => {

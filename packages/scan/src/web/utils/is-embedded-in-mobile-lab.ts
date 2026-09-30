@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { REACT_SCAN_ROOT_ID } from "~web/constants";
+import { LENS_LOCATION_POLL_MS, REACT_SCAN_ROOT_ID } from "~web/constants";
 
 declare global {
   interface Window {
@@ -87,5 +87,17 @@ export const startLensAppBridge = () => {
   };
   window.addEventListener("message", handleMessage);
   window.parent.postMessage({ source: LENS_SOURCE, type: "ready" }, "*");
-  return () => window.removeEventListener("message", handleMessage);
+  // Client-side routing changes the URL without any event the parent can see, so it is reported on change.
+  let reportedHref = "";
+  const reportLocation = () => {
+    if (window.location.href === reportedHref) return;
+    reportedHref = window.location.href;
+    window.parent.postMessage({ source: LENS_SOURCE, type: "location", href: reportedHref }, "*");
+  };
+  reportLocation();
+  const locationIntervalId = window.setInterval(reportLocation, LENS_LOCATION_POLL_MS);
+  return () => {
+    window.removeEventListener("message", handleMessage);
+    window.clearInterval(locationIntervalId);
+  };
 };
