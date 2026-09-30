@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Ventana principal del lens",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
