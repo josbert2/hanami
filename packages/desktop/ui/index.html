@@ -139,6 +139,8 @@ svg { flex-shrink: 0; }
 .claude-bar strong, .claude-head strong { font-weight: 600; color: #fff; }
 .claude-status { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .claude-status q { color: var(--soft); }
+.claude-status .status-waiting { color: var(--warn); }
+.claude-status .status-done { color: var(--ok); }
 .claude-sep { width: 1px; height: 14px; background: var(--line); flex-shrink: 0; }
 .claude-chevron { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 5px; color: var(--muted); }
 .claude.is-prompt .claude-chevron, .claude.is-terminal .claude-chevron { background: rgba(142, 97, 227, 0.25); color: var(--soft); }
@@ -157,8 +159,16 @@ svg { flex-shrink: 0; }
 .queue-tabs button[aria-selected="true"] { background: #1a1426; color: #fff; }
 .queue-tabs b { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #2a1f40; color: var(--soft); font-size: 10.5px; font-weight: 600; }
 .queue-actions { display: flex; align-items: center; gap: 6px; }
-.queue-check { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 7px; border: 1px solid var(--border); }
-.queue-check input, .queue-item input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+.queue-check { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 7px; border: 1px solid var(--border); background: var(--card); cursor: pointer; }
+.queue-check input, .queue-item input { appearance: none; display: grid; place-content: center; width: 15px; height: 15px; margin: 0; flex-shrink: 0; border-radius: 4px; border: 1px solid #3a3a3a; background: #0d0d0d; cursor: pointer; transition: background 120ms, border-color 120ms; }
+.queue-check input:hover, .queue-item input:hover { border-color: #5a4a80; }
+.queue-check input:checked, .queue-item input:checked, .queue-check input:indeterminate { border-color: var(--accent); background: var(--accent); }
+.queue-check input:checked::after, .queue-item input:checked::after { content: ""; width: 8px; height: 4px; margin-top: -2px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); }
+.queue-check input:indeterminate::after { content: ""; width: 7px; height: 2px; border-radius: 1px; background: #fff; }
+.queue-check input:focus-visible, .queue-item input:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+.queue-delete { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: #9a9a9a; }
+.queue-delete:not(:disabled):hover { border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.12); color: #fca5a5; }
+.queue-delete:disabled { opacity: 0.4; cursor: default; }
 .queue-destination { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 30px; padding: 0 9px 0 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; }
 .queue-destination span { flex-shrink: 0; }
 .queue-destination select { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: #ddd; font: inherit; text-overflow: ellipsis; appearance: none; cursor: pointer; }
@@ -295,6 +305,7 @@ svg { flex-shrink: 0; }
             <button type="button" data-action="queue-send" data-mode="ahora" id="queue-send-now"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Enviar</button>
             <button type="button" data-action="queue-send" data-mode="cola" id="queue-send-later"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>A la cola</button>
           </span>
+          <button type="button" class="queue-delete" data-action="queue-delete" id="queue-delete" data-tip="Borrar los seleccionados" data-tip-side="top-end" aria-label="Borrar los seleccionados"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
         </div>
         <div class="queue-list" id="queue-list"></div>
       </div>
@@ -601,6 +612,7 @@ const renderQueue = (projectName) => {
   byId("queue-select-all").indeterminate = selectedCount > 0 && selectedCount < pending.length;
   byId("queue-send-now").disabled = selectedCount === 0;
   byId("queue-send-later").disabled = selectedCount === 0;
+  byId("queue-delete").disabled = selectedCount === 0;
 };
 
 // Completed requests are not in /pending; they are read from the newest sessions of the project's pages.
@@ -644,6 +656,18 @@ const sendQueued = async (deliveryMode) => {
   await refreshActivity();
 };
 
+// Deleting dismisses: the request leaves Pendientes and stays readable in Completadas.
+const deleteQueued = async () => {
+  const ids = [...queueState.selectedIds];
+  queueState.selectedIds.clear();
+  await Promise.all(ids.map((annotationId) => agentation(`/annotations/${annotationId}`, { method: "PATCH", body: { status: "dismissed" } }))).then(
+    () => showToast(ids.length === 1 ? "Borré 1 pedido. Queda en Completadas." : `Borré ${ids.length} pedidos. Quedan en Completadas.`),
+    () => showToast("No se pudieron borrar: Agentation no responde."),
+  );
+  delete queueState.completedByProject[currentProject()?.nombre];
+  await refreshActivity();
+};
+
 const renderClaude = () => {
   const terminals = projectTerminals();
   const hasClaude = terminals.some((terminal) => terminal.kind === "claude" && !terminal.hasExited);
@@ -660,7 +684,7 @@ const renderClaude = () => {
   const isLinked = isLinkedToTerminal(projectName);
   const dotColor =
     activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude || isLinked ? "var(--ok)" : "#555";
-  const isBusy = activity.kind === "working" || activity.kind === "waiting" || activity.kind === "queued";
+  const isBusy = ["working", "waiting", "queued", "done"].includes(activity.kind);
   const markHtml = isBusy ? `<span class="pixels is-${activity.kind}">${"<i></i>".repeat(9)}</span>` : `<span class="dot" style="background:${dotColor}"></span>`;
   if (byId("claude-mark").dataset.html !== markHtml) {
     byId("claude-mark").innerHTML = markHtml;
@@ -674,9 +698,16 @@ const renderClaude = () => {
       : hasExternal
         ? "hay una sesión abierta en tu terminal"
         : "sin sesión en este proyecto";
-  byId("claude-status").innerHTML = activity.task
-    ? `trabajando en <q>${escapeHtml(activity.task)}</q>${activity.by ? ` · ${escapeHtml(activity.by)}` : ""}`
-    : escapeHtml(activity.text || idleStatus);
+  const byLabel = activity.by ? ` · ${escapeHtml(activity.by)}` : "";
+  const queuedLabel = activity.queued ? ` · ${activity.queued} en cola` : "";
+  byId("claude-status").innerHTML =
+    activity.kind === "waiting"
+      ? `<span class="status-waiting">esperando tu respuesta</span>${activity.task ? ` en <q>${escapeHtml(activity.task)}</q>` : ""}${byLabel}`
+      : activity.kind === "working" && activity.task
+        ? `trabajando en <q>${escapeHtml(activity.task)}</q>${byLabel}${queuedLabel}`
+        : activity.kind === "done"
+          ? `<span class="status-done">${escapeHtml(activity.text)}</span>`
+          : escapeHtml(activity.text || idleStatus);
   byId("claude-sheet-dot").style.background = dotColor;
   byId("claude-detail").textContent = `${isLinked ? "sesión en tu terminal" : hasClaude ? "sesión en la app" : "sin sesión"} · ${projectName ?? ""}`;
   const destination = destinationFor(projectName);
@@ -832,8 +863,6 @@ listen("pty-exit", (event) => {
 
 // What each project's session is doing, read from the annotations it has claimed in Agentation.
 const LOCAL_ACTIVITY_MS = 20000;
-const queuedCount = (annotations, projectName) =>
-  annotations.filter((annotation) => annotation.attributes?.destino === projectName && !annotation.attributes?.tomadoPor).length;
 const refreshActivity = async () => {
   let annotations = [];
   try {
@@ -864,21 +893,40 @@ const refreshActivity = async () => {
       (annotation) => annotation.comment !== PRESENCE_COMMENT && annotation.url?.startsWith(project.url),
     );
     const previous = getActivity(project.nombre);
-    const claimed = annotations.filter((annotation) => annotation.attributes?.tomadoPor === project.nombre);
+    // A project's work is what was asked on its pages or sent to its session, whoever took it.
+    const destination = destinationFor(project.nombre);
+    const related = annotations.filter(
+      (annotation) =>
+        annotation.comment !== PRESENCE_COMMENT &&
+        (annotation.url?.startsWith(project.url) ||
+          annotation.attributes?.destino === project.nombre ||
+          annotation.attributes?.tomadoPor === project.nombre ||
+          (destination !== APP_DESTINATION && annotation.attributes?.destino === destination)),
+    );
+    const claimed = related.filter((annotation) => annotation.attributes?.tomadoPor);
     const waiting = claimed.find((annotation) => annotation.thread?.at(-1)?.role === "agent");
-    const working = claimed.find((annotation) => annotation.attributes?.estado === "trabajando");
-    if (waiting) setActivity(project.nombre, { text: `te preguntó: ${waiting.thread.at(-1).content}`, kind: "waiting" });
+    const working = claimed.find((annotation) => annotation.attributes?.estado === "trabajando") ?? claimed[0];
+    const queued = related.filter((annotation) => annotation.attributes?.destino && !annotation.attributes?.tomadoPor);
+    if (waiting)
+      setActivity(project.nombre, {
+        text: `te preguntó: ${waiting.thread.at(-1).content}`,
+        kind: "waiting",
+        task: waiting.comment,
+        by: waiting.attributes.tomadoPor,
+      });
     else if (working)
       setActivity(project.nombre, {
         text: working.attributes.actividad ?? "trabajando",
         kind: "working",
         task: working.comment,
         by: working.attributes.tomadoPor,
+        queued: queued.length,
         since: Date.parse(working.attributes.tomadoEn ?? working.updatedAt ?? "") || undefined,
       });
-    else if (queuedCount(annotations, project.nombre)) setActivity(project.nombre, { text: `${queuedCount(annotations, project.nombre)} en cola`, kind: "queued" });
+    else if (queued.length) setActivity(project.nombre, { text: `${queued.length} en cola`, kind: "queued", queued: queued.length });
     else if (previous.isLocal && Date.now() - (previous.since ?? Date.now()) < LOCAL_ACTIVITY_MS) continue;
-    else if (previous.kind === "working" || previous.kind === "waiting" || previous.kind === "queued") setActivity(project.nombre, { text: "", kind: "done", since: Date.now() });
+    else if (previous.kind === "working" || previous.kind === "waiting" || previous.kind === "queued")
+      setActivity(project.nombre, { text: previous.task ? `terminó “${previous.task}”` : "terminó", kind: "done", since: Date.now() });
     else if (previous.kind === "done" && Date.now() - previous.since < DONE_VISIBLE_MS) continue;
     else setActivity(project.nombre, IDLE_ACTIVITY);
   }
@@ -1080,6 +1128,10 @@ document.addEventListener("click", (event) => {
     queueState.tab = queueTab;
     if (queueTab === "completed") loadCompleted(currentProject());
     renderQueue(currentProject()?.nombre);
+    return;
+  }
+  if (action === "queue-delete") {
+    deleteQueued();
     return;
   }
   if (action === "queue-send") {
