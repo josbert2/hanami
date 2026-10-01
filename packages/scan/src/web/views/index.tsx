@@ -21,6 +21,7 @@ import { CaptureEditor } from './toolbar/capture-editor';
 import { VideoEditor } from './toolbar/video-editor';
 import { WorkingElementOverlays } from './toolbar/working-element-overlays';
 import { PerformanceAlarmToast } from './toolbar/performance-alarm-toast';
+import { CompanionIsland } from './toolbar/companion-island';
 import { QuickSendStrip } from './toolbar/quick-send-strip';
 import { SaveComponentModal } from './toolbar/save-component-modal';
 import { DrawOverlay } from './toolbar/draw-overlay';
@@ -112,6 +113,7 @@ export const Content = () => {
       <VideoEditor />
       <WorkingElementOverlays />
       <PerformanceAlarmToast />
+      <CompanionIsland />
       <MusicMiniStatus />
       <Toolbar />
     </div>
