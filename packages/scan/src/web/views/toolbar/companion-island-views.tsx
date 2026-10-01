@@ -14,7 +14,8 @@ export type IslandView =
   | "searching"
   | "upload"
   | "uploading"
-  | "choose";
+  | "choose"
+  | "offer";
 
 export interface IslandAttachment {
   nombre: string;
@@ -49,6 +50,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   upload: { height: 176, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.06)") },
   uploading: { height: 150, character: [52, null, 40], wash: wash("rgba(52, 211, 153, 0.22)") },
   choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
+  offer: { height: 186, character: [62, null, 56], wash: wash("rgba(142, 97, 227, 0.28)") },
 };
 
 const ACTIVITY_LINES_SHOWN = 3;
@@ -232,6 +234,15 @@ export interface IslandViewsProps {
   destinationLabel: string;
   attachments: Array<IslandAttachment>;
   upload: { name: string; percent: number } | null;
+  // A freshly made annotation waiting to be sent: its text, where it would go and the sessions to pick from.
+  offer: {
+    comment: string;
+    destination: string;
+    destinations: Array<{ value: string; label: string }>;
+  } | null;
+  onSendOffer: (deliveryMode: "ahora" | "cola") => void;
+  onDismissOffer: () => void;
+  onChangeOfferDestination: (destination: string) => void;
   onAnswer: (answer: string) => void;
   onSendRequest: (text: string) => void;
   onAskAboutAttachments: () => void;
@@ -401,6 +412,38 @@ export const IslandViewContent = (props: IslandViewsProps) => {
               style={{ width: `${props.upload.percent}%` }}
             />
           </div>
+        </>
+      ) : null;
+    case "offer":
+      return props.offer ? (
+        <>
+          <div className="flex items-center gap-2 min-w-0 text-[12.5px]">
+            <i className="w-1.5 h-1.5 shrink-0 rounded-full bg-[#a78bfa]" />
+            <b className="shrink-0 font-semibold text-[#F5F6F8]">Nueva anotación</b>
+            <span className="text-[#9398A1]">para</span>
+            <select
+              value={props.offer.destination}
+              onClick={(event) => event.stopPropagation()}
+              onChange={(event) => props.onChangeOfferDestination(event.currentTarget.value)}
+              aria-label="Sesión que la recibe"
+              className="min-w-0 max-w-[180px] h-6 px-2 rounded-full bg-white/[0.09] text-[12px] text-[#F1F2F4] outline-none"
+              style={{ border: "1px solid rgba(255, 255, 255, 0.1)" }}
+            >
+              {props.offer.destinations.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Big>“{props.offer.comment || "(sin comentario)"}”</Big>
+          <Row>
+            <IslandButton isPrimary onClick={() => props.onSendOffer("ahora")}>
+              Enviar
+            </IslandButton>
+            <IslandButton onClick={() => props.onSendOffer("cola")}>A la cola</IslandButton>
+            <IslandButton onClick={props.onDismissOffer}>Después</IslandButton>
+          </Row>
         </>
       ) : null;
     case "choose":

@@ -41,6 +41,7 @@ const STATE_LABELS: Record<string, string> = {
 };
 
 const SIMULATIONS: Array<{ view: string; label: string }> = [
+  { view: "offer", label: "Anotación nueva" },
   { view: "overview", label: "Trabajando" },
   { view: "question", label: "Te pregunta" },
   { view: "finished", label: "Terminó" },

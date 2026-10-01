@@ -11,6 +11,8 @@ import {
   signalQuickSend,
 } from "~web/utils/quick-send";
 import { getDestinationLabel } from "./agentation-send-bar";
+import { signalIslandMode } from "~web/utils/companion-settings";
+import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 
 export const QuickSendStrip = () => {
   const agents = useSignal<Array<ClaudeAgent>>([]);
@@ -28,7 +30,9 @@ export const QuickSendStrip = () => {
     );
   }, [offer?.annotation.id]);
 
-  if (!offer) return null;
+  // With the island on (outside the Lens app), the new annotation shows up there instead.
+  const isShownByIsland = signalIslandMode.value !== "never" && !isEmbeddedInMobileLab();
+  if (!offer || isShownByIsland) return null;
   const destinationOptions = [
     ANY_AGENT,
     ...agents.value.map((agent) => agent.name).filter((agentName) => agentName !== ANY_AGENT),
@@ -44,7 +48,9 @@ export const QuickSendStrip = () => {
     >
       <div className="flex items-center gap-2 min-w-0">
         <span className="shrink-0 text-[#cdb8ff]">Nueva</span>
-        <span className="flex-1 min-w-0 truncate text-[#bbb]">“{offer.annotation.comment ?? ""}”</span>
+        <span className="flex-1 min-w-0 truncate text-[#bbb]">
+          “{offer.annotation.comment ?? ""}”
+        </span>
         <select
           value={offer.destination}
           onChange={(event) => setQuickSendDestination(event.currentTarget.value)}
@@ -82,9 +88,7 @@ export const QuickSendStrip = () => {
         >
           Después
         </button>
-        <span className="ml-auto text-[10.5px] text-[#666]">
-          no se envía solo
-        </span>
+        <span className="ml-auto text-[10.5px] text-[#666]">no se envía solo</span>
       </div>
     </div>
   );

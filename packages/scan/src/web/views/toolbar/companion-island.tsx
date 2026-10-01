@@ -25,6 +25,7 @@ import {
   ANY_AGENT,
   type AgentationAnnotation,
   createAnnotation,
+  fetchClaudeAgents,
   readQuestionOptions,
   replyInThread,
 } from "~web/utils/agentation-server";
@@ -54,6 +55,12 @@ import {
 } from "~web/utils/local-companion";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getWorkState } from "~web/utils/agentation-work-state";
+import {
+  dismissQuickSend,
+  sendQuickOffer,
+  setQuickSendDestination,
+  signalQuickSend,
+} from "~web/utils/quick-send";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 import { COMPANION_STATES, CompanionCanvas, IRIS_MOODS, IrisCanvas } from "./companion-characters";
 import { type MoodParticle, MoodParticles, pickRestingMood } from "./companion-moods";
@@ -94,6 +101,7 @@ const SAMPLE_FINISHED: AgentationAnnotation = {
   ],
 };
 const ENGINE_STATE_BY_VIEW: Partial<Record<IslandView, string>> = {
+  offer: "approval",
   overview: "working",
   question: "question",
   finished: "finished",
@@ -114,6 +122,7 @@ const COMPACT_CHARACTER: [number, number, number] = [26, 20, 30];
 const ALL_VIEWS = Object.keys(ISLAND_VIEW_LAYOUTS) as Array<IslandView>;
 const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   overview: "rgba(167, 139, 250, 0.7)",
+  offer: "rgba(167, 139, 250, 0.7)",
   question: "rgba(34, 211, 238, 0.7)",
   finished: "rgba(52, 211, 153, 0.7)",
   error: "rgba(248, 113, 113, 0.7)",
@@ -158,6 +167,9 @@ const signalChosenView = /* @__PURE__ */ signal<IslandView | null>(null);
 const signalAttachments = /* @__PURE__ */ signal<Array<IslandAttachment>>([]);
 const signalUpload = /* @__PURE__ */ signal<{ name: string; percent: number } | null>(null);
 const signalIsConfused = /* @__PURE__ */ signal(false);
+// Sessions to offer a new annotation to, read when one shows up.
+const signalOfferDestinations = /* @__PURE__ */ signal<Array<string>>([]);
+
 // Resting moods: particles in flight, and whether the character dozed off because nobody was around.
 const signalMoodParticles = /* @__PURE__ */ signal<Array<MoodParticle>>([]);
 const signalIsAsleep = /* @__PURE__ */ signal(false);
@@ -356,25 +368,47 @@ export const CompanionIsland = () => {
     };
   }, [isResting]);
 
+  // A new annotation opens the island on its own, with the sessions it could go to.
+  const quickOffer = signalQuickSend.value;
+  const quickOfferId = quickOffer?.annotation.id;
+  useEffect(() => {
+    if (!quickOfferId) return;
+    fetchClaudeAgents().then(
+      (agents) => {
+        signalOfferDestinations.value = agents
+          .map((agent) => agent.name)
+          .filter((name) => name !== ANY_AGENT);
+      },
+      () => {
+        signalOfferDestinations.value = [];
+      },
+    );
+  }, [quickOfferId]);
+
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   if (!shadowRoot || isEmbeddedInMobileLab()) return null;
   const isHiddenByMode = islandMode === "never" || (islandMode === "requests" && !status);
   const simulatedView = ALL_VIEWS.find((viewName) => viewName === signalIslandSimulation.value);
-  if (isHiddenByMode && !preview && !isExpanded && !simulatedView) return null;
+  const hasOffer = Boolean(quickOffer) || simulatedView === "offer";
+  if (isHiddenByMode && !preview && !isExpanded && !simulatedView && !quickOffer) return null;
 
   const mood: IrisMood = status?.kind ?? "idle";
   // Being unreachable trumps whatever view was chosen: nothing in it would work.
   const view: IslandView = signalIsConfused.value
     ? "confused"
     : (simulatedView ??
-      (isUnreachable ? "error" : (chosenView ?? deriveView(status, isUnreachable))));
+      (quickOffer
+        ? "offer"
+        : isUnreachable
+          ? "error"
+          : (chosenView ?? deriveView(status, isUnreachable))));
   const engineState = signalIsConfused.value
     ? "dizzy"
     : isResting && signalIsAsleep.value
       ? "sleeping"
       : (preview?.state ??
-        (simulatedView
-          ? (ENGINE_STATE_BY_VIEW[simulatedView] ?? "idle")
+        (simulatedView || quickOffer
+          ? (ENGINE_STATE_BY_VIEW[view] ?? "idle")
           : view === "searching"
             ? "searching"
             : view === "error"
@@ -490,7 +524,7 @@ export const CompanionIsland = () => {
     <IrisCanvas mood={previewIrisMood ?? mood} size={COMPANION_CHARACTER_RESOLUTION_PX} />
   );
 
-  const isOpen = isExpanded || Boolean(simulatedView);
+  const isOpen = isExpanded || Boolean(simulatedView) || hasOffer;
   const isAgainstTop = position.top <= 2;
   const sound = signalCompanionSound.value;
   const layout = ISLAND_VIEW_LAYOUTS[view];
@@ -545,6 +579,29 @@ export const CompanionIsland = () => {
     destinationLabel,
     attachments: signalAttachments.value,
     upload: signalUpload.value,
+    offer:
+      simulatedView === "offer"
+        ? {
+            comment: "Haz más grande el botón de precios",
+            destination: "Wasin",
+            destinations: [{ value: "Wasin", label: "Wasin" }],
+          }
+        : quickOffer
+          ? {
+              comment: quickOffer.annotation.comment ?? "",
+              destination: quickOffer.destination,
+              destinations: [
+                { value: ANY_AGENT, label: "Cualquier sesión" },
+                ...[...new Set([...signalOfferDestinations.value, quickOffer.destination])]
+                  .filter((name) => name !== ANY_AGENT)
+                  .map((name) => ({ value: name, label: name })),
+              ],
+            }
+          : null,
+    onSendOffer: (deliveryMode: "ahora" | "cola") =>
+      simulatedView ? simulateIslandView(null) : void sendQuickOffer(deliveryMode),
+    onDismissOffer: () => (simulatedView ? simulateIslandView(null) : dismissQuickSend()),
+    onChangeOfferDestination: setQuickSendDestination,
     onAnswer: (answer: string) =>
       simulatedView ? simulateIslandView(null) : void answerQuestion(answer),
     onSendRequest: (text: string) => void sendRequest(text),
