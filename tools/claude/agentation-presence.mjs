@@ -10,7 +10,14 @@
 //   4. la carpeta donde se abrió la sesión
 // Se decide la primera vez que se ve la sesión y no cambia si después hace cd a otra carpeta.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -20,11 +27,17 @@ const AGENT_URL_PREFIX = "claude-agent://";
 const PRESENCE_COMMENT = "__presence__";
 const ANY_AGENT = "*";
 const CONTEXT_MAX_CHARS = 4000;
-const DETAIL_ATTRIBUTES = ["cambiosEnPagina", "react-scan", "rendimiento", "referenciasDiseno", "plantillaCss"];
+const DETAIL_ATTRIBUTES = [
+  "cambiosEnPagina",
+  "react-scan",
+  "rendimiento",
+  "referenciasDiseno",
+  "plantillaCss",
+];
 const NAMES_FILE = join(homedir(), ".config", "agentation", "nombres.json");
 const SESSIONS_FILE = join(homedir(), ".cache", "agentation", "sesiones.json");
+const SESSION_NAMES_DIR = join(homedir(), ".cache", "agentation", "nombres-sesion");
 const RENAME_COMMAND = /^\/nombre-sesion\s+(.+)$/s;
-const MAX_REMEMBERED_SESSIONS = 200;
 const ANNOTATION_ID_PATTERN = /^[a-z0-9-]+$/;
 const MOCKUP_FILES_DIR = join(homedir(), ".cache", "agentation", "mockups");
 const SCRIPT_PATH = "~/.local/bin/agentation-presence.mjs";
@@ -40,9 +53,12 @@ const readJsonFile = (filePath) => {
   }
 };
 
+// Written aside and renamed in place: another session's hook may be reading the file at that very moment.
 const writeJsonFile = (filePath, value) => {
   mkdirSync(dirname(filePath), { recursive: true });
-  writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`);
+  const temporaryPath = `${filePath}.${process.pid}.tmp`;
+  writeFileSync(temporaryPath, `${JSON.stringify(value, null, 2)}\n`);
+  renameSync(temporaryPath, filePath);
 };
 
 const normalizePath = (configuredPath) =>
@@ -51,27 +67,54 @@ const normalizePath = (configuredPath) =>
 const findConfiguredName = (projectPath) => {
   const [bestMatch] = Object.entries(readJsonFile(NAMES_FILE))
     .map(([configuredPath, configuredName]) => [normalizePath(configuredPath), configuredName])
-    .filter(([configuredPath]) => projectPath === configuredPath || projectPath.startsWith(`${configuredPath}/`))
+    .filter(
+      ([configuredPath]) =>
+        projectPath === configuredPath || projectPath.startsWith(`${configuredPath}/`),
+    )
     .sort(([first], [second]) => second.length - first.length);
   return bestMatch?.[1] ?? null;
 };
 
-const rememberSessionName = (rememberedSessions, sessionId, agentName) => {
-  const updatedSessions = { ...rememberedSessions, [sessionId]: { nombre: agentName, visto: Date.now() } };
-  const trimmedSessions = Object.fromEntries(
-    Object.entries(updatedSessions)
-      .sort(([, first], [, second]) => second.visto - first.visto)
-      .slice(0, MAX_REMEMBERED_SESSIONS),
-  );
-  writeJsonFile(SESSIONS_FILE, trimmedSessions);
+// One file per session: every hook of every open session runs this script, and a single shared file
+// had them overwrite each other until a session lost its name and fell back to its current folder.
+const sessionNameFile = (sessionId) =>
+  join(SESSION_NAMES_DIR, `${sessionId.replace(/[^\w-]/g, "_")}.json`);
+
+const RENAME_IN_TRANSCRIPT =
+  /<command-name>\/nombre-sesion<\/command-name>\\n<command-args>([^<]+)<\/command-args>/g;
+
+// A name chosen with /nombre-sesion is also in the transcript, so a lost one can still be recovered.
+const readNameFromTranscript = (transcriptPath) => {
+  if (!transcriptPath || !existsSync(transcriptPath)) return null;
+  try {
+    const renames = [...readFileSync(transcriptPath, "utf8").matchAll(RENAME_IN_TRANSCRIPT)];
+    return renames.at(-1)?.[1].trim() || null;
+  } catch {
+    return null;
+  }
+};
+
+const readLegacySessionName = (sessionId) => readJsonFile(SESSIONS_FILE)[sessionId]?.nombre ?? null;
+
+const readSessionName = (sessionId) =>
+  readJsonFile(sessionNameFile(sessionId)).nombre ?? readLegacySessionName(sessionId);
+
+const rememberSessionName = (sessionId, agentName) => {
+  if (readJsonFile(sessionNameFile(sessionId)).nombre === agentName) return;
+  writeJsonFile(sessionNameFile(sessionId), { nombre: agentName, desde: new Date().toISOString() });
 };
 
 const resolveAgentName = (hookInput) => {
   const sessionId = hookInput.session_id;
-  const rememberedSessions = readJsonFile(SESSIONS_FILE);
-  const previousName = sessionId ? rememberedSessions[sessionId]?.nombre : null;
+  const previousName = sessionId
+    ? (readJsonFile(sessionNameFile(sessionId)).nombre ??
+      readNameFromTranscript(hookInput.transcript_path) ??
+      readLegacySessionName(sessionId))
+    : null;
   const renameMatch =
-    hookInput.hook_event_name === "UserPromptSubmit" ? RENAME_COMMAND.exec((hookInput.prompt ?? "").trim()) : null;
+    hookInput.hook_event_name === "UserPromptSubmit"
+      ? RENAME_COMMAND.exec((hookInput.prompt ?? "").trim())
+      : null;
   const requestedName = renameMatch?.[1].trim().replace(/\s+/g, " ");
   const agentName =
     requestedName ||
@@ -79,7 +122,7 @@ const resolveAgentName = (hookInput) => {
     process.env.AGENTATION_AGENT_NAME ||
     findConfiguredName(hookInput.cwd || process.cwd()) ||
     basename(hookInput.cwd || process.cwd());
-  if (sessionId) rememberSessionName(rememberedSessions, sessionId, agentName);
+  if (sessionId) rememberSessionName(sessionId, agentName);
   return {
     agentName,
     previousName,
@@ -157,7 +200,9 @@ const saveMockupFiles = (annotation) => {
     writeFileSync(htmlPath, componentHtml);
     savedFiles.push(`HTML del componente con el CSS de la página: ${htmlPath}`);
   }
-  const captureMatch = /^data:image\/(\w+);base64,(.+)$/s.exec(annotation.attributes?.capturaAntes ?? "");
+  const captureMatch = /^data:image\/(\w+);base64,(.+)$/s.exec(
+    annotation.attributes?.capturaAntes ?? "",
+  );
   if (captureMatch) {
     const capturePath = join(annotationDir, `captura.${captureMatch[1]}`);
     writeFileSync(capturePath, Buffer.from(captureMatch[2], "base64"));
@@ -188,7 +233,7 @@ const formatMockupRequest = (annotation) => {
 const formatClaudeDesignRequest = (annotation) =>
   [
     `**Tipo:** pedido para CLAUDE DESIGN · id \`${annotation.id}\`. No toques el código del proyecto.`,
-    "**Cómo resolverlo:** crea el diseño en claude.ai/design. Llama a la herramienta Artifact con `action: \"quickstart\"` e `intent: \"design\"`, crea el Artifact desde el tipo Design que te indique (con el sistema de diseño que corresponda) y llénalo siguiendo sus instrucciones. Parte de lo que hay hoy: la captura, el HTML del componente y los tokens de abajo; si el pedido es de la página entera, usa la URL de la página.",
+    '**Cómo resolverlo:** crea el diseño en claude.ai/design. Llama a la herramienta Artifact con `action: "quickstart"` e `intent: "design"`, crea el Artifact desde el tipo Design que te indique (con el sistema de diseño que corresponda) y llénalo siguiendo sus instrucciones. Parte de lo que hay hoy: la captura, el HTML del componente y los tokens de abajo; si el pedido es de la página entera, usa la URL de la página.',
     `**Al terminar:** resuélvelo con \`node ~/.local/bin/agentation-presence.mjs resolver ${annotation.id} --resumen "<qué armaste, en una línea>" --enlace <url del Artifact>\`. El link aparece en la isla del lens para abrirlo.`,
     annotation.attributes?.tokensDiseno &&
       `**Tokens de diseño de la página (úsalos tal cual):**\n${truncate(annotation.attributes.tokensDiseno, CONTEXT_MAX_CHARS)}`,
@@ -292,26 +337,39 @@ const readActivityLog = (annotation) => {
 };
 
 const buildActivityAttributes = (annotation, activityText) => {
-  const text = activityText.length > ACTIVITY_TEXT_MAX_CHARS ? `${activityText.slice(0, ACTIVITY_TEXT_MAX_CHARS)}…` : activityText;
+  const text =
+    activityText.length > ACTIVITY_TEXT_MAX_CHARS
+      ? `${activityText.slice(0, ACTIVITY_TEXT_MAX_CHARS)}…`
+      : activityText;
   const previousLog = readActivityLog(annotation);
   const activityLog =
     previousLog.at(-1)?.texto === text
       ? previousLog
-      : [...previousLog, { texto: text, en: new Date().toISOString() }].slice(-ACTIVITY_LOG_MAX_ENTRIES);
-  return { actividad: text, actividadEn: new Date().toISOString(), actividadLog: JSON.stringify(activityLog) };
+      : [...previousLog, { texto: text, en: new Date().toISOString() }].slice(
+          -ACTIVITY_LOG_MAX_ENTRIES,
+        );
+  return {
+    actividad: text,
+    actividadEn: new Date().toISOString(),
+    actividadLog: JSON.stringify(activityLog),
+  };
 };
 
-const shortPath = (filePath) => (filePath ? String(filePath).split("/").slice(-2).join("/") : "un archivo");
+const shortPath = (filePath) =>
+  filePath ? String(filePath).split("/").slice(-2).join("/") : "un archivo";
 
 const describeToolUse = (hookInput) => {
   const toolName = hookInput.tool_name ?? "";
   const toolInput = hookInput.tool_input ?? {};
-  if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(toolName)) return `Editando ${shortPath(toolInput.file_path)}`;
+  if (["Edit", "MultiEdit", "Write", "NotebookEdit"].includes(toolName))
+    return `Editando ${shortPath(toolInput.file_path)}`;
   if (toolName === "Read") return `Leyendo ${shortPath(toolInput.file_path)}`;
-  if (toolName === "Bash") return `Ejecutando: ${toolInput.description || toolInput.command || "un comando"}`;
+  if (toolName === "Bash")
+    return `Ejecutando: ${toolInput.description || toolInput.command || "un comando"}`;
   if (["Grep", "Glob"].includes(toolName)) return `Buscando ${toolInput.pattern ?? "en el código"}`;
   if (toolName === "Skill") return `Usando la skill ${toolInput.skill ?? ""}`.trim();
-  if (toolName === "Agent" || toolName === "Task") return `Delegando: ${toolInput.description ?? "una subtarea"}`;
+  if (toolName === "Agent" || toolName === "Task")
+    return `Delegando: ${toolInput.description ?? "una subtarea"}`;
   if (toolName === "Artifact") return "Publicando el mockup";
   if (toolName === "WebFetch" || toolName === "WebSearch") return "Buscando en la web";
   if (toolName.startsWith("mcp__mobbin")) return "Buscando referencias en Mobbin";
@@ -323,14 +381,19 @@ const describeToolUse = (hookInput) => {
 const recordActivity = async (agentName, activityText) => {
   const { annotations = [] } = await request("/pending");
   const myAnnotations = annotations.filter(
-    (annotation) => annotation.comment !== PRESENCE_COMMENT && annotation.attributes?.tomadoPor === agentName,
+    (annotation) =>
+      annotation.comment !== PRESENCE_COMMENT && annotation.attributes?.tomadoPor === agentName,
   );
   await Promise.all(
     myAnnotations.map((annotation) =>
       request(`/annotations/${annotation.id}`, {
         method: "PATCH",
         body: JSON.stringify({
-          attributes: { ...annotation.attributes, estado: "trabajando", ...buildActivityAttributes(annotation, activityText) },
+          attributes: {
+            ...annotation.attributes,
+            estado: "trabajando",
+            ...buildActivityAttributes(annotation, activityText),
+          },
         }),
       }),
     ),
@@ -358,8 +421,11 @@ const claimAnnotations = async (agentName, { queuedLimit = 0 } = {}) => {
     );
   });
   const byPriorityThenTime = (first, second) =>
-    readPriorityRank(second) - readPriorityRank(first) || readSentTime(first) - readSentTime(second);
-  const immediateAnnotations = sentToMe.filter((annotation) => !isQueued(annotation)).sort(byPriorityThenTime);
+    readPriorityRank(second) - readPriorityRank(first) ||
+    readSentTime(first) - readSentTime(second);
+  const immediateAnnotations = sentToMe
+    .filter((annotation) => !isQueued(annotation))
+    .sort(byPriorityThenTime);
   const queuedAnnotations = sentToMe.filter(isQueued).sort(byPriorityThenTime);
   const annotationsToClaim = immediateAnnotations.length
     ? immediateAnnotations
@@ -404,12 +470,20 @@ const readOrigin = (url) => {
 // Components the user saved in the lens gallery for the same app, so new UI reuses them instead of reinventing them.
 const formatComponentGallery = (annotations) => {
   if (!existsSync(COMPONENTS_DIR)) return null;
-  const origins = new Set(annotations.map((annotation) => readOrigin(annotation.url ?? "")).filter(Boolean));
+  const origins = new Set(
+    annotations.map((annotation) => readOrigin(annotation.url ?? "")).filter(Boolean),
+  );
   const savedComponents = readdirSync(COMPONENTS_DIR)
     .sort()
     .reverse()
-    .map((componentId) => ({ componentId, record: readJsonFile(join(COMPONENTS_DIR, componentId, "meta.json")) }))
-    .filter(({ record }) => record.titulo && (!origins.size || origins.has(readOrigin(record.pagina ?? ""))))
+    .map((componentId) => ({
+      componentId,
+      record: readJsonFile(join(COMPONENTS_DIR, componentId, "meta.json")),
+    }))
+    .filter(
+      ({ record }) =>
+        record.titulo && (!origins.size || origins.has(readOrigin(record.pagina ?? ""))),
+    )
     .slice(0, MAX_LISTED_COMPONENTS);
   if (!savedComponents.length) return null;
   const byCategory = new Map();
@@ -445,11 +519,14 @@ const buildContext = (agentName, annotations, arrival = "mensaje") =>
 
 const removePresenceOf = async (agentName, sessionId) => {
   const sessions = await request("/sessions");
-  const agentSession = sessions.find((session) => session.url === `${AGENT_URL_PREFIX}${agentName}`);
+  const agentSession = sessions.find(
+    (session) => session.url === `${AGENT_URL_PREFIX}${agentName}`,
+  );
   if (!agentSession) return;
   const sessionDetail = await request(`/sessions/${agentSession.id}`);
   const presence = (sessionDetail.annotations ?? []).find(
-    (annotation) => annotation.comment === PRESENCE_COMMENT && annotation.attributes?.sesionClaude === sessionId,
+    (annotation) =>
+      annotation.comment === PRESENCE_COMMENT && annotation.attributes?.sesionClaude === sessionId,
   );
   if (presence) await request(`/annotations/${presence.id}`, { method: "DELETE" });
 };
@@ -459,12 +536,14 @@ const readFlag = (argumentList, flagName) => {
   return flagIndex === -1 ? undefined : argumentList[flagIndex + 1];
 };
 
-const MOCKUPS_URL = process.env.AGENTATION_MOCKUPS_URL ?? "http://localhost:4330/__react-scan/mockups";
+const MOCKUPS_URL =
+  process.env.AGENTATION_MOCKUPS_URL ?? "http://localhost:4330/__react-scan/mockups";
 
 const writeMockupRecord = (annotationId, recordFields) => {
   const annotationDir = join(MOCKUP_FILES_DIR, annotationId);
   const mockupPath = join(annotationDir, "mockup.html");
-  if (!existsSync(mockupPath)) throw new Error(`No existe ${mockupPath}: escribe ahí el mockup antes de registrarlo`);
+  if (!existsSync(mockupPath))
+    throw new Error(`No existe ${mockupPath}: escribe ahí el mockup antes de registrarlo`);
   const previousRecord = readJsonFile(join(annotationDir, "meta.json"));
   writeJsonFile(join(annotationDir, "meta.json"), {
     creado: new Date().toISOString(),
@@ -479,7 +558,9 @@ const writeMockupRecord = (annotationId, recordFields) => {
 const resolveFromCommandLine = async (argumentList) => {
   const annotationId = argumentList[0];
   if (!annotationId || !ANNOTATION_ID_PATTERN.test(annotationId)) {
-    throw new Error("Uso: agentation-presence.mjs resolver <id> [--resumen texto] [--enlace url] [--mockup]");
+    throw new Error(
+      "Uso: agentation-presence.mjs resolver <id> [--resumen texto] [--enlace url] [--mockup]",
+    );
   }
   const annotation = await request(`/annotations/${annotationId}`);
   const summary = readFlag(argumentList, "--resumen");
@@ -530,7 +611,9 @@ const replyFromCommandLine = async (argumentList) => {
   const [annotationId, ...messageParts] = messageArguments;
   const content = messageParts.join(" ").trim();
   if (!annotationId || !ANNOTATION_ID_PATTERN.test(annotationId) || !content) {
-    throw new Error('Uso: agentation-presence.mjs responder <id> "mensaje" [--opciones "opción 1|opción 2|opción 3"]');
+    throw new Error(
+      'Uso: agentation-presence.mjs responder <id> "mensaje" [--opciones "opción 1|opción 2|opción 3"]',
+    );
   }
   const options = (readFlag(argumentList, OPTIONS_FLAG) ?? "")
     .split("|")
@@ -541,16 +624,23 @@ const replyFromCommandLine = async (argumentList) => {
   await request(`/annotations/${annotationId}`, {
     method: "PATCH",
     body: JSON.stringify({
-      attributes: { ...annotation.attributes, opcionesPregunta: options.length ? JSON.stringify(options) : "" },
+      attributes: {
+        ...annotation.attributes,
+        opcionesPregunta: options.length ? JSON.stringify(options) : "",
+      },
     }),
   });
-  process.stdout.write(`Mensaje enviado al hilo de ${annotationId}${options.length ? ` con ${options.length} opciones` : ""}.\n`);
+  process.stdout.write(
+    `Mensaje enviado al hilo de ${annotationId}${options.length ? ` con ${options.length} opciones` : ""}.\n`,
+  );
 };
 
 const registerFromCommandLine = (argumentList) => {
   const mockupId = argumentList[0];
   if (!mockupId || !ANNOTATION_ID_PATTERN.test(mockupId)) {
-    throw new Error("Uso: agentation-presence.mjs registrar <id> --pedido texto [--modo variantes]");
+    throw new Error(
+      "Uso: agentation-presence.mjs registrar <id> --pedido texto [--modo variantes]",
+    );
   }
   const { mockupUrl } = writeMockupRecord(mockupId, {
     pedido: readFlag(argumentList, "--pedido") ?? "",
@@ -565,11 +655,12 @@ const registerFromCommandLine = (argumentList) => {
 const LISTENERS_DIR = join(homedir(), ".cache", "agentation", "escuchas");
 const LISTEN_POLL_MS = 3000;
 const LISTEN_HEARTBEAT_MS = 30_000;
-const LISTEN_MAX_MS = 8 * 60 * 60 * 1000;
+const LISTEN_MAX_MS = 7 * 24 * 60 * 60 * 1000;
 const WAKE_EXIT_CODE = 2;
 const BUSY_OWNER = "ocupada";
 
-const listenerFile = (sessionId) => join(LISTENERS_DIR, `${sessionId.replace(/[^\w-]/g, "_")}.json`);
+const listenerFile = (sessionId) =>
+  join(LISTENERS_DIR, `${sessionId.replace(/[^\w-]/g, "_")}.json`);
 
 const writeListenerOwner = (sessionId, owner) => {
   if (sessionId) writeJsonFile(listenerFile(sessionId), { owner, desde: new Date().toISOString() });
@@ -592,7 +683,7 @@ const listenForAnnotations = async () => {
   while (Date.now() - startedAt < LISTEN_MAX_MS) {
     if (readListenerOwner(sessionId) !== listenerOwner) return;
     // The session can be renamed while it waits (/nombre-sesion or by hand), so follow the current name.
-    const agentName = readJsonFile(SESSIONS_FILE)[sessionId]?.nombre ?? initialName;
+    const agentName = readSessionName(sessionId) ?? initialName;
     try {
       if (Date.now() - lastHeartbeatAt >= LISTEN_HEARTBEAT_MS) {
         await touchPresence(await findOrCreateAgentSession(agentName), sessionId);
@@ -615,7 +706,7 @@ const listenForAnnotations = async () => {
 // Runs after every tool call: annotations sent with "Enviar" reach a busy session at its next step.
 const deliverWhileWorking = async (hookInput) => {
   if (!hookInput.session_id) return;
-  const agentName = readJsonFile(SESSIONS_FILE)[hookInput.session_id]?.nombre;
+  const agentName = readSessionName(hookInput.session_id);
   if (!agentName) return;
   const activityText = describeToolUse(hookInput);
   if (activityText) await recordActivity(agentName, activityText).catch(() => {});
@@ -654,9 +745,11 @@ const main = async () => {
     await deliverWhileWorking(hookInput);
     return;
   }
-  if (hookInput.hook_event_name === "UserPromptSubmit") writeListenerOwner(hookInput.session_id, BUSY_OWNER);
+  if (hookInput.hook_event_name === "UserPromptSubmit")
+    writeListenerOwner(hookInput.session_id, BUSY_OWNER);
   const { agentName, previousName, isRenameCommand, wasRenamed } = resolveAgentName(hookInput);
-  if (wasRenamed && previousName) await removePresenceOf(previousName, hookInput.session_id).catch(() => {});
+  if (wasRenamed && previousName)
+    await removePresenceOf(previousName, hookInput.session_id).catch(() => {});
   const agentSession = await findOrCreateAgentSession(agentName);
   await touchPresence(agentSession, hookInput.session_id);
   if (hookInput.hook_event_name !== "UserPromptSubmit" || isRenameCommand) return;
