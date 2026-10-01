@@ -102,7 +102,10 @@ export const fetchPageAnnotations = async (): Promise<Array<AgentationAnnotation
   // older pending annotations still arrive through /pending.
   const pageSessions = sessions
     .filter((session) => isCurrentPage(session.url))
-    .sort((first, second) => (Date.parse(second.createdAt ?? "") || 0) - (Date.parse(first.createdAt ?? "") || 0))
+    .sort(
+      (first, second) =>
+        (Date.parse(second.createdAt ?? "") || 0) - (Date.parse(first.createdAt ?? "") || 0),
+    )
     .slice(0, AGENTATION_RECENT_PAGE_SESSIONS);
   const sessionDetails = await Promise.all(
     pageSessions.map((session) => fetchJson<AgentationSession>(`/sessions/${session.id}`)),
@@ -238,8 +241,12 @@ export const QUESTION_OPTIONS_ATTRIBUTE = "opcionesPregunta";
 export const readQuestionOptions = (annotation: AgentationAnnotation): Array<string> => {
   if (annotation.thread?.at(-1)?.role !== "agent") return [];
   try {
-    const options: unknown = JSON.parse(annotation.attributes?.[QUESTION_OPTIONS_ATTRIBUTE] || "[]");
-    return Array.isArray(options) ? options.filter((option): option is string => typeof option === "string") : [];
+    const options: unknown = JSON.parse(
+      annotation.attributes?.[QUESTION_OPTIONS_ATTRIBUTE] || "[]",
+    );
+    return Array.isArray(options)
+      ? options.filter((option): option is string => typeof option === "string")
+      : [];
   } catch {
     return [];
   }
@@ -262,6 +269,17 @@ export const replyInThread = async (annotation: AgentationAnnotation, content: s
     [QUESTION_OPTIONS_ATTRIBUTE]: undefined,
   });
   if (isCompletedAnnotation(annotation)) await updateAnnotationStatus(annotation, "pending");
+};
+
+// A request a session took and then went quiet on: take it back from that session and close it.
+export const releaseStuckAnnotation = async (annotation: AgentationAnnotation) => {
+  await updateAnnotationAttributes(annotation, {
+    tomadoPor: undefined,
+    estado: undefined,
+    actividad: undefined,
+    actividadEn: undefined,
+  });
+  await updateAnnotationStatus(annotation, "dismissed");
 };
 
 export const deleteAnnotation = (annotation: AgentationAnnotation) =>

@@ -26,6 +26,7 @@ import {
   type AgentationAnnotation,
   createAnnotation,
   fetchClaudeAgents,
+  releaseStuckAnnotation,
   readQuestionOptions,
   replyInThread,
 } from "~web/utils/agentation-server";
@@ -617,6 +618,11 @@ export const CompanionIsland = () => {
     },
     onCollapse: collapse,
     onShowPrompt: () => openView("prompt"),
+    onReleaseStuck: () => {
+      if (focusAnnotation)
+        void releaseStuckAnnotation(focusAnnotation).catch(() => openView("error"));
+      collapse();
+    },
   };
 
   return createPortal(

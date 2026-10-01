@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useSignal } from "@preact/signals";
 import type { AgentationAnnotation } from "~web/utils/agentation-server";
+import { COMPANION_STUCK_AFTER_MS } from "~web/constants";
 import { cn } from "~web/utils/helpers";
 
 export type IslandView =
@@ -251,7 +252,18 @@ export interface IslandViewsProps {
   onOpenBoard: () => void;
   onCollapse: () => void;
   onShowPrompt: () => void;
+  onReleaseStuck: () => void;
 }
+
+
+const readQuietMinutes = (annotation: AgentationAnnotation | undefined) => {
+  const lastActivity = Date.parse(
+    annotation?.attributes?.actividadEn ?? annotation?.updatedAt ?? "",
+  );
+  if (!lastActivity || !annotation?.attributes?.tomadoPor) return 0;
+  const quietMs = Date.now() - lastActivity;
+  return quietMs > COMPANION_STUCK_AFTER_MS ? Math.round(quietMs / 60000) : 0;
+};
 
 // The copy of one view; the island lays it out inside its card next to the character.
 export const IslandViewContent = (props: IslandViewsProps) => {
@@ -298,7 +310,18 @@ export const IslandViewContent = (props: IslandViewsProps) => {
               )}
             </div>
           )}
+          {readQuietMinutes(props.annotation) > 0 && (
+            <Sub tone="red">
+              Sin novedades hace {readQuietMinutes(props.annotation)} min: puede que se haya
+              trabado.
+            </Sub>
+          )}
           <Row>
+            {readQuietMinutes(props.annotation) > 0 && (
+              <IslandButton isPrimary onClick={props.onReleaseStuck}>
+                Soltar el pedido
+              </IslandButton>
+            )}
             <IslandButton onClick={props.onOpenBoard}>Ver panel de trabajo</IslandButton>
           </Row>
         </>

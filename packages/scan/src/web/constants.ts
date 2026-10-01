@@ -180,6 +180,8 @@ export const COMPANION_LOOK_RANGE_X_PX = 260;
 export const COMPANION_LOOK_RANGE_Y_PX = 200;
 export const COMPANION_PREVIEW_MS = 5000;
 export const COMPANION_SIMULATION_MS = 10000;
+// A claimed request whose session has said nothing for this long is probably stuck.
+export const COMPANION_STUCK_AFTER_MS = 10 * 60 * 1000;
 export const COMPANION_EMOTE_DELAY_MS = 120;
 export const COMPANION_ATTACHMENT_ENDPOINT = "/__react-scan/adjunto";
 export const COMPANION_CONFUSED_MS = 3000;
