@@ -41,12 +41,13 @@ import {
   setLoaderPreference,
   signalLoaderPreference,
 } from "./dot-matrix-loader";
+import { CompanionSettingsPanel } from "./companion-settings-panel";
 
 interface AgentationSettingsProps {
   isServerAvailable: boolean;
 }
 
-type SettingsTabId = "annotation" | "design" | "loader" | "sounds";
+type SettingsTabId = "annotation" | "design" | "loader" | "sounds" | "companion";
 
 interface SettingsTab {
   id: SettingsTabId;
@@ -229,7 +230,7 @@ const LoaderPicker = () => {
   );
 };
 
-const SettingRow = ({ title, hint, children }: SettingRowProps) => (
+export const SettingRow = ({ title, hint, children }: SettingRowProps) => (
   <div className="flex items-center justify-between gap-3 px-3 py-2">
     <div className="min-w-0">
       <div className="text-white">{title}</div>
@@ -239,7 +240,7 @@ const SettingRow = ({ title, hint, children }: SettingRowProps) => (
   </div>
 );
 
-const Switch = ({ isChecked, isDisabled, label, onToggle }: SwitchProps) => (
+export const Switch = ({ isChecked, isDisabled, label, onToggle }: SwitchProps) => (
   <button
     type="button"
     role="switch"
@@ -344,6 +345,7 @@ const SETTINGS_TABS: Array<SettingsTab> = [
   { id: "design", label: "Diseño" },
   { id: "loader", label: "Loader" },
   { id: "sounds", label: "Sonidos" },
+  { id: "companion", label: "Compañero" },
 ];
 
 export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProps) => {
@@ -521,6 +523,8 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
       {activeTab.value === "design" && <IconLibraryPicker />}
 
       {activeTab.value === "loader" && <LoaderPicker />}
+
+      {activeTab.value === "companion" && <CompanionSettingsPanel />}
 
       {activeTab.value === "sounds" && (
         <div style={{ borderTop: "1px solid #1a1a1a" }}>

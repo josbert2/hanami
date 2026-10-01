@@ -1,0 +1,205 @@
+import { COMPANION_EMOTE_DELAY_MS } from "~web/constants";
+import {
+  type CompanionCharacter,
+  type IslandMode,
+  previewCompanionState,
+  setCompanionCharacter,
+  setCompanionSound,
+  setIslandMode,
+  signalCompanionCharacter,
+  signalCompanionSound,
+  signalIslandMode,
+} from "~web/utils/companion-settings";
+import { cn } from "~web/utils/helpers";
+import { signalLocalCompanion, triggerCompanionEmote } from "~web/utils/local-companion";
+import { SettingRow, Switch } from "./agentation-settings";
+
+const ISLAND_MODES: Array<{ id: IslandMode; label: string }> = [
+  { id: "always", label: "Siempre" },
+  { id: "requests", label: "Con pedidos" },
+  { id: "never", label: "Nunca" },
+];
+
+const IRIS_STATES = ["idle", "working", "waiting", "queued", "done"];
+
+const STATE_LABELS: Record<string, string> = {
+  idle: "Reposo",
+  working: "Trabajando",
+  thinking: "Pensando",
+  searching: "Buscando",
+  approval: "Pide permiso",
+  question: "Pregunta",
+  waiting: "Pregunta",
+  queued: "En cola",
+  error: "Error",
+  finished: "Terminó",
+  done: "Terminó",
+  ratelimit: "Sin cupo",
+  sleeping: "Durmiendo",
+  dizzy: "Mareado",
+};
+
+const EMOTES: Array<{ id: string; label: string }> = [
+  { id: "love", label: "Cariño" },
+  { id: "happy", label: "Feliz" },
+  { id: "proud", label: "Orgullo" },
+  { id: "wink", label: "Guiño" },
+  { id: "surprised", label: "Sorpresa" },
+  { id: "yawn", label: "Bostezo" },
+  { id: "annoyed", label: "Molesto" },
+];
+
+const ChoiceButton = ({
+  isSelected,
+  isDisabled,
+  label,
+  onSelect,
+}: {
+  isSelected: boolean;
+  isDisabled?: boolean;
+  label: string;
+  onSelect: () => void;
+}) => (
+  <button
+    type="button"
+    aria-pressed={isSelected}
+    disabled={isDisabled}
+    onClick={onSelect}
+    className={cn(
+      "h-6 px-2 rounded transition-colors disabled:opacity-40",
+      isSelected
+        ? "bg-[#8e61e3]/20 text-[#cdb8ff]"
+        : "bg-[#141414] text-[#999] hover:text-white hover:bg-[#1e1e1e]",
+    )}
+    style={{ border: `1px solid ${isSelected ? "rgba(142, 97, 227, 0.45)" : "#222"}` }}
+  >
+    {label}
+  </button>
+);
+
+const Section = ({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: preact.ComponentChildren;
+}) => (
+  <div className="px-3 py-2.5" style={{ borderTop: "1px solid #1a1a1a" }}>
+    <div className="text-white">{title}</div>
+    {hint && <div className="mb-1.5 text-[10.5px] leading-4 text-[#666]">{hint}</div>}
+    <div className={cn("flex flex-wrap gap-1", !hint && "mt-1.5")}>{children}</div>
+  </div>
+);
+
+export const CompanionSettingsPanel = () => {
+  const localCompanion = signalLocalCompanion.value;
+  const character = signalCompanionCharacter.value;
+  const isLocalActive = character === "local" && localCompanion !== null;
+  const stateNames = isLocalActive ? localCompanion.stateNames : IRIS_STATES;
+  const sound = signalCompanionSound.value;
+
+  const selectCharacter = (nextCharacter: CompanionCharacter) =>
+    setCompanionCharacter(nextCharacter);
+
+  // An emote needs the character on screen, so a hidden island shows up for the preview first.
+  const playEmote = (emote: string) => {
+    previewCompanionState("idle");
+    window.setTimeout(() => triggerCompanionEmote(emote), COMPANION_EMOTE_DELAY_MS);
+  };
+
+  return (
+    <div>
+      <Section
+        title="Isla"
+        hint="Arriba de la página, con lo que Claude hace con tus pedidos. Se arrastra."
+      >
+        {ISLAND_MODES.map((islandMode) => (
+          <ChoiceButton
+            key={islandMode.id}
+            label={islandMode.label}
+            isSelected={signalIslandMode.value === islandMode.id}
+            onSelect={() => setIslandMode(islandMode.id)}
+          />
+        ))}
+      </Section>
+
+      <Section
+        title="Personaje"
+        hint={
+          localCompanion
+            ? "El local vive en tu máquina (~/.config/react-scan-lens) y no se sube al repo."
+            : "Sin personaje local: guarda uno en ~/.config/react-scan-lens/companion.mjs."
+        }
+      >
+        <ChoiceButton
+          label="Local"
+          isSelected={isLocalActive}
+          isDisabled={!localCompanion}
+          onSelect={() => selectCharacter("local")}
+        />
+        <ChoiceButton
+          label="Iris"
+          isSelected={!isLocalActive}
+          onSelect={() => selectCharacter("iris")}
+        />
+      </Section>
+
+      <Section title="Estados" hint="Tócalos para verlos unos segundos en la isla.">
+        {stateNames.map((stateName) => (
+          <ChoiceButton
+            key={stateName}
+            label={STATE_LABELS[stateName] ?? stateName}
+            isSelected={false}
+            onSelect={() => previewCompanionState(stateName)}
+          />
+        ))}
+      </Section>
+
+      {isLocalActive && (
+        <Section title="Emotes" hint="Reacciones cortas encima del estado que tenga.">
+          {EMOTES.map((emote) => (
+            <ChoiceButton
+              key={emote.id}
+              label={emote.label}
+              isSelected={false}
+              onSelect={() => playEmote(emote.id)}
+            />
+          ))}
+        </Section>
+      )}
+
+      {isLocalActive && localCompanion.sound && (
+        <div style={{ borderTop: "1px solid #1a1a1a" }}>
+          <SettingRow title="Sonido" hint="Los sonidos del personaje al cambiar de estado">
+            <Switch
+              label="Sonido del personaje"
+              isChecked={sound.isEnabled}
+              onToggle={() => setCompanionSound({ ...sound, isEnabled: !sound.isEnabled })}
+            />
+          </SettingRow>
+          <div className="flex items-center gap-3 px-3 pb-2.5">
+            <span className="text-[#999]">Volumen</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={sound.volume}
+              disabled={!sound.isEnabled}
+              aria-label="Volumen del personaje"
+              onInput={(event) =>
+                setCompanionSound({ ...sound, volume: Number(event.currentTarget.value) })
+              }
+              className="flex-1 accent-[#8e61e3] disabled:opacity-40"
+            />
+            <span className="w-9 text-right tabular-nums text-[#999]">
+              {Math.round(sound.volume * 100)}%
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

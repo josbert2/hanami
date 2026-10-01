@@ -6,6 +6,7 @@ import {
   COMPANION_LOOK_RANGE_X_PX,
   COMPANION_LOOK_RANGE_Y_PX,
   COMPANION_MAX_FRAME_SECONDS,
+  COMPANION_SOUND_MAX_VOLUME,
   COMPANION_ISLAND_DRAG_THRESHOLD_PX,
   COMPANION_ISLAND_POSITION_STORAGE_KEY,
   COMPANION_ISLAND_TEXT_MAX_WIDTH_PX,
@@ -21,9 +22,17 @@ import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import { IrisCharacter, type IrisMood } from "~web/utils/iris-character";
 import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import {
+  signalCompanionCharacter,
+  signalCompanionPreview,
+  signalCompanionSound,
+  signalIslandMode,
+} from "~web/utils/companion-settings";
+import {
   type CompanionEngine,
+  type LocalCompanion,
   loadLocalCompanion,
-  signalCompanionEngine,
+  setActiveCompanionEngine,
+  signalLocalCompanion,
 } from "~web/utils/local-companion";
 import { cancelFrame, requestFrame } from "~web/utils/request-frame";
 
@@ -147,13 +156,16 @@ const COMPANION_STATES: Record<IrisMood, string> = {
   done: "finished",
 };
 
+const IRIS_MOODS: Array<IrisMood> = ["idle", "working", "waiting", "queued", "done"];
+
 const CompanionCanvas = ({
-  Engine,
-  mood,
+  companion,
+  engineState,
 }: {
-  Engine: new () => CompanionEngine;
-  mood: IrisMood;
+  companion: LocalCompanion;
+  engineState: string;
 }) => {
+  const Engine = companion.Engine;
   const refCanvas = useRef<HTMLCanvasElement>(null);
   const refEngine = useRef<CompanionEngine | null>(null);
 
@@ -167,6 +179,7 @@ const CompanionCanvas = ({
     canvas.height = COMPANION_CANVAS_PX * pixelRatio;
     const engine = new Engine();
     refEngine.current = engine;
+    setActiveCompanionEngine(engine);
     let pointerX = 0;
     let pointerY = 0;
     let frameId = 0;
@@ -195,12 +208,19 @@ const CompanionCanvas = ({
     return () => {
       cancelFrame(frameId);
       window.removeEventListener("pointermove", handlePointerMove);
+      setActiveCompanionEngine(null);
     };
   }, [Engine]);
 
   useEffect(() => {
-    refEngine.current?.setState(COMPANION_STATES[mood]);
-  }, [mood, Engine]);
+    refEngine.current?.setState(engineState);
+  }, [engineState, Engine]);
+
+  const sound = signalCompanionSound.value;
+  useEffect(() => {
+    companion.sound?.setEnabled(sound.isEnabled);
+    companion.sound?.setVolume(sound.volume * COMPANION_SOUND_MAX_VOLUME);
+  }, [companion, sound.isEnabled, sound.volume]);
 
   return (
     <canvas
@@ -224,10 +244,14 @@ export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   const status = signalAgentationStatus.value;
-  const CompanionEngineClass = signalCompanionEngine.value;
-  // Iris only shows up while a request is in play; a local character stays around, like a notch companion.
-  if (!shadowRoot || isEmbeddedInMobileLab() || (!status && !CompanionEngineClass)) return null;
+  const localCompanion =
+    signalCompanionCharacter.value === "local" ? signalLocalCompanion.value : null;
+  const islandMode = signalIslandMode.value;
+  const preview = signalCompanionPreview.value;
+  if (!shadowRoot || isEmbeddedInMobileLab()) return null;
+  if (!preview && (islandMode === "never" || (islandMode === "requests" && !status))) return null;
   const mood: IrisMood = status?.kind ?? "idle";
+  const previewIrisMood = IRIS_MOODS.find((irisMood) => irisMood === preview?.state);
   const position = signalIslandPosition.value;
 
   // A press that moves becomes a drag; one that doesn't stays a click.
@@ -285,10 +309,13 @@ export const CompanionIsland = () => {
         boxShadow: "0 10px 26px rgba(0, 0, 0, 0.35)",
       }}
     >
-      {CompanionEngineClass ? (
-        <CompanionCanvas Engine={CompanionEngineClass} mood={mood} />
+      {localCompanion ? (
+        <CompanionCanvas
+          companion={localCompanion}
+          engineState={preview?.state ?? COMPANION_STATES[mood]}
+        />
       ) : (
-        <IrisCanvas mood={mood} />
+        <IrisCanvas mood={previewIrisMood ?? mood} />
       )}
       {status && (
         <span

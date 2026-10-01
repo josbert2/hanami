@@ -10,15 +10,35 @@ export interface CompanionEngine {
   setState: (state: string) => void;
   update: (elapsedSeconds: number) => void;
   draw: (context: CanvasRenderingContext2D, width: number, height: number) => void;
+  triggerEmote?: (emote: string, durationSeconds?: number) => void;
+}
+
+export interface CompanionSound {
+  setEnabled: (isEnabled: boolean) => void;
+  setVolume: (volume: number) => void;
+  play: (soundName: string) => void;
 }
 
 interface CompanionModule {
   BotEngine?: new () => CompanionEngine;
+  BOT_STATES?: Record<string, unknown>;
+  Sound?: CompanionSound;
 }
 
-export const signalCompanionEngine = /* @__PURE__ */ signal<(new () => CompanionEngine) | null>(
-  null,
-);
+export interface LocalCompanion {
+  Engine: new () => CompanionEngine;
+  stateNames: Array<string>;
+  sound: CompanionSound | null;
+}
+
+export const signalLocalCompanion = /* @__PURE__ */ signal<LocalCompanion | null>(null);
+
+// The engine on screen, so settings can make it react (emotes) without owning the canvas.
+let activeEngine: CompanionEngine | null = null;
+export const setActiveCompanionEngine = (engine: CompanionEngine | null) => {
+  activeEngine = engine;
+};
+export const triggerCompanionEmote = (emote: string) => activeEngine?.triggerEmote?.(emote);
 
 let hasRequested = false;
 
@@ -28,8 +48,12 @@ export const loadLocalCompanion = () => {
   const moduleUrl = buildLensApiUrl(COMPANION_MODULE_ENDPOINT);
   import(/* @vite-ignore */ moduleUrl).then(
     (companionModule: CompanionModule) => {
-      if (typeof companionModule.BotEngine === "function")
-        signalCompanionEngine.value = companionModule.BotEngine;
+      if (typeof companionModule.BotEngine !== "function") return;
+      signalLocalCompanion.value = {
+        Engine: companionModule.BotEngine,
+        stateNames: Object.keys(companionModule.BOT_STATES ?? {}),
+        sound: companionModule.Sound ?? null,
+      };
     },
     () => {
       // No local character: the island keeps Iris.
