@@ -11,6 +11,12 @@ export interface CompanionEngine {
   update: (elapsedSeconds: number) => void;
   draw: (context: CanvasRenderingContext2D, width: number, height: number) => void;
   triggerEmote?: (emote: string, durationSeconds?: number) => void;
+  // Optional reactions; a character without them simply doesn't react.
+  greet?: () => void;
+  gulp?: () => void;
+  slap?: () => void;
+  squash?: () => void;
+  onDizzy?: () => void;
 }
 
 export interface CompanionSound {
@@ -39,6 +45,7 @@ export const setActiveCompanionEngine = (engine: CompanionEngine | null) => {
   activeEngine = engine;
 };
 export const triggerCompanionEmote = (emote: string) => activeEngine?.triggerEmote?.(emote);
+export const getActiveCompanionEngine = () => activeEngine;
 
 let hasRequested = false;
 

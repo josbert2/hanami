@@ -13,6 +13,9 @@ export interface AgentationStatusSummary {
   queuedCount: number;
 }
 
+// True when the last poll could not reach the Agentation server.
+export const signalIsAgentationUnreachable = /* @__PURE__ */ signal(false);
+
 export const signalAgentationStatusAnnotations = /* @__PURE__ */ signal<
   Array<AgentationAnnotation>
 >([]);
@@ -41,6 +44,7 @@ export const signalAgentationStatus = /* @__PURE__ */ computed<AgentationStatusS
     if (latestDone) {
       return {
         kind: "done",
+        annotationId: latestDone.id,
         agentName: latestDone.attributes?.tomadoPor,
         comment: latestDone.comment ?? "",
         queuedCount,
@@ -52,8 +56,7 @@ export const signalAgentationStatus = /* @__PURE__ */ computed<AgentationStatusS
 );
 
 export const signalIsAgentationMiniStatusVisible = /* @__PURE__ */ computed(
-  () =>
-    signalAgentationStatus.value !== null && signalWidgetViews.value.view === "none",
+  () => signalAgentationStatus.value !== null && signalWidgetViews.value.view === "none",
 );
 
 // While the menu is open it polls on its own and feeds signalAgentationStatusAnnotations.
@@ -63,9 +66,13 @@ export const startAgentationStatusPolling = () => {
     if (signalIsAgentationMenuOpen.peek()) return;
     try {
       const annotations = await fetchPageAnnotations();
-      if (!isDisposed) signalAgentationStatusAnnotations.value = annotations;
+      if (isDisposed) return;
+      signalAgentationStatusAnnotations.value = annotations;
+      signalIsAgentationUnreachable.value = false;
     } catch {
-      if (!isDisposed) signalAgentationStatusAnnotations.value = [];
+      if (isDisposed) return;
+      signalAgentationStatusAnnotations.value = [];
+      signalIsAgentationUnreachable.value = true;
     }
   };
   void pollStatus();
