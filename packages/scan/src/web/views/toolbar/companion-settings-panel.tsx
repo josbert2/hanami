@@ -5,6 +5,7 @@ import {
   previewCompanionState,
   setCompanionCharacter,
   setCompanionSound,
+  setCompanionShown,
   setIslandMode,
   setWaterReminder,
   signalWaterReminder,
@@ -12,6 +13,7 @@ import {
   simulateIslandView,
   signalCompanionCharacter,
   signalCompanionSound,
+  signalIsCompanionShown,
   signalIslandMode,
 } from "~web/utils/companion-settings";
 import { cn } from "~web/utils/helpers";
@@ -134,6 +136,16 @@ export const CompanionSettingsPanel = () => {
 
   return (
     <div>
+      <SettingRow
+        title="Mostrar el compañero"
+        hint="La isla de arriba con el personaje. Prendido, la música también va ahí en vez de la barrita de abajo."
+      >
+        <Switch
+          label="Mostrar el compañero"
+          isChecked={signalIsCompanionShown.value}
+          onToggle={() => setCompanionShown(!signalIsCompanionShown.peek())}
+        />
+      </SettingRow>
       <Section
         title="Isla"
         hint="Arriba de la página, con lo que Claude hace con tus pedidos. Se arrastra."

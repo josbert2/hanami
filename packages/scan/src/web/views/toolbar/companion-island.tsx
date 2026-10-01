@@ -25,7 +25,12 @@ import {
   REACT_SCAN_ROOT_ID,
   WORKING_OVERLAY_Z_INDEX,
 } from "~web/constants";
-import { signalIsWorkBoardOpen, signalThreadModalAnnotationId } from "~web/state";
+import { Icon } from "~web/components/icon";
+import {
+  signalIsWorkBoardOpen,
+  signalThreadModalAnnotationId,
+  signalWidgetViews,
+} from "~web/state";
 import {
   ANY_AGENT,
   type AgentationAnnotation,
@@ -45,6 +50,7 @@ import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import {
   signalCompanionCharacter,
   signalCompanionPreview,
+  signalIsCompanionShown,
   signalIslandMode,
   setCompanionSound,
   signalCompanionSound,
@@ -60,6 +66,13 @@ import {
   loadLocalCompanion,
   signalLocalCompanion,
 } from "~web/utils/local-companion";
+import {
+  getCurrentStation,
+  pauseMusic,
+  signalIsMusicLoading,
+  signalIsMusicPlaying,
+  skipStation,
+} from "~web/utils/music-player";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getWorkState } from "~web/utils/agentation-work-state";
 import { signalDismissedMockups, signalRecentMockups } from "~web/utils/recent-mockups";
@@ -256,6 +269,20 @@ const markMockupOpened = (annotationId: string) => {
   );
   return true;
 };
+
+const EQUALIZER_BAR_DELAYS_MS = [0, 180, 360];
+
+const MusicEqualizer = () => (
+  <span className="flex items-end gap-[2px] h-2.5 shrink-0" aria-hidden="true">
+    {EQUALIZER_BAR_DELAYS_MS.map((delayMs) => (
+      <span
+        key={delayMs}
+        className="music-equalizer-bar w-[2px] h-full rounded-[1px] bg-[#8e61e3]"
+        style={{ animationDelay: `${delayMs}ms` }}
+      />
+    ))}
+  </span>
+);
 
 const clampPosition = (position: IslandPosition): IslandPosition => ({
   offsetX: Math.max(
@@ -557,9 +584,12 @@ export const CompanionIsland = () => {
   }, [quickOfferId]);
 
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
-  if (!shadowRoot || isEmbeddedInMobileLab()) return null;
+  if (!shadowRoot || isEmbeddedInMobileLab() || !signalIsCompanionShown.value) return null;
+  // While music plays, the island is its player, so it stays on screen even with no requests.
+  const isMusicPlaying = signalIsMusicPlaying.value;
   const isHiddenByMode =
-    islandMode === "never" || (islandMode === "requests" && !status && !readyMockup);
+    islandMode === "never" ||
+    (islandMode === "requests" && !status && !readyMockup && !isMusicPlaying);
   const simulatedView = ALL_VIEWS.find((viewName) => viewName === signalIslandSimulation.value);
   const hasOffer = Boolean(quickOffer) || simulatedView === "offer";
   const isWaterShown = signalIsWaterTime.value && !quickOffer && status?.kind !== "waiting";
@@ -718,7 +748,7 @@ export const CompanionIsland = () => {
   const layout = ISLAND_VIEW_LAYOUTS[view];
   const islandWidth = isOpen
     ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
-    : status || readyMockup
+    : status || readyMockup || isMusicPlaying
       ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
       : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX;
   const islandHeight = isOpen ? layout.height : COMPANION_ISLAND_COMPACT_HEIGHT_PX;
@@ -913,14 +943,24 @@ export const CompanionIsland = () => {
           tabIndex={isOpen ? -1 : 0}
           onClick={handleCompactClick}
           title="Abrir la isla · arrástrala para moverla"
-          className="absolute inset-0 flex items-center pr-3.5 font-mono text-[11px] text-left"
+          className="absolute inset-0 flex items-center font-mono text-[11px] text-left"
           style={{
             paddingLeft: 54,
+            paddingRight: isMusicPlaying ? 64 : 14,
             opacity: isOpen ? 0 : 1,
             pointerEvents: isOpen ? "none" : "auto",
             transition: `opacity ${isOpen ? 120 : 260}ms ease ${isOpen ? 0 : 160}ms`,
           }}
         >
+          {!status && !readyMockup && isMusicPlaying && (
+            <span className="flex items-center gap-2 min-w-0">
+              <MusicEqualizer />
+              <span className="shrink-0 text-[#cdb8ff]">{getCurrentStation().name}</span>
+              <span className="min-w-0 truncate text-[#777]">
+                · {signalIsMusicLoading.value ? "conectando…" : getCurrentStation().description}
+              </span>
+            </span>
+          )}
           {!status && readyMockup && (
             <span className="flex items-center gap-1.5 min-w-0">
               <span className="flex items-center shrink-0 w-[18px] h-[18px]" aria-hidden="true">
@@ -957,6 +997,29 @@ export const CompanionIsland = () => {
             </span>
           )}
         </button>
+
+        {isMusicPlaying && !isOpen && (
+          <div className="absolute right-2 top-0 bottom-0 flex items-center gap-0.5">
+            <button
+              type="button"
+              title="Pausar"
+              aria-label="Pausar"
+              onClick={pauseMusic}
+              className="flex items-center justify-center w-6 h-6 rounded-full text-[#999] hover:text-white hover:bg-white/10"
+            >
+              <Icon name="icon-pause" size={11} />
+            </button>
+            <button
+              type="button"
+              title="Siguiente"
+              aria-label="Siguiente"
+              onClick={() => skipStation(1)}
+              className="flex items-center justify-center w-6 h-6 rounded-full text-[#999] hover:text-white hover:bg-white/10"
+            >
+              <Icon name="icon-skip-forward" size={11} />
+            </button>
+          </div>
+        )}
 
         <div
           className="absolute left-0 right-0 top-0 flex items-center justify-between px-4"
@@ -1007,6 +1070,20 @@ export const CompanionIsland = () => {
               <span className="tabular-nums">
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
               </span>
+            )}
+            {isMusicPlaying && (
+              <button
+                type="button"
+                aria-label="Abrir el reproductor"
+                title={`Abrir el reproductor · ${getCurrentStation().name}`}
+                onClick={() => {
+                  signalWidgetViews.value = { view: "music" };
+                  collapse();
+                }}
+                className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
+              >
+                <MusicEqualizer />
+              </button>
             )}
             {localCompanion?.sound && (
               <button

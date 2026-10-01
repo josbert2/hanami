@@ -1,13 +1,15 @@
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import {
   COMPANION_CHARACTER_STORAGE_KEY,
   COMPANION_ISLAND_MODE_STORAGE_KEY,
   COMPANION_PREVIEW_MS,
+  COMPANION_SHOWN_STORAGE_KEY,
   COMPANION_SIMULATION_MS,
   COMPANION_SOUND_STORAGE_KEY,
   COMPANION_WATER_STORAGE_KEY,
 } from "~web/constants";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
+import { isEmbeddedInMobileLab } from "./is-embedded-in-mobile-lab";
 
 export type IslandMode = "always" | "requests" | "never";
 export type CompanionCharacter = "local" | "iris";
@@ -28,6 +30,21 @@ interface CompanionPreview {
 export const signalIslandMode = /* @__PURE__ */ signal<IslandMode>(
   readLocalStorage<IslandMode>(COMPANION_ISLAND_MODE_STORAGE_KEY) ?? "always",
 );
+export const signalIsCompanionShown = /* @__PURE__ */ signal<boolean>(
+  readLocalStorage<boolean>(COMPANION_SHOWN_STORAGE_KEY) ?? true,
+);
+
+export const setCompanionShown = (isShown: boolean) => {
+  signalIsCompanionShown.value = isShown;
+  saveLocalStorage(COMPANION_SHOWN_STORAGE_KEY, isShown);
+};
+
+// Whether the island is on the page at all: it then takes over the ready mockups and the music player.
+export const signalIsCompanionIslandActive = /* @__PURE__ */ computed(
+  () =>
+    signalIsCompanionShown.value && signalIslandMode.value !== "never" && !isEmbeddedInMobileLab(),
+);
+
 export const signalCompanionCharacter = /* @__PURE__ */ signal<CompanionCharacter>(
   readLocalStorage<CompanionCharacter>(COMPANION_CHARACTER_STORAGE_KEY) ?? "local",
 );

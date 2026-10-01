@@ -41,8 +41,7 @@ import {
   signalRecentMockups,
   startRecentMockupsPolling,
 } from "~web/utils/recent-mockups";
-import { signalIslandMode } from "~web/utils/companion-settings";
-import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
+import { signalIsCompanionIslandActive } from "~web/utils/companion-settings";
 import { cn } from "~web/utils/helpers";
 import {
   LOCAL_MOCKUP_DESTINATION,
@@ -647,7 +646,7 @@ export const WorkingElementOverlays = () => {
   void clockTick.value;
   const shownIds = new Set(overlayBoxes.value.map((box) => box.id));
   // The companion island shows ready mockups itself; the floating cards are for when it is off.
-  const isIslandShowingMockups = signalIslandMode.value !== "never" && !isEmbeddedInMobileLab();
+  const isIslandShowingMockups = signalIsCompanionIslandActive.value;
   const dockedMockups = (isIslandShowingMockups ? [] : signalRecentMockups.value)
     .filter(
       (annotation) =>

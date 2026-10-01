@@ -1,6 +1,7 @@
 import { computed, signal } from "@preact/signals";
 import { LOFITO_ASSETS_URL } from "~web/constants";
 import { signalWidgetViews } from "~web/state";
+import { signalIsCompanionIslandActive } from "./companion-settings";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 
 export type MusicCategoryId = "lofito" | "lofi-cafe" | "lofi" | "rain" | "sleep";
@@ -272,7 +273,10 @@ export const signalIsMusicLoading = /* @__PURE__ */ signal(false);
 export const signalMusicError = /* @__PURE__ */ signal<string | null>(null);
 export const signalPlaylistPosition = /* @__PURE__ */ signal<PlaylistPosition | null>(null);
 export const signalIsMusicMiniStatusVisible = /* @__PURE__ */ computed(
-  () => signalIsMusicPlaying.value && signalWidgetViews.value.view === "none",
+  () =>
+    signalIsMusicPlaying.value &&
+    signalWidgetViews.value.view === "none" &&
+    !signalIsCompanionIslandActive.value,
 );
 
 let audioElement: HTMLAudioElement | null = null;
