@@ -65,6 +65,8 @@ import {
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 import { COMPANION_STATES, CompanionCanvas, IRIS_MOODS, IrisCanvas } from "./companion-characters";
 import { type MoodParticle, MoodParticles, pickRestingMood } from "./companion-moods";
+import { DotMatrixCheck } from "./dot-matrix-check";
+import { DotMatrixLoader } from "./dot-matrix-loader";
 import {
   ISLAND_VIEW_LAYOUTS,
   type IslandAttachment,
@@ -168,6 +170,32 @@ const signalChosenView = /* @__PURE__ */ signal<IslandView | null>(null);
 const signalAttachments = /* @__PURE__ */ signal<Array<IslandAttachment>>([]);
 const signalUpload = /* @__PURE__ */ signal<{ name: string; percent: number } | null>(null);
 const signalIsConfused = /* @__PURE__ */ signal(false);
+// The finished view closes itself; this is its clock (paused while the pointer is over the island).
+interface AutoClose {
+  deadline: number | null;
+  remainingMs: number;
+}
+const signalAutoClose = /* @__PURE__ */ signal<AutoClose | null>(null);
+const AUTO_CLOSE_TICK_MS = 100;
+
+const pauseAutoClose = () => {
+  const autoClose = signalAutoClose.peek();
+  if (!autoClose?.deadline) return;
+  signalAutoClose.value = {
+    deadline: null,
+    remainingMs: Math.max(0, autoClose.deadline - Date.now()),
+  };
+};
+
+const resumeAutoClose = () => {
+  const autoClose = signalAutoClose.peek();
+  if (!autoClose || autoClose.deadline) return;
+  signalAutoClose.value = {
+    deadline: Date.now() + autoClose.remainingMs,
+    remainingMs: autoClose.remainingMs,
+  };
+};
+
 // Sessions to offer a new annotation to, read when one shows up.
 const signalOfferDestinations = /* @__PURE__ */ signal<Array<string>>([]);
 
@@ -202,6 +230,7 @@ const deriveView = (status: AgentationStatusSummary | null, isUnreachable: boole
 };
 
 const collapse = () => {
+  signalAutoClose.value = null;
   signalIsExpanded.value = false;
   signalChosenView.value = null;
   signalFinishedAnnotationId.value = null;
@@ -282,11 +311,48 @@ export const CompanionIsland = () => {
     }
     signalFinishedAnnotationId.value = signalAgentationStatus.peek()?.annotationId ?? null;
     signalChosenView.value = "finished";
-    const closeTimeoutId = window.setTimeout(() => {
-      if (signalChosenView.peek() === "finished") collapse();
-    }, COMPANION_FINISHED_AUTO_CLOSE_MS);
-    return () => window.clearTimeout(closeTimeoutId);
+    signalAutoClose.value = {
+      deadline: Date.now() + COMPANION_FINISHED_AUTO_CLOSE_MS,
+      remainingMs: COMPANION_FINISHED_AUTO_CLOSE_MS,
+    };
   }, [autoOpenKey]);
+
+  // The auto-close clock: ticks while it runs, closes at zero, and stops if the view changed meanwhile.
+  const autoClose = signalAutoClose.value;
+  const isAutoClosing = Boolean(autoClose);
+  useEffect(() => {
+    if (!isAutoClosing) return;
+    const tickIntervalId = window.setInterval(() => {
+      const current = signalAutoClose.peek();
+      if (!current) return;
+      const isFinishedShown =
+        signalChosenView.peek() === "finished" || signalIslandSimulation.peek() === "finished";
+      if (!isFinishedShown) {
+        signalAutoClose.value = null;
+        return;
+      }
+      if (!current.deadline) return;
+      const remainingMs = current.deadline - Date.now();
+      if (remainingMs <= 0) {
+        signalAutoClose.value = null;
+        simulateIslandView(null);
+        collapse();
+        return;
+      }
+      signalAutoClose.value = { deadline: current.deadline, remainingMs };
+    }, AUTO_CLOSE_TICK_MS);
+    return () => window.clearInterval(tickIntervalId);
+  }, [isAutoClosing]);
+
+  // Simulating "Terminó" runs the same clock, so the bar can be seen without a real request.
+  const simulation = signalIslandSimulation.value;
+  useEffect(() => {
+    if (simulation !== "finished") return;
+    signalAutoClose.value = {
+      deadline: Date.now() + COMPANION_FINISHED_AUTO_CLOSE_MS,
+      remainingMs: COMPANION_FINISHED_AUTO_CLOSE_MS,
+    };
+  }, [simulation]);
 
   // "Searching" lasts until Claude takes the request (or gives up after a while).
   useEffect(() => {
@@ -629,6 +695,8 @@ export const CompanionIsland = () => {
     <div
       ref={refIsland}
       onPointerDown={handlePointerDown}
+      onMouseEnter={pauseAutoClose}
+      onMouseLeave={resumeAutoClose}
       onDragOver={(event) => {
         event.preventDefault();
         if (signalChosenView.peek() !== "upload") openView("upload");
@@ -665,6 +733,17 @@ export const CompanionIsland = () => {
           boxShadow: "0 18px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06)",
         }}
       >
+        {autoClose && view === "finished" && isOpen && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 bottom-0 z-10 h-[3px] rounded-full"
+            style={{
+              width: `${(autoClose.remainingMs / COMPANION_FINISHED_AUTO_CLOSE_MS) * 100}%`,
+              background: "rgba(52, 211, 153, 0.9)",
+              transition: `width ${AUTO_CLOSE_TICK_MS}ms linear`,
+            }}
+          />
+        )}
         <button
           type="button"
           tabIndex={isOpen ? -1 : 0}
@@ -680,6 +759,15 @@ export const CompanionIsland = () => {
         >
           {status && (
             <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex items-center shrink-0 w-[18px] h-[18px]" aria-hidden="true">
+                {status.kind === "waiting" ? (
+                  <span className="w-2 h-2 rounded-full bg-[#f59e0b] lens-working-ping" />
+                ) : status.kind === "done" ? (
+                  <DotMatrixCheck />
+                ) : (
+                  <DotMatrixLoader size={18} dotSize={3.2} animated={status.kind === "working"} />
+                )}
+              </span>
               <span className={cn("shrink-0", STATUS_COLORS[status.kind])}>
                 {describeStatus(status)}
               </span>
