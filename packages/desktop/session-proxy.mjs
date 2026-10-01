@@ -17,6 +17,10 @@ const PREFIX_RENAMES = [
 const REWRITTEN_CONTENT = /javascript|html|css/i;
 const LOCAL_ORIGIN = /http:\/\/(?:localhost|127\.0\.0\.1):(\d{2,5})/g;
 
+// Rewritten files by target URL, with the ETag they came with: revalidating ours keeps Vite from re-sending and
+// the proxy from rewriting what did not change.
+const rewrittenCache = new Map();
+
 // proxy origin → target origin, for every server this process runs.
 const targetByProxyOrigin = new Map();
 const proxyByTargetOrigin = new Map();
@@ -85,15 +89,25 @@ const serve = (targetUrl, listenPort) => {
   if (target.hostname === "localhost") proxyByTargetOrigin.set(`http://127.0.0.1:${target.port}`, proxyOrigin);
 
   const server = createServer((incoming, outgoing) => {
+    const cacheKey = `${target.origin}${incoming.url}`;
+    const cached = incoming.method === "GET" ? rewrittenCache.get(cacheKey) : undefined;
+    const upstreamHeaders = toUpstreamHeaders(incoming.headers, target);
+    if (cached) upstreamHeaders["if-none-match"] = cached.etag;
     const upstream = request(
       {
         hostname: target.hostname,
         port: target.port || 80,
         path: incoming.url,
         method: incoming.method,
-        headers: toUpstreamHeaders(incoming.headers, target),
+        headers: upstreamHeaders,
       },
       (response) => {
+        if (cached && response.statusCode === 304) {
+          response.resume();
+          outgoing.writeHead(200, cached.headers);
+          outgoing.end(cached.body);
+          return;
+        }
         const headers = toBrowserHeaders(response.headers);
         if (!REWRITTEN_CONTENT.test(headers["content-type"] ?? "")) {
           outgoing.writeHead(response.statusCode ?? 502, headers);
@@ -102,6 +116,7 @@ const serve = (targetUrl, listenPort) => {
         }
         const chunks = [];
         response.on("data", (chunk) => chunks.push(chunk));
+        const etag = response.headers.etag;
         response.on("end", () => {
           const body = Buffer.from(rewriteLocalOrigins(Buffer.concat(chunks).toString("utf8")));
           delete headers["content-length"];
@@ -112,6 +127,7 @@ const serve = (targetUrl, listenPort) => {
           delete headers["last-modified"];
           outgoing.writeHead(response.statusCode ?? 502, headers);
           outgoing.end(body);
+          if (etag && response.statusCode === 200 && incoming.method === "GET") rewrittenCache.set(cacheKey, { etag, headers, body });
         });
       },
     );

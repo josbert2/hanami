@@ -119,7 +119,7 @@ fn start_missing_services(children: &StartedChildren) {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn service_statuses(children: State<StartedChildren>) -> Vec<ServiceStatus> {
     let started = children.0.lock().expect("children lock");
     SERVICES
@@ -134,7 +134,7 @@ fn service_statuses(children: State<StartedChildren>) -> Vec<ServiceStatus> {
         .collect()
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn start_services(children: State<StartedChildren>) {
     start_missing_services(&children);
 }
@@ -183,7 +183,7 @@ fn session_proxy(url: String, children: State<StartedChildren>) -> String {
     url
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn open_in_browser(url: String) -> Result<(), String> {
     if !(url.starts_with("http://localhost") || url.starts_with("http://127.0.0.1")) {
         return Err("Solo se abren direcciones locales".into());
@@ -212,7 +212,7 @@ fn expand_home(path: &str) -> PathBuf {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn projects() -> Vec<Project> {
     let config_path = expand_home("~/.config/agentation/proyectos.json");
     std::fs::read_to_string(config_path)
@@ -222,7 +222,7 @@ fn projects() -> Vec<Project> {
 }
 
 // Reachability is checked here instead of with fetch(): the webview blocks plain-http requests from the app's own origin.
-#[tauri::command]
+#[tauri::command(async)]
 fn urls_up(urls: Vec<String>) -> Vec<bool> {
     urls.iter()
         .map(|url| {
@@ -241,6 +241,8 @@ fn urls_up(urls: Vec<String>) -> Vec<bool> {
 }
 
 const AGENTATION_URL: &str = "http://localhost:4747";
+// Commands that touch the network, disk or processes are `async`: a plain command runs on the window's main thread
+// and freezes hovers and clicks while it waits. pty_write/pty_resize stay plain so keystrokes keep their order.
 // The UI is served from http://localhost so the projects it frames (also on localhost) are the same site: their
 // SameSite=Strict session cookies would never reach a page embedded in tauri://localhost, so logins would not stick.
 const UI_PORT: u16 = 4350;
@@ -277,7 +279,7 @@ struct PtyData {
     data: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn pty_spawn(
     app: AppHandle,
     ptys: State<Ptys>,
@@ -343,7 +345,7 @@ fn pty_resize(ptys: State<Ptys>, id: u32, cols: u16, rows: u16) -> Result<(), St
         .map_err(|error| error.to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn pty_kill(ptys: State<Ptys>, id: u32) {
     if let Some(mut session) = ptys.sessions.lock().expect("pty lock").remove(&id) {
         let _ = session.child.kill();
@@ -387,7 +389,7 @@ fn allow_embedded_sessions(app: &tauri::App) {
 }
 
 // LENS_DEBUG_URL=<url> opens that page in the current project at start, to test the app from a terminal.
-#[tauri::command]
+#[tauri::command(async)]
 fn debug_url() -> Option<String> {
     std::env::var("LENS_DEBUG_URL").ok()
 }
