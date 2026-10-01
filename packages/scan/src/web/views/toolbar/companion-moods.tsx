@@ -20,7 +20,7 @@ const COLORS: Record<RestingMood, string> = {
   sleepy: "rgb(209, 219, 235)",
 };
 
-const PARTICLE_LIFE_MS = 1600;
+const PARTICLE_LIFE_MS = 2400;
 const HEART_PATH =
   "M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.7 4.2 7.2C19.5 16.4 12 21 12 21z";
 
@@ -65,7 +65,7 @@ const Particle = ({
   const refOnDone = useRef(onDone);
   refOnDone.current = onDone;
   const isSleepy = particle.mood === "sleepy";
-  const size = isSleepy ? 9 + particle.index * 2 : 9 + Math.random() * 4;
+  const size = isSleepy ? 12 + particle.index * 3 : 12 + Math.random() * 6;
 
   // A particle never changes once born, so it animates once, from its own data.
   useEffect(() => {
@@ -105,7 +105,12 @@ const Particle = ({
       ref={refParticle}
       aria-hidden="true"
       className="absolute pointer-events-none"
-      style={{ left: particle.originX - size / 2, top: particle.originY }}
+      // The island sits over any page, light ones included: a soft shadow keeps white and pale particles visible.
+      style={{
+        left: particle.originX - size / 2,
+        top: particle.originY,
+        filter: "drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45))",
+      }}
     >
       <ParticleShape mood={particle.mood} size={size} />
     </span>
