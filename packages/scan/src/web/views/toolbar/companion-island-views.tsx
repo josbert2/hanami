@@ -45,7 +45,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   overview: { height: 196, character: [64, null, 70], wash: wash("rgba(142, 97, 227, 0.26)") },
   empty: { height: 150, character: [70, null, 62], wash: wash("rgba(255, 255, 255, 0.06)") },
   question: { height: 210, character: [62, null, 56], wash: wash("rgba(34, 211, 238, 0.24)") },
-  finished: { height: 176, character: [62, null, 58], wash: wash("rgba(52, 211, 153, 0.26)") },
+  finished: { height: 200, character: [62, null, 58], wash: wash("rgba(52, 211, 153, 0.26)") },
   error: { height: 170, character: [62, null, 58], wash: wash("rgba(248, 113, 113, 0.26)") },
   confused: { height: 160, character: [76, null, 66], wash: wash("rgba(244, 114, 182, 0.26)") },
   prompt: { height: 156, character: [52, null, 44], wash: wash("rgba(99, 102, 241, 0.3)") },
@@ -82,7 +82,8 @@ export const readFinalAnswer = (annotation: AgentationAnnotation | undefined) =>
   "";
 
 const Big = ({ children }: { children: ComponentChildren }) => (
-  <div className="text-[15px] leading-[1.3] tracking-[-0.01em] font-semibold text-[#F5F6F8] [text-wrap:balance]">
+  // Long text is cut to two lines so the view keeps its size and its buttons stay in view.
+  <div className="line-clamp-2 text-[15px] leading-[1.3] tracking-[-0.01em] font-semibold text-[#F5F6F8] [text-wrap:balance]">
     {children}
   </div>
 );
@@ -90,13 +91,20 @@ const Big = ({ children }: { children: ComponentChildren }) => (
 const Sub = ({ children, tone }: { children: ComponentChildren; tone?: "red" }) => (
   <div
     className={cn(
-      "text-[13px] leading-[1.35]",
+      "line-clamp-2 text-[13px] leading-[1.35]",
       tone === "red" ? "text-[#fca5a5]" : "text-[#9398A1]",
     )}
   >
     {children}
   </div>
 );
+
+const URL_PATTERN = /https?:\/\/\S+/g;
+// The links in an answer become buttons; the text keeps only the words.
+const readAnswerParts = (answer: string) => ({
+  text: answer.replace(URL_PATTERN, "").replace(/\s+/g, " ").trim(),
+  link: answer.match(URL_PATTERN)?.[0] ?? null,
+});
 
 const Row = ({ children }: { children: ComponentChildren }) => (
   <div className="flex flex-wrap items-center gap-1.5">{children}</div>
@@ -278,6 +286,7 @@ const readQuietMinutes = (annotation: AgentationAnnotation | undefined) => {
 // The copy of one view; the island lays it out inside its card next to the character.
 export const IslandViewContent = (props: IslandViewsProps) => {
   const comment = props.annotation?.comment ?? "";
+  const finishedAnswer = readAnswerParts(readFinalAnswer(props.annotation));
   switch (props.view) {
     case "overview":
       return (
@@ -370,23 +379,19 @@ export const IslandViewContent = (props: IslandViewsProps) => {
         <>
           <Who name={props.agentName} action="terminó" dotColor="#34d399" />
           <Big>{comment || "Pedido terminado."}</Big>
-          {readFinalAnswer(props.annotation) && <Sub>{readFinalAnswer(props.annotation)}</Sub>}
+          {finishedAnswer.text && <Sub>{finishedAnswer.text}</Sub>}
           <Row>
-            {readClaudeDesignLink(readFinalAnswer(props.annotation)) && (
+            {finishedAnswer.link && (
               <IslandButton
                 isPrimary
-                onClick={() =>
-                  window.open(
-                    readClaudeDesignLink(readFinalAnswer(props.annotation)) ?? "",
-                    "_blank",
-                    "noopener",
-                  )
-                }
+                onClick={() => window.open(finishedAnswer.link ?? "", "_blank", "noopener")}
               >
-                Abrir en Claude Design
+                {readClaudeDesignLink(finishedAnswer.link)
+                  ? "Abrir en Claude Design"
+                  : "Abrir el mockup"}
               </IslandButton>
             )}
-            <IslandButton isPrimary onClick={props.onOpenThread}>
+            <IslandButton isPrimary={!finishedAnswer.link} onClick={props.onOpenThread}>
               Ver el hilo
             </IslandButton>
             <IslandButton onClick={props.onCollapse}>OK</IslandButton>
