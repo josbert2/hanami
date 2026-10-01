@@ -113,7 +113,8 @@ export class IrisCharacter {
     context.clearRect(0, 0, size, size);
 
     const jumpProgress = (now - this.jumpStartedAt) / IRIS_JUMP_MS;
-    const jumpOffset = jumpProgress >= 0 && jumpProgress < 1 ? -Math.sin(jumpProgress * Math.PI) * size * 0.14 : 0;
+    const jumpOffset =
+      jumpProgress >= 0 && jumpProgress < 1 ? -Math.sin(jumpProgress * Math.PI) * size * 0.14 : 0;
     const bobOffset = this.mood === "waiting" ? Math.sin(now / 260) * size * 0.03 : 0;
     const centerY = center + jumpOffset + bobOffset;
 
@@ -131,7 +132,8 @@ export class IrisCharacter {
 
     // Iris and pupil, squashed while blinking.
     const blinkProgress = (now - this.blinkStartedAt) / IRIS_BLINK_MS;
-    const blinkScale = blinkProgress >= 0 && blinkProgress < 1 ? Math.abs(1 - blinkProgress * 2) : 1;
+    const blinkScale =
+      blinkProgress >= 0 && blinkProgress < 1 ? Math.abs(1 - blinkProgress * 2) : 1;
     const lidScale = this.mood === "queued" ? 0.45 : 1;
     const openness = Math.max(0.08, blinkScale * lidScale);
     const irisX = center + this.lookX * size * LOOK_REACH;
@@ -167,11 +169,17 @@ export class IrisCharacter {
   }
 
   private scheduleBlink(now: number) {
-    this.nextBlinkAt = now + IRIS_BLINK_MIN_GAP_MS + Math.random() * (IRIS_BLINK_MAX_GAP_MS - IRIS_BLINK_MIN_GAP_MS);
+    this.nextBlinkAt =
+      now + IRIS_BLINK_MIN_GAP_MS + Math.random() * (IRIS_BLINK_MAX_GAP_MS - IRIS_BLINK_MIN_GAP_MS);
   }
 
   // Short arcs over the ring that read as aperture blades; they spin while working.
-  private drawBlades(context: CanvasRenderingContext2D, size: number, centerX: number, centerY: number) {
+  private drawBlades(
+    context: CanvasRenderingContext2D,
+    size: number,
+    centerX: number,
+    centerY: number,
+  ) {
     if (this.mood !== "working" && this.mood !== "waiting") return;
     context.save();
     context.lineWidth = size * RING_WIDTH * 0.55;
@@ -186,7 +194,13 @@ export class IrisCharacter {
     context.restore();
   }
 
-  private drawHappyEye(context: CanvasRenderingContext2D, size: number, eyeX: number, eyeY: number, palette: MoodPalette) {
+  private drawHappyEye(
+    context: CanvasRenderingContext2D,
+    size: number,
+    eyeX: number,
+    eyeY: number,
+    palette: MoodPalette,
+  ) {
     context.beginPath();
     context.arc(eyeX, eyeY + size * 0.05, size * 0.15, Math.PI * 1.15, Math.PI * 1.85);
     context.lineWidth = size * 0.07;
@@ -209,7 +223,13 @@ export class IrisCharacter {
     context.fillText("?", badgeX, badgeY + size * 0.01);
   }
 
-  private drawSparkles(context: CanvasRenderingContext2D, size: number, centerX: number, centerY: number, now: number) {
+  private drawSparkles(
+    context: CanvasRenderingContext2D,
+    size: number,
+    centerX: number,
+    centerY: number,
+    now: number,
+  ) {
     for (const sparkle of this.sparkles) {
       const life = (now - sparkle.bornAt) / IRIS_SPARKLE_LIFE_MS;
       const distance = size * (0.3 + easeOutCubic(life) * sparkle.speed * 0.45);

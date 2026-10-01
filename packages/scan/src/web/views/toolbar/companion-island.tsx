@@ -115,11 +115,17 @@ interface IslandPosition {
 
 // Wherever it sits it covers something of the page, so it can be dragged away; the spot is remembered per site.
 const signalIslandPosition = /* @__PURE__ */ signal<IslandPosition>(
-  readLocalStorage<IslandPosition>(COMPANION_ISLAND_POSITION_STORAGE_KEY) ?? { offsetX: 0, top: COMPANION_ISLAND_TOP_PX },
+  readLocalStorage<IslandPosition>(COMPANION_ISLAND_POSITION_STORAGE_KEY) ?? {
+    offsetX: 0,
+    top: COMPANION_ISLAND_TOP_PX,
+  },
 );
 
 const clampPosition = (position: IslandPosition): IslandPosition => ({
-  offsetX: Math.max(-window.innerWidth / 2 + 24, Math.min(window.innerWidth / 2 - 24, position.offsetX)),
+  offsetX: Math.max(
+    -window.innerWidth / 2 + 24,
+    Math.min(window.innerWidth / 2 - 24, position.offsetX),
+  ),
   top: Math.max(0, Math.min(window.innerHeight - 40, position.top)),
 });
 
@@ -134,8 +140,9 @@ const describeStatus = (status: AgentationStatusSummary) => {
 export const CompanionIsland = () => {
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   const status = signalAgentationStatus.value;
-  if (!shadowRoot || isEmbeddedInMobileLab()) return null;
-  const mood: IrisMood = status?.kind ?? "idle";
+  // With nothing going on there is nothing to say, so the island only shows up while a request is in play.
+  if (!shadowRoot || !status || isEmbeddedInMobileLab()) return null;
+  const mood: IrisMood = status.kind;
   const position = signalIslandPosition.value;
 
   // A press that moves becomes a drag; one that doesn't stays a click.
@@ -148,7 +155,10 @@ export const CompanionIsland = () => {
       const deltaY = moveEvent.clientY - start.y;
       if (!isDragging && Math.hypot(deltaX, deltaY) < COMPANION_ISLAND_DRAG_THRESHOLD_PX) return;
       isDragging = true;
-      signalIslandPosition.value = clampPosition({ offsetX: start.position.offsetX + deltaX, top: start.position.top + deltaY });
+      signalIslandPosition.value = clampPosition({
+        offsetX: start.position.offsetX + deltaX,
+        top: start.position.top + deltaY,
+      });
     };
     const handleUp = () => {
       window.removeEventListener("pointermove", handleMove);
@@ -163,7 +173,7 @@ export const CompanionIsland = () => {
   };
 
   const openStatus = () => {
-    if (status?.kind === "waiting" && status.annotationId) {
+    if (status.kind === "waiting" && status.annotationId) {
       signalThreadModalAnnotationId.value = status.annotationId;
       return;
     }
@@ -175,11 +185,11 @@ export const CompanionIsland = () => {
       type="button"
       onClick={openStatus}
       onPointerDown={handlePointerDown}
-      title={`${status ? (status.kind === "waiting" ? "Responder la pregunta" : "Abrir el panel de trabajo") : "Iris · no hay pedidos en curso"} · arrástrala para moverla`}
+      title={`${status.kind === "waiting" ? "Responder la pregunta" : "Abrir el panel de trabajo"} · arrástrala para moverla`}
       className={cn(
         "fixed flex items-center gap-2 h-9 rounded-full bg-[#0a0a0a] font-mono text-[11px] text-left pointer-events-auto select-none touch-none cursor-grab active:cursor-grabbing",
         "hover:bg-[#101010] hover:opacity-100 transition-[padding,background-color,opacity] duration-200",
-        status ? "pl-1.5 pr-3.5" : "px-1.5 opacity-60",
+        "pl-1.5 pr-3.5",
       )}
       style={{
         left: `calc(50% + ${position.offsetX}px)`,
@@ -191,15 +201,20 @@ export const CompanionIsland = () => {
       }}
     >
       <IrisCanvas mood={mood} />
-      {status && (
-        <span className="flex items-center gap-1.5 min-w-0" style={{ maxWidth: COMPANION_ISLAND_TEXT_MAX_WIDTH_PX }}>
-          <span className={cn("shrink-0", STATUS_COLORS[status.kind])}>{describeStatus(status)}</span>
-          {status.comment && <span className="min-w-0 truncate text-[#b3b3b3]">— {status.comment}</span>}
-          {status.queuedCount > 0 && status.kind !== "queued" && (
-            <span className="shrink-0 px-1.5 rounded bg-[#1e1e1e] text-[10px] text-[#999]">+{status.queuedCount}</span>
-          )}
-        </span>
-      )}
+      <span
+        className="flex items-center gap-1.5 min-w-0"
+        style={{ maxWidth: COMPANION_ISLAND_TEXT_MAX_WIDTH_PX }}
+      >
+        <span className={cn("shrink-0", STATUS_COLORS[status.kind])}>{describeStatus(status)}</span>
+        {status.comment && (
+          <span className="min-w-0 truncate text-[#b3b3b3]">— {status.comment}</span>
+        )}
+        {status.queuedCount > 0 && status.kind !== "queued" && (
+          <span className="shrink-0 px-1.5 rounded bg-[#1e1e1e] text-[10px] text-[#999]">
+            +{status.queuedCount}
+          </span>
+        )}
+      </span>
     </button>,
     shadowRoot,
   );
