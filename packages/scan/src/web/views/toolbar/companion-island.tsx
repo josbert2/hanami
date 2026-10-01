@@ -3,6 +3,9 @@ import { useEffect, useRef } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import {
   COMPANION_ABSENCE_MS,
+  COMPANION_LAST_WATER_STORAGE_KEY,
+  COMPANION_WATER_CHECK_MS,
+  COMPANION_WATER_SNOOZE_MS,
   COMPANION_ATTACHMENT_ENDPOINT,
   COMPANION_MOOD_MAX_GAP_MS,
   COMPANION_MOOD_MIN_GAP_MS,
@@ -44,6 +47,7 @@ import {
   setCompanionSound,
   signalCompanionSound,
   signalIslandSimulation,
+  signalWaterReminder,
   simulateIslandView,
 } from "~web/utils/companion-settings";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
@@ -66,7 +70,12 @@ import {
 } from "~web/utils/quick-send";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 import { COMPANION_STATES, CompanionCanvas, IRIS_MOODS, IrisCanvas } from "./companion-characters";
-import { type MoodParticle, MoodParticles, pickRestingMood } from "./companion-moods";
+import {
+  type MoodParticle,
+  MoodParticles,
+  pickRestingMood,
+  type RestingMood,
+} from "./companion-moods";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import {
@@ -107,6 +116,7 @@ const SAMPLE_FINISHED: AgentationAnnotation = {
 };
 const ENGINE_STATE_BY_VIEW: Partial<Record<IslandView, string>> = {
   offer: "approval",
+  water: "finished",
   overview: "working",
   question: "question",
   finished: "finished",
@@ -128,6 +138,7 @@ const ALL_VIEWS = Object.keys(ISLAND_VIEW_LAYOUTS) as Array<IslandView>;
 const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   overview: "rgba(167, 139, 250, 0.7)",
   offer: "rgba(167, 139, 250, 0.7)",
+  water: "rgba(56, 189, 248, 0.75)",
   question: "rgba(34, 211, 238, 0.7)",
   finished: "rgba(52, 211, 153, 0.7)",
   error: "rgba(248, 113, 113, 0.7)",
@@ -173,6 +184,13 @@ const signalAttachments = /* @__PURE__ */ signal<Array<IslandAttachment>>([]);
 const signalUpload = /* @__PURE__ */ signal<{ name: string; percent: number } | null>(null);
 const signalIsConfused = /* @__PURE__ */ signal(false);
 const signalIsForClaudeDesign = /* @__PURE__ */ signal(false);
+// Water reminder: when you last drank (or snoozed), and whether it's time now.
+const signalIsWaterTime = /* @__PURE__ */ signal(false);
+const readLastWaterAt = () => readLocalStorage<number>(COMPANION_LAST_WATER_STORAGE_KEY) ?? 0;
+const saveLastWaterAt = (time: number) => saveLocalStorage(COMPANION_LAST_WATER_STORAGE_KEY, time);
+const WATER_CELEBRATION_MS = 1600;
+const WATER_EMOTE_DELAY_MS = 600;
+const WATER_MOOD: RestingMood = "water";
 // The finished view closes itself; this is its clock (paused while the pointer is over the island).
 interface AutoClose {
   deadline: number | null;
@@ -438,6 +456,28 @@ export const CompanionIsland = () => {
     };
   }, [isResting]);
 
+  // Every so often the island reminds you to drink water; the clock counts from your last "Listo, tomé".
+  const waterMinutes = signalWaterReminder.value;
+  useEffect(() => {
+    if (!waterMinutes) {
+      signalIsWaterTime.value = false;
+      return;
+    }
+    if (!readLastWaterAt()) saveLastWaterAt(Date.now());
+    const checkWater = () => {
+      if (document.hidden || signalIsWaterTime.peek()) return;
+      if (Date.now() - readLastWaterAt() < waterMinutes * 60000) return;
+      signalIsWaterTime.value = true;
+      window.setTimeout(
+        () => getActiveCompanionEngine()?.triggerEmote?.("happy"),
+        WATER_EMOTE_DELAY_MS,
+      );
+    };
+    checkWater();
+    const checkIntervalId = window.setInterval(checkWater, COMPANION_WATER_CHECK_MS);
+    return () => window.clearInterval(checkIntervalId);
+  }, [waterMinutes]);
+
   // A new annotation opens the island on its own, with the sessions it could go to.
   const quickOffer = signalQuickSend.value;
   const quickOfferId = quickOffer?.annotation.id;
@@ -460,7 +500,9 @@ export const CompanionIsland = () => {
   const isHiddenByMode = islandMode === "never" || (islandMode === "requests" && !status);
   const simulatedView = ALL_VIEWS.find((viewName) => viewName === signalIslandSimulation.value);
   const hasOffer = Boolean(quickOffer) || simulatedView === "offer";
-  if (isHiddenByMode && !preview && !isExpanded && !simulatedView && !quickOffer) return null;
+  const isWaterShown = signalIsWaterTime.value && !quickOffer && status?.kind !== "waiting";
+  if (isHiddenByMode && !preview && !isExpanded && !simulatedView && !quickOffer && !isWaterShown)
+    return null;
 
   const mood: IrisMood = status?.kind ?? "idle";
   // Being unreachable trumps whatever view was chosen: nothing in it would work.
@@ -469,15 +511,17 @@ export const CompanionIsland = () => {
     : (simulatedView ??
       (quickOffer
         ? "offer"
-        : isUnreachable
-          ? "error"
-          : (chosenView ?? deriveView(status, isUnreachable))));
+        : isWaterShown
+          ? "water"
+          : isUnreachable
+            ? "error"
+            : (chosenView ?? deriveView(status, isUnreachable))));
   const engineState = signalIsConfused.value
     ? "dizzy"
     : isResting && signalIsAsleep.value
       ? "sleeping"
       : (preview?.state ??
-        (simulatedView || quickOffer
+        (simulatedView || quickOffer || isWaterShown
           ? (ENGINE_STATE_BY_VIEW[view] ?? "idle")
           : view === "searching"
             ? "searching"
@@ -603,7 +647,7 @@ export const CompanionIsland = () => {
     <IrisCanvas mood={previewIrisMood ?? mood} size={COMPANION_CHARACTER_RESOLUTION_PX} />
   );
 
-  const isOpen = isExpanded || Boolean(simulatedView) || hasOffer;
+  const isOpen = isExpanded || Boolean(simulatedView) || hasOffer || isWaterShown;
   const isAgainstTop = position.top <= 2;
   const sound = signalCompanionSound.value;
   const layout = ISLAND_VIEW_LAYOUTS[view];
@@ -702,6 +746,42 @@ export const CompanionIsland = () => {
     },
     onCollapse: collapse,
     onShowPrompt: () => openView("prompt"),
+    waterMinutes: waterMinutes || 60,
+    onDrankWater: () => {
+      if (simulatedView) {
+        simulateIslandView(null);
+        return;
+      }
+      saveLastWaterAt(Date.now());
+      getActiveCompanionEngine()?.triggerEmote?.("proud");
+      const [originX] = ISLAND_VIEW_LAYOUTS.water.character;
+      signalMoodParticles.value = [
+        ...signalMoodParticles.peek(),
+        ...Array.from({ length: 7 }, (_, index) => ({
+          id: nextParticleId++,
+          mood: WATER_MOOD,
+          originX,
+          // From the character's middle, so the drops fall across the panel instead of under it.
+          originY:
+            ISLAND_HEADER_PX +
+            (ISLAND_VIEW_LAYOUTS.water.height - ISLAND_HEADER_PX - ISLAND_CARD_INSET_PX) / 2,
+          index,
+        })),
+      ];
+      window.setTimeout(() => {
+        signalIsWaterTime.value = false;
+        collapse();
+      }, WATER_CELEBRATION_MS);
+    },
+    onSnoozeWater: () => {
+      if (simulatedView) {
+        simulateIslandView(null);
+        return;
+      }
+      saveLastWaterAt(Date.now() - (waterMinutes || 60) * 60000 + COMPANION_WATER_SNOOZE_MS);
+      signalIsWaterTime.value = false;
+      collapse();
+    },
     onReleaseStuck: () => {
       if (focusAnnotation)
         void releaseStuckAnnotation(focusAnnotation).catch(() => openView("error"));

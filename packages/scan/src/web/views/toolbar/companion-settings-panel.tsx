@@ -6,6 +6,9 @@ import {
   setCompanionCharacter,
   setCompanionSound,
   setIslandMode,
+  setWaterReminder,
+  signalWaterReminder,
+  type WaterReminderMinutes,
   simulateIslandView,
   signalCompanionCharacter,
   signalCompanionSound,
@@ -42,6 +45,7 @@ const STATE_LABELS: Record<string, string> = {
 
 const SIMULATIONS: Array<{ view: string; label: string }> = [
   { view: "offer", label: "Anotación nueva" },
+  { view: "water", label: "Tomar agua" },
   { view: "overview", label: "Trabajando" },
   { view: "question", label: "Te pregunta" },
   { view: "finished", label: "Terminó" },
@@ -49,6 +53,12 @@ const SIMULATIONS: Array<{ view: string; label: string }> = [
   { view: "empty", label: "Nada corriendo" },
   { view: "searching", label: "Pedido enviado" },
   { view: "confused", label: "Mareado" },
+];
+
+const WATER_OPTIONS: Array<{ minutes: WaterReminderMinutes; label: string }> = [
+  { minutes: 0, label: "Apagado" },
+  { minutes: 30, label: "Cada 30 min" },
+  { minutes: 60, label: "Cada 1 hora" },
 ];
 
 const EMOTES: Array<{ id: string; label: string }> = [
@@ -133,6 +143,20 @@ export const CompanionSettingsPanel = () => {
             label={islandMode.label}
             isSelected={signalIslandMode.value === islandMode.id}
             onSelect={() => setIslandMode(islandMode.id)}
+          />
+        ))}
+      </Section>
+
+      <Section
+        title="Recordatorio de agua"
+        hint="La isla se abre y te avisa que tomes agua. No interrumpe si Claude te pregunta algo."
+      >
+        {WATER_OPTIONS.map((option) => (
+          <ChoiceButton
+            key={option.minutes}
+            label={option.label}
+            isSelected={signalWaterReminder.value === option.minutes}
+            onSelect={() => setWaterReminder(option.minutes)}
           />
         ))}
       </Section>

@@ -5,11 +5,14 @@ import {
   COMPANION_PREVIEW_MS,
   COMPANION_SIMULATION_MS,
   COMPANION_SOUND_STORAGE_KEY,
+  COMPANION_WATER_STORAGE_KEY,
 } from "~web/constants";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 
 export type IslandMode = "always" | "requests" | "never";
 export type CompanionCharacter = "local" | "iris";
+// Minutes between water reminders; 0 turns them off.
+export type WaterReminderMinutes = 0 | 30 | 60;
 
 interface CompanionSoundSettings {
   isEnabled: boolean;
@@ -34,6 +37,15 @@ export const signalCompanionSound = /* @__PURE__ */ signal<CompanionSoundSetting
     volume: 0.6,
   },
 );
+export const signalWaterReminder = /* @__PURE__ */ signal<WaterReminderMinutes>(
+  readLocalStorage<WaterReminderMinutes>(COMPANION_WATER_STORAGE_KEY) ?? 60,
+);
+
+export const setWaterReminder = (minutes: WaterReminderMinutes) => {
+  signalWaterReminder.value = minutes;
+  saveLocalStorage(COMPANION_WATER_STORAGE_KEY, minutes);
+};
+
 // A state shown for a few seconds from the settings, over whatever Claude is doing.
 export const signalCompanionPreview = /* @__PURE__ */ signal<CompanionPreview | null>(null);
 

@@ -17,7 +17,8 @@ export type IslandView =
   | "upload"
   | "uploading"
   | "choose"
-  | "offer";
+  | "offer"
+  | "water";
 
 export interface IslandAttachment {
   nombre: string;
@@ -53,6 +54,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   uploading: { height: 150, character: [52, null, 40], wash: wash("rgba(52, 211, 153, 0.22)") },
   choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
   offer: { height: 186, character: [62, null, 56], wash: wash("rgba(142, 97, 227, 0.28)") },
+  water: { height: 170, character: [66, null, 62], wash: wash("rgba(56, 189, 248, 0.28)") },
 };
 
 const ACTIVITY_LINES_SHOWN = 3;
@@ -258,6 +260,10 @@ export interface IslandViewsProps {
   onCollapse: () => void;
   onShowPrompt: () => void;
   onReleaseStuck: () => void;
+  // Minutes between water reminders, to say how long it has been.
+  waterMinutes: number;
+  onDrankWater: () => void;
+  onSnoozeWater: () => void;
 }
 
 const readQuietMinutes = (annotation: AgentationAnnotation | undefined) => {
@@ -517,6 +523,22 @@ export const IslandViewContent = (props: IslandViewsProps) => {
           </Row>
         </>
       ) : null;
+    case "water":
+      return (
+        <>
+          <Big>¡Hora de tomar agua!</Big>
+          <Sub>
+            {props.waterMinutes >= 60 ? "Llevas una hora" : `Llevas ${props.waterMinutes} minutos`}{" "}
+            frente a la pantalla. Un vaso y seguimos.
+          </Sub>
+          <Row>
+            <IslandButton isPrimary onClick={props.onDrankWater}>
+              Listo, tomé
+            </IslandButton>
+            <IslandButton onClick={props.onSnoozeWater}>En 10 min</IslandButton>
+          </Row>
+        </>
+      );
     case "choose":
       return (
         <>

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 
 // Little resting-mood particles that drift down out of the compact island while nothing is going on:
 // hearts for love, stars for pride, notes for happy, sparks for a wink and z's when it falls asleep.
-export type RestingMood = "love" | "proud" | "happy" | "wink" | "sleepy";
+export type RestingMood = "love" | "proud" | "happy" | "wink" | "sleepy" | "water";
 
 export interface MoodParticle {
   id: number;
@@ -18,6 +18,7 @@ const COLORS: Record<RestingMood, string> = {
   happy: "#9DD4FF",
   wink: "#FFFFFF",
   sleepy: "rgb(209, 219, 235)",
+  water: "#38bdf8",
 };
 
 const PARTICLE_LIFE_MS = 2400;
@@ -37,6 +38,16 @@ const ParticleShape = ({ mood, size }: { mood: RestingMood; size: number }) => {
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
         <path d={HEART_PATH} fill={color} />
+      </svg>
+    );
+  }
+  if (mood === "water") {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 2.5c3.2 4.3 6.5 8 6.5 11.7a6.5 6.5 0 0 1-13 0C5.5 10.5 8.8 6.8 12 2.5z"
+          fill={color}
+        />
       </svg>
     );
   }
