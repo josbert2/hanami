@@ -37,3 +37,24 @@ export const MOCKUP_MODES: Array<MockupModeOption> = [
 
 export const getMockupMode = (mode: string | undefined) =>
   MOCKUP_MODES.find((option) => option.value === mode) ?? MOCKUP_MODES[1];
+
+export const MOCKUP_VARIANT_CHOICES = ["Variante 1", "Variante 2", "Variante 3"];
+
+export const MOCKUP_VARIATION_PRESETS: Array<{
+  label: string;
+  mode: MockupMode;
+  feedback: string;
+}> = [
+  {
+    label: "3 variantes",
+    mode: "variantes",
+    feedback: "Tres variantes nuevas a partir de este mockup",
+  },
+  {
+    label: "Más compacto",
+    mode: "rediseno",
+    feedback: "Más compacto: menos aire y menos texto, misma información",
+  },
+  { label: "Más aire", mode: "rediseno", feedback: "Con más aire y jerarquía más clara" },
+  { label: "Estados", mode: "estados", feedback: "Este diseño en sus estados" },
+];

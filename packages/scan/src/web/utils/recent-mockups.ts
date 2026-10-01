@@ -1,6 +1,8 @@
 import { signal } from "@preact/signals";
 import {
   AGENTATION_ENDPOINT,
+  DISMISSED_MOCKUPS_MAX,
+  DISMISSED_MOCKUPS_STORAGE_KEY,
   MOCKUP_READY_VISIBLE_MS,
   RECENT_MOCKUPS_MAX_SESSIONS,
   RECENT_MOCKUPS_POLL_MS,
@@ -23,6 +25,18 @@ interface AgentationSessionDetail {
 }
 
 export const signalRecentMockups = /* @__PURE__ */ signal<Array<AgentationAnnotation>>([]);
+
+export const signalDismissedMockups = /* @__PURE__ */ signal<Array<string>>(
+  readLocalStorage<Array<string>>(DISMISSED_MOCKUPS_STORAGE_KEY) ?? [],
+);
+
+export const dismissMockup = (annotationId: string) => {
+  const dismissedIds = [...signalDismissedMockups.peek(), annotationId].slice(
+    -DISMISSED_MOCKUPS_MAX,
+  );
+  signalDismissedMockups.value = dismissedIds;
+  saveLocalStorage(DISMISSED_MOCKUPS_STORAGE_KEY, dismissedIds);
+};
 
 const fetchJson = async <Result>(path: string): Promise<Result> => {
   const response = await fetch(`${AGENTATION_ENDPOINT}${path}`);

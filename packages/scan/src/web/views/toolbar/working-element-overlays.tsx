@@ -1,9 +1,7 @@
-import { signal, useSignal } from "@preact/signals";
+import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import {
-  DISMISSED_MOCKUPS_MAX,
-  DISMISSED_MOCKUPS_STORAGE_KEY,
   MOCKUP_PREVIEW_SOURCE_HEIGHT_PX,
   MOCKUP_PREVIEW_SOURCE_WIDTH_PX,
   MOCKUP_READY_CARD_HEIGHT_PX,
@@ -29,13 +27,29 @@ import {
   replyInThread,
 } from "~web/utils/agentation-server";
 import { signalAgentationStatusAnnotations } from "~web/utils/agentation-status";
-import { getWorkState, isRecentlyCompleted, readUpdatedTime } from "~web/utils/agentation-work-state";
+import {
+  getWorkState,
+  isRecentlyCompleted,
+  readUpdatedTime,
+} from "~web/utils/agentation-work-state";
 import { signalThreadModalAnnotationId } from "~web/state";
 import { findAnnotatedElement } from "~web/utils/find-annotated-element";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
-import { signalRecentMockups, startRecentMockupsPolling } from "~web/utils/recent-mockups";
-import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
-import { LOCAL_MOCKUP_DESTINATION, type MockupMode } from "~web/utils/mockup-modes";
+import {
+  dismissMockup,
+  signalDismissedMockups,
+  signalRecentMockups,
+  startRecentMockupsPolling,
+} from "~web/utils/recent-mockups";
+import { signalIslandMode } from "~web/utils/companion-settings";
+import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
+import { cn } from "~web/utils/helpers";
+import {
+  LOCAL_MOCKUP_DESTINATION,
+  MOCKUP_VARIANT_CHOICES,
+  MOCKUP_VARIATION_PRESETS,
+  type MockupMode,
+} from "~web/utils/mockup-modes";
 import { requestMockupImplementation, requestMockupIteration } from "~web/utils/request-mockup";
 import { readSavedDestination } from "./agentation-send-bar";
 import { cancelFrame, requestFrame } from "~web/utils/request-frame";
@@ -73,25 +87,6 @@ interface ActivityEntry {
 const MAX_ACTIVITIES = 4;
 const SECONDS_PER_MINUTE = 60;
 const LENS_MOCKUP_PATH = "/__react-scan/mockups/";
-
-const MOCKUP_VARIANT_CHOICES = ["Variante 1", "Variante 2", "Variante 3"];
-
-const MOCKUP_VARIATION_PRESETS: Array<{ label: string; mode: MockupMode; feedback: string }> = [
-  { label: "3 variantes", mode: "variantes", feedback: "Tres variantes nuevas a partir de este mockup" },
-  { label: "Más compacto", mode: "rediseno", feedback: "Más compacto: menos aire y menos texto, misma información" },
-  { label: "Más aire", mode: "rediseno", feedback: "Con más aire y jerarquía más clara" },
-  { label: "Estados", mode: "estados", feedback: "Este diseño en sus estados" },
-];
-
-const signalDismissedMockups = /* @__PURE__ */ signal<Array<string>>(
-  readLocalStorage<Array<string>>(DISMISSED_MOCKUPS_STORAGE_KEY) ?? [],
-);
-
-const dismissMockup = (annotationId: string) => {
-  const dismissedIds = [...signalDismissedMockups.peek(), annotationId].slice(-DISMISSED_MOCKUPS_MAX);
-  signalDismissedMockups.value = dismissedIds;
-  saveLocalStorage(DISMISSED_MOCKUPS_STORAGE_KEY, dismissedIds);
-};
 
 const readActivityLog = (annotation: AgentationAnnotation): Array<ActivityEntry> => {
   try {
@@ -183,8 +178,7 @@ const placeCard = (box: OverlayBox, cardWidth: number, cardHeight: number): Card
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
   const isSmall = box.height < WORKING_OVERLAY_SMALL_HEIGHT_PX;
-  const fitsRight =
-    box.left + box.width + WORKING_OVERLAY_GAP_PX + cardWidth < viewportWidth;
+  const fitsRight = box.left + box.width + WORKING_OVERLAY_GAP_PX + cardWidth < viewportWidth;
   if (isSmall && fitsRight) {
     return {
       left: box.left + box.width + WORKING_OVERLAY_GAP_PX,
@@ -193,7 +187,10 @@ const placeCard = (box: OverlayBox, cardWidth: number, cardHeight: number): Card
     };
   }
   const width = Math.max(cardWidth, Math.min(box.width, cardWidth + 80));
-  const left = Math.min(Math.max(WORKING_OVERLAY_GAP_PX, box.left), viewportWidth - width - WORKING_OVERLAY_GAP_PX);
+  const left = Math.min(
+    Math.max(WORKING_OVERLAY_GAP_PX, box.left),
+    viewportWidth - width - WORKING_OVERLAY_GAP_PX,
+  );
   const below = box.top + box.height + WORKING_OVERLAY_GAP_PX;
   const top =
     below + cardHeight < viewportHeight
@@ -298,7 +295,10 @@ const WorkingMeta = ({ box }: { box: OverlayBox }) => {
 };
 
 const CenterChip = ({ box }: { box: OverlayBox }) => {
-  if (box.height < WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX || box.width < WORKING_OVERLAY_CHIP_MIN_WIDTH_PX) {
+  if (
+    box.height < WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX ||
+    box.width < WORKING_OVERLAY_CHIP_MIN_WIDTH_PX
+  ) {
     return null;
   }
   return (
@@ -336,11 +336,21 @@ const CornerPill = ({ box }: { box: OverlayBox }) => (
       border: `1px solid ${box.kind === "queued" ? "#333" : "rgba(126, 226, 184, 0.45)"}`,
     }}
   >
-    {box.kind === "queued" ? `En cola #${box.queuePosition}` : box.kind === "mockup" ? "✓ Mockup listo" : "✓ Listo"}
+    {box.kind === "queued"
+      ? `En cola #${box.queuePosition}`
+      : box.kind === "mockup"
+        ? "✓ Mockup listo"
+        : "✓ Listo"}
   </div>
 );
 
-const MockupReadyCard = ({ box, dockedPlacement }: { box: OverlayBox; dockedPlacement?: CardPlacement }) => {
+const MockupReadyCard = ({
+  box,
+  dockedPlacement,
+}: {
+  box: OverlayBox;
+  dockedPlacement?: CardPlacement;
+}) => {
   const placement =
     dockedPlacement ?? placeCard(box, MOCKUP_READY_CARD_WIDTH_PX, MOCKUP_READY_CARD_HEIGHT_PX);
   const isPreviewAvailable = useSignal(false);
@@ -352,7 +362,9 @@ const MockupReadyCard = ({ box, dockedPlacement }: { box: OverlayBox; dockedPlac
   const readMockupDestination = () =>
     box.annotation.attributes?.destino === LOCAL_MOCKUP_DESTINATION
       ? LOCAL_MOCKUP_DESTINATION
-      : (box.annotation.attributes?.tomadoPor ?? box.annotation.attributes?.destino ?? readSavedDestination());
+      : (box.annotation.attributes?.tomadoPor ??
+        box.annotation.attributes?.destino ??
+        readSavedDestination());
 
   const sendVariation = (mode: MockupMode, feedback: string) => {
     if (isSendingVariation.value) return;
@@ -376,7 +388,9 @@ const MockupReadyCard = ({ box, dockedPlacement }: { box: OverlayBox; dockedPlac
     if (isSendingToCode.value) return;
     isSendingToCode.value = true;
     const destination =
-      box.annotation.attributes?.tomadoPor ?? box.annotation.attributes?.destino ?? readSavedDestination();
+      box.annotation.attributes?.tomadoPor ??
+      box.annotation.attributes?.destino ??
+      readSavedDestination();
     requestMockupImplementation(box.annotation, variantChoice, destination).then(
       () => dismissMockup(box.id),
       () => {
@@ -455,7 +469,9 @@ const MockupReadyCard = ({ box, dockedPlacement }: { box: OverlayBox; dockedPlac
           }}
           className={cn(
             "flex items-center justify-center h-7 px-2.5 rounded",
-            isVariationOpen.value ? "bg-[#1a1426] text-[#cdb8ff]" : "bg-[#141414] text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
+            isVariationOpen.value
+              ? "bg-[#1a1426] text-[#cdb8ff]"
+              : "bg-[#141414] text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
           )}
           style={{ border: `1px solid ${isVariationOpen.value ? "#3a2a5c" : "#222"}` }}
         >
@@ -538,9 +554,11 @@ const MockupReadyCard = ({ box, dockedPlacement }: { box: OverlayBox; dockedPlac
 
 const OverlayFrame = ({ box }: { box: OverlayBox }) => {
   const isLarge =
-    box.width * box.height > window.innerWidth * window.innerHeight * WORKING_OVERLAY_LARGE_AREA_RATIO;
+    box.width * box.height >
+    window.innerWidth * window.innerHeight * WORKING_OVERLAY_LARGE_AREA_RATIO;
   const hasChip =
-    box.height >= WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX && box.width >= WORKING_OVERLAY_CHIP_MIN_WIDTH_PX;
+    box.height >= WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX &&
+    box.width >= WORKING_OVERLAY_CHIP_MIN_WIDTH_PX;
   return (
     <div
       aria-hidden="true"
@@ -596,7 +614,8 @@ const toDockedBox = (annotation: AgentationAnnotation): OverlayBox => ({
 
 const readDockedPlacement = (dockIndex: number): CardPlacement => ({
   left: window.innerWidth - MOCKUP_READY_CARD_WIDTH_PX - WORKING_OVERLAY_GAP_PX * 2,
-  top: WORKING_OVERLAY_GAP_PX * 2 + dockIndex * (MOCKUP_READY_CARD_HEIGHT_PX + WORKING_OVERLAY_GAP_PX),
+  top:
+    WORKING_OVERLAY_GAP_PX * 2 + dockIndex * (MOCKUP_READY_CARD_HEIGHT_PX + WORKING_OVERLAY_GAP_PX),
   width: MOCKUP_READY_CARD_WIDTH_PX,
 });
 
@@ -627,7 +646,9 @@ export const WorkingElementOverlays = () => {
   // Reading the tick keeps the elapsed timers moving.
   void clockTick.value;
   const shownIds = new Set(overlayBoxes.value.map((box) => box.id));
-  const dockedMockups = signalRecentMockups.value
+  // The companion island shows ready mockups itself; the floating cards are for when it is off.
+  const isIslandShowingMockups = signalIslandMode.value !== "never" && !isEmbeddedInMobileLab();
+  const dockedMockups = (isIslandShowingMockups ? [] : signalRecentMockups.value)
     .filter(
       (annotation) =>
         !shownIds.has(annotation.id) && !signalDismissedMockups.value.includes(annotation.id),
@@ -646,7 +667,7 @@ export const WorkingElementOverlays = () => {
         <div key={box.id}>
           <OverlayFrame box={box} />
           {box.kind === "working" && <WorkingMeta box={box} />}
-          {box.kind === "mockup" && <MockupReadyCard box={box} />}
+          {box.kind === "mockup" && !isIslandShowingMockups && <MockupReadyCard box={box} />}
         </div>
       ))}
       {dockedMockups.map((annotation, dockIndex) => (

@@ -18,7 +18,8 @@ export type IslandView =
   | "uploading"
   | "choose"
   | "offer"
-  | "water";
+  | "water"
+  | "mockup";
 
 export interface IslandAttachment {
   nombre: string;
@@ -55,6 +56,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
   offer: { height: 186, character: [62, null, 56], wash: wash("rgba(142, 97, 227, 0.28)") },
   water: { height: 170, character: [66, null, 62], wash: wash("rgba(56, 189, 248, 0.28)") },
+  mockup: { height: 230, character: [52, null, 44], wash: wash("rgba(52, 211, 153, 0.22)") },
 };
 
 const ACTIVITY_LINES_SHOWN = 3;
@@ -81,7 +83,7 @@ export const readFinalAnswer = (annotation: AgentationAnnotation | undefined) =>
   [...(annotation?.thread ?? [])].reverse().find((message) => message.role === "agent")?.content ??
   "";
 
-const Big = ({ children }: { children: ComponentChildren }) => (
+export const Big = ({ children }: { children: ComponentChildren }) => (
   // Long text is cut to two lines so the view keeps its size and its buttons stay in view.
   <div className="line-clamp-2 text-[15px] leading-[1.3] tracking-[-0.01em] font-semibold text-[#F5F6F8] [text-wrap:balance]">
     {children}
@@ -106,7 +108,7 @@ const readAnswerParts = (answer: string) => ({
   link: answer.match(URL_PATTERN)?.[0] ?? null,
 });
 
-const Row = ({ children }: { children: ComponentChildren }) => (
+export const Row = ({ children }: { children: ComponentChildren }) => (
   <div className="flex flex-wrap items-center gap-1.5">{children}</div>
 );
 
@@ -142,7 +144,15 @@ export const IslandButton = ({
   </button>
 );
 
-const Who = ({ name, action, dotColor }: { name: string; action: string; dotColor: string }) => (
+export const Who = ({
+  name,
+  action,
+  dotColor,
+}: {
+  name: string;
+  action: string;
+  dotColor: string;
+}) => (
   <div className="flex items-center gap-2 min-w-0 text-[12.5px]">
     <i className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: dotColor }} />
     <b className="shrink-0 font-semibold text-[#F5F6F8]">{name}</b>
@@ -177,7 +187,7 @@ const Chips = ({ attachments }: { attachments: Array<IslandAttachment> }) =>
     </Row>
   ) : null;
 
-const PromptBox = ({
+export const PromptBox = ({
   placeholder,
   onSend,
 }: {
@@ -544,6 +554,9 @@ export const IslandViewContent = (props: IslandViewsProps) => {
           </Row>
         </>
       );
+    // The island renders the ready mockup with its own panel (IslandMockupPanel).
+    case "mockup":
+      return null;
     case "choose":
       return (
         <>

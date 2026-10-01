@@ -19,6 +19,8 @@ import {
   COMPANION_ISLAND_EXPANDED_WIDTH_PX,
   COMPANION_ISLAND_POSITION_STORAGE_KEY,
   COMPANION_ISLAND_TOP_PX,
+  COMPANION_OPENED_MOCKUPS_MAX,
+  COMPANION_OPENED_MOCKUPS_STORAGE_KEY,
   COMPANION_SEARCHING_MAX_MS,
   REACT_SCAN_ROOT_ID,
   WORKING_OVERLAY_Z_INDEX,
@@ -60,6 +62,7 @@ import {
 } from "~web/utils/local-companion";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getWorkState } from "~web/utils/agentation-work-state";
+import { signalDismissedMockups, signalRecentMockups } from "~web/utils/recent-mockups";
 import { requestClaudeDesign } from "~web/utils/send-to-claude-design";
 import {
   dismissQuickSend,
@@ -76,6 +79,7 @@ import {
   pickRestingMood,
   type RestingMood,
 } from "./companion-moods";
+import { IslandMockupPanel } from "./companion-island-mockup";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import {
@@ -114,7 +118,18 @@ const SAMPLE_FINISHED: AgentationAnnotation = {
     },
   ],
 };
+const readSampleMockup = (): AgentationAnnotation => ({
+  ...SAMPLE_FINISHED,
+  id: "simulado-mockup",
+  comment: "Header del blog más compacto",
+  attributes: {
+    tomadoPor: "Wasin",
+    modoMockup: "rediseno",
+    enlaceMockup: buildLensApiUrl("/__react-scan/mockups/"),
+  },
+});
 const ENGINE_STATE_BY_VIEW: Partial<Record<IslandView, string>> = {
+  mockup: "finished",
   offer: "approval",
   water: "finished",
   overview: "working",
@@ -141,6 +156,7 @@ const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   water: "rgba(56, 189, 248, 0.75)",
   question: "rgba(34, 211, 238, 0.7)",
   finished: "rgba(52, 211, 153, 0.7)",
+  mockup: "rgba(52, 211, 153, 0.7)",
   error: "rgba(248, 113, 113, 0.7)",
   confused: "rgba(244, 114, 182, 0.7)",
   prompt: "rgba(129, 140, 248, 0.7)",
@@ -227,6 +243,19 @@ let nextParticleId = 0;
 
 // The finished request the island opened for; it stays on screen after the lens stops calling it "recent".
 const signalFinishedAnnotationId = /* @__PURE__ */ signal<string | null>(null);
+// The ready mockup the island opened for, so it stays the one shown while others arrive.
+const signalMockupAnnotationId = /* @__PURE__ */ signal<string | null>(null);
+
+// A ready mockup opens the island once; after that it waits in the compact island until hidden or sent to code.
+const markMockupOpened = (annotationId: string) => {
+  const openedIds = readLocalStorage<Array<string>>(COMPANION_OPENED_MOCKUPS_STORAGE_KEY) ?? [];
+  if (openedIds.includes(annotationId)) return false;
+  saveLocalStorage(
+    COMPANION_OPENED_MOCKUPS_STORAGE_KEY,
+    [...openedIds, annotationId].slice(-COMPANION_OPENED_MOCKUPS_MAX),
+  );
+  return true;
+};
 
 const clampPosition = (position: IslandPosition): IslandPosition => ({
   offsetX: Math.max(
@@ -255,6 +284,7 @@ const collapse = () => {
   signalIsExpanded.value = false;
   signalChosenView.value = null;
   signalFinishedAnnotationId.value = null;
+  signalMockupAnnotationId.value = null;
 };
 
 const openView = (view: IslandView) => {
@@ -316,6 +346,26 @@ export const CompanionIsland = () => {
   const focusAnnotation: AgentationAnnotation | undefined = focusAnnotationId
     ? annotations.find((annotation) => annotation.id === focusAnnotationId)
     : undefined;
+  const dismissedMockupIds = signalDismissedMockups.value;
+  const readyMockups = signalRecentMockups.value.filter(
+    (annotation) => !dismissedMockupIds.includes(annotation.id),
+  );
+  const mockupAnnotationId = signalMockupAnnotationId.value;
+  const readyMockup =
+    (mockupAnnotationId &&
+      (readyMockups.find((annotation) => annotation.id === mockupAnnotationId) ??
+        annotations.find(
+          (annotation) =>
+            annotation.id === mockupAnnotationId && annotation.attributes?.enlaceMockup,
+        ))) ||
+    readyMockups[0];
+
+  const newestReadyMockupId = readyMockups[0]?.id;
+  useEffect(() => {
+    if (!newestReadyMockupId || !markMockupOpened(newestReadyMockupId)) return;
+    signalMockupAnnotationId.value = newestReadyMockupId;
+    openView("mockup");
+  }, [newestReadyMockupId]);
 
   // Questions and finished work open the island on their own, once per request; finished work closes again.
   const autoOpenKey =
@@ -330,7 +380,18 @@ export const CompanionIsland = () => {
       signalChosenView.value = null;
       return;
     }
-    signalFinishedAnnotationId.value = signalAgentationStatus.peek()?.annotationId ?? null;
+    const doneAnnotationId = signalAgentationStatus.peek()?.annotationId ?? null;
+    const doneAnnotation = signalAgentationStatusAnnotations
+      .peek()
+      .find((annotation) => annotation.id === doneAnnotationId);
+    // A finished mockup goes straight to its preview; it does not close by itself.
+    if (doneAnnotationId && doneAnnotation?.attributes?.enlaceMockup) {
+      markMockupOpened(doneAnnotationId);
+      signalMockupAnnotationId.value = doneAnnotationId;
+      signalChosenView.value = "mockup";
+      return;
+    }
+    signalFinishedAnnotationId.value = doneAnnotationId;
     signalChosenView.value = "finished";
     signalAutoClose.value = {
       deadline: Date.now() + COMPANION_FINISHED_AUTO_CLOSE_MS,
@@ -497,7 +558,8 @@ export const CompanionIsland = () => {
 
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   if (!shadowRoot || isEmbeddedInMobileLab()) return null;
-  const isHiddenByMode = islandMode === "never" || (islandMode === "requests" && !status);
+  const isHiddenByMode =
+    islandMode === "never" || (islandMode === "requests" && !status && !readyMockup);
   const simulatedView = ALL_VIEWS.find((viewName) => viewName === signalIslandSimulation.value);
   const hasOffer = Boolean(quickOffer) || simulatedView === "offer";
   const isWaterShown = signalIsWaterTime.value && !quickOffer && status?.kind !== "waiting";
@@ -515,7 +577,10 @@ export const CompanionIsland = () => {
           ? "water"
           : isUnreachable
             ? "error"
-            : (chosenView ?? deriveView(status, isUnreachable))));
+            : (chosenView ??
+              (readyMockup && (!status || status.kind === "done")
+                ? "mockup"
+                : deriveView(status, isUnreachable)))));
   const engineState = signalIsConfused.value
     ? "dizzy"
     : isResting && signalIsAsleep.value
@@ -653,7 +718,7 @@ export const CompanionIsland = () => {
   const layout = ISLAND_VIEW_LAYOUTS[view];
   const islandWidth = isOpen
     ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
-    : status
+    : status || readyMockup
       ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
       : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX;
   const islandHeight = isOpen ? layout.height : COMPANION_ISLAND_COMPACT_HEIGHT_PX;
@@ -692,6 +757,7 @@ export const CompanionIsland = () => {
             (first.workState?.queuePosition ?? 0) - (second.workState?.queuePosition ?? 0),
         )
         .map(({ annotation }) => annotation.comment || "(sin comentario)");
+  const mockupForView = simulatedView === "mockup" ? readSampleMockup() : readyMockup;
   const viewProps = {
     agentName,
     annotation: viewAnnotation,
@@ -855,6 +921,17 @@ export const CompanionIsland = () => {
             transition: `opacity ${isOpen ? 120 : 260}ms ease ${isOpen ? 0 : 160}ms`,
           }}
         >
+          {!status && readyMockup && (
+            <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex items-center shrink-0 w-[18px] h-[18px]" aria-hidden="true">
+                <DotMatrixCheck />
+              </span>
+              <span className="shrink-0 text-[#7ee2b8]">mockup listo</span>
+              {readyMockup.comment && (
+                <span className="min-w-0 truncate text-[#b3b3b3]">— {readyMockup.comment}</span>
+              )}
+            </span>
+          )}
           {status && (
             <span className="flex items-center gap-1.5 min-w-0">
               <span className="flex items-center shrink-0 w-[18px] h-[18px]" aria-hidden="true">
@@ -992,7 +1069,26 @@ export const CompanionIsland = () => {
                       ISLAND_CARD_INSET_PX,
                   }}
                 >
-                  <IslandViewContent view={viewName} {...viewProps} />
+                  {viewName === "mockup" ? (
+                    isOpen &&
+                    mockupForView && (
+                      <IslandMockupPanel
+                        annotation={mockupForView}
+                        agentName={
+                          mockupForView.attributes?.tomadoPor ??
+                          mockupForView.attributes?.destino ??
+                          "Claude"
+                        }
+                        isSample={simulatedView === "mockup"}
+                        onDone={() => {
+                          simulateIslandView(null);
+                          collapse();
+                        }}
+                      />
+                    )
+                  ) : (
+                    <IslandViewContent view={viewName} {...viewProps} />
+                  )}
                 </div>
               </div>
             </div>

@@ -49,6 +49,7 @@ const SIMULATIONS: Array<{ view: string; label: string }> = [
   { view: "overview", label: "Trabajando" },
   { view: "question", label: "Te pregunta" },
   { view: "finished", label: "Terminó" },
+  { view: "mockup", label: "Mockup listo" },
   { view: "error", label: "Error" },
   { view: "empty", label: "Nada corriendo" },
   { view: "searching", label: "Pedido enviado" },
