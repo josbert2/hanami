@@ -33,6 +33,7 @@ const setupCanvas = (canvas: HTMLCanvasElement, size: number) => {
   return pixelRatio;
 };
 
+// `size` is the drawing resolution; the canvas fills its box, so a wrapper can grow or move it with CSS.
 export const IrisCanvas = ({ mood, size }: { mood: IrisMood; size: number }) => {
   const refCanvas = useRef<HTMLCanvasElement>(null);
   const refCharacter = useRef<IrisCharacter | null>(null);
@@ -96,14 +97,7 @@ export const IrisCanvas = ({ mood, size }: { mood: IrisMood; size: number }) => 
     refWake.current();
   }, [mood]);
 
-  return (
-    <canvas
-      ref={refCanvas}
-      aria-hidden="true"
-      className="shrink-0"
-      style={{ width: size, height: size }}
-    />
-  );
+  return <canvas ref={refCanvas} aria-hidden="true" className="block w-full h-full" />;
 };
 
 interface CompanionCanvasProps {
@@ -180,11 +174,6 @@ export const CompanionCanvas = ({
   }, [companion, sound.isEnabled, sound.volume]);
 
   return (
-    <canvas
-      ref={refCanvas}
-      aria-hidden="true"
-      className={className ?? "shrink-0"}
-      style={{ width: size, height: size }}
-    />
+    <canvas ref={refCanvas} aria-hidden="true" className={className ?? "block w-full h-full"} />
   );
 };

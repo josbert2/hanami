@@ -3,17 +3,17 @@ import { useEffect, useRef } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import {
   COMPANION_ATTACHMENT_ENDPOINT,
-  COMPANION_CANVAS_PX,
+  COMPANION_CHARACTER_RESOLUTION_PX,
   COMPANION_CONFUSED_MS,
-  COMPANION_EXPANDED_CANVAS_PX,
   COMPANION_FINISHED_AUTO_CLOSE_MS,
+  COMPANION_ISLAND_COMPACT_HEIGHT_PX,
+  COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX,
+  COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX,
   COMPANION_ISLAND_DRAG_THRESHOLD_PX,
   COMPANION_ISLAND_EXPANDED_WIDTH_PX,
   COMPANION_ISLAND_POSITION_STORAGE_KEY,
-  COMPANION_ISLAND_TEXT_MAX_WIDTH_PX,
   COMPANION_ISLAND_TOP_PX,
   COMPANION_SEARCHING_MAX_MS,
-  IRIS_CANVAS_PX,
   REACT_SCAN_ROOT_ID,
   WORKING_OVERLAY_Z_INDEX,
 } from "~web/constants";
@@ -36,6 +36,8 @@ import {
   signalCompanionCharacter,
   signalCompanionPreview,
   signalIslandMode,
+  signalIslandSimulation,
+  simulateIslandView,
 } from "~web/utils/companion-settings";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import type { IrisMood } from "~web/utils/iris-character";
@@ -48,7 +50,71 @@ import {
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 import { COMPANION_STATES, CompanionCanvas, IRIS_MOODS, IrisCanvas } from "./companion-characters";
-import { type IslandAttachment, type IslandView, IslandViews } from "./companion-island-views";
+import {
+  ISLAND_VIEW_LAYOUTS,
+  type IslandAttachment,
+  type IslandView,
+  IslandViewContent,
+} from "./companion-island-views";
+
+const SAMPLE_ANNOTATION: AgentationAnnotation = {
+  id: "simulado",
+  comment: "Botón de precios en azul",
+  status: "pending",
+  thread: [
+    { id: "simulado-1", timestamp: 0, role: "agent", content: "¿Lo dejo en azul o en violeta?" },
+  ],
+  attributes: {
+    tomadoPor: "Wasin",
+    actividadLog: JSON.stringify([
+      { texto: "Leyendo src/routes/index.tsx" },
+      { texto: "Editando PricingButton.tsx" },
+      { texto: "Corriendo los tests" },
+    ]),
+    opcionesPregunta: JSON.stringify(["Azul", "Violeta"]),
+  },
+};
+const SAMPLE_FINISHED: AgentationAnnotation = {
+  ...SAMPLE_ANNOTATION,
+  status: "resolved",
+  thread: [
+    {
+      id: "simulado-2",
+      timestamp: 0,
+      role: "agent",
+      content: "Listo: lo pasé a bg-primary y quedó azul en las dos páginas.",
+    },
+  ],
+};
+const ENGINE_STATE_BY_VIEW: Partial<Record<IslandView, string>> = {
+  overview: "working",
+  question: "question",
+  finished: "finished",
+  error: "error",
+  confused: "dizzy",
+  searching: "searching",
+  empty: "idle",
+};
+
+// The prototype's motion: a springy open (it overshoots a hair) and a quicker, flat close.
+const SPRING = "cubic-bezier(.32, 1.22, .42, 1)";
+const CLOSING_EASE = "cubic-bezier(.45, 0, .2, 1)";
+const ISLAND_FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+const ISLAND_HEADER_PX = 36;
+const ISLAND_CARD_INSET_PX = 10;
+// Compact: the character's center x, center y and body size inside the pill.
+const COMPACT_CHARACTER: [number, number, number] = [20, 18, 22];
+const ALL_VIEWS = Object.keys(ISLAND_VIEW_LAYOUTS) as Array<IslandView>;
+const GLOW_COLORS: Partial<Record<IslandView, string>> = {
+  overview: "rgba(167, 139, 250, 0.7)",
+  question: "rgba(34, 211, 238, 0.7)",
+  finished: "rgba(52, 211, 153, 0.7)",
+  error: "rgba(248, 113, 113, 0.7)",
+  confused: "rgba(244, 114, 182, 0.7)",
+  prompt: "rgba(129, 140, 248, 0.7)",
+  searching: "rgba(129, 140, 248, 0.7)",
+  empty: "rgba(255, 255, 255, 0.35)",
+};
 
 const STATUS_LABELS: Record<AgentationStatusSummary["kind"], string> = {
   working: "trabajando",
@@ -227,24 +293,36 @@ export const CompanionIsland = () => {
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   if (!shadowRoot || isEmbeddedInMobileLab()) return null;
   const isHiddenByMode = islandMode === "never" || (islandMode === "requests" && !status);
-  if (isHiddenByMode && !preview && !isExpanded) return null;
+  const simulatedView = ALL_VIEWS.find((viewName) => viewName === signalIslandSimulation.value);
+  if (isHiddenByMode && !preview && !isExpanded && !simulatedView) return null;
 
   const mood: IrisMood = status?.kind ?? "idle";
   // Being unreachable trumps whatever view was chosen: nothing in it would work.
   const view: IslandView = signalIsConfused.value
     ? "confused"
-    : isUnreachable
-      ? "error"
-      : (chosenView ?? deriveView(status, isUnreachable));
+    : (simulatedView ??
+      (isUnreachable ? "error" : (chosenView ?? deriveView(status, isUnreachable))));
   const engineState = signalIsConfused.value
     ? "dizzy"
     : (preview?.state ??
-      (view === "searching" ? "searching" : view === "error" ? "error" : COMPANION_STATES[mood]));
+      (simulatedView
+        ? (ENGINE_STATE_BY_VIEW[simulatedView] ?? "idle")
+        : view === "searching"
+          ? "searching"
+          : view === "error"
+            ? "error"
+            : COMPANION_STATES[mood]));
   const previewIrisMood = IRIS_MOODS.find((irisMood) => irisMood === preview?.state);
   const destination = readSavedDestination();
   const destinationLabel =
     destination === ANY_AGENT ? "cualquier sesión" : getDestinationLabel(destination);
-  const agentName = status?.agentName ?? "Claude";
+  const agentName = simulatedView ? "Wasin" : (status?.agentName ?? "Claude");
+  // While simulating, the views show sample data instead of the real requests.
+  const viewAnnotation = simulatedView
+    ? simulatedView === "finished"
+      ? SAMPLE_FINISHED
+      : SAMPLE_ANNOTATION
+    : focusAnnotation;
 
   const handleDizzy = () => {
     signalIsConfused.value = true;
@@ -333,18 +411,36 @@ export const CompanionIsland = () => {
     signalIsExpanded.value = true;
   };
 
-  const character = (size: number, className?: string) =>
-    localCompanion ? (
-      <CompanionCanvas
-        companion={localCompanion}
-        engineState={engineState}
-        size={size}
-        className={className}
-        onDizzy={handleDizzy}
-      />
-    ) : (
-      <IrisCanvas mood={previewIrisMood ?? mood} size={size} />
-    );
+  // One character, always mounted: it travels and grows between its compact spot and each view's spot.
+  const characterCanvas = localCompanion ? (
+    <CompanionCanvas
+      companion={localCompanion}
+      engineState={engineState}
+      size={COMPANION_CHARACTER_RESOLUTION_PX}
+      onDizzy={handleDizzy}
+    />
+  ) : (
+    <IrisCanvas mood={previewIrisMood ?? mood} size={COMPANION_CHARACTER_RESOLUTION_PX} />
+  );
+
+  const isOpen = isExpanded || Boolean(simulatedView);
+  const layout = ISLAND_VIEW_LAYOUTS[view];
+  const islandWidth = isOpen
+    ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
+    : status
+      ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
+      : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX;
+  const islandHeight = isOpen ? layout.height : COMPANION_ISLAND_COMPACT_HEIGHT_PX;
+  const [centerX, fixedCenterY, bodySize] = isOpen ? layout.character : COMPACT_CHARACTER;
+  const centerY =
+    fixedCenterY ?? ISLAND_HEADER_PX + (islandHeight - ISLAND_HEADER_PX - ISLAND_CARD_INSET_PX) / 2;
+  // The canvas leaves room around the body for badges and particles: Mochi's body is 60% of it, Iris's 84%.
+  const characterBox = bodySize / (localCompanion ? 0.6 : 0.84);
+  const glowColor = GLOW_COLORS[view] ?? GLOW_COLORS.empty;
+  const sizeTransition = isOpen
+    ? `width 520ms ${SPRING}, height 520ms ${SPRING}, border-radius 500ms ${SPRING}`
+    : `width 340ms ${CLOSING_EASE}, height 340ms ${CLOSING_EASE}, border-radius 300ms ease`;
+  const characterTransition = `left 520ms ${SPRING}, top 520ms ${SPRING}, width 520ms ${SPRING}, height 520ms ${SPRING}`;
 
   const tabs: Array<{ id: IslandView | null; label: string; icon: string }> = [
     {
@@ -360,6 +456,31 @@ export const CompanionIsland = () => {
     { id: "upload", label: "Adjuntar archivos", icon: "M8 3v10M3 8h10" },
   ];
   const pendingCount = annotations.filter((annotation) => annotation.status === "pending").length;
+  const viewProps = {
+    agentName,
+    annotation: viewAnnotation,
+    questionText: viewAnnotation ? readPendingQuestion(viewAnnotation) : "",
+    questionOptions: viewAnnotation ? readQuestionOptions(viewAnnotation) : [],
+    queuedCount: status?.queuedCount ?? 0,
+    destinationLabel,
+    attachments: signalAttachments.value,
+    upload: signalUpload.value,
+    onAnswer: (answer: string) =>
+      simulatedView ? simulateIslandView(null) : void answerQuestion(answer),
+    onSendRequest: (text: string) => void sendRequest(text),
+    onAskAboutAttachments: () => openView("prompt"),
+    onSendAttachmentsAsRequest: () => void sendRequest("Revisa estos archivos y dime qué ves."),
+    onOpenThread: () => {
+      if (focusAnnotation) signalThreadModalAnnotationId.value = focusAnnotation.id;
+      collapse();
+    },
+    onOpenBoard: () => {
+      signalIsWorkBoardOpen.value = true;
+      collapse();
+    },
+    onCollapse: collapse,
+    onShowPrompt: () => openView("prompt"),
+  };
 
   return createPortal(
     <div
@@ -374,41 +495,43 @@ export const CompanionIsland = () => {
         void dropFiles(Array.from(event.dataTransfer?.files ?? []));
       }}
       className={cn(
-        "fixed bg-[#0a0a0a] font-mono text-[11px] text-left pointer-events-auto select-none touch-none overflow-hidden",
-        "transition-[width,height,border-radius] duration-300 ease-out",
-        isExpanded
-          ? "rounded-[26px] cursor-default"
-          : "rounded-full cursor-grab active:cursor-grabbing",
+        "fixed text-left pointer-events-auto select-none touch-none",
+        isOpen ? "cursor-default" : "cursor-grab active:cursor-grabbing",
       )}
       style={{
         left: `calc(50% + ${position.offsetX}px)`,
         transform: "translateX(-50%)",
         top: position.top,
-        width: isExpanded ? COMPANION_ISLAND_EXPANDED_WIDTH_PX : undefined,
+        width: islandWidth,
+        height: islandHeight,
+        borderRadius: isOpen ? 30 : COMPANION_ISLAND_COMPACT_HEIGHT_PX / 2,
+        transition: sizeTransition,
         zIndex: WORKING_OVERLAY_Z_INDEX + 1,
-        border: "1px solid #222",
-        boxShadow: "0 14px 34px rgba(0, 0, 0, 0.45)",
+        fontFamily: ISLAND_FONT,
       }}
     >
-      {!isExpanded && (
+      <div
+        className="absolute inset-0 overflow-hidden bg-black"
+        style={{
+          borderRadius: "inherit",
+          boxShadow: "0 18px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06)",
+        }}
+      >
         <button
           type="button"
+          tabIndex={isOpen ? -1 : 0}
           onClick={handleCompactClick}
           title="Abrir la isla · arrástrala para moverla"
-          className={cn(
-            "flex items-center gap-2 h-9 hover:bg-[#101010]",
-            status ? "pl-1.5 pr-3.5" : "px-1.5",
-          )}
+          className="absolute inset-0 flex items-center pr-3.5 font-mono text-[11px] text-left"
+          style={{
+            paddingLeft: 44,
+            opacity: isOpen ? 0 : 1,
+            pointerEvents: isOpen ? "none" : "auto",
+            transition: `opacity ${isOpen ? 120 : 260}ms ease ${isOpen ? 0 : 160}ms`,
+          }}
         >
-          {character(
-            localCompanion ? COMPANION_CANVAS_PX : IRIS_CANVAS_PX,
-            "shrink-0 -my-[7px] -ml-1",
-          )}
           {status && (
-            <span
-              className="flex items-center gap-1.5 min-w-0"
-              style={{ maxWidth: COMPANION_ISLAND_TEXT_MAX_WIDTH_PX }}
-            >
+            <span className="flex items-center gap-1.5 min-w-0">
               <span className={cn("shrink-0", STATUS_COLORS[status.kind])}>
                 {describeStatus(status)}
               </span>
@@ -423,106 +546,148 @@ export const CompanionIsland = () => {
             </span>
           )}
         </button>
-      )}
 
-      {isExpanded && (
-        <div className="relative flex flex-col">
-          <div className="flex items-center justify-between h-9 px-3">
-            <div className="flex gap-0.5" role="tablist">
-              {tabs.map((tab) => {
-                const isActive =
-                  tab.id === null
-                    ? !chosenView || !["prompt", "upload"].includes(chosenView)
-                    : chosenView === tab.id;
-                return (
-                  <button
-                    key={tab.label}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={tab.label}
-                    title={tab.label}
-                    onClick={() => (tab.id ? openView(tab.id) : (signalChosenView.value = null))}
-                    className={cn(
-                      "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
-                      isActive
-                        ? "bg-white/15 text-white"
-                        : "text-[#777] hover:text-white hover:bg-white/10",
-                    )}
-                  >
-                    <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-                      <path
-                        d={tab.icon}
-                        fill={tab.id === "upload" ? "none" : "currentColor"}
-                        stroke={tab.id === "upload" ? "currentColor" : "none"}
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex items-center gap-2 text-[#777]">
-              {pendingCount > 0 && <span className="tabular-nums">{pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}</span>}
-              <button
-                type="button"
-                aria-label="Cerrar la isla"
-                title="Cerrar (Esc)"
-                onClick={collapse}
-                className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
-              >
-                <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true">
-                  <path
-                    d="M4 4l8 8M12 4l-8 8"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </button>
-            </div>
+        <div
+          className="absolute left-0 right-0 top-0 flex items-center justify-between px-4"
+          style={{
+            height: ISLAND_HEADER_PX - 2,
+            opacity: isOpen ? 1 : 0,
+            pointerEvents: isOpen ? "auto" : "none",
+            transition: isOpen ? "opacity 300ms ease 160ms" : "opacity 150ms ease",
+          }}
+        >
+          <div className="flex gap-1.5" role="tablist">
+            {tabs.map((tab) => {
+              const isActive =
+                tab.id === null
+                  ? !chosenView || !["prompt", "upload"].includes(chosenView)
+                  : chosenView === tab.id;
+              return (
+                <button
+                  key={tab.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  onClick={() => (tab.id ? openView(tab.id) : (signalChosenView.value = null))}
+                  className={cn(
+                    "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                    isActive
+                      ? "bg-white/[0.14] text-white"
+                      : "text-[#8b9099] hover:text-white hover:bg-white/10",
+                  )}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d={tab.icon}
+                      fill={tab.id === "upload" ? "none" : "currentColor"}
+                      stroke={tab.id === "upload" ? "currentColor" : "none"}
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              );
+            })}
           </div>
-          <div className="relative px-1.5 pb-1.5">
+          <div className="flex items-center gap-2 text-[12px] text-[#8b9099]">
+            {pendingCount > 0 && (
+              <span className="tabular-nums">
+                {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
+              </span>
+            )}
             <button
               type="button"
-              aria-label="Tocar al personaje"
-              title="Tócalo… sin abusar"
-              onClick={() => getActiveCompanionEngine()?.slap?.()}
-              className="absolute left-3 top-1/2 -translate-y-1/2 z-10 rounded-full"
+              aria-label="Cerrar la isla"
+              title="Cerrar (Esc)"
+              onClick={collapse}
+              className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
             >
-              {character(COMPANION_EXPANDED_CANVAS_PX)}
+              <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
             </button>
-            <IslandViews
-              view={view}
-              agentName={agentName}
-              annotation={focusAnnotation}
-              questionText={focusAnnotation ? readPendingQuestion(focusAnnotation) : ""}
-              questionOptions={focusAnnotation ? readQuestionOptions(focusAnnotation) : []}
-              queuedCount={status?.queuedCount ?? 0}
-              destinationLabel={destinationLabel}
-              attachments={signalAttachments.value}
-              upload={signalUpload.value}
-              onAnswer={(answer) => void answerQuestion(answer)}
-              onSendRequest={(text) => void sendRequest(text)}
-              onAskAboutAttachments={() => openView("prompt")}
-              onSendAttachmentsAsRequest={() =>
-                void sendRequest("Revisa estos archivos y dime qué ves.")
-              }
-              onOpenThread={() => {
-                if (focusAnnotation) signalThreadModalAnnotationId.value = focusAnnotation.id;
-                collapse();
-              }}
-              onOpenBoard={() => {
-                signalIsWorkBoardOpen.value = true;
-                collapse();
-              }}
-              onCollapse={collapse}
-              onShowPrompt={() => openView("prompt")}
-            />
           </div>
         </div>
-      )}
+
+        {ALL_VIEWS.map((viewName) => {
+          const isOn = isOpen && viewName === view;
+          const viewLayout = ISLAND_VIEW_LAYOUTS[viewName];
+          return (
+            <div
+              key={viewName}
+              aria-hidden={!isOn}
+              className="absolute"
+              style={{
+                top: ISLAND_HEADER_PX,
+                left: ISLAND_CARD_INSET_PX,
+                right: ISLAND_CARD_INSET_PX,
+                height: viewLayout.height - ISLAND_HEADER_PX - ISLAND_CARD_INSET_PX,
+                opacity: isOn ? 1 : 0,
+                filter: isOn ? "blur(0)" : "blur(8px)",
+                transform: isOn ? "none" : "scale(0.97)",
+                pointerEvents: isOn ? "auto" : "none",
+                transition: isOn
+                  ? `opacity 300ms ease 160ms, filter 300ms ease 160ms, transform 400ms ${SPRING} 120ms`
+                  : "opacity 160ms ease, filter 160ms ease, transform 160ms ease",
+              }}
+            >
+              <div
+                className="absolute inset-0 overflow-hidden rounded-[20px] bg-[#141518]"
+                style={{ border: "1px solid rgba(255, 255, 255, 0.035)" }}
+              >
+                <div className="absolute inset-0" style={{ background: viewLayout.wash }} />
+                <div
+                  className="relative flex flex-col justify-center gap-2 h-full pr-[18px]"
+                  style={{
+                    paddingLeft:
+                      viewLayout.character[0] +
+                      viewLayout.character[2] / 2 +
+                      16 -
+                      ISLAND_CARD_INSET_PX,
+                  }}
+                >
+                  <IslandViewContent view={viewName} {...viewProps} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        aria-label={isOpen ? "Tocar al personaje" : "Abrir la isla"}
+        title={isOpen ? "Tócalo… sin abusar" : "Abrir la isla"}
+        onClick={() => (isOpen ? getActiveCompanionEngine()?.slap?.() : handleCompactClick())}
+        className="absolute z-10 rounded-full"
+        style={{
+          left: centerX - characterBox / 2,
+          top: centerY - characterBox / 2,
+          width: characterBox,
+          height: characterBox,
+          transition: characterTransition,
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute rounded-full"
+          style={{
+            inset: "4%",
+            background: `radial-gradient(circle, ${glowColor} 0%, transparent 62%)`,
+            opacity: isOpen ? 0.5 : 0.25,
+            filter: "blur(6px)",
+            transition: "opacity 500ms ease, background 500ms ease",
+          }}
+        />
+        {characterCanvas}
+      </button>
     </div>,
     shadowRoot,
   );

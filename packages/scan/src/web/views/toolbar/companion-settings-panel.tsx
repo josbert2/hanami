@@ -6,6 +6,7 @@ import {
   setCompanionCharacter,
   setCompanionSound,
   setIslandMode,
+  simulateIslandView,
   signalCompanionCharacter,
   signalCompanionSound,
   signalIslandMode,
@@ -38,6 +39,16 @@ const STATE_LABELS: Record<string, string> = {
   sleeping: "Durmiendo",
   dizzy: "Mareado",
 };
+
+const SIMULATIONS: Array<{ view: string; label: string }> = [
+  { view: "overview", label: "Trabajando" },
+  { view: "question", label: "Te pregunta" },
+  { view: "finished", label: "Terminó" },
+  { view: "error", label: "Error" },
+  { view: "empty", label: "Nada corriendo" },
+  { view: "searching", label: "Pedido enviado" },
+  { view: "confused", label: "Mareado" },
+];
 
 const EMOTES: Array<{ id: string; label: string }> = [
   { id: "love", label: "Cariño" },
@@ -121,6 +132,17 @@ export const CompanionSettingsPanel = () => {
             label={islandMode.label}
             isSelected={signalIslandMode.value === islandMode.id}
             onSelect={() => setIslandMode(islandMode.id)}
+          />
+        ))}
+      </Section>
+
+      <Section title="Simular" hint="Abre la isla en esa vista con datos de ejemplo, 10 segundos.">
+        {SIMULATIONS.map((simulation) => (
+          <ChoiceButton
+            key={simulation.view}
+            label={simulation.label}
+            isSelected={false}
+            onSelect={() => simulateIslandView(simulation.view)}
           />
         ))}
       </Section>

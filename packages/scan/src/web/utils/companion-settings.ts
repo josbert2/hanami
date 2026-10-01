@@ -3,6 +3,7 @@ import {
   COMPANION_CHARACTER_STORAGE_KEY,
   COMPANION_ISLAND_MODE_STORAGE_KEY,
   COMPANION_PREVIEW_MS,
+  COMPANION_SIMULATION_MS,
   COMPANION_SOUND_STORAGE_KEY,
 } from "~web/constants";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
@@ -49,6 +50,19 @@ export const setCompanionCharacter = (character: CompanionCharacter) => {
 export const setCompanionSound = (sound: CompanionSoundSettings) => {
   signalCompanionSound.value = sound;
   saveLocalStorage(COMPANION_SOUND_STORAGE_KEY, sound);
+};
+
+// A view shown with sample data from the settings, to try the island without real requests.
+export const signalIslandSimulation = /* @__PURE__ */ signal<string | null>(null);
+let simulationTimeoutId = 0;
+export const simulateIslandView = (view: string | null) => {
+  window.clearTimeout(simulationTimeoutId);
+  signalIslandSimulation.value = view;
+  if (view) {
+    simulationTimeoutId = window.setTimeout(() => {
+      signalIslandSimulation.value = null;
+    }, COMPANION_SIMULATION_MS);
+  }
 };
 
 let previewTimeoutId = 0;

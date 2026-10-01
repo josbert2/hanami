@@ -26,19 +26,29 @@ interface ActivityLine {
   en?: string;
 }
 
-// The colored wash behind each view, like a mood light: amber asks, green finished, red failed.
-const VIEW_WASHES: Record<IslandView, string> = {
-  overview: "rgba(142, 97, 227, 0.16)",
-  empty: "rgba(255, 255, 255, 0.04)",
-  question: "rgba(34, 211, 238, 0.16)",
-  finished: "rgba(52, 211, 153, 0.18)",
-  error: "rgba(248, 113, 113, 0.18)",
-  confused: "rgba(244, 114, 182, 0.18)",
-  prompt: "rgba(99, 102, 241, 0.2)",
-  searching: "rgba(99, 102, 241, 0.2)",
-  upload: "rgba(255, 255, 255, 0.04)",
-  uploading: "rgba(52, 211, 153, 0.16)",
-  choose: "rgba(255, 255, 255, 0.05)",
+// Each view's height and where the character sits in it (center x, center y or null for "middle", body size),
+// plus the colored light washing its card: amber asks, green finished, red failed. Same layout as the prototype.
+export interface IslandViewLayout {
+  height: number;
+  character: [centerX: number, centerY: number | null, bodySize: number];
+  wash: string;
+}
+
+const wash = (color: string) =>
+  `radial-gradient(70% 120% at 0% 50%, ${color}, transparent 70%), radial-gradient(60% 90% at 100% 0%, rgba(255, 255, 255, 0.04), transparent 70%)`;
+
+export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
+  overview: { height: 196, character: [64, null, 70], wash: wash("rgba(142, 97, 227, 0.26)") },
+  empty: { height: 150, character: [70, null, 62], wash: wash("rgba(255, 255, 255, 0.06)") },
+  question: { height: 210, character: [62, null, 56], wash: wash("rgba(34, 211, 238, 0.24)") },
+  finished: { height: 176, character: [62, null, 58], wash: wash("rgba(52, 211, 153, 0.26)") },
+  error: { height: 170, character: [62, null, 58], wash: wash("rgba(248, 113, 113, 0.26)") },
+  confused: { height: 160, character: [76, null, 66], wash: wash("rgba(244, 114, 182, 0.26)") },
+  prompt: { height: 156, character: [52, null, 44], wash: wash("rgba(99, 102, 241, 0.3)") },
+  searching: { height: 156, character: [52, null, 44], wash: wash("rgba(99, 102, 241, 0.3)") },
+  upload: { height: 176, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.06)") },
+  uploading: { height: 150, character: [52, null, 40], wash: wash("rgba(52, 211, 153, 0.22)") },
+  choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
 };
 
 const ACTIVITY_LINES_SHOWN = 4;
@@ -65,17 +75,24 @@ export const readFinalAnswer = (annotation: AgentationAnnotation | undefined) =>
   "";
 
 const Big = ({ children }: { children: ComponentChildren }) => (
-  <div className="text-[13px] leading-[18px] text-white font-semibold [text-wrap:balance]">
+  <div className="text-[15px] leading-[1.3] tracking-[-0.01em] font-semibold text-[#F5F6F8] [text-wrap:balance]">
     {children}
   </div>
 );
 
 const Sub = ({ children, tone }: { children: ComponentChildren; tone?: "red" }) => (
   <div
-    className={cn("text-[11.5px] leading-4", tone === "red" ? "text-[#fca5a5]" : "text-[#a3a3a3]")}
+    className={cn(
+      "text-[13px] leading-[1.35]",
+      tone === "red" ? "text-[#fca5a5]" : "text-[#9398A1]",
+    )}
   >
     {children}
   </div>
+);
+
+const Row = ({ children }: { children: ComponentChildren }) => (
+  <div className="flex flex-wrap items-center gap-1.5">{children}</div>
 );
 
 export const IslandButton = ({
@@ -97,10 +114,11 @@ export const IslandButton = ({
       onClick();
     }}
     className={cn(
-      "h-7 px-3 rounded-full text-[11.5px] whitespace-nowrap transition-colors disabled:opacity-40",
+      "inline-flex items-center px-[13px] py-[7px] rounded-full text-[12.5px] font-medium whitespace-nowrap",
+      "transition-[background-color,transform] duration-150 active:scale-95 disabled:opacity-40",
       isPrimary
         ? "bg-white text-black hover:bg-[#e8e8e8]"
-        : "bg-white/10 text-white hover:bg-white/20",
+        : "bg-white/[0.09] text-[#F1F2F4] hover:bg-white/[0.16]",
     )}
   >
     {children}
@@ -108,42 +126,47 @@ export const IslandButton = ({
 );
 
 const Who = ({ name, action, dotColor }: { name: string; action: string; dotColor: string }) => (
-  <div className="flex items-center gap-2 min-w-0 text-[11.5px]">
+  <div className="flex items-center gap-2 min-w-0 text-[12.5px]">
     <i className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: dotColor }} />
-    <b className="shrink-0 font-semibold text-white">{name}</b>
-    <span className="min-w-0 truncate text-[#a3a3a3]">{action}</span>
+    <b className="shrink-0 font-semibold text-[#F5F6F8]">{name}</b>
+    <span className="min-w-0 truncate text-[#9398A1]">{action}</span>
   </div>
+);
+
+const PaperclipIcon = () => (
+  <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true">
+    <path
+      d="M10.5 4.5 5.8 9.2a1.5 1.5 0 0 0 2.1 2.1l5-5a3 3 0 0 0-4.2-4.2l-5 5a4.5 4.5 0 0 0 6.4 6.4l4.2-4.2"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      fill="none"
+      strokeLinecap="round"
+    />
+  </svg>
 );
 
 const Chips = ({ attachments }: { attachments: Array<IslandAttachment> }) =>
   attachments.length ? (
-    <div className="flex flex-wrap gap-1">
+    <Row>
       {attachments.map((attachment) => (
         <span
           key={attachment.ruta}
-          className="px-2 h-5 inline-flex items-center rounded-full bg-white/10 text-[10.5px] text-white"
+          className="inline-flex items-center gap-1 px-2 h-6 rounded-full bg-white/[0.09] text-[11.5px] text-[#F1F2F4]"
         >
-          <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" className="mr-1">
-            <path
-              d="M10.5 4.5 5.8 9.2a1.5 1.5 0 0 0 2.1 2.1l5-5a3 3 0 0 0-4.2-4.2l-5 5a4.5 4.5 0 0 0 6.4 6.4l4.2-4.2"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              fill="none"
-              strokeLinecap="round"
-            />
-          </svg>
+          <PaperclipIcon />
           {attachment.nombre}
         </span>
       ))}
-    </div>
+    </Row>
   ) : null;
 
-interface PromptBoxProps {
+const PromptBox = ({
+  placeholder,
+  onSend,
+}: {
   placeholder: string;
   onSend: (text: string) => void;
-}
-
-const PromptBox = ({ placeholder, onSend }: PromptBoxProps) => {
+}) => {
   const text = useSignal("");
   const send = () => {
     const trimmed = text.value.trim();
@@ -153,8 +176,8 @@ const PromptBox = ({ placeholder, onSend }: PromptBoxProps) => {
   };
   return (
     <div
-      className="flex items-center gap-1.5 h-9 pl-3 pr-1 rounded-full bg-black/40"
-      style={{ border: "1px solid rgba(255,255,255,0.12)" }}
+      className="flex items-center gap-1.5 h-10 pl-4 pr-1.5 rounded-full bg-black/35"
+      style={{ border: "1px solid rgba(255, 255, 255, 0.1)" }}
     >
       <input
         value={text.value}
@@ -168,7 +191,7 @@ const PromptBox = ({ placeholder, onSend }: PromptBoxProps) => {
           if (event.key === "Enter") send();
         }}
         onClick={(event) => event.stopPropagation()}
-        className="flex-1 min-w-0 bg-transparent text-[12px] text-white placeholder:text-[#777] outline-none"
+        className="flex-1 min-w-0 bg-transparent text-[13px] text-[#F5F6F8] placeholder:text-[#6b7079] outline-none"
       />
       <button
         type="button"
@@ -177,7 +200,7 @@ const PromptBox = ({ placeholder, onSend }: PromptBoxProps) => {
           event.stopPropagation();
           send();
         }}
-        className="flex items-center justify-center w-7 h-7 rounded-full bg-white text-black hover:bg-[#e8e8e8]"
+        className="flex items-center justify-center w-7 h-7 rounded-full bg-white text-black hover:bg-[#e8e8e8] active:scale-95 transition-transform"
       >
         <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
           <path
@@ -214,30 +237,25 @@ export interface IslandViewsProps {
   onShowPrompt: () => void;
 }
 
-export const IslandViews = (props: IslandViewsProps) => {
+// The copy of one view; the island lays it out inside its card next to the character.
+export const IslandViewContent = (props: IslandViewsProps) => {
   const comment = props.annotation?.comment ?? "";
-  return (
-    <div
-      className="flex flex-col justify-center gap-2 min-h-[100px] h-full py-3 pr-4 rounded-[20px]"
-      style={{
-        paddingLeft: 116,
-        background: `linear-gradient(90deg, transparent 0, ${VIEW_WASHES[props.view]} 60%)`,
-      }}
-    >
-      {props.view === "overview" && (
+  switch (props.view) {
+    case "overview":
+      return (
         <>
           <Who
             name={props.agentName}
             action={comment ? `trabajando en “${comment}”` : "trabajando"}
-            dotColor="#8e61e3"
+            dotColor="#a78bfa"
           />
-          <div className="flex flex-col gap-0.5 font-mono text-[11px]">
+          <div className="flex flex-col gap-0.5 font-mono text-[11.5px]">
             {readActivityLines(props.annotation).map((line, lineIndex, lines) => (
               <div
                 key={`${line.en ?? lineIndex}-${line.texto}`}
                 className={cn(
                   "truncate",
-                  lineIndex === lines.length - 1 ? "text-white" : "text-[#777]",
+                  lineIndex === lines.length - 1 ? "text-[#F5F6F8]" : "text-[#6b7079]",
                 )}
               >
                 {lineIndex === lines.length - 1 ? "› " : "  "}
@@ -245,18 +263,18 @@ export const IslandViews = (props: IslandViewsProps) => {
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <Row>
             <IslandButton onClick={props.onOpenBoard}>Ver panel de trabajo</IslandButton>
             {props.queuedCount > 0 && (
-              <span className="text-[11px] text-[#a3a3a3]">+{props.queuedCount} en cola</span>
+              <span className="text-[12px] text-[#9398A1]">+{props.queuedCount} en cola</span>
             )}
-          </div>
+          </Row>
         </>
-      )}
-
-      {props.view === "empty" && (
+      );
+    case "empty":
+      return (
         <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-[5px]">
             <Big>No hay nada corriendo.</Big>
             <Sub>Suéltame un archivo o pídele algo a Claude.</Sub>
           </div>
@@ -264,93 +282,93 @@ export const IslandViews = (props: IslandViewsProps) => {
             Pídele a Claude
           </IslandButton>
         </div>
-      )}
-
-      {props.view === "question" && (
+      );
+    case "question":
+      return (
         <>
           <Who name={props.agentName} action="te hace una pregunta" dotColor="#22d3ee" />
           <Big>{props.questionText || comment}</Big>
           {props.questionOptions.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <Row>
               {props.questionOptions.map((option) => (
                 <IslandButton key={option} onClick={() => props.onAnswer(option)}>
                   {option}
                 </IslandButton>
               ))}
-            </div>
+            </Row>
           )}
           <PromptBox placeholder="Escribe tu respuesta…" onSend={props.onAnswer} />
         </>
-      )}
-
-      {props.view === "finished" && (
+      );
+    case "finished":
+      return (
         <>
           <Who name={props.agentName} action="terminó" dotColor="#34d399" />
           <Big>{comment || "Pedido terminado."}</Big>
           {readFinalAnswer(props.annotation) && <Sub>{readFinalAnswer(props.annotation)}</Sub>}
-          <div className="flex gap-1.5">
+          <Row>
             <IslandButton isPrimary onClick={props.onOpenThread}>
               Ver el hilo
             </IslandButton>
             <IslandButton onClick={props.onCollapse}>OK</IslandButton>
-          </div>
+          </Row>
         </>
-      )}
-
-      {props.view === "error" && (
+      );
+    case "error":
+      return (
         <>
           <Big>No me puedo conectar con Agentation.</Big>
           <Sub tone="red">
             Levanta el servidor (npx agentation-mcp server) y vuelvo solo apenas responda.
           </Sub>
         </>
-      )}
-
-      {props.view === "confused" && (
+      );
+    case "confused":
+      return (
         <>
           <Big>Demasiados golpes de una.</Big>
           <Sub>Me recupero y vuelvo al trabajo en tres segundos.</Sub>
         </>
-      )}
-
-      {props.view === "prompt" && (
+      );
+    case "prompt":
+      return (
         <>
           <Chips attachments={props.attachments} />
           <PromptBox placeholder="Pídele cualquier cosa a Claude…" onSend={props.onSendRequest} />
           <Sub>Va a {props.destinationLabel}, sobre esta página.</Sub>
         </>
-      )}
-
-      {props.view === "searching" && (
+      );
+    case "searching":
+      return (
         <>
           <Chips attachments={props.attachments} />
           <Big>Le llegó a {props.destinationLabel}.</Big>
           <Sub>En cuanto lo tome te muestro qué está haciendo.</Sub>
         </>
-      )}
-
-      {props.view === "upload" && (
+      );
+    case "upload":
+      return (
         <div
-          className="flex flex-col items-center justify-center gap-2 h-[76px] rounded-2xl"
-          style={{ border: "1.5px dashed rgba(255,255,255,0.25)" }}
+          className="flex flex-col items-center justify-center gap-2 h-[110px] rounded-2xl"
+          style={{ border: "1.5px dashed rgba(255, 255, 255, 0.22)" }}
         >
           <Big>Suelta tus archivos acá</Big>
-          <div className="flex gap-1">
+          <Row>
             {["PDF", "Imágenes", "Código", "Documentos"].map((kind) => (
               <span
                 key={kind}
-                className="px-2 h-5 inline-flex items-center rounded-full bg-white/10 text-[10.5px] text-[#ddd]"
+                className="px-2.5 h-6 inline-flex items-center rounded-full bg-white/[0.09] text-[11.5px] text-[#d6d8dc]"
               >
                 {kind}
               </span>
             ))}
-          </div>
+          </Row>
         </div>
-      )}
-
-      {props.view === "uploading" && props.upload && (
+      );
+    case "uploading":
+      return props.upload ? (
         <>
-          <div className="flex items-center justify-between text-[11.5px] text-white">
+          <div className="flex items-center justify-between text-[13px] text-[#F5F6F8]">
             <span>
               Subiendo <b>{props.upload.name}</b>
             </span>
@@ -363,9 +381,9 @@ export const IslandViews = (props: IslandViewsProps) => {
             />
           </div>
         </>
-      )}
-
-      {props.view === "choose" && (
+      ) : null;
+    case "choose":
+      return (
         <>
           <Big>
             {props.attachments.length === 1
@@ -373,16 +391,15 @@ export const IslandViews = (props: IslandViewsProps) => {
               : `${props.attachments.length} archivos listos.`}
           </Big>
           <Sub>¿Qué hacemos?</Sub>
-          <div className="flex gap-1.5">
+          <Row>
             <IslandButton isPrimary onClick={props.onAskAboutAttachments}>
               Preguntar sobre esto
             </IslandButton>
             <IslandButton onClick={props.onSendAttachmentsAsRequest}>
               Que Claude lo revise
             </IslandButton>
-          </div>
+          </Row>
         </>
-      )}
-    </div>
-  );
+      );
+  }
 };
