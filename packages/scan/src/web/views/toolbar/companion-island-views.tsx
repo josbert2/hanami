@@ -114,12 +114,14 @@ export const IslandButton = ({
       onClick();
     }}
     className={cn(
-      "inline-flex items-center px-[13px] py-[7px] rounded-full text-[12.5px] leading-[14px] font-medium whitespace-nowrap",
+      "inline-flex items-center justify-center shrink-0 rounded-full font-medium whitespace-nowrap",
       "transition-[background-color,transform] duration-150 active:scale-95 disabled:opacity-40",
       isPrimary
         ? "bg-white text-black hover:bg-[#e8e8e8]"
         : "bg-white/[0.09] text-[#F1F2F4] hover:bg-white/[0.16]",
     )}
+    // Inline so no page or lens rule can squeeze it: the prototype's pill, a touch roomier.
+    style={{ minHeight: 32, padding: "8px 16px", fontSize: 13, lineHeight: "16px" }}
   >
     {children}
   </button>

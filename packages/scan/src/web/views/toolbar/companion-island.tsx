@@ -2,7 +2,10 @@ import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import {
+  COMPANION_ABSENCE_MS,
   COMPANION_ATTACHMENT_ENDPOINT,
+  COMPANION_MOOD_MAX_GAP_MS,
+  COMPANION_MOOD_MIN_GAP_MS,
   COMPANION_CHARACTER_RESOLUTION_PX,
   COMPANION_CONFUSED_MS,
   COMPANION_FINISHED_AUTO_CLOSE_MS,
@@ -52,6 +55,7 @@ import {
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 import { COMPANION_STATES, CompanionCanvas, IRIS_MOODS, IrisCanvas } from "./companion-characters";
+import { type MoodParticle, MoodParticles, pickRestingMood } from "./companion-moods";
 import {
   ISLAND_VIEW_LAYOUTS,
   type IslandAttachment,
@@ -105,7 +109,7 @@ const ISLAND_FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI
 const ISLAND_HEADER_PX = 36;
 const ISLAND_CARD_INSET_PX = 10;
 // Compact: the character's center x, center y and body size inside the pill.
-const COMPACT_CHARACTER: [number, number, number] = [20, 18, 22];
+const COMPACT_CHARACTER: [number, number, number] = [26, 20, 30];
 const ALL_VIEWS = Object.keys(ISLAND_VIEW_LAYOUTS) as Array<IslandView>;
 const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   overview: "rgba(167, 139, 250, 0.7)",
@@ -153,6 +157,11 @@ const signalChosenView = /* @__PURE__ */ signal<IslandView | null>(null);
 const signalAttachments = /* @__PURE__ */ signal<Array<IslandAttachment>>([]);
 const signalUpload = /* @__PURE__ */ signal<{ name: string; percent: number } | null>(null);
 const signalIsConfused = /* @__PURE__ */ signal(false);
+// Resting moods: particles in flight, and whether the character dozed off because nobody was around.
+const signalMoodParticles = /* @__PURE__ */ signal<Array<MoodParticle>>([]);
+const signalIsAsleep = /* @__PURE__ */ signal(false);
+let nextParticleId = 0;
+
 // The finished request the island opened for; it stays on screen after the lens stops calling it "recent".
 const signalFinishedAnnotationId = /* @__PURE__ */ signal<string | null>(null);
 
@@ -294,6 +303,58 @@ export const CompanionIsland = () => {
     };
   }, [isExpanded]);
 
+  // With nothing going on, the character shows a cute mood now and then, and falls asleep if you're away.
+  const isResting =
+    !status && !isExpanded && !signalIslandSimulation.value && !signalCompanionPreview.value;
+  useEffect(() => {
+    if (!isResting) {
+      signalIsAsleep.value = false;
+      return;
+    }
+    let lastPresenceAt = Date.now();
+    let moodTimeoutId = 0;
+    const scheduleMood = () => {
+      const gapMs =
+        COMPANION_MOOD_MIN_GAP_MS +
+        Math.random() * (COMPANION_MOOD_MAX_GAP_MS - COMPANION_MOOD_MIN_GAP_MS);
+      moodTimeoutId = window.setTimeout(playMood, gapMs);
+    };
+    const playMood = () => {
+      if (!document.hidden) {
+        const mood = pickRestingMood(Date.now() - lastPresenceAt, COMPANION_ABSENCE_MS);
+        if (mood === "sleepy") signalIsAsleep.value = true;
+        getActiveCompanionEngine()?.triggerEmote?.(mood === "sleepy" ? "yawn" : mood);
+        const count = mood === "sleepy" ? 3 : 2 + Math.round(Math.random());
+        const [originX] = COMPACT_CHARACTER;
+        signalMoodParticles.value = [
+          ...signalMoodParticles.peek(),
+          ...Array.from({ length: count }, (_, index) => ({
+            id: nextParticleId++,
+            mood,
+            originX,
+            originY: COMPANION_ISLAND_COMPACT_HEIGHT_PX - 2,
+            index,
+          })),
+        ];
+      }
+      scheduleMood();
+    };
+    const handlePresence = () => {
+      lastPresenceAt = Date.now();
+      if (!signalIsAsleep.peek()) return;
+      signalIsAsleep.value = false;
+      getActiveCompanionEngine()?.squash?.();
+    };
+    window.addEventListener("pointermove", handlePresence, { passive: true });
+    window.addEventListener("keydown", handlePresence);
+    scheduleMood();
+    return () => {
+      window.clearTimeout(moodTimeoutId);
+      window.removeEventListener("pointermove", handlePresence);
+      window.removeEventListener("keydown", handlePresence);
+    };
+  }, [isResting]);
+
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   if (!shadowRoot || isEmbeddedInMobileLab()) return null;
   const isHiddenByMode = islandMode === "never" || (islandMode === "requests" && !status);
@@ -308,14 +369,16 @@ export const CompanionIsland = () => {
       (isUnreachable ? "error" : (chosenView ?? deriveView(status, isUnreachable))));
   const engineState = signalIsConfused.value
     ? "dizzy"
-    : (preview?.state ??
-      (simulatedView
-        ? (ENGINE_STATE_BY_VIEW[simulatedView] ?? "idle")
-        : view === "searching"
-          ? "searching"
-          : view === "error"
-            ? "error"
-            : COMPANION_STATES[mood]));
+    : isResting && signalIsAsleep.value
+      ? "sleeping"
+      : (preview?.state ??
+        (simulatedView
+          ? (ENGINE_STATE_BY_VIEW[simulatedView] ?? "idle")
+          : view === "searching"
+            ? "searching"
+            : view === "error"
+              ? "error"
+              : COMPANION_STATES[mood]));
   const previewIrisMood = IRIS_MOODS.find((irisMood) => irisMood === preview?.state);
   const destination = readSavedDestination();
   const destinationLabel =
@@ -534,7 +597,7 @@ export const CompanionIsland = () => {
           title="Abrir la isla · arrástrala para moverla"
           className="absolute inset-0 flex items-center pr-3.5 font-mono text-[11px] text-left"
           style={{
-            paddingLeft: 44,
+            paddingLeft: 54,
             opacity: isOpen ? 0 : 1,
             pointerEvents: isOpen ? "none" : "auto",
             transition: `opacity ${isOpen ? 120 : 260}ms ease ${isOpen ? 0 : 160}ms`,
@@ -676,6 +739,14 @@ export const CompanionIsland = () => {
         })}
       </div>
 
+      <MoodParticles
+        particles={signalMoodParticles.value}
+        onDone={(particleId) => {
+          signalMoodParticles.value = signalMoodParticles
+            .peek()
+            .filter((particle) => particle.id !== particleId);
+        }}
+      />
       <button
         type="button"
         aria-label={isOpen ? "Tocar al personaje" : "Abrir la isla"}
