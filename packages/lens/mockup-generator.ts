@@ -323,7 +323,9 @@ const generateMockup = async (annotationId: string, origin: string) => {
       await runClaude(
         buildPrompt(annotation, captureFileName),
         annotationDir,
-        [buildSystemPrompt(designPrompt), buildGalleryInstructions(annotation.url)].filter(Boolean).join("\n\n"),
+        [buildSystemPrompt(designPrompt), buildGalleryInstructions(annotation.url)]
+          .filter(Boolean)
+          .join("\n\n"),
         claudeModel,
       ),
     );
@@ -522,6 +524,15 @@ export const mockupGenerator = (): Plugin => ({
       sendJson(response, 202, { started: true });
     });
 
+    // Sessions sometimes link only the first half of the id ("mupx57e0" for "mupx57e0-bxgdmm"): a unique prefix still opens it.
+    const resolveMockupFolder = (annotationId: string) => {
+      if (existsSync(join(MOCKUP_FILES_DIR, annotationId))) return annotationId;
+      const candidates = readdirSync(MOCKUP_FILES_DIR).filter((folder) =>
+        folder.startsWith(`${annotationId}-`),
+      );
+      return candidates.length === 1 ? candidates[0] : annotationId;
+    };
+
     server.middlewares.use(MOCKUP_FILES_PATH, (request, response) => {
       const activeSession = new URL(request.url ?? "", "http://localhost").searchParams.get(
         "sesion",
@@ -541,7 +552,7 @@ export const mockupGenerator = (): Plugin => ({
       const requestedFile = subPage === "original" ? ORIGINAL_FILE_NAME : MOCKUP_FILE_NAME;
       try {
         const mockupHtml = readFileSync(
-          join(MOCKUP_FILES_DIR, annotationId, requestedFile),
+          join(MOCKUP_FILES_DIR, resolveMockupFolder(annotationId), requestedFile),
           "utf8",
         );
         response.setHeader("Content-Type", "text/html; charset=utf-8");
