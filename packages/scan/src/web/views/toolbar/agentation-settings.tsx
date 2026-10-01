@@ -33,6 +33,8 @@ import {
   clearSilencedAlarms,
   setPerformanceAutoSend,
   signalPerformanceAutoSend,
+  signalPerformanceAlarmEnabled,
+  setPerformanceAlarmEnabled,
   signalSilencedForeverCount,
 } from "~web/utils/performance-alarm";
 import {
@@ -460,6 +462,16 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
                 label="Envío rápido al anotar"
                 isChecked={signalQuickSendEnabled.value}
                 onToggle={() => setQuickSendEnabled(!signalQuickSendEnabled.value)}
+              />
+            </SettingRow>
+            <SettingRow
+              title="Avisos de render lento"
+              hint="Muestra el cartel cuando un render tarda más de lo normal. Viene apagado."
+            >
+              <Switch
+                label="Mostrar los avisos de render lento"
+                isChecked={signalPerformanceAlarmEnabled.value}
+                onToggle={() => setPerformanceAlarmEnabled(!signalPerformanceAlarmEnabled.value)}
               />
             </SettingRow>
             <SettingRow

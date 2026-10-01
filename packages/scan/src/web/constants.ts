@@ -154,6 +154,7 @@ export const PERFORMANCE_ALARM_COOLDOWN_MS = 30 * 60 * 1000;
 export const PERFORMANCE_ALARM_TOP_COMPONENTS = 5;
 export const PERFORMANCE_ALARM_SENT_STORAGE_KEY = "react-scan-performance-alarms-v1";
 export const PERFORMANCE_ALARM_AUTO_SEND_STORAGE_KEY = "react-scan-performance-auto-send-v1";
+export const PERFORMANCE_ALARM_ENABLED_STORAGE_KEY = "react-scan-performance-alarm-enabled-v1";
 export const PERFORMANCE_ALARM_SILENCE_HOURS = [1, 2, 3, 4, 5, 6];
 export const MS_PER_HOUR = 60 * 60 * 1000;
 export const QUICK_SEND_COUNTDOWN_MS = 6000;

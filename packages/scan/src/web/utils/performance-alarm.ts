@@ -4,6 +4,7 @@ import { type SlowdownEvent, toolbarEventStore } from "~core/notifications/event
 import {
   AGENTATION_PORTAL_SELECTOR,
   PERFORMANCE_ALARM_AUTO_SEND_STORAGE_KEY,
+  PERFORMANCE_ALARM_ENABLED_STORAGE_KEY,
   PERFORMANCE_ALARM_COOLDOWN_MS,
   PERFORMANCE_ALARM_LATENCY_MS,
   PERFORMANCE_ALARM_SENT_STORAGE_KEY,
@@ -37,6 +38,17 @@ export const signalPerformanceAlarm = /* @__PURE__ */ signal<PerformanceAlarm | 
 export const signalPerformanceAutoSend = /* @__PURE__ */ signal<boolean>(
   readLocalStorage<boolean>(PERFORMANCE_ALARM_AUTO_SEND_STORAGE_KEY) ?? false,
 );
+
+// Off unless you turn it on: the slow-render popup is useful while profiling and noise the rest of the time.
+export const signalPerformanceAlarmEnabled = /* @__PURE__ */ signal<boolean>(
+  readLocalStorage<boolean>(PERFORMANCE_ALARM_ENABLED_STORAGE_KEY) ?? false,
+);
+
+export const setPerformanceAlarmEnabled = (isEnabled: boolean) => {
+  signalPerformanceAlarmEnabled.value = isEnabled;
+  saveLocalStorage(PERFORMANCE_ALARM_ENABLED_STORAGE_KEY, isEnabled);
+  if (!isEnabled) signalPerformanceAlarm.value = null;
+};
 
 export const setPerformanceAutoSend = (isEnabled: boolean) => {
   signalPerformanceAutoSend.value = isEnabled;
@@ -87,13 +99,16 @@ export const clearSilencedAlarms = () => {
 // Agentation and the lens render inside the page too; their components are not the app's problem.
 const isToolingElement = (element: Element | undefined) =>
   !element ||
-  element.getRootNode() instanceof ShadowRoot || Boolean(element.closest(AGENTATION_PORTAL_SELECTOR));
+  element.getRootNode() instanceof ShadowRoot ||
+  Boolean(element.closest(AGENTATION_PORTAL_SELECTOR));
 
 const TOOLING_COMPONENT_PATTERN = /^(PageFeedbackToolbar|Agentation)/;
 
 const isToolingComponent = (name: string, fiberRender: FiberRenders[string]) =>
   TOOLING_COMPONENT_PATTERN.test(name) ||
-  Array.from(fiberRender.parents).some((parentName) => TOOLING_COMPONENT_PATTERN.test(parentName)) ||
+  Array.from(fiberRender.parents).some((parentName) =>
+    TOOLING_COMPONENT_PATTERN.test(parentName),
+  ) ||
   (fiberRender.nodeInfo.length > 0 &&
     fiberRender.nodeInfo.every((node) => isToolingElement(node.element)));
 
@@ -170,7 +185,9 @@ export const sendPerformanceAlarm = async (
   if (signalPerformanceAlarm.peek()?.key === alarm.key) signalPerformanceAlarm.value = null;
 };
 
-export const dismissPerformanceAlarm = (duration: SilenceDuration = PERFORMANCE_ALARM_COOLDOWN_MS) => {
+export const dismissPerformanceAlarm = (
+  duration: SilenceDuration = PERFORMANCE_ALARM_COOLDOWN_MS,
+) => {
   const alarm = signalPerformanceAlarm.peek();
   if (alarm) silenceAlarm(alarm.pagePath, duration);
   signalPerformanceAlarm.value = null;
@@ -187,5 +204,6 @@ export const startPerformanceAlarm = (readDestination: () => string) =>
       return;
     }
     const currentAlarm = signalPerformanceAlarm.peek();
-    if (!currentAlarm || alarm.latencyMs > currentAlarm.latencyMs) signalPerformanceAlarm.value = alarm;
+    if (!currentAlarm || alarm.latencyMs > currentAlarm.latencyMs)
+      signalPerformanceAlarm.value = alarm;
   });

@@ -51,7 +51,8 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
 };
 
-const ACTIVITY_LINES_SHOWN = 4;
+const ACTIVITY_LINES_SHOWN = 3;
+const QUEUE_SHOWN = 3;
 
 export const readActivityLines = (
   annotation: AgentationAnnotation | undefined,
@@ -226,6 +227,8 @@ export interface IslandViewsProps {
   questionText: string;
   questionOptions: Array<string>;
   queuedCount: number;
+  // Requests waiting their turn, in order.
+  queuedRequests: Array<string>;
   destinationLabel: string;
   attachments: Array<IslandAttachment>;
   upload: { name: string; percent: number } | null;
@@ -265,11 +268,27 @@ export const IslandViewContent = (props: IslandViewsProps) => {
               </div>
             ))}
           </div>
+          {props.queuedRequests.length > 0 && (
+            <div className="flex items-center gap-1.5 min-w-0 text-[12px]">
+              <span className="shrink-0 text-[#9398A1]">En cola</span>
+              {props.queuedRequests.slice(0, QUEUE_SHOWN).map((request, requestIndex) => (
+                <span
+                  key={`${requestIndex}-${request}`}
+                  className="min-w-0 max-w-[150px] truncate px-2 h-6 inline-flex items-center rounded-full bg-white/[0.09] text-[#F1F2F4]"
+                  title={request}
+                >
+                  {requestIndex + 1}. {request}
+                </span>
+              ))}
+              {props.queuedRequests.length > QUEUE_SHOWN && (
+                <span className="shrink-0 text-[#9398A1]">
+                  +{props.queuedRequests.length - QUEUE_SHOWN}
+                </span>
+              )}
+            </div>
+          )}
           <Row>
             <IslandButton onClick={props.onOpenBoard}>Ver panel de trabajo</IslandButton>
-            {props.queuedCount > 0 && (
-              <span className="text-[12px] text-[#9398A1]">+{props.queuedCount} en cola</span>
-            )}
           </Row>
         </>
       );

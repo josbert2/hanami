@@ -11,6 +11,7 @@ import type { DeliveryMode } from "~web/utils/agentation-server";
 import {
   dismissPerformanceAlarm,
   SILENCE_FOREVER,
+  signalPerformanceAlarmEnabled,
   sendPerformanceAlarm,
   signalPerformanceAlarm,
   startPerformanceAlarm,
@@ -44,7 +45,11 @@ const PerformanceAlarmCard = () => {
     return (
       <div
         className="fixed top-4 right-4 flex items-center gap-2 box-border px-2.5 h-7 rounded-full bg-[#0a0a0a] text-white font-mono text-[11px] pointer-events-auto lens-message-in"
-        style={{ zIndex: WORKING_OVERLAY_Z_INDEX + 2, border: "1px solid #222", boxShadow: "0 8px 20px rgba(0,0,0,0.35)" }}
+        style={{
+          zIndex: WORKING_OVERLAY_Z_INDEX + 2,
+          border: "1px solid #222",
+          boxShadow: "0 8px 20px rgba(0,0,0,0.35)",
+        }}
       >
         <button
           type="button"
@@ -80,7 +85,11 @@ const PerformanceAlarmCard = () => {
     <div
       role="alert"
       className="fixed top-4 right-4 flex flex-col gap-2 box-border w-[300px] p-2.5 rounded-lg bg-[#0a0a0a] text-white font-mono text-[11px] pointer-events-auto lens-message-in"
-      style={{ zIndex: WORKING_OVERLAY_Z_INDEX + 2, border: "1px solid #222", boxShadow: "0 12px 28px rgba(0, 0, 0, 0.4)" }}
+      style={{
+        zIndex: WORKING_OVERLAY_Z_INDEX + 2,
+        border: "1px solid #222",
+        boxShadow: "0 12px 28px rgba(0, 0, 0, 0.4)",
+      }}
     >
       <div className="flex items-center gap-2 text-[11.5px] text-[#fbbf24]">
         <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
@@ -98,7 +107,8 @@ const PerformanceAlarmCard = () => {
       <div className="leading-4 text-[#bbb]">
         {mainComponent ? (
           <>
-            <span className="text-white">{mainComponent.name}</span> se llevó {mainComponent.selfTimeMs} ms
+            <span className="text-white">{mainComponent.name}</span> se llevó{" "}
+            {mainComponent.selfTimeMs} ms
             {alarm.fps === null ? "" : ` · ${alarm.fps} FPS`}
           </>
         ) : (
@@ -179,10 +189,22 @@ const PerformanceAlarmCard = () => {
 };
 
 export const PerformanceAlarmToast = () => {
-  useEffect(() => (isEmbeddedInMobileLab() ? undefined : startPerformanceAlarm(readSavedDestination)), []);
+  const isEnabled = signalPerformanceAlarmEnabled.value;
+  useEffect(
+    () =>
+      !isEnabled || isEmbeddedInMobileLab()
+        ? undefined
+        : startPerformanceAlarm(readSavedDestination),
+    [isEnabled],
+  );
 
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
-  if (!shadowRoot || !signalPerformanceAlarm.value || signalScreenRecording.value.status === "recording") {
+  if (
+    !isEnabled ||
+    !shadowRoot ||
+    !signalPerformanceAlarm.value ||
+    signalScreenRecording.value.status === "recording"
+  ) {
     return null;
   }
   return createPortal(<PerformanceAlarmCard />, shadowRoot);

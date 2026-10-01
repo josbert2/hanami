@@ -53,6 +53,7 @@ import {
   signalLocalCompanion,
 } from "~web/utils/local-companion";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
+import { getWorkState } from "~web/utils/agentation-work-state";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 import { COMPANION_STATES, CompanionCanvas, IRIS_MOODS, IrisCanvas } from "./companion-characters";
 import { type MoodParticle, MoodParticles, pickRestingMood } from "./companion-moods";
@@ -524,12 +525,23 @@ export const CompanionIsland = () => {
     { id: "upload", label: "Adjuntar archivos", icon: "M8 3v10M3 8h10" },
   ];
   const pendingCount = annotations.filter((annotation) => annotation.status === "pending").length;
+  const queuedRequests = simulatedView
+    ? ["Ajustar el header", "Revisar el footer"]
+    : annotations
+        .map((annotation) => ({ annotation, workState: getWorkState(annotation, annotations) }))
+        .filter(({ workState }) => workState?.kind === "queued")
+        .sort(
+          (first, second) =>
+            (first.workState?.queuePosition ?? 0) - (second.workState?.queuePosition ?? 0),
+        )
+        .map(({ annotation }) => annotation.comment || "(sin comentario)");
   const viewProps = {
     agentName,
     annotation: viewAnnotation,
     questionText: viewAnnotation ? readPendingQuestion(viewAnnotation) : "",
     questionOptions: viewAnnotation ? readQuestionOptions(viewAnnotation) : [],
     queuedCount: status?.queuedCount ?? 0,
+    queuedRequests,
     destinationLabel,
     attachments: signalAttachments.value,
     upload: signalUpload.value,
@@ -613,7 +625,7 @@ export const CompanionIsland = () => {
               )}
               {status.queuedCount > 0 && status.kind !== "queued" && (
                 <span className="shrink-0 px-1.5 rounded bg-[#1e1e1e] text-[10px] text-[#999]">
-                  +{status.queuedCount}
+                  +{status.queuedCount} en cola
                 </span>
               )}
             </span>
