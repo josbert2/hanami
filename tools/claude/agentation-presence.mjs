@@ -183,6 +183,20 @@ const formatMockupRequest = (annotation) => {
     .join("\n");
 };
 
+// For Claude Design: the session builds the design in claude.ai/design (an Artifact of the Design type) and
+// closes the request with its link, which the lens island offers to open.
+const formatClaudeDesignRequest = (annotation) =>
+  [
+    `**Tipo:** pedido para CLAUDE DESIGN · id \`${annotation.id}\`. No toques el código del proyecto.`,
+    "**Cómo resolverlo:** crea el diseño en claude.ai/design. Llama a la herramienta Artifact con `action: \"quickstart\"` e `intent: \"design\"`, crea el Artifact desde el tipo Design que te indique (con el sistema de diseño que corresponda) y llénalo siguiendo sus instrucciones. Parte de lo que hay hoy: la captura, el HTML del componente y los tokens de abajo; si el pedido es de la página entera, usa la URL de la página.",
+    `**Al terminar:** resuélvelo con \`node ~/.local/bin/agentation-presence.mjs resolver ${annotation.id} --resumen "<qué armaste, en una línea>" --enlace <url del Artifact>\`. El link aparece en la isla del lens para abrirlo.`,
+    annotation.attributes?.tokensDiseno &&
+      `**Tokens de diseño de la página (úsalos tal cual):**\n${truncate(annotation.attributes.tokensDiseno, CONTEXT_MAX_CHARS)}`,
+    ...saveMockupFiles(annotation).map((savedFile) => `- ${savedFile}`),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
 const formatRecording = (annotation) => {
   let framePaths = [];
   try {
@@ -251,6 +265,7 @@ const formatAnnotation = (annotation, index) =>
     formatThread(annotation),
     formatIconLibrary(annotation),
     annotation.attributes?.tipo === "mockup" && formatMockupRequest(annotation),
+    annotation.attributes?.tipo === "claude-design" && formatClaudeDesignRequest(annotation),
     annotation.attributes?.tipo === "implementar-mockup" && formatMockupImplementation(annotation),
     annotation.attributes?.tipo === "grabacion" && formatRecording(annotation),
     annotation.attributes?.tipo === "captura" &&

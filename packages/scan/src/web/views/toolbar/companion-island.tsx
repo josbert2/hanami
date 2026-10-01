@@ -56,9 +56,11 @@ import {
 } from "~web/utils/local-companion";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getWorkState } from "~web/utils/agentation-work-state";
+import { requestClaudeDesign } from "~web/utils/send-to-claude-design";
 import {
   dismissQuickSend,
   sendQuickOffer,
+  sendQuickOfferToClaudeDesign,
   setQuickSendDestination,
   signalQuickSend,
 } from "~web/utils/quick-send";
@@ -170,6 +172,7 @@ const signalChosenView = /* @__PURE__ */ signal<IslandView | null>(null);
 const signalAttachments = /* @__PURE__ */ signal<Array<IslandAttachment>>([]);
 const signalUpload = /* @__PURE__ */ signal<{ name: string; percent: number } | null>(null);
 const signalIsConfused = /* @__PURE__ */ signal(false);
+const signalIsForClaudeDesign = /* @__PURE__ */ signal(false);
 // The finished view closes itself; this is its clock (paused while the pointer is over the island).
 interface AutoClose {
   deadline: number | null;
@@ -505,12 +508,21 @@ export const CompanionIsland = () => {
     const attachments = signalAttachments.peek();
     const sentAt = new Date().toISOString();
     try {
-      const created = await createAnnotation({
-        comment: `${text}${describeAttachments(attachments)}`,
-        element: "Pedido desde la isla",
-        elementPath: "isla",
-        attributes: { destino: destination, enviadoEn: sentAt, modoEnvio: "ahora", tipo: "pedido" },
-      });
+      const comment = `${text}${describeAttachments(attachments)}`;
+      const created = signalIsForClaudeDesign.peek()
+        ? await requestClaudeDesign(comment, destination)
+        : await createAnnotation({
+            comment,
+            element: "Pedido desde la isla",
+            elementPath: "isla",
+            attributes: {
+              destino: destination,
+              enviadoEn: sentAt,
+              modoEnvio: "ahora",
+              tipo: "pedido",
+            },
+          });
+      signalIsForClaudeDesign.value = false;
       refSearchingId.current = { id: created.id, since: Date.now() };
       signalAttachments.value = [];
       openView("searching");
@@ -669,6 +681,12 @@ export const CompanionIsland = () => {
       simulatedView ? simulateIslandView(null) : void sendQuickOffer(deliveryMode),
     onDismissOffer: () => (simulatedView ? simulateIslandView(null) : dismissQuickSend()),
     onChangeOfferDestination: setQuickSendDestination,
+    onSendOfferToClaudeDesign: () =>
+      simulatedView ? simulateIslandView(null) : void sendQuickOfferToClaudeDesign(),
+    isForClaudeDesign: signalIsForClaudeDesign.value,
+    onToggleClaudeDesign: () => {
+      signalIsForClaudeDesign.value = !signalIsForClaudeDesign.peek();
+    },
     onAnswer: (answer: string) =>
       simulatedView ? simulateIslandView(null) : void answerQuestion(answer),
     onSendRequest: (text: string) => void sendRequest(text),

@@ -3,6 +3,7 @@ import { useSignal } from "@preact/signals";
 import type { AgentationAnnotation } from "~web/utils/agentation-server";
 import { COMPANION_STUCK_AFTER_MS } from "~web/constants";
 import { cn } from "~web/utils/helpers";
+import { readClaudeDesignLink } from "~web/utils/send-to-claude-design";
 
 export type IslandView =
   | "overview"
@@ -242,6 +243,10 @@ export interface IslandViewsProps {
     destinations: Array<{ value: string; label: string }>;
   } | null;
   onSendOffer: (deliveryMode: "ahora" | "cola") => void;
+  onSendOfferToClaudeDesign: () => void;
+  // The prompt sends to Claude Design instead of a plain request.
+  isForClaudeDesign: boolean;
+  onToggleClaudeDesign: () => void;
   onDismissOffer: () => void;
   onChangeOfferDestination: (destination: string) => void;
   onAnswer: (answer: string) => void;
@@ -254,7 +259,6 @@ export interface IslandViewsProps {
   onShowPrompt: () => void;
   onReleaseStuck: () => void;
 }
-
 
 const readQuietMinutes = (annotation: AgentationAnnotation | undefined) => {
   const lastActivity = Date.parse(
@@ -362,6 +366,20 @@ export const IslandViewContent = (props: IslandViewsProps) => {
           <Big>{comment || "Pedido terminado."}</Big>
           {readFinalAnswer(props.annotation) && <Sub>{readFinalAnswer(props.annotation)}</Sub>}
           <Row>
+            {readClaudeDesignLink(readFinalAnswer(props.annotation)) && (
+              <IslandButton
+                isPrimary
+                onClick={() =>
+                  window.open(
+                    readClaudeDesignLink(readFinalAnswer(props.annotation)) ?? "",
+                    "_blank",
+                    "noopener",
+                  )
+                }
+              >
+                Abrir en Claude Design
+              </IslandButton>
+            )}
             <IslandButton isPrimary onClick={props.onOpenThread}>
               Ver el hilo
             </IslandButton>
@@ -390,7 +408,36 @@ export const IslandViewContent = (props: IslandViewsProps) => {
         <>
           <Chips attachments={props.attachments} />
           <PromptBox placeholder="Pídele cualquier cosa a Claude…" onSend={props.onSendRequest} />
-          <Sub>Va a {props.destinationLabel}, sobre esta página.</Sub>
+          <div className="flex items-center justify-between gap-3">
+            <Sub>
+              {props.isForClaudeDesign
+                ? `Va a ${props.destinationLabel}, que lo arma en Claude Design.`
+                : `Va a ${props.destinationLabel}, sobre esta página.`}
+            </Sub>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={props.isForClaudeDesign}
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onToggleClaudeDesign();
+              }}
+              className={cn(
+                "shrink-0 inline-flex items-center gap-2 h-7 px-3 rounded-full text-[12px] transition-colors",
+                props.isForClaudeDesign
+                  ? "bg-[#8e61e3]/30 text-[#e4d8ff]"
+                  : "bg-white/[0.09] text-[#9398A1] hover:text-white",
+              )}
+            >
+              <i
+                className={cn(
+                  "w-1.5 h-1.5 rounded-full",
+                  props.isForClaudeDesign ? "bg-[#a78bfa]" : "bg-[#555]",
+                )}
+              />
+              Para Claude Design
+            </button>
+          </div>
         </>
       );
     case "searching":
@@ -465,6 +512,7 @@ export const IslandViewContent = (props: IslandViewsProps) => {
               Enviar
             </IslandButton>
             <IslandButton onClick={() => props.onSendOffer("cola")}>A la cola</IslandButton>
+            <IslandButton onClick={props.onSendOfferToClaudeDesign}>Claude Design</IslandButton>
             <IslandButton onClick={props.onDismissOffer}>Después</IslandButton>
           </Row>
         </>

@@ -1,8 +1,13 @@
 import { computed, signal } from "@preact/signals";
 import { QUICK_SEND_COUNTDOWN_MS, QUICK_SEND_ENABLED_STORAGE_KEY } from "~web/constants";
-import { type AgentationAnnotation, type DeliveryMode, sendAnnotationsToAgent } from "./agentation-server";
+import {
+  type AgentationAnnotation,
+  type DeliveryMode,
+  sendAnnotationsToAgent,
+} from "./agentation-server";
 import { playEventSound } from "./agentation-sounds";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
+import { sendAnnotationToClaudeDesign } from "./send-to-claude-design";
 import { isEmbeddedInMobileLab, postToLensApp } from "./is-embedded-in-mobile-lab";
 
 export interface QuickSendOffer {
@@ -13,7 +18,9 @@ export interface QuickSendOffer {
 }
 
 export const signalQuickSend = /* @__PURE__ */ signal<QuickSendOffer | null>(null);
-export const signalIsQuickSendVisible = /* @__PURE__ */ computed(() => signalQuickSend.value !== null);
+export const signalIsQuickSendVisible = /* @__PURE__ */ computed(
+  () => signalQuickSend.value !== null,
+);
 export const signalQuickSendEnabled = /* @__PURE__ */ signal<boolean>(
   readLocalStorage<boolean>(QUICK_SEND_ENABLED_STORAGE_KEY) ?? true,
 );
@@ -37,6 +44,17 @@ export const sendQuickOffer = async (deliveryMode: DeliveryMode) => {
   try {
     await sendAnnotationsToAgent([offer.annotation], offer.destination, deliveryMode);
     playEventSound("sent");
+  } catch {
+    playEventSound("error");
+  }
+};
+
+export const sendQuickOfferToClaudeDesign = async () => {
+  const offer = signalQuickSend.peek();
+  if (!offer) return;
+  dismissQuickSend();
+  try {
+    await sendAnnotationToClaudeDesign(offer.annotation, offer.destination);
   } catch {
     playEventSound("error");
   }
