@@ -159,6 +159,11 @@ export const CompanionSettingsPanel = () => {
             onSelect={() => setWaterReminder(option.minutes)}
           />
         ))}
+        <ChoiceButton
+          label="Probar"
+          isSelected={false}
+          onSelect={() => simulateIslandView("water")}
+        />
       </Section>
 
       <Section title="Simular" hint="Abre la isla en esa vista con datos de ejemplo, 10 segundos.">
