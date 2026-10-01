@@ -93,6 +93,7 @@ import {
   type RestingMood,
 } from "./companion-moods";
 import { IslandMockupPanel } from "./companion-island-mockup";
+import { IslandMusicPanel } from "./companion-island-music";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import {
@@ -170,6 +171,7 @@ const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   question: "rgba(34, 211, 238, 0.7)",
   finished: "rgba(52, 211, 153, 0.7)",
   mockup: "rgba(52, 211, 153, 0.7)",
+  music: "rgba(167, 139, 250, 0.7)",
   error: "rgba(248, 113, 113, 0.7)",
   confused: "rgba(244, 114, 182, 0.7)",
   prompt: "rgba(129, 140, 248, 0.7)",
@@ -775,6 +777,11 @@ export const CompanionIsland = () => {
       icon: "M3 2.5h10a1.5 1.5 0 011.5 1.5v6a1.5 1.5 0 01-1.5 1.5H7l-3.5 3v-3H3A1.5 1.5 0 011.5 10V4A1.5 1.5 0 013 2.5z",
     },
     { id: "upload", label: "Adjuntar archivos", icon: "M8 3v10M3 8h10" },
+    {
+      id: "music",
+      label: "Música",
+      icon: "M6 3.4l7-1.6v8.4a2 2 0 11-1.4-1.9V4.5L7.4 5.5v6.3a2 2 0 11-1.4-1.9z",
+    },
   ];
   const pendingCount = annotations.filter((annotation) => annotation.status === "pending").length;
   const queuedRequests = simulatedView
@@ -1034,7 +1041,7 @@ export const CompanionIsland = () => {
             {tabs.map((tab) => {
               const isActive =
                 tab.id === null
-                  ? !chosenView || !["prompt", "upload"].includes(chosenView)
+                  ? !chosenView || !["prompt", "upload", "music"].includes(chosenView)
                   : chosenView === tab.id;
               return (
                 <button
@@ -1146,7 +1153,9 @@ export const CompanionIsland = () => {
                       ISLAND_CARD_INSET_PX,
                   }}
                 >
-                  {viewName === "mockup" ? (
+                  {viewName === "music" ? (
+                    <IslandMusicPanel onOpenStations={collapse} />
+                  ) : viewName === "mockup" ? (
                     isOpen &&
                     mockupForView && (
                       <IslandMockupPanel
