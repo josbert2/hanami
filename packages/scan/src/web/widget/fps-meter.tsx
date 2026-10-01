@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { getFPS } from "~core/instrumentation";
 import { cn } from "~web/utils/helpers";
+import { isFramedByAnotherOrigin } from "~web/utils/is-framed-by-another-origin";
 
 const FpsMeterInner = ({ fps }: { fps: number }) => {
   const getColor = (fps: number) => {
@@ -37,6 +38,9 @@ export const FPSMeter = () => {
   const [fps, setFps] = useState<null | number>(null);
 
   useEffect(() => {
+    // Reading the FPS starts a requestAnimationFrame loop that never stops; inside the Lens app the toolbar
+    // holding this meter is hidden, and that loop would repaint the whole window every frame.
+    if (isFramedByAnotherOrigin()) return;
     const intervalId = setInterval(() => {
       setFps(getFPS());
     }, 200);

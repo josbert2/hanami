@@ -42,6 +42,7 @@ import { signalIsAgentationHistoryOpen, signalIsAgentationSettingsOpen } from "~
 import { signalAgentationStatusAnnotations } from "~web/utils/agentation-status";
 import { AgentationSettings } from "./agentation-settings";
 import { AgentationHistory } from "./agentation-history";
+import { cancelFrame, requestFrame } from "~web/utils/request-frame";
 
 interface AgentationMenuProps {
   anchor: HTMLElement;
@@ -236,10 +237,10 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
       ) {
         position.value = nextPosition;
       }
-      frameId = requestAnimationFrame(syncWithAgentation);
+      frameId = requestFrame(syncWithAgentation);
     };
     syncWithAgentation();
-    return () => cancelAnimationFrame(frameId);
+    return () => cancelFrame(frameId);
   }, [anchor, onFeedbackEnded]);
 
   useEffect(() => {

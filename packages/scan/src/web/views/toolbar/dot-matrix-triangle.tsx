@@ -1,5 +1,6 @@
 import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
+import { cancelFrame, requestFrame } from "~web/utils/request-frame";
 
 interface DotMatrixTriangleProps {
   dotSize?: number;
@@ -67,10 +68,10 @@ export const DotMatrixTriangle = ({ dotSize = 2, gap = 1, color = "#a78bfa" }: D
     let frameId = 0;
     const tick = (now: number) => {
       phase.value = positiveModulo(now - startTime, cycleMs) / cycleMs;
-      frameId = requestAnimationFrame(tick);
+      frameId = requestFrame(tick);
     };
-    frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
+    frameId = requestFrame(tick);
+    return () => cancelFrame(frameId);
   }, []);
 
   return (

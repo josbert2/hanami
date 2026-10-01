@@ -158,6 +158,7 @@ export const PERFORMANCE_ALARM_SILENCE_HOURS = [1, 2, 3, 4, 5, 6];
 export const MS_PER_HOUR = 60 * 60 * 1000;
 export const QUICK_SEND_COUNTDOWN_MS = 6000;
 export const LENS_PAGE_REPORT_MS = 300;
+export const LENS_APP_FRAME_MS = 100;
 export const QUICK_SEND_TICK_MS = 250;
 export const QUICK_SEND_STRIP_HEIGHT_PX = 64;
 export const QUICK_SEND_ENABLED_STORAGE_KEY = "react-scan-quick-send-v1";

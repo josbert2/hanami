@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import type { DotMatrixPhase } from "./dotmatrix-core";
+import { cancelFrame, requestFrame } from "~web/utils/request-frame";
 
 export function usePrefersReducedMotion(): boolean {
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
@@ -47,11 +48,11 @@ export function useCyclePhase({ active, cycleMsBase, speed = 1 }: UseCyclePhaseO
     const tick = (now: number) => {
       const elapsed = ((now - start) % cycleMs + cycleMs) % cycleMs;
       setPhase(elapsed / cycleMs);
-      rafId = requestAnimationFrame(tick);
+      rafId = requestFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    rafId = requestFrame(tick);
+    return () => cancelFrame(rafId);
   }, [active, cycleMsBase, speed]);
 
   return phase;
@@ -79,7 +80,7 @@ function emit(now: number) {
 function tick(now: number) {
   emit(now);
   if (listeners.size > 0) {
-    rafId = window.requestAnimationFrame(tick);
+    rafId = requestFrame(tick);
   } else {
     rafId = null;
   }
@@ -88,12 +89,12 @@ function tick(now: number) {
 function subscribeFrame(listener: FrameListener) {
   listeners.add(listener);
   if (rafId === null) {
-    rafId = window.requestAnimationFrame(tick);
+    rafId = requestFrame(tick);
   }
   return () => {
     listeners.delete(listener);
     if (listeners.size === 0 && rafId !== null) {
-      window.cancelAnimationFrame(rafId);
+      cancelFrame(rafId);
       rafId = null;
     }
   };

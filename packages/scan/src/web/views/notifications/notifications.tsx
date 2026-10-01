@@ -16,6 +16,7 @@ import { DetailsRoutes } from "./details-routes";
 import { NotificationHeader } from "./notification-header";
 import { fadeOutHighlights } from "./render-bar-chart";
 import { SlowdownHistory, useLaggedEvents } from "./slowdown-history";
+import { ensureTimingTracking, releaseTimingTrackingWhenFramed } from "~web/utils/timing-tracking";
 
 const getGroupedFiberRenders = (fiberRenders: FiberRenders) => {
   const res = Object.values(fiberRenders).map((render) => ({
@@ -250,6 +251,10 @@ const NotificationAudio = () => {
 
 export const NotificationWrapper = forwardRef<HTMLDivElement>((_, ref) => {
   const events = useAppNotifications();
+  useEffect(() => {
+    ensureTimingTracking();
+    return releaseTimingTrackingWhenFramed;
+  }, []);
   const [notificationState, setNotificationState] = useState<NotificationsState>({
     detailsExpanded: false,
     events,

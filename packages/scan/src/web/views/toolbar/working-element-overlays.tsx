@@ -38,6 +38,7 @@ import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
 import { LOCAL_MOCKUP_DESTINATION, type MockupMode } from "~web/utils/mockup-modes";
 import { requestMockupImplementation, requestMockupIteration } from "~web/utils/request-mockup";
 import { readSavedDestination } from "./agentation-send-bar";
+import { cancelFrame, requestFrame } from "~web/utils/request-frame";
 
 type OverlayKind = "working" | "queued" | "done" | "mockup";
 
@@ -608,15 +609,15 @@ export const WorkingElementOverlays = () => {
     const track = () => {
       const nextBoxes = readOverlayBoxes(signalAgentationStatusAnnotations.peek());
       if (!isSameBoxes(overlayBoxes.peek(), nextBoxes)) overlayBoxes.value = nextBoxes;
-      frameId = requestAnimationFrame(track);
+      frameId = requestFrame(track);
     };
-    frameId = requestAnimationFrame(track);
+    frameId = requestFrame(track);
     const stopRecentMockups = startRecentMockupsPolling();
     const intervalId = setInterval(() => {
       clockTick.value = clockTick.peek() + 1;
     }, 1000);
     return () => {
-      cancelAnimationFrame(frameId);
+      cancelFrame(frameId);
       clearInterval(intervalId);
       stopRecentMockups();
     };

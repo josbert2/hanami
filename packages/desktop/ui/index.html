@@ -419,6 +419,8 @@ const state = {
   destinations: saved.destinations ?? {},
   // Claude sessions alive in the user's terminals, by name.
   agentSessions: [],
+  // Sessions whose presence is recent (re-read every PRESENCE_REFRESH_MS).
+  aliveSessions: [],
   // Sessions working on a request right now; anything else sent to them waits in their queue.
   busySessions: new Set(),
   // Requests on each project's pages that no one has finished yet.
@@ -445,6 +447,14 @@ const persist = () =>
 const svg = (iconName, size = 16) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[iconName]}"/></svg>`;
 const byId = (id) => document.getElementById(id);
+// Rebuilding identical markup recreates nodes (and reloads favicons) and makes WebKit lay out the whole window again.
+const renderedHtml = new WeakMap();
+const setHtml = (element, html) => {
+  if (!element || renderedHtml.get(element) === html) return false;
+  element.innerHTML = html;
+  renderedHtml.set(element, html);
+  return true;
+};
 const openProjects = () => state.projects.filter((project) => !state.closedProjects.includes(project.nombre));
 const currentProject = () => openProjects().find((project) => project.nombre === state.projectName) ?? openProjects()[0];
 const isServiceRunning = (serviceId) => state.statuses.find((status) => status.id === serviceId)?.is_running;
@@ -492,7 +502,8 @@ const renderTitlebar = () => {
   const project = currentProject();
   const closedProjects = state.projects.filter((candidate) => state.closedProjects.includes(candidate.nombre));
   const wasReopenMenuOpen = byId("reopen-menu")?.hidden === false;
-  byId("project-tabs").innerHTML =
+  const didRebuildTabs = setHtml(
+    byId("project-tabs"),
     openProjects()
       .map((candidate) => {
         const tabState = readTabState(candidate);
@@ -503,14 +514,18 @@ const renderTitlebar = () => {
       ? `<div class="reopen"><button type="button" class="project-add" data-action="toggle-reopen" aria-label="Abrir un proyecto" data-tip="Abrir un proyecto" data-tip-side="bottom">+</button><div class="menu" id="reopen-menu" role="menu" hidden>${closedProjects
           .map((candidate) => `<button type="button" role="menuitem" data-reopen="${candidate.nombre}">${candidate.nombre}<small>${candidate.url.replace("http://", "")}</small></button>`)
           .join("")}</div></div>`
-      : "");
-  if (wasReopenMenuOpen && byId("reopen-menu")) byId("reopen-menu").hidden = false;
-  byId("view-toggle").innerHTML = Object.entries(LABS)
+      : ""),
+  );
+  if (didRebuildTabs && wasReopenMenuOpen && byId("reopen-menu")) byId("reopen-menu").hidden = false;
+  setHtml(
+    byId("view-toggle"),
+    Object.entries(LABS)
     .map(
       ([labKind, lab]) =>
         `<button type="button" data-lab="${labKind}" aria-pressed="${labKind === state.labKind}" aria-label="${lab.label}" data-tip="${lab.label}" data-tip-side="bottom">${svg(labKind, 14)}</button>`,
     )
-    .join("");
+    .join(""),
+  );
   const stopped = state.statuses.filter((status) => !status.is_running).map((status) => status.name.split(" ")[0]);
   byId("alert").hidden = stopped.length === 0;
   byId("alert").textContent = stopped.length ? `Levantando ${stopped.join(", ")}…` : "";
@@ -807,8 +822,8 @@ const renderClaude = () => {
   const isTerminalView = state.claudeView === "terminal";
   byId("claude").classList.toggle("is-prompt", state.claudeView === "prompt");
   byId("claude").classList.toggle("is-terminal", isTerminalView);
-  byId("claude-close").innerHTML = svg("close", 14);
-  byId("claude-toggle").innerHTML = svg(isTerminalView ? "shrink" : "grow", 14);
+  setHtml(byId("claude-close"), svg("close", 14));
+  setHtml(byId("claude-toggle"), svg(isTerminalView ? "shrink" : "grow", 14));
   byId("claude-toggle").dataset.tip = isTerminalView ? "Achicar" : "Ver la terminal";
   byId("claude-toggle").setAttribute("aria-label", byId("claude-toggle").dataset.tip);
   const activity = getActivity(currentProject()?.nombre);
@@ -819,11 +834,8 @@ const renderClaude = () => {
     activity.kind === "waiting" ? "var(--warn)" : activity.kind === "working" ? "var(--accent)" : hasClaude || isLinked ? "var(--ok)" : "#555";
   const isBusy = ["working", "waiting", "queued", "done"].includes(activity.kind);
   const markHtml = isBusy ? `<span class="pixels is-${activity.kind}">${"<i></i>".repeat(9)}</span>` : `<span class="dot" style="background:${dotColor}"></span>`;
-  if (byId("claude-mark").dataset.html !== markHtml) {
-    byId("claude-mark").innerHTML = markHtml;
-    byId("claude-mark").dataset.html = markHtml;
-  }
-  byId("claude-chevron").innerHTML = svg(state.claudeView === "closed" ? "chevronUp" : "chevron", 13);
+  setHtml(byId("claude-mark"), markHtml);
+  setHtml(byId("claude-chevron"), svg(state.claudeView === "closed" ? "chevronUp" : "chevron", 13));
   const idleStatus = hasClaude
     ? "lista para tus pedidos"
     : isLinked
@@ -833,7 +845,7 @@ const renderClaude = () => {
         : "sin sesión en este proyecto";
   const byLabel = activity.by ? ` · ${escapeHtml(activity.by)}` : "";
   const queuedLabel = activity.queued ? ` · ${activity.queued} en cola` : "";
-  byId("claude-status").innerHTML =
+  const statusHtml =
     activity.kind === "waiting"
       ? `<span class="status-waiting">esperando tu respuesta</span>${activity.task ? ` en <q>${escapeHtml(activity.task)}</q>` : ""}${byLabel}`
       : activity.kind === "working" && activity.task
@@ -841,6 +853,7 @@ const renderClaude = () => {
         : activity.kind === "done"
           ? `<span class="status-done">${escapeHtml(activity.text)}</span>`
           : escapeHtml(activity.text || idleStatus);
+  setHtml(byId("claude-status"), statusHtml);
   byId("claude-sheet-dot").style.background = dotColor;
   byId("claude-detail").textContent = `${isLinked ? "sesión en tu terminal" : hasClaude ? "sesión en la app" : "sin sesión"} · ${projectName ?? ""}`;
   const destination = destinationFor(projectName);
@@ -857,7 +870,7 @@ const renderClaude = () => {
   byId("queue-destination-dot").classList.toggle("is-alive", destination === APP_DESTINATION ? hasClaude : state.agentSessions.includes(destination));
   renderQueue(projectName);
   byId("prompt-input").placeholder = "Pídele algo a Claude…";
-  byId("tabs").innerHTML =
+  const terminalTabsHtml =
     terminals
       .map(
         (terminal) =>
@@ -865,6 +878,7 @@ const renderClaude = () => {
       )
       .join("") +
     `<span class="tabs-spacer"></span><button type="button" class="ghost" data-action="new-claude">+ Claude</button><button type="button" class="ghost" data-action="new-shell">+ Terminal</button>`;
+  setHtml(byId("tabs"), terminalTabsHtml);
   for (const terminal of state.terminals) {
     terminal.element.classList.toggle("is-active", isTerminalView && terminal.id === state.activeTerminalId);
   }
@@ -996,6 +1010,26 @@ listen("pty-exit", (event) => {
 
 // What each project's session is doing, read from the annotations it has claimed in Agentation.
 const LOCAL_ACTIVITY_MS = 20000;
+// The session list is ~600 entries plus one request per Claude session: too heavy to read every refresh.
+const PRESENCE_REFRESH_MS = 15000;
+let presenceCheckedAt = 0;
+const refreshPresence = async () => {
+  presenceCheckedAt = Date.now();
+  try {
+    const agentSessions = (await agentation("/sessions")).filter((session) => session.url?.startsWith(AGENT_URL_PREFIX));
+    const details = await Promise.all(agentSessions.map((agentSession) => agentation(`/sessions/${agentSession.id}`)));
+    state.aliveSessions = agentSessions
+      .filter((agentSession, sessionIndex) => {
+        const presence = (details[sessionIndex].annotations ?? []).find((annotation) => annotation.comment === PRESENCE_COMMENT);
+        const lastSeen = Date.parse(presence?.updatedAt ?? presence?.createdAt ?? "") || 0;
+        return Date.now() - lastSeen < AGENT_ALIVE_MS;
+      })
+      .map((agentSession) => agentSession.url.slice(AGENT_URL_PREFIX.length));
+  } catch {
+    // Presence is a nicety; the rest of the status works without it.
+  }
+};
+
 const refreshActivity = async () => {
   let annotations = [];
   try {
@@ -1003,26 +1037,13 @@ const refreshActivity = async () => {
   } catch {
     return;
   }
-  try {
-    const sessions = await agentation("/sessions");
-    const agentSessions = sessions.filter((session) => session.url?.startsWith(AGENT_URL_PREFIX));
-    const aliveNames = [];
-    for (const agentSession of agentSessions) {
-      const presence = ((await agentation(`/sessions/${agentSession.id}`)).annotations ?? []).find(
-        (annotation) => annotation.comment === PRESENCE_COMMENT,
-      );
-      const lastSeen = Date.parse(presence?.updatedAt ?? presence?.createdAt ?? "") || 0;
-      if (Date.now() - lastSeen < AGENT_ALIVE_MS) aliveNames.push(agentSession.url.slice(AGENT_URL_PREFIX.length));
-    }
-    // A session busy with a request stops sending presence until it finishes; holding one means it is open.
-    const busyNames = annotations.map((annotation) => annotation.attributes?.tomadoPor).filter(Boolean);
-    state.busySessions = new Set(busyNames);
-    state.agentSessions = [...new Set([...aliveNames, ...busyNames])];
-    for (const project of state.projects) {
-      state.externalSessions[project.nombre] = aliveNames.includes(project.nombre) && !hasLocalClaude(project.nombre);
-    }
-  } catch {
-    // Presence is a nicety; the rest of the status still works without it.
+  if (Date.now() - presenceCheckedAt >= PRESENCE_REFRESH_MS) await refreshPresence();
+  // Holding a request counts as open: a busy session stops sending presence until it finishes.
+  const busyNames = annotations.map((annotation) => annotation.attributes?.tomadoPor).filter(Boolean);
+  state.busySessions = new Set(busyNames);
+  state.agentSessions = [...new Set([...state.aliveSessions, ...busyNames])];
+  for (const project of state.projects) {
+    state.externalSessions[project.nombre] = state.aliveSessions.includes(project.nombre) && !hasLocalClaude(project.nombre);
   }
   for (const project of state.projects) {
     state.pendingByProject[project.nombre] = annotations.filter(
@@ -1429,7 +1450,8 @@ window.addEventListener("resize", () => {
   state.projects = await invoke("projects");
   const proxyUrls = await Promise.all(state.projects.map((project) => invoke("session_proxy", { url: project.url }).catch(() => project.url)));
   state.projects.forEach((project, projectIndex) => {
-    if (proxyUrls[projectIndex] !== project.url) state.proxyOrigins[project.nombre] = new URL(proxyUrls[projectIndex]).origin;
+    const proxyUrl = proxyUrls[projectIndex];
+    if (typeof proxyUrl === "string" && proxyUrl.startsWith("http") && proxyUrl !== project.url) state.proxyOrigins[project.nombre] = new URL(proxyUrl).origin;
   });
   const debugUrl = await invoke("debug_url");
   if (debugUrl) state.pageUrls[(state.projects.find((project) => project.nombre === state.projectName) ?? state.projects[0]).nombre] = debugUrl;

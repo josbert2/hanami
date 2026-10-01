@@ -15,10 +15,11 @@ import { createToolbar } from "~web/toolbar";
 import { IS_CLIENT } from "~web/utils/constants";
 import { checkReactGrabVersion } from "~web/utils/check-react-grab-version";
 import { readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
+import { isFramedByAnotherOrigin } from "~web/utils/is-framed-by-another-origin";
+import { startTimingTrackingIfWanted, stopTimingTracking } from "~web/utils/timing-tracking";
 import { parseSafeAreaOption } from "~web/utils/parse-safe-area-option";
 import type { States } from "~web/views/inspector/utils";
 import type { ChangeReason, Render, createInstrumentation } from "./instrumentation";
-import { startTimingTracking } from "./notifications/event-tracking";
 import { createHighlightCanvas } from "./notifications/outline-overlay";
 import packageJson from "../../package.json";
 
@@ -518,11 +519,11 @@ export const start = () => {
 const initToolbar = (showToolbar: boolean) => {
   window.reactScanCleanupListeners?.();
 
-  const cleanupTimingTracking = startTimingTracking();
+  startTimingTrackingIfWanted();
   const cleanupOutlineCanvas = createNotificationsOutlineCanvas();
 
   window.reactScanCleanupListeners = () => {
-    cleanupTimingTracking();
+    stopTimingTracking();
     cleanupOutlineCanvas?.();
   };
 
@@ -551,16 +552,6 @@ const createNotificationsOutlineCanvas = () => {
         e,
       );
     }
-  }
-};
-
-// An iframe of the app inside itself stays without the lens, but a page framed by another origin is a host
-// showing the whole app (the Lens desktop app), and there the lens has to run.
-const isFramedByAnotherOrigin = () => {
-  try {
-    return window.parent.location.origin !== window.location.origin;
-  } catch {
-    return true;
   }
 };
 
