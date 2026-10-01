@@ -114,7 +114,7 @@ export const IslandButton = ({
       onClick();
     }}
     className={cn(
-      "inline-flex items-center px-[13px] py-[7px] rounded-full text-[12.5px] font-medium whitespace-nowrap",
+      "inline-flex items-center px-[13px] py-[7px] rounded-full text-[12.5px] leading-[14px] font-medium whitespace-nowrap",
       "transition-[background-color,transform] duration-150 active:scale-95 disabled:opacity-40",
       isPrimary
         ? "bg-white text-black hover:bg-[#e8e8e8]"

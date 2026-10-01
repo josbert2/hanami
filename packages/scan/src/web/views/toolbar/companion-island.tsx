@@ -36,6 +36,8 @@ import {
   signalCompanionCharacter,
   signalCompanionPreview,
   signalIslandMode,
+  setCompanionSound,
+  signalCompanionSound,
   signalIslandSimulation,
   simulateIslandView,
 } from "~web/utils/companion-settings";
@@ -113,7 +115,9 @@ const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   confused: "rgba(244, 114, 182, 0.7)",
   prompt: "rgba(129, 140, 248, 0.7)",
   searching: "rgba(129, 140, 248, 0.7)",
-  empty: "rgba(255, 255, 255, 0.35)",
+  empty: "rgba(167, 139, 250, 0.55)",
+  upload: "rgba(167, 139, 250, 0.55)",
+  choose: "rgba(167, 139, 250, 0.55)",
 };
 
 const STATUS_LABELS: Record<AgentationStatusSummary["kind"], string> = {
@@ -406,7 +410,6 @@ export const CompanionIsland = () => {
   };
 
   const handleCompactClick = () => {
-    getActiveCompanionEngine()?.greet?.();
     signalChosenView.value = null;
     signalIsExpanded.value = true;
   };
@@ -424,6 +427,8 @@ export const CompanionIsland = () => {
   );
 
   const isOpen = isExpanded || Boolean(simulatedView);
+  const isAgainstTop = position.top <= 2;
+  const sound = signalCompanionSound.value;
   const layout = ISLAND_VIEW_LAYOUTS[view];
   const islandWidth = isOpen
     ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
@@ -504,7 +509,12 @@ export const CompanionIsland = () => {
         top: position.top,
         width: islandWidth,
         height: islandHeight,
-        borderRadius: isOpen ? 30 : COMPANION_ISLAND_COMPACT_HEIGHT_PX / 2,
+        // Against the top edge it is a notch: square on top, round below. Dragged away it floats, round all over.
+        borderRadius: isAgainstTop
+          ? `0 0 ${isOpen ? 30 : 16}px ${isOpen ? 30 : 16}px`
+          : isOpen
+            ? 30
+            : COMPANION_ISLAND_COMPACT_HEIGHT_PX / 2,
         transition: sizeTransition,
         zIndex: WORKING_OVERLAY_Z_INDEX + 1,
         fontFamily: ISLAND_FONT,
@@ -597,22 +607,27 @@ export const CompanionIsland = () => {
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
               </span>
             )}
-            <button
-              type="button"
-              aria-label="Cerrar la isla"
-              title="Cerrar (Esc)"
-              onClick={collapse}
-              className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
-            >
-              <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
+            {localCompanion?.sound && (
+              <button
+                type="button"
+                aria-label={sound.isEnabled ? "Silenciar" : "Activar el sonido"}
+                title={sound.isEnabled ? "Silenciar" : "Activar el sonido"}
+                onClick={() => setCompanionSound({ ...sound, isEnabled: !sound.isEnabled })}
+                className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor" />
+                  <path
+                    d="M10.5 5.5a3.5 3.5 0 010 5M12.3 3.8a6 6 0 010 8.4"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    fill="none"
+                    strokeLinecap="round"
+                    style={{ opacity: sound.isEnabled ? 1 : 0.2 }}
+                  />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
 
@@ -649,7 +664,7 @@ export const CompanionIsland = () => {
                     paddingLeft:
                       viewLayout.character[0] +
                       viewLayout.character[2] / 2 +
-                      16 -
+                      24 -
                       ISLAND_CARD_INSET_PX,
                   }}
                 >
@@ -679,9 +694,9 @@ export const CompanionIsland = () => {
           aria-hidden="true"
           className="absolute rounded-full"
           style={{
-            inset: "4%",
+            inset: "-18%",
             background: `radial-gradient(circle, ${glowColor} 0%, transparent 62%)`,
-            opacity: isOpen ? 0.5 : 0.25,
+            opacity: isOpen ? 0.75 : 0.3,
             filter: "blur(6px)",
             transition: "opacity 500ms ease, background 500ms ease",
           }}
