@@ -260,6 +260,8 @@ let nextParticleId = 0;
 const signalFinishedAnnotationId = /* @__PURE__ */ signal<string | null>(null);
 // The ready mockup the island opened for, so it stays the one shown while others arrive.
 const signalMockupAnnotationId = /* @__PURE__ */ signal<string | null>(null);
+// Who the request being followed went to, when it isn't the usual destination (a mockup answers its own session).
+const signalSearchingLabel = /* @__PURE__ */ signal<string | null>(null);
 
 // A ready mockup opens the island once; after that it waits in the compact island until hidden or sent to code.
 const markMockupOpened = (annotationId: string) => {
@@ -314,6 +316,7 @@ const collapse = () => {
   signalChosenView.value = null;
   signalFinishedAnnotationId.value = null;
   signalMockupAnnotationId.value = null;
+  signalSearchingLabel.value = null;
 };
 
 const openView = (view: IslandView) => {
@@ -473,6 +476,7 @@ export const CompanionIsland = () => {
     const hasExpired = Date.now() - searching.since > COMPANION_SEARCHING_MAX_MS;
     if (isTaken || hasExpired) {
       refSearchingId.current = null;
+      signalSearchingLabel.value = null;
       signalChosenView.value = null;
     }
   }, [status?.annotationId, status?.kind, chosenView]);
@@ -802,7 +806,7 @@ export const CompanionIsland = () => {
     questionOptions: viewAnnotation ? readQuestionOptions(viewAnnotation) : [],
     queuedCount: status?.queuedCount ?? 0,
     queuedRequests,
-    destinationLabel,
+    destinationLabel: (view === "searching" && signalSearchingLabel.value) || destinationLabel,
     attachments: signalAttachments.value,
     upload: signalUpload.value,
     offer:
@@ -1169,6 +1173,13 @@ export const CompanionIsland = () => {
                         onDone={() => {
                           simulateIslandView(null);
                           collapse();
+                        }}
+                        onSent={(sentAnnotation, sentTo) => {
+                          refSearchingId.current = { id: sentAnnotation.id, since: Date.now() };
+                          signalMockupAnnotationId.value = null;
+                          signalSearchingLabel.value =
+                            sentTo === ANY_AGENT ? "cualquier sesión" : getDestinationLabel(sentTo);
+                          openView("searching");
                         }}
                       />
                     )

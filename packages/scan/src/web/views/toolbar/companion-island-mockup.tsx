@@ -34,6 +34,8 @@ export const IslandMockupPanel = (props: {
   agentName: string;
   isSample?: boolean;
   onDone: () => void;
+  // A request about the mockup went out: the island follows it (sent, working, ready) from here.
+  onSent: (sentAnnotation: AgentationAnnotation, destination: string) => void;
 }) => {
   const step = useSignal<MockupPanelStep>("actions");
   const isSending = useSignal(false);
@@ -59,33 +61,27 @@ export const IslandMockupPanel = (props: {
     props.onDone();
   };
 
-  const run = (request: () => Promise<unknown>) => {
+  const run = (request: (destination: string) => Promise<AgentationAnnotation>) => {
     if (isSending.value) return;
     if (props.isSample) return props.onDone();
     isSending.value = true;
-    request().then(finish, () => {
-      isSending.value = false;
-    });
+    const destination = readMockupDestination(props.annotation);
+    request(destination).then(
+      (sentAnnotation) => {
+        dismissMockup(props.annotation.id);
+        props.onSent(sentAnnotation, destination);
+      },
+      () => {
+        isSending.value = false;
+      },
+    );
   };
 
   const sendToCode = (variantChoice: string) =>
-    run(() =>
-      requestMockupImplementation(
-        props.annotation,
-        variantChoice,
-        readMockupDestination(props.annotation),
-      ),
-    );
+    run((destination) => requestMockupImplementation(props.annotation, variantChoice, destination));
 
   const sendVariation = (mode: MockupMode, feedback: string) =>
-    run(() =>
-      requestMockupIteration(
-        props.annotation,
-        feedback,
-        mode,
-        readMockupDestination(props.annotation),
-      ),
-    );
+    run((destination) => requestMockupIteration(props.annotation, feedback, mode, destination));
 
   return (
     <div className="flex items-center gap-3.5 min-w-0">
@@ -138,6 +134,12 @@ export const IslandMockupPanel = (props: {
               <IslandButton onClick={() => (step.value = "variation")}>Variar</IslandButton>
               <IslandButton onClick={finish}>Ocultar</IslandButton>
             </Row>
+            <PromptBox
+              placeholder={
+                hasVariants ? "Respóndele: la 2, pero más grande…" : "Respóndele sobre el mockup…"
+              }
+              onSend={(feedback) => sendVariation("rediseno", feedback)}
+            />
           </>
         )}
         {step.value === "variant" && (

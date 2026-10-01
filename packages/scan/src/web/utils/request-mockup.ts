@@ -72,7 +72,7 @@ export const requestMockupImplementation = async (
 ) => {
   const mockupLink = mockupAnnotation.attributes?.[MOCKUP_LINK_ATTRIBUTE] ?? "";
   const mockupFile = mockupAnnotation.attributes?.[MOCKUP_FILE_ATTRIBUTE];
-  await createAnnotation({
+  const implementationAnnotation = await createAnnotation({
     comment: `Implementa en el código el mockup aprobado${choice.trim() ? ` (${choice.trim()})` : ""}: ${mockupLink}`,
     element: mockupAnnotation.element ?? "",
     elementPath: mockupAnnotation.elementPath ?? "",
@@ -89,6 +89,7 @@ export const requestMockupImplementation = async (
     },
   });
   playEventSound("sent");
+  return implementationAnnotation;
 };
 
 const INHERITED_MOCKUP_ATTRIBUTES = [
@@ -113,18 +114,22 @@ export const requestMockupIteration = async (
     elementPath: previousAnnotation.elementPath ?? "",
     attributes: {
       ...Object.fromEntries(
-        INHERITED_MOCKUP_ATTRIBUTES.filter((attributeName) => previousAttributes[attributeName]).map(
-          (attributeName) => [attributeName, previousAttributes[attributeName]],
-        ),
+        INHERITED_MOCKUP_ATTRIBUTES.filter(
+          (attributeName) => previousAttributes[attributeName],
+        ).map((attributeName) => [attributeName, previousAttributes[attributeName]]),
       ),
       destino: destination,
       enviadoEn: new Date().toISOString(),
       [MOCKUP_TYPE_ATTRIBUTE]: MOCKUP_TYPE,
       [MOCKUP_MODE_ATTRIBUTE]: mode,
-      mockupAnterior: previousAttributes[MOCKUP_FILE_ATTRIBUTE] ?? previousAttributes[MOCKUP_LINK_ATTRIBUTE] ?? "",
+      mockupAnterior:
+        previousAttributes[MOCKUP_FILE_ATTRIBUTE] ??
+        previousAttributes[MOCKUP_LINK_ATTRIBUTE] ??
+        "",
       mockupOrigen: previousAnnotation.id,
     },
   });
   if (destination === LOCAL_MOCKUP_DESTINATION) await startLocalGeneration(mockupAnnotation.id);
   playEventSound("sent");
+  return mockupAnnotation;
 };
