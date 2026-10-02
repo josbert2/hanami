@@ -16,6 +16,7 @@ import {
   COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX,
   COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX,
   COMPANION_ISLAND_DRAG_THRESHOLD_PX,
+  COMPANION_ISLAND_ELEMENT_ID,
   COMPANION_ISLAND_EXPANDED_WIDTH_PX,
   COMPANION_ISLAND_POSITION_STORAGE_KEY,
   COMPANION_ISLAND_TOP_PX,
@@ -948,6 +949,7 @@ export const CompanionIsland = () => {
   return createPortal(
     <div
       ref={refIsland}
+      id={COMPANION_ISLAND_ELEMENT_ID}
       onPointerDown={handlePointerDown}
       onMouseEnter={pauseAutoClose}
       onMouseLeave={resumeAutoClose}
@@ -1128,7 +1130,7 @@ export const CompanionIsland = () => {
           </div>
           <div className="flex items-center gap-2 text-[12px] text-[#8b9099]">
             {pendingCount > 0 && (
-              <span className="tabular-nums">
+              <span className="tabular-nums whitespace-nowrap">
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
               </span>
             )}

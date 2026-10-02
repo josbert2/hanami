@@ -6,10 +6,13 @@ import {
   AGENTATION_AFTER_CAPTURE_DELAY_MS,
   AGENTATION_POLL_MS,
   AGENTATION_RESOLVED_FLASH_MS,
+  COMPANION_ISLAND_ELEMENT_ID,
   HOVER_EDITOR_TOOLBAR_GAP_PX,
   HOVER_EDITOR_TOOLTIP_OPEN_MS,
   HOVER_EDITOR_WIDGET_EASING,
+  REACT_SCAN_ROOT_ID,
 } from "~web/constants";
+import { signalIsBottomBarHidden } from "~web/utils/companion-settings";
 import {
   type AgentationControlState,
   clickAgentationControl,
@@ -63,6 +66,8 @@ interface AgentationMenuItem {
 interface MenuPosition {
   left: number;
   bottom: number;
+  // Set when the menu hangs below the companion island instead of sitting above the toolbar.
+  top?: number;
   width: number;
 }
 
@@ -126,6 +131,12 @@ const isSameControls = (
       previousControl.matchedLabel === next[controlIndex].matchedLabel,
   );
 
+// The history and settings panels open away from the menu's anchor: up from the toolbar, down from the island.
+const readDialogEdge = (menuPosition: MenuPosition) =>
+  menuPosition.top === undefined
+    ? { bottom: menuPosition.bottom + MENU_HEIGHT_PX + MENU_OFFSET_PX }
+    : { top: menuPosition.top + MENU_HEIGHT_PX + MENU_OFFSET_PX, maxHeight: "70vh", overflowY: "auto" as const };
+
 // Inside the Lens app the lens toolbar is hidden (its tools live in the app's dock), so the menu takes its corner.
 const EMBEDDED_MENU_INSET_PX = 20;
 const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPosition => {
@@ -133,6 +144,25 @@ const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPositi
     return {
       left: window.innerWidth - menuWidth - EMBEDDED_MENU_INSET_PX,
       bottom: EMBEDDED_MENU_INSET_PX,
+      width: menuWidth,
+    };
+  }
+  const islandElement = signalIsBottomBarHidden.peek()
+    ? document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot?.getElementById(COMPANION_ISLAND_ELEMENT_ID)
+    : null;
+  if (islandElement) {
+    const islandRect = islandElement.getBoundingClientRect();
+    const top = islandRect.bottom + MENU_OFFSET_PX;
+    return {
+      left: Math.max(
+        HOVER_EDITOR_TOOLBAR_GAP_PX,
+        Math.min(
+          islandRect.left + (islandRect.width - menuWidth) / 2,
+          window.innerWidth - menuWidth - HOVER_EDITOR_TOOLBAR_GAP_PX,
+        ),
+      ),
+      top,
+      bottom: window.innerHeight - top - MENU_HEIGHT_PX,
       width: menuWidth,
     };
   }
@@ -233,6 +263,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
       if (
         previousPosition?.left !== nextPosition.left ||
         previousPosition?.bottom !== nextPosition.bottom ||
+        previousPosition?.top !== nextPosition.top ||
         previousPosition?.width !== nextPosition.width
       ) {
         position.value = nextPosition;
@@ -267,7 +298,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           className="fixed rounded-lg bg-[#0a0a0a] font-mono text-white shadow-lg pointer-events-auto overflow-hidden"
           style={{
             left: position.value.left,
-            bottom: position.value.bottom + MENU_HEIGHT_PX + MENU_OFFSET_PX,
+            ...readDialogEdge(position.value),
             width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
             border: "1px solid #222",
             zIndex: MENU_Z_INDEX,
@@ -289,7 +320,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           className="fixed rounded-lg bg-[#0a0a0a] font-mono text-white shadow-lg pointer-events-auto overflow-hidden"
           style={{
             left: position.value.left,
-            bottom: position.value.bottom + MENU_HEIGHT_PX + MENU_OFFSET_PX,
+            ...readDialogEdge(position.value),
             width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
             border: "1px solid #222",
             zIndex: MENU_Z_INDEX,
@@ -307,7 +338,9 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
         className="fixed flex items-center justify-between gap-0.5 h-9 px-1.5 rounded-lg bg-[#0a0a0a] font-mono shadow-lg pointer-events-auto"
         style={{
           left: position.value?.left ?? -9999,
-          bottom: position.value?.bottom ?? -9999,
+          ...(position.value?.top === undefined
+            ? { bottom: position.value?.bottom ?? -9999 }
+            : { top: position.value.top }),
           width: position.value?.width,
           border: "1px solid #222",
           zIndex: MENU_Z_INDEX,
