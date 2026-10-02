@@ -7,6 +7,8 @@ import {
   signalIsAgentationMenuOpen,
   signalIsAnnotating,
   signalIsPlaying,
+  signalNotificationEvents,
+  signalSeenNotificationIds,
   signalWidgetViews,
 } from "~web/state";
 import {
@@ -47,6 +49,42 @@ export const setAnnotationActive = (isActive: boolean) => {
   syncAnnotationState(isActive);
 };
 
+export const toggleScanOutlines = () => {
+  if (!ReactScanInternals.instrumentation) {
+    return;
+  }
+  // todo: set a single source of truth
+  const isPaused = !ReactScanInternals.instrumentation.isPaused.value;
+  ReactScanInternals.instrumentation.isPaused.value = isPaused;
+  const existingLocalStorageOptions = readLocalStorage<LocalStorageOptions>("react-scan-options");
+  saveLocalStorage("react-scan-options", {
+    ...existingLocalStorageOptions,
+    enabled: !isPaused,
+  });
+};
+
+const markNotificationsSeen = () => {
+  signalSeenNotificationIds.value = signalNotificationEvents.peek().map((event) => event.id);
+};
+
+export const toggleNotificationsView = () => {
+  if (Store.inspectState.value.kind !== "inspect-off") {
+    Store.inspectState.value = { kind: "inspect-off" };
+  }
+  switch (signalWidgetViews.value.view) {
+    case "notifications": {
+      signalWidgetViews.value = { view: "none" };
+      return;
+    }
+    case "inspector":
+    case "none": {
+      markNotificationsSeen();
+      signalWidgetViews.value = { view: "notifications" };
+      return;
+    }
+  }
+};
+
 export const Toolbar = constant(() => {
   const events = useAppNotifications();
   const [laggedEvents, setLaggedEvents] = useState(events);
@@ -66,7 +104,13 @@ export const Toolbar = constant(() => {
   const isInspectActive = inspectState.value.kind === "inspecting";
   const isInspectFocused = inspectState.value.kind === "focused";
 
-  const [seenEvents, setSeenEvents] = useState<Array<string>>([]);
+  const seenEvents = signalSeenNotificationIds.value;
+  useEffect(() => {
+    signalNotificationEvents.value = laggedEvents.map((event) => ({
+      id: event.id,
+      isSevere: getEventSeverity(event) === "high",
+    }));
+  }, [laggedEvents]);
   const isPlaying = signalIsPlaying.value;
   const refAnnotateButton = useRef<HTMLButtonElement>(null);
 
@@ -138,18 +182,7 @@ export const Toolbar = constant(() => {
   const onToggleActive = useCallback((e: Event) => {
     e.preventDefault();
     e.stopPropagation();
-
-    if (!ReactScanInternals.instrumentation) {
-      return;
-    }
-    // todo: set a single source of truth
-    const isPaused = !ReactScanInternals.instrumentation.isPaused.value;
-    ReactScanInternals.instrumentation.isPaused.value = isPaused;
-    const existingLocalStorageOptions = readLocalStorage<LocalStorageOptions>("react-scan-options");
-    saveLocalStorage("react-scan-options", {
-      ...existingLocalStorageOptions,
-      enabled: !isPaused,
-    });
+    toggleScanOutlines();
   }, []);
 
   useSignalEffect(() => {
@@ -180,8 +213,7 @@ export const Toolbar = constant(() => {
     if (signalWidgetViews.value.view !== "notifications") {
       return;
     }
-    const ids = new Set(events.map((event) => event.id));
-    setSeenEvents([...ids.values()]);
+    signalSeenNotificationIds.value = [...new Set(events.map((event) => event.id))];
   }, [events.length, signalWidgetViews.value.view]);
 
   if (signalScreenRecording.value.status === "recording") {
@@ -276,65 +308,7 @@ export const Toolbar = constant(() => {
           type="button"
           id="react-scan-music"
           title="Música para trabajar"
-          onClick={() => {
-            if (Store.inspectState.value.kind !== "inspect-off") {
-              Store.inspectState.value = { kind: "inspect-off" };
-            }
-            signalWidgetViews.value =
-              signalWidgetViews.value.view === "music" ? { view: "none" } : { view: "music" };
-          }}
-          className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
-          style={{
-            color:
-              signalIsMusicPlaying.value || signalWidgetViews.value.view === "music"
-                ? "#8e61e3"
-                : "#999",
-          }}
-        >
-          <Icon name="icon-music" size={16} />
-        </button>
-      </div>
-
-      <div className="h-full flex items-center justify-center">
-        <button
-          type="button"
-          id="react-scan-notifications"
-          title="Notifications"
-          onClick={() => {
-            if (Store.inspectState.value.kind !== "inspect-off") {
-              Store.inspectState.value = {
-                kind: "inspect-off",
-              };
-            }
-            switch (signalWidgetViews.value.view) {
-              case "inspector": {
-                Store.inspectState.value = {
-                  kind: "inspect-off",
-                };
-
-                const ids = new Set(events.map((event) => event.id));
-                setSeenEvents([...ids.values()]);
-                signalWidgetViews.value = {
-                  view: "notifications",
-                };
-                return;
-              }
-              case "notifications": {
-                signalWidgetViews.value = {
-                  view: "none",
-                };
-                return;
-              }
-              case "none": {
-                const ids = new Set(events.map((event) => event.id));
-                setSeenEvents([...ids.values()]);
-                signalWidgetViews.value = {
-                  view: "notifications",
-                };
-                return;
-              }
-            }
-          }}
+          onClick={toggleNotificationsView}
           className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
           style={{ color: inspectColor }}
         >

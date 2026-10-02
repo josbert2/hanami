@@ -31,6 +31,8 @@ import {
   signalIsAnnotating,
   signalIsPlaying,
   signalIsWorkBoardOpen,
+  signalNotificationEvents,
+  signalSeenNotificationIds,
   signalThreadModalAnnotationId,
   signalWidgetViews,
 } from "~web/state";
@@ -97,7 +99,11 @@ import {
 } from "./companion-moods";
 import { CaptureButton } from "./capture-button";
 import { IslandMockupPanel } from "./companion-island-mockup";
-import { setAnnotationActive } from "./index";
+import { setAnnotationActive, toggleNotificationsView, toggleScanOutlines } from "./index";
+import { Toggle } from "~web/components/toggle";
+import { ReactScanInternals } from "~core/index";
+import { FPSMeter } from "~web/widget/fps-meter";
+import { Notification } from "../notifications/icons";
 import { IslandMusicPanel } from "./companion-island-music";
 import { IslandSettingsPanel } from "./companion-island-settings";
 import { DotMatrixCheck } from "./dot-matrix-check";
@@ -1169,6 +1175,38 @@ export const CompanionIsland = () => {
                 </svg>
               </button>
             )}
+            <button
+              type="button"
+              aria-label="Notificaciones"
+              title="Notificaciones"
+              onClick={toggleNotificationsView}
+              className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
+            >
+              <Notification
+                events={signalNotificationEvents.value
+                  .filter((event) => !signalSeenNotificationIds.value.includes(event.id))
+                  .map((event) => event.isSevere)}
+                size={14}
+                className={cn(
+                  signalWidgetViews.value.view === "notifications"
+                    ? "text-[#a78bfa]"
+                    : "text-[#8b9099]",
+                )}
+              />
+            </button>
+            <span className="flex items-center h-7 leading-none">
+              <Toggle
+                checked={!ReactScanInternals.instrumentation?.isPaused.value}
+                onChange={(event: Event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  toggleScanOutlines();
+                }}
+                className="place-self-center"
+                title="Resaltar re-renders"
+              />
+            </span>
+            {ReactScanInternals.options.value.showFPS && <FPSMeter />}
           </div>
         </div>
 

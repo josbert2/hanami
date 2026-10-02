@@ -157,6 +157,12 @@ export const signalWidgetViews = signal<WidgetStates>({
   view: "none",
 });
 
+// The toolbar's notification events and the ones already seen, shared so the island's bell counts the same.
+export const signalNotificationEvents = /* @__PURE__ */ signal<
+  Array<{ id: string; isSevere: boolean }>
+>([]);
+export const signalSeenNotificationIds = /* @__PURE__ */ signal<Array<string>>([]);
+
 const storedCollapsed = readLocalStorage<CollapsedPosition | null>(LOCALSTORAGE_COLLAPSED_KEY);
 export const signalWidgetCollapsed =
   /* @__PURE__ */ signal<CollapsedPosition | null>(storedCollapsed ?? null);
