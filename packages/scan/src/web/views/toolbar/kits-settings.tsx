@@ -1,14 +1,17 @@
 import type { ComponentChildren } from "preact";
 import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
+import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import { cn } from "~web/utils/helpers";
 import {
   fetchKitCatalog,
   type KitCatalog,
+  type KitScreen,
   type KitMode,
   type LensKit,
   loadKits,
   saveKit,
+  searchKitScreens,
   setKitMode,
   signalKitMode,
   signalKits,
@@ -51,6 +54,29 @@ const Block = (props: { title: string; hint?: string; children: ComponentChildre
   </div>
 );
 
+const ScreenThumb = (props: { screen: KitScreen; isPicked: boolean; onClick: () => void }) => (
+  <button
+    type="button"
+    aria-pressed={props.isPicked}
+    title={`${props.screen.app} · ${props.screen.titulo}${props.isPicked ? " (quitar)" : ""}`}
+    onClick={props.onClick}
+    className="relative w-[62px] h-[110px] shrink-0 overflow-hidden rounded bg-[#141414]"
+    style={{ border: `2px solid ${props.isPicked ? "#8e61e3" : "#222"}` }}
+  >
+    <img
+      src={buildLensApiUrl(props.screen.miniatura)}
+      alt=""
+      loading="lazy"
+      className="w-full h-full object-cover object-top"
+    />
+    {props.isPicked && (
+      <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#8e61e3] text-[9px] leading-[14px] text-white">
+        ✓
+      </span>
+    )}
+  </button>
+);
+
 const toggle = (list: Array<string>, item: string) =>
   list.includes(item) ? list.filter((listItem) => listItem !== item) : [...list, item];
 
@@ -58,6 +84,24 @@ const toggle = (list: Array<string>, item: string) =>
 export const KitsSettings = () => {
   const catalog = useSignal<KitCatalog | null>(null);
   const selectedKitId = useSignal<string | null>(null);
+  const screenQuery = useSignal("");
+  const screenResults = useSignal<Array<KitScreen>>([]);
+  const screenSearchState = useSignal<"idle" | "searching" | string>("idle");
+
+  const searchScreens = () => {
+    const query = screenQuery.value.trim();
+    if (!query) return;
+    screenSearchState.value = "searching";
+    searchKitScreens(query).then(
+      (screens) => {
+        screenResults.value = screens;
+        screenSearchState.value = screens.length ? "idle" : "Sin resultados";
+      },
+      (error: unknown) => {
+        screenSearchState.value = error instanceof Error ? error.message : "No se pudo buscar";
+      },
+    );
+  };
 
   useEffect(() => {
     void loadKits();
@@ -175,6 +219,68 @@ export const KitsSettings = () => {
             </Chip>
           ))}
         </div>
+      </Block>
+
+      <Block
+        title="Pantallas de referencia"
+        hint="De mobbin-clone-pro; van con el pedido para que la sesión se inspire en ellas."
+      >
+        {kit.pantallas.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {kit.pantallas.map((screen) => (
+              <ScreenThumb
+                key={screen.id}
+                screen={screen}
+                isPicked
+                onClick={() =>
+                  update({ pantallas: kit.pantallas.filter((picked) => picked.id !== screen.id) })
+                }
+              />
+            ))}
+          </div>
+        )}
+        <div className="flex gap-1">
+          <input
+            value={screenQuery.value}
+            placeholder="Buscar: empty state, checkout, onboarding…"
+            onInput={(event) => {
+              screenQuery.value = event.currentTarget.value;
+            }}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") searchScreens();
+            }}
+            className="box-border flex-1 min-w-0 h-7 px-2 rounded bg-[#141414] text-[11px] text-white outline-none focus:border-[#8e61e3]"
+            style={{ border: "1px solid #222" }}
+          />
+          <Chip isOn={false} onClick={searchScreens}>
+            {screenSearchState.value === "searching" ? "Buscando…" : "Buscar"}
+          </Chip>
+        </div>
+        {screenSearchState.value !== "idle" && screenSearchState.value !== "searching" && (
+          <span className="text-[10.5px] text-[#888]">{screenSearchState.value}</span>
+        )}
+        {screenResults.value.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {screenResults.value.map((screen) => {
+              const isPicked = kit.pantallas.some((picked) => picked.id === screen.id);
+              return (
+                <ScreenThumb
+                  key={screen.id}
+                  screen={screen}
+                  isPicked={isPicked}
+                  onClick={() =>
+                    update({
+                      pantallas: isPicked
+                        ? kit.pantallas.filter((picked) => picked.id !== screen.id)
+                        : [...kit.pantallas, screen],
+                    })
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
       </Block>
 
       <Block title="Íconos">

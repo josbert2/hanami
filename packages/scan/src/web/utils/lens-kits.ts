@@ -14,7 +14,16 @@ export interface LensKit {
   agente: string;
   iconos: string;
   prompt: string;
+  pantallas: Array<KitScreen>;
   orden: number;
+}
+
+export interface KitScreen {
+  id: number;
+  app: string;
+  titulo: string;
+  imagen: string;
+  miniatura: string;
 }
 
 export interface KitCatalogEntry {
@@ -59,6 +68,15 @@ export const fetchKitCatalog = () => requestKits<KitCatalog>("/catalogo");
 export const saveKit = async (kit: LensKit) => {
   signalKits.value = signalKits.peek().map((savedKit) => (savedKit.id === kit.id ? kit : savedKit));
   await requestKits(`/${encodeURIComponent(kit.id)}`, { method: "PUT", body: JSON.stringify(kit) });
+};
+
+export const searchKitScreens = async (query: string) => {
+  const response = await fetch(
+    buildLensApiUrl(`/__react-scan/referencias/buscar?q=${encodeURIComponent(query)}`),
+  );
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? `Búsqueda ${response.status}`);
+  return (data.referencias ?? []) as Array<KitScreen>;
 };
 
 export const setKitMode = async (mode: KitMode) => {

@@ -25,7 +25,17 @@ export interface LensKit {
   agente: string;
   iconos: string;
   prompt: string;
+  // Reference screens from mobbin-clone-pro picked for this kit.
+  pantallas: Array<KitScreen>;
   orden: number;
+}
+
+export interface KitScreen {
+  id: number;
+  app: string;
+  titulo: string;
+  imagen: string;
+  miniatura: string;
 }
 
 interface CatalogEntry {
@@ -46,6 +56,7 @@ const SEED_KITS: Array<LensKit> = [
     agente: "",
     iconos: DEFAULT_ICONS,
     prompt: "",
+    pantallas: [],
     orden: 0,
   },
   {
@@ -57,6 +68,7 @@ const SEED_KITS: Array<LensKit> = [
     agente: "",
     iconos: DEFAULT_ICONS,
     prompt: "",
+    pantallas: [],
     orden: 1,
   },
   {
@@ -68,6 +80,7 @@ const SEED_KITS: Array<LensKit> = [
     agente: "",
     iconos: "",
     prompt: "",
+    pantallas: [],
     orden: 2,
   },
   {
@@ -79,6 +92,7 @@ const SEED_KITS: Array<LensKit> = [
     agente: "",
     iconos: "",
     prompt: "",
+    pantallas: [],
     orden: 3,
   },
 ];
@@ -179,6 +193,29 @@ const sendJson = (response: ServerResponse, data: unknown, status = 200) => {
   response.end(JSON.stringify(data));
 };
 
+const readScreens = (value: unknown): Array<KitScreen> =>
+  Array.isArray(value)
+    ? value
+        .filter((screen) => typeof screen?.id === "number" && typeof screen?.imagen === "string")
+        .map((screen) => ({
+          id: screen.id,
+          app: String(screen.app ?? ""),
+          titulo: String(screen.titulo ?? ""),
+          imagen: screen.imagen,
+          miniatura: String(screen.miniatura ?? ""),
+        }))
+    : [];
+
+// Interfaces carry no index signature, so the screens are re-spread into plain JSON objects for the driver.
+const toScreensJson = (screens: Array<KitScreen>) =>
+  screens.map((screen) => ({
+    id: screen.id,
+    app: screen.app,
+    titulo: screen.titulo,
+    imagen: screen.imagen,
+    miniatura: screen.miniatura,
+  }));
+
 const toStringList = (value: unknown) =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
@@ -205,13 +242,14 @@ export const lensKits = (): Plugin => ({
           orden integer not null default 0,
           actualizado timestamptz not null default now()
         )`;
+        await sql`alter table kits add column if not exists pantallas jsonb not null default '[]'`;
         await sql`create table if not exists ajustes (clave text primary key, valor jsonb not null)`;
         const [{ count }] = await sql<
           Array<{ count: number }>
         >`select count(*)::int as count from kits`;
         if (count === 0) {
           for (const kit of SEED_KITS) {
-            await sql`insert into kits ${sql({ ...kit, skills: sql.json(kit.skills), comandos: sql.json(kit.comandos) })}`;
+            await sql`insert into kits ${sql({ ...kit, skills: sql.json(kit.skills), comandos: sql.json(kit.comandos), pantallas: sql.json(toScreensJson(kit.pantallas)) })}`;
           }
         }
       })().catch((error: unknown) => {
@@ -224,7 +262,7 @@ export const lensKits = (): Plugin => ({
     const readKits = async () => {
       await ensureSchema();
       const kits = await sql<Array<LensKit>>`
-        select id, nombre, tipo, skills, comandos, agente, iconos, prompt, orden from kits order by orden, nombre`;
+        select id, nombre, tipo, skills, comandos, agente, iconos, prompt, pantallas, orden from kits order by orden, nombre`;
       const [modeRow] = await sql<
         Array<{ valor: KitMode }>
       >`select valor from ajustes where clave = 'modo'`;
@@ -263,12 +301,13 @@ export const lensKits = (): Plugin => ({
             agente: String(body.agente ?? ""),
             iconos: String(body.iconos ?? ""),
             prompt: String(body.prompt ?? ""),
+            pantallas: sql.json(toScreensJson(readScreens(body.pantallas))),
             orden: Number(body.orden ?? 0),
           };
           await sql`insert into kits ${sql(kit)}
             on conflict (id) do update set nombre = excluded.nombre, tipo = excluded.tipo, skills = excluded.skills,
               comandos = excluded.comandos, agente = excluded.agente, iconos = excluded.iconos,
-              prompt = excluded.prompt, orden = excluded.orden, actualizado = now()`;
+              prompt = excluded.prompt, pantallas = excluded.pantallas, orden = excluded.orden, actualizado = now()`;
           return sendJson(response, { ok: true });
         }
 

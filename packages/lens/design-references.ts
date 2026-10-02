@@ -98,6 +98,8 @@ const askSearchPlan = (referenceRequest: ReferenceRequest) =>
     );
   });
 
+const MANUAL_SEARCH_LIMIT = 18;
+
 const toThumbPath = (imagePath: string) => imagePath.replace(MOBBIN_IMAGES_DIR, MOBBIN_THUMBS_DIR);
 
 const toReference = (screen: MobbinScreen): DesignReference => {
@@ -125,7 +127,10 @@ const searchReferences = async (referenceRequest: ReferenceRequest) => {
   const searchAttempts = [
     ...plan.queries.map((query) => ({ query, platform })),
     ...plan.queries.map((query) => ({ query, platform: undefined })),
-    ...plan.queries.map((query) => ({ query: query.split(" ").at(-1) ?? query, platform: undefined })),
+    ...plan.queries.map((query) => ({
+      query: query.split(" ").at(-1) ?? query,
+      platform: undefined,
+    })),
   ];
   const screens = await withMobbinMcp(async (request) => {
     const foundScreens = new Map<number, MobbinScreen>();
@@ -140,7 +145,11 @@ const searchReferences = async (referenceRequest: ReferenceRequest) => {
     }
     return [...foundScreens.values()];
   });
-  return { busquedas: plan.queries, plataforma: platform ?? "", referencias: screens.slice(0, MAX_REFERENCES).map(toReference) };
+  return {
+    busquedas: plan.queries,
+    plataforma: platform ?? "",
+    referencias: screens.slice(0, MAX_REFERENCES).map(toReference),
+  };
 };
 
 const sendJson = (response: ServerResponse, statusCode: number, body: unknown) => {
@@ -161,7 +170,11 @@ const readBody = (request: IncomingMessage) =>
 
 const sendImage = (response: ServerResponse, imagePath: string) => {
   const safePath = normalize(imagePath);
-  if (!safePath.startsWith(`${MOBBIN_IMAGES_DIR}/`) || !safePath.endsWith(".webp") || !existsSync(safePath)) {
+  if (
+    !safePath.startsWith(`${MOBBIN_IMAGES_DIR}/`) ||
+    !safePath.endsWith(".webp") ||
+    !existsSync(safePath)
+  ) {
     response.statusCode = 404;
     response.end();
     return;
@@ -175,6 +188,19 @@ const handleRequest = async (request: IncomingMessage, response: ServerResponse)
   const requestUrl = new URL(request.url ?? "/", "http://localhost");
   if (requestUrl.pathname === `${DESIGN_REFERENCES_PATH}/imagen` && request.method === "GET") {
     sendImage(response, requestUrl.searchParams.get("ruta") ?? "");
+    return;
+  }
+  // A plain search of the library (no AI plan), for picking screens by hand, e.g. for a kit.
+  if (requestUrl.pathname === `${DESIGN_REFERENCES_PATH}/buscar` && request.method === "GET") {
+    const query = requestUrl.searchParams.get("q")?.trim() ?? "";
+    if (!query) {
+      sendJson(response, 400, { error: "Escribe qué pantalla buscas" });
+      return;
+    }
+    const result = await withMobbinMcp((mcpRequest) =>
+      callTool(mcpRequest, "search_screens", { query, limit: MANUAL_SEARCH_LIMIT }),
+    );
+    sendJson(response, 200, { referencias: (result?.items ?? []).map(toReference) });
     return;
   }
   if (requestUrl.pathname === DESIGN_REFERENCES_PATH && request.method === "POST") {

@@ -318,6 +318,11 @@ const formatKit = (kit) => {
       `- Sigue ${kit.comandos.map((command) => `el comando \`/${command}\` (~/.claude/commands/${command}.md)`).join(" y ")}.`,
     kit.agente && `- Delega el trabajo en el agente \`${kit.agente}\` (herramienta Agent, subagent_type \`${kit.agente}\`).`,
     kit.prompt.trim() && `- Indicaciones: ${kit.prompt.trim()}`,
+    kit.pantallas?.length &&
+      [
+        "- Pantallas de referencia (mobbin-clone-pro; ábrelas con Read y úsalas de inspiración, sin copiarlas):",
+        ...kit.pantallas.map((screen) => `  - ${screen.app} · ${screen.titulo} · ${screen.imagen}`),
+      ].join("\n"),
   ].filter(Boolean);
   return lines.length ? [`**Kit: ${kit.nombre}**`, ...lines].join("\n") : null;
 };
