@@ -1,3 +1,4 @@
+import { placePopupMenu, type PopupMenuPosition } from "~web/utils/place-popup-menu";
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { createPortal } from "preact/compat";
@@ -42,16 +43,12 @@ const CAPTURE_OPTIONS: Array<CaptureOption> = [
   { label: "Página completa", description: "Todo el alto de la página", run: () => void captureFullPageImage() },
 ];
 
-interface MenuPosition {
-  left: number;
-  bottom: number;
-}
-
 const MENU_GAP_PX = 8;
 
-export const CaptureButton = () => {
+// `isCompact` is the island's round button; the toolbar keeps the full-height one.
+export const CaptureButton = (props: { isCompact?: boolean }) => {
   const isMenuOpen = useSignal(false);
-  const menuPosition = useSignal<MenuPosition | null>(null);
+  const menuPosition = useSignal<PopupMenuPosition | null>(null);
   const refContainer = useRef<HTMLDivElement>(null);
   const refMenu = useRef<HTMLDivElement>(null);
 
@@ -75,19 +72,20 @@ export const CaptureButton = () => {
     <div ref={refContainer} className="relative h-full flex items-center justify-center">
       <button
         type="button"
-        id="react-scan-capture"
+        id={props.isCompact ? undefined : "react-scan-capture"}
         title={signalCaptureStatus.value ?? "Capturar pantalla"}
         aria-haspopup="menu"
         aria-expanded={isMenuOpen.value}
         onClick={(event) => {
           const buttonRect = event.currentTarget.getBoundingClientRect();
-          menuPosition.value = {
-            left: buttonRect.left + buttonRect.width / 2,
-            bottom: window.innerHeight - buttonRect.top + MENU_GAP_PX,
-          };
+          menuPosition.value = placePopupMenu(buttonRect, MENU_GAP_PX);
           isMenuOpen.value = !isMenuOpen.value;
         }}
-        className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
+        className={
+          props.isCompact
+            ? "flex items-center justify-center gap-1.5 h-7 min-w-7 px-1.5 rounded-full hover:bg-white/10"
+            : "button flex items-center justify-center h-full pl-2.5 pr-2.5"
+        }
         style={{ color: isMenuOpen.value || signalCaptureStatus.value ? "#8e61e3" : "#999" }}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -105,7 +103,8 @@ export const CaptureButton = () => {
           className="fixed -translate-x-1/2 flex flex-col w-[210px] py-1 rounded-lg bg-[#0a0a0a] font-mono text-[11.5px] shadow-2xl"
           style={{
             left: `${menuPosition.value.left}px`,
-            bottom: `${menuPosition.value.bottom}px`,
+            top: menuPosition.value.top,
+            bottom: menuPosition.value.bottom,
             zIndex: OUTPUT_PREVIEW_Z_INDEX,
             border: "1px solid #2a2a2a",
           }}

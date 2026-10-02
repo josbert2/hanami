@@ -1,3 +1,4 @@
+import { placePopupMenu, type PopupMenuPosition } from "~web/utils/place-popup-menu";
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { createPortal } from "preact/compat";
@@ -48,11 +49,6 @@ interface SourceOption {
   description: string;
 }
 
-interface MenuPosition {
-  left: number;
-  bottom: number;
-}
-
 const SOURCE_OPTIONS: Array<SourceOption> = [
   { value: "esta", label: "Esta pestaña", description: "Con pasos y zoom en los clics" },
   { value: "otra", label: "Otra pestaña o ventana", description: "Elige cualquier pestaña, ventana o pantalla" },
@@ -60,13 +56,14 @@ const SOURCE_OPTIONS: Array<SourceOption> = [
 
 const MENU_GAP_PX = 8;
 
-export const RecordButton = () => {
+// `isCompact` is the island's round button; the toolbar keeps the full-height one.
+export const RecordButton = (props: { isCompact?: boolean }) => {
   const isMenuOpen = useSignal(false);
   const isMicrophoneOn = useSignal(readLocalStorage<boolean>(RECORDING_MICROPHONE_KEY) ?? false);
   const workspaces = useSignal<Array<string>>([]);
   const newWorkspaceName = useSignal<string | null>(null);
   const workspaceError = useSignal<string | null>(null);
-  const menuPosition = useSignal<MenuPosition | null>(null);
+  const menuPosition = useSignal<PopupMenuPosition | null>(null);
   const refContainer = useRef<HTMLDivElement>(null);
   const refMenu = useRef<HTMLDivElement>(null);
   const recordingState = signalScreenRecording.value;
@@ -120,7 +117,7 @@ export const RecordButton = () => {
     <div ref={refContainer} className="h-full flex items-center justify-center">
       <button
         type="button"
-        id="react-scan-record"
+        id={props.isCompact ? undefined : "react-scan-record"}
         title={isRecording ? "Terminar la grabación" : "Grabar pantalla para Claude"}
         aria-haspopup={isRecording ? undefined : "menu"}
         aria-expanded={isRecording ? undefined : isMenuOpen.value}
@@ -130,13 +127,14 @@ export const RecordButton = () => {
             return;
           }
           const buttonRect = event.currentTarget.getBoundingClientRect();
-          menuPosition.value = {
-            left: buttonRect.left + buttonRect.width / 2,
-            bottom: window.innerHeight - buttonRect.top + MENU_GAP_PX,
-          };
+          menuPosition.value = placePopupMenu(buttonRect, MENU_GAP_PX);
           isMenuOpen.value = !isMenuOpen.value;
         }}
-        className="button flex items-center justify-center gap-1.5 h-full pl-2.5 pr-2.5"
+        className={
+          props.isCompact
+            ? "flex items-center justify-center gap-1.5 h-7 min-w-7 px-1.5 rounded-full hover:bg-white/10"
+            : "button flex items-center justify-center gap-1.5 h-full pl-2.5 pr-2.5"
+        }
         style={{ color: isRecording ? "#f87171" : isMenuOpen.value ? "#8e61e3" : "#999" }}
       >
         {isRecording ? (
@@ -166,7 +164,8 @@ export const RecordButton = () => {
             className="fixed -translate-x-1/2 flex flex-col w-[230px] py-1 rounded-lg bg-[#0a0a0a] font-mono text-[11.5px] shadow-2xl"
             style={{
               left: `${menuPosition.value.left}px`,
-              bottom: `${menuPosition.value.bottom}px`,
+              top: menuPosition.value.top,
+            bottom: menuPosition.value.bottom,
               zIndex: OUTPUT_PREVIEW_Z_INDEX,
               border: "1px solid #2a2a2a",
             }}

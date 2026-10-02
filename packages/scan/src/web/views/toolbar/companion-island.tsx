@@ -22,6 +22,7 @@ import {
   COMPANION_OPENED_MOCKUPS_MAX,
   COMPANION_OPENED_MOCKUPS_STORAGE_KEY,
   COMPANION_SEARCHING_MAX_MS,
+  MOBILE_LAB_URL,
   REACT_SCAN_ROOT_ID,
   WORKING_OVERLAY_Z_INDEX,
 } from "~web/constants";
@@ -94,11 +95,13 @@ import {
   pickRestingMood,
   type RestingMood,
 } from "./companion-moods";
+import { CaptureButton } from "./capture-button";
 import { IslandMockupPanel } from "./companion-island-mockup";
 import { setAnnotationActive } from "./index";
 import { IslandMusicPanel } from "./companion-island-music";
 import { IslandSettingsPanel } from "./companion-island-settings";
 import { DotMatrixCheck } from "./dot-matrix-check";
+import { RecordButton } from "./record-button";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import {
   ISLAND_VIEW_LAYOUTS,
@@ -491,8 +494,13 @@ export const CompanionIsland = () => {
       if (event.key === "Escape") collapse();
     };
     const handlePointerDown = (event: PointerEvent) => {
-      if (!refIsland.current || event.composedPath().includes(refIsland.current)) return;
-      collapse();
+      const eventPath = event.composedPath();
+      if (!refIsland.current || eventPath.includes(refIsland.current)) return;
+      // The capture and record menus open outside the island; using them shouldn't close it.
+      const isInPopupMenu = eventPath.some(
+        (pathTarget) => pathTarget instanceof Element && pathTarget.getAttribute("role") === "menu",
+      );
+      if (!isInPopupMenu) collapse();
     };
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("pointerdown", handlePointerDown, true);
@@ -1092,6 +1100,22 @@ export const CompanionIsland = () => {
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
               </span>
             )}
+            <CaptureButton isCompact />
+            <RecordButton isCompact />
+            <button
+              type="button"
+              aria-label="Abrir en mobile-lab"
+              title="Abrir en mobile-lab"
+              onClick={() =>
+                window.open(
+                  `${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`,
+                  "react-scan-mobile-lab",
+                )
+              }
+              className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
+            >
+              <Icon name="icon-smartphone" size={14} />
+            </button>
             <button
               type="button"
               aria-label={
