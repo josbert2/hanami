@@ -323,6 +323,8 @@ const formatKit = (kit) => {
         "- Pantallas de referencia (mobbin-clone-pro; ábrelas con Read y úsalas de inspiración, sin copiarlas):",
         ...kit.pantallas.map((screen) => `  - ${screen.app} · ${screen.titulo} · ${screen.imagen}`),
       ].join("\n"),
+    kit.pantallasAuto &&
+      "- Antes de diseñar, busca tú 2 a 4 pantallas de referencia para este pedido en mobbin-clone-pro (mcp__mobbin-pro__search_screens con palabras del pedido y del tipo de pantalla; míralas con mcp__mobbin-pro__get_screen). Úsalas de inspiración, sin copiarlas, y nombra en el resumen cuáles usaste.",
   ].filter(Boolean);
   return lines.length ? [`**Kit: ${kit.nombre}**`, ...lines].join("\n") : null;
 };

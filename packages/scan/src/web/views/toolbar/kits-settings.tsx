@@ -275,6 +275,19 @@ export const KitsSettings = () => {
         title="Pantallas de referencia"
         hint="De mobbin-clone-pro; van con el pedido para que la sesión se inspire en ellas."
       >
+        <div className="flex flex-wrap gap-1">
+          <Chip isOn={kit.pantallasAuto} onClick={() => update({ pantallasAuto: true })}>
+            Que la sesión las busque sola
+          </Chip>
+          <Chip isOn={!kit.pantallasAuto} onClick={() => update({ pantallasAuto: false })}>
+            Solo las que elija
+          </Chip>
+        </div>
+        {kit.pantallasAuto && (
+          <span className="text-[10.5px] leading-4 text-[#888]">
+            Busca 2 a 4 según cada pedido. Las que elijas abajo van además de esas.
+          </span>
+        )}
         {kit.pantallas.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {kit.pantallas.map((screen) => (

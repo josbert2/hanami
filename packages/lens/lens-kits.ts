@@ -34,6 +34,8 @@ export interface LensKit {
   prompt: string;
   // Reference screens from mobbin-clone-pro picked for this kit.
   pantallas: Array<KitScreen>;
+  // The session looks up reference screens in mobbin-clone-pro on its own, for each request.
+  pantallasAuto: boolean;
   orden: number;
 }
 
@@ -64,6 +66,7 @@ const SEED_KITS: Array<LensKit> = [
     iconos: DEFAULT_ICONS,
     prompt: "",
     pantallas: [],
+    pantallasAuto: true,
     orden: 0,
   },
   {
@@ -76,6 +79,7 @@ const SEED_KITS: Array<LensKit> = [
     iconos: DEFAULT_ICONS,
     prompt: "",
     pantallas: [],
+    pantallasAuto: true,
     orden: 1,
   },
   {
@@ -88,6 +92,7 @@ const SEED_KITS: Array<LensKit> = [
     iconos: "",
     prompt: "",
     pantallas: [],
+    pantallasAuto: false,
     orden: 2,
   },
   {
@@ -100,6 +105,7 @@ const SEED_KITS: Array<LensKit> = [
     iconos: "",
     prompt: "",
     pantallas: [],
+    pantallasAuto: false,
     orden: 3,
   },
 ];
@@ -250,13 +256,22 @@ export const lensKits = (): Plugin => ({
           actualizado timestamptz not null default now()
         )`;
         await sql`alter table kits add column if not exists pantallas jsonb not null default '[]'`;
+        // Added later: on by default for the design kits, which is where references pay off.
+        const [{ exists: hasAutoColumn }] = await sql<Array<{ exists: boolean }>>`
+          select exists (select 1 from information_schema.columns
+            where table_name = 'kits' and column_name = 'pantallas_auto') as exists`;
+        if (!hasAutoColumn) {
+          await sql`alter table kits add column pantallas_auto boolean not null default false`;
+          await sql`update kits set pantallas_auto = true where tipo in ('mockup', 'pedido')`;
+        }
         await sql`create table if not exists ajustes (clave text primary key, valor jsonb not null)`;
         const [{ count }] = await sql<
           Array<{ count: number }>
         >`select count(*)::int as count from kits`;
         if (count === 0) {
           for (const kit of SEED_KITS) {
-            await sql`insert into kits ${sql({ ...kit, skills: sql.json(kit.skills), comandos: sql.json(kit.comandos), pantallas: sql.json(toScreensJson(kit.pantallas)) })}`;
+            const { pantallasAuto, ...seedKit } = kit;
+            await sql`insert into kits ${sql({ ...seedKit, skills: sql.json(kit.skills), comandos: sql.json(kit.comandos), pantallas: sql.json(toScreensJson(kit.pantallas)), pantallas_auto: pantallasAuto })}`;
           }
         }
       })().catch((error: unknown) => {
@@ -269,7 +284,7 @@ export const lensKits = (): Plugin => ({
     const readKits = async () => {
       await ensureSchema();
       const kits = await sql<Array<LensKit>>`
-        select id, nombre, tipo, skills, comandos, agente, iconos, prompt, pantallas, orden from kits order by orden, nombre`;
+        select id, nombre, tipo, skills, comandos, agente, iconos, prompt, pantallas, pantallas_auto as "pantallasAuto", orden from kits order by orden, nombre`;
       const [modeRow] = await sql<
         Array<{ valor: KitMode }>
       >`select valor from ajustes where clave = 'modo'`;
@@ -322,12 +337,13 @@ export const lensKits = (): Plugin => ({
             iconos: String(body.iconos ?? ""),
             prompt: String(body.prompt ?? ""),
             pantallas: sql.json(toScreensJson(readScreens(body.pantallas))),
+            pantallas_auto: Boolean(body.pantallasAuto),
             orden: Number(body.orden ?? 0),
           };
           await sql`insert into kits ${sql(kit)}
             on conflict (id) do update set nombre = excluded.nombre, tipo = excluded.tipo, skills = excluded.skills,
               comandos = excluded.comandos, agente = excluded.agente, iconos = excluded.iconos,
-              prompt = excluded.prompt, pantallas = excluded.pantallas, orden = excluded.orden, actualizado = now()`;
+              prompt = excluded.prompt, pantallas = excluded.pantallas, pantallas_auto = excluded.pantallas_auto, orden = excluded.orden, actualizado = now()`;
           return sendJson(response, { ok: true });
         }
 

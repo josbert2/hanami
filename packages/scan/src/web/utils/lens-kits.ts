@@ -15,6 +15,7 @@ export interface LensKit {
   iconos: string;
   prompt: string;
   pantallas: Array<KitScreen>;
+  pantallasAuto: boolean;
   orden: number;
 }
 
