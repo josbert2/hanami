@@ -41,6 +41,7 @@ import {
 } from "./helpers";
 import { ResizeHandle } from "./resize-handle";
 import { signalIsAgentationMiniStatusVisible } from "~web/utils/agentation-status";
+import { signalIsBottomBarHidden } from "~web/utils/companion-settings";
 import { signalIsMusicMiniStatusVisible } from "~web/utils/music-player";
 import { signalIsQuickSendVisible } from "~web/utils/quick-send";
 import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
@@ -730,6 +731,7 @@ export const Widget = () => {
             // Embedded, the toolbar's tools live in the app's dock; only an open view (and the Agentation menu,
             // which keeps itself visible) shows through.
             isEmbeddedInMobileLab() && signalWidgetViews.value.view === "none" && "invisible pointer-events-none",
+            signalIsBottomBarHidden.value && signalWidgetViews.value.view === "none" && "invisible pointer-events-none",
             isCollapsed
               ? (() => {
                   const { orientation = "horizontal", corner } = isCollapsed;

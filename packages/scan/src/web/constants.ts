@@ -202,6 +202,7 @@ export const COMPANION_SEARCHING_MAX_MS = 15000;
 export const COMPANION_SOUND_MAX_VOLUME = 0.2;
 export const COMPANION_ISLAND_MODE_STORAGE_KEY = "react-scan-companion-island-mode-v1";
 export const COMPANION_SHOWN_STORAGE_KEY = "react-scan-companion-shown-v1";
+export const BOTTOM_BAR_SHOWN_STORAGE_KEY = "react-scan-bottom-bar-shown-v1";
 export const COMPANION_CHARACTER_STORAGE_KEY = "react-scan-companion-character-v1";
 export const COMPANION_SOUND_STORAGE_KEY = "react-scan-companion-sound-v1";
 export const COMPANION_WATER_STORAGE_KEY = "react-scan-companion-water-v1";

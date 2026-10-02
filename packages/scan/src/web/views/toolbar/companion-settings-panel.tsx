@@ -5,6 +5,7 @@ import {
   previewCompanionState,
   setCompanionCharacter,
   setCompanionSound,
+  setBottomBarShown,
   setCompanionShown,
   setIslandMode,
   setWaterReminder,
@@ -13,6 +14,7 @@ import {
   simulateIslandView,
   signalCompanionCharacter,
   signalCompanionSound,
+  signalIsBottomBarShown,
   signalIsCompanionShown,
   signalIslandMode,
 } from "~web/utils/companion-settings";
@@ -144,6 +146,17 @@ export const CompanionSettingsPanel = () => {
           label="Mostrar el compañero"
           isChecked={signalIsCompanionShown.value}
           onToggle={() => setCompanionShown(!signalIsCompanionShown.peek())}
+        />
+      </SettingRow>
+      <SettingRow
+        title="Barra de abajo"
+        hint="Con el compañero prendido, la barra del lens se oculta y aparece solo al abrir algo desde la isla."
+      >
+        <Switch
+          label="Mostrar la barra de abajo"
+          isChecked={signalIsBottomBarShown.value}
+          isDisabled={!signalIsCompanionShown.value}
+          onToggle={() => setBottomBarShown(!signalIsBottomBarShown.peek())}
         />
       </SettingRow>
       <Section

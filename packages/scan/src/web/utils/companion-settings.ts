@@ -1,5 +1,6 @@
 import { computed, signal } from "@preact/signals";
 import {
+  BOTTOM_BAR_SHOWN_STORAGE_KEY,
   COMPANION_CHARACTER_STORAGE_KEY,
   COMPANION_ISLAND_MODE_STORAGE_KEY,
   COMPANION_PREVIEW_MS,
@@ -43,6 +44,20 @@ export const setCompanionShown = (isShown: boolean) => {
 export const signalIsCompanionIslandActive = /* @__PURE__ */ computed(
   () =>
     signalIsCompanionShown.value && signalIslandMode.value !== "never" && !isEmbeddedInMobileLab(),
+);
+
+// With the island on, the lens's bottom bar can stay out of the way; it still shows for a view opened from the island.
+export const signalIsBottomBarShown = /* @__PURE__ */ signal<boolean>(
+  readLocalStorage<boolean>(BOTTOM_BAR_SHOWN_STORAGE_KEY) ?? false,
+);
+
+export const setBottomBarShown = (isShown: boolean) => {
+  signalIsBottomBarShown.value = isShown;
+  saveLocalStorage(BOTTOM_BAR_SHOWN_STORAGE_KEY, isShown);
+};
+
+export const signalIsBottomBarHidden = /* @__PURE__ */ computed(
+  () => signalIsCompanionIslandActive.value && !signalIsBottomBarShown.value,
 );
 
 export const signalCompanionCharacter = /* @__PURE__ */ signal<CompanionCharacter>(
