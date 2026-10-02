@@ -17,7 +17,7 @@ export const DESIGN_REFERENCES_ATTRIBUTE = "referenciasDiseno";
 
 const formatReferences = (references: Array<DesignReference>) =>
   [
-    "**Referencias de diseño elegidas (pantallas reales de la librería mobbin-clone, ábrelas con Read):**",
+    "**Referencias de diseño elegidas (pantallas reales de la librería mobbin-clone-pro, ábrelas con Read):**",
     ...references.map(
       (reference) =>
         `- ${reference.app} · ${reference.titulo}${reference.flujo ? ` (flujo: ${reference.flujo})` : ""} · id ${reference.id} · ${reference.imagen}`,

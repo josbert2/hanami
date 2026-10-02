@@ -71,8 +71,8 @@ export const findIconSet = (setSlug: string | undefined) =>
 // The line the agent reads: which library and style to use, and how to pull the SVGs.
 export const formatIconLibraryLine = (choice: IconChoice | null) =>
   choice
-    ? `${choice.nombre} (set \`${choice.set}\`, estilo \`${choice.estilo}\`). Búscalos con mcp__mobbin-clone__search_icons y pega el SVG de mcp__mobbin-clone__get_icon; nada de emojis ni de otra librería.`
-    : "Hay una librería local de iconos en mcp__mobbin-clone (list_icon_sets, search_icons, get_icon); no hay una fija, usa la que ya usa el proyecto.";
+    ? `${choice.nombre} (set \`${choice.set}\`, estilo \`${choice.estilo}\`). Búscalos con mcp__mobbin-pro__search_icons y pega el SVG de mcp__mobbin-pro__get_icon; nada de emojis ni de otra librería.`
+    : "Hay una librería local de iconos en mcp__mobbin-pro (list_icon_sets, search_icons, get_icon); no hay una fija, usa la que ya usa el proyecto.";
 
 export const attachIconLibrary = async (annotation: AgentationAnnotation) => {
   if (annotation.attributes?.[ICON_LIBRARY_ATTRIBUTE]) return false;

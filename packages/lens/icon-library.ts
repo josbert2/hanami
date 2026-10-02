@@ -59,7 +59,7 @@ export const buildIconInstructions = () => {
   return [
     `# Iconos`,
     `Todos los iconos salen de ${iconChoice.nombre} (set \`${iconChoice.set}\`), estilo \`${iconChoice.estilo}\`. No uses emojis, ni otra librería, ni iconos dibujados a mano.`,
-    `Búscalos con mcp__mobbin-clone__search_icons (set: "${iconChoice.set}", style: "${iconChoice.estilo}") y pega el SVG que devuelve mcp__mobbin-clone__get_icon, con stroke/fill en currentColor para que tome el color del texto.`,
+    `Búscalos con mcp__mobbin-pro__search_icons (set: "${iconChoice.set}", style: "${iconChoice.estilo}") y pega el SVG que devuelve mcp__mobbin-pro__get_icon, con stroke/fill en currentColor para que tome el color del texto.`,
   ].join("\n");
 };
 

@@ -63,21 +63,18 @@ const ANNOTATION_ID_PATTERN = /^[a-z0-9-]+$/;
 
 const MOBBIN_MCP_CONFIG = JSON.stringify({
   mcpServers: {
-    "mobbin-clone": {
-      type: "stdio",
-      command: "pnpm",
-      args: ["--dir", join(homedir(), "root", "personal", "mobbin-clone-pro"), "mcp"],
-    },
+    // mobbin-clone-pro, served over HTTP by the mobbin-mcp systemd unit.
+    "mobbin-pro": { type: "http", url: "http://127.0.0.1:3031/mcp" },
   },
 });
 
 const ALLOWED_TOOLS = [
   "Read",
-  "mcp__mobbin-clone__search_screens",
-  "mcp__mobbin-clone__get_screen",
-  "mcp__mobbin-clone__reference_pack",
-  "mcp__mobbin-clone__search_icons",
-  "mcp__mobbin-clone__get_icon",
+  "mcp__mobbin-pro__search_screens",
+  "mcp__mobbin-pro__get_screen",
+  "mcp__mobbin-pro__reference_pack",
+  "mcp__mobbin-pro__search_icons",
+  "mcp__mobbin-pro__get_icon",
 ];
 
 const MODE_INSTRUCTIONS: Record<MockupMode, string> = {
@@ -93,7 +90,7 @@ const BASE_SYSTEM_PROMPT = [
   "Eres diseñador de producto y armas mockups de componentes de una app React real.",
   "Recibes el componente tal como está hoy: su HTML, su CSS aplicado, su contexto de React y una captura.",
   "El mockup debe ser fiel a la app: mismos textos y datos reales, mismas tipografías y paleta del proyecto, salvo que el pedido diga otra cosa.",
-  "Si hay una referencia de Mobbin, búscala con las herramientas de mobbin-clone y úsala como inspiración, sin copiarla.",
+  "Si hay una referencia de Mobbin, búscala con las herramientas de mobbin-clone-pro y úsala como inspiración, sin copiarla.",
   "Responde ÚNICAMENTE con un documento HTML completo y autocontenido, de <!doctype html> a </html>: CSS en un <style>, sin JavaScript, sin imágenes externas (usa bloques o SVG inline). Solo se permite un <link> a Google Fonts.",
   "Arriba del mockup pon un título corto con el nombre del componente y el tipo de mockup. Textos en español neutro.",
 ].join("\n");

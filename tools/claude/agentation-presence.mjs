@@ -327,10 +327,10 @@ const formatIconLibrary = (annotation) => {
   if (annotation.attributes?.iconos) return `**Iconos:** ${annotation.attributes.iconos}`;
   const kitIcons = findKit(annotation)?.iconos;
   if (kitIcons)
-    return `**Iconos:** ${kitIcons}. Búscalos con mcp__mobbin-clone__search_icons y pega el SVG de mcp__mobbin-clone__get_icon; nada de emojis ni de otra librería.`;
+    return `**Iconos:** ${kitIcons}. Búscalos con mcp__mobbin-pro__search_icons y pega el SVG de mcp__mobbin-pro__get_icon; nada de emojis ni de otra librería.`;
   const iconChoice = readJsonFile(DESIGN_CONFIG_FILE)?.iconos;
   if (!iconChoice?.set) return null;
-  return `**Iconos:** ${iconChoice.nombre} (set \`${iconChoice.set}\`, estilo \`${iconChoice.estilo}\`). Búscalos con mcp__mobbin-clone__search_icons y pega el SVG de mcp__mobbin-clone__get_icon; nada de emojis ni de otra librería.`;
+  return `**Iconos:** ${iconChoice.nombre} (set \`${iconChoice.set}\`, estilo \`${iconChoice.estilo}\`). Búscalos con mcp__mobbin-pro__search_icons y pega el SVG de mcp__mobbin-pro__get_icon; nada de emojis ni de otra librería.`;
 };
 
 const formatAnnotation = (annotation, index) =>
