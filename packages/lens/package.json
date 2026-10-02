@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "bippy": "^0.5.39"
+    "bippy": "^0.5.39",
+    "postgres": "^3.4.9"
   },
   "devDependencies": {
     "@types/react": "^19.2.14",

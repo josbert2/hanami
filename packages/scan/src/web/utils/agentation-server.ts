@@ -197,10 +197,12 @@ export const sendAnnotationsToAgent = (
   annotations: Array<AgentationAnnotation>,
   agentName: string,
   deliveryMode: DeliveryMode = "ahora",
+  extraAttributes: Record<string, string> = {},
 ) =>
   Promise.all(
     annotations.map((annotation) =>
       updateAnnotationAttributes(annotation, {
+        ...extraAttributes,
         destino: agentName,
         enviadoEn: new Date().toISOString(),
         [DELIVERY_MODE_ATTRIBUTE]: deliveryMode,

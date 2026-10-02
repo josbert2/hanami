@@ -1,0 +1,294 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import postgres from "postgres";
+import type { Plugin } from "vite";
+
+const KITS_ENDPOINT = "/__react-scan/kits";
+const DATABASE_URL = process.env.LENS_DATABASE_URL ?? "postgres://lens:lens@127.0.0.1:5450/lens";
+const CLAUDE_DIR = join(homedir(), ".claude");
+const DESCRIPTION_MAX_CHARS = 220;
+const BAD_REQUEST_STATUS = 400;
+const NOT_FOUND_STATUS = 404;
+const UNAVAILABLE_STATUS = 503;
+
+export type KitMode = "defecto" | "preguntar";
+
+export interface LensKit {
+  id: string;
+  nombre: string;
+  // The kind of request it serves by default: mockup, pedido, rendimiento, bug…
+  tipo: string;
+  skills: Array<string>;
+  comandos: Array<string>;
+  agente: string;
+  iconos: string;
+  prompt: string;
+  orden: number;
+}
+
+interface CatalogEntry {
+  name: string;
+  description: string;
+  category?: string;
+}
+
+const DEFAULT_ICONS = "Iconsax (set `iconsax`, estilo `outline-rounded`)";
+
+const SEED_KITS: Array<LensKit> = [
+  {
+    id: "mockup",
+    nombre: "Mockup",
+    tipo: "mockup",
+    skills: ["frontend-design", "ui-design-system"],
+    comandos: ["mockup"],
+    agente: "",
+    iconos: DEFAULT_ICONS,
+    prompt: "",
+    orden: 0,
+  },
+  {
+    id: "arreglo-ui",
+    nombre: "Arreglo de UI",
+    tipo: "pedido",
+    skills: ["baseline-ui", "web-design-guidelines"],
+    comandos: [],
+    agente: "",
+    iconos: DEFAULT_ICONS,
+    prompt: "",
+    orden: 1,
+  },
+  {
+    id: "rendimiento",
+    nombre: "Rendimiento",
+    tipo: "rendimiento",
+    skills: ["vercel-react-best-practices", "fixing-motion-performance"],
+    comandos: [],
+    agente: "",
+    iconos: "",
+    prompt: "",
+    orden: 2,
+  },
+  {
+    id: "bug",
+    nombre: "Bug",
+    tipo: "bug",
+    skills: ["systematic-debugging", "verification-before-completion"],
+    comandos: [],
+    agente: "",
+    iconos: "",
+    prompt: "",
+    orden: 3,
+  },
+];
+
+// First match wins, so the narrower categories go first.
+const SKILL_CATEGORIES: Array<[category: string, pattern: RegExp]> = [
+  ["Rendimiento", /performance|best-practices/],
+  ["3D y juegos", /three|game/],
+  [
+    "Diseño y mockups",
+    /design|ui|frontend|huashu|sleek|baseline|metadata|transition|empty|onetake|motion/,
+  ],
+  ["Calidad y tests", /test|debug|review|verification|accessibility/],
+  ["Código", /react|vercel|expo|mobile|composition/],
+  ["Claude Code", /plugin|hook|skill|agent|command|mcp|claude|migration/],
+  [
+    "Flujo de trabajo",
+    /plan|ralph|worktree|branch|brainstorm|dispatch|juez|maestro|vault|graphify|superpowers/,
+  ],
+];
+
+const OTHER_CATEGORY = "Otras";
+
+const readCategoryRank = (category: string) => {
+  const rank = SKILL_CATEGORIES.findIndex(([categoryName]) => categoryName === category);
+  return rank === -1 ? SKILL_CATEGORIES.length : rank;
+};
+
+const readFrontmatter = (filePath: string) => {
+  try {
+    const frontmatter = /^---\n([\s\S]*?)\n---/.exec(readFileSync(filePath, "utf8"))?.[1] ?? "";
+    const readField = (field: string) =>
+      new RegExp(`^${field}:\\s*(.+)$`, "m")
+        .exec(frontmatter)?.[1]
+        ?.trim()
+        .replace(/^["']|["']$/g, "") ?? "";
+    return { name: readField("name"), description: readField("description") };
+  } catch {
+    return { name: "", description: "" };
+  }
+};
+
+const shorten = (text: string) =>
+  text.length > DESCRIPTION_MAX_CHARS ? `${text.slice(0, DESCRIPTION_MAX_CHARS - 1)}…` : text;
+
+const listMarkdownEntries = (directory: string) =>
+  existsSync(directory)
+    ? readdirSync(directory)
+        .filter((fileName) => fileName.endsWith(".md"))
+        .map((fileName) => {
+          const { name, description } = readFrontmatter(join(directory, fileName));
+          return { name: name || fileName.replace(/\.md$/, ""), description: shorten(description) };
+        })
+    : [];
+
+const readCatalog = () => {
+  const skillsDir = join(CLAUDE_DIR, "skills");
+  const skills: Array<CatalogEntry> = existsSync(skillsDir)
+    ? readdirSync(skillsDir)
+        .filter((skillName) => existsSync(join(skillsDir, skillName, "SKILL.md")))
+        .map((skillName) => {
+          // The folder name is what the Skill tool takes; some frontmatter names are display titles.
+          const { description } = readFrontmatter(join(skillsDir, skillName, "SKILL.md"));
+          return {
+            name: skillName,
+            description: shorten(description),
+            category:
+              SKILL_CATEGORIES.find(([, pattern]) => pattern.test(skillName))?.[0] ??
+              OTHER_CATEGORY,
+          };
+        })
+        .sort(
+          (first, second) =>
+            readCategoryRank(first.category) - readCategoryRank(second.category) ||
+            first.name.localeCompare(second.name),
+        )
+    : [];
+  return {
+    skills,
+    comandos: listMarkdownEntries(join(CLAUDE_DIR, "commands")),
+    agentes: listMarkdownEntries(join(CLAUDE_DIR, "agents")),
+  };
+};
+
+const readBody = (request: IncomingMessage) =>
+  new Promise<string>((resolve) => {
+    let body = "";
+    request.on("data", (chunk: Buffer) => {
+      body += chunk.toString("utf8");
+    });
+    request.on("end", () => resolve(body));
+  });
+
+const sendJson = (response: ServerResponse, data: unknown, status = 200) => {
+  response.statusCode = status;
+  response.setHeader("Content-Type", "application/json");
+  response.setHeader("Cache-Control", "no-store");
+  response.end(JSON.stringify(data));
+};
+
+const toStringList = (value: unknown) =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+
+// Kits: which skills, commands, agent, icons and base prompt each kind of request travels with, kept in the
+// lens's Postgres (packages/lens/docker-compose.yml). The presence hook reads them to brief the session.
+export const lensKits = (): Plugin => ({
+  name: "react-scan-lens-kits",
+  apply: "serve",
+  configureServer: (server) => {
+    const sql = postgres(DATABASE_URL, { max: 3, idle_timeout: 30, onnotice: () => {} });
+    let schemaReady: Promise<void> | null = null;
+
+    const ensureSchema = () => {
+      schemaReady ??= (async () => {
+        await sql`create table if not exists kits (
+          id text primary key,
+          nombre text not null,
+          tipo text not null default '',
+          skills jsonb not null default '[]',
+          comandos jsonb not null default '[]',
+          agente text not null default '',
+          iconos text not null default '',
+          prompt text not null default '',
+          orden integer not null default 0,
+          actualizado timestamptz not null default now()
+        )`;
+        await sql`create table if not exists ajustes (clave text primary key, valor jsonb not null)`;
+        const [{ count }] = await sql<
+          Array<{ count: number }>
+        >`select count(*)::int as count from kits`;
+        if (count === 0) {
+          for (const kit of SEED_KITS) {
+            await sql`insert into kits ${sql({ ...kit, skills: sql.json(kit.skills), comandos: sql.json(kit.comandos) })}`;
+          }
+        }
+      })().catch((error: unknown) => {
+        schemaReady = null;
+        throw error;
+      });
+      return schemaReady;
+    };
+
+    const readKits = async () => {
+      await ensureSchema();
+      const kits = await sql<Array<LensKit>>`
+        select id, nombre, tipo, skills, comandos, agente, iconos, prompt, orden from kits order by orden, nombre`;
+      const [modeRow] = await sql<
+        Array<{ valor: KitMode }>
+      >`select valor from ajustes where clave = 'modo'`;
+      return { kits, modo: modeRow?.valor ?? "defecto" };
+    };
+
+    server.middlewares.use(KITS_ENDPOINT, async (request, response) => {
+      const [segment] = (request.url ?? "/").split("?")[0].split("/").filter(Boolean);
+      try {
+        if (request.method === "GET" && segment === "catalogo")
+          return sendJson(response, readCatalog());
+        if (request.method === "GET" && !segment) return sendJson(response, await readKits());
+
+        if (request.method === "PUT" && segment === "ajustes") {
+          const body = JSON.parse((await readBody(request)) || "{}") as { modo?: string };
+          if (body.modo !== "defecto" && body.modo !== "preguntar") {
+            return sendJson(response, { error: "Modo inválido" }, BAD_REQUEST_STATUS);
+          }
+          await ensureSchema();
+          await sql`insert into ajustes (clave, valor) values ('modo', ${sql.json(body.modo)})
+            on conflict (clave) do update set valor = excluded.valor`;
+          return sendJson(response, { ok: true });
+        }
+
+        if (request.method === "PUT" && segment) {
+          const body = JSON.parse((await readBody(request)) || "{}") as Partial<LensKit>;
+          if (!body.nombre?.trim())
+            return sendJson(response, { error: "Falta el nombre" }, BAD_REQUEST_STATUS);
+          await ensureSchema();
+          const kit = {
+            id: segment,
+            nombre: body.nombre.trim(),
+            tipo: String(body.tipo ?? ""),
+            skills: sql.json(toStringList(body.skills)),
+            comandos: sql.json(toStringList(body.comandos)),
+            agente: String(body.agente ?? ""),
+            iconos: String(body.iconos ?? ""),
+            prompt: String(body.prompt ?? ""),
+            orden: Number(body.orden ?? 0),
+          };
+          await sql`insert into kits ${sql(kit)}
+            on conflict (id) do update set nombre = excluded.nombre, tipo = excluded.tipo, skills = excluded.skills,
+              comandos = excluded.comandos, agente = excluded.agente, iconos = excluded.iconos,
+              prompt = excluded.prompt, orden = excluded.orden, actualizado = now()`;
+          return sendJson(response, { ok: true });
+        }
+
+        if (request.method === "DELETE" && segment) {
+          await ensureSchema();
+          await sql`delete from kits where id = ${segment}`;
+          return sendJson(response, { ok: true });
+        }
+
+        return sendJson(response, { error: "No existe" }, NOT_FOUND_STATUS);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return sendJson(
+          response,
+          {
+            error: `La base de los kits no responde (docker compose up -d en packages/lens): ${message}`,
+          },
+          UNAVAILABLE_STATUS,
+        );
+      }
+    });
+  },
+});

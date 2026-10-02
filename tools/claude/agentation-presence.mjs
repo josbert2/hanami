@@ -44,6 +44,10 @@ const SCRIPT_PATH = "~/.local/bin/agentation-presence.mjs";
 const DESIGN_CONFIG_FILE = join(homedir(), ".config", "agentation", "diseno.json");
 const COMPONENTS_DIR = join(homedir(), ".cache", "agentation", "componentes");
 const MAX_LISTED_COMPONENTS = 40;
+const KITS_URL = process.env.AGENTATION_KITS_URL ?? "http://localhost:4330/__react-scan/kits";
+const KITS_TIMEOUT_MS = 1500;
+// Which kit a request gets by its kind, when the user didn't pick one.
+const KIT_TYPE_BY_REQUEST = { mockup: "mockup", rendimiento: "rendimiento", bug: "bug" };
 
 const readJsonFile = (filePath) => {
   try {
@@ -286,9 +290,44 @@ const formatThread = (annotation) => {
   ].join("\n");
 };
 
-// The icon library picked in the lens: saved on the annotation, or the current default for older ones.
+// Kits live in the lens's database; if the lens server is down, requests go out without one.
+let loadedKits = [];
+
+const loadKits = async () => {
+  try {
+    const response = await fetch(KITS_URL, { signal: AbortSignal.timeout(KITS_TIMEOUT_MS) });
+    if (response.ok) loadedKits = (await response.json()).kits ?? [];
+  } catch {
+    loadedKits = [];
+  }
+};
+
+const findKit = (annotation) => {
+  const chosenKitId = annotation.attributes?.kitId;
+  if (chosenKitId) return loadedKits.find((kit) => kit.id === chosenKitId) ?? null;
+  const kitType = KIT_TYPE_BY_REQUEST[annotation.attributes?.tipo] ?? "pedido";
+  return loadedKits.find((kit) => kit.tipo === kitType) ?? null;
+};
+
+const formatKit = (kit) => {
+  if (!kit) return null;
+  const lines = [
+    kit.skills.length &&
+      `- Antes de empezar, carga estas skills con la herramienta Skill: ${kit.skills.map((skill) => `\`${skill}\``).join(", ")}.`,
+    kit.comandos.length &&
+      `- Sigue ${kit.comandos.map((command) => `el comando \`/${command}\` (~/.claude/commands/${command}.md)`).join(" y ")}.`,
+    kit.agente && `- Delega el trabajo en el agente \`${kit.agente}\` (herramienta Agent, subagent_type \`${kit.agente}\`).`,
+    kit.prompt.trim() && `- Indicaciones: ${kit.prompt.trim()}`,
+  ].filter(Boolean);
+  return lines.length ? [`**Kit: ${kit.nombre}**`, ...lines].join("\n") : null;
+};
+
+// The icon library: saved on the annotation, the kit's, or the current default for older ones.
 const formatIconLibrary = (annotation) => {
   if (annotation.attributes?.iconos) return `**Iconos:** ${annotation.attributes.iconos}`;
+  const kitIcons = findKit(annotation)?.iconos;
+  if (kitIcons)
+    return `**Iconos:** ${kitIcons}. Búscalos con mcp__mobbin-clone__search_icons y pega el SVG de mcp__mobbin-clone__get_icon; nada de emojis ni de otra librería.`;
   const iconChoice = readJsonFile(DESIGN_CONFIG_FILE)?.iconos;
   if (!iconChoice?.set) return null;
   return `**Iconos:** ${iconChoice.nombre} (set \`${iconChoice.set}\`, estilo \`${iconChoice.estilo}\`). Búscalos con mcp__mobbin-clone__search_icons y pega el SVG de mcp__mobbin-clone__get_icon; nada de emojis ni de otra librería.`;
@@ -308,6 +347,7 @@ const formatAnnotation = (annotation, index) =>
     annotation.attributes?.etiquetas && `**Etiquetas:** ${annotation.attributes.etiquetas}`,
     `**Pedido:** ${annotation.comment ?? ""}`,
     formatThread(annotation),
+    formatKit(findKit(annotation)),
     formatIconLibrary(annotation),
     annotation.attributes?.tipo === "mockup" && formatMockupRequest(annotation),
     annotation.attributes?.tipo === "claude-design" && formatClaudeDesignRequest(annotation),
@@ -447,7 +487,9 @@ const claimAnnotations = async (agentName, { queuedLimit = 0 } = {}) => {
       return claimedAnnotation.attributes?.tomadoPor === agentName ? annotation : null;
     }),
   );
-  return claimResults.filter(Boolean);
+  const claimedAnnotations = claimResults.filter(Boolean);
+  if (claimedAnnotations.length) await loadKits();
+  return claimedAnnotations;
 };
 
 const CONTEXT_INTROS = {

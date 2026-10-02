@@ -80,6 +80,7 @@ import {
 } from "~web/utils/music-player";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getWorkState } from "~web/utils/agentation-work-state";
+import { loadKits, signalKitMode, signalKits } from "~web/utils/lens-kits";
 import { signalDismissedMockups, signalRecentMockups } from "~web/utils/recent-mockups";
 import { requestClaudeDesign } from "~web/utils/send-to-claude-design";
 import {
@@ -87,6 +88,7 @@ import {
   sendQuickOffer,
   sendQuickOfferToClaudeDesign,
   setQuickSendDestination,
+  setQuickSendKit,
   signalQuickSend,
 } from "~web/utils/quick-send";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
@@ -173,6 +175,7 @@ const SPRING = "cubic-bezier(.32, 1.22, .42, 1)";
 const CLOSING_EASE = "cubic-bezier(.45, 0, .2, 1)";
 const ISLAND_FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const ISLAND_HEADER_PX = 36;
+const OFFER_KIT_ROW_PX = 32;
 const ISLAND_CARD_INSET_PX = 10;
 // Compact: the character's center x, center y and body size inside the pill.
 const COMPACT_CHARACTER: [number, number, number] = [26, 20, 30];
@@ -595,6 +598,7 @@ export const CompanionIsland = () => {
   const quickOfferId = quickOffer?.annotation.id;
   useEffect(() => {
     if (!quickOfferId) return;
+    void loadKits();
     fetchClaudeAgents().then(
       (agents) => {
         signalOfferDestinations.value = agents
@@ -611,6 +615,9 @@ export const CompanionIsland = () => {
   if (!shadowRoot || isEmbeddedInMobileLab() || !signalIsCompanionShown.value) return null;
   // While music plays, the island is its player, so it stays on screen even with no requests.
   const isMusicPlaying = signalIsMusicPlaying.value;
+  // In "ask me" mode a new annotation offers the kits to send it with.
+  const isAskingKit =
+    Boolean(quickOffer) && signalKitMode.value === "preguntar" && signalKits.value.length > 0;
   const isHiddenByMode =
     islandMode === "never" ||
     (islandMode === "requests" && !status && !readyMockup && !isMusicPlaying);
@@ -769,7 +776,14 @@ export const CompanionIsland = () => {
   const isOpen = isExpanded || Boolean(simulatedView) || hasOffer || isWaterShown;
   const isAgainstTop = position.top <= 2;
   const sound = signalCompanionSound.value;
-  const layout = ISLAND_VIEW_LAYOUTS[view];
+  const readViewLayout = (viewName: IslandView) =>
+    viewName === "offer" && isAskingKit
+      ? {
+          ...ISLAND_VIEW_LAYOUTS.offer,
+          height: ISLAND_VIEW_LAYOUTS.offer.height + OFFER_KIT_ROW_PX,
+        }
+      : ISLAND_VIEW_LAYOUTS[viewName];
+  const layout = readViewLayout(view);
   const islandWidth = isOpen
     ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
     : status || readyMockup || isMusicPlaying
@@ -838,6 +852,8 @@ export const CompanionIsland = () => {
             comment: "Haz más grande el botón de precios",
             destination: "Wasin",
             destinations: [{ value: "Wasin", label: "Wasin" }],
+            kits: null,
+            kitId: null,
           }
         : quickOffer
           ? {
@@ -849,12 +865,17 @@ export const CompanionIsland = () => {
                   .filter((name) => name !== ANY_AGENT)
                   .map((name) => ({ value: name, label: name })),
               ],
+              kits: isAskingKit
+                ? signalKits.value.map((kit) => ({ value: kit.id, label: kit.nombre }))
+                : null,
+              kitId: quickOffer.kitId,
             }
           : null,
     onSendOffer: (deliveryMode: "ahora" | "cola") =>
       simulatedView ? simulateIslandView(null) : void sendQuickOffer(deliveryMode),
     onDismissOffer: () => (simulatedView ? simulateIslandView(null) : dismissQuickSend()),
     onChangeOfferDestination: setQuickSendDestination,
+    onChangeOfferKit: setQuickSendKit,
     onSendOfferToClaudeDesign: () =>
       simulatedView ? simulateIslandView(null) : void sendQuickOfferToClaudeDesign(),
     isForClaudeDesign: signalIsForClaudeDesign.value,
@@ -1212,7 +1233,7 @@ export const CompanionIsland = () => {
 
         {ALL_VIEWS.map((viewName) => {
           const isOn = isOpen && viewName === view;
-          const viewLayout = ISLAND_VIEW_LAYOUTS[viewName];
+          const viewLayout = readViewLayout(viewName);
           return (
             <div
               key={viewName}

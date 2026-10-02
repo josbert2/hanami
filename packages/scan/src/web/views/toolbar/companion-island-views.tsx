@@ -265,7 +265,11 @@ export interface IslandViewsProps {
     comment: string;
     destination: string;
     destinations: Array<{ value: string; label: string }>;
+    // Only when the lens asks which kit to send it with.
+    kits: Array<{ value: string; label: string }> | null;
+    kitId: string | null;
   } | null;
+  onChangeOfferKit: (kitId: string | null) => void;
   onSendOffer: (deliveryMode: "ahora" | "cola") => void;
   onSendOfferToClaudeDesign: () => void;
   // The prompt sends to Claude Design instead of a plain request.
@@ -532,6 +536,33 @@ export const IslandViewContent = (props: IslandViewsProps) => {
             </select>
           </div>
           <Big>“{props.offer.comment || "(sin comentario)"}”</Big>
+          {props.offer.kits && (
+            <div className="flex flex-wrap items-center gap-1 text-[12px]">
+              <span className="mr-1 text-[#9398A1]">Kit</span>
+              {[{ value: "", label: "Del tipo" }, ...props.offer.kits].map((kitOption) => {
+                const isOn = (props.offer?.kitId ?? "") === kitOption.value;
+                return (
+                  <button
+                    key={kitOption.value}
+                    type="button"
+                    aria-pressed={isOn}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      props.onChangeOfferKit(kitOption.value || null);
+                    }}
+                    className={cn(
+                      "h-6 px-2.5 rounded-full transition-colors",
+                      isOn
+                        ? "bg-white text-black"
+                        : "bg-white/[0.09] text-[#C9CCD1] hover:bg-white/[0.16]",
+                    )}
+                  >
+                    {kitOption.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Row>
             <IslandButton isPrimary onClick={() => props.onSendOffer("ahora")}>
               Enviar

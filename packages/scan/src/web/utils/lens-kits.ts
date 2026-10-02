@@ -1,0 +1,67 @@
+import { signal } from "@preact/signals";
+import { buildLensApiUrl } from "./build-lens-api-url";
+
+const KITS_PATH = "/__react-scan/kits";
+
+export type KitMode = "defecto" | "preguntar";
+
+export interface LensKit {
+  id: string;
+  nombre: string;
+  tipo: string;
+  skills: Array<string>;
+  comandos: Array<string>;
+  agente: string;
+  iconos: string;
+  prompt: string;
+  orden: number;
+}
+
+export interface KitCatalogEntry {
+  name: string;
+  description: string;
+  category?: string;
+}
+
+export interface KitCatalog {
+  skills: Array<KitCatalogEntry>;
+  comandos: Array<KitCatalogEntry>;
+  agentes: Array<KitCatalogEntry>;
+}
+
+export const signalKits = /* @__PURE__ */ signal<Array<LensKit>>([]);
+export const signalKitMode = /* @__PURE__ */ signal<KitMode>("defecto");
+export const signalKitsError = /* @__PURE__ */ signal<string | null>(null);
+
+const requestKits = async <Result>(path: string, init?: RequestInit): Promise<Result> => {
+  const response = await fetch(buildLensApiUrl(`${KITS_PATH}${path}`), {
+    ...init,
+    headers: { "Content-Type": "application/json" },
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? `Kits ${response.status}`);
+  return data;
+};
+
+export const loadKits = async () => {
+  try {
+    const { kits, modo } = await requestKits<{ kits: Array<LensKit>; modo: KitMode }>("");
+    signalKits.value = kits;
+    signalKitMode.value = modo;
+    signalKitsError.value = null;
+  } catch (error) {
+    signalKitsError.value = error instanceof Error ? error.message : String(error);
+  }
+};
+
+export const fetchKitCatalog = () => requestKits<KitCatalog>("/catalogo");
+
+export const saveKit = async (kit: LensKit) => {
+  signalKits.value = signalKits.peek().map((savedKit) => (savedKit.id === kit.id ? kit : savedKit));
+  await requestKits(`/${encodeURIComponent(kit.id)}`, { method: "PUT", body: JSON.stringify(kit) });
+};
+
+export const setKitMode = async (mode: KitMode) => {
+  signalKitMode.value = mode;
+  await requestKits("/ajustes", { method: "PUT", body: JSON.stringify({ modo: mode }) });
+};

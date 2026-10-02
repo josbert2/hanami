@@ -1,0 +1,18 @@
+# Base de datos del lens: kits (skills, comandos, agente, íconos y prompt por tipo de pedido) y sus ajustes.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: react-scan-lens-db
+    restart: unless-stopped
+    # Docker on this machine has no address pools left for new networks; the default bridge is enough.
+    network_mode: bridge
+    environment:
+      POSTGRES_USER: lens
+      POSTGRES_PASSWORD: lens
+      POSTGRES_DB: lens
+    ports:
+      - "127.0.0.1:5450:5432"
+    volumes:
+      - lens-db:/var/lib/postgresql/data
+volumes:
+  lens-db:

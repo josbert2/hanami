@@ -13,6 +13,8 @@ import { isEmbeddedInMobileLab, postToLensApp } from "./is-embedded-in-mobile-la
 export interface QuickSendOffer {
   annotation: AgentationAnnotation;
   destination: string;
+  // The kit picked for it when the lens asks which one (otherwise the session gets the kit of its kind).
+  kitId: string | null;
   deadline: number | null;
   remainingMs: number;
 }
@@ -42,7 +44,12 @@ export const sendQuickOffer = async (deliveryMode: DeliveryMode) => {
   if (!offer) return;
   dismissQuickSend();
   try {
-    await sendAnnotationsToAgent([offer.annotation], offer.destination, deliveryMode);
+    await sendAnnotationsToAgent(
+      [offer.annotation],
+      offer.destination,
+      deliveryMode,
+      offer.kitId ? { kitId: offer.kitId } : {},
+    );
     playEventSound("sent");
   } catch {
     playEventSound("error");
@@ -68,6 +75,11 @@ export const sendQuickOfferToClaudeDesign = async () => {
 export const pauseQuickSend = () => {};
 export const resumeQuickSend = () => {};
 
+export const setQuickSendKit = (kitId: string | null) => {
+  const offer = signalQuickSend.peek();
+  if (offer) signalQuickSend.value = { ...offer, kitId };
+};
+
 export const setQuickSendDestination = (destination: string) => {
   const offer = signalQuickSend.peek();
   if (offer) signalQuickSend.value = { ...offer, destination };
@@ -86,6 +98,7 @@ export const offerQuickSend = (annotation: AgentationAnnotation, destination: st
   signalQuickSend.value = {
     annotation,
     destination,
+    kitId: null,
     deadline: null,
     remainingMs: QUICK_SEND_COUNTDOWN_MS,
   };

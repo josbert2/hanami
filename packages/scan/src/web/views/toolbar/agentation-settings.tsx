@@ -44,12 +44,13 @@ import {
   signalLoaderPreference,
 } from "./dot-matrix-loader";
 import { CompanionSettingsPanel } from "./companion-settings-panel";
+import { KitsSettings } from "./kits-settings";
 
 interface AgentationSettingsProps {
   isServerAvailable: boolean;
 }
 
-type SettingsTabId = "annotation" | "design" | "loader" | "sounds" | "companion";
+type SettingsTabId = "annotation" | "kits" | "design" | "loader" | "sounds" | "companion";
 
 interface SettingsTab {
   id: SettingsTabId;
@@ -344,6 +345,7 @@ const SoundPanel = () => {
 
 const SETTINGS_TABS: Array<SettingsTab> = [
   { id: "annotation", label: "Anotación" },
+  { id: "kits", label: "Kits" },
   { id: "design", label: "Diseño" },
   { id: "loader", label: "Loader" },
   { id: "sounds", label: "Sonidos" },
@@ -377,7 +379,7 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
       className="flex flex-col py-1.5 text-[12px] overflow-y-auto"
       style={{ scrollbarWidth: "thin" }}
     >
-      <div className="flex gap-0.5 px-3 pt-1 pb-2" role="tablist">
+      <div className="flex flex-wrap gap-0.5 px-3 pt-1 pb-2" role="tablist">
         {SETTINGS_TABS.map((settingsTab) => (
           <button
             key={settingsTab.id}
@@ -531,6 +533,8 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
           </div>
         </div>
       )}
+
+      {activeTab.value === "kits" && <KitsSettings />}
 
       {activeTab.value === "design" && <IconLibraryPicker />}
 
