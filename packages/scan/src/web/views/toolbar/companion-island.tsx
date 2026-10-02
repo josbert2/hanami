@@ -1155,7 +1155,10 @@ export const CompanionIsland = () => {
               >
                 <div className="absolute inset-0" style={{ background: viewLayout.wash }} />
                 <div
-                  className="relative flex flex-col justify-center gap-2 h-full pr-[18px]"
+                  className={cn(
+                    "relative flex flex-col justify-center gap-2 h-full",
+                    viewName === "settings" ? "py-2.5 pr-2.5" : "pr-[18px]",
+                  )}
                   style={{
                     paddingLeft:
                       viewLayout.character[0] +
