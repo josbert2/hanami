@@ -20,7 +20,8 @@ export type IslandView =
   | "offer"
   | "water"
   | "mockup"
-  | "music";
+  | "music"
+  | "settings";
 
 export interface IslandAttachment {
   nombre: string;
@@ -57,6 +58,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
   offer: { height: 186, character: [62, null, 56], wash: wash("rgba(142, 97, 227, 0.28)") },
   water: { height: 170, character: [66, null, 62], wash: wash("rgba(56, 189, 248, 0.28)") },
+  settings: { height: 172, character: [48, null, 40], wash: wash("rgba(255, 255, 255, 0.05)") },
   music: { height: 186, character: [62, null, 56], wash: wash("rgba(167, 139, 250, 0.24)") },
   mockup: { height: 262, character: [52, null, 44], wash: wash("rgba(52, 211, 153, 0.22)") },
 };
@@ -556,9 +558,10 @@ export const IslandViewContent = (props: IslandViewsProps) => {
           </Row>
         </>
       );
-    // The island renders these with their own panels (IslandMockupPanel, IslandMusicPanel).
+    // The island renders these with their own panels (IslandMockupPanel, IslandMusicPanel, IslandSettingsPanel).
     case "mockup":
     case "music":
+    case "settings":
       return null;
     case "choose":
       return (

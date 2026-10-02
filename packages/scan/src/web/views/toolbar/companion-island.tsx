@@ -94,6 +94,7 @@ import {
 } from "./companion-moods";
 import { IslandMockupPanel } from "./companion-island-mockup";
 import { IslandMusicPanel } from "./companion-island-music";
+import { IslandSettingsPanel } from "./companion-island-settings";
 import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import {
@@ -786,6 +787,11 @@ export const CompanionIsland = () => {
       label: "Música",
       icon: "M6 3.4l7-1.6v8.4a2 2 0 11-1.4-1.9V4.5L7.4 5.5v6.3a2 2 0 11-1.4-1.9z",
     },
+    {
+      id: "settings",
+      label: "Ajustes",
+      icon: "M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.5 1.5-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.5 1.5-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.5-1.5 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.5-1.5 1.6 1 1.2-.5zM8 5.6a2.4 2.4 0 100 4.8 2.4 2.4 0 000-4.8z",
+    },
   ];
   const pendingCount = annotations.filter((annotation) => annotation.status === "pending").length;
   const queuedRequests = simulatedView
@@ -1045,7 +1051,7 @@ export const CompanionIsland = () => {
             {tabs.map((tab) => {
               const isActive =
                 tab.id === null
-                  ? !chosenView || !["prompt", "upload", "music"].includes(chosenView)
+                  ? !chosenView || !["prompt", "upload", "music", "settings"].includes(chosenView)
                   : chosenView === tab.id;
               return (
                 <button
@@ -1067,6 +1073,7 @@ export const CompanionIsland = () => {
                     <path
                       d={tab.icon}
                       fill={tab.id === "upload" ? "none" : "currentColor"}
+                      fillRule="evenodd"
                       stroke={tab.id === "upload" ? "currentColor" : "none"}
                       strokeWidth="1.8"
                       strokeLinecap="round"
@@ -1157,7 +1164,9 @@ export const CompanionIsland = () => {
                       ISLAND_CARD_INSET_PX,
                   }}
                 >
-                  {viewName === "music" ? (
+                  {viewName === "settings" ? (
+                    <IslandSettingsPanel />
+                  ) : viewName === "music" ? (
                     <IslandMusicPanel onOpenStations={collapse} />
                   ) : viewName === "mockup" ? (
                     isOpen &&
