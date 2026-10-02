@@ -49,6 +49,16 @@ export const setAnnotationActive = (isActive: boolean) => {
   syncAnnotationState(isActive);
 };
 
+export const toggleAnnotating = () => {
+  if (isAgentationMounted()) {
+    setAnnotationActive(!signalIsAnnotating.value);
+    return;
+  }
+  void ensureAgentationMounted().then((isMounted) => {
+    if (isMounted) setAnnotationActive(true);
+  });
+};
+
 export const toggleScanOutlines = () => {
   if (!ReactScanInternals.instrumentation) {
     return;
@@ -262,15 +272,7 @@ export const Toolbar = constant(() => {
           id="react-scan-annotate"
           ref={refAnnotateButton}
           title="Anotar para agentes (Agentation · Ctrl+Shift+F)"
-          onClick={() => {
-            if (isAgentationMounted()) {
-              setAnnotationActive(!signalIsAnnotating.value);
-              return;
-            }
-            void ensureAgentationMounted().then((isMounted) => {
-              if (isMounted) setAnnotationActive(true);
-            });
-          }}
+          onClick={toggleAnnotating}
           className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
           style={{ color: signalIsAnnotating.value ? "#8e61e3" : "#999" }}
         >

@@ -101,7 +101,12 @@ import {
 } from "./companion-moods";
 import { CaptureButton } from "./capture-button";
 import { IslandMockupPanel } from "./companion-island-mockup";
-import { setAnnotationActive, toggleNotificationsView, toggleScanOutlines } from "./index";
+import {
+  setAnnotationActive,
+  toggleAnnotating,
+  toggleNotificationsView,
+  toggleScanOutlines,
+} from "./index";
 import { Toggle } from "~web/components/toggle";
 import { ReactScanInternals } from "~core/index";
 import { FPSMeter } from "~web/widget/fps-meter";
@@ -1127,6 +1132,21 @@ export const CompanionIsland = () => {
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
               </span>
             )}
+            <button
+              type="button"
+              aria-label="Anotar para agentes"
+              aria-pressed={signalIsAnnotating.value}
+              title="Anotar para agentes (Agentation · Ctrl+Shift+F)"
+              onClick={toggleAnnotating}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                signalIsAnnotating.value
+                  ? "bg-[#8e61e3]/30 text-[#cdb8ff]"
+                  : "hover:text-white hover:bg-white/10",
+              )}
+            >
+              <Icon name="icon-annotate" size={15} />
+            </button>
             <CaptureButton isCompact />
             <RecordButton isCompact />
             <button
