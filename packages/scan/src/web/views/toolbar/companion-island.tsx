@@ -81,6 +81,11 @@ import {
 } from "~web/utils/music-player";
 import { readPendingQuestion } from "~web/utils/read-pending-question";
 import { getWorkState } from "~web/utils/agentation-work-state";
+import {
+  loadAgentAvatars,
+  signalAgentAvatars,
+  signalAvatarPreview,
+} from "~web/utils/agent-avatars";
 import { loadKits, signalKitMode, signalKits } from "~web/utils/lens-kits";
 import { signalDismissedMockups, signalRecentMockups } from "~web/utils/recent-mockups";
 import { requestClaudeDesign } from "~web/utils/send-to-claude-design";
@@ -380,6 +385,9 @@ const describeAttachments = (attachments: Array<IslandAttachment>) =>
 // covers this, so the island stays out of the page there.
 export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
+  useEffect(() => {
+    void loadAgentAvatars();
+  }, []);
   const refIsland = useRef<HTMLDivElement>(null);
   const refSearchingId = useRef<{ id: string; since: number } | null>(null);
   const refAutoOpenedFor = useRef<string | null>(null);
@@ -767,12 +775,19 @@ export const CompanionIsland = () => {
     signalIsExpanded.value = true;
   };
 
+  // The agent at work brings its own look; a color tried in the settings wins for a moment.
+  const avatarColor =
+    signalAvatarPreview.value ??
+    (status?.agentName ? signalAgentAvatars.value[status.agentName] : null) ??
+    null;
+
   // One character, always mounted: it travels and grows between its compact spot and each view's spot.
   const characterCanvas = localCompanion ? (
     <CompanionCanvas
       companion={localCompanion}
       engineState={engineState}
       size={COMPANION_CHARACTER_RESOLUTION_PX}
+      bodyColor={avatarColor}
       onDizzy={handleDizzy}
     />
   ) : (

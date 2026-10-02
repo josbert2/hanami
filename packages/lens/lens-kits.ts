@@ -19,6 +19,7 @@ const PREVIEW_TIMEOUT_MS = 8000;
 const BAD_REQUEST_STATUS = 400;
 const NOT_FOUND_STATUS = 404;
 const UNAVAILABLE_STATUS = 503;
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 export type KitMode = "defecto" | "preguntar";
 
@@ -265,6 +266,12 @@ export const lensKits = (): Plugin => ({
           await sql`update kits set pantallas_auto = true where tipo in ('mockup', 'pedido')`;
         }
         await sql`create table if not exists ajustes (clave text primary key, valor jsonb not null)`;
+        // Each agent (Claude session name) can have its own look in the companion island.
+        await sql`create table if not exists avatares (
+          agente text primary key,
+          color text not null,
+          actualizado timestamptz not null default now()
+        )`;
         const [{ count }] = await sql<
           Array<{ count: number }>
         >`select count(*)::int as count from kits`;
@@ -297,6 +304,30 @@ export const lensKits = (): Plugin => ({
         if (request.method === "GET" && segment === "catalogo")
           return sendJson(response, readCatalog());
         if (request.method === "GET" && !segment) return sendJson(response, await readKits());
+
+        if (segment === "avatares") {
+          await ensureSchema();
+          if (request.method === "GET") {
+            const avatars = await sql<
+              Array<{ agente: string; color: string }>
+            >`select agente, color from avatares`;
+            return sendJson(response, {
+              avatares: Object.fromEntries(avatars.map((avatar) => [avatar.agente, avatar.color])),
+            });
+          }
+          const agentName = decodeURIComponent(action ?? "").trim();
+          if (request.method === "PUT" && agentName) {
+            const body = JSON.parse((await readBody(request)) || "{}") as { color?: string };
+            if (!body.color || !HEX_COLOR_PATTERN.test(body.color)) {
+              await sql`delete from avatares where agente = ${agentName}`;
+              return sendJson(response, { ok: true });
+            }
+            await sql`insert into avatares (agente, color) values (${agentName}, ${body.color})
+              on conflict (agente) do update set color = excluded.color, actualizado = now()`;
+            return sendJson(response, { ok: true });
+          }
+          return sendJson(response, { error: "Falta el agente" }, BAD_REQUEST_STATUS);
+        }
 
         if (request.method === "GET" && segment && action === "vista") {
           const preview = await new Promise<string>((resolve, reject) =>

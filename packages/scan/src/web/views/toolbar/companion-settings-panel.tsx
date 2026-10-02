@@ -20,6 +20,7 @@ import {
 } from "~web/utils/companion-settings";
 import { cn } from "~web/utils/helpers";
 import { signalLocalCompanion, triggerCompanionEmote } from "~web/utils/local-companion";
+import { AgentAvatarsSettings } from "./agent-avatars-settings";
 import { SettingRow, Switch } from "./agentation-settings";
 
 const ISLAND_MODES: Array<{ id: IslandMode; label: string }> = [
@@ -202,6 +203,8 @@ export const CompanionSettingsPanel = () => {
           />
         ))}
       </Section>
+
+      <AgentAvatarsSettings />
 
       <Section
         title="Personaje"

@@ -14,6 +14,7 @@ import {
   setActiveCompanionEngine,
 } from "~web/utils/local-companion";
 import { cancelFrame, requestFrame } from "~web/utils/request-frame";
+import { toUnitRgb } from "~web/utils/agent-avatars";
 
 // The lens's states, in the vocabulary of Coucou-style engines.
 export const COMPANION_STATES: Record<IrisMood, string> = {
@@ -105,6 +106,8 @@ interface CompanionCanvasProps {
   engineState: string;
   size: number;
   className?: string;
+  // The working agent's avatar color (#rrggbb), or null for the character's own colors.
+  bodyColor?: string | null;
   onDizzy?: () => void;
 }
 
@@ -113,6 +116,7 @@ export const CompanionCanvas = ({
   engineState,
   size,
   className,
+  bodyColor = null,
   onDizzy,
 }: CompanionCanvasProps) => {
   const Engine = companion.Engine;
@@ -166,6 +170,10 @@ export const CompanionCanvas = ({
   useEffect(() => {
     refEngine.current?.setState(engineState);
   }, [engineState, Engine, size]);
+
+  useEffect(() => {
+    if (refEngine.current) refEngine.current.bodyColor = bodyColor ? toUnitRgb(bodyColor) : null;
+  }, [bodyColor, Engine, size]);
 
   const sound = signalCompanionSound.value;
   useEffect(() => {

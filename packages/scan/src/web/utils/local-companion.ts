@@ -7,6 +7,8 @@ import { buildLensApiUrl } from "./build-lens-api-url";
 export interface CompanionEngine {
   lookX: number;
   lookY: number;
+  // Paints the body in one color ([r, g, b] from 0 to 1); null keeps each state's own color.
+  bodyColor?: Array<number> | null;
   setState: (state: string) => void;
   update: (elapsedSeconds: number) => void;
   draw: (context: CanvasRenderingContext2D, width: number, height: number) => void;
