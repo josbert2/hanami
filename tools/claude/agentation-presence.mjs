@@ -769,6 +769,22 @@ const deliverWhileWorking = async (hookInput) => {
   );
 };
 
+// What a session receives for a request sent with this kit, for the preview in the lens's Kits tab.
+const previewKitFromCommandLine = async ([kitId]) => {
+  await loadKits();
+  const kit = loadedKits.find((candidate) => candidate.id === kitId);
+  if (!kit) throw new Error(`No existe el kit ${kitId}`);
+  const sampleAnnotation = {
+    id: "ejemplo",
+    element: "(el elemento que anotes)",
+    elementPath: "(su ruta en la página)",
+    url: "(la página)",
+    comment: "(lo que escribas en la anotación)",
+    attributes: { kitId, ...(kit.tipo === "mockup" && { tipo: "mockup" }) },
+  };
+  process.stdout.write(buildContext("tu sesión", [sampleAnnotation]));
+};
+
 const main = async () => {
   const [commandName, ...commandArguments] = process.argv.slice(2);
   if (commandName === "resolver") {
@@ -781,6 +797,10 @@ const main = async () => {
   }
   if (commandName === "registrar") {
     registerFromCommandLine(commandArguments);
+    return;
+  }
+  if (commandName === "vista-kit") {
+    await previewKitFromCommandLine(commandArguments);
     return;
   }
   if (commandName === "escuchar") {
@@ -813,7 +833,7 @@ const main = async () => {
 };
 
 main().catch((error) => {
-  if (["resolver", "registrar", "responder"].includes(process.argv[2])) {
+  if (["resolver", "registrar", "responder", "vista-kit"].includes(process.argv[2])) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   }

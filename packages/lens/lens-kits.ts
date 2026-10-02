@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import type { Plugin } from "vite";
 
@@ -9,6 +11,11 @@ const KITS_ENDPOINT = "/__react-scan/kits";
 const DATABASE_URL = process.env.LENS_DATABASE_URL ?? "postgres://lens:lens@127.0.0.1:5450/lens";
 const CLAUDE_DIR = join(homedir(), ".claude");
 const DESCRIPTION_MAX_CHARS = 220;
+// The preview runs the very hook that briefs the sessions, so what it shows is what they get.
+const PRESENCE_HOOK_PATH = fileURLToPath(
+  new URL("../../tools/claude/agentation-presence.mjs", import.meta.url),
+);
+const PREVIEW_TIMEOUT_MS = 8000;
 const BAD_REQUEST_STATUS = 400;
 const NOT_FOUND_STATUS = 404;
 const UNAVAILABLE_STATUS = 503;
@@ -270,11 +277,24 @@ export const lensKits = (): Plugin => ({
     };
 
     server.middlewares.use(KITS_ENDPOINT, async (request, response) => {
-      const [segment] = (request.url ?? "/").split("?")[0].split("/").filter(Boolean);
+      const [segment, action] = (request.url ?? "/").split("?")[0].split("/").filter(Boolean);
       try {
         if (request.method === "GET" && segment === "catalogo")
           return sendJson(response, readCatalog());
         if (request.method === "GET" && !segment) return sendJson(response, await readKits());
+
+        if (request.method === "GET" && segment && action === "vista") {
+          const preview = await new Promise<string>((resolve, reject) =>
+            execFile(
+              process.execPath,
+              [PRESENCE_HOOK_PATH, "vista-kit", segment],
+              { timeout: PREVIEW_TIMEOUT_MS },
+              (error, stdout, stderr) =>
+                error ? reject(new Error(stderr || error.message)) : resolve(stdout),
+            ),
+          );
+          return sendJson(response, { vista: preview });
+        }
 
         if (request.method === "PUT" && segment === "ajustes") {
           const body = JSON.parse((await readBody(request)) || "{}") as { modo?: string };

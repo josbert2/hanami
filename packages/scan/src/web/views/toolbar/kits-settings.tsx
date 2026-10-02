@@ -5,6 +5,7 @@ import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import { cn } from "~web/utils/helpers";
 import {
   fetchKitCatalog,
+  fetchKitPreview,
   type KitCatalog,
   type KitScreen,
   type KitMode,
@@ -16,6 +17,7 @@ import {
   signalKitMode,
   signalKits,
   signalKitsError,
+  signalKitsSavedAt,
 } from "~web/utils/lens-kits";
 
 const KIT_MODES: Array<{ value: KitMode; label: string }> = [
@@ -76,6 +78,52 @@ const ScreenThumb = (props: { screen: KitScreen; isPicked: boolean; onClick: () 
     )}
   </button>
 );
+
+// The exact text a session gets for a request sent with this kit, rendered by the presence hook itself.
+const KitPromptPreview = (props: { kitId: string }) => {
+  const isOpen = useSignal(false);
+  const preview = useSignal<string | null>(null);
+  const savedAt = signalKitsSavedAt.value;
+
+  useEffect(() => {
+    if (!isOpen.value) return;
+    preview.value = null;
+    fetchKitPreview(props.kitId).then(
+      (text) => {
+        preview.value = text;
+      },
+      (error: unknown) => {
+        preview.value = error instanceof Error ? error.message : "No se pudo armar la vista previa";
+      },
+    );
+  }, [isOpen.value, props.kitId, savedAt]);
+
+  return (
+    <Block
+      title="Así le llega a la sesión"
+      hint="El texto exacto que recibe un pedido enviado con este kit."
+    >
+      <div>
+        <Chip
+          isOn={isOpen.value}
+          onClick={() => {
+            isOpen.value = !isOpen.value;
+          }}
+        >
+          {isOpen.value ? "Ocultar" : "Ver el prompt"}
+        </Chip>
+      </div>
+      {isOpen.value && (
+        <pre
+          className="m-0 max-h-[260px] overflow-auto p-2 rounded bg-[#050505] text-[10.5px] leading-[15px] text-[#cfcfcf] whitespace-pre-wrap break-words"
+          style={{ border: "1px solid #1e1e1e" }}
+        >
+          {preview.value ?? "Armando…"}
+        </pre>
+      )}
+    </Block>
+  );
+};
 
 const toggle = (list: Array<string>, item: string) =>
   list.includes(item) ? list.filter((listItem) => listItem !== item) : [...list, item];
@@ -163,6 +211,8 @@ export const KitsSettings = () => {
           ))}
         </div>
       </Block>
+
+      <KitPromptPreview kitId={kit.id} />
 
       <Block title="Skills" hint="Se cargan con la herramienta Skill antes de empezar.">
         {catalog.value ? (

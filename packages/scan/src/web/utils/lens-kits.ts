@@ -41,6 +41,8 @@ export interface KitCatalog {
 export const signalKits = /* @__PURE__ */ signal<Array<LensKit>>([]);
 export const signalKitMode = /* @__PURE__ */ signal<KitMode>("defecto");
 export const signalKitsError = /* @__PURE__ */ signal<string | null>(null);
+// Bumped after each save, so a preview of the prompt can refresh from what is stored.
+export const signalKitsSavedAt = /* @__PURE__ */ signal(0);
 
 const requestKits = async <Result>(path: string, init?: RequestInit): Promise<Result> => {
   const response = await fetch(buildLensApiUrl(`${KITS_PATH}${path}`), {
@@ -68,6 +70,7 @@ export const fetchKitCatalog = () => requestKits<KitCatalog>("/catalogo");
 export const saveKit = async (kit: LensKit) => {
   signalKits.value = signalKits.peek().map((savedKit) => (savedKit.id === kit.id ? kit : savedKit));
   await requestKits(`/${encodeURIComponent(kit.id)}`, { method: "PUT", body: JSON.stringify(kit) });
+  signalKitsSavedAt.value = Date.now();
 };
 
 export const searchKitScreens = async (query: string) => {
@@ -78,6 +81,9 @@ export const searchKitScreens = async (query: string) => {
   if (!response.ok) throw new Error(data.error ?? `Búsqueda ${response.status}`);
   return (data.referencias ?? []) as Array<KitScreen>;
 };
+
+export const fetchKitPreview = (kitId: string) =>
+  requestKits<{ vista: string }>(`/${encodeURIComponent(kitId)}/vista`).then((data) => data.vista);
 
 export const setKitMode = async (mode: KitMode) => {
   signalKitMode.value = mode;
