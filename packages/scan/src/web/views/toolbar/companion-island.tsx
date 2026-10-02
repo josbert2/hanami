@@ -27,6 +27,8 @@ import {
 } from "~web/constants";
 import { Icon } from "~web/components/icon";
 import {
+  signalIsAnnotating,
+  signalIsPlaying,
   signalIsWorkBoardOpen,
   signalThreadModalAnnotationId,
   signalWidgetViews,
@@ -93,6 +95,7 @@ import {
   type RestingMood,
 } from "./companion-moods";
 import { IslandMockupPanel } from "./companion-island-mockup";
+import { setAnnotationActive } from "./index";
 import { IslandMusicPanel } from "./companion-island-music";
 import { IslandSettingsPanel } from "./companion-island-settings";
 import { DotMatrixCheck } from "./dot-matrix-check";
@@ -1089,6 +1092,24 @@ export const CompanionIsland = () => {
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
               </span>
             )}
+            <button
+              type="button"
+              aria-label={
+                signalIsPlaying.value ? "Pausar el escaneo de renders" : "Escanear renders"
+              }
+              title={signalIsPlaying.value ? "Pausar el escaneo de renders" : "Escanear renders"}
+              onClick={() => {
+                const isPlaying = signalIsPlaying.peek();
+                if (!isPlaying && signalIsAnnotating.peek()) setAnnotationActive(false);
+                signalIsPlaying.value = !isPlaying;
+              }}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10",
+                signalIsPlaying.value ? "text-[#a78bfa]" : "hover:text-white",
+              )}
+            >
+              <Icon name={signalIsPlaying.value ? "icon-pause" : "icon-play"} size={13} />
+            </button>
             {isMusicPlaying && (
               <button
                 type="button"
