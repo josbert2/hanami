@@ -741,6 +741,28 @@ export const CompanionIsland = () => {
     openView("choose");
   };
 
+  // A pasted screenshot joins the request being written, without leaving the prompt.
+  const pasteFiles = async (files: Array<File>) => {
+    getActiveCompanionEngine()?.gulp?.();
+    for (const file of files) {
+      const namedFile =
+        file.name && file.name !== "image.png"
+          ? file
+          : new File([file], `captura-${Date.now()}.${file.type.split("/")[1] || "png"}`, {
+              type: file.type,
+            });
+      try {
+        const attachment = await uploadAttachment(namedFile);
+        signalAttachments.value = [...signalAttachments.peek(), attachment];
+      } catch {
+        openView("error");
+        return;
+      } finally {
+        signalUpload.value = null;
+      }
+    }
+  };
+
   // A press that moves becomes a drag; one that doesn't stays a click.
   const handlePointerDown = (event: PointerEvent) => {
     const target = event.target;
@@ -907,6 +929,7 @@ export const CompanionIsland = () => {
       simulatedView ? simulateIslandView(null) : void answerQuestion(answer),
     onSendRequest: (text: string) => void sendRequest(text),
     onAskAboutAttachments: () => openView("prompt"),
+    onPasteFiles: (files: Array<File>) => void pasteFiles(files),
     onSendAttachmentsAsRequest: () => void sendRequest("Revisa estos archivos y dime qué ves."),
     onOpenThread: () => {
       if (focusAnnotation) signalThreadModalAnnotationId.value = focusAnnotation.id;

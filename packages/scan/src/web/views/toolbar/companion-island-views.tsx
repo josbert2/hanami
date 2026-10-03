@@ -194,9 +194,12 @@ const Chips = ({ attachments }: { attachments: Array<IslandAttachment> }) =>
 export const PromptBox = ({
   placeholder,
   onSend,
+  onPasteFiles,
 }: {
   placeholder: string;
   onSend: (text: string) => void;
+  // Images (or other files) pasted into the box, e.g. a screenshot copied with Ctrl+C.
+  onPasteFiles?: (files: Array<File>) => void;
 }) => {
   const text = useSignal("");
   const send = () => {
@@ -222,6 +225,12 @@ export const PromptBox = ({
           if (event.key === "Enter") send();
         }}
         onClick={(event) => event.stopPropagation()}
+        onPaste={(event) => {
+          const pastedFiles = Array.from(event.clipboardData?.files ?? []);
+          if (!onPasteFiles || !pastedFiles.length) return;
+          event.preventDefault();
+          onPasteFiles(pastedFiles);
+        }}
         className="flex-1 min-w-0 bg-transparent text-[13px] text-[#F5F6F8] placeholder:text-[#6b7079] outline-none"
       />
       <button
@@ -280,6 +289,7 @@ export interface IslandViewsProps {
   onAnswer: (answer: string) => void;
   onSendRequest: (text: string) => void;
   onAskAboutAttachments: () => void;
+  onPasteFiles: (files: Array<File>) => void;
   onSendAttachmentsAsRequest: () => void;
   onOpenThread: () => void;
   onOpenBoard: () => void;
@@ -436,7 +446,11 @@ export const IslandViewContent = (props: IslandViewsProps) => {
       return (
         <>
           <Chips attachments={props.attachments} />
-          <PromptBox placeholder="Pídele cualquier cosa a Claude…" onSend={props.onSendRequest} />
+          <PromptBox
+            placeholder="Pídele cualquier cosa a Claude… (puedes pegar una imagen)"
+            onSend={props.onSendRequest}
+            onPasteFiles={props.onPasteFiles}
+          />
           <div className="flex items-center justify-between gap-3">
             <Sub>
               {props.isForClaudeDesign
