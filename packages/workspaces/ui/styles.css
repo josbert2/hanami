@@ -2693,3 +2693,99 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .empty-glow { inset: -14px; filter: blur(22px); opacity: 0.75; animation: hero-glow-spin 14s linear infinite, empty-glow-breathe 4.5s ease-in-out infinite; }
 @keyframes empty-glow-breathe { 0%, 100% { scale: 0.9; } 50% { scale: 1.06; } }
 .empty-project:hover { box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+
+/* Loader picker: the same 3×3 pixels, different orders. The root preference drives every loader; each
+   picker tile always shows its own pattern. */
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(1) { animation-delay: 0ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(2) { animation-delay: 110ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(3) { animation-delay: 220ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(4) { animation-delay: 770ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(5) { animation-delay: 880ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(6) { animation-delay: 330ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(7) { animation-delay: 660ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(8) { animation-delay: 550ms; }
+.loader-pick[data-loader-pick="spiral"] .pixels i:nth-child(9) { animation-delay: 440ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(1), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(1) { animation-delay: 0ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(2), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(2) { animation-delay: 0ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(3), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(3) { animation-delay: 0ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(4), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(4) { animation-delay: 220ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(5), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(5) { animation-delay: 220ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(6), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(6) { animation-delay: 220ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(7), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(7) { animation-delay: 440ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(8), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(8) { animation-delay: 440ms; }
+:root[data-pref-loader="wave"] .pixels i:nth-child(9), .loader-pick[data-loader-pick="wave"] .pixels i:nth-child(9) { animation-delay: 440ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(1), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(1) { animation-delay: 0ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(2), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(2) { animation-delay: 220ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(3), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(3) { animation-delay: 440ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(4), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(4) { animation-delay: 0ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(5), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(5) { animation-delay: 220ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(6), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(6) { animation-delay: 440ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(7), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(7) { animation-delay: 0ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(8), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(8) { animation-delay: 220ms; }
+:root[data-pref-loader="rain"] .pixels i:nth-child(9), .loader-pick[data-loader-pick="rain"] .pixels i:nth-child(9) { animation-delay: 440ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(1), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(1) { animation-delay: 0ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(2), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(2) { animation-delay: 150ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(3), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(3) { animation-delay: 300ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(4), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(4) { animation-delay: 150ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(5), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(5) { animation-delay: 300ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(6), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(6) { animation-delay: 450ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(7), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(7) { animation-delay: 300ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(8), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(8) { animation-delay: 450ms; }
+:root[data-pref-loader="diagonal"] .pixels i:nth-child(9), .loader-pick[data-loader-pick="diagonal"] .pixels i:nth-child(9) { animation-delay: 600ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(1), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(1) { animation-delay: 400ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(2), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(2) { animation-delay: 200ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(3), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(3) { animation-delay: 400ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(4), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(4) { animation-delay: 200ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(5), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(5) { animation-delay: 0ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(6), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(6) { animation-delay: 200ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(7), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(7) { animation-delay: 400ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(8), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(8) { animation-delay: 200ms; }
+:root[data-pref-loader="pulse"] .pixels i:nth-child(9), .loader-pick[data-loader-pick="pulse"] .pixels i:nth-child(9) { animation-delay: 400ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(1), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(1) { animation-delay: 0ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(2), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(2) { animation-delay: 440ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(3), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(3) { animation-delay: 0ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(4), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(4) { animation-delay: 440ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(5), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(5) { animation-delay: 0ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(6), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(6) { animation-delay: 440ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(7), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(7) { animation-delay: 0ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(8), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(8) { animation-delay: 440ms; }
+:root[data-pref-loader="checker"] .pixels i:nth-child(9), .loader-pick[data-loader-pick="checker"] .pixels i:nth-child(9) { animation-delay: 0ms; }
+:root[data-pref-loader-color="accent"] .pixels i { background: var(--accent, #c6f432); }
+:root[data-pref-loader-color="violet"] .pixels i { background: #a78bfa; }
+:root[data-pref-loader-color="cyan"] .pixels i { background: #22d3ee; }
+:root[data-pref-loader-color="amber"] .pixels i { background: #f5a524; }
+:root[data-pref-loader-color="pink"] .pixels i { background: #f472b6; }
+.loader-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.loader-pick { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--card); color: var(--ink-2); font-size: 13px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline); transition: background 160ms ease-out; }
+.loader-pick:hover { background: var(--tab-on); }
+.loader-pick.is-on { box-shadow: inset 0 0 0 1.5px var(--accent, #c6f432); color: var(--ink); }
+.loader-pick .pixels { transform: scale(1.25); }
+.loader-colors { display: flex; gap: 8px; }
+.loader-color { width: 22px; height: 22px; border: 0; border-radius: 99px; background: var(--swatch); cursor: pointer; transition: transform 160ms ease-out; }
+.loader-color:hover { transform: scale(1.1); }
+.loader-color.is-on { box-shadow: 0 0 0 2px var(--ground, #1b1c20), 0 0 0 3.5px var(--ink); }
+
+/* Typography review: more faces, a reset per font, advanced knobs, chips with real file icons in the sample. */
+:root[data-pref-font="manrope"] { --font: "Manrope", -apple-system, system-ui, sans-serif; }
+:root[data-pref-font="plex"] { --font: "IBM Plex Sans", -apple-system, system-ui, sans-serif; }
+:root[data-pref-font="verdana"] { --font: Verdana, Geneva, sans-serif; }
+:root[data-pref-leading="tight"] body { line-height: 1.4; }
+:root[data-pref-leading="relaxed"] body { line-height: 1.7; }
+:root[data-pref-mono-size="11"] { --mono-size: 11px; }
+:root[data-pref-mono-size="12"] { --mono-size: 12px; }
+:root[data-pref-mono-size="14"] { --mono-size: 14px; }
+:root[data-pref-mono-size] .diff-code, :root[data-pref-mono-size] .tool pre, :root[data-pref-mono-size] .message-assistant pre, :root[data-pref-mono-size] .terminal-output { font-size: var(--mono-size, 13px); }
+.settings-group-head { display: flex; align-items: center; justify-content: space-between; padding-right: 4px; }
+.settings-group-head h2 { margin-bottom: 10px; }
+.advanced-toggle { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 12.5px; color: var(--dim); cursor: pointer; }
+.type-reset { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 4px; vertical-align: -5px; border: 0; border-radius: 6px; background: transparent; color: var(--dim); cursor: pointer; }
+.type-reset:hover { background: var(--tab-on); color: var(--ink); }
+.type-reset svg, .chip-sample svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.type-reset[hidden] { display: none; }
+.type-advanced { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.type-advanced[hidden] { display: none; }
+.chip-sample { align-items: center; gap: 5px; vertical-align: 1px; }
+.chip-sample.is-skill svg { color: #a78bfa; }
+.file-badge { display: inline-grid; place-items: center; height: 13px; padding: 0 3px; border-radius: 3px; font: 700 8.5px/1 var(--font); letter-spacing: 0.02em; }
+.file-badge.is-ts { background: #3178c6; color: #fff; }
+.file-react { color: #61dafb; }

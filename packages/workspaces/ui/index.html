@@ -6,7 +6,7 @@
 <title>Lens · Workspaces</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/theme-grafito.css">
 <link rel="stylesheet" href="/theme-claro.css">
@@ -433,17 +433,25 @@
       </section>
 
       <section class="settings-group" data-settings-section="appearance">
-        <h2>Tipografía</h2>
+        <div class="settings-group-head">
+          <h2>Tipografía</h2>
+          <label class="advanced-toggle">Avanzado <button type="button" class="switch" id="pref-type-advanced" role="switch" aria-checked="false" aria-label="Opciones avanzadas de tipografía"><i></i></button></label>
+        </div>
         <div class="settings-card">
           <div class="settings-row is-stacked">
-            <div class="type-head"><div><div class="settings-label">Fuente de la interfaz</div><div class="settings-hint">Todo lo que no es código ni terminal.</div></div>
-              <div class="type-controls"><label class="select"><span class="visually-hidden">Fuente</span><select id="pref-font"><option value="inter">Inter</option><option value="geist">Geist</option><option value="system">Del sistema</option></select></label>
+            <div class="type-head"><div><div class="settings-label">Fuente de la interfaz <button type="button" class="type-reset" data-type-reset="font,size,leading" aria-label="Volver a la fuente por defecto" title="Volver a la fuente por defecto" hidden><svg viewBox="0 0 24 24" width="13" height="13"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg></button></div><div class="settings-hint">Todo lo que no es código ni terminal.</div></div>
+              <div class="type-controls"><label class="select"><span class="visually-hidden">Fuente</span><select id="pref-font"><option value="inter">Inter</option><option value="geist">Geist</option><option value="manrope">Manrope</option><option value="plex">IBM Plex Sans</option><option value="verdana">Verdana</option><option value="system">Del sistema</option></select></label>
               <label class="select"><span class="visually-hidden">Tamaño</span><select id="pref-size"><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option></select></label></div></div>
-            <div class="type-sample">Usa <span class="chip-sample">✦ Diseño frontend</span> para arreglar el test inestable en <span class="chip-sample is-file">surface.test.ts</span> y alinear el encabezado antes de subir.</div>
+            <div class="type-advanced" hidden>
+              <span class="settings-hint">Interlineado</span>
+              <label class="select"><span class="visually-hidden">Interlineado</span><select id="pref-leading"><option value="tight">Compacto</option><option value="normal">Normal</option><option value="relaxed">Amplio</option></select></label>
+            </div>
+            <div class="type-sample">Usa <span class="chip-sample is-skill"><svg viewBox="0 0 24 24" width="13" height="13"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"></path><path d="m4 7.5 8 4.5 8-4.5M12 12v9"></path></svg>Diseño frontend</span> para arreglar el test inestable en <span class="chip-sample is-file"><b class="file-badge is-ts">TS</b>surface.test.ts</span> y alinear el encabezado con <span class="chip-sample is-file"><svg class="file-react" viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="2"></circle><ellipse cx="12" cy="12" rx="10" ry="4"></ellipse><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"></ellipse><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"></ellipse></svg>SettingsPanels.tsx</span> antes de subir.</div>
           </div>
           <div class="settings-row is-stacked">
             <div class="type-head"><div><div class="settings-label">Fuente monoespaciada</div><div class="settings-hint">Código, diffs, archivos y la terminal.</div></div>
-              <div class="type-controls"><label class="select"><span class="visually-hidden">Fuente mono</span><select id="pref-mono"><option value="jetbrains">JetBrains Mono</option><option value="geist">Geist Mono</option><option value="system">Del sistema</option></select></label></div></div>
+              <div class="type-controls"><label class="select"><span class="visually-hidden">Fuente mono</span><select id="pref-mono"><option value="jetbrains">JetBrains Mono</option><option value="geist">Geist Mono</option><option value="system">Del sistema</option></select></label>
+              <label class="select type-advanced" hidden><span class="visually-hidden">Tamaño mono</span><select id="pref-monoSize"><option value="11">11 px</option><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option></select></label></div></div>
             <div class="diff-card type-mono-sample"><div class="diff-card-head"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m8 18-6-6 6-6M16 6l6 6-6 6"></path></svg><span class="diff-card-file">src/formatUser.ts</span><span class="diff-card-stat"><span class="del">-1</span> <span class="add">+1</span></span></div>
               <div class="diff-card-body">
                 <div class="diff-row is-ctx"><span class="diff-no">1</span><span class="diff-no">1</span><span class="diff-sign"></span><span class="diff-code"><span class="tok-k">export function</span> <span class="tok-f">formatUser</span>(user: User) {</span></div>
@@ -460,6 +468,34 @@
           <div class="settings-row">
             <div><div class="settings-label">Ajuste de línea</div><div class="settings-hint">Parte las líneas largas en código, diffs y archivos.</div></div>
             <button type="button" class="switch" id="pref-wrap" role="switch" aria-checked="false" aria-label="Ajuste de línea"><i></i></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Loader</h2>
+        <div class="settings-card">
+          <div class="settings-row is-stacked">
+            <div><div class="settings-label">Animación mientras Claude trabaja</div><div class="settings-hint">La que sale junto a "Pensando", en el panel y en las tarjetas de trabajo.</div></div>
+            <div class="loader-picks" id="loader-picks">
+              <button type="button" class="loader-pick" data-loader-pick="spiral"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Espiral</button>
+              <button type="button" class="loader-pick" data-loader-pick="wave"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Onda</button>
+              <button type="button" class="loader-pick" data-loader-pick="rain"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Lluvia</button>
+              <button type="button" class="loader-pick" data-loader-pick="diagonal"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Diagonal</button>
+              <button type="button" class="loader-pick" data-loader-pick="pulse"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Latido</button>
+              <button type="button" class="loader-pick" data-loader-pick="checker"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Ajedrez</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Color del loader</div><div class="settings-hint">Del acento del tema o uno fijo.</div></div>
+            <div class="loader-colors" id="loader-colors">
+              <button type="button" class="loader-color" data-loader-color="indigo" style="--swatch: #a5b4fc" aria-label="Índigo"></button>
+              <button type="button" class="loader-color" data-loader-color="accent" style="--swatch: var(--accent, #c6f432)" aria-label="Acento del tema"></button>
+              <button type="button" class="loader-color" data-loader-color="violet" style="--swatch: #a78bfa" aria-label="Violeta"></button>
+              <button type="button" class="loader-color" data-loader-color="cyan" style="--swatch: #22d3ee" aria-label="Cian"></button>
+              <button type="button" class="loader-color" data-loader-color="amber" style="--swatch: #f5a524" aria-label="Ámbar"></button>
+              <button type="button" class="loader-color" data-loader-color="pink" style="--swatch: #f472b6" aria-label="Rosa"></button>
+            </div>
           </div>
         </div>
       </section>

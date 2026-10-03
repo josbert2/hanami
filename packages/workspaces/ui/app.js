@@ -378,7 +378,7 @@ const workspaceState = (workspaceId) => {
 
 // ── Appearance: everything under Ajustes → Apariencia, saved in one localStorage object and mirrored
 // as data-pref-* on <html> so the CSS can react (the head script applies it before first paint) ──
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off" };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "spiral", loaderColor: "indigo", typeAdvanced: "off" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -2521,6 +2521,8 @@ const setupAppearance = () => {
     "pref-font": ["font", "Fuente", () => ({})],
     "pref-size": ["size", "Tamaño", () => ({})],
     "pref-mono": ["mono", "Fuente mono", () => ({})],
+    "pref-leading": ["leading", "Interlineado", () => ({})],
+    "pref-monoSize": ["monoSize", "Tamaño mono", () => ({})],
     "pref-compact": ["compact", "Barra lateral compacta", (value) => ({ description: { off: "Nombres, categorías y sesiones completas", rail: "La barra queda en iconos; el nombre sale al pasar el mouse", threads: "Filas de sesión más bajas, sin hora", both: "Iconos y sesiones apretadas" }[value] })],
   };
   for (const [id, [key, title, describe]] of Object.entries(pickers)) {
@@ -2528,10 +2530,62 @@ const setupAppearance = () => {
     select.value = String(appearance[key]);
     enhanceSelect(select, { title, align: "end", describe });
     select.addEventListener("change", () => {
-      setAppearance(key, key === "size" ? Number(select.value) : select.value);
+      setAppearance(key, ["size", "monoSize"].includes(key) ? Number(select.value) : select.value);
       if (key === "compact") renderSidebar();
+      markTypeResets();
     });
   }
+
+  // Typography: a reset next to each font once it differs from the default, and the advanced knobs on demand.
+  const markTypeResets = () => {
+    for (const reset of document.querySelectorAll("[data-type-reset]")) {
+      reset.hidden = reset.dataset.typeReset.split(",").every((key) => appearance[key] === APPEARANCE_DEFAULTS[key]);
+    }
+  };
+  document.addEventListener("click", (event) => {
+    const reset = event.target.closest("[data-type-reset]");
+    if (!reset) return;
+    for (const key of reset.dataset.typeReset.split(",")) {
+      setAppearance(key, APPEARANCE_DEFAULTS[key]);
+      const select = byId(`pref-${key}`);
+      if (select) {
+        select.value = String(APPEARANCE_DEFAULTS[key]);
+        select.dispatchEvent(new Event("change"));
+      }
+    }
+    markTypeResets();
+  });
+  markTypeResets();
+  const advancedToggle = byId("pref-type-advanced");
+  const paintAdvanced = () => {
+    const isOn = appearance.typeAdvanced === "on";
+    advancedToggle.setAttribute("aria-checked", String(isOn));
+    for (const element of document.querySelectorAll(".type-advanced")) element.hidden = !isOn;
+  };
+  advancedToggle.addEventListener("click", () => {
+    setAppearance("typeAdvanced", appearance.typeAdvanced === "on" ? "off" : "on");
+    paintAdvanced();
+  });
+  paintAdvanced();
+
+  // Loader: the pixel animation shown while Claude works, and its color.
+  const markLoader = () => {
+    for (const pick of document.querySelectorAll("[data-loader-pick]")) pick.classList.toggle("is-on", pick.dataset.loaderPick === appearance.loader);
+    for (const swatch of document.querySelectorAll("[data-loader-color]")) swatch.classList.toggle("is-on", swatch.dataset.loaderColor === appearance.loaderColor);
+  };
+  byId("loader-picks").addEventListener("click", (event) => {
+    const pick = event.target.closest("[data-loader-pick]");
+    if (!pick) return;
+    setAppearance("loader", pick.dataset.loaderPick);
+    markLoader();
+  });
+  byId("loader-colors").addEventListener("click", (event) => {
+    const swatch = event.target.closest("[data-loader-color]");
+    if (!swatch) return;
+    setAppearance("loaderColor", swatch.dataset.loaderColor);
+    markLoader();
+  });
+  markLoader();
 
   for (const key of ["motion", "grouping", "wrap"]) {
     const toggle = byId(`pref-${key}`);
