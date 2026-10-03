@@ -2807,7 +2807,7 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .session-sublist .session-row > .session-pin[aria-pressed="true"] { display: inline-flex; order: -1; margin: 0 2px 0 -4px; }
 .session-sublist .session-meta { margin-left: auto; text-align: right; min-width: 34px; }
 .workspace-row { padding-right: 8px; }
-.workspace-row .workspace-count { min-width: 34px; background: transparent; color: var(--dim-5); justify-content: flex-end; padding: 0; }
-.workspace-row[aria-current="true"] .workspace-count { color: var(--dim); }
+/* The session count keeps its gray circle, at the end of the row. */
+.workspace-row .workspace-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); color: var(--dim); justify-content: center; }
 .workspace-row .workspace-count { margin-right: 0; }
 .session-sublist .session-row { padding-right: 6px; }
