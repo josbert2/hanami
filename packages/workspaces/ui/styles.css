@@ -2797,3 +2797,17 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .workspace-state { display: inline-flex; align-items: center; gap: 6px; }
 .workspace-state .pixels { transform: scale(0.85); }
 .workspace-row .workspace-count { order: 99; margin-left: 2px; }
+/* Session rows: their actions only take room on hover (they cover the time), so every time lines up at the
+   right edge with the workspace's session count above. A pinned session keeps a small pin before its title. */
+.session-sublist .session-row { padding-right: 8px; }
+.session-sublist .session-row > :is(.session-pin, .session-delete) { display: none; }
+.session-sublist .session-row:hover > :is(.session-pin, .session-delete),
+.session-sublist .session-row:focus-visible > :is(.session-pin, .session-delete) { display: inline-flex; opacity: 1; }
+.session-sublist .session-row:hover > .session-meta, .session-sublist .session-row:focus-visible > .session-meta { display: none; }
+.session-sublist .session-row > .session-pin[aria-pressed="true"] { display: inline-flex; order: -1; margin: 0 2px 0 -4px; }
+.session-sublist .session-meta { margin-left: auto; text-align: right; min-width: 34px; }
+.workspace-row { padding-right: 8px; }
+.workspace-row .workspace-count { min-width: 34px; background: transparent; color: var(--dim-5); justify-content: flex-end; padding: 0; }
+.workspace-row[aria-current="true"] .workspace-count { color: var(--dim); }
+.workspace-row .workspace-count { margin-right: 0; }
+.session-sublist .session-row { padding-right: 6px; }

@@ -814,6 +814,8 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .chip-sample.is-skill svg { color: #4005f2; }
 :root[data-scheme="light"] .file-badge.is-ts { background: #3178c6; color: #141414; }
 :root[data-scheme="light"] .file-react { color: #00a1cd; }
+:root[data-scheme="light"] .workspace-row .workspace-count { background: transparent; color: var(--dim-5); }
+:root[data-scheme="light"] .workspace-row[aria-current="true"] .workspace-count { color: var(--dim); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }
