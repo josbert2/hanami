@@ -24,6 +24,7 @@ export const HOVER_EDITOR_BUBBLE_SIZE_PX = 20;
 export const HOVER_EDITOR_OUTLINE_COLOR = "#2ba3dd";
 export const HOVER_EDITOR_GUIDE_COLOR = "#e8503a";
 export const HOVER_EDITOR_GLIDE_MS = 320;
+export const HOVER_EDITOR_WHEEL_STEP_PX = 50;
 export const HOVER_EDITOR_FADE_IN_MS = 220;
 export const HOVER_EDITOR_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 export const HOVER_EDITOR_SETTLE_MS = 380;

@@ -180,9 +180,9 @@ export const StylePanel = ({ element, box, transition, isPaused, onSelect }: Sty
         style={{ borderTop: PANEL_BORDER }}
       >
         {isPaused ? (
-          <span className="text-[#f5a524]">Pausado · Shift para reanudar</span>
+          <span className="text-[#f5a524]">Congelado · Esc o Shift para soltar</span>
         ) : (
-          "Click o Espacio fija · ▲▼ navega · Shift pausa · Esc suelta"
+          "Click o Espacio fija · ▲▼ o Alt+rueda navega · Shift pausa · Esc suelta"
         )}
       </div>
     </div>

@@ -66,6 +66,7 @@ const PANEL_TITLES: Record<DockPanelId, string> = {
 const SHORTCUTS: Array<ShortcutRow> = [
   { keys: "Shift", description: "Pausar / seguir inspeccionando" },
   { keys: "↑ / ↓", description: "Elemento padre / hijo" },
+  { keys: "Alt + rueda", description: "Subir o bajar por lo que hay bajo el cursor" },
   { keys: "Espacio", description: "Fijar el elemento y editarlo" },
   { keys: "Esc", description: "Cerrar el editor o la regla" },
   { keys: "Ctrl+Shift+F", description: "Anotar para agentes" },

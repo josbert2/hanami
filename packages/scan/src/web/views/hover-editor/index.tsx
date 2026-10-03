@@ -17,6 +17,7 @@ import {
   HOVER_EDITOR_OUTLINE_COLOR,
   HOVER_EDITOR_TOOLBAR_GAP_PX,
   HOVER_EDITOR_TOOLBAR_HEIGHT_PX,
+  HOVER_EDITOR_WHEEL_STEP_PX,
 } from "~web/constants";
 import {
   editorCommands,
@@ -245,6 +246,7 @@ export const HoverEditor = () => {
   const refElementUnderPointer = useRef<Element | null>(null);
   const refIsMoving = useRef(false);
   const refLastPointerX = useRef<number | null>(null);
+  const refWheelDelta = useRef(0);
   const refMovePlan = useRef<MovePlan | null>(null);
   const isPinned = signalIsElementPinned;
 
@@ -346,6 +348,11 @@ export const HoverEditor = () => {
     }, HOVER_EDITOR_GLIDE_MS);
   };
 
+  const navigateTo = (nextElement: Element) => {
+    isPaused.value = true;
+    setHoveredElement(nextElement);
+  };
+
   useEffect(() => () => window.clearTimeout(refGlideTimeout.current), []);
 
   useEffect(() => () => unmarkCurrentElement(refHoveredElement.current), []);
@@ -377,6 +384,39 @@ export const HoverEditor = () => {
     };
     document.addEventListener("pointermove", handlePointerMove, { passive: true });
     return () => document.removeEventListener("pointermove", handlePointerMove);
+  }, []);
+
+  useEffect(() => {
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.altKey || refIsMoving.current || openInsertMenu.peek()) return;
+      const innermostElement = document.elementFromPoint(event.clientX, event.clientY);
+      if (!isPageElement(innermostElement)) return;
+      event.preventDefault();
+      refWheelDelta.current +=
+        event.deltaMode === WheelEvent.DOM_DELTA_PIXEL
+          ? event.deltaY
+          : Math.sign(event.deltaY) * HOVER_EDITOR_WHEEL_STEP_PX;
+      if (Math.abs(refWheelDelta.current) < HOVER_EDITOR_WHEEL_STEP_PX) return;
+      const isClimbing = refWheelDelta.current < 0;
+      refWheelDelta.current = 0;
+      refElementUnderPointer.current = innermostElement;
+      const currentElement = refHoveredElement.current;
+      const baseElement = currentElement?.contains(innermostElement)
+        ? currentElement
+        : innermostElement;
+      if (isClimbing) {
+        if (isPageElement(baseElement.parentElement)) navigateTo(baseElement.parentElement);
+        return;
+      }
+      if (baseElement === innermostElement) return;
+      let childTowardPointer: Element = innermostElement;
+      while (childTowardPointer.parentElement && childTowardPointer.parentElement !== baseElement) {
+        childTowardPointer = childTowardPointer.parentElement;
+      }
+      navigateTo(childTowardPointer);
+    };
+    document.addEventListener("wheel", handleWheel, { passive: false, capture: true });
+    return () => document.removeEventListener("wheel", handleWheel, { capture: true });
   }, []);
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -418,7 +458,10 @@ export const HoverEditor = () => {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        closeEditorView();
+        if (isPaused.peek() && !isPinned.peek()) {
+          isPaused.value = false;
+          refElementUnderPointer.current = null;
+        } else closeEditorView();
         return;
       }
       if (isTypingTarget(document.activeElement)) return;
@@ -434,10 +477,10 @@ export const HoverEditor = () => {
       if (!hoveredElement) return;
       if (event.key === "ArrowUp" && isPageElement(hoveredElement.parentElement)) {
         event.preventDefault();
-        setHoveredElement(hoveredElement.parentElement);
+        navigateTo(hoveredElement.parentElement);
       } else if (event.key === "ArrowDown" && hoveredElement.firstElementChild) {
         event.preventDefault();
-        setHoveredElement(hoveredElement.firstElementChild);
+        navigateTo(hoveredElement.firstElementChild);
       } else if (event.key === " ") {
         event.preventDefault();
         if (isPinned.peek()) closeEditorView();
@@ -487,7 +530,7 @@ export const HoverEditor = () => {
 
   const selectParent = () => {
     const parentElement = refHoveredElement.current?.parentElement ?? null;
-    if (isPageElement(parentElement)) setHoveredElement(parentElement);
+    if (isPageElement(parentElement)) navigateTo(parentElement);
   };
 
   const startMove = (event: PointerEvent) => {
