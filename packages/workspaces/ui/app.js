@@ -3371,6 +3371,7 @@ const setDevOpen = (open) => {
   dev.open = open;
   byId("dev-pane").hidden = !open;
   byId("main").classList.toggle("has-dev", open);
+  byId("dev-resizer").hidden = !open;
   byId("toggle-dev").setAttribute("aria-pressed", String(open));
   document.body.classList.toggle("dev-open", open);
   renderThread();
@@ -4093,3 +4094,40 @@ const boot = async () => {
 };
 
 boot();
+
+// The side pane keeps a width you can drag (remembered); the conversation takes the rest.
+const DEV_WIDTH_RANGE = { min: 320, max: 900 };
+const applyDevWidth = (width) => {
+  const clamped = Math.round(Math.min(DEV_WIDTH_RANGE.max, Math.max(DEV_WIDTH_RANGE.min, width)));
+  document.documentElement.style.setProperty("--dev-width", `${clamped}px`);
+  return clamped;
+};
+try {
+  const savedWidth = Number(localStorage.getItem("lens-ws-dev-width"));
+  if (savedWidth) applyDevWidth(savedWidth);
+} catch {}
+byId("dev-resizer").addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  const main = byId("main").getBoundingClientRect();
+  let width = 0;
+  document.body.classList.add("is-resizing-dev");
+  const move = (moveEvent) => {
+    width = applyDevWidth(main.right - moveEvent.clientX);
+  };
+  const up = () => {
+    document.body.classList.remove("is-resizing-dev");
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    try {
+      if (width) localStorage.setItem("lens-ws-dev-width", String(width));
+    } catch {}
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+});
+byId("dev-resizer").addEventListener("dblclick", () => {
+  document.documentElement.style.removeProperty("--dev-width");
+  try {
+    localStorage.removeItem("lens-ws-dev-width");
+  } catch {}
+});

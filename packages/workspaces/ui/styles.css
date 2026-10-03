@@ -2919,3 +2919,13 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .confirm-actions button { height: 36px; padding: 0 16px; border: 0; border-radius: 99px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .confirm-cancel { background: var(--tab-on); color: var(--ink-2); }
 .confirm-ok { background: var(--accent, #fff); color: var(--accent-ink, #111); }
+
+/* Side pane: a fixed, draggable width (default about a third); the conversation keeps the rest. */
+.main.has-dev > .thread { flex: 1 1 auto; min-width: 380px; }
+.main.has-dev > .dev-pane { flex: 0 0 var(--dev-width, clamp(360px, 34vw, 560px)); max-width: calc(100% - 380px); }
+.dev-resizer { flex: none; width: 6px; margin: 0 -3px; position: relative; z-index: 2; cursor: col-resize; }
+.dev-resizer::after { content: ""; position: absolute; inset: 0 2px; border-radius: 2px; background: transparent; transition: background 140ms ease-out; }
+.dev-resizer:hover::after, .is-resizing-dev .dev-resizer::after { background: color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+.dev-resizer[hidden] { display: none; }
+.is-resizing-dev { cursor: col-resize; user-select: none; }
+.is-resizing-dev iframe { pointer-events: none; }
