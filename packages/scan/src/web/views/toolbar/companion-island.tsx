@@ -106,6 +106,7 @@ import {
   type RestingMood,
 } from "./companion-moods";
 import { CaptureButton } from "./capture-button";
+import { RequestPreviewModal, signalRequestPreview } from "./request-preview-modal";
 import { IslandMockupPanel } from "./companion-island-mockup";
 import {
   setAnnotationActive,
@@ -919,6 +920,15 @@ export const CompanionIsland = () => {
     onDismissOffer: () => (simulatedView ? simulateIslandView(null) : dismissQuickSend()),
     onChangeOfferDestination: setQuickSendDestination,
     onChangeOfferKit: setQuickSendKit,
+    onPreviewOffer: () => {
+      if (!quickOffer) return;
+      signalRequestPreview.value = {
+        annotationId: quickOffer.annotation.id,
+        kitId: quickOffer.kitId,
+        destination:
+          quickOffer.destination === ANY_AGENT ? "cualquier sesión" : quickOffer.destination,
+      };
+    },
     onSendOfferToClaudeDesign: () =>
       simulatedView ? simulateIslandView(null) : void sendQuickOfferToClaudeDesign(),
     isForClaudeDesign: signalIsForClaudeDesign.value,
@@ -1372,6 +1382,7 @@ export const CompanionIsland = () => {
         })}
       </div>
 
+      <RequestPreviewModal />
       <MoodParticles
         particles={signalMoodParticles.value}
         onDone={(particleId) => {

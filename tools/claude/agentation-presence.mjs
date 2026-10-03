@@ -771,6 +771,22 @@ const deliverWhileWorking = async (hookInput) => {
   );
 };
 
+// What a session would receive for this real annotation if it went out now (with the kit and destination chosen).
+const previewRequestFromCommandLine = async (argumentList) => {
+  const annotationId = argumentList[0];
+  if (!annotationId || !ANNOTATION_ID_PATTERN.test(annotationId)) {
+    throw new Error("Uso: agentation-presence.mjs vista-pedido <id> [--kit id] [--destino nombre]");
+  }
+  const annotation = await request(`/annotations/${annotationId}`);
+  const kitId = readFlag(argumentList, "--kit");
+  const destination = readFlag(argumentList, "--destino") || annotation.attributes?.destino || "tu sesión";
+  await loadKits();
+  const previewAnnotation = kitId
+    ? { ...annotation, attributes: { ...annotation.attributes, kitId } }
+    : annotation;
+  process.stdout.write(buildContext(destination, [previewAnnotation]));
+};
+
 // What a session receives for a request sent with this kit, for the preview in the lens's Kits tab.
 const previewKitFromCommandLine = async ([kitId]) => {
   await loadKits();
@@ -799,6 +815,10 @@ const main = async () => {
   }
   if (commandName === "registrar") {
     registerFromCommandLine(commandArguments);
+    return;
+  }
+  if (commandName === "vista-pedido") {
+    await previewRequestFromCommandLine(commandArguments);
     return;
   }
   if (commandName === "vista-kit") {
@@ -835,7 +855,7 @@ const main = async () => {
 };
 
 main().catch((error) => {
-  if (["resolver", "registrar", "responder", "vista-kit"].includes(process.argv[2])) {
+  if (["resolver", "registrar", "responder", "vista-kit", "vista-pedido"].includes(process.argv[2])) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;
   }

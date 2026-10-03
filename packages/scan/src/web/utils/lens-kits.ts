@@ -86,6 +86,20 @@ export const searchKitScreens = async (query: string) => {
 export const fetchKitPreview = (kitId: string) =>
   requestKits<{ vista: string }>(`/${encodeURIComponent(kitId)}/vista`).then((data) => data.vista);
 
+export const fetchRequestPreview = (
+  annotationId: string,
+  kitId: string | null,
+  destination: string,
+) => {
+  const query = new URLSearchParams({
+    ...(kitId && { kit: kitId }),
+    ...(destination && { destino: destination }),
+  });
+  return requestKits<{ vista: string }>(
+    `/pedido/${encodeURIComponent(annotationId)}?${query}`,
+  ).then((data) => data.vista);
+};
+
 export const setKitMode = async (mode: KitMode) => {
   signalKitMode.value = mode;
   await requestKits("/ajustes", { method: "PUT", body: JSON.stringify({ modo: mode }) });

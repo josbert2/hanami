@@ -171,6 +171,8 @@ export const IRIS_LOOK_RANGE_PX = 220;
 export const IRIS_SPARKLE_COUNT = 8;
 export const IRIS_SPARKLE_LIFE_MS = 900;
 export const COMPANION_ISLAND_TOP_PX = 0;
+// Above the Agentation menu (124124124125), which also floats over the page.
+export const REQUEST_PREVIEW_Z_INDEX = 124124124126;
 export const COMPANION_ISLAND_ELEMENT_ID = "react-scan-companion-island";
 export const COMPANION_ISLAND_TEXT_MAX_WIDTH_PX = 340;
 export const COMPANION_ISLAND_DRAG_THRESHOLD_PX = 4;

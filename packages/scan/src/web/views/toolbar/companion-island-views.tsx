@@ -279,6 +279,7 @@ export interface IslandViewsProps {
     kitId: string | null;
   } | null;
   onChangeOfferKit: (kitId: string | null) => void;
+  onPreviewOffer: () => void;
   onSendOffer: (deliveryMode: "ahora" | "cola") => void;
   onSendOfferToClaudeDesign: () => void;
   // The prompt sends to Claude Design instead of a plain request.
@@ -548,6 +549,16 @@ export const IslandViewContent = (props: IslandViewsProps) => {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onPreviewOffer();
+              }}
+              className="ml-auto shrink-0 h-6 px-2.5 rounded-full bg-white/[0.09] text-[11.5px] text-[#C9CCD1] hover:bg-white/[0.16] hover:text-white"
+            >
+              Ver el prompt
+            </button>
           </div>
           <Big>“{props.offer.comment || "(sin comentario)"}”</Big>
           {props.offer.kits && (

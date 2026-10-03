@@ -191,6 +191,17 @@ const readCatalog = () => {
   };
 };
 
+const runPresenceHook = (hookArguments: Array<string>) =>
+  new Promise<string>((resolve, reject) =>
+    execFile(
+      process.execPath,
+      hookArguments,
+      { timeout: PREVIEW_TIMEOUT_MS },
+      (error, stdout, stderr) =>
+        error ? reject(new Error(stderr || error.message)) : resolve(stdout),
+    ),
+  );
+
 const readBody = (request: IncomingMessage) =>
   new Promise<string>((resolve) => {
     let body = "";
@@ -327,6 +338,21 @@ export const lensKits = (): Plugin => ({
             return sendJson(response, { ok: true });
           }
           return sendJson(response, { error: "Falta el agente" }, BAD_REQUEST_STATUS);
+        }
+
+        // The exact prompt a real annotation would carry, before sending it.
+        if (request.method === "GET" && segment === "pedido" && action) {
+          const searchParams = new URL(request.url ?? "/", "http://localhost").searchParams;
+          const previewArguments = [
+            PRESENCE_HOOK_PATH,
+            "vista-pedido",
+            action,
+            ...(searchParams.get("kit") ? ["--kit", String(searchParams.get("kit"))] : []),
+            ...(searchParams.get("destino")
+              ? ["--destino", String(searchParams.get("destino"))]
+              : []),
+          ];
+          return sendJson(response, { vista: await runPresenceHook(previewArguments) });
         }
 
         if (request.method === "GET" && segment && action === "vista") {
