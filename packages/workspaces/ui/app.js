@@ -432,6 +432,7 @@ const renderSidebar = () => {
               <canvas class="mochi" data-mochi="${mochiState}"${mochiAttrs(workspace)} width="56" height="56" style="width: 28px; height: 28px"></canvas>
               <span class="workspace-badge" style="background: ${workspace.color}22; color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
               <span class="workspace-name">${escapeHtml(workspace.name)}</span>
+              ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-count">${state.sessions.length}</span>` : ""}
               ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-collapse" data-sessions-toggle role="button" tabindex="-1" aria-expanded="${!sessionsCollapsed}" aria-label="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones" title="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6"></path></svg></span>` : ""}
               <span class="workspace-pin${justPinned === workspace.id ? " is-popping" : ""}" data-pin-workspace="${workspace.id}" role="button" tabindex="-1" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? "Desfijar" : "Fijar"} ${escapeHtml(workspace.name)}" title="${workspace.pinned ? "Desfijar" : "Fijar arriba"}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg></span>
               <span class="workspace-gear" data-workspace-settings="${workspace.id}" role="button" tabindex="-1" aria-label="Configurar ${escapeHtml(workspace.name)}"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span>
@@ -530,7 +531,7 @@ const renderSessionSublist = () => {
           </button>`
         : `<button type="button" class="session-row" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
             <span class="session-title">${escapeHtml(session.title)}</span>
-            <span class="session-meta">${relativeTime(session.lastModified)}</span>
+            <span class="session-meta">${relativeTime(session.lastModified).replace(/^hace /, "")}</span>
             ${pinButton(session)}${renameButton(session)}${deleteButton(session)}
           </button>`,
     )
@@ -1467,7 +1468,14 @@ const renderThread = () => {
       entries.map(renderEntry).join("") +
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
-    if (isAtBottom || wasEmpty) container.scrollTop = container.scrollHeight;
+    // Opening a chat lands on its last message at once; only new messages in the same chat glide down.
+    const isNewView = container.dataset.view !== state.viewKey;
+    container.dataset.view = state.viewKey;
+    if (isNewView) {
+      container.style.scrollBehavior = "auto";
+      container.scrollTop = container.scrollHeight;
+      requestAnimationFrame(() => container.style.removeProperty("scroll-behavior"));
+    } else if (isAtBottom || wasEmpty) container.scrollTop = container.scrollHeight;
     if (wasEmpty) setTimeout(() => container.classList.remove("is-arriving"), 500);
   }
 

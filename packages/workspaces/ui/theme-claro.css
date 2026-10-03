@@ -955,6 +955,16 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"][data-theme="grafito"] .agent-card { background: var(--raised); box-shadow: inset 0 0 0 1px rgba(42, 42, 42, 0.35); }
 :root[data-scheme="light"][data-theme="grafito"] .settings-nav-item[aria-current="true"] { background: var(--raised-2); }
 :root[data-scheme="light"][data-theme="grafito"] .settings .settings-card { box-shadow: none; background: #eeeeee; }
+:root[data-scheme="light"][data-theme="grafito"] .workspace-row[aria-current="true"] { background: rgba(0, 0, 0, 0.054); }
+:root[data-scheme="light"][data-theme="grafito"] .workspace-row[aria-current="true"] .workspace-name { color: var(--ink); }
+:root[data-scheme="light"] .workspace-count { background: rgba(0, 0, 0, 0.072); color: var(--dim); }
+:root[data-scheme="light"] .session-sublist { border-left-color: rgba(0, 0, 0, 0.072); }
+:root[data-scheme="light"] .session-sublist .session-row { color: var(--dim); }
+:root[data-scheme="light"] .session-sublist .session-row::before { background: transparent; }
+:root[data-scheme="light"][data-theme="grafito"] .session-sublist .session-row[aria-current="true"] { background: rgba(0, 0, 0, 0.045); color: var(--ink); }
+:root[data-scheme="light"] .session-sublist .session-row[aria-current="true"]::before { background: var(--accent, #c6f432); }
+:root[data-scheme="light"] .session-sublist .session-meta { color: var(--dim-5); }
+:root[data-scheme="light"] .session-sublist .session-row:hover .session-meta { color: var(--dim-3); }
 
 /* ── theme-claro.extra.css ── */
 /* Hand-tuned on top of the generated light scheme: the base tokens, picked rather than computed. */
