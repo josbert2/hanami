@@ -14,6 +14,16 @@ import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { WAKE_PROMPT, startAgentationBridge } from "./agentation.mjs";
 import { buildFixPrompt, readGithub } from "./github.mjs";
+import {
+  commitAll,
+  createPullRequest,
+  listReviewComments,
+  pushBranch,
+  readPublishState,
+  replyToReviewComment,
+  suggestCommitMessage,
+  suggestPullRequest,
+} from "./publish.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1558,6 +1568,31 @@ const route = async (request, response) => {
     });
     const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
     return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  // Publishing: the UI calls these only after the user confirms in a dialog.
+  if (parts[3] === "publish") {
+    const defaultBranch = (await readGithub(workspace.path).catch(() => null))?.repo?.defaultBranch ?? "";
+    const publishError = (error) => new HttpError(400, String(error.stderr || error.message).trim().split("\n").slice(-3).join(" "));
+    if (!parts[4] && method === "GET") return sendJson(response, 200, await readPublishState(workspace.path, defaultBranch));
+    const body = method === "POST" ? await readBody(request) : {};
+    try {
+      if (parts[4] === "suggest-commit" && method === "POST") return sendJson(response, 200, await suggestCommitMessage(workspace.path));
+      if (parts[4] === "suggest-pr" && method === "POST") return sendJson(response, 200, await suggestPullRequest(workspace.path, defaultBranch));
+      if (parts[4] === "commit" && method === "POST") return sendJson(response, 200, await commitAll(workspace.path, String(body.message ?? "")));
+      if (parts[4] === "push" && method === "POST") return sendJson(response, 200, await pushBranch(workspace.path));
+      if (parts[4] === "pr" && method === "POST") {
+        const created = await createPullRequest(workspace.path, { title: String(body.title ?? ""), body: String(body.body ?? ""), base: defaultBranch, draft: Boolean(body.draft) });
+        await readGithub(workspace.path, { fresh: true }).catch(() => {});
+        return sendJson(response, 200, created);
+      }
+      if (parts[4] === "comments" && method === "GET") return sendJson(response, 200, await listReviewComments(workspace.path, Number(url.searchParams.get("pr"))));
+      if (parts[4] === "reply" && method === "POST") {
+        return sendJson(response, 200, await replyToReviewComment(workspace.path, Number(body.pr), Number(body.commentId), String(body.body ?? "")));
+      }
+    } catch (error) {
+      throw publishError(error);
+    }
   }
 
   if (parts[3] === "messages" && method === "POST") {

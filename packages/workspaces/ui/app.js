@@ -2998,7 +2998,10 @@ const setSurface = (surface) => {
   if (surface === "files") loadFolder(files.path ?? "");
   if (surface === "diff") loadDiff();
   if (surface === "agents") renderAgentsSurface();
-  if (surface === "github") void loadGithub({ fresh: true });
+  if (surface === "github") {
+    void loadGithub({ fresh: true });
+    void loadPublish();
+  }
   if (surface === "device") renderDevice();
   if (surface === "terminal" || surface === "browser") loadTerminals();
 };
@@ -3076,14 +3079,20 @@ const renderGithubSurface = () => {
   const fixButton = (kind, id, label = "Arreglar con Claude", isQuiet = false) =>
     `<button type="button" class="gh-fix${isQuiet ? " is-quiet" : ""}" data-gh-fix="${kind}" data-gh-id="${id}">${label}</button>`;
   const section = (title, rows, empty) => `<section class="gh-section"><h3>${title}</h3>${rows.length ? rows.join("") : `<p class="gh-none">${empty}</p>`}</section>`;
-  container.innerHTML = `
+  container.innerHTML = `${renderPublishSection(data)}
     <div class="gh-head"><a href="${data.repo.url}" target="_blank" rel="noopener">${escapeHtml(data.repo.name)}</a><button type="button" class="gh-refresh" data-gh-refresh aria-label="Actualizar" title="Actualizar"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg></button></div>
     ${data.pr ? `<div class="gh-pr-card" data-tone="${data.pr.checks ?? "neutral"}">
       <a href="${data.pr.url}" target="_blank" rel="noopener"><span class="gh-pr-number">Tu rama · #${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}</span><strong>${escapeHtml(data.pr.title)}</strong><span class="gh-meta">${escapeHtml(data.pr.branch)}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}</span></a>
       <div class="gh-pr-actions">
         ${data.pr.reviewComments ? fixButton("pr-comments", data.pr.number, `Atender ${data.pr.reviewComments} ${data.pr.reviewComments === 1 ? "comentario" : "comentarios"}`) : ""}
         ${fixButton("review-pr", data.pr.number, "Revisar este PR", Boolean(data.pr.reviewComments))}
+        ${data.pr.reviewComments ? `<button type="button" class="gh-fix is-quiet" data-pub-comments="${data.pr.number}">${publishUi.commentsOpen ? "Ocultar comentarios" : "Responder comentarios"}</button>` : ""}
       </div>
+      ${publishUi.commentsOpen ? `<div class="pub-comments">${(publishUi.comments ?? []).map((comment) => `<div class="pub-comment">
+        <span class="gh-meta">${escapeHtml(comment.path)}${comment.line ? `:${comment.line}` : ""} · ${escapeHtml(comment.author)}</span>
+        <p>${escapeHtml(comment.body)}</p>
+        <div class="pub-reply"><input type="text" placeholder="Responder…" data-reply-input="${comment.id}"><button type="button" class="gh-fix is-quiet" data-pub-reply="${comment.id}" data-pr="${data.pr.number}">Responder</button></div>
+      </div>`).join("") || '<p class="gh-none">Cargando comentarios…</p>'}</div>` : ""}
     </div>` : ""}
     ${section("Actions", data.runs.map((run) => {
       const look = runLook(run);
@@ -3093,7 +3102,11 @@ const renderGithubSurface = () => {
     ${section("Pull requests abiertos", data.prs.map((pr) => `<div class="gh-row"><i class="gh-dot" data-tone="${pr.isDraft ? "neutral" : "pending"}"></i><a class="gh-row-main" href="${pr.url}" target="_blank" rel="noopener"><span class="gh-title">#${pr.number} ${escapeHtml(pr.title)}</span><span class="gh-meta">${escapeHtml(pr.author)} · ${escapeHtml(pr.branch)} · ${time(pr.updatedAt)}</span></a>${fixButton("review-pr", pr.number, "Revisar", true)}</div>`), "No hay PRs abiertos.")}`;
 };
 byId("surface-github").addEventListener("click", async (event) => {
-  if (event.target.closest("[data-gh-refresh]")) return void loadGithub({ fresh: true });
+  if (event.target.closest("[data-gh-refresh]")) {
+    void loadPublish();
+    return void loadGithub({ fresh: true });
+  }
+  if (await handlePublishClick(event)) return;
   const fix = event.target.closest("[data-gh-fix]");
   if (!fix) return;
   const workspace = currentWorkspace();
@@ -3114,6 +3127,156 @@ byId("surface-github").addEventListener("click", async (event) => {
     fix.textContent = "Reintentar";
     fix.title = error.message;
   }
+});
+
+// ── Publish (GitHub phase 3): commit, push, open a PR and reply to review comments. Claude suggests the texts;
+// every action waits for a confirmation dialog that says exactly what will happen. ──
+const publishByWorkspace = new Map();
+const publishUi = { commitMessage: "", prTitle: "", prBody: "", prDraft: false, busy: "", error: "", commentsOpen: false, comments: null };
+const loadPublish = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  const data = await api(`/workspaces/${workspace.id}/publish`).catch(() => null);
+  publishByWorkspace.set(workspace.id, data);
+  if (dev.surface === "github") renderGithubSurface();
+};
+const confirmAction = ({ title, detail, confirmLabel }) =>
+  new Promise((resolveConfirm) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "confirm-dialog";
+    dialog.innerHTML = `<h2>${escapeHtml(title)}</h2><div class="confirm-detail">${detail}</div><div class="confirm-actions"><button type="button" class="confirm-cancel">Cancelar</button><button type="button" class="confirm-ok">${escapeHtml(confirmLabel)}</button></div>`;
+    document.body.appendChild(dialog);
+    const finish = (isConfirmed) => {
+      dialog.close();
+      dialog.remove();
+      resolveConfirm(isConfirmed);
+    };
+    dialog.querySelector(".confirm-cancel").addEventListener("click", () => finish(false));
+    dialog.querySelector(".confirm-ok").addEventListener("click", () => finish(true));
+    dialog.addEventListener("cancel", () => finish(false));
+    dialog.showModal();
+    dialog.querySelector(".confirm-ok").focus();
+  });
+const renderPublishSection = (github) => {
+  const workspace = currentWorkspace();
+  const publish = workspace && publishByWorkspace.get(workspace.id);
+  if (!publish) return "";
+  const busy = (key, label, idle) => (publishUi.busy === key ? label : idle);
+  const fileCount = publish.files.length;
+  const canOpenPr = !publish.isDefaultBranch && !github.pr && (publish.ahead > 0 || publish.upstream);
+  return `<section class="gh-section gh-publish">
+    <h3>Publicar</h3>
+    <div class="pub-branch"><b class="mono">${escapeHtml(publish.branch)}</b>${publish.upstream ? ` → <span class="mono">${escapeHtml(publish.upstream)}</span>` : " · sin subir"}<span>${fileCount} ${fileCount === 1 ? "archivo" : "archivos"} sin commit · ${publish.ahead} por subir${publish.behind ? ` · ${publish.behind} por bajar` : ""}</span></div>
+    ${publishUi.error ? `<p class="pub-error">${escapeHtml(publishUi.error)}</p>` : ""}
+    ${fileCount ? `<div class="pub-files">${publish.files.slice(0, 8).map((file) => `<span><i data-status="${escapeHtml(file.status)}">${escapeHtml(file.status)}</i>${escapeHtml(file.path)}</span>`).join("")}${fileCount > 8 ? `<span class="gh-meta">y ${fileCount - 8} más</span>` : ""}</div>
+      <textarea class="pub-input" id="pub-message" rows="3" placeholder="Mensaje del commit">${escapeHtml(publishUi.commitMessage)}</textarea>
+      <div class="pub-actions">
+        <button type="button" class="gh-fix is-quiet" data-pub="suggest-commit">${busy("suggest-commit", "Pensando…", "Sugerir con Claude")}</button>
+        <button type="button" class="gh-fix" data-pub="commit">${busy("commit", "Commiteando…", "Commit")}</button>
+      </div>` : ""}
+    ${publish.ahead > 0 || (!publish.upstream && !publish.isDefaultBranch) ? `<div class="pub-actions"><button type="button" class="gh-fix" data-pub="push">${busy("push", "Subiendo…", publish.ahead ? `Push · ${publish.ahead} ${publish.ahead === 1 ? "commit" : "commits"}` : "Push de la rama")}</button></div>` : ""}
+    ${publish.isDefaultBranch ? `<p class="gh-none">Estás en ${escapeHtml(publish.branch)}: lo que subas va directo, sin PR.</p>` : ""}
+    ${canOpenPr ? `<div class="pub-pr">
+      <input class="pub-input" id="pub-pr-title" type="text" placeholder="Título del PR" value="${escapeHtml(publishUi.prTitle)}">
+      <textarea class="pub-input" id="pub-pr-body" rows="4" placeholder="Descripción">${escapeHtml(publishUi.prBody)}</textarea>
+      <label class="pub-draft"><input type="checkbox" id="pub-pr-draft"${publishUi.prDraft ? " checked" : ""}> Como borrador</label>
+      <div class="pub-actions">
+        <button type="button" class="gh-fix is-quiet" data-pub="suggest-pr">${busy("suggest-pr", "Pensando…", "Sugerir con Claude")}</button>
+        <button type="button" class="gh-fix" data-pub="pr">${busy("pr", "Creando…", `Crear PR → ${escapeHtml(github.repo.defaultBranch)}`)}</button>
+      </div>
+    </div>` : ""}
+  </section>`;
+};
+const readPublishInputs = () => {
+  publishUi.commitMessage = byId("pub-message")?.value ?? publishUi.commitMessage;
+  publishUi.prTitle = byId("pub-pr-title")?.value ?? publishUi.prTitle;
+  publishUi.prBody = byId("pub-pr-body")?.value ?? publishUi.prBody;
+  publishUi.prDraft = byId("pub-pr-draft")?.checked ?? publishUi.prDraft;
+};
+const runPublish = async (key, request) => {
+  publishUi.busy = key;
+  publishUi.error = "";
+  renderGithubSurface();
+  try {
+    return await request();
+  } catch (error) {
+    publishUi.error = error.message;
+    return null;
+  } finally {
+    publishUi.busy = "";
+    renderGithubSurface();
+  }
+};
+const handlePublishClick = async (event) => {
+  const workspace = currentWorkspace();
+  if (!workspace) return false;
+  const base = `/workspaces/${workspace.id}/publish`;
+  const publish = publishByWorkspace.get(workspace.id);
+  const github = githubByWorkspace.get(workspace.id);
+  const commentsToggle = event.target.closest("[data-pub-comments]");
+  if (commentsToggle) {
+    publishUi.commentsOpen = !publishUi.commentsOpen;
+    renderGithubSurface();
+    if (publishUi.commentsOpen) {
+      publishUi.comments = await api(`${base}/comments?pr=${commentsToggle.dataset.pubComments}`).catch(() => []);
+      renderGithubSurface();
+    }
+    return true;
+  }
+  const reply = event.target.closest("[data-pub-reply]");
+  if (reply) {
+    const text = byId("surface-github").querySelector(`[data-reply-input="${reply.dataset.pubReply}"]`)?.value.trim();
+    if (!text) return true;
+    const isConfirmed = await confirmAction({ title: "¿Respondo este comentario en GitHub?", detail: `<p>Se publica con tu cuenta en el PR #${reply.dataset.pr}:</p><blockquote>${escapeHtml(text)}</blockquote>`, confirmLabel: "Responder" });
+    if (!isConfirmed) return true;
+    const sent = await runPublish("reply", () => api(`${base}/reply`, { method: "POST", body: { pr: reply.dataset.pr, commentId: reply.dataset.pubReply, body: text } }));
+    if (sent) {
+      publishUi.comments = await api(`${base}/comments?pr=${reply.dataset.pr}`).catch(() => publishUi.comments);
+      renderGithubSurface();
+    }
+    return true;
+  }
+  const action = event.target.closest("[data-pub]")?.dataset.pub;
+  if (!action || publishUi.busy) return Boolean(action);
+  readPublishInputs();
+  if (action === "suggest-commit") {
+    const suggestion = await runPublish(action, () => api(`${base}/suggest-commit`, { method: "POST", body: {} }));
+    if (suggestion) publishUi.commitMessage = suggestion.message;
+  } else if (action === "suggest-pr") {
+    const suggestion = await runPublish(action, () => api(`${base}/suggest-pr`, { method: "POST", body: {} }));
+    if (suggestion) Object.assign(publishUi, { prTitle: suggestion.title, prBody: suggestion.body });
+  } else if (action === "commit") {
+    if (!publishUi.commitMessage.trim()) {
+      publishUi.error = "Escribe el mensaje o pídeselo a Claude.";
+    } else {
+      const files = publish.files.map((file) => `<li><i>${escapeHtml(file.status)}</i> ${escapeHtml(file.path)}</li>`).join("");
+      const isConfirmed = await confirmAction({ title: `¿Commiteo ${publish.files.length} ${publish.files.length === 1 ? "archivo" : "archivos"} en ${publish.branch}?`, detail: `<blockquote>${escapeHtml(publishUi.commitMessage)}</blockquote><ul class="confirm-files">${files}</ul><p>Entran todos los cambios (git add -A). No se sube nada todavía.</p>`, confirmLabel: "Commit" });
+      if (isConfirmed && (await runPublish(action, () => api(`${base}/commit`, { method: "POST", body: { message: publishUi.commitMessage } })))) publishUi.commitMessage = "";
+    }
+  } else if (action === "push") {
+    const target = publish.upstream ?? `origin/${publish.branch}`;
+    const isConfirmed = await confirmAction({ title: `¿Subo ${publish.branch} a GitHub?`, detail: `<p>${publish.ahead ? `${publish.ahead} ${publish.ahead === 1 ? "commit" : "commits"}` : "La rama"} a <b class="mono">${escapeHtml(target)}</b>${publish.isDefaultBranch ? `, la rama principal: queda publicado directo` : ""}.</p>`, confirmLabel: "Push" });
+    if (isConfirmed) await runPublish(action, () => api(`${base}/push`, { method: "POST", body: {} }));
+  } else if (action === "pr") {
+    if (!publishUi.prTitle.trim()) {
+      publishUi.error = "Escribe el título del PR o pídeselo a Claude.";
+    } else {
+      const isConfirmed = await confirmAction({ title: `¿Creo el PR ${publish.branch} → ${github.repo.defaultBranch}?`, detail: `<blockquote><b>${escapeHtml(publishUi.prTitle)}</b>${publishUi.prDraft ? " (borrador)" : ""}</blockquote><p>Se abre en ${escapeHtml(github.repo.name)} con tu cuenta.${publish.upstream ? "" : " La rama todavía no está en GitHub: súbela primero con Push."}</p>`, confirmLabel: "Crear PR" });
+      const created = isConfirmed && (await runPublish(action, () => api(`${base}/pr`, { method: "POST", body: { title: publishUi.prTitle, body: publishUi.prBody, draft: publishUi.prDraft } })));
+      if (created) {
+        Object.assign(publishUi, { prTitle: "", prBody: "", prDraft: false });
+        window.open(created.url, "_blank", "noopener");
+      }
+    }
+  }
+  await loadPublish();
+  if (["commit", "push", "pr"].includes(action)) void loadGithub({ fresh: true });
+  return true;
+};
+
+// What's typed in the publish fields survives the panel re-rendering (GitHub refreshes, busy states).
+byId("surface-github").addEventListener("input", (event) => {
+  if (event.target.closest(".gh-publish")) readPublishInputs();
 });
 
 // Files: a folder list with breadcrumbs, and the picked file with line numbers.

@@ -858,6 +858,28 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .gh-pr-card a { color: var(--ink); }
 :root[data-scheme="light"] .gh-fix.is-quiet { background: var(--tab-on); color: var(--ink-2); }
 :root[data-scheme="light"] .gh-fix.is-quiet:hover { background: var(--hairline-strong); color: var(--ink); }
+:root[data-scheme="light"] .gh-publish { background: var(--card-flat); box-shadow: inset 0 0 0 1px var(--hairline); }
+:root[data-scheme="light"] .pub-branch { color: var(--ink-2); }
+:root[data-scheme="light"] .pub-branch span { color: var(--dim); }
+:root[data-scheme="light"] .pub-files { color: var(--dim-3); }
+:root[data-scheme="light"] .pub-files i, :root[data-scheme="light"] .confirm-files i { color: var(--amber); }
+:root[data-scheme="light"] .pub-files i[data-status="??"], :root[data-scheme="light"] .pub-files i[data-status="A"] { color: var(--green-2); }
+:root[data-scheme="light"] .pub-files i[data-status="D"] { color: var(--red-text); }
+:root[data-scheme="light"] .pub-input { border: 1px solid var(--hairline-strong); background: rgba(255, 255, 255, 0.225); color: var(--ink); outline: none; }
+:root[data-scheme="light"] .pub-input:focus { border-color: color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+:root[data-scheme="light"] .pub-pr { border-top: 1px solid var(--hairline); }
+:root[data-scheme="light"] .pub-draft { color: var(--dim); }
+:root[data-scheme="light"] .pub-error { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red-text); }
+:root[data-scheme="light"] .pub-comments { border-top: 1px solid var(--hairline); }
+:root[data-scheme="light"] .pub-comment p { color: var(--ink-2); }
+:root[data-scheme="light"] .pub-reply input { border: 1px solid var(--hairline-strong); background: rgba(255, 255, 255, 0.225); color: var(--ink); outline: none; }
+:root[data-scheme="light"] .confirm-dialog { border: 1px solid var(--hairline-strong); background: var(--ground, #edeef0); color: var(--ink); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.175); }
+:root[data-scheme="light"] .confirm-dialog::backdrop { background: rgba(255, 255, 255, 0.495); }
+:root[data-scheme="light"] .confirm-detail { color: var(--dim); }
+:root[data-scheme="light"] .confirm-detail blockquote { background: var(--card); color: var(--ink-2); }
+:root[data-scheme="light"] .confirm-actions button { border: 0; }
+:root[data-scheme="light"] .confirm-cancel { background: var(--tab-on); color: var(--ink-2); }
+:root[data-scheme="light"] .confirm-ok { background: var(--accent, #141414); color: var(--accent-ink, #f6f6f6); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }
