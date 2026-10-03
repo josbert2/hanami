@@ -2793,3 +2793,7 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .file-badge { display: inline-grid; place-items: center; height: 13px; padding: 0 3px; border-radius: 3px; font: 700 8.5px/1 var(--font); letter-spacing: 0.02em; }
 .file-badge.is-ts { background: #3178c6; color: #fff; }
 .file-react { color: #61dafb; }
+/* The working workspace shows the chosen loader next to its state. */
+.workspace-state { display: inline-flex; align-items: center; gap: 6px; }
+.workspace-state .pixels { transform: scale(0.85); }
+.workspace-row .workspace-count { order: 99; margin-left: 2px; }
