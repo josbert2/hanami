@@ -1477,6 +1477,9 @@ byId("empty-other").addEventListener("click", () => openWorkspaceDialog());
 byId("empty-new").addEventListener("click", () => openWorkspaceDialog());
 
 const renderThread = () => {
+  // While the app boots or a workspace's session is still loading, nothing is drawn: no flash of the empty
+  // screen or of the welcome before the real conversation arrives.
+  if (state.isBooting || state.isLoadingSession) return;
   const workspace = currentWorkspace();
   byId("empty-state").hidden = Boolean(workspace);
   byId("thread").hidden = !workspace;
@@ -1693,9 +1696,11 @@ const openSession = async (sessionId) => {
   state.viewKey = sessionId;
   if (sessionId && !state.itemsByKey.has(sessionId)) {
     const workspace = currentWorkspace();
+    state.isLoadingSession = true;
     const items = await api(`/workspaces/${workspace.id}/sessions/${sessionId}`).catch(() => []);
     state.itemsByKey.set(sessionId, items);
   }
+  state.isLoadingSession = false;
   renderSidebar();
   renderThread();
   renderSidePanel();
@@ -1739,10 +1744,13 @@ const openWorkspace = async (workspaceId) => {
     byId("preview-dot").dataset.live = "false";
     if (dev.open) loadTerminals();
   }
-  await loadSessions();
+  // Held until the session to show is loaded (openSession clears it), so nothing draws a half state meanwhile.
+  state.isLoadingSession = true;
+  await loadSessions().catch(() => {});
   renderSidebar();
   const liveRun = runsOfWorkspace(workspaceId)[0];
   if (liveRun && !liveRun.sessionId) {
+    state.isLoadingSession = false;
     state.sessionId = null;
     state.viewKey = keyForRun(liveRun);
     renderThread();
@@ -3730,9 +3738,12 @@ const boot = async () => {
     (action, index) => `<button type="button" data-quick="${index}">${escapeHtml(action.label)}</button>`,
   ).join("");
   refreshLoaders();
+  state.isBooting = true;
   state.workspaces = await api("/workspaces");
   connectEvents();
-  if (state.workspaces.some((workspace) => workspace.id === state.workspaceId)) await openWorkspace(state.workspaceId);
+  const hasSavedWorkspace = state.workspaces.some((workspace) => workspace.id === state.workspaceId);
+  state.isBooting = false;
+  if (hasSavedWorkspace) await openWorkspace(state.workspaceId);
   else renderAll();
   let savedView = "workspaces";
   try {
