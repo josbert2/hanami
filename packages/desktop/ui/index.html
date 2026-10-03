@@ -359,6 +359,7 @@ const { listen } = window.__TAURI__.event;
 const appWindow = window.__TAURI__.window.getCurrentWindow();
 
 const ICONS = {
+  workspaces: "M4 6h16v12H4zM4 10h16M9 10v8",
   desktop: "M3 4h18v12H3zM8 20h8M12 16v4",
   mobile: "M7 2h10v20H7zM11 18h2",
   annotate: "M4 5h16v11H9l-5 4zM12 8v5M9.5 10.5h5",
@@ -386,6 +387,7 @@ const DOCK_TOOLS = [
   { icon: "record", label: "Grabar la pantalla", buttonId: "react-scan-record" },
 ];
 const SHEETS = {
+  workspaces: { label: "Workspaces", url: "http://localhost:4360" },
   mockups: { label: "Mockups", url: "http://localhost:4330/__react-scan/mockups" },
   componentes: { label: "Componentes guardados", url: "http://localhost:4330/__react-scan/componentes" },
   biblioteca: { label: "Biblioteca", url: "http://localhost:4330/__react-scan/biblioteca" },
@@ -582,6 +584,7 @@ const renderStage = () => {
 
 const renderDock = () => {
   byId("dock").innerHTML =
+    `<button type="button" data-sheet="workspaces" data-tip="Workspaces: sesiones de Claude" data-tip-side="right" aria-label="Workspaces">${svg("workspaces", 18)}</button>` +
     DOCK_TOOLS.map(
       (tool) => `<button type="button" data-tool="${tool.buttonId}" data-tip="${tool.label}" data-tip-side="right" aria-label="${tool.label}">${svg(tool.icon, 18)}</button>`,
     ).join("") +

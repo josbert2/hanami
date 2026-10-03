@@ -27,7 +27,7 @@ struct Service {
     command: &'static str,
 }
 
-const SERVICES: [Service; 4] = [
+const SERVICES: [Service; 5] = [
     Service {
         id: "agentation",
         name: "Agentation",
@@ -55,6 +55,13 @@ const SERVICES: [Service; 4] = [
         port: 4341,
         workdir: "packages/desktop-lab",
         command: "pnpm dev",
+    },
+    Service {
+        id: "workspaces",
+        name: "Workspaces (sesiones de Claude)",
+        port: 4360,
+        workdir: "packages/workspaces",
+        command: "node server.mjs",
     },
 ];
 
@@ -418,6 +425,76 @@ fn start_debug_snapshots(app: &tauri::App) {
 #[cfg(not(target_os = "linux"))]
 fn allow_embedded_sessions(_app: &tauri::App) {}
 
+// ── Floating island ─────────────────────────────────────────────────────────────────────────────
+// A transparent, always-on-top window at the top of the screen that loads the Workspaces island
+// (http://localhost:4360/island.html). Clicks pass through it except over the island itself: the page
+// reports the island's rect, and a thread watches the cursor to toggle click-through.
+
+const ISLAND_URL: &str = "http://localhost:4360/island.html";
+const ISLAND_WIDTH: f64 = 600.0;
+const ISLAND_HEIGHT: f64 = 260.0;
+
+#[derive(Default)]
+struct IslandRect(Mutex<Option<(f64, f64, f64, f64)>>);
+
+#[tauri::command]
+fn island_rect(rect: State<IslandRect>, x: f64, y: f64, width: f64, height: f64) {
+    *rect.0.lock().expect("island rect lock") = Some((x, y, width, height));
+}
+
+#[tauri::command]
+fn island_focus_main(app: AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn start_island(app: &tauri::App) -> tauri::Result<()> {
+    let url = ISLAND_URL.parse().expect("valid island url");
+    let island = tauri::WebviewWindowBuilder::new(app, "island", tauri::WebviewUrl::External(url))
+        .title("Lens · isla")
+        .inner_size(ISLAND_WIDTH, ISLAND_HEIGHT)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .build()?;
+    if let Ok(Some(monitor)) = island.primary_monitor() {
+        let scale = monitor.scale_factor();
+        let size = monitor.size().to_logical::<f64>(scale);
+        let origin = monitor.position().to_logical::<f64>(scale);
+        let _ = island.set_position(tauri::LogicalPosition::new(origin.x + (size.width - ISLAND_WIDTH) / 2.0, origin.y + 6.0));
+    }
+    let _ = island.set_ignore_cursor_events(true);
+    let handle = app.handle().clone();
+    std::thread::spawn(move || {
+        let mut ignoring = true;
+        loop {
+            std::thread::sleep(Duration::from_millis(60));
+            let Some(window) = handle.get_webview_window("island") else { break };
+            let rect = *handle.state::<IslandRect>().0.lock().expect("island rect lock");
+            let (Ok(cursor), Ok(position), Ok(scale)) = (window.cursor_position(), window.outer_position(), window.scale_factor()) else {
+                continue;
+            };
+            let inside = rect.is_some_and(|(x, y, width, height)| {
+                let local_x = (cursor.x - position.x as f64) / scale;
+                let local_y = (cursor.y - position.y as f64) / scale;
+                local_x >= x && local_x <= x + width && local_y >= y && local_y <= y + height
+            });
+            if inside == ignoring {
+                ignoring = !inside;
+                let _ = window.set_ignore_cursor_events(ignoring);
+            }
+        }
+    });
+    Ok(())
+}
+
 fn main() {
     // WebKitGTK asks rtkit (on the system bus) to make its network process's storage thread realtime, with a 200 ms
     // CPU budget; a dev server's hundreds of modules blow that budget, the kernel SIGKILLs the process and every page
@@ -427,6 +504,7 @@ fn main() {
         .plugin(tauri_plugin_localhost::Builder::new(UI_PORT).build())
         .manage(StartedChildren::default())
         .manage(Ptys::default())
+        .manage(IslandRect::default())
         .setup(|app| {
             start_missing_services(&app.state::<StartedChildren>());
             let ui_url = format!("http://localhost:{UI_PORT}").parse().expect("valid UI url");
@@ -440,6 +518,9 @@ fn main() {
             allow_embedded_sessions(app);
             #[cfg(target_os = "linux")]
             start_debug_snapshots(app);
+            if let Err(error) = start_island(app) {
+                eprintln!("[lens] no se pudo abrir la isla flotante: {error}");
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -454,7 +535,9 @@ fn main() {
             pty_spawn,
             pty_write,
             pty_resize,
-            pty_kill
+            pty_kill,
+            island_rect,
+            island_focus_main
         ])
         .build(tauri::generate_context!())
         .expect("no se pudo crear la app");

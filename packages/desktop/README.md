@@ -5,6 +5,7 @@ App de escritorio hecha con Tauri 2 (Rust + la misma interfaz web). Al abrirse l
 - Agentation en `:4747` (`npx agentation-mcp server`)
 - El lens en `:4330` (playground, mockups, galería, biblioteca y las APIs de Claude)
 - El mobile-lab en `:4340`
+- Workspaces en `:4360` (sesiones de Claude por proyecto, sin terminal; primer botón del dock)
 
 y lo junta en una ventana con barra lateral. Al cerrarla solo detiene lo que levantó ella; lo que ya estaba corriendo sigue.
 

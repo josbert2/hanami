@@ -13,6 +13,8 @@ const APP_COMMANDS: &[&str] = &[
     "pty_write",
     "pty_resize",
     "pty_kill",
+    "island_rect",
+    "island_focus_main",
 ];
 
 fn main() {
