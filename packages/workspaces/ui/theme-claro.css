@@ -829,6 +829,32 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .attachment-progress .ring-track { stroke: rgba(0, 0, 0, 0.162); }
 :root[data-scheme="light"] .attachment-progress .ring-fill { stroke: var(--accent, #7a9f05); }
 :root[data-scheme="light"] .attachment-progress b { color: #141414; }
+:root[data-scheme="light"] .gh-pill::before { background: var(--dim-5); }
+:root[data-scheme="light"] .gh-pill[data-tone="success"]::before { background: var(--green); }
+:root[data-scheme="light"] .gh-pill[data-tone="failure"]::before { background: var(--red); }
+:root[data-scheme="light"] .gh-pill[data-tone="pending"]::before { background: var(--amber); }
+:root[data-scheme="light"] .gh-pill:hover { color: var(--ink); }
+:root[data-scheme="light"] .gh-head a { color: var(--ink); }
+:root[data-scheme="light"] .gh-refresh { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .gh-refresh:hover { background: var(--tab-on); color: var(--ink); }
+:root[data-scheme="light"] .gh-refresh svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .gh-pr-card { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink); }
+:root[data-scheme="light"] .gh-pr-card[data-tone="failure"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 55%, transparent); }
+:root[data-scheme="light"] .gh-pr-card[data-tone="success"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 45%, transparent); }
+:root[data-scheme="light"] .gh-pr-number { color: var(--dim); }
+:root[data-scheme="light"] .gh-section h3 { color: var(--dim-5); }
+:root[data-scheme="light"] .gh-row:hover { background: var(--card-flat); }
+:root[data-scheme="light"] .gh-title { color: var(--ink-2); }
+:root[data-scheme="light"] .gh-meta { color: var(--dim); }
+:root[data-scheme="light"] .gh-dot { background: var(--dim-5); }
+:root[data-scheme="light"] .gh-dot[data-tone="success"] { background: var(--green); }
+:root[data-scheme="light"] .gh-dot[data-tone="failure"] { background: var(--red); }
+:root[data-scheme="light"] .gh-dot[data-tone="pending"] { background: var(--amber); }
+:root[data-scheme="light"] .gh-tag { color: var(--dim); }
+:root[data-scheme="light"] .gh-tag[data-tone="success"] { color: var(--green-2); }
+:root[data-scheme="light"] .gh-tag[data-tone="pending"] { color: var(--amber); }
+:root[data-scheme="light"] .gh-fix { border: 0; background: var(--accent, #141414); color: var(--accent-ink, #f6f6f6); }
+:root[data-scheme="light"] .gh-none, :root[data-scheme="light"] .gh-empty { color: var(--dim); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

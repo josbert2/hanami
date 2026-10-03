@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { WAKE_PROMPT, startAgentationBridge } from "./agentation.mjs";
+import { buildFixPrompt, readGithub } from "./github.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -1543,6 +1544,20 @@ const route = async (request, response) => {
   if (parts[3] === "sessions" && method === "GET") {
     if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4]));
     return sendJson(response, 200, await listWorkspaceSessions(workspace));
+  }
+
+  if (parts[3] === "github" && !parts[4] && method === "GET") {
+    return sendJson(response, 200, await readGithub(workspace.path, { fresh: url.searchParams.has("fresh") }));
+  }
+
+  // "Arreglar con Claude": a new session that starts on the issue or the failed run, already loaded.
+  if (parts[3] === "github" && parts[4] === "fix" && method === "POST") {
+    const body = await readBody(request);
+    const text = await buildFixPrompt(workspace.path, { kind: body.kind, id: body.id }).catch((error) => {
+      throw new HttpError(400, `GitHub no respondió: ${error.message}`);
+    });
+    const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
+    return sendJson(response, 202, runSnapshot(liveRun));
   }
 
   if (parts[3] === "messages" && method === "POST") {

@@ -1581,6 +1581,7 @@ const renderThread = () => {
   }
   byId("thread-workspace").textContent = workspace.name;
   byId("thread-branch").hidden = !workspace.git;
+  renderGithubPill(workspace);
   if (workspace.git) byId("thread-branch").textContent = `⎇ ${workspace.git.branch}`;
   renderBranch(workspace);
   const session = state.sessions.find((candidate) => candidate.sessionId === state.sessionId);
@@ -1838,6 +1839,7 @@ const openWorkspace = async (workspaceId) => {
   // Held until the session to show is loaded (openSession clears it), so nothing draws a half state meanwhile.
   state.isLoadingSession = true;
   await loadSessions().catch(() => {});
+  void loadGithub();
   renderSidebar();
   const liveRun = runsOfWorkspace(workspaceId)[0];
   if (liveRun && !liveRun.sessionId) {
@@ -2984,8 +2986,8 @@ const dev = { open: false, workspaceId: null, terminals: new Map(), activeId: nu
 const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g, "\n");
 
 // ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
-const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo" };
-const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device" };
+const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub" };
+const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github" };
 const setSurface = (surface) => {
   dev.surface = surface;
   byId("dev-pane").dataset.surface = surface;
@@ -2996,6 +2998,7 @@ const setSurface = (surface) => {
   if (surface === "files") loadFolder(files.path ?? "");
   if (surface === "diff") loadDiff();
   if (surface === "agents") renderAgentsSurface();
+  if (surface === "github") void loadGithub({ fresh: true });
   if (surface === "device") renderDevice();
   if (surface === "terminal" || surface === "browser") loadTerminals();
 };
@@ -3012,6 +3015,96 @@ document.addEventListener("keydown", (event) => {
   if (surface) {
     event.preventDefault();
     setSurface(surface);
+  }
+});
+
+// ── GitHub (through the user's gh): the branch's PR and checks in the header, and a surface with runs, PRs and
+// issues; a failed run or an issue opens a new session already loaded with it ("Arreglar con Claude"). ──
+const githubByWorkspace = new Map();
+const GH_STATE_LABELS = { OPEN: "Abierto", DRAFT: "Borrador", MERGED: "Mergeado", CLOSED: "Cerrado" };
+const GH_CHECK_LABELS = { success: "checks ✓", failure: "checks ✗", pending: "checks en curso" };
+const runLook = (run) =>
+  run.status !== "completed"
+    ? { tone: "pending", label: "En curso" }
+    : run.conclusion === "success"
+      ? { tone: "success", label: "OK" }
+      : run.conclusion === "failure" || run.conclusion === "timed_out"
+        ? { tone: "failure", label: "Falló" }
+        : { tone: "neutral", label: run.conclusion ?? "—" };
+const loadGithub = async ({ fresh = false } = {}) => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  if (dev.surface === "github" && !githubByWorkspace.has(workspace.id)) byId("surface-github").innerHTML = '<div class="gh-empty">Leyendo GitHub…</div>';
+  const data = await api(`/workspaces/${workspace.id}/github${fresh ? "?fresh=1" : ""}`).catch(() => ({ available: false }));
+  githubByWorkspace.set(workspace.id, data);
+  if (workspace.id !== state.workspaceId) return;
+  renderGithubPill(workspace);
+  if (dev.surface === "github") renderGithubSurface();
+};
+const renderGithubPill = (workspace) => {
+  const pill = byId("thread-github");
+  const data = githubByWorkspace.get(workspace.id);
+  if (!data?.available) {
+    pill.hidden = true;
+    return;
+  }
+  pill.hidden = false;
+  if (data.pr) {
+    pill.href = data.pr.url;
+    pill.dataset.tone = data.pr.checks ?? "neutral";
+    pill.textContent = `#${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}`;
+    pill.title = data.pr.title;
+  } else {
+    const lastRun = data.runs[0];
+    pill.href = lastRun?.url ?? data.repo.url;
+    pill.dataset.tone = lastRun ? runLook(lastRun).tone : "neutral";
+    pill.textContent = lastRun ? `${data.repo.name} · CI ${runLook(lastRun).label.toLowerCase()}` : data.repo.name;
+    pill.title = lastRun ? `${lastRun.name}: ${lastRun.title}` : data.repo.url;
+  }
+};
+const renderGithubSurface = () => {
+  const workspace = currentWorkspace();
+  const container = byId("surface-github");
+  const data = workspace && githubByWorkspace.get(workspace.id);
+  if (!data) return;
+  if (!data.available) {
+    container.innerHTML = '<div class="gh-empty">Este workspace no es un repo de GitHub, o <code>gh</code> no tiene acceso.</div>';
+    return;
+  }
+  const time = (iso) => relativeTime(Date.parse(iso));
+  const fixButton = (kind, id) => `<button type="button" class="gh-fix" data-gh-fix="${kind}" data-gh-id="${id}">Arreglar con Claude</button>`;
+  const section = (title, rows, empty) => `<section class="gh-section"><h3>${title}</h3>${rows.length ? rows.join("") : `<p class="gh-none">${empty}</p>`}</section>`;
+  container.innerHTML = `
+    <div class="gh-head"><a href="${data.repo.url}" target="_blank" rel="noopener">${escapeHtml(data.repo.name)}</a><button type="button" class="gh-refresh" data-gh-refresh aria-label="Actualizar" title="Actualizar"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg></button></div>
+    ${data.pr ? `<a class="gh-pr-card" data-tone="${data.pr.checks ?? "neutral"}" href="${data.pr.url}" target="_blank" rel="noopener"><span class="gh-pr-number">#${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}</span><strong>${escapeHtml(data.pr.title)}</strong><span class="gh-meta">${escapeHtml(data.pr.branch)}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}</span></a>` : ""}
+    ${section("Actions", data.runs.map((run) => {
+      const look = runLook(run);
+      return `<div class="gh-row"><i class="gh-dot" data-tone="${look.tone}"></i><a class="gh-row-main" href="${run.url}" target="_blank" rel="noopener"><span class="gh-title">${escapeHtml(run.title)}</span><span class="gh-meta">${escapeHtml(run.name)} · ${escapeHtml(run.branch)} · ${time(run.createdAt)}</span></a>${look.tone === "failure" ? fixButton("run", run.id) : `<span class="gh-tag" data-tone="${look.tone}">${look.label}</span>`}</div>`;
+    }), "Sin corridas recientes.")}
+    ${section("Issues asignados a ti", data.issues.map((issue) => `<div class="gh-row"><i class="gh-dot" data-tone="neutral"></i><a class="gh-row-main" href="${issue.url}" target="_blank" rel="noopener"><span class="gh-title">#${issue.number} ${escapeHtml(issue.title)}</span><span class="gh-meta">${issue.labels.map(escapeHtml).join(" · ") || "sin etiquetas"} · ${time(issue.updatedAt)}</span></a>${fixButton("issue", issue.number)}</div>`), "No tienes issues abiertos en este repo.")}
+    ${section("Pull requests abiertos", data.prs.map((pr) => `<div class="gh-row"><i class="gh-dot" data-tone="${pr.isDraft ? "neutral" : "pending"}"></i><a class="gh-row-main" href="${pr.url}" target="_blank" rel="noopener"><span class="gh-title">#${pr.number} ${escapeHtml(pr.title)}</span><span class="gh-meta">${escapeHtml(pr.author)} · ${escapeHtml(pr.branch)} · ${time(pr.updatedAt)}</span></a></div>`), "No hay PRs abiertos.")}`;
+};
+byId("surface-github").addEventListener("click", async (event) => {
+  if (event.target.closest("[data-gh-refresh]")) return void loadGithub({ fresh: true });
+  const fix = event.target.closest("[data-gh-fix]");
+  if (!fix) return;
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  fix.disabled = true;
+  fix.textContent = "Abriendo sesión…";
+  try {
+    const run = await api(`/workspaces/${workspace.id}/github/fix`, {
+      method: "POST",
+      body: { kind: fix.dataset.ghFix, id: fix.dataset.ghId, model: byId("model").value, effort: byId("effort").value, access: byId("access").value },
+    });
+    state.runs.set(run.runId, run);
+    state.sessionId = null;
+    state.viewKey = keyForRun(run);
+    renderAll();
+  } catch (error) {
+    fix.disabled = false;
+    fix.textContent = "Reintentar";
+    fix.title = error.message;
   }
 });
 
