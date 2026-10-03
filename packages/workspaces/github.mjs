@@ -8,6 +8,7 @@ const GH_TIMEOUT_MS = 15_000;
 const CACHE_MS = 45_000;
 const LIST_LIMIT = "10";
 const LOG_MAX_CHARS = 12_000;
+const DIFF_MAX_CHARS = 60_000;
 const cache = new Map();
 
 const gh = async (cwd, args) => {
@@ -41,11 +42,23 @@ export const readGithub = async (workspacePath, { fresh = false } = {}) => {
     quietly(ghJson(workspacePath, ["issue", "list", "--assignee", "@me", "--limit", LIST_LIMIT, "--json", "number,title,url,labels,updatedAt"])),
     quietly(ghJson(workspacePath, ["run", "list", "--limit", "8", "--json", "databaseId,name,displayTitle,status,conclusion,url,headBranch,createdAt,event"])),
   ]);
+  // Line comments left in reviews of the branch's PR: what "Atender comentarios" hands to Claude.
+  const reviewComments = pr
+    ? await quietly(ghJson(workspacePath, ["api", `repos/{owner}/{repo}/pulls/${pr.number}/comments`, "--paginate"]))
+    : null;
   const data = {
     available: true,
     repo: { name: repo.nameWithOwner, url: repo.url, defaultBranch: repo.defaultBranchRef?.name ?? "" },
     pr: pr
-      ? { number: pr.number, title: pr.title, state: pr.isDraft ? "DRAFT" : pr.state, url: pr.url, branch: pr.headRefName, checks: summarizeChecks(pr.statusCheckRollup) }
+      ? {
+          number: pr.number,
+          title: pr.title,
+          state: pr.isDraft ? "DRAFT" : pr.state,
+          url: pr.url,
+          branch: pr.headRefName,
+          checks: summarizeChecks(pr.statusCheckRollup),
+          reviewComments: (reviewComments ?? []).length,
+        }
       : null,
     prs: (prs ?? []).map((item) => ({ number: item.number, title: item.title, url: item.url, isDraft: item.isDraft, author: item.author?.login ?? "", updatedAt: item.updatedAt, branch: item.headRefName })),
     issues: (issues ?? []).map((item) => ({ number: item.number, title: item.title, url: item.url, labels: (item.labels ?? []).map((label) => label.name), updatedAt: item.updatedAt })),
@@ -89,6 +102,33 @@ export const buildFixPrompt = async (workspacePath, { kind, id }) => {
       clip(failedLog.trim() || "(GitHub ya no guarda el log de esta corrida: revisa el workflow y el paso que falló en local)"),
       "```",
       "\nEncuentra por qué falla, arréglalo y corre lo mismo en local para comprobarlo. No hagas commit ni push, ni despliegues ni te conectes a servidores (SSH, deploy): lo reviso yo.",
+    ].join("\n");
+  }
+  if (kind === "review-pr") {
+    const pr = await ghJson(workspacePath, ["pr", "view", String(id), "--json", "number,title,body,url,headRefName,baseRefName,author"]);
+    const diff = await gh(workspacePath, ["pr", "diff", String(id)]);
+    return [
+      `Revisa el PR #${pr.number} de GitHub: ${pr.title} (de ${pr.author?.login ?? "?"}, ${pr.headRefName} → ${pr.baseRefName}).`,
+      pr.url,
+      "",
+      pr.body?.trim() ? `Descripción:\n${pr.body.trim()}\n` : "",
+      "Diff:",
+      "```diff",
+      diff.length > DIFF_MAX_CHARS ? `${diff.slice(0, DIFF_MAX_CHARS)}\n… (diff recortado; mira el resto con \`gh pr diff ${pr.number}\`)` : diff,
+      "```",
+      "\nHaz una revisión de código: bugs y casos que se rompen primero (con archivo:línea), después riesgos y lo que se puede simplificar. Lee el código alrededor si hace falta. No publiques nada en GitHub ni cambies archivos: déjame la revisión aquí.",
+    ].join("\n");
+  }
+  if (kind === "pr-comments") {
+    const pr = await ghJson(workspacePath, ["pr", "view", String(id), "--json", "number,title,url,headRefName"]);
+    const comments = await ghJson(workspacePath, ["api", `repos/{owner}/{repo}/pulls/${pr.number}/comments`, "--paginate"]);
+    const lines = comments.map((comment) => `- ${comment.path}:${comment.line ?? comment.original_line ?? "?"} — ${comment.user?.login ?? "?"}: ${comment.body.trim()}`);
+    return [
+      `Atiende los comentarios de revisión del PR #${pr.number} (${pr.title}, rama ${pr.headRefName}).`,
+      pr.url,
+      "",
+      lines.length ? lines.join("\n") : "(no hay comentarios de línea)",
+      "\nResuelve cada uno en el código; si alguno no conviene, explícame por qué en vez de cambiarlo. No hagas commit, push ni respondas en GitHub: lo reviso yo.",
     ].join("\n");
   }
   throw new Error("Tipo desconocido");

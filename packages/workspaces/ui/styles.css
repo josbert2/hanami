@@ -2883,3 +2883,7 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .gh-none, .gh-empty { margin: 0; color: var(--dim); font-size: 12.5px; }
 .gh-empty code { font-family: var(--mono); font-size: 12px; }
 .main.has-dev .thread-header .gh-pill:not([hidden]) { display: inline-flex; }
+.gh-pr-card a { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink); }
+.gh-pr-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gh-fix.is-quiet { background: var(--tab-on); color: var(--ink-2); font-weight: 500; }
+.gh-fix.is-quiet:hover { background: var(--hairline-strong); color: var(--ink); }

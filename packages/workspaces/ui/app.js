@@ -3052,7 +3052,8 @@ const renderGithubPill = (workspace) => {
   if (data.pr) {
     pill.href = data.pr.url;
     pill.dataset.tone = data.pr.checks ?? "neutral";
-    pill.textContent = `#${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}`;
+    const commentCount = data.pr.reviewComments ? ` · ${data.pr.reviewComments} ${data.pr.reviewComments === 1 ? "comentario" : "comentarios"}` : "";
+    pill.textContent = `#${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}${commentCount}`;
     pill.title = data.pr.title;
   } else {
     const lastRun = data.runs[0];
@@ -3072,17 +3073,24 @@ const renderGithubSurface = () => {
     return;
   }
   const time = (iso) => relativeTime(Date.parse(iso));
-  const fixButton = (kind, id) => `<button type="button" class="gh-fix" data-gh-fix="${kind}" data-gh-id="${id}">Arreglar con Claude</button>`;
+  const fixButton = (kind, id, label = "Arreglar con Claude", isQuiet = false) =>
+    `<button type="button" class="gh-fix${isQuiet ? " is-quiet" : ""}" data-gh-fix="${kind}" data-gh-id="${id}">${label}</button>`;
   const section = (title, rows, empty) => `<section class="gh-section"><h3>${title}</h3>${rows.length ? rows.join("") : `<p class="gh-none">${empty}</p>`}</section>`;
   container.innerHTML = `
     <div class="gh-head"><a href="${data.repo.url}" target="_blank" rel="noopener">${escapeHtml(data.repo.name)}</a><button type="button" class="gh-refresh" data-gh-refresh aria-label="Actualizar" title="Actualizar"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg></button></div>
-    ${data.pr ? `<a class="gh-pr-card" data-tone="${data.pr.checks ?? "neutral"}" href="${data.pr.url}" target="_blank" rel="noopener"><span class="gh-pr-number">#${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}</span><strong>${escapeHtml(data.pr.title)}</strong><span class="gh-meta">${escapeHtml(data.pr.branch)}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}</span></a>` : ""}
+    ${data.pr ? `<div class="gh-pr-card" data-tone="${data.pr.checks ?? "neutral"}">
+      <a href="${data.pr.url}" target="_blank" rel="noopener"><span class="gh-pr-number">Tu rama · #${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}</span><strong>${escapeHtml(data.pr.title)}</strong><span class="gh-meta">${escapeHtml(data.pr.branch)}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}</span></a>
+      <div class="gh-pr-actions">
+        ${data.pr.reviewComments ? fixButton("pr-comments", data.pr.number, `Atender ${data.pr.reviewComments} ${data.pr.reviewComments === 1 ? "comentario" : "comentarios"}`) : ""}
+        ${fixButton("review-pr", data.pr.number, "Revisar este PR", Boolean(data.pr.reviewComments))}
+      </div>
+    </div>` : ""}
     ${section("Actions", data.runs.map((run) => {
       const look = runLook(run);
       return `<div class="gh-row"><i class="gh-dot" data-tone="${look.tone}"></i><a class="gh-row-main" href="${run.url}" target="_blank" rel="noopener"><span class="gh-title">${escapeHtml(run.title)}</span><span class="gh-meta">${escapeHtml(run.name)} · ${escapeHtml(run.branch)} · ${time(run.createdAt)}</span></a>${look.tone === "failure" ? fixButton("run", run.id) : `<span class="gh-tag" data-tone="${look.tone}">${look.label}</span>`}</div>`;
     }), "Sin corridas recientes.")}
     ${section("Issues asignados a ti", data.issues.map((issue) => `<div class="gh-row"><i class="gh-dot" data-tone="neutral"></i><a class="gh-row-main" href="${issue.url}" target="_blank" rel="noopener"><span class="gh-title">#${issue.number} ${escapeHtml(issue.title)}</span><span class="gh-meta">${issue.labels.map(escapeHtml).join(" · ") || "sin etiquetas"} · ${time(issue.updatedAt)}</span></a>${fixButton("issue", issue.number)}</div>`), "No tienes issues abiertos en este repo.")}
-    ${section("Pull requests abiertos", data.prs.map((pr) => `<div class="gh-row"><i class="gh-dot" data-tone="${pr.isDraft ? "neutral" : "pending"}"></i><a class="gh-row-main" href="${pr.url}" target="_blank" rel="noopener"><span class="gh-title">#${pr.number} ${escapeHtml(pr.title)}</span><span class="gh-meta">${escapeHtml(pr.author)} · ${escapeHtml(pr.branch)} · ${time(pr.updatedAt)}</span></a></div>`), "No hay PRs abiertos.")}`;
+    ${section("Pull requests abiertos", data.prs.map((pr) => `<div class="gh-row"><i class="gh-dot" data-tone="${pr.isDraft ? "neutral" : "pending"}"></i><a class="gh-row-main" href="${pr.url}" target="_blank" rel="noopener"><span class="gh-title">#${pr.number} ${escapeHtml(pr.title)}</span><span class="gh-meta">${escapeHtml(pr.author)} · ${escapeHtml(pr.branch)} · ${time(pr.updatedAt)}</span></a>${fixButton("review-pr", pr.number, "Revisar", true)}</div>`), "No hay PRs abiertos.")}`;
 };
 byId("surface-github").addEventListener("click", async (event) => {
   if (event.target.closest("[data-gh-refresh]")) return void loadGithub({ fresh: true });
