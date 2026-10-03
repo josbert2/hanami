@@ -29,6 +29,7 @@
   }
 </script>
 <script src="/vendor/mochi-engine.js"></script>
+<script src="/vendor/dot-matrix.js"></script>
 </head>
 <body>
 <div class="app">
@@ -477,25 +478,12 @@
         <div class="settings-card">
           <div class="settings-row is-stacked">
             <div><div class="settings-label">Animación mientras Claude trabaja</div><div class="settings-hint">La que sale junto a "Pensando", en el panel y en las tarjetas de trabajo.</div></div>
-            <div class="loader-picks" id="loader-picks">
-              <button type="button" class="loader-pick" data-loader-pick="spiral"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Espiral</button>
-              <button type="button" class="loader-pick" data-loader-pick="wave"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Onda</button>
-              <button type="button" class="loader-pick" data-loader-pick="rain"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Lluvia</button>
-              <button type="button" class="loader-pick" data-loader-pick="diagonal"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Diagonal</button>
-              <button type="button" class="loader-pick" data-loader-pick="pulse"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Latido</button>
-              <button type="button" class="loader-pick" data-loader-pick="checker"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Ajedrez</button>
-            </div>
+            <div class="loader-families" id="loader-families" role="tablist" aria-label="Familias de loaders"></div>
+            <div class="loader-picks" id="loader-picks"></div>
           </div>
           <div class="settings-row">
             <div><div class="settings-label">Color del loader</div><div class="settings-hint">Del acento del tema o uno fijo.</div></div>
-            <div class="loader-colors" id="loader-colors">
-              <button type="button" class="loader-color" data-loader-color="indigo" style="--swatch: #a5b4fc" aria-label="Índigo"></button>
-              <button type="button" class="loader-color" data-loader-color="accent" style="--swatch: var(--accent, #c6f432)" aria-label="Acento del tema"></button>
-              <button type="button" class="loader-color" data-loader-color="violet" style="--swatch: #a78bfa" aria-label="Violeta"></button>
-              <button type="button" class="loader-color" data-loader-color="cyan" style="--swatch: #22d3ee" aria-label="Cian"></button>
-              <button type="button" class="loader-color" data-loader-color="amber" style="--swatch: #f5a524" aria-label="Ámbar"></button>
-              <button type="button" class="loader-color" data-loader-color="pink" style="--swatch: #f472b6" aria-label="Rosa"></button>
-            </div>
+            <div class="loader-colors" id="loader-colors"></div>
           </div>
         </div>
       </section>

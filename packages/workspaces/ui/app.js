@@ -378,7 +378,68 @@ const workspaceState = (workspaceId) => {
 
 // ── Appearance: everything under Ajustes → Apariencia, saved in one localStorage object and mirrored
 // as data-pref-* on <html> so the CSS can react (the head script applies it before first paint) ──
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "spiral", loaderColor: "indigo", typeAdvanced: "off" };
+// ── Loaders: the original CSS pixels plus every dot-matrix loader of the lens, in one preference ──
+const PIXEL_LOADERS = [
+  { id: "px-spiral", title: "Espiral" },
+  { id: "px-wave", title: "Onda" },
+  { id: "px-rain", title: "Lluvia" },
+  { id: "px-diagonal", title: "Diagonal" },
+  { id: "px-pulse", title: "Latido" },
+  { id: "px-checker", title: "Ajedrez" },
+];
+const LOADER_FAMILIES = [{ prefix: "px-", label: "Píxeles" }, ...(window.LensDotMatrix?.families ?? [])];
+const loaderOptions = () => [...PIXEL_LOADERS, ...(window.LensDotMatrix?.loaders ?? [])];
+const LOADER_COLORS = [
+  { id: "indigo", label: "Índigo", swatch: "#a5b4fc", solid: "#a5b4fc" },
+  { id: "accent", label: "Acento del tema", swatch: "var(--accent, #c6f432)", solid: "var(--accent, #c6f432)" },
+  { id: "violet", label: "Violeta", swatch: "#a78bfa", solid: "#a78bfa" },
+  { id: "mint", label: "Menta", swatch: "#34d399", solid: "#34d399" },
+  ...(window.LensDotMatrix?.colors ?? []).filter((color) => color.id.startsWith("grad-")),
+];
+const loaderColorProps = () => {
+  const color = LOADER_COLORS.find((candidate) => candidate.id === appearance.loaderColor) ?? LOADER_COLORS[0];
+  return color.solid ? { color: color.solid } : { colorPreset: color.id };
+};
+// Every loader in the app is a ".pixels" span; with a dot-matrix loader chosen, each one gets it mounted inside.
+const hydrateLoader = (pixels) => {
+  const loaderId = appearance.loader;
+  pixels.style.setProperty("--loader-swatch", (LOADER_COLORS.find((color) => color.id === appearance.loaderColor) ?? LOADER_COLORS[0]).swatch);
+  if (pixels.closest(".loader-pick")) return;
+  const isDotMatrix = !loaderId.startsWith("px-") && window.LensDotMatrix;
+  const host = pixels.querySelector(":scope > [data-dmx-live]");
+  if (!isDotMatrix) {
+    if (host) {
+      window.LensDotMatrix?.unmount(host);
+      host.remove();
+    }
+    delete pixels.dataset.dmx;
+    pixels.dataset.pattern = loaderId;
+    return;
+  }
+  const key = `${loaderId}:${appearance.loaderColor}`;
+  if (pixels.dataset.dmx === key) return;
+  pixels.dataset.dmx = key;
+  const liveHost = host ?? pixels.appendChild(Object.assign(document.createElement("span"), { className: "pixels-dmx" }));
+  liveHost.dataset.dmxLive = "true";
+  window.LensDotMatrix.mount(liveHost, loaderId, { size: 16, dotSize: 2.6, ...loaderColorProps() });
+};
+const refreshLoaders = () => {
+  for (const pixels of document.querySelectorAll(".pixels")) {
+    delete pixels.dataset.dmx;
+    hydrateLoader(pixels);
+  }
+};
+new MutationObserver((mutations) => {
+  for (const mutation of mutations) {
+    for (const node of mutation.addedNodes) {
+      if (!(node instanceof Element)) continue;
+      if (node.matches(".pixels")) hydrateLoader(node);
+      for (const pixels of node.querySelectorAll(".pixels")) hydrateLoader(pixels);
+    }
+  }
+}).observe(document.body, { childList: true, subtree: true });
+
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -2568,24 +2629,53 @@ const setupAppearance = () => {
   });
   paintAdvanced();
 
-  // Loader: the pixel animation shown while Claude works, and its color.
-  const markLoader = () => {
-    for (const pick of document.querySelectorAll("[data-loader-pick]")) pick.classList.toggle("is-on", pick.dataset.loaderPick === appearance.loader);
-    for (const swatch of document.querySelectorAll("[data-loader-color]")) swatch.classList.toggle("is-on", swatch.dataset.loaderColor === appearance.loaderColor);
+  // Loader: every dot-matrix loader of the lens (vendor/dot-matrix.js) plus the original CSS pixels, by family.
+  const renderLoaderPicker = () => {
+    const family = LOADER_FAMILIES.find((candidate) => appearance.loader.startsWith(candidate.prefix)) ?? LOADER_FAMILIES[0];
+    const shownFamily = loaderPickerFamily ?? family.prefix;
+    byId("loader-families").innerHTML = LOADER_FAMILIES.map(
+      (candidate) => `<button type="button" role="tab" class="loader-family" data-loader-family="${candidate.prefix}" aria-selected="${candidate.prefix === shownFamily}">${candidate.label}</button>`,
+    ).join("");
+    const picks = byId("loader-picks");
+    for (const host of picks.querySelectorAll("[data-dmx-host]")) window.LensDotMatrix?.unmount(host);
+    picks.innerHTML = loaderOptions()
+      .filter((option) => option.id.startsWith(shownFamily))
+      .map(
+        (option) => `<button type="button" class="loader-pick${option.id === appearance.loader ? " is-on" : ""}" data-loader-pick="${option.id}" title="${escapeHtml(option.title)}">
+          ${option.id.startsWith("px-") ? `<span class="pixels" data-pattern="${option.id}">${"<i></i>".repeat(9)}</span>` : `<span class="loader-pick-dmx" data-dmx-host="${option.id}"></span>`}
+          <span class="loader-pick-name">${escapeHtml(option.title)}</span>
+        </button>`,
+      )
+      .join("");
+    for (const host of picks.querySelectorAll("[data-dmx-host]")) {
+      window.LensDotMatrix?.mount(host, host.dataset.dmxHost, { size: 26, dotSize: 4, ...loaderColorProps() });
+    }
+    byId("loader-colors").innerHTML = LOADER_COLORS.map(
+      (color) => `<button type="button" class="loader-color${color.id === appearance.loaderColor ? " is-on" : ""}" data-loader-color="${color.id}" style="--swatch: ${color.swatch}" aria-label="${color.label}" title="${color.label}"></button>`,
+    ).join("");
   };
+  let loaderPickerFamily = null;
+  byId("loader-families").addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-loader-family]");
+    if (!tab) return;
+    loaderPickerFamily = tab.dataset.loaderFamily;
+    renderLoaderPicker();
+  });
   byId("loader-picks").addEventListener("click", (event) => {
     const pick = event.target.closest("[data-loader-pick]");
     if (!pick) return;
     setAppearance("loader", pick.dataset.loaderPick);
-    markLoader();
+    renderLoaderPicker();
+    refreshLoaders();
   });
   byId("loader-colors").addEventListener("click", (event) => {
     const swatch = event.target.closest("[data-loader-color]");
     if (!swatch) return;
     setAppearance("loaderColor", swatch.dataset.loaderColor);
-    markLoader();
+    renderLoaderPicker();
+    refreshLoaders();
   });
-  markLoader();
+  renderLoaderPicker();
 
   for (const key of ["motion", "grouping", "wrap"]) {
     const toggle = byId(`pref-${key}`);
@@ -3639,6 +3729,7 @@ const boot = async () => {
   byId("quick-actions").innerHTML = QUICK_ACTIONS.map(
     (action, index) => `<button type="button" data-quick="${index}">${escapeHtml(action.label)}</button>`,
   ).join("");
+  refreshLoaders();
   state.workspaces = await api("/workspaces");
   connectEvents();
   if (state.workspaces.some((workspace) => workspace.id === state.workspaceId)) await openWorkspace(state.workspaceId);
