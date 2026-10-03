@@ -1574,7 +1574,6 @@ const renderThread = () => {
   const workspace = currentWorkspace();
   byId("empty-state").hidden = Boolean(workspace);
   byId("thread").hidden = !workspace;
-  byId("side-panel").hidden = !workspace;
   if (!workspace) {
     void renderEmptyState();
     return;
@@ -1676,20 +1675,6 @@ setInterval(() => {
   if (run) updateThinking(run, state.streamingByRun.get(run.runId));
 }, 100);
 
-const renderSidePanel = async () => {
-  const workspace = currentWorkspace();
-  if (!workspace) return;
-  const changes = await api(`/workspaces/${workspace.id}/changes`).catch(() => []);
-  byId("change-list").innerHTML = changes.length
-    ? changes
-        .slice(0, 30)
-        .map(
-          (change) => `<div class="change-row"><span class="change-file" title="${escapeHtml(change.file)}">${escapeHtml(change.file)}</span>
-            <span class="added">+${change.added}</span><span class="removed">−${change.removed}</span></div>`,
-        )
-        .join("")
-    : '<p class="panel-empty">Sin cambios sin commit.</p>';
-};
 
 // ── Island ──────────────────────────────────────────────────────────────────
 
@@ -1795,7 +1780,6 @@ const openSession = async (sessionId) => {
   state.isLoadingSession = false;
   renderSidebar();
   renderThread();
-  renderSidePanel();
 };
 
 // The branch chip in the composer: branch name plus how many files have uncommitted changes.
@@ -1847,7 +1831,6 @@ const openWorkspace = async (workspaceId) => {
     state.sessionId = null;
     state.viewKey = keyForRun(liveRun);
     renderThread();
-    renderSidePanel();
     return;
   }
   await openSession(liveRun?.sessionId ?? state.sessions[0]?.sessionId ?? null);
@@ -1857,7 +1840,6 @@ const startNewSession = () => {
   state.sessionId = null;
   state.viewKey = null;
   renderThread();
-  renderSidePanel();
   byId("prompt").focus();
 };
 
@@ -2174,7 +2156,6 @@ const handleEvent = (event) => {
       if (run.workspaceId === state.workspaceId) loadSessions().then(() => {
         renderSidebar();
         renderThread();
-        renderSidePanel();
       });
     }
   } else if (event.type === "delta") {
