@@ -1354,12 +1354,75 @@ const renderPermission = (permission) => {
   </div>`;
 };
 
+// The empty screen has the shape of a session: Mochi asleep as the first message, offering the projects
+// you already use with Claude as one-click workspaces.
+const formatAgo = (timestamp) => {
+  if (!timestamp) return "sin sesiones";
+  const minutes = Math.round((Date.now() - timestamp) / 60000);
+  if (minutes < 60) return `hace ${Math.max(1, minutes)} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "ayer" : `hace ${days} días`;
+};
+let emptySuggestionsLoaded = false;
+const renderEmptyState = async () => {
+  if (emptySuggestionsLoaded) return;
+  emptySuggestionsLoaded = true;
+  let suggestions = [];
+  try {
+    suggestions = await api("/suggestions");
+  } catch {}
+  byId("empty-projects").innerHTML = suggestions
+    .slice(0, 3)
+    .map(
+      (suggestion, index) => `<button type="button" class="empty-project${index === 0 ? " is-first" : ""}" data-suggestion-path="${escapeHtml(suggestion.path)}" data-suggestion-name="${escapeHtml(suggestion.name)}" style="--delay: ${index * 70}ms">
+        <span class="empty-project-name"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg>${escapeHtml(suggestion.name)}</span>
+        <span class="empty-project-path mono">${escapeHtml(suggestion.displayPath)}</span>
+        <span class="empty-project-meta">${suggestion.sessions} ${suggestion.sessions === 1 ? "sesión" : "sesiones"} · ${formatAgo(suggestion.lastActivity)}</span>
+      </button>`,
+    )
+    .join("");
+};
+const setEmptyMochi = (mochiState, mood) => {
+  byId("empty-mochi").dataset.mochi = mochiState;
+  byId("empty-mood").textContent = mood;
+};
+byId("empty-projects").addEventListener("pointerover", (event) => {
+  if (event.target.closest(".empty-project")) setEmptyMochi("idle", "¿ese?");
+});
+byId("empty-projects").addEventListener("pointerleave", () => setEmptyMochi("sleeping", "esperando un proyecto"));
+byId("empty-projects").addEventListener("click", async (event) => {
+  const card = event.target.closest(".empty-project");
+  if (!card || card.disabled) return;
+  card.disabled = true;
+  setEmptyMochi("working", "armando el workspace…");
+  try {
+    const workspace = await api("/workspaces", {
+      method: "POST",
+      body: { path: card.dataset.suggestionPath, name: card.dataset.suggestionName },
+    });
+    state.workspaces.push(workspace);
+    emptySuggestionsLoaded = false;
+    renderSidebar();
+    openWorkspace(workspace.id);
+  } catch (error) {
+    card.disabled = false;
+    setEmptyMochi("error", error.message);
+  }
+});
+byId("empty-other").addEventListener("click", () => openWorkspaceDialog());
+byId("empty-new").addEventListener("click", () => openWorkspaceDialog());
+
 const renderThread = () => {
   const workspace = currentWorkspace();
   byId("empty-state").hidden = Boolean(workspace);
   byId("thread").hidden = !workspace;
   byId("side-panel").hidden = !workspace;
-  if (!workspace) return;
+  if (!workspace) {
+    void renderEmptyState();
+    return;
+  }
   byId("thread-workspace").textContent = workspace.name;
   byId("thread-branch").hidden = !workspace.git;
   if (workspace.git) byId("thread-branch").textContent = `⎇ ${workspace.git.branch}`;

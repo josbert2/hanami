@@ -2610,3 +2610,86 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 /* Narrow composer: drop the effort picker (it stays in the workspace settings), keep the model whole. */
 @container (max-width: 560px) { .composer-row > .select:has(#effort) { display: none; } }
 .composer-row > .select:has(#model) { flex-shrink: 0; overflow: visible; }
+
+/* Empty screen, take three: the shape of a session with no workspace yet. Ghost conversation fading up,
+   Mochi asleep inside his own color glow as the first message, real projects to pick, the composer waiting. */
+#empty-state.empty { margin: 0; max-width: none; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; text-align: left; padding: 0; }
+#empty-state[hidden] { display: none; }
+.empty-header { border-bottom: 1px solid var(--hairline); }
+.empty-header h1 { font-size: 14px; }
+.empty-pill { border: 1px dashed var(--hairline-strong); background: transparent; color: var(--dim); display: inline-flex; align-items: center; gap: 6px; }
+.empty-pill svg, .empty-project-name svg, .empty-other svg, .empty-chip-ws svg, .empty-cta svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.empty-body { flex: 1; min-height: 0; overflow: auto; display: flex; justify-content: center; padding: 28px 28px 8px; }
+.empty-column { width: min(720px, 100%); display: flex; flex-direction: column; gap: 22px; margin-top: auto; }
+.empty-ghosts { display: flex; flex-direction: column; gap: 16px; opacity: 0.6; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 75%); mask-image: linear-gradient(to bottom, transparent, #000 75%); }
+.empty-ghost-mine { align-self: flex-end; width: 280px; height: 40px; border-radius: 16px 16px 4px 16px; background: var(--card); display: block; }
+.empty-ghost-lines { display: flex; flex-direction: column; gap: 8px; }
+.empty-ghost-lines i { height: 9px; border-radius: 99px; background: var(--card); display: block; }
+.empty-ghost-tool { width: 300px; height: 32px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--card-flat); display: block; }
+
+.empty-step { display: flex; gap: 16px; align-items: flex-start; }
+.empty-mochi-stage { position: relative; flex: none; width: 96px; height: 96px; margin: -10px -6px 0 -14px; display: grid; place-items: center; }
+.empty-mochi { position: relative; width: 96px; height: 96px; animation: hero-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+/* Mochi's gradient: the same spinning color halo as the welcome hero, tinted by the accent. */
+.empty-glow {
+  position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, color-mix(in srgb, var(--accent, #c6f432) 70%, transparent), #f472b6, #a78bfa, #38bdf8, color-mix(in srgb, var(--accent, #c6f432) 70%, transparent));
+  filter: blur(26px); opacity: 0.5;
+  -webkit-mask-image: radial-gradient(closest-side, #000 35%, transparent 100%); mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  animation: hero-glow-spin 14s linear infinite, island-breathe 4.5s ease-in-out infinite;
+}
+.empty-message { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; animation: fade-up 600ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both; }
+.empty-who { font-size: 12px; color: var(--dim); }
+.empty-who b { color: var(--ink-2); font-weight: 600; }
+.empty-message h1 { margin: 0; font-family: "Geist", var(--font); font-size: clamp(22px, 2.6vw, 28px); font-weight: 500; letter-spacing: -0.03em; text-wrap: balance; }
+.empty-message h1 em {
+  font-family: "Instrument Serif", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: -0.01em; font-size: 1.1em;
+  background: linear-gradient(100deg, var(--accent, #c6f432), #f472b6 55%, #a78bfa); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.empty-message p { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.55; text-wrap: pretty; max-width: 560px; }
+.empty-message code { font-family: var(--mono); font-size: 12px; color: var(--ink-2); background: var(--card); padding: 1px 6px; border-radius: 6px; }
+
+.empty-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 4px; }
+.empty-projects:empty { display: none; }
+.empty-project {
+  text-align: left; border-radius: 14px; background: var(--card); border: 1px solid var(--hairline-strong); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 5px; cursor: pointer; min-width: 0;
+  transition: transform 160ms ease-out, border-color 160ms ease-out, background-color 160ms ease-out;
+  animation: fade-up 500ms cubic-bezier(0.22, 1, 0.36, 1) calc(160ms + var(--delay, 0ms)) both;
+}
+.empty-project:hover { transform: translateY(-2px); background: var(--tab-on); border-color: color-mix(in srgb, var(--accent, #c6f432) 45%, transparent); }
+.empty-project:disabled { opacity: 0.6; cursor: progress; }
+.empty-project.is-first { border-color: color-mix(in srgb, var(--accent, #c6f432) 40%, transparent); }
+.empty-project.is-first .empty-project-name svg { color: var(--accent, #c6f432); }
+.empty-project-name { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13.5px; color: var(--ink); }
+.empty-project-path { font-size: 11.5px; color: var(--dim-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.empty-project-meta { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.empty-other {
+  align-self: stretch; height: 40px; border-radius: 14px; border: 1px dashed var(--hairline-strong); background: transparent;
+  display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--dim); font-size: 13px; cursor: pointer;
+  transition: color 160ms ease-out, border-color 160ms ease-out;
+}
+.empty-other:hover { color: var(--ink); border-color: var(--dim-5); }
+
+.empty-composer { padding: 10px max(28px, calc((100% - 720px) / 2)) 22px; }
+.empty-composer .composer-box { gap: 12px; }
+.empty-placeholder { color: var(--dim-3); font-size: 14px; min-height: 22px; }
+.empty-composer-foot { display: flex; align-items: center; gap: 8px; }
+.empty-chip-ws { height: 30px; padding: 0 12px; border-radius: 99px; background: var(--accent-soft, var(--card)); color: var(--accent, var(--ink)); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; }
+.empty-cta {
+  margin-left: auto; height: 36px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--accent, #fff); color: var(--accent-ink, #111);
+  display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: transform 160ms ease-out;
+}
+.empty-cta:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) { .empty-mochi, .empty-message, .empty-project, .empty-glow { animation: none; } }
+/* Empty screen review: a real color halo (the shared breathe animated opacity down to 0.18), readable ghosts,
+   and the step centered instead of pushed to the bottom. */
+.empty-column { margin-block: auto; }
+.empty-ghosts { opacity: 1; -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 60%); mask-image: linear-gradient(to bottom, transparent 0%, #000 60%); }
+.empty-ghost-mine, .empty-ghost-lines i { background: rgba(255, 255, 255, 0.075); }
+.empty-ghost-tool { border-color: rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.04); }
+.empty-mochi-stage { width: 112px; height: 112px; margin: -18px -10px 0 -18px; }
+.empty-mochi { width: 104px; height: 104px; }
+.empty-glow { inset: -14px; filter: blur(22px); opacity: 0.75; animation: hero-glow-spin 14s linear infinite, empty-glow-breathe 4.5s ease-in-out infinite; }
+@keyframes empty-glow-breathe { 0%, 100% { scale: 0.9; } 50% { scale: 1.06; } }
+.empty-project:hover { box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }

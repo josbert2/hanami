@@ -72,9 +72,53 @@
 
   <main class="main" id="main">
     <div class="empty" id="empty-state">
-      <canvas class="mochi" data-mochi="sleeping" width="192" height="192" style="width: 96px; height: 96px"></canvas>
-      <h1>Elige un workspace</h1>
-      <p>O crea uno nuevo con la carpeta de tu proyecto. Cada uno guarda sus sesiones de Claude.</p>
+      <header class="thread-header empty-header">
+        <h1>Nueva sesión</h1>
+        <span class="pill empty-pill">
+          <svg viewBox="0 0 24 24" width="13" height="13"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg>
+          Sin workspace
+        </span>
+      </header>
+      <div class="empty-body">
+        <div class="empty-column">
+          <div class="empty-ghosts" aria-hidden="true">
+            <i class="empty-ghost-mine"></i>
+            <div class="empty-ghost-lines"><i style="width: 92%"></i><i style="width: 76%"></i><i style="width: 52%"></i></div>
+            <i class="empty-ghost-tool"></i>
+          </div>
+          <div class="empty-step">
+            <div class="empty-mochi-stage">
+              <span class="empty-glow" aria-hidden="true"></span>
+              <canvas class="mochi empty-mochi" id="empty-mochi" data-mochi="sleeping" width="192" height="192" aria-label="Mochi"></canvas>
+            </div>
+            <div class="empty-message">
+              <span class="empty-who"><b>Mochi</b> · <span id="empty-mood">esperando un proyecto</span></span>
+              <h1>Elige un <em>workspace</em> para empezar</h1>
+              <p>Cada uno es la carpeta de un proyecto y guarda sus sesiones de Claude: lo que hagas aquí lo retomas con <code>claude --resume</code>.</p>
+              <div class="empty-projects" id="empty-projects"></div>
+              <button type="button" class="empty-other" id="empty-other">
+                <svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><path d="M12 11v5M9.5 13.5h5"></path></svg>
+                Elegir otra carpeta…
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="empty-composer">
+        <div class="composer-box">
+          <span class="empty-placeholder">Pídele algo a Claude cuando elijas el workspace…</span>
+          <div class="empty-composer-foot">
+            <span class="empty-chip-ws">
+              <svg viewBox="0 0 24 24" width="14" height="14"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg>
+              Elige un workspace
+            </span>
+            <button type="button" class="empty-cta" id="empty-new">
+              <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"></path></svg>
+              Nuevo workspace
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
     <section class="thread" id="thread" hidden>
       <header class="thread-header">

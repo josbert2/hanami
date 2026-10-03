@@ -770,6 +770,35 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .panel-preview i { background: var(--accent, #c6f432); }
 :root[data-scheme="light"] .compact-preview { background: var(--tab-on); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
 :root[data-scheme="light"] .compact-preview i { background: var(--dim-3); }
+:root[data-scheme="light"] .empty-header { border-bottom: 1px solid var(--hairline); }
+:root[data-scheme="light"] .empty-pill { border: 1px dashed var(--hairline-strong); background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .empty-pill svg, :root[data-scheme="light"] .empty-project-name svg, :root[data-scheme="light"] .empty-other svg, :root[data-scheme="light"] .empty-chip-ws svg, :root[data-scheme="light"] .empty-cta svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .empty-ghosts { -webkit-mask-image: linear-gradient(to bottom, transparent, #fefefe 75%); mask-image: linear-gradient(to bottom, transparent, #fefefe 75%); }
+:root[data-scheme="light"] .empty-ghost-mine { background: var(--card); }
+:root[data-scheme="light"] .empty-ghost-lines i { background: var(--card); }
+:root[data-scheme="light"] .empty-ghost-tool { border: 1px solid var(--hairline); background: var(--card-flat); }
+:root[data-scheme="light"] .empty-glow { background: conic-gradient(from 0deg, color-mix(in srgb, var(--accent, #c6f432) 70%, transparent), #f472b6, #a78bfa, #38bdf8, color-mix(in srgb, var(--accent, #c6f432) 70%, transparent)); -webkit-mask-image: radial-gradient(closest-side, #fefefe 35%, transparent 100%); mask-image: radial-gradient(closest-side, #fefefe 35%, transparent 100%); }
+:root[data-scheme="light"] .empty-who { color: var(--dim); }
+:root[data-scheme="light"] .empty-who b { color: var(--ink-2); }
+:root[data-scheme="light"] .empty-message h1 em { background: linear-gradient(100deg, var(--accent, #c6f432), #f472b6 55%, #a78bfa); color: transparent; }
+:root[data-scheme="light"] .empty-message p { color: var(--dim); }
+:root[data-scheme="light"] .empty-message code { color: var(--ink-2); background: var(--card); }
+:root[data-scheme="light"] .empty-project { background: var(--card); border: 1px solid var(--hairline-strong); }
+:root[data-scheme="light"] .empty-project:hover { background: var(--tab-on); border-color: color-mix(in srgb, var(--accent, #c6f432) 45%, transparent); }
+:root[data-scheme="light"] .empty-project.is-first { border-color: color-mix(in srgb, var(--accent, #c6f432) 40%, transparent); }
+:root[data-scheme="light"] .empty-project.is-first .empty-project-name svg { color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .empty-project-name { color: var(--ink); }
+:root[data-scheme="light"] .empty-project-path { color: var(--dim-3); }
+:root[data-scheme="light"] .empty-project-meta { color: var(--dim); }
+:root[data-scheme="light"] .empty-other { border: 1px dashed var(--hairline-strong); background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .empty-other:hover { color: var(--ink); border-color: var(--dim-5); }
+:root[data-scheme="light"] .empty-placeholder { color: var(--dim-3); }
+:root[data-scheme="light"] .empty-chip-ws { background: var(--accent-soft, var(--card)); color: var(--accent, var(--ink)); }
+:root[data-scheme="light"] .empty-cta { border: 0; background: var(--accent, #141414); color: var(--accent-ink, #f6f6f6); }
+:root[data-scheme="light"] .empty-ghosts { -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #fefefe 60%); mask-image: linear-gradient(to bottom, transparent 0%, #fefefe 60%); }
+:root[data-scheme="light"] .empty-ghost-mine, :root[data-scheme="light"] .empty-ghost-lines i { background: rgba(0, 0, 0, 0.068); }
+:root[data-scheme="light"] .empty-ghost-tool { border-color: rgba(0, 0, 0, 0.081); background: rgba(0, 0, 0, 0.036); }
+:root[data-scheme="light"] .empty-project:hover { box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

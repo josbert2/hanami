@@ -171,6 +171,48 @@ const updateSettings = (changes) => {
   return next;
 };
 
+const SUGGESTIONS_MAX = 6;
+const CLAUDE_PROJECTS_DIRECTORY = join(homedir(), ".claude", "projects");
+
+// Projects the user already works on (named for Agentation or listed in its projects), not yet workspaces:
+// the empty screen offers them as one-click workspaces, with how much Claude has been used in each.
+const readSuggestions = () => {
+  const readJson = (filePath, fallback) => {
+    try {
+      return JSON.parse(readFileSync(filePath, "utf8"));
+    } catch {
+      return fallback;
+    }
+  };
+  const agentationDirectory = join(homedir(), ".config", "agentation");
+  const candidates = new Map();
+  for (const [configuredPath, name] of Object.entries(readJson(join(agentationDirectory, "nombres.json"), {}))) {
+    candidates.set(resolve(expandHome(configuredPath)), String(name));
+  }
+  for (const project of readJson(join(agentationDirectory, "proyectos.json"), [])) {
+    if (project?.ruta && !candidates.has(resolve(expandHome(project.ruta)))) {
+      candidates.set(resolve(expandHome(project.ruta)), String(project.nombre ?? basename(project.ruta)));
+    }
+  }
+  const taken = new Set(readWorkspaces().map((workspace) => workspace.path));
+  return [...candidates]
+    .filter(([path]) => !taken.has(path) && existsSync(path) && statSync(path).isDirectory())
+    .map(([path, name]) => {
+      // Claude Code keeps a project's sessions under its path with every non-alphanumeric character as "-".
+      const sessionsDirectory = join(CLAUDE_PROJECTS_DIRECTORY, path.replace(/[^a-zA-Z0-9]/g, "-"));
+      const sessionFiles = existsSync(sessionsDirectory)
+        ? readdirSync(sessionsDirectory).filter((fileName) => fileName.endsWith(".jsonl"))
+        : [];
+      const lastActivity = Math.max(
+        0,
+        ...sessionFiles.map((fileName) => statSync(join(sessionsDirectory, fileName)).mtimeMs),
+      );
+      return { name, path, displayPath: tildePath(path), sessions: sessionFiles.length, lastActivity };
+    })
+    .sort((first, second) => second.lastActivity - first.lastActivity)
+    .slice(0, SUGGESTIONS_MAX);
+};
+
 const createWorkspace = (input) => {
   const path = resolve(expandHome(String(input.path ?? "").trim()));
   if (!existsSync(path) || !statSync(path).isDirectory()) throw new HttpError(400, "La carpeta no existe");
@@ -1224,6 +1266,8 @@ const route = async (request, response) => {
     });
     return;
   }
+
+  if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
 
   if (parts[1] === "config" && method === "GET") {
     return sendJson(response, 200, {
