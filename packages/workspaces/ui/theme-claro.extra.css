@@ -1,0 +1,23 @@
+/* Hand-tuned on top of the generated light scheme: the base tokens, picked rather than computed. */
+:root[data-scheme="light"] {
+  --ink: #18181b; --ink-2: #3f3f46; --dim: #5d5d66; --dim-3: #75757d; --dim-5: #8f8f95;
+  --ground: #f4f4f2; --card: rgba(0, 0, 0, 0.04); --card-flat: rgba(0, 0, 0, 0.025); --tab-on: rgba(0, 0, 0, 0.06);
+  --hairline: rgba(0, 0, 0, 0.07); --hairline-strong: rgba(0, 0, 0, 0.11);
+  --glass: rgba(255, 255, 255, 0.72); --glass-strong: rgba(255, 255, 255, 0.86);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.07);
+}
+:root[data-scheme="light"][data-theme="grafito"] {
+  --ground: #f6f6f5; --raised: #ffffff; --raised-2: #f0f0ee;
+  --ink: #171717; --ink-2: #333333; --dim: #555555; --dim-3: #6f6f6f; --dim-5: #8f8f95;
+  --card: #ffffff; --card-flat: #fafaf9; --tab-on: #ececea; --hairline: #e8e8e6; --hairline-strong: #dededb;
+  --glass: #ffffff; --glass-strong: #ffffff; --glass-edge: inset 0 0 0 1px #e2e2df;
+}
+:root[data-scheme="light"][data-pref-glass] { --glass: color-mix(in srgb, #ffffff var(--glass-pct, 80%), transparent); --glass-strong: color-mix(in srgb, #ffffff calc(var(--glass-pct, 80%) + 8%), transparent); }
+/* Accents tuned for white: lima on white needs a darker ink to read. */
+:root[data-scheme="light"][data-accent="lima"] { --accent: #84b800; }
+:root[data-scheme="light"] .terminal-sample, :root[data-scheme="light"] .terminal { background: #fbfbfa; }
+:root[data-scheme="light"] .tok-k { color: #8b3fd1; } :root[data-scheme="light"] .tok-f { color: #2f5fd0; } :root[data-scheme="light"] .tok-s { color: #3c7d1e; }
+:root[data-scheme="light"] .switch i, :root[data-scheme="light"][data-theme] .switch i { background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+:root[data-scheme="light"] .range-field input[type="range"]::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.06); }
+/* Mochi is drawn light; on white it needs an outline to read. */
+:root[data-scheme="light"] canvas.mochi { filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.55)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12)); }

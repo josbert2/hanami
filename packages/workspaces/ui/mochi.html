@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mochi · efectos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<script src="/vendor/mochi-engine.js"></script>
+<style>
+  :root { color-scheme: dark; --ground: #1a1a1a; --raised: #202020; --line: #2a2a2a; --ink: #ededed; --dim: #a3a3a3; --dim-3: #6b6b6b; --accent: #c6f432; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 13px/1.5 "Inter", -apple-system, system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; font-weight: 600; }
+  header p { margin: 0; color: var(--dim); }
+  header a { margin-left: auto; color: var(--dim); text-decoration: none; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); }
+  header a:hover { color: var(--ink); background: var(--raised); }
+  h2 { margin: 36px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+  h2 + p { margin: 0 0 14px; color: var(--dim-3); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .card {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 12px 14px;
+    border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line);
+    text-align: center; transition: background 150ms ease;
+  }
+  .card:hover { background: #242424; }
+  .card canvas { width: 120px; height: 120px; }
+  .card .name { font-weight: 600; font-size: 13px; }
+  .card code { font: 11px "SF Mono", "JetBrains Mono", monospace; color: var(--accent); background: rgba(198, 244, 50, 0.08); padding: 1px 6px; border-radius: 5px; }
+  .card .what { color: var(--dim); font-size: 12px; }
+  .card .where { color: var(--dim-3); font-size: 11.5px; }
+  .card button { margin-top: auto !important;
+  }
+  .card .what { flex: 0 0 auto; }
+  .card button {
+    margin-top: 4px; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; cursor: pointer;
+    background: #2a2a2a; color: var(--ink); font: inherit; font-size: 12px; font-weight: 500;
+  }
+  .card button:hover { background: #333; }
+  .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .note { margin-top: 36px; padding: 14px 16px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); }
+  .note code { font: 11.5px "SF Mono", "JetBrains Mono", monospace; color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mochi · todos los efectos</h1>
+    <p>El motor de Coucou (MIT). Cada tarjeta corre su propio Mochi en vivo.</p>
+    <a href="/">← Volver a Workspaces</a>
+  </header>
+
+  <h2>Estados</h2>
+  <p>Lo que Mochi muestra según lo que hace Claude. <code>engine.setState(nombre)</code></p>
+  <div class="grid" id="states"></div>
+
+  <h2>Emociones</h2>
+  <p>Reacciones de un par de segundos sobre cualquier estado. <code>engine.triggerEmote(nombre)</code></p>
+  <div class="grid" id="emotes"></div>
+
+  <h2>Acciones</h2>
+  <p>Gestos sueltos del cuerpo.</p>
+  <div class="grid" id="actions"></div>
+
+  <div class="note">
+    Partículas que usa el motor: <code>heart</code> (amor), <code>star</code> (orgullo), <code>spark</code> (al terminar),
+    <code>sweat</code> (límite de uso) y <code>z</code> (dormido). Fuera del canvas, la isla de Workspaces suelta sus propias
+    chispas al terminar un pedido (<code>island-motion.js → celebrate()</code>).
+  </div>
+</main>
+
+<script>
+  const { BotEngine, BOT_STATES } = window.MochiEngine;
+  const rgb = (color) => `rgb(${color.map((value) => Math.round(value * 255)).join(",")})`;
+
+  const STATES = [
+    ["idle", "En reposo", "Sin nada que hacer", "Barra lateral, workspaces quietos"],
+    ["working", "Trabajando", "Usa herramientas: edita, corre comandos", "Barra lateral e isla mientras corre un pedido"],
+    ["thinking", "Pensando", "Razona antes de actuar; mira hacia un lado", "—"],
+    ["searching", "Buscando", "Escanea de lado a lado", "—"],
+    ["approval", "Pide permiso", "Salta con un “!” y espera tu respuesta", "Isla y tarjeta de permiso"],
+    ["question", "Pregunta", "Inclina la cabeza con un “?”", "—"],
+    ["error", "Error", "Se sacude, ojos planos", "Isla cuando un pedido falla"],
+    ["finished", "Listo", "Da una vuelta y suelta chispas", "Isla y barra lateral al terminar"],
+    ["ratelimit", "Límite de uso", "Cansado y sudando", "—"],
+    ["sleeping", "Durmiendo", "Respira lento y suelta “z”", "Pantalla vacía y workspaces sin actividad"],
+    ["dizzy", "Mareado", "Ojos en espiral, da vueltas", "Le pegas 3 veces seguidas"],
+  ];
+  const EMOTES = [
+    ["love", "Amor", "Ojos de corazón, se sonroja y suelta corazones"],
+    ["surprised", "Sorpresa", "Salta y abre los ojos"],
+    ["proud", "Orgullo", "Ojos de estrella, inclina la cabeza, suelta estrellas"],
+    ["wink", "Guiño", "Guiña un ojo y se inclina"],
+    ["yawn", "Bostezo", "Se estira, cierra los ojos y suelta una “z”"],
+    ["happy", "Feliz", "Ojos sonrientes y un poco de rubor"],
+    ["annoyed", "Molesto", "Ojos en línea"],
+  ];
+  const ACTIONS = [
+    ["greet", "Saludar", "Levanta la mano y saluda", (engine) => engine.greet()],
+    ["slap", "Golpe", "Se aplasta molesto (3 seguidos = mareado)", (engine) => engine.slap()],
+    ["gulp", "Tragar", "Abre la boca y se traga algo (al adjuntar)", (engine) => { engine.animateMorph(1, 300); engine.gulp(); setTimeout(() => engine.animateMorph(0), 1400); }],
+    ["squash", "Aplastar", "Se aplasta y rebota", (engine) => engine.squash()],
+  ];
+
+  const engines = [];
+  const makeCard = (host, { title, code, what, where, color, button, onPlay, setup }) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<canvas width="240" height="240"></canvas>
+      <div class="name">${color ? `<span class="swatch" style="background:${color}"></span>` : ""}${title}</div>
+      <code>${code}</code>
+      <div class="what">${what}</div>
+      ${where ? `<div class="where">En Workspaces: ${where}</div>` : ""}
+      ${button ? `<button type="button">${button}</button>` : ""}`;
+    host.append(card);
+    const engine = new BotEngine();
+    setup?.(engine);
+    const canvas = card.querySelector("canvas");
+    engines.push({ engine, canvas, context: canvas.getContext("2d") });
+    card.querySelector("button")?.addEventListener("click", () => onPlay(engine));
+    // Mochi follows the pointer inside its card.
+    card.addEventListener("pointermove", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      engine.lookX = Math.max(-1, Math.min(1, (event.clientX - rect.left - rect.width / 2) / (rect.width / 2)));
+      engine.lookY = Math.max(-1, Math.min(1, (event.clientY - rect.top - rect.height / 2) / (rect.height / 2)));
+    });
+    card.addEventListener("pointerleave", () => { engine.lookX = 0; engine.lookY = 0; });
+    return engine;
+  };
+
+  for (const [name, title, what, where] of STATES) {
+    makeCard(document.getElementById("states"), {
+      title, code: `"${name}"`, what, where, color: rgb(BOT_STATES[name].color),
+      button: "Repetir", onPlay: (engine) => engine.setState(name, true),
+      setup: (engine) => engine.setState(name, true),
+    });
+  }
+  for (const [name, title, what] of EMOTES) {
+    const engine = makeCard(document.getElementById("emotes"), {
+      title, code: `"${name}"`, what, button: "Reproducir", onPlay: (target) => target.triggerEmote(name, 2.2),
+    });
+    // Replay on a loop so every card shows its effect without clicking.
+    setInterval(() => engine.triggerEmote(name, 2.2), 3600 + Math.random() * 800);
+    setTimeout(() => engine.triggerEmote(name, 2.2), 400 + Math.random() * 600);
+  }
+  for (const [name, title, what, play] of ACTIONS) {
+    const engine = makeCard(document.getElementById("actions"), { title, code: `${name}()`, what, button: "Reproducir", onPlay: play });
+    setInterval(() => play(engine), 4200 + Math.random() * 800);
+  }
+
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    for (const { engine, canvas, context } of engines) {
+      engine.update(dt);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      engine.draw(context, canvas.width, canvas.height);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+/* Tema "Grafito": gris neutro sin tinte, sin vidrio ni sombras. La profundidad sale de tres escalones de gris
+   (#1a → #20 → #29) y líneas de 1px; el único elemento de alto contraste es el botón principal, blanco.
+   Todo va bajo [data-theme="grafito"] para pisar el tema base ("Vidrio") sin tocarlo. */
+
+:root[data-theme="grafito"] {
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --ground: #1a1a1a;
+  --raised: #202020;
+  --raised-2: #262626;
+  --ink: #ededed;
+  --ink-2: #d6d6d6;
+  --dim: #a3a3a3;
+  --dim-3: #6b6b6b;
+  --card: #202020;
+  --card-flat: #1e1e1e;
+  --tab-on: #262626;
+  --hairline: #262626;
+  --hairline-strong: #2e2e2e;
+  --glass: #202020;
+  --glass-strong: #202020;
+  --glass-edge: inset 0 0 0 1px #2a2a2a;
+  --shadow-float: none;
+}
+
+[data-theme="grafito"] body { background: var(--ground); font-family: var(--font); }
+
+/* Panes: same fill, separated only by hairlines. */
+[data-theme="grafito"] .sidebar,
+[data-theme="grafito"] .side-panel,
+[data-theme="grafito"] .thread-header {
+  background: var(--ground);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border-color: var(--hairline);
+}
+[data-theme="grafito"] .workspace-row[aria-current="true"],
+[data-theme="grafito"] .session-row[aria-current="true"] { background: var(--raised-2); }
+[data-theme="grafito"] .group-label,
+[data-theme="grafito"] .side-panel h2 { text-transform: none; letter-spacing: 0; font-size: 12px; }
+
+/* Thread. */
+[data-theme="grafito"] .message-user { background: #292929; color: var(--ink); border-radius: 12px; }
+[data-theme="grafito"] .message-assistant { color: var(--ink); }
+[data-theme="grafito"] .message-assistant code { background: var(--raised-2); }
+[data-theme="grafito"] .message-assistant pre { background: var(--raised); border: 1px solid var(--hairline); }
+[data-theme="grafito"] .tool { background: var(--raised); border: 1px solid var(--hairline); box-shadow: none; }
+[data-theme="grafito"] .permission { background: var(--raised); box-shadow: inset 0 0 0 1px #3a3220; }
+[data-theme="grafito"] .allow { background: #fff; color: #111; }
+[data-theme="grafito"] .always { background: var(--raised-2); }
+[data-theme="grafito"] .thinking-pill { background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+[data-theme="grafito"] .thinking .pixels i { background: var(--ink); }
+[data-theme="grafito"] .thinking .shimmer { background-image: linear-gradient(90deg, #8a8a8a 0%, #fff 50%, #8a8a8a 100%); }
+
+/* Island and dialog. */
+[data-theme="grafito"] .island,
+[data-theme="grafito"] .modal {
+  background: var(--raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px #2a2a2a;
+}
+[data-theme="grafito"] .modal::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: none; }
+[data-theme="grafito"] .modal input,
+[data-theme="grafito"] .modal .picker-trigger { background: var(--ground); border-color: var(--hairline-strong); }
+[data-theme="grafito"] .primary { background: #fff; color: #111; }
+
+/* Composer: raised tray, field at ground level, 8px controls. */
+[data-theme="grafito"] .composer-box {
+  border-radius: 14px;
+  background: var(--raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px #2a2a2a;
+}
+[data-theme="grafito"] .composer-box:focus-within { box-shadow: inset 0 0 0 1px #363636; }
+[data-theme="grafito"] .composer-field { border-radius: 10px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); }
+[data-theme="grafito"] .composer-box:focus-within .composer-field { box-shadow: inset 0 0 0 1px #333; }
+[data-theme="grafito"] .composer .picker-trigger,
+[data-theme="grafito"] .composer-row .attach,
+[data-theme="grafito"] .branch-chip {
+  border-radius: 8px;
+  background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+[data-theme="grafito"] .composer .picker-trigger:hover,
+[data-theme="grafito"] .composer-row .attach:hover { background: var(--raised-2); }
+[data-theme="grafito"] .send,
+[data-theme="grafito"] .send[data-mode="stop"] { border-radius: 8px; background: #fff; color: #111; }
+[data-theme="grafito"] .send:hover { background: #e6e6e6; }
+[data-theme="grafito"] .quick-actions button { background: var(--raised); border-color: var(--hairline-strong); backdrop-filter: none; }
+[data-theme="grafito"] .branch-dirty { background: rgba(229, 72, 77, 0.14); color: #ff8a8e; }
+
+/* Menus. */
+[data-theme="grafito"] .picker-menu,
+[data-theme="grafito"] .slash-menu {
+  background: var(--raised);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #2e2e2e, 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+}
+[data-theme="grafito"] .picker-option:hover,
+[data-theme="grafito"] .picker-option:focus-visible,
+[data-theme="grafito"] .slash-option[aria-selected="true"] { background: var(--raised-2); }
+[data-theme="grafito"] .picker-check,
+[data-theme="grafito"] .slash-name { color: var(--ink); }
+[data-theme="grafito"] .picker-meter i.on { background: var(--ink); }
+[data-theme="grafito"] .annotation-count { background: var(--ink); color: #111; }
+[data-theme="grafito"] .agentation-status[data-connected="true"] i { background: #3dd68c; box-shadow: none; }
+
+/* One card, like the reference: the field shares the tray's fill and has no frame of its own. */
+[data-theme="grafito"] .composer-field,
+[data-theme="grafito"] .composer-box:focus-within .composer-field { background: transparent; box-shadow: none; }
+[data-theme="grafito"] .composer-box { padding: 4px 8px 8px; }
+[data-theme="grafito"] .composer textarea { padding: 12px 6px 6px; }
+[data-theme="grafito"] .composer .picker-trigger,
+[data-theme="grafito"] .composer-row .attach,
+[data-theme="grafito"] .branch-chip { background: var(--raised-2); box-shadow: none; }
+[data-theme="grafito"] .composer .picker-trigger:hover,
+[data-theme="grafito"] .composer-row .attach:hover { background: #2e2e2e; }
+[data-theme="grafito"] .branch-dirty { background: #2e2e2e; color: var(--dim); }
+[data-theme="grafito"] .group-label, [data-theme="grafito"] .session-meta { color: #7a7a7a; }
+
+/* ── Accent: one color on the things you act on or that tell you state. Chosen in the sidebar footer. ── */
+
+:root[data-theme="grafito"] { --accent: #c6f432; --accent-ink: #111; }
+:root[data-theme="grafito"][data-accent="azul"] { --accent: #4da3ff; --accent-ink: #06121f; }
+:root[data-theme="grafito"][data-accent="violeta"] { --accent: #a78bfa; --accent-ink: #130b26; }
+:root[data-theme="grafito"][data-accent="naranja"] { --accent: #ff9f43; --accent-ink: #1f1103; }
+:root[data-theme="grafito"][data-accent="rosa"] { --accent: #f472b6; --accent-ink: #22071a; }
+:root[data-theme="grafito"] { --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); }
+
+[data-theme="grafito"] .send,
+[data-theme="grafito"] .send[data-mode="stop"] { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .send:hover { background: color-mix(in srgb, var(--accent) 85%, #fff); }
+[data-theme="grafito"] .primary,
+[data-theme="grafito"] .allow { background: var(--accent); color: var(--accent-ink); }
+
+[data-theme="grafito"] .workspace-row[aria-current="true"] { position: relative; background: var(--accent-soft); }
+[data-theme="grafito"] .workspace-row[aria-current="true"]::before {
+  content: ""; position: absolute; left: -2px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--accent);
+}
+[data-theme="grafito"] .new-workspace:hover { color: var(--accent); }
+
+[data-theme="grafito"] .message-user { background: color-mix(in srgb, var(--accent) 9%, #262626); }
+[data-theme="grafito"] .message-assistant a { color: var(--accent); }
+[data-theme="grafito"] .message-assistant strong { color: #fff; }
+[data-theme="grafito"] .message-assistant li::marker { color: var(--accent); }
+
+[data-theme="grafito"] .composer-box:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, #2a2a2a); }
+[data-theme="grafito"] .thinking .pixels i { background: var(--accent); }
+[data-theme="grafito"] .thinking .shimmer { background-image: linear-gradient(90deg, #8a8a8a 0%, var(--accent) 50%, #8a8a8a 100%); }
+
+[data-theme="grafito"] .picker-check,
+[data-theme="grafito"] .slash-name { color: var(--accent); }
+[data-theme="grafito"] .picker-meter i.on { background: var(--accent); }
+[data-theme="grafito"] .picker-option[aria-selected="true"] .picker-icon { color: var(--accent); }
+[data-theme="grafito"] .annotation-count { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .slash-option[aria-selected="true"] { background: var(--accent-soft); }
+[data-theme="grafito"] :focus-visible { outline-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+
+/* Accent picker swatches. */
+.accent-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
+:root:not([data-theme="grafito"]) .accent-select { display: none; }
+[data-theme="grafito"] .trace[data-working="true"] .trace-sparkle { fill: var(--accent); }
+[data-theme="grafito"] .trace-spinner { border-top-color: var(--accent); }
+[data-theme="grafito"] .trace-output { background: var(--raised); }
+[data-theme="grafito"] .trace-output { background: #141414; box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .trace-secondary { color: #9a9a9a; }
+[data-theme="grafito"] .thinking-pill { background: none; box-shadow: none; }
+[data-theme="grafito"] .thinking .shimmer { background-image: linear-gradient(90deg, #7a7a7a 35%, var(--accent) 50%, #7a7a7a 65%); }
+[data-theme="grafito"] .qcard { background: var(--raised); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 0 0 1px #2e2e2e; }
+[data-theme="grafito"] .qcard-continue { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .qcard-option[aria-pressed="true"] .qcard-mark { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .qcard-mark.radio i { background: var(--accent-ink); }
+[data-theme="grafito"] .qcard-chip { background: var(--accent-soft); color: var(--accent); }
+[data-theme="grafito"] .qcard-footer { border-top-color: #2e2e2e; }
+[data-theme="grafito"] .qcard-continue:disabled { background: var(--raised-2); color: #7a7a7a; }
+[data-theme="grafito"] .chip { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .diff-chip { background: var(--raised); box-shadow: inset 0 0 0 1px #2e2e2e; }
+[data-theme="grafito"] .diff-popover { background: var(--raised); box-shadow: inset 0 0 0 1px #2e2e2e, 0 10px 28px -12px rgba(0, 0, 0, 0.5); }
+[data-theme="grafito"] .island { --island-bg: var(--raised); --island-a: var(--accent); --island-b: color-mix(in srgb, var(--accent) 45%, #fff); box-shadow: none; }
+[data-theme="grafito"] .island[data-state="approval"] { --island-a: #f5a524; --island-b: #ffd27a; }
+[data-theme="grafito"] .island[data-state="finished"] { --island-a: #3dd68c; --island-b: #a7f3d0; }
+[data-theme="grafito"] .island[data-state="error"] { --island-a: #e5484d; --island-b: #ffb3b6; }
+[data-theme="grafito"] .island {
+  background:
+    linear-gradient(var(--island-bg), var(--island-bg)) padding-box,
+    conic-gradient(from var(--island-angle), #2a2a2a 0 50%, var(--island-a) 68%, var(--island-b) 84%, #2a2a2a 100%) border-box;
+}
+[data-theme="grafito"] .island[data-state="finished"],
+[data-theme="grafito"] .island[data-state="error"] {
+  background: linear-gradient(var(--island-bg), var(--island-bg)) padding-box, linear-gradient(90deg, var(--island-a), var(--island-b)) border-box;
+}
+/* Two tones from one accent: the accent and the same color pulled toward cyan. */
+[data-theme="grafito"] .island { --island-b: color-mix(in srgb, var(--accent) 45%, #38bdf8); }
+[data-theme="grafito"] .island {
+  background:
+    linear-gradient(var(--island-bg), var(--island-bg)) padding-box,
+    conic-gradient(from var(--island-angle), #2a2a2a 0 35%, var(--island-a) 55%, var(--island-b) 75%, #2a2a2a 95%) border-box;
+}
+[data-theme="grafito"] .task-row { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .task-row:hover { background: #242424; }
+[data-theme="grafito"] .task-ring .arc { stroke: var(--accent); }
+[data-theme="grafito"] .slash-menu .menu-glide { background: var(--raised-2); }
+[data-theme="grafito"] .slash-menu .slash-name { color: var(--ink); }
+[data-theme="grafito"] .slash-menu .slash-option[aria-selected="true"] { background: transparent; }
+[data-theme="grafito"] .queue-row { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .queue-action[data-queue-now] { color: var(--accent); }
+[data-theme="grafito"] .picker-glide { background: var(--raised-2); }
+[data-theme="grafito"] .picker-option:hover, [data-theme="grafito"] .picker-option:focus-visible { background: transparent; }
+[data-theme="grafito"] .island-panel-open { background: var(--raised-2); }
+[data-theme="grafito"] .island-panel-open:hover { background: #2e2e2e; }
+[data-theme="grafito"] .diff-card { background: #141414; box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .diff-card-head { border-bottom-color: #2a2a2a; }
+[data-theme="grafito"] .changes-bar { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .changes-open { background: var(--raised-2); box-shadow: inset 0 0 0 1px #333; }
+[data-theme="grafito"] .diff-dialog { background: #1c1c1c; }
+[data-theme="grafito"] .rail { background: #161616; border-right-color: #242424; }
+[data-theme="grafito"] .rail-item[aria-current="true"] { background: var(--accent-soft); color: var(--ink); }
+[data-theme="grafito"] .rail-item[aria-current="true"]::before { background: var(--accent); }
+[data-theme="grafito"] .settings-card { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .settings-input { background: var(--ground); box-shadow: inset 0 0 0 1px #2e2e2e; }
+[data-theme="grafito"] .switch[aria-checked="true"] { background: var(--accent); }
+[data-theme="grafito"] .switch[aria-checked="true"] i { background: var(--accent-ink); }
+[data-theme="grafito"] .rail-item[aria-current="true"]::before { content: none; }
+[data-theme="grafito"] .toast { background: rgba(32, 32, 32, 0.96); box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.7), inset 0 0 0 1px #2e2e2e; }
+[data-theme="grafito"] .toast-action.is-primary { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .work-stat, [data-theme="grafito"] .work-table { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .period-tabs { background: var(--raised); }
+[data-theme="grafito"] .terminal { background: #121212; }
+[data-theme="grafito"] .preview-url, [data-theme="grafito"] .preview-empty { background: var(--raised); }
+[data-theme="grafito"] .terminal-tab i[data-status="running"], [data-theme="grafito"] .preview-dot[data-live="true"] { background: var(--accent); }
+[data-theme="grafito"] .terminal-tab.is-new { background: #121212; }
+[data-theme="grafito"] .ws-settings { background: #1c1c1c; }
+[data-theme="grafito"] .wss-segment button[aria-checked="true"] { background: var(--raised-2); }
+[data-theme="grafito"] .wss-saved[data-flash="true"] { color: var(--accent); }
+[data-theme="grafito"] .wss-input { background: var(--ground); box-shadow: inset 0 0 0 1px #2e2e2e; }
+[data-theme="grafito"] .wss-mochi-moods button[aria-checked="true"] { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+[data-theme="grafito"] .context-card { background: var(--raised); box-shadow: inset 0 0 0 1px #2e2e2e, 0 12px 30px -14px rgba(0, 0, 0, 0.6); }
+[data-theme="grafito"] .context-meter[data-level="low"] .context-arc, [data-theme="grafito"] .context-bar[data-level="low"] i { stroke: var(--accent); background: var(--accent); }
+[data-theme="grafito"] .kcanvas { background-color: #141414; }
+[data-theme="grafito"] .knode, [data-theme="grafito"] .ktoolbar, [data-theme="grafito"] .kdrawer { background: #1c1c1c; }
+[data-theme="grafito"] .knode.is-group { background: #212121; }
+[data-theme="grafito"] .kminimap { background: #1a1a1a; }
+[data-theme="grafito"] .knode.is-selected { box-shadow: inset 0 0 0 1.5px var(--accent), 0 8px 22px -12px rgba(0, 0, 0, 0.8); }
+[data-theme="grafito"] .kadd-button, [data-theme="grafito"] .kbutton.is-primary { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .kseg button[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+[data-theme="grafito"] .kadd-menu { background: #1f1f1f; }
+[data-theme="grafito"] .session-sublist .session-row[aria-current="true"] { background: var(--accent-soft); color: var(--ink); }
+[data-theme="grafito"] .workspace-pin[aria-pressed="true"], [data-theme="grafito"] .session-pin[aria-pressed="true"] { color: var(--accent); }
+[data-theme="grafito"] .compact-banner { background: #1f1f1f; box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .thread.is-empty .composer-box {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent), 0 24px 60px -28px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+[data-theme="grafito"] .hero-bubble { background: #ededed; }
+[data-theme="grafito"] .ctx-menu, [data-theme="grafito"] .ctx-submenu { background: #1f1f1f; }
+[data-theme="grafito"] .group-header[aria-expanded="true"]:hover { color: var(--accent); }
+[data-theme="grafito"] .notice { background: #1f1f1f; box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .notice-action.is-primary { background: var(--accent); color: var(--accent-ink); }
+[data-theme="grafito"] .notice-action.is-primary { background: transparent; color: var(--ink); }
+[data-theme="grafito"] .files-code { background: #141414; }
+[data-theme="grafito"] .agent-card { background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+[data-theme="grafito"] .settings-nav-item[aria-current="true"] { background: var(--raised-2); }
+[data-theme="grafito"] .settings .settings-card { box-shadow: none; background: #1f1f1f; }

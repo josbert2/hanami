@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lens · isla</title>
+<script src="/vendor/mochi-engine.js"></script>
+<style>
+  /* The floating island (Tauri window "island"): transparent page, one black pill at the top center. */
+  :root { color-scheme: dark; --ink: #f5f6f8; --dim: #a3a7af; --dim-3: #7d828b; --mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace; }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font: 13px/1.4 -apple-system, "SF Pro Text", "Inter", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .stage { position: fixed; inset: 0; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; }
+  @property --island-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  .island {
+    --a: #a78bfa; --b: #38bdf8;
+    position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-start; justify-content: center;
+    border: 1px solid transparent; cursor: default;
+    background: linear-gradient(#000, #000) padding-box, conic-gradient(from var(--island-angle), #222 0 35%, var(--a) 55%, var(--b) 75%, #222 95%) border-box;
+    box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.8);
+    animation: orbit 3.2s linear infinite;
+  }
+  .island[data-state="idle"], .island[data-state="finished"], .island[data-state="error"] { animation: none; background: linear-gradient(#000, #000) padding-box, linear-gradient(90deg, #262626, #262626) border-box; }
+  .island[data-state="approval"] { --a: #f5a524; --b: #ffd27a; }
+  .island[data-state="question"] { --a: #22d3ee; --b: #a5f3fc; }
+  .island[data-state="finished"] { background: linear-gradient(#000, #000) padding-box, linear-gradient(90deg, #34d399, #a7f3d0) border-box; }
+  .island[data-state="error"] { background: linear-gradient(#000, #000) padding-box, linear-gradient(90deg, #f4505e, #ffb3b6) border-box; }
+  @keyframes orbit { to { --island-angle: 360deg; } }
+  .island-inner { display: flex; align-items: center; gap: 8px; flex-shrink: 0; width: max-content; padding: 3px 16px 3px 6px; }
+  .island-inner canvas { width: 38px; height: 38px; margin: -3px -2px -3px 0; }
+  .title { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .activity { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--dim); }
+  .dots { display: flex; gap: 4px; margin-left: 2px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; }
+  .panel { display: none; width: max-content; min-width: 360px; max-width: 560px; padding: 16px 16px 14px; }
+  .island.is-expanded .island-inner { display: none; }
+  .island.is-expanded .panel { display: block; animation: fade 240ms ease 60ms both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .panel-head { display: flex; align-items: center; gap: 14px; }
+  .panel-head canvas { width: 84px; height: 84px; margin: -10px -6px -10px -8px; flex-shrink: 0; }
+  .panel-head-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .panel-title { display: flex; align-items: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+  .panel-title i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .panel-title span { color: var(--dim); overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+  .panel-activity { font-family: var(--mono); font-size: 12px; color: #d4d7dd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
+  .panel-activity:empty { display: none; }
+  .panel-actions { display: flex; gap: 8px; margin-top: 4px; }
+  button { font: inherit; cursor: pointer; }
+  .pill-button { height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: var(--ink); font-size: 12.5px; font-weight: 600; }
+  .pill-button:hover { background: rgba(255, 255, 255, 0.16); }
+  .pill-button.is-quiet { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); color: #d4d7dd; font-weight: 500; }
+  .rows { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+  .rows:empty { display: none; }
+  .row { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 10px; font-size: 12.5px; }
+  .row i { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .row strong { flex-shrink: 0; }
+  .row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+  .row.is-approval { background: rgba(245, 165, 36, 0.1); }
+  .row button { flex-shrink: 0; height: 24px; padding: 0 10px; border: 0; border-radius: 999px; background: #f5a524; color: #1a1205; font-size: 11.5px; font-weight: 700; }
+  .mood-p { position: fixed; z-index: 5; opacity: 0; pointer-events: none; animation: mood-float 1.9s cubic-bezier(0.22, 0.8, 0.3, 1) forwards; }
+  @keyframes mood-float {
+    0% { opacity: 0; transform: translate(0, -4px) scale(0.4); }
+    18% { opacity: 1; transform: translate(calc(var(--dx) * 0.2), calc(var(--dy) * 0.25)) scale(1); }
+    100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.85) rotate(var(--rot)); }
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="island" id="island" data-state="idle" hidden>
+    <div class="island-inner" id="island-inner">
+      <canvas class="mochi" data-mochi="sleeping" width="80" height="80" id="compact-mochi"></canvas>
+      <span class="title" id="compact-title">Lens</span>
+      <span class="activity" id="compact-activity"></span>
+      <span class="dots" id="compact-dots"></span>
+    </div>
+    <div class="panel" id="island-panel">
+      <div class="panel-head">
+        <canvas class="mochi" data-mochi="sleeping" width="168" height="168" id="panel-mochi"></canvas>
+        <div class="panel-head-text">
+          <div class="panel-title"><i id="panel-dot"></i><strong id="panel-ws">Lens</strong><span id="panel-what">sin pedidos en curso</span></div>
+          <div class="panel-activity" id="panel-activity"></div>
+          <div class="panel-actions">
+            <button type="button" class="pill-button" id="open-lens">Abrir Lens</button>
+            <button type="button" class="pill-button is-quiet" id="stop-run" hidden>Detener</button>
+          </div>
+        </div>
+      </div>
+      <div class="rows" id="rows"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { createIslandMotion } from "/island-motion.js";
+
+  const COLORS = { working: "#3b9eff", approval: "#f5a524", question: "#22d3ee", finished: "#34d399", error: "#f4505e", idle: "#7d828b" };
+  const LABELS = { working: "trabajando", approval: "espera tu permiso", question: "te pregunta", finished: "listo", error: "con error", idle: "en reposo" };
+  const RECENT_MS = 60_000;
+  const byId = (id) => document.getElementById(id);
+  const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+  const api = (path, options = {}) =>
+    fetch(`/api${path}`, { ...options, headers: { "Content-Type": "application/json" }, body: options.body ? JSON.stringify(options.body) : undefined }).then((response) => response.json());
+  const invoke = (command, args) => window.__TAURI__?.core?.invoke(command, args).catch(() => {});
+
+  const state = { workspaces: [], runs: new Map(), permissions: new Map(), finished: [] };
+  const island = byId("island");
+  const motion = createIslandMotion(island, byId("island-inner"), byId("island-panel"));
+  const name = (workspaceId) => state.workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? "Workspace";
+  const permissionFor = (runId) => [...state.permissions.values()].find((candidate) => candidate.runId === runId);
+  const statusOf = (run) => {
+    const permission = permissionFor(run.runId);
+    return permission ? (permission.toolName === "AskUserQuestion" ? "question" : "approval") : "working";
+  };
+  const shortActivity = (text) => String(text ?? "").replace(/(?:~|\/)[^\s]*\/([^\s/]+)/g, "$1");
+  const ORDER = ["approval", "question", "working"];
+
+  const render = () => {
+    state.finished = state.finished.filter((run) => Date.now() - run.endedAt < RECENT_MS);
+    const live = [...state.runs.values()].map((run) => ({ ...run, status: statusOf(run) }));
+    live.sort((first, second) => ORDER.indexOf(first.status) - ORDER.indexOf(second.status));
+    const recent = [...state.finished].reverse();
+    const featured = live[0] ?? recent[0];
+    const status = featured ? featured.status ?? featured.state : "idle";
+    island.dataset.state = status;
+    const mochi = { working: "working", approval: "approval", question: "question", finished: "finished", error: "error", idle: "sleeping" }[status] ?? "idle";
+    byId("compact-mochi").dataset.mochi = mochi;
+    byId("panel-mochi").dataset.mochi = mochi;
+    byId("compact-title").textContent = featured ? name(featured.workspaceId) : "Lens";
+    byId("compact-activity").textContent = featured ? shortActivity(featured.activity ?? LABELS[status]) : "";
+    byId("compact-dots").innerHTML = live.slice(1, 5).map((run) => `<i style="background: ${COLORS[run.status]}"></i>`).join("");
+    byId("panel-dot").style.background = COLORS[status];
+    byId("panel-ws").textContent = featured ? name(featured.workspaceId) : "Lens";
+    byId("panel-what").textContent = featured ? `${LABELS[status]} en “${featured.title ?? ""}”` : "sin pedidos en curso";
+    byId("panel-activity").textContent = featured?.activity ? `› ${shortActivity(featured.activity)}` : "";
+    byId("stop-run").hidden = !(featured && state.runs.has(featured.runId));
+    const rowFor = (run) => {
+      const permission = permissionFor(run.runId);
+      const canAllow = permission && permission.toolName !== "AskUserQuestion";
+      const detail = canAllow ? `${permission.toolName} ${permission.summary ?? ""}` : `${LABELS[run.status]} · ${shortActivity(run.activity)}`;
+      return `<div class="row${run.status === "approval" ? " is-approval" : ""}"><i style="background: ${COLORS[run.status]}"></i><strong>${escapeHtml(name(run.workspaceId))}</strong><span>${escapeHtml(detail)}</span>${canAllow ? `<button type="button" data-allow="${permission.id}">Permitir</button>` : ""}</div>`;
+    };
+    byId("rows").innerHTML = [
+      // The featured run shows its permission button here too.
+      ...live.filter((run) => run === live[0] ? run.status === "approval" : true).map(rowFor),
+      ...recent.filter((run) => run !== featured).map((run) => `<div class="row"><i style="background: ${COLORS[run.state] ?? COLORS.idle}"></i><strong>${escapeHtml(name(run.workspaceId))}</strong><span>${escapeHtml(LABELS[run.state] ?? run.state)} · ${escapeHtml(run.title)}</span></div>`),
+    ].join("");
+    motion.show();
+  };
+
+  // Hover opens the panel (Coucou's expand); leaving folds it back after a beat.
+  let collapseTimer = 0;
+  island.addEventListener("mouseenter", () => {
+    clearTimeout(collapseTimer);
+    motion.setExpanded(true);
+  });
+  island.addEventListener("mouseleave", () => {
+    collapseTimer = setTimeout(() => motion.setExpanded(false), 350);
+  });
+  island.addEventListener("click", (event) => {
+    const allow = event.target.closest("[data-allow]");
+    if (allow) return api(`/permissions/${allow.dataset.allow}`, { method: "POST", body: { choice: "allow" } });
+    if (event.target.closest("#open-lens")) return invoke("island_focus_main");
+    if (event.target.closest("#stop-run")) {
+      const live = [...state.runs.values()].map((run) => ({ ...run, status: statusOf(run) }));
+      live.sort((first, second) => ORDER.indexOf(first.status) - ORDER.indexOf(second.status));
+      if (live[0]) api(`/runs/${live[0].runId}/stop`, { method: "POST" });
+    }
+  });
+
+  // Tell the desktop app where the island is, so clicks only land on it.
+  setInterval(() => {
+    if (island.hidden) return;
+    const rect = island.getBoundingClientRect();
+    invoke("island_rect", { x: rect.x - 4, y: rect.y - 4, width: rect.width + 8, height: rect.height + 8 });
+  }, 120);
+
+  const handle = (event) => {
+    if (event.type === "hello") for (const run of event.runs) state.runs.set(run.runId, run);
+    else if (event.type === "run") {
+      if (["working", "approval"].includes(event.run.state)) state.runs.set(event.run.runId, event.run);
+      else {
+        const wasLive = state.runs.delete(event.run.runId);
+        if (wasLive) {
+          state.finished.push({ ...event.run, endedAt: Date.now() });
+          if (event.run.state === "finished") setTimeout(() => motion.celebrate(), 200);
+          setTimeout(render, RECENT_MS + 500);
+        }
+      }
+    } else if (event.type === "permission") state.permissions.set(event.permission.id, event.permission);
+    else if (event.type === "permission-resolved") state.permissions.delete(event.permissionId);
+    else return;
+    render();
+  };
+
+  const connect = () => {
+    const source = new EventSource("/api/events");
+    source.onmessage = (message) => handle(JSON.parse(message.data));
+    source.onerror = () => {
+      source.close();
+      setTimeout(connect, 2000);
+    };
+  };
+
+  // Mochi loop for the two canvases.
+  const { BotEngine } = window.MochiEngine;
+  const engines = [...document.querySelectorAll("canvas.mochi")].map((canvas) => ({ canvas, engine: new BotEngine(), context: canvas.getContext("2d"), state: "" }));
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    for (const mochi of engines) {
+      if (mochi.state !== mochi.canvas.dataset.mochi) {
+        mochi.state = mochi.canvas.dataset.mochi;
+        mochi.engine.setState(mochi.state);
+      }
+      mochi.engine.update(dt);
+      mochi.context.clearRect(0, 0, mochi.canvas.width, mochi.canvas.height);
+      mochi.engine.draw(mochi.context, mochi.canvas.width, mochi.canvas.height);
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  state.workspaces = await api("/workspaces").catch(() => []);
+  render();
+  connect();
+</script>
+</body>
+</html>

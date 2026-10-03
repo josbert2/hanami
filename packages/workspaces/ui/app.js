@@ -1,0 +1,3522 @@
+import { enhanceSelect } from "./picker.js";
+import "./tooltip.js";
+import { createQuestionCard } from "./question-card.js";
+import { createIslandMotion } from "./island-motion.js";
+import { dismissNotification, notify, setNoticeSink, setNotificationPreferences } from "./notify.js";
+import { createKnowledgeCanvas } from "./knowledge.js";
+
+// Lens Workspaces UI: talks to server.mjs over /api and its SSE stream; Mochi (Coucou's engine) shows each state.
+
+const QUICK_ACTIONS = [
+  { label: "Levantar servidores", prompt: "Levanta los servidores de desarrollo de este proyecto y dime las URLs." },
+  { label: "Bajar cambios", prompt: "Baja los cambios del repo (git pull) y dime qué llegó." },
+  { label: "Subir al repo", prompt: "Haz commit de los cambios con un buen mensaje y súbelos al repo." },
+  { label: "Correr tests", prompt: "Corre los tests del proyecto y resume lo que falla." },
+  { label: "¿Qué cambió?", prompt: "Resume los cambios sin commit que hay en el repo." },
+];
+const RUN_STATE_TO_MOCHI = { working: "working", approval: "approval", finished: "finished", error: "error", idle: "idle" };
+const STATE_COLORS = { working: "#22d3ee", approval: "#f5a524", finished: "#34d399", error: "#ff8d97", idle: "#6b7079" };
+const STATE_LABELS = { working: "trabajando", approval: "espera tu permiso", finished: "listo", error: "con error", idle: "detenido" };
+const SHORT_STATE_LABELS = { working: "trabajando", approval: "permiso", finished: "listo", error: "error", idle: "detenido" };
+const FINISHED_VISIBLE_MS = 8000;
+const MOCHI_MAX_STEP_SECONDS = 0.05;
+const EFFORT_LABELS = { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" };
+
+// Icons and one-line explanations for the pickers (lucide-style strokes).
+const svgIcon = (path) => `<svg viewBox="0 0 24 24" width="15" height="15">${path}</svg>`;
+const CLAUDE_MARK = svgIcon('<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"></path>');
+const PICKER_DETAILS = {
+  model: {
+    "claude-opus-5-5": { icon: CLAUDE_MARK, description: "El más capaz, para trabajo difícil" },
+    "claude-fable-5-1": { icon: CLAUDE_MARK },
+    "claude-sonnet-5-5": { icon: CLAUDE_MARK, description: "Rápido y capaz para el día a día" },
+    "claude-haiku-4-5": { icon: CLAUDE_MARK, description: "El más rápido y económico" },
+  },
+  effort: {
+    low: { meter: 1, description: "Responde rápido, piensa poco" },
+    medium: { meter: 2, description: "Equilibrio entre velocidad y cuidado" },
+    high: { meter: 3, description: "Piensa más a fondo" },
+    xhigh: { meter: 4, description: "Para tareas difíciles" },
+    max: { meter: 5, description: "Todo el razonamiento posible" },
+  },
+  access: {
+    ask: {
+      icon: svgIcon('<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path>'),
+      description: "Te pregunta antes de cada herramienta",
+    },
+    edits: { icon: svgIcon('<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>'), description: "Edita archivos solo; pregunta por comandos" },
+    full: { icon: svgIcon('<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path>'), description: "Hace todo sin preguntar" },
+    plan: { icon: svgIcon('<path d="M3 6h18M3 12h12M3 18h8"></path>'), description: "Solo lee y propone un plan" },
+  },
+};
+const GAUGE_ICON = svgIcon('<path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path>');
+const pickerFor = (kind, title) => ({
+  title,
+  describe: (value) => {
+    const detail = PICKER_DETAILS[kind][value] ?? {};
+    return kind === "effort" ? { ...detail, icon: GAUGE_ICON, menuIcon: false } : detail;
+  },
+});
+
+const byId = (id) => document.getElementById(id);
+const escapeHtml = (text) =>
+  String(text ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+const api = async (path, options = {}) => {
+  const response = await fetch(`/api${path}`, {
+    method: options.method ?? "GET",
+    headers: options.body ? { "Content-Type": "application/json" } : undefined,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error ?? `Error ${response.status}`);
+  return data;
+};
+
+const state = {
+  config: null,
+  workspaces: [],
+  workspaceId: localStorage.getItem("lens-ws-current"),
+  sessionId: null,
+  viewKey: null,
+  sessions: [],
+  runs: new Map(),
+  finishedRuns: new Map(),
+  itemsByKey: new Map(),
+  streamingByRun: new Map(),
+  permissions: new Map(),
+  attachments: [],
+  agentation: { connected: false, pending: {} },
+  queues: new Map(),
+  usageByKey: new Map(),
+  windowByModel: {},
+};
+
+// ── Attachments ─────────────────────────────────────────────────────────────
+
+const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+const ATTACHMENT_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+const renderAttachments = () => {
+  const container = byId("attachments");
+  container.hidden = !state.attachments.length;
+  container.innerHTML = state.attachments
+    .map(
+      (attachment, index) => `<div class="attachment"><img src="${attachment.url}" alt="${escapeHtml(attachment.name)}">
+        <button type="button" data-remove-attachment="${index}" aria-label="Quitar imagen">×</button></div>`,
+    )
+    .join("");
+};
+
+const addFiles = (files) => {
+  for (const file of files) {
+    if (!ATTACHMENT_TYPES.has(file.type)) continue;
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      alert(`${file.name} pesa más de 5 MB`);
+      continue;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      state.attachments.push({ name: file.name || "imagen", mediaType: file.type, data: url.split(",")[1], url });
+      renderAttachments();
+    };
+    reader.readAsDataURL(file);
+  }
+};
+
+// ── Mochi ────────────────────────────────────────────────────────────────────
+
+const mochiEngines = new WeakMap();
+const hexToUnitRgb = (hex) => {
+  const value = hex.replace("#", "");
+  return [0, 2, 4].map((offset) => parseInt(value.slice(offset, offset + 2), 16) / 255);
+};
+// A workspace's Mochi: "classic" (Coucou's white), "workspace" (a soft tint of its color) or a hex.
+const mixWithWhite = (hex, amount) => {
+  const [r, g, b] = hexToUnitRgb(hex);
+  const mix = (channel) => Math.round((channel + (1 - channel) * amount) * 255).toString(16).padStart(2, "0");
+  return `#${mix(r)}${mix(g)}${mix(b)}`;
+};
+const mochiColorFor = (workspace) => {
+  const choice = workspace?.mochiColor ?? "classic";
+  if (choice === "classic") return "";
+  if (choice === "workspace") return mixWithWhite(workspace.color, 0.45);
+  return choice;
+};
+const mochiAttrs = (workspace) =>
+  workspace ? ` data-mochi-color="${mochiColorFor(workspace)}" data-mochi-emote="${workspace.mochiEmote ?? ""}"` : "";
+let lastFrame = performance.now();
+const paintMochis = (time) => {
+  const step = Math.min(MOCHI_MAX_STEP_SECONDS, (time - lastFrame) / 1000);
+  lastFrame = time;
+  const library = window.MochiEngine;
+  if (library) {
+    for (const canvas of document.querySelectorAll("canvas.mochi")) {
+      if (!canvas.offsetParent && canvas.id !== "island-mochi") continue;
+      let entry = mochiEngines.get(canvas);
+      const wanted = canvas.dataset.mochi || "idle";
+      if (!entry) {
+        entry = { engine: new library.BotEngine(), state: null };
+        mochiEngines.set(canvas, entry);
+      }
+      if (entry.state !== wanted) {
+        entry.engine.setState(wanted, entry.state === null);
+        entry.state = wanted;
+      }
+      // Per-workspace Mochi: body color (hex) and a permanent mood.
+      const color = canvas.dataset.mochiColor || "";
+      if (entry.color !== color) {
+        entry.color = color;
+        entry.engine.bodyColor = color ? hexToUnitRgb(color) : null;
+      }
+      const emote = canvas.dataset.mochiEmote || "";
+      if (entry.emote !== emote) {
+        entry.emote = emote;
+        entry.engine.setPermanentEmote(emote || null);
+      }
+      entry.engine.update(step);
+      const context = canvas.getContext("2d");
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      entry.engine.draw(context, canvas.width, canvas.height);
+    }
+  }
+  requestAnimationFrame(paintMochis);
+};
+requestAnimationFrame(paintMochis);
+
+// Mochi talks: a comic bubble that pops in, types itself out and leaves.
+const MOCHI_LINES = {
+  idle: [
+    "¿Le metemos a algo?",
+    "Estoy listo cuando tú digas.",
+    "Pídeme lo que sea… bueno, casi.",
+    "¿Arreglamos algo hoy?",
+    "Tip: escribe / para ver tus comandos.",
+    "Tip: con @ mencionas un archivo.",
+    "Me encanta cuando los tests pasan.",
+    "Puedo leerme el repo en un ratito.",
+    "¿Qué hay de nuevo en {ws}?",
+    "{ws} y yo nos llevamos bien.",
+  ],
+  hover: ["¡Hola!", "¡Ey! ¿Qué tal?", "Aquí estoy.", "¿Me necesitas?"],
+  happy: ["¡Qué bien que viniste!", "Hoy se siente productivo."],
+  love: ["Te quiero, eh.", "Eres mi humano favorito."],
+  wink: ["Lo tengo.", "Confía en mí."],
+  proud: ["Soy bueno en esto.", "Modestia aparte…"],
+  surprised: ["¡Oh!", "¿Viste eso?"],
+  greet: ["¡Hola, hola!", "¡Bienvenido de vuelta!"],
+  slap: ["¡Ay!", "¡Oye, para!", "Eso dolió…"],
+  dizzy: ["Todo da vueltas…", "¿Quién apagó la gravedad?"],
+};
+const pickLine = (kind) => {
+  const lines = MOCHI_LINES[kind] ?? MOCHI_LINES.idle;
+  return lines[Math.floor(Math.random() * lines.length)].replace("{ws}", currentWorkspace()?.name ?? "este proyecto");
+};
+let bubbleTimer = 0;
+let typeTimer = 0;
+const mochiSay = (text, duration = 2600) => {
+  const bubble = byId("hero-bubble");
+  if (!bubble) return;
+  clearTimeout(bubbleTimer);
+  clearInterval(typeTimer);
+  bubble.hidden = false;
+  bubble.classList.remove("is-leaving");
+  bubble.textContent = "";
+  bubble.style.animation = "none";
+  void bubble.offsetWidth;
+  bubble.style.animation = "";
+  let index = 0;
+  typeTimer = setInterval(() => {
+    bubble.textContent = text.slice(0, ++index);
+    if (index >= text.length) clearInterval(typeTimer);
+  }, 24);
+  bubbleTimer = setTimeout(() => {
+    bubble.classList.add("is-leaving");
+    bubbleTimer = setTimeout(() => (bubble.hidden = true), 220);
+  }, duration + text.length * 24);
+};
+byId("messages").addEventListener("mouseover", (event) => {
+  const canvas = event.target.closest(".hero-mochi");
+  if (!canvas || canvas.dataset.greeted === "true") return;
+  canvas.dataset.greeted = "true";
+  setTimeout(() => delete canvas.dataset.greeted, 8000);
+  mochiSay(pickLine("hover"), 1800);
+});
+
+// Tapping the welcome Mochi annoys it; three quick taps and it gets dizzy (the Coucou slap).
+byId("messages").addEventListener("click", (event) => {
+  const canvas = event.target.closest(".hero-mochi");
+  const engine = canvas && mochiEngines.get(canvas)?.engine;
+  if (!engine || canvas.dataset.mochi === "dizzy") return;
+  engine.onDizzy = () => {
+    mochiSay(pickLine("dizzy"), 2200);
+    canvas.dataset.mochi = "dizzy";
+    canvas.closest(".hero-stage")?.classList.add("is-dizzy");
+    setTimeout(() => {
+      canvas.dataset.mochi = "idle";
+      canvas.closest(".hero-stage")?.classList.remove("is-dizzy");
+    }, 2600);
+  };
+  engine.slap();
+  if (canvas.dataset.mochi !== "dizzy") mochiSay(pickLine("slap"), 1200);
+});
+
+// The welcome Mochi follows the pointer and every few seconds does something cute.
+const HERO_MOVES = ["happy", "love", "wink", "proud", "surprised", "greet", "happy", "wink"];
+const heroEngine = () => {
+  const canvas = document.querySelector(".hero-mochi");
+  return canvas && canvas.offsetParent ? mochiEngines.get(canvas)?.engine : null;
+};
+setInterval(() => {
+  const engine = heroEngine();
+  if (!engine || document.hidden) return;
+  const move = HERO_MOVES[Math.floor(Math.random() * HERO_MOVES.length)];
+  if (move === "greet") engine.greet?.();
+  else engine.triggerEmote?.(move, 1.8);
+  // About half the time it says something to go with it.
+  if (Math.random() < 0.55) mochiSay(pickLine(Math.random() < 0.5 ? move : "idle"));
+}, 5200);
+document.addEventListener("pointermove", (event) => {
+  const canvas = document.querySelector(".hero-mochi");
+  const engine = heroEngine();
+  if (!canvas || !engine) return;
+  const rect = canvas.getBoundingClientRect();
+  engine.lookX = Math.max(-1, Math.min(1, (event.clientX - rect.left - rect.width / 2) / 500));
+  engine.lookY = Math.max(-1, Math.min(1, (event.clientY - rect.top - rect.height / 2) / 400));
+});
+
+// ── Markdown (small, escaped first) ─────────────────────────────────────────
+
+const inlineMarkdown = (text) =>
+  text
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+
+const renderMarkdown = (source) => {
+  const blocks = [];
+  const lines = escapeHtml(source).split("\n");
+  let paragraph = [];
+  let list = null;
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push(`<p>${inlineMarkdown(paragraph.join("<br>"))}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list) blocks.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineMarkdown(item)}</li>`).join("")}</${list.tag}>`);
+    list = null;
+  };
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+    if (line.startsWith("```")) {
+      flushParagraph();
+      flushList();
+      const code = [];
+      index++;
+      while (index < lines.length && !lines[index].startsWith("```")) code.push(lines[index++]);
+      blocks.push(`<pre><code>${code.join("\n")}</code></pre>`);
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flushParagraph();
+      flushList();
+      blocks.push("<hr>");
+    } else if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push(`<h3>${inlineMarkdown(heading[2])}</h3>`);
+    } else if (bullet || numbered) {
+      flushParagraph();
+      const tag = bullet ? "ul" : "ol";
+      if (!list || list.tag !== tag) {
+        flushList();
+        list = { tag, items: [] };
+      }
+      list.items.push((bullet ?? numbered)[1]);
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else {
+      flushList();
+      paragraph.push(line);
+    }
+  }
+  flushParagraph();
+  flushList();
+  return blocks.join("");
+};
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+const currentWorkspace = () => state.workspaces.find((workspace) => workspace.id === state.workspaceId);
+const runsOfWorkspace = (workspaceId) => [...state.runs.values()].filter((run) => run.workspaceId === workspaceId);
+const runForView = () =>
+  [...state.runs.values()].find(
+    (run) => run.workspaceId === state.workspaceId && (run.sessionId ? run.sessionId === state.sessionId : `run:${run.runId}` === state.viewKey),
+  );
+const keyForRun = (run) => (run.sessionId ? run.sessionId : `run:${run.runId}`);
+const relativeTime = (timestamp) => {
+  const minutes = Math.round((Date.now() - timestamp) / 60000);
+  if (minutes < 1) return "ahora";
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  return `hace ${Math.round(hours / 24)} d`;
+};
+
+const workspaceState = (workspaceId) => {
+  const live = runsOfWorkspace(workspaceId);
+  if (live.some((run) => run.state === "approval")) return "approval";
+  if (live.length) return "working";
+  const finished = [...state.finishedRuns.values()].find((run) => run.workspaceId === workspaceId);
+  return finished ? finished.state : null;
+};
+
+// ── Appearance: everything under Ajustes → Apariencia, saved in one localStorage object and mirrored
+// as data-pref-* on <html> so the CSS can react (the head script applies it before first paint) ──
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off" };
+const appearance = (() => {
+  try {
+    return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
+  } catch {
+    return { ...APPEARANCE_DEFAULTS };
+  }
+})();
+const lightQuery = matchMedia("(prefers-color-scheme: light)");
+const resolveScheme = (value) => (value === "system" ? (lightQuery.matches ? "light" : "dark") : value);
+lightQuery.addEventListener("change", () => {
+  if (appearance.scheme === "system") document.documentElement.dataset.scheme = resolveScheme("system");
+});
+const setAppearance = (key, value) => {
+  appearance[key] = value;
+  const root = document.documentElement;
+  root.dataset[`pref${key[0].toUpperCase()}${key.slice(1)}`] = value;
+  if (key === "contrast") root.style.setProperty("--pref-contrast", value / 100);
+  if (key === "glass") root.style.setProperty("--glass-pct", `${value}%`);
+  if (key === "panel") root.style.setProperty("--panel-ms", `${value}ms`);
+  if (key === "scheme") root.dataset.scheme = resolveScheme(value);
+  const changed = Object.fromEntries(Object.entries(appearance).filter(([name, current]) => current !== APPEARANCE_DEFAULTS[name]));
+  try {
+    localStorage.setItem("lens-ws-appearance", JSON.stringify(changed));
+  } catch {}
+};
+
+// ── Sidebar ─────────────────────────────────────────────────────────────────
+
+const renderSidebar = () => {
+  // Pinned workspaces live in their own section at the top.
+  // Default categories always show (with their count, even at 0); custom ones follow.
+  const groups = new Map();
+  const pinned = state.workspaces.filter((workspace) => workspace.pinned);
+  if (pinned.length) groups.set("Fijados", pinned);
+  const grouped = appearance.grouping !== "off";
+  if (grouped) for (const category of DEFAULT_CATEGORIES) groups.set(category, []);
+  for (const workspace of state.workspaces) {
+    if (workspace.pinned) continue;
+    const group = grouped ? categoryOf(workspace) : "Proyectos";
+    groups.set(group, [...(groups.get(group) ?? []), workspace]);
+  }
+  byId("workspace-list").innerHTML = [...groups]
+    .map(
+      ([group, workspaces]) =>
+        groupHeader(group, workspaces.length) +
+        (collapsedGroups.has(group) ? "" : workspaces
+          .map((workspace) => {
+            const runState = workspaceState(workspace.id);
+            const mochiState = runState ? RUN_STATE_TO_MOCHI[runState] : "sleeping";
+            return `<button type="button" class="workspace-row" data-workspace="${workspace.id}" aria-current="${workspace.id === state.workspaceId}"${["rail", "both"].includes(appearance.compact) ? ` data-tip="${escapeHtml(workspace.name)}"` : ""}>
+              <canvas class="mochi" data-mochi="${mochiState}"${mochiAttrs(workspace)} width="56" height="56" style="width: 28px; height: 28px"></canvas>
+              <span class="workspace-badge" style="background: ${workspace.color}22; color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
+              <span class="workspace-name">${escapeHtml(workspace.name)}</span>
+              ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-collapse" data-sessions-toggle role="button" tabindex="-1" aria-expanded="${!sessionsCollapsed}" aria-label="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones" title="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6"></path></svg></span>` : ""}
+              <span class="workspace-pin${justPinned === workspace.id ? " is-popping" : ""}" data-pin-workspace="${workspace.id}" role="button" tabindex="-1" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? "Desfijar" : "Fijar"} ${escapeHtml(workspace.name)}" title="${workspace.pinned ? "Desfijar" : "Fijar arriba"}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg></span>
+              <span class="workspace-gear" data-workspace-settings="${workspace.id}" role="button" tabindex="-1" aria-label="Configurar ${escapeHtml(workspace.name)}"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span>
+              ${runState ? `<span class="workspace-state" style="color: ${STATE_COLORS[runState]}">${SHORT_STATE_LABELS[runState]}</span>` : ""}
+              ${pendingAnnotations(workspace.id) ? `<span class="annotation-count" title="Anotaciones de Agentation esperando">${pendingAnnotations(workspace.id)}</span>` : ""}
+            </button>${workspace.id === state.workspaceId && !sessionsCollapsed ? renderSessionSublist() : ""}`;
+          })
+          .join("")),
+    )
+    .join("");
+  byId("rail-status").dataset.connected = String(state.agentation.connected);
+  byId("rail-status").title = state.agentation.connected ? "Agentation conectado" : "Agentation sin conexión";
+  if (document.body.dataset.view === "settings") {
+    byId("settings-agentation-dot").dataset.connected = String(state.agentation.connected);
+  }
+  const agentationStatus = byId("agentation-status");
+  agentationStatus.dataset.connected = String(state.agentation.connected);
+  agentationStatus.querySelector("span").textContent = state.agentation.connected
+    ? "Agentation conectado"
+    : "Agentation sin conexión";
+};
+
+// Each project's favicon is probed once; only the ones that loaded are drawn, so the letter never flickers.
+const favicons = new Map();
+const faviconFor = (workspaceId) => {
+  if (!favicons.has(workspaceId)) {
+    favicons.set(workspaceId, null);
+    const url = `/api/workspaces/${workspaceId}/favicon`;
+    const probe = new Image();
+    probe.onload = () => {
+      favicons.set(workspaceId, url);
+      renderSidebar();
+    };
+    probe.src = url;
+  }
+  return favicons.get(workspaceId);
+};
+
+// The active workspace's conversations, nested under it like T3 Code's threads.
+const SESSIONS_SHOWN = 6;
+let showAllSessions = false;
+let sessionsCollapsed = false;
+try {
+  sessionsCollapsed = localStorage.getItem("lens-ws-sessions-collapsed") === "true";
+} catch {}
+const PIN_ICON = '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg>';
+const CLOCK_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
+const BRANCH_ICON = '<svg class="sc-branch-icon" viewBox="0 0 24 24" width="11" height="11"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="8" r="2.5"></circle><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"></path></svg>';
+const PENCIL_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+const TRASH_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"></path></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M20 6 9 17l-5-5"></path></svg>';
+const SESSION_MARK = '<svg viewBox="0 0 24 24" width="14" height="14" class="session-card-mark"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"></path></svg>';
+let showArchivedSessions = false;
+// Motion flags: the sublist animates in only when it (re)appears, not on every live re-render.
+let animateSublist = true;
+let justPinned = null;
+const sessionStyle = () => {
+  try {
+    return localStorage.getItem("lens-ws-session-style") === "cards" ? "cards" : "list";
+  } catch {
+    return "list";
+  }
+};
+
+const renderSessionSublist = () => {
+  if (!state.sessions.length) return "";
+  const workspace = currentWorkspace();
+  const pinnedIds = new Set(workspace?.pinnedSessions ?? []);
+  const archivedIds = new Set(workspace?.archivedSessions ?? []);
+  const active = state.sessions.filter((session) => !archivedIds.has(session.sessionId));
+  const archived = state.sessions.filter((session) => archivedIds.has(session.sessionId));
+  const source = showArchivedSessions ? archived : active;
+  const ordered = [...source.filter((session) => pinnedIds.has(session.sessionId)), ...source.filter((session) => !pinnedIds.has(session.sessionId))];
+  const visible = showAllSessions ? ordered : ordered.slice(0, Math.max(SESSIONS_SHOWN, pinnedIds.size));
+  const hidden = ordered.length - visible.length;
+  const cards = sessionStyle() === "cards";
+  const pinButton = (session) =>
+    `<span class="session-pin${justPinned === session.sessionId ? " is-popping" : ""}" data-pin-session="${session.sessionId}" role="button" tabindex="-1" aria-pressed="${pinnedIds.has(session.sessionId)}" aria-label="${pinnedIds.has(session.sessionId) ? "Desfijar" : "Fijar"} sesión" title="${pinnedIds.has(session.sessionId) ? "Desfijar" : "Fijar arriba"}">${PIN_ICON}</span>`;
+  const archiveButton = (session) =>
+    `<span class="session-archive" data-archive-session="${session.sessionId}" role="button" tabindex="-1" aria-label="${archivedIds.has(session.sessionId) ? "Reabrir" : "Marcar como lista y archivar"}">${CHECK_ICON}</span>`;
+  const renameButton = (session) =>
+    `<span class="session-delete session-rename" data-rename-session="${session.sessionId}" role="button" tabindex="-1" aria-label="Renombrar sesión">${PENCIL_ICON}</span>`;
+  const deleteButton = (session) =>
+    `<span class="session-delete" data-delete-session="${session.sessionId}" role="button" tabindex="-1" aria-label="Borrar sesión">${TRASH_ICON}</span>`;
+  const rows = visible
+    .map((session, index) =>
+      cards
+        ? `<button type="button" class="session-row session-card" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" aria-label="${escapeHtml(session.title)}">
+            <span class="sc-title">${escapeHtml(session.title)}</span>
+            <span class="sc-time">${relativeTime(session.lastModified).replace(/^hace /, "")}</span>
+            <span class="sc-meta"><i style="background: ${workspace?.color ?? "#a78bfa"}"></i>${(() => {
+              const branch = [session.gitBranch, workspace?.git?.branch].find((candidate) => candidate && candidate !== "HEAD");
+              return branch ? `${BRANCH_ICON}<span class="sc-branch">${escapeHtml(branch)}</span>` : `<span class="sc-branch is-none">sin git</span>`;
+            })()}</span>
+            <span class="sc-actions">${pinButton(session)}${renameButton(session)}${archiveButton(session)}${deleteButton(session)}</span>
+          </button>`
+        : `<button type="button" class="session-row" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
+            <span class="session-title">${escapeHtml(session.title)}</span>
+            <span class="session-meta">${relativeTime(session.lastModified)}</span>
+            ${pinButton(session)}${renameButton(session)}${deleteButton(session)}
+          </button>`,
+    )
+    .join("");
+  const more = hidden > 0
+    ? `<button type="button" class="session-more" data-sessions-more>Ver ${hidden} más</button>`
+    : showAllSessions && ordered.length > SESSIONS_SHOWN ? '<button type="button" class="session-more" data-sessions-more>Ver menos</button>' : "";
+  const archivedToggle = archived.length || showArchivedSessions
+    ? `<button type="button" class="session-more" data-sessions-archived>${showArchivedSessions ? "← Volver a las activas" : `Archivadas (${archived.length})`}</button>`
+    : "";
+  const entering = animateSublist;
+  animateSublist = false;
+  return `<div class="session-sublist${cards ? " is-cards" : ""}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${archivedToggle}</div>`;
+};
+
+const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
+// "Trabajo" (the old default) and no group both mean "En curso".
+const categoryOf = (workspace) => (!workspace.group || workspace.group === "Trabajo" ? "En curso" : workspace.group);
+// Categories: collapsible sections ("Trabajo (3)") remembered per name.
+let collapsedGroups = new Set();
+try {
+  collapsedGroups = new Set(JSON.parse(localStorage.getItem("lens-ws-collapsed-groups") ?? "[]"));
+} catch {}
+const groupHeader = (group, count) =>
+  `<button type="button" class="group-header" data-group-toggle="${escapeHtml(group)}" aria-expanded="${!collapsedGroups.has(group)}">
+    <span>${escapeHtml(group)} <em>(${count})</em></span><i></i>
+    <svg viewBox="0 0 24 24" width="12" height="12"><path d="m6 9 6 6 6-6"></path></svg>
+  </button>`;
+
+// ── Workspace context menu ──
+const contextMenu = document.createElement("div");
+contextMenu.className = "ctx-menu";
+contextMenu.setAttribute("role", "menu");
+contextMenu.hidden = true;
+document.body.append(contextMenu);
+const closeContextMenu = () => (contextMenu.hidden = true);
+const openContextMenu = (workspace, x, y) => {
+  const categories = [...new Set([...DEFAULT_CATEGORIES, ...state.workspaces.map(categoryOf)])];
+  contextMenu.innerHTML = `
+    <div class="ctx-title">${escapeHtml(workspace.name)}</div>
+    <div class="ctx-sub">
+      <button type="button" role="menuitem" class="ctx-item has-sub">Mover a <svg viewBox="0 0 24 24" width="12" height="12"><path d="m9 6 6 6-6 6"></path></svg></button>
+      <div class="ctx-submenu" role="menu">
+        ${categories.map((category) => `<button type="button" role="menuitemradio" class="ctx-item" data-ctx-move="${escapeHtml(category)}" aria-checked="${categoryOf(workspace) === category}">${escapeHtml(category)}${categoryOf(workspace) === category ? '<span class="ctx-check">✓</span>' : ""}</button>`).join("")}
+        <i class="ctx-sep"></i>
+        <button type="button" role="menuitem" class="ctx-item" data-ctx-new>Nueva categoría…</button>
+      </div>
+    </div>
+    <button type="button" role="menuitem" class="ctx-item" data-ctx-pin>${workspace.pinned ? "Desfijar" : "Fijar arriba"}</button>
+    <button type="button" role="menuitem" class="ctx-item" data-ctx-settings>Configurar…</button>
+    <i class="ctx-sep"></i>
+    <button type="button" role="menuitem" class="ctx-item is-danger" data-ctx-remove>Quitar de Lens</button>`;
+  contextMenu.dataset.workspace = workspace.id;
+  contextMenu.hidden = false;
+  const width = contextMenu.offsetWidth;
+  const height = contextMenu.offsetHeight;
+  contextMenu.style.left = `${Math.min(x, window.innerWidth - width - 8)}px`;
+  contextMenu.style.top = `${Math.min(y, window.innerHeight - height - 8)}px`;
+  contextMenu.classList.toggle("opens-left", x + width + 200 > window.innerWidth);
+};
+contextMenu.addEventListener("click", async (event) => {
+  const workspace = state.workspaces.find((candidate) => candidate.id === contextMenu.dataset.workspace);
+  if (!workspace) return closeContextMenu();
+  const move = event.target.closest("[data-ctx-move]");
+  if (move) {
+    closeContextMenu();
+    await saveWorkspaceField(workspace, { group: move.dataset.ctxMove });
+    return;
+  }
+  if (event.target.closest("[data-ctx-new]")) {
+    closeContextMenu();
+    const name = prompt("Nombre de la nueva categoría", "En pausa");
+    if (name?.trim()) await saveWorkspaceField(workspace, { group: name.trim() });
+    return;
+  }
+  if (event.target.closest("[data-ctx-pin]")) {
+    closeContextMenu();
+    await saveWorkspaceField(workspace, { pinned: !workspace.pinned });
+    return;
+  }
+  if (event.target.closest("[data-ctx-settings]")) {
+    closeContextMenu();
+    openWorkspaceSettings(workspace.id);
+    return;
+  }
+  if (event.target.closest("[data-ctx-remove]")) {
+    closeContextMenu();
+    if (!confirm(`¿Quitar "${workspace.name}" de Lens? La carpeta y sus sesiones no se borran.`)) return;
+    await api(`/workspaces/${workspace.id}`, { method: "DELETE" }).catch(() => {});
+    state.workspaces = state.workspaces.filter((candidate) => candidate !== workspace);
+    if (state.workspaceId === workspace.id) state.workspaceId = null;
+    renderAll();
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!contextMenu.hidden && !contextMenu.contains(event.target)) closeContextMenu();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeContextMenu();
+});
+
+const pendingAnnotations = (workspaceId) => state.agentation.pending?.[workspaceId] ?? 0;
+
+// ── Composer ─────────────────────────────────────────────────────────────────
+
+// Grows with the text from 2 to 7 lines, then scrolls.
+const PROMPT_MIN_HEIGHT = 64;
+const PROMPT_MAX_HEIGHT = 220;
+const autosizePrompt = () => {
+  const prompt = byId("prompt");
+  prompt.style.height = "auto";
+  prompt.style.height = `${Math.min(PROMPT_MAX_HEIGHT, Math.max(PROMPT_MIN_HEIGHT, prompt.scrollHeight))}px`;
+};
+
+// The composer menu (beUI Prompt Bar): "/" lists commands and skills, "@" lists apps (MCP servers), project
+// files and "attach an image". One highlight glides to the active row; ↑↓ move, Enter/Tab pick, Esc closes.
+const MENU_TRIGGER = /(?:^|\s)(?:(@)([^\s@]*)|\/([^\s/]*))$/;
+const MENU_LIMIT = 9;
+const menu = { kind: null, rows: [], active: 0, engaged: false, commands: null, commandsFor: null, requestId: 0 };
+const MENU_ICONS = {
+  attach: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="m21.4 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>',
+  app: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z"></path></svg>',
+  file: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>',
+  command: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M7 21 17 3"></path></svg>',
+  skill: '<svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>',
+};
+
+const loadCommands = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return [];
+  if (menu.commandsFor !== workspace.id || !menu.commands) {
+    menu.commandsFor = workspace.id;
+    menu.commands = await api(`/workspaces/${workspace.id}/commands`).catch(() => []);
+  }
+  return menu.commands;
+};
+
+const menuToken = () => {
+  const prompt = byId("prompt");
+  const match = MENU_TRIGGER.exec(prompt.value.slice(0, prompt.selectionStart));
+  if (!match) return null;
+  return match[1] ? { kind: "at", query: match[2] } : { kind: "slash", query: match[3] };
+};
+
+const closeComposerMenu = () => {
+  menu.kind = null;
+  menu.rows = [];
+  byId("slash-menu").hidden = true;
+};
+
+const renderComposerMenu = () => {
+  const element = byId("slash-menu");
+  element.hidden = !menu.kind;
+  if (!menu.kind) return;
+  element.innerHTML =
+    '<span class="menu-glide" aria-hidden="true"></span>' +
+    (menu.rows.length
+      ? menu.rows
+          .map(
+            (row, index) => `<button type="button" class="slash-option" role="option" data-menu-row="${index}" aria-selected="${index === menu.active}">
+              <span class="menu-icon">${MENU_ICONS[row.icon]}</span>
+              <span class="slash-name">${escapeHtml(row.name)}</span>
+              <span class="slash-description">${escapeHtml(row.description ?? "")}</span>
+              ${row.tag ? `<span class="slash-source">${escapeHtml(row.tag)}</span>` : ""}
+            </button>`,
+          )
+          .join("")
+      : `<div class="menu-empty">Nada coincide con “${escapeHtml(menu.query ?? "")}”</div>`) +
+    `<div class="menu-hint">${menu.kind === "at" ? "Escribe para buscar archivos y apps" : "Escribe para buscar comandos y skills"}</div>`;
+  glideComposerMenu();
+};
+
+// One highlight floats to the active row instead of each row lighting up on its own.
+const glideComposerMenu = () => {
+  const element = byId("slash-menu");
+  const glide = element.querySelector(".menu-glide");
+  const row = element.querySelector(`[data-menu-row="${menu.active}"]`);
+  for (const option of element.querySelectorAll("[data-menu-row]")) {
+    option.setAttribute("aria-selected", String(Number(option.dataset.menuRow) === menu.active));
+  }
+  if (!glide || !row) return;
+  glide.style.top = `${row.offsetTop}px`;
+  glide.style.height = `${row.offsetHeight}px`;
+  glide.style.opacity = menu.engaged ? "1" : "0";
+  row.scrollIntoView({ block: "nearest" });
+};
+
+const updateComposerMenu = async () => {
+  const token = menuToken();
+  if (!token) return closeComposerMenu();
+  const requestId = ++menu.requestId;
+  const needle = token.query.toLowerCase();
+  let rows = [];
+  if (token.kind === "slash") {
+    const commands = await loadCommands();
+    const startsWith = commands.filter((command) => command.name.toLowerCase().startsWith(needle));
+    const contains = commands.filter((command) => !startsWith.includes(command) && command.name.toLowerCase().includes(needle));
+    rows = [...startsWith, ...contains].map((command) => ({
+      kind: "command",
+      icon: command.source.startsWith("Skill") ? "skill" : "command",
+      name: `/${command.name}`,
+      insert: `/${command.name} `,
+      description: command.description,
+      tag: command.source,
+    }));
+  } else {
+    const workspace = currentWorkspace();
+    const found = workspace
+      ? await api(`/workspaces/${workspace.id}/mentions?q=${encodeURIComponent(token.query)}`).catch(() => ({ apps: [], files: [] }))
+      : { apps: [], files: [] };
+    rows = [
+      ...("adjuntar imagen".includes(needle) ? [{ kind: "attach", icon: "attach", name: "Adjuntar imagen", description: "Desde tu computador" }] : []),
+      ...found.apps.map((app) => ({ kind: "app", icon: "app", name: app.name, insert: `@${app.name} `, description: "App conectada (MCP)", tag: app.scope })),
+      ...found.files.map((file) => ({
+        kind: "file",
+        icon: "file",
+        name: file.split("/").pop(),
+        insert: `@${file} `,
+        description: file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "",
+      })),
+    ];
+  }
+  if (requestId !== menu.requestId) return;
+  const isSameMenu = menu.kind === token.kind && menu.query === token.query;
+  menu.kind = token.kind;
+  menu.query = token.query;
+  menu.rows = rows.slice(0, MENU_LIMIT);
+  if (!isSameMenu) {
+    menu.active = 0;
+    menu.engaged = false;
+  }
+  renderComposerMenu();
+};
+
+const pickComposerRow = (row) => {
+  const prompt = byId("prompt");
+  const before = prompt.value.slice(0, prompt.selectionStart).replace(/(^|\s)[@/][^\s]*$/, "$1");
+  const after = prompt.value.slice(prompt.selectionStart);
+  const inserted = row.kind === "attach" ? before : before + row.insert;
+  prompt.value = inserted + after;
+  prompt.setSelectionRange(inserted.length, inserted.length);
+  prompt.focus();
+  closeComposerMenu();
+  autosizePrompt();
+  if (row.kind === "attach") byId("file-input").click();
+};
+
+const handleSlashKey = (event) => {
+  if (!menu.kind) return false;
+  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && menu.rows.length) {
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    menu.active = (menu.active + step + menu.rows.length) % menu.rows.length;
+    menu.engaged = true;
+    glideComposerMenu();
+  } else if (((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") && menu.rows.length) {
+    pickComposerRow(menu.rows[menu.active]);
+  } else if (event.key === "Escape") {
+    closeComposerMenu();
+  } else {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+};
+
+byId("slash-menu").addEventListener("mousedown", (event) => {
+  const option = event.target.closest("[data-menu-row]");
+  if (!option) return;
+  event.preventDefault();
+  pickComposerRow(menu.rows[Number(option.dataset.menuRow)]);
+});
+byId("slash-menu").addEventListener("mouseover", (event) => {
+  const option = event.target.closest("[data-menu-row]");
+  if (!option) return;
+  menu.active = Number(option.dataset.menuRow);
+  menu.engaged = true;
+  glideComposerMenu();
+});
+byId("slash-menu").addEventListener("mouseleave", () => {
+  menu.engaged = false;
+  glideComposerMenu();
+});
+
+// ── Thread ──────────────────────────────────────────────────────────────────
+
+// Beautiful UI's stream tail: the last few characters arrive blurred and fade in as more text lands.
+const STREAM_TAIL_CHARS = 18;
+const renderStreaming = (text) => {
+  const cut = Math.max(0, text.length - STREAM_TAIL_CHARS);
+  const settled = text.slice(0, cut);
+  const tail = text.slice(cut);
+  return `<div class="message-assistant streaming">${renderMarkdown(settled)}<span class="stream-tail">${escapeHtml(tail)}</span></div>`;
+};
+
+// Only items the user hasn't seen yet animate in; every render rebuilds the list, so remember what was shown.
+const shownItemIds = new Set();
+const enterClass = (id) => {
+  if (shownItemIds.has(id)) return "";
+  shownItemIds.add(id);
+  return " enter";
+};
+
+const renderItem = (item) => {
+  if (item.kind === "text" && item.role === "user") {
+    return `<div class="message-user${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
+  }
+  if (item.kind === "text") return `<div class="message-assistant${enterClass(item.id)}">${renderMarkdown(item.text)}</div>`;
+  if (item.kind === "tool") {
+    const output = item.output ? `<pre>${escapeHtml(item.output)}</pre>` : "";
+    return `<details class="tool${enterClass(item.id)}" data-status="${item.status}" data-tool="${escapeHtml(item.id)}">
+      <summary><span class="tool-dot"></span><span class="tool-name">${escapeHtml(item.name)}</span><span class="tool-summary">${escapeHtml(item.summary ?? "")}</span></summary>${output}</details>`;
+  }
+  if (item.kind === "note") return `<div class="result-note${item.isError ? " error" : ""}${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
+  return "";
+};
+
+// ── Agent trace (after beUI's Thinking "Coding" variant) ──────────────────────
+// Consecutive tool calls fold into one trace: open while Claude works, settled into one line when it's done,
+// expandable any time. Each row opens its own output.
+
+const TOOL_VERBS = {
+  Bash: "Ejecutar",
+  Read: "Leer",
+  Write: "Escribir",
+  Edit: "Editar",
+  MultiEdit: "Editar",
+  NotebookEdit: "Editar",
+  Grep: "Buscar",
+  Glob: "Buscar archivos",
+  WebFetch: "Abrir",
+  WebSearch: "Buscar en la web",
+  Task: "Delegar",
+  Agent: "Delegar",
+  Skill: "Skill",
+  TodoWrite: "Tareas",
+};
+const ACTIVE_VERBS = {
+  Bash: "Ejecutando",
+  Read: "Leyendo",
+  Write: "Escribiendo",
+  Edit: "Editando",
+  MultiEdit: "Editando",
+  Grep: "Buscando",
+  Glob: "Buscando archivos",
+  WebFetch: "Abriendo",
+  WebSearch: "Buscando en la web",
+  Task: "Delegando",
+  Agent: "Delegando",
+};
+const MONO_TOOLS = new Set(["Bash", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep"]);
+const SPARKLE = '<svg class="trace-sparkle" viewBox="0 0 24 24" width="15" height="15"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>';
+const TRACE_CHEVRON = '<svg class="trace-chevron" viewBox="0 0 24 24" width="13" height="13"><path d="M6 9l6 6 6-6"></path></svg>';
+const ROW_CHECK = '<svg class="trace-check" viewBox="0 0 24 24" width="13" height="13"><path d="M20 6L9 17l-5-5"></path></svg>';
+const ROW_ERROR = '<svg class="trace-error" viewBox="0 0 24 24" width="13" height="13"><path d="M18 6 6 18M6 6l12 12"></path></svg>';
+
+const traceExpanded = new Map();
+const openTraceRows = new Set();
+
+const countLines = (text) => (text ? String(text).split("\n").length : 0);
+const diffStat = (tool) => {
+  const input = tool.input ?? {};
+  if (tool.name === "Write") return { add: countLines(input.content), del: 0 };
+  if (tool.name === "Edit") return { add: countLines(input.new_string), del: countLines(input.old_string) };
+  if (tool.name === "MultiEdit" && Array.isArray(input.edits)) {
+    return input.edits.reduce(
+      (total, edit) => ({ add: total.add + countLines(edit.new_string), del: total.del + countLines(edit.old_string) }),
+      { add: 0, del: 0 },
+    );
+  }
+  return null;
+};
+const shortSummary = (tool) => {
+  // For commands show what actually runs, not Claude's description of it.
+  if (tool.name === "Bash" && tool.input?.command) return String(tool.input.command).split("\n")[0];
+  const summary = tool.summary ?? "";
+  return ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"].includes(tool.name) ? summary.split("/").slice(-2).join("/") : summary;
+};
+
+const groupTraces = (items) => {
+  const entries = [];
+  for (const item of items) {
+    const last = entries.at(-1);
+    if (item.kind === "tool") {
+      if (last?.type === "trace") last.tools.push(item);
+      else entries.push({ type: "trace", id: item.id, tools: [item] });
+    } else {
+      entries.push({ type: "item", item });
+    }
+  }
+  return entries;
+};
+
+// Tool Chips (beUI): each call is a compact row — icon (a chevron on hover), what it did, and a chip with the
+// file or command. Rows expand to show what the tool actually did; edited files end the run as diff chips.
+const CHIP_ICONS = {
+  think: '<svg viewBox="0 0 24 24" width="13" height="13" class="chip-icon-think"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>',
+  write: '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"></path></svg>',
+  run: '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M4 17l6-5-6-5M12 19h8"></path></svg>',
+  read: '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg>',
+  search: '<svg viewBox="0 0 24 24" width="13" height="13"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>',
+};
+const ROW_CHEVRON = '<svg viewBox="0 0 24 24" width="12" height="12" class="chip-chevron"><path d="M6 9l6 6 6-6"></path></svg>';
+const iconKind = (toolName) => {
+  if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) return "write";
+  if (toolName === "Bash") return "run";
+  if (toolName === "Read") return "read";
+  if (["Grep", "Glob", "WebSearch", "WebFetch"].includes(toolName)) return "search";
+  return "think";
+};
+const chipLabel = (tool) => {
+  const input = tool.input ?? {};
+  if (tool.name === "Bash" && input.description) return input.description;
+  if (tool.name === "Write") return `Escribir ${countLines(input.content)} líneas`;
+  return TOOL_VERBS[tool.name] ?? tool.name.replace(/^mcp__/, "").replaceAll("__", " · ");
+};
+const chipText = (tool) => {
+  if (tool.name === "Bash") return String(tool.input?.command ?? "").split("\n")[0];
+  return shortSummary(tool);
+};
+
+// Diff lines for a file edit: removed lines in red, added in green (capped so a big Write stays a preview).
+const DIFF_PREVIEW_LINES = 14;
+const diffLines = (tool) => {
+  const input = tool.input ?? {};
+  const lines = (text, tone) => (text ? String(text).split("\n").map((line) => ({ text: line, tone })) : []);
+  if (tool.name === "Write") return lines(input.content, "add");
+  if (tool.name === "Edit") return [...lines(input.old_string, "del"), ...lines(input.new_string, "add")];
+  if (tool.name === "MultiEdit" && Array.isArray(input.edits)) {
+    return input.edits.flatMap((edit) => [...lines(edit.old_string, "del"), ...lines(edit.new_string, "add")]);
+  }
+  return [];
+};
+
+const fileDiffs = (tools) => {
+  const byFile = new Map();
+  for (const tool of tools) {
+    const diff = diffStat(tool);
+    if (!diff || tool.status === "error") continue;
+    const file = tool.summary || "archivo";
+    const entry = byFile.get(file) ?? { file, name: file.split("/").pop(), add: 0, del: 0, lines: [] };
+    entry.add += diff.add;
+    entry.del += diff.del;
+    entry.lines.push(...diffLines(tool));
+    byFile.set(file, entry);
+  }
+  return [...byFile.values()];
+};
+const diffPreviews = new Map();
+const diffToolsByTrace = new Map();
+const openChangeBars = new Set();
+
+// "› 2 archivos cambiados +29 −12 · Ver archivos ……… Abrir diff": the run's edits in one line.
+const renderChangesBar = (trace, files) => {
+  diffToolsByTrace.set(trace.id, trace.tools.filter((tool) => diffStat(tool) && tool.status !== "error"));
+  const added = files.reduce((total, file) => total + file.add, 0);
+  const removed = files.reduce((total, file) => total + file.del, 0);
+  const isOpen = openChangeBars.has(trace.id);
+  return `<div class="changes-bar" data-changes="${escapeHtml(trace.id)}" data-open="${isOpen}">
+    <div class="changes-head">
+      <button type="button" class="changes-toggle" data-changes-toggle="${escapeHtml(trace.id)}" aria-expanded="${isOpen}">
+        <svg viewBox="0 0 24 24" width="13" height="13" class="changes-chevron"><path d="m9 6 6 6-6 6"></path></svg>
+        <span class="changes-count">${files.length} archivo${files.length === 1 ? "" : "s"} cambiado${files.length === 1 ? "" : "s"}</span>
+        <span class="add">+${added}</span><span class="del">−${removed}</span>
+        <span class="changes-show">${isOpen ? "Ocultar" : "Ver archivos"}</span>
+      </button>
+      <button type="button" class="changes-open" data-open-diff="${escapeHtml(trace.id)}">
+        <svg viewBox="0 0 24 24" width="13" height="13"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M10 13h4M12 11v4M10 18h4"></path></svg>
+        Abrir diff
+      </button>
+    </div>
+    <div class="changes-files"><div class="changes-files-clip">${files
+      .map(
+        (file) => `<button type="button" class="changes-file" data-open-diff="${escapeHtml(trace.id)}" data-diff-file="${escapeHtml(file.file)}" title="${escapeHtml(file.file)}">
+          <span class="changes-file-name">${escapeHtml(file.name)}</span>
+          <span class="changes-file-dir">${escapeHtml(file.file.split("/").slice(-3, -1).join("/"))}</span>
+          <span class="add">+${file.add}</span>${file.del ? `<span class="del">−${file.del}</span>` : ""}
+        </button>`,
+      )
+      .join("")}</div></div>
+  </div>`;
+};
+
+// "Abrir diff": every edit of the run as a diff card, in a sheet over the thread.
+const openDiffSheet = (traceId, file) => {
+  const tools = (diffToolsByTrace.get(traceId) ?? []).filter((tool) => !file || tool.summary === file);
+  if (!tools.length) return;
+  const dialog = byId("diff-dialog");
+  const files = fileDiffs(tools);
+  byId("diff-dialog-title").textContent = file ? files[0]?.name ?? "Cambios" : `${files.length} archivo${files.length === 1 ? "" : "s"} cambiado${files.length === 1 ? "" : "s"}`;
+  byId("diff-dialog-body").innerHTML = tools.map(renderDiffCard).join("");
+  dialog.showModal();
+};
+
+// ── Diff card: a real code diff for Edit/Write, with old/new line numbers and light syntax colors ──
+const DIFF_MAX_ROWS = 40;
+const CODE_KEYWORDS = new Set(
+  "export import from default function return const let var if else for while do switch case break continue new throw try catch finally class extends await async yield typeof instanceof in of this null undefined true false public private protected static use namespace echo fn def elif pass lambda None True False and or not interface type enum".split(" "),
+);
+const highlightCode = (line) => {
+  const tokens = /(\/\/.*$|\/\*.*?\*\/|#(?!\w).*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)(?=\s*\()|([A-Za-z_$][\w$]*)/g;
+  let html = "";
+  let last = 0;
+  for (const match of line.matchAll(tokens)) {
+    html += escapeHtml(line.slice(last, match.index));
+    const [text, comment, string, number, call, word] = match;
+    const kind = comment ? "c" : string ? "s" : number ? "n" : call ? (CODE_KEYWORDS.has(call) ? "k" : "f") : CODE_KEYWORDS.has(word) ? "k" : "";
+    html += kind ? `<span class="tok-${kind}">${escapeHtml(text)}</span>` : escapeHtml(text);
+    last = match.index + text.length;
+  }
+  return html + escapeHtml(line.slice(last));
+};
+
+// Line diff (LCS) between the old and new text: shared lines stay as context.
+const lineDiff = (oldText, newText) => {
+  const before = oldText ? String(oldText).split("\n") : [];
+  const after = newText ? String(newText).split("\n") : [];
+  if (before.length * after.length > 40_000) {
+    return [...before.map((text) => ({ tone: "del", text })), ...after.map((text) => ({ tone: "add", text }))];
+  }
+  const table = Array.from({ length: before.length + 1 }, () => new Array(after.length + 1).fill(0));
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      table[i][j] = before[i] === after[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+    }
+  }
+  const rows = [];
+  let i = 0;
+  let j = 0;
+  while (i < before.length || j < after.length) {
+    if (i < before.length && j < after.length && before[i] === after[j]) {
+      rows.push({ tone: "ctx", text: before[i++] });
+      j++;
+    } else if (j < after.length && (i >= before.length || table[i][j + 1] > table[i + 1][j])) {
+      rows.push({ tone: "add", text: after[j++] });
+    } else {
+      rows.push({ tone: "del", text: before[i++] });
+    }
+  }
+  return rows;
+};
+
+// Edit's result carries a `cat -n` snippet ("  13→code"): find where the new text starts to number the rows.
+const startLineFor = (tool, firstNewLine) => {
+  const snippet = [...String(tool.output ?? "").matchAll(/^\s*(\d+)[→\t](.*)$/gm)];
+  const needle = (firstNewLine ?? "").trim();
+  const hit = needle && snippet.find((match) => match[2].trim() === needle);
+  return hit ? Number(hit[1]) : null;
+};
+
+const renderDiffCard = (tool) => {
+  const input = tool.input ?? {};
+  const edits = tool.name === "MultiEdit" && Array.isArray(input.edits) ? input.edits : [input];
+  const rows =
+    tool.name === "Write"
+      ? lineDiff("", input.content)
+      : edits.flatMap((edit, index) => [...(index ? [{ tone: "gap" }] : []), ...lineDiff(edit.old_string, edit.new_string)]);
+  const firstAdded = rows.find((row) => row.tone !== "del" && row.tone !== "gap")?.text;
+  const location = tool.location;
+  let start = tool.name === "Write" ? 1 : (location?.startLine ?? startLineFor(tool, firstAdded));
+  // One line of context on each side when the server could see the file.
+  if (location && edits.length === 1) {
+    if (location.before !== undefined && start > 1) {
+      rows.unshift({ tone: "ctx", text: location.before });
+      start -= 1;
+    }
+    if (location.after !== undefined) rows.push({ tone: "ctx", text: location.after });
+  }
+  let oldNumber = start;
+  let newNumber = start;
+  const diff = diffStat(tool) ?? { add: 0, del: 0 };
+  const shown = rows.slice(0, DIFF_MAX_ROWS);
+  return `<div class="diff-card">
+    <div class="diff-card-head">
+      <svg viewBox="0 0 24 24" width="14" height="14"><path d="m8 18-6-6 6-6M16 6l6 6-6 6"></path></svg>
+      <span class="diff-card-file">${escapeHtml(shortSummary(tool))}</span>
+      <span class="diff-card-stat"><span class="add">+${diff.add}</span> <span class="del">-${diff.del}</span></span>
+    </div>
+    <div class="diff-card-body">${shown
+      .map((row) => {
+        if (row.tone === "gap") return '<div class="diff-row is-gap"><span class="diff-no"></span><span class="diff-no"></span><span class="diff-sign"></span><span class="diff-code">⋯</span></div>';
+        const showOld = row.tone !== "add" && start !== null;
+        const showNew = row.tone !== "del" && start !== null;
+        const cells = `<span class="diff-no">${showOld ? oldNumber : ""}</span><span class="diff-no">${showNew ? newNumber : ""}</span>`;
+        if (row.tone !== "add") oldNumber++;
+        if (row.tone !== "del") newNumber++;
+        return `<div class="diff-row is-${row.tone}">${cells}<span class="diff-sign">${row.tone === "add" ? "+" : row.tone === "del" ? "-" : ""}</span><span class="diff-code">${highlightCode(row.text) || " "}</span></div>`;
+      })
+      .join("")}${rows.length > shown.length ? `<div class="diff-more">… ${rows.length - shown.length} líneas más</div>` : ""}</div>
+  </div>`;
+};
+
+const renderTraceRow = (tool) => {
+  const isOpen = openTraceRows.has(tool.id);
+  const isRunning = tool.status === "running";
+  const editLines = diffLines(tool).slice(0, 8);
+  const outputLines = String(tool.output ?? "").split("\n").filter((line) => line.trim()).slice(0, 8);
+  const detail = editLines.length ? editLines : outputLines.map((text) => ({ text }));
+  const isMonoDetail = editLines.length > 0 || ["Bash", "Read", "Grep", "Glob"].includes(tool.name);
+  const icon = isRunning ? '<span class="trace-spinner"></span>' : `${CHIP_ICONS[iconKind(tool.name)]}${ROW_CHEVRON}`;
+  return `<div class="chip-row-wrap${enterClass(tool.id)}">
+    <button type="button" class="chip-row" data-trace-row="${escapeHtml(tool.id)}" aria-expanded="${isOpen}" data-status="${tool.status}" ${detail.length ? "" : "data-empty"}>
+      <span class="chip-icon">${icon}</span>
+      <span class="chip-label">${escapeHtml(chipLabel(tool))}</span>
+      ${chipText(tool) ? `<span class="chip${MONO_TOOLS.has(tool.name) ? " mono" : ""}" title="${escapeHtml(tool.summary ?? "")}">${escapeHtml(chipText(tool))}</span>` : ""}
+      ${tool.status === "error" ? '<span class="chip-failed">falló</span>' : ""}
+    </button>
+    <div class="chip-detail"><div class="chip-detail-clip">${
+      editLines.length
+        ? renderDiffCard(tool)
+        : `<div class="chip-detail-lines${isMonoDetail ? " mono" : ""}">${detail.map((line) => `<span>${escapeHtml(line.text)}</span>`).join("")}</div>`
+    }</div></div>
+  </div>`;
+};
+
+// ── Task Rows (beUI): live status for Claude's to-do list and for subagents ──
+// Each row is a capsule: a numbered ring (spinning while it runs), a green check or red X badge when it ends,
+// a status pill, and a chevron that drops down the row's details.
+const RING_SIZE = 24;
+const RING_CIRCUMFERENCE = 2 * Math.PI * ((RING_SIZE - 2) / 2);
+const TASK_CHECK = '<svg viewBox="0 0 24 24" width="13" height="13"><path d="M20 6L9 17l-5-5"></path></svg>';
+const TASK_X = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6L6 18M6 6l12 12"></path></svg>';
+const TASK_CHEVRON = '<svg viewBox="0 0 24 24" width="15" height="15" class="task-chevron"><path d="M6 9l6 6 6-6"></path></svg>';
+const openTaskRows = new Map();
+
+const taskBadge = (status, step) => {
+  if (status === "done") return `<span class="task-badge is-done">${TASK_CHECK}</span>`;
+  if (status === "failed") return `<span class="task-badge is-failed">${TASK_X}</span>`;
+  const isActive = status === "running";
+  return `<span class="task-ring${isActive ? " is-active" : ""}">
+    <svg width="${RING_SIZE}" height="${RING_SIZE}"><circle class="track" cx="12" cy="12" r="11"></circle>${
+      isActive ? `<circle class="arc" cx="12" cy="12" r="11" stroke-dasharray="${RING_CIRCUMFERENCE * 0.28} ${RING_CIRCUMFERENCE * 0.72}"></circle>` : ""
+    }</svg><span>${step}</span></span>`;
+};
+const taskPill = (status) =>
+  status === "done"
+    ? '<span class="task-pill is-done">Completada</span>'
+    : status === "failed"
+      ? '<span class="task-pill is-failed">Falló</span>'
+      : "";
+
+/** @param {{ key: string, label: string, amount?: string, status: "pending"|"running"|"done"|"failed", step: number, details: { label: string, meta?: string }[] }} row */
+const renderTaskRow = (row, index) => {
+  const isOpen = openTaskRows.get(row.key) ?? false;
+  const hasDetails = row.details.length > 0;
+  return `<div class="task-row${enterClass(`task-${row.key}`)}" data-task="${escapeHtml(row.key)}" data-open="${isOpen}" style="--stagger: ${index * 80}ms">
+    <button type="button" class="task-head" ${hasDetails ? `data-task-toggle="${escapeHtml(row.key)}" aria-expanded="${isOpen}"` : "disabled"}>
+      <span class="task-icon">${taskBadge(row.status, row.step)}</span>
+      <span class="task-label">${escapeHtml(row.label)}</span>
+      ${row.amount ? `<span class="task-amount">${escapeHtml(row.amount)}</span>` : ""}
+      ${taskPill(row.status)}
+      ${hasDetails ? TASK_CHEVRON : ""}
+    </button>
+    ${
+      hasDetails
+        ? `<div class="task-detail"><div class="task-detail-clip"><div class="task-detail-grid"><span class="task-detail-line"></span><div class="task-detail-list">${row.details
+            .map(
+              (detail, detailIndex) =>
+                `<div class="task-detail-item" style="--delay: ${120 + detailIndex * 100}ms"><span>${escapeHtml(detail.label)}</span>${detail.meta ? `<span class="mono">${escapeHtml(detail.meta)}</span>` : ""}</div>`,
+            )
+            .join("")}</div></div></div></div>`
+        : ""
+    }
+  </div>`;
+};
+
+// Claude's task list: TaskCreate adds (ids "1", "2", … in creation order), TaskUpdate changes status or text,
+// and the older TodoWrite replaces the whole list. Replaying them in order gives the current state.
+const TASK_TOOLS = new Set(["TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TodoWrite"]);
+const TASK_STATUS = { completed: "done", in_progress: "running", pending: "pending" };
+const buildTaskList = (items) => {
+  let tasks = [];
+  let nextId = 1;
+  for (const item of items) {
+    if (item.kind !== "tool") continue;
+    const input = item.input ?? {};
+    if (item.name === "TodoWrite" && Array.isArray(input.todos)) {
+      tasks = input.todos.map((todo, index) => ({ id: String(index + 1), subject: todo.content, activeForm: todo.activeForm, status: todo.status }));
+    } else if (item.name === "TaskCreate") {
+      tasks.push({ id: String(nextId++), subject: input.subject, activeForm: input.activeForm, description: input.description, status: "pending" });
+    } else if (item.name === "TaskUpdate") {
+      const task = tasks.find((candidate) => candidate.id === String(input.taskId));
+      if (!task) continue;
+      if (input.status === "deleted") {
+        tasks = tasks.filter((candidate) => candidate !== task);
+        continue;
+      }
+      for (const field of ["subject", "activeForm", "description", "status"]) if (input[field]) task[field] = input[field];
+    }
+  }
+  return tasks;
+};
+const taskListRows = (tasks) =>
+  tasks.map((task, index) => ({
+    key: `task-${task.id}`,
+    label: task.status === "in_progress" && task.activeForm ? task.activeForm : task.subject ?? "Tarea",
+    status: TASK_STATUS[task.status] ?? "pending",
+    step: index + 1,
+    details: task.description ? [{ label: task.description }] : [],
+  }));
+// Set by renderThread: which trace carries the task list (the last one that touched it) and its markup.
+let taskCard = { traceId: null, html: "" };
+const isPlumbing = (tool) => tool.name === "ToolSearch" && String(tool.input?.query ?? "").startsWith("select:");
+
+const SUBAGENT_TOOLS = new Set(["Task", "Agent"]);
+const subagentRow = (tool, index) => {
+  const steps = tool.children ?? [];
+  return {
+    key: tool.id,
+    label: tool.input?.description || tool.summary || "Subagente",
+    amount: steps.length ? `${steps.length} paso${steps.length === 1 ? "" : "s"}` : tool.input?.subagent_type ?? "",
+    status: tool.status === "running" ? "running" : tool.status === "error" ? "failed" : "done",
+    step: index + 1,
+    details: steps.slice(-8).map((child) => ({ label: chipLabel(child), meta: chipText(child) })),
+  };
+};
+
+const renderTaskRows = (rows) => (rows.length ? `<div class="task-rows">${rows.map(renderTaskRow).join("")}</div>` : "");
+
+const renderTrace = (trace) => {
+  const running = trace.tools.find((tool) => tool.status === "running");
+  const isWorking = Boolean(running);
+  const isExpanded = traceExpanded.get(trace.id) ?? isWorking;
+  const errors = trace.tools.filter((tool) => tool.status === "error").length;
+  const count = trace.tools.length;
+  const label = isWorking
+    ? `<span class="trace-label shimmer">${escapeHtml(`${ACTIVE_VERBS[running.name] ?? "Usando herramientas"}${running.name !== "Bash" && running.summary ? ` ${shortSummary(running)}` : ""}`)}</span>`
+    : `<span class="trace-label">${count} herramienta${count === 1 ? "" : "s"}${errors ? ` <span class="trace-errors">· ${errors} con error</span>` : ""}</span>`;
+  const files = isWorking ? [] : fileDiffs(trace.tools);
+  for (const file of files) diffPreviews.set(`${trace.id}:${file.file}`, file);
+  return `<div class="trace${enterClass(`trace-${trace.id}`)}" data-trace="${escapeHtml(trace.id)}" data-working="${isWorking}" data-expanded="${isExpanded}">
+    <button type="button" class="trace-header" data-trace-toggle="${escapeHtml(trace.id)}" aria-expanded="${isExpanded}">${TRACE_CHEVRON}${label}</button>
+    <div class="trace-body"><div class="trace-clip"><div class="chip-rows">${trace.tools
+      .filter((tool) => !TASK_TOOLS.has(tool.name) && !SUBAGENT_TOOLS.has(tool.name) && !isPlumbing(tool))
+      .map(renderTraceRow)
+      .join("")}</div></div></div>
+    ${renderTaskRows(trace.tools.filter((tool) => SUBAGENT_TOOLS.has(tool.name)).map(subagentRow))}
+    ${trace.id === taskCard.traceId ? taskCard.html : ""}
+    ${files.length ? renderChangesBar(trace, files) : ""}
+  </div>`;
+};
+
+// Hovering (or focusing) a diff chip shows that file's diff in a floating card.
+const diffPopover = document.createElement("div");
+diffPopover.className = "diff-popover";
+diffPopover.hidden = true;
+document.body.append(diffPopover);
+const showDiffPreview = (chip) => {
+  const file = diffPreviews.get(chip.dataset.diffchip);
+  if (!file) return;
+  const shown = file.lines.slice(0, DIFF_PREVIEW_LINES);
+  diffPopover.innerHTML = `<div class="diff-popover-head"><span>${escapeHtml(file.name)}</span><span><span class="add">+${file.add}</span>${file.del ? ` <span class="del">−${file.del}</span>` : ""}</span></div>
+    <div class="diff-popover-lines">${shown
+      .map((line) => `<div class="is-${line.tone}"><span class="sign">${line.tone === "add" ? "+" : "−"}</span><span>${escapeHtml(line.text)}</span></div>`)
+      .join("")}${file.lines.length > shown.length ? `<div class="more">… ${file.lines.length - shown.length} líneas más</div>` : ""}</div>`;
+  diffPopover.hidden = false;
+  const rect = chip.getBoundingClientRect();
+  const height = diffPopover.offsetHeight;
+  // Prefer above: the composer sits right below the thread.
+  const fitsAbove = rect.top - 6 - height >= 12;
+  const fitsBelow = !fitsAbove;
+  diffPopover.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - diffPopover.offsetWidth - 12))}px`;
+  diffPopover.style.top = `${fitsBelow ? rect.bottom + 6 : rect.top - 6 - height}px`;
+  diffPopover.style.transformOrigin = fitsBelow ? "top left" : "bottom left";
+};
+const hideDiffPreview = () => (diffPopover.hidden = true);
+document.addEventListener("mouseover", (event) => {
+  const chip = event.target instanceof Element ? event.target.closest("[data-diffchip]") : null;
+  if (chip) showDiffPreview(chip);
+});
+document.addEventListener("mouseout", (event) => {
+  const chip = event.target instanceof Element ? event.target.closest("[data-diffchip]") : null;
+  if (chip && !chip.contains(event.relatedTarget)) hideDiffPreview();
+});
+document.addEventListener("focusin", (event) => {
+  const chip = event.target instanceof Element ? event.target.closest("[data-diffchip]") : null;
+  if (chip) showDiffPreview(chip);
+});
+document.addEventListener("focusout", (event) => {
+  if (event.target instanceof Element && event.target.closest("[data-diffchip]")) hideDiffPreview();
+});
+
+const renderEntry = (entry) => (entry.type === "trace" ? renderTrace(entry) : renderItem(entry.item));
+
+// Claude's questions live in a dock above the composer, outside #messages: the thread re-renders on every
+// event, and the card has to keep its own state (current step, picks, typed text) across those renders.
+const renderQuestionDock = (questionPermissions) => {
+  const dock = byId("question-dock");
+  const wanted = new Set(questionPermissions.map((permission) => permission.id));
+  for (const card of dock.querySelectorAll("[data-question-card]")) {
+    if (!wanted.has(card.dataset.questionCard)) card.remove();
+  }
+  for (const permission of questionPermissions) {
+    if (dock.querySelector(`[data-question-card="${permission.id}"]`)) continue;
+    const answer = (body) => api(`/permissions/${permission.id}`, { method: "POST", body }).catch(() => {});
+    const card = createQuestionCard(permission, {
+      onSubmit: (answers) => answer({ choice: "answer", answers }),
+      onDismiss: () => answer({ choice: "deny" }),
+    });
+    dock.append(card);
+    card.mount();
+  }
+  dock.hidden = !questionPermissions.length;
+};
+
+const renderPermission = (permission) => {
+  const detail =
+    permission.toolName === "Bash"
+      ? permission.input?.command
+      : permission.summary || JSON.stringify(permission.input, null, 2);
+  return `<div class="permission${enterClass(permission.id)}" data-permission="${permission.id}">
+    <canvas class="mochi" data-mochi="approval" width="96" height="96" style="width: 48px; height: 48px"></canvas>
+    <div class="permission-body">
+      <div class="permission-title">Mochi necesita tu permiso · ${escapeHtml(permission.toolName)}</div>
+      <code>${escapeHtml(detail ?? "")}</code>
+      <div class="permission-actions">
+        <button type="button" class="allow" data-choice="allow">Permitir</button>
+        ${permission.canAlwaysAllow ? '<button type="button" class="always" data-choice="always">Permitir siempre</button>' : ""}
+        <button type="button" class="deny" data-choice="deny">Rechazar</button>
+      </div>
+    </div>
+  </div>`;
+};
+
+const renderThread = () => {
+  const workspace = currentWorkspace();
+  byId("empty-state").hidden = Boolean(workspace);
+  byId("thread").hidden = !workspace;
+  byId("side-panel").hidden = !workspace;
+  if (!workspace) return;
+  byId("thread-workspace").textContent = workspace.name;
+  byId("thread-branch").hidden = !workspace.git;
+  if (workspace.git) byId("thread-branch").textContent = `⎇ ${workspace.git.branch}`;
+  renderBranch(workspace);
+  const session = state.sessions.find((candidate) => candidate.sessionId === state.sessionId);
+  const run = runForView();
+  byId("thread-title").textContent = session?.title ?? run?.title ?? "Nueva sesión";
+
+  const items = state.itemsByKey.get(state.viewKey) ?? [];
+  const runPermissions = [...state.permissions.values()].filter((permission) => run && permission.runId === run.runId);
+  const permissions = runPermissions.filter((permission) => permission.toolName !== "AskUserQuestion");
+  renderQuestionDock(runPermissions.filter((permission) => permission.toolName === "AskUserQuestion"));
+  const streaming = run ? state.streamingByRun.get(run.runId) : "";
+  const container = byId("messages");
+  const isAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+  const entries = groupTraces(items);
+  const lastTaskTrace = entries.filter((entry) => entry.type === "trace" && entry.tools.some((tool) => TASK_TOOLS.has(tool.name))).at(-1);
+  taskCard = lastTaskTrace ? { traceId: lastTaskTrace.id, html: renderTaskRows(taskListRows(buildTaskList(items))) } : { traceId: null, html: "" };
+  // A fresh session gets the welcome: big Mochi, a question, the composer in the middle.
+  const isEmpty = !items.some((item) => item.kind !== "usage") && !run && !streaming;
+  const thread = byId("thread");
+  const wasEmpty = thread.classList.contains("is-empty");
+  thread.classList.toggle("is-empty", isEmpty);
+  if (isEmpty) {
+    const heroKey = `${workspace.id}:${workspace.mochiColor ?? ""}:${workspace.mochiEmote ?? ""}:${workspace.name}`;
+    if (container.dataset.hero !== heroKey) {
+      container.dataset.hero = heroKey;
+      container.innerHTML = `<div class="hero-empty" style="--ws: ${workspace.color}">
+        <div class="hero-stage">
+          <span class="hero-glow" aria-hidden="true"></span>
+          <canvas class="mochi hero-mochi" data-mochi="idle"${mochiAttrs(workspace)} width="320" height="320" aria-label="Mochi"></canvas>
+          <div class="hero-bubble" id="hero-bubble" role="status" aria-live="polite" hidden></div>
+        </div>
+        <h2>¿Qué hacemos en <em>${escapeHtml(workspace.name)}</em>?</h2>
+        <p>Pídele algo, adjunta una captura o escribe / para tus comandos.</p>
+      </div>`;
+    }
+  } else {
+    if (wasEmpty) container.classList.add("is-arriving");
+    delete container.dataset.hero;
+    container.innerHTML =
+      entries.map(renderEntry).join("") +
+      (streaming ? renderStreaming(streaming) : "") +
+      permissions.map(renderPermission).join("");
+    if (isAtBottom || wasEmpty) container.scrollTop = container.scrollHeight;
+    if (wasEmpty) setTimeout(() => container.classList.remove("is-arriving"), 500);
+  }
+
+  updateThinking(run, streaming);
+  byId("quick-actions").hidden = Boolean(run);
+  renderQueue();
+  renderContext();
+  renderNotices();
+  byId("prompt").placeholder = run
+    ? "Claude está trabajando · Enter encola tu mensaje"
+    : dev.open
+      ? `Pídele algo en ${workspace.name}…`
+      : `Pídele algo a Mochi en ${workspace.name}…  ( / comandos · @ archivos y apps )`;
+  const send = byId("send");
+  send.dataset.mode = run ? "stop" : "send";
+  send.setAttribute("aria-label", run ? "Detener" : "Enviar");
+};
+
+// Pixel loader + shimmer label from Beautiful UI's Loading State; kept outside #messages so its animation never restarts.
+const updateThinking = (run, streaming) => {
+  const thinking = byId("thinking");
+  const traceIsWorking = Boolean(document.querySelector('#messages .trace[data-working="true"]'));
+  const isVisible = Boolean(run) && !streaming && run.state !== "approval" && !traceIsWorking;
+  thinking.hidden = !isVisible;
+  if (!isVisible) return;
+  byId("thinking-label").textContent = run.activity || "Pensando";
+  byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
+};
+// Tenths under a minute ("3.4s"), then "1m 12.0s", like beUI's LoadingState.
+const formatElapsed = (milliseconds) => {
+  const seconds = Math.max(0, milliseconds) / 1000;
+  return seconds < 60 ? `${seconds.toFixed(1)}s` : `${Math.floor(seconds / 60)}m ${(seconds % 60).toFixed(1)}s`;
+};
+setInterval(() => {
+  const run = runForView();
+  if (run) updateThinking(run, state.streamingByRun.get(run.runId));
+}, 100);
+
+const renderSidePanel = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  const changes = await api(`/workspaces/${workspace.id}/changes`).catch(() => []);
+  byId("change-list").innerHTML = changes.length
+    ? changes
+        .slice(0, 30)
+        .map(
+          (change) => `<div class="change-row"><span class="change-file" title="${escapeHtml(change.file)}">${escapeHtml(change.file)}</span>
+            <span class="added">+${change.added}</span><span class="removed">−${change.removed}</span></div>`,
+        )
+        .join("")
+    : '<p class="panel-empty">Sin cambios sin commit.</p>';
+};
+
+// ── Island ──────────────────────────────────────────────────────────────────
+
+const islandMotion = createIslandMotion(byId("island"), byId("island-inner"), byId("island-panel"));
+let islandFeatured = null;
+const celebratedRuns = new Set();
+
+const renderIsland = () => {
+  const live = [...state.runs.values()];
+  const recent = [...state.finishedRuns.values()];
+  const featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
+  const island = byId("island");
+  if (!featured) {
+    islandMotion.hide();
+    return;
+  }
+  const workspace = state.workspaces.find((candidate) => candidate.id === featured.workspaceId);
+  byId("island-mochi").dataset.mochi = RUN_STATE_TO_MOCHI[featured.state] ?? "idle";
+  for (const id of ["island-mochi", "island-panel-mochi"]) {
+    byId(id).dataset.mochiColor = mochiColorFor(workspace);
+    byId(id).dataset.mochiEmote = workspace?.mochiEmote ?? "";
+  }
+  island.dataset.state = featured.state;
+  byId("island-title").textContent = `${workspace?.name ?? "Workspace"} · ${STATE_LABELS[featured.state] ?? featured.state}`;
+  // Only the file name: full paths make the slim header pill heavy.
+  byId("island-activity").textContent = (featured.activity ?? "").replace(/(?:~|\/)[^\s]*\/([^\s/]+)/g, "$1");
+  byId("island-dots").innerHTML = [...live, ...recent]
+    .filter((run) => run !== featured)
+    .slice(0, 5)
+    .map((run) => `<span style="background: ${STATE_COLORS[run.state]}" title="${escapeHtml(run.title)}"></span>`)
+    .join("");
+  // The expanded panel (Coucou's open island): big Mochi, what it's doing, and a way into that session.
+  islandFeatured = featured;
+  byId("island-panel-mochi").dataset.mochi = RUN_STATE_TO_MOCHI[featured.state] ?? "idle";
+  byId("island-panel-dot").style.background = STATE_COLORS[featured.state] ?? "var(--dim)";
+  island.style.setProperty("--panel-glow", STATE_COLORS[featured.state] ?? "#a78bfa");
+  byId("island-panel-ws").textContent = workspace?.name ?? "Workspace";
+  byId("island-panel-what").textContent = `${(STATE_LABELS[featured.state] ?? featured.state).toLowerCase()} en “${featured.title ?? ""}”`;
+  byId("island-panel-activity").textContent = featured.activity ? `› ${byId("island-activity").textContent}` : "";
+  byId("island-panel-stop").hidden = !live.includes(featured);
+  byId("island-panel-others").innerHTML = live
+    .filter((run) => run !== featured)
+    .slice(0, 3)
+    .map((run) => {
+      const other = state.workspaces.find((candidate) => candidate.id === run.workspaceId);
+      return `<button type="button" class="island-panel-other" data-island-run="${run.runId}"><i style="background: ${STATE_COLORS[run.state]}"></i><strong>${escapeHtml(other?.name ?? "")}</strong><span>${escapeHtml(run.activity ?? "")}</span></button>`;
+    })
+    .join("");
+  islandMotion.show();
+  if (featured.state === "finished" && !celebratedRuns.has(featured.runId)) {
+    celebratedRuns.add(featured.runId);
+    islandMotion.celebrate();
+  }
+};
+
+const openRunSession = async (run) => {
+  islandMotion.setExpanded(false);
+  if (run.workspaceId !== state.workspaceId) await openWorkspace(run.workspaceId);
+  if (run.sessionId) await openSession(run.sessionId);
+};
+byId("island").addEventListener("click", (event) => {
+  if (event.target.closest("#island-panel-open")) return islandFeatured && openRunSession(islandFeatured);
+  if (event.target.closest("#island-panel-stop")) {
+    if (islandFeatured) api(`/runs/${islandFeatured.runId}/stop`, { method: "POST" }).catch(() => {});
+    return;
+  }
+  const other = event.target.closest("[data-island-run]");
+  if (other) {
+    const run = state.runs.get(other.dataset.islandRun);
+    return run && openRunSession(run);
+  }
+  islandMotion.setExpanded(!islandMotion.expanded);
+});
+document.addEventListener("pointerdown", (event) => {
+  if (islandMotion.expanded && !byId("island").contains(event.target)) islandMotion.setExpanded(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && islandMotion.expanded) islandMotion.setExpanded(false);
+});
+
+const renderAll = () => {
+  renderSidebar();
+  renderThread();
+  renderIsland();
+};
+
+// ── Navigation ──────────────────────────────────────────────────────────────
+
+const loadSessions = async () => {
+  const workspace = currentWorkspace();
+  state.sessions = workspace ? await api(`/workspaces/${workspace.id}/sessions`).catch(() => []) : [];
+};
+
+const openSession = async (sessionId) => {
+  state.sessionId = sessionId;
+  state.viewKey = sessionId;
+  if (sessionId && !state.itemsByKey.has(sessionId)) {
+    const workspace = currentWorkspace();
+    const items = await api(`/workspaces/${workspace.id}/sessions/${sessionId}`).catch(() => []);
+    state.itemsByKey.set(sessionId, items);
+  }
+  renderSidebar();
+  renderThread();
+  renderSidePanel();
+};
+
+// The branch chip in the composer: branch name plus how many files have uncommitted changes.
+const renderBranch = (workspace) => {
+  const chip = byId("branch-chip");
+  chip.hidden = !workspace.git;
+  if (!workspace.git) return;
+  byId("branch-name").textContent = workspace.git.branch;
+  const dirty = byId("branch-dirty");
+  dirty.hidden = !workspace.git.dirtyFiles;
+  dirty.textContent = `${workspace.git.dirtyFiles} sin commit`;
+};
+
+const refreshGit = async (workspaceId) => {
+  const fresh = await api(`/workspaces/${workspaceId}`).catch(() => null);
+  const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+  if (!fresh || !workspace) return;
+  workspace.git = fresh.git;
+  if (workspaceId === state.workspaceId) renderThread();
+};
+
+const openWorkspace = async (workspaceId) => {
+  if (workspaceId !== state.workspaceId) animateSublist = true;
+  state.workspaceId = workspaceId;
+  localStorage.setItem("lens-ws-current", workspaceId);
+  const workspace = currentWorkspace();
+  if (!workspace) return renderAll();
+  byId("model").value = workspace.model;
+  byId("effort").value = workspace.effort;
+  byId("access").value = workspace.access;
+  refreshGit(workspaceId);
+  if (dev.workspaceId !== workspaceId) {
+    files.path = "";
+    files.open = null;
+    dev.previewUrl = "";
+    byId("preview-iframe").removeAttribute("src");
+    byId("preview-empty").hidden = false;
+    byId("preview-dot").dataset.live = "false";
+    if (dev.open) loadTerminals();
+  }
+  await loadSessions();
+  renderSidebar();
+  const liveRun = runsOfWorkspace(workspaceId)[0];
+  if (liveRun && !liveRun.sessionId) {
+    state.sessionId = null;
+    state.viewKey = keyForRun(liveRun);
+    renderThread();
+    renderSidePanel();
+    return;
+  }
+  await openSession(liveRun?.sessionId ?? state.sessions[0]?.sessionId ?? null);
+};
+
+const startNewSession = () => {
+  state.sessionId = null;
+  state.viewKey = null;
+  renderThread();
+  renderSidePanel();
+  byId("prompt").focus();
+};
+
+// ── Dictation (only where the browser has speech recognition) ───────────────
+const SpeechRecognitionApi = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+let recognition = null;
+if (SpeechRecognitionApi) {
+  const button = byId("dictate");
+  button.hidden = false;
+  button.addEventListener("click", () => {
+    if (recognition) {
+      recognition.stop();
+      return;
+    }
+    recognition = new SpeechRecognitionApi();
+    recognition.lang = navigator.language || "es-CL";
+    recognition.interimResults = false;
+    recognition.addEventListener("result", (event) => {
+      const transcript = [...event.results].map((result) => result[0].transcript).join(" ").trim();
+      const prompt = byId("prompt");
+      prompt.value = prompt.value ? `${prompt.value.trimEnd()} ${transcript}` : transcript;
+      autosizePrompt();
+      prompt.focus();
+    });
+    recognition.addEventListener("end", () => {
+      recognition = null;
+      button.setAttribute("aria-pressed", "false");
+    });
+    button.setAttribute("aria-pressed", "true");
+    recognition.start();
+  });
+}
+
+// Picking the most capable model sweeps a rainbow across the composer (beUI Prompt Bar's glimm sweep, in CSS).
+const FLAGSHIP_MODEL = "claude-opus-5-5";
+byId("model").addEventListener("change", () => {
+  if (byId("model").value !== FLAGSHIP_MODEL) return;
+  const box = document.querySelector(".composer-box");
+  box.classList.remove("is-sweeping");
+  void box.offsetWidth;
+  box.classList.add("is-sweeping");
+  setTimeout(() => box.classList.remove("is-sweeping"), 900);
+});
+
+// ── Queue ───────────────────────────────────────────────────────────────────
+// While Claude works, Enter queues the message for this same session; each one goes out when the
+// previous run ends. "Enviar ya" stops the current run so the queued message goes right away.
+
+const QUEUE_SEND_DELAY_MS = 350;
+const queueFor = (key) => state.queues.get(key) ?? [];
+
+const enqueuePrompt = () => {
+  const text = byId("prompt").value.trim();
+  if (!text && !state.attachments.length) return;
+  const key = state.viewKey;
+  state.queues.set(key, [
+    ...queueFor(key),
+    {
+      id: crypto.randomUUID(),
+      workspaceId: state.workspaceId,
+      text,
+      images: state.attachments.map(({ mediaType, data }) => ({ mediaType, data })),
+      model: byId("model").value,
+      effort: byId("effort").value,
+      access: byId("access").value,
+    },
+  ]);
+  byId("prompt").value = "";
+  autosizePrompt();
+  state.attachments = [];
+  renderAttachments();
+  renderQueue();
+};
+
+const sendNextQueued = async (key) => {
+  const [next, ...rest] = queueFor(key);
+  if (!next) return;
+  state.queues.set(key, rest);
+  renderQueue();
+  try {
+    const run = await api(`/workspaces/${next.workspaceId}/messages`, {
+      method: "POST",
+      body: {
+        text: next.text,
+        images: next.images,
+        sessionId: key.startsWith("run:") ? null : key,
+        model: next.model,
+        effort: next.effort,
+        access: next.access,
+      },
+    });
+    state.runs.set(run.runId, run);
+    renderAll();
+  } catch (error) {
+    state.queues.set(key, [next, ...queueFor(key)]);
+    renderQueue();
+  }
+};
+
+const renderQueue = () => {
+  const queue = queueFor(state.viewKey);
+  const element = byId("queue");
+  element.hidden = !queue.length;
+  element.innerHTML = queue
+    .map(
+      (item, index) => `<div class="queue-row" data-queue="${item.id}" style="--stagger: ${index * 60}ms">
+        <svg viewBox="0 0 24 24" width="13" height="13" class="queue-icon"><path d="M9 10l-5 5 5 5"></path><path d="M20 4v7a4 4 0 0 1-4 4H4"></path></svg>
+        <span class="queue-text">${escapeHtml(item.text || "(imagen)")}${item.images.length ? ` <span class="queue-images">📎 ${item.images.length}</span>` : ""}</span>
+        <button type="button" class="queue-action" data-queue-now="${item.id}">Enviar ya</button>
+        <button type="button" class="queue-action" data-queue-edit="${item.id}">Editar</button>
+        <button type="button" class="queue-remove" data-queue-remove="${item.id}" aria-label="Quitar de la cola"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+      </div>`,
+    )
+    .join("");
+};
+
+byId("queue").addEventListener("click", (event) => {
+  const key = state.viewKey;
+  const queue = queueFor(key);
+  const now = event.target.closest("[data-queue-now]");
+  const edit = event.target.closest("[data-queue-edit]");
+  const remove = event.target.closest("[data-queue-remove]");
+  const target = now ?? edit ?? remove;
+  const id = target?.dataset.queueNow ?? target?.dataset.queueEdit ?? target?.dataset.queueRemove;
+  const item = queue.find((candidate) => candidate.id === id);
+  if (!item) return;
+  if (now) {
+    state.queues.set(key, [item, ...queue.filter((candidate) => candidate !== item)]);
+    const run = runForView();
+    if (run) api(`/runs/${run.runId}/stop`, { method: "POST" }).catch(() => {});
+    else sendNextQueued(key);
+  } else {
+    state.queues.set(key, queue.filter((candidate) => candidate !== item));
+    if (edit) {
+      byId("prompt").value = item.text;
+      autosizePrompt();
+      byId("prompt").focus();
+    }
+  }
+  renderQueue();
+});
+
+const sendPrompt = async (text) => {
+  const workspace = currentWorkspace();
+  if (!workspace || !text.trim()) return;
+  unarchiveCurrent();
+  try {
+    const run = await api(`/workspaces/${workspace.id}/messages`, {
+      method: "POST",
+      body: {
+        text,
+        images: state.attachments.map(({ mediaType, data }) => ({ mediaType, data })),
+        sessionId: state.sessionId,
+        model: byId("model").value,
+        effort: byId("effort").value,
+        access: byId("access").value,
+      },
+    });
+    state.runs.set(run.runId, run);
+    if (!state.sessionId) state.viewKey = keyForRun(run);
+    byId("prompt").value = "";
+    autosizePrompt();
+    state.attachments = [];
+    renderAttachments();
+    renderAll();
+    byId("messages").scrollTop = byId("messages").scrollHeight;
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
+// ── Live events ─────────────────────────────────────────────────────────────
+
+const appendItems = (key, items) => {
+  const list = state.itemsByKey.get(key) ?? [];
+  for (const item of items) {
+    if (item.kind === "tool-result") {
+      const tool =
+        list.find((candidate) => candidate.kind === "tool" && candidate.id === item.id) ??
+        list.flatMap((candidate) => candidate.children ?? []).find((child) => child.id === item.id);
+      if (tool) {
+        tool.status = item.isError ? "error" : "done";
+        tool.output = item.output;
+      }
+      continue;
+    }
+    if (item.kind === "tool" && item.parent) {
+      const parent = list.find((candidate) => candidate.kind === "tool" && candidate.id === item.parent);
+      if (parent && !(parent.children ??= []).some((child) => child.id === item.id)) parent.children.push(item);
+      continue;
+    }
+    if (!list.some((candidate) => candidate.id === item.id)) list.push(item);
+  }
+  state.itemsByKey.set(key, list);
+};
+
+// ── Notifications ───────────────────────────────────────────────────────────
+
+const workspaceName = (workspaceId) => state.workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? "Workspace";
+
+// What the last turn of a session changed: the edit tools after the last message you sent.
+const lastTurnChanges = (key) => {
+  const items = state.itemsByKey.get(key) ?? [];
+  const lastPrompt = items.map((item) => item.kind === "text" && item.role === "user").lastIndexOf(true);
+  const files = fileDiffs(items.slice(lastPrompt + 1).filter((item) => item.kind === "tool"));
+  return {
+    count: files.length,
+    add: files.reduce((total, file) => total + file.add, 0),
+    del: files.reduce((total, file) => total + file.del, 0),
+  };
+};
+
+const openRunAndDiff = async (run) => {
+  await openRunSession(run);
+  setTimeout(() => [...document.querySelectorAll("#messages .changes-open")].at(-1)?.click(), 150);
+};
+
+const notifyRunEnded = (run) => {
+  const name = workspaceName(run.workspaceId);
+  if (run.state === "error") {
+    notify({ id: `run-${run.runId}`, kind: "error", title: `${name} se detuvo con un error`, body: escapeHtml(run.title ?? ""), actions: [{ label: "Abrir", run: () => openRunSession(run) }], onOpen: () => openRunSession(run) });
+    return;
+  }
+  if (run.state !== "finished") return;
+  const changes = lastTurnChanges(keyForRun(run));
+  const seconds = Math.max(1, Math.round((Date.now() - run.startedAt) / 1000));
+  const body = changes.count
+    ? `Listo en ${seconds} s · ${changes.count} archivo${changes.count === 1 ? "" : "s"} <span class="add">+${changes.add}</span> <span class="del">−${changes.del}</span>`
+    : `Listo en ${seconds} s · ${escapeHtml(run.title ?? "")}`;
+  notify({
+    id: `run-${run.runId}`,
+    kind: "finished",
+    title: `${name} terminó`,
+    body,
+    actions: [...(changes.count ? [{ label: "Ver diff", tone: "primary", run: () => openRunAndDiff(run) }] : []), { label: "Abrir", run: () => openRunSession(run) }],
+    onOpen: () => openRunSession(run),
+  });
+};
+
+const notifyPermission = (permission) => {
+  const run = state.runs.get(permission.runId) ?? { runId: permission.runId, workspaceId: permission.workspaceId, sessionId: permission.sessionId };
+  const name = workspaceName(permission.workspaceId);
+  const answer = (choice) => api(`/permissions/${permission.id}`, { method: "POST", body: { choice } }).catch(() => {});
+  if (permission.toolName === "AskUserQuestion") {
+    const question = permission.input?.questions?.[0]?.question ?? "";
+    notify({ id: `permission-${permission.id}`, kind: "question", title: `${name} te hizo una pregunta`, body: escapeHtml(question), persistent: true, actions: [{ label: "Responder", tone: "primary", run: () => openRunSession(run) }], onOpen: () => openRunSession(run) });
+    return;
+  }
+  const detail = permission.toolName === "Bash" ? `Quiere correr <code>${escapeHtml(permission.input?.command ?? "")}</code>` : `Quiere usar ${escapeHtml(permission.toolName)} ${escapeHtml(permission.summary ?? "")}`;
+  notify({
+    id: `permission-${permission.id}`,
+    kind: "approval",
+    title: `${name} necesita permiso`,
+    body: detail,
+    persistent: true,
+    actions: [
+      { label: "Permitir", tone: "warn", run: () => answer("allow") },
+      { label: "Rechazar", run: () => answer("deny") },
+      { label: "Abrir", run: () => openRunSession(run) },
+    ],
+    onOpen: () => openRunSession(run),
+  });
+};
+
+const handleEvent = (event) => {
+  if (event.type.startsWith("terminal")) return handleTerminalEvent(event);
+  if (event.type === "hello") {
+    for (const run of event.runs) state.runs.set(run.runId, run);
+    if (event.agentation) state.agentation = event.agentation;
+  } else if (event.type === "run") {
+    const run = event.run;
+    const previous = state.runs.get(run.runId) ?? state.finishedRuns.get(run.runId);
+    if (previous && !previous.sessionId && run.sessionId) {
+      const oldKey = `run:${run.runId}`;
+      state.itemsByKey.set(run.sessionId, [...(state.itemsByKey.get(run.sessionId) ?? []), ...(state.itemsByKey.get(oldKey) ?? [])]);
+      state.itemsByKey.delete(oldKey);
+      if (state.usageByKey.has(oldKey)) {
+        state.usageByKey.set(run.sessionId, state.usageByKey.get(oldKey));
+        state.usageByKey.delete(oldKey);
+      }
+      if (state.queues.has(oldKey)) {
+        state.queues.set(run.sessionId, state.queues.get(oldKey));
+        state.queues.delete(oldKey);
+      }
+      if (state.viewKey === oldKey) {
+        state.viewKey = run.sessionId;
+        state.sessionId = run.sessionId;
+      }
+    }
+    if (["working", "approval"].includes(run.state)) {
+      state.runs.set(run.runId, run);
+    } else {
+      if (state.runs.has(run.runId)) {
+        notifyRunEnded(run);
+        if (document.body.dataset.view === "panel") setTimeout(loadWorkPanel, 300);
+      }
+      state.runs.delete(run.runId);
+      state.streamingByRun.delete(run.runId);
+      state.finishedRuns.set(run.runId, run);
+      setTimeout(() => {
+        state.finishedRuns.delete(run.runId);
+        renderSidebar();
+        renderIsland();
+      }, FINISHED_VISIBLE_MS);
+      refreshGit(run.workspaceId);
+      // Next queued message for this session goes out once the run ends (an error holds the queue).
+      if (run.state !== "error" && queueFor(keyForRun(run)).length) {
+        setTimeout(() => sendNextQueued(keyForRun(run)), QUEUE_SEND_DELAY_MS);
+      }
+      if (run.workspaceId === state.workspaceId) loadSessions().then(() => {
+        renderSidebar();
+        renderThread();
+        renderSidePanel();
+      });
+    }
+  } else if (event.type === "delta") {
+    state.streamingByRun.set(event.runId, (state.streamingByRun.get(event.runId) ?? "") + event.text);
+  } else if (event.type === "items") {
+    const key = event.sessionId ?? `run:${event.runId}`;
+    if (event.items.some((item) => item.kind === "text" && item.role === "assistant")) state.streamingByRun.delete(event.runId);
+    appendItems(key, event.items);
+  } else if (event.type === "result") {
+    const key = event.sessionId ?? `run:${event.runId}`;
+    const seconds = event.durationMs ? `${(event.durationMs / 1000).toFixed(1)} s` : "";
+    const cost = event.costUsd ? ` · US$${event.costUsd.toFixed(3)}` : "";
+    appendItems(key, [
+      {
+        kind: "note",
+        id: `result-${event.runId}`,
+        isError: event.isError,
+        text: event.isError ? `Se detuvo: ${event.text ?? "error"}` : `Listo en ${seconds}${cost}`,
+      },
+    ]);
+  } else if (event.type === "usage") {
+    const key = event.sessionId ?? `run:${event.runId}`;
+    state.usageByKey.set(key, { ...state.usageByKey.get(key), ...event.usage });
+    if (event.usage.contextWindow && event.usage.model) state.windowByModel[event.usage.model] = event.usage.contextWindow;
+  } else if (event.type === "agentation") {
+    state.agentation = { connected: event.connected, pending: event.pending };
+    renderNotices();
+  } else if (event.type === "permission") {
+    state.permissions.set(event.permission.id, event.permission);
+    notifyPermission(event.permission);
+  } else if (event.type === "permission-resolved") {
+    state.permissions.delete(event.permissionId);
+    dismissNotification(`permission-${event.permissionId}`);
+  }
+  renderAll();
+  if (document.body.dataset.view === "panel" && ["run", "permission", "permission-resolved"].includes(event.type)) renderWorkPanel();
+  if (dev.open && dev.surface === "agents" && ["run", "items"].includes(event.type)) renderAgentsSurface();
+};
+
+const connectEvents = () => {
+  const source = new EventSource("/api/events");
+  source.onopen = () => {
+    eventsConnected = true;
+    renderNotices();
+  };
+  source.onmessage = (message) => handleEvent(JSON.parse(message.data));
+  source.onerror = () => {
+    source.close();
+    eventsConnected = false;
+    renderNotices();
+    setTimeout(connectEvents, 2000);
+  };
+};
+
+// ── New workspace dialog ────────────────────────────────────────────────────
+
+const fillSelect = (select, options, selected) => {
+  select.innerHTML = options
+    .map((option) => `<option value="${option.id}" ${option.id === selected ? "selected" : ""}>${escapeHtml(option.label)}</option>`)
+    .join("");
+};
+
+let inspectTimer = 0;
+const inspectPath = () => {
+  clearTimeout(inspectTimer);
+  inspectTimer = setTimeout(async () => {
+    const path = byId("ws-path").value.trim();
+    if (!path) return;
+    try {
+      const info = await api(`/inspect?path=${encodeURIComponent(path)}`);
+      byId("ws-name").placeholder = info.name;
+      byId("ws-detected").textContent = [info.git ? `Repo de git · rama ${info.git.branch}` : "Sin git", info.stack.join(" + ")]
+        .filter(Boolean)
+        .join(" · ");
+      byId("ws-detected").style.color = "";
+    } catch {
+      byId("ws-detected").textContent = "Esa carpeta no existe";
+      byId("ws-detected").style.color = "var(--red-text)";
+    }
+  }, 250);
+};
+
+const renderBrowser = async (path) => {
+  const listing = await api(`/browse?path=${encodeURIComponent(path)}`);
+  byId("ws-path").value = listing.display;
+  inspectPath();
+  byId("ws-browser").innerHTML =
+    `<button type="button" data-browse="${escapeHtml(listing.parent)}">↑ subir</button>` +
+    listing.folders
+      .map((folder) => `<button type="button" data-browse="${escapeHtml(`${listing.path}/${folder}`)}">${escapeHtml(folder)}/</button>`)
+      .join("");
+};
+
+const openWorkspaceDialog = () => {
+  byId("workspace-form").reset();
+  byId("ws-detected").textContent = "";
+  byId("ws-browser").hidden = true;
+  fillSelect(byId("ws-model"), state.config.models, state.settings?.defaults?.model ?? state.config.models[0].id);
+  fillSelect(byId("ws-access"), state.config.access, state.settings?.defaults?.access ?? "ask");
+  byId("ws-groups").innerHTML = [...new Set(state.workspaces.map((workspace) => workspace.group))]
+    .map((group) => `<option value="${escapeHtml(group)}"></option>`)
+    .join("");
+  byId("workspace-dialog").showModal();
+  byId("ws-path").focus();
+};
+
+// ── Wiring ──────────────────────────────────────────────────────────────────
+
+// Trace header and rows toggle in place (with their CSS transition) and remember the choice for re-renders.
+byId("messages").addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-trace-toggle]");
+  if (toggle) {
+    const trace = toggle.closest(".trace");
+    const isExpanded = trace.dataset.expanded !== "true";
+    traceExpanded.set(toggle.dataset.traceToggle, isExpanded);
+    trace.dataset.expanded = String(isExpanded);
+    toggle.setAttribute("aria-expanded", String(isExpanded));
+    return;
+  }
+  const changesToggle = event.target.closest("[data-changes-toggle]");
+  if (changesToggle) {
+    const traceId = changesToggle.dataset.changesToggle;
+    const isOpen = !openChangeBars.has(traceId);
+    if (isOpen) openChangeBars.add(traceId);
+    else openChangeBars.delete(traceId);
+    const bar = changesToggle.closest(".changes-bar");
+    bar.dataset.open = String(isOpen);
+    changesToggle.setAttribute("aria-expanded", String(isOpen));
+    bar.querySelector(".changes-show").textContent = isOpen ? "Ocultar" : "Ver archivos";
+    return;
+  }
+  const openDiff = event.target.closest("[data-open-diff]");
+  if (openDiff) return openDiffSheet(openDiff.dataset.openDiff, openDiff.dataset.diffFile);
+  const taskToggle = event.target.closest("[data-task-toggle]");
+  if (taskToggle) {
+    const key = taskToggle.dataset.taskToggle;
+    const isOpen = !(openTaskRows.get(key) ?? false);
+    openTaskRows.set(key, isOpen);
+    taskToggle.closest(".task-row").dataset.open = String(isOpen);
+    taskToggle.setAttribute("aria-expanded", String(isOpen));
+    return;
+  }
+  const row = event.target.closest("[data-trace-row]");
+  if (row && !row.hasAttribute("data-empty")) {
+    const toolId = row.dataset.traceRow;
+    if (openTraceRows.has(toolId)) openTraceRows.delete(toolId);
+    else openTraceRows.add(toolId);
+    row.setAttribute("aria-expanded", String(openTraceRows.has(toolId)));
+  }
+});
+
+document.addEventListener("click", async (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  const pinWorkspace = target.closest("[data-pin-workspace]");
+  if (pinWorkspace) {
+    event.preventDefault();
+    const workspace = state.workspaces.find((candidate) => candidate.id === pinWorkspace.dataset.pinWorkspace);
+    justPinned = workspace?.pinned ? null : workspace?.id;
+    if (workspace) await saveWorkspaceField(workspace, { pinned: !workspace.pinned });
+    justPinned = null;
+    return;
+  }
+  const renameSessionButton = target.closest("[data-rename-session]");
+  if (renameSessionButton) {
+    event.preventDefault();
+    const workspace = currentWorkspace();
+    const id = renameSessionButton.dataset.renameSession;
+    const session = state.sessions.find((candidate) => candidate.sessionId === id);
+    const title = prompt("Nuevo nombre de la sesión", session?.title ?? "");
+    if (!workspace || !title?.trim()) return;
+    await api(`/workspaces/${workspace.id}/sessions/${id}`, { method: "PATCH", body: { title: title.trim() } }).catch((error) => alert(error.message));
+    await loadSessions();
+    renderSidebar();
+    renderThread();
+    return;
+  }
+  const deleteSessionButton = target.closest("[data-delete-session]");
+  if (deleteSessionButton) {
+    event.preventDefault();
+    const workspace = currentWorkspace();
+    const id = deleteSessionButton.dataset.deleteSession;
+    const session = state.sessions.find((candidate) => candidate.sessionId === id);
+    if (!workspace || !confirm(`¿Borrar la sesión "${session?.title ?? ""}"? Se borra su historial y ya no se puede retomar, tampoco con claude --resume.`)) return;
+    // Optimistic: the card leaves right away and the delete runs behind it; if it fails, it comes back.
+    const row = deleteSessionButton.closest(".session-row");
+    row?.classList.add("is-removing");
+    const previous = state.sessions;
+    setTimeout(() => {
+      state.sessions = state.sessions.filter((candidate) => candidate.sessionId !== id);
+      if (state.sessionId === id) startNewSession();
+      renderSidebar();
+    }, 230);
+    api(`/workspaces/${workspace.id}/sessions/${id}`, { method: "DELETE" })
+      .then(() => {
+        workspace.pinnedSessions = (workspace.pinnedSessions ?? []).filter((sessionId) => sessionId !== id);
+        workspace.archivedSessions = (workspace.archivedSessions ?? []).filter((sessionId) => sessionId !== id);
+        state.itemsByKey.delete(id);
+      })
+      .catch((error) => {
+        state.sessions = previous;
+        renderSidebar();
+        alert(error.message);
+      });
+    return;
+  }
+  const archiveSession = target.closest("[data-archive-session]");
+  if (archiveSession) {
+    event.preventDefault();
+    const workspace = currentWorkspace();
+    if (!workspace) return;
+    const current = new Set(workspace.archivedSessions ?? []);
+    const id = archiveSession.dataset.archiveSession;
+    const row = archiveSession.closest(".session-row");
+    if (row) {
+      row.classList.add("is-removing");
+      await new Promise((resolve) => setTimeout(resolve, 240));
+    }
+    if (current.has(id)) current.delete(id);
+    else current.add(id);
+    await saveWorkspaceField(workspace, { archivedSessions: [...current] });
+    return;
+  }
+  if (target.closest("[data-sessions-archived]")) {
+    showArchivedSessions = !showArchivedSessions;
+    animateSublist = true;
+    return renderSidebar();
+  }
+  const pinSession = target.closest("[data-pin-session]");
+  if (pinSession) {
+    event.preventDefault();
+    const workspace = currentWorkspace();
+    if (!workspace) return;
+    const current = new Set(workspace.pinnedSessions ?? []);
+    const id = pinSession.dataset.pinSession;
+    if (current.has(id)) current.delete(id);
+    else {
+      current.add(id);
+      justPinned = id;
+    }
+    await saveWorkspaceField(workspace, { pinnedSessions: [...current] });
+    justPinned = null;
+    return;
+  }
+  const groupToggle = target.closest("[data-group-toggle]");
+  if (groupToggle) {
+    const group = groupToggle.dataset.groupToggle;
+    if (collapsedGroups.has(group)) collapsedGroups.delete(group);
+    else collapsedGroups.add(group);
+    try {
+      localStorage.setItem("lens-ws-collapsed-groups", JSON.stringify([...collapsedGroups]));
+    } catch {}
+    return renderSidebar();
+  }
+  if (target.closest("[data-sessions-toggle]")) {
+    event.preventDefault();
+    const sublist = document.querySelector(".session-sublist");
+    if (!sessionsCollapsed && sublist) {
+      sublist.classList.add("is-leaving");
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    sessionsCollapsed = !sessionsCollapsed;
+    animateSublist = !sessionsCollapsed;
+    try {
+      localStorage.setItem("lens-ws-sessions-collapsed", String(sessionsCollapsed));
+    } catch {}
+    return renderSidebar();
+  }
+  if (target.closest("[data-sessions-more]")) {
+    showAllSessions = !showAllSessions;
+    animateSublist = true;
+    return renderSidebar();
+  }
+  const gear = target.closest("[data-workspace-settings]");
+  if (gear) {
+    event.preventDefault();
+    return openWorkspaceSettings(gear.dataset.workspaceSettings);
+  }
+  const workspaceButton = target.closest("[data-workspace]");
+  if (workspaceButton) return openWorkspace(workspaceButton.dataset.workspace);
+  const sessionButton = target.closest("[data-session]");
+  if (sessionButton) return openSession(sessionButton.dataset.session);
+  const choiceButton = target.closest("[data-choice]");
+  if (choiceButton) {
+    const permissionId = choiceButton.closest("[data-permission]").dataset.permission;
+    await api(`/permissions/${permissionId}`, { method: "POST", body: { choice: choiceButton.dataset.choice } }).catch(() => {});
+    return;
+  }
+  const quickAction = target.closest("[data-quick]");
+  if (quickAction) return sendPrompt(QUICK_ACTIONS[Number(quickAction.dataset.quick)].prompt);
+  const removeAttachment = target.closest("[data-remove-attachment]");
+  if (removeAttachment) {
+    state.attachments.splice(Number(removeAttachment.dataset.removeAttachment), 1);
+    return renderAttachments();
+  }
+  const browseButton = target.closest("[data-browse]");
+  if (browseButton) return renderBrowser(browseButton.dataset.browse);
+});
+
+byId("new-workspace").addEventListener("click", openWorkspaceDialog);
+byId("workspace-list").addEventListener("contextmenu", (event) => {
+  const row = event.target.closest("[data-workspace]");
+  if (!row) return;
+  event.preventDefault();
+  const workspace = state.workspaces.find((candidate) => candidate.id === row.dataset.workspace);
+  if (workspace) openContextMenu(workspace, event.clientX, event.clientY);
+});
+byId("diff-dialog-close").addEventListener("click", () => byId("diff-dialog").close());
+byId("diff-dialog").addEventListener("click", (event) => {
+  if (event.target === byId("diff-dialog")) byId("diff-dialog").close();
+});
+byId("ws-cancel").addEventListener("click", () => byId("workspace-dialog").close());
+byId("ws-path").addEventListener("input", inspectPath);
+byId("ws-browse-toggle").addEventListener("click", () => {
+  const browser = byId("ws-browser");
+  browser.hidden = !browser.hidden;
+  if (!browser.hidden) renderBrowser(byId("ws-path").value.trim() || "~");
+});
+byId("workspace-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const workspace = await api("/workspaces", {
+      method: "POST",
+      body: {
+        path: byId("ws-path").value,
+        name: byId("ws-name").value || byId("ws-name").placeholder,
+        group: byId("ws-group").value,
+        model: byId("ws-model").value,
+        access: byId("ws-access").value,
+      },
+    });
+    state.workspaces.push(workspace);
+    byId("workspace-dialog").close();
+    openWorkspace(workspace.id);
+  } catch (error) {
+    byId("ws-detected").textContent = error.message;
+    byId("ws-detected").style.color = "var(--red-text)";
+  }
+});
+
+// One action button: it sends while idle and stops the run while Claude works.
+byId("composer").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const run = runForView();
+  if (run) {
+    api(`/runs/${run.runId}/stop`, { method: "POST" }).catch(() => {});
+    return;
+  }
+  sendPrompt(byId("prompt").value);
+});
+byId("prompt").addEventListener("keydown", (event) => {
+  if (handleSlashKey(event)) return;
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    if (runForView()) enqueuePrompt();
+    else sendPrompt(byId("prompt").value);
+  }
+});
+byId("prompt").addEventListener("input", () => {
+  autosizePrompt();
+  updateComposerMenu();
+});
+byId("prompt").addEventListener("blur", () => setTimeout(closeComposerMenu, 120));
+byId("new-session").addEventListener("click", startNewSession);
+byId("attach").addEventListener("click", () => byId("file-input").click());
+byId("file-input").addEventListener("change", (event) => {
+  addFiles(event.target.files);
+  event.target.value = "";
+});
+byId("prompt").addEventListener("paste", (event) => {
+  const files = [...(event.clipboardData?.files ?? [])];
+  if (files.length) {
+    event.preventDefault();
+    addFiles(files);
+  }
+});
+const composerBox = document.querySelector(".composer-box");
+composerBox.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  composerBox.classList.add("dragging");
+});
+composerBox.addEventListener("dragleave", () => composerBox.classList.remove("dragging"));
+composerBox.addEventListener("drop", (event) => {
+  event.preventDefault();
+  composerBox.classList.remove("dragging");
+  addFiles(event.dataTransfer?.files ?? []);
+});
+for (const id of ["model", "effort", "access"]) {
+  byId(id).addEventListener("change", () => {
+    const workspace = currentWorkspace();
+    if (!workspace) return;
+    workspace[id] = byId(id).value;
+    api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { [id]: byId(id).value } }).catch(() => {});
+  });
+}
+
+const THEME_DETAILS = {
+  grafito: { description: "Gris neutro, sin sombras" },
+  vidrio: { description: "Vidrio translúcido con reflejos de color" },
+};
+const ACCENT_COLORS = { lima: "#c6f432", azul: "#4da3ff", violeta: "#a78bfa", naranja: "#ff9f43", rosa: "#f472b6" };
+const setupAccentPicker = () => {
+  const select = byId("accent");
+  select.value = document.documentElement.dataset.accent;
+  enhanceSelect(select, {
+    title: "Color",
+    align: "end",
+    describe: (value) => ({ icon: `<span class="accent-swatch" style="background: ${ACCENT_COLORS[value]}"></span>` }),
+  });
+  select.addEventListener("change", () => {
+    document.documentElement.dataset.accent = select.value;
+    try {
+      localStorage.setItem("lens-ws-accent", select.value);
+    } catch {}
+  });
+};
+
+const setupNoticeStylePicker = () => {
+  const select = byId("notice-style");
+  try {
+    select.value = localStorage.getItem("lens-ws-notice-style") === "corner" ? "corner" : "composer";
+  } catch {}
+  enhanceSelect(select, {
+    title: "Avisos",
+    describe: (value) => ({ description: value === "corner" ? "Tarjetas arriba a la derecha" : "Barritas apiladas sobre el cuadro de mensaje" }),
+  });
+  select.addEventListener("change", () => {
+    try {
+      localStorage.setItem("lens-ws-notice-style", select.value);
+    } catch {}
+  });
+};
+
+const setupSessionStylePicker = () => {
+  const select = byId("session-style");
+  select.value = sessionStyle();
+  enhanceSelect(select, {
+    title: "Sesiones",
+    describe: (value) => ({ description: value === "cards" ? "Tarjeta con proyecto, hora, rama y “Lista” para archivar" : "Una línea por sesión, lo más compacto" }),
+  });
+  select.addEventListener("change", () => {
+    try {
+      localStorage.setItem("lens-ws-session-style", select.value);
+    } catch {}
+    renderSidebar();
+  });
+};
+
+const setupThemePicker = () => {
+  const select = byId("theme");
+  select.value = document.documentElement.dataset.theme;
+  enhanceSelect(select, { title: "Tema", align: "end", describe: (value) => THEME_DETAILS[value] ?? {} });
+  select.addEventListener("change", () => {
+    document.documentElement.dataset.theme = select.value;
+    try {
+      localStorage.setItem("lens-ws-theme", select.value);
+    } catch {}
+  });
+};
+
+const setupAppearance = () => {
+  const markTheme = () => {
+    for (const card of document.querySelectorAll("[data-theme-pick]")) card.classList.toggle("is-on", card.dataset.themePick === document.documentElement.dataset.theme);
+    for (const orb of document.querySelectorAll("[data-accent-pick]")) orb.classList.toggle("is-on", orb.dataset.accentPick === document.documentElement.dataset.accent);
+  };
+  byId("theme-cards").addEventListener("click", (event) => {
+    const card = event.target.closest("[data-theme-pick]");
+    if (!card) return;
+    byId("theme").value = card.dataset.themePick;
+    byId("theme").dispatchEvent(new Event("change"));
+    markTheme();
+  });
+  byId("accent-orbs").addEventListener("click", (event) => {
+    const orb = event.target.closest("[data-accent-pick]");
+    if (!orb) return;
+    byId("accent").value = orb.dataset.accentPick;
+    byId("accent").dispatchEvent(new Event("change"));
+    markTheme();
+  });
+  markTheme();
+
+  const markScheme = () => {
+    for (const card of document.querySelectorAll("[data-scheme-pick]")) card.classList.toggle("is-on", card.dataset.schemePick === appearance.scheme);
+  };
+  byId("scheme-cards").addEventListener("click", (event) => {
+    const card = event.target.closest("[data-scheme-pick]");
+    if (!card) return;
+    setAppearance("scheme", card.dataset.schemePick);
+    markScheme();
+  });
+  markScheme();
+
+  for (const [key, suffix] of [["contrast", "%"], ["glass", "%"], ["panel", " ms"]]) {
+    const input = byId(`pref-${key}`);
+    const output = byId(`out-${key}`);
+    const paint = () => {
+      output.textContent = `${input.value}${suffix}`;
+      input.style.setProperty("--fill", `${((input.value - input.min) / (input.max - input.min)) * 100}%`);
+    };
+    input.value = appearance[key];
+    paint();
+    input.addEventListener("input", () => {
+      paint();
+      setAppearance(key, Number(input.value));
+    });
+  }
+
+  const pickers = {
+    "pref-diff": ["diff", "Colores del diff", (value) => ({ description: value === "colorblind" ? "Para daltonismo rojo-verde" : "El clásico de GitHub" })],
+    "pref-font": ["font", "Fuente", () => ({})],
+    "pref-size": ["size", "Tamaño", () => ({})],
+    "pref-mono": ["mono", "Fuente mono", () => ({})],
+    "pref-compact": ["compact", "Barra lateral compacta", (value) => ({ description: { off: "Nombres, categorías y sesiones completas", rail: "La barra queda en iconos; el nombre sale al pasar el mouse", threads: "Filas de sesión más bajas, sin hora", both: "Iconos y sesiones apretadas" }[value] })],
+  };
+  for (const [id, [key, title, describe]] of Object.entries(pickers)) {
+    const select = byId(id);
+    select.value = String(appearance[key]);
+    enhanceSelect(select, { title, align: "end", describe });
+    select.addEventListener("change", () => {
+      setAppearance(key, key === "size" ? Number(select.value) : select.value);
+      if (key === "compact") renderSidebar();
+    });
+  }
+
+  for (const key of ["motion", "grouping", "wrap"]) {
+    const toggle = byId(`pref-${key}`);
+    toggle.setAttribute("aria-checked", String(appearance[key] === "on"));
+    toggle.addEventListener("click", () => {
+      const on = toggle.getAttribute("aria-checked") !== "true";
+      toggle.setAttribute("aria-checked", String(on));
+      setAppearance(key, on ? "on" : "off");
+      if (key === "grouping") renderSidebar();
+    });
+  }
+};
+
+// ── Context gauge (ai-elements "Context"): how full the session's context window is ──
+const CONTEXT_RING = 2 * Math.PI * 7.5;
+const compactTokens = (value) => (value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : value >= 1000 ? `${Math.round(value / 1000)}K` : String(value));
+
+const COMPACT_SUGGEST_PERCENT = 50;
+const COMPACT_SUGGEST_TOKENS = 150_000;
+const dismissedCompact = new Set();
+let compactSuggestion = null;
+let eventsConnected = true;
+
+// ── Composer notices: a small stack of heads-ups docked on top of the composer ──
+const NOTICE_ICONS = {
+  archived: '<svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>',
+  compact: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="m4 14 6 0 0 6M20 10l-6 0 0-6M14 10l7-7M3 21l7-7"></path></svg>',
+  agentation: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>',
+  finished: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M20 6 9 17l-5-5"></path></svg>',
+  approval: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>',
+  question: '<svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"></path></svg>',
+  error: '<svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4M12 16h.01"></path></svg>',
+  offline: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M2 8.82a15 15 0 0 1 4.17-2.65M10.66 5c4.01-.36 8.14.9 11.34 3.76M16.85 11.25a10 10 0 0 1 2.22 1.68M5 13a10 10 0 0 1 5.24-2.76M12 20h.01"></path></svg>',
+};
+let demoNotices = false;
+const DEMO_NOTICES = [
+  { id: "demo-offline", icon: "offline", title: "Sin conexión con Lens", text: "reintentando…" },
+  { id: "demo-agentation", icon: "agentation", title: "2 anotaciones de Agentation", text: "Claude las toma en cuanto esté libre", dismiss: true },
+  { id: "demo-archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" },
+  { id: "demo-compact", icon: "compact", title: "Retomar con menos contexto", text: "457K tokens de antes", action: "Compactar", dismiss: true },
+];
+// "Ver ejemplos" in Ajustes: every notice and one toast of each kind, for a few seconds.
+const showNoticeExamples = () => {
+  demoNotices = true;
+  setView("workspaces");
+  renderNotices();
+  const name = currentWorkspace()?.name ?? "erp";
+  notify({ id: "demo-finished", kind: "finished", title: `${name} terminó`, body: 'Listo en 42 s · 3 archivos <span class="add">+29</span> <span class="del">−12</span>', actions: [{ label: "Ver diff", tone: "primary", run: () => {} }, { label: "Abrir", run: () => {} }] });
+  setTimeout(() => notify({ id: "demo-approval", kind: "approval", title: `${name} necesita permiso`, body: "Quiere correr <code>npm run build</code>", actions: [{ label: "Permitir", tone: "warn", run: () => {} }, { label: "Rechazar", run: () => {} }] }), 500);
+  setTimeout(() => notify({ id: "demo-question", kind: "question", title: `${name} te hizo una pregunta`, body: "¿Guardo la sesión en una cookie o en localStorage?", actions: [{ label: "Responder", tone: "primary", run: () => {} }] }), 1000);
+  setTimeout(() => {
+    demoNotices = false;
+    byId("composer-notices").dataset.signature = "";
+    renderNotices();
+  }, 12_000);
+};
+
+// Notifications land here (above the composer) by default: finished, approval, question, error.
+const liveNotices = new Map();
+const LIVE_ICONS = { finished: "finished", approval: "approval", question: "question", error: "error" };
+setNoticeSink({
+  add: (notice) => {
+    clearTimeout(liveNotices.get(notice.id)?.timer);
+    const timer = notice.persistent ? 0 : setTimeout(() => {
+      liveNotices.delete(notice.id);
+      renderNotices();
+    }, notice.lifetime);
+    liveNotices.set(notice.id, { ...notice, timer });
+    renderNotices();
+  },
+  remove: (id) => {
+    if (!liveNotices.has(id)) return;
+    clearTimeout(liveNotices.get(id).timer);
+    liveNotices.delete(id);
+    renderNotices();
+  },
+});
+
+const renderNotices = () => {
+  const workspace = currentWorkspace();
+  const notices = [
+    ...[...liveNotices.values()].map((notice) => ({
+      id: notice.id,
+      icon: LIVE_ICONS[notice.kind],
+      title: notice.title,
+      html: notice.body,
+      live: notice,
+      dismiss: true,
+    })),
+    ...(demoNotices ? DEMO_NOTICES : []),
+  ];
+  if (!eventsConnected) notices.push({ id: "offline", icon: "offline", title: "Sin conexión con Lens", text: "reintentando…" });
+  const pending = workspace ? pendingAnnotations(workspace.id) : 0;
+  if (pending) notices.push({ id: "agentation", icon: "agentation", title: `${pending} anotación${pending === 1 ? "" : "es"} de Agentation`, text: "Claude las toma en cuanto esté libre" });
+  if (workspace && state.sessionId && (workspace.archivedSessions ?? []).includes(state.sessionId)) {
+    notices.push({ id: "archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" });
+  }
+  if (compactSuggestion) {
+    notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(compactSuggestion.used)} tokens de antes`, action: "Compactar", dismiss: true });
+  }
+  const container = byId("composer-notices");
+  // Up to three at a time; the rest fold into a "+N avisos más" row.
+  const MAX_VISIBLE = 3;
+  const overflow = !noticesExpanded && notices.length > MAX_VISIBLE ? notices.length - (MAX_VISIBLE - 1) : 0;
+  const shown = overflow ? notices.slice(0, MAX_VISIBLE - 1) : notices;
+  const signature = `${noticesExpanded}|` + notices.map((notice) => `${notice.id}:${notice.title}:${notice.text ?? notice.html}`).join("|");
+  if (container.dataset.signature === signature) return;
+  container.dataset.signature = signature;
+  container.innerHTML = shown
+    .map(
+      (notice) => `<div class="notice" data-notice="${notice.id}">
+        <span class="notice-icon">${NOTICE_ICONS[notice.icon]}</span>
+        <strong>${escapeHtml(notice.title)}</strong>
+        <span class="notice-text">${notice.html ?? escapeHtml(notice.text)}</span>
+        <span class="spacer"></span>
+        ${notice.action ? `<button type="button" class="notice-action" data-notice-action="${notice.id}">${escapeHtml(notice.action)}</button>` : ""}
+        ${(notice.live?.actions ?? []).map((action, index) => `<button type="button" class="notice-action${action.tone ? ` is-${action.tone}` : ""}" data-live-notice="${notice.id}" data-live-action="${index}">${escapeHtml(action.label)}</button>`).join("")}
+        ${notice.dismiss ? `<button type="button" class="notice-dismiss" data-notice-dismiss="${notice.id}" aria-label="Descartar">✕</button>` : ""}
+      </div>`,
+    )
+    .join("") +
+    (overflow
+      ? `<button type="button" class="notice notice-more" data-notices-more>+${overflow} aviso${overflow === 1 ? "" : "s"} más</button>`
+      : noticesExpanded && notices.length > MAX_VISIBLE
+        ? '<button type="button" class="notice notice-more" data-notices-more>Mostrar menos</button>'
+        : "");
+};
+let noticesExpanded = false;
+const unarchiveCurrent = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace || !(workspace.archivedSessions ?? []).includes(state.sessionId)) return;
+  await saveWorkspaceField(workspace, { archivedSessions: workspace.archivedSessions.filter((id) => id !== state.sessionId) });
+};
+byId("composer-notices").addEventListener("click", (event) => {
+  if (event.target.closest("[data-notices-more]")) {
+    noticesExpanded = !noticesExpanded;
+    return renderNotices();
+  }
+  const live = event.target.closest("[data-live-action]");
+  if (live) {
+    const notice = liveNotices.get(live.dataset.liveNotice);
+    notice?.actions?.[Number(live.dataset.liveAction)]?.run();
+    dismissNotification(live.dataset.liveNotice);
+    return;
+  }
+  const liveDismiss = event.target.closest("[data-notice-dismiss]")?.dataset.noticeDismiss;
+  if (liveDismiss && liveNotices.has(liveDismiss)) return dismissNotification(liveDismiss);
+  const action = event.target.closest("[data-notice-action]")?.dataset.noticeAction;
+  const dismiss = event.target.closest("[data-notice-dismiss]")?.dataset.noticeDismiss;
+  if (action === "archived") unarchiveCurrent().then(renderNotices);
+  if (action === "compact") {
+    dismissedCompact.add(state.viewKey);
+    sendPrompt("/compact");
+  }
+  if (dismiss === "compact") {
+    dismissedCompact.add(state.viewKey);
+    compactSuggestion = null;
+    renderNotices();
+  }
+});
+
+const renderContext = () => {
+  const items = state.itemsByKey.get(state.viewKey) ?? [];
+  const usage = state.usageByKey.get(state.viewKey) ?? items.find((item) => item.kind === "usage")?.usage;
+  byId("context-wrap").hidden = !usage;
+  compactSuggestion = null;
+  if (!usage) return;
+  const contextWindow = usage.contextWindow ?? state.windowByModel[usage.model] ?? 200_000;
+  const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
+  const used = prompt + usage.output;
+  const ratio = Math.min(1, used / contextWindow);
+  const percent = Math.round(ratio * 100);
+  const level = percent >= 85 ? "high" : percent >= 60 ? "mid" : "low";
+  const arc = byId("context-arc");
+  arc.style.strokeDasharray = `${CONTEXT_RING * ratio} ${CONTEXT_RING}`;
+  byId("context-meter").dataset.level = level;
+  // A long conversation offers to continue with a summary instead of the whole history.
+  const isHeavy = percent >= COMPACT_SUGGEST_PERCENT || used >= COMPACT_SUGGEST_TOKENS;
+  compactSuggestion = isHeavy && !runForView() && !dismissedCompact.has(state.viewKey) ? { used } : null;
+  byId("context-percent").textContent = `${percent}%`;
+  const row = (label, value) => `<div class="context-row"><span>${label}</span><span>${compactTokens(value)}</span></div>`;
+  byId("context-card").innerHTML = `
+    <div class="context-head"><span>${percent}%</span><span>${compactTokens(used)} / ${compactTokens(contextWindow)} tokens</span></div>
+    <div class="context-bar" data-level="${level}"><i style="width: ${percent}%"></i></div>
+    <div class="context-rows">
+      ${row("Entrada", usage.input)}
+      ${row("Caché leída", usage.cacheRead)}
+      ${row("Caché escrita", usage.cacheWrite)}
+      ${row("Salida", usage.output)}
+    </div>
+    <div class="context-foot">${
+      usage.costUsd !== undefined
+        ? `<span>Costo estimado del pedido</span><span>US$${usage.costUsd.toFixed(3)}</span>`
+        : `<span>Modelo</span><span>${escapeHtml(modelLabel(usage.model))}</span>`
+    }</div>
+    <div class="context-note">${percent >= 85 ? "Casi lleno: usa /compact para resumir la conversación." : "Con tu plan no se cobra aparte; el costo es una estimación."}</div>`;
+};
+
+// ── Terminal + preview ──────────────────────────────────────────────────────
+
+const ANSI_PATTERN = /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07]*\x07/g;
+const dev = { open: false, workspaceId: null, terminals: new Map(), activeId: null, previewUrl: "", suggestions: [] };
+const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g, "\n");
+
+// ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
+const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo" };
+const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device" };
+const setSurface = (surface) => {
+  dev.surface = surface;
+  byId("dev-pane").dataset.surface = surface;
+  byId("surface-title").textContent = SURFACE_TITLES[surface] ?? "";
+  try {
+    localStorage.setItem("lens-ws-surface", surface);
+  } catch {}
+  if (surface === "files") loadFolder(files.path ?? "");
+  if (surface === "diff") loadDiff();
+  if (surface === "agents") renderAgentsSurface();
+  if (surface === "device") renderDevice();
+  if (surface === "terminal" || surface === "browser") loadTerminals();
+};
+byId("surface-back").addEventListener("click", () => setSurface("menu"));
+byId("surface-menu").addEventListener("click", (event) => {
+  const option = event.target.closest("[data-surface-open]");
+  if (option) setSurface(option.dataset.surfaceOpen);
+});
+document.addEventListener("keydown", (event) => {
+  if (!dev.open || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  if (event.key === "Escape" && dev.surface !== "menu") return setSurface("menu");
+  const surface = SURFACE_KEYS[event.key.toLowerCase()];
+  if (surface) {
+    event.preventDefault();
+    setSurface(surface);
+  }
+});
+
+// Files: a folder list with breadcrumbs, and the picked file with line numbers.
+const files = { path: "", open: null };
+const loadFolder = async (relativePath) => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  const data = await api(`/workspaces/${workspace.id}/files?path=${encodeURIComponent(relativePath)}`).catch(() => null);
+  if (!data) return;
+  files.path = data.path;
+  const parts = data.path ? data.path.split("/") : [];
+  byId("files-crumbs").innerHTML = [`<button type="button" data-folder="">${escapeHtml(workspace.name)}</button>`, ...parts.map((part, index) => `<span>/</span><button type="button" data-folder="${escapeHtml(parts.slice(0, index + 1).join("/"))}">${escapeHtml(part)}</button>`)].join("");
+  byId("files-list").innerHTML = data.entries
+    .map((entry) => {
+      const full = data.path ? `${data.path}/${entry.name}` : entry.name;
+      return `<button type="button" class="files-entry is-${entry.type}" ${entry.type === "dir" ? `data-folder="${escapeHtml(full)}"` : `data-file="${escapeHtml(full)}"`} aria-current="${files.open === full}">
+        <svg viewBox="0 0 24 24" width="14" height="14">${entry.type === "dir" ? '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>' : '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path>'}</svg>
+        <span>${escapeHtml(entry.name)}</span></button>`;
+    })
+    .join("");
+};
+const openFile = async (relativePath) => {
+  const workspace = currentWorkspace();
+  const data = await api(`/workspaces/${workspace.id}/files?read=1&path=${encodeURIComponent(relativePath)}`).catch((error) => ({ text: error.message }));
+  files.open = relativePath;
+  byId("files-view-head").textContent = relativePath;
+  byId("files-code").innerHTML = data.binary
+    ? `<div class="files-binary">Archivo binario (${Math.round(data.size / 1024)} KB)</div>`
+    : String(data.text ?? "")
+        .split("\n")
+        .map((line, index) => `<div class="code-line"><span class="code-no">${index + 1}</span><span class="code-text">${highlightCode(line) || " "}</span></div>`)
+        .join("");
+  for (const entry of byId("files-list").querySelectorAll("[data-file]")) entry.setAttribute("aria-current", String(entry.dataset.file === relativePath));
+};
+byId("surface-files").addEventListener("click", (event) => {
+  const folder = event.target.closest("[data-folder]");
+  if (folder) return loadFolder(folder.dataset.folder);
+  const file = event.target.closest("[data-file]");
+  if (file) openFile(file.dataset.file);
+});
+
+// Diff: every uncommitted file as a collapsible diff with old/new line numbers.
+const loadDiff = async () => {
+  const workspace = currentWorkspace();
+  const box = byId("surface-diff");
+  box.innerHTML = '<div class="surface-empty">Cargando cambios…</div>';
+  const data = await api(`/workspaces/${workspace.id}/diff`).catch(() => ({ files: [], error: "No se pudo leer el diff" }));
+  if (!data.files.length) {
+    box.innerHTML = `<div class="surface-empty">${escapeHtml(data.error ?? "No hay cambios sin commit.")}</div>`;
+    return;
+  }
+  const total = data.files.reduce((sum, file) => ({ add: sum.add + file.add, del: sum.del + file.del }), { add: 0, del: 0 });
+  box.innerHTML =
+    `<div class="surface-diff-head">${data.files.length} archivo${data.files.length === 1 ? "" : "s"} <span class="add">+${total.add}</span> <span class="del">−${total.del}</span></div>` +
+    data.files
+      .map((file) => {
+        let oldNumber = 0;
+        let newNumber = 0;
+        const rows = file.lines
+          .map((line) => {
+            const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
+            if (hunk) {
+              oldNumber = Number(hunk[1]);
+              newNumber = Number(hunk[2]);
+              return `<div class="diff-row is-gap"><span class="diff-no"></span><span class="diff-no"></span><span class="diff-sign"></span><span class="diff-code">${escapeHtml(line)}</span></div>`;
+            }
+            if (line.startsWith("\\")) return "";
+            const tone = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "ctx";
+            const cells = `<span class="diff-no">${tone !== "add" ? oldNumber : ""}</span><span class="diff-no">${tone !== "del" ? newNumber : ""}</span>`;
+            if (tone !== "add") oldNumber++;
+            if (tone !== "del") newNumber++;
+            return `<div class="diff-row is-${tone}">${cells}<span class="diff-sign">${tone === "add" ? "+" : tone === "del" ? "-" : ""}</span><span class="diff-code">${highlightCode(line.slice(1)) || " "}</span></div>`;
+          })
+          .join("");
+        return `<details class="diff-card surface-diff-file" open><summary class="diff-card-head"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m8 18-6-6 6-6M16 6l6 6-6 6"></path></svg><span class="diff-card-file">${escapeHtml(file.file)}</span><span class="diff-card-stat">${file.untracked ? '<span class="add">nuevo</span>' : `<span class="add">+${file.add}</span> <span class="del">-${file.del}</span>`}</span></summary><div class="diff-card-body">${rows}</div></details>`;
+      })
+      .join("");
+};
+
+// Agents: what is running in this workspace right now, with its subagents.
+const renderAgentsSurface = () => {
+  const workspace = currentWorkspace();
+  const live = [...state.runs.values()].filter((run) => run.workspaceId === workspace?.id);
+  const box = byId("surface-agents");
+  if (!live.length) {
+    box.innerHTML = '<div class="surface-empty">Nada corriendo en este workspace.</div>';
+    return;
+  }
+  box.innerHTML = live
+    .map((run) => {
+      const items = state.itemsByKey.get(keyForRun(run)) ?? [];
+      const subagents = items.filter((item) => item.kind === "tool" && SUBAGENT_TOOLS.has(item.name));
+      return `<div class="agent-card">
+        <div class="agent-card-head"><canvas class="mochi" data-mochi="${RUN_STATE_TO_MOCHI[run.state] ?? "working"}" width="64" height="64" style="width: 32px; height: 32px"></canvas>
+          <div><strong>${escapeHtml(run.title ?? "Pedido")}</strong><span>${escapeHtml(run.activity ?? "")}</span></div></div>
+        ${subagents.length ? renderTaskRows(subagents.map(subagentRow)) : ""}
+      </div>`;
+    })
+    .join("");
+};
+
+// Device: the running app in a phone frame.
+const renderDevice = () => {
+  const url = dev.previewUrl;
+  byId("device-empty").hidden = Boolean(url);
+  const iframe = byId("device-iframe");
+  if (url && iframe.getAttribute("src") !== url) iframe.src = url;
+};
+
+const setDevOpen = (open) => {
+  dev.open = open;
+  byId("dev-pane").hidden = !open;
+  byId("main").classList.toggle("has-dev", open);
+  byId("toggle-dev").setAttribute("aria-pressed", String(open));
+  document.body.classList.toggle("dev-open", open);
+  renderThread();
+  if (open) {
+    let saved = "menu";
+    try {
+      saved = localStorage.getItem("lens-ws-surface") || "menu";
+    } catch {}
+    setSurface(saved);
+  }
+};
+
+const loadTerminals = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  const data = await api(`/workspaces/${workspace.id}/terminals`).catch(() => ({ terminals: [], suggestions: [] }));
+  dev.workspaceId = workspace.id;
+  dev.terminals = new Map(data.terminals.map((terminal) => [terminal.id, terminal]));
+  dev.suggestions = data.suggestions;
+  if (!dev.terminals.has(dev.activeId)) dev.activeId = data.terminals.at(-1)?.id ?? null;
+  byId("terminal-suggestions").innerHTML = data.suggestions.map((command) => `<option value="${escapeHtml(command)}"></option>`).join("");
+  byId("terminal-command").placeholder = data.suggestions.find((command) => /\bdev\b/.test(command)) ?? data.suggestions[0] ?? "npm run dev";
+  if (!dev.previewUrl) autoPreview();
+  renderTerminals();
+};
+
+// The preview follows the first local URL a terminal prints (Vite's 5173 last: Laravel serves the real app).
+const autoPreview = () => {
+  const urls = [...dev.terminals.values()].flatMap((terminal) => terminal.urls ?? []);
+  const url = urls.find((candidate) => !candidate.includes(":5173")) ?? urls[0];
+  if (url) setPreview(url);
+};
+
+const setPreview = (url) => {
+  const normalized = /^https?:\/\//.test(url) ? url : `http://${url}`;
+  dev.previewUrl = normalized;
+  byId("preview-url").value = normalized.replace(/^https?:\/\//, "");
+  byId("preview-iframe").src = normalized;
+  byId("preview-empty").hidden = true;
+  byId("preview-dot").dataset.live = "true";
+};
+
+const renderTerminals = () => {
+  const list = [...dev.terminals.values()];
+  byId("terminal-tabs").innerHTML = list
+    .map(
+      (terminal) => `<button type="button" role="tab" class="terminal-tab" data-terminal="${terminal.id}" aria-selected="${terminal.id === dev.activeId}" title="${escapeHtml(terminal.command)}">
+        <i data-status="${terminal.status}"></i><span>${escapeHtml(terminal.command)}</span>
+        <span class="terminal-tab-close" data-terminal-close="${terminal.id}" aria-label="Cerrar terminal">✕</span>
+      </button>`,
+    )
+    .join("") + `<button type="button" class="terminal-tab is-new" id="terminal-add">+ Terminal</button>`;
+  const active = dev.terminals.get(dev.activeId);
+  byId("terminal-stop").hidden = !active || active.status !== "running";
+  byId("terminal-restart").hidden = !active;
+  byId("terminal-ask").hidden = !active;
+  const output = byId("terminal-output");
+  output.textContent = active ? cleanOutput(active.output ?? "") : "";
+  output.dataset.empty = String(!active);
+  output.scrollTop = output.scrollHeight;
+  byId("terminal-new").hidden = Boolean(active) && !dev.addingTerminal;
+};
+
+byId("toggle-dev").addEventListener("click", () => setDevOpen(!dev.open));
+byId("dev-close-pane").addEventListener("click", () => setDevOpen(false));
+byId("preview-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (byId("preview-url").value.trim()) setPreview(byId("preview-url").value.trim());
+});
+byId("preview-reload").addEventListener("click", () => {
+  if (dev.previewUrl) byId("preview-iframe").src = dev.previewUrl;
+});
+byId("preview-open").addEventListener("click", () => dev.previewUrl && window.open(dev.previewUrl, "_blank"));
+byId("terminal-new").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const command = byId("terminal-command").value.trim() || byId("terminal-command").placeholder;
+  const workspace = currentWorkspace();
+  if (!command || !workspace) return;
+  const terminal = await api(`/workspaces/${workspace.id}/terminals`, { method: "POST", body: { command } }).catch((error) => {
+    alert(error.message);
+    return null;
+  });
+  if (!terminal) return;
+  dev.terminals.set(terminal.id, { ...terminal, output: "" });
+  dev.activeId = terminal.id;
+  dev.addingTerminal = false;
+  byId("terminal-command").value = "";
+  renderTerminals();
+});
+byId("terminal-tabs").addEventListener("click", async (event) => {
+  const close = event.target.closest("[data-terminal-close]");
+  if (close) {
+    await api(`/terminals/${close.dataset.terminalClose}`, { method: "DELETE" }).catch(() => {});
+    return;
+  }
+  if (event.target.closest("#terminal-add")) {
+    dev.addingTerminal = true;
+    renderTerminals();
+    byId("terminal-command").focus();
+    return;
+  }
+  const tab = event.target.closest("[data-terminal]");
+  if (tab) {
+    dev.activeId = tab.dataset.terminal;
+    dev.addingTerminal = false;
+    renderTerminals();
+  }
+});
+byId("terminal-stop").addEventListener("click", () => dev.activeId && api(`/terminals/${dev.activeId}/stop`, { method: "POST" }).catch(() => {}));
+byId("terminal-restart").addEventListener("click", () => {
+  const active = dev.terminals.get(dev.activeId);
+  if (!active) return;
+  active.output = "";
+  renderTerminals();
+  api(`/terminals/${active.id}/restart`, { method: "POST" }).catch(() => {});
+});
+// Hands the last lines of the terminal to Claude in the composer, ready to send.
+byId("terminal-ask").addEventListener("click", () => {
+  const active = dev.terminals.get(dev.activeId);
+  if (!active) return;
+  const lines = cleanOutput(active.output ?? "").trimEnd().split("\n").slice(-40).join("\n");
+  const prompt = byId("prompt");
+  prompt.value = `Mira la salida de \`${active.command}\` y arregla lo que esté mal:\n\n\`\`\`\n${lines}\n\`\`\``;
+  autosizePrompt();
+  prompt.focus();
+});
+
+const handleTerminalEvent = (event) => {
+  if (event.type === "terminal") {
+    if (event.terminal.workspaceId !== dev.workspaceId) return;
+    const previous = dev.terminals.get(event.terminal.id);
+    dev.terminals.set(event.terminal.id, { ...previous, ...event.terminal, output: previous?.output ?? "" });
+    if (!dev.previewUrl) autoPreview();
+    if (dev.open) renderTerminals();
+  } else if (event.type === "terminal-output") {
+    const terminal = dev.terminals.get(event.id);
+    if (!terminal) return;
+    terminal.output = ((terminal.output ?? "") + event.chunk).slice(-120_000);
+    if (dev.open && event.id === dev.activeId) {
+      const output = byId("terminal-output");
+      const isAtBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 40;
+      output.textContent += cleanOutput(event.chunk);
+      if (isAtBottom) output.scrollTop = output.scrollHeight;
+    }
+  } else if (event.type === "terminal-removed") {
+    dev.terminals.delete(event.id);
+    if (dev.activeId === event.id) dev.activeId = [...dev.terminals.keys()].at(-1) ?? null;
+    if (dev.open) renderTerminals();
+  }
+};
+
+// ── Contexto (knowledge canvas) ─────────────────────────────────────────────
+
+const knowledgeCanvas = createKnowledgeCanvas({ root: byId("knowledge"), api, escapeHtml, renderMarkdown });
+let knowledgePickerReady = false;
+const showKnowledge = () => {
+  const select = byId("knowledge-workspace");
+  fillSelect(select, state.workspaces.map((workspace) => ({ id: workspace.id, label: workspace.name })), state.workspaceId ?? state.workspaces[0]?.id);
+  if (!knowledgePickerReady) {
+    knowledgePickerReady = true;
+    enhanceSelect(select, { title: "Workspace" });
+    select.addEventListener("change", () => knowledgeCanvas.show(select.value));
+  }
+  if (select.value) knowledgeCanvas.show(select.value);
+};
+
+// ── Panel de trabajo ────────────────────────────────────────────────────────
+
+const workPanel = { periodDays: 1, recent: [] };
+const PANEL_STATES = {
+  approval: { label: "Permiso", color: "#f5a524", mochi: "approval" },
+  question: { label: "Pregunta", color: "#22d3ee", mochi: "question" },
+  working: { label: "Trabajando", color: "#3b9eff", mochi: "working" },
+  finished: { label: "Listo", color: "#34d399", mochi: "finished" },
+  error: { label: "Error", color: "#f4505e", mochi: "error" },
+  idle: { label: "Detenido", color: "#8a8f98", mochi: "idle" },
+};
+const modelLabel = (modelId) => state.config?.models.find((model) => model.id === modelId)?.label ?? modelId ?? "—";
+const formatDuration = (milliseconds) => {
+  const seconds = Math.max(0, Math.round(milliseconds / 1000));
+  return seconds < 60 ? `0:${String(seconds).padStart(2, "0")}` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+const loadWorkPanel = async () => {
+  const since = Date.now() - workPanel.periodDays * 24 * 60 * 60 * 1000;
+  const data = await api(`/runs?since=${workPanel.periodDays === 1 ? new Date().setHours(0, 0, 0, 0) : since}`).catch(() => ({ recent: [] }));
+  workPanel.recent = data.recent ?? [];
+  renderWorkPanel();
+};
+
+const panelRows = () => {
+  const live = [...state.runs.values()].map((run) => {
+    const permission = [...state.permissions.values()].find((candidate) => candidate.runId === run.runId);
+    const status = permission ? (permission.toolName === "AskUserQuestion" ? "question" : "approval") : "working";
+    return { ...run, status, permission, live: true, duration: Date.now() - run.startedAt };
+  });
+  const order = { approval: 0, question: 1, working: 2 };
+  live.sort((first, second) => order[first.status] - order[second.status]);
+  const liveIds = new Set(live.map((run) => run.runId));
+  const recent = workPanel.recent
+    .filter((entry) => !liveIds.has(entry.runId))
+    .map((entry) => ({ ...entry, status: entry.state in PANEL_STATES ? entry.state : "idle", duration: entry.endedAt - entry.startedAt }));
+  return [...live, ...recent];
+};
+
+const renderWorkPanel = () => {
+  if (byId("work-panel").hidden) return;
+  const rows = panelRows();
+  const count = (status) => rows.filter((row) => row.status === status).length;
+  const working = rows.filter((row) => row.status === "working");
+  const stats = [
+    ["En curso", working.length, "#3b9eff", [...new Set(working.map((row) => workspaceName(row.workspaceId)))].join(" · ") || "nada corriendo"],
+    ["Esperándote", count("approval") + count("question"), "#f5a524", `${count("approval")} permiso · ${count("question")} pregunta`],
+    ["Terminados", count("finished"), "#34d399", workPanel.periodDays === 1 ? "hoy" : `últimos ${workPanel.periodDays} días`],
+    ["Con error", count("error"), "#f4505e", count("error") ? "revísalos" : "ninguno"],
+  ];
+  byId("work-stats").innerHTML = stats
+    .map(([label, value, color, sub]) => `<div class="work-stat"><div class="work-stat-label"><i style="background: ${color}"></i>${label}</div><div class="work-stat-value">${value}</div><div class="work-stat-sub">${escapeHtml(sub)}</div></div>`)
+    .join("");
+  byId("work-table").innerHTML =
+    `<div class="work-row work-head"><span></span><span>Workspace</span><span>Pedido</span><span>Estado</span><span>Modelo</span><span>Tiempo</span><span>Cambios</span><span></span></div>` +
+    (rows.length
+      ? rows
+          .map((row) => {
+            const look = PANEL_STATES[row.status];
+            const action =
+              row.status === "approval" ? ["Permitir", "allow"] : row.status === "question" ? ["Responder", "open"] : row.status === "working" ? ["Ver", "open"] : row.files ? ["Diff", "diff"] : ["Abrir", "open"];
+            return `<div class="work-row" data-run="${row.runId}">
+              <canvas class="mochi" data-mochi="${look.mochi}"${mochiAttrs(state.workspaces.find((workspace) => workspace.id === row.workspaceId))} width="64" height="64" style="width: 32px; height: 32px"></canvas>
+              <strong>${escapeHtml(workspaceName(row.workspaceId))}</strong>
+              <span class="work-title">${escapeHtml(row.title ?? "")}</span>
+              <span><span class="work-pill" style="--pill: ${look.color}">${look.label}</span></span>
+              <span class="work-muted">${escapeHtml(modelLabel(row.model))}</span>
+              <span class="work-mono"${row.live ? ` data-started="${row.startedAt}"` : ""}>${formatDuration(row.duration)}</span>
+              <span class="work-mono">${row.files ? `<span class="add">+${row.add}</span> <span class="del">−${row.del}</span>` : "—"}</span>
+              <button type="button" class="work-action${row.status === "approval" ? " is-warn" : ""}" data-work-action="${action[1]}">${action[0]}</button>
+            </div>`;
+          })
+          .join("")
+      : '<div class="work-empty">Todavía no hay pedidos en este periodo.</div>');
+};
+
+byId("period-tabs").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-period]");
+  if (!tab) return;
+  workPanel.periodDays = Number(tab.dataset.period);
+  for (const other of byId("period-tabs").children) other.setAttribute("aria-selected", String(other === tab));
+  loadWorkPanel();
+});
+
+byId("work-table").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-work-action]");
+  if (!button) return;
+  const row = panelRows().find((candidate) => candidate.runId === button.closest("[data-run]").dataset.run);
+  if (!row) return;
+  if (button.dataset.workAction === "allow" && row.permission) {
+    await api(`/permissions/${row.permission.id}`, { method: "POST", body: { choice: "allow" } }).catch(() => {});
+    return;
+  }
+  setView("workspaces");
+  if (button.dataset.workAction === "diff") await openRunAndDiff(row);
+  else await openRunSession(row);
+});
+
+// Live: durations tick while the panel is open.
+setInterval(() => {
+  if (document.body.dataset.view !== "panel") return;
+  for (const cell of document.querySelectorAll("#work-table [data-started]")) {
+    cell.textContent = formatDuration(Date.now() - Number(cell.dataset.started));
+  }
+}, 1000);
+
+// ── Workspace settings modal ────────────────────────────────────────────────
+
+const MOCHI_COLORS = [
+  ["classic", "Clásico", "linear-gradient(135deg, #ededef, #c4c5ca)"],
+  ["workspace", "Del color del workspace", "workspace"],
+  ["#bfe3ff", "Celeste", "#bfe3ff"],
+  ["#d9c8ff", "Lavanda", "#d9c8ff"],
+  ["#ffc9de", "Rosa", "#ffc9de"],
+  ["#ffe2b0", "Durazno", "#ffe2b0"],
+  ["#c9f2d9", "Menta", "#c9f2d9"],
+];
+const MOCHI_MOODS = [
+  ["", "Normal"],
+  ["happy", "Feliz"],
+  ["love", "Enamorado"],
+  ["wink", "Guiñador"],
+  ["annoyed", "Gruñón"],
+];
+const WORKSPACE_PALETTE = ["#22d3ee", "#3b9eff", "#a78bfa", "#f472b6", "#ff8d97", "#f5a524", "#c6f432", "#34d399"];
+
+const openWorkspaceSettings = (workspaceId) => {
+  const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+  if (!workspace) return;
+  const dialog = byId("ws-settings-dialog");
+  const groups = [...new Set(state.workspaces.map((candidate) => candidate.group).filter(Boolean))];
+  const favicon = faviconFor(workspace.id);
+  const useFavicon = workspace.icon !== "letter" && favicon;
+  dialog.innerHTML = `
+    <div class="wss-head">
+      <span class="wss-badge" id="wss-badge" style="--ws: ${workspace.color}">${useFavicon ? `<img src="${favicon}" alt="">` : escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>
+      <div class="wss-head-text">
+        <label class="visually-hidden" for="wss-name">Nombre</label>
+        <input id="wss-name" class="wss-name" value="${escapeHtml(workspace.name)}" autocomplete="off">
+        <code>${escapeHtml(workspace.displayPath ?? workspace.path)}</code>
+      </div>
+      <button type="button" class="wss-close" id="wss-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+    </div>
+    <div class="wss-body">
+      <div class="wss-section">
+        <div class="wss-label">Color</div>
+        <div class="wss-colors">
+          ${WORKSPACE_PALETTE.map((color) => `<button type="button" class="wss-swatch" data-wss-color="${color}" style="background: ${color}" aria-pressed="${color === workspace.color}" aria-label="Color ${color}"></button>`).join("")}
+          <label class="wss-custom" title="Otro color"><input type="color" id="wss-color" value="${workspace.color}"><span>+</span></label>
+        </div>
+      </div>
+      <div class="wss-section">
+        <div class="wss-label">Ícono</div>
+        <div class="wss-segment" role="radiogroup">
+          <button type="button" role="radio" data-wss-icon="favicon" aria-checked="${workspace.icon !== "letter"}" ${favicon ? "" : "disabled"}>${favicon ? `<img src="${favicon}" alt="">` : ""}Favicon del proyecto</button>
+          <button type="button" role="radio" data-wss-icon="letter" aria-checked="${workspace.icon === "letter" || !favicon}"><span class="wss-letter" style="--ws: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>Letra</button>
+        </div>
+      </div>
+      <div class="wss-section">
+        <div class="wss-label">Mochi</div>
+        <div class="wss-mochi">
+          <canvas class="mochi wss-mochi-preview" id="wss-mochi-preview" data-mochi="idle"${mochiAttrs(workspace)} width="168" height="168"></canvas>
+          <div class="wss-mochi-options">
+            <div class="wss-mochi-colors" role="radiogroup" aria-label="Color de Mochi">
+              ${MOCHI_COLORS.map(([value, label, swatch]) => `<button type="button" role="radio" class="wss-mochi-color" data-wss-mochi-color="${value}" aria-checked="${(workspace.mochiColor ?? "classic") === value}" title="${label}" style="background: ${swatch === "workspace" ? mixWithWhite(workspace.color, 0.45) : swatch}"></button>`).join("")}
+            </div>
+            <div class="wss-mochi-moods" role="radiogroup" aria-label="Personalidad">
+              ${MOCHI_MOODS.map(([value, label]) => `<button type="button" role="radio" data-wss-mochi-emote="${value}" aria-checked="${(workspace.mochiEmote ?? "") === value}">${label}</button>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="wss-section">
+        <label class="wss-label" for="wss-group">Grupo</label>
+        <input id="wss-group" class="wss-input" value="${escapeHtml(workspace.group ?? "")}" list="wss-groups" autocomplete="off">
+        <datalist id="wss-groups">${groups.map((group) => `<option value="${escapeHtml(group)}"></option>`).join("")}</datalist>
+      </div>
+      <div class="wss-grid">
+        <label class="wss-section select"><span class="wss-label">Modelo</span><select data-wss-field="model"></select></label>
+        <label class="wss-section select"><span class="wss-label">Esfuerzo</span><select data-wss-field="effort"></select></label>
+        <label class="wss-section select"><span class="wss-label">Acceso</span><select data-wss-field="access"></select></label>
+      </div>
+    </div>
+    <div class="wss-foot">
+      <button type="button" class="wss-remove" id="wss-remove">Quitar de Lens</button>
+      <span class="wss-saved" id="wss-saved">Los cambios se guardan solos</span>
+    </div>`;
+  const options = {
+    model: [state.config.models, "Modelo"],
+    effort: [state.config.efforts.map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort })), "Esfuerzo"],
+    access: [state.config.access, "Acceso"],
+  };
+  for (const select of dialog.querySelectorAll("select[data-wss-field]")) {
+    const field = select.dataset.wssField;
+    fillSelect(select, options[field][0], workspace[field]);
+    enhanceSelect(select, pickerFor(field, options[field][1]));
+    select.addEventListener("change", () => saveWorkspaceField(workspace, { [field]: select.value }));
+  }
+  const refreshBadge = () => {
+    const preview = byId("wss-mochi-preview");
+    if (preview) preview.dataset.mochiColor = mochiColorFor(workspace);
+    const tinted = dialog.querySelector('[data-wss-mochi-color="workspace"]');
+    if (tinted) tinted.style.background = mixWithWhite(workspace.color, 0.45);
+    const badge = byId("wss-badge");
+    badge.style.setProperty("--ws", workspace.color);
+    const letter = escapeHtml(workspace.name[0]?.toUpperCase() ?? "?");
+    badge.innerHTML = workspace.icon !== "letter" && favicon ? `<img src="${favicon}" alt="">` : letter;
+    for (const element of dialog.querySelectorAll(".wss-letter")) {
+      element.style.setProperty("--ws", workspace.color);
+      element.textContent = workspace.name[0]?.toUpperCase() ?? "?";
+    }
+  };
+  byId("wss-name").addEventListener("input", () => {
+    const value = byId("wss-name").value.trim();
+    if (!value) return;
+    workspace.name = value;
+    refreshBadge();
+  });
+  byId("wss-name").addEventListener("change", () => {
+    const value = byId("wss-name").value.trim();
+    if (value) saveWorkspaceField(workspace, { name: value });
+  });
+  byId("wss-group").addEventListener("change", () => {
+    const value = byId("wss-group").value.trim();
+    if (value) saveWorkspaceField(workspace, { group: value });
+  });
+  byId("wss-color").addEventListener("input", () => {
+    workspace.color = byId("wss-color").value;
+    for (const swatch of dialog.querySelectorAll("[data-wss-color]")) swatch.setAttribute("aria-pressed", "false");
+    refreshBadge();
+    renderSidebar();
+  });
+  byId("wss-color").addEventListener("change", () => saveWorkspaceField(workspace, { color: byId("wss-color").value }));
+  dialog.onclick = async (event) => {
+    if (event.target === dialog || event.target.closest("#wss-close")) return dialog.close();
+    const swatch = event.target.closest("[data-wss-color]");
+    if (swatch) {
+      for (const other of dialog.querySelectorAll("[data-wss-color]")) other.setAttribute("aria-pressed", String(other === swatch));
+      byId("wss-color").value = swatch.dataset.wssColor;
+      saveWorkspaceField(workspace, { color: swatch.dataset.wssColor });
+      refreshBadge();
+      return;
+    }
+    const mochiColor = event.target.closest("[data-wss-mochi-color]");
+    if (mochiColor) {
+      for (const other of dialog.querySelectorAll("[data-wss-mochi-color]")) other.setAttribute("aria-checked", String(other === mochiColor));
+      await saveWorkspaceField(workspace, { mochiColor: mochiColor.dataset.wssMochiColor });
+      byId("wss-mochi-preview").dataset.mochiColor = mochiColorFor(workspace);
+      return;
+    }
+    const mochiEmote = event.target.closest("[data-wss-mochi-emote]");
+    if (mochiEmote) {
+      for (const other of dialog.querySelectorAll("[data-wss-mochi-emote]")) other.setAttribute("aria-checked", String(other === mochiEmote));
+      byId("wss-mochi-preview").dataset.mochiEmote = mochiEmote.dataset.wssMochiEmote;
+      await saveWorkspaceField(workspace, { mochiEmote: mochiEmote.dataset.wssMochiEmote });
+      return;
+    }
+    const icon = event.target.closest("[data-wss-icon]");
+    if (icon && !icon.disabled) {
+      for (const other of dialog.querySelectorAll("[data-wss-icon]")) other.setAttribute("aria-checked", String(other === icon));
+      saveWorkspaceField(workspace, { icon: icon.dataset.wssIcon });
+      refreshBadge();
+      return;
+    }
+    if (event.target.closest("#wss-remove")) {
+      if (!confirm(`¿Quitar "${workspace.name}" de Lens? La carpeta y sus sesiones no se borran.`)) return;
+      await api(`/workspaces/${workspace.id}`, { method: "DELETE" }).catch(() => {});
+      state.workspaces = state.workspaces.filter((candidate) => candidate !== workspace);
+      if (state.workspaceId === workspace.id) state.workspaceId = null;
+      dialog.close();
+      renderAll();
+    }
+  };
+  dialog.showModal();
+};
+
+// Saves one field and repaints what shows it; a little "Guardado" confirms it.
+const saveWorkspaceField = async (workspace, changes) => {
+  Object.assign(workspace, changes);
+  renderSidebar();
+  if (workspace.id === state.workspaceId) {
+    for (const [field, value] of Object.entries(changes)) if (["model", "effort", "access"].includes(field)) byId(field).value = value;
+    renderThread();
+  }
+  await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: changes }).catch(() => {});
+  const saved = byId("wss-saved");
+  if (saved) {
+    saved.textContent = "Guardado";
+    saved.dataset.flash = "true";
+    clearTimeout(saved.timer);
+    saved.timer = setTimeout(() => {
+      saved.textContent = "Los cambios se guardan solos";
+      saved.dataset.flash = "false";
+    }, 1400);
+  }
+};
+
+// ── Rail + settings ─────────────────────────────────────────────────────────
+
+const setView = (view) => {
+  document.body.dataset.view = view;
+  try {
+    localStorage.setItem("lens-ws-view", view);
+  } catch {}
+  for (const item of document.querySelectorAll(".rail-item[data-view]")) {
+    item.setAttribute("aria-current", String(item.dataset.view === view));
+  }
+  byId("settings").hidden = view !== "settings";
+  byId("work-panel").hidden = view !== "panel";
+  byId("knowledge").hidden = view !== "knowledge";
+  if (view === "knowledge") showKnowledge();
+  if (view === "settings") renderSettings();
+  if (view === "panel") loadWorkPanel();
+};
+for (const item of document.querySelectorAll(".rail-item[data-view]")) {
+  item.addEventListener("click", () => setView(item.dataset.view));
+}
+
+const saveSettings = async (changes) => {
+  state.settings = await api("/settings", { method: "PATCH", body: changes }).catch(() => state.settings);
+};
+
+const setupSettings = async () => {
+  state.settings = await api("/settings").catch(() => ({ defaults: {}, agentationWake: true }));
+  const defaults = [
+    ["default-model", state.config.models, "model", "Modelo"],
+    ["default-effort", state.config.efforts.map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort })), "effort", "Esfuerzo"],
+    ["default-access", state.config.access, "access", "Acceso"],
+  ];
+  for (const [id, options, key, title] of defaults) {
+    fillSelect(byId(id), options, state.settings.defaults[key]);
+    enhanceSelect(byId(id), pickerFor(key, title));
+    byId(id).addEventListener("change", () => saveSettings({ defaults: { [key]: byId(id).value } }));
+  }
+  setNotificationPreferences(state.settings.notifications ?? {});
+  for (const toggle of document.querySelectorAll("[data-notify]")) {
+    const key = toggle.dataset.notify;
+    toggle.setAttribute("aria-checked", String(state.settings.notifications?.[key] ?? key !== "onlyWhenHidden"));
+    toggle.addEventListener("click", () => {
+      const next = toggle.getAttribute("aria-checked") !== "true";
+      toggle.setAttribute("aria-checked", String(next));
+      setNotificationPreferences({ [key]: next });
+      saveSettings({ notifications: { [key]: next } });
+    });
+  }
+  byId("notice-examples").addEventListener("click", showNoticeExamples);
+  const wake = byId("setting-wake");
+  wake.setAttribute("aria-checked", String(state.settings.agentationWake !== false));
+  wake.addEventListener("click", () => {
+    const next = wake.getAttribute("aria-checked") !== "true";
+    wake.setAttribute("aria-checked", String(next));
+    saveSettings({ agentationWake: next });
+  });
+};
+
+const updateWorkspaceSetting = async (workspaceId, changes) => {
+  const updated = await api(`/workspaces/${workspaceId}`, { method: "PATCH", body: changes }).catch(() => null);
+  const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+  if (updated && workspace) Object.assign(workspace, changes);
+  renderSidebar();
+  if (workspaceId === state.workspaceId) renderThread();
+};
+
+// ── Settings navigation: one section at a time, search across all of them ──
+let settingsSection = "general";
+try {
+  settingsSection = localStorage.getItem("lens-ws-settings-section") || "general";
+} catch {}
+const showSettingsSection = (section) => {
+  settingsSection = section;
+  try {
+    localStorage.setItem("lens-ws-settings-section", section);
+  } catch {}
+  byId("settings-search").value = "";
+  applySettingsFilter();
+};
+const applySettingsFilter = () => {
+  const query = byId("settings-search").value.trim().toLowerCase();
+  for (const item of document.querySelectorAll("[data-settings-nav]")) item.setAttribute("aria-current", String(!query && item.dataset.settingsNav === settingsSection));
+  for (const group of document.querySelectorAll("[data-settings-section]")) {
+    if (!query) {
+      group.hidden = group.dataset.settingsSection !== settingsSection;
+      for (const row of group.querySelectorAll(".settings-row, .settings-workspace")) row.hidden = false;
+      continue;
+    }
+    const titleMatches = group.querySelector("h2").textContent.toLowerCase().includes(query);
+    let anyRow = false;
+    for (const row of group.querySelectorAll(".settings-row, .settings-workspace")) {
+      const rowMatches = titleMatches || row.textContent.toLowerCase().includes(query);
+      row.hidden = !rowMatches;
+      anyRow ||= rowMatches;
+    }
+    group.hidden = !(titleMatches || anyRow);
+  }
+};
+for (const item of document.querySelectorAll("[data-settings-nav]")) item.addEventListener("click", () => showSettingsSection(item.dataset.settingsNav));
+byId("settings-search").addEventListener("input", applySettingsFilter);
+document.addEventListener("keydown", (event) => {
+  if (document.body.dataset.view !== "settings" || event.key !== "/" || event.target.closest?.("input, textarea")) return;
+  event.preventDefault();
+  byId("settings-search").focus();
+});
+
+const SHORTCUTS = [
+  ["Enviar", "Enter"], ["Nueva línea", "Shift + Enter"], ["Comandos y skills", "/"], ["Archivos y apps", "@"],
+  ["Encolar mientras Claude trabaja", "Enter"], ["Cerrar menús y paneles", "Esc"],
+  ["Navegador · Terminal · Archivos", "B · T · F"], ["Diff · Agentes · Dispositivo", "D · A · M"], ["Buscar en Ajustes", "/"],
+];
+const renderSettingsExtras = async () => {
+  byId("settings-keys").innerHTML = SHORTCUTS.map(([label, keys]) => `<div class="settings-row"><div class="settings-label">${escapeHtml(label)}</div><span class="settings-keys">${keys.split(" ").map((part) => (["·", "+"].includes(part) ? `<em>${part}</em>` : `<kbd>${escapeHtml(part)}</kbd>`)).join("")}</span></div>`).join("");
+  byId("settings-models").innerHTML = state.config.models
+    .map((model) => {
+      const contextWindow = state.windowByModel[model.id] ?? Object.entries(state.windowByModel).find(([name]) => name.startsWith(model.id))?.[1];
+      const isDefault = state.settings?.defaults?.model === model.id;
+      return `<div class="settings-row"><div><div class="settings-label">${escapeHtml(model.label)}${isDefault ? ' <span class="settings-tag">Por defecto</span>' : ""}</div><div class="settings-hint"><code>${escapeHtml(model.id)}</code>${contextWindow ? ` · ventana de ${compactTokens(contextWindow)} tokens` : ""}</div></div><span class="settings-hint">Anthropic · tu plan</span></div>`;
+    })
+    .join("");
+  byId("settings-git").innerHTML = state.workspaces.length
+    ? state.workspaces
+        .map((workspace) => `<div class="settings-row"><div><div class="settings-label">${escapeHtml(workspace.name)}</div><div class="settings-hint"><code>${escapeHtml(workspace.displayPath ?? workspace.path)}</code></div></div><span class="settings-git">${workspace.git ? `<code>⎇ ${escapeHtml(workspace.git.branch)}</code>${workspace.git.dirtyFiles ? ` <span class="settings-tag is-warn">${workspace.git.dirtyFiles} sin commit</span>` : ' <span class="settings-tag">limpio</span>'}` : '<span class="settings-hint">sin git</span>'}</span></div>`)
+        .join("")
+    : '<div class="settings-row"><div class="settings-hint">Todavía no hay workspaces.</div></div>';
+  const archiveBox = byId("settings-archive");
+  const withArchived = state.workspaces.filter((workspace) => (workspace.archivedSessions ?? []).length);
+  if (!withArchived.length) {
+    archiveBox.innerHTML = `<div class="settings-empty"><strong><svg viewBox="0 0 24 24" width="15" height="15"><rect x="3" y="4" width="18" height="4" rx="1"></rect><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"></path></svg>No hay sesiones archivadas</strong><span>Las que marques como lista aparecen aquí.</span></div>`;
+    return;
+  }
+  const rows = [];
+  for (const workspace of withArchived) {
+    const sessions = await api(`/workspaces/${workspace.id}/sessions`).catch(() => []);
+    for (const session of sessions.filter((candidate) => workspace.archivedSessions.includes(candidate.sessionId))) {
+      rows.push(`<div class="settings-row"><div><div class="settings-label">${escapeHtml(session.title)}</div><div class="settings-hint">${escapeHtml(workspace.name)} · ${relativeTime(session.lastModified)}</div></div><button type="button" class="settings-button" data-unarchive="${workspace.id}:${session.sessionId}">Reabrir</button></div>`);
+    }
+  }
+  archiveBox.innerHTML = rows.join("") || '<div class="settings-row"><div class="settings-hint">No hay sesiones archivadas.</div></div>';
+};
+byId("settings-archive").addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-unarchive]");
+  if (!button) return;
+  const [workspaceId, sessionId] = button.dataset.unarchive.split(":");
+  const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+  if (!workspace) return;
+  await saveWorkspaceField(workspace, { archivedSessions: (workspace.archivedSessions ?? []).filter((id) => id !== sessionId) });
+  renderSettingsExtras();
+});
+
+const renderSettings = () => {
+  renderSettingsExtras().then(applySettingsFilter);
+  applySettingsFilter();
+  const connected = state.agentation.connected;
+  byId("settings-agentation-status").textContent = connected ? "Conectado a localhost:4747" : "Sin conexión con localhost:4747 (levántalo con npx agentation-mcp server)";
+  byId("settings-agentation-dot").dataset.connected = String(connected);
+  const list = byId("settings-workspaces");
+  if (!state.workspaces.length) {
+    list.innerHTML = '<div class="settings-row"><div class="settings-hint">Todavía no hay workspaces.</div></div>';
+    return;
+  }
+  list.innerHTML = state.workspaces
+    .map(
+      (workspace) => `<div class="settings-workspace" data-settings-workspace="${workspace.id}">
+        <div class="settings-workspace-head">
+          <span class="workspace-badge" style="background: ${workspace.color}22; color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
+          <input class="settings-input settings-name" data-field="name" value="${escapeHtml(workspace.name)}" aria-label="Nombre">
+          <code class="settings-path">${escapeHtml(workspace.displayPath ?? workspace.path)}</code>
+          <button type="button" class="settings-remove" data-remove-workspace="${workspace.id}">Quitar</button>
+        </div>
+        <div class="settings-workspace-fields">
+          <label class="settings-field"><span>Grupo</span><input class="settings-input" data-field="group" value="${escapeHtml(workspace.group ?? "")}"></label>
+          <label class="settings-field select"><span>Modelo</span><select data-field="model"></select></label>
+          <label class="settings-field select"><span>Esfuerzo</span><select data-field="effort"></select></label>
+          <label class="settings-field select"><span>Acceso</span><select data-field="access"></select></label>
+          <div class="settings-field"><span>Color</span><div class="settings-colors">${WORKSPACE_SWATCHES.map(
+            (color) => `<button type="button" class="settings-swatch" data-color="${color}" style="background: ${color}" aria-pressed="${color === workspace.color}" aria-label="Color ${color}"></button>`,
+          ).join("")}</div></div>
+        </div>
+      </div>`,
+    )
+    .join("");
+  for (const row of list.querySelectorAll("[data-settings-workspace]")) {
+    const workspace = state.workspaces.find((candidate) => candidate.id === row.dataset.settingsWorkspace);
+    const fields = [
+      ["model", state.config.models, "Modelo"],
+      ["effort", state.config.efforts.map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort })), "Esfuerzo"],
+      ["access", state.config.access, "Acceso"],
+    ];
+    for (const [field, options, title] of fields) {
+      const select = row.querySelector(`select[data-field="${field}"]`);
+      fillSelect(select, options, workspace[field]);
+      enhanceSelect(select, pickerFor(field, title));
+      select.addEventListener("change", () => updateWorkspaceSetting(workspace.id, { [field]: select.value }));
+    }
+    for (const input of row.querySelectorAll("input[data-field]")) {
+      input.addEventListener("change", () => {
+        const value = input.value.trim();
+        if (value) updateWorkspaceSetting(workspace.id, { [input.dataset.field]: value });
+      });
+    }
+  }
+};
+const WORKSPACE_SWATCHES = ["#22d3ee", "#f5a524", "#a5b4fc", "#f472b6", "#34d399", "#ff8d97", "#c6f432", "#ededed"];
+
+byId("settings").addEventListener("click", async (event) => {
+  const swatch = event.target.closest("[data-color]");
+  if (swatch) {
+    const workspaceId = swatch.closest("[data-settings-workspace]").dataset.settingsWorkspace;
+    for (const sibling of swatch.parentElement.children) sibling.setAttribute("aria-pressed", String(sibling === swatch));
+    return updateWorkspaceSetting(workspaceId, { color: swatch.dataset.color });
+  }
+  const remove = event.target.closest("[data-remove-workspace]");
+  if (remove) {
+    const workspace = state.workspaces.find((candidate) => candidate.id === remove.dataset.removeWorkspace);
+    if (!workspace || !confirm(`¿Quitar "${workspace.name}" de Lens? La carpeta y sus sesiones no se borran.`)) return;
+    await api(`/workspaces/${workspace.id}`, { method: "DELETE" }).catch(() => {});
+    state.workspaces = state.workspaces.filter((candidate) => candidate !== workspace);
+    if (state.workspaceId === workspace.id) state.workspaceId = null;
+    renderSettings();
+    renderAll();
+  }
+});
+
+const boot = async () => {
+  state.config = await api("/config");
+  fillSelect(byId("model"), state.config.models);
+  fillSelect(byId("effort"), state.config.efforts.map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort })));
+  fillSelect(byId("access"), state.config.access);
+  enhanceSelect(byId("model"), pickerFor("model", "Modelo"));
+  enhanceSelect(byId("effort"), pickerFor("effort", "Esfuerzo"));
+  enhanceSelect(byId("access"), pickerFor("access", "Acceso"));
+  enhanceSelect(byId("ws-model"), pickerFor("model", "Modelo"));
+  enhanceSelect(byId("ws-access"), pickerFor("access", "Acceso"));
+  setupThemePicker();
+  setupAccentPicker();
+  setupSessionStylePicker();
+  setupAppearance();
+  setupNoticeStylePicker();
+  await setupSettings();
+  byId("quick-actions").innerHTML = QUICK_ACTIONS.map(
+    (action, index) => `<button type="button" data-quick="${index}">${escapeHtml(action.label)}</button>`,
+  ).join("");
+  state.workspaces = await api("/workspaces");
+  connectEvents();
+  if (state.workspaces.some((workspace) => workspace.id === state.workspaceId)) await openWorkspace(state.workspaceId);
+  else renderAll();
+  let savedView = "workspaces";
+  try {
+    savedView = localStorage.getItem("lens-ws-view") || "workspaces";
+  } catch {}
+  setView(savedView);
+};
+
+boot();

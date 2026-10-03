@@ -1,0 +1,13 @@
+{
+  "name": "@react-scan/workspaces",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Servidor local de Lens Workspaces: sesiones de Claude por proyecto, sin terminal.",
+  "scripts": {
+    "dev": "node server.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.288"
+  }
+}

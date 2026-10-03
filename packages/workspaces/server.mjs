@@ -1,0 +1,1477 @@
+#!/usr/bin/env node
+// Lens Workspaces: runs Claude Code sessions per project folder through the Agent SDK, so the desktop app can
+// chat, pick models, approve tools and resume sessions without a terminal. Sessions live in Claude Code's own
+// store, so anything started here can also be resumed from the CLI (`claude --resume`) and vice versa.
+
+import { execFile, spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
+import { WAKE_PROMPT, startAgentationBridge } from "./agentation.mjs";
+
+const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
+const HERE = dirname(fileURLToPath(import.meta.url));
+const UI_DIRECTORY = join(HERE, "ui");
+const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
+const WORKSPACES_FILE = join(CONFIG_DIRECTORY, "workspaces.json");
+const TOOL_OUTPUT_MAX_CHARS = 4000;
+const SESSION_LIST_LIMIT = 40;
+const HISTORY_LIMIT = 400;
+const GIT_TIMEOUT_MS = 3000;
+const SSE_HEARTBEAT_MS = 20_000;
+const MAX_BODY_BYTES = 25 * 1024 * 1024;
+
+const MODELS = [
+  { id: "claude-opus-5-5", label: "Opus 5.5" },
+  { id: "claude-fable-5-1", label: "Fable 5.1" },
+  { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  { id: "claude-haiku-4-5", label: "Haiku 4.5" },
+];
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const ACCESS_MODES = {
+  ask: { label: "Pide permiso", permissionMode: "default" },
+  edits: { label: "Acepta ediciones", permissionMode: "acceptEdits" },
+  full: { label: "Acceso completo", permissionMode: "bypassPermissions" },
+  plan: { label: "Solo planear", permissionMode: "plan" },
+};
+const WORKSPACE_COLORS = ["#22d3ee", "#f5a524", "#a5b4fc", "#f472b6", "#34d399", "#ff8d97"];
+const CONTENT_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".wav": "audio/wav",
+};
+
+// Where projects usually keep their icon (Laravel/Vite/CRA in public/, Next in app/, SvelteKit in static/).
+const FAVICON_CANDIDATES = [
+  "public/favicon.svg",
+  "public/favicon.png",
+  "public/favicon.ico",
+  "public/icon.svg",
+  "public/icon.png",
+  "public/apple-touch-icon.png",
+  "app/favicon.ico",
+  "app/icon.svg",
+  "app/icon.png",
+  "src/app/favicon.ico",
+  "src/app/icon.svg",
+  "src/app/icon.png",
+  "static/favicon.svg",
+  "static/favicon.png",
+  "static/favicon.ico",
+  "favicon.svg",
+  "favicon.ico",
+  "assets/icon.png",
+  "src-tauri/icons/icon.png",
+  // No favicon: fall back to the project's logo.
+  "public/logo.svg",
+  "public/logo.png",
+  "public/logo/logo.svg",
+  "public/logo/logo.png",
+  "public/images/logo.svg",
+  "public/images/logo.png",
+  "src/assets/logo.svg",
+  "src/assets/logo.png",
+];
+// Empty placeholder files (a 0-byte favicon.ico is common) don't count.
+const findFavicon = (projectPath) =>
+  FAVICON_CANDIDATES.map((candidate) => join(projectPath, candidate)).find((filePath) => {
+    try {
+      return statSync(filePath).size > 0;
+    } catch {
+      return false;
+    }
+  }) ?? null;
+
+const run = promisify(execFile);
+const expandHome = (path) => (path.startsWith("~") ? join(homedir(), path.slice(1)) : path);
+const tildePath = (path) => (path.startsWith(homedir()) ? `~${path.slice(homedir().length)}` : path);
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// ── Workspaces store ─────────────────────────────────────────────────────────────────────────────
+
+const readWorkspaces = () => {
+  try {
+    const parsed = JSON.parse(readFileSync(WORKSPACES_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeWorkspaces = (workspaces) => {
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  writeFileSync(WORKSPACES_FILE, `${JSON.stringify(workspaces, null, 2)}\n`);
+};
+
+const findWorkspace = (workspaceId) => readWorkspaces().find((workspace) => workspace.id === workspaceId);
+
+// The last session a workspace talked in: Agentation wakes that one, and its presence is announced with it.
+const rememberLastSession = (workspaceId, sessionId) => {
+  const workspaces = readWorkspaces();
+  const workspace = workspaces.find((candidate) => candidate.id === workspaceId);
+  if (!workspace || workspace.lastSessionId === sessionId) return;
+  workspace.lastSessionId = sessionId;
+  writeWorkspaces(workspaces);
+};
+
+// ── App settings ─────────────────────────────────────────────────────────────────────────────────
+
+const SETTINGS_FILE = join(CONFIG_DIRECTORY, "workspaces-settings.json");
+const DEFAULT_NOTIFICATIONS = { finished: true, approval: true, question: true, sounds: true, onlyWhenHidden: false };
+const DEFAULT_SETTINGS = {
+  defaults: { model: MODELS[0].id, effort: "high", access: "ask" },
+  agentationWake: true,
+  notifications: DEFAULT_NOTIFICATIONS,
+};
+
+const readSettings = () => {
+  try {
+    const saved = JSON.parse(readFileSync(SETTINGS_FILE, "utf8"));
+    return {
+      ...DEFAULT_SETTINGS,
+      ...saved,
+      defaults: { ...DEFAULT_SETTINGS.defaults, ...saved.defaults },
+      notifications: { ...DEFAULT_NOTIFICATIONS, ...saved.notifications },
+    };
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+};
+
+const updateSettings = (changes) => {
+  const next = readSettings();
+  const defaults = changes.defaults ?? {};
+  if (MODELS.some((model) => model.id === defaults.model)) next.defaults.model = defaults.model;
+  if (EFFORTS.includes(defaults.effort)) next.defaults.effort = defaults.effort;
+  if (ACCESS_MODES[defaults.access]) next.defaults.access = defaults.access;
+  if (typeof changes.agentationWake === "boolean") next.agentationWake = changes.agentationWake;
+  for (const [key, value] of Object.entries(changes.notifications ?? {})) {
+    if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
+  }
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  writeFileSync(SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`);
+  return next;
+};
+
+const createWorkspace = (input) => {
+  const path = resolve(expandHome(String(input.path ?? "").trim()));
+  if (!existsSync(path) || !statSync(path).isDirectory()) throw new HttpError(400, "La carpeta no existe");
+  const workspaces = readWorkspaces();
+  const workspace = {
+    id: randomUUID(),
+    name: String(input.name ?? "").trim() || basename(path),
+    path,
+    group: String(input.group ?? "").trim() || "Trabajo",
+    model: MODELS.some((model) => model.id === input.model) ? input.model : readSettings().defaults.model,
+    effort: EFFORTS.includes(input.effort) ? input.effort : readSettings().defaults.effort,
+    access: ACCESS_MODES[input.access] ? input.access : readSettings().defaults.access,
+    color: WORKSPACE_COLORS[workspaces.length % WORKSPACE_COLORS.length],
+    createdAt: new Date().toISOString(),
+  };
+  writeWorkspaces([...workspaces, workspace]);
+  return workspace;
+};
+
+const updateWorkspace = (workspaceId, changes) => {
+  const workspaces = readWorkspaces();
+  const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
+  if (index === -1) throw new HttpError(404, "Workspace no encontrado");
+  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions"];
+  const next = { ...workspaces[index] };
+  for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
+  workspaces[index] = next;
+  writeWorkspaces(workspaces);
+  return next;
+};
+
+const removeWorkspace = (workspaceId) =>
+  writeWorkspaces(readWorkspaces().filter((workspace) => workspace.id !== workspaceId));
+
+// ── Folder inspection ────────────────────────────────────────────────────────────────────────────
+
+const detectStack = (path) => {
+  const stack = [];
+  const has = (file) => existsSync(join(path, file));
+  if (has("composer.json")) stack.push("Laravel/PHP");
+  if (has("package.json")) {
+    try {
+      const pkg = JSON.parse(readFileSync(join(path, "package.json"), "utf8"));
+      const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+      if (deps.next) stack.push("Next.js");
+      else if (deps.astro) stack.push("Astro");
+      else if (deps.vite || deps["laravel-vite-plugin"]) stack.push("Vite");
+      if (deps.react) stack.push("React");
+    } catch {
+      stack.push("Node");
+    }
+  }
+  if (has("Cargo.toml") || has("src-tauri")) stack.push("Rust");
+  if (has("pyproject.toml") || has("requirements.txt")) stack.push("Python");
+  if (has("docker-compose.yml") || has("docker-compose.dev.yml") || has("compose.yml")) stack.push("Docker");
+  return stack;
+};
+
+const gitInfo = async (path) => {
+  try {
+    const { stdout: branch } = await run("git", ["-C", path, "rev-parse", "--abbrev-ref", "HEAD"], {
+      timeout: GIT_TIMEOUT_MS,
+    });
+    const { stdout: status } = await run("git", ["-C", path, "status", "--porcelain"], {
+      timeout: GIT_TIMEOUT_MS,
+    });
+    return { branch: branch.trim(), dirtyFiles: status.split("\n").filter(Boolean).length };
+  } catch {
+    return null;
+  }
+};
+
+const gitChanges = async (path) => {
+  try {
+    const { stdout } = await run("git", ["-C", path, "diff", "--numstat", "HEAD"], {
+      timeout: GIT_TIMEOUT_MS,
+      maxBuffer: 4 * 1024 * 1024,
+    });
+    return stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const [added, removed, file] = line.split("\t");
+        return { file, added: Number(added) || 0, removed: Number(removed) || 0 };
+      });
+  } catch {
+    return [];
+  }
+};
+
+const browseFolder = (rawPath) => {
+  const path = resolve(expandHome(rawPath || "~"));
+  const folders = readdirSync(path, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+    .map((entry) => entry.name)
+    .sort((first, second) => first.localeCompare(second));
+  return { path, display: tildePath(path), parent: dirname(path), folders };
+};
+
+// ── Live runs ────────────────────────────────────────────────────────────────────────────────────
+
+const eventClients = new Set();
+const runs = new Map();
+const permissions = new Map();
+
+const broadcast = (event) => {
+  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  for (const client of eventClients) client.write(payload);
+};
+
+const runSnapshot = (liveRun) => ({
+  runId: liveRun.id,
+  workspaceId: liveRun.workspaceId,
+  sessionId: liveRun.sessionId,
+  state: liveRun.state,
+  title: liveRun.title,
+  activity: liveRun.activity,
+  startedAt: liveRun.startedAt,
+  source: liveRun.source,
+  model: liveRun.model,
+});
+
+const setRunState = (liveRun, state, activity = liveRun.activity) => {
+  liveRun.state = state;
+  liveRun.activity = activity;
+  broadcast({ type: "run", run: runSnapshot(liveRun) });
+};
+
+const truncate = (text, maxChars = TOOL_OUTPUT_MAX_CHARS) =>
+  text.length > maxChars ? `${text.slice(0, maxChars)}\n… (${text.length - maxChars} caracteres más)` : text;
+
+const toolResultText = (content) => {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((part) => (part.type === "text" ? part.text : part.type === "image" ? "[imagen]" : ""))
+    .join("\n");
+};
+
+const describeTool = (toolName, input) => {
+  if (toolName === "Bash") return input.description || input.command;
+  if (["Read", "Write", "Edit", "MultiEdit"].includes(toolName)) return tildePath(String(input.file_path ?? ""));
+  if (toolName === "Grep") return `"${input.pattern}"`;
+  if (toolName === "Glob") return input.pattern;
+  if (toolName === "WebFetch") return input.url;
+  if (toolName === "WebSearch") return input.query;
+  if (toolName === "Task" || toolName === "Agent") return input.description;
+  return "";
+};
+
+const ACTIVITY_VERBS = {
+  Bash: "Corriendo",
+  Read: "Leyendo",
+  Write: "Escribiendo",
+  Edit: "Editando",
+  MultiEdit: "Editando",
+  Grep: "Buscando",
+  Glob: "Buscando archivos",
+  WebFetch: "Abriendo",
+  WebSearch: "Buscando en la web",
+  Task: "Delegando",
+  Agent: "Delegando",
+  TodoWrite: "Ordenando tareas",
+};
+
+// Turns one SDK message into the small items the UI renders; messages the UI doesn't show yield nothing.
+// Where an edit lands, so the UI can number its diff and show a line of context on each side.
+// Before it runs the old text is in the file; once applied (history), the new text is.
+const editLocation = (toolName, input) => {
+  if (!["Edit", "MultiEdit"].includes(toolName) || !input.file_path) return undefined;
+  const edit = toolName === "MultiEdit" ? input.edits?.[0] : input;
+  if (!edit) return undefined;
+  try {
+    const content = readFileSync(String(input.file_path), "utf8");
+    const lines = content.split("\n");
+    for (const needle of [edit.old_string, edit.new_string]) {
+      const index = needle ? content.indexOf(needle) : -1;
+      if (index < 0) continue;
+      const startLine = content.slice(0, index).split("\n").length;
+      const endLine = startLine + needle.split("\n").length - 1;
+      return { startLine, before: lines[startLine - 2], after: lines[endLine] };
+    }
+  } catch {}
+  return undefined;
+};
+
+const normalizeMessage = (message) => {
+  if (message.type === "assistant") {
+    const items = [];
+    for (const block of message.message?.content ?? []) {
+      if (block.type === "text" && block.text.trim()) {
+        items.push({ kind: "text", role: "assistant", id: `${message.uuid}-text-${items.length}`, text: block.text });
+      } else if (block.type === "tool_use") {
+        items.push({
+          kind: "tool",
+          id: block.id,
+          name: block.name,
+          summary: describeTool(block.name, block.input ?? {}),
+          location: editLocation(block.name, block.input ?? {}),
+          input: block.input,
+          status: "running",
+          parent: message.parent_tool_use_id,
+        });
+      }
+    }
+    return items;
+  }
+  if (message.type === "user") {
+    const content = message.message?.content;
+    if (typeof content === "string") {
+      if (message.isSynthetic || content.startsWith("<")) return [];
+      return [{ kind: "text", role: "user", id: message.uuid, text: content }];
+    }
+    const items = [];
+    for (const block of content ?? []) {
+      if (block.type === "tool_result") {
+        items.push({
+          kind: "tool-result",
+          id: block.tool_use_id,
+          output: truncate(toolResultText(block.content)),
+          isError: Boolean(block.is_error),
+        });
+      } else if (block.type === "text" && !message.isSynthetic && !message.parent_tool_use_id) {
+        if (block.text.startsWith("<")) continue;
+        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: block.text });
+      }
+    }
+    return items;
+  }
+  return [];
+};
+
+const handleRunMessage = (liveRun, message) => {
+  if (message.session_id && !liveRun.sessionId) {
+    liveRun.sessionId = message.session_id;
+    rememberLastSession(liveRun.workspaceId, liveRun.sessionId);
+    broadcast({ type: "run", run: runSnapshot(liveRun) });
+  }
+  if (message.type === "stream_event") {
+    const event = message.event;
+    if (event?.type === "content_block_delta" && event.delta?.type === "text_delta" && !message.parent_tool_use_id) {
+      broadcast({ type: "delta", runId: liveRun.id, sessionId: liveRun.sessionId, text: event.delta.text });
+    }
+    return;
+  }
+  // Context gauge: the last main-thread turn's prompt size is how full the context window is.
+  if (message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage) {
+    liveRun.usage = { ...liveRun.usage, ...usageFrom(message.message.usage), model: message.message.model ?? liveRun.usage?.model };
+    broadcast({ type: "usage", runId: liveRun.id, sessionId: liveRun.sessionId, usage: liveRun.usage });
+  }
+  if (message.type === "result") {
+    // The window of the model that ran the conversation (helpers like title summaries use others).
+    const models = Object.entries(message.modelUsage ?? {});
+    for (const [name, model] of models) {
+      if (!model.contextWindow) continue;
+      knownWindows.set(name, model.contextWindow);
+      if (model.canonicalModel) knownWindows.set(model.canonicalModel, model.contextWindow);
+    }
+    const mainModel = liveRun.usage?.model ?? "";
+    const main =
+      models.find(([name]) => name === mainModel || mainModel.startsWith(name) || name.startsWith(mainModel)) ??
+      [...models].sort((first, second) => (second[1].outputTokens ?? 0) - (first[1].outputTokens ?? 0))[0];
+    liveRun.usage = {
+      ...liveRun.usage,
+      contextWindow: main?.[1]?.contextWindow ?? liveRun.usage?.contextWindow,
+      costUsd: message.total_cost_usd,
+    };
+    broadcast({ type: "usage", runId: liveRun.id, sessionId: liveRun.sessionId, usage: liveRun.usage });
+    broadcast({
+      type: "result",
+      runId: liveRun.id,
+      sessionId: liveRun.sessionId,
+      isError: message.subtype !== "success" || Boolean(message.is_error),
+      costUsd: message.total_cost_usd,
+      durationMs: message.duration_ms,
+      text: message.subtype === "success" ? undefined : (message.errors ?? []).join("\n"),
+    });
+    return;
+  }
+  const items = normalizeMessage(message);
+  for (const item of items) {
+    if (item.kind === "tool" && !item.parent) {
+      setRunState(liveRun, "working", `${ACTIVITY_VERBS[item.name] ?? item.name} ${item.summary ?? ""}`.trim());
+    }
+  }
+  if (items.length) {
+    trackChanges(liveRun, items);
+    broadcast({ type: "items", runId: liveRun.id, sessionId: liveRun.sessionId, items });
+  }
+};
+
+const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
+  const permissionId = randomUUID();
+  const previousActivity = liveRun.activity;
+  const isQuestion = toolName === "AskUserQuestion";
+  setRunState(liveRun, "approval", isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`);
+  const decision = await new Promise((resolvePermission) => {
+    permissions.set(permissionId, { resolvePermission, runId: liveRun.id });
+    broadcast({
+      type: "permission",
+      permission: {
+        id: permissionId,
+        runId: liveRun.id,
+        workspaceId: liveRun.workspaceId,
+        sessionId: liveRun.sessionId,
+        toolName,
+        summary: describeTool(toolName, input),
+        input,
+        canAlwaysAllow: Boolean(suggestions?.length),
+      },
+    });
+    signal.addEventListener("abort", () => resolvePermission({ choice: "deny", message: "Cancelado" }), {
+      once: true,
+    });
+  });
+  permissions.delete(permissionId);
+  broadcast({ type: "permission-resolved", permissionId, choice: decision.choice });
+  setRunState(liveRun, "working", previousActivity);
+  if (decision.choice === "deny") {
+    return {
+      behavior: "deny",
+      message: decision.message || (isQuestion ? "El usuario no quiso responder; sigue con tu mejor criterio." : "El usuario lo rechazó desde Lens."),
+    };
+  }
+  // AskUserQuestion: the answers travel back inside the tool input ({ question text: answer }).
+  if (isQuestion) return { behavior: "allow", updatedInput: { ...input, answers: decision.answers ?? {} } };
+  return {
+    behavior: "allow",
+    updatedInput: input,
+    ...(decision.choice === "always" && suggestions?.length ? { updatedPermissions: suggestions } : {}),
+  };
+};
+
+const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+// Plain text goes as a string; with images the SDK takes a single streamed user message with image blocks first.
+const buildPrompt = (text, images) => {
+  const validImages = (images ?? []).filter((image) => IMAGE_TYPES.has(image.mediaType) && typeof image.data === "string");
+  if (!validImages.length) return text;
+  return (async function* () {
+    yield {
+      type: "user",
+      parent_tool_use_id: null,
+      message: {
+        role: "user",
+        content: [
+          ...validImages.map((image) => ({
+            type: "image",
+            source: { type: "base64", media_type: image.mediaType, data: image.data },
+          })),
+          { type: "text", text },
+        ],
+      },
+    };
+  })();
+};
+
+// ── Terminals: dev commands per workspace, streamed live ──────────────────────────────────────────
+
+const TERMINAL_BUFFER_CHARS = 120_000;
+const URL_PATTERN = /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\])(?::\d+)?[^\s"'\x1b]*/g;
+const terminals = new Map();
+
+const terminalSnapshot = (terminal) => ({
+  id: terminal.id,
+  workspaceId: terminal.workspaceId,
+  command: terminal.command,
+  status: terminal.status,
+  exitCode: terminal.exitCode,
+  startedAt: terminal.startedAt,
+  urls: [...terminal.urls],
+});
+
+const startTerminal = (terminal) => {
+  // Its own process group, so stopping it also stops whatever it started (vite, artisan…).
+  const child = spawn("bash", ["-lc", terminal.command], {
+    cwd: terminal.cwd,
+    env: { ...process.env, FORCE_COLOR: "0", CI: "", PYTHONUNBUFFERED: "1" },
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  terminal.child = child;
+  terminal.status = "running";
+  terminal.exitCode = null;
+  terminal.startedAt = Date.now();
+  const onData = (chunk) => {
+    const text = chunk.toString();
+    terminal.output = (terminal.output + text).slice(-TERMINAL_BUFFER_CHARS);
+    const before = terminal.urls.size;
+    for (const match of text.matchAll(URL_PATTERN)) terminal.urls.add(match[0].replace(/[).,]+$/, "").replace("0.0.0.0", "localhost"));
+    broadcast({ type: "terminal-output", id: terminal.id, chunk: text });
+    if (terminal.urls.size !== before) broadcast({ type: "terminal", terminal: terminalSnapshot(terminal) });
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("exit", (code) => {
+    if (terminal.child !== child) return;
+    terminal.status = "exited";
+    terminal.exitCode = code;
+    broadcast({ type: "terminal", terminal: terminalSnapshot(terminal) });
+  });
+  broadcast({ type: "terminal", terminal: terminalSnapshot(terminal) });
+};
+
+const stopTerminal = (terminal) =>
+  new Promise((resolveStop) => {
+    const child = terminal.child;
+    if (!child || terminal.status !== "running") return resolveStop();
+    child.once("exit", () => resolveStop());
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {}
+    setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {}
+      resolveStop();
+    }, 3000);
+  });
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => {
+    for (const terminal of terminals.values()) {
+      try {
+        process.kill(-terminal.child.pid, "SIGTERM");
+      } catch {}
+    }
+    process.exit(0);
+  });
+}
+
+const packageScripts = (workspace) => {
+  try {
+    const scripts = JSON.parse(readFileSync(join(workspace.path, "package.json"), "utf8")).scripts ?? {};
+    const runner = existsSync(join(workspace.path, "pnpm-lock.yaml")) ? "pnpm" : existsSync(join(workspace.path, "bun.lockb")) ? "bun run" : "npm run";
+    return Object.keys(scripts).map((name) => `${runner} ${name}`);
+  } catch {
+    return [];
+  }
+};
+
+// ── Surfaces: files and git diff of a workspace ───────────────────────────────────────────────────
+
+const HIDDEN_ENTRIES = new Set([".git", "node_modules", ".next", "dist", "build", "vendor", ".turbo", ".cache", "target", ".venv", "__pycache__"]);
+const FILE_VIEW_LIMIT = 200_000;
+
+// Paths stay inside the workspace folder.
+const workspacePath = (workspace, relativePath) => {
+  const target = resolve(workspace.path, String(relativePath ?? "").replace(/^\/+/, ""));
+  if (target !== workspace.path && !target.startsWith(`${workspace.path}/`)) throw new HttpError(400, "Fuera del proyecto");
+  return target;
+};
+
+const listFolder = (workspace, relativePath) => {
+  const folder = workspacePath(workspace, relativePath);
+  const entries = readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => !HIDDEN_ENTRIES.has(entry.name))
+    .map((entry) => ({ name: entry.name, type: entry.isDirectory() ? "dir" : "file" }))
+    .sort((first, second) => (first.type === second.type ? first.name.localeCompare(second.name) : first.type === "dir" ? -1 : 1));
+  return { path: relativePath || "", entries };
+};
+
+const readProjectFile = (workspace, relativePath) => {
+  const filePath = workspacePath(workspace, relativePath);
+  const stat = statSync(filePath);
+  if (stat.isDirectory()) throw new HttpError(400, "Es una carpeta");
+  const buffer = readFileSync(filePath);
+  if (buffer.subarray(0, 8000).includes(0)) return { path: relativePath, binary: true, size: stat.size };
+  const text = buffer.toString("utf8");
+  return { path: relativePath, size: stat.size, text: text.length > FILE_VIEW_LIMIT ? `${text.slice(0, FILE_VIEW_LIMIT)}\n…(recortado)` : text };
+};
+
+// Uncommitted changes as one unified diff per file (tracked changes; new untracked files are listed too).
+const gitDiff = async (workspace) => {
+  try {
+    const { stdout } = await run("git", ["-C", workspace.path, "diff", "HEAD", "--no-color", "--unified=3"], { timeout: GIT_TIMEOUT_MS * 3, maxBuffer: 16 * 1024 * 1024 });
+    const files = stdout.split(/^diff --git /m).filter(Boolean).map((chunk) => {
+      const header = chunk.split("\n")[0];
+      const file = header.split(" b/").pop();
+      const lines = chunk.split("\n");
+      const hunkStart = lines.findIndex((line) => line.startsWith("@@"));
+      const body = hunkStart === -1 ? [] : lines.slice(hunkStart);
+      return {
+        file,
+        add: body.filter((line) => line.startsWith("+")).length,
+        del: body.filter((line) => line.startsWith("-")).length,
+        lines: body.slice(0, 1500),
+      };
+    });
+    const { stdout: untracked } = await run("git", ["-C", workspace.path, "ls-files", "--others", "--exclude-standard"], { timeout: GIT_TIMEOUT_MS });
+    for (const file of untracked.split("\n").filter(Boolean).slice(0, 50)) files.push({ file, add: 0, del: 0, untracked: true, lines: [] });
+    return { files };
+  } catch (error) {
+    return { files: [], error: "No es un repo git" };
+  }
+};
+
+// ── Run log (Panel de trabajo) ───────────────────────────────────────────────────────────────────
+
+const RUN_LOG_FILE = join(CONFIG_DIRECTORY, "run-log.json");
+const RUN_LOG_LIMIT = 500;
+const countLines = (text) => (text ? String(text).split("\n").length : 0);
+
+const readRunLog = () => {
+  try {
+    const parsed = JSON.parse(readFileSync(RUN_LOG_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const appendRunLog = (entry) => {
+  const log = [...readRunLog(), entry].slice(-RUN_LOG_LIMIT);
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  writeFileSync(RUN_LOG_FILE, `${JSON.stringify(log)}\n`);
+};
+
+// Lines added/removed per file by the run's own (not subagent) edits.
+const trackChanges = (liveRun, items) => {
+  for (const item of items) {
+    if (item.kind !== "tool" || item.parent) continue;
+    const input = item.input ?? {};
+    let add = 0;
+    let del = 0;
+    if (item.name === "Write") add = countLines(input.content);
+    else if (item.name === "Edit") {
+      add = countLines(input.new_string);
+      del = countLines(input.old_string);
+    } else if (item.name === "MultiEdit" && Array.isArray(input.edits)) {
+      for (const edit of input.edits) {
+        add += countLines(edit.new_string);
+        del += countLines(edit.old_string);
+      }
+    } else continue;
+    const file = String(input.file_path ?? "");
+    const entry = liveRun.changes.get(file) ?? { add: 0, del: 0 };
+    liveRun.changes.set(file, { add: entry.add + add, del: entry.del + del });
+  }
+};
+
+const startRun = ({ workspace, sessionId, text, images, model, effort, access, source }) => {
+  const busyRun = [...runs.values()].find(
+    (liveRun) => liveRun.workspaceId === workspace.id && sessionId && liveRun.sessionId === sessionId,
+  );
+  if (busyRun) throw new HttpError(409, "Esa sesión ya está trabajando");
+  const accessMode = ACCESS_MODES[access] ?? ACCESS_MODES[workspace.access] ?? ACCESS_MODES.ask;
+  const abortController = new AbortController();
+  const liveRun = {
+    id: randomUUID(),
+    workspaceId: workspace.id,
+    sessionId: sessionId ?? null,
+    state: "working",
+    title: text.slice(0, 80),
+    activity: "Pensando",
+    startedAt: Date.now(),
+    source: source ?? "user",
+    model: model || workspace.model,
+    changes: new Map(),
+    abortController,
+  };
+  runs.set(liveRun.id, liveRun);
+  broadcast({ type: "run", run: runSnapshot(liveRun) });
+  broadcast({
+    type: "items",
+    runId: liveRun.id,
+    sessionId: liveRun.sessionId,
+    items: [
+      {
+        kind: "text",
+        role: "user",
+        id: `${liveRun.id}-prompt`,
+        text: images?.length ? `${text}\n\n📎 ${images.length} imagen${images.length === 1 ? "" : "es"}` : text,
+      },
+    ],
+  });
+
+  const options = {
+    cwd: workspace.path,
+    model: model || workspace.model,
+    effort: EFFORTS.includes(effort) ? effort : workspace.effort,
+    permissionMode: accessMode.permissionMode,
+    ...(accessMode.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
+    canUseTool: askPermission(liveRun),
+    includePartialMessages: true,
+    settingSources: ["user", "project", "local"],
+    systemPrompt: { type: "preset", preset: "claude_code" },
+    abortController,
+    ...(sessionId ? { resume: sessionId } : {}),
+    stderr: (data) => process.stderr.write(`[${workspace.name}] ${data}`),
+  };
+
+  (async () => {
+    let finalState = "finished";
+    try {
+      for await (const message of query({ prompt: buildPrompt(text, images), options })) handleRunMessage(liveRun, message);
+    } catch (error) {
+      finalState = abortController.signal.aborted ? "idle" : "error";
+      if (!abortController.signal.aborted) {
+        broadcast({
+          type: "result",
+          runId: liveRun.id,
+          sessionId: liveRun.sessionId,
+          isError: true,
+          text: error instanceof Error ? error.message : String(error),
+        });
+      }
+    } finally {
+      for (const [permissionId, pending] of permissions) {
+        if (pending.runId !== liveRun.id) continue;
+        pending.resolvePermission({ choice: "deny", message: "Terminó" });
+        permissions.delete(permissionId);
+      }
+      runs.delete(liveRun.id);
+      setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
+      const changes = [...liveRun.changes.values()];
+      appendRunLog({
+        runId: liveRun.id,
+        workspaceId: liveRun.workspaceId,
+        sessionId: liveRun.sessionId,
+        title: liveRun.title,
+        state: finalState,
+        model: liveRun.model,
+        source: liveRun.source,
+        startedAt: liveRun.startedAt,
+        endedAt: Date.now(),
+        files: changes.length,
+        add: changes.reduce((total, change) => total + change.add, 0),
+        del: changes.reduce((total, change) => total + change.del, 0),
+      });
+    }
+  })();
+  return liveRun;
+};
+
+// ── Slash commands ───────────────────────────────────────────────────────────────────────────────
+
+const BUILTIN_COMMANDS = [{ name: "compact", description: "Resume la conversación para liberar contexto", source: "Claude" }];
+
+const readDescription = (filePath) => {
+  try {
+    const text = readFileSync(filePath, "utf8");
+    const frontmatter = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+    const description = /^description:\s*(.+)$/m.exec(frontmatter)?.[1] ?? text.replace(/^---[\s\S]*?---/, "").trim().split("\n")[0];
+    return description.replace(/^["']|["']$/g, "").slice(0, 140);
+  } catch {
+    return "";
+  }
+};
+
+// Commands and skills the session can run as "/name": the user's, then the project's (which win on name clashes).
+const listCommands = (workspace) => {
+  const commands = new Map(BUILTIN_COMMANDS.map((command) => [command.name, command]));
+  const roots = [
+    [join(homedir(), ".claude"), "Tuyo"],
+    [join(workspace.path, ".claude"), "Proyecto"],
+  ];
+  for (const [root, source] of roots) {
+    const commandsDirectory = join(root, "commands");
+    const skillsDirectory = join(root, "skills");
+    for (const entry of safeReaddir(commandsDirectory)) {
+      if (!entry.endsWith(".md")) continue;
+      const name = entry.slice(0, -3);
+      commands.set(name, { name, description: readDescription(join(commandsDirectory, entry)), source });
+    }
+    for (const entry of safeReaddir(skillsDirectory)) {
+      const skillFile = join(skillsDirectory, entry, "SKILL.md");
+      if (existsSync(skillFile)) commands.set(entry, { name: entry, description: readDescription(skillFile), source: `Skill · ${source}` });
+    }
+  }
+  return [...commands.values()].sort((first, second) => first.name.localeCompare(second.name));
+};
+
+const safeReaddir = (directory) => {
+  try {
+    return readdirSync(directory);
+  } catch {
+    return [];
+  }
+};
+
+// ── @ mentions: apps (MCP servers) and project files ─────────────────────────────────────────────
+
+const MENTION_FILE_LIMIT = 8;
+const FILE_LIST_TTL_MS = 30_000;
+const fileListCache = new Map();
+
+const readJson = (filePath) => {
+  try {
+    return JSON.parse(readFileSync(filePath, "utf8"));
+  } catch {
+    return {};
+  }
+};
+
+// MCP servers the session will have: the user's, this project's in ~/.claude.json, and the repo's .mcp.json.
+const listApps = (workspace) => {
+  const claudeConfig = readJson(join(homedir(), ".claude.json"));
+  const apps = new Map();
+  for (const name of Object.keys(claudeConfig.mcpServers ?? {})) apps.set(name, { name, scope: "Tuyo" });
+  for (const name of Object.keys(claudeConfig.projects?.[workspace.path]?.mcpServers ?? {})) apps.set(name, { name, scope: "Proyecto" });
+  for (const name of Object.keys(readJson(join(workspace.path, ".mcp.json")).mcpServers ?? {})) apps.set(name, { name, scope: "Repo" });
+  return [...apps.values()];
+};
+
+const listProjectFiles = async (workspace) => {
+  const cached = fileListCache.get(workspace.path);
+  if (cached && Date.now() - cached.at < FILE_LIST_TTL_MS) return cached.files;
+  const { stdout } = await run("git", ["-C", workspace.path, "ls-files", "--cached", "--others", "--exclude-standard"], {
+    timeout: GIT_TIMEOUT_MS,
+    maxBuffer: 32 * 1024 * 1024,
+  }).catch(() => ({ stdout: "" }));
+  const files = stdout.split("\n").filter(Boolean);
+  fileListCache.set(workspace.path, { files, at: Date.now() });
+  return files;
+};
+
+// File names that start with the query win, then paths that contain it; shorter paths first.
+const searchFiles = (files, query) => {
+  const needle = query.toLowerCase();
+  if (!needle) return files.filter((file) => !file.includes("/")).slice(0, MENTION_FILE_LIMIT);
+  const scored = [];
+  for (const file of files) {
+    const lower = file.toLowerCase();
+    const name = lower.slice(lower.lastIndexOf("/") + 1);
+    const score = name.startsWith(needle) ? 0 : name.includes(needle) ? 1 : lower.includes(needle) ? 2 : -1;
+    if (score >= 0) scored.push([score, file.length, file]);
+    if (scored.length > 4000) break;
+  }
+  return scored.sort((first, second) => first[0] - second[0] || first[1] - second[1]).slice(0, MENTION_FILE_LIMIT).map(([, , file]) => file);
+};
+
+// ── Knowledge: everything Claude reads in a workspace, for the "Contexto" canvas ─────────────────
+
+const KNOWLEDGE_PER_GROUP = 14;
+const estimateTokens = (text) => Math.round(text.length / 4);
+
+const fileFacts = (filePath) => {
+  try {
+    const text = readFileSync(filePath, "utf8");
+    return { lines: text.split("\n").length, tokens: estimateTokens(text) };
+  } catch {
+    return { lines: 0, tokens: 0 };
+  }
+};
+
+const markdownItems = (directory, scope, kind) =>
+  safeReaddir(directory)
+    .filter((entry) => entry.endsWith(".md"))
+    .map((entry) => {
+      const filePath = join(directory, entry);
+      return { kind, scope, title: entry.replace(/\.md$/, ""), subtitle: readDescription(filePath), path: filePath, ...fileFacts(filePath) };
+    });
+
+const skillItems = (directory, scope) =>
+  safeReaddir(directory)
+    .map((entry) => join(directory, entry, "SKILL.md"))
+    .filter((filePath) => existsSync(filePath))
+    .map((filePath) => ({ kind: "skill", scope, title: basename(dirname(filePath)), subtitle: readDescription(filePath), path: filePath, ...fileFacts(filePath) }));
+
+const hookItems = (settingsPath, scope) => {
+  const hooks = readJson(settingsPath).hooks ?? {};
+  return Object.entries(hooks).map(([event, matchers]) => {
+    const commands = (Array.isArray(matchers) ? matchers : []).flatMap((matcher) => (matcher.hooks ?? []).map((hook) => hook.command ?? hook.type));
+    return { kind: "hook", scope, title: event, subtitle: commands.map((command) => String(command).split(" ").slice(0, 3).join(" ")).join(" · "), path: settingsPath, count: commands.length };
+  });
+};
+
+const instructionFiles = (workspace) => {
+  const candidates = [
+    [join(homedir(), ".claude", "CLAUDE.md"), "Tuyo"],
+    [join(workspace.path, "CLAUDE.md"), "Proyecto"],
+    [join(workspace.path, ".claude", "CLAUDE.md"), "Proyecto"],
+    [join(workspace.path, "CLAUDE.local.md"), "Local"],
+  ];
+  const items = candidates
+    .filter(([filePath]) => existsSync(filePath))
+    .map(([filePath, scope]) => ({ kind: "instruction", scope, title: tildePath(filePath).replace(tildePath(workspace.path) + "/", ""), subtitle: readDescription(filePath), path: filePath, ...fileFacts(filePath) }));
+  return [...items, ...markdownItems(join(workspace.path, ".claude", "rules"), "Proyecto", "instruction").map((item) => ({ ...item, title: `rules/${item.title}` }))];
+};
+
+// Claude Code keeps per-project auto memory under ~/.claude/projects/<path with "/" → "-">/memory.
+const memoryItems = (workspace) => {
+  const directory = join(homedir(), ".claude", "projects", workspace.path.replace(/[^A-Za-z0-9]/g, "-"), "memory");
+  return markdownItems(directory, "Memoria", "memory").filter((item) => item.title !== "MEMORY");
+};
+
+const knowledgeFor = (workspace, limit = KNOWLEDGE_PER_GROUP) => {
+  const userClaude = join(homedir(), ".claude");
+  const projectClaude = join(workspace.path, ".claude");
+  const groups = [
+    { id: "instructions", title: "Instrucciones", subtitle: "CLAUDE.md y reglas", items: instructionFiles(workspace) },
+    { id: "memory", title: "Memoria", subtitle: "Lo que Claude recuerda de este proyecto", items: memoryItems(workspace) },
+    { id: "skills", title: "Skills", subtitle: "Habilidades que puede cargar", items: [...skillItems(join(projectClaude, "skills"), "Proyecto"), ...skillItems(join(userClaude, "skills"), "Tuyo")] },
+    { id: "commands", title: "Comandos", subtitle: "Atajos con /", items: [...markdownItems(join(projectClaude, "commands"), "Proyecto", "command"), ...markdownItems(join(userClaude, "commands"), "Tuyo", "command")] },
+    { id: "agents", title: "Subagentes", subtitle: "Especialistas a los que delega", items: [...markdownItems(join(projectClaude, "agents"), "Proyecto", "agent"), ...markdownItems(join(userClaude, "agents"), "Tuyo", "agent")] },
+    { id: "apps", title: "Apps MCP", subtitle: "Herramientas externas", items: listApps(workspace).map((app) => ({ kind: "app", scope: app.scope, title: app.name, subtitle: "Servidor MCP" })) },
+    { id: "hooks", title: "Hooks", subtitle: "Scripts en eventos de la sesión", items: [...hookItems(join(projectClaude, "settings.json"), "Proyecto"), ...hookItems(join(userClaude, "settings.json"), "Tuyo")] },
+  ];
+  return {
+    workspace: { id: workspace.id, name: workspace.name, path: tildePath(workspace.path), color: workspace.color },
+    groups: groups.map((group) => ({
+      ...group,
+      total: group.items.length,
+      tokens: group.items.reduce((sum, item) => sum + (item.tokens ?? 0), 0),
+      items: group.items.slice(0, limit).map((item) => ({ ...item, path: item.path ? tildePath(item.path) : undefined })),
+    })),
+  };
+};
+
+// Only files the knowledge listing itself names can be read, edited or removed.
+const knowledgeItem = (workspace, requestedPath) => {
+  const item = knowledgeFor(workspace, Infinity).groups.flatMap((group) => group.items).find((candidate) => candidate.path === requestedPath);
+  if (!item) throw new HttpError(403, "Ese archivo no es parte del contexto");
+  return item;
+};
+
+const readKnowledgeFile = (workspace, requestedPath) => {
+  knowledgeItem(workspace, requestedPath);
+  const text = readFileSync(expandHome(requestedPath), "utf8");
+  return { path: requestedPath, text: text.length > 60_000 ? `${text.slice(0, 60_000)}\n…(recortado)` : text };
+};
+
+const KNOWLEDGE_KINDS = ["skill", "command", "agent", "rule", "memory", "instruction"];
+const REMOVABLE_KINDS = new Set(["skill", "command", "agent", "memory", "instruction"]);
+const slugify = (text) =>
+  String(text ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+const yamlString = (text) => JSON.stringify(String(text ?? "").replace(/\n/g, " "));
+
+const memoryDirectory = (workspace) => join(homedir(), ".claude", "projects", workspace.path.replace(/[^A-Za-z0-9]/g, "-"), "memory");
+
+// New skill, command, subagent, rule or memory with the frontmatter Claude Code expects.
+const createKnowledge = (workspace, input) => {
+  const kind = KNOWLEDGE_KINDS.includes(input.kind) ? input.kind : null;
+  if (!kind) throw new HttpError(400, "Tipo desconocido");
+  const name = slugify(input.name);
+  if (!name) throw new HttpError(400, "Ponle un nombre");
+  const description = String(input.description ?? "").trim();
+  const body = String(input.body ?? "").trim();
+  const base = input.scope === "user" ? join(homedir(), ".claude") : join(workspace.path, ".claude");
+  let filePath;
+  let text;
+  if (kind === "skill") {
+    filePath = join(base, "skills", name, "SKILL.md");
+    text = `---\nname: ${name}\ndescription: ${yamlString(description || name)}\n---\n\n${body || `# ${input.name}\n\nCuándo usarla y cómo, paso a paso.`}\n`;
+  } else if (kind === "command") {
+    filePath = join(base, "commands", `${name}.md`);
+    text = `---\ndescription: ${yamlString(description || name)}\n---\n\n${body || "Lo que Claude debe hacer cuando escribes este comando. $ARGUMENTS es lo que pongas después."}\n`;
+  } else if (kind === "agent") {
+    filePath = join(base, "agents", `${name}.md`);
+    text = `---\nname: ${name}\ndescription: ${yamlString(description || name)}\n---\n\n${body || "Eres un especialista en… Tu trabajo es…"}\n`;
+  } else if (kind === "rule") {
+    filePath = join(workspace.path, ".claude", "rules", `${name}.md`);
+    text = `${body || `# ${input.name}\n\n${description}`}\n`;
+  } else if (kind === "instruction") {
+    filePath = join(workspace.path, "CLAUDE.md");
+    text = `${body || `# ${workspace.name}\n\n${description || "Cómo trabajar en este proyecto."}`}\n`;
+  } else {
+    const directory = memoryDirectory(workspace);
+    filePath = join(directory, `${name}.md`);
+    text = `---\nname: ${name}\ndescription: ${yamlString(description || name)}\nmetadata:\n  type: ${["user", "feedback", "project", "reference"].includes(input.memoryType) ? input.memoryType : "project"}\n---\n\n${body || description}\n`;
+  }
+  if (existsSync(filePath)) throw new HttpError(409, "Ya existe uno con ese nombre");
+  mkdirSync(dirname(filePath), { recursive: true });
+  writeFileSync(filePath, text);
+  if (kind === "memory") {
+    const indexPath = join(dirname(filePath), "MEMORY.md");
+    const index = existsSync(indexPath) ? readFileSync(indexPath, "utf8") : "# Memory\n\n";
+    writeFileSync(indexPath, `${index.replace(/\n*$/, "\n")}- [${input.name}](${name}.md) — ${description || name}\n`);
+  }
+  return { path: tildePath(filePath) };
+};
+
+const writeKnowledgeFile = (workspace, requestedPath, text) => {
+  const item = knowledgeItem(workspace, requestedPath);
+  if (item.kind === "hook" || item.kind === "app") throw new HttpError(400, "Eso se edita en su archivo de configuración");
+  writeFileSync(expandHome(requestedPath), String(text ?? ""));
+  return { ok: true };
+};
+
+const removeKnowledgeFile = (workspace, requestedPath) => {
+  const item = knowledgeItem(workspace, requestedPath);
+  if (!REMOVABLE_KINDS.has(item.kind)) throw new HttpError(400, "Eso no se puede borrar desde aquí");
+  // Of the instructions only rules files can go; a CLAUDE.md is edited, never deleted from here.
+  if (item.kind === "instruction" && !requestedPath.includes("/.claude/rules/")) throw new HttpError(400, "Un CLAUDE.md se edita, no se borra desde aquí");
+  const filePath = expandHome(requestedPath);
+  // A skill is its whole folder.
+  if (item.kind === "skill") rmSync(dirname(filePath), { recursive: true, force: true });
+  else rmSync(filePath, { force: true });
+  if (item.kind === "memory") {
+    const indexPath = join(dirname(filePath), "MEMORY.md");
+    if (existsSync(indexPath)) {
+      const fileName = basename(filePath);
+      writeFileSync(indexPath, readFileSync(indexPath, "utf8").split("\n").filter((line) => !line.includes(`](${fileName})`)).join("\n"));
+    }
+  }
+  return { ok: true };
+};
+
+// ── Sessions history ─────────────────────────────────────────────────────────────────────────────
+
+const listWorkspaceSessions = async (workspace) => {
+  const sessions = await listSessions({ dir: workspace.path, limit: SESSION_LIST_LIMIT }).catch(() => []);
+  return sessions.map((session) => ({
+    sessionId: session.sessionId,
+    title: session.customTitle || session.summary || "Sesión sin título",
+    lastModified: session.lastModified,
+    gitBranch: session.gitBranch,
+  }));
+};
+
+const DEFAULT_CONTEXT_WINDOW = 200_000;
+// Context windows the SDK has reported, by model id and by canonical name, so history uses the real size too.
+const knownWindows = new Map();
+const windowFor = (model) => knownWindows.get(model) ?? knownWindows.get(String(model ?? "").replace(/-\d{8}$/, "")) ?? DEFAULT_CONTEXT_WINDOW;
+const usageFrom = (usage) => ({
+  input: usage.input_tokens ?? 0,
+  output: usage.output_tokens ?? 0,
+  cacheRead: usage.cache_read_input_tokens ?? 0,
+  cacheWrite: usage.cache_creation_input_tokens ?? 0,
+});
+
+const loadSessionItems = async (workspace, sessionId) => {
+  const messages = await getSessionMessages(sessionId, { dir: workspace.path, limit: HISTORY_LIMIT });
+  const items = [];
+  const lastUsage = [...messages].reverse().find((message) => message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage);
+  const toolsById = new Map();
+  for (const message of messages) {
+    for (const item of normalizeMessage(message)) {
+      if (item.kind === "tool-result") {
+        const tool = toolsById.get(item.id);
+        if (tool) {
+          tool.status = item.isError ? "error" : "done";
+          tool.output = item.output;
+        }
+        continue;
+      }
+      if (item.kind === "tool") {
+        item.status = "done";
+        toolsById.set(item.id, item);
+        // A subagent's own tool calls ride on its Task/Agent call, shown as that task's steps.
+        if (item.parent) {
+          const parent = toolsById.get(item.parent);
+          if (parent) (parent.children ??= []).push(item);
+          continue;
+        }
+      }
+      items.push(item);
+    }
+  }
+  if (lastUsage) {
+    items.push({ kind: "usage", id: "usage", usage: { ...usageFrom(lastUsage.message.usage), model: lastUsage.message.model, contextWindow: windowFor(lastUsage.message.model) } });
+  }
+  return items;
+};
+
+// ── HTTP ─────────────────────────────────────────────────────────────────────────────────────────
+
+const readBody = (request) =>
+  new Promise((resolveBody, rejectBody) => {
+    let size = 0;
+    const chunks = [];
+    request.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        rejectBody(new HttpError(413, "Demasiado grande"));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      if (!chunks.length) return resolveBody({});
+      try {
+        resolveBody(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        rejectBody(new HttpError(400, "JSON inválido"));
+      }
+    });
+    request.on("error", rejectBody);
+  });
+
+const sendJson = (response, status, body) => {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(body));
+};
+
+// Mochi's sounds live with the Coucou companion assets (~/.config/react-scan-lens/companion-sounds).
+const SOUNDS_DIRECTORY = join(CONFIG_DIRECTORY, "companion-sounds");
+
+const serveStatic = (response, urlPath) => {
+  const soundMatch = /^\/sounds\/([a-z-]+)\.wav$/.exec(urlPath);
+  if (soundMatch) {
+    const soundPath = join(SOUNDS_DIRECTORY, `${soundMatch[1]}.wav`);
+    if (!existsSync(soundPath)) {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "audio/wav", "Cache-Control": "max-age=3600" });
+    response.end(readFileSync(soundPath));
+    return;
+  }
+  const relativePath = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
+  const filePath = resolve(UI_DIRECTORY, relativePath);
+  if (!filePath.startsWith(UI_DIRECTORY) || !existsSync(filePath) || statSync(filePath).isDirectory()) {
+    response.writeHead(404);
+    response.end();
+    return;
+  }
+  response.writeHead(200, {
+    "Content-Type": CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream",
+    "Cache-Control": "no-store",
+  });
+  response.end(readFileSync(filePath));
+};
+
+const workspaceSummary = async (workspace) => ({
+  ...workspace,
+  displayPath: tildePath(workspace.path),
+  git: await gitInfo(workspace.path),
+});
+
+const route = async (request, response) => {
+  const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
+  const parts = url.pathname.split("/").filter(Boolean);
+  const method = request.method ?? "GET";
+
+  if (parts[0] !== "api") return serveStatic(response, url.pathname);
+
+  if (parts[1] === "events" && method === "GET") {
+    response.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-store",
+      Connection: "keep-alive",
+    });
+    response.write(
+      `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), agentation: agentation.status() })}\n\n`,
+    );
+    eventClients.add(response);
+    const heartbeat = setInterval(() => response.write(": ping\n\n"), SSE_HEARTBEAT_MS);
+    request.on("close", () => {
+      clearInterval(heartbeat);
+      eventClients.delete(response);
+    });
+    return;
+  }
+
+  if (parts[1] === "config" && method === "GET") {
+    return sendJson(response, 200, {
+      models: MODELS,
+      efforts: EFFORTS,
+      access: Object.entries(ACCESS_MODES).map(([id, mode]) => ({ id, label: mode.label })),
+    });
+  }
+
+  // Landing page waitlist: emails are kept locally in ~/.config/react-scan-lens/waitlist.json.
+  if (parts[1] === "waitlist" && method === "POST") {
+    const email = String((await readBody(request)).email ?? "").trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Ese correo no parece válido");
+    const waitlistFile = join(CONFIG_DIRECTORY, "waitlist.json");
+    let list = [];
+    try {
+      list = JSON.parse(readFileSync(waitlistFile, "utf8"));
+    } catch {}
+    if (!list.some((entry) => entry.email === email)) list.push({ email, at: new Date().toISOString() });
+    mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+    writeFileSync(waitlistFile, `${JSON.stringify(list, null, 2)}\n`);
+    return sendJson(response, 200, { ok: true, position: list.findIndex((entry) => entry.email === email) + 1 });
+  }
+
+  if (parts[1] === "settings") {
+    if (method === "GET") return sendJson(response, 200, readSettings());
+    if (method === "PATCH") return sendJson(response, 200, updateSettings(await readBody(request)));
+  }
+
+  if (parts[1] === "terminals" && parts[2]) {
+    const terminal = terminals.get(parts[2]);
+    if (!terminal) throw new HttpError(404, "Esa terminal ya no existe");
+    if (parts[3] === "stop" && method === "POST") {
+      await stopTerminal(terminal);
+      return sendJson(response, 200, terminalSnapshot(terminal));
+    }
+    if (parts[3] === "restart" && method === "POST") {
+      await stopTerminal(terminal);
+      terminal.output = "";
+      terminal.urls.clear();
+      startTerminal(terminal);
+      return sendJson(response, 200, terminalSnapshot(terminal));
+    }
+    if (!parts[3] && method === "DELETE") {
+      await stopTerminal(terminal);
+      terminals.delete(terminal.id);
+      broadcast({ type: "terminal-removed", id: terminal.id });
+      return sendJson(response, 200, { ok: true });
+    }
+  }
+
+  if (parts[1] === "runs" && !parts[2] && method === "GET") {
+    const since = Number(url.searchParams.get("since") ?? 0);
+    return sendJson(response, 200, {
+      live: [...runs.values()].map(runSnapshot),
+      recent: readRunLog().filter((entry) => entry.endedAt >= since).reverse(),
+    });
+  }
+
+  if (parts[1] === "status" && method === "GET") {
+    return sendJson(response, 200, { runs: [...runs.values()].map(runSnapshot), pendingPermissions: permissions.size });
+  }
+
+  if (parts[1] === "browse" && method === "GET") {
+    return sendJson(response, 200, browseFolder(url.searchParams.get("path") ?? "~"));
+  }
+
+  if (parts[1] === "inspect" && method === "GET") {
+    const path = resolve(expandHome(url.searchParams.get("path") ?? ""));
+    if (!existsSync(path)) throw new HttpError(404, "No existe");
+    return sendJson(response, 200, {
+      path,
+      display: tildePath(path),
+      name: basename(path),
+      git: await gitInfo(path),
+      stack: detectStack(path),
+    });
+  }
+
+  if (parts[1] === "permissions" && parts[2] && method === "POST") {
+    const pending = permissions.get(parts[2]);
+    if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");
+    const body = await readBody(request);
+    const choice = ["allow", "always", "deny", "answer"].includes(body.choice) ? body.choice : "deny";
+    const answers =
+      choice === "answer" && body.answers && typeof body.answers === "object"
+        ? Object.fromEntries(Object.entries(body.answers).map(([question, answer]) => [String(question), String(answer)]))
+        : undefined;
+    pending.resolvePermission({ choice, message: body.message, answers });
+    return sendJson(response, 200, { ok: true });
+  }
+
+  if (parts[1] === "runs" && parts[2] && parts[3] === "stop" && method === "POST") {
+    const liveRun = runs.get(parts[2]);
+    if (!liveRun) throw new HttpError(404, "Ese pedido ya terminó");
+    liveRun.abortController.abort();
+    return sendJson(response, 200, { ok: true });
+  }
+
+  if (parts[1] !== "workspaces") throw new HttpError(404, "Ruta desconocida");
+
+  if (!parts[2]) {
+    if (method === "GET") return sendJson(response, 200, await Promise.all(readWorkspaces().map(workspaceSummary)));
+    if (method === "POST") {
+      return sendJson(response, 201, await workspaceSummary(createWorkspace(await readBody(request))));
+    }
+  }
+
+  const workspace = findWorkspace(parts[2]);
+  if (!workspace) throw new HttpError(404, "Workspace no encontrado");
+
+  if (!parts[3]) {
+    if (method === "PATCH") return sendJson(response, 200, updateWorkspace(workspace.id, await readBody(request)));
+    if (method === "DELETE") {
+      removeWorkspace(workspace.id);
+      return sendJson(response, 200, { ok: true });
+    }
+    if (method === "GET") return sendJson(response, 200, await workspaceSummary(workspace));
+  }
+
+  if (parts[3] === "favicon" && method === "GET") {
+    const faviconPath = findFavicon(workspace.path);
+    if (!faviconPath) throw new HttpError(404, "Sin favicon");
+    response.writeHead(200, {
+      "Content-Type": CONTENT_TYPES[extname(faviconPath)] ?? "application/octet-stream",
+      "Cache-Control": "max-age=300",
+    });
+    return response.end(readFileSync(faviconPath));
+  }
+
+  if (parts[3] === "files" && method === "GET") {
+    const relativePath = url.searchParams.get("path") ?? "";
+    if (url.searchParams.get("read") === "1") return sendJson(response, 200, readProjectFile(workspace, relativePath));
+    return sendJson(response, 200, listFolder(workspace, relativePath));
+  }
+
+  if (parts[3] === "diff" && method === "GET") return sendJson(response, 200, await gitDiff(workspace));
+
+  if (parts[3] === "knowledge") {
+    if (parts[4] === "file") {
+      const requestedPath = url.searchParams.get("path") ?? "";
+      if (method === "GET") return sendJson(response, 200, readKnowledgeFile(workspace, requestedPath));
+      if (method === "PUT") return sendJson(response, 200, writeKnowledgeFile(workspace, requestedPath, (await readBody(request)).text));
+      if (method === "DELETE") return sendJson(response, 200, removeKnowledgeFile(workspace, requestedPath));
+    }
+    if (!parts[4] && method === "GET") return sendJson(response, 200, knowledgeFor(workspace));
+    if (!parts[4] && method === "POST") return sendJson(response, 201, createKnowledge(workspace, await readBody(request)));
+  }
+
+  if (parts[3] === "terminals") {
+    if (method === "GET") {
+      const list = [...terminals.values()].filter((terminal) => terminal.workspaceId === workspace.id);
+      return sendJson(response, 200, {
+        terminals: list.map((terminal) => ({ ...terminalSnapshot(terminal), output: terminal.output })),
+        suggestions: packageScripts(workspace),
+      });
+    }
+    if (method === "POST") {
+      const command = String((await readBody(request)).command ?? "").trim();
+      if (!command) throw new HttpError(400, "Escribe un comando");
+      const terminal = { id: randomUUID(), workspaceId: workspace.id, cwd: workspace.path, command, output: "", urls: new Set() };
+      terminals.set(terminal.id, terminal);
+      startTerminal(terminal);
+      return sendJson(response, 201, terminalSnapshot(terminal));
+    }
+  }
+
+  if (parts[3] === "mentions" && method === "GET") {
+    const query = url.searchParams.get("q") ?? "";
+    const apps = listApps(workspace).filter((app) => app.name.toLowerCase().includes(query.toLowerCase()));
+    return sendJson(response, 200, { apps, files: searchFiles(await listProjectFiles(workspace), query) });
+  }
+
+  if (parts[3] === "commands" && method === "GET") return sendJson(response, 200, listCommands(workspace));
+
+  if (parts[3] === "changes" && method === "GET") return sendJson(response, 200, await gitChanges(workspace.path));
+
+  if (parts[3] === "sessions" && parts[4] && ["DELETE", "PATCH"].includes(method)) {
+    const sessionId = parts[4];
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) throw new HttpError(400, "Sesión inválida");
+    if (method === "PATCH") {
+      const title = String((await readBody(request)).title ?? "").trim();
+      if (!title) throw new HttpError(400, "Ponle un título");
+      await renameSession(sessionId, title, { dir: workspace.path });
+      return sendJson(response, 200, { ok: true });
+    }
+    if ([...runs.values()].some((liveRun) => liveRun.sessionId === sessionId)) throw new HttpError(409, "Esa sesión está trabajando; detenla primero");
+    await deleteSession(sessionId, { dir: workspace.path });
+    // Forget it in the workspace's own lists too.
+    const workspaces = readWorkspaces();
+    const stored = workspaces.find((candidate) => candidate.id === workspace.id);
+    if (stored) {
+      stored.pinnedSessions = (stored.pinnedSessions ?? []).filter((id) => id !== sessionId);
+      stored.archivedSessions = (stored.archivedSessions ?? []).filter((id) => id !== sessionId);
+      if (stored.lastSessionId === sessionId) delete stored.lastSessionId;
+      writeWorkspaces(workspaces);
+    }
+    return sendJson(response, 200, { ok: true });
+  }
+
+  if (parts[3] === "sessions" && method === "GET") {
+    if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4]));
+    return sendJson(response, 200, await listWorkspaceSessions(workspace));
+  }
+
+  if (parts[3] === "messages" && method === "POST") {
+    const body = await readBody(request);
+    const text = String(body.text ?? "").trim();
+    if (!text) throw new HttpError(400, "Escribe algo");
+    const liveRun = startRun({
+      workspace,
+      sessionId: body.sessionId || null,
+      text,
+      images: Array.isArray(body.images) ? body.images : [],
+      model: body.model,
+      effort: body.effort,
+      access: body.access,
+    });
+    return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  throw new HttpError(404, "Ruta desconocida");
+};
+
+// ── Agentation ───────────────────────────────────────────────────────────────────────────────────
+
+const agentation = startAgentationBridge({
+  readWorkspaces,
+  isBusy: (workspaceId) => [...runs.values()].some((liveRun) => liveRun.workspaceId === workspaceId),
+  wake: async (workspace) => {
+    if (!readSettings().agentationWake) return;
+    try {
+      const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
+      startRun({ workspace, sessionId, text: WAKE_PROMPT, images: [], source: "agentation" });
+    } catch (error) {
+      console.error(`[${workspace.name}] no se pudo despertar con Agentation:`, error.message);
+    }
+  },
+  onStatus: (status) => broadcast({ type: "agentation", ...status }),
+});
+
+createServer((request, response) => {
+  route(request, response).catch((error) => {
+    const status = error instanceof HttpError ? error.status : 500;
+    if (status === 500) console.error(error);
+    if (!response.headersSent) sendJson(response, status, { error: error.message });
+    else response.end();
+  });
+}).listen(PORT, "127.0.0.1", () => {
+  console.log(`Lens Workspaces en http://localhost:${PORT}`);
+});

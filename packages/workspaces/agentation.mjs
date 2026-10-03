@@ -1,0 +1,144 @@
+// Agentation bridge: every workspace shows up as a destination in react-scan's "Enviar a" list, and when
+// annotations are sent to it while it is idle, it wakes its last session. The delivery itself stays with the
+// agentation-presence hook (~/.local/bin/agentation-presence.mjs): on UserPromptSubmit it claims the pending
+// annotations and injects them as context, and on PostToolUse it hands them to a session that is already working.
+// So this bridge only keeps presence alive and nudges idle workspaces; it never claims anything itself.
+
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, join } from "node:path";
+
+const ENDPOINT = process.env.AGENTATION_ENDPOINT ?? "http://localhost:4747";
+const REQUEST_TIMEOUT_MS = 1500;
+const POLL_MS = 3000;
+const PRESENCE_EVERY_MS = 30_000;
+const AGENT_URL_PREFIX = "claude-agent://";
+const PRESENCE_COMMENT = "__presence__";
+const NAMES_FILE = join(homedir(), ".config", "agentation", "nombres.json");
+const SESSIONS_FILE = join(homedir(), ".cache", "agentation", "sesiones.json");
+
+export const WAKE_PROMPT = "Llegaron anotaciones de Agentation para este workspace. Resuélvelas.";
+
+const readJsonFile = (filePath) => {
+  try {
+    return JSON.parse(readFileSync(filePath, "utf8"));
+  } catch {
+    return {};
+  }
+};
+
+const normalizePath = (configuredPath) =>
+  configuredPath.replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, "");
+
+// Same order the hook uses, so the name we advertise is the one the session will claim with.
+export const agentNameFor = (workspace) => {
+  const rememberedName = workspace.lastSessionId && readJsonFile(SESSIONS_FILE)[workspace.lastSessionId]?.nombre;
+  if (rememberedName) return rememberedName;
+  const [bestMatch] = Object.entries(readJsonFile(NAMES_FILE))
+    .map(([configuredPath, configuredName]) => [normalizePath(configuredPath), configuredName])
+    .filter(([configuredPath]) => workspace.path === configuredPath || workspace.path.startsWith(`${configuredPath}/`))
+    .sort(([first], [second]) => second.length - first.length);
+  return bestMatch?.[1] ?? basename(workspace.path);
+};
+
+const request = async (path, init = {}) => {
+  const response = await fetch(`${ENDPOINT}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init.headers },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Agentation ${response.status} en ${path}`);
+  return response.json();
+};
+
+const touchPresence = async (agentName, sessionId) => {
+  const agentUrl = `${AGENT_URL_PREFIX}${agentName}`;
+  const sessions = await request("/sessions");
+  const agentSession =
+    sessions.find((session) => session.url === agentUrl) ??
+    (await request("/sessions", { method: "POST", body: JSON.stringify({ url: agentUrl }) }));
+  const detail = await request(`/sessions/${agentSession.id}`);
+  const presence = (detail.annotations ?? []).find((annotation) => annotation.comment === PRESENCE_COMMENT);
+  const attributes = { latido: new Date().toISOString(), sesionClaude: sessionId ?? "" };
+  if (presence) {
+    await request(`/annotations/${presence.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ attributes: { ...presence.attributes, ...attributes } }),
+    });
+    return;
+  }
+  await request(`/sessions/${agentSession.id}/annotations`, {
+    method: "POST",
+    body: JSON.stringify({
+      comment: PRESENCE_COMMENT,
+      element: "presence",
+      elementPath: "agent",
+      x: 0,
+      y: 0,
+      timestamp: Date.now(),
+      attributes,
+    }),
+  });
+};
+
+const isWaitingFor = (agentName) => (annotation) =>
+  annotation.comment !== PRESENCE_COMMENT &&
+  annotation.attributes?.destino === agentName &&
+  !annotation.attributes?.tomadoPor;
+
+/**
+ * @param {{
+ *   readWorkspaces: () => any[],
+ *   isBusy: (workspaceId: string) => boolean,
+ *   wake: (workspace: any) => void,
+ *   onStatus: (status: { connected: boolean, pending: Record<string, number> }) => void,
+ * }} hooks
+ */
+export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, onStatus }) => {
+  let lastPresenceAt = 0;
+  let lastStatusKey = "";
+  // Each annotation wakes a workspace once: if the hook can't claim it, we must not keep starting paid runs.
+  const nudgedIds = new Set();
+  const status = { connected: false, pending: {} };
+
+  const publish = (connected, pending) => {
+    status.connected = connected;
+    status.pending = pending;
+    const statusKey = JSON.stringify(status);
+    if (statusKey === lastStatusKey) return;
+    lastStatusKey = statusKey;
+    onStatus({ ...status });
+  };
+
+  const tick = async () => {
+    const workspaces = readWorkspaces();
+    try {
+      if (Date.now() - lastPresenceAt >= PRESENCE_EVERY_MS) {
+        await Promise.all(workspaces.map((workspace) => touchPresence(agentNameFor(workspace), workspace.lastSessionId)));
+        lastPresenceAt = Date.now();
+      }
+      const { annotations = [] } = await request("/pending");
+      const pending = {};
+      for (const workspace of workspaces) {
+        const waiting = annotations.filter(isWaitingFor(agentNameFor(workspace)));
+        if (!waiting.length) continue;
+        pending[workspace.id] = waiting.length;
+        const fresh = waiting.filter((annotation) => !nudgedIds.has(annotation.id));
+        if (!fresh.length || isBusy(workspace.id)) continue;
+        for (const annotation of fresh) nudgedIds.add(annotation.id);
+        wake(workspace);
+      }
+      publish(true, pending);
+    } catch {
+      lastPresenceAt = 0;
+      publish(false, {});
+    }
+  };
+
+  const loop = async () => {
+    await tick();
+    setTimeout(loop, POLL_MS);
+  };
+  loop();
+  return { status: () => ({ ...status }) };
+};

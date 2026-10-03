@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lens · Workspaces</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/theme-grafito.css">
+<link rel="stylesheet" href="/theme-claro.css">
+<script>
+  // Theme before first paint, so there is no flash of the other one.
+  try {
+    document.documentElement.dataset.theme = localStorage.getItem("lens-ws-theme") || "grafito";
+    document.documentElement.dataset.accent = localStorage.getItem("lens-ws-accent") || "lima";
+    var prefs = JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}");
+    for (var key in prefs) document.documentElement.dataset["pref" + key.charAt(0).toUpperCase() + key.slice(1)] = prefs[key];
+    var scheme = prefs.scheme || "dark";
+    if (scheme === "system") scheme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.dataset.scheme = scheme;
+    if (prefs.panel != null) document.documentElement.style.setProperty("--panel-ms", prefs.panel + "ms");
+    if (prefs.contrast) document.documentElement.style.setProperty("--pref-contrast", prefs.contrast / 100);
+    if (prefs.glass) document.documentElement.style.setProperty("--glass-pct", prefs.glass + "%");
+  } catch {
+    document.documentElement.dataset.theme = "grafito";
+    document.documentElement.dataset.accent = "lima";
+  }
+</script>
+<script src="/vendor/mochi-engine.js"></script>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Secciones">
+    <a class="rail-logo" href="/mochi.html" title="Efectos de Mochi">
+      <canvas class="mochi" data-mochi="idle" width="64" height="64" style="width: 32px; height: 32px"></canvas>
+    </a>
+    <button type="button" class="rail-item" data-view="workspaces" aria-current="true" title="Workspaces">
+      <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>
+      <span>Proyectos</span>
+    </button>
+    <button type="button" class="rail-item" data-view="knowledge" aria-current="false" title="Contexto del workspace">
+      <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="5" cy="12" r="2.5"></circle><circle cx="19" cy="5" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M7.5 12H12V5h4.5M12 12v7h4.5"></path></svg>
+      <span>Contexto</span>
+    </button>
+    <button type="button" class="rail-item" data-view="panel" aria-current="false" title="Panel de trabajo">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg>
+      <span>Panel</span>
+    </button>
+    <button type="button" class="rail-item" data-view="settings" aria-current="false" title="Configuración">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <span>Ajustes</span>
+    </button>
+    <a class="rail-item" href="/mochi.html" title="Efectos de Mochi">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>
+      <span>Mochi</span>
+    </a>
+    <span class="rail-spacer"></span>
+    <span class="rail-status" id="rail-status" title="Agentation sin conexión"><i></i></span>
+  </nav>
+  <aside class="sidebar">
+    <button type="button" class="new-workspace" id="new-workspace">
+      <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"></path></svg>
+      Nuevo workspace
+    </button>
+    <nav class="workspace-list" id="workspace-list" aria-label="Workspaces"></nav>
+    <div class="sidebar-footer">
+      <div class="agentation-status" id="agentation-status" data-connected="false"><i></i><span>Agentation sin conexión</span></div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="empty" id="empty-state">
+      <canvas class="mochi" data-mochi="sleeping" width="192" height="192" style="width: 96px; height: 96px"></canvas>
+      <h1>Elige un workspace</h1>
+      <p>O crea uno nuevo con la carpeta de tu proyecto. Cada uno guarda sus sesiones de Claude.</p>
+    </div>
+    <section class="thread" id="thread" hidden>
+      <header class="thread-header">
+        <h1 id="thread-title">Nueva sesión</h1>
+        <span class="pill" id="thread-workspace"></span>
+        <span class="pill mono" id="thread-branch" hidden></span>
+        <span class="spacer"></span>
+        <button type="button" class="header-icon dev-toggle" id="toggle-dev" aria-pressed="false" aria-label="Panel lateral" title="Panel lateral">
+          <svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="4" width="18" height="16" rx="3"></rect><path d="M15 4v16"></path></svg>
+        </button>
+        <button type="button" class="header-icon" id="new-session" aria-label="Nueva sesión" title="Nueva sesión">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>
+        </button>
+        <div class="island" id="island" hidden>
+          <div class="island-inner" id="island-inner">
+            <canvas class="mochi" id="island-mochi" data-mochi="idle" width="96" height="96" style="width: 44px; height: 44px; margin: -6px -2px -6px 0"></canvas>
+            <div class="island-text">
+              <span class="island-title" id="island-title"></span>
+              <span class="island-activity" id="island-activity"></span>
+            </div>
+            <div class="island-dots" id="island-dots"></div>
+          </div>
+          <div class="island-panel" id="island-panel">
+            <span class="island-panel-glow" aria-hidden="true"></span>
+            <canvas class="mochi" id="island-panel-mochi" data-mochi="idle" width="216" height="216" style="width: 108px; height: 108px"></canvas>
+            <div class="island-panel-body">
+              <div class="island-panel-title"><i class="island-panel-dot" id="island-panel-dot"></i><strong id="island-panel-ws"></strong><span id="island-panel-what"></span></div>
+              <div class="island-panel-activity" id="island-panel-activity"></div>
+              <div class="island-panel-actions">
+                <button type="button" class="island-panel-open" id="island-panel-open">Ver panel de trabajo</button>
+                <button type="button" class="island-panel-stop" id="island-panel-stop">Detener</button>
+              </div>
+              <div class="island-panel-others" id="island-panel-others"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <div class="thinking" id="thinking" hidden>
+        <span class="thinking-pill">
+        <span class="pixels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="shimmer" id="thinking-label">Pensando</span>
+        <span class="thinking-timer" id="thinking-timer"></span>
+        </span>
+      </div>
+      <div class="question-dock" id="question-dock" hidden></div>
+      <form class="composer" id="composer">
+        <div class="queue" id="queue" hidden></div>
+        <div class="quick-actions" id="quick-actions"></div>
+        <div class="composer-notices" id="composer-notices"></div>
+        <div class="composer-box">
+          <div class="slash-menu" id="slash-menu" role="listbox" aria-label="Comandos" hidden></div>
+          <div class="composer-field">
+            <div class="attachments" id="attachments" hidden></div>
+            <label class="visually-hidden" for="prompt">Mensaje para Claude</label>
+            <textarea id="prompt" rows="3" placeholder="Pídele algo a Mochi…  ( / para comandos)"></textarea>
+          </div>
+          <div class="composer-row">
+            <button type="button" class="attach" id="attach" aria-label="Adjuntar imagen">
+              <svg viewBox="0 0 24 24" width="17" height="17"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></svg>
+            </button>
+            <input type="file" id="file-input" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+            <label class="select"><span class="visually-hidden">Esfuerzo</span><select id="effort"></select></label>
+            <label class="select"><span class="visually-hidden">Acceso</span><select id="access"></select></label>
+            <span class="branch-chip" id="branch-chip" title="Rama actual del proyecto" hidden>
+              <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="8" r="2.5"></circle><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"></path></svg>
+              <span id="branch-name"></span>
+              <span class="branch-dirty" id="branch-dirty" hidden></span>
+            </span>
+            <span class="spacer"></span>
+            <div class="context-wrap" id="context-wrap" hidden>
+              <button type="button" class="context-meter" id="context-meter" aria-describedby="context-card">
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle class="context-track" cx="10" cy="10" r="7.5"></circle><circle class="context-arc" id="context-arc" cx="10" cy="10" r="7.5"></circle></svg>
+                <span id="context-percent">0%</span>
+              </button>
+              <div class="context-card" id="context-card" role="tooltip"></div>
+            </div>
+            <label class="select"><span class="visually-hidden">Modelo</span><select id="model"></select></label>
+            <button type="button" class="dictate" id="dictate" aria-label="Dictar" aria-pressed="false" hidden>
+              <svg class="dictate-mic" viewBox="0 0 24 24" width="15" height="15"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"></path></svg>
+              <span class="dictate-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            </button>
+            <button type="submit" class="send" id="send" data-mode="send" aria-label="Enviar">
+              <svg class="icon-send" viewBox="0 0 24 24" width="17" height="17"><path d="m5 12 7-7 7 7M12 19V5"></path></svg>
+              <svg class="icon-stop" viewBox="0 0 24 24" width="12" height="12"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"></rect></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+    <section class="dev-pane" id="dev-pane" data-surface="menu" hidden>
+      <div class="surface-head">
+        <button type="button" class="dev-icon" id="surface-back" aria-label="Superficies" title="Superficies"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></button>
+        <strong id="surface-title">Superficies</strong>
+        <span class="spacer"></span>
+        <button type="button" class="dev-icon" id="dev-close-pane" aria-label="Cerrar panel" title="Cerrar panel"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+      </div>
+      <div class="surface-menu" id="surface-menu">
+        <h2>Abrir una superficie</h2>
+        <div class="surface-list" role="menu">
+          <button type="button" role="menuitem" data-surface-open="browser"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg><span>Navegador</span><svg class="surface-chevron" viewBox="0 0 24 24" width="12" height="12"><path d="m6 9 6 6 6-6"></path></svg><kbd>B</kbd></button>
+          <button type="button" role="menuitem" data-surface-open="terminal"><svg viewBox="0 0 24 24" width="16" height="16"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="m7 10 3 2-3 2M12 15h4"></path></svg><span>Terminal</span><kbd>T</kbd></button>
+          <button type="button" role="menuitem" data-surface-open="files"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M15 2H8a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V6z"></path><path d="M15 2v4h4M4 7v13a2 2 0 0 0 2 2h9"></path></svg><span>Archivos</span><kbd>F</kbd></button>
+          <button type="button" role="menuitem" data-surface-open="diff"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M12 11v6M9 14h6"></path></svg><span>Diff</span><kbd>D</kbd></button>
+          <button type="button" role="menuitem" disabled title="Pronto"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="18" r="2.5"></circle><path d="M6 8.5v7M18 15.5V11a3 3 0 0 0-3-3h-3"></path></svg><span>Pull request</span><kbd>P</kbd></button>
+          <button type="button" role="menuitem" disabled title="Pronto"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="18" r="2.5"></circle><path d="M6 8.5v7M18 15.5V11a3 3 0 0 0-3-3h-3"></path></svg><span>PRs vinculados</span><kbd>L</kbd></button>
+          <button type="button" role="menuitem" data-surface-open="agents"><svg viewBox="0 0 24 24" width="16" height="16"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 8V4M9 13h.01M15 13h.01M9 17h6"></path></svg><span>Agentes</span><kbd>A</kbd></button>
+          <button type="button" role="menuitem" data-surface-open="device"><svg viewBox="0 0 24 24" width="16" height="16"><rect x="7" y="2" width="10" height="20" rx="2.5"></rect><path d="M11 18h2"></path></svg><span>Dispositivo</span><kbd>M</kbd></button>
+        </div>
+      </div>
+      <div class="surface-files" id="surface-files">
+        <div class="files-tree"><div class="files-crumbs" id="files-crumbs"></div><div class="files-list" id="files-list"></div></div>
+        <div class="files-view"><div class="files-view-head" id="files-view-head">Elige un archivo</div><div class="files-code" id="files-code"></div></div>
+      </div>
+      <div class="surface-diff" id="surface-diff"></div>
+      <div class="surface-agents" id="surface-agents"></div>
+      <div class="surface-device" id="surface-device">
+        <div class="device-frame"><span class="device-notch"></span><iframe id="device-iframe" title="Vista en celular"></iframe><div class="device-empty" id="device-empty">Levanta tu app en la Terminal o escribe una URL en el Navegador.</div></div>
+      </div>
+      <div class="preview">
+        <div class="preview-bar">
+          <button type="button" class="dev-icon" id="preview-reload" aria-label="Recargar vista previa"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"></path></svg></button>
+          <form class="preview-url" id="preview-form"><i class="preview-dot" id="preview-dot"></i><label class="visually-hidden" for="preview-url">Dirección</label><input id="preview-url" placeholder="localhost:5173" autocomplete="off"></form>
+          <button type="button" class="dev-button" id="preview-open">Abrir afuera</button>
+        </div>
+        <div class="preview-frame">
+          <iframe id="preview-iframe" title="Vista previa"></iframe>
+          <div class="preview-empty" id="preview-empty">Levanta un servidor abajo y la app aparece aquí.</div>
+        </div>
+      </div>
+      <div class="terminal">
+        <div class="terminal-bar">
+          <div class="terminal-tabs" id="terminal-tabs" role="tablist" aria-label="Terminales"></div>
+          <span class="spacer"></span>
+          <button type="button" class="dev-button" id="terminal-ask" hidden>Pedirle a Claude que lo vea</button>
+          <button type="button" class="dev-button" id="terminal-restart" hidden>Reiniciar</button>
+          <button type="button" class="dev-button" id="terminal-stop" hidden>Detener</button>
+        </div>
+        <pre class="terminal-output" id="terminal-output"></pre>
+        <form class="terminal-new" id="terminal-new">
+          <span class="terminal-prompt">$</span>
+          <label class="visually-hidden" for="terminal-command">Comando</label>
+          <input id="terminal-command" list="terminal-suggestions" placeholder="npm run dev" autocomplete="off">
+          <datalist id="terminal-suggestions"></datalist>
+          <button type="submit" class="dev-button">Correr</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+
+  <section class="knowledge" id="knowledge" hidden>
+    <header class="knowledge-head">
+      <div>
+        <h1 id="knowledge-title">Contexto</h1>
+        <p id="knowledge-sub">Lo que Claude lee en este workspace</p>
+      </div>
+      <div class="knowledge-actions">
+        <div class="kadd-wrap">
+          <button type="button" class="kadd-button" id="kadd-button" aria-haspopup="menu" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 5v14M5 12h14"></path></svg>Agregar
+          </button>
+          <div class="kadd-menu" id="kadd-menu" role="menu" hidden>
+            <button type="button" role="menuitem" data-kadd="skill"><strong>Skill</strong><span>Una habilidad que Claude carga cuando la necesita</span></button>
+            <button type="button" role="menuitem" data-kadd="command"><strong>Comando</strong><span>Un atajo que lanzas con /nombre</span></button>
+            <button type="button" role="menuitem" data-kadd="agent"><strong>Subagente</strong><span>Un especialista al que Claude le delega</span></button>
+            <button type="button" role="menuitem" data-kadd="rule"><strong>Regla</strong><span>Una instrucción fija del proyecto</span></button>
+            <button type="button" role="menuitem" data-kadd="memory"><strong>Recuerdo</strong><span>Algo que Claude debe recordar de este proyecto</span></button>
+          </div>
+        </div>
+        <label class="select knowledge-pick"><span class="visually-hidden">Workspace</span><select id="knowledge-workspace"></select></label>
+      </div>
+    </header>
+    <div class="kcanvas" id="kcanvas" data-tool="select">
+      <div class="kviewport" id="kviewport">
+        <svg class="kedges" id="kedges" width="1" height="1"></svg>
+        <div class="knodes" id="knodes"></div>
+      </div>
+      <div class="ktoolbar" role="toolbar" aria-label="Lienzo">
+        <button type="button" data-kaction="select" aria-pressed="true" aria-label="Seleccionar y mover"><svg viewBox="0 0 24 24" width="15" height="15"><path d="m4 4 7 17 2.5-7.5L21 11z"></path></svg></button>
+        <button type="button" data-kaction="hand" aria-pressed="false" aria-label="Mover el lienzo"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg></button>
+        <i class="ktoolbar-sep"></i>
+        <button type="button" data-kaction="zoom-out" aria-label="Alejar"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M5 12h14"></path></svg></button>
+        <button type="button" data-kaction="fit" class="kzoom" id="kzoom" title="Ajustar a la vista">100%</button>
+        <button type="button" data-kaction="zoom-in" aria-label="Acercar"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <i class="ktoolbar-sep"></i>
+        <button type="button" data-kaction="undo" id="kundo" aria-label="Deshacer" disabled><svg viewBox="0 0 24 24" width="15" height="15"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg></button>
+        <button type="button" data-kaction="redo" id="kredo" aria-label="Rehacer" disabled><svg viewBox="0 0 24 24" width="15" height="15"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg></button>
+        <i class="ktoolbar-sep"></i>
+        <button type="button" data-kaction="lock" aria-pressed="false" aria-label="Bloquear tarjetas"><svg viewBox="0 0 24 24" width="15" height="15"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></button>
+        <button type="button" data-kaction="reset" aria-label="Ordenar de nuevo" title="Ordenar de nuevo"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6"></path></svg></button>
+      </div>
+      <div class="kminimap" id="kminimap" aria-hidden="true"></div>
+      <aside class="kdrawer" id="kdrawer" hidden>
+        <button type="button" class="kdrawer-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+        <div class="kdrawer-body"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="work-panel" id="work-panel" hidden>
+    <div class="work-panel-inner">
+      <header class="work-panel-header">
+        <div>
+          <h1>Panel de trabajo</h1>
+          <p>Todos los pedidos de todos tus workspaces</p>
+        </div>
+        <div class="period-tabs" id="period-tabs" role="tablist" aria-label="Periodo">
+          <button type="button" role="tab" data-period="1" aria-selected="true">Hoy</button>
+          <button type="button" role="tab" data-period="7" aria-selected="false">7 días</button>
+          <button type="button" role="tab" data-period="30" aria-selected="false">30 días</button>
+        </div>
+      </header>
+      <div class="work-stats" id="work-stats"></div>
+      <div class="work-table" id="work-table"></div>
+    </div>
+  </section>
+
+  <section class="settings" id="settings" hidden>
+    <nav class="settings-nav" aria-label="Secciones de ajustes">
+      <label class="settings-search"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg><input id="settings-search" placeholder="Buscar" autocomplete="off"><kbd>/</kbd></label>
+      <button type="button" class="settings-nav-item" data-settings-nav="general" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg><span>General</span></button><button type="button" class="settings-nav-item" data-settings-nav="appearance" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="13.5" cy="6.5" r="1.5"></circle><circle cx="17.5" cy="10.5" r="1.5"></circle><circle cx="8.5" cy="7.5" r="1.5"></circle><circle cx="6.5" cy="12.5" r="1.5"></circle><path d="M12 2a10 10 0 1 0 0 20c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1.1 0-.8.7-1.5 1.5-1.5H16a6 6 0 0 0 6-6c0-4.9-4.5-8.8-10-8.8z"></path></svg><span>Apariencia</span></button><button type="button" class="settings-nav-item" data-settings-nav="notifications" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span>Notificaciones</span></button><button type="button" class="settings-nav-item" data-settings-nav="keys" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"></path></svg><span>Atajos</span></button><button type="button" class="settings-nav-item" data-settings-nav="models" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg><span>Modelos</span></button><button type="button" class="settings-nav-item" data-settings-nav="integrations" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><path d="M14 6.5h4a2 2 0 0 1 2 2V12M10 17.5H6a2 2 0 0 1-2-2V12"></path></svg><span>Integraciones</span></button><button type="button" class="settings-nav-item" data-settings-nav="git" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="8" r="2.5"></circle><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"></path></svg><span>Control de versiones</span></button><button type="button" class="settings-nav-item" data-settings-nav="archive" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><rect x="3" y="4" width="18" height="4" rx="1"></rect><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"></path></svg><span>Archivo</span></button><button type="button" class="settings-nav-item" data-settings-nav="about" aria-current="false"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="12" r="9"></circle><path d="M12 16v-4M12 8h.01"></path></svg><span>Acerca de</span></button>
+    </nav>
+    <div class="settings-inner">
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Esquema de color</h2>
+        <div class="scheme-cards" id="scheme-cards">
+          <button type="button" class="scheme-card" data-scheme-pick="system"><span class="scheme-preview is-system"><i class="sp-side"></i><i class="sp-main"><b></b><b></b><b class="sp-accent"></b></i></span><strong>Sistema</strong></button>
+          <button type="button" class="scheme-card" data-scheme-pick="light"><span class="scheme-preview is-light"><i class="sp-side"></i><i class="sp-main"><b></b><b></b><b class="sp-accent"></b></i></span><strong>Claro</strong></button>
+          <button type="button" class="scheme-card" data-scheme-pick="dark"><span class="scheme-preview is-dark"><i class="sp-side"></i><i class="sp-main"><b></b><b></b><b class="sp-accent"></b></i></span><strong>Oscuro</strong></button>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Temas</h2>
+        <div class="theme-cards" id="theme-cards">
+          <button type="button" class="theme-card" data-theme-pick="grafito"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #4a4a4a, #141414 70%)"></i><i class="is-accent"></i></span><strong>Grafito</strong><span>Gris neutro, sin sombras</span></button>
+          <button type="button" class="theme-card" data-theme-pick="vidrio"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #a78bfa, #1c1d22 72%)"></i><i style="background: radial-gradient(circle at 35% 30%, #22d3ee, #1c1d22 72%)"></i></span><strong>Vidrio</strong><span>Translúcido con reflejos de color</span></button>
+        </div>
+        <label class="select" hidden><select id="theme"><option value="grafito">Grafito</option><option value="vidrio">Vidrio</option></select></label>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Color de acento</h2>
+        <div class="settings-card accent-select">
+          <div class="settings-row">
+            <div><div class="settings-label">Acento</div><div class="settings-hint">Botón de enviar, workspace activo, loader y checks (en Grafito).</div></div>
+            <div class="accent-orbs" id="accent-orbs">
+              <button type="button" data-accent-pick="lima" style="--orb: #c6f432" aria-label="Lima"></button>
+              <button type="button" data-accent-pick="azul" style="--orb: #4da3ff" aria-label="Azul"></button>
+              <button type="button" data-accent-pick="violeta" style="--orb: #a78bfa" aria-label="Violeta"></button>
+              <button type="button" data-accent-pick="naranja" style="--orb: #ff9f43" aria-label="Naranja"></button>
+              <button type="button" data-accent-pick="rosa" style="--orb: #f472b6" aria-label="Rosa"></button>
+            </div>
+          </div>
+          <label class="select" hidden><select id="accent"><option value="lima">Lima</option><option value="azul">Azul</option><option value="violeta">Violeta</option><option value="naranja">Naranja</option><option value="rosa">Rosa</option></select></label>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Interfaz</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-label">Contraste</div><div class="settings-hint">Ajusta el contraste de colores y bordes en toda la interfaz.</div></div>
+            <div class="range-field"><output id="out-contrast">100%</output><input type="range" id="pref-contrast" min="50" max="200" step="5" value="100"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Opacidad del vidrio</div><div class="settings-hint">Más alto: menús, diálogos y el cuadro de mensaje más sólidos.</div></div>
+            <div class="range-field"><output id="out-glass">80%</output><input type="range" id="pref-glass" min="40" max="100" step="5" value="80"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Colores del diff</div><div class="settings-hint">Cómo se marcan las líneas agregadas y quitadas.</div></div>
+            <label class="select"><span class="visually-hidden">Colores del diff</span><select id="pref-diff"><option value="classic">Rojo y verde</option><option value="colorblind">Azul y naranja</option></select></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Movimiento</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-label">Animaciones de la interfaz</div><div class="settings-hint">Paneles, listas y avisos animados. Mochi sigue animado igual.</div></div>
+            <button type="button" class="switch" id="pref-motion" role="switch" aria-checked="true" aria-label="Animaciones de la interfaz"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Animación de paneles</div><div class="settings-hint">Cuánto tarda en abrirse el panel de trabajo, la barra lateral y las sesiones. 0 = instantáneo.</div></div>
+            <div class="range-field"><span class="panel-preview" aria-hidden="true"><i></i></span><output id="out-panel">220 ms</output><input type="range" id="pref-panel" min="0" max="400" step="20" value="220"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Barra lateral</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-label">Sesiones</div><div class="settings-hint">Lista compacta o tarjetas con hora y rama.</div></div>
+            <label class="select"><span class="visually-hidden">Estilo de sesiones</span>
+              <select id="session-style"><option value="list">Lista</option><option value="cards">Tarjetas</option></select>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Barra lateral compacta</div><div class="settings-hint">Solo iconos para los workspaces, sesiones más apretadas, o ambas.</div></div>
+            <div class="range-field"><span class="compact-preview" aria-hidden="true"><i></i><i></i><i></i></span>
+            <label class="select"><span class="visually-hidden">Barra lateral compacta</span><select id="pref-compact"><option value="off">No</option><option value="rail">Solo workspaces</option><option value="threads">Solo sesiones</option><option value="both">Ambas</option></select></label></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Agrupar por categoría</div><div class="settings-hint">En curso, En pausa, Terminados… Apágalo para una lista plana.</div></div>
+            <button type="button" class="switch" id="pref-grouping" role="switch" aria-checked="true" aria-label="Agrupar por categoría"><i></i></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="appearance">
+        <h2>Tipografía</h2>
+        <div class="settings-card">
+          <div class="settings-row is-stacked">
+            <div class="type-head"><div><div class="settings-label">Fuente de la interfaz</div><div class="settings-hint">Todo lo que no es código ni terminal.</div></div>
+              <div class="type-controls"><label class="select"><span class="visually-hidden">Fuente</span><select id="pref-font"><option value="inter">Inter</option><option value="geist">Geist</option><option value="system">Del sistema</option></select></label>
+              <label class="select"><span class="visually-hidden">Tamaño</span><select id="pref-size"><option value="12">12 px</option><option value="13">13 px</option><option value="14">14 px</option><option value="15">15 px</option><option value="16">16 px</option></select></label></div></div>
+            <div class="type-sample">Usa <span class="chip-sample">✦ Diseño frontend</span> para arreglar el test inestable en <span class="chip-sample is-file">surface.test.ts</span> y alinear el encabezado antes de subir.</div>
+          </div>
+          <div class="settings-row is-stacked">
+            <div class="type-head"><div><div class="settings-label">Fuente monoespaciada</div><div class="settings-hint">Código, diffs, archivos y la terminal.</div></div>
+              <div class="type-controls"><label class="select"><span class="visually-hidden">Fuente mono</span><select id="pref-mono"><option value="jetbrains">JetBrains Mono</option><option value="geist">Geist Mono</option><option value="system">Del sistema</option></select></label></div></div>
+            <div class="diff-card type-mono-sample"><div class="diff-card-head"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m8 18-6-6 6-6M16 6l6 6-6 6"></path></svg><span class="diff-card-file">src/formatUser.ts</span><span class="diff-card-stat"><span class="del">-1</span> <span class="add">+1</span></span></div>
+              <div class="diff-card-body">
+                <div class="diff-row is-ctx"><span class="diff-no">1</span><span class="diff-no">1</span><span class="diff-sign"></span><span class="diff-code"><span class="tok-k">export function</span> <span class="tok-f">formatUser</span>(user: User) {</span></div>
+                <div class="diff-row is-del"><span class="diff-no">2</span><span class="diff-no"></span><span class="diff-sign">-</span><span class="diff-code">  <span class="tok-k">return</span> user.name.<span class="tok-f">toUpperCase</span>();</span></div>
+                <div class="diff-row is-add"><span class="diff-no"></span><span class="diff-no">2</span><span class="diff-sign">+</span><span class="diff-code">  <span class="tok-k">return</span> <span class="tok-s">`${user.name} &lt;${user.email}&gt;`</span>; <span class="tok-c">// 0O 1lI</span></span></div>
+                <div class="diff-row is-ctx"><span class="diff-no">3</span><span class="diff-no">3</span><span class="diff-sign"></span><span class="diff-code">}</span></div>
+              </div></div>
+            <pre class="terminal-sample"><span class="t-lime">VITE v7.1.1</span>  ready in <b>1.24s</b>
+
+  ➜  Local:   <u>http://127.0.0.1:5173/</u>
+
+  <span class="t-green">✓ 85 passed</span>   <span class="t-amber">△ 2 warnings</span>   <span class="t-red">× 0 failed</span></pre>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Ajuste de línea</div><div class="settings-hint">Parte las líneas largas en código, diffs y archivos.</div></div>
+            <button type="button" class="switch" id="pref-wrap" role="switch" aria-checked="false" aria-label="Ajuste de línea"><i></i></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="general">
+        <h2>Workspaces nuevos</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-label">Modelo por defecto</div><div class="settings-hint">El que trae cada workspace al crearlo.</div></div>
+            <label class="select"><span class="visually-hidden">Modelo por defecto</span><select id="default-model"></select></label>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Esfuerzo por defecto</div><div class="settings-hint">Cuánto piensa Claude antes de responder.</div></div>
+            <label class="select"><span class="visually-hidden">Esfuerzo por defecto</span><select id="default-effort"></select></label>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Acceso por defecto</div><div class="settings-hint">Qué puede hacer Claude sin preguntarte.</div></div>
+            <label class="select"><span class="visually-hidden">Acceso por defecto</span><select id="default-access"></select></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="general">
+        <h2>Tus workspaces</h2>
+        <div class="settings-card" id="settings-workspaces"></div>
+      </section>
+
+      <section class="settings-group" data-settings-section="notifications">
+        <h2>Notificaciones</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-label">Dónde aparecen</div><div class="settings-hint">Sobre el cuadro de mensaje (por defecto) o como tarjetas en la esquina.</div></div>
+            <label class="select"><span class="visually-hidden">Estilo de avisos</span>
+              <select id="notice-style"><option value="composer">Sobre el cuadro de mensaje</option><option value="corner">En la esquina</option></select>
+            </label>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Ver cómo se ven</div><div class="settings-hint">Muestra por unos segundos los avisos sobre el cuadro de mensaje y uno de cada tipo arriba a la derecha.</div></div>
+            <button type="button" class="settings-button" id="notice-examples">Ver ejemplos</button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Cuando termina</div><div class="settings-hint">Con el resumen de archivos cambiados y “Ver diff”.</div></div>
+            <button type="button" class="switch" data-notify="finished" role="switch" aria-checked="true" aria-label="Cuando termina"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Cuando pide permiso</div><div class="settings-hint">Permitir o rechazar desde el aviso.</div></div>
+            <button type="button" class="switch" data-notify="approval" role="switch" aria-checked="true" aria-label="Cuando pide permiso"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Cuando pregunta</div><div class="settings-hint">Te lleva a la tarjeta de preguntas.</div></div>
+            <button type="button" class="switch" data-notify="question" role="switch" aria-checked="true" aria-label="Cuando pregunta"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Sonidos de Mochi</div><div class="settings-hint">Un sonido distinto para cada momento.</div></div>
+            <button type="button" class="switch" data-notify="sounds" role="switch" aria-checked="true" aria-label="Sonidos de Mochi"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Solo si Lens no está al frente</div><div class="settings-hint">No te avisa de lo que ya estás mirando.</div></div>
+            <button type="button" class="switch" data-notify="onlyWhenHidden" role="switch" aria-checked="true" aria-label="Solo si Lens no está al frente"><i></i></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="integrations">
+        <h2>Agentation</h2>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-label">Conexión</div><div class="settings-hint" id="settings-agentation-status">Servidor en localhost:4747</div></div>
+            <span class="settings-dot" id="settings-agentation-dot"></span>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Despertar workspaces</div><div class="settings-hint">Si le mandas anotaciones a un workspace quieto, retoma su última sesión y las resuelve.</div></div>
+            <button type="button" class="switch" id="setting-wake" role="switch" aria-checked="true"><i></i></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-group" data-settings-section="keys">
+        <h2>Atajos</h2>
+        <div class="settings-card" id="settings-keys"></div>
+      </section>
+
+      <section class="settings-group" data-settings-section="models">
+        <h2>Modelos</h2>
+        <div class="settings-card" id="settings-models"></div>
+      </section>
+
+      <section class="settings-group" data-settings-section="git">
+        <h2>Control de versiones</h2>
+        <div class="settings-card" id="settings-git"></div>
+      </section>
+
+      <section class="settings-group" data-settings-section="archive">
+        <h2>Sesiones archivadas</h2>
+        <div class="settings-card" id="settings-archive"></div>
+      </section>
+
+      <section class="settings-group" data-settings-section="about">
+        <h2>Acerca de</h2>
+        <div class="settings-card">
+          <div class="settings-row"><div class="settings-label">Servidor</div><code>localhost:4360</code></div>
+          <div class="settings-row"><div class="settings-label">Workspaces guardados en</div><code>~/.config/react-scan-lens/workspaces.json</code></div>
+          <div class="settings-row"><div class="settings-label">Sesiones</div><code>~/.claude/projects</code></div>
+          <div class="settings-row"><div class="settings-label">Mochi</div><a href="/mochi.html">Ver todos los efectos →</a></div>
+        </div>
+      </section>
+    </div>
+  </section>
+  <aside class="side-panel" id="side-panel" hidden>
+    <section>
+      <h2>Cambios</h2>
+      <div id="change-list" class="change-list"></div>
+    </section>
+  </aside>
+</div>
+
+
+<dialog class="modal" id="workspace-dialog">
+  <form method="dialog" id="workspace-form">
+    <h1>Nuevo workspace</h1>
+    <p class="muted">Una carpeta de proyecto con sus propias sesiones de Claude.</p>
+    <label for="ws-path">Carpeta</label>
+    <div class="row">
+      <input id="ws-path" class="mono" placeholder="~/dev/erp" autocomplete="off" required>
+      <button type="button" class="ghost" id="ws-browse-toggle">Explorar</button>
+    </div>
+    <div class="browser" id="ws-browser" hidden></div>
+    <div class="detected" id="ws-detected"></div>
+    <label for="ws-name">Nombre</label>
+    <input id="ws-name" placeholder="erp" autocomplete="off">
+    <label for="ws-group">Grupo</label>
+    <input id="ws-group" placeholder="Trabajo" autocomplete="off" list="ws-groups">
+    <datalist id="ws-groups"></datalist>
+    <div class="row">
+      <div class="grow"><label for="ws-model">Modelo</label><select id="ws-model"></select></div>
+      <div class="grow"><label for="ws-access">Acceso</label><select id="ws-access"></select></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="ghost" id="ws-cancel">Cancelar</button>
+      <button type="submit" class="primary">Crear workspace</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="modal ws-settings" id="ws-settings-dialog" aria-label="Configurar workspace"></dialog>
+
+<dialog class="modal diff-dialog" id="diff-dialog">
+  <div class="diff-dialog-head">
+    <h1 id="diff-dialog-title">Cambios</h1>
+    <button type="button" class="ghost" id="diff-dialog-close">Cerrar</button>
+  </div>
+  <div class="diff-dialog-body" id="diff-dialog-body"></div>
+</dialog>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
