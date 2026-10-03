@@ -1324,11 +1324,14 @@ export const CompanionIsland = () => {
                     viewName === "settings" ? "py-2.5 pr-2.5" : "pr-[18px]",
                   )}
                   style={{
+                    // Settings bring their own sidebar, with the character's spot inside it.
                     paddingLeft:
-                      viewLayout.character[0] +
-                      viewLayout.character[2] / 2 +
-                      24 -
-                      ISLAND_CARD_INSET_PX,
+                      viewName === "settings"
+                        ? ISLAND_CARD_INSET_PX
+                        : viewLayout.character[0] +
+                          viewLayout.character[2] / 2 +
+                          24 -
+                          ISLAND_CARD_INSET_PX,
                   }}
                 >
                   {viewName === "settings" ? (

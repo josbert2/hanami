@@ -48,9 +48,11 @@ import { KitsSettings } from "./kits-settings";
 
 interface AgentationSettingsProps {
   isServerAvailable: boolean;
+  // Set by a host that draws its own section navigation (the companion island); the tab row then hides.
+  tab?: SettingsTabId;
 }
 
-type SettingsTabId = "annotation" | "kits" | "design" | "loader" | "sounds" | "companion";
+export type SettingsTabId = "annotation" | "kits" | "design" | "loader" | "sounds" | "companion";
 
 interface SettingsTab {
   id: SettingsTabId;
@@ -352,9 +354,10 @@ const SETTINGS_TABS: Array<SettingsTab> = [
   { id: "companion", label: "Compañero" },
 ];
 
-export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProps) => {
+export const AgentationSettings = ({ isServerAvailable, tab }: AgentationSettingsProps) => {
   const refreshTick = useSignal(0);
-  const activeTab = useSignal<SettingsTabId>("annotation");
+  const ownTab = useSignal<SettingsTabId>("annotation");
+  const activeTabId = tab ?? ownTab.value;
 
   useEffect(() => {
     const refreshIntervalId = window.setInterval(() => {
@@ -379,19 +382,20 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
       className="flex flex-col py-1.5 text-[12px] overflow-y-auto"
       style={{ scrollbarWidth: "thin" }}
     >
+      {!tab && (
       <div className="flex flex-wrap gap-0.5 px-3 pt-1 pb-2" role="tablist">
         {SETTINGS_TABS.map((settingsTab) => (
           <button
             key={settingsTab.id}
             type="button"
             role="tab"
-            aria-selected={activeTab.value === settingsTab.id}
+            aria-selected={activeTabId === settingsTab.id}
             onClick={() => {
-              activeTab.value = settingsTab.id;
+              ownTab.value = settingsTab.id;
             }}
             className={cn(
               "h-6 px-2 rounded transition-colors",
-              activeTab.value === settingsTab.id
+              activeTabId === settingsTab.id
                 ? "bg-[#8e61e3]/20 text-[#cdb8ff]"
                 : "text-[#999] hover:text-white hover:bg-[#1e1e1e]",
             )}
@@ -400,8 +404,9 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
           </button>
         ))}
       </div>
+      )}
 
-      {activeTab.value === "annotation" && (
+      {activeTabId === "annotation" && (
         <div style={{ borderTop: "1px solid #1a1a1a" }}>
           <div className="px-3 py-2.5">
             <div className="mb-1.5 text-white">Nivel de detalle</div>
@@ -534,15 +539,15 @@ export const AgentationSettings = ({ isServerAvailable }: AgentationSettingsProp
         </div>
       )}
 
-      {activeTab.value === "kits" && <KitsSettings />}
+      {activeTabId === "kits" && <KitsSettings />}
 
-      {activeTab.value === "design" && <IconLibraryPicker />}
+      {activeTabId === "design" && <IconLibraryPicker />}
 
-      {activeTab.value === "loader" && <LoaderPicker />}
+      {activeTabId === "loader" && <LoaderPicker />}
 
-      {activeTab.value === "companion" && <CompanionSettingsPanel />}
+      {activeTabId === "companion" && <CompanionSettingsPanel />}
 
-      {activeTab.value === "sounds" && (
+      {activeTabId === "sounds" && (
         <div style={{ borderTop: "1px solid #1a1a1a" }}>
           <SoundPanel />
         </div>

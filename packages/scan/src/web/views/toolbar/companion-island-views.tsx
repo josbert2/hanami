@@ -58,7 +58,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   choose: { height: 170, character: [60, null, 52], wash: wash("rgba(255, 255, 255, 0.07)") },
   offer: { height: 186, character: [62, null, 56], wash: wash("rgba(142, 97, 227, 0.28)") },
   water: { height: 170, character: [66, null, 62], wash: wash("rgba(56, 189, 248, 0.28)") },
-  settings: { height: 460, character: [44, 80, 36], wash: wash("rgba(255, 255, 255, 0.05)") },
+  settings: { height: 460, character: [52, 74, 28], wash: wash("rgba(255, 255, 255, 0.05)") },
   music: { height: 186, character: [62, null, 56], wash: wash("rgba(167, 139, 250, 0.24)") },
   mockup: { height: 262, character: [52, null, 44], wash: wash("rgba(52, 211, 153, 0.22)") },
 };
