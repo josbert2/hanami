@@ -97,32 +97,123 @@ const state = {
 const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 const ATTACHMENT_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
+// Attachments: every file uploads to the server with its progress (a ring with the percentage); images also go
+// to Claude as image blocks, the rest by path, so it opens them with Read.
+const FILE_KINDS = [
+  { kind: "pdf", pattern: /\.pdf$/i, color: "var(--red)" },
+  { kind: "sheet", pattern: /\.(xlsx?|csv|numbers|ods)$/i, color: "var(--green)" },
+  { kind: "slides", pattern: /\.(pptx?|key|odp)$/i, color: "#a78bfa" },
+  { kind: "code", pattern: /\.(m?[jt]sx?|json|css|html|py|php|rb|go|rs|sql|sh|ya?ml|toml)$/i, color: "var(--cyan)" },
+  { kind: "doc", pattern: /\.(docx?|md|txt|rtf|pages|odt)$/i, color: "var(--indigo-soft)" },
+  { kind: "media", pattern: /\.(mp4|mov|webm|mkv|mp3|wav|m4a|ogg)$/i, color: "#f472b6" },
+  { kind: "zip", pattern: /\.(zip|tar|gz|tgz|rar|7z)$/i, color: "var(--amber)" },
+];
+const fileKindOf = (name) => FILE_KINDS.find((candidate) => candidate.pattern.test(name)) ?? { kind: "file", color: "var(--dim)" };
+const UPLOAD_RING = 2 * Math.PI * 9;
+
+const attachmentMarkup = (attachment) => {
+  const ring = attachment.status === "uploading"
+    ? `<span class="attachment-progress" aria-label="Subiendo ${attachment.progress}%"><svg viewBox="0 0 22 22" width="22" height="22"><circle cx="11" cy="11" r="9" class="ring-track"></circle><circle cx="11" cy="11" r="9" class="ring-fill" style="stroke-dasharray: ${UPLOAD_RING}; stroke-dashoffset: ${UPLOAD_RING * (1 - attachment.progress / 100)}"></circle></svg><b>${attachment.progress}%</b></span>`
+    : "";
+  const remove = `<button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar ${escapeHtml(attachment.name)}">×</button>`;
+  const stateClass = attachment.status === "uploading" ? " is-uploading" : attachment.status === "error" ? " is-error" : "";
+  if (attachment.isImage) {
+    return `<div class="attachment is-image${stateClass}" data-attachment="${attachment.id}" title="${escapeHtml(attachment.name)}"><img src="${attachment.url}" alt="${escapeHtml(attachment.name)}">${ring}${remove}</div>`;
+  }
+  const { color } = fileKindOf(attachment.name);
+  const extension = (attachment.name.split(".").pop() ?? "").slice(0, 4).toUpperCase();
+  return `<div class="attachment is-file${stateClass}" data-attachment="${attachment.id}" title="${escapeHtml(attachment.name)}" style="--kind: ${color}">
+    <span class="attachment-icon"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5"></path></svg>${extension ? `<i>${escapeHtml(extension)}</i>` : ""}</span>
+    <span class="attachment-name">${escapeHtml(attachment.name)}</span>${ring}${remove}</div>`;
+};
+
 const renderAttachments = () => {
   const container = byId("attachments");
   container.hidden = !state.attachments.length;
-  container.innerHTML = state.attachments
-    .map(
-      (attachment, index) => `<div class="attachment"><img src="${attachment.url}" alt="${escapeHtml(attachment.name)}">
-        <button type="button" data-remove-attachment="${index}" aria-label="Quitar imagen">×</button></div>`,
-    )
-    .join("");
+  container.innerHTML = state.attachments.map(attachmentMarkup).join("");
+};
+const updateAttachment = (attachment) => {
+  const element = byId("attachments").querySelector(`[data-attachment="${attachment.id}"]`);
+  if (element) element.outerHTML = attachmentMarkup(attachment);
+};
+
+const uploadAttachment = (attachment, file) => {
+  const request = new XMLHttpRequest();
+  request.open("POST", `/api/uploads?name=${encodeURIComponent(file.name || "archivo")}`);
+  request.upload.onprogress = (event) => {
+    if (!event.lengthComputable) return;
+    const progress = Math.min(99, Math.round((event.loaded / event.total) * 100));
+    if (progress === attachment.progress) return;
+    attachment.progress = progress;
+    updateAttachment(attachment);
+  };
+  request.onload = () => {
+    if (request.status !== 200) {
+      attachment.status = "error";
+      updateAttachment(attachment);
+      return;
+    }
+    attachment.path = JSON.parse(request.responseText).path;
+    attachment.progress = 100;
+    attachment.status = attachment.isImage && !attachment.data ? "reading" : "ready";
+    updateAttachment(attachment);
+  };
+  request.onerror = () => {
+    attachment.status = "error";
+    updateAttachment(attachment);
+  };
+  request.send(file);
 };
 
 const addFiles = (files) => {
   for (const file of files) {
-    if (!ATTACHMENT_TYPES.has(file.type)) continue;
-    if (file.size > MAX_ATTACHMENT_BYTES) {
-      alert(`${file.name} pesa más de 5 MB`);
-      continue;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const url = String(reader.result);
-      state.attachments.push({ name: file.name || "imagen", mediaType: file.type, data: url.split(",")[1], url });
-      renderAttachments();
+    const isImage = ATTACHMENT_TYPES.has(file.type) && file.size <= MAX_ATTACHMENT_BYTES;
+    const attachment = {
+      id: crypto.randomUUID(),
+      name: file.name || "imagen",
+      mediaType: file.type,
+      isImage,
+      url: isImage ? URL.createObjectURL(file) : "",
+      data: null,
+      progress: 0,
+      status: "uploading",
+      path: null,
     };
-    reader.readAsDataURL(file);
+    state.attachments.push(attachment);
+    if (isImage) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        attachment.data = String(reader.result).split(",")[1];
+        if (attachment.status === "reading") {
+          attachment.status = "ready";
+          updateAttachment(attachment);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    uploadAttachment(attachment, file);
   }
+  renderAttachments();
+};
+
+const isUploadingAttachments = () => state.attachments.some((attachment) => ["uploading", "reading"].includes(attachment.status));
+const attachedImages = () =>
+  state.attachments.filter((attachment) => attachment.isImage && attachment.data).map(({ mediaType, data }) => ({ mediaType, data }));
+// Files that aren't sent as images travel by path, appended to the message.
+const withAttachedFiles = (text) => {
+  const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
+  return files.length
+    ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
+    : text;
+};
+// Sending waits for uploads: the attachments blink so it's clear why nothing went out yet.
+const holdForUploads = () => {
+  if (!isUploadingAttachments()) return false;
+  const container = byId("attachments");
+  container.classList.remove("is-waiting");
+  void container.offsetWidth;
+  container.classList.add("is-waiting");
+  return true;
 };
 
 // ── Mochi ────────────────────────────────────────────────────────────────────
@@ -1817,7 +1908,8 @@ const QUEUE_SEND_DELAY_MS = 350;
 const queueFor = (key) => state.queues.get(key) ?? [];
 
 const enqueuePrompt = () => {
-  const text = byId("prompt").value.trim();
+  if (holdForUploads()) return;
+  const text = withAttachedFiles(byId("prompt").value.trim());
   if (!text && !state.attachments.length) return;
   const key = state.viewKey;
   state.queues.set(key, [
@@ -1826,7 +1918,7 @@ const enqueuePrompt = () => {
       id: crypto.randomUUID(),
       workspaceId: state.workspaceId,
       text,
-      images: state.attachments.map(({ mediaType, data }) => ({ mediaType, data })),
+      images: attachedImages(),
       model: byId("model").value,
       effort: byId("effort").value,
       access: byId("access").value,
@@ -1907,16 +1999,19 @@ byId("queue").addEventListener("click", (event) => {
   renderQueue();
 });
 
-const sendPrompt = async (text) => {
+const sendPrompt = async (rawText) => {
   const workspace = currentWorkspace();
-  if (!workspace || !text.trim()) return;
+  if (!workspace) return;
+  if (holdForUploads()) return;
+  const text = withAttachedFiles(rawText);
+  if (!text.trim() && !attachedImages().length) return;
   unarchiveCurrent();
   try {
     const run = await api(`/workspaces/${workspace.id}/messages`, {
       method: "POST",
       body: {
-        text,
-        images: state.attachments.map(({ mediaType, data }) => ({ mediaType, data })),
+        text: text.trim() || "Mira lo que adjunto.",
+        images: attachedImages(),
         sessionId: state.sessionId,
         model: byId("model").value,
         effort: byId("effort").value,
@@ -2370,7 +2465,7 @@ document.addEventListener("click", async (event) => {
   if (quickAction) return sendPrompt(QUICK_ACTIONS[Number(quickAction.dataset.quick)].prompt);
   const removeAttachment = target.closest("[data-remove-attachment]");
   if (removeAttachment) {
-    state.attachments.splice(Number(removeAttachment.dataset.removeAttachment), 1);
+    state.attachments = state.attachments.filter((attachment) => attachment.id !== removeAttachment.dataset.removeAttachment);
     return renderAttachments();
   }
   const browseButton = target.closest("[data-browse]");

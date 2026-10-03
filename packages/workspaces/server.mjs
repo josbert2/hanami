@@ -5,7 +5,7 @@
 
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -18,6 +18,9 @@ const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_DIRECTORY = join(HERE, "ui");
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
+// Files attached in the composer land here; the message names their paths so Claude reads them.
+const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const WORKSPACES_FILE = join(CONFIG_DIRECTORY, "workspaces.json");
 const TOOL_OUTPUT_MAX_CHARS = 4000;
 const SESSION_LIST_LIMIT = 40;
@@ -1310,6 +1313,33 @@ const route = async (request, response) => {
   }
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
+
+  // A composer attachment: the raw file as the body, streamed to disk so the UI can show its upload progress.
+  if (parts[1] === "uploads" && method === "POST") {
+    const fileName = basename(String(url.searchParams.get("name") ?? "archivo")).replace(/[^\w.\-() ]/g, "_") || "archivo";
+    if (Number(request.headers["content-length"] ?? 0) > MAX_UPLOAD_BYTES) throw new HttpError(413, "El archivo pesa más de 50 MB");
+    mkdirSync(UPLOADS_DIRECTORY, { recursive: true });
+    const filePath = join(UPLOADS_DIRECTORY, `${Date.now()}-${fileName}`);
+    await new Promise((resolveUpload, rejectUpload) => {
+      let size = 0;
+      const output = createWriteStream(filePath);
+      request.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > MAX_UPLOAD_BYTES) {
+          request.destroy();
+          output.destroy();
+          try {
+            unlinkSync(filePath);
+          } catch {}
+          rejectUpload(new HttpError(413, "El archivo pesa más de 50 MB"));
+        }
+      });
+      request.pipe(output);
+      output.on("finish", resolveUpload);
+      output.on("error", rejectUpload);
+    });
+    return sendJson(response, 200, { path: filePath, displayPath: tildePath(filePath), name: fileName });
+  }
 
   if (parts[1] === "config" && method === "GET") {
     return sendJson(response, 200, {
