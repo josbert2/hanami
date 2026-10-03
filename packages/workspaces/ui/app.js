@@ -1494,6 +1494,8 @@ const renderThread = () => {
   send.setAttribute("aria-label", run ? "Detener" : "Enviar");
 };
 
+const LONG_THINK_MS = 20000;
+const activitySince = { activity: "", at: 0 };
 // Pixel loader + shimmer label from Beautiful UI's Loading State; kept outside #messages so its animation never restarts.
 const updateThinking = (run, streaming) => {
   const thinking = byId("thinking");
@@ -1501,7 +1503,11 @@ const updateThinking = (run, streaming) => {
   const isVisible = Boolean(run) && !streaming && run.state !== "approval" && !traceIsWorking;
   thinking.hidden = !isVisible;
   if (!isVisible) return;
-  byId("thinking-label").textContent = run.activity || "Pensando";
+  const activity = run.activity || "Pensando";
+  if (activitySince.activity !== activity) Object.assign(activitySince, { activity, at: Date.now() });
+  // A long think gets its own words, so a quiet minute doesn't look stuck.
+  const isLongThink = ["Razonando", "Pensando"].includes(activity) && Date.now() - activitySince.at > LONG_THINK_MS;
+  byId("thinking-label").textContent = isLongThink ? `${activity} a fondo` : activity;
   byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
 };
 // Tenths under a minute ("3.4s"), then "1m 12.0s", like beUI's LoadingState.

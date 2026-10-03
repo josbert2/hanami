@@ -378,6 +378,22 @@ const ACTIVITY_VERBS = {
   TodoWrite: "Ordenando tareas",
 };
 
+// What the run does right after a tool comes back, by the tool that ran.
+const RESULT_ACTIVITIES = {
+  Bash: "Revisando la salida",
+  Read: "Entendiendo el código",
+  Grep: "Revisando lo que encontró",
+  Glob: "Revisando los archivos",
+  Edit: "Comprobando el cambio",
+  MultiEdit: "Comprobando los cambios",
+  Write: "Comprobando el archivo",
+  WebFetch: "Leyendo la página",
+  WebSearch: "Leyendo los resultados",
+  Task: "Juntando lo del subagente",
+  Agent: "Juntando lo del subagente",
+  TodoWrite: "Siguiendo con la lista",
+};
+
 // Turns one SDK message into the small items the UI renders; messages the UI doesn't show yield nothing.
 // Where an edit lands, so the UI can number its diff and show a line of context on each side.
 // Before it runs the old text is in the file; once applied (history), the new text is.
@@ -453,6 +469,21 @@ const handleRunMessage = (liveRun, message) => {
   }
   if (message.type === "stream_event") {
     const event = message.event;
+    // Between tools the run says what it is doing right now, instead of a blanket "Pensando".
+    if (event?.type === "content_block_start" && !message.parent_tool_use_id) {
+      const block = event.content_block ?? {};
+      const nextActivity =
+        block.type === "thinking" || block.type === "redacted_thinking"
+          ? "Razonando"
+          : block.type === "text"
+            ? "Escribiendo la respuesta"
+            : block.type === "tool_use"
+              ? `Preparando: ${(ACTIVITY_VERBS[block.name] ?? block.name).toLowerCase()}`
+              : null;
+      if (nextActivity && liveRun.state === "working" && nextActivity !== liveRun.activity) {
+        setRunState(liveRun, "working", nextActivity);
+      }
+    }
     if (event?.type === "content_block_delta" && event.delta?.type === "text_delta" && !message.parent_tool_use_id) {
       broadcast({ type: "delta", runId: liveRun.id, sessionId: liveRun.sessionId, text: event.delta.text });
     }
@@ -495,7 +526,18 @@ const handleRunMessage = (liveRun, message) => {
   const items = normalizeMessage(message);
   for (const item of items) {
     if (item.kind === "tool" && !item.parent) {
+      liveRun.lastToolName = item.name;
       setRunState(liveRun, "working", `${ACTIVITY_VERBS[item.name] ?? item.name} ${item.summary ?? ""}`.trim());
+    }
+    if (item.kind === "tool" && item.parent && liveRun.state === "working") {
+      setRunState(liveRun, "working", `Un subagente: ${(ACTIVITY_VERBS[item.name] ?? item.name).toLowerCase()} ${item.summary ?? ""}`.trim());
+    }
+    if (item.kind === "tool-result" && !message.parent_tool_use_id && liveRun.state === "working") {
+      setRunState(
+        liveRun,
+        "working",
+        item.isError ? "Algo falló, buscando otra forma" : (RESULT_ACTIVITIES[liveRun.lastToolName] ?? "Revisando el resultado"),
+      );
     }
   }
   if (items.length) {
@@ -767,7 +809,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     sessionId: sessionId ?? null,
     state: "working",
     title: text.slice(0, 80),
-    activity: "Pensando",
+    activity: "Leyendo tu pedido",
     startedAt: Date.now(),
     source: source ?? "user",
     model: model || workspace.model,
