@@ -39,7 +39,7 @@ const savePedidos = (workspaceId, pedidos) => {
   writeAll(all);
 };
 
-export const createPedido = (workspaceId, { title, detail = "", source = "tu", state = "pendiente", runId = null }) => {
+export const createPedido = (workspaceId, { title, detail = "", source = "tu", state = "pendiente", runId = null, delivery = null }) => {
   const clean = String(title ?? "").trim().slice(0, 200);
   if (!clean) throw new Error("El pedido necesita un título");
   const now = Date.now();
@@ -53,6 +53,9 @@ export const createPedido = (workspaceId, { title, detail = "", source = "tu", s
     updatedAt: now,
     runId,
     deliveredTo: runId ? [runId] : [],
+    // How it reaches a run that is already working: "now" (next step), "queue" (when the current one is done) or
+    // "hold" (only when you send it). Empty follows the board's switches.
+    delivery: ["now", "queue", "hold"].includes(delivery) ? delivery : null,
     note: "",
   };
   savePedidos(workspaceId, [...listPedidos(workspaceId), pedido]);
@@ -67,6 +70,7 @@ export const updatePedido = (workspaceId, id, changes) => {
   if (changes.detail !== undefined) pedido.detail = String(changes.detail).trim().slice(0, 4000);
   if (changes.state !== undefined && PEDIDO_STATES.includes(changes.state)) pedido.state = changes.state;
   if (changes.note !== undefined) pedido.note = String(changes.note).trim().slice(0, 600);
+  if (changes.delivery !== undefined) pedido.delivery = ["now", "queue", "hold"].includes(changes.delivery) ? changes.delivery : null;
   if (changes.runId !== undefined) {
     pedido.runId = changes.runId;
     // The run that works on it already knows it, so the mid-run hook doesn't hand it over again.
@@ -80,27 +84,31 @@ export const updatePedido = (workspaceId, id, changes) => {
 export const deletePedido = (workspaceId, id) => savePedidos(workspaceId, listPedidos(workspaceId).filter((pedido) => pedido.id !== id));
 
 // Pending pedidos you wrote that this run hasn't seen yet; handing them over marks them as delivered to it.
-// In queue mode only the oldest one goes, and only once this run has nothing left in "trabajando".
-export const takeNewPedidos = (workspaceId, runId, { queue = false } = {}) => {
+// What a working run gets after its next tool: every "now" pedido at once, and the oldest "queue" one only when
+// the run has nothing left in "trabajando". Returns { now, next }.
+export const takeNewPedidos = (workspaceId, runId, { auto = true, queue = false } = {}) => {
   const pedidos = listPedidos(workspaceId);
-  let fresh = pedidos.filter((pedido) => pedido.source === "tu" && pedido.state === "pendiente" && !pedido.deliveredTo?.includes(runId));
-  if (!fresh.length) return [];
-  if (queue) {
-    if (pedidos.some((pedido) => pedido.state === "trabajando" && pedido.runId === runId)) return [];
-    fresh = [fresh.sort((a, b) => a.createdAt - b.createdAt)[0]];
-  }
-  for (const pedido of fresh) pedido.deliveredTo = [...(pedido.deliveredTo ?? []), runId];
+  const fresh = pedidos.filter((pedido) => pedido.source === "tu" && pedido.state === "pendiente" && !pedido.deliveredTo?.includes(runId));
+  const mode = (pedido) => pedido.delivery ?? (auto ? (queue ? "queue" : "now") : "hold");
+  const now = fresh.filter((pedido) => mode(pedido) === "now");
+  // Busy while anything this run took (or is working on) isn't finished yet.
+  const busy = now.length > 0 || pedidos.some((pedido) => (pedido.runId === runId && pedido.state === "trabajando") || (pedido.deliveredTo?.includes(runId) && ["pendiente", "trabajando"].includes(pedido.state)));
+  const next = busy ? null : fresh.filter((pedido) => mode(pedido) === "queue").sort((a, b) => a.createdAt - b.createdAt)[0] ?? null;
+  const handed = [...now, ...(next ? [next] : [])];
+  if (!handed.length) return { now: [], next: null };
+  for (const pedido of handed) pedido.deliveredTo = [...(pedido.deliveredTo ?? []), runId];
   savePedidos(workspaceId, pedidos);
-  return fresh;
+  return { now, next };
 };
 
 const describe = (pedido) => `#${pedido.id} [${pedido.state}] ${pedido.title}${pedido.detail ? ` — ${pedido.detail.slice(0, 300)}` : ""}`;
 
 // What Claude reads when a pedido arrives mid-run.
-export const newPedidosNote = (pedidos, { queue = false } = {}) =>
-  queue
-    ? `Sigue el próximo pedido de la cola del tablero:\n- ${describe(pedidos[0])}\nAvísalo en una línea ("Sigo con el próximo pedido: …"), márcalo "trabajando" con actualizar_pedido y hazlo ahora. Al terminar márcalo "revisar"; el siguiente te llega solo.`
-    : newPedidosNoteAll(pedidos);
+export const newPedidosNote = ({ now, next }) =>
+  [
+    now.length ? newPedidosNoteAll(now) : "",
+    next ? `Sigue el próximo pedido de la cola del tablero:\n- ${describe(next)}\nAvísalo en una línea ("Sigo con el próximo pedido: …"), márcalo "trabajando" con actualizar_pedido y hazlo ahora. Al terminar márcalo "revisar"; el siguiente de la cola te llega solo.` : "",
+  ].filter(Boolean).join("\n\n");
 const newPedidosNoteAll = (pedidos) =>
   `Llegó ${pedidos.length === 1 ? "un pedido nuevo" : `${pedidos.length} pedidos nuevos`} del tablero:\n${pedidos.map((pedido) => `- ${describe(pedido)}`).join("\n")}\nAvísalo en una línea ("Tengo un pedido nuevo: …, lo aplico") y aplícalo: si es corto, ahora; si no, apenas termines lo que estás haciendo. Márcalo con actualizar_pedido (trabajando al empezar, revisar al terminar).`;
 

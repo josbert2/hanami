@@ -6026,6 +6026,18 @@ const loadBoard = async () => {
   boardPedidos = pedidos;
   renderBoard();
 };
+// How a pending pedido of yours reaches Claude: its own choice, or what the board's switches say.
+const pedidoDelivery = (pedido) => pedido.delivery ?? (currentWorkspace()?.boardAuto === false ? "hold" : currentWorkspace()?.boardQueue === true ? "queue" : "now");
+// While Claude works: "Poner en cola" (after the current one) or "Ahora" (next step). Idle: "Mandar a Claude".
+const pendingPedidoActions = (card) => {
+  if (card.source !== "tu") return '<button type="button" class="board-action" data-pedido-send>Mandar a Claude</button>';
+  if (!runsOfWorkspace(state.workspaceId).length) return '<button type="button" class="board-action" data-pedido-send>Mandar a Claude</button>';
+  if (card.deliveredTo?.length) return "";
+  const mode = pedidoDelivery(card);
+  if (mode === "queue") return '<button type="button" class="board-action is-quiet" data-pedido-deliver="now">Ahora</button><button type="button" class="board-action is-quiet" data-pedido-deliver="hold">Sacar de la cola</button>';
+  if (mode === "now") return '<button type="button" class="board-action is-quiet" data-pedido-deliver="queue">Mejor en cola</button>';
+  return '<button type="button" class="board-action is-quiet" data-pedido-deliver="now">Ahora</button><button type="button" class="board-action" data-pedido-deliver="queue">Poner en cola</button>';
+};
 const boardCardMarkup = (card, column) => {
   const isPedido = card.kind === "pedido";
   const dataset = `data-board-kind="${card.kind}" data-board-id="${escapeHtml(String(card.id))}"`;
@@ -6036,14 +6048,19 @@ const boardCardMarkup = (card, column) => {
     : `<span class="board-by"><span class="board-source" data-kind="${card.kind}">${card.kind === "issue" ? "Issue" : "Anotación"}</span></span>`;
   const actions = isPedido
     ? column === "pending"
-      ? `<button type="button" class="board-action" data-pedido-send>${runsOfWorkspace(state.workspaceId).length && currentWorkspace()?.boardAuto !== false ? "Dárselo ahora" : "Mandar a Claude"}</button>`
+      ? pendingPedidoActions(card)
       : column === "review"
         ? `${card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""}<button type="button" class="board-action" data-pedido-state="listo">Listo</button>`
         : column === "done"
           ? '<button type="button" class="board-action is-quiet" data-pedido-state="pendiente">Reabrir</button>'
           : card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""
     : column === "pending" ? '<button type="button" class="board-action" data-board-move="working">Mandar a Claude</button>' : "";
-  const queued = isPedido && column === "pending" && card.queuePosition ? `<span class="board-flag is-queue">${card.queuePosition === 1 ? "Sigue en la cola" : `${card.queuePosition}º en la cola`}</span>` : "";
+  const working = runsOfWorkspace(state.workspaceId).length > 0;
+  const queued = isPedido && column === "pending" && card.source === "tu" && !card.deliveredTo?.length
+    ? card.queuePosition
+      ? `<span class="board-flag is-queue">${card.queuePosition === 1 ? "Sigue en la cola" : `${card.queuePosition}º en la cola`}</span>`
+      : working && pedidoDelivery(card) === "now" ? '<span class="board-flag">Le llega en el próximo paso</span>' : ""
+    : "";
   const delivered = queued || (isPedido && column === "pending" && card.source === "tu" && card.deliveredTo?.length ? '<span class="board-flag">Claude ya lo vio</span>' : "");
   return `<article class="board-card${column === "working" ? " is-working" : ""}" draggable="${isPedido || column === "pending"}" ${dataset} data-board-column="${column}">
     <div class="board-card-top">${by}<span class="board-when">${relativeTime(card.updatedAt ?? card.createdAt ?? Date.now())}</span>${isPedido ? `<button type="button" class="board-delete" data-pedido-delete aria-label="Borrar pedido" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : ""}</div>
@@ -6060,8 +6077,8 @@ const renderBoard = () => {
   for (const card of boardData?.pending ?? []) if (card.kind !== "run") columns.pending.push(card);
   for (const list of Object.values(columns)) list.sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0));
   // In queue mode Pendiente reads in the order Claude will take them, each with its place.
-  if (currentWorkspace()?.boardQueue === true && currentWorkspace()?.boardAuto !== false) {
-    const mine = columns.pending.filter((card) => card.kind === "pedido" && card.source === "tu").sort((a, b) => a.createdAt - b.createdAt);
+  {
+    const mine = columns.pending.filter((card) => card.kind === "pedido" && card.source === "tu" && !card.deliveredTo?.length && pedidoDelivery(card) === "queue").sort((a, b) => a.createdAt - b.createdAt);
     mine.forEach((card, index) => (card.queuePosition = index + 1));
     columns.pending = [...mine, ...columns.pending.filter((card) => !mine.includes(card))];
   }
@@ -6149,6 +6166,12 @@ byId("board-columns").addEventListener("click", async (event) => {
   const move = event.target.closest("[data-board-move]");
   if (move) return void moveBoardCard(card, move.dataset.boardMove);
   if (event.target.closest("[data-pedido-send]")) return void sendPedido(card);
+  const deliver = event.target.closest("[data-pedido-deliver]");
+  if (deliver) {
+    card.classList.add("is-moving");
+    await api(`/workspaces/${workspace.id}/pedidos/${card.dataset.boardId}`, { method: "PATCH", body: { delivery: deliver.dataset.pedidoDeliver } }).catch(() => {});
+    return void loadBoard();
+  }
   const nextState = event.target.closest("[data-pedido-state]");
   if (nextState) {
     card.classList.add("is-moving");

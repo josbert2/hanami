@@ -1170,16 +1170,17 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     includePartialMessages: true,
     // The board's pedidos: Claude keeps them with these tools, and the ones you add mid-run reach it after its next tool.
     // Off in the board's switch ("Claude toma los pedidos"), none of this is attached: the board stays manual.
-    ...(workspace.boardAuto === false && source !== "board" ? {} : {
+    // Always attached, so a pedido you send "now" or "to the queue" reaches the run even with the board manual.
+    ...({
     mcpServers: { pedidos: pedidosServer(workspace.id, liveRun.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })) },
     hooks: {
       PostToolUse: [{
         hooks: [async () => {
-          const queue = readWorkspaces().find((candidate) => candidate.id === workspace.id)?.boardQueue === true;
-          const fresh = takeNewPedidos(workspace.id, liveRun.id, { queue });
-          if (!fresh.length) return { continue: true };
+          const current = readWorkspaces().find((candidate) => candidate.id === workspace.id);
+          const handed = takeNewPedidos(workspace.id, liveRun.id, { auto: current?.boardAuto !== false, queue: current?.boardQueue === true });
+          if (!handed.now.length && !handed.next) return { continue: true };
           broadcast({ type: "pedidos", workspaceId: workspace.id });
-          return { continue: true, hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: newPedidosNote(fresh, { queue }) } };
+          return { continue: true, hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: newPedidosNote(handed) } };
         }],
       }],
     },
@@ -2109,7 +2110,12 @@ const route = async (request, response) => {
         const pedido = listPedidos(workspace.id).find((candidate) => candidate.id === parts[4]);
         if (!pedido) throw new HttpError(404, "Ese pedido ya no existe");
         const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
-        if (liveRun) return sendJson(response, 200, workspace.boardAuto === false ? { busy: true } : { queued: true });
+        if (liveRun) {
+          const delivery = (await readBody(request).catch(() => ({}))).delivery === "queue" ? "queue" : "now";
+          updatePedido(workspace.id, pedido.id, { delivery });
+          changed();
+          return sendJson(response, 200, { queued: true, delivery });
+        }
         const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
         const text = `Pedido del tablero #${pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
         const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
