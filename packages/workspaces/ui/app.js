@@ -867,11 +867,15 @@ const playStreamPreview = () => {
 
 let lastSidebarKey = "";
 // The workspace row's second line: what it's doing now, or when it was last touched.
+// Variant 2 of the row: Mochi is the avatar, the logo a badge on its corner and a ring tells the state.
+const WORKSPACE_RING = { working: "is-working", approval: "is-wait", finished: "is-ok", error: "is-error" };
+const SUB_ICON_OK = '<svg class="workspace-sub-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12S6.07 1.25 12 1.25 22.75 6.07 22.75 12 17.93 22.75 12 22.75Zm0-20C6.9 2.75 2.75 6.9 2.75 12S6.9 21.25 12 21.25 21.25 17.1 21.25 12 17.1 2.75 12 2.75Z"/><path d="M10.58 15.58a.75.75 0 0 1-.53-.22l-2.83-2.83a.75.75 0 0 1 1.06-1.06l2.3 2.3 5.14-5.14a.75.75 0 0 1 1.06 1.06l-5.67 5.67a.75.75 0 0 1-.53.22Z"/></svg>';
+const SUB_ICON_SHIELD = '<svg class="workspace-sub-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.76c-1.09 0-2.17-.32-3.02-.95l-4.3-3.21c-1.14-.85-2.03-2.63-2.03-4.04V7.12c0-1.54 1.13-3.18 2.58-3.72l4.99-1.87c.99-.37 2.55-.37 3.54 0l4.99 1.87c1.45.54 2.58 2.18 2.58 3.72v7.43c0 1.42-.89 3.19-2.03 4.04L15 21.8c-.83.64-1.91.96-3 .96ZM10.75 2.94 5.76 4.81c-.85.32-1.6 1.4-1.6 2.32v7.43c0 .95.67 2.28 1.42 2.84l4.3 3.21c1.15.86 3.09.86 4.25 0l4.3-3.21c.76-.57 1.42-1.89 1.42-2.84V7.12c0-.91-.75-1.99-1.6-2.32l-4.99-1.87c-.68-.24-1.84-.24-2.51.01Z"/><path d="M10.66 14.23a.74.74 0 0 1-.53-.22l-1.61-1.61a.75.75 0 0 1 1.06-1.06l1.08 1.08 3.77-3.77a.75.75 0 0 1 1.06 1.06l-4.3 4.3a.74.74 0 0 1-.53.22Z"/></svg>';
 const workspaceSubline = (workspace, runState) => {
   const working = runsOfWorkspace(workspace.id).filter((run) => run.state === "working").length;
-  if (runState === "approval") return '<span class="workspace-sub is-approval">Esperando tu permiso</span>';
+  if (runState === "approval") return `<span class="workspace-sub is-approval">${SUB_ICON_SHIELD}<span class="workspace-sub-text">Esperando tu permiso</span></span>`;
   if (runState === "working") return `<span class="workspace-sub is-live"><span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="workspace-sub-text">Trabajando${working > 1 ? ` · ${working} sesiones` : ""}</span></span>`;
-  if (runState === "finished") return '<span class="workspace-sub is-done">Listo</span>';
+  if (runState === "finished") return `<span class="workspace-sub is-done">${SUB_ICON_OK}<span class="workspace-sub-text">Listo</span></span>`;
   if (runState === "error") return '<span class="workspace-sub is-error">Se detuvo con un error</span>';
   const last = workspace.id === state.workspaceId ? Math.max(workspace.lastActivity ?? 0, ...state.sessions.map((session) => session.lastModified ?? 0)) : workspace.lastActivity;
   return `<span class="workspace-sub">${last ? relativeTime(last).replace(/^h/, "H") : "Sin sesiones todavía"}</span>`;
@@ -920,8 +924,10 @@ const renderSidebar = () => {
             const runState = workspaceState(workspace.id);
             const mochiState = runState ? RUN_STATE_TO_MOCHI[runState] : "sleeping";
             return `<button type="button" class="workspace-row" data-workspace="${workspace.id}" aria-current="${workspace.id === state.workspaceId}"${["rail", "both"].includes(appearance.compact) ? ` data-tip="${escapeHtml(workspace.name)}"` : ""}>
-              <canvas class="mochi" data-mochi="${mochiState}"${mochiAttrs(workspace)} width="56" height="56" style="width: 28px; height: 28px"></canvas>
-              <span class="workspace-badge" style="background: ${workspace.color}22; color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
+              <span class="workspace-avatar${WORKSPACE_RING[runState] ? ` ${WORKSPACE_RING[runState]}` : ""}">
+                <canvas class="mochi" data-mochi="${mochiState}"${mochiAttrs(workspace)} width="56" height="56" style="width: 24px; height: 24px"></canvas>
+                <span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
+              </span>
               <span class="workspace-text"><span class="workspace-name">${escapeHtml(workspace.name)}</span>${workspaceSubline(workspace, runState)}</span>
               ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-collapse" data-sessions-toggle role="button" tabindex="-1" aria-expanded="${!sessionsCollapsed}" aria-label="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones" title="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6"></path></svg></span>` : ""}
               <span class="workspace-pin${justPinned === workspace.id ? " is-popping" : ""}" data-pin-workspace="${workspace.id}" role="button" tabindex="-1" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? "Desfijar" : "Fijar"} ${escapeHtml(workspace.name)}" title="${workspace.pinned ? "Desfijar" : "Fijar arriba"}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg></span>
