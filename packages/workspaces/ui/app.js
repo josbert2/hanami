@@ -1471,7 +1471,13 @@ const CHIP_REF_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><rect x="
 const CHIP_TERMINAL_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="m5 8 4 4-4 4M12 17h7"></path></svg>';
 const parseUserMessage = (raw) => {
   let text = String(raw ?? "");
-  const result = { text: "", quotes: [], files: [], references: [], snippets: [], imageCount: 0 };
+  const result = { text: "", quotes: [], files: [], references: [], snippets: [], imageCount: 0, fromBoard: false };
+  // A run started from the board ("Mandar a Claude"): shown as the pedido itself, with a "Desde el tablero" chip.
+  const boardMatch = text.match(/^Pedido del tablero #[\w-]+: ([\s\S]*?)\n\nYa está anotado:[^\n]*$/);
+  if (boardMatch) {
+    result.fromBoard = true;
+    text = boardMatch[1];
+  }
   // Code-fenced snippets from the terminal or a diff.
   text = text.replace(/(?:^|\n\n)De (la terminal|el Diff[^:\n]*):\n```\w*\n([\s\S]*?)\n```/g, (_, label, body) => {
     result.snippets.push({ label: label === "la terminal" ? "Terminal" : label.replace(/^el /, ""), text: body });
@@ -1557,6 +1563,7 @@ const renderItem = (item) => {
       : "";
     const quotes = parsed.quotes.map((quote) => `<div class="message-user-quote">${escapeHtml(quote)}</div>`).join("");
     const chips = [
+      ...(parsed.fromBoard ? [`<span class="message-user-chip is-board" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 14)}Desde el tablero</span>`] : []),
       ...parsed.files.map((path) => `<span class="message-user-chip" title="${escapeHtml(path)}">${CHIP_FILE_ICON}${escapeHtml(path.split("/").pop())}</span>`),
       ...parsed.references.map((reference) => `<span class="message-user-chip" title="${escapeHtml(reference)}">${CHIP_REF_ICON}${escapeHtml(reference.split(":")[0].replace(/^#\d+\s*/, ""))}</span>`),
       ...parsed.snippets.map((snippet) => `<span class="message-user-chip" title="${escapeHtml(snippet.text.slice(0, 300))}">${CHIP_TERMINAL_ICON}${escapeHtml(snippet.label)}</span>`),
@@ -1579,6 +1586,8 @@ const renderItem = (item) => {
     return `<details class="tool${enterClass(item.id)}" data-status="${item.status}" data-tool="${escapeHtml(item.id)}">
       <summary><span class="tool-dot"></span><span class="tool-name">${escapeHtml(item.name)}</span><span class="tool-summary">${escapeHtml(item.summary ?? "")}</span></summary>${output}</details>`;
   }
+  // A pedido that reached Claude from the board in the middle of its work.
+  if (item.kind === "pedido-in") return `<button type="button" class="board-in${enterClass(item.id)}" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 16)}<span class="board-in-label">Llegó del tablero</span><span class="board-in-title">${escapeHtml(item.title)}</span><span class="board-in-mode">${item.mode === "queue" ? "de la cola" : "ahora"}</span></button>`;
   if (item.kind === "note") return `<div class="result-note${item.isError ? " error" : ""}${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
   return "";
 };
@@ -4044,6 +4053,7 @@ document.addEventListener("click", async (event) => {
   }
   const workspaceButton = target.closest("[data-workspace]");
   if (workspaceButton) return openWorkspace(workspaceButton.dataset.workspace);
+  if (target.closest("[data-board-in]")) return setView("board");
   if (target.closest("[data-load-older]")) return loadOlderTurns();
   const sessionButton = target.closest("[data-session]");
   if (sessionButton) return openSession(sessionButton.dataset.session);

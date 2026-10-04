@@ -16,7 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
-import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
+import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
@@ -1180,6 +1180,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
           const handed = takeNewPedidos(workspace.id, liveRun.id, { auto: current?.boardAuto !== false, queue: current?.boardQueue === true });
           if (!handed.now.length && !handed.next) return { continue: true };
           broadcast({ type: "pedidos", workspaceId: workspace.id });
+          // The thread shows where it came in: a "Llegó del tablero" chip at this point of the run.
+          broadcast({ type: "items", runId: liveRun.id, sessionId: liveRun.sessionId, items: pedidoArrivals(workspace.id, [liveRun.id]).filter((item) => [...handed.now, handed.next].some((pedido) => pedido && item.pedidoId === pedido.id)) });
           return { continue: true, hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: newPedidosNote(handed) } };
         }],
       }],
@@ -1588,6 +1590,13 @@ const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
   }
   if (lastUsage) {
     items.push({ kind: "usage", id: "usage", usage: { ...usageFrom(lastUsage.message.usage), model: lastUsage.message.model, contextWindow: windowFor(lastUsage.message.model) } });
+  }
+  // Pedidos that reached this session's runs from the board, in their place in time.
+  const sessionRuns = readRunLog().filter((entry) => entry.sessionId === sessionId).map((entry) => entry.runId);
+  for (const arrival of pedidoArrivals(workspace.id, sessionRuns).sort((a, b) => a.at - b.at)) {
+    const index = items.findIndex((item) => item.at && item.at > arrival.at);
+    if (index === -1) items.push(arrival);
+    else items.splice(index, 0, arrival);
   }
   if (hidden) items.unshift({ kind: "older", id: `older-${sessionId}`, count: everything.slice(0, hidden).filter((message) => message.type === "user" && !message.parent_tool_use_id).length });
   return items;

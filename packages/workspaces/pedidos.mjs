@@ -96,7 +96,12 @@ export const takeNewPedidos = (workspaceId, runId, { auto = true, queue = false 
   const next = busy ? null : fresh.filter((pedido) => mode(pedido) === "queue").sort((a, b) => a.createdAt - b.createdAt)[0] ?? null;
   const handed = [...now, ...(next ? [next] : [])];
   if (!handed.length) return { now: [], next: null };
-  for (const pedido of handed) pedido.deliveredTo = [...(pedido.deliveredTo ?? []), runId];
+  const at = Date.now();
+  for (const pedido of handed) {
+    pedido.deliveredTo = [...(pedido.deliveredTo ?? []), runId];
+    // When and how it reached each run, so the thread can show "Llegó del tablero" in its place.
+    pedido.arrivals = { ...(pedido.arrivals ?? {}), [runId]: { at, mode: pedido === next ? "queue" : "now" } };
+  }
   savePedidos(workspaceId, pedidos);
   return { now, next };
 };
@@ -153,3 +158,13 @@ export const pedidosServer = (workspaceId, runId, onChange = () => {}) =>
       }),
     ],
   });
+
+// The "Llegó del tablero" items of the given runs, for a session's thread.
+export const pedidoArrivals = (workspaceId, runIds) => {
+  const wanted = new Set(runIds);
+  return listPedidos(workspaceId).flatMap((pedido) =>
+    Object.entries(pedido.arrivals ?? {})
+      .filter(([runId]) => wanted.has(runId))
+      .map(([runId, arrival]) => ({ kind: "pedido-in", id: `pedido-in-${pedido.id}-${runId}`, at: arrival.at, pedidoId: pedido.id, title: pedido.title, mode: arrival.mode })),
+  );
+};
