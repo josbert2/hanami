@@ -2709,7 +2709,24 @@ const updateThinking = (run, streaming) => {
   const wordCount = streaming ? streaming.trim().split(/\s+/).filter(Boolean).length : 0;
   byId("thinking-label").textContent = streaming ? `Escribiendo · ${wordCount} ${wordCount === 1 ? "palabra" : "palabras"}` : isLongThink ? `${activity} a fondo` : activity;
   byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
+  placeThinking();
 };
+// The status rides right under the last thing in the thread (your message, a tool, the text so far), not at the
+// bottom of an empty screen; it only falls back to the bottom once the thread fills the view.
+const placeThinking = () => {
+  const thinking = byId("thinking");
+  if (thinking.hidden) return;
+  const container = byId("messages");
+  const last = [...container.children].reverse().find((child) => child.offsetHeight && !child.classList.contains("older-messages"));
+  const thread = byId("thread").getBoundingClientRect();
+  const view = container.getBoundingClientRect();
+  if (!last) return thinking.style.removeProperty("--thinking-top");
+  const below = last.getBoundingClientRect().bottom + 10;
+  const top = Math.min(below, view.bottom - thinking.offsetHeight - 4);
+  thinking.style.setProperty("--thinking-top", `${Math.round(top - thread.top)}px`);
+  thinking.classList.add("is-inline");
+};
+byId("messages").addEventListener("scroll", placeThinking, { passive: true });
 // Tenths under a minute ("3.4s"), then "1m 12.0s", like beUI's LoadingState.
 const formatElapsed = (milliseconds) => {
   const seconds = Math.max(0, milliseconds) / 1000;

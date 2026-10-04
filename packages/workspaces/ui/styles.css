@@ -3916,3 +3916,7 @@ body[data-view="agents"] .main { display: none !important; }
 
 /* Session tabs are opt-in (Ajustes → Pestañas de sesiones); off, the header shows the session title as before. */
 :root:not([data-pref-session-tabs="on"]) .session-tabs { display: none; }
+/* The thinking status sits under the last message of the thread instead of at the bottom of the screen. */
+.thread { position: relative; }
+.thinking.is-inline { position: absolute; left: 0; right: 0; top: var(--thinking-top, auto); z-index: 3; pointer-events: none; padding-bottom: 0; transition: top 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.thinking.is-inline .thinking-pill { pointer-events: auto; }
