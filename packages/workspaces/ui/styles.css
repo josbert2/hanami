@@ -4120,3 +4120,5 @@ body[data-view="agents"] .main { display: none !important; }
 .permission-dock-item { display: flex; flex-direction: column; gap: 6px; animation: fade-in 200ms ease both; }
 .permission-dock-where { align-self: flex-start; padding: 0 4px; border: 0; background: transparent; color: var(--dim); font: 500 11.5px/1.4 var(--font); cursor: pointer; }
 .permission-dock-where:hover { color: var(--ink); }
+/* In the flow (thread full), the status gets air above and below. */
+.thinking:not(.is-inline) { padding-top: 10px; padding-bottom: 14px; }

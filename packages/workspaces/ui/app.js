@@ -2879,9 +2879,12 @@ const placeThinking = () => {
   const view = container.getBoundingClientRect();
   if (!last) return thinking.style.removeProperty("--thinking-top");
   const below = last.getBoundingClientRect().bottom + 18;
-  const top = Math.min(below, view.bottom - thinking.offsetHeight - 4);
-  thinking.style.setProperty("--thinking-top", `${Math.round(top - thread.top)}px`);
-  thinking.classList.add("is-inline");
+  // Once the thread reaches the bottom, the status goes back into the flow: its own row between the thread
+  // and the composer, with room on both sides, instead of floating over the last message.
+  const fits = below + thinking.offsetHeight + 12 <= view.bottom;
+  thinking.classList.toggle("is-inline", fits);
+  if (fits) thinking.style.setProperty("--thinking-top", `${Math.round(below - thread.top)}px`);
+  else thinking.style.removeProperty("--thinking-top");
 };
 byId("messages").addEventListener("scroll", placeThinking, { passive: true });
 // Tenths under a minute ("3.4s"), then "1m 12.0s", like beUI's LoadingState.
