@@ -939,8 +939,12 @@ const renderSidebar = () => {
           .join(""));
   // The default categories sit at the very bottom of the sidebar; pinned and custom groups stay on top.
   const entries = [...groups];
-  const topGroups = entries.filter(([group]) => !grouped || !DEFAULT_CATEGORIES.includes(group));
-  const bottomGroups = entries.filter(([group]) => grouped && DEFAULT_CATEGORIES.includes(group));
+  // "En curso" leads (right after the pinned ones); "En pausa" and "Terminados" sit at the bottom.
+  const BOTTOM_CATEGORIES = ["En pausa", "Terminados"];
+  const topGroups = entries
+    .filter(([group]) => !grouped || !BOTTOM_CATEGORIES.includes(group))
+    .sort(([a], [b]) => (a === "Fijados" ? -2 : a === "En curso" ? -1 : 0) - (b === "Fijados" ? -2 : b === "En curso" ? -1 : 0));
+  const bottomGroups = entries.filter(([group]) => grouped && BOTTOM_CATEGORIES.includes(group));
   const sidebarHtml = topGroups.map(renderGroup).join("") + (bottomGroups.length ? `<div class="sidebar-bottom-groups">${bottomGroups.map(renderGroup).join("")}</div>` : "");
   // Every event of a reply calls this; rebuilding identical rows made the list (and its Mochis) flicker.
   const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
@@ -1081,7 +1085,15 @@ const renderSessionSublist = () => {
 
 const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
 // "Trabajo" (the old default) and no group both mean "En curso".
-const categoryOf = (workspace) => (!workspace.group || workspace.group === "Trabajo" ? "En curso" : workspace.group);
+// A workspace "En curso" with nothing running for over an hour moves to "En pausa" by itself, and comes back
+// with its next activity. The one you have open stays put so the list doesn't move under you.
+const AUTO_PAUSE_MS = 60 * 60 * 1000;
+const lastActivityOf = (workspace) => (workspace.id === state.workspaceId ? Math.max(workspace.lastActivity ?? 0, ...state.sessions.map((session) => session.lastModified ?? 0)) : workspace.lastActivity ?? 0);
+const categoryOf = (workspace) => {
+  const group = !workspace.group || workspace.group === "Trabajo" ? "En curso" : workspace.group;
+  if (group !== "En curso" || workspace.id === state.workspaceId || runsOfWorkspace(workspace.id).length) return group;
+  return Date.now() - lastActivityOf(workspace) > AUTO_PAUSE_MS ? "En pausa" : group;
+};
 // Categories: collapsible sections ("Trabajo (3)") remembered per name.
 let collapsedGroups = new Set();
 try {
