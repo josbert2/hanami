@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log de funcionalidades · Lens Workspaces</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ground: #121315; --card: #1a1b1f; --card-2: #202126; --ink: #f1f2f4; --ink-2: #c9ccd2; --dim: #8b9099; --hairline: rgba(255, 255, 255, 0.07); --hairline-strong: rgba(255, 255, 255, 0.12); --accent: #c6f432; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.55 "Inter", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 48px 20px 80px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { margin: 6px 0 0; max-width: 620px; color: var(--dim); text-wrap: pretty; }
+  .stats { display: flex; gap: 8px; }
+  .stat { padding: 8px 14px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--dim); font-size: 11.5px; }
+  .tools { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 -20px 24px; padding: 12px 20px; background: rgba(18, 19, 21, 0.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--hairline); }
+  .chip { height: 30px; padding: 0 13px; border: 0; border-radius: 99px; background: var(--card); color: var(--dim); font: 500 12.5px/1 inherit; font-family: inherit; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--ground); }
+  .search { flex: 1; min-width: 200px; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--hairline-strong); background: rgba(0, 0, 0, 0.25); color: var(--ink); font: 13px/1 inherit; font-family: inherit; outline: none; }
+  .search:focus { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .group { margin-top: 34px; }
+  .group h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 13px; font-weight: 500; color: var(--dim); text-transform: uppercase; letter-spacing: 0.05em; }
+  .group h2::after { content: ""; flex: 1; height: 1px; background: var(--hairline); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .card { display: flex; flex-direction: column; overflow: hidden; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .shot { position: relative; display: block; height: 200px; padding: 0; border: 0; overflow: hidden; background: #0b0c0e; cursor: zoom-in; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; transition: transform 300ms ease-out; }
+  .shot:hover img { transform: scale(1.03); }
+  .shot.is-missing { display: grid; place-items: center; cursor: default; color: var(--dim); font-size: 12px; background: repeating-linear-gradient(135deg, #15161a 0 10px, #17181c 10px 20px); }
+  .body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+  .title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .title b { font-size: 14.5px; font-weight: 600; }
+  .tag { flex: none; padding: 1px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: var(--dim); font: 500 10.5px/1.6 "JetBrains Mono", monospace; }
+  .tag.is-new { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+  .desc { margin: 0; color: var(--ink-2); font-size: 13px; text-wrap: pretty; }
+  .how { margin: 2px 0 0; color: var(--dim); font-size: 12px; }
+  .how kbd { padding: 0 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); font: 500 11px/1.6 "JetBrains Mono", monospace; color: var(--ink-2); }
+  .from { color: var(--dim); font-size: 11px; }
+  .empty { padding: 40px; text-align: center; color: var(--dim); }
+  .lightbox { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.82); cursor: zoom-out; }
+  .lightbox.is-open { display: flex; animation: fade 160ms ease-out; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
+  @keyframes fade { from { opacity: 0; } }
+  footer { margin-top: 48px; color: var(--dim); font-size: 12px; }
+  footer code { font-family: "JetBrains Mono", monospace; color: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .shot img { transition: none; } .lightbox.is-open { animation: none; } }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .stats { width: 100%; } .stat { flex: 1; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Log de funcionalidades · <em>Lens Workspaces</em></h1>
+      <p class="lead">Todo lo que se fue sumando, con una captura recortada de cada cosa. Toca una imagen para verla en grande.</p>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+  <div class="tools">
+    <div id="filters" style="display: flex; flex-wrap: wrap; gap: 6px"></div>
+    <input class="search" id="search" type="search" placeholder="Buscar una funcionalidad…" aria-label="Buscar">
+  </div>
+  <main id="log"></main>
+  <footer>Las capturas se regeneran con <code>node scripts/capture-features.mjs</code> (con Workspaces levantado). Quedan en <code>ui/features/img/</code>, fuera de git.</footer>
+</div>
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Captura en grande"><img alt=""></div>
+<script>
+  // date: when it landed · from: idea taken from · how: how to use it
+  const FEATURES = [
+    { area: "Conversación", title: "Texto en vivo", img: "texto-en-vivo", date: "4 oct", from: "Kobra", desc: "La respuesta entra palabra por palabra y pasa por un degradado (shimmer, del color del workspace) antes de quedar blanca. Si llega mucho de golpe, se apura sola; al terminar, la cola sigue a su ritmo.", how: "Ajustes → Apariencia → Texto en vivo" },
+    { area: "Conversación", title: "Estado mientras escribe", img: "texto-en-vivo", date: "4 oct", desc: "La línea de estado no desaparece cuando empieza la respuesta: «Escribiendo · 169 palabras · 6.2s»." },
+    { area: "Conversación", title: "Turnos plegados", img: "turno-plegado", date: "4 oct", from: "T3 Code", desc: "Al terminar un turno, sus herramientas se juntan en «Trabajó 1 m 42 s · 10 herramientas». Los archivos cambiados siguen a la vista debajo." },
+    { area: "Conversación", title: "Minimapa", img: "minimapa", date: "4 oct", from: "T3 Code", desc: "Un riel a la derecha del hilo con una marca por cada mensaje tuyo y la zona visible. Clic en una marca y saltas a ese mensaje." },
+    { area: "Conversación", title: "Retomar la sesión", img: "separador-retomar", date: "4 oct", desc: "Si pasaron 45 min o más entre mensajes, un separador dice «Retomaste la sesión · 3 h después · hoy 23:49». Una sesión vieja avisa hace cuánto se tocó." },
+    { area: "Conversación", title: "Hora y copiar", img: "hora-y-copiar", date: "4 oct", from: "T3 Code", desc: "Al pasar el mouse por una respuesta aparece su hora y un botón para copiarla." },
+    { area: "Conversación", title: "Fuentes como chips", img: "fuentes-como-chips", date: "4 oct", from: "Kobra", desc: "Los links sueltos que cita Claude salen como pastilla con favicon («GitHub +1»); al tocarla se abre la lista de fuentes." },
+    { area: "Conversación", title: "Citar", img: "citar", date: "4 oct", from: "T3 Code", desc: "Seleccionas texto de una respuesta y «Citar» lo deja como tarjeta en el composer; va arriba de tu mensaje al enviar." },
+    { area: "Conversación", title: "Modo plan", img: "modo-plan", date: "4 oct", from: "T3 Code", desc: "Con acceso «Solo planear», Claude propone un plan en una tarjeta con «Implementar» o «Seguir planeando»." },
+    { area: "Conversación", title: "Tu mensaje arriba al enviar", date: "4 oct", from: "T3 Code", desc: "Al mandar algo, tu mensaje sube al tope y la respuesta se escribe debajo; cuando llena la pantalla, el hilo vuelve a seguir el final." },
+    { area: "Conversación", title: "Scroll que respeta lo que lees", date: "4 oct", from: "T3 Code", desc: "Sigue el final solo si estás ahí. Rueda, PageUp, flechas, la barra o touch lo sueltan; aparece «Ir al final». Mientras escribe se actualiza solo la respuesta en vivo, así no salta.", how: "<kbd>PageUp</kbd> <kbd>Inicio</kbd> <kbd>↑</kbd>" },
+    { area: "Composer", title: "Cita y texto pegado como tarjetas", img: "adjuntos-cita-y-pegado", date: "3–4 oct", from: "Claude Code", desc: "Pegar mucho texto (más de 8 líneas o 800 caracteres) deja una tarjeta con vista previa en vez de llenar el campo. Las citas también van como tarjeta." },
+    { area: "Composer", title: "Terminal y diff como chips", date: "4 oct", from: "T3 Code", desc: "Seleccionas líneas de la terminal o de un diff y «Mandar a Claude» las agrega como chip; viajan como bloque de código." },
+    { area: "Composer", title: "Borradores", img: "borradores", date: "4 oct", from: "T3 Code", desc: "Guarda lo que estabas escribiendo con sus adjuntos y lo trae de vuelta cuando quieras.", how: "<kbd>Ctrl</kbd> <kbd>S</kbd>" },
+    { area: "Composer", title: "Historial de pedidos", date: "4 oct", from: "T3 Code", desc: "En el composer vacío, la flecha arriba trae tus pedidos anteriores (primero los de esa sesión).", how: "<kbd>↑</kbd> <kbd>↓</kbd>" },
+    { area: "Composer", title: "Editar desde acá", date: "4 oct", from: "T3 Code", desc: "Vuelve los archivos a antes de ese pedido y te devuelve el pedido al composer para corregirlo y reenviarlo." },
+    { area: "Composer", title: "Imágenes grandes", date: "4 oct", from: "T3 Code", desc: "Una foto o captura pesada ya no se rechaza: se recomprime y, si hace falta, se achica antes de subirla." },
+    { area: "Navegación", title: "Paleta de comandos", img: "paleta", date: "4 oct", from: "T3 Code", desc: "Sesiones de todos los workspaces, acciones y, desde dos letras, búsqueda dentro de las conversaciones.", how: "<kbd>Ctrl</kbd> <kbd>K</kbd>" },
+    { area: "Navegación", title: "Barra lateral", img: "barra-lateral", date: "4 oct", desc: "Fijados arriba, tus grupos y al final En curso / En pausa / Terminados. Cada workspace con su Mochi y su favicon." },
+    { area: "Navegación", title: "Posponer sesiones", img: "posponer", date: "4 oct", from: "T3 Code", desc: "Una sesión sale de la lista hasta la hora que elijas («mañana 9:00») y vuelve sola." },
+    { area: "Navegación", title: "Archivar solas las sesiones sin uso", date: "4 oct", from: "T3 Code", desc: "Tras 7, 14 o 30 días sin tocarse pasan a Archivadas. Las fijadas nunca.", how: "Ajustes → General" },
+    { area: "Superficies", title: "Referencias de Mobbin", img: "referencias", date: "3 oct", desc: "Busca pantallas reales en tu biblioteca (mobbin-pro), sugiere desde lo que escribes, fija por workspace y manda pantallas como referencia.", how: "Panel lateral → <kbd>R</kbd>" },
+    { area: "Superficies", title: "Mockups por workspace", img: "mockups-por-workspace", date: "3 oct", desc: "Los mockups del lens agrupados por workspace o proyecto, con su vista previa y «Pasar al código» o «Variar».", how: "Panel lateral → <kbd>K</kbd>" },
+    { area: "Superficies", title: "Tablero", img: "tablero", date: "3 oct", desc: "Lo pendiente (anotaciones, issues), lo que está trabajando, lo que falta revisar y lo hecho, por workspace." },
+    { area: "Workspace", title: "Reglas por workspace", img: "reglas", date: "3 oct", desc: "Atajos de un toque («Español neutro», «Sin commits solos», «Nada de producción»…) y reglas propias que Claude recibe en cada sesión." },
+    { area: "Ajustes", title: "Texto en vivo a tu gusto", img: "ajustes-texto-en-vivo", date: "4 oct", desc: "Vista previa, 15 movimientos (Kobra, Shimmer, Bloques, Humo, Enfoque…), color del workspace o el que quieras, velocidad, tiempo del color ±30 ms, difuminado y punto." },
+    { area: "Ajustes", title: "Uso", img: "uso", date: "4 oct", from: "T3 Code", desc: "Tokens por día, modelo y workspace (de todos tus transcripts) y el costo real de lo que corriste desde Workspaces." },
+    { area: "Ajustes", title: "Sonidos", img: "sonidos", date: "4 oct", from: "T3 Code", desc: "Avisos cortos sintetizados, sin archivos: terminó, te necesita, falló." },
+    { area: "Base", title: "La corrida termina al terminar Claude", date: "4 oct", desc: "El hook «escuchar» de Agentation ya no deja la corrida abierta: dentro de Workspaces sale solo." },
+    { area: "Base", title: "Animaciones en pausa fuera de vista", date: "4 oct", from: "T3 Code", desc: "Con la pestaña oculta o la respuesta fuera de pantalla, las animaciones se detienen." },
+  ];
+  const areas = ["Todo", ...new Set(FEATURES.map((feature) => feature.area))];
+  let area = "Todo";
+  const escape = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+  document.getElementById("stats").innerHTML = `<div class="stat"><b>${FEATURES.length}</b><span>funcionalidades</span></div><div class="stat"><b>${FEATURES.filter((feature) => feature.img).length}</b><span>con captura</span></div><div class="stat"><b>${FEATURES.filter((feature) => feature.from === "T3 Code").length}</b><span>ideas de T3 Code</span></div>`;
+  const render = () => {
+    const query = document.getElementById("search").value.trim().toLowerCase();
+    document.getElementById("filters").innerHTML = areas.map((name) => `<button type="button" class="chip" data-area="${name}" aria-pressed="${name === area}">${name}</button>`).join("");
+    const shown = FEATURES.filter((feature) => (area === "Todo" || feature.area === area) && (!query || `${feature.title} ${feature.desc} ${feature.from ?? ""}`.toLowerCase().includes(query)));
+    const groups = [...new Set(shown.map((feature) => feature.area))];
+    document.getElementById("log").innerHTML = shown.length
+      ? groups.map((name) => `<section class="group"><h2>${name}</h2><div class="grid">${shown.filter((feature) => feature.area === name).map((feature) => `
+        <article class="card">
+          ${feature.img ? `<button type="button" class="shot" data-zoom="img/${feature.img}.jpg" aria-label="Ver captura de ${escape(feature.title)}"><img src="img/${feature.img}.jpg" alt="${escape(feature.title)}" loading="lazy" onerror="this.parentElement.classList.add('is-missing'); this.parentElement.removeAttribute('data-zoom'); this.replaceWith('Falta la captura')"></button>` : `<div class="shot is-missing">Sin captura (no es visual)</div>`}
+          <div class="body">
+            <div class="title"><b>${escape(feature.title)}</b><span class="tag${feature.date.includes("4 oct") ? " is-new" : ""}">${feature.date}</span></div>
+            <p class="desc">${escape(feature.desc)}</p>
+            ${feature.how ? `<p class="how">${feature.how}</p>` : ""}
+            ${feature.from ? `<span class="from">Idea de ${escape(feature.from)}</span>` : ""}
+          </div>
+        </article>`).join("")}</div></section>`).join("")
+      : '<div class="empty">Nada con eso.</div>';
+  };
+  document.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-area]");
+    if (chip) {
+      area = chip.dataset.area;
+      return render();
+    }
+    const zoom = event.target.closest("[data-zoom]");
+    const lightbox = document.getElementById("lightbox");
+    if (zoom) {
+      lightbox.querySelector("img").src = zoom.dataset.zoom;
+      lightbox.classList.add("is-open");
+    } else if (event.target.closest("#lightbox")) lightbox.classList.remove("is-open");
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") document.getElementById("lightbox").classList.remove("is-open");
+  });
+  document.getElementById("search").addEventListener("input", render);
+  render();
+</script>
+</body>
+</html>

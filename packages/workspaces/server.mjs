@@ -1488,7 +1488,9 @@ const serveStatic = (response, urlPath) => {
     return;
   }
   const relativePath = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
-  const filePath = resolve(UI_DIRECTORY, relativePath);
+  let filePath = resolve(UI_DIRECTORY, relativePath);
+  // A folder serves its index.html (the feature log lives at /features/).
+  if (filePath.startsWith(UI_DIRECTORY) && existsSync(filePath) && statSync(filePath).isDirectory()) filePath = join(filePath, "index.html");
   if (!filePath.startsWith(UI_DIRECTORY) || !existsSync(filePath) || statSync(filePath).isDirectory()) {
     response.writeHead(404);
     response.end();
