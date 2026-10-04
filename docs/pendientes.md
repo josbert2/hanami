@@ -18,7 +18,11 @@ La idea es moverlo a una base de datos local, en un solo lugar compartido entre 
 
 ## Kits (hecho, primera versión)
 
-Postgres en Docker (`packages/lens/docker-compose.yml`, `react-scan-lens-db`, puerto 5450). El servidor del lens (`packages/lens/lens-kits.ts`, `/__react-scan/kits`) guarda los kits: skills, comandos, agente, íconos e indicaciones por tipo de pedido (Mockup, Arreglo de UI, Rendimiento, Bug). Se editan en Ajustes → Kits. El hook de presencia le pasa el kit a la sesión. Falta: crear o borrar kits desde la UI y pasar ahí los estados de los pedidos.
+Postgres en Docker (`packages/lens/docker-compose.yml`, `react-scan-lens-db`, puerto 5450). El servidor del lens (`packages/lens/lens-kits.ts`, `/__react-scan/kits`) guarda los kits: skills, comandos, agente, íconos e indicaciones por tipo de pedido (Mockup, Arreglo de UI, Rendimiento, Bug). Se editan en Ajustes → Kits, donde también se crean, renombran y borran. El hook de presencia le pasa el kit a la sesión.
+
+## Estados de los pedidos (hecho)
+
+Tabla `pedidos` en la misma base (`/__react-scan/kits/pedidos`): estado actual e historial de cada pedido o mockup. El hook registra tomado, listo y respondido; la isla registra pasado-al-codigo y oculto. Falta que la isla lea de ahí en vez del localStorage.
 
 ## Linkear skills
 
@@ -27,4 +31,4 @@ Poder vincular una skill de Claude Code a los pedidos que salen del lens. Por ej
 - Un mockup se arma con la skill de diseño que elijas.
 - Un pedido de vacío usa `empty-state`.
 
-Así la sesión que lo recibe la carga sola. Falta definir dónde se elige: en la isla, en el pedido o por proyecto.
+Así la sesión que lo recibe la carga sola. Hecho por proyecto: Ajustes → Kits → «Skills de este proyecto» (tabla `proyecto_skills`, por origen de la página); el hook las suma al kit de cada pedido.

@@ -3,6 +3,7 @@ import { buildLensApiUrl } from "./build-lens-api-url";
 import { type AgentationAnnotation, createAnnotation } from "./agentation-server";
 import { playEventSound } from "./agentation-sounds";
 import { buildMegaContext } from "./build-mega-context";
+import { recordRequestState } from "./lens-kits";
 import { captureElement } from "./capture-element";
 import { describeElement } from "./describe-element";
 import { BEFORE_CAPTURE_ATTRIBUTE, MEGA_CONTEXT_ATTRIBUTE } from "./enrich-annotation";
@@ -65,6 +66,11 @@ export const requestMockup = async (mockupRequest: MockupRequest) => {
   playEventSound("sent");
 };
 
+// Mockups just passed to code: hiding them afterwards isn't recorded as "oculto".
+const passedToCode = new Set<string>();
+const markPassedToCode = (annotationId: string) => passedToCode.add(annotationId);
+export const wasPassedToCode = (annotationId: string) => passedToCode.has(annotationId);
+
 export const requestMockupImplementation = async (
   mockupAnnotation: AgentationAnnotation,
   choice: string,
@@ -89,6 +95,8 @@ export const requestMockupImplementation = async (
     },
   });
   playEventSound("sent");
+  markPassedToCode(mockupAnnotation.id);
+  void recordRequestState(mockupAnnotation.id, "pasado-al-codigo", { pagina: mockupAnnotation.url ?? "" });
   return implementationAnnotation;
 };
 

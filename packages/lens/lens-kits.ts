@@ -20,6 +20,7 @@ const BAD_REQUEST_STATUS = 400;
 const NOT_FOUND_STATUS = 404;
 const UNAVAILABLE_STATUS = 503;
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+const REQUEST_STATES = new Set(["enviado", "tomado", "trabajando", "listo", "pasado-al-codigo", "oculto", "respondido"]);
 
 export type KitMode = "defecto" | "preguntar";
 
@@ -277,6 +278,25 @@ export const lensKits = (): Plugin => ({
           await sql`update kits set pantallas_auto = true where tipo in ('mockup', 'pedido')`;
         }
         await sql`create table if not exists ajustes (clave text primary key, valor jsonb not null)`;
+        // Every request (annotation) and mockup with its whole life: sent → taken → working → ready → passed to code
+        // or hidden, with each step in its history. Written by the presence hook and the lens itself.
+        await sql`create table if not exists pedidos (
+          id text primary key,
+          tipo text not null default '',
+          estado text not null default 'enviado',
+          agente text not null default '',
+          pagina text not null default '',
+          mockup_origen text not null default '',
+          historial jsonb not null default '[]',
+          creado timestamptz not null default now(),
+          actualizado timestamptz not null default now()
+        )`;
+        // Skills added to every request that comes from one project (by page origin).
+        await sql`create table if not exists proyecto_skills (
+          origen text primary key,
+          skills jsonb not null default '[]',
+          actualizado timestamptz not null default now()
+        )`;
         // Each agent (Claude session name) can have its own look in the companion island.
         await sql`create table if not exists avatares (
           agente text primary key,
@@ -366,6 +386,48 @@ export const lensKits = (): Plugin => ({
             ),
           );
           return sendJson(response, { vista: preview });
+        }
+
+        // Request states: the list (newest first) and one step for one request.
+        if (request.method === "GET" && segment === "pedidos" && !action) {
+          await ensureSchema();
+          const rows = await sql`select id, tipo, estado, agente, pagina, mockup_origen as "mockupOrigen", historial, creado, actualizado
+            from pedidos order by actualizado desc limit 200`;
+          return sendJson(response, { pedidos: rows });
+        }
+        if (request.method === "PUT" && segment === "pedidos" && action) {
+          const body = JSON.parse((await readBody(request)) || "{}") as Record<string, unknown>;
+          const state = String(body.estado ?? "").trim();
+          if (!REQUEST_STATES.has(state)) return sendJson(response, { error: "Estado inválido" }, BAD_REQUEST_STATUS);
+          await ensureSchema();
+          const step = sql.json([{ estado: state, en: new Date().toISOString(), ...(body.nota ? { nota: String(body.nota).slice(0, 300) } : {}) }]);
+          await sql`insert into pedidos (id, tipo, estado, agente, pagina, mockup_origen, historial)
+            values (${action}, ${String(body.tipo ?? "")}, ${state}, ${String(body.agente ?? "")}, ${String(body.pagina ?? "")}, ${String(body.mockupOrigen ?? "")}, ${step})
+            on conflict (id) do update set estado = excluded.estado,
+              tipo = case when excluded.tipo <> '' then excluded.tipo else pedidos.tipo end,
+              agente = case when excluded.agente <> '' then excluded.agente else pedidos.agente end,
+              pagina = case when excluded.pagina <> '' then excluded.pagina else pedidos.pagina end,
+              mockup_origen = case when excluded.mockup_origen <> '' then excluded.mockup_origen else pedidos.mockup_origen end,
+              historial = pedidos.historial || excluded.historial, actualizado = now()`;
+          return sendJson(response, { ok: true });
+        }
+
+        // Project skills, by page origin.
+        if (segment === "proyecto") {
+          const origin = new URL(request.url ?? "/", "http://localhost").searchParams.get("origen") ?? "";
+          if (!origin) return sendJson(response, { error: "Falta el origen" }, BAD_REQUEST_STATUS);
+          await ensureSchema();
+          if (request.method === "GET") {
+            const [row] = await sql<Array<{ skills: Array<string> }>>`select skills from proyecto_skills where origen = ${origin}`;
+            return sendJson(response, { origen: origin, skills: row?.skills ?? [] });
+          }
+          if (request.method === "PUT") {
+            const body = JSON.parse((await readBody(request)) || "{}") as { skills?: unknown };
+            const skills = toStringList(body.skills);
+            await sql`insert into proyecto_skills (origen, skills) values (${origin}, ${sql.json(skills)})
+              on conflict (origen) do update set skills = excluded.skills, actualizado = now()`;
+            return sendJson(response, { ok: true });
+          }
         }
 
         if (request.method === "PUT" && segment === "ajustes") {

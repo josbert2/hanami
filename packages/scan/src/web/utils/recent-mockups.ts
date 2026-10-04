@@ -12,6 +12,8 @@ import {
 import { type AgentationAnnotation, isCompletedAnnotation } from "./agentation-server";
 import { readUpdatedTime } from "./agentation-work-state";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
+import { recordRequestState } from "./lens-kits";
+import { wasPassedToCode } from "./request-mockup";
 
 interface AgentationSessionSummary {
   id: string;
@@ -36,6 +38,7 @@ export const dismissMockup = (annotationId: string) => {
   );
   signalDismissedMockups.value = dismissedIds;
   saveLocalStorage(DISMISSED_MOCKUPS_STORAGE_KEY, dismissedIds);
+  if (!wasPassedToCode(annotationId)) void recordRequestState(annotationId, "oculto");
 };
 
 const fetchJson = async <Result>(path: string): Promise<Result> => {

@@ -104,3 +104,37 @@ export const setKitMode = async (mode: KitMode) => {
   signalKitMode.value = mode;
   await requestKits("/ajustes", { method: "PUT", body: JSON.stringify({ modo: mode }) });
 };
+
+// Request states in the lens database (pedidos): one step for one request or mockup. Best effort: the lens
+// keeps working without the database.
+export const recordRequestState = (requestId: string, state: string, fields: Record<string, string> = {}) =>
+  fetch(buildLensApiUrl(`${KITS_PATH}/pedidos/${encodeURIComponent(requestId)}`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ estado: state, ...fields }),
+  }).catch(() => undefined);
+
+// Skills added to every request from this site (by page origin).
+export const fetchProjectSkills = (origin: string) =>
+  requestKits<{ origen: string; skills: Array<string> }>(`/proyecto?origen=${encodeURIComponent(origin)}`);
+
+export const saveProjectSkills = (origin: string, skills: Array<string>) =>
+  requestKits(`/proyecto?origen=${encodeURIComponent(origin)}`, { method: "PUT", body: JSON.stringify({ skills }) });
+
+const slugify = (text: string) =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "kit";
+
+export const createKit = async (name: string) => {
+  const existingIds = new Set(signalKits.peek().map((kit) => kit.id));
+  let kitId = slugify(name);
+  for (let suffix = 2; existingIds.has(kitId); suffix++) kitId = `${slugify(name)}-${suffix}`;
+  const kit: LensKit = { id: kitId, nombre: name.trim(), tipo: "", skills: [], comandos: [], agente: "", iconos: "", prompt: "", pantallas: [], pantallasAuto: false, orden: signalKits.peek().length };
+  signalKits.value = [...signalKits.peek(), kit];
+  await requestKits(`/${encodeURIComponent(kitId)}`, { method: "PUT", body: JSON.stringify(kit) });
+  return kit;
+};
+
+export const deleteKit = async (kitId: string) => {
+  signalKits.value = signalKits.peek().filter((kit) => kit.id !== kitId);
+  await requestKits(`/${encodeURIComponent(kitId)}`, { method: "DELETE" });
+};

@@ -4,6 +4,10 @@ import { useEffect } from "preact/hooks";
 import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import { cn } from "~web/utils/helpers";
 import {
+  createKit,
+  deleteKit,
+  fetchProjectSkills,
+  saveProjectSkills,
   fetchKitCatalog,
   fetchKitPreview,
   type KitCatalog,
@@ -135,6 +139,10 @@ export const KitsSettings = () => {
   const screenQuery = useSignal("");
   const screenResults = useSignal<Array<KitScreen>>([]);
   const screenSearchState = useSignal<"idle" | "searching" | string>("idle");
+  const newKitName = useSignal<string | null>(null);
+  const confirmingDelete = useSignal<string | null>(null);
+  const projectSkills = useSignal<Array<string>>([]);
+  const projectOrigin = window.location.origin;
 
   const searchScreens = () => {
     const query = screenQuery.value.trim();
@@ -152,6 +160,12 @@ export const KitsSettings = () => {
   };
 
   useEffect(() => {
+    fetchProjectSkills(projectOrigin).then(
+      (result) => {
+        projectSkills.value = result.skills;
+      },
+      () => {},
+    );
     void loadKits();
     fetchKitCatalog().then(
       (loadedCatalog) => {
@@ -196,7 +210,7 @@ export const KitsSettings = () => {
         </div>
       </Block>
 
-      <Block title="Kit">
+      <Block title="Kit" hint="Crea uno por tipo de pedido que repites; el nombre y lo de abajo se guardan solos.">
         <div className="flex flex-wrap gap-1">
           {kits.map((candidate) => (
             <Chip
@@ -204,12 +218,100 @@ export const KitsSettings = () => {
               isOn={candidate.id === kit.id}
               onClick={() => {
                 selectedKitId.value = candidate.id;
+                confirmingDelete.value = null;
               }}
             >
               {candidate.nombre}
             </Chip>
           ))}
+          <Chip isOn={newKitName.value !== null} title="Crear un kit nuevo" onClick={() => (newKitName.value = newKitName.value === null ? "" : null)}>
+            + Nuevo
+          </Chip>
         </div>
+        {newKitName.value !== null && (
+          <form
+            className="flex gap-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = (newKitName.value ?? "").trim();
+              if (!name) return;
+              createKit(name).then(
+                (created) => {
+                  selectedKitId.value = created.id;
+                  newKitName.value = null;
+                },
+                () => {},
+              );
+            }}
+          >
+            <input
+              autoFocus
+              value={newKitName.value}
+              onInput={(event) => (newKitName.value = event.currentTarget.value)}
+              placeholder="Nombre del kit: Empty state, Copy, Migración…"
+              className="flex-1 min-w-0 h-6 px-2 rounded bg-[#141414] text-white placeholder:text-[#555] outline-none"
+              style={{ border: "1px solid #2a2a2a" }}
+            />
+            <button type="submit" className="h-6 px-2 rounded bg-[#8e61e3] text-white">Crear</button>
+          </form>
+        )}
+        <div className="flex gap-1 items-center">
+          <input
+            key={kit.id}
+            defaultValue={kit.nombre}
+            aria-label="Nombre del kit"
+            onBlur={(event) => {
+              const name = event.currentTarget.value.trim();
+              if (name && name !== kit.nombre) update({ nombre: name });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+            className="flex-1 min-w-0 h-6 px-2 rounded bg-[#141414] text-white outline-none"
+            style={{ border: "1px solid #2a2a2a" }}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (confirmingDelete.value !== kit.id) {
+                confirmingDelete.value = kit.id;
+                return;
+              }
+              confirmingDelete.value = null;
+              selectedKitId.value = null;
+              void deleteKit(kit.id);
+            }}
+            className={cn("h-6 px-2 rounded transition-colors", confirmingDelete.value === kit.id ? "bg-[#ef4444]/20 text-[#fca5a5]" : "text-[#888] hover:text-white hover:bg-[#1e1e1e]")}
+            style={{ border: "1px solid #2a2a2a" }}
+          >
+            {confirmingDelete.value === kit.id ? "¿Borrar? Sí" : "Borrar"}
+          </button>
+        </div>
+      </Block>
+
+      <Block
+        title="Skills de este proyecto"
+        hint={`Se suman a todos los pedidos que salen de ${projectOrigin}, sea cual sea el kit.`}
+      >
+        {catalog.value ? (
+          <div className="flex flex-wrap gap-1">
+            {(catalog.value.skills ?? []).map((skill) => (
+              <Chip
+                key={skill.name}
+                isOn={projectSkills.value.includes(skill.name)}
+                title={skill.description}
+                onClick={() => {
+                  projectSkills.value = toggle(projectSkills.value, skill.name);
+                  void saveProjectSkills(projectOrigin, projectSkills.value);
+                }}
+              >
+                {skill.name}
+              </Chip>
+            ))}
+          </div>
+        ) : (
+          <span className="text-[#666]">Leyendo tus skills…</span>
+        )}
       </Block>
 
       <KitPromptPreview kitId={kit.id} />

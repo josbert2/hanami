@@ -302,6 +302,46 @@ const loadKits = async () => {
   }
 };
 
+// Skills tied to a project (by page origin) in the lens: added to every request from that site.
+const projectSkills = new Map();
+const originOf = (url) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "";
+  }
+};
+const loadProjectSkills = async (annotations) => {
+  const origins = [...new Set(annotations.map((annotation) => originOf(annotation.url)).filter(Boolean))];
+  await Promise.all(
+    origins.map(async (origin) => {
+      try {
+        const response = await fetch(`${KITS_URL}/proyecto?origen=${encodeURIComponent(origin)}`, { signal: AbortSignal.timeout(KITS_TIMEOUT_MS) });
+        if (response.ok) projectSkills.set(origin, (await response.json()).skills ?? []);
+      } catch {}
+    }),
+  );
+};
+
+// Every step of a request goes to the lens's database too (estado + history), so its whole life is in one place.
+const recordRequestState = async (annotation, state, note) => {
+  try {
+    await fetch(`${KITS_URL}/pedidos/${encodeURIComponent(annotation.id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        estado: state,
+        tipo: annotation.attributes?.tipo ?? "",
+        agente: annotation.attributes?.tomadoPor ?? "",
+        pagina: annotation.url ?? "",
+        mockupOrigen: annotation.attributes?.mockupOrigen ?? "",
+        ...(note ? { nota: note } : {}),
+      }),
+      signal: AbortSignal.timeout(KITS_TIMEOUT_MS),
+    });
+  } catch {}
+};
+
 const findKit = (annotation) => {
   const chosenKitId = annotation.attributes?.kitId;
   if (chosenKitId) return loadedKits.find((kit) => kit.id === chosenKitId) ?? null;
@@ -309,11 +349,14 @@ const findKit = (annotation) => {
   return loadedKits.find((kit) => kit.tipo === kitType) ?? null;
 };
 
-const formatKit = (kit) => {
-  if (!kit) return null;
+const formatKit = (kit, annotation) => {
+  const extraSkills = (annotation && projectSkills.get(originOf(annotation.url))) ?? [];
+  if (!kit && !extraSkills.length) return null;
+  kit ??= { nombre: "Proyecto", skills: [], comandos: [], agente: "", prompt: "" };
+  const skills = [...new Set([...kit.skills, ...extraSkills])];
   const lines = [
-    kit.skills.length &&
-      `- Antes de empezar, carga estas skills con la herramienta Skill: ${kit.skills.map((skill) => `\`${skill}\``).join(", ")}.`,
+    skills.length &&
+      `- Antes de empezar, carga estas skills con la herramienta Skill: ${skills.map((skill) => `\`${skill}\``).join(", ")}.${extraSkills.length ? ` (${extraSkills.map((skill) => `\`${skill}\``).join(", ")} ${extraSkills.length === 1 ? "es del" : "son del"} proyecto.)` : ""}`,
     kit.comandos.length &&
       `- Sigue ${kit.comandos.map((command) => `el comando \`/${command}\` (~/.claude/commands/${command}.md)`).join(" y ")}.`,
     kit.agente && `- Delega el trabajo en el agente \`${kit.agente}\` (herramienta Agent, subagent_type \`${kit.agente}\`).`,
@@ -354,7 +397,7 @@ const formatAnnotation = (annotation, index) =>
     annotation.attributes?.etiquetas && `**Etiquetas:** ${annotation.attributes.etiquetas}`,
     `**Pedido:** ${annotation.comment ?? ""}`,
     formatThread(annotation),
-    formatKit(findKit(annotation)),
+    formatKit(findKit(annotation), annotation),
     formatIconLibrary(annotation),
     annotation.attributes?.tipo === "mockup" && formatMockupRequest(annotation),
     annotation.attributes?.tipo === "claude-design" && formatClaudeDesignRequest(annotation),
@@ -495,7 +538,14 @@ const claimAnnotations = async (agentName, { queuedLimit = 0 } = {}) => {
     }),
   );
   const claimedAnnotations = claimResults.filter(Boolean);
-  if (claimedAnnotations.length) await loadKits();
+  if (claimedAnnotations.length) {
+    await Promise.all([loadKits(), loadProjectSkills(claimedAnnotations)]);
+    await Promise.all(
+      claimedAnnotations.map((annotation) =>
+        recordRequestState({ ...annotation, attributes: { ...annotation.attributes, tomadoPor: agentName } }, "tomado"),
+      ),
+    );
+  }
   return claimedAnnotations;
 };
 
@@ -642,6 +692,7 @@ const resolveFromCommandLine = async (argumentList) => {
       },
     }),
   });
+  await recordRequestState(annotation, "listo", summary);
   if (summary) await postAgentMessage(annotationId, link ? `${summary}\n${link}` : summary);
   process.stdout.write(`Anotación ${annotationId} resuelta.${link ? ` Mockup: ${link}` : ""}\n`);
 };
@@ -671,6 +722,7 @@ const replyFromCommandLine = async (argumentList) => {
     .filter(Boolean);
   await postAgentMessage(annotationId, content);
   const annotation = await request(`/annotations/${annotationId}`);
+  await recordRequestState(annotation, "respondido", content.slice(0, 200));
   await request(`/annotations/${annotationId}`, {
     method: "PATCH",
     body: JSON.stringify({
@@ -782,7 +834,7 @@ const previewRequestFromCommandLine = async (argumentList) => {
   const annotation = await request(`/annotations/${annotationId}`);
   const kitId = readFlag(argumentList, "--kit");
   const destination = readFlag(argumentList, "--destino") || annotation.attributes?.destino || "tu sesión";
-  await loadKits();
+  await Promise.all([loadKits(), loadProjectSkills([annotation])]);
   const previewAnnotation = kitId
     ? { ...annotation, attributes: { ...annotation.attributes, kitId } }
     : annotation;
