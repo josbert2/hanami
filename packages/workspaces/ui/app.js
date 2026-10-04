@@ -688,10 +688,16 @@ const wrapLiveWords = (element, bornAt, now) => {
   }
 };
 const streamClocks = new Map();
-const animateStreaming = (element, runId, workspaceColor) => {
+// When the final text replaces the live one, it keeps the same clock until its last word has landed and settled, so
+// words still queued keep their turn instead of all appearing at once. Keyed by the final text item's id.
+const finishingClocks = new Map();
+const clockFor = (runId) => {
+  if (!streamClocks.has(runId)) streamClocks.set(runId, { born: [], last: 0 });
+  return streamClocks.get(runId);
+};
+const isClockDone = (clock) => performance.now() > clock.last + Number(appearance.streamSettle) + 200;
+const animateStreaming = (element, clock, workspaceColor) => {
   if (appearance.streamMotion === "classic") return;
-  const clock = streamClocks.get(runId) ?? { born: [], last: 0 };
-  streamClocks.set(runId, clock);
   const now = performance.now();
   const slot = 1000 / Number(appearance.streamSpeed);
   streamStyle(element, workspaceColor);
@@ -1225,7 +1231,7 @@ const renderItem = (item) => {
       ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" title="Deja los archivos como estaban antes de este pedido">${REWIND_ICON}Volver a antes de esto</button></div>`
       : message;
   }
-  if (item.kind === "text") return `<div class="message-assistant${enterClass(item.id)}">${renderMarkdown(item.text)}</div>`;
+  if (item.kind === "text") return `<div class="message-assistant${enterClass(item.id)}" data-text-id="${escapeHtml(item.id)}">${renderMarkdown(item.text)}</div>`;
   if (item.kind === "tool") {
     const output = item.output ? `<pre>${escapeHtml(item.output)}</pre>` : "";
     return `<details class="tool${enterClass(item.id)}" data-status="${item.status}" data-tool="${escapeHtml(item.id)}">
@@ -1933,7 +1939,12 @@ const renderThread = () => {
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
     const liveMessage = container.querySelector(".message-assistant.is-live");
-    if (liveMessage && run) animateStreaming(liveMessage, run.runId, workspace.color);
+    if (liveMessage && run) animateStreaming(liveMessage, clockFor(run.runId), workspace.color);
+    for (const [itemId, clock] of finishingClocks) {
+      const finished = container.querySelector(`[data-text-id="${CSS.escape(itemId)}"]`);
+      if (!finished || isClockDone(clock)) finishingClocks.delete(itemId);
+      else animateStreaming(finished, clock, workspace.color);
+    }
     // Opening a chat lands on its last message; after that the thread follows new text only while you're at the end.
     const isNewView = container.dataset.view !== state.viewKey;
     container.dataset.view = state.viewKey;
@@ -2480,8 +2491,16 @@ const handleEvent = (event) => {
     checkpointsByWorkspace.set(event.checkpoint.workspaceId, [...list, event.checkpoint]);
   } else if (event.type === "items") {
     const key = event.sessionId ?? `run:${event.runId}`;
-    if (event.items.some((item) => item.kind === "text" && item.role === "assistant")) {
+    const finalText = event.items.filter((item) => item.kind === "text" && item.role === "assistant").at(-1);
+    if (finalText) {
       state.streamingByRun.delete(event.runId);
+      // The streamed words carry over to the final text (no entrance animation on top); the next text block of
+      // this run starts a fresh clock.
+      const clock = streamClocks.get(event.runId);
+      if (clock && !isClockDone(clock)) {
+        finishingClocks.set(finalText.id, clock);
+        shownItemIds.add(finalText.id);
+      }
       streamClocks.delete(event.runId);
     }
     appendItems(key, event.items);
