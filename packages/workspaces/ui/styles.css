@@ -3920,3 +3920,12 @@ body[data-view="agents"] .main { display: none !important; }
 .thread { position: relative; }
 .thinking.is-inline { position: absolute; left: 0; right: 0; top: var(--thinking-top, auto); z-index: 3; pointer-events: none; padding-bottom: 0; transition: top 220ms cubic-bezier(0.22, 1, 0.36, 1); }
 .thinking.is-inline .thinking-pill { pointer-events: auto; }
+/* Surface tabs close like browser tabs. */
+.surface-tab { padding: 0 6px 0 10px; }
+.surface-tab-close { flex: none; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dim-3); cursor: pointer; opacity: 0; transition: opacity 120ms ease, background 120ms ease; }
+.surface-tab-close svg { width: 11px; height: 11px; stroke-width: 2.2; }
+.surface-tab:hover .surface-tab-close, .surface-tab[aria-selected="true"] .surface-tab-close, .surface-tab:focus-visible .surface-tab-close { opacity: 1; }
+.surface-tab-close:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); }
+.surface-tab-add { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--dim); cursor: pointer; }
+.surface-tab-add svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.surface-tab-add:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); }

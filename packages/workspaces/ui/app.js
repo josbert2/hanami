@@ -4488,20 +4488,48 @@ const showBinding = (binding) =>
     .map((part) => `<kbd>${escapeHtml(part === "Mod" ? (navigator.platform.includes("Mac") ? "⌘" : "Ctrl") : part)}</kbd>`)
     .join("<em>+</em>");
 // One tab per surface in the pane's header (built from the surface menu, so both always list the same ones).
+// Surface tabs work like browser tabs: what you open from the grid gets a tab, and each tab closes with its X.
+const OPEN_SURFACES_KEY = "lens-ws-open-surfaces";
+let openSurfaces = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(OPEN_SURFACES_KEY));
+    if (Array.isArray(saved)) return saved;
+  } catch {}
+  return [];
+})();
+const saveOpenSurfaces = () => {
+  try {
+    localStorage.setItem(OPEN_SURFACES_KEY, JSON.stringify(openSurfaces));
+  } catch {}
+};
+const surfaceOption = (surface) => document.querySelector(`#surface-menu [data-surface-open="${surface}"]`);
 const renderSurfaceTabs = () => {
   const tabs = byId("surface-tabs");
-  if (!tabs.childElementCount) {
-    tabs.innerHTML = [...document.querySelectorAll("#surface-menu [data-surface-open]")]
-      .filter((option) => !option.disabled)
-      .map((option) => `<button type="button" role="tab" class="surface-tab" data-surface-tab="${option.dataset.surfaceOpen}" title="${escapeHtml(option.querySelector("span")?.textContent ?? "")} (${escapeHtml(option.querySelector("kbd")?.textContent ?? "")})">${option.querySelector("svg")?.outerHTML ?? ""}<span>${escapeHtml(option.querySelector("span")?.textContent ?? "")}</span></button>`)
-      .join("");
-  }
-  for (const tab of tabs.querySelectorAll("[data-surface-tab]")) tab.setAttribute("aria-selected", String(tab.dataset.surfaceTab === dev.surface));
+  openSurfaces = openSurfaces.filter((surface) => surfaceOption(surface) && !surfaceOption(surface).disabled);
+  tabs.innerHTML = openSurfaces
+    .map((surface) => {
+      const option = surfaceOption(surface);
+      const label = option.querySelector("span")?.textContent ?? "";
+      return `<div role="tab" tabindex="0" class="surface-tab" data-surface-tab="${surface}" aria-selected="${surface === dev.surface}" title="${escapeHtml(label)} (${escapeHtml(option.querySelector("kbd")?.textContent ?? "")})">${option.querySelector("svg")?.outerHTML ?? ""}<span>${escapeHtml(label)}</span><button type="button" class="surface-tab-close" data-surface-close="${surface}" aria-label="Cerrar ${escapeHtml(label)}" title="Cerrar"><svg viewBox="0 0 24 24" width="11" height="11"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>`;
+    })
+    .join("") + `<button type="button" class="surface-tab-add" data-surface-add aria-label="Abrir otra superficie" title="Abrir otra superficie"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 5v14M5 12h14"></path></svg></button>`;
   const selected = tabs.querySelector('[aria-selected="true"]');
   if (selected && (selected.offsetLeft < tabs.scrollLeft || selected.offsetLeft + selected.offsetWidth > tabs.scrollLeft + tabs.clientWidth)) tabs.scrollLeft = selected.offsetLeft - 8;
 };
+const closeSurface = (surface) => {
+  const index = openSurfaces.indexOf(surface);
+  if (index < 0) return;
+  openSurfaces.splice(index, 1);
+  saveOpenSurfaces();
+  if (surface !== dev.surface) return renderSurfaceTabs();
+  setSurface(openSurfaces[index] ?? openSurfaces[index - 1] ?? "menu");
+};
 const setSurface = (surface) => {
   dev.surface = surface;
+  if (surface !== "menu" && !openSurfaces.includes(surface) && surfaceOption(surface)) {
+    openSurfaces.push(surface);
+    saveOpenSurfaces();
+  }
   byId("dev-pane").dataset.surface = surface;
   byId("surface-title").textContent = SURFACE_TITLES[surface] ?? "";
   renderSurfaceTabs();
@@ -4523,8 +4551,24 @@ const setSurface = (surface) => {
 };
 byId("surface-back").addEventListener("click", () => setSurface("menu"));
 byId("surface-tabs").addEventListener("click", (event) => {
+  if (event.target.closest("[data-surface-add]")) return setSurface("menu");
+  const close = event.target.closest("[data-surface-close]");
+  if (close) return closeSurface(close.dataset.surfaceClose);
   const tab = event.target.closest("[data-surface-tab]");
   if (tab) setSurface(tab.dataset.surfaceTab);
+});
+byId("surface-tabs").addEventListener("auxclick", (event) => {
+  const tab = event.target.closest("[data-surface-tab]");
+  if (event.button !== 1 || !tab) return;
+  event.preventDefault();
+  closeSurface(tab.dataset.surfaceTab);
+});
+byId("surface-tabs").addEventListener("keydown", (event) => {
+  const tab = event.target.closest("[data-surface-tab]");
+  if (tab && (event.key === "Enter" || event.key === " ") && event.target === tab) {
+    event.preventDefault();
+    setSurface(tab.dataset.surfaceTab);
+  }
 });
 byId("surface-menu").addEventListener("click", (event) => {
   const option = event.target.closest("[data-surface-open]");
