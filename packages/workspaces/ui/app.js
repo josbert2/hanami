@@ -2077,6 +2077,7 @@ const splitTurns = (entries) => {
 // (and, for long sessions the server cut, first fetches the rest). Off-screen messages skip layout via
 // content-visibility, so even thousands of turns scroll smoothly.
 const TURN_WINDOW = 120;
+let olderMessagesCount = 0;
 const turnWindow = new Map();
 let olderObserver = null;
 const watchOlderSentinel = () => {
@@ -2130,6 +2131,7 @@ const renderEntriesWithPauses = (entries, run) => {
   const hiddenTurns = allTurns.length - turns.length;
   const serverHidden = entries[0]?.type === "item" && entries[0].item.kind === "older" ? entries[0].item.count : 0;
   const olderCount = hiddenTurns + serverHidden;
+  olderMessagesCount = olderCount;
   const older = olderCount ? `<div class="older-messages"><button type="button" class="older-button" data-load-older>${olderCount.toLocaleString("es")} mensajes anteriores · Cargar</button></div>` : "";
   return older + turns
     .map((turn, index) => {
@@ -2427,7 +2429,7 @@ const scheduleMinimap = () => {
       .map((message, index) => {
         const text = message.querySelector(".message-user-text")?.textContent.trim().slice(0, 80) ?? "";
         const onScreen = offsets[index] >= top && offsets[index] <= top + container.clientHeight;
-        return `<button type="button" class="minimap-tick${index === current ? " is-current" : onScreen ? " is-visible" : ""}" data-minimap-index="${index}" aria-label="${escapeHtml(text)}" data-tip="${escapeHtml(text)}"></button>`;
+        return `<button type="button" class="minimap-tick${index === current ? " is-current" : onScreen ? " is-visible" : ""}" data-minimap-index="${index}" aria-label="${escapeHtml(text)}"></button>`;
       })
       .join("");
     if (html !== minimap.dataset.html) {
@@ -2438,11 +2440,61 @@ const scheduleMinimap = () => {
   });
 };
 // Magnetic, like the macOS dock: while the pointer is over the timeline each tick grows by how close it is.
-const MAGNET_RANGE_PX = 30;
+const MAGNET_RANGE_PX = 72;
+const magnetReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let magnetFrame = 0;
 let magnetY = null;
+let pointedIndex = -1;
+// The hover card: which message, when, what you asked (long) and how Claude answered (short).
+const minimapCard = Object.assign(document.createElement("div"), { className: "minimap-card", hidden: true });
+minimapCard.setAttribute("role", "tooltip");
+minimap.after(minimapCard);
+const replyAfter = (message) => {
+  for (let node = message.nextElementSibling; node; node = node.nextElementSibling) {
+    if (node.classList.contains("message-user")) return "";
+    if (node.classList.contains("message-assistant")) {
+      const copy = node.cloneNode(true);
+      copy.querySelectorAll(".message-meta, button").forEach((extra) => extra.remove());
+      return copy.textContent.replace(/\s+/g, " ").trim();
+    }
+  }
+  return "";
+};
+const showMinimapCard = (tick) => {
+  if (!tick) {
+    minimapCard.classList.remove("is-on");
+    pointedIndex = -1;
+    return;
+  }
+  const index = Number(tick.dataset.minimapIndex);
+  const container = byId("messages");
+  const message = container.querySelectorAll(".message-user")[index];
+  if (!message) return;
+  if (index !== pointedIndex) {
+    pointedIndex = index;
+    const total = container.querySelectorAll(".message-user").length;
+    const item = (state.itemsByKey.get(state.viewKey) ?? []).find((candidate) => candidate.id === message.dataset.userId);
+    const text = message.querySelector(".message-user-text")?.textContent.trim() ?? "";
+    const reply = replyAfter(message);
+    const clock = item?.at ? new Date(item.at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "";
+    minimapCard.innerHTML = `
+      <div class="minimap-card-head"><span class="minimap-card-num">${(olderMessagesCount + index + 1).toLocaleString("es")} de ${(olderMessagesCount + total).toLocaleString("es")}</span>${clock ? `<span>${clock} · ${relativeTime(item.at)}</span>` : ""}</div>
+      <p class="minimap-card-text">${escapeHtml(text.slice(0, 420)) || "<i>Imagen o adjunto</i>"}</p>
+      ${reply ? `<p class="minimap-card-reply"><b>Claude</b> ${escapeHtml(reply.slice(0, 260))}</p>` : ""}
+      <div class="minimap-card-foot">Clic para ir</div>`;
+  }
+  minimapCard.hidden = false;
+  const thread = byId("thread").getBoundingClientRect();
+  const rect = tick.getBoundingClientRect();
+  const cardHeight = minimapCard.offsetHeight;
+  const top = Math.max(thread.top + 64, Math.min(thread.bottom - cardHeight - 16, rect.top + rect.height / 2 - cardHeight / 2));
+  minimapCard.style.top = `${top - thread.top}px`;
+  requestAnimationFrame(() => minimapCard.classList.add("is-on"));
+};
 const applyMagnet = () => {
   magnetFrame = 0;
+  let nearest = null;
+  let nearestDistance = Infinity;
   for (const tick of minimap.querySelectorAll(".minimap-tick")) {
     if (magnetY === null) {
       tick.style.transform = "";
@@ -2452,23 +2504,35 @@ const applyMagnet = () => {
       continue;
     }
     const rect = tick.getBoundingClientRect();
-    const distance = Math.abs(rect.top + rect.height / 2 - magnetY);
+    const center = rect.top + rect.height / 2 - (Number(tick.dataset.shift) || 0);
+    const offset = center - magnetY;
+    const distance = Math.abs(offset);
+    if (distance < nearestDistance) {
+      nearest = tick;
+      nearestDistance = distance;
+    }
     const pull = distance >= MAGNET_RANGE_PX ? 0 : (Math.cos((distance / MAGNET_RANGE_PX) * Math.PI) + 1) / 2;
-    tick.style.transform = pull ? `translateX(${pull * 3}px) scale(${1 + pull * 1.5}, ${1 + pull * 0.7})` : "";
-    tick.style.opacity = pull ? String(Math.min(1, 0.35 + pull)) : "";
-    tick.style.background = pull > 0.85 ? "" : pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 100)}%, var(--dim))` : "";
-    tick.classList.toggle("is-pointed", pull > 0.85);
+    // Neighbours make room like dock icons: pushed away from the pointer, more the closer they are.
+    const shift = pull ? Math.sign(offset) * Math.sin(pull * Math.PI) * 5 : 0;
+    tick.dataset.shift = String(shift);
+    tick.style.transform = pull && !magnetReducedMotion.matches ? `translate(${pull * 7}px, ${shift}px) scale(${1 + pull * 2.4}, ${1 + pull * 1})` : "";
+    tick.style.opacity = pull ? String(Math.min(1, 0.3 + pull * 1.1)) : "";
+    tick.style.background = pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 100)}%, var(--dim))` : "";
+    tick.classList.remove("is-pointed");
   }
+  if (nearest && nearestDistance < 14) {
+    nearest.style.background = "";
+    nearest.classList.add("is-pointed");
+  }
+  showMinimapCard(magnetY !== null && nearestDistance < 14 ? nearest : null);
   minimap.classList.toggle("is-magnet", magnetY !== null);
 };
 const scheduleMagnet = (y) => {
   magnetY = y;
   if (!magnetFrame) magnetFrame = requestAnimationFrame(applyMagnet);
 };
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  minimap.addEventListener("pointermove", (event) => scheduleMagnet(event.clientY));
-  minimap.addEventListener("pointerleave", () => scheduleMagnet(null));
-}
+minimap.addEventListener("pointermove", (event) => scheduleMagnet(event.clientY));
+minimap.addEventListener("pointerleave", () => scheduleMagnet(null));
 minimap.addEventListener("click", (event) => {
   const tick = event.target.closest("[data-minimap-index]");
   if (!tick) return;
@@ -2790,7 +2854,7 @@ const renderSessionTabs = (title) => {
       const workspace = state.workspaces.find((candidate) => candidate.id === tab.workspaceId);
       const status = tab.isDraft ? (runForView() ? "working" : "") : sessionTabState(tab);
       return `<div class="session-tab${tab.isDraft ? " is-draft" : ""}" role="tab" tabindex="0" aria-selected="${tab.isActive}" data-tab-session="${tab.sessionId}" data-tab-workspace="${tab.workspaceId}" title="${escapeHtml(`${workspace?.name ?? ""} · ${tab.title}`)}">
-        <span class="session-tab-dot" style="background: ${workspace?.color ?? "var(--dim-3)"}"></span>
+        <span class="session-tab-icon" style="background: color-mix(in srgb, ${workspace?.color ?? "#6b6b6b"} 24%, #262626); color: ${workspace?.color ?? "var(--dim)"}">${escapeHtml(workspace?.name[0]?.toUpperCase() ?? "?")}${workspace && workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
         <span class="session-tab-title">${escapeHtml(tab.title)}</span>
         ${status === "working" ? `<span class="pixels session-tab-pixels" aria-label="Trabajando">${"<i></i>".repeat(9)}</span>` : status === "approval" ? `<span class="session-tab-approval" aria-label="Esperando tu permiso"></span>` : ""}
         ${tab.isDraft ? "" : `<button type="button" class="session-tab-close" data-tab-close aria-label="Cerrar pestaña" title="Cerrar pestaña"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>`}

@@ -3854,3 +3854,51 @@ body[data-view="agents"] .main { display: none !important; }
 #messages > .message-assistant.is-live { content-visibility: visible; }
 /* The last screens always render for real, so opening a chat lands exactly on its end. */
 #messages > :nth-last-child(-n+40) { content-visibility: visible; }
+/* Timeline hover card: number and time, the full question, and the start of the answer. */
+.thread-minimap { width: 44px; gap: 8px; }
+.thread-minimap .minimap-tick { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out, background 160ms ease-out; }
+.minimap-card {
+  position: absolute; left: 58px; z-index: 6; width: 340px; padding: 12px 14px 10px; border-radius: 16px;
+  background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e), 0 18px 40px rgba(0, 0, 0, 0.45);
+  opacity: 0; transform: translateX(-8px) scale(0.98); transform-origin: left center; pointer-events: none;
+  transition: opacity 160ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1), top 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.minimap-card.is-on { opacity: 1; transform: none; }
+.minimap-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; color: var(--dim-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.minimap-card-num { padding: 1px 7px; border-radius: 99px; color: var(--stream-c3, var(--accent)); background: color-mix(in srgb, var(--stream-c3, #c6f432) 14%, transparent); font-weight: 600; }
+.minimap-card-text { margin: 0; color: var(--ink); font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty; }
+.minimap-card-reply { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--hairline, #262626); color: var(--dim); font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.minimap-card-reply b { color: var(--ink-2); font-weight: 600; margin-right: 4px; }
+.minimap-card-foot { margin-top: 8px; color: var(--dim-3); font-size: 10.5px; }
+:root[data-pref-minimap="off"] .minimap-card { display: none; }
+@media (prefers-reduced-motion: reduce) { .minimap-card { transition: opacity 120ms ease-out; transform: none; } }
+/* The workspace and branch pills in the thread header are gone: the tabs and the composer already say both. */
+#thread-workspace, #thread-branch { display: none !important; }
+
+/* Chrome-style session tabs: a darker strip, the active tab takes the conversation's color and flares into it. */
+#thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground, #1a1a1a) 72%, black); background: var(--tab-strip); align-items: stretch; }
+#thread .thread-header > :not(.session-tabs):not(.island) { align-self: center; }
+.session-tabs { align-self: flex-end; height: 44px; align-items: flex-end; gap: 0; margin: 0 0 -1px -10px; padding: 0 12px; max-width: calc(50% - 130px); }
+.session-tab {
+  position: relative; flex: 0 1 210px; min-width: 96px; max-width: 210px; height: 36px; gap: 8px;
+  padding: 0 7px 0 12px; border-radius: 11px 11px 0 0; color: var(--dim); font-weight: 400; box-shadow: none;
+}
+.session-tab:hover { background: transparent; color: var(--ink-2); }
+.session-tab:hover::after { content: ""; position: absolute; inset: 4px 2px 4px; z-index: -1; border-radius: 9px; background: rgba(255, 255, 255, 0.05); }
+.session-tab + .session-tab::before { content: ""; position: absolute; left: 0; top: 11px; height: 15px; width: 1px; background: var(--hairline-strong, #2e2e2e); }
+.session-tab[aria-selected="true"]::before, .session-tab[aria-selected="true"] + .session-tab::before, .session-tab:hover::before, .session-tab:hover + .session-tab::before { opacity: 0; }
+.session-tab[aria-selected="true"] { z-index: 1; background: var(--ground, #1a1a1a); color: var(--ink); font-weight: 500; box-shadow: none; }
+.session-tab[aria-selected="true"]::before, .session-tab[aria-selected="true"]::after {
+  content: ""; position: absolute; bottom: 0; width: 11px; height: 11px; opacity: 1; z-index: 0; inset-block-start: auto; border-radius: 0;
+  background: radial-gradient(circle at var(--flare-x) 0, transparent 10.5px, var(--ground, #1a1a1a) 11px);
+}
+.session-tab[aria-selected="true"]::before { left: -11px; top: auto; --flare-x: 0; }
+.session-tab[aria-selected="true"]::after { right: -11px; left: auto; inset-inline: auto -11px; --flare-x: 100%; }
+.session-tab[aria-selected="true"]:hover::after { inset: auto -11px 0 auto; border-radius: 0; z-index: 0; }
+.session-tab-icon { position: relative; flex: none; width: 16px; height: 16px; border-radius: 5px; display: grid; place-items: center; overflow: hidden; font-size: 9.5px; font-weight: 600; }
+.session-tab-icon img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 1.5px; object-fit: contain; background: #fff; }
+.session-tab-close { width: 22px; height: 22px; border-radius: 99px; }
+.session-tab-close:hover { background: rgba(255, 255, 255, 0.12); }
+.session-tab-pixels { order: 0; }
+.session-tabs { overflow-y: visible; }
+:root[data-scheme="light"] #thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground) 92%, black); }
