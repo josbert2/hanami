@@ -1725,6 +1725,16 @@ const route = async (request, response) => {
     }
     throw new HttpError(404, "No encontré esa imagen");
   }
+  // Consultas: a workspace of its own (a quiet folder, no project) to ask Claude anything; made the first time.
+  if (parts[1] === "consultas" && method === "POST") {
+    const folder = join(homedir(), ".local", "share", "lens-workspaces", "consultas");
+    mkdirSync(folder, { recursive: true });
+    const existing = readWorkspaces().find((workspace) => workspace.scratch);
+    if (existing) return sendJson(response, 200, await workspaceSummary(existing));
+    const workspace = { ...createWorkspace({ path: folder, name: "Consultas", group: "Consultas" }), scratch: true, boardAuto: false, color: "#a3a3a3" };
+    writeWorkspaces(readWorkspaces().map((candidate) => (candidate.id === workspace.id ? workspace : candidate)));
+    return sendJson(response, 201, await workspaceSummary(workspace));
+  }
   if (parts[1] === "agents") {
     try {
       if (!parts[2] && method === "GET") return sendJson(response, 200, listAgents());

@@ -74,10 +74,16 @@
     <span class="rail-status" id="rail-status" title="Agentation sin conexión"><i></i></span>
   </nav>
   <aside class="sidebar">
-    <button type="button" class="new-workspace" id="new-workspace">
-      <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"></path></svg>
-      Nuevo workspace
-    </button>
+    <div class="sidebar-actions">
+      <button type="button" class="new-workspace sidebar-action" id="new-workspace" title="Un workspace por carpeta de proyecto">
+        <span class="sidebar-action-icon"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"></path></svg></span>
+        <span class="sidebar-action-text"><b>Nuevo workspace</b><small>Carpeta de proyecto</small></span>
+      </button>
+      <button type="button" class="sidebar-action is-quick" id="quick-session" title="Una sesión suelta para preguntarle a Claude cualquier cosa, sin proyecto">
+        <span class="sidebar-action-icon"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7.5 18.5 4 21V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3Z"></path><path d="M8.5 9.5h7M8.5 13h4.5"></path></svg></span>
+        <span class="sidebar-action-text"><b>Consulta</b><small>Sin proyecto</small></span>
+      </button>
+    </div>
     <nav class="workspace-list" id="workspace-list" aria-label="Workspaces"></nav>
     <div class="sidebar-footer">
       <div class="agentation-status" id="agentation-status" data-connected="false"><i></i><span>Agentation sin conexión</span></div>

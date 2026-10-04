@@ -4064,6 +4064,15 @@ document.addEventListener("click", async (event) => {
 });
 
 byId("new-workspace").addEventListener("click", openWorkspaceDialog);
+// Consulta: opens (creating it the first time) the "Consultas" workspace on a fresh session, ready to type.
+byId("quick-session").addEventListener("click", async () => {
+  const workspace = await api("/consultas", { method: "POST" }).catch((error) => ({ error: error.message }));
+  if (workspace.error) return notify({ kind: "error", title: "No pude abrir la consulta", body: workspace.error });
+  if (!state.workspaces.some((candidate) => candidate.id === workspace.id)) state.workspaces.push(workspace);
+  setView("workspaces");
+  await openWorkspace(workspace.id);
+  startNewSession();
+});
 byId("workspace-list").addEventListener("contextmenu", (event) => {
   const row = event.target.closest("[data-workspace]");
   if (!row) return;
