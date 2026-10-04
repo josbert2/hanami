@@ -828,6 +828,8 @@ const main = async () => {
     return;
   }
   if (commandName === "escuchar") {
+    // Inside Lens Workspaces its own bridge delivers annotations; waiting here would keep the run open for hours.
+    if (process.env.LENS_WORKSPACES === "1") return;
     await listenForAnnotations();
     return;
   }

@@ -902,6 +902,9 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     canUseTool: askPermission(liveRun),
     includePartialMessages: true,
     settingSources: ["user", "project", "local"],
+    // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
+    // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
+    env: { ...process.env, LENS_WORKSPACES: "1" },
     systemPrompt: { type: "preset", preset: "claude_code", ...(workspace.rules?.length ? { append: rulesPrompt(workspace.rules) } : {}) },
     abortController,
     ...(sessionId ? { resume: sessionId } : {}),

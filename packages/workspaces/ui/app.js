@@ -729,8 +729,8 @@ const playStreamPreview = () => {
 // ── Sidebar ─────────────────────────────────────────────────────────────────
 
 const renderSidebar = () => {
-  // Pinned workspaces live in their own section at the top.
-  // Default categories always show (with their count, even at 0); custom ones follow.
+  // Pinned workspaces live in their own section at the top, then the custom groups; the default categories
+  // (always shown, with their count even at 0) close the list.
   const groups = new Map();
   const pinned = state.workspaces.filter((workspace) => workspace.pinned);
   if (pinned.length) groups.set("Fijados", pinned);
@@ -740,6 +740,13 @@ const renderSidebar = () => {
     if (workspace.pinned) continue;
     const group = grouped ? categoryOf(workspace) : "Proyectos";
     groups.set(group, [...(groups.get(group) ?? []), workspace]);
+  }
+  if (grouped) {
+    for (const category of DEFAULT_CATEGORIES) {
+      const members = groups.get(category);
+      groups.delete(category);
+      groups.set(category, members);
+    }
   }
   byId("workspace-list").innerHTML = [...groups]
     .map(
