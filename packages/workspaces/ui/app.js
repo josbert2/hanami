@@ -450,7 +450,8 @@ const hostOf = (url) => {
   }
 };
 const siteName = (host) => SITE_NAMES[host] ?? host.replace(/^www\./, "").split(".").slice(-2, -1)[0]?.replace(/^./, (letter) => letter.toUpperCase()) ?? host;
-const faviconUrl = (host) => `https://icons.duckduckgo.com/ip3/${host}.ico`;
+// Served by Workspaces, which asks the site itself and caches it: no icon service learns what Claude cites.
+const faviconUrl = (host) => `/api/favicon?host=${encodeURIComponent(host)}`;
 const sourceIcon = (host) => `<span class="source-icon" aria-hidden="true">${escapeHtml(siteName(host)[0] ?? "?")}<img src="${faviconUrl(host)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
 const isBareLink = (anchor) => {
   const text = anchor.textContent.trim();

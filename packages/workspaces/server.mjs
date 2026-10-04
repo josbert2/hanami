@@ -464,6 +464,32 @@ const editLocation = (toolName, input) => {
 // thread can mark a session picked up again after a long pause.
 const TRANSCRIPT_TAIL_BYTES = 6 * 1024 * 1024;
 
+// Favicons for the source chips, fetched by Workspaces straight from each site (no third-party icon service) and
+// cached on disk; a site that has none is remembered for a day and the chip shows its initial.
+const FAVICON_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "favicons");
+const FAVICON_MAX_BYTES = 200_000;
+const FAVICON_MISS_MS = 86400000;
+const readFavicon = async (host) => {
+  if (!/^[a-z0-9.-]{1,253}$/i.test(host) || !host.includes(".")) return null;
+  const file = join(FAVICON_DIRECTORY, `${host}.ico`);
+  const miss = join(FAVICON_DIRECTORY, `${host}.miss`);
+  if (existsSync(file)) return { body: readFileSync(file), type: readFileSync(`${file}.type`, "utf8") };
+  if (existsSync(miss) && Date.now() - statSync(miss).mtimeMs < FAVICON_MISS_MS) return null;
+  mkdirSync(FAVICON_DIRECTORY, { recursive: true });
+  try {
+    const response = await fetch(`https://${host}/favicon.ico`, { signal: AbortSignal.timeout(3000), redirect: "follow" });
+    const type = response.headers.get("content-type") ?? "";
+    const body = Buffer.from(await response.arrayBuffer());
+    if (!response.ok || !type.startsWith("image/") || !body.length || body.length > FAVICON_MAX_BYTES) throw new Error("sin favicon");
+    writeFileSync(file, body);
+    writeFileSync(`${file}.type`, type);
+    return { body, type };
+  } catch {
+    writeFileSync(miss, "");
+    return null;
+  }
+};
+
 // Usage (after T3 Code): tokens per day and model read from every Claude Code transcript of the workspaces'
 // projects (terminal sessions too), plus the real cost Workspaces runs reported. Files are read asynchronously, line
 // by line, and cached by modification time, so only what changed is read again.
@@ -1536,6 +1562,15 @@ const route = async (request, response) => {
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
   if (parts[1] === "usage" && method === "GET") return sendJson(response, 200, await readUsage());
+  if (parts[1] === "favicon" && method === "GET") {
+    const icon = await readFavicon(String(url.searchParams.get("host") ?? "").toLowerCase());
+    if (!icon) {
+      response.writeHead(404, { "Cache-Control": "max-age=3600" });
+      return response.end();
+    }
+    response.writeHead(200, { "Content-Type": icon.type, "Cache-Control": "max-age=86400" });
+    return response.end(icon.body);
+  }
   if (parts[1] === "search" && method === "GET") {
     const text = String(url.searchParams.get("q") ?? "").trim();
     return sendJson(response, 200, text.length < 2 ? [] : await searchConversations(text));
