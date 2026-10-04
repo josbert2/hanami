@@ -111,7 +111,17 @@ const FILE_KINDS = [
 const fileKindOf = (name) => FILE_KINDS.find((candidate) => candidate.pattern.test(name)) ?? { kind: "file", color: "var(--dim)" };
 const UPLOAD_RING = 2 * Math.PI * 9;
 
+const pasteMarkup = (attachment) => {
+  const previewLines = attachment.text.split("\n").filter((line) => line.trim()).slice(0, 4);
+  const size = attachment.text.length >= 1000 ? `${(attachment.text.length / 1000).toFixed(1).replace(".", ",")} k caracteres` : `${attachment.text.length} caracteres`;
+  return `<div class="attachment is-paste" data-attachment="${attachment.id}" title="${escapeHtml(attachment.text.slice(0, 400))}">
+    <span class="paste-sheet" aria-hidden="true">${previewLines.map((line) => `<i>${escapeHtml(line.trim().slice(0, 60))}</i>`).join("")}</span>
+    <span class="paste-info"><b>Texto pegado</b><small>${attachment.lines} ${attachment.lines === 1 ? "línea" : "líneas"} · ${size}</small></span>
+    <button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar texto pegado">×</button></div>`;
+};
+
 const attachmentMarkup = (attachment) => {
+  if (attachment.isPaste) return pasteMarkup(attachment);
   const ring = attachment.status === "uploading"
     ? `<span class="attachment-progress" aria-label="Subiendo ${attachment.progress}%"><svg viewBox="0 0 22 22" width="22" height="22"><circle cx="11" cy="11" r="9" class="ring-track"></circle><circle cx="11" cy="11" r="9" class="ring-fill" style="stroke-dasharray: ${UPLOAD_RING}; stroke-dashoffset: ${UPLOAD_RING * (1 - attachment.progress / 100)}"></circle></svg><b>${attachment.progress}%</b></span>`
     : "";
@@ -196,23 +206,17 @@ const addFiles = (files) => {
   renderAttachments();
 };
 
-const PASTE_TOKEN_MIN_LINES = 8;
-const PASTE_TOKEN_MIN_CHARS = 800;
-const pastedTexts = new Map();
-let pasteCounter = 0;
-// Swaps each paste token for the text it stands for (a token the user deleted simply has nothing to expand).
-const expandPastes = (text) => {
-  let expanded = text;
-  for (const [token, pastedText] of pastedTexts) expanded = expanded.split(token).join(pastedText);
-  return expanded;
-};
-const clearPastes = () => pastedTexts.clear();
+// A big paste goes into the attachments row as a card instead of flooding the composer; its text joins the message on send.
+const PASTE_CARD_MIN_LINES = 8;
+const PASTE_CARD_MIN_CHARS = 800;
+const pastedTexts = () => state.attachments.filter((attachment) => attachment.isPaste).map((attachment) => attachment.text);
 
 const isUploadingAttachments = () => state.attachments.some((attachment) => ["uploading", "reading"].includes(attachment.status));
 const attachedImages = () =>
   state.attachments.filter((attachment) => attachment.isImage && attachment.data).map(({ mediaType, data }) => ({ mediaType, data }));
 // Files that aren't sent as images travel by path, appended to the message.
-const withAttachedFiles = (text) => {
+const withAttachedFiles = (typedText) => {
+  const text = [typedText.trim(), ...pastedTexts()].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
   return files.length
     ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
@@ -1964,9 +1968,8 @@ const queueFor = (key) => state.queues.get(key) ?? [];
 
 const enqueuePrompt = () => {
   if (holdForUploads()) return;
-  const text = withAttachedFiles(expandPastes(byId("prompt").value).trim());
+  const text = withAttachedFiles(byId("prompt").value).trim();
   if (!text && !state.attachments.length) return;
-  clearPastes();
   const key = state.viewKey;
   state.queues.set(key, [
     ...queueFor(key),
@@ -2059,7 +2062,7 @@ const sendPrompt = async (rawText) => {
   const workspace = currentWorkspace();
   if (!workspace) return;
   if (holdForUploads()) return;
-  const text = withAttachedFiles(expandPastes(rawText));
+  const text = withAttachedFiles(rawText);
   if (!text.trim() && !attachedImages().length) return;
   unarchiveCurrent();
   try {
@@ -2078,7 +2081,6 @@ const sendPrompt = async (rawText) => {
     if (!state.sessionId) state.viewKey = keyForRun(run);
     byId("prompt").value = "";
     autosizePrompt();
-    clearPastes();
     state.attachments = [];
     renderAttachments();
     renderAll();
@@ -2609,17 +2611,12 @@ byId("prompt").addEventListener("paste", (event) => {
     addFiles(files);
     return;
   }
-  // A big paste stays out of the way as a token, like Claude Code; it's expanded back when the message goes out.
   const pastedText = event.clipboardData?.getData("text/plain") ?? "";
   const lineCount = pastedText.split("\n").length;
-  if (lineCount <= PASTE_TOKEN_MIN_LINES && pastedText.length <= PASTE_TOKEN_MIN_CHARS) return;
+  if (lineCount <= PASTE_CARD_MIN_LINES && pastedText.length <= PASTE_CARD_MIN_CHARS) return;
   event.preventDefault();
-  pasteCounter += 1;
-  const token = `[Texto pegado #${pasteCounter} +${lineCount} ${lineCount === 1 ? "línea" : "líneas"}]`;
-  pastedTexts.set(token, pastedText);
-  const prompt = byId("prompt");
-  prompt.setRangeText(token, prompt.selectionStart, prompt.selectionEnd, "end");
-  prompt.dispatchEvent(new Event("input", { bubbles: true }));
+  state.attachments.push({ id: crypto.randomUUID(), isPaste: true, text: pastedText, lines: lineCount, status: "ready" });
+  renderAttachments();
 });
 const composerBox = document.querySelector(".composer-box");
 composerBox.addEventListener("dragover", (event) => {
