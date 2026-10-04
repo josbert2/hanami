@@ -259,7 +259,7 @@ const agentCallNote = (text) => {
     : "";
 };
 const withAttachedFiles = (typedText) => {
-  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote(), agentCallNote(typedText)].filter(Boolean).join("\n\n");
+  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote(), agentCallNote(typedText), imageReaderNote()].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
   return files.length
     ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
@@ -1400,14 +1400,85 @@ document.addEventListener("click", (event) => {
   toggle.textContent = expandedMessages.has(messageId) ? "Ver menos" : "Ver todo";
 });
 
+
+// Your message as you meant it: the typed text, with what Workspaces appended for Claude (quotes, files, design
+// references, terminal snippets, agent hand-offs) shown as cards and chips instead of raw text.
+const CHIP_FILE_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"></path><path d="M14 3v5h5"></path></svg>';
+const CHIP_REF_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>';
+const CHIP_TERMINAL_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="m5 8 4 4-4 4M12 17h7"></path></svg>';
+const parseUserMessage = (raw) => {
+  let text = String(raw ?? "");
+  const result = { text: "", quotes: [], files: [], references: [], snippets: [], imageCount: 0 };
+  // Code-fenced snippets from the terminal or a diff.
+  text = text.replace(/(?:^|\n\n)De (la terminal|el Diff[^:\n]*):\n```\w*\n([\s\S]*?)\n```/g, (_, label, body) => {
+    result.snippets.push({ label: label === "la terminal" ? "Terminal" : label.replace(/^el /, ""), text: body });
+    return "";
+  });
+  const blocks = text.split(/\n{2,}/);
+  const kept = [];
+  for (const block of blocks) {
+    const trimmed = block.trim();
+    if (!trimmed) continue;
+    if (/^Delega lo que pido con @/.test(trimmed) || /^Imágenes adjuntas \(también en disco\)/.test(trimmed)) continue;
+    if (/^📎 \d+ imagen/.test(trimmed)) {
+      result.imageCount = Number(trimmed.match(/\d+/)[0]);
+      continue;
+    }
+    if (trimmed.startsWith("Archivos adjuntos (ábrelos con Read):")) {
+      result.files.push(...trimmed.split("\n").slice(1).map((line) => line.replace(/^-\s*/, "").trim()).filter(Boolean));
+      continue;
+    }
+    if (trimmed.startsWith("Referencias de diseño elegidas")) {
+      result.references.push(...trimmed.split("\n").slice(1).map((line) => line.replace(/^-\s*/, "").trim()).filter(Boolean));
+      continue;
+    }
+    if (trimmed.split("\n").every((line) => line.startsWith(">")) && !kept.length) {
+      result.quotes.push(trimmed.split("\n").map((line) => line.replace(/^>\s?/, "")).join("\n"));
+      continue;
+    }
+    kept.push(block);
+  }
+  result.text = kept.join("\n\n").trim();
+  return result;
+};
+// Thumbnails: the images you just sent (kept in this tab), or the ones in the transcript for older messages.
+const sentImages = new Map();
+const userImagesFor = (item, parsed) => {
+  if (sentImages.has(item.id)) return sentImages.get(item.id);
+  const count = item.images || parsed.imageCount;
+  if (!count || !item.imageMessage || !state.sessionId) return [];
+  return Array.from({ length: count }, (_, index) => `/api/workspaces/${state.workspaceId}/sessions/${state.sessionId}/image?msg=${encodeURIComponent(item.imageMessage)}&i=${index}`);
+};
+// With the image reader agent available here, images also go by path with the instruction to hand them to it first,
+// so the thread shows it reading them.
+const imageReaderNote = () => {
+  const reader = agentLibrary.list.find((agent) => agent.id === "lector-imagenes" && agentAppliesHere(agent));
+  const paths = state.attachments.filter((attachment) => attachment.isImage && attachment.path).map((attachment) => attachment.path);
+  if (!reader || !paths.length) return "";
+  return `Imágenes adjuntas (también en disco):\n${paths.map((path) => `- ${path}`).join("\n")}\nAntes de responder, pásaselas al subagente "lector-imagenes" (${reader.name}) con la herramienta Agent y subagent_type "lector-imagenes", dándole estas rutas, y usa lo que te devuelva.`;
+};
 const renderItem = (item) => {
   if (item.kind === "text" && item.role === "user") {
-    userTexts.set(item.id, item.text);
+    const parsed = parseUserMessage(item.text);
+    userTexts.set(item.id, parsed.text);
     const checkpoint = checkpointForText(item.text);
     // Long messages show their first lines; "Ver todo" opens the rest (kept open across re-renders).
-    const isLong = item.text.length > LONG_MESSAGE_CHARS || item.text.split("\n").length > LONG_MESSAGE_LINES;
+    const isLong = parsed.text.length > LONG_MESSAGE_CHARS || parsed.text.split("\n").length > LONG_MESSAGE_LINES;
     const isOpen = expandedMessages.has(item.id);
-    const message = `<div class="message-user${enterClass(item.id)}${isLong ? " is-long" : ""}${isOpen ? " is-open" : ""}" data-user-id="${escapeHtml(item.id)}"><div class="message-user-text">${escapeHtml(item.text)}</div>${isLong ? `<button type="button" class="message-more" data-expand-message="${escapeHtml(item.id)}">${isOpen ? "Ver menos" : "Ver todo"}</button>` : ""}</div>`;
+    const images = userImagesFor(item, parsed);
+    const thumbs = images.length
+      ? `<div class="message-user-images">${images.slice(0, 4).map((src, index) => `<button type="button" class="message-user-image" data-feature-zoom="${escapeHtml(src)}" aria-label="Ver imagen ${index + 1}"><img src="${escapeHtml(src)}" alt="" loading="lazy">${index === 3 && images.length > 4 ? `<span>+${images.length - 4}</span>` : ""}</button>`).join("")}</div>`
+      : "";
+    const quotes = parsed.quotes.map((quote) => `<div class="message-user-quote">${escapeHtml(quote)}</div>`).join("");
+    const chips = [
+      ...parsed.files.map((path) => `<span class="message-user-chip" title="${escapeHtml(path)}">${CHIP_FILE_ICON}${escapeHtml(path.split("/").pop())}</span>`),
+      ...parsed.references.map((reference) => `<span class="message-user-chip" title="${escapeHtml(reference)}">${CHIP_REF_ICON}${escapeHtml(reference.split(":")[0].replace(/^#\d+\s*/, ""))}</span>`),
+      ...parsed.snippets.map((snippet) => `<span class="message-user-chip" title="${escapeHtml(snippet.text.slice(0, 300))}">${CHIP_TERMINAL_ICON}${escapeHtml(snippet.label)}</span>`),
+    ].join("");
+    const bubble = parsed.text || quotes || chips
+      ? `<div class="message-user${enterClass(item.id)}${isLong ? " is-long" : ""}${isOpen ? " is-open" : ""}" data-user-id="${escapeHtml(item.id)}">${quotes}${parsed.text ? `<div class="message-user-text">${escapeHtml(parsed.text)}</div>` : ""}${chips ? `<div class="message-user-chips">${chips}</div>` : ""}${isLong ? `<button type="button" class="message-more" data-expand-message="${escapeHtml(item.id)}">${isOpen ? "Ver menos" : "Ver todo"}</button>` : ""}</div>`
+      : `<div class="message-user is-empty" data-user-id="${escapeHtml(item.id)}"></div>`;
+    const message = thumbs ? `<div class="message-user-stack">${thumbs}${bubble}</div>` : bubble;
     return checkpoint
       ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" data-rewind-text="${escapeHtml(item.id)}" title="Deja los archivos como estaban antes de este pedido y te devuelve el pedido al composer para corregirlo">${REWIND_ICON}Editar desde acá</button></div>`
       : message;
@@ -2713,6 +2784,7 @@ const sendNextQueued = async (key) => {
       },
     });
     state.runs.set(run.runId, run);
+    if (next.images?.length) sentImages.set(`${run.runId}-prompt`, next.images.map((image) => `data:${image.mediaType};base64,${image.data}`));
     renderAll();
   } catch (error) {
     state.queues.set(key, [next, ...queueFor(key)]);
@@ -2783,6 +2855,8 @@ const sendPrompt = async (rawText) => {
       },
     });
     state.runs.set(run.runId, run);
+    const imageUrls = state.attachments.filter((attachment) => attachment.isImage && attachment.url).map((attachment) => attachment.url);
+    if (imageUrls.length) sentImages.set(`${run.runId}-prompt`, imageUrls);
     if (!state.sessionId) state.viewKey = keyForRun(run);
     byId("prompt").value = "";
     autosizePrompt();

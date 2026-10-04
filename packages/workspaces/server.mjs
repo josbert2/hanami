@@ -714,10 +714,19 @@ const transcriptTimes = (workspacePath, sessionId) => {
     const buffer = Buffer.alloc(length);
     readSync(descriptor, buffer, 0, length, size - length);
     closeSync(descriptor);
+    times.images = new Map();
     for (const line of buffer.toString("utf8").split("\n")) {
       const uuid = /"uuid":"([^"]+)"/.exec(line)?.[1];
       const timestamp = /"timestamp":"([^"]+)"/.exec(line)?.[1];
       if (uuid && timestamp) times.set(uuid, Date.parse(timestamp));
+      // The SDK's history drops image blocks; count the ones you sent so the thread can show them.
+      if (line.includes('"type":"image"') && line.includes('"type":"user"')) {
+        try {
+          const entry = JSON.parse(line);
+          const count = Array.isArray(entry.message?.content) ? entry.message.content.filter((block) => block.type === "image").length : 0;
+          if (count && entry.uuid) times.images.set(entry.uuid, count);
+        } catch {}
+      }
     }
   } catch {}
   return times;
@@ -751,6 +760,8 @@ const normalizeMessage = (message, at) => {
       return [{ kind: "text", role: "user", id: message.uuid, text: content, at }];
     }
     const items = [];
+    // Images you sent travel as image blocks; the thread shows them as thumbnails served from the transcript.
+    const imageCount = (content ?? []).filter((block) => block.type === "image").length;
     for (const block of content ?? []) {
       if (block.type === "tool_result") {
         items.push({
@@ -761,8 +772,11 @@ const normalizeMessage = (message, at) => {
         });
       } else if (block.type === "text" && !message.isSynthetic && !message.parent_tool_use_id) {
         if (block.text.startsWith("<")) continue;
-        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: block.text, at });
+        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: block.text, at, ...(imageCount ? { images: imageCount, imageMessage: message.uuid } : {}) });
       }
+    }
+    if (imageCount && !items.some((item) => item.kind === "text") && !message.isSynthetic && !message.parent_tool_use_id) {
+      items.push({ kind: "text", role: "user", id: `${message.uuid}-images`, text: "", at, images: imageCount, imageMessage: message.uuid });
     }
     return items;
   }
@@ -1137,7 +1151,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         role: "user",
         id: `${liveRun.id}-prompt`,
         at: Date.now(),
-        text: images?.length ? `${text}\n\n📎 ${images.length} imagen${images.length === 1 ? "" : "es"}` : text,
+        text,
+        ...(images?.length ? { images: images.length } : {}),
       },
     ],
   });
@@ -1514,7 +1529,14 @@ const loadSessionItems = async (workspace, sessionId) => {
   const toolsById = new Map();
   const times = transcriptTimes(workspace.path, sessionId);
   for (const message of messages) {
-    for (const item of normalizeMessage(message, times.get(message.uuid))) {
+    const imageCount = times.images?.get(message.uuid);
+    const normalized = normalizeMessage(message, times.get(message.uuid));
+    if (imageCount && message.type === "user") {
+      const textItem = normalized.find((item) => item.kind === "text" && item.role === "user");
+      if (textItem) Object.assign(textItem, { images: imageCount, imageMessage: message.uuid });
+      else if (!message.parent_tool_use_id) normalized.push({ kind: "text", role: "user", id: `${message.uuid}-images`, text: "", at: times.get(message.uuid), images: imageCount, imageMessage: message.uuid });
+    }
+    for (const item of normalized) {
       if (item.kind === "tool-result") {
         const tool = toolsById.get(item.id);
         if (tool) {
@@ -1639,6 +1661,31 @@ const route = async (request, response) => {
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
   if (parts[1] === "usage" && method === "GET") return sendJson(response, 200, await readUsage());
   // Agents library.
+  // An image you sent, read back from the session's transcript (for the thumbnails in your messages).
+  if (parts[1] === "workspaces" && parts[3] === "sessions" && parts[5] === "image" && method === "GET") {
+    const workspace = findWorkspace(parts[2]);
+    const messageId = String(url.searchParams.get("msg") ?? "");
+    const index = Number(url.searchParams.get("i") ?? 0);
+    if (!workspace || !/^[\w-]+$/.test(parts[4]) || !/^[\w-]+$/.test(messageId)) throw new HttpError(400, "Pedido inválido");
+    const file = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), `${parts[4]}.jsonl`);
+    if (!existsSync(file)) throw new HttpError(404, "No existe la sesión");
+    const { createInterface } = await import("node:readline");
+    for await (const line of createInterface({ input: createReadStream(file, { encoding: "utf8" }), crlfDelay: Infinity })) {
+      if (!line.includes(messageId)) continue;
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (entry.uuid !== messageId) continue;
+      const image = (entry.message?.content ?? []).filter((block) => block.type === "image")[index];
+      if (!image?.source?.data) break;
+      response.writeHead(200, { "Content-Type": image.source.media_type || "image/png", "Cache-Control": "max-age=86400" });
+      return response.end(Buffer.from(image.source.data, "base64"));
+    }
+    throw new HttpError(404, "No encontré esa imagen");
+  }
   if (parts[1] === "agents") {
     try {
       if (!parts[2] && method === "GET") return sendJson(response, 200, listAgents());

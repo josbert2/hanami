@@ -3693,3 +3693,23 @@ body[data-view="agents"] .main { display: none !important; }
 @keyframes agent-bob { 50% { transform: translateY(-2px) rotate(-3deg); } }
 .menu-icon canvas { display: block; }
 @media (prefers-reduced-motion: reduce) { .task-agent.is-working, .agent-card-avatar, .ale-shape, .ale-emotion { animation: none; transition: none; } }
+
+/* Your messages: image thumbnails above the bubble, quotes as a card, attachments as chips. */
+.message-user-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; margin-left: auto; max-width: min(78%, 560px); }
+.message-user-stack .message-user { margin-left: 0; }
+.message-user-images { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.message-user-image { position: relative; width: 132px; height: 96px; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); cursor: zoom-in; transition: transform 160ms ease-out; }
+.message-user-image:only-child { width: 220px; height: 150px; }
+.message-user-image:hover { transform: translateY(-1px); }
+.message-user-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.message-user-image span { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); color: #fff; font: 600 15px var(--font); }
+.message-user-quote { margin-bottom: 6px; padding: 6px 10px; border-left: 2px solid color-mix(in srgb, var(--accent, #c6f432) 60%, transparent); border-radius: 4px 10px 10px 4px; background: rgba(0, 0, 0, 0.18); color: var(--ink-2); font-size: 12.5px; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.message-user-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.message-user-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 200px; padding: 2px 9px 2px 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.2); color: var(--ink-2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.message-user-chip svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+.message-user.is-empty { display: none; }
+/* A single image shows whole, at its own proportions; several share a tidy grid of crops. */
+.message-user-image:only-child { width: auto; height: auto; background: transparent; }
+.message-user-image:only-child img { width: auto; height: auto; max-width: 280px; max-height: 210px; object-fit: contain; border-radius: 14px; }
+.message-user-image:only-child { display: block; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--hairline-strong); }
+.message-user-image:only-child img { display: block; border-radius: 0; }
