@@ -3929,3 +3929,27 @@ body[data-view="agents"] .main { display: none !important; }
 .surface-tab-add { flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; margin-left: 2px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--dim); cursor: pointer; }
 .surface-tab-add svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .surface-tab-add:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+
+/* Session rows, variant 2: the sessions hang from a timeline, one node each; the node is the state. */
+.session-sublist.is-timeline { position: relative; margin: 2px 0 6px 26px; padding-left: 0; border-left: 0; gap: 2px; }
+.session-sublist.is-timeline::before { content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--hairline-strong, #2e2e2e); }
+.session-sublist .session-row.is-node { grid-template-columns: minmax(0, 1fr) auto; min-height: 50px; padding: 9px 10px 9px 18px; border-radius: 12px; row-gap: 3px; }
+.session-sublist .session-row.is-node::before { display: none; }
+.session-sublist .session-row.is-node[aria-current="true"] { background: var(--raised, #202020); }
+.session-node { position: absolute; left: -4px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 99px; background: var(--card-flat, #1e1e1e); box-shadow: inset 0 0 0 1.5px var(--dim-3, #6b6b6b); transition: background 200ms ease, box-shadow 200ms ease; }
+.session-row[aria-current="true"] .session-node { background: var(--ink); box-shadow: 0 0 0 3px var(--card-flat, #1e1e1e), 0 0 0 4px var(--hairline-strong, #2e2e2e); }
+.session-node.is-new { background: var(--ink); box-shadow: none; }
+.session-node.is-live { background: var(--accent, #c6f432); box-shadow: none; }
+.session-node.is-live::after { content: ""; position: absolute; inset: -4px; border-radius: 99px; border: 1px solid var(--accent, #c6f432); animation: session-ping 1.6s ease-out infinite; }
+.session-node.is-approval { background: #f5a524; box-shadow: none; }
+@keyframes session-ping { from { transform: scale(0.6); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
+.session-row.is-node .session-title { grid-column: 1; grid-row: 1; }
+.session-row.is-node .session-when { grid-column: 2; grid-row: 1; justify-self: end; color: var(--dim-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.session-row.is-node .session-sub { grid-column: 1; grid-row: 2; }
+.session-row.is-node .session-extra { grid-column: 2; grid-row: 2; justify-self: end; display: inline-flex; color: var(--dim-3); }
+.session-row.is-node .session-extra svg { width: 12px; height: 12px; }
+.session-activity { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent, #c6f432); }
+.session-activity.is-approval { color: #f5a524; }
+.session-row.is-node:hover .session-when, .session-row.is-node:hover .session-extra, .session-row.is-node:focus-visible .session-when, .session-row.is-node:focus-visible .session-extra { visibility: hidden; }
+.session-row.is-node .session-actions { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
+@media (prefers-reduced-motion: reduce) { .session-node.is-live::after { animation: none; } }

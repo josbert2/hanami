@@ -1047,18 +1047,19 @@ const renderSessionSublist = () => {
             const branch = [session.gitBranch, workspace?.git?.branch].find((candidate) => candidate && candidate !== "HEAD");
             const isPinned = pinnedIds.has(session.sessionId);
             const unread = !run && isSessionUnread(session);
-            const status = run
-              ? `<span class="session-chip${run.state === "approval" ? " is-approval" : ""}">${run.state === "approval" ? "Permiso" : `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>Trabajando`}</span>`
-              : unread
-                ? '<span class="session-new" aria-label="Actividad nueva">Nuevo</span>'
-                : isPinned
-                  ? `<span class="session-pinned" aria-label="Fijada">${PIN_ICON}</span>`
-                  : "";
-            const time = isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : run ? "" : relativeTime(session.lastModified).replace(/^hace /, "");
-            return `<button type="button" class="session-row is-two-line${unread ? " is-unread" : ""}" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
+            // Variant 2 of the row: a node on the timeline tells the state; the second line says what is going on.
+            const isApproval = run?.state === "approval";
+            const node = run ? (isApproval ? " is-approval" : " is-live") : unread ? " is-new" : "";
+            const time = isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : run ? "ahora" : relativeTime(session.lastModified).replace(/^hace /, "");
+            const sub = run
+              ? `<span class="session-activity${isApproval ? " is-approval" : ""}">${escapeHtml(isApproval ? "Esperando tu permiso" : run.activity || "Trabajando")}</span>`
+              : `${branch ? `${BRANCH_ICON}<span>${escapeHtml(branch)}</span>` : ""}${unread ? `${branch ? '<i aria-hidden="true">·</i>' : ""}<span>respuesta nueva</span>` : ""}`;
+            return `<button type="button" class="session-row is-two-line is-node${unread ? " is-unread" : ""}" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
+            <span class="session-node${node}" aria-hidden="true"></span>
             <span class="session-title">${escapeHtml(session.title)}</span>
-            <span class="session-sub">${branch ? `${BRANCH_ICON}<span>${escapeHtml(branch)}</span>` : ""}${branch && time ? '<i aria-hidden="true">·</i>' : ""}${time ? `<span>${escapeHtml(time)}</span>` : ""}</span>
-            <span class="session-status">${status}</span>
+            <span class="session-when">${escapeHtml(time)}</span>
+            <span class="session-sub">${sub}</span>
+            <span class="session-extra">${isPinned ? `<span class="session-pinned" aria-label="Fijada">${PIN_ICON}</span>` : ""}</span>
             <span class="session-actions">${pinButton(session)}${snoozeButton(session)}${renameButton(session)}${deleteButton(session)}</span>
           </button>`;
           })(),
@@ -1075,7 +1076,7 @@ const renderSessionSublist = () => {
     : "";
   const entering = animateSublist;
   animateSublist = false;
-  return `<div class="session-sublist${cards ? " is-cards" : ""}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${snoozedToggle}${archivedToggle}</div>`;
+  return `<div class="session-sublist${cards ? " is-cards" : " is-timeline"}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${snoozedToggle}${archivedToggle}</div>`;
 };
 
 const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
