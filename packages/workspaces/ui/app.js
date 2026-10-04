@@ -658,7 +658,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", autoArchiveDays: 0 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", autoArchiveDays: 0, readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -3534,6 +3534,8 @@ const setupAppearance = () => {
     "pref-mono": ["mono", "Fuente mono", () => ({})],
     "pref-leading": ["leading", "Interlineado", () => ({})],
     "pref-monoSize": ["monoSize", "Tamaño mono", () => ({})],
+    "pref-readingFont": ["readingFont", "Fuente de las respuestas", () => ({})],
+    "pref-readingSize": ["readingSize", "Tamaño de las respuestas", () => ({})],
     "pref-compact": ["compact", "Barra lateral compacta", (value) => ({ description: { off: "Nombres, categorías y sesiones completas", rail: "La barra queda en iconos; el nombre sale al pasar el mouse", threads: "Filas de sesión más bajas, sin hora", both: "Iconos y sesiones apretadas" }[value] })],
   };
   for (const [id, [key, title, describe]] of Object.entries(pickers)) {
@@ -3541,7 +3543,7 @@ const setupAppearance = () => {
     select.value = String(appearance[key]);
     enhanceSelect(select, { title, align: "end", describe });
     select.addEventListener("change", () => {
-      setAppearance(key, ["size", "monoSize"].includes(key) ? Number(select.value) : select.value);
+      setAppearance(key, ["size", "monoSize", "readingSize"].includes(key) ? Number(select.value) : select.value);
       if (key === "compact") renderSidebar();
       markTypeResets();
     });

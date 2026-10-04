@@ -3446,3 +3446,47 @@ body[data-view="board"] .main { display: none !important; }
 .feature-zoom[hidden] { display: none; }
 .feature-zoom img { max-width: 100%; max-height: 100%; border-radius: 14px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 @media (prefers-reduced-motion: reduce) { .feature-shot img { transition: none; } }
+
+/* Reading type for Claude's answers: its own font and size (Ajustes → Tipografía), with reading measure and rhythm,
+   apart from the interface font. */
+:root { --reading-font: "Inter", -apple-system, system-ui, sans-serif; --reading-size: 15px; }
+:root:root[data-pref-reading-font="serif"] { --reading-font: "Source Serif 4", Georgia, serif; }
+:root:root[data-pref-reading-font="literata"] { --reading-font: "Literata", Georgia, serif; }
+:root:root[data-pref-reading-font="geist"] { --reading-font: "Geist", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-reading-font="ui"] { --reading-font: var(--font); }
+:root:root[data-pref-reading-size="14"] { --reading-size: 14px; }
+:root:root[data-pref-reading-size="16"] { --reading-size: 16px; }
+:root:root[data-pref-reading-size="17"] { --reading-size: 17px; }
+:root #messages .message-assistant, :root .reading-sample, :root .stream-preview, :root .turn-fold-body .message-assistant {
+  font-family: var(--reading-font); font-size: var(--reading-size); line-height: 1.72; font-optical-sizing: auto;
+  font-feature-settings: "kern", "calt"; max-width: 70ch;
+}
+:root #messages .message-assistant p, :root .reading-sample p { margin: 0 0 0.85em; text-wrap: pretty; }
+:root #messages .message-assistant p:last-of-type { margin-bottom: 0; }
+:root #messages .message-assistant :is(ul, ol) { margin: 0.2em 0 0.9em; padding-left: 1.3em; }
+:root #messages .message-assistant li { margin: 0.25em 0; }
+:root #messages .message-assistant strong { font-weight: 600; color: var(--ink); }
+:root #messages .message-assistant :is(h1, h2, h3) { margin: 1.1em 0 0.45em; font-family: var(--reading-font); font-weight: 600; line-height: 1.3; color: var(--ink); text-wrap: balance; }
+:root #messages .message-assistant code { font-size: 0.86em; }
+:root[data-pref-reading-font="serif"] #messages .message-assistant, :root[data-pref-reading-font="literata"] #messages .message-assistant { line-height: 1.68; }
+.reading-sample { margin-top: 10px; padding: 14px 16px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink); }
+.reading-sample p:last-child { margin-bottom: 0; }
+
+/* The rail: main sections on top, Ajustes/Mochi/connection at the bottom; the current one in the accent. */
+.rail { width: 66px; gap: 2px; padding: 12px 0 14px; background: rgba(0, 0, 0, 0.22); }
+.rail-logo { width: 44px; height: 44px; margin-bottom: 14px; border-radius: 14px; }
+.rail-item { width: 54px; padding: 8px 0 6px; gap: 4px; border-radius: 14px; color: var(--dim); transition: background 140ms ease-out, color 140ms ease-out; }
+.rail-item svg { width: 19px; height: 19px; stroke-width: 1.7; transition: transform 140ms ease-out; }
+.rail-item span { font-family: "Inter", -apple-system, system-ui, sans-serif; font-size: 10.5px; font-weight: 500; letter-spacing: 0; }
+.rail-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink-2); }
+.rail-item:active svg { transform: scale(0.94); }
+.rail-item[aria-current="true"] { background: color-mix(in srgb, var(--accent, #c6f432) 13%, transparent); color: var(--ink); }
+.rail-item[aria-current="true"] svg { color: var(--accent, #c6f432); }
+.rail-item[aria-current="true"]::before { content: ""; position: absolute; left: -6px; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent, #c6f432); }
+.rail-item.is-quiet { opacity: 0.8; }
+.rail-item.is-quiet:hover { opacity: 1; }
+.rail-divider { width: 28px; height: 1px; margin: 6px 0; background: var(--hairline-strong); }
+.rail-status { width: 26px; height: 22px; margin-top: 8px; border-radius: 99px; cursor: help; }
+.rail-status:hover { background: rgba(255, 255, 255, 0.05); }
+.rail-status i { width: 8px; height: 8px; }
+@media (prefers-reduced-motion: reduce) { .rail-item svg { transition: none; } }
