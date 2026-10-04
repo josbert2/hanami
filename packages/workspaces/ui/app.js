@@ -667,7 +667,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", minimap: "on", sessionTabs: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", sessionTabs: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -3502,6 +3502,7 @@ const sendPrompt = async (rawText) => {
   if (!text.trim() && !attachedImages().length) return;
   unarchiveCurrent();
   try {
+    playCue("send");
     const run = await api(`/workspaces/${workspace.id}/messages`, {
       method: "POST",
       body: {
@@ -3717,6 +3718,7 @@ const handleEvent = (event) => {
     const list = checkpointsByWorkspace.get(event.checkpoint.workspaceId) ?? [];
     checkpointsByWorkspace.set(event.checkpoint.workspaceId, [...list, event.checkpoint]);
   } else if (event.type === "items") {
+    if (event.items.some((item) => item.kind === "pedido-in")) playCue("pedido");
     const key = event.sessionId ?? `run:${event.runId}`;
     const finalText = event.items.filter((item) => item.kind === "text" && item.role === "assistant").at(-1);
     if (finalText) {
@@ -6387,9 +6389,8 @@ paintStashBadge();
 byId("pref-sounds")?.addEventListener("click", () => {
   setAppearance("sounds", appearance.sounds === "off" ? "on" : "off");
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
-  byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
-  byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
-  playCue("finished");
+  renderSoundSettings();
+  playCue("finished", { force: true });
 });
 byId("pref-sessionTabs")?.addEventListener("click", () => {
   setAppearance("sessionTabs", appearance.sessionTabs === "on" ? "off" : "on");
@@ -6648,31 +6649,88 @@ setInterval(() => {
 }, 60000);
 
 // ── Sounds (after T3 Code): short cues synthesized on the fly, no audio files — done, needs you, failed. ──
+// Sounds: one short cue per event, each switchable, in one of four timbres, at your volume. "Solo en segundo
+// plano" keeps them quiet while you are looking at the app.
 const SOUND_CUES = {
   finished: [[660, 0], [880, 0.09]],
   attention: [[740, 0], [740, 0.16]],
   error: [[520, 0], [360, 0.12]],
+  pedido: [[587, 0], [784, 0.07], [988, 0.14]],
+  send: [[440, 0]],
+};
+const SOUND_EVENTS = [
+  { kind: "finished", pref: "soundFinished", label: "Terminó", hint: "Una corrida termina bien" },
+  { kind: "attention", pref: "soundAttention", label: "Te necesita", hint: "Pide permiso o te hace una pregunta" },
+  { kind: "error", pref: "soundError", label: "Falló", hint: "Una corrida se detiene con un error" },
+  { kind: "pedido", pref: "soundPedido", label: "Pedido del tablero", hint: "Un pedido le llega a Claude mientras trabaja" },
+  { kind: "send", pref: "soundSend", label: "Enviaste", hint: "Un toque suave al mandar un mensaje" },
+];
+const SOUND_STYLES = {
+  suave: { label: "Suave", wave: "sine", attack: 0.015, length: 0.22, shift: 1 },
+  cristal: { label: "Cristal", wave: "triangle", attack: 0.004, length: 0.42, shift: 2 },
+  retro: { label: "Retro", wave: "square", attack: 0.002, length: 0.12, shift: 1, gain: 0.35 },
+  madera: { label: "Madera", wave: "triangle", attack: 0.002, length: 0.07, shift: 0.5 },
 };
 let soundContext = null;
-const playCue = (kind) => {
-  if (appearance.sounds === "off" || !SOUND_CUES[kind]) return;
+const playCue = (kind, { force = false, style } = {}) => {
+  if (!SOUND_CUES[kind]) return;
+  const event = SOUND_EVENTS.find((candidate) => candidate.kind === kind);
+  if (!force && (appearance.sounds === "off" || (event && appearance[event.pref] === "off") || (appearance.soundHidden === "on" && document.visibilityState === "visible"))) return;
+  const look = SOUND_STYLES[style ?? appearance.soundStyle] ?? SOUND_STYLES.suave;
+  const volume = (Number(appearance.soundVolume ?? 60) / 100) * 0.12 * (look.gain ?? 1);
+  if (!volume) return;
   try {
     soundContext ??= new AudioContext();
     const now = soundContext.currentTime;
     for (const [frequency, offset] of SOUND_CUES[kind]) {
       const oscillator = soundContext.createOscillator();
       const gain = soundContext.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequency;
+      oscillator.type = look.wave;
+      oscillator.frequency.value = frequency * look.shift;
       gain.gain.setValueAtTime(0, now + offset);
-      gain.gain.linearRampToValueAtTime(0.07, now + offset + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
+      gain.gain.linearRampToValueAtTime(volume, now + offset + look.attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + look.length);
       oscillator.connect(gain).connect(soundContext.destination);
       oscillator.start(now + offset);
-      oscillator.stop(now + offset + 0.25);
+      oscillator.stop(now + offset + look.length + 0.03);
     }
   } catch {}
 };
+const renderSoundSettings = () => {
+  const box = byId("sound-settings");
+  if (!box) return;
+  const on = appearance.sounds !== "off";
+  box.classList.toggle("is-off", !on);
+  byId("sound-volume").value = String(appearance.soundVolume ?? 60);
+  byId("sound-volume-out").textContent = `${appearance.soundVolume ?? 60}%`;
+  byId("sound-styles").innerHTML = Object.entries(SOUND_STYLES).map(([id, look]) => `<button type="button" class="sound-style" data-sound-style="${id}" aria-pressed="${(appearance.soundStyle ?? "suave") === id}">${look.label}</button>`).join("");
+  byId("sound-events").innerHTML = SOUND_EVENTS.map((event) => `<div class="sound-event"><div><b>${event.label}</b><span>${event.hint}</span></div><button type="button" class="sound-try" data-sound-try="${event.kind}" aria-label="Probar ${event.label}" title="Probar"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M8 5v14l11-7z"></path></svg></button><button type="button" class="switch" data-sound-pref="${event.pref}" role="switch" aria-checked="${appearance[event.pref] !== "off"}" aria-label="${event.label}"><i></i></button></div>`).join("");
+  byId("sound-hidden").setAttribute("aria-checked", String(appearance.soundHidden === "on"));
+};
+byId("sound-settings")?.addEventListener("click", (event) => {
+  const style = event.target.closest("[data-sound-style]");
+  if (style) {
+    setAppearance("soundStyle", style.dataset.soundStyle);
+    renderSoundSettings();
+    return playCue("finished", { force: true });
+  }
+  const tryIt = event.target.closest("[data-sound-try]");
+  if (tryIt) return playCue(tryIt.dataset.soundTry, { force: true });
+  const pref = event.target.closest("[data-sound-pref]");
+  if (pref) {
+    setAppearance(pref.dataset.soundPref, appearance[pref.dataset.soundPref] === "off" ? "on" : "off");
+    return renderSoundSettings();
+  }
+  if (event.target.closest("#sound-hidden")) {
+    setAppearance("soundHidden", appearance.soundHidden === "on" ? "off" : "on");
+    renderSoundSettings();
+  }
+});
+byId("sound-volume")?.addEventListener("input", (event) => {
+  setAppearance("soundVolume", Number(event.target.value));
+  byId("sound-volume-out").textContent = `${event.target.value}%`;
+});
+byId("sound-volume")?.addEventListener("change", () => playCue("finished", { force: true }));
 
 // ── Big images (after T3 Code): instead of refusing them, they're re-encoded down a quality ladder and, if still
 // too heavy, scaled down, so a phone photo or a 4K capture goes to Claude as an image. ──
@@ -7517,6 +7575,9 @@ const renderSettingsExtras = async () => {
   void renderUsage();
   renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
+  byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
+  byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
+  renderSoundSettings();
   byId("pref-autoArchiveDays").value = String(appearance.autoArchiveDays ?? 0);
   byId("pref-archiveOnMerge").setAttribute("aria-checked", String(appearance.archiveOnMerge !== "off"));
   renderKeyEditor();

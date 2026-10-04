@@ -656,8 +656,14 @@
             <button type="button" class="settings-button" id="notice-examples">Ver ejemplos</button>
           </div>
           <div class="settings-row">
-            <div><div class="settings-label">Sonidos</div><div class="settings-hint">Un aviso corto cuando termina, cuando te necesita y cuando falla.</div></div>
+            <div><div class="settings-label">Sonidos</div><div class="settings-hint">Un aviso corto según lo que pase. Elige cuáles, cómo suenan y qué tan fuerte.</div></div>
             <button type="button" class="switch" id="pref-sounds" role="switch" aria-checked="true" aria-label="Sonidos"><i></i></button>
+          </div>
+          <div class="sound-settings" id="sound-settings">
+            <div class="sound-line"><span class="sound-line-label">Volumen</span><div class="range-field"><output id="sound-volume-out">60%</output><input type="range" id="sound-volume" min="0" max="100" step="5" value="60" aria-label="Volumen"></div></div>
+            <div class="sound-line"><span class="sound-line-label">Cómo suena</span><div class="sound-styles" id="sound-styles"></div></div>
+            <div class="sound-events" id="sound-events"></div>
+            <div class="sound-line"><span class="sound-line-label">Solo en segundo plano<small>Callado mientras miras la app</small></span><button type="button" class="switch" id="sound-hidden" role="switch" aria-checked="false" aria-label="Solo en segundo plano"><i></i></button></div>
           </div>
           <div class="settings-row">
             <div><div class="settings-label">Pestañas de sesiones</div><div class="settings-hint">Las sesiones que abres quedan como pestañas arriba, estilo Chrome, aunque sean de otro workspace.</div></div>
