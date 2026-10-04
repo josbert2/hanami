@@ -2655,44 +2655,39 @@ const showMinimapCard = (tick) => {
   minimapCard.style.top = `${top - thread.top}px`;
   requestAnimationFrame(() => minimapCard.classList.add("is-on"));
 };
+// Dock in steps: the tick you point at is the longest and each one away is a step shorter, until they are back
+// to their normal size. Only while the pointer is on a tick.
+const TICK_BASE_PX = 12;
+const TICK_PEAK_PX = 36;
+const TICK_STEP_PX = 7;
 const applyMagnet = () => {
   magnetFrame = 0;
-  let nearest = null;
+  const ticks = [...minimap.querySelectorAll(".minimap-tick")];
+  let pointed = -1;
   let nearestDistance = Infinity;
-  for (const tick of minimap.querySelectorAll(".minimap-tick")) {
-    if (magnetY === null) {
-      tick.style.transform = "";
-      tick.style.opacity = "";
-      tick.style.background = "";
-      tick.classList.remove("is-pointed");
-      continue;
-    }
-    const rect = tick.getBoundingClientRect();
-    const center = rect.top + rect.height / 2 - (Number(tick.dataset.shift) || 0);
-    const offset = center - magnetY;
-    const distance = Math.abs(offset);
-    if (distance < nearestDistance) {
-      nearest = tick;
-      nearestDistance = distance;
-    }
-    const pull = distance >= MAGNET_RANGE_PX ? 0 : (Math.cos((distance / MAGNET_RANGE_PX) * Math.PI) + 1) / 2;
-    // Neighbours make room like dock icons: pushed away from the pointer, more the closer they are.
-    const shift = pull ? Math.sign(offset) * Math.sin(pull * Math.PI) * 3 : 0;
-    tick.dataset.shift = String(shift);
-    // Only the one you point at grows (set below); the rest just make a little room.
-    tick.style.transform = pull && !magnetReducedMotion.matches ? `translateY(${shift}px)` : "";
-    // Neighbours only lean toward the color; the full gradient is for the one you point at.
-    tick.style.opacity = pull ? String(Math.min(0.75, 0.35 + pull * 0.4)) : "";
-    tick.style.background = pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 35)}%, var(--dim))` : "";
-    tick.classList.remove("is-pointed");
+  if (magnetY !== null) {
+    ticks.forEach((tick, index) => {
+      const rect = tick.getBoundingClientRect();
+      const distance = Math.abs(rect.top + rect.height / 2 - magnetY);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        pointed = index;
+      }
+    });
+    if (nearestDistance >= 14) pointed = -1;
   }
-  if (nearest && nearestDistance < 14) {
-    nearest.style.background = "";
-    nearest.style.opacity = "";
-    nearest.classList.add("is-pointed");
-    if (!magnetReducedMotion.matches) nearest.style.transform = "translateX(3px) scaleX(2)";
-  }
-  showMinimapCard(magnetY !== null && nearestDistance < 14 ? nearest : null);
+  ticks.forEach((tick, index) => {
+    const steps = pointed === -1 ? Infinity : Math.abs(index - pointed);
+    const width = Math.max(TICK_BASE_PX, TICK_PEAK_PX - TICK_STEP_PX * steps);
+    const grown = width > TICK_BASE_PX;
+    tick.classList.toggle("is-pointed", steps === 0);
+    tick.style.transform = grown && !magnetReducedMotion.matches ? `scaleX(${width / TICK_BASE_PX})` : "";
+    // The pointed one carries the gradient; the steps around it just get a little brighter.
+    const lift = grown ? (width - TICK_BASE_PX) / (TICK_PEAK_PX - TICK_BASE_PX) : 0;
+    tick.style.opacity = steps === 0 ? "" : grown ? String(0.35 + lift * 0.35) : "";
+    tick.style.background = steps === 0 || !grown ? "" : `color-mix(in oklch, var(--stream-c3) ${Math.round(lift * 30)}%, var(--dim))`;
+  });
+  showMinimapCard(pointed === -1 ? null : ticks[pointed]);
   minimap.classList.toggle("is-magnet", magnetY !== null);
 };
 const scheduleMagnet = (y) => {

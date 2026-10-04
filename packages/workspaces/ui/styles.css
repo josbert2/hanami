@@ -4186,3 +4186,5 @@ body[data-view="agents"] .main { display: none !important; }
 /* "Desde el tablero" in your message: just the board icon; the words are the tooltip. */
 .message-user-chip.is-board { width: 26px; height: 24px; padding: 0; justify-content: center; color: #f6a06c; background: color-mix(in srgb, #f47327 12%, transparent); }
 .message-user-chip.is-board .ichip-icon { width: 14px; height: 14px; }
+.thread-minimap .minimap-tick { transform-origin: left center; }
+.thread-minimap { width: 54px; }
