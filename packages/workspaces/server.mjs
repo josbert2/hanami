@@ -17,6 +17,7 @@ import { attachSession, createCheckpoint, listCheckpoints, previewRestore, resto
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
+import { searchScreens, suggestScreens } from "./references.mjs";
 import { buildFixPrompt, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -268,6 +269,20 @@ const updateWorkspace = (workspaceId, changes) => {
   const next = { ...workspaces[index] };
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
+  // Pinned design references: the screen's few fields, never anything else the client sends.
+  if (Array.isArray(changes.references)) {
+    next.references = changes.references.slice(0, 40).map((reference) => ({
+      id: Number(reference.id),
+      app: String(reference.app ?? ""),
+      platform: String(reference.platform ?? ""),
+      title: String(reference.title ?? ""),
+      type: String(reference.type ?? ""),
+      flow: String(reference.flow ?? ""),
+      path: String(reference.path ?? ""),
+      imageUrl: String(reference.imageUrl ?? ""),
+      thumbUrl: String(reference.thumbUrl ?? ""),
+    }));
+  }
   workspaces[index] = next;
   writeWorkspaces(workspaces);
   return next;
@@ -1343,6 +1358,26 @@ const route = async (request, response) => {
   }
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
+
+  // Design references from the screen library: a search by words, or the screens Claude finds for a request.
+  if (parts[1] === "references" && !parts[2] && method === "GET") {
+    const text = String(url.searchParams.get("q") ?? "").trim();
+    if (!text) throw new HttpError(400, "Escribe qué pantalla buscas");
+    try {
+      return sendJson(response, 200, { references: await searchScreens({ text, platform: url.searchParams.get("platform") }) });
+    } catch (error) {
+      throw new HttpError(502, error.message);
+    }
+  }
+  if (parts[1] === "references" && parts[2] === "suggest" && method === "POST") {
+    const body = await readBody(request);
+    if (!String(body.text ?? "").trim()) throw new HttpError(400, "Escribe primero qué quieres en el composer");
+    try {
+      return sendJson(response, 200, await suggestScreens(body.text));
+    } catch (error) {
+      throw new HttpError(502, error.message);
+    }
+  }
 
   // A mockup's page or capture, served from the lens's folder (the mockup is a self-contained HTML).
   if (parts[1] === "mockups" && parts[2] && method === "GET") {

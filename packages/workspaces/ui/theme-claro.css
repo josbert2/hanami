@@ -938,6 +938,20 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .rules-custom { border: 1px solid var(--hairline-strong); background: rgba(0, 0, 0, 0.036); color: var(--ink); }
 :root[data-scheme="light"] .rules-custom:focus { outline: none; border-color: rgba(165, 180, 252, 0.6); box-shadow: 0 0 0 3px rgba(165, 180, 252, 0.18); }
 :root[data-scheme="light"] .rules-custom::placeholder { color: var(--dim); }
+:root[data-scheme="light"] .reference-suggest svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .reference-queries code { background: var(--card); }
+:root[data-scheme="light"] .reference-card { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .reference-thumb { background: rgba(0, 0, 0, 0.036); }
+:root[data-scheme="light"] .reference-meta b { color: var(--ink); }
+:root[data-scheme="light"] .reference-meta span { color: var(--dim); }
+:root[data-scheme="light"] .reference-pin { border: 0; background: rgba(0, 0, 0, 0.045); color: var(--dim); }
+:root[data-scheme="light"] .reference-pin svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .reference-pin:hover { color: var(--ink); }
+:root[data-scheme="light"] .reference-pin[aria-pressed="true"] { color: var(--accent, #7a9f05); background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); }
+:root[data-scheme="light"] .reference-pin[aria-pressed="true"] svg { fill: currentColor; }
+:root[data-scheme="light"] .reference-card.is-ghost .reference-meta i { background: rgba(0, 0, 0, 0.063); }
+:root[data-scheme="light"] .gh-none.is-error { color: var(--red-text, #fd0016); }
+:root[data-scheme="light"] .reference-tag { background: rgba(255, 255, 255, 0.63); color: #141414; }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

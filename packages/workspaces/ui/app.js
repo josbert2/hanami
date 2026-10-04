@@ -120,8 +120,13 @@ const pasteMarkup = (attachment) => {
     <button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar texto pegado">×</button></div>`;
 };
 
+const referenceAttachmentMarkup = (attachment) => `<div class="attachment is-image is-reference" data-attachment="${attachment.id}" title="Referencia: ${escapeHtml(`${attachment.reference.app} · ${attachment.reference.title}`)}">
+    <img src="${escapeHtml(attachment.reference.thumbUrl)}" alt="${escapeHtml(attachment.reference.app)}"><span class="reference-tag">${escapeHtml(attachment.reference.app)}</span>
+    <button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar referencia">×</button></div>`;
+
 const attachmentMarkup = (attachment) => {
   if (attachment.isPaste) return pasteMarkup(attachment);
+  if (attachment.isReference) return referenceAttachmentMarkup(attachment);
   const ring = attachment.status === "uploading"
     ? `<span class="attachment-progress" aria-label="Subiendo ${attachment.progress}%"><svg viewBox="0 0 22 22" width="22" height="22"><circle cx="11" cy="11" r="9" class="ring-track"></circle><circle cx="11" cy="11" r="9" class="ring-fill" style="stroke-dasharray: ${UPLOAD_RING}; stroke-dashoffset: ${UPLOAD_RING * (1 - attachment.progress / 100)}"></circle></svg><b>${attachment.progress}%</b></span>`
     : "";
@@ -138,6 +143,7 @@ const attachmentMarkup = (attachment) => {
 };
 
 const renderAttachments = () => {
+  if (document.getElementById("dev-pane")?.dataset.surface === "references") queueMicrotask(renderReferences);
   const container = byId("attachments");
   container.hidden = !state.attachments.length;
   container.innerHTML = state.attachments.map(attachmentMarkup).join("");
@@ -215,8 +221,15 @@ const isUploadingAttachments = () => state.attachments.some((attachment) => ["up
 const attachedImages = () =>
   state.attachments.filter((attachment) => attachment.isImage && attachment.data).map(({ mediaType, data }) => ({ mediaType, data }));
 // Files that aren't sent as images travel by path, appended to the message.
+// Chosen design references travel as their file paths and library ids, so Claude opens them before designing.
+const referencesNote = () => {
+  const references = state.attachments.filter((attachment) => attachment.isReference).map((attachment) => attachment.reference);
+  return references.length
+    ? `Referencias de diseño elegidas (pantallas reales; ábrelas con Read antes de diseñar, o con mcp__mobbin-pro__get_screen por id). Son inspiración, no para copiar:\n${references.map((reference) => `- #${reference.id} ${reference.app} · ${reference.title}: ${reference.path}`).join("\n")}`
+    : "";
+};
 const withAttachedFiles = (typedText) => {
-  const text = [typedText.trim(), ...pastedTexts()].filter(Boolean).join("\n\n");
+  const text = [typedText.trim(), ...pastedTexts(), referencesNote()].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
   return files.length
     ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
@@ -3096,8 +3109,8 @@ const dev = { open: false, workspaceId: null, terminals: new Map(), activeId: nu
 const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g, "\n");
 
 // ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
-const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups" };
-const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups" };
+const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias" };
+const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups", r: "references" };
 const setSurface = (surface) => {
   dev.surface = surface;
   byId("dev-pane").dataset.surface = surface;
@@ -3109,6 +3122,7 @@ const setSurface = (surface) => {
   if (surface === "diff") loadDiff();
   if (surface === "agents") renderAgentsSurface();
   if (surface === "mockups") void loadMockups();
+  if (surface === "references") renderReferences();
   if (surface === "github") {
     void loadGithub({ fresh: true });
     void loadPublish();
@@ -3435,6 +3449,111 @@ byId("learn-session").addEventListener("click", () => void openMemoryDialog());
 // What's typed in the publish fields survives the panel re-rendering (GitHub refreshes, busy states).
 byId("surface-github").addEventListener("input", (event) => {
   if (event.target.closest(".gh-publish")) readPublishInputs();
+});
+
+// ── Referencias: screens from the user's library (mobbin-pro) to search, pin to the workspace and send along.
+// "Sugerir" reads what's in the composer and lets Claude pick the searches. ──
+const referencesUi = { text: "", platform: "", results: [], queries: [], busy: "", error: "" };
+// The library has iOS apps and marketing sites (no web apps yet), so those are the filters.
+const REFERENCE_PLATFORMS = [["", "Todas"], ["ios", "Apps iOS"], ["sites", "Sitios"]];
+const REFERENCE_PIN_ICON = `<svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"></path></svg>`;
+const pinnedReferences = () => currentWorkspace()?.references ?? [];
+const isAttachedReference = (id) => state.attachments.some((attachment) => attachment.isReference && attachment.reference.id === id);
+const referenceCardMarkup = (reference) => {
+  const isPinned = pinnedReferences().some((pinned) => pinned.id === reference.id);
+  const isUsed = isAttachedReference(reference.id);
+  return `<article class="reference-card" data-reference="${reference.id}">
+    <a class="reference-thumb is-${escapeHtml(reference.platform)}" href="${escapeHtml(reference.imageUrl)}" target="_blank" rel="noopener" title="Abrir la pantalla"><img src="${escapeHtml(reference.thumbUrl)}" alt="" loading="lazy"></a>
+    <div class="reference-meta"><b>${escapeHtml(reference.app)}</b><span>${escapeHtml(reference.title)}</span></div>
+    <div class="reference-actions">
+      <button type="button" class="gh-fix${isUsed ? " is-quiet" : ""}" data-reference-use ${isUsed ? "disabled" : ""}>${isUsed ? "En el mensaje" : "Usar"}</button>
+      <button type="button" class="reference-pin" data-reference-pin aria-pressed="${isPinned}" aria-label="${isPinned ? "Desfijar" : "Fijar en el workspace"}" title="${isPinned ? "Desfijar" : "Fijar en este workspace"}">${REFERENCE_PIN_ICON}</button>
+    </div>
+  </article>`;
+};
+const renderReferences = () => {
+  const container = byId("surface-references");
+  if (!container) return;
+  const pinned = pinnedReferences();
+  const resultsBody = referencesUi.busy
+    ? `<div class="reference-grid">${Array.from({ length: 6 }, () => `<div class="reference-card is-ghost"><div class="reference-thumb"></div><div class="reference-meta"><i></i><i></i></div></div>`).join("")}</div>`
+    : referencesUi.error
+      ? `<p class="gh-none is-error">${escapeHtml(referencesUi.error)}</p>`
+      : referencesUi.results.length
+        ? `<div class="reference-grid">${referencesUi.results.map(referenceCardMarkup).join("")}</div>`
+        : `<p class="gh-none">${referencesUi.queries.length ? "No encontré pantallas para eso. Prueba con otras palabras en inglés." : "Busca pantallas reales (checkout, empty state, settings…) o pide sugerencias a partir de lo que escribes en el composer."}</p>`;
+  const focused = document.activeElement?.matches?.("[data-reference-query]");
+  container.innerHTML = `
+    <form class="mockup-new" data-reference-search><input type="search" placeholder="Buscar pantallas: checkout, onboarding, invoice list…" value="${escapeHtml(referencesUi.text)}" data-reference-query><button type="submit" class="gh-fix">Buscar</button></form>
+    <div class="reference-bar">
+      <div class="mockup-scope" role="tablist">${REFERENCE_PLATFORMS.map(([value, label]) => `<button type="button" role="tab" data-reference-platform="${value}" aria-selected="${referencesUi.platform === value}">${label}</button>`).join("")}</div>
+      <button type="button" class="gh-fix is-quiet reference-suggest" data-reference-suggest ${referencesUi.busy ? "disabled" : ""}><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>${referencesUi.busy === "suggest" ? "Buscando…" : "Sugerir desde el composer"}</button>
+    </div>
+    ${referencesUi.queries.length && !referencesUi.busy ? `<p class="gh-meta reference-queries">Busqué: ${referencesUi.queries.map((text) => `<code>${escapeHtml(text)}</code>`).join(" ")}</p>` : ""}
+    ${pinned.length ? `<section class="mockup-group"><h3 class="mockup-group-head"><span>Fijadas en este workspace</span><b>${pinned.length}</b></h3><div class="reference-grid">${pinned.map(referenceCardMarkup).join("")}</div></section>` : ""}
+    <section class="mockup-group">${pinned.length ? `<h3 class="mockup-group-head"><span>Resultados</span>${referencesUi.results.length ? `<b>${referencesUi.results.length}</b>` : ""}</h3>` : ""}${resultsBody}</section>`;
+  if (focused) {
+    const input = container.querySelector("[data-reference-query]");
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+};
+const findReference = (id) => [...referencesUi.results, ...pinnedReferences()].find((reference) => reference.id === id);
+const runReferenceSearch = async (kind) => {
+  Object.assign(referencesUi, { busy: kind, error: "" });
+  renderReferences();
+  try {
+    if (kind === "suggest") {
+      const result = await api("/references/suggest", { method: "POST", body: { text: byId("prompt").value } });
+      Object.assign(referencesUi, { results: result.references, queries: result.queries });
+    } else {
+      const params = new URLSearchParams({ q: referencesUi.text, ...(referencesUi.platform ? { platform: referencesUi.platform } : {}) });
+      const result = await api(`/references?${params}`);
+      Object.assign(referencesUi, { results: result.references, queries: [referencesUi.text] });
+    }
+  } catch (error) {
+    referencesUi.error = error.message;
+  }
+  referencesUi.busy = "";
+  renderReferences();
+};
+byId("surface-references").addEventListener("submit", (event) => {
+  event.preventDefault();
+  referencesUi.text = event.target.querySelector("[data-reference-query]").value.trim();
+  if (referencesUi.text) void runReferenceSearch("search");
+});
+byId("surface-references").addEventListener("click", (event) => {
+  const platform = event.target.closest("[data-reference-platform]");
+  if (platform) {
+    referencesUi.platform = platform.dataset.referencePlatform;
+    referencesUi.text = byId("surface-references").querySelector("[data-reference-query]").value.trim();
+    return referencesUi.text ? void runReferenceSearch("search") : renderReferences();
+  }
+  if (event.target.closest("[data-reference-suggest]")) {
+    if (!byId("prompt").value.trim()) {
+      referencesUi.error = "Escribe primero en el composer qué quieres diseñar y te sugiero pantallas para eso.";
+      return renderReferences();
+    }
+    return void runReferenceSearch("suggest");
+  }
+  const card = event.target.closest("[data-reference]");
+  if (!card) return;
+  const reference = findReference(Number(card.dataset.reference));
+  if (!reference) return;
+  if (event.target.closest("[data-reference-use]")) {
+    state.attachments.push({ id: crypto.randomUUID(), isReference: true, reference, status: "ready" });
+    renderAttachments();
+    return renderReferences();
+  }
+  if (event.target.closest("[data-reference-pin]")) {
+    const workspace = currentWorkspace();
+    if (!workspace) return;
+    const pinned = pinnedReferences();
+    const next = pinned.some((candidate) => candidate.id === reference.id) ? pinned.filter((candidate) => candidate.id !== reference.id) : [reference, ...pinned];
+    workspace.references = next;
+    renderReferences();
+    api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { references: next } }).catch(() => {});
+  }
 });
 
 // ── Mockups: the lens's mockups for this project (or all), with their live preview, turned into requests:

@@ -3060,3 +3060,40 @@ body[data-view="board"] .main { display: none !important; }
 .rules-custom:focus { outline: none; border-color: rgba(165, 180, 252, 0.6); box-shadow: 0 0 0 3px rgba(165, 180, 252, 0.18); }
 .rules-custom::placeholder { color: var(--dim); }
 #workspace-dialog form { max-height: 90dvh; overflow-y: auto; }
+
+/* Referencias: screens from the library in a dense grid; phones keep their tall shape, web and sites go wide. */
+.dev-pane[data-surface="references"] .surface-references { display: flex; }
+.surface-references { display: none; flex: 1; min-height: 0; overflow: auto; flex-direction: column; gap: 12px; padding: 14px 16px 20px; }
+.reference-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.reference-suggest { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.reference-suggest svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.reference-queries { margin: -4px 0 0; }
+.reference-queries code { padding: 1px 6px; border-radius: 6px; background: var(--card); font: 11px/1.5 var(--mono); }
+.reference-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.reference-card { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); min-width: 0; }
+.reference-thumb { display: block; aspect-ratio: 4 / 5; border-radius: 9px; overflow: hidden; background: rgba(255, 255, 255, 0.04); }
+.reference-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; transition: transform 200ms ease-out; }
+.reference-thumb:hover img { transform: scale(1.03); }
+.reference-thumb.is-web img, .reference-thumb.is-sites img { object-fit: cover; object-position: top left; }
+.reference-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 0 2px; }
+.reference-meta b { font-size: 12px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reference-meta span { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reference-actions { display: flex; align-items: center; gap: 6px; }
+.reference-actions .gh-fix { flex: 1; height: 28px; justify-content: center; }
+.reference-actions .gh-fix:disabled { opacity: 0.7; cursor: default; }
+.reference-pin { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.05); color: var(--dim); cursor: pointer; }
+.reference-pin svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.reference-pin:hover { color: var(--ink); }
+.reference-pin[aria-pressed="true"] { color: var(--accent, #c6f432); background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); }
+.reference-pin[aria-pressed="true"] svg { fill: currentColor; }
+.reference-card.is-ghost .reference-thumb, .reference-card.is-ghost .reference-meta i { animation: reference-pulse 1.2s ease-in-out infinite; }
+.reference-card.is-ghost .reference-meta i { display: block; height: 8px; margin: 3px 0; width: 70%; border-radius: 4px; background: rgba(255, 255, 255, 0.07); }
+.reference-card.is-ghost .reference-meta i + i { width: 45%; }
+@keyframes reference-pulse { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) { .reference-card.is-ghost * { animation: none !important; } }
+.gh-none.is-error { color: var(--red-text, #ff8d97); }
+/* A reference in the composer: its thumbnail with the app's name on it. */
+.attachment.is-reference img { object-position: top; }
+.reference-tag { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 1px 4px; border-radius: 5px; background: rgba(0, 0, 0, 0.7); color: #fff; font: 500 9px/1.4 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.surface-references > * { flex-shrink: 0; }
+.reference-queries { white-space: normal; }
