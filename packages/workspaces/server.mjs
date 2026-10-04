@@ -1936,6 +1936,8 @@ const route = async (request, response) => {
   if (!parts[3]) {
     if (method === "PATCH") return sendJson(response, 200, updateWorkspace(workspace.id, await readBody(request)));
     if (method === "DELETE") {
+      // Its runs stop with it: a run of a workspace that no longer exists can't be seen, answered or reviewed.
+      for (const liveRun of runs.values()) if (liveRun.workspaceId === workspace.id) liveRun.abortController.abort();
       removeWorkspace(workspace.id);
       return sendJson(response, 200, { ok: true });
     }

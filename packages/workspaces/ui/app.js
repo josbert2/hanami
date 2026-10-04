@@ -2908,7 +2908,8 @@ let islandFeatured = null;
 const celebratedRuns = new Set();
 
 const renderIsland = () => {
-  const live = [...state.runs.values()];
+  // Runs of a workspace you already removed don't belong in the island.
+  const live = [...state.runs.values()].filter((run) => state.workspaces.some((workspace) => workspace.id === run.workspaceId));
   const recent = [...state.finishedRuns.values()];
   const featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
   const island = byId("island");
