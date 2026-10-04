@@ -4063,3 +4063,5 @@ body[data-view="agents"] .main { display: none !important; }
 .perm-btn.is-ghost { background: transparent; color: var(--dim); }
 .perm-btn.is-ghost:hover { color: #ff8d97; }
 @media (max-width: 640px) { .perm-foot { flex-wrap: wrap; } .perm-cwd { flex-basis: 100%; } .perm-head .perm-chip.is-tool { display: none; } }
+/* The row's left offset (for the timeline node) must not push it past the sidebar's edge. */
+.session-sublist .session-row.is-node { width: calc(100% - 14px); box-sizing: border-box; }
