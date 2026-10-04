@@ -559,7 +559,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamIntensity: 1, streamUnit: "word", streamDot: "off" };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -599,6 +599,11 @@ const STREAM_MOTIONS = [
   { id: "brillo", label: "Brillo" },
   { id: "niebla", label: "Niebla" },
   { id: "caida", label: "Caída" },
+  { id: "humo", label: "Humo" },
+  { id: "enfoque", label: "Enfoque" },
+  { id: "barrido", label: "Barrido" },
+  { id: "tinta", label: "Tinta" },
+  { id: "fantasma", label: "Fantasma" },
   { id: "classic", label: "Clásico" },
 ];
 const STREAM_COLORS = [
@@ -627,10 +632,16 @@ const streamStops = (workspaceColor) => {
   if (choice.id === "custom") return stopsFromColor(appearance.streamCustom);
   return stopsFromColor(choice.base ?? workspaceColor ?? "#3b9eff");
 };
+// How much each word starts blurred: the "Difuminado" slider (the old on/off switch meant 5 px). By letter there are
+// many more pieces in flight, so each gets half, which keeps the blur cheap.
+const streamBlurPx = () => {
+  const blur = Number(appearance.streamBlurPx) || (appearance.streamBlur === "on" ? 5 : 0);
+  return appearance.streamUnit === "char" ? blur / 2 : blur;
+};
 const streamStyle = (element, workspaceColor) => {
   const [c1, c2, c3] = streamStops(workspaceColor);
   const settle = Number(appearance.streamSettle);
-  element.style.cssText += `;--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}; --stream-settle: ${settle}ms; --stream-blur: ${appearance.streamBlur === "on" ? "5px" : "0px"}; --stream-move: stream-move-${appearance.streamMotion}; --stream-sweeps: ${Math.ceil(settle / STREAM_SWEEP_MS)}; --stream-sweep: ${STREAM_SWEEP_MS}ms; --stream-k: ${appearance.streamIntensity}; --stream-slot: ${1000 / Number(appearance.streamSpeed)}ms`;
+  element.style.cssText += `;--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}; --stream-settle: ${settle}ms; --stream-blur: ${streamBlurPx()}px; --stream-move: stream-move-${appearance.streamMotion}; --stream-sweeps: ${Math.ceil(settle / STREAM_SWEEP_MS)}; --stream-sweep: ${STREAM_SWEEP_MS}ms; --stream-k: ${appearance.streamIntensity}; --stream-slot: ${1000 / Number(appearance.streamSpeed)}ms`;
   element.classList.toggle("stream-shimmer", appearance.streamMotion === "shimmer");
   element.classList.toggle("stream-has-dot", appearance.streamDot === "on");
 };
@@ -3065,7 +3076,8 @@ const setupAppearance = () => {
     byId("out-stream-speed").textContent = `${appearance.streamSpeed} ${appearance.streamUnit === "char" ? "letras/s" : "pal/s"}`;
     byId("pref-stream-settle").value = appearance.streamSettle;
     byId("out-stream-settle").textContent = `${appearance.streamSettle} ms`;
-    byId("pref-stream-blur").setAttribute("aria-checked", String(appearance.streamBlur === "on"));
+    byId("pref-stream-blur").value = Number(appearance.streamBlurPx) || (appearance.streamBlur === "on" ? 5 : 0);
+    byId("out-stream-blur").textContent = `${byId("pref-stream-blur").value} px`;
     for (const control of document.querySelectorAll("[data-stream-tuning]")) control.hidden = appearance.streamMotion === "classic";
     playStreamPreview();
   };
@@ -3094,10 +3106,12 @@ const setupAppearance = () => {
     setAppearance("streamSettle", Math.min(3000, Math.max(120, Number(appearance.streamSettle) + Number(step.dataset.streamStep))));
     renderStreamSettings();
   });
-  byId("pref-stream-blur").addEventListener("click", () => {
-    setAppearance("streamBlur", appearance.streamBlur === "on" ? "off" : "on");
-    renderStreamSettings();
+  byId("pref-stream-blur").addEventListener("input", () => {
+    setAppearance("streamBlurPx", Number(byId("pref-stream-blur").value));
+    setAppearance("streamBlur", "off");
+    byId("out-stream-blur").textContent = `${appearance.streamBlurPx} px`;
   });
+  byId("pref-stream-blur").addEventListener("change", playStreamPreview);
   byId("stream-replay").addEventListener("click", playStreamPreview);
   byId("pref-stream-intensity").addEventListener("input", () => {
     setAppearance("streamIntensity", Math.round(Number(byId("pref-stream-intensity").value) * 10) / 10);
@@ -3133,7 +3147,7 @@ const setupAppearance = () => {
   });
   // Kobra's exact numbers, read off their page: 20 words/s, 180 ms, opacity and hue only.
   byId("stream-kobra").addEventListener("click", () => {
-    for (const [key, value] of Object.entries({ streamMotion: "kobra", streamColor: "aurora", streamSpeed: 20, streamSettle: 180, streamBlur: "off", streamUnit: "word", streamDot: "off", streamIntensity: 1 })) setAppearance(key, value);
+    for (const [key, value] of Object.entries({ streamMotion: "kobra", streamColor: "aurora", streamSpeed: 20, streamSettle: 180, streamBlur: "off", streamBlurPx: 0, streamUnit: "word", streamDot: "off", streamIntensity: 1 })) setAppearance(key, value);
     renderStreamSettings();
   });
   renderStreamSettings();
