@@ -1163,6 +1163,17 @@ const renderStreaming = (text) => {
 
 // Only items the user hasn't seen yet animate in; every render rebuilds the list, so remember what was shown.
 const shownItemIds = new Set();
+// The raw text of each answer, for its copy button.
+const messageTexts = new Map();
+document.addEventListener("click", async (event) => {
+  const copy = event.target.closest?.("[data-copy-message]");
+  if (!copy) return;
+  try {
+    await navigator.clipboard.writeText(messageTexts.get(copy.dataset.copyMessage) ?? "");
+    copy.classList.add("is-copied");
+    setTimeout(() => copy.classList.remove("is-copied"), 1400);
+  } catch {}
+});
 const enterClass = (id) => {
   if (shownItemIds.has(id)) return "";
   shownItemIds.add(id);
@@ -1231,7 +1242,11 @@ const renderItem = (item) => {
       ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" title="Deja los archivos como estaban antes de este pedido">${REWIND_ICON}Volver a antes de esto</button></div>`
       : message;
   }
-  if (item.kind === "text") return `<div class="message-assistant${enterClass(item.id)}" data-text-id="${escapeHtml(item.id)}">${renderMarkdown(item.text)}</div>`;
+  if (item.kind === "text") {
+    messageTexts.set(item.id, item.text);
+    const meta = `<div class="message-meta">${item.at ? `<time title="${escapeHtml(new Date(item.at).toLocaleString("es"))}">${formatWhen(item.at)}</time>` : ""}<button type="button" class="message-copy" data-copy-message="${escapeHtml(item.id)}" aria-label="Copiar respuesta" title="Copiar"><svg viewBox="0 0 24 24" width="13" height="13"><rect x="9" y="9" width="12" height="12" rx="2.5"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg></button></div>`;
+    return `<div class="message-assistant${enterClass(item.id)}" data-text-id="${escapeHtml(item.id)}">${renderMarkdown(item.text)}${meta}</div>`;
+  }
   if (item.kind === "tool") {
     const output = item.output ? `<pre>${escapeHtml(item.output)}</pre>` : "";
     return `<details class="tool${enterClass(item.id)}" data-status="${item.status}" data-tool="${escapeHtml(item.id)}">
@@ -1848,30 +1863,72 @@ byId("empty-projects").addEventListener("click", async (event) => {
 byId("empty-other").addEventListener("click", () => openWorkspaceDialog());
 byId("empty-new").addEventListener("click", () => openWorkspaceDialog());
 
-// Following the thread: it sticks to the end while you're there; scrolling up (wheel, keys, dragging) lets go, and
-// coming back to the end picks it up again. Jumps are instant so a smooth glide never reads as "you scrolled away".
-const threadFollow = { isStuck: true, isProgrammatic: false };
-const THREAD_END_PX = 32;
+// Following the thread (after T3 Code): it sticks to the end while you're there. Only your intent lets go — wheel
+// up on a thread that can scroll, PageUp/Home/ArrowUp, grabbing the scrollbar, or a touch drag away from the end —
+// and coming back within 40 px of the end picks it up again. Scroll events themselves never let go, so the app's own
+// jumps can't be mistaken for you scrolling away.
+const threadFollow = { isStuck: true };
+const THREAD_END_PX = 40;
+const JUMP_SHOW_DELAY_MS = 150;
+let jumpTimer = 0;
+const isThreadAtEnd = (container) => container.scrollHeight - container.scrollTop - container.clientHeight <= THREAD_END_PX;
+const hideJumpLatest = () => {
+  clearTimeout(jumpTimer);
+  jumpTimer = 0;
+  byId("jump-latest").hidden = true;
+};
+// Shown a beat late so it doesn't flash while switching threads; hidden at once. A pending show isn't restarted by
+// every new frame of text, or it would never appear while Claude keeps writing.
+const showJumpLatest = () => {
+  if (jumpTimer || !byId("jump-latest").hidden) return;
+  jumpTimer = setTimeout(() => {
+    jumpTimer = 0;
+    if (!threadFollow.isStuck && !byId("thread").classList.contains("is-empty")) byId("jump-latest").hidden = false;
+  }, JUMP_SHOW_DELAY_MS);
+};
 const scrollThreadToEnd = () => {
   const container = byId("messages");
-  threadFollow.isProgrammatic = true;
   container.style.scrollBehavior = "auto";
   container.scrollTop = container.scrollHeight;
-  byId("jump-latest").hidden = true;
-  setTimeout(() => {
-    threadFollow.isProgrammatic = false;
-  }, 60);
+  hideJumpLatest();
+};
+const releaseFollow = () => {
+  if (!threadFollow.isStuck) return;
+  threadFollow.isStuck = false;
 };
 {
   const container = byId("messages");
+  const canScroll = () => container.scrollHeight > container.clientHeight + 1;
   container.addEventListener("wheel", (event) => {
-    if (event.deltaY < 0) threadFollow.isStuck = false;
+    if (event.deltaY >= 0 || !canScroll()) return;
+    // A code block or other inner scroller that can still go up takes the wheel itself.
+    const inner = event.target.closest?.("pre, .diff-card-body, [data-scrolls]");
+    if (inner && inner !== container && inner.scrollTop > 0) return;
+    releaseFollow();
   }, { passive: true });
+  container.addEventListener("pointerdown", (event) => {
+    if (event.target === container && canScroll()) releaseFollow();
+  });
+  container.addEventListener("touchmove", () => {
+    if (!isThreadAtEnd(container)) releaseFollow();
+  }, { passive: true });
+  // The thread never holds keyboard focus (clicking text leaves it on the body), so its keys are handled here.
+  document.addEventListener("keydown", (event) => {
+    const steps = { PageUp: -0.9, PageDown: 0.9, Home: -Infinity, End: Infinity, ArrowUp: -40, ArrowDown: 40 };
+    if (!(event.key in steps) || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target.closest?.("input, textarea, select, button, [contenteditable], dialog")) return;
+    if (byId("thread").hidden || !canScroll()) return;
+    event.preventDefault();
+    const step = steps[event.key];
+    if (step < 0) releaseFollow();
+    if (Math.abs(step) === Infinity) container.scrollTop = step < 0 ? 0 : container.scrollHeight;
+    else container.scrollBy(0, Math.abs(step) < 1 ? step * container.clientHeight : step);
+  });
   container.addEventListener("scroll", () => {
-    if (threadFollow.isProgrammatic) return;
-    const isAtEnd = container.scrollHeight - container.scrollTop - container.clientHeight < THREAD_END_PX;
-    threadFollow.isStuck = isAtEnd;
-    if (isAtEnd) byId("jump-latest").hidden = true;
+    if (isThreadAtEnd(container)) {
+      threadFollow.isStuck = true;
+      hideJumpLatest();
+    }
   }, { passive: true });
   const jump = Object.assign(document.createElement("button"), { type: "button", id: "jump-latest", className: "jump-latest", hidden: true });
   jump.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>Ir al final`;
@@ -1917,6 +1974,7 @@ const renderThread = () => {
   const wasEmpty = thread.classList.contains("is-empty");
   thread.classList.toggle("is-empty", isEmpty);
   if (isEmpty) {
+    hideJumpLatest();
     const heroKey = `${workspace.id}:${workspace.mochiColor ?? ""}:${workspace.mochiEmote ?? ""}:${workspace.name}`;
     if (container.dataset.hero !== heroKey) {
       container.dataset.hero = heroKey;
@@ -1950,7 +2008,7 @@ const renderThread = () => {
     container.dataset.view = state.viewKey;
     if (isNewView) threadFollow.isStuck = true;
     if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
-    else byId("jump-latest").hidden = false;
+    else showJumpLatest();
     if (wasEmpty) setTimeout(() => container.classList.remove("is-arriving"), 500);
   }
 
@@ -2432,6 +2490,14 @@ const notifyPermission = (permission) => {
   });
 };
 
+let pendingRenderFrame = 0;
+const scheduleRender = () => {
+  if (pendingRenderFrame) return;
+  pendingRenderFrame = requestAnimationFrame(() => {
+    pendingRenderFrame = 0;
+    renderAll();
+  });
+};
 const handleEvent = (event) => {
   if (event.type.startsWith("terminal")) return handleTerminalEvent(event);
   if (event.type === "hello") {
@@ -2530,7 +2596,13 @@ const handleEvent = (event) => {
     state.permissions.delete(event.permissionId);
     dismissNotification(`permission-${event.permissionId}`);
   }
-  renderAll();
+  // Text chunks arriving together are drawn once per frame; everything else draws right away.
+  if (event.type === "delta") scheduleRender();
+  else {
+    cancelAnimationFrame(pendingRenderFrame);
+    pendingRenderFrame = 0;
+    renderAll();
+  }
   if (document.body.dataset.view === "panel" && ["run", "permission", "permission-resolved"].includes(event.type)) renderWorkPanel();
   if (dev.open && dev.surface === "agents" && ["run", "items"].includes(event.type)) renderAgentsSurface();
 };

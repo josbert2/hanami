@@ -5,7 +5,7 @@
 
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
@@ -461,11 +461,19 @@ const editLocation = (toolName, input) => {
 
 // When each message was written, read from Claude Code's own transcript (the SDK's history doesn't carry it), so the
 // thread can mark a session picked up again after a long pause.
+const TRANSCRIPT_TAIL_BYTES = 6 * 1024 * 1024;
 const transcriptTimes = (workspacePath, sessionId) => {
   const times = new Map();
   try {
     const file = join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
-    for (const line of readFileSync(file, "utf8").split("\n")) {
+    // Only the tail: the thread shows the last messages, and transcripts can weigh tens of MB.
+    const size = statSync(file).size;
+    const descriptor = openSync(file, "r");
+    const length = Math.min(size, TRANSCRIPT_TAIL_BYTES);
+    const buffer = Buffer.alloc(length);
+    readSync(descriptor, buffer, 0, length, size - length);
+    closeSync(descriptor);
+    for (const line of buffer.toString("utf8").split("\n")) {
       const uuid = /"uuid":"([^"]+)"/.exec(line)?.[1];
       const timestamp = /"timestamp":"([^"]+)"/.exec(line)?.[1];
       if (uuid && timestamp) times.set(uuid, Date.parse(timestamp));

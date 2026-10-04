@@ -3264,3 +3264,13 @@ body[data-view="board"] .main { display: none !important; }
 .jump-latest svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .jump-latest:hover { background: rgba(44, 45, 50, 0.96); }
 @keyframes jump-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+/* Each answer's time and copy button, shown on hover or focus (always on touch), hidden while it streams. */
+.message-meta { display: flex; align-items: center; gap: 6px; margin-top: 6px; opacity: 0; transition: opacity 140ms ease-out; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.message-assistant:hover .message-meta, .message-assistant:focus-within .message-meta { opacity: 1; }
+@media (pointer: coarse) { .message-meta { opacity: 1; } }
+.message-assistant.is-live .message-meta { display: none; }
+.message-copy { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; }
+.message-copy:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+.message-copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.message-copy.is-copied { color: var(--accent, #c6f432); }
