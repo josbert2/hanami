@@ -737,10 +737,14 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .theme-orbs i.is-accent { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent, #c6f432) 70%, #141414), var(--accent, #c6f432) 45%, color-mix(in srgb, var(--accent, #c6f432) 40%, #fefefe) 100%); }
 :root[data-scheme="light"] .accent-orbs button { border: 0; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--orb) 65%, #141414), var(--orb) 50%, color-mix(in srgb, var(--orb) 55%, #fefefe)); box-shadow: 0 0 0 2px var(--card), 0 0 0 2px transparent; }
 :root[data-scheme="light"] .accent-orbs button.is-on { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--orb); }
-:root[data-scheme="light"] .range-field output { color: var(--ink-2); }
-:root[data-scheme="light"] .range-field input[type="range"] { background: linear-gradient(to right, var(--ink-2) var(--fill), var(--hairline-strong) var(--fill)); }
-:root[data-scheme="light"] .range-field input[type="range"]::-webkit-slider-thumb { background: #141414; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14); }
-:root[data-scheme="light"] .range-field input[type="range"]::-moz-range-thumb { border: 0; background: #141414; }
+:root[data-scheme="light"] .range-field output { background: rgba(0, 0, 0, 0.054); color: var(--ink); }
+:root[data-scheme="light"] .range-field input[type="range"] { --range-accent: var(--accent, #c6f432); outline: none; background: linear-gradient(to right, color-mix(in srgb, var(--range-accent) 55%, transparent), var(--range-accent)) 0 0 / var(--fill) 100% no-repeat,
+    rgba(0, 0, 0, 0.09); }
+:root[data-scheme="light"] .range-field input[type="range"]::-webkit-slider-thumb { background: #141414; border: 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.158), 0 0 0 0 color-mix(in srgb, var(--range-accent) 35%, transparent); }
+:root[data-scheme="light"] .range-field input[type="range"]:hover::-webkit-slider-thumb { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.158), 0 0 0 5px color-mix(in srgb, var(--range-accent) 22%, transparent); }
+:root[data-scheme="light"] .range-field input[type="range"]:active::-webkit-slider-thumb, :root[data-scheme="light"] .range-field input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.158), 0 0 0 6px color-mix(in srgb, var(--range-accent) 32%, transparent); }
+:root[data-scheme="light"] .range-field input[type="range"]::-moz-range-thumb { border: 0; background: #141414; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.158); }
+:root[data-scheme="light"] .range-field input[type="range"]::-moz-range-progress { background: var(--range-accent); }
 :root[data-scheme="light"] .type-sample { background: var(--ground, #f4f4f4); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink-2); }
 :root[data-scheme="light"] .chip-sample { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink); }
 :root[data-scheme="light"] .tok-k { color: #8822cb; }

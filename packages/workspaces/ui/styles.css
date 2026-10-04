@@ -2487,15 +2487,32 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .accent-orbs button:hover { transform: scale(1.08); }
 .accent-orbs button.is-on { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--orb); }
 
+/* Sliders: the value in a small pill, a thicker track filled with the accent up to the thumb (--fill, kept in sync by
+   app.js for every slider), and a thumb that grows a ring on hover, drag and keyboard focus. */
 .range-field { display: flex; align-items: center; gap: 12px; }
-.range-field output { min-width: 44px; white-space: nowrap; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.range-field output {
+  min-width: 58px; padding: 3px 9px; border-radius: 99px; box-sizing: border-box; background: rgba(255, 255, 255, 0.06);
+  white-space: nowrap; text-align: center; font: 500 11.5px/1.4 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink);
+}
 .range-field input[type="range"] {
   --fill: 50%;
-  width: 160px; height: 4px; margin: 0; border-radius: 999px; appearance: none; cursor: pointer;
-  background: linear-gradient(to right, var(--ink-2) var(--fill), var(--hairline-strong) var(--fill));
+  --range-accent: var(--accent, #c6f432);
+  width: 168px; height: 6px; margin: 0; border-radius: 999px; appearance: none; cursor: pointer; outline: none;
+  background:
+    linear-gradient(to right, color-mix(in srgb, var(--range-accent) 55%, transparent), var(--range-accent)) 0 0 / var(--fill) 100% no-repeat,
+    rgba(255, 255, 255, 0.1);
 }
-.range-field input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); }
-.range-field input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+.range-field input[type="range"]::-webkit-slider-thumb {
+  appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 0 color-mix(in srgb, var(--range-accent) 35%, transparent);
+  transition: transform 140ms ease-out, box-shadow 140ms ease-out;
+}
+.range-field input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.08); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 5px color-mix(in srgb, var(--range-accent) 22%, transparent); }
+.range-field input[type="range"]:active::-webkit-slider-thumb,
+.range-field input[type="range"]:focus-visible::-webkit-slider-thumb { transform: scale(1.12); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 0 6px color-mix(in srgb, var(--range-accent) 32%, transparent); }
+.range-field input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45); }
+.range-field input[type="range"]::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--range-accent); }
+@media (prefers-reduced-motion: reduce) { .range-field input[type="range"]::-webkit-slider-thumb { transition: none; } }
 
 .settings-row.is-stacked { display: grid; gap: 12px; }
 .type-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

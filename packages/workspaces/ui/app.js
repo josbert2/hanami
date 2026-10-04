@@ -2937,6 +2937,13 @@ const setupAppearance = () => {
   });
   markScheme();
 
+  // Every slider's filled part follows its thumb, whether the user drags it or the code sets its value.
+  const paintRangeFill = (input) => input.style.setProperty("--fill", `${((input.value - input.min) / (input.max - input.min)) * 100}%`);
+  window.paintRangeFills = () => document.querySelectorAll(".range-field input[type=range]").forEach(paintRangeFill);
+  document.addEventListener("input", (event) => {
+    if (event.target.matches?.(".range-field input[type=range]")) paintRangeFill(event.target);
+  });
+
   for (const [key, suffix] of [["contrast", "%"], ["glass", "%"], ["panel", " ms"]]) {
     const input = byId(`pref-${key}`);
     const output = byId(`out-${key}`);
@@ -3079,6 +3086,7 @@ const setupAppearance = () => {
     byId("pref-stream-blur").value = Number(appearance.streamBlurPx) || (appearance.streamBlur === "on" ? 5 : 0);
     byId("out-stream-blur").textContent = `${byId("pref-stream-blur").value} px`;
     for (const control of document.querySelectorAll("[data-stream-tuning]")) control.hidden = appearance.streamMotion === "classic";
+    window.paintRangeFills?.();
     playStreamPreview();
   };
   byId("stream-motions").addEventListener("click", (event) => {
