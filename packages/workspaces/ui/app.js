@@ -4,6 +4,7 @@ import { AVATAR_SIZE, EMOTIONS, EMOTION_LABELS, GEMS, GEM_NAMES, SHAPES, SHAPE_L
 import "./tooltip.js";
 import { createQuestionCard } from "./question-card.js";
 import { createIslandMotion } from "./island-motion.js";
+import { initOcio } from "./ocio/ocio.js";
 import { dismissNotification, notify, setNoticeSink, setNotificationPreferences } from "./notify.js";
 import { createKnowledgeCanvas } from "./knowledge.js";
 
@@ -4775,11 +4776,11 @@ const dev = { open: false, workspaceId: null, terminals: new Map(), activeId: nu
 const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g, "\n");
 
 // ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
-const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias", history: "Historial" };
-const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups", r: "references", h: "history" };
+const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias", history: "Historial", music: "Música", water: "Agua", video: "Video" };
+const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups", r: "references", h: "history", u: "music", w: "water", v: "video" };
 // Editable shortcuts (Ajustes → Atajos, after T3 Code). "Mod" is Ctrl, or Cmd on a Mac. Surface keys work while the
 // side panel is open and you're not typing.
-const SURFACE_LABELS = { browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias", history: "Historial" };
+const SURFACE_LABELS = { browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias", history: "Historial", music: "Música", water: "Agua", video: "Video" };
 const KEY_ACTIONS = [
   { id: "palette", label: "Paleta de comandos", key: "Mod+K" },
   { id: "stash", label: "Guardar o traer un borrador", key: "Mod+S" },
@@ -7785,3 +7786,16 @@ for (const item of document.querySelectorAll(".rail .rail-item")) {
   item.setAttribute("aria-label", label);
   item.removeAttribute("title");
 }
+
+
+// Ocio (Música, Agua, Video): its own module; the music shows in the "Música" tab while it plays.
+const ocio = initOcio({
+  notify: (options) => notify(options),
+  isClaudeWaiting: () => state.permissions.size > 0,
+  onMusicChange: ({ playing, label }) => {
+    document.documentElement.dataset.musicPlaying = String(playing);
+    const option = document.querySelector('#surface-menu [data-surface-open="music"] span');
+    if (option) option.textContent = playing ? "Música · sonando" : "Música";
+    if (dev.open) renderSurfaceTabs();
+  },
+});
