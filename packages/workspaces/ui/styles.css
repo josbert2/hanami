@@ -4188,3 +4188,4 @@ body[data-view="agents"] .main { display: none !important; }
 .message-user-chip.is-board .ichip-icon { width: 14px; height: 14px; }
 .thread-minimap .minimap-tick { transform-origin: left center; }
 .thread-minimap { width: 54px; }
+.board-num { flex: none; color: var(--dim); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }

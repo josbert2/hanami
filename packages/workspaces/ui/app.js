@@ -1588,7 +1588,7 @@ const renderItem = (item) => {
   }
   // A pedido that reached Claude from the board in the middle of its work.
   // Variant 2: a divider across the thread (like "Retomaste la sesión") with the pedido in the middle.
-  if (item.kind === "pedido-in") return `<div class="board-in${enterClass(item.id)}"><button type="button" class="board-in-mid" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 16)}<span class="board-in-label">Pedido del tablero ·</span><b class="board-in-title">${escapeHtml(item.title)}</b><span class="board-in-mode">${item.mode === "queue" ? "de la cola" : "ahora"}</span></button></div>`;
+  if (item.kind === "pedido-in") return `<div class="board-in${enterClass(item.id)}"><button type="button" class="board-in-mid" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 16)}<span class="board-in-label">Pedido del tablero${item.number ? ` #${item.number}` : ""} ·</span><b class="board-in-title">${escapeHtml(item.title)}</b><span class="board-in-mode">${item.mode === "queue" ? "de la cola" : "ahora"}</span></button></div>`;
   if (item.kind === "note") return `<div class="result-note${item.isError ? " error" : ""}${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
   return "";
 };
@@ -6080,7 +6080,7 @@ const boardCardMarkup = (card, column) => {
     : "";
   const delivered = queued || (isPedido && column === "pending" && card.source === "tu" && card.deliveredTo?.length ? '<span class="board-flag">Claude ya lo vio</span>' : "");
   return `<article class="board-card${column === "working" ? " is-working" : ""}" draggable="${isPedido || column === "pending"}" ${dataset} data-board-column="${column}">
-    <div class="board-card-top">${by}<span class="board-when">${relativeTime(card.updatedAt ?? card.createdAt ?? Date.now())}</span>${isPedido ? `<button type="button" class="board-delete" data-pedido-delete aria-label="Borrar pedido" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : ""}</div>
+    <div class="board-card-top">${isPedido && card.number ? `<span class="board-num">#${card.number}</span>` : ""}${by}<span class="board-when">${relativeTime(card.updatedAt ?? card.createdAt ?? Date.now())}</span>${isPedido ? `<button type="button" class="board-delete" data-pedido-delete aria-label="Borrar pedido" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : ""}</div>
     <p class="board-card-title">${column === "working" ? `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>` : ""}${escapeHtml(card.title)}</p>
     ${card.detail ? `<p class="board-card-detail">${escapeHtml(card.detail)}</p>` : ""}
     ${card.note ? `<p class="board-card-note"><b>Claude:</b> ${escapeHtml(card.note)}</p>` : ""}

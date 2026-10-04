@@ -28,7 +28,25 @@ const writeAll = (all) => {
   writeFileSync(PEDIDOS_FILE, `${JSON.stringify(all, null, 2)}\n`);
 };
 
-export const listPedidos = (workspaceId) => readAll()[workspaceId] ?? [];
+// Every pedido has a number of its own in its workspace (#1, #2…), in the order they were written; old ones
+// without it get theirs the first time the list is read, and keep it.
+export const listPedidos = (workspaceId) => {
+  const all = readAll();
+  const pedidos = all[workspaceId] ?? [];
+  if (pedidos.some((pedido) => !Number.isInteger(pedido.number))) {
+    let next = Math.max(0, ...pedidos.map((pedido) => pedido.number ?? 0)) + 1;
+    for (const pedido of [...pedidos].sort((a, b) => a.createdAt - b.createdAt)) if (!Number.isInteger(pedido.number)) pedido.number = next++;
+    all[workspaceId] = pedidos;
+    writeAll(all);
+  }
+  return pedidos;
+};
+// "#12", "12" or the internal id: all point to the same pedido.
+export const findPedido = (pedidos, ref) => {
+  const clean = String(ref ?? "").trim().replace(/^#/, "");
+  return pedidos.find((pedido) => pedido.id === clean) ?? (/^\d+$/.test(clean) ? pedidos.find((pedido) => pedido.number === Number(clean)) : undefined);
+};
+const nextNumber = (workspaceId) => Math.max(0, ...listPedidos(workspaceId).map((pedido) => pedido.number ?? 0), readAll()[`${workspaceId}:last`] ?? 0) + 1;
 
 const savePedidos = (workspaceId, pedidos) => {
   const all = readAll();
@@ -43,8 +61,10 @@ export const createPedido = (workspaceId, { title, detail = "", source = "tu", s
   const clean = String(title ?? "").trim().slice(0, 200);
   if (!clean) throw new Error("El pedido necesita un título");
   const now = Date.now();
+  const number = nextNumber(workspaceId);
   const pedido = {
     id: randomUUID().slice(0, 8),
+    number,
     title: clean,
     detail: String(detail ?? "").trim().slice(0, 4000),
     state: PEDIDO_STATES.includes(state) ? state : "pendiente",
@@ -59,12 +79,15 @@ export const createPedido = (workspaceId, { title, detail = "", source = "tu", s
     note: "",
   };
   savePedidos(workspaceId, [...listPedidos(workspaceId), pedido]);
+  const all = readAll();
+  all[`${workspaceId}:last`] = number;
+  writeAll(all);
   return pedido;
 };
 
 export const updatePedido = (workspaceId, id, changes) => {
   const pedidos = listPedidos(workspaceId);
-  const pedido = pedidos.find((candidate) => candidate.id === id);
+  const pedido = findPedido(pedidos, id);
   if (!pedido) throw new Error(`No hay un pedido ${id}`);
   if (changes.title !== undefined) pedido.title = String(changes.title).trim().slice(0, 200) || pedido.title;
   if (changes.detail !== undefined) pedido.detail = String(changes.detail).trim().slice(0, 4000);
@@ -106,7 +129,7 @@ export const takeNewPedidos = (workspaceId, runId, { auto = true, queue = false 
   return { now, next };
 };
 
-const describe = (pedido) => `#${pedido.id} [${pedido.state}] ${pedido.title}${pedido.detail ? ` — ${pedido.detail.slice(0, 300)}` : ""}`;
+const describe = (pedido) => `#${pedido.number} [${pedido.state}] ${pedido.title}${pedido.detail ? ` — ${pedido.detail.slice(0, 300)}` : ""}`;
 
 // What Claude reads when a pedido arrives mid-run.
 export const newPedidosNote = ({ now, next }) =>
@@ -145,9 +168,9 @@ export const pedidosServer = (workspaceId, runId, onChange = () => {}) =>
         "Cambia el estado de un pedido (pendiente, trabajando, revisar, listo) y deja una nota de una línea.",
         { id: z.string(), state: z.enum(["pendiente", "trabajando", "revisar", "listo"]).optional(), note: z.string().optional(), title: z.string().optional() },
         async ({ id, state, note, title }) => {
-          const current = listPedidos(workspaceId).find((candidate) => candidate.id === id.replace(/^#/, ""));
+          const current = findPedido(listPedidos(workspaceId), id);
           // The titles you wrote are yours: Claude can only retitle its own pedidos.
-          const pedido = updatePedido(workspaceId, id.replace(/^#/, ""), { state, note, ...(current?.source === "claude" ? { title } : {}), ...(state === "trabajando" ? { runId } : {}) });
+          const pedido = updatePedido(workspaceId, id, { state, note, ...(current?.source === "claude" ? { title } : {}), ...(state === "trabajando" ? { runId } : {}) });
           onChange();
           return { content: [{ type: "text", text: `Actualizado ${describe(pedido)}` }] };
         },
@@ -165,6 +188,6 @@ export const pedidoArrivals = (workspaceId, runIds) => {
   return listPedidos(workspaceId).flatMap((pedido) =>
     Object.entries(pedido.arrivals ?? {})
       .filter(([runId]) => wanted.has(runId))
-      .map(([runId, arrival]) => ({ kind: "pedido-in", id: `pedido-in-${pedido.id}-${runId}`, at: arrival.at, pedidoId: pedido.id, title: pedido.title, mode: arrival.mode })),
+      .map(([runId, arrival]) => ({ kind: "pedido-in", id: `pedido-in-${pedido.id}-${runId}`, at: arrival.at, pedidoId: pedido.id, number: pedido.number, title: pedido.title, mode: arrival.mode })),
   );
 };

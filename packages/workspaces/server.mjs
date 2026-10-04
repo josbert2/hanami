@@ -2126,7 +2126,7 @@ const route = async (request, response) => {
           return sendJson(response, 200, { queued: true, delivery });
         }
         const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
-        const text = `Pedido del tablero #${pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
+        const text = `Pedido del tablero #${pedido.number ?? pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
         const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
         updatePedido(workspace.id, pedido.id, { state: "trabajando", runId: run.id });
         changed();
