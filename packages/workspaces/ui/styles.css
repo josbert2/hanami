@@ -3816,3 +3816,9 @@ body[data-view="agents"] .main { display: none !important; }
 :root[data-pref-compact="rail"] #workspace-list .workspace-row, :root[data-pref-compact="both"] #workspace-list .workspace-row { padding: 6px 0; justify-content: center; min-height: 48px; }
 :root[data-pref-compact="rail"] #workspace-list .workspace-avatar canvas.mochi, :root[data-pref-compact="both"] #workspace-list .workspace-avatar canvas.mochi { display: block; }
 :root[data-pref-compact="rail"] #workspace-list .workspace-avatar .workspace-badge, :root[data-pref-compact="both"] #workspace-list .workspace-avatar .workspace-badge { width: 17px; height: 17px; font-size: 9.5px; border-radius: 6px; }
+
+/* Conversation timeline: on the left, only while the pointer is over the conversation; can be turned off. */
+.thread-minimap { left: 8px; right: auto; opacity: 0; pointer-events: none; transition: opacity 160ms ease-out; }
+#messages:hover ~ .thread-minimap, .thread-minimap:hover, .thread-minimap:focus-within { opacity: 1; pointer-events: auto; }
+:root[data-pref-minimap="off"] .thread-minimap { display: none; }
+@media (hover: none) { .thread-minimap { display: none; } }

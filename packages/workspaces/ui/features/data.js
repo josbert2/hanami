@@ -1,6 +1,7 @@
 // The feature log: shown at /features/ and in Ajustes → Novedades. img = file in features/img/ (from
 // scripts/capture-features.mjs); date = when it landed; from = where the idea came from; how = how to use it.
 export const FEATURES = [
+  { area: "Conversación", title: "Línea de tiempo a la izquierda", date: "4 oct", desc: "Las marcas de tus mensajes viven a la izquierda y solo aparecen al pasar el mouse por la conversación. Clic en una para saltar ahí.", how: "Ajustes → Línea de tiempo de la conversación" },
   { area: "Navegación", title: "Pestañas de sesiones", date: "4 oct", desc: "Las sesiones que abres quedan como pestañas arriba, aunque sean de otro workspace. Cada una lleva el punto de color de su workspace y avisa si está trabajando o esperando tu permiso.", how: "Clic para cambiar · X o clic con la rueda para cerrar" },
   { area: "Navegación", title: "Barra lateral en dos líneas", date: "4 oct", desc: "Cada workspace y cada sesión muestran debajo su estado o su rama y hora; a la derecha, Trabajando, Permiso o Nuevo para lo que no leíste." },
   { area: "Conversación", title: "Texto en vivo", img: "texto-en-vivo", date: "4 oct", from: "Kobra", desc: "La respuesta entra palabra por palabra y pasa por un degradado (shimmer, del color del workspace) antes de quedar blanca. Si llega mucho de golpe, se apura sola; al terminar, la cola sigue a su ritmo.", how: "Ajustes → Apariencia → Texto en vivo" },
