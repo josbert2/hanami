@@ -1011,6 +1011,31 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .source-list small { color: var(--dim); }
 :root[data-scheme="light"] .attachment.is-quote .quote-mark { background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #7a9f05); }
 :root[data-scheme="light"] .attachment.is-quote .quote-mark svg { fill: currentColor; }
+:root[data-scheme="light"] .palette-backdrop { background: rgba(255, 255, 255, 0.405); }
+:root[data-scheme="light"] .palette { background: rgba(239, 240, 242, 0.98); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.193), inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .palette-search { border-bottom: 1px solid var(--hairline); color: var(--dim); }
+:root[data-scheme="light"] .palette-search svg, :root[data-scheme="light"] .palette-row svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .palette-input { border: 0; background: transparent; color: var(--ink); outline: none; }
+:root[data-scheme="light"] .palette-input::placeholder { color: var(--dim); }
+:root[data-scheme="light"] .palette kbd { background: rgba(0, 0, 0, 0.063); color: var(--dim); }
+:root[data-scheme="light"] .palette-group { color: var(--dim); }
+:root[data-scheme="light"] .palette-row { border: 0; background: transparent; color: var(--ink-2); }
+:root[data-scheme="light"] .palette-row[aria-selected="true"] { background: rgba(0, 0, 0, 0.063); color: var(--ink); }
+:root[data-scheme="light"] .palette-row[aria-selected="true"] svg { color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .palette-hint { color: var(--dim); }
+:root[data-scheme="light"] .palette-empty { color: var(--dim); }
+:root[data-scheme="light"] .palette-foot { border-top: 1px solid var(--hairline); color: var(--dim); }
+:root[data-scheme="light"] .stash-badge { border: 0; background: rgba(0, 0, 0, 0.054); color: var(--dim); }
+:root[data-scheme="light"] .stash-badge:hover { color: var(--ink); background: rgba(0, 0, 0, 0.09); }
+:root[data-scheme="light"] .stash-badge svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .stash-menu { background: rgba(239, 240, 242, 0.98); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.175), inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .stash-menu-head { color: var(--dim); }
+:root[data-scheme="light"] .stash-open { border: 0; background: transparent; }
+:root[data-scheme="light"] .stash-open:hover { background: rgba(0, 0, 0, 0.054); }
+:root[data-scheme="light"] .stash-open b { color: var(--ink); }
+:root[data-scheme="light"] .stash-open small { color: var(--dim); }
+:root[data-scheme="light"] .stash-delete { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .stash-delete:hover { color: var(--ink); background: rgba(0, 0, 0, 0.054); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

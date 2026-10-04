@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
+import * as fsPromises from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -462,6 +463,74 @@ const editLocation = (toolName, input) => {
 // When each message was written, read from Claude Code's own transcript (the SDK's history doesn't carry it), so the
 // thread can mark a session picked up again after a long pause.
 const TRANSCRIPT_TAIL_BYTES = 6 * 1024 * 1024;
+
+// Search inside conversations (for the command palette): the newest transcripts of every workspace, read
+// asynchronously and only their tail, so a big history never blocks the server.
+const SEARCH_FILES_PER_WORKSPACE = 30;
+const SEARCH_TAIL_BYTES = 3 * 1024 * 1024;
+const SEARCH_RESULTS_MAX = 30;
+const messageText = (content) =>
+  typeof content === "string" ? content : (content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("\n");
+const searchConversations = async (text) => {
+  const needle = text.toLowerCase();
+  const results = [];
+  for (const workspace of readWorkspaces()) {
+    const directory = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"));
+    let files = [];
+    try {
+      files = readdirSync(directory)
+        .filter((name) => name.endsWith(".jsonl"))
+        .map((name) => ({ name, mtime: statSync(join(directory, name)).mtimeMs }))
+        .sort((first, second) => second.mtime - first.mtime)
+        .slice(0, SEARCH_FILES_PER_WORKSPACE);
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      const handle = await fsPromises.open(join(directory, file.name), "r").catch(() => null);
+      if (!handle) continue;
+      try {
+        const { size } = await handle.stat();
+        const length = Math.min(size, SEARCH_TAIL_BYTES);
+        const buffer = Buffer.alloc(length);
+        await handle.read(buffer, 0, length, size - length);
+        for (const line of buffer.toString("utf8").split("\n")) {
+          if (!line.toLowerCase().includes(needle)) continue;
+          let entry;
+          try {
+            entry = JSON.parse(line);
+          } catch {
+            continue;
+          }
+          if (!["user", "assistant"].includes(entry.type) || entry.isSidechain) continue;
+          const body = messageText(entry.message?.content);
+          const index = body.toLowerCase().indexOf(needle);
+          if (index < 0 || body.startsWith("<")) continue;
+          results.push({
+            workspaceId: workspace.id,
+            sessionId: file.name.replace(/\.jsonl$/, ""),
+            role: entry.type,
+            snippet: `${index > 50 ? "…" : ""}${body.slice(Math.max(0, index - 50), index + needle.length + 70).replace(/\s+/g, " ")}`,
+            at: Date.parse(entry.timestamp ?? "") || file.mtime,
+          });
+        }
+      } finally {
+        await handle.close();
+      }
+    }
+  }
+  // Transcripts repeat some messages (resumes, compactions): one hit per session and snippet.
+  const seen = new Set();
+  return results
+    .sort((first, second) => second.at - first.at)
+    .filter((result) => {
+      const key = `${result.sessionId}:${result.snippet}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, SEARCH_RESULTS_MAX);
+};
 const transcriptTimes = (workspacePath, sessionId) => {
   const times = new Map();
   try {
@@ -1386,6 +1455,10 @@ const route = async (request, response) => {
   }
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
+  if (parts[1] === "search" && method === "GET") {
+    const text = String(url.searchParams.get("q") ?? "").trim();
+    return sendJson(response, 200, text.length < 2 ? [] : await searchConversations(text));
+  }
 
   // Design references from the screen library: a search by words, or the screens Claude finds for a request.
   if (parts[1] === "references" && !parts[2] && method === "GET") {

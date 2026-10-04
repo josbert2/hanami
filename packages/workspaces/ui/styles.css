@@ -3337,3 +3337,47 @@ body[data-view="board"] .main { display: none !important; }
 /* A quote picked with "Citar", as a card in the composer. */
 .attachment.is-quote .quote-mark { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #c6f432); }
 .attachment.is-quote .quote-mark svg { fill: currentColor; }
+
+/* Command palette (Ctrl+K). */
+.palette-backdrop { position: fixed; inset: 0; z-index: 90; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 16px 0; background: rgba(0, 0, 0, 0.45); animation: palette-fade 120ms ease-out; }
+.palette-backdrop[hidden] { display: none; }
+@keyframes palette-fade { from { opacity: 0; } }
+.palette {
+  display: flex; flex-direction: column; width: min(640px, 100%); max-height: 64vh; overflow: hidden; border-radius: 18px;
+  background: rgba(24, 25, 29, 0.98); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 0 0 1px var(--hairline-strong);
+  animation: palette-in 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes palette-in { from { opacity: 0; transform: translateY(-6px) scale(0.985); } }
+.palette-search { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--hairline); color: var(--dim); }
+.palette-search svg, .palette-row svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.palette-input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: 15px/1.4 var(--font); outline: none; }
+.palette-input::placeholder { color: var(--dim); }
+.palette kbd { padding: 1px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.07); color: var(--dim); font: 500 10.5px/1.6 var(--font); }
+.palette-list { flex: 1; overflow-y: auto; padding: 6px; }
+.palette-group { padding: 10px 10px 4px; color: var(--dim); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.palette-pending { text-transform: none; letter-spacing: 0; font-weight: 400; opacity: 0.7; }
+.palette-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: 13px/1.4 var(--font); text-align: left; cursor: pointer; }
+.palette-row[aria-selected="true"] { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+.palette-row[aria-selected="true"] svg { color: var(--accent, #c6f432); }
+.palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-hint { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 11.5px; }
+.palette-empty { padding: 28px 12px; text-align: center; color: var(--dim); font-size: 13px; }
+.palette-foot { display: flex; gap: 14px; padding: 9px 14px; border-top: 1px solid var(--hairline); color: var(--dim); font-size: 11.5px; }
+.palette-foot kbd { margin-right: 2px; }
+
+/* Stashed drafts: a pill in the composer row and the menu above it. */
+.stash-badge { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: var(--dim); font: 500 11.5px/1 var(--font); cursor: pointer; }
+.stash-badge:hover { color: var(--ink); background: rgba(255, 255, 255, 0.1); }
+.stash-badge svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.stash-menu { position: absolute; left: 12px; bottom: calc(100% + 8px); z-index: 20; width: min(420px, calc(100% - 24px)); padding: 6px; border-radius: 14px; background: rgba(24, 25, 29, 0.98); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--hairline-strong); }
+.stash-menu-head { padding: 6px 8px 4px; color: var(--dim); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.stash-row { display: flex; align-items: center; gap: 4px; }
+.stash-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 7px 9px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; }
+.stash-open:hover { background: rgba(255, 255, 255, 0.06); }
+.stash-open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 12.5px; font-weight: 500; }
+.stash-open small { color: var(--dim); font-size: 11px; }
+.stash-delete { flex: none; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 15px; cursor: pointer; }
+.stash-delete:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+
+/* Nobody watching, nothing animating. */
+.is-tab-hidden *, .is-tab-hidden *::before, .is-tab-hidden *::after, .message-assistant.is-offscreen .live-word, .message-assistant.is-offscreen .live-block { animation-play-state: paused !important; }

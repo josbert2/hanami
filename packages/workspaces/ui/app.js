@@ -1302,28 +1302,45 @@ const checkpointForText = (text) => {
   const list = checkpointsByWorkspace.get(state.workspaceId) ?? [];
   return [...list].reverse().find((checkpoint) => (!checkpoint.sessionId || !state.sessionId || checkpoint.sessionId === state.sessionId) && checkpoint.text && key.startsWith(checkpoint.text)) ?? null;
 };
-const rewindTo = async (checkpointId) => {
+// The full text of each of your messages, so "Editar desde acá" can put it back in the composer.
+const userTexts = new Map();
+// Puts one of your messages back in the composer, ready to fix and send again.
+const putPromptBack = (textId) => {
+  const original = userTexts.get(textId);
+  if (!original) return false;
+  const prompt = byId("prompt");
+  prompt.value = original;
+  autosizePrompt();
+  prompt.focus();
+  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  return true;
+};
+const rewindTo = async (checkpointId, textId) => {
   const workspace = currentWorkspace();
   if (!workspace) return;
   const preview = await api(`/workspaces/${workspace.id}/checkpoints/${checkpointId}/preview`).catch((error) => ({ error: error.message }));
   if (preview.error) return notify({ kind: "error", title: "No se pudo volver atrás", body: preview.error });
-  if (!preview.changes.length) return notify({ kind: "info", title: "No hay nada que deshacer", body: "Los archivos están igual que antes de ese pedido." });
+  if (!preview.changes.length) {
+    const isBack = putPromptBack(textId);
+    return notify({ kind: "info", title: "No había archivos que deshacer", body: `Los archivos ya estaban como antes de ese pedido.${isBack ? " Tu pedido volvió al composer para corregirlo." : ""}` });
+  }
   const labels = { M: "vuelve como estaba", D: "se recupera", A: "se borra (lo creó después)" };
   const rows = preview.changes.slice(0, 40).map((change) => `<li><i>${escapeHtml(change.status)}</i> ${escapeHtml(change.path)} <span>${labels[change.status] ?? "cambia"}</span></li>`).join("");
   const isConfirmed = await confirmAction({
     title: `¿Vuelvo los archivos a antes de este pedido?`,
     detail: `<blockquote>${escapeHtml(preview.checkpoint.text)}</blockquote><ul class="confirm-files">${rows}${preview.changes.length > 40 ? `<li>y ${preview.changes.length - 40} más</li>` : ""}</ul><p>Los commits que se hayan hecho después no se tocan.</p>`,
-    confirmLabel: "Volver atrás",
+    confirmLabel: "Volver y editar",
   });
   if (!isConfirmed) return;
   const result = await api(`/workspaces/${workspace.id}/checkpoints/${checkpointId}/restore`, { method: "POST" }).catch((error) => ({ error: error.message }));
   if (result.error) return notify({ kind: "error", title: "No se pudo volver atrás", body: result.error });
-  notify({ kind: "finished", title: "Listo, volviste atrás", body: `${result.restored} ${result.restored === 1 ? "archivo restaurado" : "archivos restaurados"}${result.deleted ? ` y ${result.deleted} ${result.deleted === 1 ? "borrado" : "borrados"}` : ""}.` });
+  const original = putPromptBack(textId);
+  notify({ kind: "finished", title: "Listo, volviste atrás", body: `${result.restored} ${result.restored === 1 ? "archivo restaurado" : "archivos restaurados"}${result.deleted ? ` y ${result.deleted} ${result.deleted === 1 ? "borrado" : "borrados"}` : ""}.${original ? " Tu pedido volvió al composer para corregirlo." : ""}` });
   refreshGit(workspace.id);
 };
 document.addEventListener("click", (event) => {
   const rewind = event.target.closest("[data-rewind]");
-  if (rewind) void rewindTo(rewind.dataset.rewind);
+  if (rewind) void rewindTo(rewind.dataset.rewind, rewind.dataset.rewindText);
 });
 
 const LONG_MESSAGE_CHARS = 420;
@@ -1342,13 +1359,14 @@ document.addEventListener("click", (event) => {
 
 const renderItem = (item) => {
   if (item.kind === "text" && item.role === "user") {
+    userTexts.set(item.id, item.text);
     const checkpoint = checkpointForText(item.text);
     // Long messages show their first lines; "Ver todo" opens the rest (kept open across re-renders).
     const isLong = item.text.length > LONG_MESSAGE_CHARS || item.text.split("\n").length > LONG_MESSAGE_LINES;
     const isOpen = expandedMessages.has(item.id);
     const message = `<div class="message-user${enterClass(item.id)}${isLong ? " is-long" : ""}${isOpen ? " is-open" : ""}" data-user-id="${escapeHtml(item.id)}"><div class="message-user-text">${escapeHtml(item.text)}</div>${isLong ? `<button type="button" class="message-more" data-expand-message="${escapeHtml(item.id)}">${isOpen ? "Ver menos" : "Ver todo"}</button>` : ""}</div>`;
     return checkpoint
-      ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" title="Deja los archivos como estaban antes de este pedido">${REWIND_ICON}Volver a antes de esto</button></div>`
+      ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" data-rewind-text="${escapeHtml(item.id)}" title="Deja los archivos como estaban antes de este pedido y te devuelve el pedido al composer para corregirlo">${REWIND_ICON}Editar desde acá</button></div>`
       : message;
   }
   if (item.kind === "text") {
@@ -2556,6 +2574,7 @@ const queueFor = (key) => state.queues.get(key) ?? [];
 
 const enqueuePrompt = () => {
   if (holdForUploads()) return;
+  rememberPrompt(byId("prompt").value);
   const text = withAttachedFiles(byId("prompt").value).trim();
   if (!text && !state.attachments.length) return;
   const key = state.viewKey;
@@ -2671,6 +2690,7 @@ const sendPrompt = async (rawText) => {
     autosizePrompt();
     state.attachments = [];
     renderAttachments();
+    rememberPrompt(rawText);
     Object.assign(threadFollow, { isStuck: false, anchorRunId: run.runId });
     renderAll();
   } catch (error) {
@@ -3256,6 +3276,7 @@ byId("composer").addEventListener("submit", (event) => {
 });
 byId("prompt").addEventListener("keydown", (event) => {
   if (handleSlashKey(event)) return;
+  if (handleHistoryKey(event)) return;
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     if (runForView()) enqueuePrompt();
@@ -3263,6 +3284,7 @@ byId("prompt").addEventListener("keydown", (event) => {
   }
 });
 byId("prompt").addEventListener("input", () => {
+  if (promptHistory.index >= 0 && byId("prompt").value !== promptHistory.shown) promptHistory.index = -1;
   autosizePrompt();
   updateComposerMenu();
 });
@@ -5080,6 +5102,305 @@ byId("board-columns").addEventListener("drop", (event) => {
   void moveBoardCard(dragging, column.dataset.boardDrop);
 });
 byId("board-refresh").addEventListener("click", () => void loadBoard());
+
+
+// ── Composer memory (after T3 Code): ArrowUp in an empty composer brings back what you asked before (this session
+// first, then recent ones from anywhere); Ctrl+S stashes the draft with its attachments and, on an empty composer,
+// brings a stash back. ──
+const HISTORY_KEY = "lens-ws-history";
+const HISTORY_MAX = 60;
+const STASH_KEY = "lens-ws-stash";
+const STASH_MAX = 12;
+const STASH_IMAGE_MAX = 800_000;
+const readStored = (key) => {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "[]");
+  } catch {
+    return [];
+  }
+};
+const writeStored = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {}
+};
+const rememberPrompt = (text) => {
+  const clean = String(text ?? "").trim();
+  if (!clean) return;
+  writeStored(HISTORY_KEY, [clean, ...readStored(HISTORY_KEY).filter((entry) => entry !== clean)].slice(0, HISTORY_MAX));
+};
+const promptHistory = { index: -1, shown: "", entries: [] };
+const historyEntries = () => {
+  const items = state.itemsByKey.get(state.viewKey) ?? [];
+  const session = items.filter((item) => item.kind === "text" && item.role === "user").map((item) => item.text.trim()).reverse();
+  return [...new Set([...session, ...readStored(HISTORY_KEY)])].filter(Boolean);
+};
+const handleHistoryKey = (event) => {
+  if (!["ArrowUp", "ArrowDown"].includes(event.key) || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
+  const prompt = byId("prompt");
+  const isBrowsing = promptHistory.index >= 0 && prompt.value === promptHistory.shown;
+  if (!isBrowsing && prompt.value !== "") return false;
+  // Only when the caret is on the first line (up) or the last line (down), so moving inside a long draft still works.
+  if (event.key === "ArrowUp" && prompt.value.slice(0, prompt.selectionStart).includes("\n")) return false;
+  if (event.key === "ArrowDown" && prompt.value.slice(prompt.selectionEnd).includes("\n")) return false;
+  if (!isBrowsing) promptHistory.entries = historyEntries();
+  const next = promptHistory.index + (event.key === "ArrowUp" ? 1 : -1);
+  if (next >= promptHistory.entries.length) return true;
+  event.preventDefault();
+  promptHistory.index = next;
+  promptHistory.shown = next < 0 ? "" : promptHistory.entries[next];
+  prompt.value = promptHistory.shown;
+  autosizePrompt();
+  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  return true;
+};
+
+const stashBadge = Object.assign(document.createElement("button"), { type: "button", className: "stash-badge", hidden: true });
+stashBadge.title = "Borradores guardados (Ctrl+S)";
+document.querySelector("#composer .composer-row .spacer")?.before(stashBadge);
+const stashMenu = Object.assign(document.createElement("div"), { className: "stash-menu", hidden: true });
+stashMenu.setAttribute("role", "menu");
+document.querySelector("#composer .composer-box")?.append(stashMenu);
+const paintStashBadge = () => {
+  const count = readStored(STASH_KEY).length;
+  stashBadge.hidden = !count;
+  stashBadge.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M5 4h14v16l-7-4-7 4z"></path></svg>${count} borrador${count === 1 ? "" : "es"}`;
+};
+const restoreStash = (stashId) => {
+  const stashes = readStored(STASH_KEY);
+  const stash = stashes.find((entry) => entry.id === stashId);
+  if (!stash) return;
+  writeStored(STASH_KEY, stashes.filter((entry) => entry.id !== stashId));
+  const prompt = byId("prompt");
+  prompt.value = stash.text;
+  state.attachments = stash.attachments.map((attachment) => ({ ...attachment, id: crypto.randomUUID() }));
+  renderAttachments();
+  autosizePrompt();
+  prompt.focus();
+  stashMenu.hidden = true;
+  paintStashBadge();
+};
+const openStashMenu = () => {
+  const stashes = readStored(STASH_KEY);
+  if (!stashes.length) return;
+  stashMenu.innerHTML = `<div class="stash-menu-head">Borradores guardados</div>${stashes
+    .map((stash) => {
+      const workspace = state.workspaces.find((candidate) => candidate.id === stash.workspaceId);
+      const preview = stash.text.replace(/\s+/g, " ").slice(0, 80) || `${stash.attachments.length} adjunto${stash.attachments.length === 1 ? "" : "s"}`;
+      return `<div class="stash-row" role="menuitem"><button type="button" class="stash-open" data-stash-open="${stash.id}"><b>${escapeHtml(preview)}</b><small>${escapeHtml(workspace?.name ?? "")} · ${formatWhen(stash.at)}${stash.attachments.length ? ` · ${stash.attachments.length} adjunto${stash.attachments.length === 1 ? "" : "s"}` : ""}</small></button><button type="button" class="stash-delete" data-stash-delete="${stash.id}" aria-label="Borrar borrador">×</button></div>`;
+    })
+    .join("")}`;
+  stashMenu.hidden = false;
+};
+const stashDraft = () => {
+  const prompt = byId("prompt");
+  const text = prompt.value;
+  const attachments = state.attachments
+    .filter((attachment) => attachment.status === "ready" && (!attachment.data || attachment.data.length < STASH_IMAGE_MAX))
+    .map(({ url, ...attachment }) => attachment);
+  if (!text.trim() && !attachments.length) {
+    const stashes = readStored(STASH_KEY);
+    if (stashes.length === 1) restoreStash(stashes[0].id);
+    else openStashMenu();
+    return;
+  }
+  writeStored(STASH_KEY, [{ id: crypto.randomUUID(), text, attachments, workspaceId: state.workspaceId, at: Date.now() }, ...readStored(STASH_KEY)].slice(0, STASH_MAX));
+  prompt.value = "";
+  state.attachments = [];
+  renderAttachments();
+  autosizePrompt();
+  paintStashBadge();
+  notify({ kind: "info", title: "Borrador guardado", body: "Ctrl+S con el composer vacío lo trae de vuelta." });
+};
+stashBadge.addEventListener("click", () => (stashMenu.hidden ? openStashMenu() : (stashMenu.hidden = true)));
+stashMenu.addEventListener("click", (event) => {
+  const open = event.target.closest("[data-stash-open]");
+  if (open) return restoreStash(open.dataset.stashOpen);
+  const remove = event.target.closest("[data-stash-delete]");
+  if (!remove) return;
+  writeStored(STASH_KEY, readStored(STASH_KEY).filter((entry) => entry.id !== remove.dataset.stashDelete));
+  paintStashBadge();
+  if (readStored(STASH_KEY).length) openStashMenu();
+  else stashMenu.hidden = true;
+});
+document.addEventListener("click", (event) => {
+  if (!stashMenu.hidden && !event.target.closest(".stash-menu, .stash-badge")) stashMenu.hidden = true;
+});
+paintStashBadge();
+
+// ── Command palette (Ctrl+K, after T3 Code): sessions from every workspace, workspaces, actions and, from two
+// letters on, matches inside the conversations themselves. ──
+const palette = document.createElement("div");
+palette.className = "palette-backdrop";
+palette.hidden = true;
+palette.innerHTML = `<div class="palette" role="dialog" aria-label="Paleta de comandos">
+  <div class="palette-search"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="palette-input" placeholder="Busca sesiones, acciones o algo que dijiste…" autocomplete="off" spellcheck="false" aria-label="Buscar"><kbd>Esc</kbd></div>
+  <div class="palette-list" role="listbox"></div>
+  <div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> moverte</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Ctrl</kbd><kbd>K</kbd> cerrar</span></div>
+</div>`;
+document.body.append(palette);
+const paletteInput = palette.querySelector(".palette-input");
+const paletteList = palette.querySelector(".palette-list");
+const paletteState = { rows: [], active: 0, sessions: [], sessionsAt: 0, matches: [], matchQuery: "", searchTimer: 0 };
+const openSurfaceFromPalette = (surface) => {
+  setView("workspaces");
+  if (!dev.open) setDevOpen(true);
+  setSurface(surface);
+};
+const PALETTE_ACTIONS = [
+  { label: "Nueva sesión", hint: "en este workspace", run: () => { setView("workspaces"); byId("new-session").click(); } },
+  { label: "Nuevo workspace", run: () => openWorkspaceDialog() },
+  { label: "Tablero", run: () => setView("board") },
+  { label: "Panel de trabajo", run: () => setView("panel") },
+  { label: "Ajustes", run: () => setView("settings") },
+  { label: "Apariencia y texto en vivo", run: () => { setView("settings"); document.querySelector('[data-settings-nav="appearance"]')?.click(); } },
+  { label: "Guardar lo aprendido en el CLAUDE.md", run: () => byId("learn-session").click() },
+  { label: "Borradores guardados", run: () => openStashMenu() },
+  ...[["browser", "Navegador"], ["terminal", "Terminal"], ["files", "Archivos"], ["diff", "Diff"], ["github", "GitHub"], ["mockups", "Mockups"], ["references", "Referencias"], ["agents", "Agentes"]].map(([surface, label]) => ({ label: `Abrir ${label}`, hint: "panel lateral", run: () => openSurfaceFromPalette(surface) })),
+];
+const fold = (text) => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const matchesQuery = (text, words) => words.every((word) => fold(text).includes(word));
+const loadPaletteSessions = async () => {
+  if (Date.now() - paletteState.sessionsAt < 30_000) return;
+  const lists = await Promise.all(
+    state.workspaces.map((workspace) => api(`/workspaces/${workspace.id}/sessions`).then((sessions) => sessions.map((session) => ({ ...session, workspaceId: workspace.id }))).catch(() => [])),
+  );
+  paletteState.sessions = lists.flat().sort((first, second) => (second.lastModified ?? 0) - (first.lastModified ?? 0));
+  paletteState.sessionsAt = Date.now();
+};
+const goToSession = async (workspaceId, sessionId) => {
+  setView("workspaces");
+  if (state.workspaceId !== workspaceId) await openWorkspace(workspaceId);
+  await openSession(sessionId);
+};
+const buildPaletteRows = () => {
+  const query = paletteInput.value.trim();
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const workspaceName = (id) => state.workspaces.find((workspace) => workspace.id === id)?.name ?? "";
+  const rows = [];
+  const sessions = paletteState.sessions.filter((session) => !words.length || matchesQuery(`${session.title} ${workspaceName(session.workspaceId)}`, words)).slice(0, words.length ? 12 : 8);
+  if (sessions.length) rows.push({ group: words.length ? "Sesiones" : "Recientes" }, ...sessions.map((session) => ({ icon: "chat", label: session.title || "Sesión sin título", hint: `${workspaceName(session.workspaceId)} · ${relativeTime(session.lastModified)}`, run: () => goToSession(session.workspaceId, session.sessionId) })));
+  const workspaces = state.workspaces.filter((workspace) => words.length && matchesQuery(workspace.name, words));
+  if (workspaces.length) rows.push({ group: "Workspaces" }, ...workspaces.map((workspace) => ({ icon: "folder", label: workspace.name, hint: workspace.displayPath ?? workspace.path, run: () => { setView("workspaces"); return openWorkspace(workspace.id); } })));
+  const actions = PALETTE_ACTIONS.filter((action) => !words.length || matchesQuery(action.label, words));
+  if (actions.length) rows.push({ group: "Acciones" }, ...actions.map((action) => ({ icon: "bolt", ...action })));
+  if (paletteState.matches.length && paletteState.matchQuery === query) {
+    rows.push({ group: "En las conversaciones" }, ...paletteState.matches.map((match) => {
+      const session = paletteState.sessions.find((candidate) => candidate.sessionId === match.sessionId);
+      return { icon: match.role === "user" ? "you" : "claude", label: match.snippet, hint: `${session?.title ?? "Sesión"} · ${workspaceName(match.workspaceId)} · ${relativeTime(match.at)}`, run: () => goToSession(match.workspaceId, match.sessionId) };
+    }));
+  } else if (query.length >= 2) rows.push({ group: "En las conversaciones", pending: true });
+  return rows;
+};
+const PALETTE_ICONS = {
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"></path>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path>',
+  bolt: '<path d="M13 3 4 14h7l-1 7 9-11h-7Z"></path>',
+  you: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path>',
+  claude: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path>',
+};
+const renderPalette = () => {
+  paletteState.rows = buildPaletteRows();
+  const selectable = paletteState.rows.filter((row) => row.run);
+  paletteState.active = Math.min(paletteState.active, Math.max(0, selectable.length - 1));
+  let selectableIndex = -1;
+  paletteList.innerHTML = paletteState.rows.length
+    ? paletteState.rows
+        .map((row) => {
+          if (row.group) return `<div class="palette-group">${escapeHtml(row.group)}${row.pending ? ' <span class="palette-pending">buscando…</span>' : ""}</div>`;
+          selectableIndex += 1;
+          return `<button type="button" class="palette-row" role="option" data-palette-index="${selectableIndex}" aria-selected="${selectableIndex === paletteState.active}"><svg viewBox="0 0 24 24" width="15" height="15">${PALETTE_ICONS[row.icon] ?? ""}</svg><span class="palette-label">${escapeHtml(row.label)}</span>${row.hint ? `<span class="palette-hint">${escapeHtml(row.hint)}</span>` : ""}</button>`;
+        })
+        .join("")
+    : '<div class="palette-empty">Nada con eso. Prueba otras palabras.</div>';
+  paletteList.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+};
+const runPaletteRow = (index) => {
+  const row = paletteState.rows.filter((candidate) => candidate.run)[index];
+  if (!row) return;
+  closePalette();
+  void row.run();
+};
+const openPalette = async () => {
+  palette.hidden = false;
+  paletteInput.value = "";
+  paletteState.active = 0;
+  paletteState.matches = [];
+  renderPalette();
+  paletteInput.focus();
+  await loadPaletteSessions();
+  if (!palette.hidden) renderPalette();
+};
+const closePalette = () => {
+  palette.hidden = true;
+  clearTimeout(paletteState.searchTimer);
+};
+paletteInput.addEventListener("input", () => {
+  paletteState.active = 0;
+  renderPalette();
+  clearTimeout(paletteState.searchTimer);
+  const query = paletteInput.value.trim();
+  if (query.length < 2) return;
+  paletteState.searchTimer = setTimeout(async () => {
+    const matches = await api(`/search?q=${encodeURIComponent(query)}`).catch(() => []);
+    if (paletteInput.value.trim() !== query) return;
+    Object.assign(paletteState, { matches, matchQuery: query });
+    renderPalette();
+  }, 250);
+});
+paletteInput.addEventListener("keydown", (event) => {
+  const count = paletteState.rows.filter((row) => row.run).length;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!count) return;
+    paletteState.active = (paletteState.active + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
+    renderPalette();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    runPaletteRow(paletteState.active);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closePalette();
+  }
+});
+paletteList.addEventListener("click", (event) => {
+  const row = event.target.closest("[data-palette-index]");
+  if (row) runPaletteRow(Number(row.dataset.paletteIndex));
+});
+paletteList.addEventListener("mousemove", (event) => {
+  const row = event.target.closest("[data-palette-index]");
+  if (!row || Number(row.dataset.paletteIndex) === paletteState.active) return;
+  paletteState.active = Number(row.dataset.paletteIndex);
+  for (const option of paletteList.querySelectorAll("[data-palette-index]")) option.setAttribute("aria-selected", String(option === row));
+});
+palette.addEventListener("mousedown", (event) => {
+  if (event.target === palette) closePalette();
+});
+document.addEventListener("keydown", (event) => {
+  const isMod = event.ctrlKey || event.metaKey;
+  if (isMod && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    if (palette.hidden) void openPalette();
+    else closePalette();
+  } else if (isMod && event.key.toLowerCase() === "s" && document.body.dataset.view !== "settings" && !event.target.closest?.("dialog, .settings")) {
+    event.preventDefault();
+    stashDraft();
+  }
+});
+
+// Animations stop when nobody can see them: the whole app while its tab is hidden, and the live answer when it's
+// scrolled out of view.
+document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("is-tab-hidden", document.hidden));
+const liveVisibility = new IntersectionObserver((entries) => {
+  for (const entry of entries) entry.target.classList.toggle("is-offscreen", !entry.isIntersecting);
+}, { root: byId("messages") });
+new MutationObserver(() => {
+  const live = byId("messages").querySelector(".message-assistant.is-live");
+  if (live && !live.dataset.watched) {
+    live.dataset.watched = "true";
+    liveVisibility.observe(live);
+  }
+}).observe(byId("messages"), { childList: true });
 
 const setView = (view) => {
   document.body.dataset.view = view;
