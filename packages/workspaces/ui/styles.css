@@ -3836,3 +3836,11 @@ body[data-view="agents"] .main { display: none !important; }
 .thread-minimap .minimap-tick.is-current { width: 12px; transform: scaleX(1.35); }
 .thread-minimap .minimap-tick:hover { transform: none; }
 @media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick { transition: none; } }
+/* The current and the pointed tick take the live-text gradient, sweeping like the shimmer. */
+.thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed {
+  background: linear-gradient(90deg, var(--stream-c1), var(--stream-c2), var(--stream-c3), var(--stream-c1)) 0 0 / 300% 100%;
+  animation: minimap-sheen 2.4s linear infinite;
+}
+.thread-minimap .minimap-tick.is-pointed { opacity: 1; }
+@keyframes minimap-sheen { from { background-position: 0% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed { animation: none; } }

@@ -2367,8 +2367,13 @@ const scheduleMinimap = () => {
     const offsets = messages.map((message) => offsetInThread(container, message));
     let current = 0;
     offsets.forEach((offset, index) => {
-      if (offset <= top + container.clientHeight / 3) current = index;
+      if (offset <= top + container.clientHeight / 2) current = index;
     });
+    // At the bottom you are on the last thread, even if its message starts above the middle line.
+    if (top + container.clientHeight >= container.scrollHeight - 48) current = messages.length - 1;
+    // Same colors as the live text (Ajustes → Apariencia → Texto en vivo).
+    const [c1, c2, c3] = streamStops(currentWorkspace()?.color);
+    minimap.style.cssText = `--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}`;
     const html = messages
       .map((message, index) => {
         const text = message.querySelector(".message-user-text")?.textContent.trim().slice(0, 80) ?? "";
@@ -2393,6 +2398,8 @@ const applyMagnet = () => {
     if (magnetY === null) {
       tick.style.transform = "";
       tick.style.opacity = "";
+      tick.style.background = "";
+      tick.classList.remove("is-pointed");
       continue;
     }
     const rect = tick.getBoundingClientRect();
@@ -2400,6 +2407,8 @@ const applyMagnet = () => {
     const pull = distance >= MAGNET_RANGE_PX ? 0 : (Math.cos((distance / MAGNET_RANGE_PX) * Math.PI) + 1) / 2;
     tick.style.transform = pull ? `translateX(${pull * 3}px) scale(${1 + pull * 1.5}, ${1 + pull * 0.7})` : "";
     tick.style.opacity = pull ? String(Math.min(1, 0.35 + pull)) : "";
+    tick.style.background = pull > 0.85 ? "" : pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 100)}%, var(--dim))` : "";
+    tick.classList.toggle("is-pointed", pull > 0.85);
   }
   minimap.classList.toggle("is-magnet", magnetY !== null);
 };
