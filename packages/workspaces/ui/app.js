@@ -559,7 +559,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off" };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamSpeed: 20, streamSettle: 870, streamBlur: "off" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -584,6 +584,117 @@ const setAppearance = (key, value) => {
   try {
     localStorage.setItem("lens-ws-appearance", JSON.stringify(changed));
   } catch {}
+};
+
+// ── Texto en vivo: Claude's answer arrives word by word. Each word fades in through a gradient (from the workspace
+// color, the theme accent or a preset) and settles into the text color; "Shimmer" runs a light band across the tail.
+// Words get a birth time when they arrive, paced to a steady rhythm, and every re-render resumes each word's
+// animation where it was (negative delay), so rebuilding the thread never restarts them. ──
+const STREAM_MOTIONS = [
+  { id: "shimmer", label: "Shimmer" },
+  { id: "kobra", label: "Suave" },
+  { id: "ola", label: "Ola" },
+  { id: "subida", label: "Subida" },
+  { id: "niebla", label: "Niebla" },
+  { id: "classic", label: "Clásico" },
+];
+const STREAM_COLORS = [
+  { id: "workspace", label: "Color del workspace" },
+  { id: "accent", label: "Acento del tema", base: "var(--accent, #c6f432)" },
+  { id: "reflejo", label: "Reflejo", stops: ["oklch(0.55 0.2 262)", "oklch(0.95 0.05 230)", "oklch(0.72 0.17 245)"] },
+  { id: "aurora", label: "Aurora", stops: ["oklch(0.78 0.13 250)", "oklch(0.72 0.16 295)", "oklch(0.76 0.12 350)"] },
+  { id: "oceano", label: "Océano", stops: ["oklch(0.5 0.16 255)", "oklch(0.7 0.15 235)", "oklch(0.85 0.1 210)"] },
+  { id: "brasa", label: "Brasa", stops: ["#a3434f", "#e0784f", "#f4c27a"] },
+  { id: "mono", label: "Mono", stops: ["#55575c", "#8a8d93", "#c4c6ca"] },
+];
+const STREAM_SWEEP_MS = 1400;
+const STREAM_BACKLOG_MS = 900;
+// One color made into the three stops: deep, icy highlight, the color itself.
+const stopsFromColor = (color) => [`color-mix(in oklch, ${color} 75%, black)`, `color-mix(in oklch, ${color} 25%, white)`, color];
+const streamStops = (workspaceColor) => {
+  const choice = STREAM_COLORS.find((color) => color.id === appearance.streamColor) ?? STREAM_COLORS[0];
+  if (choice.stops) return choice.stops;
+  return stopsFromColor(choice.base ?? workspaceColor ?? "#3b9eff");
+};
+const streamStyle = (element, workspaceColor) => {
+  const [c1, c2, c3] = streamStops(workspaceColor);
+  const settle = Number(appearance.streamSettle);
+  element.style.cssText += `;--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}; --stream-settle: ${settle}ms; --stream-blur: ${appearance.streamBlur === "on" ? "5px" : "0px"}; --stream-move: stream-move-${appearance.streamMotion}; --stream-sweeps: ${Math.ceil(settle / STREAM_SWEEP_MS)}; --stream-sweep: ${STREAM_SWEEP_MS}ms`;
+  element.classList.toggle("stream-shimmer", appearance.streamMotion === "shimmer");
+};
+// Wraps the words of an element's text in animated spans; bornAt(index) says when each word arrived.
+const wrapLiveWords = (element, bornAt, now) => {
+  const settle = Number(appearance.streamSettle);
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement.closest("pre, code, .live-word") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const textNodes = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode);
+  let wordIndex = 0;
+  for (const textNode of textNodes) {
+    const parts = textNode.textContent.split(/(\s+)/);
+    if (parts.every((part) => !part.trim())) continue;
+    const fragment = document.createDocumentFragment();
+    for (const part of parts) {
+      if (!part) continue;
+      if (!part.trim()) {
+        fragment.append(part);
+        continue;
+      }
+      const age = now - bornAt(wordIndex);
+      wordIndex += 1;
+      // Settled words stay plain text: only the tail pays for animation.
+      if (age >= settle) {
+        fragment.append(part);
+        continue;
+      }
+      const word = document.createElement("span");
+      word.className = "live-word";
+      word.textContent = part;
+      word.style.animationDelay = `${-age}ms, ${-age}ms`;
+      if (appearance.streamMotion === "shimmer") word.style.setProperty("--stream-phase", `${(-((now - age) % STREAM_SWEEP_MS) / STREAM_SWEEP_MS) * 50}vw`);
+      fragment.append(word);
+    }
+    textNode.replaceWith(fragment);
+  }
+};
+const streamClocks = new Map();
+const animateStreaming = (element, runId, workspaceColor) => {
+  if (appearance.streamMotion === "classic") return;
+  const clock = streamClocks.get(runId) ?? { born: [], last: 0 };
+  streamClocks.set(runId, clock);
+  const now = performance.now();
+  const slot = 1000 / Number(appearance.streamSpeed);
+  streamStyle(element, workspaceColor);
+  wrapLiveWords(
+    element,
+    (index) => {
+      if (clock.born[index] === undefined) {
+        // A steady rhythm; when a big chunk lands and the queue grows, it catches up faster instead of lagging.
+        const backlog = clock.last - now;
+        const next = Math.max(now, clock.last + (backlog > STREAM_BACKLOG_MS ? slot / 3 : slot));
+        clock.born[index] = next;
+        clock.last = next;
+      }
+      return clock.born[index];
+    },
+    now,
+  );
+};
+const STREAM_PREVIEW_TEXT = "Revisé los últimos commits de main: el boot del lens ya vive en el plugin de Vite, los mockups se agrupan por workspace y las reglas llegan a cada sesión. Nada toca producción.";
+const playStreamPreview = () => {
+  const preview = document.getElementById("stream-preview");
+  if (!preview) return;
+  const workspaceColor = currentWorkspace()?.color;
+  if (appearance.streamMotion === "classic") {
+    preview.innerHTML = `<p>${escapeHtml(STREAM_PREVIEW_TEXT.slice(0, -18))}<span class="stream-tail">${escapeHtml(STREAM_PREVIEW_TEXT.slice(-18))}</span></p>`;
+    return;
+  }
+  preview.innerHTML = `<p>${escapeHtml(STREAM_PREVIEW_TEXT)}</p>`;
+  const slot = 1000 / Number(appearance.streamSpeed);
+  const start = performance.now() + 250;
+  streamStyle(preview, workspaceColor);
+  wrapLiveWords(preview, (index) => start + index * slot, performance.now());
 };
 
 // ── Sidebar ─────────────────────────────────────────────────────────────────
@@ -1001,6 +1112,7 @@ byId("slash-menu").addEventListener("mouseleave", () => {
 // Beautiful UI's stream tail: the last few characters arrive blurred and fade in as more text lands.
 const STREAM_TAIL_CHARS = 18;
 const renderStreaming = (text) => {
+  if (appearance.streamMotion !== "classic") return `<div class="message-assistant streaming is-live">${renderMarkdown(text)}</div>`;
   const cut = Math.max(0, text.length - STREAM_TAIL_CHARS);
   const settled = text.slice(0, cut);
   const tail = text.slice(cut);
@@ -1710,6 +1822,8 @@ const renderThread = () => {
       entries.map(renderEntry).join("") +
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
+    const liveMessage = container.querySelector(".message-assistant.is-live");
+    if (liveMessage && run) animateStreaming(liveMessage, run.runId, workspace.color);
     // Opening a chat lands on its last message at once; only new messages in the same chat glide down.
     const isNewView = container.dataset.view !== state.viewKey;
     container.dataset.view = state.viewKey;
@@ -2231,6 +2345,7 @@ const handleEvent = (event) => {
       }
       state.runs.delete(run.runId);
       state.streamingByRun.delete(run.runId);
+      streamClocks.delete(run.runId);
       state.finishedRuns.set(run.runId, run);
       setTimeout(() => {
         state.finishedRuns.delete(run.runId);
@@ -2254,7 +2369,10 @@ const handleEvent = (event) => {
     checkpointsByWorkspace.set(event.checkpoint.workspaceId, [...list, event.checkpoint]);
   } else if (event.type === "items") {
     const key = event.sessionId ?? `run:${event.runId}`;
-    if (event.items.some((item) => item.kind === "text" && item.role === "assistant")) state.streamingByRun.delete(event.runId);
+    if (event.items.some((item) => item.kind === "text" && item.role === "assistant")) {
+      state.streamingByRun.delete(event.runId);
+      streamClocks.delete(event.runId);
+    }
     appendItems(key, event.items);
   } else if (event.type === "result") {
     const key = event.sessionId ?? `run:${event.runId}`;
@@ -2904,6 +3022,56 @@ const setupAppearance = () => {
     refreshLoaders();
   });
   renderLoaderPicker();
+
+  // Texto en vivo: motion, color, pace and how long the color takes to settle; every change replays the preview.
+  const renderStreamSettings = () => {
+    byId("stream-motions").innerHTML = STREAM_MOTIONS.map(
+      (motion) => `<button type="button" role="radio" class="loader-family" data-stream-motion="${motion.id}" aria-checked="${motion.id === appearance.streamMotion}" aria-selected="${motion.id === appearance.streamMotion}">${motion.label}</button>`,
+    ).join("");
+    const workspaceColor = currentWorkspace()?.color ?? "#3b9eff";
+    byId("stream-colors").innerHTML = STREAM_COLORS.map((color) => {
+      const stops = color.stops ?? stopsFromColor(color.base ?? workspaceColor);
+      return `<button type="button" class="loader-color${color.id === appearance.streamColor ? " is-on" : ""}" data-stream-color="${color.id}" style="--swatch: linear-gradient(135deg, ${stops.join(", ")})" aria-label="${color.label}" title="${color.label}"></button>`;
+    }).join("");
+    byId("pref-stream-speed").value = appearance.streamSpeed;
+    byId("out-stream-speed").textContent = `${appearance.streamSpeed} pal/s`;
+    byId("pref-stream-settle").value = appearance.streamSettle;
+    byId("out-stream-settle").textContent = `${appearance.streamSettle} ms`;
+    byId("pref-stream-blur").setAttribute("aria-checked", String(appearance.streamBlur === "on"));
+    for (const control of document.querySelectorAll("[data-stream-tuning]")) control.hidden = appearance.streamMotion === "classic";
+    playStreamPreview();
+  };
+  byId("stream-motions").addEventListener("click", (event) => {
+    const option = event.target.closest("[data-stream-motion]");
+    if (!option) return;
+    setAppearance("streamMotion", option.dataset.streamMotion);
+    renderStreamSettings();
+  });
+  byId("stream-colors").addEventListener("click", (event) => {
+    const option = event.target.closest("[data-stream-color]");
+    if (!option) return;
+    setAppearance("streamColor", option.dataset.streamColor);
+    renderStreamSettings();
+  });
+  for (const [id, key] of [["pref-stream-speed", "streamSpeed"], ["pref-stream-settle", "streamSettle"]]) {
+    byId(id).addEventListener("input", () => {
+      setAppearance(key, Number(byId(id).value));
+      byId(key === "streamSpeed" ? "out-stream-speed" : "out-stream-settle").textContent = key === "streamSpeed" ? `${appearance.streamSpeed} pal/s` : `${appearance.streamSettle} ms`;
+    });
+    byId(id).addEventListener("change", playStreamPreview);
+  }
+  document.addEventListener("click", (event) => {
+    const step = event.target.closest("[data-stream-step]");
+    if (!step) return;
+    setAppearance("streamSettle", Math.min(3000, Math.max(120, Number(appearance.streamSettle) + Number(step.dataset.streamStep))));
+    renderStreamSettings();
+  });
+  byId("pref-stream-blur").addEventListener("click", () => {
+    setAppearance("streamBlur", appearance.streamBlur === "on" ? "off" : "on");
+    renderStreamSettings();
+  });
+  byId("stream-replay").addEventListener("click", playStreamPreview);
+  renderStreamSettings();
 
   for (const key of ["motion", "grouping", "wrap"]) {
     const toggle = byId(`pref-${key}`);

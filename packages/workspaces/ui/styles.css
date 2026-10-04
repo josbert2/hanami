@@ -3097,3 +3097,62 @@ body[data-view="board"] .main { display: none !important; }
 .reference-tag { position: absolute; left: 3px; right: 3px; bottom: 3px; padding: 1px 4px; border-radius: 5px; background: rgba(0, 0, 0, 0.7); color: #fff; font: 500 9px/1.4 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .surface-references > * { flex-shrink: 0; }
 .reference-queries { white-space: normal; }
+
+/* ── Texto en vivo: each arriving word fades in through the gradient and settles into the text color. The engine in
+   app.js sets the --stream-* variables and each word's (often negative) delay, so re-renders resume, never restart. */
+@keyframes stream-tint { 0% { color: var(--stream-c1); } 30% { color: var(--stream-c2); } 60% { color: var(--stream-c3); } 100% { color: inherit; } }
+@keyframes stream-move-kobra { 0% { opacity: 0; animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1); } 100% { opacity: 1; } }
+@keyframes stream-move-ola {
+  0% { opacity: 0; transform: translateY(0.25em); filter: blur(var(--stream-blur)); }
+  35% { opacity: 1; transform: none; filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes stream-move-subida {
+  0% { opacity: 0; transform: translateY(0.6em); filter: blur(var(--stream-blur)); }
+  45% { opacity: 1; filter: blur(0); }
+  60%, 100% { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes stream-move-niebla {
+  0% { opacity: 0; transform: scaleX(1.5) translateX(0.4em); filter: blur(14px); }
+  45% { opacity: 0.9; transform: scaleX(1.03); filter: blur(1.5px); }
+  70%, 100% { opacity: 1; transform: none; filter: blur(0); }
+}
+.live-word {
+  position: relative; display: inline-block; opacity: 0; transform-origin: 50% 80%;
+  animation-name: stream-tint, var(--stream-move, stream-move-kobra);
+  animation-duration: var(--stream-settle), var(--stream-settle);
+  animation-timing-function: linear, cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both, both;
+}
+/* Shimmer: one gradient fixed to the viewport paints the fresh words, so the light band runs continuously across them. */
+.stream-shimmer .live-word {
+  background-image: linear-gradient(100deg, var(--stream-c1) 0%, var(--stream-c3) 32%, var(--stream-c2) 45%, #fff 50%, var(--stream-c2) 55%, var(--stream-c3) 68%, var(--stream-c1) 100%);
+  background-size: 50vw 100%;
+  background-attachment: fixed;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation-name: stream-shimmer-fill, stream-sweep;
+  animation-duration: var(--stream-settle), var(--stream-sweep);
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1), linear;
+  animation-iteration-count: 1, var(--stream-sweeps);
+}
+@keyframes stream-shimmer-fill {
+  0% { opacity: 0; -webkit-text-fill-color: transparent; }
+  20% { opacity: 1; -webkit-text-fill-color: transparent; }
+  70% { -webkit-text-fill-color: transparent; }
+  100% { opacity: 1; -webkit-text-fill-color: currentColor; }
+}
+@keyframes stream-sweep { from { background-position: var(--stream-phase, 0) 0; } to { background-position: calc(var(--stream-phase, 0) + 50vw) 0; } }
+:root[data-pref-motion="off"] .live-word { animation: none; opacity: 1; background: none; -webkit-text-fill-color: currentColor; }
+@media (prefers-reduced-motion: reduce) { .live-word { animation: none; opacity: 1; background: none; -webkit-text-fill-color: currentColor; } }
+
+/* Its settings: a live preview that replays on every change, then the knobs. */
+.stream-preview { margin-top: 12px; min-height: 66px; padding: 14px 16px; border-radius: 14px; background: rgba(0, 0, 0, 0.22); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 13.5px; line-height: 1.65; color: var(--ink); }
+.stream-preview p { margin: 0; }
+.stream-replay { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; font-size: 12px; }
+.stream-replay svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#stream-motions { margin-top: 10px; }
+#stream-motions .loader-family[aria-checked="true"] { background: var(--tab-on); color: var(--ink); font-weight: 500; }
+.stream-settle { display: flex; align-items: center; gap: 6px; }
+.stream-step { height: 26px; min-width: 38px; padding: 0 8px; border: 0; border-radius: 99px; background: var(--card); color: var(--dim); font: 500 11.5px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.stream-step:hover { color: var(--ink); background: rgba(255, 255, 255, 0.08); }
