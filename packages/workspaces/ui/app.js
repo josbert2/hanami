@@ -1519,6 +1519,7 @@ const agentTriggerNote = (typedText) => {
   const images = state.attachments.filter((attachment) => attachment.isImage && attachment.path).map((attachment) => attachment.path);
   const pdfs = state.attachments.filter((attachment) => !attachment.isImage && /\.pdf$/i.test(attachment.name ?? "") && attachment.path).map((attachment) => attachment.path);
   const lines = [];
+  const byWord = [];
   for (const agent of agentLibrary.list.filter(agentAppliesHere)) {
     if (new RegExp(`(^|\\s)@${agent.id}(?![\\w-])`).test(typedText)) continue;
     const triggers = agent.triggers ?? {};
@@ -1528,8 +1529,15 @@ const agentTriggerNote = (typedText) => {
     else if (triggers.always) lines.push(`- Siempre: ${call} para lo que le corresponde.`);
     else {
       const word = (triggers.keywords ?? []).find((keyword) => new RegExp(`(^|[^\\p{L}])${foldText(keyword).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(folded));
-      if (word) lines.push(`- Tu pedido habla de «${word}»: ${call} para esa parte.`);
+      if (word) byWord.push({ agent, word });
     }
+  }
+  // A word is a guess, not an order: Claude asks which of the matching agents to use (or none) before starting.
+  // AskUserQuestion takes up to 4 options: the 3 best matches plus "Sin agente".
+  byWord.splice(3);
+  if (byWord.length) {
+    const options = byWord.map(({ agent, word }) => `  - label "${agent.name}", description "${agent.description.replace(/"/g, "'")} (por «${word}»)"`).join("\n");
+    lines.push(`- Tu pedido podría ir a ${byWord.length === 1 ? "un agente" : "varios agentes"}. Antes de empezar, pregúntame con la herramienta AskUserQuestion (header "Agente", multiSelect ${byWord.length > 1 ? "true" : "false"}) cuál usar, con estas opciones:\n${options}\n  - label "Sin agente", description "Lo haces tú directamente"\n  Luego pásale el pedido a cada agente que elija con la herramienta Agent y su subagent_type (${byWord.map(({ agent }) => `"${agent.name}" → "${agent.id}"`).join(", ")}); si elijo "Sin agente", hazlo tú.`);
   }
   return lines.length ? `Agentes para este pedido:\n${lines.join("\n")}` : "";
 };
