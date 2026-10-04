@@ -5771,7 +5771,7 @@ const boardCardMarkup = (card, column) => {
     : `<span class="board-by"><span class="board-source" data-kind="${card.kind}">${card.kind === "issue" ? "Issue" : "Anotación"}</span></span>`;
   const actions = isPedido
     ? column === "pending"
-      ? `<button type="button" class="board-action" data-pedido-send>${runsOfWorkspace(state.workspaceId).length ? "Dárselo ahora" : "Mandar a Claude"}</button>`
+      ? `<button type="button" class="board-action" data-pedido-send>${runsOfWorkspace(state.workspaceId).length && currentWorkspace()?.boardAuto !== false ? "Dárselo ahora" : "Mandar a Claude"}</button>`
       : column === "review"
         ? `${card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""}<button type="button" class="board-action" data-pedido-state="listo">Listo</button>`
         : column === "done"
@@ -5794,7 +5794,10 @@ const renderBoard = () => {
   for (const card of boardData?.pending ?? []) if (card.kind !== "run") columns.pending.push(card);
   for (const list of Object.values(columns)) list.sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0));
   const working = runsOfWorkspace(state.workspaceId).length;
-  byId("board-keeper").innerHTML = `${avatarCanvas(KEEPER.avatar, 22, working ? 'class="is-working"' : "")}<span><b>${KEEPER.name}</b>${working ? "Claude está trabajando: lo que anotes le llega en el próximo paso" : "Anota cada pedido y lo mueve de columna"}</span>`;
+  const auto = currentWorkspace()?.boardAuto !== false;
+  byId("board-auto").setAttribute("aria-checked", String(auto));
+  byId("board-keeper").classList.toggle("is-off", !auto);
+  byId("board-keeper").innerHTML = `${avatarCanvas(KEEPER.avatar, 22, working && auto ? 'class="is-working"' : "")}<span><b>${KEEPER.name}</b>${!auto ? "Apagado: el tablero es manual, tú mandas cada pedido" : working ? "Claude está trabajando: lo que anotes le llega en el próximo paso" : "Anota cada pedido y lo mueve de columna"}</span>`;
   byId("board-columns").innerHTML = BOARD_COLUMNS.map(
     (column) => `<section class="board-column" data-board-drop="${column.id}" data-column="${column.id}">
       <header><span class="board-dot" data-column="${column.id}"></span><strong>${column.label}</strong><span class="board-count">${columns[column.id].length}</span></header>
@@ -5832,9 +5835,17 @@ const sendPedido = async (card) => {
   const result = await api(`/workspaces/${workspace.id}/pedidos/${card.dataset.boardId}/send`, { method: "POST" }).catch((error) => ({ error: error.message }));
   if (result.error) notify({ kind: "error", title: "No se pudo mandar", body: result.error });
   else if (result.queued) notify({ kind: "info", title: "Claude ya está trabajando", body: "Le llega en su próximo paso y te avisa en el hilo." });
+  else if (result.busy) notify({ kind: "info", title: "Claude está ocupado", body: "Con el tablero manual, mándalo cuando termine lo que está haciendo." });
   else if (result.runId) state.runs.set(result.runId, result);
   await loadBoard();
 };
+byId("board-auto").addEventListener("click", async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  workspace.boardAuto = workspace.boardAuto === false;
+  renderBoard();
+  await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { boardAuto: workspace.boardAuto } }).catch(() => {});
+});
 byId("board-compose").addEventListener("submit", async (event) => {
   event.preventDefault();
   const workspace = currentWorkspace();
@@ -5845,7 +5856,7 @@ byId("board-compose").addEventListener("submit", async (event) => {
   byId("board-new-detail").value = "";
   const pedido = await api(`/workspaces/${workspace.id}/pedidos`, { method: "POST", body: { title, detail } }).catch((error) => ({ error: error.message }));
   if (pedido.error) return notify({ kind: "error", title: "No se pudo anotar", body: pedido.error });
-  if (pedido.deliverLive) notify({ kind: "info", title: "Pedido anotado", body: "Claude está trabajando: le llega en su próximo paso." });
+  if (pedido.deliverLive && workspace.boardAuto !== false) notify({ kind: "info", title: "Pedido anotado", body: "Claude está trabajando: le llega en su próximo paso." });
   byId("board-new-title").focus();
   await loadBoard();
 });

@@ -284,7 +284,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile"];
+  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto"];
   const next = { ...workspaces[index] };
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
@@ -1169,6 +1169,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     canUseTool: askPermission(liveRun),
     includePartialMessages: true,
     // The board's pedidos: Claude keeps them with these tools, and the ones you add mid-run reach it after its next tool.
+    // Off in the board's switch ("Claude toma los pedidos"), none of this is attached: the board stays manual.
+    ...(workspace.boardAuto === false && source !== "board" ? {} : {
     mcpServers: { pedidos: pedidosServer(workspace.id, liveRun.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })) },
     hooks: {
       PostToolUse: [{
@@ -1180,6 +1182,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         }],
       }],
     },
+    }),
     settingSources: ["user", "project", "local"],
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
     agents: toSdkAgents(agentsForWorkspace(workspace.id)),
@@ -1191,7 +1194,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       preset: "claude_code",
       ...(() => {
         const triggerRules = agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : ""].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : ""].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -2093,7 +2096,7 @@ const route = async (request, response) => {
         const pedido = listPedidos(workspace.id).find((candidate) => candidate.id === parts[4]);
         if (!pedido) throw new HttpError(404, "Ese pedido ya no existe");
         const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
-        if (liveRun) return sendJson(response, 200, { queued: true });
+        if (liveRun) return sendJson(response, 200, workspace.boardAuto === false ? { busy: true } : { queued: true });
         const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
         const text = `Pedido del tablero #${pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
         const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
