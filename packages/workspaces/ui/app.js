@@ -2362,13 +2362,24 @@ const scheduleMinimap = () => {
       return;
     }
     minimap.hidden = false;
-    const ticks = messages
+    // Ticks sit together in one short column; the one you are reading (and those on screen) light up.
+    const top = container.scrollTop;
+    const offsets = messages.map((message) => offsetInThread(container, message));
+    let current = 0;
+    offsets.forEach((offset, index) => {
+      if (offset <= top + container.clientHeight / 3) current = index;
+    });
+    const html = messages
       .map((message, index) => {
         const text = message.querySelector(".message-user-text")?.textContent.trim().slice(0, 80) ?? "";
-        return `<button type="button" class="minimap-tick" data-minimap-index="${index}" style="top: ${(offsetInThread(container, message) / height) * 100}%" aria-label="${escapeHtml(text)}" data-tip="${escapeHtml(text)}"></button>`;
+        const onScreen = offsets[index] >= top && offsets[index] <= top + container.clientHeight;
+        return `<button type="button" class="minimap-tick${index === current ? " is-current" : onScreen ? " is-visible" : ""}" data-minimap-index="${index}" aria-label="${escapeHtml(text)}" data-tip="${escapeHtml(text)}"></button>`;
       })
       .join("");
-    minimap.innerHTML = `<span class="minimap-window" style="top: ${(container.scrollTop / height) * 100}%; height: ${(container.clientHeight / height) * 100}%"></span>${ticks}`;
+    if (html !== minimap.dataset.html) {
+      minimap.dataset.html = html;
+      minimap.innerHTML = html;
+    }
   });
 };
 minimap.addEventListener("click", (event) => {

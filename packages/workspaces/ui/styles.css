@@ -3822,3 +3822,10 @@ body[data-view="agents"] .main { display: none !important; }
 #messages:hover ~ .thread-minimap, .thread-minimap:hover, .thread-minimap:focus-within { opacity: 1; pointer-events: auto; }
 :root[data-pref-minimap="off"] .thread-minimap { display: none; }
 @media (hover: none) { .thread-minimap { display: none; } }
+/* The timeline ticks stack together, centred on the left edge, instead of spreading over the whole height. */
+.thread-minimap { top: 64px; bottom: 190px; width: 22px; display: flex; flex-direction: column; justify-content: center; gap: 7px; overflow-y: auto; scrollbar-width: none; padding: 0 4px; }
+.thread-minimap::-webkit-scrollbar { display: none; }
+.thread-minimap .minimap-tick { position: relative; top: auto; left: auto; flex: none; width: 12px; height: 3px; margin: 0; opacity: 0.35; transform-origin: left center; }
+.thread-minimap .minimap-tick.is-visible { opacity: 0.7; }
+.thread-minimap .minimap-tick.is-current { opacity: 1; width: 16px; background: var(--ink); }
+.thread-minimap .minimap-tick:hover, .thread-minimap .minimap-tick:focus-visible { opacity: 1; background: var(--accent, #c6f432); }
