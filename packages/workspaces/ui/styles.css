@@ -2975,3 +2975,14 @@ body[data-view="board"] .main { display: none !important; }
 .board-action { height: 28px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--accent, #fff); color: var(--accent-ink, #111); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .board-action.is-quiet { background: var(--tab-on); color: var(--ink-2); font-weight: 500; }
 .board-empty { padding: 14px 0; text-align: center; color: var(--dim-5); font-size: 12px; }
+
+/* Memory dialog: suggested rules, each editable and ticked by default, with why it came up. */
+.memory-dialog { width: min(560px, 94vw); }
+.memory-loading { display: flex; align-items: center; gap: 10px; }
+.memory-list { margin: 10px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; }
+.memory-list label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.memory-list input[type="checkbox"] { margin-top: 8px; accent-color: var(--accent, #c6f432); }
+.memory-list span { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.memory-list textarea { width: 100%; box-sizing: border-box; overflow: hidden; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--hairline-strong); background: var(--card); color: var(--ink); font: inherit; font-size: 12.5px; line-height: 1.45; resize: vertical; outline: none; }
+.memory-list small { color: var(--dim-5); font-size: 11.5px; line-height: 1.4; }
+.confirm-ok:disabled { opacity: 0.5; cursor: progress; }

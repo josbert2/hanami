@@ -3301,6 +3301,53 @@ const handlePublishClick = async (event) => {
   return true;
 };
 
+// ── Memory: Claude reads the open session and proposes durable rules; the ticked ones go into CLAUDE.md ──
+const openMemoryDialog = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  if (!state.sessionId) return notify({ kind: "info", title: "Abre una sesión primero", body: "Las ideas salen de lo que pasó en una sesión." });
+  const dialog = document.createElement("dialog");
+  dialog.className = "confirm-dialog memory-dialog";
+  dialog.innerHTML = `<h2>¿Qué guardo de esta sesión?</h2><div class="confirm-detail"><p class="memory-loading"><span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span> Claude está leyendo la sesión…</p></div><div class="confirm-actions"><button type="button" class="confirm-cancel">Ahora no</button><button type="button" class="confirm-ok" disabled>Guardar en CLAUDE.md</button></div>`;
+  document.body.appendChild(dialog);
+  const close = () => {
+    dialog.close();
+    dialog.remove();
+  };
+  dialog.querySelector(".confirm-cancel").addEventListener("click", close);
+  dialog.addEventListener("cancel", close);
+  dialog.showModal();
+  const result = await api(`/workspaces/${workspace.id}/memory/suggest`, { method: "POST", body: { sessionId: state.sessionId } }).catch((error) => ({ error: error.message }));
+  if (!dialog.isConnected) return;
+  const detail = dialog.querySelector(".confirm-detail");
+  if (result.error || !result.items?.length) {
+    detail.innerHTML = `<p>${result.error ? escapeHtml(result.error) : "No encontré nada nuevo que valga la pena guardar: el CLAUDE.md ya lo cubre o la sesión fue corta."}</p>`;
+    return;
+  }
+  detail.innerHTML = `<p>Se agregan al final de <span class="mono">CLAUDE.md</span> del proyecto, en "Aprendido en Workspaces". Desmarca lo que no quieras.</p>
+    <ul class="memory-list">${result.items.map((item, index) => `<li><label><input type="checkbox" data-memory-line="${index}" checked><span><textarea rows="2" data-memory-text="${index}">${escapeHtml(item.text)}</textarea>${item.why ? `<small>${escapeHtml(item.why)}</small>` : ""}</span></label></li>`).join("")}</ul>`;
+  // Each rule's box grows to its whole text, so nothing is saved unread.
+  const fitBox = (box) => {
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 2}px`;
+  };
+  for (const box of dialog.querySelectorAll("[data-memory-text]")) {
+    fitBox(box);
+    box.addEventListener("input", () => fitBox(box));
+  }
+  const saveButton = dialog.querySelector(".confirm-ok");
+  saveButton.disabled = false;
+  saveButton.addEventListener("click", async () => {
+    const lines = [...dialog.querySelectorAll("[data-memory-line]:checked")].map((checkbox) => dialog.querySelector(`[data-memory-text="${checkbox.dataset.memoryLine}"]`).value);
+    if (!lines.length) return close();
+    saveButton.disabled = true;
+    const saved = await api(`/workspaces/${workspace.id}/memory/apply`, { method: "POST", body: { lines } }).catch((error) => ({ error: error.message }));
+    close();
+    notify(saved.error ? { kind: "error", title: "No se pudo guardar", body: saved.error } : { kind: "finished", title: "Guardado en CLAUDE.md", body: `${saved.saved} ${saved.saved === 1 ? "regla nueva" : "reglas nuevas"} para las próximas sesiones.` });
+  });
+};
+byId("learn-session").addEventListener("click", () => void openMemoryDialog());
+
 // What's typed in the publish fields survives the panel re-rendering (GitHub refreshes, busy states).
 byId("surface-github").addEventListener("input", (event) => {
   if (event.target.closest(".gh-publish")) readPublishInputs();

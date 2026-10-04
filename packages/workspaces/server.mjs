@@ -15,6 +15,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
+import { applyMemory, suggestMemory } from "./memory.mjs";
 import { buildFixPrompt, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -1574,6 +1575,17 @@ const route = async (request, response) => {
     });
     const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
     return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  // Memory: Claude proposes what to keep from a session; only the ticked lines go into the project's CLAUDE.md.
+  if (parts[3] === "memory" && method === "POST") {
+    const body = await readBody(request);
+    try {
+      if (parts[4] === "suggest") return sendJson(response, 200, await suggestMemory(workspace.path, String(body.sessionId ?? "")));
+      if (parts[4] === "apply") return sendJson(response, 200, applyMemory(workspace.path, Array.isArray(body.lines) ? body.lines : []));
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
   }
 
   // The board: what came in for this workspace by stage, and moving a card (sending it, or marking it reviewed).
