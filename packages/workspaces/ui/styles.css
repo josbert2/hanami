@@ -4189,3 +4189,11 @@ body[data-view="agents"] .main { display: none !important; }
 .thread-minimap .minimap-tick { transform-origin: left center; }
 .thread-minimap { width: 54px; }
 .board-num { flex: none; color: var(--dim); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* The island stays: at rest it is a quiet pill (Mochi asleep); a new run makes it jump and flash its ring. */
+.island[data-state="rest"] { opacity: 0.78; }
+.island[data-state="rest"]:hover { opacity: 1; }
+.island[data-state="rest"] #island-activity { color: var(--dim-3); }
+.island.is-waking::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 1.5px var(--accent, #c6f432); opacity: 0; animation: island-wake 700ms ease-out; }
+@keyframes island-wake { 0% { opacity: 0.9; transform: scale(0.98); } 100% { opacity: 0; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .island.is-waking::after { animation: none; } }

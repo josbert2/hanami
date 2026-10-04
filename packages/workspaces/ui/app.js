@@ -16,9 +16,9 @@ const QUICK_ACTIONS = [
   { label: "Correr tests", prompt: "Corre los tests del proyecto y resume lo que falla." },
   { label: "¿Qué cambió?", prompt: "Resume los cambios sin commit que hay en el repo." },
 ];
-const RUN_STATE_TO_MOCHI = { working: "working", approval: "approval", finished: "finished", error: "error", idle: "idle" };
-const STATE_COLORS = { working: "#22d3ee", approval: "#f5a524", finished: "#34d399", error: "#ff8d97", idle: "#6b7079" };
-const STATE_LABELS = { working: "trabajando", approval: "espera tu permiso", finished: "listo", error: "con error", idle: "detenido" };
+const RUN_STATE_TO_MOCHI = { working: "working", approval: "approval", finished: "finished", error: "error", idle: "idle", rest: "sleeping" };
+const STATE_COLORS = { working: "#22d3ee", approval: "#f5a524", finished: "#34d399", error: "#ff8d97", idle: "#6b7079", rest: "#6b7079" };
+const STATE_LABELS = { working: "trabajando", approval: "espera tu permiso", finished: "listo", error: "con error", idle: "detenido", rest: "en calma" };
 const SHORT_STATE_LABELS = { working: "trabajando", approval: "permiso", finished: "listo", error: "error", idle: "detenido" };
 const FINISHED_VISIBLE_MS = 8000;
 const MOCHI_MAX_STEP_SECONDS = 0.05;
@@ -2911,16 +2911,28 @@ setInterval(() => {
 const islandMotion = createIslandMotion(byId("island"), byId("island-inner"), byId("island-panel"));
 let islandFeatured = null;
 const celebratedRuns = new Set();
+const islandSeenRuns = new Set();
+let islandSeeded = false;
 
 const renderIsland = () => {
   // Runs of a workspace you already removed don't belong in the island.
   const live = [...state.runs.values()].filter((run) => state.workspaces.some((workspace) => workspace.id === run.workspaceId));
   const recent = [...state.finishedRuns.values()];
-  const featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
   const island = byId("island");
+  // A run that just started makes the island jump (you sent something and Mochi woke up).
+  // (The runs already going when the page opens don't count.)
+  const fresh = islandSeeded ? live.find((run) => !islandSeenRuns.has(run.runId)) : null;
+  islandSeeded = true;
+  for (const run of live) islandSeenRuns.add(run.runId);
+  let featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
+  // Always there: with nothing going on it rests on the open workspace, Mochi asleep.
   if (!featured) {
-    islandMotion.hide();
-    return;
+    const current = currentWorkspace();
+    if (!current) {
+      islandMotion.hide();
+      return;
+    }
+    featured = { runId: "", workspaceId: current.id, state: "rest", title: "", activity: "Escribe abajo y despierta" };
   }
   const workspace = state.workspaces.find((candidate) => candidate.id === featured.workspaceId);
   byId("island-mochi").dataset.mochi = RUN_STATE_TO_MOCHI[featured.state] ?? "idle";
@@ -2943,7 +2955,7 @@ const renderIsland = () => {
   byId("island-panel-dot").style.background = STATE_COLORS[featured.state] ?? "var(--dim)";
   island.style.setProperty("--panel-glow", STATE_COLORS[featured.state] ?? "#a78bfa");
   byId("island-panel-ws").textContent = workspace?.name ?? "Workspace";
-  byId("island-panel-what").textContent = `${(STATE_LABELS[featured.state] ?? featured.state).toLowerCase()} en “${featured.title ?? ""}”`;
+  byId("island-panel-what").textContent = featured.state === "rest" ? "Nada en marcha ahora" : `${(STATE_LABELS[featured.state] ?? featured.state).toLowerCase()} en “${featured.title ?? ""}”`;
   byId("island-panel-activity").textContent = featured.activity ? `› ${byId("island-activity").textContent}` : "";
   byId("island-panel-stop").hidden = !live.includes(featured);
   byId("island-panel-others").innerHTML = live
@@ -2955,6 +2967,20 @@ const renderIsland = () => {
     })
     .join("");
   islandMotion.show();
+  if (fresh && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    byId("island-inner").animate(
+      [
+        { transform: "translateY(0) scale(1)" },
+        { transform: "translateY(-5px) scale(1.07)", offset: 0.35 },
+        { transform: "translateY(1px) scale(0.98)", offset: 0.7 },
+        { transform: "translateY(0) scale(1)" },
+      ],
+      { duration: 560, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    island.classList.remove("is-waking");
+    void island.offsetWidth;
+    island.classList.add("is-waking");
+  }
   if (featured.state === "finished" && !celebratedRuns.has(featured.runId)) {
     celebratedRuns.add(featured.runId);
     islandMotion.celebrate();
