@@ -2379,9 +2379,38 @@ const scheduleMinimap = () => {
     if (html !== minimap.dataset.html) {
       minimap.dataset.html = html;
       minimap.innerHTML = html;
+      if (magnetY !== null) applyMagnet();
     }
   });
 };
+// Magnetic, like the macOS dock: while the pointer is over the timeline each tick grows by how close it is.
+const MAGNET_RANGE_PX = 30;
+let magnetFrame = 0;
+let magnetY = null;
+const applyMagnet = () => {
+  magnetFrame = 0;
+  for (const tick of minimap.querySelectorAll(".minimap-tick")) {
+    if (magnetY === null) {
+      tick.style.transform = "";
+      tick.style.opacity = "";
+      continue;
+    }
+    const rect = tick.getBoundingClientRect();
+    const distance = Math.abs(rect.top + rect.height / 2 - magnetY);
+    const pull = distance >= MAGNET_RANGE_PX ? 0 : (Math.cos((distance / MAGNET_RANGE_PX) * Math.PI) + 1) / 2;
+    tick.style.transform = pull ? `translateX(${pull * 3}px) scale(${1 + pull * 1.5}, ${1 + pull * 0.7})` : "";
+    tick.style.opacity = pull ? String(Math.min(1, 0.35 + pull)) : "";
+  }
+  minimap.classList.toggle("is-magnet", magnetY !== null);
+};
+const scheduleMagnet = (y) => {
+  magnetY = y;
+  if (!magnetFrame) magnetFrame = requestAnimationFrame(applyMagnet);
+};
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  minimap.addEventListener("pointermove", (event) => scheduleMagnet(event.clientY));
+  minimap.addEventListener("pointerleave", () => scheduleMagnet(null));
+}
 minimap.addEventListener("click", (event) => {
   const tick = event.target.closest("[data-minimap-index]");
   if (!tick) return;
