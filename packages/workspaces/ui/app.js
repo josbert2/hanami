@@ -866,6 +866,33 @@ const playStreamPreview = () => {
 // ── Sidebar ─────────────────────────────────────────────────────────────────
 
 let lastSidebarKey = "";
+// The workspace row's second line: what it's doing now, or when it was last touched.
+const workspaceSubline = (workspace, runState) => {
+  const working = runsOfWorkspace(workspace.id).filter((run) => run.state === "working").length;
+  if (runState === "approval") return '<span class="workspace-sub is-approval">Esperando tu permiso</span>';
+  if (runState === "working") return `<span class="workspace-sub is-live"><span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="workspace-sub-text">Trabajando${working > 1 ? ` · ${working} sesiones` : ""}</span></span>`;
+  if (runState === "finished") return '<span class="workspace-sub is-done">Listo</span>';
+  if (runState === "error") return '<span class="workspace-sub is-error">Se detuvo con un error</span>';
+  const last = workspace.id === state.workspaceId ? Math.max(workspace.lastActivity ?? 0, ...state.sessions.map((session) => session.lastModified ?? 0)) : workspace.lastActivity;
+  return `<span class="workspace-sub">${last ? relativeTime(last).replace(/^h/, "H") : "Sin sesiones todavía"}</span>`;
+};
+// Unread: a session that changed after you last opened it.
+const SEEN_KEY = "lens-ws-seen-sessions";
+const seenSessions = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}");
+  } catch {
+    return {};
+  }
+})();
+const markSessionSeen = (session) => {
+  if (!session) return;
+  seenSessions[session.sessionId] = Math.max(Date.now(), session.lastModified ?? 0);
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify(seenSessions));
+  } catch {}
+};
+const isSessionUnread = (session) => session.sessionId !== state.sessionId && seenSessions[session.sessionId] !== undefined && (session.lastModified ?? 0) > seenSessions[session.sessionId] + 1500;
 const renderSidebar = () => {
   // Pinned workspaces live in their own section at the top, then the custom groups; the default categories
   // (always shown, with their count even at 0) close the list.
@@ -895,13 +922,12 @@ const renderSidebar = () => {
             return `<button type="button" class="workspace-row" data-workspace="${workspace.id}" aria-current="${workspace.id === state.workspaceId}"${["rail", "both"].includes(appearance.compact) ? ` data-tip="${escapeHtml(workspace.name)}"` : ""}>
               <canvas class="mochi" data-mochi="${mochiState}"${mochiAttrs(workspace)} width="56" height="56" style="width: 28px; height: 28px"></canvas>
               <span class="workspace-badge" style="background: ${workspace.color}22; color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
-              <span class="workspace-name">${escapeHtml(workspace.name)}</span>
+              <span class="workspace-text"><span class="workspace-name">${escapeHtml(workspace.name)}</span>${workspaceSubline(workspace, runState)}</span>
               ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-collapse" data-sessions-toggle role="button" tabindex="-1" aria-expanded="${!sessionsCollapsed}" aria-label="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones" title="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6"></path></svg></span>` : ""}
               <span class="workspace-pin${justPinned === workspace.id ? " is-popping" : ""}" data-pin-workspace="${workspace.id}" role="button" tabindex="-1" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? "Desfijar" : "Fijar"} ${escapeHtml(workspace.name)}" title="${workspace.pinned ? "Desfijar" : "Fijar arriba"}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg></span>
               <span class="workspace-gear" data-workspace-settings="${workspace.id}" role="button" tabindex="-1" aria-label="Configurar ${escapeHtml(workspace.name)}"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span>
-              ${runState ? `<span class="workspace-state" style="color: ${STATE_COLORS[runState]}">${runState === "working" ? `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>` : ""}${SHORT_STATE_LABELS[runState]}</span>` : ""}
               ${pendingAnnotations(workspace.id) ? `<span class="annotation-count" title="Anotaciones de Agentation esperando">${pendingAnnotations(workspace.id)}</span>` : ""}
-              ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-count">${state.sessions.length}</span>` : ""}
+              ${(workspace.id === state.workspaceId ? state.sessions.length : workspace.sessionCount) ? `<span class="workspace-count">${workspace.id === state.workspaceId ? state.sessions.length : workspace.sessionCount}</span>` : ""}
             </button>${workspace.id === state.workspaceId && !sessionsCollapsed ? renderSessionSublist() : ""}`;
           })
           .join(""));
@@ -986,7 +1012,8 @@ const renderSessionSublist = () => {
   const ordered = [...source.filter((session) => pinnedIds.has(session.sessionId)), ...source.filter((session) => !pinnedIds.has(session.sessionId))];
   const visible = showAllSessions ? ordered : ordered.slice(0, Math.max(SESSIONS_SHOWN, pinnedIds.size));
   const hidden = ordered.length - visible.length;
-  const cards = sessionStyle() === "cards";
+  // Two-line rows (variant 2 of the sidebar mockup) for everyone; the old cards are retired.
+  const cards = false;
   const pinButton = (session) =>
     `<span class="session-pin${justPinned === session.sessionId ? " is-popping" : ""}" data-pin-session="${session.sessionId}" role="button" tabindex="-1" aria-pressed="${pinnedIds.has(session.sessionId)}" aria-label="${pinnedIds.has(session.sessionId) ? "Desfijar" : "Fijar"} sesión" title="${pinnedIds.has(session.sessionId) ? "Desfijar" : "Fijar arriba"}">${PIN_ICON}</span>`;
   const archiveButton = (session) =>
@@ -1009,11 +1036,26 @@ const renderSessionSublist = () => {
             })()}</span>
             <span class="sc-actions">${pinButton(session)}${snoozeButton(session)}${renameButton(session)}${archiveButton(session)}${deleteButton(session)}</span>
           </button>`
-        : `<button type="button" class="session-row" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
+        : (() => {
+            const run = [...state.runs.values()].find((candidate) => candidate.sessionId === session.sessionId);
+            const branch = [session.gitBranch, workspace?.git?.branch].find((candidate) => candidate && candidate !== "HEAD");
+            const isPinned = pinnedIds.has(session.sessionId);
+            const unread = !run && isSessionUnread(session);
+            const status = run
+              ? `<span class="session-chip${run.state === "approval" ? " is-approval" : ""}">${run.state === "approval" ? "Permiso" : `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>Trabajando`}</span>`
+              : unread
+                ? '<span class="session-new" aria-label="Actividad nueva">Nuevo</span>'
+                : isPinned
+                  ? `<span class="session-pinned" aria-label="Fijada">${PIN_ICON}</span>`
+                  : "";
+            const time = isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : run ? "" : relativeTime(session.lastModified).replace(/^hace /, "");
+            return `<button type="button" class="session-row is-two-line${unread ? " is-unread" : ""}" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
             <span class="session-title">${escapeHtml(session.title)}</span>
-            <span class="session-meta">${isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : relativeTime(session.lastModified).replace(/^hace /, "")}</span>
-            ${pinButton(session)}${snoozeButton(session)}${renameButton(session)}${deleteButton(session)}
-          </button>`,
+            <span class="session-sub">${branch ? `${BRANCH_ICON}<span>${escapeHtml(branch)}</span>` : ""}${branch && time ? '<i aria-hidden="true">·</i>' : ""}${time ? `<span>${escapeHtml(time)}</span>` : ""}</span>
+            <span class="session-status">${status}</span>
+            <span class="session-actions">${pinButton(session)}${snoozeButton(session)}${renameButton(session)}${deleteButton(session)}</span>
+          </button>`;
+          })(),
     )
     .join("");
   const more = hidden > 0
@@ -2599,6 +2641,20 @@ const renderAll = () => {
 const loadSessions = async () => {
   const workspace = currentWorkspace();
   state.sessions = workspace ? await api(`/workspaces/${workspace.id}/sessions`).catch(() => []) : [];
+  // Sessions seen for the first time start as read, so only what changes from now on is marked new.
+  let isBaselineChanged = false;
+  for (const session of state.sessions) {
+    if (seenSessions[session.sessionId] === undefined) {
+      seenSessions[session.sessionId] = session.lastModified ?? Date.now();
+      isBaselineChanged = true;
+    }
+  }
+  if (isBaselineChanged) {
+    try {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(seenSessions));
+    } catch {}
+  }
+  if (state.sessionId) markSessionSeen(state.sessions.find((session) => session.sessionId === state.sessionId));
   if (workspace) autoArchiveIdle(workspace);
 };
 // Sessions archive themselves (Ajustes → General): untouched for N days, or once the PR of their branch is merged or
@@ -2627,6 +2683,7 @@ const autoArchiveIdle = async (workspace) => {
 };
 
 const openSession = async (sessionId) => {
+  markSessionSeen(state.sessions.find((session) => session.sessionId === sessionId));
   state.sessionId = sessionId;
   state.viewKey = sessionId;
   if (sessionId && !state.itemsByKey.has(sessionId)) {

@@ -1631,10 +1631,21 @@ const serveStatic = (response, urlPath) => {
   response.end(readFileSync(filePath));
 };
 
+// How many Claude sessions a workspace has and when it was last touched (for its row in the sidebar).
+const sessionActivity = (workspacePath) => {
+  try {
+    const directory = join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"));
+    const files = readdirSync(directory).filter((name) => name.endsWith(".jsonl"));
+    return { sessionCount: files.length, lastActivity: Math.max(0, ...files.map((name) => statSync(join(directory, name)).mtimeMs)) };
+  } catch {
+    return { sessionCount: 0, lastActivity: 0 };
+  }
+};
 const workspaceSummary = async (workspace) => ({
   ...workspace,
   displayPath: tildePath(workspace.path),
   git: await gitInfo(workspace.path),
+  ...sessionActivity(workspace.path),
 });
 
 const route = async (request, response) => {

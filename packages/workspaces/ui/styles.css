@@ -3715,3 +3715,42 @@ body[data-view="agents"] .main { display: none !important; }
 .message-user-image:only-child img { display: block; border-radius: 0; }
 .agent-chip.is-trigger { background: rgba(255, 255, 255, 0.04); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ale-trigger-hint { margin: 8px 0 0; }
+
+/* Sidebar, variant 2: workspace rows on two lines (name, then what it's doing) and sessions as two-line rows without
+   cards — title, then branch · time — with the state on the right: Trabajando, Nuevo, or the pin. */
+.workspace-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.workspace-text .workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-row:not([aria-current="true"]) .workspace-name { font-weight: 500; color: var(--dim); }
+.workspace-sub { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim-3, #6b6b6b); font-size: 11px; font-weight: 400; }
+.workspace-sub.is-live { color: var(--accent, #c6f432); }
+.workspace-sub.is-approval { color: #f5a524; }
+.workspace-sub.is-done { color: #3dd68c; }
+.workspace-sub.is-error { color: #ff8d97; }
+.workspace-sub .pixels { transform: scale(0.8); flex: none; }
+.workspace-sub-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.session-row.is-two-line {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; align-items: center;
+  height: auto; min-height: 44px; padding: 7px 10px 7px 16px; border-radius: 10px; background: transparent; box-shadow: none; position: relative; text-align: left;
+}
+.session-row.is-two-line:hover { background: rgba(255, 255, 255, 0.04); }
+.session-row.is-two-line[aria-current="true"] { background: rgba(255, 255, 255, 0.06); }
+.session-row.is-two-line[aria-current="true"]::before { content: ""; position: absolute; left: 6px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 99px; background: var(--ink-2); }
+.session-row.is-two-line .session-title { grid-column: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font-size: 13px; font-weight: 400; }
+.session-row.is-two-line[aria-current="true"] .session-title { color: var(--ink); font-weight: 500; }
+.session-row.is-two-line.is-unread .session-title { color: var(--ink); font-weight: 600; }
+.session-sub { grid-column: 1; display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; color: var(--dim-3, #6b6b6b); font-size: 11px; }
+.session-sub span { overflow: hidden; text-overflow: ellipsis; }
+.session-sub i { font-style: normal; opacity: 0.7; }
+.session-sub svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.session-status { grid-column: 2; grid-row: 1 / span 2; display: flex; align-items: center; gap: 6px; }
+.session-chip { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 8px 0 6px; border-radius: 99px; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #c6f432); font-size: 11px; font-weight: 500; }
+.session-chip.is-approval { padding-left: 8px; background: color-mix(in srgb, #f5a524 16%, transparent); color: #f5a524; }
+.session-chip .pixels { transform: scale(0.75); }
+.session-new { height: 18px; padding: 0 7px; border-radius: 99px; background: var(--ink); color: #111; font-size: 10.5px; font-weight: 600; line-height: 18px; }
+.session-pinned { display: grid; place-items: center; color: var(--dim); }
+.session-pinned svg { width: 13px; height: 13px; }
+/* Actions show on hover, in place of the state. */
+.session-row.is-two-line .session-actions { grid-column: 2; grid-row: 1 / span 2; display: none; align-items: center; gap: 2px; }
+.session-row.is-two-line:hover .session-actions, .session-row.is-two-line:focus-visible .session-actions { display: flex; }
+.session-row.is-two-line:hover .session-status, .session-row.is-two-line:focus-visible .session-status { display: none; }
+.session-row.is-two-line .session-actions > span { position: static; opacity: 1; transform: none; }

@@ -1195,6 +1195,25 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .message-user-image:only-child { background: transparent; }
 :root[data-scheme="light"] .message-user-image:only-child { box-shadow: 0 0 0 1px var(--hairline-strong); }
 :root[data-scheme="light"] .agent-chip.is-trigger { background: rgba(0, 0, 0, 0.036); }
+:root[data-scheme="light"] .workspace-row:not([aria-current="true"]) .workspace-name { color: var(--dim); }
+:root[data-scheme="light"] .workspace-sub { color: var(--dim-3, #c4c4c4); }
+:root[data-scheme="light"] .workspace-sub.is-live { color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .workspace-sub.is-approval { color: #a06403; }
+:root[data-scheme="light"] .workspace-sub.is-done { color: #1a8953; }
+:root[data-scheme="light"] .workspace-sub.is-error { color: #fd0016; }
+:root[data-scheme="light"] .session-row.is-two-line { background: transparent; box-shadow: none; }
+:root[data-scheme="light"] .session-row.is-two-line:hover { background: rgba(0, 0, 0, 0.036); }
+:root[data-scheme="light"] .session-row.is-two-line[aria-current="true"] { background: rgba(0, 0, 0, 0.054); }
+:root[data-scheme="light"] .session-row.is-two-line[aria-current="true"]::before { background: var(--ink-2); }
+:root[data-scheme="light"] .session-row.is-two-line .session-title { color: var(--dim); }
+:root[data-scheme="light"] .session-row.is-two-line[aria-current="true"] .session-title { color: var(--ink); }
+:root[data-scheme="light"] .session-row.is-two-line.is-unread .session-title { color: var(--ink); }
+:root[data-scheme="light"] .session-sub { color: var(--dim-3, #c4c4c4); }
+:root[data-scheme="light"] .session-sub svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .session-chip { background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .session-chip.is-approval { background: color-mix(in srgb, #f5a524 16%, transparent); color: #a06403; }
+:root[data-scheme="light"] .session-new { background: var(--ink); color: #f6f6f6; }
+:root[data-scheme="light"] .session-pinned { color: var(--dim); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }
