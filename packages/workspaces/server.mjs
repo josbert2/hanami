@@ -1593,7 +1593,11 @@ const route = async (request, response) => {
 
   // Mockups: the project's, and turning one into a request (pass to code, a new version) or making a new one.
   if (parts[3] === "mockups") {
-    if (!parts[4] && method === "GET") return sendJson(response, 200, listMockups({ workspacePath: workspace.path, agentName: agentNameFor(workspace) }));
+    if (!parts[4] && method === "GET")
+      return sendJson(response, 200, listMockups({
+          workspaces: readWorkspaces().map((candidate) => ({ id: candidate.id, name: candidate.name, path: candidate.path, agentName: agentNameFor(candidate) })),
+          currentId: workspace.id,
+        }));
     if (parts[4] === "run" && method === "POST") {
       const body = await readBody(request);
       let text;

@@ -623,6 +623,7 @@ const resolveFromCommandLine = async (argumentList) => {
         referencia: annotation.attributes?.referenciaMobbin,
         pagina: annotation.url,
         generadoPor: annotation.attributes?.tomadoPor ?? "sesión de Claude",
+        carpeta: process.cwd(),
       })
     : null;
   const link = mockupFiles?.mockupUrl ?? readFlag(argumentList, "--enlace");
@@ -697,6 +698,7 @@ const registerFromCommandLine = (argumentList) => {
     elemento: "",
     ruta: "",
     generadoPor: "sesión de Claude",
+    carpeta: process.cwd(),
   });
   process.stdout.write(`Mockup registrado en el historial: ${mockupUrl}\n`);
 };

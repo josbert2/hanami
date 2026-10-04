@@ -7,7 +7,7 @@ import { join, normalize } from "node:path";
 const MOCKUPS_DIRECTORY = join(homedir(), ".cache", "agentation", "mockups");
 const PROJECTS_FILE = join(homedir(), ".config", "agentation", "proyectos.json");
 const MOCKUP_ID_PATTERN = /^[\w-]+$/;
-const LIST_LIMIT = 60;
+const LIST_LIMIT = 150;
 
 const readJson = (filePath, fallback) => {
   try {
@@ -32,16 +32,31 @@ const mockupDirectory = (mockupId) => {
   return directory;
 };
 
-export const listMockups = ({ workspacePath, agentName }) => {
+// Each mockup is filed under the workspace it belongs to: same page origin as the project, or made by its agent.
+export const listMockups = ({ workspaces, currentId }) => {
   if (!existsSync(MOCKUPS_DIRECTORY)) return [];
-  const project = readJson(PROJECTS_FILE, []).find((candidate) => expandHome(candidate.ruta) === workspacePath);
-  const projectOrigin = project?.url ? originOf(project.url) : null;
+  const projects = readJson(PROJECTS_FILE, []);
+  const owners = workspaces.map((workspace) => {
+    const project = projects.find((candidate) => expandHome(candidate.ruta) === workspace.path);
+    return { ...workspace, origin: project?.url ? originOf(project.url) : null };
+  });
+  // Agentation projects with no workspace yet still get their own group, under the project's name.
+  for (const project of projects) {
+    if (owners.some((workspace) => workspace.path === expandHome(project.ruta))) continue;
+    owners.push({ id: `proyecto:${project.nombre}`, name: project.nombre, path: expandHome(project.ruta), agentName: project.nombre, origin: project.url ? originOf(project.url) : null });
+  }
+  // The current workspace wins a tie, so a mockup shared by two never leaves the one you're in.
+  owners.sort((first, second) => Number(second.id === currentId) - Number(first.id === currentId));
   return readdirSync(MOCKUPS_DIRECTORY)
     .filter((mockupId) => existsSync(join(MOCKUPS_DIRECTORY, mockupId, "mockup.html")))
     .map((mockupId) => {
       const directory = join(MOCKUPS_DIRECTORY, mockupId);
       const meta = readJson(join(directory, "meta.json"), {});
       const pageOrigin = meta.pagina ? originOf(meta.pagina) : null;
+      const folder = meta.carpeta ? expandHome(meta.carpeta) : "";
+      const owner =
+        owners.find((workspace) => folder && (folder === workspace.path || folder.startsWith(`${workspace.path}/`))) ??
+        owners.find((workspace) => (workspace.origin && pageOrigin === workspace.origin) || (workspace.agentName && meta.generadoPor === workspace.agentName));
       return {
         id: mockupId,
         request: meta.pedido || mockupId,
@@ -51,7 +66,9 @@ export const listMockups = ({ workspacePath, agentName }) => {
         madeBy: meta.generadoPor || "",
         createdAt: Date.parse(meta.creado ?? "") || statSync(join(directory, "mockup.html")).mtimeMs,
         hasCapture: existsSync(join(directory, "captura.webp")),
-        isThisProject: Boolean((projectOrigin && pageOrigin === projectOrigin) || (agentName && meta.generadoPor === agentName)),
+        workspaceId: owner?.id ?? null,
+        workspaceName: owner?.name ?? null,
+        isThisProject: owner?.id === currentId,
       };
     })
     .sort((first, second) => second.createdAt - first.createdAt)

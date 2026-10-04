@@ -3405,16 +3405,7 @@ const loadMockups = async () => {
   renderMockups();
 };
 const MOCKUP_MODE_LABELS = { rediseno: "Rediseño", variantes: "3 variantes", estados: "Estados", tamanos: "Tamaños" };
-const renderMockups = () => {
-  const ownCount = mockupsUi.list.filter((mockup) => mockup.isThisProject).length;
-  const shown = mockupsUi.scope === "project" ? mockupsUi.list.filter((mockup) => mockup.isThisProject) : mockupsUi.list;
-  byId("surface-mockups").innerHTML = `
-    <form class="mockup-new" data-mockup-new><input type="text" placeholder="Pídele un mockup: el vacío de Facturas, otra tarjeta de precios…" data-mockup-request><button type="submit" class="gh-fix">${mockupsUi.busy ? "Abriendo…" : "Armar"}</button></form>
-    <div class="mockup-scope" role="tablist">
-      <button type="button" role="tab" data-mockup-scope="project" aria-selected="${mockupsUi.scope === "project"}">Este proyecto · ${ownCount}</button>
-      <button type="button" role="tab" data-mockup-scope="all" aria-selected="${mockupsUi.scope === "all"}">Todos · ${mockupsUi.list.length}</button>
-    </div>
-    ${shown.length ? `<div class="mockup-grid">${shown.map((mockup) => `<article class="mockup-card" data-mockup="${mockup.id}">
+const mockupCardMarkup = (mockup) => `<article class="mockup-card" data-mockup="${mockup.id}">
       <a class="mockup-thumb" href="/api/mockups/${mockup.id}" target="_blank" rel="noopener" title="Abrir el mockup"><iframe src="/api/mockups/${mockup.id}" loading="lazy" tabindex="-1" title="${escapeHtml(mockup.request)}"></iframe></a>
       <p class="mockup-title">${escapeHtml(mockup.request)}</p>
       <span class="gh-meta">${MOCKUP_MODE_LABELS[mockup.mode] ?? mockup.mode} · ${relativeTime(mockup.createdAt)}${mockup.madeBy ? ` · ${escapeHtml(mockup.madeBy)}` : ""}</span>
@@ -3424,7 +3415,39 @@ const renderMockups = () => {
       </div>
       ${mockupsUi.variantId === mockup.id ? `<div class="mockup-variants"><span class="gh-meta">¿Cuál paso al código?</span>${["Variante 1", "Variante 2", "Variante 3"].map((variant) => `<button type="button" class="gh-fix is-quiet" data-mockup-variant="${variant}">${variant}</button>`).join("")}</div>` : ""}
       ${mockupsUi.varyId === mockup.id ? `<form class="mockup-vary" data-mockup-vary-form><input type="text" placeholder="Qué cambio: más compacto, el botón a la derecha…" data-mockup-change autofocus><button type="submit" class="gh-fix">Pedir</button></form>` : ""}
-    </article>`).join("")}</div>` : `<p class="gh-none">${mockupsUi.scope === "project" ? "Este proyecto todavía no tiene mockups. Pide uno arriba." : "Todavía no hay mockups."}</p>`}`;
+    </article>`;
+// "Todos" goes by workspace: the one you're in first, then the rest by their latest mockup, the unfiled ones last.
+const mockupGroups = (mockups) => {
+  const groups = new Map();
+  for (const mockup of mockups) {
+    const key = mockup.workspaceId ?? "";
+    if (!groups.has(key)) groups.set(key, { id: key, name: mockup.workspaceName ?? "Sin workspace", isCurrent: mockup.isThisProject, items: [] });
+    groups.get(key).items.push(mockup);
+  }
+  const rank = (group) => (group.isCurrent ? 0 : group.id ? 1 : 2);
+  return [...groups.values()].sort((first, second) => rank(first) - rank(second) || second.items[0].createdAt - first.items[0].createdAt);
+};
+const renderMockups = () => {
+  const ownCount = mockupsUi.list.filter((mockup) => mockup.isThisProject).length;
+  const isProject = mockupsUi.scope === "project";
+  const shown = isProject ? mockupsUi.list.filter((mockup) => mockup.isThisProject) : mockupsUi.list;
+  const body = !shown.length
+    ? `<p class="gh-none">${isProject ? "Este workspace todavía no tiene mockups. Pide uno arriba." : "Todavía no hay mockups."}</p>`
+    : isProject
+      ? `<div class="mockup-grid">${shown.map(mockupCardMarkup).join("")}</div>`
+      : mockupGroups(shown)
+          .map((group) => `<section class="mockup-group${group.id ? "" : " is-unfiled"}">
+      <h3 class="mockup-group-head"><span>${escapeHtml(group.name)}</span>${group.isCurrent ? `<em>Este</em>` : ""}<b>${group.items.length}</b></h3>
+      <div class="mockup-grid">${group.items.map(mockupCardMarkup).join("")}</div>
+    </section>`)
+          .join("");
+  byId("surface-mockups").innerHTML = `
+    <form class="mockup-new" data-mockup-new><input type="text" placeholder="Pídele un mockup: el vacío de Facturas, otra tarjeta de precios…" data-mockup-request><button type="submit" class="gh-fix">${mockupsUi.busy ? "Abriendo…" : "Armar"}</button></form>
+    <div class="mockup-scope" role="tablist">
+      <button type="button" role="tab" data-mockup-scope="project" aria-selected="${isProject}">Este workspace · ${ownCount}</button>
+      <button type="button" role="tab" data-mockup-scope="all" aria-selected="${!isProject}">Por workspace · ${mockupsUi.list.length}</button>
+    </div>
+    ${body}`;
   fitMockupPreviews();
 };
 // The preview is the mockup at desktop width, scaled to fill its card exactly.
