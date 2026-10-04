@@ -4125,19 +4125,31 @@ body[data-view="agents"] .main { display: none !important; }
 /* All ticks the same size at rest, the current one included; only the pointed one grows. */
 .thread-minimap .minimap-tick.is-current { transform: none; width: 12px; }
 
-/* Sidebar actions: "Nuevo workspace" and "Consulta" side by side, each a small card with its icon. */
-.sidebar-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.sidebar-action { display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 10px; border-radius: 16px; border: 0; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); color: var(--ink-2); text-align: left; cursor: pointer; transition: background 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
-.sidebar-action:hover { background: var(--raised-2, #262626); box-shadow: inset 0 0 0 1px #3a3a3a; transform: translateY(-1px); }
-.sidebar-action:active { transform: none; }
-.sidebar-action-icon { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #c6f432); }
-.sidebar-action-icon svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.sidebar-action.is-quick .sidebar-action-icon { background: rgba(255, 255, 255, 0.06); color: var(--ink-2); }
-.sidebar-action-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.sidebar-action-text b { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sidebar-action-text small { font-size: 10.5px; color: var(--dim-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-[data-theme="grafito"] .new-workspace.sidebar-action:hover { color: var(--ink-2); }
-:root[data-pref-compact="rail"] .sidebar-actions, :root[data-pref-compact="both"] .sidebar-actions { grid-template-columns: 1fr; }
-:root[data-pref-compact="rail"] .sidebar-action, :root[data-pref-compact="both"] .sidebar-action { width: 44px; height: 44px; padding: 0; justify-content: center; }
-:root[data-pref-compact="rail"] .sidebar-action-text, :root[data-pref-compact="both"] .sidebar-action-text { display: none; }
-@media (prefers-reduced-motion: reduce) { .sidebar-action:hover { transform: none; } }
+/* Split button (outline, 32 px, like a shadcn/Base UI outline button): "Nuevo workspace" + an arrow with a menu. */
+.ws-split { position: relative; display: flex; height: 32px; flex-shrink: 0; }
+.ws-split > button { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 6px; height: 32px; border: 0; background: transparent; color: var(--ink); font: 500 14px/1 var(--font); white-space: nowrap; cursor: pointer; outline: none; user-select: none; }
+.ws-split > button::before { content: ""; position: absolute; inset: 0; z-index: -1; border: 1px solid var(--hairline-strong, #2e2e2e); background: var(--raised, #202020); transition: scale 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out; pointer-events: none; }
+.ws-split > button:hover::before { background: var(--raised-2, #262626); border-color: #383838; }
+.ws-split > button:active::before { scale: 0.99; }
+.ws-split > button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c6f432) 35%, transparent); border-radius: 8px; z-index: 1; }
+.ws-split > button svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ws-split-main { flex: 1; min-width: 0; padding: 0 10px 0 8px; }
+.ws-split-main::before { border-radius: 8px 0 0 8px; }
+.ws-split-main span { overflow: hidden; text-overflow: ellipsis; }
+.ws-split-more { flex: none; width: 32px; justify-content: center; margin-left: -1px; color: var(--dim) !important; }
+.ws-split-more::before { border-radius: 0 8px 8px 0; }
+.ws-split-more[aria-expanded="true"] { color: var(--ink) !important; }
+.ws-split-more[aria-expanded="true"]::before { background: var(--raised-2, #262626); }
+.ws-split-more svg { transition: transform 160ms ease-out; }
+.ws-split-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ws-split-menu { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30; display: flex; flex-direction: column; padding: 4px; border-radius: 12px; background: var(--raised-2, #262626); box-shadow: inset 0 0 0 1px #343434, 0 16px 32px rgba(0, 0, 0, 0.45); animation: fade-in 140ms ease-out both; }
+.ws-split-menu[hidden] { display: none; }
+.ws-split-menu button { display: flex; align-items: center; gap: 10px; padding: 8px 9px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
+.ws-split-menu button:hover, .ws-split-menu button:focus-visible { background: rgba(255, 255, 255, 0.06); outline: none; }
+.ws-split-menu svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; color: var(--dim); }
+.ws-split-menu b { display: block; font-size: 13px; font-weight: 500; color: var(--ink); }
+.ws-split-menu small { display: block; font-size: 11px; color: var(--dim-3); }
+:root[data-pref-compact="rail"] .ws-split-main span, :root[data-pref-compact="both"] .ws-split-main span, :root[data-pref-compact="rail"] .ws-split-more, :root[data-pref-compact="both"] .ws-split-more { display: none; }
+:root[data-pref-compact="rail"] .ws-split-main, :root[data-pref-compact="both"] .ws-split-main { justify-content: center; padding: 0; }
+:root[data-pref-compact="rail"] .ws-split-main::before, :root[data-pref-compact="both"] .ws-split-main::before { border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .ws-split > button::before { transition: none; } .ws-split > button:active::before { scale: 1; } }

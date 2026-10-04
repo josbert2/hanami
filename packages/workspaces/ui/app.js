@@ -4065,6 +4065,26 @@ document.addEventListener("click", async (event) => {
 });
 
 byId("new-workspace").addEventListener("click", openWorkspaceDialog);
+// The split button: the big part creates a workspace; the arrow opens the other ways to start.
+const splitMenu = byId("ws-split-menu");
+const setSplitMenu = (open) => {
+  splitMenu.hidden = !open;
+  byId("ws-split-more").setAttribute("aria-expanded", String(open));
+};
+byId("ws-split-more").addEventListener("click", (event) => {
+  event.stopPropagation();
+  setSplitMenu(splitMenu.hidden);
+});
+splitMenu.addEventListener("click", (event) => {
+  if (event.target.closest("[data-split-workspace]")) openWorkspaceDialog();
+  setSplitMenu(false);
+});
+document.addEventListener("click", (event) => {
+  if (!splitMenu.hidden && !event.target.closest("#ws-split")) setSplitMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !splitMenu.hidden) setSplitMenu(false);
+});
 // Consulta: opens (creating it the first time) the "Consultas" workspace on a fresh session, ready to type.
 byId("quick-session").addEventListener("click", async () => {
   const workspace = await api("/consultas", { method: "POST" }).catch((error) => ({ error: error.message }));

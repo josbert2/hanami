@@ -74,15 +74,18 @@
     <span class="rail-status" id="rail-status" title="Agentation sin conexión"><i></i></span>
   </nav>
   <aside class="sidebar">
-    <div class="sidebar-actions">
-      <button type="button" class="new-workspace sidebar-action" id="new-workspace" title="Un workspace por carpeta de proyecto">
-        <span class="sidebar-action-icon"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 5v14M5 12h14"></path></svg></span>
-        <span class="sidebar-action-text"><b>Nuevo workspace</b><small>Carpeta de proyecto</small></span>
+    <div class="ws-split" id="ws-split">
+      <button type="button" class="ws-split-main new-workspace" id="new-workspace">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14"></path></svg>
+        <span>Nuevo workspace</span>
       </button>
-      <button type="button" class="sidebar-action is-quick" id="quick-session" title="Una sesión suelta para preguntarle a Claude cualquier cosa, sin proyecto">
-        <span class="sidebar-action-icon"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7.5 18.5 4 21V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3Z"></path><path d="M8.5 9.5h7M8.5 13h4.5"></path></svg></span>
-        <span class="sidebar-action-text"><b>Consulta</b><small>Sin proyecto</small></span>
+      <button type="button" class="ws-split-more" id="ws-split-more" aria-haspopup="menu" aria-expanded="false" aria-label="Más formas de empezar">
+        <svg viewBox="0 0 24 24" width="16" height="16"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
+      <div class="ws-split-menu" id="ws-split-menu" role="menu" hidden>
+        <button type="button" role="menuitem" id="quick-session"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7.5 18.5 4 21V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3Z"></path><path d="M8.5 9.5h7M8.5 13h4.5"></path></svg><span><b>Consulta</b><small>Una sesión suelta, sin proyecto</small></span></button>
+        <button type="button" role="menuitem" data-split-workspace><svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg><span><b>Workspace</b><small>Desde la carpeta de un proyecto</small></span></button>
+      </div>
     </div>
     <nav class="workspace-list" id="workspace-list" aria-label="Workspaces"></nav>
     <div class="sidebar-footer">
