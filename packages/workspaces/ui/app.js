@@ -2669,7 +2669,8 @@ const applyMagnet = () => {
     // Neighbours make room like dock icons: pushed away from the pointer, more the closer they are.
     const shift = pull ? Math.sign(offset) * Math.sin(pull * Math.PI) * 3 : 0;
     tick.dataset.shift = String(shift);
-    tick.style.transform = pull && !magnetReducedMotion.matches ? `translate(${pull * 3}px, ${shift}px) scaleX(${1 + pull * 1.1})` : "";
+    // Only the one you point at grows (set below); the rest just make a little room.
+    tick.style.transform = pull && !magnetReducedMotion.matches ? `translateY(${shift}px)` : "";
     // Neighbours only lean toward the color; the full gradient is for the one you point at.
     tick.style.opacity = pull ? String(Math.min(0.75, 0.35 + pull * 0.4)) : "";
     tick.style.background = pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 35)}%, var(--dim))` : "";
@@ -2677,7 +2678,9 @@ const applyMagnet = () => {
   }
   if (nearest && nearestDistance < 14) {
     nearest.style.background = "";
+    nearest.style.opacity = "";
     nearest.classList.add("is-pointed");
+    if (!magnetReducedMotion.matches) nearest.style.transform = "translateX(3px) scaleX(2)";
   }
   showMinimapCard(magnetY !== null && nearestDistance < 14 ? nearest : null);
   minimap.classList.toggle("is-magnet", magnetY !== null);

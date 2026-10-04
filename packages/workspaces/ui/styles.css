@@ -4122,3 +4122,5 @@ body[data-view="agents"] .main { display: none !important; }
 .permission-dock-where:hover { color: var(--ink); }
 /* In the flow (thread full), the status gets air above and below. */
 .thinking:not(.is-inline) { padding-top: 10px; padding-bottom: 14px; }
+/* All ticks the same size at rest, the current one included; only the pointed one grows. */
+.thread-minimap .minimap-tick.is-current { transform: none; width: 12px; }
