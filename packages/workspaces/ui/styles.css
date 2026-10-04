@@ -3009,3 +3009,9 @@ body[data-view="board"] .main { display: none !important; }
 .mockup-variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mockup-variants .gh-meta { grid-column: 1 / -1; }
 .mockup-variants .gh-fix { padding: 0 6px; }
+
+/* Long messages of mine: the first six lines, fading out, with "Ver todo" to open the rest. */
+.message-user.is-long .message-user-text { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.message-user.is-long.is-open .message-user-text { display: block; -webkit-mask-image: none; mask-image: none; }
+.message-more { display: block; margin: 6px 0 0 auto; padding: 0; border: 0; background: transparent; color: var(--accent, #c6f432); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.message-more:hover { text-decoration: underline; }

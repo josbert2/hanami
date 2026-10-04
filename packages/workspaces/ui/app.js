@@ -1023,10 +1023,27 @@ document.addEventListener("click", (event) => {
   if (rewind) void rewindTo(rewind.dataset.rewind);
 });
 
+const LONG_MESSAGE_CHARS = 420;
+const LONG_MESSAGE_LINES = 6;
+const expandedMessages = new Set();
+document.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-expand-message]");
+  if (!toggle) return;
+  const messageId = toggle.dataset.expandMessage;
+  if (expandedMessages.has(messageId)) expandedMessages.delete(messageId);
+  else expandedMessages.add(messageId);
+  const message = toggle.closest(".message-user");
+  message.classList.toggle("is-open", expandedMessages.has(messageId));
+  toggle.textContent = expandedMessages.has(messageId) ? "Ver menos" : "Ver todo";
+});
+
 const renderItem = (item) => {
   if (item.kind === "text" && item.role === "user") {
     const checkpoint = checkpointForText(item.text);
-    const message = `<div class="message-user${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
+    // Long messages show their first lines; "Ver todo" opens the rest (kept open across re-renders).
+    const isLong = item.text.length > LONG_MESSAGE_CHARS || item.text.split("\n").length > LONG_MESSAGE_LINES;
+    const isOpen = expandedMessages.has(item.id);
+    const message = `<div class="message-user${enterClass(item.id)}${isLong ? " is-long" : ""}${isOpen ? " is-open" : ""}"><div class="message-user-text">${escapeHtml(item.text)}</div>${isLong ? `<button type="button" class="message-more" data-expand-message="${escapeHtml(item.id)}">${isOpen ? "Ver menos" : "Ver todo"}</button>` : ""}</div>`;
     return checkpoint
       ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" title="Deja los archivos como estaban antes de este pedido">${REWIND_ICON}Volver a antes de esto</button></div>`
       : message;
