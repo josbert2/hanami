@@ -2728,6 +2728,7 @@ const renderThread = () => {
   const run = runForView();
   byId("thread-title").textContent = session?.title ?? run?.title ?? "Nueva sesión";
   renderSessionTabs(session?.title ?? run?.title ?? "Nueva sesión");
+  renderPedidosChip();
 
   const items = state.itemsByKey.get(state.viewKey) ?? [];
   const runPermissions = [...state.permissions.values()].filter((permission) => run && permission.runId === run.runId);
@@ -2941,6 +2942,35 @@ document.addEventListener("pointerdown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && islandMotion.expanded) islandMotion.setExpanded(false);
 });
+
+// The board's open pedidos, next to the session title: how many are waiting and how many are ready to review.
+const pedidosByWorkspace = new Map();
+const loadPedidosCount = async (workspaceId) => {
+  if (!workspaceId) return;
+  const pedidos = await api(`/workspaces/${workspaceId}/pedidos`).catch(() => null);
+  if (!pedidos) return;
+  pedidosByWorkspace.set(workspaceId, pedidos);
+  if (workspaceId === state.workspaceId) renderPedidosChip();
+};
+const renderPedidosChip = () => {
+  const chip = byId("thread-pedidos");
+  const pedidos = pedidosByWorkspace.get(state.workspaceId);
+  if (pedidos === undefined) {
+    chip.hidden = true;
+    void loadPedidosCount(state.workspaceId);
+    return;
+  }
+  const count = (stateName) => pedidos.filter((pedido) => pedido.state === stateName).length;
+  const [pending, working, review] = [count("pendiente"), count("trabajando"), count("revisar")];
+  const open = pending + working + review;
+  chip.hidden = !open;
+  if (!open) return;
+  const parts = [pending && `${pending} pendiente${pending === 1 ? "" : "s"}`, working && `${working} en curso`, review && `${review} para revisar`].filter(Boolean);
+  const html = `<span class="pedidos-chip-dot${review ? " is-review" : working ? " is-working" : ""}"></span>${open} ${open === 1 ? "pedido" : "pedidos"} en el tablero`;
+  if (chip.innerHTML !== html) chip.innerHTML = html;
+  chip.title = `${parts.join(" · ")} · clic para abrir el tablero`;
+};
+byId("thread-pedidos").addEventListener("click", () => setView("board"));
 
 // ── Session tabs: the sessions you opened, from any workspace, as tabs in the thread header ──
 const SESSION_TABS_KEY = "lens-ws-session-tabs";
@@ -3494,6 +3524,7 @@ const handleEvent = (event) => {
     for (const run of event.runs) state.runs.set(run.runId, run);
     if (event.agentation) state.agentation = event.agentation;
   } else if (event.type === "pedidos") {
+    void loadPedidosCount(event.workspaceId);
     if (event.workspaceId === state.workspaceId && document.body.dataset.view === "board") scheduleBoardReload();
   } else if (event.type === "run") {
     if (document.body.dataset.view === "board") scheduleBoardReload();
