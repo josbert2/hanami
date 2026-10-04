@@ -1587,7 +1587,8 @@ const renderItem = (item) => {
       <summary><span class="tool-dot"></span><span class="tool-name">${escapeHtml(item.name)}</span><span class="tool-summary">${escapeHtml(item.summary ?? "")}</span></summary>${output}</details>`;
   }
   // A pedido that reached Claude from the board in the middle of its work.
-  if (item.kind === "pedido-in") return `<button type="button" class="board-in${enterClass(item.id)}" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 16)}<span class="board-in-label">Llegó del tablero</span><span class="board-in-title">${escapeHtml(item.title)}</span><span class="board-in-mode">${item.mode === "queue" ? "de la cola" : "ahora"}</span></button>`;
+  // Variant 2: a divider across the thread (like "Retomaste la sesión") with the pedido in the middle.
+  if (item.kind === "pedido-in") return `<div class="board-in${enterClass(item.id)}"><button type="button" class="board-in-mid" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 16)}<span class="board-in-label">Pedido del tablero ·</span><b class="board-in-title">${escapeHtml(item.title)}</b><span class="board-in-mode">${item.mode === "queue" ? "de la cola" : "ahora"}</span></button></div>`;
   if (item.kind === "note") return `<div class="result-note${item.isError ? " error" : ""}${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
   return "";
 };
