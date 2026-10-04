@@ -3381,3 +3381,43 @@ body[data-view="board"] .main { display: none !important; }
 
 /* Nobody watching, nothing animating. */
 .is-tab-hidden *, .is-tab-hidden *::before, .is-tab-hidden *::after, .message-assistant.is-offscreen .live-word, .message-assistant.is-offscreen .live-block { animation-play-state: paused !important; }
+
+/* Snooze menu for a session. */
+.snooze-menu { position: fixed; z-index: 70; width: 220px; padding: 5px; border-radius: 14px; background: rgba(24, 25, 29, 0.98); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--hairline-strong); }
+.snooze-head { padding: 6px 8px 4px; color: var(--dim); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.snooze-menu button { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; padding: 7px 9px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); font: 12.5px/1.4 var(--font); text-align: left; cursor: pointer; }
+.snooze-menu button:hover { background: rgba(255, 255, 255, 0.06); }
+.snooze-menu small { color: var(--dim); font-size: 11px; }
+
+/* Plan proposed in plan mode. */
+.plan-card { display: block; padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 25%, transparent); }
+.plan-head { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; color: var(--accent, #c6f432); font-size: 12.5px; font-weight: 500; }
+.plan-head svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.plan-body { max-height: 420px; overflow-y: auto; margin-bottom: 12px; }
+
+/* Usage page. */
+.usage-card { padding: 16px; }
+.usage-loading { padding: 18px 4px; color: var(--dim); font-size: 13px; }
+.usage-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.usage-tile { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px var(--hairline); }
+.usage-tile span { color: var(--dim); font-size: 11.5px; }
+.usage-tile b { color: var(--ink); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.usage-tile small { color: var(--dim); font-size: 11px; }
+.usage-chart { display: flex; align-items: flex-end; gap: 3px; height: 120px; margin-top: 16px; padding: 0 2px; }
+.usage-bar { position: relative; flex: 1; height: max(2px, var(--h)); border-radius: 4px 4px 2px 2px; background: rgba(255, 255, 255, 0.12); }
+.usage-bar i { position: absolute; left: 0; right: 0; bottom: 0; height: max(1px, var(--o)); border-radius: inherit; background: var(--accent, #c6f432); }
+.usage-bar:hover { background: rgba(255, 255, 255, 0.2); }
+.usage-legend { display: flex; gap: 14px; margin-top: 8px; color: var(--dim); font-size: 11px; }
+.usage-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; vertical-align: 0; }
+.usage-legend .is-all { background: rgba(255, 255, 255, 0.2); }
+.usage-legend .is-out { background: var(--accent, #c6f432); }
+.usage-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 18px; }
+.usage-lists h3 { margin: 0 0 8px; color: var(--dim); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.usage-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 12.5px; color: var(--ink-2); }
+.usage-row > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usage-row b { font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.usage-row small { min-width: 56px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+.usage-meter { flex: 0 0 110px; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.usage-meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent, #c6f432); }
+.usage-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 99px; }
+.usage-note { margin-top: 14px; }

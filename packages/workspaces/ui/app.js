@@ -126,7 +126,7 @@ const referenceAttachmentMarkup = (attachment) => `<div class="attachment is-ima
 
 const quoteMarkup = (attachment) => `<div class="attachment is-paste is-quote" data-attachment="${attachment.id}" title="${escapeHtml(attachment.text.slice(0, 400))}">
     <span class="quote-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M7 7h4v4H8a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1ZM15 7h4v4h-3a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1Z"></path></svg></span>
-    <span class="paste-info"><b>Cita</b><small>${escapeHtml(attachment.text.replace(/\s+/g, " ").slice(0, 60))}</small></span>
+    <span class="paste-info"><b>${escapeHtml(attachment.source?.label ?? "Cita")}</b><small>${escapeHtml(attachment.text.replace(/\s+/g, " ").slice(0, 60))}</small></span>
     <button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar cita">×</button></div>`;
 
 const attachmentMarkup = (attachment) => {
@@ -189,6 +189,12 @@ const uploadAttachment = (attachment, file) => {
 
 const addFiles = (files) => {
   for (const file of files) {
+    if (ATTACHMENT_TYPES.has(file.type) && file.size > MAX_ATTACHMENT_BYTES) {
+      compressImage(file)
+        .then((smaller) => addFiles([smaller]))
+        .catch(() => notify({ kind: "error", title: "No pude achicar la imagen", body: escapeHtml(file.name) }));
+      continue;
+    }
     const isImage = ATTACHMENT_TYPES.has(file.type) && file.size <= MAX_ATTACHMENT_BYTES;
     const attachment = {
       id: crypto.randomUUID(),
@@ -236,7 +242,13 @@ const referencesNote = () => {
 };
 // Quotes picked with "Citar" go first, as markdown quotes, so the message reads "about this: …".
 const quotedTexts = () =>
-  state.attachments.filter((attachment) => attachment.isQuote).map((attachment) => attachment.text.split("\n").map((line) => `> ${line}`).join("\n"));
+  state.attachments
+    .filter((attachment) => attachment.isQuote)
+    .map((attachment) =>
+      attachment.source
+        ? `De ${attachment.source.label.toLowerCase().startsWith("terminal") ? "la terminal" : `el ${attachment.source.label}`}:\n\`\`\`${attachment.source.fence}\n${attachment.text}\n\`\`\``
+        : attachment.text.split("\n").map((line) => `> ${line}`).join("\n"),
+    );
 const withAttachedFiles = (typedText) => {
   const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote()].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
@@ -645,7 +657,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off" };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", autoArchiveDays: 0 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -929,6 +941,8 @@ const TRASH_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M3 
 const CHECK_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M20 6 9 17l-5-5"></path></svg>';
 const SESSION_MARK = '<svg viewBox="0 0 24 24" width="14" height="14" class="session-card-mark"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"></path></svg>';
 let showArchivedSessions = false;
+let showSnoozedSessions = false;
+const SNOOZE_ICON = '<svg viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 1.5M5 3 2 6M19 3l3 3"></path></svg>';
 // Motion flags: the sublist animates in only when it (re)appears, not on every live re-render.
 let animateSublist = true;
 let justPinned = null;
@@ -945,9 +959,12 @@ const renderSessionSublist = () => {
   const workspace = currentWorkspace();
   const pinnedIds = new Set(workspace?.pinnedSessions ?? []);
   const archivedIds = new Set(workspace?.archivedSessions ?? []);
-  const active = state.sessions.filter((session) => !archivedIds.has(session.sessionId));
+  const snoozed = workspace?.snoozedSessions ?? {};
+  const isSnoozed = (session) => (snoozed[session.sessionId] ?? 0) > Date.now();
+  const active = state.sessions.filter((session) => !archivedIds.has(session.sessionId) && !isSnoozed(session));
   const archived = state.sessions.filter((session) => archivedIds.has(session.sessionId));
-  const source = showArchivedSessions ? archived : active;
+  const snoozedList = state.sessions.filter((session) => !archivedIds.has(session.sessionId) && isSnoozed(session));
+  const source = showArchivedSessions ? archived : showSnoozedSessions ? snoozedList : active;
   const ordered = [...source.filter((session) => pinnedIds.has(session.sessionId)), ...source.filter((session) => !pinnedIds.has(session.sessionId))];
   const visible = showAllSessions ? ordered : ordered.slice(0, Math.max(SESSIONS_SHOWN, pinnedIds.size));
   const hidden = ordered.length - visible.length;
@@ -956,6 +973,8 @@ const renderSessionSublist = () => {
     `<span class="session-pin${justPinned === session.sessionId ? " is-popping" : ""}" data-pin-session="${session.sessionId}" role="button" tabindex="-1" aria-pressed="${pinnedIds.has(session.sessionId)}" aria-label="${pinnedIds.has(session.sessionId) ? "Desfijar" : "Fijar"} sesión" title="${pinnedIds.has(session.sessionId) ? "Desfijar" : "Fijar arriba"}">${PIN_ICON}</span>`;
   const archiveButton = (session) =>
     `<span class="session-archive" data-archive-session="${session.sessionId}" role="button" tabindex="-1" aria-label="${archivedIds.has(session.sessionId) ? "Reabrir" : "Marcar como lista y archivar"}">${CHECK_ICON}</span>`;
+  const snoozeButton = (session) =>
+    `<span class="session-delete session-snooze" data-snooze-session="${session.sessionId}" role="button" tabindex="-1" aria-label="${isSnoozed(session) ? "Despertar" : "Posponer"} sesión" title="${isSnoozed(session) ? `Pospuesta hasta ${formatWhen(snoozed[session.sessionId])} · clic para despertarla` : "Posponer"}">${SNOOZE_ICON}</span>`;
   const renameButton = (session) =>
     `<span class="session-delete session-rename" data-rename-session="${session.sessionId}" role="button" tabindex="-1" aria-label="Renombrar sesión">${PENCIL_ICON}</span>`;
   const deleteButton = (session) =>
@@ -970,24 +989,27 @@ const renderSessionSublist = () => {
               const branch = [session.gitBranch, workspace?.git?.branch].find((candidate) => candidate && candidate !== "HEAD");
               return branch ? `${BRANCH_ICON}<span class="sc-branch">${escapeHtml(branch)}</span>` : `<span class="sc-branch is-none">sin git</span>`;
             })()}</span>
-            <span class="sc-actions">${pinButton(session)}${renameButton(session)}${archiveButton(session)}${deleteButton(session)}</span>
+            <span class="sc-actions">${pinButton(session)}${snoozeButton(session)}${renameButton(session)}${archiveButton(session)}${deleteButton(session)}</span>
           </button>`
         : `<button type="button" class="session-row" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
             <span class="session-title">${escapeHtml(session.title)}</span>
-            <span class="session-meta">${relativeTime(session.lastModified).replace(/^hace /, "")}</span>
-            ${pinButton(session)}${renameButton(session)}${deleteButton(session)}
+            <span class="session-meta">${isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : relativeTime(session.lastModified).replace(/^hace /, "")}</span>
+            ${pinButton(session)}${snoozeButton(session)}${renameButton(session)}${deleteButton(session)}
           </button>`,
     )
     .join("");
   const more = hidden > 0
     ? `<button type="button" class="session-more" data-sessions-more>Ver ${hidden} más</button>`
     : showAllSessions && ordered.length > SESSIONS_SHOWN ? '<button type="button" class="session-more" data-sessions-more>Ver menos</button>' : "";
-  const archivedToggle = archived.length || showArchivedSessions
+  const archivedToggle = (archived.length || showArchivedSessions) && !showSnoozedSessions
     ? `<button type="button" class="session-more" data-sessions-archived>${showArchivedSessions ? "← Volver a las activas" : `Archivadas (${archived.length})`}</button>`
+    : "";
+  const snoozedToggle = (snoozedList.length || showSnoozedSessions) && !showArchivedSessions
+    ? `<button type="button" class="session-more" data-sessions-snoozed>${showSnoozedSessions ? "← Volver a las activas" : `Pospuestas (${snoozedList.length})`}</button>`
     : "";
   const entering = animateSublist;
   animateSublist = false;
-  return `<div class="session-sublist${cards ? " is-cards" : ""}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${archivedToggle}</div>`;
+  return `<div class="session-sublist${cards ? " is-cards" : ""}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${snoozedToggle}${archivedToggle}</div>`;
 };
 
 const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
@@ -1864,9 +1886,11 @@ const formatGap = (milliseconds) => {
 const formatWhen = (timestamp) => {
   const date = new Date(timestamp);
   const time = date.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
-  const startOfToday = new Date().setHours(0, 0, 0, 0);
-  if (timestamp >= startOfToday) return `hoy ${time}`;
-  if (timestamp >= startOfToday - 86400000) return `ayer ${time}`;
+  const dayDiff = Math.round((new Date(timestamp).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000);
+  if (dayDiff === 0) return `hoy ${time}`;
+  if (dayDiff === -1) return `ayer ${time}`;
+  if (dayDiff === 1) return `mañana ${time}`;
+  if (dayDiff > 1 && dayDiff < 7) return `el ${date.toLocaleDateString("es", { weekday: "long" })} ${time}`;
   return `${date.toLocaleDateString("es", { day: "numeric", month: "short" })} ${time}`;
 };
 const resumeDivider = (gap, at, label) =>
@@ -1955,6 +1979,17 @@ const renderQuestionDock = (questionPermissions) => {
 };
 
 const renderPermission = (permission) => {
+  // Plan mode: the plan Claude proposes, readable, with "Implementar" to let it go ahead.
+  if (permission.toolName === "ExitPlanMode") {
+    return `<div class="permission plan-card${enterClass(permission.id)}" data-permission="${permission.id}">
+      <div class="plan-head"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M9 4h6M9 4a2 2 0 0 0-2 2v0H5v15h14V6h-2a2 2 0 0 0-2-2"></path><path d="m9 13 2 2 4-4"></path></svg>Plan propuesto</div>
+      <div class="plan-body message-assistant">${renderMarkdown(String(permission.input?.plan ?? ""))}</div>
+      <div class="permission-actions">
+        <button type="button" class="allow" data-choice="allow">Implementar</button>
+        <button type="button" class="deny" data-choice="deny">Seguir planeando</button>
+      </div>
+    </div>`;
+  }
   const detail =
     permission.toolName === "Bash"
       ? permission.input?.command
@@ -2195,15 +2230,20 @@ const citeButton = Object.assign(document.createElement("button"), { type: "butt
 citeButton.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M7 7h4v4H8a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1ZM15 7h4v4h-3a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1Z"></path></svg>Citar`;
 document.body.append(citeButton);
 let citedText = "";
+let citedSource = null;
 document.addEventListener("selectionchange", () => {
   const selection = document.getSelection();
   const text = selection?.toString().trim() ?? "";
   const node = selection?.anchorNode?.parentElement;
-  if (!text || !node?.closest("#messages .message-assistant, #messages .message-user")) {
+  const source = node?.closest("#messages .message-assistant, #messages .message-user, #terminal-output, .diff-card, .diff-dialog-body");
+  if (!text || !source) {
     citeButton.hidden = true;
     return;
   }
   citedText = text;
+  // From the terminal or a diff the chip says where it came from, and goes to Claude as a code block.
+  citedSource = source.matches("#terminal-output") ? { label: "Terminal", fence: "" } : source.closest(".diff-card, .diff-dialog-body") ? { label: `Diff${source.closest(".diff-card")?.querySelector(".diff-card-file")?.textContent ? ` · ${source.closest(".diff-card").querySelector(".diff-card-file").textContent.trim()}` : ""}`, fence: "diff" } : null;
+  citeButton.lastChild.textContent = citedSource ? "Mandar a Claude" : "Citar";
   const rect = selection.getRangeAt(0).getBoundingClientRect();
   citeButton.hidden = false;
   citeButton.style.left = `${Math.min(window.innerWidth - 90, Math.max(8, rect.right - 40))}px`;
@@ -2211,13 +2251,16 @@ document.addEventListener("selectionchange", () => {
 });
 citeButton.addEventListener("mousedown", (event) => event.preventDefault());
 citeButton.addEventListener("click", () => {
-  state.attachments.push({ id: crypto.randomUUID(), isQuote: true, text: citedText, status: "ready" });
+  state.attachments.push({ id: crypto.randomUUID(), isQuote: true, text: citedText, source: citedSource, status: "ready" });
   renderAttachments();
   byId("prompt").focus();
   document.getSelection()?.removeAllRanges();
   citeButton.hidden = true;
 });
 byId("messages").addEventListener("scroll", () => {
+  citeButton.hidden = true;
+}, { passive: true });
+byId("terminal-output")?.addEventListener("scroll", () => {
   citeButton.hidden = true;
 }, { passive: true });
 
@@ -2446,6 +2489,18 @@ const renderAll = () => {
 const loadSessions = async () => {
   const workspace = currentWorkspace();
   state.sessions = workspace ? await api(`/workspaces/${workspace.id}/sessions`).catch(() => []) : [];
+  if (workspace) autoArchiveIdle(workspace);
+};
+// Sessions untouched for N days (Ajustes → General) archive themselves; pinned ones never do.
+const autoArchiveIdle = (workspace) => {
+  const days = Number(appearance.autoArchiveDays) || 0;
+  if (!days) return;
+  const cutoff = Date.now() - days * 86400000;
+  const archived = new Set(workspace.archivedSessions ?? []);
+  const pinned = new Set(workspace.pinnedSessions ?? []);
+  const idle = state.sessions.filter((session) => session.lastModified && session.lastModified < cutoff && !archived.has(session.sessionId) && !pinned.has(session.sessionId) && session.sessionId !== state.sessionId);
+  if (!idle.length) return;
+  void saveWorkspaceField(workspace, { archivedSessions: [...archived, ...idle.map((session) => session.sessionId)] });
 };
 
 const openSession = async (sessionId) => {
@@ -2746,6 +2801,7 @@ const openRunAndDiff = async (run) => {
 
 const notifyRunEnded = (run) => {
   const name = workspaceName(run.workspaceId);
+  playCue(run.state === "error" ? "error" : run.state === "finished" ? "finished" : "");
   if (run.state === "error") {
     notify({ id: `run-${run.runId}`, kind: "error", title: `${name} se detuvo con un error`, body: escapeHtml(run.title ?? ""), actions: [{ label: "Abrir", run: () => openRunSession(run) }], onOpen: () => openRunSession(run) });
     return;
@@ -2767,9 +2823,14 @@ const notifyRunEnded = (run) => {
 };
 
 const notifyPermission = (permission) => {
+  playCue("attention");
   const run = state.runs.get(permission.runId) ?? { runId: permission.runId, workspaceId: permission.workspaceId, sessionId: permission.sessionId };
   const name = workspaceName(permission.workspaceId);
   const answer = (choice) => api(`/permissions/${permission.id}`, { method: "POST", body: { choice } }).catch(() => {});
+  if (permission.toolName === "ExitPlanMode") {
+    notify({ id: `permission-${permission.id}`, kind: "question", title: `${name} propuso un plan`, body: "Revísalo y elige si lo implementa.", persistent: true, actions: [{ label: "Ver plan", tone: "primary", run: () => openRunSession(run) }], onOpen: () => openRunSession(run) });
+    return;
+  }
   if (permission.toolName === "AskUserQuestion") {
     const question = permission.input?.questions?.[0]?.question ?? "";
     notify({ id: `permission-${permission.id}`, kind: "question", title: `${name} te hizo una pregunta`, body: escapeHtml(question), persistent: true, actions: [{ label: "Responder", tone: "primary", run: () => openRunSession(run) }], onOpen: () => openRunSession(run) });
@@ -3145,6 +3206,24 @@ document.addEventListener("click", async (event) => {
     else current.add(id);
     await saveWorkspaceField(workspace, { archivedSessions: [...current] });
     return;
+  }
+  if (target.closest("[data-sessions-snoozed]")) {
+    showSnoozedSessions = !showSnoozedSessions;
+    animateSublist = true;
+    return renderSidebar();
+  }
+  const snoozeSession = target.closest("[data-snooze-session]");
+  if (snoozeSession) {
+    event.preventDefault();
+    event.stopPropagation();
+    const workspace = currentWorkspace();
+    const sessionId = snoozeSession.dataset.snoozeSession;
+    if ((workspace?.snoozedSessions?.[sessionId] ?? 0) > Date.now()) {
+      const { [sessionId]: _woken, ...rest } = workspace.snoozedSessions;
+      await saveWorkspaceField(workspace, { snoozedSessions: rest });
+      return renderSidebar();
+    }
+    return openSnoozeMenu(snoozeSession, sessionId);
   }
   if (target.closest("[data-sessions-archived]")) {
     showArchivedSessions = !showArchivedSessions;
@@ -5227,6 +5306,16 @@ document.addEventListener("click", (event) => {
   if (!stashMenu.hidden && !event.target.closest(".stash-menu, .stash-badge")) stashMenu.hidden = true;
 });
 paintStashBadge();
+byId("pref-sounds")?.addEventListener("click", () => {
+  setAppearance("sounds", appearance.sounds === "off" ? "on" : "off");
+  byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
+  playCue("finished");
+});
+byId("pref-autoArchiveDays")?.addEventListener("change", () => {
+  setAppearance("autoArchiveDays", Number(byId("pref-autoArchiveDays").value));
+  const workspace = currentWorkspace();
+  if (workspace) autoArchiveIdle(workspace);
+});
 
 // ── Command palette (Ctrl+K, after T3 Code): sessions from every workspace, workspaces, actions and, from two
 // letters on, matches inside the conversations themselves. ──
@@ -5402,6 +5491,146 @@ new MutationObserver(() => {
   }
 }).observe(byId("messages"), { childList: true });
 
+
+// ── Snoozing a session (after T3 Code): it leaves the list until the time you pick, then comes back on its own. ──
+const snoozeMenu = Object.assign(document.createElement("div"), { className: "snooze-menu", hidden: true });
+snoozeMenu.setAttribute("role", "menu");
+document.body.append(snoozeMenu);
+const snoozeTimes = () => {
+  const at = (days, hour) => {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+    date.setHours(hour, 0, 0, 0);
+    return date.getTime();
+  };
+  const now = new Date();
+  const daysToMonday = ((8 - now.getDay()) % 7) || 7;
+  return [
+    ["1 hora", Date.now() + 3600000],
+    ...(now.getHours() < 19 ? [["Esta noche, 20:00", at(0, 20)]] : []),
+    ["Mañana, 9:00", at(1, 9)],
+    ...(daysToMonday > 1 ? [["El lunes, 9:00", at(daysToMonday, 9)]] : []),
+    ["En una semana", at(7, 9)],
+  ];
+};
+const openSnoozeMenu = (anchor, sessionId) => {
+  snoozeMenu.innerHTML = `<div class="snooze-head">Posponer hasta…</div>${snoozeTimes()
+    .map(([label, at]) => `<button type="button" role="menuitem" data-snooze-at="${at}" data-snooze-id="${sessionId}"><span>${label}</span><small>${formatWhen(at)}</small></button>`)
+    .join("")}`;
+  const rect = anchor.getBoundingClientRect();
+  snoozeMenu.style.left = `${Math.min(window.innerWidth - 230, rect.left)}px`;
+  snoozeMenu.style.top = `${Math.min(window.innerHeight - 220, rect.bottom + 6)}px`;
+  snoozeMenu.hidden = false;
+};
+snoozeMenu.addEventListener("click", async (event) => {
+  const option = event.target.closest("[data-snooze-at]");
+  if (!option) return;
+  const workspace = currentWorkspace();
+  snoozeMenu.hidden = true;
+  if (!workspace) return;
+  await saveWorkspaceField(workspace, { snoozedSessions: { ...(workspace.snoozedSessions ?? {}), [option.dataset.snoozeId]: Number(option.dataset.snoozeAt) } });
+  renderSidebar();
+  notify({ kind: "info", title: "Sesión pospuesta", body: `Vuelve a la lista ${formatWhen(Number(option.dataset.snoozeAt))}.` });
+});
+document.addEventListener("click", (event) => {
+  if (!snoozeMenu.hidden && !event.target.closest(".snooze-menu, [data-snooze-session]")) snoozeMenu.hidden = true;
+});
+// Woken sessions reappear without a reload.
+setInterval(() => {
+  const workspace = currentWorkspace();
+  const due = Object.values(workspace?.snoozedSessions ?? {}).some((at) => at <= Date.now() && at > Date.now() - 61000);
+  if (due) renderSidebar();
+}, 60000);
+
+// ── Sounds (after T3 Code): short cues synthesized on the fly, no audio files — done, needs you, failed. ──
+const SOUND_CUES = {
+  finished: [[660, 0], [880, 0.09]],
+  attention: [[740, 0], [740, 0.16]],
+  error: [[520, 0], [360, 0.12]],
+};
+let soundContext = null;
+const playCue = (kind) => {
+  if (appearance.sounds === "off" || !SOUND_CUES[kind]) return;
+  try {
+    soundContext ??= new AudioContext();
+    const now = soundContext.currentTime;
+    for (const [frequency, offset] of SOUND_CUES[kind]) {
+      const oscillator = soundContext.createOscillator();
+      const gain = soundContext.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0, now + offset);
+      gain.gain.linearRampToValueAtTime(0.07, now + offset + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.22);
+      oscillator.connect(gain).connect(soundContext.destination);
+      oscillator.start(now + offset);
+      oscillator.stop(now + offset + 0.25);
+    }
+  } catch {}
+};
+
+// ── Big images (after T3 Code): instead of refusing them, they're re-encoded down a quality ladder and, if still
+// too heavy, scaled down, so a phone photo or a 4K capture goes to Claude as an image. ──
+const IMAGE_MAX_SIDE = 2400;
+const compressImage = async (file) => {
+  const bitmap = await createImageBitmap(file);
+  let scale = Math.min(1, IMAGE_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.86, 0.74, 0.62]) {
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+      if (blob && blob.size <= MAX_ATTACHMENT_BYTES) return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
+    }
+    scale *= 0.75;
+  }
+  throw new Error("No pude achicar la imagen");
+};
+
+// ── Usage (after T3 Code): tokens per day and model from your transcripts, and what Workspaces runs cost. ──
+const formatTokens = (count) => (count >= 1e6 ? `${(count / 1e6).toFixed(1)} M` : count >= 1e3 ? `${Math.round(count / 1e3)} k` : String(count));
+const totalTokens = (entry) => (entry.input ?? 0) + (entry.output ?? 0) + (entry.cacheRead ?? 0) + (entry.cacheWrite ?? 0);
+const renderUsage = async () => {
+  const host = document.getElementById("settings-usage");
+  if (!host) return;
+  host.innerHTML = '<div class="usage-loading">Leyendo tus transcripts…</div>';
+  const usage = await api("/usage").catch(() => null);
+  if (!usage) {
+    host.innerHTML = '<div class="usage-loading">No pude leer el uso.</div>';
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const sumSince = (days) => {
+    const since = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+    return usage.days.filter((day) => day.day >= since).reduce((total, day) => ({ output: total.output + day.output, all: total.all + totalTokens(day) }), { output: 0, all: 0 });
+  };
+  const tiles = [["Hoy", usage.days.filter((day) => day.day === today).reduce((total, day) => ({ output: total.output + day.output, all: total.all + totalTokens(day) }), { output: 0, all: 0 })], ["7 días", sumSince(7)], ["30 días", sumSince(30)]];
+  const series = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(Date.now() - (29 - index) * 86400000).toISOString().slice(0, 10);
+    return usage.days.find((entry) => entry.day === day) ?? { day, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  });
+  const peak = Math.max(1, ...series.map(totalTokens));
+  const outputPeak = Math.max(1, ...usage.models.map((model) => model.output));
+  host.innerHTML = `
+    <div class="usage-tiles">${tiles.map(([label, totals]) => `<div class="usage-tile"><span>${label}</span><b>${formatTokens(totals.all)}</b><small>${formatTokens(totals.output)} escritos por Claude</small></div>`).join("")}
+      <div class="usage-tile"><span>Costo en Workspaces · 30 días</span><b>US$${usage.runs.costUsd.toFixed(2)}</b><small>${usage.runs.withCost} de ${usage.runs.count} corridas con costo</small></div></div>
+    <div class="usage-chart" role="img" aria-label="Tokens por día, últimos 30 días">${series
+      .map((day) => `<span class="usage-bar" style="--h: ${(totalTokens(day) / peak) * 100}%; --o: ${totalTokens(day) ? (day.output / totalTokens(day)) * 100 : 0}%" data-tip="${day.day.slice(5).replace("-", "/")} · ${formatTokens(totalTokens(day))} tokens"><i></i></span>`)
+      .join("")}</div>
+    <div class="usage-legend"><span><i class="is-all"></i>Leídos (contexto y caché)</span><span><i class="is-out"></i>Escritos</span></div>
+    <div class="usage-lists">
+      <div><h3>Por modelo</h3>${usage.models
+        .map((model) => `<div class="usage-row"><span>${escapeHtml(model.model)}</span><span class="usage-meter"><i style="width: ${(model.output / outputPeak) * 100}%"></i></span><b>${formatTokens(model.output)}</b></div>`)
+        .join("") || '<p class="settings-hint">Sin datos todavía.</p>'}</div>
+      <div><h3>Por workspace</h3>${usage.workspaces
+        .map((workspace) => `<div class="usage-row"><span><i class="usage-dot" style="background: ${workspace.color}"></i>${escapeHtml(workspace.name)}</span><b>${formatTokens(totalTokens(workspace))}</b><small>${workspace.costUsd ? `US$${workspace.costUsd.toFixed(2)}` : ""}</small></div>`)
+        .join("")}</div>
+    </div>
+    <p class="settings-hint usage-note">Los tokens salen de todos tus transcripts de Claude Code en estos proyectos (también los de la terminal). El costo es el que informa Claude solo para lo que corriste desde Workspaces.</p>`;
+};
+
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -5514,6 +5743,9 @@ const SHORTCUTS = [
   ["Navegador · Terminal · Archivos", "B · T · F"], ["Diff · Agentes · Dispositivo", "D · A · M"], ["Buscar en Ajustes", "/"],
 ];
 const renderSettingsExtras = async () => {
+  void renderUsage();
+  byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
+  byId("pref-autoArchiveDays").value = String(appearance.autoArchiveDays ?? 0);
   byId("settings-keys").innerHTML = SHORTCUTS.map(([label, keys]) => `<div class="settings-row"><div class="settings-label">${escapeHtml(label)}</div><span class="settings-keys">${keys.split(" ").map((part) => (["·", "+"].includes(part) ? `<em>${part}</em>` : `<kbd>${escapeHtml(part)}</kbd>`)).join("")}</span></div>`).join("");
   byId("settings-models").innerHTML = state.config.models
     .map((model) => {

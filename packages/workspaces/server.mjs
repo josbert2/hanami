@@ -5,7 +5,7 @@
 
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import * as fsPromises from "node:fs/promises";
@@ -266,7 +266,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions"];
+  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions"];
   const next = { ...workspaces[index] };
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
@@ -463,6 +463,82 @@ const editLocation = (toolName, input) => {
 // When each message was written, read from Claude Code's own transcript (the SDK's history doesn't carry it), so the
 // thread can mark a session picked up again after a long pause.
 const TRANSCRIPT_TAIL_BYTES = 6 * 1024 * 1024;
+
+// Usage (after T3 Code): tokens per day and model read from every Claude Code transcript of the workspaces'
+// projects (terminal sessions too), plus the real cost Workspaces runs reported. Files are read asynchronously, line
+// by line, and cached by modification time, so only what changed is read again.
+const USAGE_DAYS = 30;
+const usageCache = new Map();
+const usageOfFile = async (file, mtime) => {
+  const cached = usageCache.get(file);
+  if (cached?.mtime === mtime) return cached.entries;
+  const entries = [];
+  const seen = new Set();
+  const { createInterface } = await import("node:readline");
+  const lines = createInterface({ input: createReadStream(file, { encoding: "utf8" }), crlfDelay: Infinity });
+  for await (const line of lines) {
+    if (!line.includes('"usage"') || !line.includes('"assistant"')) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const usage = entry.message?.usage;
+    if (entry.type !== "assistant" || !usage || entry.message.model === "<synthetic>") continue;
+    // A streamed answer is written several times with the same message id; count it once.
+    const key = `${entry.message.id ?? entry.uuid}:${entry.requestId ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    entries.push({
+      day: String(entry.timestamp ?? "").slice(0, 10),
+      model: String(entry.message.model ?? "desconocido").replace(/-\d{8}$/, ""),
+      input: usage.input_tokens ?? 0,
+      output: usage.output_tokens ?? 0,
+      cacheRead: usage.cache_read_input_tokens ?? 0,
+      cacheWrite: usage.cache_creation_input_tokens ?? 0,
+    });
+  }
+  usageCache.set(file, { mtime, entries });
+  return entries;
+};
+const readUsage = async () => {
+  const since = Date.now() - USAGE_DAYS * 86400000;
+  const days = new Map();
+  const models = new Map();
+  const workspacesUsage = [];
+  const add = (target, entry) => {
+    for (const field of ["input", "output", "cacheRead", "cacheWrite"]) target[field] = (target[field] ?? 0) + entry[field];
+  };
+  for (const workspace of readWorkspaces()) {
+    const directory = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"));
+    const totals = { workspaceId: workspace.id, name: workspace.name, color: workspace.color };
+    let files = [];
+    try {
+      files = readdirSync(directory).filter((name) => name.endsWith(".jsonl")).map((name) => ({ path: join(directory, name), mtime: statSync(join(directory, name)).mtimeMs }));
+    } catch {}
+    for (const file of files.filter((candidate) => candidate.mtime >= since)) {
+      for (const entry of await usageOfFile(file.path, file.mtime)) {
+        if (Date.parse(entry.day) < since - 86400000) continue;
+        if (!days.has(entry.day)) days.set(entry.day, { day: entry.day });
+        add(days.get(entry.day), entry);
+        if (!models.has(entry.model)) models.set(entry.model, { model: entry.model });
+        add(models.get(entry.model), entry);
+        add(totals, entry);
+      }
+    }
+    workspacesUsage.push(totals);
+  }
+  const runs = readRunLog().filter((entry) => entry.endedAt >= since);
+  const costByWorkspace = {};
+  for (const run of runs) if (run.costUsd) costByWorkspace[run.workspaceId] = (costByWorkspace[run.workspaceId] ?? 0) + run.costUsd;
+  return {
+    days: [...days.values()].sort((first, second) => first.day.localeCompare(second.day)),
+    models: [...models.values()].sort((first, second) => second.output - first.output),
+    workspaces: workspacesUsage.map((totals) => ({ ...totals, costUsd: costByWorkspace[totals.workspaceId] ?? 0 })),
+    runs: { count: runs.length, costUsd: runs.reduce((total, run) => total + (run.costUsd ?? 0), 0), withCost: runs.filter((run) => run.costUsd).length },
+  };
+};
 
 // Search inside conversations (for the command palette): the newest transcripts of every workspace, read
 // asynchronously and only their tail, so a big history never blocks the server.
@@ -1028,6 +1104,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         files: changes.length,
         add: changes.reduce((total, change) => total + change.add, 0),
         del: changes.reduce((total, change) => total + change.del, 0),
+        costUsd: liveRun.usage?.costUsd ?? null,
+        usageModel: liveRun.usage?.model ?? null,
       });
     }
   })();
@@ -1455,6 +1533,7 @@ const route = async (request, response) => {
   }
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
+  if (parts[1] === "usage" && method === "GET") return sendJson(response, 200, await readUsage());
   if (parts[1] === "search" && method === "GET") {
     const text = String(url.searchParams.get("q") ?? "").trim();
     return sendJson(response, 200, text.length < 2 ? [] : await searchConversations(text));
