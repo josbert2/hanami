@@ -2986,3 +2986,26 @@ body[data-view="board"] .main { display: none !important; }
 .memory-list textarea { width: 100%; box-sizing: border-box; overflow: hidden; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--hairline-strong); background: var(--card); color: var(--ink); font: inherit; font-size: 12.5px; line-height: 1.45; resize: vertical; outline: none; }
 .memory-list small { color: var(--dim-5); font-size: 11.5px; line-height: 1.4; }
 .confirm-ok:disabled { opacity: 0.5; cursor: progress; }
+
+/* Mockups surface: a request box, project/all tabs and a grid of live previews with their actions. */
+.dev-pane[data-surface="mockups"] .surface-mockups { display: flex; }
+.surface-mockups { display: none; flex: 1; min-height: 0; overflow: auto; flex-direction: column; gap: 12px; padding: 14px 16px 20px; }
+.mockup-new, .mockup-vary { display: flex; gap: 6px; }
+.mockup-new input, .mockup-vary input { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--hairline-strong); background: rgba(0, 0, 0, 0.25); color: var(--ink); font: inherit; font-size: 12.5px; outline: none; }
+.mockup-new input:focus, .mockup-vary input:focus { border-color: color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+.mockup-new .gh-fix, .mockup-vary .gh-fix { height: 34px; }
+.mockup-scope { display: flex; gap: 6px; }
+.mockup-scope button { height: 28px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--card); color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; }
+.mockup-scope button[aria-selected="true"] { background: var(--tab-on); color: var(--ink); font-weight: 500; }
+.mockup-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.mockup-card { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.mockup-thumb { position: relative; display: block; height: 140px; border-radius: 10px; overflow: hidden; background: #fff; }
+.mockup-thumb iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 860px; border: 0; transform: scale(0.18); transform-origin: top left; pointer-events: none; }
+.mockup-title { margin: 2px 2px 0; font-size: 12.5px; color: var(--ink); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mockup-card .gh-meta { margin: 0 2px; }
+.mockup-actions, .mockup-variants { display: flex; flex-wrap: wrap; gap: 6px; }
+.mockup-variants { align-items: center; padding-top: 6px; border-top: 1px solid var(--hairline); }
+.mockup-thumb iframe { transform: scale(0.2); }
+.mockup-variants { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mockup-variants .gh-meta { grid-column: 1 / -1; }
+.mockup-variants .gh-fix { padding: 0 6px; }

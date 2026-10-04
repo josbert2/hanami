@@ -3013,8 +3013,8 @@ const dev = { open: false, workspaceId: null, terminals: new Map(), activeId: nu
 const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g, "\n");
 
 // ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
-const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub" };
-const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github" };
+const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups" };
+const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups" };
 const setSurface = (surface) => {
   dev.surface = surface;
   byId("dev-pane").dataset.surface = surface;
@@ -3025,6 +3025,7 @@ const setSurface = (surface) => {
   if (surface === "files") loadFolder(files.path ?? "");
   if (surface === "diff") loadDiff();
   if (surface === "agents") renderAgentsSurface();
+  if (surface === "mockups") void loadMockups();
   if (surface === "github") {
     void loadGithub({ fresh: true });
     void loadPublish();
@@ -3351,6 +3352,100 @@ byId("learn-session").addEventListener("click", () => void openMemoryDialog());
 // What's typed in the publish fields survives the panel re-rendering (GitHub refreshes, busy states).
 byId("surface-github").addEventListener("input", (event) => {
   if (event.target.closest(".gh-publish")) readPublishInputs();
+});
+
+// ── Mockups: the lens's mockups for this project (or all), with their live preview, turned into requests:
+// pass to code (picking a variant when there are three), a new version with a change, or a new mockup. ──
+const mockupsUi = { list: [], scope: null, varyId: null, variantId: null, busy: false };
+const loadMockups = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  mockupsUi.list = await api(`/workspaces/${workspace.id}/mockups`).catch(() => []);
+  if (!mockupsUi.scope) mockupsUi.scope = mockupsUi.list.some((mockup) => mockup.isThisProject) ? "project" : "all";
+  renderMockups();
+};
+const MOCKUP_MODE_LABELS = { rediseno: "Rediseño", variantes: "3 variantes", estados: "Estados", tamanos: "Tamaños" };
+const renderMockups = () => {
+  const ownCount = mockupsUi.list.filter((mockup) => mockup.isThisProject).length;
+  const shown = mockupsUi.scope === "project" ? mockupsUi.list.filter((mockup) => mockup.isThisProject) : mockupsUi.list;
+  byId("surface-mockups").innerHTML = `
+    <form class="mockup-new" data-mockup-new><input type="text" placeholder="Pídele un mockup: el vacío de Facturas, otra tarjeta de precios…" data-mockup-request><button type="submit" class="gh-fix">${mockupsUi.busy ? "Abriendo…" : "Armar"}</button></form>
+    <div class="mockup-scope" role="tablist">
+      <button type="button" role="tab" data-mockup-scope="project" aria-selected="${mockupsUi.scope === "project"}">Este proyecto · ${ownCount}</button>
+      <button type="button" role="tab" data-mockup-scope="all" aria-selected="${mockupsUi.scope === "all"}">Todos · ${mockupsUi.list.length}</button>
+    </div>
+    ${shown.length ? `<div class="mockup-grid">${shown.map((mockup) => `<article class="mockup-card" data-mockup="${mockup.id}">
+      <a class="mockup-thumb" href="/api/mockups/${mockup.id}" target="_blank" rel="noopener" title="Abrir el mockup"><iframe src="/api/mockups/${mockup.id}" loading="lazy" tabindex="-1" title="${escapeHtml(mockup.request)}"></iframe></a>
+      <p class="mockup-title">${escapeHtml(mockup.request)}</p>
+      <span class="gh-meta">${MOCKUP_MODE_LABELS[mockup.mode] ?? mockup.mode} · ${relativeTime(mockup.createdAt)}${mockup.madeBy ? ` · ${escapeHtml(mockup.madeBy)}` : ""}</span>
+      <div class="mockup-actions">
+        <button type="button" class="gh-fix" data-mockup-implement>Pasar al código</button>
+        <button type="button" class="gh-fix is-quiet" data-mockup-vary>Variar</button>
+      </div>
+      ${mockupsUi.variantId === mockup.id ? `<div class="mockup-variants"><span class="gh-meta">¿Cuál paso al código?</span>${["Variante 1", "Variante 2", "Variante 3"].map((variant) => `<button type="button" class="gh-fix is-quiet" data-mockup-variant="${variant}">${variant}</button>`).join("")}</div>` : ""}
+      ${mockupsUi.varyId === mockup.id ? `<form class="mockup-vary" data-mockup-vary-form><input type="text" placeholder="Qué cambio: más compacto, el botón a la derecha…" data-mockup-change autofocus><button type="submit" class="gh-fix">Pedir</button></form>` : ""}
+    </article>`).join("")}</div>` : `<p class="gh-none">${mockupsUi.scope === "project" ? "Este proyecto todavía no tiene mockups. Pide uno arriba." : "Todavía no hay mockups."}</p>`}`;
+  fitMockupPreviews();
+};
+// The preview is the mockup at desktop width, scaled to fill its card exactly.
+const MOCKUP_PREVIEW_WIDTH = 1280;
+const fitMockupPreviews = () => {
+  for (const thumb of byId("surface-mockups").querySelectorAll(".mockup-thumb")) {
+    thumb.querySelector("iframe")?.style.setProperty("transform", `scale(${thumb.clientWidth / MOCKUP_PREVIEW_WIDTH})`);
+  }
+};
+new ResizeObserver(fitMockupPreviews).observe(byId("surface-mockups"));
+const runMockup = async (body) => {
+  const workspace = currentWorkspace();
+  if (!workspace || mockupsUi.busy) return;
+  mockupsUi.busy = true;
+  renderMockups();
+  const run = await api(`/workspaces/${workspace.id}/mockups/run`, { method: "POST", body: { ...body, model: byId("model").value } }).catch((error) => ({ error: error.message }));
+  mockupsUi.busy = false;
+  Object.assign(mockupsUi, { varyId: null, variantId: null });
+  renderMockups();
+  if (run.error) return notify({ kind: "error", title: "No se pudo abrir la sesión", body: run.error });
+  state.runs.set(run.runId, run);
+  state.sessionId = null;
+  state.viewKey = keyForRun(run);
+  renderAll();
+};
+byId("surface-mockups").addEventListener("click", (event) => {
+  const scope = event.target.closest("[data-mockup-scope]");
+  if (scope) {
+    mockupsUi.scope = scope.dataset.mockupScope;
+    return renderMockups();
+  }
+  const card = event.target.closest("[data-mockup]");
+  if (!card) return;
+  const mockup = mockupsUi.list.find((candidate) => candidate.id === card.dataset.mockup);
+  if (event.target.closest("[data-mockup-implement]")) {
+    if (mockup?.mode === "variantes") {
+      mockupsUi.variantId = mockupsUi.variantId === mockup.id ? null : mockup.id;
+      return renderMockups();
+    }
+    return void runMockup({ action: "implement", mockupId: card.dataset.mockup });
+  }
+  const variant = event.target.closest("[data-mockup-variant]");
+  if (variant) return void runMockup({ action: "implement", mockupId: card.dataset.mockup, variant: variant.dataset.mockupVariant });
+  if (event.target.closest("[data-mockup-vary]")) {
+    mockupsUi.varyId = mockupsUi.varyId === card.dataset.mockup ? null : card.dataset.mockup;
+    renderMockups();
+    card.ownerDocument.querySelector("[data-mockup-change]")?.focus();
+  }
+});
+byId("surface-mockups").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (event.target.closest("[data-mockup-new]")) {
+    const request = event.target.querySelector("[data-mockup-request]").value.trim();
+    if (request) void runMockup({ action: "new", request });
+    return;
+  }
+  const varyForm = event.target.closest("[data-mockup-vary-form]");
+  if (varyForm) {
+    const change = varyForm.querySelector("[data-mockup-change]").value.trim();
+    if (change) void runMockup({ action: "vary", mockupId: varyForm.closest("[data-mockup]").dataset.mockup, change });
+  }
 });
 
 // Files: a folder list with breadcrumbs, and the picked file with line numbers.

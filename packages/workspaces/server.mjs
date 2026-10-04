@@ -16,6 +16,7 @@ import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.m
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
+import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { buildFixPrompt, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -1332,6 +1333,19 @@ const route = async (request, response) => {
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
 
+  // A mockup's page or capture, served from the lens's folder (the mockup is a self-contained HTML).
+  if (parts[1] === "mockups" && parts[2] && method === "GET") {
+    const fileName = parts[3] === "captura" ? "captura.webp" : "mockup.html";
+    let filePath;
+    try {
+      filePath = mockupFile(parts[2], fileName);
+    } catch (error) {
+      throw new HttpError(404, error.message);
+    }
+    response.writeHead(200, { "content-type": fileName.endsWith(".webp") ? "image/webp" : "text/html; charset=utf-8", "cache-control": "no-store" });
+    return response.end(readFileSync(filePath));
+  }
+
   // A composer attachment: the raw file as the body, streamed to disk so the UI can show its upload progress.
   if (parts[1] === "uploads" && method === "POST") {
     const fileName = basename(String(url.searchParams.get("name") ?? "archivo")).replace(/[^\w.\-() ]/g, "_") || "archivo";
@@ -1575,6 +1589,22 @@ const route = async (request, response) => {
     });
     const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
     return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  // Mockups: the project's, and turning one into a request (pass to code, a new version) or making a new one.
+  if (parts[3] === "mockups") {
+    if (!parts[4] && method === "GET") return sendJson(response, 200, listMockups({ workspacePath: workspace.path, agentName: agentNameFor(workspace) }));
+    if (parts[4] === "run" && method === "POST") {
+      const body = await readBody(request);
+      let text;
+      try {
+        text = mockupPrompt({ action: body.action, mockupId: String(body.mockupId ?? ""), variant: body.variant, change: body.change, request: body.request });
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+      if (!text.replace("/mockup", "").trim()) throw new HttpError(400, "Escribe qué mockup quieres");
+      return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text, images: [] })));
+    }
   }
 
   // Memory: Claude proposes what to keep from a session; only the ticked lines go into the project's CLAUDE.md.
