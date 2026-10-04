@@ -3902,3 +3902,14 @@ body[data-view="agents"] .main { display: none !important; }
 .session-tab-pixels { order: 0; }
 .session-tabs { overflow-y: visible; }
 :root[data-scheme="light"] #thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground) 92%, black); }
+/* Tabs v2: fixed width (they scroll instead of squeezing), more contrast between the strip and the active tab. */
+#thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground, #1a1a1a) 52%, black); }
+.session-tabs { flex: 1 1 auto; max-width: none; }
+#thread .thread-header:has(.island:not([hidden])) .session-tabs { max-width: calc(50% - 130px); }
+.session-tab { flex: 0 0 188px; width: 188px; min-width: 188px; max-width: 188px; color: color-mix(in srgb, var(--ink-2, #d6d6d6) 70%, transparent); }
+.session-tab:hover { color: var(--ink); }
+.session-tab:hover::after { background: rgba(255, 255, 255, 0.07); }
+.session-tab + .session-tab::before { background: rgba(255, 255, 255, 0.14); }
+.session-tab[aria-selected="true"] { color: #fff; font-weight: 600; }
+.session-tab[aria-selected="true"] .session-tab-close { color: var(--ink-2); }
+.session-tab-icon { width: 18px; height: 18px; }
