@@ -3960,3 +3960,8 @@ body[data-view="agents"] .main { display: none !important; }
 .session-sublist .session-row.is-node { margin-left: 14px; padding-left: 12px; }
 .session-row.is-node .session-node { left: -18.5px; }
 .session-row[aria-current="true"] .session-node { box-shadow: 0 0 0 3px var(--card-flat, #1e1e1e); }
+/* Hover actions live on the second line, so the title keeps its full width. */
+.session-row.is-node .session-actions { grid-row: 2; align-self: center; }
+.session-row.is-node:hover .session-when, .session-row.is-node:focus-visible .session-when { visibility: visible; }
+.session-row.is-node .session-actions > span { width: 20px; height: 20px; }
+.session-row.is-node .session-actions svg { width: 12px; height: 12px; }
