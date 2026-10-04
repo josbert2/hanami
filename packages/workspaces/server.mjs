@@ -284,7 +284,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto"];
+  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue"];
   const next = { ...workspaces[index] };
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
@@ -1175,10 +1175,11 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     hooks: {
       PostToolUse: [{
         hooks: [async () => {
-          const fresh = takeNewPedidos(workspace.id, liveRun.id);
+          const queue = readWorkspaces().find((candidate) => candidate.id === workspace.id)?.boardQueue === true;
+          const fresh = takeNewPedidos(workspace.id, liveRun.id, { queue });
           if (!fresh.length) return { continue: true };
           broadcast({ type: "pedidos", workspaceId: workspace.id });
-          return { continue: true, hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: newPedidosNote(fresh) } };
+          return { continue: true, hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: newPedidosNote(fresh, { queue }) } };
         }],
       }],
     },

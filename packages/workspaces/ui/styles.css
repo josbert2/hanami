@@ -4106,3 +4106,6 @@ body[data-view="agents"] .main { display: none !important; }
 .pedidos-chip[data-tone="hot"]:not([data-status="working"]) .pedidos-chip-dot::after { border-color: var(--tone); }
 .pedidos-chip-review { margin-left: 2px; padding: 2px 7px; border-radius: 99px; background: color-mix(in srgb, #f5a524 18%, transparent); color: #f5a524; font-size: 11px; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .pedidos-chip-dot::after { animation: none !important; } }
+.board-auto.is-disabled { opacity: 0.4; pointer-events: none; }
+.board-flag.is-queue { color: var(--dim); font-variant-numeric: tabular-nums; }
+.board-flag.is-queue:first-letter { text-transform: uppercase; }

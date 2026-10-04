@@ -80,10 +80,15 @@ export const updatePedido = (workspaceId, id, changes) => {
 export const deletePedido = (workspaceId, id) => savePedidos(workspaceId, listPedidos(workspaceId).filter((pedido) => pedido.id !== id));
 
 // Pending pedidos you wrote that this run hasn't seen yet; handing them over marks them as delivered to it.
-export const takeNewPedidos = (workspaceId, runId) => {
+// In queue mode only the oldest one goes, and only once this run has nothing left in "trabajando".
+export const takeNewPedidos = (workspaceId, runId, { queue = false } = {}) => {
   const pedidos = listPedidos(workspaceId);
-  const fresh = pedidos.filter((pedido) => pedido.source === "tu" && pedido.state === "pendiente" && !pedido.deliveredTo?.includes(runId));
+  let fresh = pedidos.filter((pedido) => pedido.source === "tu" && pedido.state === "pendiente" && !pedido.deliveredTo?.includes(runId));
   if (!fresh.length) return [];
+  if (queue) {
+    if (pedidos.some((pedido) => pedido.state === "trabajando" && pedido.runId === runId)) return [];
+    fresh = [fresh.sort((a, b) => a.createdAt - b.createdAt)[0]];
+  }
   for (const pedido of fresh) pedido.deliveredTo = [...(pedido.deliveredTo ?? []), runId];
   savePedidos(workspaceId, pedidos);
   return fresh;
@@ -92,7 +97,11 @@ export const takeNewPedidos = (workspaceId, runId) => {
 const describe = (pedido) => `#${pedido.id} [${pedido.state}] ${pedido.title}${pedido.detail ? ` — ${pedido.detail.slice(0, 300)}` : ""}`;
 
 // What Claude reads when a pedido arrives mid-run.
-export const newPedidosNote = (pedidos) =>
+export const newPedidosNote = (pedidos, { queue = false } = {}) =>
+  queue
+    ? `Sigue el próximo pedido de la cola del tablero:\n- ${describe(pedidos[0])}\nAvísalo en una línea ("Sigo con el próximo pedido: …"), márcalo "trabajando" con actualizar_pedido y hazlo ahora. Al terminar márcalo "revisar"; el siguiente te llega solo.`
+    : newPedidosNoteAll(pedidos);
+const newPedidosNoteAll = (pedidos) =>
   `Llegó ${pedidos.length === 1 ? "un pedido nuevo" : `${pedidos.length} pedidos nuevos`} del tablero:\n${pedidos.map((pedido) => `- ${describe(pedido)}`).join("\n")}\nAvísalo en una línea ("Tengo un pedido nuevo: …, lo aplico") y aplícalo: si es corto, ahora; si no, apenas termines lo que estás haciendo. Márcalo con actualizar_pedido (trabajando al empezar, revisar al terminar).`;
 
 // The rules that make Claude keep the list up to date.

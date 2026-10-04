@@ -5973,7 +5973,8 @@ const boardCardMarkup = (card, column) => {
           ? '<button type="button" class="board-action is-quiet" data-pedido-state="pendiente">Reabrir</button>'
           : card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""
     : column === "pending" ? '<button type="button" class="board-action" data-board-move="working">Mandar a Claude</button>' : "";
-  const delivered = isPedido && column === "pending" && card.source === "tu" && card.deliveredTo?.length ? '<span class="board-flag">Claude ya lo vio</span>' : "";
+  const queued = isPedido && column === "pending" && card.queuePosition ? `<span class="board-flag is-queue">${card.queuePosition === 1 ? "Sigue en la cola" : `${card.queuePosition}º en la cola`}</span>` : "";
+  const delivered = queued || (isPedido && column === "pending" && card.source === "tu" && card.deliveredTo?.length ? '<span class="board-flag">Claude ya lo vio</span>' : "");
   return `<article class="board-card${column === "working" ? " is-working" : ""}" draggable="${isPedido || column === "pending"}" ${dataset} data-board-column="${column}">
     <div class="board-card-top">${by}<span class="board-when">${relativeTime(card.updatedAt ?? card.createdAt ?? Date.now())}</span>${isPedido ? `<button type="button" class="board-delete" data-pedido-delete aria-label="Borrar pedido" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : ""}</div>
     <p class="board-card-title">${column === "working" ? `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>` : ""}${escapeHtml(card.title)}</p>
@@ -5988,11 +5989,20 @@ const renderBoard = () => {
   for (const pedido of boardPedidos) columns[STATE_TO_COLUMN[pedido.state] ?? "pending"].push({ ...pedido, kind: "pedido" });
   for (const card of boardData?.pending ?? []) if (card.kind !== "run") columns.pending.push(card);
   for (const list of Object.values(columns)) list.sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0));
+  // In queue mode Pendiente reads in the order Claude will take them, each with its place.
+  if (currentWorkspace()?.boardQueue === true && currentWorkspace()?.boardAuto !== false) {
+    const mine = columns.pending.filter((card) => card.kind === "pedido" && card.source === "tu").sort((a, b) => a.createdAt - b.createdAt);
+    mine.forEach((card, index) => (card.queuePosition = index + 1));
+    columns.pending = [...mine, ...columns.pending.filter((card) => !mine.includes(card))];
+  }
   const working = runsOfWorkspace(state.workspaceId).length;
   const auto = currentWorkspace()?.boardAuto !== false;
   byId("board-auto").setAttribute("aria-checked", String(auto));
+  const queue = currentWorkspace()?.boardQueue === true;
+  byId("board-queue").setAttribute("aria-checked", String(queue));
+  byId("board-queue").closest("label").classList.toggle("is-disabled", !auto);
   byId("board-keeper").classList.toggle("is-off", !auto);
-  byId("board-keeper").innerHTML = `${avatarCanvas(KEEPER.avatar, 22, working && auto ? 'class="is-working"' : "")}<span><b>${KEEPER.name}</b>${!auto ? "Apagado: el tablero es manual, tú mandas cada pedido" : working ? "Claude está trabajando: lo que anotes le llega en el próximo paso" : "Anota cada pedido y lo mueve de columna"}</span>`;
+  byId("board-keeper").innerHTML = `${avatarCanvas(KEEPER.avatar, 22, working && auto ? 'class="is-working"' : "")}<span><b>${KEEPER.name}</b>${!auto ? "Apagado: el tablero es manual, tú mandas cada pedido" : queue ? (working ? "En cola: toma el siguiente cuando termina el actual" : "En cola: manda el primero y sigue solo, de a uno") : working ? "Claude está trabajando: lo que anotes le llega en el próximo paso" : "Anota cada pedido y lo mueve de columna"}</span>`;
   byId("board-columns").innerHTML = BOARD_COLUMNS.map(
     (column) => `<section class="board-column" data-board-drop="${column.id}" data-column="${column.id}">
       <header><span class="board-dot" data-column="${column.id}"></span><strong>${column.label}</strong><span class="board-count">${columns[column.id].length}</span></header>
@@ -6040,6 +6050,13 @@ byId("board-auto").addEventListener("click", async () => {
   workspace.boardAuto = workspace.boardAuto === false;
   renderBoard();
   await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { boardAuto: workspace.boardAuto } }).catch(() => {});
+});
+byId("board-queue").addEventListener("click", async () => {
+  const workspace = currentWorkspace();
+  if (!workspace || workspace.boardAuto === false) return;
+  workspace.boardQueue = workspace.boardQueue !== true;
+  renderBoard();
+  await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { boardQueue: workspace.boardQueue } }).catch(() => {});
 });
 byId("board-compose").addEventListener("submit", async (event) => {
   event.preventDefault();
