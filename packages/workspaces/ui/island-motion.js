@@ -131,7 +131,9 @@ export const createIslandMotion = (island, inner, panel) => {
     // Compact, it lives in the header's middle: never wider than ~half of it, so the title and buttons stay clear.
     const maxWidth = Math.min(340, parentWidth * 0.42);
     const h = inner.scrollHeight;
-    return { w: clamp(inner.scrollWidth, COMPACT.w, maxWidth), h, r: h / 2 };
+    // At rest it is only Mochi, so it may be narrower than the usual pill.
+    const minWidth = island.dataset.state === "rest" ? h : COMPACT.w;
+    return { w: clamp(inner.scrollWidth, minWidth, maxWidth), h, r: h / 2 };
   };
   const retarget = ({ shrinking = false } = {}) => {
     const { w, h, r } = targetSize();

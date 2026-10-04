@@ -4295,3 +4295,16 @@ span.ocio-chip { cursor: default; }
 .ocio-thumb { flex: none; width: 54px; height: 32px; border-radius: 7px; background: linear-gradient(135deg, #333, #1b1b1b) center / cover; }
 @media (prefers-reduced-motion: reduce) { .ocio-eq.is-on i { animation: none; height: 12px; } }
 .ocio-player.is-empty { aspect-ratio: auto; height: 110px; }
+
+/* Water time in the island: a cool wash and two small buttons. */
+.island.is-water { box-shadow: inset 0 0 0 1px color-mix(in srgb, #38bdf8 45%, transparent); background: linear-gradient(90deg, color-mix(in srgb, #38bdf8 18%, #1d1d1d), #1d1d1d 75%); }
+.island.is-water #island-title { color: #7dd3fc; }
+.island-water { display: inline-flex; gap: 4px; margin-left: 6px; flex: none; }
+.island-water[hidden] { display: none; }
+.island-water button { height: 26px; padding: 0 10px; border: 0; border-radius: 99px; font: 600 11.5px/1 var(--font); cursor: pointer; }
+.island-water-ok { background: #38bdf8; color: #04202e; }
+.island-water-later { background: rgba(255, 255, 255, 0.08); color: var(--ink-2); font-weight: 500 !important; }
+.ocio-seg button { white-space: nowrap; }
+/* At rest the island is just Mochi; the words come back as soon as there's something going on. */
+.island[data-state="rest"] .island-text, .island[data-state="rest"] .island-dots { display: none; }
+.island[data-state="rest"] .island-inner { justify-content: center; padding-left: 6px; padding-right: 6px; }

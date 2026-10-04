@@ -44,7 +44,7 @@ const write = (key, value) => {
 const escapeHtml = (text) => String(text ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const initOcio = ({ notify, onMusicChange = () => {}, isClaudeWaiting = () => false }) => {
+export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {}, isClaudeWaiting = () => false }) => {
   // ── Música ───────────────────────────────────────────────────────────────
   const music = read("lens-ws-music", { stationId: STATIONS[0].id, volume: 60, rain: 0, sceneId: "seoul-outside", night: false, weather: false, tab: "stations", track: 0, effects: {} });
   // The ambience mixer starts silent each time (browsers won't autoplay it anyway).
@@ -228,12 +228,16 @@ export const initOcio = ({ notify, onMusicChange = () => {}, isClaudeWaiting = (
     water.cups += 1;
     water.last = Date.now();
     water.snoozeUntil = 0;
+    water.notifiedAt = 0;
     saveWater();
+    onWater({ due: false, celebrate: true });
     render();
   };
   const snooze = () => {
     water.snoozeUntil = Date.now() + 10 * 60 * 1000;
+    water.notifiedAt = 0;
     saveWater();
+    onWater({ due: false });
     render();
   };
   const waterHtml = () => {
@@ -245,7 +249,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, isClaudeWaiting = (
       <div class="ocio-cups" aria-label="${water.cups} de ${water.goal} vasos">${Array.from({ length: water.goal }, (_, index) => `<span class="${index < water.cups ? "is-full" : ""}"></span>`).join("")}</div>
       <p class="ocio-cups-label">${water.cups} de ${water.goal} vasos hoy</p>
       <div class="ocio-two"><button type="button" class="ocio-action is-water" data-ocio-drank><svg viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11Z"></path></svg>Tomé agua</button><button type="button" class="ocio-action" data-ocio-snooze>En 10 min</button></div>
-      <div class="ocio-setting"><div>Cada cuánto<small>Te avisa sobre el composer</small></div><div class="ocio-seg">${[[30, "30 min"], [60, "1 h"], [0, "No"]].map(([value, label]) => `<button type="button" data-ocio-interval="${value}" aria-pressed="${water.interval === value}">${label}</button>`).join("")}</div></div>
+      <div class="ocio-setting"><div>Cada cuánto<small>Te avisa arriba, en la isla</small></div><div class="ocio-seg">${[[30, "30 min"], [60, "1 h"], [0, "No"]].map(([value, label]) => `<button type="button" data-ocio-interval="${value}" aria-pressed="${water.interval === value}">${label}</button>`).join("")}</div></div>
       <div class="ocio-setting"><div>Vasos al día<small>Tu meta</small></div><div class="ocio-seg">${[6, 8, 10].map((value) => `<button type="button" data-ocio-goal="${value}" aria-pressed="${water.goal === value}">${value}</button>`).join("")}</div></div>
       <div class="ocio-setting"><div>No avisar si Claude te espera<small>Primero el permiso, después el agua</small></div><button type="button" class="switch" data-ocio-skip role="switch" aria-checked="${water.skipWhenWaiting}"><i></i></button></div>`;
   };
@@ -258,17 +262,8 @@ export const initOcio = ({ notify, onMusicChange = () => {}, isClaudeWaiting = (
     if (water.notifiedAt && now - water.notifiedAt < 5 * 60000) return;
     water.notifiedAt = now;
     const minutes = Math.round((now - water.last) / 60000);
-    notify?.({
-      id: "water",
-      kind: "water",
-      title: "¡Hora de tomar agua!",
-      body: minutes >= 60 && minutes < 90 ? "Llevas una hora" : `Llevas ${minutes} minutos`,
-      persistent: true,
-      actions: [
-        { label: "Listo, tomé", tone: "primary", run: drank },
-        { label: "En 10 min", run: snooze },
-      ],
-    });
+    // It shows at the top, in the island (like the old Lens), with "Listo" and "10 min" right there.
+    onWater({ due: true, message: minutes >= 60 && minutes < 90 ? "Llevas una hora" : `Llevas ${minutes} minutos` });
     render();
   }, 30000);
 
@@ -438,5 +433,5 @@ export const initOcio = ({ notify, onMusicChange = () => {}, isClaudeWaiting = (
   }, 30000);
   render();
   renderVideo();
-  return { toggle: () => (playing ? pause() : play()), next: () => next(1), isPlaying: () => playing, drank };
+  return { toggle: () => (playing ? pause() : play()), next: () => next(1), isPlaying: () => playing, drank, snooze };
 };

@@ -2913,6 +2913,8 @@ const islandMotion = createIslandMotion(byId("island"), byId("island-inner"), by
 let islandFeatured = null;
 const celebratedRuns = new Set();
 const islandSeenRuns = new Set();
+// Set by Ocio → Agua when it's time to drink; the island shows it.
+let waterDue = null;
 const PAGE_OPENED_AT = Date.now();
 
 const renderIsland = () => {
@@ -2925,6 +2927,21 @@ const renderIsland = () => {
   const fresh = live.find((run) => !islandSeenRuns.has(run.runId) && (run.startedAt ?? 0) > PAGE_OPENED_AT);
   for (const run of live) islandSeenRuns.add(run.runId);
   let featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
+  // Time to drink: the island turns water-blue with "Listo" / "10 min" (a waiting permission still goes first).
+  const showWater = Boolean(waterDue) && featured?.state !== "approval";
+  byId("island-water").hidden = !showWater;
+  island.classList.toggle("is-water", showWater);
+  if (showWater) {
+    const current = currentWorkspace();
+    byId("island-mochi").dataset.mochi = "question";
+    island.dataset.state = "water";
+    byId("island-title").textContent = "¡Hora de tomar agua!";
+    byId("island-activity").textContent = waterDue.message;
+    byId("island-dots").innerHTML = "";
+    islandFeatured = featured ?? { runId: "", workspaceId: current?.id, state: "rest" };
+    islandMotion.show();
+    return;
+  }
   // Always there: with nothing going on it rests on the open workspace, Mochi asleep.
   if (!featured) {
     const current = currentWorkspace();
@@ -2941,6 +2958,8 @@ const renderIsland = () => {
     byId(id).dataset.mochiEmote = workspace?.mochiEmote ?? "";
   }
   island.dataset.state = featured.state;
+  if (featured.state === "rest") island.dataset.tip = `${workspace?.name ?? ""} · en calma`;
+  else delete island.dataset.tip;
   byId("island-title").textContent = `${workspace?.name ?? "Workspace"} · ${STATE_LABELS[featured.state] ?? featured.state}`;
   // Only the file name: full paths make the slim header pill heavy.
   byId("island-activity").textContent = (featured.activity ?? "").replace(/(?:~|\/)[^\s]*\/([^\s/]+)/g, "$1");
@@ -2993,6 +3012,11 @@ const openRunSession = async (run) => {
   if (run.sessionId) await openSession(run.sessionId);
 };
 byId("island").addEventListener("click", (event) => {
+  const water = event.target.closest("[data-island-water]");
+  if (water) {
+    event.stopPropagation();
+    return water.dataset.islandWater === "drank" ? ocio.drank() : ocio.snooze();
+  }
   if (event.target.closest("#island-panel-open")) return islandFeatured && openRunSession(islandFeatured);
   if (event.target.closest("#island-panel-stop")) {
     if (islandFeatured) api(`/runs/${islandFeatured.runId}/stop`, { method: "POST" }).catch(() => {});
@@ -7791,6 +7815,11 @@ for (const item of document.querySelectorAll(".rail .rail-item")) {
 // Ocio (Música, Agua, Video): its own module; the music shows in the "Música" tab while it plays.
 const ocio = initOcio({
   notify: (options) => notify(options),
+  onWater: ({ due, message, celebrate }) => {
+    waterDue = due ? { message } : null;
+    renderIsland();
+    if (celebrate) islandMotion.celebrate?.();
+  },
   isClaudeWaiting: () => state.permissions.size > 0,
   onMusicChange: ({ playing, label }) => {
     document.documentElement.dataset.musicPlaying = String(playing);
