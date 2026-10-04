@@ -516,13 +516,22 @@
         <div class="settings-card">
           <div class="settings-row is-stacked">
             <div class="type-head"><div><div class="settings-label">Cómo entran las respuestas de Claude</div><div class="settings-hint">Palabra por palabra, pasando por el color antes de asentarse.</div></div>
-              <button type="button" class="ghost stream-replay" id="stream-replay"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>Repetir</button></div>
+              <div class="stream-head-actions"><button type="button" class="ghost stream-replay" id="stream-kobra" title="20 palabras/s, 180 ms, solo opacidad y color">Igual a Kobra</button><button type="button" class="ghost stream-replay" id="stream-replay"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>Repetir</button></div></div>
             <div class="stream-preview message-assistant" id="stream-preview" aria-live="off"></div>
+            <div class="stream-texts"><div class="loader-families" id="stream-samples" role="tablist" aria-label="Texto de ejemplo"></div><input type="text" class="stream-custom-text" id="stream-custom-text" placeholder="O pega tu propio texto…" autocomplete="off"></div>
             <div class="loader-families" id="stream-motions" role="radiogroup" aria-label="Movimiento"></div>
           </div>
           <div class="settings-row" data-stream-tuning>
+            <div><div class="settings-label">Intensidad</div><div class="settings-hint">Cuánto se mueve cada palabra al entrar.</div></div>
+            <div class="range-field"><output id="out-stream-intensity">1×</output><input type="range" id="pref-stream-intensity" min="0.4" max="2" step="0.1" value="1"></div>
+          </div>
+          <div class="settings-row" data-stream-tuning>
+            <div><div class="settings-label">Unidad</div><div class="settings-hint">Entra de a palabras o de a letras.</div></div>
+            <div class="loader-families stream-units" id="stream-units" role="tablist" aria-label="Unidad"></div>
+          </div>
+          <div class="settings-row" data-stream-tuning>
             <div><div class="settings-label">Color</div><div class="settings-hint">El del workspace, el acento del tema o uno fijo.</div></div>
-            <div class="loader-colors" id="stream-colors"></div>
+            <div class="stream-colors-field"><div class="loader-colors" id="stream-colors"></div><label class="stream-custom-color" title="Elegir otro color">+<input type="color" id="stream-custom-color" value="#3b9eff" aria-label="Elegir otro color"></label></div>
           </div>
           <div class="settings-row" data-stream-tuning>
             <div><div class="settings-label">Velocidad</div><div class="settings-hint">Palabras por segundo. Si llega mucho de golpe, se apura sola.</div></div>
@@ -531,6 +540,10 @@
           <div class="settings-row" data-stream-tuning>
             <div><div class="settings-label">Tiempo del color</div><div class="settings-hint">Cuánto tarda cada palabra en pasar del degradado al blanco.</div></div>
             <div class="stream-settle"><button type="button" class="stream-step" data-stream-step="-30" aria-label="30 ms más rápido">−30</button><div class="range-field"><output id="out-stream-settle">870 ms</output><input type="range" id="pref-stream-settle" min="120" max="3000" step="10" value="870"></div><button type="button" class="stream-step" data-stream-step="30" aria-label="30 ms más lento">+30</button></div>
+          </div>
+          <div class="settings-row" data-stream-tuning>
+            <div><div class="settings-label">Punto que late</div><div class="settings-hint">Un punto que va pegado a la palabra que está llegando.</div></div>
+            <button type="button" class="switch" id="pref-stream-dot" role="switch" aria-checked="false" aria-label="Punto que late"><i></i></button>
           </div>
           <div class="settings-row" data-stream-tuning>
             <div><div class="settings-label">Desenfoque al entrar</div><div class="settings-hint">Cada palabra llega un poco borrosa y se enfoca.</div></div>

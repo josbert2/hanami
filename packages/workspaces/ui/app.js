@@ -559,7 +559,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamSpeed: 20, streamSettle: 870, streamBlur: "off" };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamIntensity: 1, streamUnit: "word", streamDot: "off" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -591,15 +591,19 @@ const setAppearance = (key, value) => {
 // Words get a birth time when they arrive, paced to a steady rhythm, and every re-render resumes each word's
 // animation where it was (negative delay), so rebuilding the thread never restarts them. ──
 const STREAM_MOTIONS = [
+  { id: "kobra", label: "Kobra" },
   { id: "shimmer", label: "Shimmer" },
-  { id: "kobra", label: "Suave" },
   { id: "ola", label: "Ola" },
   { id: "subida", label: "Subida" },
+  { id: "giro", label: "Giro 3D" },
+  { id: "brillo", label: "Brillo" },
   { id: "niebla", label: "Niebla" },
+  { id: "caida", label: "Caída" },
   { id: "classic", label: "Clásico" },
 ];
 const STREAM_COLORS = [
   { id: "workspace", label: "Color del workspace" },
+  { id: "custom", label: "Tu color" },
   { id: "accent", label: "Acento del tema", base: "var(--accent, #c6f432)" },
   { id: "reflejo", label: "Reflejo", stops: ["oklch(0.55 0.2 262)", "oklch(0.95 0.05 230)", "oklch(0.72 0.17 245)"] },
   { id: "aurora", label: "Aurora", stops: ["oklch(0.78 0.13 250)", "oklch(0.72 0.16 295)", "oklch(0.76 0.12 350)"] },
@@ -607,6 +611,12 @@ const STREAM_COLORS = [
   { id: "brasa", label: "Brasa", stops: ["#a3434f", "#e0784f", "#f4c27a"] },
   { id: "mono", label: "Mono", stops: ["#55575c", "#8a8d93", "#c4c6ca"] },
 ];
+const STREAM_SAMPLES = [
+  { label: "Respuesta", text: "Revisé los últimos commits de main: el boot del lens ya vive en el plugin de Vite, los mockups se agrupan por workspace y las reglas llegan a cada sesión. Nada toca producción." },
+  { label: "El tren", text: "Miss the keys on ls and sl sends a steam locomotive across the terminal instead, at its own unhurried pace. It was written in 1993 as a gentle punishment for fast fingers." },
+  { label: "Corto", text: "Ya quedó en main. Lo probé pegando 25 líneas y se mandaron completas." },
+];
+const streamPreview = { sample: 0, custom: "" };
 const STREAM_SWEEP_MS = 1400;
 const STREAM_BACKLOG_MS = 900;
 // One color made into the three stops: deep, icy highlight, the color itself.
@@ -614,13 +624,15 @@ const stopsFromColor = (color) => [`color-mix(in oklch, ${color} 75%, black)`, `
 const streamStops = (workspaceColor) => {
   const choice = STREAM_COLORS.find((color) => color.id === appearance.streamColor) ?? STREAM_COLORS[0];
   if (choice.stops) return choice.stops;
+  if (choice.id === "custom") return stopsFromColor(appearance.streamCustom);
   return stopsFromColor(choice.base ?? workspaceColor ?? "#3b9eff");
 };
 const streamStyle = (element, workspaceColor) => {
   const [c1, c2, c3] = streamStops(workspaceColor);
   const settle = Number(appearance.streamSettle);
-  element.style.cssText += `;--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}; --stream-settle: ${settle}ms; --stream-blur: ${appearance.streamBlur === "on" ? "5px" : "0px"}; --stream-move: stream-move-${appearance.streamMotion}; --stream-sweeps: ${Math.ceil(settle / STREAM_SWEEP_MS)}; --stream-sweep: ${STREAM_SWEEP_MS}ms`;
+  element.style.cssText += `;--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}; --stream-settle: ${settle}ms; --stream-blur: ${appearance.streamBlur === "on" ? "5px" : "0px"}; --stream-move: stream-move-${appearance.streamMotion}; --stream-sweeps: ${Math.ceil(settle / STREAM_SWEEP_MS)}; --stream-sweep: ${STREAM_SWEEP_MS}ms; --stream-k: ${appearance.streamIntensity}; --stream-slot: ${1000 / Number(appearance.streamSpeed)}ms`;
   element.classList.toggle("stream-shimmer", appearance.streamMotion === "shimmer");
+  element.classList.toggle("stream-has-dot", appearance.streamDot === "on");
 };
 // Wraps the words of an element's text in animated spans; bornAt(index) says when each word arrived.
 const wrapLiveWords = (element, bornAt, now) => {
@@ -641,19 +653,25 @@ const wrapLiveWords = (element, bornAt, now) => {
         fragment.append(part);
         continue;
       }
-      const age = now - bornAt(wordIndex);
-      wordIndex += 1;
-      // Settled words stay plain text: only the tail pays for animation.
-      if (age >= settle) {
-        fragment.append(part);
-        continue;
+      // By letter, the word's letters stay in one unbreakable box and each one animates on its own.
+      const pieces = appearance.streamUnit === "char" ? [...part] : [part];
+      const box = pieces.length > 1 ? Object.assign(document.createElement("span"), { className: "live-letters" }) : fragment;
+      for (const piece of pieces) {
+        const age = now - bornAt(wordIndex);
+        wordIndex += 1;
+        // Settled pieces stay plain text: only the tail pays for animation.
+        if (age >= settle) {
+          box.append(piece);
+          continue;
+        }
+        const word = document.createElement("span");
+        word.className = "live-word";
+        word.textContent = piece;
+        word.style.animationDelay = `${-age}ms, ${-age}ms`;
+        if (appearance.streamMotion === "shimmer") word.style.setProperty("--stream-phase", `${(-((now - age) % STREAM_SWEEP_MS) / STREAM_SWEEP_MS) * 50}vw`);
+        box.append(word);
       }
-      const word = document.createElement("span");
-      word.className = "live-word";
-      word.textContent = part;
-      word.style.animationDelay = `${-age}ms, ${-age}ms`;
-      if (appearance.streamMotion === "shimmer") word.style.setProperty("--stream-phase", `${(-((now - age) % STREAM_SWEEP_MS) / STREAM_SWEEP_MS) * 50}vw`);
-      fragment.append(word);
+      if (box !== fragment) fragment.append(box);
     }
     textNode.replaceWith(fragment);
   }
@@ -681,16 +699,16 @@ const animateStreaming = (element, runId, workspaceColor) => {
     now,
   );
 };
-const STREAM_PREVIEW_TEXT = "Revisé los últimos commits de main: el boot del lens ya vive en el plugin de Vite, los mockups se agrupan por workspace y las reglas llegan a cada sesión. Nada toca producción.";
 const playStreamPreview = () => {
   const preview = document.getElementById("stream-preview");
   if (!preview) return;
   const workspaceColor = currentWorkspace()?.color;
+  const text = streamPreview.custom.trim() || STREAM_SAMPLES[streamPreview.sample].text;
   if (appearance.streamMotion === "classic") {
-    preview.innerHTML = `<p>${escapeHtml(STREAM_PREVIEW_TEXT.slice(0, -18))}<span class="stream-tail">${escapeHtml(STREAM_PREVIEW_TEXT.slice(-18))}</span></p>`;
+    preview.innerHTML = `<p>${escapeHtml(text.slice(0, -18))}<span class="stream-tail">${escapeHtml(text.slice(-18))}</span></p>`;
     return;
   }
-  preview.innerHTML = `<p>${escapeHtml(STREAM_PREVIEW_TEXT)}</p>`;
+  preview.innerHTML = `<p>${escapeHtml(text)}</p>`;
   const slot = 1000 / Number(appearance.streamSpeed);
   const start = performance.now() + 250;
   streamStyle(preview, workspaceColor);
@@ -3033,8 +3051,18 @@ const setupAppearance = () => {
       const stops = color.stops ?? stopsFromColor(color.base ?? workspaceColor);
       return `<button type="button" class="loader-color${color.id === appearance.streamColor ? " is-on" : ""}" data-stream-color="${color.id}" style="--swatch: linear-gradient(135deg, ${stops.join(", ")})" aria-label="${color.label}" title="${color.label}"></button>`;
     }).join("");
+    byId("stream-custom-color").value = appearance.streamCustom;
+    byId("stream-samples").innerHTML = STREAM_SAMPLES.map(
+      (sample, index) => `<button type="button" class="loader-family" data-stream-sample="${index}" aria-selected="${!streamPreview.custom.trim() && index === streamPreview.sample}">${sample.label}</button>`,
+    ).join("");
+    byId("stream-units").innerHTML = [["word", "Por palabra"], ["char", "Por letra"]]
+      .map(([value, label]) => `<button type="button" class="loader-family" data-stream-unit="${value}" aria-selected="${appearance.streamUnit === value}">${label}</button>`)
+      .join("");
+    byId("pref-stream-intensity").value = appearance.streamIntensity;
+    byId("out-stream-intensity").textContent = `${appearance.streamIntensity}×`;
+    byId("pref-stream-dot").setAttribute("aria-checked", String(appearance.streamDot === "on"));
     byId("pref-stream-speed").value = appearance.streamSpeed;
-    byId("out-stream-speed").textContent = `${appearance.streamSpeed} pal/s`;
+    byId("out-stream-speed").textContent = `${appearance.streamSpeed} ${appearance.streamUnit === "char" ? "letras/s" : "pal/s"}`;
     byId("pref-stream-settle").value = appearance.streamSettle;
     byId("out-stream-settle").textContent = `${appearance.streamSettle} ms`;
     byId("pref-stream-blur").setAttribute("aria-checked", String(appearance.streamBlur === "on"));
@@ -3056,7 +3084,7 @@ const setupAppearance = () => {
   for (const [id, key] of [["pref-stream-speed", "streamSpeed"], ["pref-stream-settle", "streamSettle"]]) {
     byId(id).addEventListener("input", () => {
       setAppearance(key, Number(byId(id).value));
-      byId(key === "streamSpeed" ? "out-stream-speed" : "out-stream-settle").textContent = key === "streamSpeed" ? `${appearance.streamSpeed} pal/s` : `${appearance.streamSettle} ms`;
+      byId(key === "streamSpeed" ? "out-stream-speed" : "out-stream-settle").textContent = key === "streamSpeed" ? `${appearance.streamSpeed} ${appearance.streamUnit === "char" ? "letras/s" : "pal/s"}` : `${appearance.streamSettle} ms`;
     });
     byId(id).addEventListener("change", playStreamPreview);
   }
@@ -3071,6 +3099,43 @@ const setupAppearance = () => {
     renderStreamSettings();
   });
   byId("stream-replay").addEventListener("click", playStreamPreview);
+  byId("pref-stream-intensity").addEventListener("input", () => {
+    setAppearance("streamIntensity", Math.round(Number(byId("pref-stream-intensity").value) * 10) / 10);
+    byId("out-stream-intensity").textContent = `${appearance.streamIntensity}×`;
+  });
+  byId("pref-stream-intensity").addEventListener("change", playStreamPreview);
+  byId("pref-stream-dot").addEventListener("click", () => {
+    setAppearance("streamDot", appearance.streamDot === "on" ? "off" : "on");
+    renderStreamSettings();
+  });
+  byId("stream-custom-color").addEventListener("input", () => {
+    setAppearance("streamCustom", byId("stream-custom-color").value);
+    setAppearance("streamColor", "custom");
+  });
+  byId("stream-custom-color").addEventListener("change", renderStreamSettings);
+  byId("stream-samples").addEventListener("click", (event) => {
+    const sample = event.target.closest("[data-stream-sample]");
+    if (!sample) return;
+    streamPreview.sample = Number(sample.dataset.streamSample);
+    streamPreview.custom = "";
+    byId("stream-custom-text").value = "";
+    renderStreamSettings();
+  });
+  byId("stream-custom-text").addEventListener("input", () => {
+    streamPreview.custom = byId("stream-custom-text").value;
+  });
+  byId("stream-custom-text").addEventListener("change", renderStreamSettings);
+  byId("stream-units").addEventListener("click", (event) => {
+    const unit = event.target.closest("[data-stream-unit]");
+    if (!unit) return;
+    setAppearance("streamUnit", unit.dataset.streamUnit);
+    renderStreamSettings();
+  });
+  // Kobra's exact numbers, read off their page: 20 words/s, 180 ms, opacity and hue only.
+  byId("stream-kobra").addEventListener("click", () => {
+    for (const [key, value] of Object.entries({ streamMotion: "kobra", streamColor: "aurora", streamSpeed: 20, streamSettle: 180, streamBlur: "off", streamUnit: "word", streamDot: "off", streamIntensity: 1 })) setAppearance(key, value);
+    renderStreamSettings();
+  });
   renderStreamSettings();
 
   for (const key of ["motion", "grouping", "wrap"]) {
