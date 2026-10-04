@@ -316,6 +316,59 @@ const detectStack = (path) => {
   return stack;
 };
 
+// What the remote has that you don't: fetch (at most every couple of minutes per folder, in the background of the
+// request), then the commits on the upstream that HEAD lacks. Pulling is fast-forward only, so nothing gets merged
+// or overwritten: if the branches diverged or local changes are in the way, git refuses and says why.
+const REMOTE_FETCH_MS = 2 * 60 * 1000;
+const lastFetch = new Map();
+const readRemote = async (path, { fresh = false } = {}) => {
+  const git = (args) => run("git", ["-C", path, ...args], { timeout: 20000, maxBuffer: 4 * 1024 * 1024 }).then((result) => result.stdout);
+  const upstream = (await git(["rev-parse", "--abbrev-ref", "@{u}"]).catch(() => "")).trim();
+  if (!upstream) return { upstream: null, ahead: 0, behind: 0, incoming: [] };
+  if (fresh || Date.now() - (lastFetch.get(path) ?? 0) > REMOTE_FETCH_MS) {
+    lastFetch.set(path, Date.now());
+    await git(["fetch", "--quiet", "--no-tags"]).catch(() => "");
+  }
+  const [behind = "0", ahead = "0"] = (await git(["rev-list", "--left-right", "--count", "@{u}...HEAD"]).catch(() => "0 0")).trim().split(/\s+/);
+  const incoming = Number(behind)
+    ? (await git(["log", "--format=%h%x1f%an%x1f%at%x1f%s", "-30", "HEAD..@{u}"]).catch(() => ""))
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const [sha, author, time, subject] = line.split("\x1f");
+          return { sha, author, at: Number(time) * 1000, subject };
+        })
+    : [];
+  return { upstream, ahead: Number(ahead), behind: Number(behind), incoming, fetchedAt: lastFetch.get(path) ?? null };
+};
+const pullRemote = async (path) => {
+  try {
+    const { stdout } = await run("git", ["-C", path, "pull", "--ff-only", "--no-rebase"], { timeout: 60000 });
+    return { ok: true, output: stdout.trim() };
+  } catch (error) {
+    return { ok: false, output: String(error.stderr || error.message).trim().split("\n").slice(0, 6).join("\n") };
+  }
+};
+
+// The workspace's history: what Claude did there (Workspaces runs) and the repo's recent commits.
+const readHistory = async (workspace) => {
+  const runs = readRunLog()
+    .filter((entry) => entry.workspaceId === workspace.id)
+    .reverse()
+    .slice(0, 120);
+  const log = await run("git", ["-C", workspace.path, "log", "--format=%h%x1f%an%x1f%at%x1f%s", "-60"], { timeout: 15000 })
+    .then((result) => result.stdout)
+    .catch(() => "");
+  const commits = log
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => {
+      const [sha, author, time, subject] = line.split("\x1f");
+      return { sha, author, at: Number(time) * 1000, subject };
+    });
+  return { runs, commits };
+};
+
 const gitInfo = async (path) => {
   try {
     const { stdout: branch } = await run("git", ["-C", path, "rev-parse", "--abbrev-ref", "HEAD"], {
@@ -1840,6 +1893,12 @@ const route = async (request, response) => {
     return sendJson(response, 200, await listWorkspaceSessions(workspace));
   }
 
+  if (parts[3] === "remote" && method === "GET") return sendJson(response, 200, await readRemote(workspace.path, { fresh: url.searchParams.has("fresh") }));
+  if (parts[3] === "remote" && parts[4] === "pull" && method === "POST") {
+    const result = await pullRemote(workspace.path);
+    return sendJson(response, result.ok ? 200 : 409, { ...result, remote: await readRemote(workspace.path) });
+  }
+  if (parts[3] === "history" && method === "GET") return sendJson(response, 200, await readHistory(workspace));
   if (parts[3] === "github" && parts[4] === "done-branches" && method === "GET") {
     return sendJson(response, 200, { branches: await readDoneBranches(workspace.path) });
   }

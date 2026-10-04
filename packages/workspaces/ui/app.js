@@ -2541,6 +2541,11 @@ const renderBranch = (workspace) => {
   const dirty = byId("branch-dirty");
   dirty.hidden = !workspace.git.dirtyFiles;
   dirty.textContent = `${workspace.git.dirtyFiles} sin commit`;
+  const remote = remoteByWorkspace.get(workspace.id);
+  const behind = byId("branch-behind");
+  behind.hidden = !remote?.behind;
+  if (remote?.behind) behind.textContent = `↓ ${remote.behind}`;
+  chip.title = remote?.behind ? `${remote.upstream} tiene ${remote.behind} commit${remote.behind === 1 ? "" : "s"} que no tienes · clic para verlos` : "Rama actual del proyecto";
 };
 
 const refreshGit = async (workspaceId) => {
@@ -2561,6 +2566,7 @@ const openWorkspace = async (workspaceId) => {
   byId("effort").value = workspace.effort;
   byId("access").value = workspace.access;
   refreshGit(workspaceId);
+  void loadRemote(workspaceId);
   if (dev.workspaceId !== workspaceId) {
     files.path = "";
     files.open = null;
@@ -3948,11 +3954,11 @@ const dev = { open: false, workspaceId: null, terminals: new Map(), activeId: nu
 const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g, "\n");
 
 // ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
-const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias" };
-const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups", r: "references" };
+const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias", history: "Historial" };
+const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups", r: "references", h: "history" };
 // Editable shortcuts (Ajustes → Atajos, after T3 Code). "Mod" is Ctrl, or Cmd on a Mac. Surface keys work while the
 // side panel is open and you're not typing.
-const SURFACE_LABELS = { browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias" };
+const SURFACE_LABELS = { browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias", history: "Historial" };
 const KEY_ACTIONS = [
   { id: "palette", label: "Paleta de comandos", key: "Mod+K" },
   { id: "stash", label: "Guardar o traer un borrador", key: "Mod+S" },
@@ -4000,6 +4006,7 @@ const setSurface = (surface) => {
   if (surface === "agents") renderAgentsSurface();
   if (surface === "mockups") void loadMockups();
   if (surface === "references") renderReferences();
+  if (surface === "history") void loadHistory();
   if (surface === "github") {
     void loadGithub({ fresh: true });
     void loadPublish();
@@ -5739,6 +5746,131 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") featureZoom.hidden = true;
 });
+
+// ── New commits on the remote: checked every few minutes; the branch chip shows "↓ 3" and opens the list, with a
+// fast-forward pull that asks first. ──
+const remoteByWorkspace = new Map();
+const REMOTE_POLL_MS = 3 * 60 * 1000;
+const loadRemote = async (workspaceId, { fresh = false } = {}) => {
+  const remote = await api(`/workspaces/${workspaceId}/remote${fresh ? "?fresh" : ""}`).catch(() => null);
+  if (!remote) return null;
+  const previous = remoteByWorkspace.get(workspaceId);
+  remoteByWorkspace.set(workspaceId, remote);
+  const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+  if (workspace && workspaceId === state.workspaceId) renderBranch(workspace);
+  if (remote.behind && remote.behind > (previous?.behind ?? 0) && previous) {
+    notify({ kind: "info", title: `Hay ${remote.behind} cambio${remote.behind === 1 ? "" : "s"} nuevo${remote.behind === 1 ? "" : "s"} en ${remote.upstream}`, body: escapeHtml(remote.incoming[0]?.subject ?? ""), actions: [{ label: "Ver", tone: "primary", run: () => openRemoteMenu() }] });
+  }
+  return remote;
+};
+setInterval(() => {
+  if (state.workspaceId && !document.hidden) void loadRemote(state.workspaceId);
+}, REMOTE_POLL_MS);
+const remoteMenu = Object.assign(document.createElement("div"), { className: "remote-menu", hidden: true });
+document.body.append(remoteMenu);
+const openRemoteMenu = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace?.git) return;
+  const chip = byId("branch-chip").getBoundingClientRect();
+  remoteMenu.style.left = `${Math.max(8, chip.left)}px`;
+  remoteMenu.style.bottom = `${window.innerHeight - chip.top + 8}px`;
+  remoteMenu.innerHTML = '<div class="remote-head">Buscando cambios en el remoto…</div>';
+  remoteMenu.hidden = false;
+  const remote = await loadRemote(workspace.id, { fresh: true });
+  if (remoteMenu.hidden) return;
+  if (!remote?.upstream) {
+    remoteMenu.innerHTML = `<div class="remote-head">La rama <b>${escapeHtml(workspace.git.branch)}</b> no sigue a ninguna rama remota.</div>`;
+    return;
+  }
+  remoteMenu.innerHTML = `<div class="remote-head">${remote.behind ? `<b>${remote.behind}</b> commit${remote.behind === 1 ? "" : "s"} en <code>${escapeHtml(remote.upstream)}</code> que no tienes` : `Estás al día con <code>${escapeHtml(remote.upstream)}</code>`}${remote.ahead ? ` · tienes ${remote.ahead} sin subir` : ""}</div>
+    ${remote.incoming.length ? `<div class="remote-list">${remote.incoming.map((commit) => `<div class="remote-commit"><code>${escapeHtml(commit.sha)}</code><span>${escapeHtml(commit.subject)}</span><small>${escapeHtml(commit.author)} · ${relativeTime(commit.at)}</small></div>`).join("")}</div>` : ""}
+    <div class="remote-actions">${remote.behind ? `<button type="button" class="gh-fix" data-remote-pull>Traer ${remote.behind} cambio${remote.behind === 1 ? "" : "s"}</button>` : ""}<button type="button" class="gh-fix is-quiet" data-remote-refresh>Buscar de nuevo</button></div>`;
+};
+byId("branch-chip").addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (remoteMenu.hidden) void openRemoteMenu();
+  else remoteMenu.hidden = true;
+});
+byId("branch-chip").style.cursor = "pointer";
+remoteMenu.addEventListener("click", async (event) => {
+  event.stopPropagation();
+  if (event.target.closest("[data-remote-refresh]")) return openRemoteMenu();
+  if (!event.target.closest("[data-remote-pull]")) return;
+  const workspace = currentWorkspace();
+  const remote = remoteByWorkspace.get(workspace.id);
+  remoteMenu.hidden = true;
+  const isConfirmed = await confirmAction({
+    title: `¿Traigo ${remote.behind} cambio${remote.behind === 1 ? "" : "s"} de ${remote.upstream}?`,
+    detail: `<p>Es un <code>git pull --ff-only</code>: solo avanza tu rama, no mezcla ni pisa nada. Si tienes cambios que chocan o las ramas se separaron, git no hace nada y te dice por qué.</p>`,
+    confirmLabel: "Traer cambios",
+  });
+  if (!isConfirmed) return;
+  const result = await api(`/workspaces/${workspace.id}/remote/pull`, { method: "POST" }).catch((error) => ({ ok: false, output: error.message }));
+  if (result.remote) remoteByWorkspace.set(workspace.id, result.remote);
+  refreshGit(workspace.id);
+  notify(result.ok ? { kind: "finished", title: "Cambios traídos", body: `Tu rama quedó al día con ${escapeHtml(remote.upstream)}.` } : { kind: "error", title: "Git no pudo traer los cambios", body: `<code>${escapeHtml(result.output)}</code>` });
+});
+document.addEventListener("click", (event) => {
+  if (!remoteMenu.hidden && !event.target.closest(".remote-menu, #branch-chip")) remoteMenu.hidden = true;
+});
+
+// ── Historial (per workspace): what Claude did there, run by run, and the repo's commits, by day. ──
+const historyUi = { tab: "runs", data: null, workspaceId: null };
+const dayLabel = (timestamp) => {
+  const label = formatWhen(timestamp).replace(/\s\d{1,2}:\d{2}.*$/, "");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+const loadHistory = async () => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  if (historyUi.workspaceId !== workspace.id) historyUi.data = null;
+  historyUi.workspaceId = workspace.id;
+  renderHistory();
+  historyUi.data = await api(`/workspaces/${workspace.id}/history`).catch(() => ({ runs: [], commits: [] }));
+  renderHistory();
+};
+const renderHistory = () => {
+  const host = byId("surface-history");
+  if (!host) return;
+  const data = historyUi.data;
+  const tabs = `<div class="mockup-scope" role="tablist"><button type="button" role="tab" data-history-tab="runs" aria-selected="${historyUi.tab === "runs"}">Lo que hizo Claude${data ? ` · ${data.runs.length}` : ""}</button><button type="button" role="tab" data-history-tab="commits" aria-selected="${historyUi.tab === "commits"}">Commits${data ? ` · ${data.commits.length}` : ""}</button></div>`;
+  if (!data) {
+    host.innerHTML = `${tabs}<p class="gh-none">Cargando el historial…</p>`;
+    return;
+  }
+  const items = historyUi.tab === "runs" ? data.runs.map((run) => ({ at: run.endedAt ?? run.startedAt, run })) : data.commits.map((commit) => ({ at: commit.at, commit }));
+  if (!items.length) {
+    host.innerHTML = `${tabs}<p class="gh-none">${historyUi.tab === "runs" ? "Todavía no corriste nada desde Workspaces en este proyecto." : "Este proyecto no tiene commits."}</p>`;
+    return;
+  }
+  let lastDay = "";
+  const rows = items
+    .map(({ at, run, commit }) => {
+      const day = dayLabel(at);
+      const head = day !== lastDay ? `<h3 class="history-day">${escapeHtml(day)}</h3>` : "";
+      lastDay = day;
+      if (run) {
+        const seconds = run.endedAt && run.startedAt ? Math.max(1, Math.round((run.endedAt - run.startedAt) / 1000)) : null;
+        return `${head}<button type="button" class="history-row" ${run.sessionId ? `data-history-session="${run.sessionId}"` : "disabled"}>
+          <span class="history-state is-${run.state}"></span>
+          <span class="history-main"><b>${escapeHtml(run.title ?? "Sin título")}</b><small>${new Date(at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}${seconds ? ` · ${formatWorked(seconds * 1000)}` : ""}${run.files ? ` · ${run.files} archivo${run.files === 1 ? "" : "s"} <span class="add">+${run.add}</span> <span class="del">−${run.del}</span>` : ""}${run.costUsd ? ` · US$${run.costUsd.toFixed(2)}` : ""}${run.state === "error" ? " · con error" : run.state === "stopped" ? " · detenida" : ""}</small></span>
+        </button>`;
+      }
+      return `${head}<div class="history-row is-commit"><code>${escapeHtml(commit.sha)}</code><span class="history-main"><b>${escapeHtml(commit.subject)}</b><small>${escapeHtml(commit.author)} · ${new Date(at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</small></span></div>`;
+    })
+    .join("");
+  host.innerHTML = `${tabs}<div class="history-list">${rows}</div>`;
+};
+byId("surface-history")?.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-history-tab]");
+  if (tab) {
+    historyUi.tab = tab.dataset.historyTab;
+    return renderHistory();
+  }
+  const row = event.target.closest("[data-history-session]");
+  if (row) void openSession(row.dataset.historySession);
+});
+
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
