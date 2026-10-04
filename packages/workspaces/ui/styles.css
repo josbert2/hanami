@@ -4030,3 +4030,36 @@ body[data-view="agents"] .main { display: none !important; }
 .board-auto { display: inline-flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .board-keeper.is-off { opacity: 0.6; }
 .board-keeper + .board-auto { margin-left: 4px; }
+
+/* Permission card, variant 1: the command in numbered, colored steps. */
+.perm-card { display: block; padding: 0; border-radius: 24px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); overflow: hidden; }
+.perm-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 12px; }
+.perm-head canvas.mochi { flex: none; }
+.perm-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.perm-what b { font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perm-what span { color: var(--dim); font-size: 12px; }
+.perm-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 500; }
+.perm-chip.is-read { color: #3dd68c; background: color-mix(in srgb, #3dd68c 12%, transparent); }
+.perm-chip.is-write { color: #f5a524; background: color-mix(in srgb, #f5a524 12%, transparent); }
+.perm-chip.is-tool { color: var(--ink-2); background: var(--raised-2, #262626); font-family: var(--mono); font-size: 10.5px; }
+.perm-icon { width: 12px; height: 12px; flex: none; fill: currentColor; }
+.perm-steps { margin: 0 18px; padding: 6px 0; border-radius: 14px; background: #161616; box-shadow: inset 0 0 0 1px var(--hairline, #262626); font: 12px/1.6 var(--mono); max-height: 260px; overflow-y: auto; }
+.perm-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 6px; padding: 4px 14px; }
+.perm-step + .perm-step { border-top: 1px solid #1f1f1f; }
+.perm-n { color: var(--dim-3); text-align: right; font-variant-numeric: tabular-nums; }
+.perm-step code { white-space: pre-wrap; word-break: break-all; color: var(--ink-2); background: none; padding: 0; }
+.sh-cmd { color: var(--ink); font-weight: 500; } .sh-flag { color: var(--dim); } .sh-str { color: #e6c07b; } .sh-path { color: #8ab4f8; } .sh-op { color: var(--dim-3); }
+.perm-detail { margin: 0 18px; padding: 10px 14px; border-radius: 14px; background: #161616; box-shadow: inset 0 0 0 1px var(--hairline, #262626); font: 12px/1.6 var(--mono); color: var(--ink-2); white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; }
+.perm-foot { display: flex; align-items: center; gap: 8px; padding: 14px 18px 16px; }
+.perm-cwd { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--dim-3); font: 11.5px/1 var(--mono); overflow: hidden; white-space: nowrap; }
+.perm-cwd span { overflow: hidden; text-overflow: ellipsis; }
+.perm-btn { height: 36px; padding: 0 16px; border: 0; border-radius: 12px; font: 500 13px/1 var(--font); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+.perm-btn kbd { font: 500 10.5px/1 var(--mono); padding: 3px 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.18); color: inherit; opacity: 0.7; }
+.perm-btn.is-primary { background: var(--ink); color: var(--ground, #1a1a1a); font-weight: 600; }
+.perm-btn.is-primary:hover { background: #fff; }
+.perm-btn.is-primary kbd { background: rgba(0, 0, 0, 0.08); }
+.perm-btn.is-quiet { background: var(--raised-2, #262626); color: var(--ink-2); }
+.perm-btn.is-quiet:hover { background: #2e2e2e; }
+.perm-btn.is-ghost { background: transparent; color: var(--dim); }
+.perm-btn.is-ghost:hover { color: #ff8d97; }
+@media (max-width: 640px) { .perm-foot { flex-wrap: wrap; } .perm-cwd { flex-basis: 100%; } .perm-head .perm-chip.is-tool { display: none; } }

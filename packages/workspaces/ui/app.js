@@ -2224,21 +2224,120 @@ const renderPermission = (permission) => {
       </div>
     </div>`;
   }
-  const detail =
-    permission.toolName === "Bash"
-      ? permission.input?.command
-      : permission.summary || JSON.stringify(permission.input, null, 2);
-  return `<div class="permission${enterClass(permission.id)}" data-permission="${permission.id}">
-    <canvas class="mochi" data-mochi="approval" width="96" height="96" style="width: 48px; height: 48px"></canvas>
-    <div class="permission-body">
-      <div class="permission-title">Mochi necesita tu permiso · ${escapeHtml(permission.toolName)}</div>
-      <code>${escapeHtml(detail ?? "")}</code>
-      <div class="permission-actions">
-        <button type="button" class="allow" data-choice="allow">Permitir</button>
-        ${permission.canAlwaysAllow ? '<button type="button" class="always" data-choice="always">Permitir siempre</button>' : ""}
-        <button type="button" class="deny" data-choice="deny">Rechazar</button>
-      </div>
+  if (permission.toolName === "Bash" && permission.input?.command) return renderBashPermission(permission);
+  const detail = permission.summary || JSON.stringify(permission.input, null, 2);
+  return `<div class="permission perm-card${enterClass(permission.id)}" data-permission="${permission.id}">
+    <div class="perm-head">
+      <canvas class="mochi" data-mochi="approval" width="64" height="64" style="width: 32px; height: 32px"></canvas>
+      <div class="perm-what"><b>Mochi quiere usar ${escapeHtml(permission.toolName)}</b><span>Necesita tu permiso para seguir</span></div>
+      <span class="perm-chip is-tool">${escapeHtml(permission.toolName)}</span>
     </div>
+    <pre class="perm-detail">${escapeHtml(detail ?? "")}</pre>
+    ${permissionActions(permission, "")}
+  </div>`;
+};
+// Variant 1 of the permission card: the command split in its steps, numbered and colored, with a "Solo lectura"
+// tag when every step only reads, the folder it runs in, and the buttons with their keys (Enter, Esc).
+const READ_ONLY_COMMANDS = new Set(["grep", "rg", "ls", "cat", "head", "tail", "less", "find", "wc", "pwd", "echo", "printf", "tr", "sort", "uniq", "cut", "awk", "jq", "groups", "id", "whoami", "which", "type", "file", "stat", "du", "df", "date", "env", "printenv", "uname", "tree", "realpath", "dirname", "basename", "test", "[", "true", "diff", "cmp", "sha256sum", "md5sum", "nproc", "free", "ps", "lsof", "node", "python3"]);
+const READ_ONLY_GIT = new Set(["status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "blame", "describe", "tag", "config"]);
+const splitShellSteps = (command) => {
+  const steps = [];
+  let current = "";
+  let quote = "";
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index];
+    if (quote) {
+      current += char;
+      if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      current += char;
+      continue;
+    }
+    const two = command.slice(index, index + 2);
+    if (char === ";" || char === "\n" || two === "&&" || two === "||") {
+      if (current.trim()) steps.push(current.trim());
+      current = "";
+      if (two === "&&" || two === "||") index += 1;
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim()) steps.push(current.trim());
+  return steps;
+};
+// Pipes and words, without breaking what is inside quotes.
+const SHELL_TOKEN = /'[^']*'|"(?:\\.|[^"])*"|\||\s+|(?:[^\s|'"]|'[^']*'|"(?:\\.|[^"])*")+/g;
+const shellPipeParts = (step) => {
+  const parts = [[]];
+  for (const token of step.match(SHELL_TOKEN) ?? []) {
+    if (token === "|") parts.push([]);
+    else if (!/^\s+$/.test(token)) parts.at(-1).push(token);
+  }
+  return parts.filter((words) => words.length);
+};
+const isReadOnlyStep = (step) => {
+  const unquoted = step.replace(/'[^']*'|"(?:\\.|[^"])*"/g, "").replace(/2>\s*\/dev\/null|2>&1|>\s*\/dev\/null/g, "");
+  if (/>/.test(unquoted)) return false;
+  return shellPipeParts(step).every((words) => {
+    const [name, sub] = words;
+    if (name === "sed") return !words.some((word) => /^-[a-zA-Z]*i/.test(word));
+    if (name === "git") return READ_ONLY_GIT.has(sub);
+    if (name === "node" || name === "python3") return words.includes("--version") || words.includes("-v");
+    return READ_ONLY_COMMANDS.has(name);
+  });
+};
+const highlightShell = (step) => {
+  let expectCommand = true;
+  return (step.match(SHELL_TOKEN) ?? [])
+    .map((token) => {
+      if (/^\s+$/.test(token)) return token;
+      if (token === "|") {
+        expectCommand = true;
+        return '<span class="sh-op">|</span>';
+      }
+      const safe = escapeHtml(token);
+      if (expectCommand) {
+        expectCommand = false;
+        return `<span class="sh-cmd">${safe}</span>`;
+      }
+      if (/^['"]/.test(token)) return `<span class="sh-str">${safe}</span>`;
+      if (/^-{1,2}[\w-]/.test(token)) return `<span class="sh-flag">${safe}</span>`;
+      if (/[/.]/.test(token) && !/^\d+$/.test(token)) return `<span class="sh-path">${safe}</span>`;
+      return safe;
+    })
+    .join("");
+};
+const permissionActions = (permission, keys = "is-keys") => `<div class="perm-foot">
+    <span class="perm-cwd">${permission.cwd ? `${TERMINAL_ICON}<span>${escapeHtml(permission.cwd)}</span>` : ""}</span>
+    <button type="button" class="perm-btn is-ghost deny" data-choice="deny">Rechazar${keys ? " <kbd>Esc</kbd>" : ""}</button>
+    ${permission.canAlwaysAllow ? '<button type="button" class="perm-btn is-quiet always" data-choice="always">Permitir siempre</button>' : ""}
+    <button type="button" class="perm-btn is-primary allow" data-choice="allow">Permitir${keys ? " <kbd>↵</kbd>" : ""}</button>
+  </div>`;
+const TERMINAL_ICON = '<svg viewBox="0 0 24 24" class="perm-icon" aria-hidden="true"><path d="M9.2 17.19a.74.74 0 0 1-.38-.11.75.75 0 0 1-.26-1.03l5.33-8.89a.75.75 0 0 1 1.29.77l-5.33 8.89a.75.75 0 0 1-.65.37Z"/><path d="M16.87 22.75h-10A5.76 5.76 0 0 1 1.12 17V7a5.76 5.76 0 0 1 5.75-5.75h10A5.76 5.76 0 0 1 22.62 7v10a5.76 5.76 0 0 1-5.75 5.75Zm-10-20A4.26 4.26 0 0 0 2.62 7v10a4.26 4.26 0 0 0 4.25 4.25h10A4.26 4.26 0 0 0 21.12 17V7a4.26 4.26 0 0 0-4.25-4.25h-10Z"/></svg>';
+const EYE_ICON = '<svg viewBox="0 0 24 24" class="perm-icon" aria-hidden="true"><path d="M12 16.33a4.33 4.33 0 1 1 0-8.66 4.33 4.33 0 0 1 0 8.66Zm0-7.16a2.83 2.83 0 1 0 0 5.66 2.83 2.83 0 0 0 0-5.66Z"/><path d="M12 21.02c-3.76 0-7.31-2.2-9.75-6.02-1.06-1.65-1.06-4.34 0-6 2.45-3.82 6-6.02 9.75-6.02s7.3 2.2 9.74 6.02c1.06 1.65 1.06 4.34 0 6-2.44 3.82-5.99 6.02-9.74 6.02Zm0-16.54c-3.23 0-6.32 1.94-8.48 5.33-.75 1.17-.75 3.21 0 4.38 2.16 3.39 5.25 5.33 8.48 5.33s6.32-1.94 8.48-5.33c.75-1.17.75-3.21 0-4.38C18.32 6.42 15.23 4.48 12 4.48Z"/></svg>';
+const renderBashPermission = (permission) => {
+  let steps = splitShellSteps(String(permission.input.command));
+  // A leading "cd folder" becomes the folder line at the bottom instead of a step.
+  let cwd = "";
+  const cd = steps[0]?.match(/^cd\s+(.+)$/);
+  if (cd && steps.length > 1) {
+    cwd = cd[1].replace(/^["']|["']$/g, "").replace(/^\/home\/[^/]+/, "~");
+    steps = steps.slice(1);
+  }
+  const readOnly = steps.every(isReadOnlyStep);
+  const description = permission.input.description;
+  return `<div class="permission perm-card${enterClass(permission.id)}" data-permission="${permission.id}">
+    <div class="perm-head">
+      <canvas class="mochi" data-mochi="approval" width="64" height="64" style="width: 32px; height: 32px"></canvas>
+      <div class="perm-what"><b>${escapeHtml(description || "Mochi quiere ejecutar un comando")}</b><span>${steps.length === 1 ? "1 paso" : `${steps.length} pasos`}${cwd ? ` en ${escapeHtml(cwd.split("/").pop())}` : ""}</span></div>
+      ${readOnly ? `<span class="perm-chip is-read">${EYE_ICON}Solo lectura</span>` : '<span class="perm-chip is-write">Puede cambiar archivos</span>'}
+      <span class="perm-chip is-tool">Bash</span>
+    </div>
+    <div class="perm-steps">${steps.map((step, index) => `<div class="perm-step"><span class="perm-n">${index + 1}</span><code>${highlightShell(step)}</code></div>`).join("")}</div>
+    ${permissionActions({ ...permission, cwd })}
   </div>`;
 };
 
@@ -7354,4 +7453,15 @@ byId("dev-resizer").addEventListener("dblclick", () => {
   try {
     localStorage.removeItem("lens-ws-dev-width");
   } catch {}
+});
+
+// Permission keys: Enter allows and Esc rejects the waiting permission, unless you are typing something.
+document.addEventListener("keydown", (event) => {
+  if ((event.key !== "Enter" && event.key !== "Escape") || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+  const card = [...document.querySelectorAll("#messages .perm-card")].at(-1);
+  if (!card || document.querySelector("dialog[open]")) return;
+  const field = event.target.closest?.("input, textarea, select, [contenteditable]");
+  if (field && !(field.id === "prompt" && !field.value.trim())) return;
+  event.preventDefault();
+  card.querySelector(event.key === "Enter" ? '[data-choice="allow"]' : '[data-choice="deny"]')?.click();
 });
