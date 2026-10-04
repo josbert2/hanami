@@ -950,7 +950,9 @@ const renderSidebar = () => {
   const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
   if (sidebarKey !== lastSidebarKey || sidebarHtml.includes(" is-entering")) {
     lastSidebarKey = sidebarKey;
-    byId("workspace-list").innerHTML = sidebarHtml;
+    // Patched in place, not replaced: only the rows (and texts) that changed are touched, so Mochi, the rings and
+    // the pixel loaders keep running while "Razonando" turns into "Leyendo…".
+    morphInto(byId("workspace-list"), sidebarHtml);
   }
   byId("rail-status").dataset.connected = String(state.agentation.connected);
   byId("rail-status").title = state.agentation.connected ? "Agentation conectado" : "Agentation sin conexión";
@@ -2942,6 +2944,65 @@ document.addEventListener("pointerdown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && islandMotion.expanded) islandMotion.setExpanded(false);
 });
+
+// A small morph: makes `container` match `html` touching only what differs. Children pair up by their key
+// (workspace, session or group id) or by position; attributes are synced except the ones painters and the
+// tooltip add on their own.
+const MORPH_KEY_ATTRS = ["data-workspace", "data-session", "data-group-toggle"];
+const morphKey = (node) => (node.nodeType === 1 ? MORPH_KEY_ATTRS.map((name) => node.getAttribute(name)).find(Boolean) ?? "" : "");
+const keepAttribute = (element, name, fresh) => name.startsWith("data-painted") || (name === "data-tip" && fresh.hasAttribute("title"));
+const morphNode = (current, fresh) => {
+  if (current.nodeType !== fresh.nodeType || current.nodeName !== fresh.nodeName || morphKey(current) !== morphKey(fresh)) {
+    current.replaceWith(fresh);
+    return;
+  }
+  if (current.nodeType === 3 || current.nodeType === 8) {
+    if (current.data !== fresh.data) current.data = fresh.data;
+    return;
+  }
+  if (current.nodeType !== 1) return;
+  for (const { name } of [...current.attributes]) if (!fresh.hasAttribute(name) && !keepAttribute(current, name, fresh)) current.removeAttribute(name);
+  for (const { name, value } of [...fresh.attributes]) {
+    if (name === "title" && current.dataset.tip === value) continue;
+    if (current.getAttribute(name) !== value) current.setAttribute(name, value);
+  }
+  // A canvas keeps its pixels; its attributes alone decide what painters draw.
+  if (current.nodeName === "CANVAS") return;
+  morphChildren(current, fresh);
+};
+const morphChildren = (current, fresh) => {
+  const freshChildren = [...fresh.childNodes];
+  let cursor = current.firstChild;
+  for (const freshChild of freshChildren) {
+    if (!cursor) {
+      current.append(freshChild);
+      continue;
+    }
+    const key = morphKey(freshChild);
+    // A keyed row that moved: bring the existing one here instead of rebuilding it.
+    if (key && morphKey(cursor) !== key) {
+      const match = [...current.children].find((child) => morphKey(child) === key);
+      if (match) current.insertBefore(match, cursor);
+      cursor = match ?? cursor;
+    }
+    const next = cursor.nextSibling;
+    if (key && morphKey(cursor) !== key) current.insertBefore(freshChild, cursor);
+    else {
+      morphNode(cursor, freshChild);
+      cursor = next;
+    }
+  }
+  while (cursor) {
+    const next = cursor.nextSibling;
+    cursor.remove();
+    cursor = next;
+  }
+};
+const morphInto = (container, html) => {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  morphChildren(container, template.content);
+};
 
 // The board's open pedidos, next to the session title: how many are waiting and how many are ready to review.
 const pedidosByWorkspace = new Map();
