@@ -3761,3 +3761,7 @@ body[data-view="agents"] .main { display: none !important; }
 .workspace-row:hover .workspace-count, .workspace-row:focus-visible .workspace-count { display: none; }
 .workspace-row .workspace-count, :root[data-scheme] .workspace-row .workspace-count { background: transparent; color: var(--dim-3); min-width: 0; padding: 0 2px; font-variant-numeric: tabular-nums; }
 .session-sublist { margin-left: 12px; padding-left: 8px; }
+/* Session rows: a little air between them and inside them. */
+.session-sublist:has(.is-two-line) { gap: 4px; }
+.session-sublist .session-row.is-two-line { min-height: 50px; padding: 9px 12px 9px 18px; row-gap: 3px; }
+.session-row.is-two-line[aria-current="true"]::before { left: 7px; }
