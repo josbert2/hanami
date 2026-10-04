@@ -259,7 +259,7 @@ const agentCallNote = (text) => {
     : "";
 };
 const withAttachedFiles = (typedText) => {
-  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote(), agentCallNote(typedText), imageReaderNote()].filter(Boolean).join("\n\n");
+  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote(), agentCallNote(typedText), agentTriggerNote(typedText)].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
   return files.length
     ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
@@ -1419,7 +1419,7 @@ const parseUserMessage = (raw) => {
   for (const block of blocks) {
     const trimmed = block.trim();
     if (!trimmed) continue;
-    if (/^Delega lo que pido con @/.test(trimmed) || /^Imágenes adjuntas \(también en disco\)/.test(trimmed)) continue;
+    if (/^Delega lo que pido con @/.test(trimmed) || /^Imágenes adjuntas \(también en disco\)/.test(trimmed) || /^Agentes para este pedido:/.test(trimmed)) continue;
     if (/^📎 \d+ imagen/.test(trimmed)) {
       result.imageCount = Number(trimmed.match(/\d+/)[0]);
       continue;
@@ -1449,13 +1449,28 @@ const userImagesFor = (item, parsed) => {
   if (!count || !item.imageMessage || !state.sessionId) return [];
   return Array.from({ length: count }, (_, index) => `/api/workspaces/${state.workspaceId}/sessions/${state.sessionId}/image?msg=${encodeURIComponent(item.imageMessage)}&i=${index}`);
 };
-// With the image reader agent available here, images also go by path with the instruction to hand them to it first,
-// so the thread shows it reading them.
-const imageReaderNote = () => {
-  const reader = agentLibrary.list.find((agent) => agent.id === "lector-imagenes" && agentAppliesHere(agent));
-  const paths = state.attachments.filter((attachment) => attachment.isImage && attachment.path).map((attachment) => attachment.path);
-  if (!reader || !paths.length) return "";
-  return `Imágenes adjuntas (también en disco):\n${paths.map((path) => `- ${path}`).join("\n")}\nAntes de responder, pásaselas al subagente "lector-imagenes" (${reader.name}) con la herramienta Agent y subagent_type "lector-imagenes", dándole estas rutas, y usa lo que te devuelva.`;
+// Agent triggers that depend on your message (attached images or PDFs, words in it, "always"): the message carries
+// the instruction to hand that part to each matching agent, so the thread shows them working. Agents you already
+// called with @ aren't repeated. Triggers that depend on what Claude does (files changed) live in the session rules.
+const foldText = (text) => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const agentTriggerNote = (typedText) => {
+  const folded = foldText(typedText);
+  const images = state.attachments.filter((attachment) => attachment.isImage && attachment.path).map((attachment) => attachment.path);
+  const pdfs = state.attachments.filter((attachment) => !attachment.isImage && /\.pdf$/i.test(attachment.name ?? "") && attachment.path).map((attachment) => attachment.path);
+  const lines = [];
+  for (const agent of agentLibrary.list.filter(agentAppliesHere)) {
+    if (new RegExp(`(^|\\s)@${agent.id}(?![\\w-])`).test(typedText)) continue;
+    const triggers = agent.triggers ?? {};
+    const call = `pásale esto al subagente "${agent.id}" (${agent.name}) con la herramienta Agent y subagent_type "${agent.id}"`;
+    if (triggers.images && images.length) lines.push(`- Imágenes adjuntas (también en disco):\n${images.map((path) => `  - ${path}`).join("\n")}\n  Antes de responder, ${call}, dándole estas rutas, y usa lo que te devuelva.`);
+    else if (triggers.pdfs && pdfs.length) lines.push(`- PDFs adjuntos: ${pdfs.join(", ")}. Antes de responder, ${call} con esas rutas.`);
+    else if (triggers.always) lines.push(`- Siempre: ${call} para lo que le corresponde.`);
+    else {
+      const word = (triggers.keywords ?? []).find((keyword) => new RegExp(`(^|[^\\p{L}])${foldText(keyword).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(folded));
+      if (word) lines.push(`- Tu pedido habla de «${word}»: ${call} para esa parte.`);
+    }
+  }
+  return lines.length ? `Agentes para este pedido:\n${lines.join("\n")}` : "";
 };
 const renderItem = (item) => {
   if (item.kind === "text" && item.role === "user") {
@@ -6166,6 +6181,11 @@ const loadAgentLibrary = async ({ quiet = false } = {}) => {
   return agentLibrary.list;
 };
 void loadAgentLibrary({ quiet: true }).then(() => renderThread());
+const triggerSummary = (agent) => {
+  const triggers = agent.triggers ?? {};
+  const parts = [triggers.always && "siempre", triggers.images && "imágenes", triggers.pdfs && "PDFs", triggers.filesChanged && "al cambiar archivos", triggers.filePatterns?.length && triggers.filePatterns.join(" "), triggers.keywords?.length && `«${triggers.keywords.slice(0, 2).join("», «")}»${triggers.keywords.length > 2 ? "…" : ""}`].filter(Boolean);
+  return parts.join(" · ");
+};
 const avatarCanvas = (avatar, size, extra = "") => `<canvas data-agent-avatar='${escapeHtml(JSON.stringify(avatar))}' width="${size * 2}" height="${size * 2}" style="width: ${size}px; height: ${size}px" ${extra}></canvas>`;
 const renderAgentLibrary = () => {
   const here = agentLibrary.list.filter(agentAppliesHere);
@@ -6179,7 +6199,7 @@ const renderAgentLibrary = () => {
       return `<article class="agent-card" data-agent-card="${agent.id}" tabindex="0">
         <div class="agent-card-top">${avatarCanvas(agent.avatar, 64, 'class="agent-card-avatar"')}<div class="agent-card-title"><b>${escapeHtml(agent.name)}</b><span>${escapeHtml(agent.label || "")}</span></div></div>
         <p>${escapeHtml(agent.description)}</p>
-        <div class="agent-card-meta"><span class="agent-chip">${escapeHtml(MODEL_CHOICES.find(([value]) => value === agent.model)?.[1] ?? "El de la sesión")}</span><span class="agent-chip">${(agent.tools ?? []).length} herramientas</span><span class="agent-chip${agent.scope === "workspaces" ? " is-scoped" : ""}">${escapeHtml(scope)}</span></div>
+        <div class="agent-card-meta"><span class="agent-chip">${escapeHtml(MODEL_CHOICES.find(([value]) => value === agent.model)?.[1] ?? "El de la sesión")}</span><span class="agent-chip">${(agent.tools ?? []).length} herramientas</span><span class="agent-chip${agent.scope === "workspaces" ? " is-scoped" : ""}">${escapeHtml(scope)}</span>${triggerSummary(agent) ? `<span class="agent-chip is-trigger" title="${escapeHtml(triggerSummary(agent))}">⚡ ${escapeHtml(triggerSummary(agent))}</span>` : ""}</div>
         <div class="agent-card-actions"><button type="button" class="gh-fix" data-agent-use="${agent.id}"${agentAppliesHere(agent) ? "" : ' disabled title="No está disponible en este workspace"'}>Llamar</button><button type="button" class="gh-fix is-quiet" data-agent-edit="${agent.id}">Editar</button></div>
       </article>`;
     })
@@ -6256,6 +6276,11 @@ const openAgentLibEditor = (agentId) => {
       </div>
       <div class="agent-card ale-card"><div class="ale-label">Herramientas</div><div class="ale-chips">${TOOL_CHOICES.map(([tool, label]) => `<button type="button" class="ale-chip" data-ale-tool="${tool}" aria-pressed="${(agent.tools ?? []).includes(tool)}" title="${tool}">${label}</button>`).join("")}</div>
         <div class="ale-label">Modelo</div><div class="agent-speed ale-models">${MODEL_CHOICES.map(([value, label]) => `<button type="button" role="radio" data-ale-model="${value}" aria-checked="${(agent.model ?? "inherit") === value}">${label}</button>`).join("")}</div></div>
+      <div class="agent-card ale-card"><div class="ale-label">Se llama solo cuando…</div>
+        <div class="ale-chips">${[["images", "Adjuntas imágenes"], ["pdfs", "Adjuntas PDFs"], ["filesChanged", "Claude cambia archivos"], ["always", "Siempre"]].map(([key, label]) => `<button type="button" class="ale-chip" data-ale-trigger="${key}" aria-pressed="${Boolean(agent.triggers?.[key])}">${label}</button>`).join("")}</div>
+        <label class="agent-field"><span>Palabras</span><input data-ale-trigger-list="keywords" value="${escapeHtml((agent.triggers?.keywords ?? []).join(", "))}" placeholder="test, seguridad, commit"></label>
+        <label class="agent-field"><span>Tipos de archivo</span><input data-ale-trigger-list="filePatterns" value="${escapeHtml((agent.triggers?.filePatterns ?? []).join(", "))}" placeholder="*.css, *.tsx"></label>
+        <p class="settings-hint ale-trigger-hint">Además lo puedes llamar siempre con @${escapeHtml(agent.id)} en el composer.</p></div>
       <div class="agent-card ale-card"><div class="ale-label">Alcance</div><div class="agent-speed ale-scope"><button type="button" role="radio" data-ale-scope="global" aria-checked="${agent.scope !== "workspaces"}">Global</button><button type="button" role="radio" data-ale-scope="workspaces" aria-checked="${agent.scope === "workspaces"}">Solo en algunos workspaces</button></div>
         <div class="ale-workspaces"${agent.scope === "workspaces" ? "" : " hidden"}>${workspacesList}</div></div>
       <div class="ale-foot"><button type="button" class="ale-delete" data-ale-delete>Borrar agente</button><span class="settings-hint">Los cambios se guardan solos. Llega a Claude en la próxima sesión.</span></div>
@@ -6396,6 +6421,12 @@ byId("agent-lib-editor").addEventListener("click", (event) => {
     tool.setAttribute("aria-pressed", String(tools.has(tool.dataset.aleTool)));
     return saveEditingAgent({ tools: [...tools] });
   }
+  const trigger = event.target.closest("[data-ale-trigger]");
+  if (trigger) {
+    const triggers = { ...(agent.triggers ?? {}), [trigger.dataset.aleTrigger]: trigger.getAttribute("aria-pressed") !== "true" };
+    trigger.setAttribute("aria-pressed", String(triggers[trigger.dataset.aleTrigger]));
+    return saveEditingAgent({ triggers }, { now: true });
+  }
   const model = event.target.closest("[data-ale-model]");
   if (model) {
     for (const button of byId("agent-lib-editor").querySelectorAll("[data-ale-model]")) button.setAttribute("aria-checked", String(button === model));
@@ -6430,6 +6461,8 @@ byId("agent-lib-editor").addEventListener("input", (event) => {
   const custom = event.target.closest("[data-ale-custom]");
   const agent = editingAgent();
   if (custom && agent) saveEditingAgent({ avatar: { ...agent.avatar, color: custom.value } });
+  const list = event.target.closest("[data-ale-trigger-list]");
+  if (list && agent) saveEditingAgent({ triggers: { ...(agent.triggers ?? {}), [list.dataset.aleTriggerList]: list.value.split(",").map((word) => word.trim()).filter(Boolean) } });
 });
 byId("agent-lib-editor").addEventListener("change", (event) => {
   const box = event.target.closest("[data-agent-ws]");

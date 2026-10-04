@@ -3713,3 +3713,5 @@ body[data-view="agents"] .main { display: none !important; }
 .message-user-image:only-child img { width: auto; height: auto; max-width: 280px; max-height: 210px; object-fit: contain; border-radius: 14px; }
 .message-user-image:only-child { display: block; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--hairline-strong); }
 .message-user-image:only-child img { display: block; border-radius: 0; }
+.agent-chip.is-trigger { background: rgba(255, 255, 255, 0.04); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ale-trigger-hint { margin: 8px 0 0; }

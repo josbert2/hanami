@@ -1194,6 +1194,7 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .message-user-chip svg { fill: none; stroke: currentColor; }
 :root[data-scheme="light"] .message-user-image:only-child { background: transparent; }
 :root[data-scheme="light"] .message-user-image:only-child { box-shadow: 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .agent-chip.is-trigger { background: rgba(0, 0, 0, 0.036); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

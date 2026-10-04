@@ -19,7 +19,7 @@ import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
-import { agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
+import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -1174,7 +1174,11 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
-      ...((workspace.rules?.length || workspace.agentProfile) ? { append: [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules)].filter(Boolean).join("\n\n") } : {}),
+      ...(() => {
+        const triggerRules = agentTriggerRules(agentsForWorkspace(workspace.id));
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : ""].filter(Boolean).join("\n\n");
+        return append ? { append } : {};
+      })(),
     },
     abortController,
     ...(sessionId ? { resume: sessionId } : {}),

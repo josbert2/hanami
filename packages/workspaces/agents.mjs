@@ -11,8 +11,11 @@ const TOOL_NAMES = new Set(["Read", "Grep", "Glob", "Bash", "Edit", "Write", "We
 const MODELS = new Set(["inherit", "haiku", "sonnet", "opus"]);
 const SHAPES = new Set(["cloud", "diamond", "shield", "slender", "pocket", "petal", "flower", "star", "heart"]);
 
-const builtin = (id, name, label, shape, emotion, color, description, prompt, tools, model = "inherit", skills = []) => ({
+// When an agent gets called without being asked: what's attached, words in the message, or what Claude did.
+const NO_TRIGGERS = { images: false, pdfs: false, keywords: [], filesChanged: false, filePatterns: [], always: false };
+const builtin = (id, name, label, shape, emotion, color, description, prompt, tools, model = "inherit", skills = [], triggers = {}) => ({
   id, name, label, avatar: { shape, emotion, color }, description, prompt, tools, model, skills, scope: "global", workspaceIds: [], builtin: true,
+  triggers: { ...NO_TRIGGERS, ...triggers },
 });
 
 // The common ones, ready to use. They can be edited, scoped or deleted like any other.
@@ -59,11 +62,26 @@ export const DEFAULT_AGENTS = [
     ["Read", "Grep", "Edit"], "haiku"),
 ];
 
+const DEFAULT_TRIGGERS = {
+  "lector-imagenes": { images: true, pdfs: true },
+  revisor: { keywords: ["revisa", "revisión", "review"] },
+  seguridad: { keywords: ["seguridad", "auth", "login", "permiso", "token", "contraseña", "password", "secreto"] },
+  tester: { keywords: ["test", "tests", "prueba", "pruebas"] },
+  explorador: { keywords: ["dónde está", "donde esta", "dónde vive", "cómo funciona"] },
+  depurador: { keywords: ["error", "bug", "falla", "no funciona", "se rompe", "crash"] },
+  disenador: { keywords: ["diseño", "mockup", "interfaz", "ui", "estilo"] },
+  investigador: { keywords: ["documentación", "docs", "versión", "librería"] },
+  "commits-pr": { keywords: ["commit", "pull request", "mensaje de commit"] },
+  copy: { keywords: ["texto", "copy", "redacta", "mensaje de error"] },
+};
+for (const agent of DEFAULT_AGENTS) agent.triggers = { ...NO_TRIGGERS, ...(DEFAULT_TRIGGERS[agent.id] ?? {}) };
+
 const readAll = () => {
   if (!existsSync(AGENTS_FILE)) return structuredClone(DEFAULT_AGENTS);
   try {
     const parsed = JSON.parse(readFileSync(AGENTS_FILE, "utf8"));
-    return Array.isArray(parsed) ? parsed : structuredClone(DEFAULT_AGENTS);
+    if (!Array.isArray(parsed)) return structuredClone(DEFAULT_AGENTS);
+    return parsed.map((agent) => (agent.triggers ? agent : { ...agent, triggers: { ...NO_TRIGGERS, ...(agent.builtin ? DEFAULT_TRIGGERS[agent.id] ?? {} : {}) } }));
   } catch {
     return structuredClone(DEFAULT_AGENTS);
   }
@@ -88,6 +106,18 @@ const clean = (input, base = {}) => {
   if (input.model !== undefined) agent.model = MODELS.has(input.model) ? input.model : "inherit";
   if (input.scope !== undefined) agent.scope = input.scope === "workspaces" ? "workspaces" : "global";
   if (input.workspaceIds !== undefined) agent.workspaceIds = (Array.isArray(input.workspaceIds) ? input.workspaceIds : []).map(String).slice(0, 100);
+  if (input.triggers !== undefined) {
+    const triggers = input.triggers ?? {};
+    const words = (value) => (Array.isArray(value) ? value : String(value ?? "").split(",")).map((word) => String(word).trim().toLowerCase()).filter(Boolean).slice(0, 30);
+    agent.triggers = {
+      images: Boolean(triggers.images),
+      pdfs: Boolean(triggers.pdfs),
+      keywords: words(triggers.keywords).map((word) => word.slice(0, 40)),
+      filesChanged: Boolean(triggers.filesChanged),
+      filePatterns: words(triggers.filePatterns).filter((pattern) => /^[\w*.\/-]{1,60}$/.test(pattern)),
+      always: Boolean(triggers.always),
+    };
+  }
   if (input.avatar !== undefined) {
     const avatar = input.avatar ?? {};
     agent.avatar = {
@@ -106,7 +136,7 @@ export const createAgent = (input) => {
   const taken = new Set(agents.map((agent) => agent.id));
   let id = slugify(input.name ?? "agente");
   for (let suffix = 2; taken.has(id); suffix++) id = `${slugify(input.name ?? "agente")}-${suffix}`;
-  const agent = clean({ label: "", description: "", prompt: "", tools: ["Read", "Grep", "Glob"], skills: [], model: "inherit", scope: "global", workspaceIds: [], avatar: { shape: "pocket", emotion: "neutral", color: "green" }, ...input }, { id, builtin: false });
+  const agent = clean({ label: "", description: "", prompt: "", tools: ["Read", "Grep", "Glob"], skills: [], model: "inherit", scope: "global", workspaceIds: [], avatar: { shape: "pocket", emotion: "neutral", color: "green" }, triggers: NO_TRIGGERS, ...input }, { id, builtin: false });
   if (!agent.description) agent.description = `Agente ${agent.name}.`;
   if (!agent.prompt) agent.prompt = agent.description;
   writeAll([...agents, agent]);
@@ -154,3 +184,18 @@ export const toSdkAgents = (agents) =>
       },
     ]),
   );
+
+// Standing rules for the triggers that depend on what Claude does in the run (files changed, their type, always).
+export const agentTriggerRules = (agents) =>
+  agents
+    .flatMap((agent) => {
+      const triggers = agent.triggers ?? {};
+      const call = `llama al subagente "${agent.id}" (${agent.name}) con la herramienta Agent`;
+      return [
+        triggers.always ? `- En cada pedido, ${call} para lo que le corresponde: ${agent.description}` : "",
+        triggers.filesChanged ? `- Si cambiaste archivos, antes de terminar ${call} y pásale qué cambiaste.` : "",
+        triggers.filePatterns?.length ? `- Si cambiaste archivos ${triggers.filePatterns.join(", ")}, antes de terminar ${call} y pásale esos cambios.` : "",
+      ];
+    })
+    .filter(Boolean)
+    .join("\n");
