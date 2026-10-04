@@ -1,4 +1,5 @@
 import { enhanceSelect } from "./picker.js";
+import { FEATURES } from "./features/data.js";
 import "./tooltip.js";
 import { createQuestionCard } from "./question-card.js";
 import { createIslandMotion } from "./island-motion.js";
@@ -5631,6 +5632,45 @@ const renderUsage = async () => {
     <p class="settings-hint usage-note">Los tokens salen de todos tus transcripts de Claude Code en estos proyectos (también los de la terminal). El costo es el que informa Claude solo para lo que corriste desde Workspaces.</p>`;
 };
 
+
+// ── Novedades: the feature log inside Ajustes (same data as /features/), with its cropped screenshots. ──
+let featureArea = "Todo";
+const renderFeatureLog = () => {
+  const host = document.getElementById("settings-features");
+  if (!host) return;
+  const areas = ["Todo", ...new Set(FEATURES.map((feature) => feature.area))];
+  const shown = FEATURES.filter((feature) => featureArea === "Todo" || feature.area === featureArea);
+  host.innerHTML = `<div class="features-filters">${areas.map((area) => `<button type="button" class="loader-family" data-feature-area="${escapeHtml(area)}" aria-selected="${area === featureArea}">${escapeHtml(area)}</button>`).join("")}</div>
+    <div class="features-grid">${shown
+      .map((feature) => `<article class="feature-card">
+        ${feature.img ? `<button type="button" class="feature-shot" data-feature-zoom="/features/img/${feature.img}.jpg" aria-label="Ver captura de ${escapeHtml(feature.title)}"><img src="/features/img/${feature.img}.jpg" alt="" loading="lazy" onerror="this.parentElement.classList.add('is-missing'); this.remove()"></button>` : ""}
+        <div class="feature-body">
+          <div class="feature-title"><b>${escapeHtml(feature.title)}</b><span class="feature-date${feature.date.includes("4 oct") ? " is-new" : ""}">${escapeHtml(feature.date)}</span></div>
+          <p>${escapeHtml(feature.desc)}</p>
+          ${feature.how ? `<p class="feature-how">${feature.how}</p>` : ""}
+          ${feature.from ? `<span class="feature-from">Idea de ${escapeHtml(feature.from)}</span>` : ""}
+        </div>
+      </article>`)
+      .join("")}</div>`;
+};
+const featureZoom = Object.assign(document.createElement("div"), { className: "feature-zoom", hidden: true });
+featureZoom.innerHTML = '<img alt="">';
+document.body.append(featureZoom);
+document.addEventListener("click", (event) => {
+  const area = event.target.closest?.("[data-feature-area]");
+  if (area) {
+    featureArea = area.dataset.featureArea;
+    return renderFeatureLog();
+  }
+  const zoom = event.target.closest?.("[data-feature-zoom]");
+  if (zoom) {
+    featureZoom.querySelector("img").src = zoom.dataset.featureZoom;
+    featureZoom.hidden = false;
+  } else if (event.target.closest?.(".feature-zoom")) featureZoom.hidden = true;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") featureZoom.hidden = true;
+});
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -5744,6 +5784,7 @@ const SHORTCUTS = [
 ];
 const renderSettingsExtras = async () => {
   void renderUsage();
+  renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-autoArchiveDays").value = String(appearance.autoArchiveDays ?? 0);
   byId("settings-keys").innerHTML = SHORTCUTS.map(([label, keys]) => `<div class="settings-row"><div class="settings-label">${escapeHtml(label)}</div><span class="settings-keys">${keys.split(" ").map((part) => (["·", "+"].includes(part) ? `<em>${part}</em>` : `<kbd>${escapeHtml(part)}</kbd>`)).join("")}</span></div>`).join("");
