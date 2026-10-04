@@ -2156,6 +2156,7 @@ const handleEvent = (event) => {
     for (const run of event.runs) state.runs.set(run.runId, run);
     if (event.agentation) state.agentation = event.agentation;
   } else if (event.type === "run") {
+    if (document.body.dataset.view === "board") scheduleBoardReload();
     const run = event.run;
     const previous = state.runs.get(run.runId) ?? state.finishedRuns.get(run.runId);
     if (previous && !previous.sessionId && run.sessionId) {
@@ -3882,6 +3883,111 @@ const saveWorkspaceField = async (workspace, changes) => {
 
 // ── Rail + settings ─────────────────────────────────────────────────────────
 
+// ── Board: a workspace's requests by stage. Pending → Working sends a card to Claude; To review → Done marks it
+// reviewed. Cards drag between columns, and each has its own button for the same move. ──
+const BOARD_COLUMNS = [
+  { id: "pending", label: "Pendiente", hint: "Anotaciones e issues por hacer" },
+  { id: "working", label: "Trabajando", hint: "Claude en eso ahora" },
+  { id: "review", label: "Para revisar", hint: "Terminó; míralo y márcalo" },
+  { id: "done", label: "Listo", hint: "Revisado" },
+];
+const BOARD_MOVES = { "annotation:working": true, "issue:working": true, "run:done": true, "run:review": true };
+let boardData = null;
+let boardReloadTimer = 0;
+const scheduleBoardReload = () => {
+  clearTimeout(boardReloadTimer);
+  boardReloadTimer = setTimeout(() => void loadBoard(), 600);
+};
+const loadBoard = async () => {
+  const workspace = currentWorkspace();
+  byId("board-title").textContent = workspace ? `Tablero · ${workspace.name}` : "Tablero";
+  if (!workspace) {
+    byId("board-columns").innerHTML = '<p class="gh-none">Elige un workspace en la barra para ver su tablero.</p>';
+    return;
+  }
+  boardData = await api(`/workspaces/${workspace.id}/board`).catch(() => null);
+  renderBoard();
+};
+const boardCardMarkup = (card, column) => {
+  const dataset = `data-board-kind="${card.kind}" data-board-id="${escapeHtml(String(card.id))}"`;
+  const stats = card.kind === "run" && card.files ? `<span class="board-stats">${card.files} ${card.files === 1 ? "archivo" : "archivos"} · <b class="add">+${card.add ?? 0}</b> <b class="del">−${card.del ?? 0}</b></span>` : "";
+  const kindLabel = { annotation: "Anotación", issue: "Issue", run: card.state === "error" ? "Con error" : "Pedido" }[card.kind];
+  const action =
+    column === "pending"
+      ? `<button type="button" class="board-action" data-board-move="working">Mandar a Claude</button>`
+      : column === "review"
+        ? `<button type="button" class="board-action is-quiet" data-board-open>Ver</button><button type="button" class="board-action" data-board-move="done">Listo</button>`
+        : column === "done"
+          ? `<button type="button" class="board-action is-quiet" data-board-move="review">Reabrir</button>`
+          : card.sessionId ? `<button type="button" class="board-action is-quiet" data-board-open>Ver</button>` : "";
+  return `<article class="board-card" draggable="${column !== "working"}" ${dataset} data-board-column="${column}"${card.sessionId ? ` data-board-session="${card.sessionId}"` : ""}>
+    <span class="board-kind" data-kind="${card.kind}${card.state === "error" ? "-error" : ""}">${column === "working" ? `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>` : ""}${kindLabel}</span>
+    <p class="board-card-title">${escapeHtml(card.title)}</p>
+    ${card.meta ? `<span class="board-meta">${escapeHtml(card.meta)}</span>` : ""}${stats}
+    ${card.endedAt ? `<span class="board-meta">${relativeTime(card.endedAt)}</span>` : ""}
+    <div class="board-actions">${action}</div>
+  </article>`;
+};
+const renderBoard = () => {
+  if (!boardData) {
+    byId("board-columns").innerHTML = '<p class="gh-none">No pude leer el tablero.</p>';
+    return;
+  }
+  byId("board-columns").innerHTML = BOARD_COLUMNS.map(
+    (column) => `<section class="board-column" data-board-drop="${column.id}">
+      <header><strong>${column.label}</strong><span class="board-count">${boardData[column.id].length}</span></header>
+      <p class="board-hint">${column.id === "pending" && !boardData.agentationOnline ? "Agentation no responde: solo issues." : column.hint}</p>
+      <div class="board-cards">${boardData[column.id].map((card) => boardCardMarkup(card, column.id)).join("") || `<div class="board-empty">${column.id === "pending" ? "Nada esperando." : "Nada por ahora."}</div>`}</div>
+    </section>`,
+  ).join("");
+};
+const moveBoardCard = async (card, to) => {
+  const workspace = currentWorkspace();
+  const kind = card.dataset.boardKind;
+  if (!workspace || !BOARD_MOVES[`${kind}:${to}`]) return;
+  card.classList.add("is-moving");
+  const result = await api(`/workspaces/${workspace.id}/board/move`, { method: "POST", body: { kind, id: card.dataset.boardId, to } }).catch((error) => ({ error: error.message }));
+  if (result.error) notify({ kind: "error", title: "No se pudo mover", body: result.error });
+  else if (result.queued) notify({ kind: "info", title: "Quedó en cola", body: "El workspace está trabajando; lo toma al terminar." });
+  else if (result.runId) state.runs.set(result.runId, result);
+  await loadBoard();
+};
+byId("board-columns").addEventListener("click", (event) => {
+  const card = event.target.closest(".board-card");
+  if (!card) return;
+  const move = event.target.closest("[data-board-move]");
+  if (move) return void moveBoardCard(card, move.dataset.boardMove);
+  if (event.target.closest("[data-board-open]") && card.dataset.boardSession) {
+    setView("workspaces");
+    void openSession(card.dataset.boardSession);
+  }
+});
+byId("board-columns").addEventListener("dragstart", (event) => {
+  const card = event.target.closest(".board-card");
+  if (!card) return;
+  event.dataTransfer.setData("text/plain", `${card.dataset.boardKind}:${card.dataset.boardId}`);
+  event.dataTransfer.effectAllowed = "move";
+  card.classList.add("is-dragging");
+});
+byId("board-columns").addEventListener("dragend", (event) => event.target.closest(".board-card")?.classList.remove("is-dragging"));
+byId("board-columns").addEventListener("dragover", (event) => {
+  const column = event.target.closest("[data-board-drop]");
+  const dragging = byId("board-columns").querySelector(".is-dragging");
+  if (!column || !dragging || !BOARD_MOVES[`${dragging.dataset.boardKind}:${column.dataset.boardDrop}`]) return;
+  event.preventDefault();
+  column.classList.add("is-over");
+});
+byId("board-columns").addEventListener("dragleave", (event) => event.target.closest("[data-board-drop]")?.classList.remove("is-over"));
+byId("board-columns").addEventListener("drop", (event) => {
+  const column = event.target.closest("[data-board-drop]");
+  const dragging = byId("board-columns").querySelector(".is-dragging");
+  if (!column || !dragging) return;
+  event.preventDefault();
+  column.classList.remove("is-over");
+  void moveBoardCard(dragging, column.dataset.boardDrop);
+});
+byId("board-refresh").addEventListener("click", () => void loadBoard());
+
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -3892,6 +3998,8 @@ const setView = (view) => {
   }
   byId("settings").hidden = view !== "settings";
   byId("work-panel").hidden = view !== "panel";
+  byId("board").hidden = view !== "board";
+  if (view === "board") void loadBoard();
   byId("knowledge").hidden = view !== "knowledge";
   if (view === "knowledge") showKnowledge();
   if (view === "settings") renderSettings();

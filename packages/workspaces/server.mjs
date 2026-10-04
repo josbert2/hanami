@@ -12,8 +12,9 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
-import { WAKE_PROMPT, startAgentationBridge } from "./agentation.mjs";
+import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
+import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { buildFixPrompt, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -1573,6 +1574,42 @@ const route = async (request, response) => {
     });
     const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
     return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  // The board: what came in for this workspace by stage, and moving a card (sending it, or marking it reviewed).
+  if (parts[3] === "board") {
+    const agentName = agentNameFor(workspace);
+    if (!parts[4] && method === "GET") {
+      const github = await readGithub(workspace.path).catch(() => null);
+      return sendJson(response, 200, await readBoard({
+        workspace,
+        agentName,
+        liveRuns: [...runs.values()].filter((liveRun) => liveRun.workspaceId === workspace.id).map(runSnapshot),
+        runLog: readRunLog(),
+        issues: github?.available ? github.issues : [],
+      }));
+    }
+    if (parts[4] === "move" && method === "POST") {
+      const body = await readBody(request);
+      if (body.kind === "run" && ["done", "review"].includes(body.to)) {
+        setReviewed(String(body.id), body.to === "done");
+        return sendJson(response, 200, { ok: true });
+      }
+      if (body.kind === "annotation" && body.to === "working") {
+        await addressAnnotation(String(body.id), agentName).catch((error) => {
+          throw new HttpError(502, `Agentation no respondió: ${error.message}`);
+        });
+        const isBusy = [...runs.values()].some((liveRun) => liveRun.workspaceId === workspace.id);
+        if (isBusy) return sendJson(response, 200, { queued: true });
+        const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
+        return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId, text: WAKE_PROMPT, images: [], source: "agentation" })));
+      }
+      if (body.kind === "issue" && body.to === "working") {
+        const text = await buildFixPrompt(workspace.path, { kind: "issue", id: body.id });
+        return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text, images: [] })));
+      }
+      throw new HttpError(400, "Ese movimiento no se puede hacer");
+    }
   }
 
   // Checkpoints: list a session's, preview what going back would change, and go back (after a confirmation).
