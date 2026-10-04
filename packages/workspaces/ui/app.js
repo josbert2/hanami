@@ -659,7 +659,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", autoArchiveDays: 0, readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -2493,16 +2493,29 @@ const loadSessions = async () => {
   state.sessions = workspace ? await api(`/workspaces/${workspace.id}/sessions`).catch(() => []) : [];
   if (workspace) autoArchiveIdle(workspace);
 };
-// Sessions untouched for N days (Ajustes → General) archive themselves; pinned ones never do.
-const autoArchiveIdle = (workspace) => {
+// Sessions archive themselves (Ajustes → General): untouched for N days, or once the PR of their branch is merged or
+// closed. Pinned ones, the open one and the ones on the main branches never do.
+const MAIN_BRANCHES = new Set(["main", "master", "dev", "develop", "HEAD"]);
+const autoArchiveIdle = async (workspace) => {
   const days = Number(appearance.autoArchiveDays) || 0;
-  if (!days) return;
-  const cutoff = Date.now() - days * 86400000;
+  const onMerge = appearance.archiveOnMerge !== "off";
+  if (!days && !onMerge) return;
   const archived = new Set(workspace.archivedSessions ?? []);
   const pinned = new Set(workspace.pinnedSessions ?? []);
-  const idle = state.sessions.filter((session) => session.lastModified && session.lastModified < cutoff && !archived.has(session.sessionId) && !pinned.has(session.sessionId) && session.sessionId !== state.sessionId);
-  if (!idle.length) return;
-  void saveWorkspaceField(workspace, { archivedSessions: [...archived, ...idle.map((session) => session.sessionId)] });
+  const candidates = state.sessions.filter((session) => !archived.has(session.sessionId) && !pinned.has(session.sessionId) && session.sessionId !== state.sessionId);
+  const cutoff = Date.now() - days * 86400000;
+  const idle = days ? candidates.filter((session) => session.lastModified && session.lastModified < cutoff) : [];
+  let merged = [];
+  if (onMerge && workspace.git) {
+    const { branches = [] } = await api(`/workspaces/${workspace.id}/github/done-branches`).catch(() => ({}));
+    const done = new Set(branches.filter((branch) => !MAIN_BRANCHES.has(branch)));
+    merged = candidates.filter((session) => session.gitBranch && done.has(session.gitBranch));
+  }
+  const toArchive = [...new Set([...idle, ...merged].map((session) => session.sessionId))];
+  if (!toArchive.length || workspace.id !== state.workspaceId) return;
+  await saveWorkspaceField(workspace, { archivedSessions: [...archived, ...toArchive] });
+  renderSidebar();
+  if (merged.length) notify({ kind: "info", title: `${merged.length} sesión${merged.length === 1 ? "" : "es"} archivada${merged.length === 1 ? "" : "s"}`, body: "Su PR ya se mergeó o se cerró." });
 };
 
 const openSession = async (sessionId) => {
@@ -3937,6 +3950,44 @@ const cleanOutput = (text) => text.replace(ANSI_PATTERN, "").replace(/\r(?!\n)/g
 // ── Surfaces: the side pane shows one at a time; with none picked, the "Abrir una superficie" menu ──
 const SURFACE_TITLES = { menu: "Superficies", browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias" };
 const SURFACE_KEYS = { b: "browser", t: "terminal", f: "files", d: "diff", a: "agents", m: "device", g: "github", k: "mockups", r: "references" };
+// Editable shortcuts (Ajustes → Atajos, after T3 Code). "Mod" is Ctrl, or Cmd on a Mac. Surface keys work while the
+// side panel is open and you're not typing.
+const SURFACE_LABELS = { browser: "Navegador", terminal: "Terminal", files: "Archivos", diff: "Diff", agents: "Agentes", device: "Dispositivo", github: "GitHub", mockups: "Mockups", references: "Referencias" };
+const KEY_ACTIONS = [
+  { id: "palette", label: "Paleta de comandos", key: "Mod+K" },
+  { id: "stash", label: "Guardar o traer un borrador", key: "Mod+S" },
+  { id: "newSession", label: "Nueva sesión", key: "Mod+Shift+O" },
+  { id: "toggleDev", label: "Abrir o cerrar el panel lateral", key: "Mod+J" },
+  ...Object.entries(SURFACE_KEYS).map(([key, surface]) => ({ id: `surface:${surface}`, label: `Panel: ${SURFACE_LABELS[surface]}`, key: key.toUpperCase() })),
+];
+const KEYS_STORAGE = "lens-ws-keys";
+const readKeyOverrides = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEYS_STORAGE) || "{}");
+  } catch {
+    return {};
+  }
+};
+let keyOverrides = readKeyOverrides();
+const bindingFor = (actionId) => keyOverrides[actionId] ?? KEY_ACTIONS.find((action) => action.id === actionId)?.key ?? "";
+const bindingOfEvent = (event) => {
+  if (["Control", "Meta", "Shift", "Alt"].includes(event.key)) return "";
+  const parts = [];
+  if (event.ctrlKey || event.metaKey) parts.push("Mod");
+  if (event.altKey) parts.push("Alt");
+  if (event.shiftKey) parts.push("Shift");
+  parts.push(event.key.length === 1 ? event.key.toUpperCase() : event.key);
+  return parts.join("+");
+};
+const actionForEvent = (event, prefix = "") => {
+  const binding = bindingOfEvent(event);
+  return binding ? KEY_ACTIONS.find((action) => action.id.startsWith(prefix) && bindingFor(action.id) === binding) : null;
+};
+const showBinding = (binding) =>
+  binding
+    .split("+")
+    .map((part) => `<kbd>${escapeHtml(part === "Mod" ? (navigator.platform.includes("Mac") ? "⌘" : "Ctrl") : part)}</kbd>`)
+    .join("<em>+</em>");
 const setSurface = (surface) => {
   dev.surface = surface;
   byId("dev-pane").dataset.surface = surface;
@@ -3965,10 +4016,10 @@ document.addEventListener("keydown", (event) => {
   if (!dev.open || event.metaKey || event.ctrlKey || event.altKey) return;
   if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
   if (event.key === "Escape" && dev.surface !== "menu") return setSurface("menu");
-  const surface = SURFACE_KEYS[event.key.toLowerCase()];
-  if (surface) {
+  const action = actionForEvent(event, "surface:");
+  if (action) {
     event.preventDefault();
-    setSurface(surface);
+    setSurface(action.id.slice("surface:".length));
   }
 });
 
@@ -5315,6 +5366,10 @@ byId("pref-sounds")?.addEventListener("click", () => {
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   playCue("finished");
 });
+byId("pref-archiveOnMerge")?.addEventListener("click", () => {
+  setAppearance("archiveOnMerge", appearance.archiveOnMerge === "off" ? "on" : "off");
+  byId("pref-archiveOnMerge").setAttribute("aria-checked", String(appearance.archiveOnMerge !== "off"));
+});
 byId("pref-autoArchiveDays")?.addEventListener("change", () => {
   setAppearance("autoArchiveDays", Number(byId("pref-autoArchiveDays").value));
   const workspace = currentWorkspace();
@@ -5470,14 +5525,24 @@ palette.addEventListener("mousedown", (event) => {
   if (event.target === palette) closePalette();
 });
 document.addEventListener("keydown", (event) => {
-  const isMod = event.ctrlKey || event.metaKey;
-  if (isMod && event.key.toLowerCase() === "k") {
+  if (keyRecording.actionId) return;
+  const action = actionForEvent(event);
+  if (!action || action.id.startsWith("surface:")) return;
+  if (action.id === "palette") {
     event.preventDefault();
     if (palette.hidden) void openPalette();
     else closePalette();
-  } else if (isMod && event.key.toLowerCase() === "s" && document.body.dataset.view !== "settings" && !event.target.closest?.("dialog, .settings")) {
+  } else if (action.id === "stash" && document.body.dataset.view !== "settings" && !event.target.closest?.("dialog, .settings")) {
     event.preventDefault();
     stashDraft();
+  } else if (action.id === "newSession") {
+    event.preventDefault();
+    setView("workspaces");
+    byId("new-session").click();
+  } else if (action.id === "toggleDev") {
+    event.preventDefault();
+    setView("workspaces");
+    setDevOpen(!dev.open);
   }
 });
 
@@ -5783,14 +5848,76 @@ document.addEventListener("keydown", (event) => {
 const SHORTCUTS = [
   ["Enviar", "Enter"], ["Nueva línea", "Shift + Enter"], ["Comandos y skills", "/"], ["Archivos y apps", "@"],
   ["Encolar mientras Claude trabaja", "Enter"], ["Cerrar menús y paneles", "Esc"],
-  ["Navegador · Terminal · Archivos", "B · T · F"], ["Diff · Agentes · Dispositivo", "D · A · M"], ["Buscar en Ajustes", "/"],
+  ["Pedidos anteriores (composer vacío)", "↑ · ↓"], ["Buscar en Ajustes", "/"],
 ];
+// The shortcut editor: "Cambiar" listens for the next combination; one already in use is refused with its owner.
+const keyRecording = { actionId: null, message: "" };
+const renderKeyEditor = () => {
+  const host = byId("settings-keys");
+  const editable = KEY_ACTIONS.map((action) => {
+    const isRecording = keyRecording.actionId === action.id;
+    const isChanged = Boolean(keyOverrides[action.id]);
+    return `<div class="settings-row key-row${isRecording ? " is-recording" : ""}"><div class="settings-label">${escapeHtml(action.label)}${isRecording && keyRecording.message ? `<div class="settings-hint key-warning">${escapeHtml(keyRecording.message)}</div>` : ""}</div>
+      <span class="settings-keys">${isRecording ? '<span class="key-listening">Presiona el atajo… (Esc cancela)</span>' : showBinding(bindingFor(action.id))}</span>
+      <span class="key-actions"><button type="button" class="settings-button" data-key-change="${action.id}">${isRecording ? "Cancelar" : "Cambiar"}</button>${isChanged && !isRecording ? `<button type="button" class="settings-button is-quiet" data-key-reset="${action.id}" title="Volver a ${escapeHtml(action.key)}">↺</button>` : ""}</span></div>`;
+  }).join("");
+  const fixed = SHORTCUTS.map(([label, keys]) => `<div class="settings-row"><div class="settings-label">${escapeHtml(label)}</div><span class="settings-keys">${keys.split(" ").map((part) => (["·", "+"].includes(part) ? `<em>${part}</em>` : `<kbd>${escapeHtml(part)}</kbd>`)).join("")}</span></div>`).join("");
+  host.innerHTML = `${editable}<div class="key-fixed-head">Fijos</div>${fixed}`;
+};
+const saveKeyOverrides = () => {
+  try {
+    localStorage.setItem(KEYS_STORAGE, JSON.stringify(keyOverrides));
+  } catch {}
+};
+document.addEventListener("click", (event) => {
+  const change = event.target.closest?.("[data-key-change]");
+  if (change) {
+    keyRecording.actionId = keyRecording.actionId === change.dataset.keyChange ? null : change.dataset.keyChange;
+    keyRecording.message = "";
+    return renderKeyEditor();
+  }
+  const reset = event.target.closest?.("[data-key-reset]");
+  if (reset) {
+    delete keyOverrides[reset.dataset.keyReset];
+    saveKeyOverrides();
+    renderKeyEditor();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (!keyRecording.actionId) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === "Escape") {
+    keyRecording.actionId = null;
+    return renderKeyEditor();
+  }
+  const binding = bindingOfEvent(event);
+  if (!binding) return;
+  const isSurface = keyRecording.actionId.startsWith("surface:");
+  if (!isSurface && !binding.startsWith("Mod")) {
+    keyRecording.message = "Usa Ctrl (o ⌘) con una tecla, así no choca con lo que escribes.";
+    return renderKeyEditor();
+  }
+  const owner = KEY_ACTIONS.find((action) => action.id !== keyRecording.actionId && bindingFor(action.id) === binding && action.id.startsWith("surface:") === isSurface);
+  if (owner) {
+    keyRecording.message = `Ese atajo ya lo usa «${owner.label}».`;
+    return renderKeyEditor();
+  }
+  const action = KEY_ACTIONS.find((candidate) => candidate.id === keyRecording.actionId);
+  if (binding === action.key) delete keyOverrides[action.id];
+  else keyOverrides[action.id] = binding;
+  saveKeyOverrides();
+  keyRecording.actionId = null;
+  renderKeyEditor();
+}, true);
+
 const renderSettingsExtras = async () => {
   void renderUsage();
   renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-autoArchiveDays").value = String(appearance.autoArchiveDays ?? 0);
-  byId("settings-keys").innerHTML = SHORTCUTS.map(([label, keys]) => `<div class="settings-row"><div class="settings-label">${escapeHtml(label)}</div><span class="settings-keys">${keys.split(" ").map((part) => (["·", "+"].includes(part) ? `<em>${part}</em>` : `<kbd>${escapeHtml(part)}</kbd>`)).join("")}</span></div>`).join("");
+  byId("pref-archiveOnMerge").setAttribute("aria-checked", String(appearance.archiveOnMerge !== "off"));
+  renderKeyEditor();
   byId("settings-models").innerHTML = state.config.models
     .map((model) => {
       const contextWindow = state.windowByModel[model.id] ?? Object.entries(state.windowByModel).find(([name]) => name.startsWith(model.id))?.[1];

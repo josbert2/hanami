@@ -133,3 +133,15 @@ export const buildFixPrompt = async (workspacePath, { kind, id }) => {
   }
   throw new Error("Tipo desconocido");
 };
+
+// Branches whose PR was merged or closed, so the sessions that worked on them can archive themselves.
+const DONE_BRANCHES_TTL_MS = 5 * 60 * 1000;
+const doneBranchesCache = new Map();
+export const readDoneBranches = async (workspacePath) => {
+  const cached = doneBranchesCache.get(workspacePath);
+  if (cached && Date.now() - cached.at < DONE_BRANCHES_TTL_MS) return cached.branches;
+  const prs = await quietly(ghJson(workspacePath, ["pr", "list", "--state", "all", "--limit", "60", "--json", "headRefName,state"]));
+  const branches = (prs ?? []).filter((pr) => ["MERGED", "CLOSED"].includes(pr.state)).map((pr) => pr.headRefName);
+  doneBranchesCache.set(workspacePath, { at: Date.now(), branches });
+  return branches;
+};

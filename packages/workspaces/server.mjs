@@ -19,7 +19,7 @@ import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
-import { buildFixPrompt, readGithub } from "./github.mjs";
+import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
 import {
   commitAll,
   createPullRequest,
@@ -1840,6 +1840,9 @@ const route = async (request, response) => {
     return sendJson(response, 200, await listWorkspaceSessions(workspace));
   }
 
+  if (parts[3] === "github" && parts[4] === "done-branches" && method === "GET") {
+    return sendJson(response, 200, { branches: await readDoneBranches(workspace.path) });
+  }
   if (parts[3] === "github" && !parts[4] && method === "GET") {
     return sendJson(response, 200, await readGithub(workspace.path, { fresh: url.searchParams.has("fresh") }));
   }

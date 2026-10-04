@@ -578,6 +578,10 @@
             <div><div class="settings-label">Archivar solas las sesiones sin uso</div><div class="settings-hint">Las que no tocas hace un tiempo pasan a Archivadas. Las fijadas nunca.</div></div>
             <label class="select"><span class="visually-hidden">Archivar sesiones sin uso</span><select id="pref-autoArchiveDays"><option value="0">Nunca</option><option value="7">Tras 7 días</option><option value="14">Tras 14 días</option><option value="30">Tras 30 días</option></select></label>
           </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Archivar al mergear o cerrar su PR</div><div class="settings-hint">Las sesiones de esa rama pasan a Archivadas. Nunca las de main ni las fijadas.</div></div>
+            <button type="button" class="switch" id="pref-archiveOnMerge" role="switch" aria-checked="true" aria-label="Archivar al mergear o cerrar su PR"><i></i></button>
+          </div>
         </div>
       </section>
 

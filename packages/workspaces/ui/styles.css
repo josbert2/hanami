@@ -3490,3 +3490,12 @@ body[data-view="board"] .main { display: none !important; }
 .rail-status:hover { background: rgba(255, 255, 255, 0.05); }
 .rail-status i { width: 8px; height: 8px; }
 @media (prefers-reduced-motion: reduce) { .rail-item svg { transition: none; } }
+
+/* Shortcut editor. */
+.key-row .settings-keys { margin-left: auto; }
+.key-actions { display: flex; gap: 6px; margin-left: 12px; }
+.key-row.is-recording { background: color-mix(in srgb, var(--accent, #c6f432) 6%, transparent); }
+.key-listening { color: var(--accent, #c6f432); font-size: 12px; }
+.key-warning { color: #ffb4b9 !important; }
+.key-fixed-head { padding: 12px 16px 4px; color: var(--dim); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.settings-button.is-quiet { padding-inline: 9px; }
