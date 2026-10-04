@@ -3586,3 +3586,22 @@ button.history-row:hover { background: rgba(255, 255, 255, 0.05); }
 .agent-speed button[aria-checked="true"] { background: rgba(255, 255, 255, 0.1); color: var(--ink); font-weight: 500; }
 .wss-agent-open { margin-left: 8px; padding: 1px 9px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #c6f432); font: 500 11px/1.6 var(--font); cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .agent-ring, .agent-ring-upright, .agent-arc-item { transition: none; } }
+
+/* Tabs (Mockups, Referencias, Historial): an underlined strip instead of pills; it scrolls sideways when long. */
+.mockup-scope { display: flex; gap: 2px; margin: 0 -2px; padding: 0 2px; border-bottom: 1px solid var(--hairline-strong); overflow-x: auto; scrollbar-width: none; }
+.mockup-scope::-webkit-scrollbar { display: none; }
+.mockup-scope button {
+  position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 11px; border: 0; border-radius: 9px 9px 0 0;
+  background: transparent; color: var(--dim); font: 500 12.5px/1 var(--font); cursor: pointer; transition: color 140ms ease-out, background 140ms ease-out;
+}
+.mockup-scope button:hover { color: var(--ink-2); background: rgba(255, 255, 255, 0.035); }
+.mockup-scope button[aria-selected="true"] { color: var(--ink); background: transparent; font-weight: 500; }
+.mockup-scope button[aria-selected="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent, #c6f432); }
+.tab-count { min-width: 18px; padding: 0 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); color: var(--dim); font: 500 10.5px/1.6 var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.mockup-scope button[aria-selected="true"] .tab-count { background: color-mix(in srgb, var(--accent, #c6f432) 16%, transparent); color: var(--accent, #c6f432); }
+
+/* En curso / En pausa / Terminados live at the bottom of the sidebar. */
+.workspace-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.sidebar-bottom-groups { display: flex; flex-direction: column; gap: 1px; margin-top: auto; padding-top: 14px; }
+/* Mockups pane: rows never shrink (the tab strip used to collapse and swallow clicks). */
+.surface-mockups > * { flex-shrink: 0; }

@@ -1140,6 +1140,13 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .agent-speed button { border: 0; background: transparent; color: var(--dim); }
 :root[data-scheme="light"] .agent-speed button[aria-checked="true"] { background: rgba(0, 0, 0, 0.09); color: var(--ink); }
 :root[data-scheme="light"] .wss-agent-open { border: 0; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .mockup-scope { border-bottom: 1px solid var(--hairline-strong); }
+:root[data-scheme="light"] .mockup-scope button { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .mockup-scope button:hover { color: var(--ink-2); background: rgba(0, 0, 0, 0.032); }
+:root[data-scheme="light"] .mockup-scope button[aria-selected="true"] { color: var(--ink); background: transparent; }
+:root[data-scheme="light"] .mockup-scope button[aria-selected="true"]::after { background: var(--accent, #c6f432); }
+:root[data-scheme="light"] .tab-count { background: rgba(0, 0, 0, 0.063); color: var(--dim); }
+:root[data-scheme="light"] .mockup-scope button[aria-selected="true"] .tab-count { background: color-mix(in srgb, var(--accent, #c6f432) 16%, transparent); color: var(--accent, #7a9f05); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

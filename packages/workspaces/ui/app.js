@@ -857,6 +857,7 @@ const playStreamPreview = () => {
 
 // ── Sidebar ─────────────────────────────────────────────────────────────────
 
+let lastSidebarKey = "";
 const renderSidebar = () => {
   // Pinned workspaces live in their own section at the top, then the custom groups; the default categories
   // (always shown, with their count even at 0) close the list.
@@ -877,9 +878,7 @@ const renderSidebar = () => {
       groups.set(category, members);
     }
   }
-  byId("workspace-list").innerHTML = [...groups]
-    .map(
-      ([group, workspaces]) =>
+  const renderGroup = ([group, workspaces]) =>
         groupHeader(group, workspaces.length) +
         (collapsedGroups.has(group) ? "" : workspaces
           .map((workspace) => {
@@ -897,9 +896,18 @@ const renderSidebar = () => {
               ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-count">${state.sessions.length}</span>` : ""}
             </button>${workspace.id === state.workspaceId && !sessionsCollapsed ? renderSessionSublist() : ""}`;
           })
-          .join("")),
-    )
-    .join("");
+          .join(""));
+  // The default categories sit at the very bottom of the sidebar; pinned and custom groups stay on top.
+  const entries = [...groups];
+  const topGroups = entries.filter(([group]) => !grouped || !DEFAULT_CATEGORIES.includes(group));
+  const bottomGroups = entries.filter(([group]) => grouped && DEFAULT_CATEGORIES.includes(group));
+  const sidebarHtml = topGroups.map(renderGroup).join("") + (bottomGroups.length ? `<div class="sidebar-bottom-groups">${bottomGroups.map(renderGroup).join("")}</div>` : "");
+  // Every event of a reply calls this; rebuilding identical rows made the list (and its Mochis) flicker.
+  const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
+  if (sidebarKey !== lastSidebarKey || sidebarHtml.includes(" is-entering")) {
+    lastSidebarKey = sidebarKey;
+    byId("workspace-list").innerHTML = sidebarHtml;
+  }
   byId("rail-status").dataset.connected = String(state.agentation.connected);
   byId("rail-status").title = state.agentation.connected ? "Agentation conectado" : "Agentation sin conexión";
   if (document.body.dataset.view === "settings") {
@@ -4483,27 +4491,35 @@ const mockupGroups = (mockups) => {
   const rank = (group) => (group.isCurrent ? 0 : group.id ? 1 : 2);
   return [...groups.values()].sort((first, second) => rank(first) - rank(second) || second.items[0].createdAt - first.items[0].createdAt);
 };
+// Tabs: this workspace, all of them (grouped), and one per workspace or project with its count.
 const renderMockups = () => {
   const ownCount = mockupsUi.list.filter((mockup) => mockup.isThisProject).length;
-  const isProject = mockupsUi.scope === "project";
-  const shown = isProject ? mockupsUi.list.filter((mockup) => mockup.isThisProject) : mockupsUi.list;
+  const groups = mockupGroups(mockupsUi.list);
+  const scope = mockupsUi.scope ?? "all";
+  const groupScope = scope.startsWith("group:") ? groups.find((group) => `group:${group.id}` === scope) : null;
+  const isProject = scope === "project";
+  const shown = isProject ? mockupsUi.list.filter((mockup) => mockup.isThisProject) : groupScope ? groupScope.items : mockupsUi.list;
   const body = !shown.length
     ? `<p class="gh-none">${isProject ? "Este workspace todavía no tiene mockups. Pide uno arriba." : "Todavía no hay mockups."}</p>`
-    : isProject
+    : isProject || groupScope
       ? `<div class="mockup-grid">${shown.map(mockupCardMarkup).join("")}</div>`
-      : mockupGroups(shown)
+      : groups
           .map((group) => `<section class="mockup-group${group.id ? "" : " is-unfiled"}">
       <h3 class="mockup-group-head"><span>${escapeHtml(group.name)}</span>${group.isCurrent ? `<em>Este</em>` : ""}<b>${group.items.length}</b></h3>
       <div class="mockup-grid">${group.items.map(mockupCardMarkup).join("")}</div>
     </section>`)
           .join("");
+  const tab = (value, label, count) => `<button type="button" role="tab" data-mockup-scope="${escapeHtml(value)}" aria-selected="${scope === value}">${escapeHtml(label)}<span class="tab-count">${count}</span></button>`;
   byId("surface-mockups").innerHTML = `
     <form class="mockup-new" data-mockup-new><input type="text" placeholder="Pídele un mockup: el vacío de Facturas, otra tarjeta de precios…" data-mockup-request><button type="submit" class="gh-fix">${mockupsUi.busy ? "Abriendo…" : "Armar"}</button></form>
-    <div class="mockup-scope" role="tablist">
-      <button type="button" role="tab" data-mockup-scope="project" aria-selected="${isProject}">Este workspace · ${ownCount}</button>
-      <button type="button" role="tab" data-mockup-scope="all" aria-selected="${!isProject}">Por workspace · ${mockupsUi.list.length}</button>
+    <div class="mockup-scope tabs-strip" role="tablist">
+      ${tab("project", "Este workspace", ownCount)}${tab("all", "Todos", mockupsUi.list.length)}${groups.map((group) => tab(`group:${group.id}`, group.name, group.items.length)).join("")}
     </div>
     ${body}`;
+  // Bring the selected tab into view by sliding the strip only (scrollIntoView would move the whole pane).
+  const strip = byId("surface-mockups").querySelector(".tabs-strip");
+  const selected = strip?.querySelector('[aria-selected="true"]');
+  if (selected && (selected.offsetLeft < strip.scrollLeft || selected.offsetLeft + selected.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = selected.offsetLeft - 12;
   fitMockupPreviews();
 };
 // The preview is the mockup at desktop width, scaled to fill its card exactly.
