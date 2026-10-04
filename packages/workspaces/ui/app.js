@@ -2822,6 +2822,14 @@ const openRunAndDiff = async (run) => {
 
 const notifyRunEnded = (run) => {
   const name = workspaceName(run.workspaceId);
+  const agentWorkspace = state.workspaces.find((workspace) => workspace.id === run.workspaceId);
+  const agentProfile = agentWorkspace ? agentProfileOf(agentWorkspace) : null;
+  if (run.state === "finished" && agentProfile?.voice && agentProfile.voice !== "off") {
+    const items = state.itemsByKey.get(keyForRun(run)) ?? [];
+    const lastAnswer = [...items].reverse().find((item) => item.kind === "text" && item.role === "assistant");
+    if (lastAnswer) speakText(lastAnswer.text, agentProfile);
+  }
+  if (agentProfile?.notify === false) return;
   playCue(run.state === "error" ? "error" : run.state === "finished" ? "finished" : "");
   if (run.state === "error") {
     notify({ id: `run-${run.runId}`, kind: "error", title: `${name} se detuvo con un error`, body: escapeHtml(run.title ?? ""), actions: [{ label: "Abrir", run: () => openRunSession(run) }], onOpen: () => openRunSession(run) });
@@ -2844,6 +2852,8 @@ const notifyRunEnded = (run) => {
 };
 
 const notifyPermission = (permission) => {
+  const agentWorkspace = state.workspaces.find((workspace) => workspace.id === permission.workspaceId);
+  if (agentWorkspace && agentProfileOf(agentWorkspace).notify === false) return;
   playCue("attention");
   const run = state.runs.get(permission.runId) ?? { runId: permission.runId, workspaceId: permission.workspaceId, sessionId: permission.sessionId };
   const name = workspaceName(permission.workspaceId);
@@ -4994,7 +5004,7 @@ const openWorkspaceSettings = (workspaceId) => {
         </div>
       </div>
       <div class="wss-section">
-        <div class="wss-label">Mochi</div>
+        <div class="wss-label">Mochi <button type="button" class="wss-agent-open" data-open-agent-editor="${workspace.id}">Editar agente</button></div>
         <div class="wss-mochi">
           <canvas class="mochi wss-mochi-preview" id="wss-mochi-preview" data-mochi="idle"${mochiAttrs(workspace)} width="168" height="168"></canvas>
           <div class="wss-mochi-options">
@@ -5411,6 +5421,7 @@ const PALETTE_ACTIONS = [
   { label: "Apariencia y texto en vivo", run: () => { setView("settings"); document.querySelector('[data-settings-nav="appearance"]')?.click(); } },
   { label: "Guardar lo aprendido en el CLAUDE.md", run: () => byId("learn-session").click() },
   { label: "Borradores guardados", run: () => openStashMenu() },
+  { label: "Editar agente de este workspace", run: () => openAgentEditor(state.workspaceId) },
   ...[["browser", "Navegador"], ["terminal", "Terminal"], ["files", "Archivos"], ["diff", "Diff"], ["github", "GitHub"], ["mockups", "Mockups"], ["references", "Referencias"], ["agents", "Agentes"]].map(([surface, label]) => ({ label: `Abrir ${label}`, hint: "panel lateral", run: () => openSurfaceFromPalette(surface) })),
 ];
 const fold = (text) => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -5869,6 +5880,136 @@ byId("surface-history")?.addEventListener("click", (event) => {
   }
   const row = event.target.closest("[data-history-session]");
   if (row) void openSession(row.dataset.historySession);
+});
+
+
+// ── Editor de agente: the workspace's Mochi as an agent — an emotion ring around the live avatar (it turns to put
+// the chosen one on top), its states in an arc carousel, gem colours, and the profile that goes to Claude:
+// name, role, description, language, notices and a voice that reads the reply when it's done. ──
+const AGENT_EMOTIONS = [["", "Normal"], ["happy", "Feliz"], ["love", "Enamorado"], ["surprised", "Sorprendido"], ["proud", "Orgulloso"], ["wink", "Guiño"], ["yawn", "Con sueño"], ["annoyed", "Gruñón"]];
+const AGENT_STATES = [["sleeping", "Durmiendo"], ["idle", "Normal"], ["thinking", "Pensando"], ["working", "Trabajando"], ["searching", "Buscando"], ["question", "Pregunta"], ["approval", "Pide permiso"], ["finished", "Terminó"], ["error", "Error"]];
+const AGENT_LANGUAGES = [["auto", "Automático"], ["es", "Español"], ["en", "English"], ["pt", "Português"], ["fr", "Français"], ["de", "Deutsch"], ["it", "Italiano"]];
+const AGENT_GEMS = [["classic", "Clásico", [237, 237, 239], [196, 197, 202]], ["#3b82f6", "Azul", [67, 126, 247], [0, 77, 233]], ["#14b8a6", "Turquesa", [39, 181, 162], [0, 149, 124]], ["#8b5cf6", "Violeta", [133, 84, 246], [62, 0, 205]], ["#ec4899", "Rosa", [227, 71, 152], [211, 0, 109]], ["#ef4444", "Rojo", [231, 66, 65], [207, 1, 0]], ["#f97316", "Naranja", [244, 115, 39], [216, 63, 0]], ["#06b6d4", "Cian", [27, 180, 206], [0, 147, 173]], ["#84cc16", "Lima", [136, 200, 28], [106, 164, 0]], ["#22c55e", "Verde", [54, 193, 92], [0, 159, 19]]];
+const RING_RADIUS = 116;
+const ARC_SLOTS = [[0, 34], [70, 22], [132, -12.7], [179, -66], [205, -132]];
+const agentEditor = { workspaceId: null, previewState: "idle" };
+const agentDialog = document.createElement("dialog");
+agentDialog.className = "modal agent-editor";
+agentDialog.setAttribute("aria-label", "Editor de agente");
+document.body.append(agentDialog);
+const agentProfileOf = (workspace) => ({ name: "", label: "", description: "", language: "auto", notify: true, voice: "off", voiceRate: 1, ...(workspace.agentProfile ?? {}) });
+const gemStyle = ([, , light, deep]) => `background: radial-gradient(circle closest-side, rgb(${light.join(",")}) 0%, rgb(${deep.join(",")}) 100%)`;
+const agentColor = (workspace) => mochiColorFor(workspace);
+const renderAgentEditor = () => {
+  const workspace = state.workspaces.find((candidate) => candidate.id === agentEditor.workspaceId);
+  if (!workspace) return;
+  const profile = agentProfileOf(workspace);
+  const emote = workspace.mochiEmote ?? "";
+  const color = agentColor(workspace);
+  const emoteIndex = Math.max(0, AGENT_EMOTIONS.findIndex(([value]) => value === emote));
+  const step = 360 / AGENT_EMOTIONS.length;
+  const ringTurn = -emoteIndex * step;
+  const ringFill = color || "#e9e9ec";
+  const stateIndex = Math.max(0, AGENT_STATES.findIndex(([value]) => value === agentEditor.previewState));
+  const voices = (window.speechSynthesis?.getVoices() ?? []).filter((voice) => /^(es|en|pt)/i.test(voice.lang)).slice(0, 12);
+  agentDialog.innerHTML = `
+    <header class="agent-head"><h2>${escapeHtml(profile.name || workspace.name)}</h2><button type="button" class="agent-close" data-agent-close aria-label="Cerrar">×</button></header>
+    <div class="agent-scroll">
+      <div class="agent-stage">
+        <div class="agent-ring" role="radiogroup" aria-label="Emoción" style="--turn: ${ringTurn}deg">
+          ${AGENT_EMOTIONS.map(([value, label], index) => `<div class="agent-ring-slot" style="--a: ${index * step}deg"><div class="agent-ring-upright"><button type="button" role="radio" class="agent-emotion" data-agent-emote="${value}" aria-checked="${value === emote}" aria-label="${label}" title="${label}" style="background: ${ringFill}"><canvas class="mochi" data-mochi="idle" data-mochi-color="${color}" data-mochi-emote="${value}" width="68" height="68" style="width: 34px; height: 34px"></canvas></button></div></div>`).join("")}
+        </div>
+        <canvas class="mochi agent-live" data-mochi="${agentEditor.previewState}" data-mochi-color="${color}" data-mochi-emote="${emote}" width="324" height="324" aria-label="Vista en vivo de ${escapeHtml(profile.name || workspace.name)}"></canvas>
+        <div class="agent-arc" role="listbox" aria-label="Estado">
+          ${AGENT_STATES.map(([value, label], index) => {
+            const offset = index - stateIndex;
+            const slot = ARC_SLOTS[Math.min(Math.abs(offset), ARC_SLOTS.length - 1)];
+            const x = Math.sign(offset) * slot[0];
+            const isHidden = Math.abs(offset) >= ARC_SLOTS.length;
+            return `<button type="button" role="option" class="agent-arc-item" data-agent-state="${value}" aria-selected="${offset === 0}" aria-label="${label}" title="${label}" style="transform: translate(${x}px, ${slot[1]}px)${isHidden ? "; opacity: 0; pointer-events: none" : ""}"><canvas class="mochi" data-mochi="${value}" data-mochi-color="${color}" data-mochi-emote="${emote}" width="112" height="112" style="width: 56px; height: 56px"></canvas></button>`;
+          }).join("")}
+        </div>
+        <div class="agent-state-name">${escapeHtml(AGENT_STATES[stateIndex][1])}</div>
+      </div>
+      <div class="agent-gems" role="radiogroup" aria-label="Color del agente">
+        ${AGENT_GEMS.map((gem) => `<button type="button" role="radio" class="agent-gem" data-agent-color="${gem[0]}" aria-checked="${(workspace.mochiColor ?? "classic") === gem[0]}" aria-label="${gem[1]}" title="${gem[1]}" style="${gemStyle(gem)}"><i></i></button>`).join("")}
+        <label class="agent-gem is-custom" title="Otro color"><input type="color" data-agent-custom value="${/^#/.test(workspace.mochiColor ?? "") ? workspace.mochiColor : "#c6f432"}" aria-label="Otro color"></label>
+      </div>
+      <div class="agent-card">
+        <label class="agent-field"><span>Nombre</span><input data-agent-field="name" maxlength="48" placeholder="${escapeHtml(workspace.name)}" value="${escapeHtml(profile.name)}"></label>
+        <label class="agent-field"><span>Etiqueta</span><input data-agent-field="label" maxlength="60" placeholder="Frontend, seguridad, copy…" value="${escapeHtml(profile.label)}"></label>
+        <label class="agent-field is-tall"><span>Descripción</span><textarea data-agent-field="description" maxlength="500" rows="2" placeholder="Cómo quieres que trabaje: un segundo par de ojos para permisos y privacidad…">${escapeHtml(profile.description)}</textarea></label>
+      </div>
+      <div class="agent-card">
+        <div class="agent-row"><span class="agent-row-label"><svg viewBox="0 0 24 24" width="17" height="17"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Idioma</span><label class="select"><select data-agent-field="language">${AGENT_LANGUAGES.map(([value, label]) => `<option value="${value}"${profile.language === value ? " selected" : ""}>${label}</option>`).join("")}</select></label></div>
+        <div class="agent-row"><span class="agent-row-label"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span>Avisos<small>Cuando termina, pregunta o pide permiso.</small></span></span><button type="button" class="switch" data-agent-toggle="notify" role="switch" aria-checked="${profile.notify !== false}" aria-label="Avisos"><i></i></button></div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-row"><span class="agent-row-label"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"></path></svg><span>Voz<small>Lee la respuesta cuando termina.</small></span></span>
+          <span class="agent-voice"><button type="button" class="agent-play" data-agent-preview-voice aria-label="Escuchar la voz"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M7 5.4 18 12 7 18.6z"></path></svg></button><label class="select"><select data-agent-field="voice"><option value="off"${profile.voice === "off" ? " selected" : ""}>Apagada</option><option value="system"${profile.voice === "system" ? " selected" : ""}>Voz del sistema</option>${voices.map((voice) => `<option value="${escapeHtml(voice.name)}"${profile.voice === voice.name ? " selected" : ""}>${escapeHtml(voice.name.replace(/^(Microsoft|Google)\s*/, "").slice(0, 28))}</option>`).join("")}</select></label></span></div>
+        <div class="agent-speed" role="radiogroup" aria-label="Velocidad de la voz">${[0.75, 1, 1.25, 1.5].map((rate) => `<button type="button" role="radio" data-agent-rate="${rate}" aria-checked="${Number(profile.voiceRate) === rate}">${String(rate).replace(".", ",")}×</button>`).join("")}</div>
+      </div>
+    </div>`;
+};
+const openAgentEditor = (workspaceId) => {
+  agentEditor.workspaceId = workspaceId ?? state.workspaceId;
+  agentEditor.previewState = "idle";
+  renderAgentEditor();
+  if (!agentDialog.open) agentDialog.showModal();
+};
+const saveAgentProfile = (changes) => {
+  const workspace = state.workspaces.find((candidate) => candidate.id === agentEditor.workspaceId);
+  if (!workspace) return;
+  return saveWorkspaceField(workspace, { agentProfile: { ...agentProfileOf(workspace), ...changes } });
+};
+const speakText = (text, profile) => {
+  if (!window.speechSynthesis || profile.voice === "off") return;
+  const clean = String(text).replace(/```[\s\S]*?```/g, " (código) ").replace(/[`*_#>|[\]()]/g, " ").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim().slice(0, 700);
+  if (!clean) return;
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(clean);
+  utterance.rate = Number(profile.voiceRate) || 1;
+  const voice = speechSynthesis.getVoices().find((candidate) => candidate.name === profile.voice);
+  if (voice) utterance.voice = voice;
+  else utterance.lang = profile.language && profile.language !== "auto" ? profile.language : "es";
+  speechSynthesis.speak(utterance);
+};
+window.speechSynthesis?.addEventListener?.("voiceschanged", () => agentDialog.open && renderAgentEditor());
+agentDialog.addEventListener("click", (event) => {
+  if (event.target === agentDialog || event.target.closest("[data-agent-close]")) return agentDialog.close();
+  const workspace = state.workspaces.find((candidate) => candidate.id === agentEditor.workspaceId);
+  if (!workspace) return;
+  const emote = event.target.closest("[data-agent-emote]");
+  if (emote) return void saveWorkspaceField(workspace, { mochiEmote: emote.dataset.agentEmote }).then(renderAgentEditor);
+  const stateButton = event.target.closest("[data-agent-state]");
+  if (stateButton) {
+    agentEditor.previewState = stateButton.dataset.agentState;
+    return renderAgentEditor();
+  }
+  const gem = event.target.closest("[data-agent-color]");
+  if (gem) return void saveWorkspaceField(workspace, { mochiColor: gem.dataset.agentColor }).then(renderAgentEditor);
+  const toggle = event.target.closest("[data-agent-toggle]");
+  if (toggle) return void saveAgentProfile({ [toggle.dataset.agentToggle]: toggle.getAttribute("aria-checked") !== "true" })?.then(renderAgentEditor);
+  const rate = event.target.closest("[data-agent-rate]");
+  if (rate) return void saveAgentProfile({ voiceRate: Number(rate.dataset.agentRate) })?.then(renderAgentEditor);
+  if (event.target.closest("[data-agent-preview-voice]")) {
+    const profile = agentProfileOf(workspace);
+    speakText(`Hola, soy ${profile.name || workspace.name}. Así te voy a leer las respuestas cuando termine.`, { ...profile, voice: profile.voice === "off" ? "system" : profile.voice });
+  }
+});
+agentDialog.addEventListener("change", (event) => {
+  const field = event.target.closest("[data-agent-field]");
+  if (field) return void saveAgentProfile({ [field.dataset.agentField]: field.value.trim?.() ?? field.value })?.then(() => field.dataset.agentField === "name" && renderAgentEditor());
+  const custom = event.target.closest("[data-agent-custom]");
+  const workspace = state.workspaces.find((candidate) => candidate.id === agentEditor.workspaceId);
+  if (custom && workspace) void saveWorkspaceField(workspace, { mochiColor: custom.value }).then(renderAgentEditor);
+});
+document.addEventListener("click", (event) => {
+  const open = event.target.closest?.("[data-open-agent-editor]");
+  if (!open) return;
+  event.preventDefault();
+  byId("ws-settings-dialog")?.close?.();
+  openAgentEditor(open.dataset.openAgentEditor);
 });
 
 const setView = (view) => {

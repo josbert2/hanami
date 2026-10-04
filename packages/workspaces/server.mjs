@@ -240,6 +240,22 @@ const cleanRules = (rules) =>
     .map((rule) => String(rule).replace(/\s+/g, " ").trim().slice(0, 300))
     .filter(Boolean)
     .slice(0, RULES_MAX);
+// The agent's profile (Editor de agente): its name and role, a description of how it should work, and the language
+// it answers in. Goes to Claude with the workspace rules.
+const AGENT_LANGUAGES = { es: "español neutro", en: "English", pt: "português", fr: "français", de: "Deutsch", it: "italiano", ja: "日本語" };
+const profilePrompt = (profile) => {
+  if (!profile) return "";
+  const name = String(profile.name ?? "").trim().slice(0, 48);
+  const label = String(profile.label ?? "").trim().slice(0, 60);
+  const description = String(profile.description ?? "").trim().slice(0, 500);
+  const language = AGENT_LANGUAGES[profile.language];
+  const lines = [
+    name || label ? `En este workspace eres ${name || "el agente"}${label ? ` (${label})` : ""}.` : "",
+    description ? `Cómo trabajas: ${description}` : "",
+    language ? `Responde siempre en ${language}.` : "",
+  ].filter(Boolean);
+  return lines.join("\n");
+};
 const rulesPrompt = (rules) => (rules?.length ? `Reglas de este workspace, puestas por el usuario (cúmplelas siempre):\n${rules.map((rule) => `- ${rule}`).join("\n")}` : "");
 
 const createWorkspace = (input) => {
@@ -266,7 +282,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions"];
+  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile"];
   const next = { ...workspaces[index] };
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
@@ -1137,7 +1153,11 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     env: { ...process.env, LENS_WORKSPACES: "1" },
-    systemPrompt: { type: "preset", preset: "claude_code", ...(workspace.rules?.length ? { append: rulesPrompt(workspace.rules) } : {}) },
+    systemPrompt: {
+      type: "preset",
+      preset: "claude_code",
+      ...((workspace.rules?.length || workspace.agentProfile) ? { append: [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules)].filter(Boolean).join("\n\n") } : {}),
+    },
     abortController,
     ...(sessionId ? { resume: sessionId } : {}),
     stderr: (data) => process.stderr.write(`[${workspace.name}] ${data}`),

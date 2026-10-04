@@ -1105,6 +1105,41 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .history-state.is-stopped { background: var(--dim); }
 :root[data-scheme="light"] .history-main b { color: var(--ink); }
 :root[data-scheme="light"] .history-main small { color: var(--dim); }
+:root[data-scheme="light"] .agent-head h2 { color: var(--ink); }
+:root[data-scheme="light"] .agent-close { border: 0; background: rgba(0, 0, 0, 0.072); color: var(--dim); }
+:root[data-scheme="light"] .agent-close:hover { color: var(--ink); }
+:root[data-scheme="light"] .agent-emotion { border: 2px solid transparent; }
+:root[data-scheme="light"] .agent-emotion:hover { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.225); }
+:root[data-scheme="light"] .agent-emotion[aria-checked="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c6f432) 35%, transparent); }
+:root[data-scheme="light"] .agent-arc { mask-image: linear-gradient(to right, transparent, #fefefe 10%, #fefefe 90%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, #fefefe 10%, #fefefe 90%, transparent); }
+:root[data-scheme="light"] .agent-arc-item { border: 0; background: transparent; }
+:root[data-scheme="light"] .agent-arc-item:hover { background: rgba(0, 0, 0, 0.045); }
+:root[data-scheme="light"] .agent-arc-item[aria-selected="true"] { background: rgba(0, 0, 0, 0.063); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .agent-state-name { color: var(--dim); }
+:root[data-scheme="light"] .agent-gems { background: rgba(0, 0, 0, 0.036); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .agent-gem { border: 0; }
+:root[data-scheme="light"] .agent-gem::before { background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.27)); }
+:root[data-scheme="light"] .agent-gem::after { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent); }
+:root[data-scheme="light"] .agent-gem i { background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.45)); }
+:root[data-scheme="light"] .agent-gem[aria-checked="true"] { box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.122), 0 0 0 2px var(--ink); }
+:root[data-scheme="light"] .agent-gem.is-custom { background: conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444); }
+:root[data-scheme="light"] .agent-card { background: rgba(0, 0, 0, 0.036); box-shadow: inset 0 0 0 1px var(--hairline); }
+:root[data-scheme="light"] .agent-field { border-bottom: 1px solid var(--hairline); color: var(--ink); }
+:root[data-scheme="light"] .agent-field:last-child { border-bottom: 0; }
+:root[data-scheme="light"] .agent-field input, :root[data-scheme="light"] .agent-field textarea { border: 0; background: rgba(255, 255, 255, 0.225); color: var(--ink); outline: none; box-shadow: inset 0 0 0 1px transparent; }
+:root[data-scheme="light"] .agent-field input:focus, :root[data-scheme="light"] .agent-field textarea:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+:root[data-scheme="light"] .agent-row { border-bottom: 1px solid var(--hairline); }
+:root[data-scheme="light"] .agent-row:last-child { border-bottom: 0; }
+:root[data-scheme="light"] .agent-row-label { color: var(--ink); }
+:root[data-scheme="light"] .agent-row-label svg { fill: none; stroke: var(--dim); }
+:root[data-scheme="light"] .agent-row-label small { color: var(--dim); }
+:root[data-scheme="light"] .agent-play { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .agent-play:hover { background: rgba(0, 0, 0, 0.054); color: var(--ink); }
+:root[data-scheme="light"] .agent-play svg { fill: currentColor; }
+:root[data-scheme="light"] .agent-speed { background: rgba(255, 255, 255, 0.225); }
+:root[data-scheme="light"] .agent-speed button { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .agent-speed button[aria-checked="true"] { background: rgba(0, 0, 0, 0.09); color: var(--ink); }
+:root[data-scheme="light"] .wss-agent-open { border: 0; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #7a9f05); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }
