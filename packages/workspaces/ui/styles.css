@@ -3754,3 +3754,10 @@ body[data-view="agents"] .main { display: none !important; }
 .session-row.is-two-line:hover .session-actions, .session-row.is-two-line:focus-visible .session-actions { display: flex; }
 .session-row.is-two-line:hover .session-status, .session-row.is-two-line:focus-visible .session-status { display: none; }
 .session-row.is-two-line .session-actions > span { position: static; opacity: 1; transform: none; }
+
+/* Sidebar row breathing room: the pin and gear only take space on hover, where they replace the count. */
+.workspace-row .workspace-pin, .workspace-row .workspace-gear { display: none; }
+.workspace-row:hover .workspace-pin, .workspace-row:hover .workspace-gear, .workspace-row:focus-visible .workspace-pin, .workspace-row:focus-visible .workspace-gear { display: inline-flex; opacity: 1; }
+.workspace-row:hover .workspace-count, .workspace-row:focus-visible .workspace-count { display: none; }
+.workspace-row .workspace-count, :root[data-scheme] .workspace-row .workspace-count { background: transparent; color: var(--dim-3); min-width: 0; padding: 0 2px; font-variant-numeric: tabular-nums; }
+.session-sublist { margin-left: 12px; padding-left: 8px; }
