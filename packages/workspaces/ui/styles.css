@@ -4166,3 +4166,23 @@ body[data-view="agents"] .main { display: none !important; }
 .board-in-mode { flex: none; padding: 1px 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: var(--dim); font-size: 10.5px; }
 .message-user-chip.is-board { color: #f6a06c; cursor: pointer; }
 .message-user-chip.is-board canvas { margin-right: 2px; }
+
+/* Thread header, variant 3: icon chips with a status dot (board pedidos, GitHub CI/PR); details on hover. */
+#thread-pedidos.pedidos-chip, #thread-github.gh-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: 9px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); color: var(--ink-2); font: 500 12px/1 var(--font); font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; transition: background 140ms ease; }
+#thread-pedidos.pedidos-chip:hover, #thread-github.gh-pill:hover { background: var(--raised-2, #262626); color: var(--ink); }
+#thread-github.gh-pill::before { content: none; }
+#thread-github[hidden], #thread-pedidos[hidden] { display: none; }
+.ichip-icon { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ichip-badge { position: absolute; top: -4px; right: -4px; width: 9px; height: 9px; border-radius: 99px; background: var(--dim-3); box-shadow: 0 0 0 2px var(--ground, #1a1a1a); }
+#thread-pedidos[data-status="pending"] .ichip-badge { background: var(--dim); }
+#thread-pedidos[data-status="pending"][data-tone="warm"] .ichip-badge { background: #f5a524; }
+#thread-pedidos[data-status="pending"][data-tone="hot"] .ichip-badge { background: #ff6b6b; }
+#thread-pedidos[data-status="working"] .ichip-badge { background: var(--accent, #c6f432); }
+#thread-pedidos[data-status="review"] .ichip-badge { background: #f5a524; }
+#thread-github[data-tone="success"] .ichip-badge { background: #3dd68c; }
+#thread-github[data-tone="failure"] .ichip-badge { background: #ff6b6b; }
+#thread-github[data-tone="pending"] .ichip-badge { background: #f5a524; }
+#thread-pedidos .pedidos-chip-dot, #thread-pedidos .pedidos-chip-review { display: none; }
+/* "Desde el tablero" in your message: just the board icon; the words are the tooltip. */
+.message-user-chip.is-board { width: 26px; height: 24px; padding: 0; justify-content: center; color: #f6a06c; background: color-mix(in srgb, #f47327 12%, transparent); }
+.message-user-chip.is-board .ichip-icon { width: 14px; height: 14px; }

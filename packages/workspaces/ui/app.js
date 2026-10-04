@@ -1563,7 +1563,7 @@ const renderItem = (item) => {
       : "";
     const quotes = parsed.quotes.map((quote) => `<div class="message-user-quote">${escapeHtml(quote)}</div>`).join("");
     const chips = [
-      ...(parsed.fromBoard ? [`<span class="message-user-chip is-board" data-board-in title="Abrir el tablero">${avatarCanvas(KEEPER.avatar, 14)}Desde el tablero</span>`] : []),
+      ...(parsed.fromBoard ? ['<span class="message-user-chip is-board" data-board-in data-tip="Desde el tablero · clic para abrirlo" aria-label="Desde el tablero"><svg viewBox="0 0 24 24" class="ichip-icon" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="10" rx="1.5"></rect><rect x="17" y="4" width="4" height="6" rx="1.5"></rect></svg></span>'] : []),
       ...parsed.files.map((path) => `<span class="message-user-chip" title="${escapeHtml(path)}">${CHIP_FILE_ICON}${escapeHtml(path.split("/").pop())}</span>`),
       ...parsed.references.map((reference) => `<span class="message-user-chip" title="${escapeHtml(reference)}">${CHIP_REF_ICON}${escapeHtml(reference.split(":")[0].replace(/^#\d+\s*/, ""))}</span>`),
       ...parsed.snippets.map((snippet) => `<span class="message-user-chip" title="${escapeHtml(snippet.text.slice(0, 300))}">${CHIP_TERMINAL_ICON}${escapeHtml(snippet.label)}</span>`),
@@ -3073,13 +3073,15 @@ const renderPedidosChip = () => {
   chip.hidden = !open;
   if (!open) return;
   const parts = [pending && `${pending} pendiente${pending === 1 ? "" : "s"}`, working && `${working} en curso`, review && `${review} para revisar`].filter(Boolean);
-  // The color grows with the load: calm up to 3, warm up to 7, hot from 8 (and it pulses).
-  const tone = open >= 8 ? "hot" : open >= 4 ? "warm" : "calm";
-  chip.dataset.tone = tone;
-  chip.dataset.status = working ? "working" : review ? "review" : "pending";
-  const html = `<span class="pedidos-chip-dot"></span><b>${open}</b>${open === 1 ? "pedido" : "pedidos"} en el tablero${review ? `<span class="pedidos-chip-review">${review} para revisar</span>` : ""}`;
+  // Icon chip: the board mark and the count; the dot says what needs you (review, working, or just waiting).
+  chip.dataset.status = review ? "review" : working ? "working" : "pending";
+  chip.dataset.tone = open >= 8 ? "hot" : open >= 4 ? "warm" : "calm";
+  const html = `<svg viewBox="0 0 24 24" class="ichip-icon" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="10" rx="1.5"></rect><rect x="17" y="4" width="4" height="6" rx="1.5"></rect></svg><span>${open}</span><span class="ichip-badge"></span>`;
   if (chip.innerHTML !== html) chip.innerHTML = html;
-  chip.title = `${parts.join(" · ")} · clic para abrir el tablero`;
+  const tip = `${open} ${open === 1 ? "pedido" : "pedidos"} en el tablero · ${parts.join(" · ")}`;
+  chip.dataset.tip = tip;
+  chip.setAttribute("aria-label", `${tip}. Abrir el tablero`);
+  chip.removeAttribute("title");
 };
 byId("thread-pedidos").addEventListener("click", () => setView("board"));
 
@@ -4920,20 +4922,29 @@ const renderGithubPill = (workspace) => {
     return;
   }
   pill.hidden = false;
+  // Variant 3 of the header: an icon chip (GitHub mark + "#123" or "CI") with a status dot; the detail is the tooltip.
+  let label;
+  let tip;
   if (data.pr) {
     pill.href = data.pr.url;
     pill.dataset.tone = data.pr.checks ?? "neutral";
     const commentCount = data.pr.reviewComments ? ` · ${data.pr.reviewComments} ${data.pr.reviewComments === 1 ? "comentario" : "comentarios"}` : "";
-    pill.textContent = `#${data.pr.number} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}${commentCount}`;
-    pill.title = data.pr.title;
+    label = `#${data.pr.number}`;
+    tip = `${data.pr.title} · ${GH_STATE_LABELS[data.pr.state] ?? data.pr.state}${data.pr.checks ? ` · ${GH_CHECK_LABELS[data.pr.checks]}` : ""}${commentCount}`;
   } else {
     const lastRun = data.runs[0];
     pill.href = lastRun?.url ?? data.repo.url;
     pill.dataset.tone = lastRun ? runLook(lastRun).tone : "neutral";
-    pill.textContent = lastRun ? `${data.repo.name} · CI ${runLook(lastRun).label.toLowerCase()}` : data.repo.name;
-    pill.title = lastRun ? `${lastRun.name}: ${lastRun.title}` : data.repo.url;
+    label = lastRun ? "CI" : data.repo.name;
+    tip = lastRun ? `${data.repo.name} · CI ${runLook(lastRun).label.toLowerCase()} · ${lastRun.name}: ${lastRun.title}` : data.repo.url;
   }
+  const html = `${HEADER_GIT_ICON}<span>${escapeHtml(label)}</span><span class="ichip-badge"></span>`;
+  if (pill.innerHTML !== html) pill.innerHTML = html;
+  pill.dataset.tip = tip;
+  pill.removeAttribute("title");
+  pill.setAttribute("aria-label", tip);
 };
+const HEADER_GIT_ICON = '<svg viewBox="0 0 24 24" class="ichip-icon" aria-hidden="true"><circle cx="6" cy="5" r="2.5"></circle><circle cx="6" cy="19" r="2.5"></circle><circle cx="18" cy="12" r="2.5"></circle><path d="M6 7.5v9M15.5 12H11a5 5 0 0 1-5-5"></path></svg>';
 const renderGithubSurface = () => {
   const workspace = currentWorkspace();
   const container = byId("surface-github");
