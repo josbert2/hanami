@@ -882,6 +882,10 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .confirm-ok { background: var(--accent, #141414); color: var(--accent-ink, #f6f6f6); }
 :root[data-scheme="light"] .dev-resizer::after { background: transparent; }
 :root[data-scheme="light"] .dev-resizer:hover::after, :root[data-scheme="light"] .is-resizing-dev .dev-resizer::after { background: color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+:root[data-scheme="light"] .message-rewind { border: 0; background: transparent; color: var(--dim-5); }
+:root[data-scheme="light"] .message-rewind svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .message-rewind:hover { background: var(--tab-on); color: var(--ink); }
+:root[data-scheme="light"] .confirm-files li span { color: var(--dim-5); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { WAKE_PROMPT, startAgentationBridge } from "./agentation.mjs";
+import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { buildFixPrompt, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -479,6 +480,7 @@ const handleRunMessage = (liveRun, message) => {
   if (message.session_id && !liveRun.sessionId) {
     liveRun.sessionId = message.session_id;
     rememberLastSession(liveRun.workspaceId, liveRun.sessionId);
+    attachSession(liveRun.id, liveRun.sessionId);
     broadcast({ type: "run", run: runSnapshot(liveRun) });
   }
   if (message.type === "stream_event") {
@@ -864,6 +866,9 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
   (async () => {
     let finalState = "finished";
     try {
+      // The point to come back to, taken before Claude touches anything; a failure here never blocks the request.
+      liveRun.checkpoint = await createCheckpoint(workspace.path, { workspaceId: workspace.id, runId: liveRun.id, sessionId: liveRun.sessionId, text }).catch(() => null);
+      if (liveRun.checkpoint) broadcast({ type: "checkpoint", runId: liveRun.id, checkpoint: liveRun.checkpoint });
       for await (const message of query({ prompt: buildPrompt(text, images), options })) handleRunMessage(liveRun, message);
     } catch (error) {
       finalState = abortController.signal.aborted ? "idle" : "error";
@@ -1568,6 +1573,21 @@ const route = async (request, response) => {
     });
     const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
     return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  // Checkpoints: list a session's, preview what going back would change, and go back (after a confirmation).
+  if (parts[3] === "checkpoints") {
+    if (!parts[4] && method === "GET") return sendJson(response, 200, listCheckpoints(workspace.id, url.searchParams.get("session")));
+    try {
+      if (parts[5] === "preview" && method === "GET") return sendJson(response, 200, await previewRestore(workspace.path, parts[4]));
+      if (parts[5] === "restore" && method === "POST") {
+        const restored = await restoreCheckpoint(workspace.path, parts[4]);
+        broadcast({ type: "checkpoint-restored", workspaceId: workspace.id, checkpointId: parts[4] });
+        return sendJson(response, 200, restored);
+      }
+    } catch (error) {
+      throw new HttpError(400, String(error.stderr || error.message).trim());
+    }
   }
 
   // Publishing: the UI calls these only after the user confirms in a dialog.

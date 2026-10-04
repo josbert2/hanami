@@ -986,9 +986,50 @@ const enterClass = (id) => {
   return " enter";
 };
 
+// ── Checkpoints: each request a Workspaces run made has a point to go back to; its message shows the button ──
+const REWIND_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>';
+const checkpointsByWorkspace = new Map();
+const checkpointTextKey = (text) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+const loadCheckpoints = async (workspaceId) => {
+  checkpointsByWorkspace.set(workspaceId, await api(`/workspaces/${workspaceId}/checkpoints`).catch(() => []));
+};
+const checkpointForText = (text) => {
+  const key = checkpointTextKey(text);
+  if (!key) return null;
+  const list = checkpointsByWorkspace.get(state.workspaceId) ?? [];
+  return [...list].reverse().find((checkpoint) => (!checkpoint.sessionId || !state.sessionId || checkpoint.sessionId === state.sessionId) && checkpoint.text && key.startsWith(checkpoint.text)) ?? null;
+};
+const rewindTo = async (checkpointId) => {
+  const workspace = currentWorkspace();
+  if (!workspace) return;
+  const preview = await api(`/workspaces/${workspace.id}/checkpoints/${checkpointId}/preview`).catch((error) => ({ error: error.message }));
+  if (preview.error) return notify({ kind: "error", title: "No se pudo volver atrás", body: preview.error });
+  if (!preview.changes.length) return notify({ kind: "info", title: "No hay nada que deshacer", body: "Los archivos están igual que antes de ese pedido." });
+  const labels = { M: "vuelve como estaba", D: "se recupera", A: "se borra (lo creó después)" };
+  const rows = preview.changes.slice(0, 40).map((change) => `<li><i>${escapeHtml(change.status)}</i> ${escapeHtml(change.path)} <span>${labels[change.status] ?? "cambia"}</span></li>`).join("");
+  const isConfirmed = await confirmAction({
+    title: `¿Vuelvo los archivos a antes de este pedido?`,
+    detail: `<blockquote>${escapeHtml(preview.checkpoint.text)}</blockquote><ul class="confirm-files">${rows}${preview.changes.length > 40 ? `<li>y ${preview.changes.length - 40} más</li>` : ""}</ul><p>Los commits que se hayan hecho después no se tocan.</p>`,
+    confirmLabel: "Volver atrás",
+  });
+  if (!isConfirmed) return;
+  const result = await api(`/workspaces/${workspace.id}/checkpoints/${checkpointId}/restore`, { method: "POST" }).catch((error) => ({ error: error.message }));
+  if (result.error) return notify({ kind: "error", title: "No se pudo volver atrás", body: result.error });
+  notify({ kind: "finished", title: "Listo, volviste atrás", body: `${result.restored} ${result.restored === 1 ? "archivo restaurado" : "archivos restaurados"}${result.deleted ? ` y ${result.deleted} ${result.deleted === 1 ? "borrado" : "borrados"}` : ""}.` });
+  refreshGit(workspace.id);
+};
+document.addEventListener("click", (event) => {
+  const rewind = event.target.closest("[data-rewind]");
+  if (rewind) void rewindTo(rewind.dataset.rewind);
+});
+
 const renderItem = (item) => {
   if (item.kind === "text" && item.role === "user") {
-    return `<div class="message-user${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
+    const checkpoint = checkpointForText(item.text);
+    const message = `<div class="message-user${enterClass(item.id)}">${escapeHtml(item.text)}</div>`;
+    return checkpoint
+      ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" title="Deja los archivos como estaban antes de este pedido">${REWIND_ICON}Volver a antes de esto</button></div>`
+      : message;
   }
   if (item.kind === "text") return `<div class="message-assistant${enterClass(item.id)}">${renderMarkdown(item.text)}</div>`;
   if (item.kind === "tool") {
@@ -1823,6 +1864,7 @@ const openWorkspace = async (workspaceId) => {
   // Held until the session to show is loaded (openSession clears it), so nothing draws a half state meanwhile.
   state.isLoadingSession = true;
   await loadSessions().catch(() => {});
+  await loadCheckpoints(workspaceId);
   void loadGithub();
   renderSidebar();
   const liveRun = runsOfWorkspace(workspaceId)[0];
@@ -2160,6 +2202,9 @@ const handleEvent = (event) => {
     }
   } else if (event.type === "delta") {
     state.streamingByRun.set(event.runId, (state.streamingByRun.get(event.runId) ?? "") + event.text);
+  } else if (event.type === "checkpoint") {
+    const list = checkpointsByWorkspace.get(event.checkpoint.workspaceId) ?? [];
+    checkpointsByWorkspace.set(event.checkpoint.workspaceId, [...list, event.checkpoint]);
   } else if (event.type === "items") {
     const key = event.sessionId ?? `run:${event.runId}`;
     if (event.items.some((item) => item.kind === "text" && item.role === "assistant")) state.streamingByRun.delete(event.runId);
