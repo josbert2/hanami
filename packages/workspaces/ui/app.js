@@ -1,5 +1,6 @@
 import { enhanceSelect } from "./picker.js";
 import { FEATURES } from "./features/data.js";
+import { AVATAR_SIZE, EMOTIONS, EMOTION_LABELS, GEMS, GEM_NAMES, SHAPES, SHAPE_LABELS, colorStops, drawAgentAvatar, drawFace, outlineOf, paintAgentAvatars } from "./agent-avatar.js";
 import "./tooltip.js";
 import { createQuestionCard } from "./question-card.js";
 import { createIslandMotion } from "./island-motion.js";
@@ -250,8 +251,15 @@ const quotedTexts = () =>
         ? `De ${attachment.source.label.toLowerCase().startsWith("terminal") ? "la terminal" : `el ${attachment.source.label}`}:\n\`\`\`${attachment.source.fence}\n${attachment.text}\n\`\`\``
         : attachment.text.split("\n").map((line) => `> ${line}`).join("\n"),
     );
+// @agent in the message: tell Claude to hand that part to the subagent (it has them all for this workspace).
+const agentCallNote = (text) => {
+  const called = agentLibrary.list.filter((agent) => agentAppliesHere(agent) && new RegExp(`(^|\\s)@${agent.id}(?![\\w-])`).test(text));
+  return called.length
+    ? called.map((agent) => `Delega lo que pido con @${agent.id} en el subagente "${agent.id}" (${agent.name}): usa la herramienta Agent con subagent_type "${agent.id}".`).join("\n")
+    : "";
+};
 const withAttachedFiles = (typedText) => {
-  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote()].filter(Boolean).join("\n\n");
+  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote(), agentCallNote(typedText)].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
   return files.length
     ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
@@ -1167,7 +1175,7 @@ const renderComposerMenu = () => {
       ? menu.rows
           .map(
             (row, index) => `<button type="button" class="slash-option" role="option" data-menu-row="${index}" aria-selected="${index === menu.active}">
-              <span class="menu-icon">${MENU_ICONS[row.icon]}</span>
+              <span class="menu-icon">${row.avatar ? `<canvas data-agent-avatar='${escapeHtml(JSON.stringify(row.avatar))}' width="40" height="40" style="width: 20px; height: 20px"></canvas>` : MENU_ICONS[row.icon]}</span>
               <span class="slash-name">${escapeHtml(row.name)}</span>
               <span class="slash-description">${escapeHtml(row.description ?? "")}</span>
               ${row.tag ? `<span class="slash-source">${escapeHtml(row.tag)}</span>` : ""}
@@ -1175,7 +1183,8 @@ const renderComposerMenu = () => {
           )
           .join("")
       : `<div class="menu-empty">Nada coincide con “${escapeHtml(menu.query ?? "")}”</div>`) +
-    `<div class="menu-hint">${menu.kind === "at" ? "Escribe para buscar archivos y apps" : "Escribe para buscar comandos y skills"}</div>`;
+    `<div class="menu-hint">${menu.kind === "at" ? "Escribe para buscar agentes, archivos y apps" : "Escribe para buscar comandos y skills"}</div>`;
+  paintAgentAvatars(element);
   glideComposerMenu();
 };
 
@@ -1217,7 +1226,9 @@ const updateComposerMenu = async () => {
     const found = workspace
       ? await api(`/workspaces/${workspace.id}/mentions?q=${encodeURIComponent(token.query)}`).catch(() => ({ apps: [], files: [] }))
       : { apps: [], files: [] };
+    const agents = (await loadAgentLibrary({ quiet: true })).filter((agent) => agentAppliesHere(agent) && `${agent.id} ${agent.name} ${agent.label}`.toLowerCase().includes(needle));
     rows = [
+      ...agents.map((agent) => ({ kind: "agent", avatar: agent.avatar, name: agent.name, insert: `@${agent.id} `, description: agent.label || agent.description, tag: "Agente" })),
       ...("adjuntar imagen".includes(needle) ? [{ kind: "attach", icon: "attach", name: "Adjuntar imagen", description: "Desde tu computador" }] : []),
       ...found.apps.map((app) => ({ kind: "app", icon: "app", name: app.name, insert: `@${app.name} `, description: "App conectada (MCP)", tag: app.scope })),
       ...found.files.map((file) => ({
@@ -1745,7 +1756,7 @@ const renderTaskRow = (row, index) => {
   const hasDetails = row.details.length > 0;
   return `<div class="task-row${enterClass(`task-${row.key}`)}" data-task="${escapeHtml(row.key)}" data-open="${isOpen}" style="--stagger: ${index * 80}ms">
     <button type="button" class="task-head" ${hasDetails ? `data-task-toggle="${escapeHtml(row.key)}" aria-expanded="${isOpen}"` : "disabled"}>
-      <span class="task-icon">${taskBadge(row.status, row.step)}</span>
+      <span class="task-icon">${row.agent ? `<canvas class="task-agent${row.status === "running" ? " is-working" : ""}" data-agent-avatar='${escapeHtml(JSON.stringify(row.agent.avatar))}' width="44" height="44" title="${escapeHtml(row.agent.name)}"></canvas>` : taskBadge(row.status, row.step)}</span>
       <span class="task-label">${escapeHtml(row.label)}</span>
       ${row.amount ? `<span class="task-amount">${escapeHtml(row.amount)}</span>` : ""}
       ${taskPill(row.status)}
@@ -1805,9 +1816,11 @@ const isPlumbing = (tool) => tool.name === "ToolSearch" && String(tool.input?.qu
 const SUBAGENT_TOOLS = new Set(["Task", "Agent"]);
 const subagentRow = (tool, index) => {
   const steps = tool.children ?? [];
+  const agent = agentLibrary.list.find((candidate) => candidate.id === tool.input?.subagent_type);
   return {
     key: tool.id,
-    label: tool.input?.description || tool.summary || "Subagente",
+    agent,
+    label: agent ? `${agent.name}: ${tool.input?.description || "trabajando"}` : tool.input?.description || tool.summary || "Subagente",
     amount: steps.length ? `${steps.length} paso${steps.length === 1 ? "" : "s"}` : tool.input?.subagent_type ?? "",
     status: tool.status === "running" ? "running" : tool.status === "error" ? "failed" : "done",
     step: index + 1,
@@ -2362,6 +2375,7 @@ const renderThread = () => {
     else if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
     else showJumpLatest();
     scheduleMinimap();
+    paintAgentAvatars(container);
     if (wasEmpty) setTimeout(() => container.classList.remove("is-arriving"), 500);
   }
 
@@ -5471,6 +5485,8 @@ const PALETTE_ACTIONS = [
   { label: "Guardar lo aprendido en el CLAUDE.md", run: () => byId("learn-session").click() },
   { label: "Borradores guardados", run: () => openStashMenu() },
   { label: "Editar agente de este workspace", run: () => openAgentEditor(state.workspaceId) },
+  { label: "Agentes", hint: "biblioteca", run: () => setView("agents") },
+  { label: "Nuevo agente", run: () => { setView("agents"); byId("agents-new").click(); } },
   ...[["browser", "Navegador"], ["terminal", "Terminal"], ["files", "Archivos"], ["diff", "Diff"], ["github", "GitHub"], ["mockups", "Mockups"], ["references", "Referencias"], ["agents", "Agentes"]].map(([surface, label]) => ({ label: `Abrir ${label}`, hint: "panel lateral", run: () => openSurfaceFromPalette(surface) })),
 ];
 const fold = (text) => String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -6061,6 +6077,296 @@ document.addEventListener("click", (event) => {
   openAgentEditor(open.dataset.openAgentEditor);
 });
 
+
+// ── Agents library (rail → Agentes): subagents with an avatar, role, instructions, tools, model and scope. ──
+const agentLibrary = { list: [], loadedAt: 0, tab: "all", editingId: null };
+const TOOL_CHOICES = [["Read", "Leer archivos"], ["Grep", "Buscar en el código"], ["Glob", "Buscar archivos"], ["Bash", "Terminal"], ["Edit", "Editar"], ["Write", "Crear archivos"], ["WebSearch", "Buscar en la web"], ["WebFetch", "Abrir páginas"], ["TodoWrite", "Lista de tareas"]];
+const MODEL_CHOICES = [["inherit", "El de la sesión"], ["haiku", "Haiku"], ["sonnet", "Sonnet"], ["opus", "Opus"]];
+const agentAppliesHere = (agent) => agent.scope !== "workspaces" || (agent.workspaceIds ?? []).includes(state.workspaceId);
+const loadAgentLibrary = async ({ quiet = false } = {}) => {
+  if (!quiet || Date.now() - agentLibrary.loadedAt > 30000) {
+    agentLibrary.list = await api("/agents").catch(() => agentLibrary.list);
+    agentLibrary.loadedAt = Date.now();
+  }
+  if (!quiet) renderAgentLibrary();
+  return agentLibrary.list;
+};
+void loadAgentLibrary({ quiet: true }).then(() => renderThread());
+const avatarCanvas = (avatar, size, extra = "") => `<canvas data-agent-avatar='${escapeHtml(JSON.stringify(avatar))}' width="${size * 2}" height="${size * 2}" style="width: ${size}px; height: ${size}px" ${extra}></canvas>`;
+const renderAgentLibrary = () => {
+  const here = agentLibrary.list.filter(agentAppliesHere);
+  const tabs = [["all", "Todos", agentLibrary.list.length], ["global", "Globales", agentLibrary.list.filter((agent) => agent.scope !== "workspaces").length], ["here", "En este workspace", here.length]];
+  byId("agents-tabs").innerHTML = tabs.map(([value, label, count]) => `<button type="button" role="tab" data-agents-tab="${value}" aria-selected="${agentLibrary.tab === value}">${label}<span class="tab-count">${count}</span></button>`).join("");
+  const shown = agentLibrary.tab === "global" ? agentLibrary.list.filter((agent) => agent.scope !== "workspaces") : agentLibrary.tab === "here" ? here : agentLibrary.list;
+  const workspaceNames = (ids) => ids.map((id) => state.workspaces.find((workspace) => workspace.id === id)?.name).filter(Boolean);
+  byId("agents-grid").innerHTML = shown
+    .map((agent) => {
+      const scope = agent.scope === "workspaces" ? (workspaceNames(agent.workspaceIds ?? []).join(", ") || "Ningún workspace") : "Global";
+      return `<article class="agent-card" data-agent-card="${agent.id}" tabindex="0">
+        <div class="agent-card-top">${avatarCanvas(agent.avatar, 64, 'class="agent-card-avatar"')}<div class="agent-card-title"><b>${escapeHtml(agent.name)}</b><span>${escapeHtml(agent.label || "")}</span></div></div>
+        <p>${escapeHtml(agent.description)}</p>
+        <div class="agent-card-meta"><span class="agent-chip">${escapeHtml(MODEL_CHOICES.find(([value]) => value === agent.model)?.[1] ?? "El de la sesión")}</span><span class="agent-chip">${(agent.tools ?? []).length} herramientas</span><span class="agent-chip${agent.scope === "workspaces" ? " is-scoped" : ""}">${escapeHtml(scope)}</span></div>
+        <div class="agent-card-actions"><button type="button" class="gh-fix" data-agent-use="${agent.id}"${agentAppliesHere(agent) ? "" : ' disabled title="No está disponible en este workspace"'}>Llamar</button><button type="button" class="gh-fix is-quiet" data-agent-edit="${agent.id}">Editar</button></div>
+      </article>`;
+    })
+    .join("") || '<p class="gh-none">No hay agentes acá. Crea uno con «Nuevo agente».</p>';
+  paintAgentAvatars(byId("agents-grid"));
+};
+byId("agents-tabs").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-agents-tab]");
+  if (!tab) return;
+  agentLibrary.tab = tab.dataset.agentsTab;
+  renderAgentLibrary();
+});
+byId("agents-grid").addEventListener("click", (event) => {
+  const use = event.target.closest("[data-agent-use]");
+  if (use) {
+    setView("workspaces");
+    const prompt = byId("prompt");
+    prompt.value = `${prompt.value.trim() ? `${prompt.value.trimEnd()} ` : ""}@${use.dataset.agentUse} `;
+    autosizePrompt();
+    prompt.focus();
+    return;
+  }
+  const card = event.target.closest("[data-agent-edit], [data-agent-card]");
+  if (card) openAgentLibEditor(card.dataset.agentEdit ?? card.dataset.agentCard);
+});
+byId("agents-new").addEventListener("click", async () => {
+  const agent = await api("/agents", { method: "POST", body: { name: "Nuevo agente", avatar: { shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], emotion: "curious", color: GEMS[Math.floor(Math.random() * GEMS.length)][0] } } });
+  agentLibrary.list.push(agent);
+  renderAgentLibrary();
+  openAgentLibEditor(agent.id);
+});
+byId("agents-restore").addEventListener("click", async () => {
+  agentLibrary.list = await api("/agents/restore", { method: "POST" });
+  renderAgentLibrary();
+  notify({ kind: "info", title: "Agentes de fábrica de vuelta", body: "Los que habías borrado volvieron; los que editaste siguen como los dejaste." });
+});
+
+// The editor: spinning emotion ring, morphing avatar, shape arc, gems — then role, instructions, tools, model, scope.
+const ARC_POSITIONS = [[0, 34], [70.03, 21.98], [132.05, -12.71], [178.94, -66.09], [205.35, -132.06]];
+const libEditor = { spin: 207.5, spinVelocity: 0, morph: null, face: { from: null, to: null, t: 1 }, look: { x: 0, y: 0, tx: 0, ty: 0 }, blinkAt: 0, frame: 0, saveTimer: 0 };
+const editingAgent = () => agentLibrary.list.find((agent) => agent.id === agentLibrary.editingId);
+const saveEditingAgent = (changes, { now = false } = {}) => {
+  const agent = editingAgent();
+  if (!agent) return;
+  Object.assign(agent, changes);
+  clearTimeout(libEditor.saveTimer);
+  const send = () => api(`/agents/${agent.id}`, { method: "PATCH", body: changes }).then((saved) => { Object.assign(agent, saved); renderAgentLibrary(); }).catch(() => {});
+  if (now) send();
+  else libEditor.saveTimer = setTimeout(send, 350);
+};
+const openAgentLibEditor = (agentId) => {
+  agentLibrary.editingId = agentId;
+  const agent = editingAgent();
+  if (!agent) return;
+  libEditor.morph = null;
+  libEditor.face = { from: agent.avatar.emotion, to: agent.avatar.emotion, t: 1 };
+  const panel = byId("agent-lib-editor");
+  const workspacesList = state.workspaces.map((workspace) => `<label class="agent-ws"><input type="checkbox" data-agent-ws="${workspace.id}"${(agent.workspaceIds ?? []).includes(workspace.id) ? " checked" : ""}><span class="agent-ws-dot" style="background: ${workspace.color}"></span>${escapeHtml(workspace.name)}</label>`).join("");
+  panel.innerHTML = `
+    <header class="ale-head"><h2>${escapeHtml(agent.name)}</h2><button type="button" class="agent-close" data-ale-close aria-label="Cerrar">×</button></header>
+    <div class="ale-scroll">
+      <div class="ale-stage">
+        <div class="ale-ring" id="ale-ring">${EMOTIONS.map((emotion, index) => `<div class="ale-slot" data-index="${index}"><div class="ale-upright"><button type="button" class="ale-emotion" data-ale-emotion="${emotion}" aria-pressed="${emotion === agent.avatar.emotion}" aria-label="${EMOTION_LABELS[emotion]}" title="${EMOTION_LABELS[emotion]}"><canvas width="68" height="68" data-ale-face="${emotion}"></canvas></button></div></div>`).join("")}</div>
+        <canvas class="ale-avatar" id="ale-avatar" width="324" height="324" aria-label="Vista del agente"></canvas>
+        <div class="ale-shapes" id="ale-shapes" tabindex="0" aria-label="Forma">${SHAPES.map((shape) => `<button type="button" class="ale-shape" data-ale-shape="${shape}" title="${SHAPE_LABELS[shape]}" aria-label="${SHAPE_LABELS[shape]}"><canvas width="112" height="112" data-ale-shape-canvas="${shape}"></canvas></button>`).join("")}</div>
+      </div>
+      <div class="ale-gems">${GEMS.map(([name, light, deep]) => `<button type="button" class="ale-gem" data-ale-color="${name}" aria-pressed="${agent.avatar.color === name}" aria-label="${GEM_NAMES[name]}" title="${GEM_NAMES[name]}" style="background: radial-gradient(circle closest-side, rgb(${light}) 0%, rgb(${deep}) 100%)"><span class="g1"></span><span class="g2"></span><span class="g3"></span><span class="g4"></span></button>`).join("")}<label class="ale-gem is-custom" title="Otro color"><input type="color" data-ale-custom value="${/^#/.test(agent.avatar.color) ? agent.avatar.color : "#22c55e"}" aria-label="Otro color"></label></div>
+      <div class="agent-card ale-card">
+        <label class="agent-field"><span>Nombre</span><input data-ale-field="name" maxlength="48" value="${escapeHtml(agent.name)}"></label>
+        <label class="agent-field"><span>Etiqueta</span><input data-ale-field="label" maxlength="60" value="${escapeHtml(agent.label ?? "")}" placeholder="Visión, seguridad, copy…"></label>
+        <label class="agent-field is-tall"><span>Cuándo usarlo</span><textarea data-ale-field="description" maxlength="500" rows="3" placeholder="Claude lo llama cuando…">${escapeHtml(agent.description ?? "")}</textarea></label>
+        <label class="agent-field is-tall"><span>Instrucciones</span><textarea data-ale-field="prompt" maxlength="6000" rows="6" placeholder="Cómo trabaja y qué devuelve">${escapeHtml(agent.prompt ?? "")}</textarea></label>
+        <label class="agent-field"><span>Skills</span><input data-ale-field="skills" value="${escapeHtml((agent.skills ?? []).join(", "))}" placeholder="frontend-design, systematic-debugging"></label>
+      </div>
+      <div class="agent-card ale-card"><div class="ale-label">Herramientas</div><div class="ale-chips">${TOOL_CHOICES.map(([tool, label]) => `<button type="button" class="ale-chip" data-ale-tool="${tool}" aria-pressed="${(agent.tools ?? []).includes(tool)}" title="${tool}">${label}</button>`).join("")}</div>
+        <div class="ale-label">Modelo</div><div class="agent-speed ale-models">${MODEL_CHOICES.map(([value, label]) => `<button type="button" role="radio" data-ale-model="${value}" aria-checked="${(agent.model ?? "inherit") === value}">${label}</button>`).join("")}</div></div>
+      <div class="agent-card ale-card"><div class="ale-label">Alcance</div><div class="agent-speed ale-scope"><button type="button" role="radio" data-ale-scope="global" aria-checked="${agent.scope !== "workspaces"}">Global</button><button type="button" role="radio" data-ale-scope="workspaces" aria-checked="${agent.scope === "workspaces"}">Solo en algunos workspaces</button></div>
+        <div class="ale-workspaces"${agent.scope === "workspaces" ? "" : " hidden"}>${workspacesList}</div></div>
+      <div class="ale-foot"><button type="button" class="ale-delete" data-ale-delete>Borrar agente</button><span class="settings-hint">Los cambios se guardan solos. Llega a Claude en la próxima sesión.</span></div>
+    </div>`;
+  panel.hidden = false;
+  for (const canvas of panel.querySelectorAll("[data-ale-face]")) {
+    const ctx = canvas.getContext("2d");
+    ctx.scale(2, 2);
+    drawFace(ctx, canvas.dataset.aleFace, 34);
+  }
+  paintLibShapes();
+  layoutLibShapes();
+  libEditor.blinkAt = performance.now() + 2200;
+  cancelAnimationFrame(libEditor.frame);
+  libEditor.last = performance.now();
+  libEditor.frame = requestAnimationFrame(animateLibEditor);
+};
+const closeAgentEditor = () => {
+  const panel = byId("agent-lib-editor");
+  if (!panel || panel.hidden) return;
+  panel.hidden = true;
+  cancelAnimationFrame(libEditor.frame);
+  agentLibrary.editingId = null;
+};
+const paintLibShapes = () => {
+  const agent = editingAgent();
+  for (const canvas of byId("agent-lib-editor").querySelectorAll("[data-ale-shape-canvas]")) {
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, 112, 112);
+    ctx.scale(112 / AVATAR_SIZE, 112 / AVATAR_SIZE);
+    const points = outlineOf(canvas.dataset.aleShapeCanvas);
+    const path = new Path2D();
+    points.forEach(([x, y], index) => (index ? path.lineTo(x, y) : path.moveTo(x, y)));
+    path.closePath();
+    ctx.fillStyle = canvas.dataset.aleShapeCanvas === agent?.avatar.shape ? "#d4d4d8" : "#71717a";
+    ctx.fill(path);
+  }
+};
+const layoutLibShapes = () => {
+  const agent = editingAgent();
+  const selected = SHAPES.indexOf(agent?.avatar.shape ?? "pocket");
+  for (const [index, button] of [...byId("agent-lib-editor").querySelectorAll("[data-ale-shape]")].entries()) {
+    const offset = index - selected;
+    const [x, y] = ARC_POSITIONS[Math.min(Math.abs(offset), ARC_POSITIONS.length - 1)];
+    const isFar = Math.abs(offset) >= ARC_POSITIONS.length;
+    button.style.transform = `translate(${Math.sign(offset) * (isFar ? x + 40 : x)}px, ${y}px)`;
+    button.style.opacity = isFar ? "0" : "1";
+    button.setAttribute("aria-selected", String(offset === 0));
+  }
+};
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const animateLibEditor = (now) => {
+  const agent = editingAgent();
+  const canvas = byId("ale-avatar");
+  if (!agent || !canvas) return;
+  const dt = Math.min(0.05, (now - libEditor.last) / 1000);
+  libEditor.last = now;
+  // Ring: slow spin (as captured), with any impulse decaying; faces stay upright.
+  libEditor.spin = (libEditor.spin + (2.9 + libEditor.spinVelocity) * dt) % 360;
+  libEditor.spinVelocity *= Math.pow(0.12, dt);
+  const ring = byId("ale-ring");
+  ring.style.transform = `rotate(${libEditor.spin}deg)`;
+  for (const slot of ring.children) {
+    const angle = (Number(slot.dataset.index) * 360) / EMOTIONS.length;
+    slot.style.transform = `rotate(${angle}deg) translateY(-116px)`;
+    slot.firstElementChild.style.transform = `rotate(${-(angle + libEditor.spin)}deg)`;
+  }
+  // Morph and face change.
+  let outline = outlineOf(agent.avatar.shape);
+  if (libEditor.morph) {
+    libEditor.morph.t = Math.min(1, libEditor.morph.t + dt / 0.55);
+    const k = easeInOutCubic(libEditor.morph.t);
+    outline = libEditor.morph.to.map((point, index) => [libEditor.morph.from[index][0] + (point[0] - libEditor.morph.from[index][0]) * k, libEditor.morph.from[index][1] + (point[1] - libEditor.morph.from[index][1]) * k]);
+    libEditor.morph.current = outline;
+    if (libEditor.morph.t >= 1) libEditor.morph = null;
+  }
+  libEditor.face.t = Math.min(1, libEditor.face.t + dt / 0.3);
+  const face = libEditor.face.t < 0.5 ? libEditor.face.from : libEditor.face.to;
+  const squeeze = libEditor.face.t < 1 ? Math.max(0.08, Math.abs(1 - 2 * easeInOutCubic(libEditor.face.t))) : 1;
+  let blink = 1;
+  if (now > libEditor.blinkAt) {
+    const t = (now - libEditor.blinkAt) / 130;
+    blink = t < 1 ? Math.max(0.1, Math.abs(1 - 2 * t)) : 1;
+    if (t >= 1) libEditor.blinkAt = now + 2000 + Math.random() * 2800;
+  }
+  libEditor.look.x += (libEditor.look.tx - libEditor.look.x) * Math.min(1, dt * 8);
+  libEditor.look.y += (libEditor.look.ty - libEditor.look.y) * Math.min(1, dt * 8);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const float = Math.sin(now / 625) * 3.2;
+  const breathe = 1 + Math.sin(now / 476) * 0.014;
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.translate(81, 81 + float);
+  ctx.scale(breathe * 0.9, breathe * 0.9);
+  ctx.translate(-81, -81);
+  drawAgentAvatar(ctx, AVATAR_SIZE, agent.avatar, { outline, blink, face, squeeze, lookX: libEditor.look.x, lookY: libEditor.look.y });
+  libEditor.frame = requestAnimationFrame(animateLibEditor);
+};
+document.addEventListener("pointermove", (event) => {
+  const canvas = document.getElementById("ale-avatar");
+  if (!canvas || byId("agent-lib-editor").hidden) return;
+  const rect = canvas.getBoundingClientRect();
+  const dx = event.clientX - (rect.left + rect.width / 2), dy = event.clientY - (rect.top + rect.height / 2);
+  const distance = Math.hypot(dx, dy) || 1, reach = Math.min(1, distance / 260);
+  libEditor.look.tx = (dx / distance) * reach * 2.2;
+  libEditor.look.ty = (dy / distance) * reach * 1.6;
+});
+byId("agent-lib-editor").addEventListener("click", (event) => {
+  const agent = editingAgent();
+  if (!agent) return;
+  if (event.target.closest("[data-ale-close]")) return closeAgentEditor();
+  const emotion = event.target.closest("[data-ale-emotion]");
+  if (emotion && emotion.dataset.aleEmotion !== agent.avatar.emotion) {
+    libEditor.face = { from: agent.avatar.emotion, to: emotion.dataset.aleEmotion, t: 0 };
+    libEditor.spinVelocity += 70;
+    for (const button of byId("agent-lib-editor").querySelectorAll("[data-ale-emotion]")) button.setAttribute("aria-pressed", String(button === emotion));
+    return saveEditingAgent({ avatar: { ...agent.avatar, emotion: emotion.dataset.aleEmotion } }, { now: true });
+  }
+  const shape = event.target.closest("[data-ale-shape]");
+  if (shape && shape.dataset.aleShape !== agent.avatar.shape) {
+    libEditor.morph = { from: libEditor.morph?.current ?? outlineOf(agent.avatar.shape), to: outlineOf(shape.dataset.aleShape), t: 0 };
+    saveEditingAgent({ avatar: { ...agent.avatar, shape: shape.dataset.aleShape } }, { now: true });
+    layoutLibShapes();
+    return paintLibShapes();
+  }
+  const gem = event.target.closest("[data-ale-color]");
+  if (gem) {
+    for (const button of byId("agent-lib-editor").querySelectorAll("[data-ale-color]")) button.setAttribute("aria-pressed", String(button === gem));
+    return saveEditingAgent({ avatar: { ...agent.avatar, color: gem.dataset.aleColor } }, { now: true });
+  }
+  const tool = event.target.closest("[data-ale-tool]");
+  if (tool) {
+    const tools = new Set(agent.tools ?? []);
+    if (tools.has(tool.dataset.aleTool)) tools.delete(tool.dataset.aleTool);
+    else tools.add(tool.dataset.aleTool);
+    tool.setAttribute("aria-pressed", String(tools.has(tool.dataset.aleTool)));
+    return saveEditingAgent({ tools: [...tools] });
+  }
+  const model = event.target.closest("[data-ale-model]");
+  if (model) {
+    for (const button of byId("agent-lib-editor").querySelectorAll("[data-ale-model]")) button.setAttribute("aria-checked", String(button === model));
+    return saveEditingAgent({ model: model.dataset.aleModel }, { now: true });
+  }
+  const scope = event.target.closest("[data-ale-scope]");
+  if (scope) {
+    for (const button of byId("agent-lib-editor").querySelectorAll("[data-ale-scope]")) button.setAttribute("aria-checked", String(button === scope));
+    byId("agent-lib-editor").querySelector(".ale-workspaces").hidden = scope.dataset.aleScope !== "workspaces";
+    const changes = { scope: scope.dataset.aleScope };
+    if (scope.dataset.aleScope === "workspaces" && !(agent.workspaceIds ?? []).length && state.workspaceId) changes.workspaceIds = [state.workspaceId];
+    if (changes.workspaceIds) for (const box of byId("agent-lib-editor").querySelectorAll("[data-agent-ws]")) box.checked = changes.workspaceIds.includes(box.dataset.agentWs);
+    return saveEditingAgent(changes, { now: true });
+  }
+  if (event.target.closest("[data-ale-delete]")) {
+    void confirmAction({ title: `¿Borro a ${agent.name}?`, detail: `<p>Deja de estar disponible para Claude. ${agent.builtin ? "Si es de fábrica, vuelve con «Restaurar los de fábrica»." : ""}</p>`, confirmLabel: "Borrar" }).then(async (isConfirmed) => {
+      if (!isConfirmed) return;
+      await api(`/agents/${agent.id}`, { method: "DELETE" }).catch(() => {});
+      agentLibrary.list = agentLibrary.list.filter((candidate) => candidate.id !== agent.id);
+      closeAgentEditor();
+      renderAgentLibrary();
+    });
+  }
+});
+byId("agent-lib-editor").addEventListener("input", (event) => {
+  const field = event.target.closest("[data-ale-field]");
+  if (field) {
+    const value = field.dataset.aleField === "skills" ? field.value.split(",").map((skill) => skill.trim()).filter(Boolean) : field.value;
+    saveEditingAgent({ [field.dataset.aleField]: value });
+    if (field.dataset.aleField === "name") byId("agent-lib-editor").querySelector(".ale-head h2").textContent = field.value || "Agente";
+  }
+  const custom = event.target.closest("[data-ale-custom]");
+  const agent = editingAgent();
+  if (custom && agent) saveEditingAgent({ avatar: { ...agent.avatar, color: custom.value } });
+});
+byId("agent-lib-editor").addEventListener("change", (event) => {
+  const box = event.target.closest("[data-agent-ws]");
+  if (!box) return;
+  const ids = [...byId("agent-lib-editor").querySelectorAll("[data-agent-ws]:checked")].map((input) => input.dataset.agentWs);
+  saveEditingAgent({ workspaceIds: ids }, { now: true });
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !byId("agent-lib-editor").hidden) closeAgentEditor();
+});
+
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -6072,6 +6378,9 @@ const setView = (view) => {
   byId("settings").hidden = view !== "settings";
   byId("work-panel").hidden = view !== "panel";
   byId("board").hidden = view !== "board";
+  byId("agents-view").hidden = view !== "agents";
+  if (view === "agents") void loadAgentLibrary();
+  else closeAgentEditor();
   if (view === "board") void loadBoard();
   byId("knowledge").hidden = view !== "knowledge";
   if (view === "knowledge") showKnowledge();

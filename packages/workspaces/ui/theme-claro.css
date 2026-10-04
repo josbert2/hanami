@@ -1154,6 +1154,39 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .surface-tab[aria-selected="true"] { background: rgba(0, 0, 0, 0.072); color: var(--ink); }
 :root[data-scheme="light"] .surface-tab[aria-selected="true"] svg { color: var(--accent, #7a9f05); }
 :root[data-scheme="light"] .surface-tab[aria-selected="true"]::after { background: var(--accent, #c6f432); }
+:root[data-scheme="light"] .agents-header h1 { color: var(--ink); }
+:root[data-scheme="light"] .agents-header p { color: var(--dim); }
+:root[data-scheme="light"] .agents-header code { color: var(--ink-2); }
+:root[data-scheme="light"] .agent-card { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .agent-card:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 40%, transparent); }
+:root[data-scheme="light"] .agent-card-title b { color: var(--ink); }
+:root[data-scheme="light"] .agent-card-title span { color: var(--dim); }
+:root[data-scheme="light"] .agent-card p { color: var(--ink-2); }
+:root[data-scheme="light"] .agent-chip { background: rgba(0, 0, 0, 0.054); color: var(--dim); }
+:root[data-scheme="light"] .agent-chip.is-scoped { background: color-mix(in srgb, var(--accent, #c6f432) 12%, transparent); color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .agent-lib-editor { background: var(--raised, #ededef); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.193), inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .ale-head h2 { color: var(--ink); }
+:root[data-scheme="light"] .ale-emotion { border: 2px solid transparent; background: #b2e6c8; }
+:root[data-scheme="light"] .ale-emotion[aria-pressed="true"] { border-color: #191919; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.225); }
+:root[data-scheme="light"] .ale-shapes { mask-image: linear-gradient(to right, transparent, #fefefe 8%, #fefefe 92%, transparent); -webkit-mask-image: linear-gradient(to right, transparent, #fefefe 8%, #fefefe 92%, transparent); }
+:root[data-scheme="light"] .ale-shape { border: 0; background: transparent; }
+:root[data-scheme="light"] .ale-shape:hover { background: rgba(0, 0, 0, 0.045); }
+:root[data-scheme="light"] .ale-shape[aria-selected="true"] { background: rgba(255, 255, 255, 0.315); box-shadow: 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .ale-gems { background: rgba(255, 255, 255, 0.225); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+:root[data-scheme="light"] .ale-gem { border: 0; }
+:root[data-scheme="light"] .ale-gem .g1 { background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.272)); }
+:root[data-scheme="light"] .ale-gem .g2 { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.452), rgba(0, 0, 0, 0)); }
+:root[data-scheme="light"] .ale-gem .g3 { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.452), rgba(0, 0, 0, 0)); }
+:root[data-scheme="light"] .ale-gem .g4 { background: linear-gradient(to bottom, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.452)); }
+:root[data-scheme="light"] .ale-gem[aria-pressed="true"]::after { box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.105), 0 0 0 2px var(--ink); }
+:root[data-scheme="light"] .ale-gem.is-custom { background: conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #8b5cf6, #ec4899, #ef4444); }
+:root[data-scheme="light"] .ale-label { color: var(--dim); }
+:root[data-scheme="light"] .ale-chip { border: 0; background: rgba(0, 0, 0, 0.045); color: var(--dim); }
+:root[data-scheme="light"] .ale-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 40%, transparent); }
+:root[data-scheme="light"] .agent-ws { color: var(--ink-2); }
+:root[data-scheme="light"] .agent-ws:hover { background: rgba(0, 0, 0, 0.036); }
+:root[data-scheme="light"] .agent-ws input { accent-color: var(--accent, #c6f432); }
+:root[data-scheme="light"] .ale-delete { border: 0; background: transparent; color: #fd0016; }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

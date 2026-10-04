@@ -19,6 +19,7 @@ import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
+import { agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
 import {
   commitAll,
@@ -1150,6 +1151,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     canUseTool: askPermission(liveRun),
     includePartialMessages: true,
     settingSources: ["user", "project", "local"],
+    // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
+    agents: toSdkAgents(agentsForWorkspace(workspace.id)),
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     env: { ...process.env, LENS_WORKSPACES: "1" },
@@ -1635,6 +1638,21 @@ const route = async (request, response) => {
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
   if (parts[1] === "usage" && method === "GET") return sendJson(response, 200, await readUsage());
+  // Agents library.
+  if (parts[1] === "agents") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listAgents());
+      if (!parts[2] && method === "POST") return sendJson(response, 201, createAgent(await readBody(request)));
+      if (parts[2] === "restore" && method === "POST") return sendJson(response, 200, restoreDefaultAgents());
+      if (parts[2] && method === "PATCH") return sendJson(response, 200, updateAgent(parts[2], await readBody(request)));
+      if (parts[2] && method === "DELETE") {
+        deleteAgent(parts[2]);
+        return sendJson(response, 200, { ok: true });
+      }
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
   if (parts[1] === "favicon" && method === "GET") {
     const icon = await readFavicon(String(url.searchParams.get("host") ?? "").toLowerCase());
     if (!icon) {
