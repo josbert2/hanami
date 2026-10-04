@@ -2434,6 +2434,7 @@ const renderThread = () => {
   const session = state.sessions.find((candidate) => candidate.sessionId === state.sessionId);
   const run = runForView();
   byId("thread-title").textContent = session?.title ?? run?.title ?? "Nueva sesión";
+  renderSessionTabs(session?.title ?? run?.title ?? "Nueva sesión");
 
   const items = state.itemsByKey.get(state.viewKey) ?? [];
   const runPermissions = [...state.permissions.values()].filter((permission) => run && permission.runId === run.runId);
@@ -2630,6 +2631,117 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && islandMotion.expanded) islandMotion.setExpanded(false);
 });
 
+// ── Session tabs: the sessions you opened, from any workspace, as tabs in the thread header ──
+const SESSION_TABS_KEY = "lens-ws-session-tabs";
+const MAX_SESSION_TABS = 10;
+let sessionTabs = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_TABS_KEY));
+    return Array.isArray(saved) ? saved.filter((tab) => tab?.workspaceId && tab?.sessionId) : [];
+  } catch {
+    return [];
+  }
+})();
+const saveSessionTabs = () => {
+  try {
+    localStorage.setItem(SESSION_TABS_KEY, JSON.stringify(sessionTabs));
+  } catch {}
+};
+// The open session becomes a tab (next to the one you came from); the oldest inactive tab goes when there are too many.
+let lastActiveTab = null;
+const rememberSessionTab = (title) => {
+  if (!state.workspaceId || !state.sessionId) return;
+  const existing = sessionTabs.find((tab) => tab.sessionId === state.sessionId);
+  if (existing) {
+    if (existing.title !== title) {
+      existing.title = title;
+      saveSessionTabs();
+    }
+    return;
+  }
+  const from = sessionTabs.findIndex((tab) => tab.sessionId === lastActiveTab);
+  sessionTabs.splice(from < 0 ? sessionTabs.length : from + 1, 0, { workspaceId: state.workspaceId, sessionId: state.sessionId, title });
+  while (sessionTabs.length > MAX_SESSION_TABS) {
+    const drop = sessionTabs.findIndex((tab) => tab.sessionId !== state.sessionId);
+    sessionTabs.splice(drop, 1);
+  }
+  saveSessionTabs();
+};
+const sessionTabState = (tab) => {
+  const run = [...state.runs.values()].find((candidate) => candidate.sessionId === tab.sessionId);
+  if (!run) return "";
+  return run.state === "approval" ? "approval" : "working";
+};
+let lastSessionTabsHtml = "";
+const renderSessionTabs = (title) => {
+  rememberSessionTab(title);
+  if (state.sessionId) lastActiveTab = state.sessionId;
+  sessionTabs = sessionTabs.filter((tab) => state.workspaces.some((workspace) => workspace.id === tab.workspaceId));
+  const tabs = sessionTabs.map((tab) => ({ ...tab, isActive: tab.sessionId === state.sessionId && tab.workspaceId === state.workspaceId }));
+  // A view that is not a saved session yet (a new one, or a run still without id) shows as a temporary active tab.
+  if (!tabs.some((tab) => tab.isActive)) tabs.push({ workspaceId: state.workspaceId, sessionId: "", title, isActive: true, isDraft: true });
+  const html = tabs
+    .map((tab) => {
+      const workspace = state.workspaces.find((candidate) => candidate.id === tab.workspaceId);
+      const status = tab.isDraft ? (runForView() ? "working" : "") : sessionTabState(tab);
+      return `<div class="session-tab${tab.isDraft ? " is-draft" : ""}" role="tab" tabindex="0" aria-selected="${tab.isActive}" data-tab-session="${tab.sessionId}" data-tab-workspace="${tab.workspaceId}" title="${escapeHtml(`${workspace?.name ?? ""} · ${tab.title}`)}">
+        <span class="session-tab-dot" style="background: ${workspace?.color ?? "var(--dim-3)"}"></span>
+        <span class="session-tab-title">${escapeHtml(tab.title)}</span>
+        ${status === "working" ? `<span class="pixels session-tab-pixels" aria-label="Trabajando">${"<i></i>".repeat(9)}</span>` : status === "approval" ? `<span class="session-tab-approval" aria-label="Esperando tu permiso"></span>` : ""}
+        ${tab.isDraft ? "" : `<button type="button" class="session-tab-close" data-tab-close aria-label="Cerrar pestaña" title="Cerrar pestaña"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>`}
+      </div>`;
+    })
+    .join("");
+  if (html === lastSessionTabsHtml) return;
+  lastSessionTabsHtml = html;
+  const strip = byId("session-tabs");
+  strip.innerHTML = html;
+  const active = strip.querySelector('[aria-selected="true"]');
+  if (active) {
+    const left = active.offsetLeft - strip.offsetLeft;
+    if (left < strip.scrollLeft || left + active.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - 24;
+  }
+};
+const openSessionTab = async (tab) => {
+  if (tab.workspaceId !== state.workspaceId) return openWorkspace(tab.workspaceId, tab.sessionId);
+  if (tab.sessionId !== state.sessionId) return openSession(tab.sessionId);
+};
+const closeSessionTab = async (sessionId) => {
+  const index = sessionTabs.findIndex((tab) => tab.sessionId === sessionId);
+  if (index < 0) return;
+  const [closed] = sessionTabs.splice(index, 1);
+  saveSessionTabs();
+  if (closed.sessionId !== state.sessionId) return renderThread();
+  const next = sessionTabs[index] ?? sessionTabs[index - 1];
+  if (next) return openSessionTab(next);
+  await openSession(null);
+};
+byId("session-tabs").addEventListener("click", (event) => {
+  const tab = event.target.closest(".session-tab");
+  if (!tab || tab.classList.contains("is-draft")) return;
+  if (event.target.closest("[data-tab-close]")) return void closeSessionTab(tab.dataset.tabSession);
+  void openSessionTab({ workspaceId: tab.dataset.tabWorkspace, sessionId: tab.dataset.tabSession });
+});
+byId("session-tabs").addEventListener("auxclick", (event) => {
+  const tab = event.target.closest(".session-tab");
+  if (event.button !== 1 || !tab || tab.classList.contains("is-draft")) return;
+  event.preventDefault();
+  void closeSessionTab(tab.dataset.tabSession);
+});
+byId("session-tabs").addEventListener("keydown", (event) => {
+  const tab = event.target.closest(".session-tab");
+  if (!tab || !["Enter", " "].includes(event.key)) return;
+  event.preventDefault();
+  tab.click();
+});
+// Vertical wheel scrolls the strip sideways.
+byId("session-tabs").addEventListener("wheel", (event) => {
+  const strip = event.currentTarget;
+  if (strip.scrollWidth <= strip.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  strip.scrollLeft += event.deltaY;
+  event.preventDefault();
+}, { passive: false });
+
 const renderAll = () => {
   renderSidebar();
   renderThread();
@@ -2721,7 +2833,7 @@ const refreshGit = async (workspaceId) => {
   if (workspaceId === state.workspaceId) renderThread();
 };
 
-const openWorkspace = async (workspaceId) => {
+const openWorkspace = async (workspaceId, preferSession = null) => {
   if (workspaceId !== state.workspaceId) animateSublist = true;
   state.workspaceId = workspaceId;
   localStorage.setItem("lens-ws-current", workspaceId);
@@ -2748,6 +2860,7 @@ const openWorkspace = async (workspaceId) => {
   void loadGithub();
   renderSidebar();
   const liveRun = runsOfWorkspace(workspaceId)[0];
+  if (preferSession && state.sessions.some((session) => session.sessionId === preferSession)) return openSession(preferSession);
   if (liveRun && !liveRun.sessionId) {
     state.isLoadingSession = false;
     state.sessionId = null;
