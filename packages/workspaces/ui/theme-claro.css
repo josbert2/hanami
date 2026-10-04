@@ -989,6 +989,18 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .message-copy:hover { background: rgba(0, 0, 0, 0.054); color: var(--ink); }
 :root[data-scheme="light"] .message-copy svg { fill: none; stroke: currentColor; }
 :root[data-scheme="light"] .message-copy.is-copied { color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .turn-fold { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .turn-fold:hover { background: rgba(0, 0, 0, 0.045); color: var(--ink-2); }
+:root[data-scheme="light"] .turn-fold-chevron { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .turn-fold-meta { color: var(--dim-3, var(--dim)); }
+:root[data-scheme="light"] .turn-fold-meta b { color: #fd0016; }
+:root[data-scheme="light"] .turn-fold-body { border-left: 1px solid var(--hairline); }
+:root[data-scheme="light"] .minimap-window { background: rgba(0, 0, 0, 0.054); }
+:root[data-scheme="light"] .minimap-tick { border: 0; background: var(--dim); }
+:root[data-scheme="light"] .minimap-tick:hover, :root[data-scheme="light"] .minimap-tick:focus-visible { background: var(--accent, #c6f432); outline: none; }
+:root[data-scheme="light"] .cite-button { border: 0; background: rgba(236, 236, 239, 0.95); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14), inset 0 0 0 1px var(--hairline-strong); color: var(--ink); }
+:root[data-scheme="light"] .cite-button svg { fill: currentColor; }
+:root[data-scheme="light"] .cite-button:hover { background: rgba(227, 228, 231, 0.98); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

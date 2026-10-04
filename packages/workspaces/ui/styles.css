@@ -3274,3 +3274,38 @@ body[data-view="board"] .main { display: none !important; }
 .message-copy:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
 .message-copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .message-copy.is-copied { color: var(--accent, #c6f432); }
+
+/* A finished turn folded into one row: how long Claude worked and how many tools it used; click to unfold. */
+.turn-fold {
+  display: inline-flex; align-items: center; gap: 6px; margin: 6px 0 4px; padding: 4px 10px 4px 6px; border: 0; border-radius: 99px;
+  background: transparent; color: var(--dim); font: 500 12.5px/1.4 var(--font); cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out;
+}
+.turn-fold:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink-2); }
+.turn-fold-chevron { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 160ms ease-out; }
+.turn-fold[aria-expanded="true"] .turn-fold-chevron { transform: rotate(90deg); }
+.turn-fold-meta { color: var(--dim-3, var(--dim)); font-weight: 400; }
+.turn-fold-meta b { color: #ff8d97; font-weight: 500; }
+.turn-fold-body { padding-left: 12px; border-left: 1px solid var(--hairline); margin-left: 11px; }
+.anchor-space { flex: none; pointer-events: none; }
+
+/* "Bloques": each new block of the answer fades in once. */
+@keyframes stream-block { from { opacity: 0; transform: translateY(4px); } }
+.live-block { animation: stream-block var(--stream-settle, 600ms) ease-out both; }
+@media (prefers-reduced-motion: reduce) { .live-block { animation: none; } }
+
+/* Minimap beside the thread: a tick per message of yours and the visible window. */
+.thread-minimap { position: absolute; right: 6px; top: 64px; bottom: 190px; width: 14px; z-index: 4; }
+.minimap-window { position: absolute; left: 3px; right: 3px; min-height: 12px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
+.minimap-tick { position: absolute; left: 2px; width: 10px; height: 3px; margin-top: -1.5px; padding: 0; border: 0; border-radius: 2px; background: var(--dim); opacity: 0.55; cursor: pointer; transition: opacity 120ms ease-out, transform 120ms ease-out; }
+.minimap-tick::before { content: ""; position: absolute; inset: -5px -3px; }
+.minimap-tick:hover, .minimap-tick:focus-visible { opacity: 1; transform: scaleX(1.4); background: var(--accent, #c6f432); outline: none; }
+
+/* "Citar" floats over a selection inside the thread. */
+.cite-button {
+  position: fixed; z-index: 60; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border: 0; border-radius: 99px;
+  background: rgba(30, 31, 35, 0.95); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), inset 0 0 0 1px var(--hairline-strong);
+  color: var(--ink); font: 500 12px/1 var(--font); cursor: pointer; animation: cite-in 140ms ease-out;
+}
+.cite-button svg { fill: currentColor; }
+.cite-button:hover { background: rgba(44, 45, 50, 0.98); }
+@keyframes cite-in { from { opacity: 0; transform: translateY(4px); } }

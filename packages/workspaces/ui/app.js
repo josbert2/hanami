@@ -592,6 +592,7 @@ const setAppearance = (key, value) => {
 // animation where it was (negative delay), so rebuilding the thread never restarts them. ──
 const STREAM_MOTIONS = [
   { id: "kobra", label: "Kobra" },
+  { id: "bloques", label: "Bloques" },
   { id: "shimmer", label: "Shimmer" },
   { id: "ola", label: "Ola" },
   { id: "subida", label: "Subida" },
@@ -696,9 +697,25 @@ const clockFor = (runId) => {
   return streamClocks.get(runId);
 };
 const isClockDone = (clock) => performance.now() > clock.last + Number(appearance.streamSettle) + 200;
+// "Bloques" (after T3 Code): no word animation; each new paragraph, list or code block fades in once, on its turn.
+const fadeLiveBlocks = (element, bornAt, now) => {
+  const settle = Number(appearance.streamSettle);
+  [...element.children].forEach((block, index) => {
+    if (block.matches(".message-meta")) return;
+    const age = now - bornAt(index);
+    if (age >= settle) return;
+    block.classList.add("live-block");
+    block.style.animationDelay = `${-age}ms`;
+  });
+};
 const animateStreaming = (element, clock, workspaceColor) => {
   if (appearance.streamMotion === "classic") return;
   const now = performance.now();
+  if (appearance.streamMotion === "bloques") {
+    streamStyle(element, workspaceColor);
+    fadeLiveBlocks(element, (index) => (clock.born[index] ??= (clock.last = Math.max(now, clock.last + 250))), now);
+    return;
+  }
   const slot = 1000 / Number(appearance.streamSpeed);
   streamStyle(element, workspaceColor);
   wrapLiveWords(
@@ -725,9 +742,15 @@ const playStreamPreview = () => {
     preview.innerHTML = `<p>${escapeHtml(text.slice(0, -18))}<span class="stream-tail">${escapeHtml(text.slice(-18))}</span></p>`;
     return;
   }
-  preview.innerHTML = `<p>${escapeHtml(text)}</p>`;
   const slot = 1000 / Number(appearance.streamSpeed);
   const start = performance.now() + 250;
+  if (appearance.streamMotion === "bloques") {
+    preview.innerHTML = (text.match(/[^.!?]+[.!?]*/g) ?? [text]).map((sentence) => `<p>${escapeHtml(sentence.trim())}</p>`).join("");
+    streamStyle(preview, workspaceColor);
+    fadeLiveBlocks(preview, (index) => start + index * 450, performance.now());
+    return;
+  }
+  preview.innerHTML = `<p>${escapeHtml(text)}</p>`;
   streamStyle(preview, workspaceColor);
   wrapLiveWords(preview, (index) => start + index * slot, performance.now());
 };
@@ -1237,7 +1260,7 @@ const renderItem = (item) => {
     // Long messages show their first lines; "Ver todo" opens the rest (kept open across re-renders).
     const isLong = item.text.length > LONG_MESSAGE_CHARS || item.text.split("\n").length > LONG_MESSAGE_LINES;
     const isOpen = expandedMessages.has(item.id);
-    const message = `<div class="message-user${enterClass(item.id)}${isLong ? " is-long" : ""}${isOpen ? " is-open" : ""}"><div class="message-user-text">${escapeHtml(item.text)}</div>${isLong ? `<button type="button" class="message-more" data-expand-message="${escapeHtml(item.id)}">${isOpen ? "Ver menos" : "Ver todo"}</button>` : ""}</div>`;
+    const message = `<div class="message-user${enterClass(item.id)}${isLong ? " is-long" : ""}${isOpen ? " is-open" : ""}" data-user-id="${escapeHtml(item.id)}"><div class="message-user-text">${escapeHtml(item.text)}</div>${isLong ? `<button type="button" class="message-more" data-expand-message="${escapeHtml(item.id)}">${isOpen ? "Ver menos" : "Ver todo"}</button>` : ""}</div>`;
     return checkpoint
       ? `<div class="message-user-row">${message}<button type="button" class="message-rewind" data-rewind="${checkpoint.id}" title="Deja los archivos como estaban antes de este pedido">${REWIND_ICON}Volver a antes de esto</button></div>`
       : message;
@@ -1744,15 +1767,58 @@ const formatWhen = (timestamp) => {
 };
 const resumeDivider = (gap, at, label) =>
   `<div class="resume-divider" role="separator"><span><svg viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>${label} · <b>${formatGap(gap)} después</b> · ${formatWhen(at)}</span></div>`;
-const renderEntriesWithPauses = (entries) => {
+// Turns (after T3 Code): once a turn is over, its tool calls fold into one "Trabajó 1 m 12 s · 8 herramientas" row
+// above the answer, so what's left to read is what Claude said; the files it changed stay visible below the row.
+// The turn that's still running is never folded.
+const openTurnFolds = new Set();
+const FOLD_CHEVRON = '<svg viewBox="0 0 24 24" width="12" height="12" class="turn-fold-chevron"><path d="m9 6 6 6-6 6"></path></svg>';
+const formatWorked = (milliseconds) => {
+  const seconds = Math.max(1, Math.round(milliseconds / 1000));
+  if (seconds < 60) return `${seconds} s`;
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes} m ${seconds % 60} s` : `${Math.floor(minutes / 60)} h ${minutes % 60} m`;
+};
+const splitTurns = (entries) => {
+  const turns = [];
+  for (const entry of entries) {
+    const isUser = entry.type === "item" && entry.item.kind === "text" && entry.item.role === "user";
+    if (isUser || !turns.length) turns.push({ key: isUser ? entry.item.id : "turn-0", user: isUser ? entry : null, rest: [] });
+    else turns.at(-1).rest.push(entry);
+  }
+  return turns;
+};
+const renderEntriesWithPauses = (entries, run) => {
   let lastAt = null;
-  return entries
-    .map((entry) => {
-      const at = entry.type === "item" ? entry.item.at : null;
-      let divider = "";
-      if (at && lastAt && at - lastAt >= RESUME_GAP_MS) divider = resumeDivider(at - lastAt, at, entry.item.role === "user" ? "Retomaste la sesión" : "Claude siguió");
-      if (at) lastAt = at;
-      return divider + renderEntry(entry);
+  const withPause = (entry) => {
+    const at = entry.type === "item" ? entry.item.at : null;
+    let divider = "";
+    if (at && lastAt && at - lastAt >= RESUME_GAP_MS) divider = resumeDivider(at - lastAt, at, entry.item.role === "user" ? "Retomaste la sesión" : "Claude siguió");
+    if (at) lastAt = at;
+    return divider + renderEntry(entry);
+  };
+  const turns = splitTurns(entries);
+  return turns
+    .map((turn, index) => {
+      const head = turn.user ? withPause(turn.user) : "";
+      const traces = turn.rest.filter((entry) => entry.type === "trace");
+      const isLive = Boolean(run) && index === turns.length - 1;
+      if (isLive || !traces.length || traces.some((trace) => trace.tools.some((tool) => tool.status === "running"))) return head + turn.rest.map(withPause).join("");
+      const isOpen = openTurnFolds.has(turn.key);
+      const toolCount = traces.reduce((total, trace) => total + trace.tools.length, 0);
+      const errors = traces.reduce((total, trace) => total + trace.tools.filter((tool) => tool.status === "error").length, 0);
+      const times = turn.rest.map((entry) => (entry.type === "item" ? entry.item.at : null)).filter(Boolean);
+      const startedAt = turn.user?.item.at;
+      const worked = startedAt && times.length ? `Trabajó ${formatWorked(Math.max(...times) - startedAt)}` : "Trabajó";
+      const fold = `<button type="button" class="turn-fold" data-turn-fold="${escapeHtml(turn.key)}" aria-expanded="${isOpen}">${FOLD_CHEVRON}<span>${worked}</span><span class="turn-fold-meta">· ${toolCount} herramienta${toolCount === 1 ? "" : "s"}${errors ? ` · <b>${errors} con error</b>` : ""}</span></button>`;
+      if (isOpen) return head + fold + `<div class="turn-fold-body">${turn.rest.map(withPause).join("")}</div>`;
+      const changes = traces
+        .map((trace) => {
+          const files = fileDiffs(trace.tools);
+          for (const file of files) diffPreviews.set(`${trace.id}:${file.file}`, file);
+          return files.length ? renderChangesBar(trace, files) : "";
+        })
+        .join("");
+      return head + fold + changes + turn.rest.filter((entry) => entry.type === "item").map(withPause).join("");
     })
     .join("");
 };
@@ -1867,7 +1933,28 @@ byId("empty-new").addEventListener("click", () => openWorkspaceDialog());
 // up on a thread that can scroll, PageUp/Home/ArrowUp, grabbing the scrollbar, or a touch drag away from the end —
 // and coming back within 40 px of the end picks it up again. Scroll events themselves never let go, so the app's own
 // jumps can't be mistaken for you scrolling away.
-const threadFollow = { isStuck: true };
+const threadFollow = { isStuck: true, anchorRunId: null };
+// Sending (after T3 Code): your message rises to the top of the view and the answer is written below it; once the
+// answer fills the screen, the thread goes back to following the end.
+const ANCHOR_OFFSET_PX = 24;
+const offsetInThread = (container, element) => element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+const applyAnchor = (container) => {
+  const runId = threadFollow.anchorRunId;
+  const message = runId && container.querySelector(`[data-user-id="${CSS.escape(`${runId}-prompt`)}"]`);
+  if (!message) return false;
+  const top = offsetInThread(container, message);
+  const below = container.scrollHeight - top;
+  const room = container.clientHeight - ANCHOR_OFFSET_PX;
+  if (below >= room) {
+    threadFollow.anchorRunId = null;
+    threadFollow.isStuck = true;
+    return false;
+  }
+  container.insertAdjacentHTML("beforeend", `<div class="anchor-space" aria-hidden="true" style="height: ${Math.ceil(room - below)}px"></div>`);
+  container.style.scrollBehavior = "smooth";
+  container.scrollTop = top - ANCHOR_OFFSET_PX;
+  return true;
+};
 const THREAD_END_PX = 40;
 const JUMP_SHOW_DELAY_MS = 150;
 let jumpTimer = 0;
@@ -1893,7 +1980,7 @@ const scrollThreadToEnd = () => {
   hideJumpLatest();
 };
 const releaseFollow = () => {
-  if (!threadFollow.isStuck) return;
+  threadFollow.anchorRunId = null;
   threadFollow.isStuck = false;
 };
 {
@@ -1925,6 +2012,8 @@ const releaseFollow = () => {
     else container.scrollBy(0, Math.abs(step) < 1 ? step * container.clientHeight : step);
   });
   container.addEventListener("scroll", () => {
+    scheduleMinimap();
+    if (threadFollow.anchorRunId) return;
     if (isThreadAtEnd(container)) {
       threadFollow.isStuck = true;
       hideJumpLatest();
@@ -1938,6 +2027,78 @@ const releaseFollow = () => {
   });
   container.after(jump);
 }
+
+// Minimap (after T3 Code): a thin rail beside the thread with a tick per message of yours and the visible window;
+// clicking a tick jumps to that message.
+const minimap = Object.assign(document.createElement("nav"), { className: "thread-minimap", hidden: true });
+minimap.setAttribute("aria-label", "Tus mensajes en esta sesión");
+byId("messages").after(minimap);
+let minimapFrame = 0;
+const scheduleMinimap = () => {
+  if (minimapFrame) return;
+  minimapFrame = requestAnimationFrame(() => {
+    minimapFrame = 0;
+    const container = byId("messages");
+    const messages = [...container.querySelectorAll(".message-user")];
+    const height = container.scrollHeight;
+    if (messages.length < 2 || height <= container.clientHeight + 1 || byId("thread").classList.contains("is-empty")) {
+      minimap.hidden = true;
+      return;
+    }
+    minimap.hidden = false;
+    const ticks = messages
+      .map((message, index) => {
+        const text = message.querySelector(".message-user-text")?.textContent.trim().slice(0, 80) ?? "";
+        return `<button type="button" class="minimap-tick" data-minimap-index="${index}" style="top: ${(offsetInThread(container, message) / height) * 100}%" aria-label="${escapeHtml(text)}" data-tip="${escapeHtml(text)}"></button>`;
+      })
+      .join("");
+    minimap.innerHTML = `<span class="minimap-window" style="top: ${(container.scrollTop / height) * 100}%; height: ${(container.clientHeight / height) * 100}%"></span>${ticks}`;
+  });
+};
+minimap.addEventListener("click", (event) => {
+  const tick = event.target.closest("[data-minimap-index]");
+  if (!tick) return;
+  const container = byId("messages");
+  const message = container.querySelectorAll(".message-user")[Number(tick.dataset.minimapIndex)];
+  if (!message) return;
+  releaseFollow();
+  container.style.scrollBehavior = "smooth";
+  container.scrollTop = offsetInThread(container, message) - ANCHOR_OFFSET_PX;
+});
+
+// Quoting (after T3 Code): select part of an answer and "Citar" drops it into the composer as a quote.
+const citeButton = Object.assign(document.createElement("button"), { type: "button", className: "cite-button", hidden: true });
+citeButton.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M7 7h4v4H8a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1ZM15 7h4v4h-3a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1Z"></path></svg>Citar`;
+document.body.append(citeButton);
+let citedText = "";
+document.addEventListener("selectionchange", () => {
+  const selection = document.getSelection();
+  const text = selection?.toString().trim() ?? "";
+  const node = selection?.anchorNode?.parentElement;
+  if (!text || !node?.closest("#messages .message-assistant, #messages .message-user")) {
+    citeButton.hidden = true;
+    return;
+  }
+  citedText = text;
+  const rect = selection.getRangeAt(0).getBoundingClientRect();
+  citeButton.hidden = false;
+  citeButton.style.left = `${Math.min(window.innerWidth - 90, Math.max(8, rect.right - 40))}px`;
+  citeButton.style.top = `${Math.max(8, rect.top - 38)}px`;
+});
+citeButton.addEventListener("mousedown", (event) => event.preventDefault());
+citeButton.addEventListener("click", () => {
+  const prompt = byId("prompt");
+  const quote = `${citedText.split("\n").map((line) => `> ${line}`).join("\n")}\n\n`;
+  prompt.value = prompt.value.trim() ? `${prompt.value.trimEnd()}\n\n${quote}` : quote;
+  prompt.dispatchEvent(new Event("input", { bubbles: true }));
+  prompt.focus();
+  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  document.getSelection()?.removeAllRanges();
+  citeButton.hidden = true;
+});
+byId("messages").addEventListener("scroll", () => {
+  citeButton.hidden = true;
+}, { passive: true });
 
 const renderThread = () => {
   // While the app boots or a workspace's session is still loading, nothing is drawn: no flash of the empty
@@ -1992,7 +2153,7 @@ const renderThread = () => {
     if (wasEmpty) container.classList.add("is-arriving");
     delete container.dataset.hero;
     container.innerHTML =
-      renderEntriesWithPauses(entries) +
+      renderEntriesWithPauses(entries, run) +
       lastActivityNote(items, run) +
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
@@ -2006,9 +2167,11 @@ const renderThread = () => {
     // Opening a chat lands on its last message; after that the thread follows new text only while you're at the end.
     const isNewView = container.dataset.view !== state.viewKey;
     container.dataset.view = state.viewKey;
-    if (isNewView) threadFollow.isStuck = true;
-    if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
+    if (isNewView) Object.assign(threadFollow, { isStuck: true, anchorRunId: null });
+    if (applyAnchor(container)) hideJumpLatest();
+    else if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
     else showJumpLatest();
+    scheduleMinimap();
     if (wasEmpty) setTimeout(() => container.classList.remove("is-arriving"), 500);
   }
 
@@ -2389,9 +2552,8 @@ const sendPrompt = async (rawText) => {
     autosizePrompt();
     state.attachments = [];
     renderAttachments();
-    threadFollow.isStuck = true;
+    Object.assign(threadFollow, { isStuck: false, anchorRunId: run.runId });
     renderAll();
-    scrollThreadToEnd();
   } catch (error) {
     alert(error.message);
   }
@@ -2743,6 +2905,13 @@ byId("messages").addEventListener("click", (event) => {
   }
   const openDiff = event.target.closest("[data-open-diff]");
   if (openDiff) return openDiffSheet(openDiff.dataset.openDiff, openDiff.dataset.diffFile);
+  const turnFold = event.target.closest("[data-turn-fold]");
+  if (turnFold) {
+    const key = turnFold.dataset.turnFold;
+    if (openTurnFolds.has(key)) openTurnFolds.delete(key);
+    else openTurnFolds.add(key);
+    return renderThread();
+  }
   const taskToggle = event.target.closest("[data-task-toggle]");
   if (taskToggle) {
     const key = taskToggle.dataset.taskToggle;
