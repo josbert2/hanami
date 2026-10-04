@@ -2020,25 +2020,42 @@ byId("empty-new").addEventListener("click", () => openWorkspaceDialog());
 // and coming back within 40 px of the end picks it up again. Scroll events themselves never let go, so the app's own
 // jumps can't be mistaken for you scrolling away.
 const threadFollow = { isStuck: true, anchorRunId: null };
+// Set only for the frame that draws text chunks, so renderThread can patch just the live answer.
+let liveOnlyRender = false;
 // Sending (after T3 Code): your message rises to the top of the view and the answer is written below it; once the
 // answer fills the screen, the thread goes back to following the end.
 const ANCHOR_OFFSET_PX = 24;
 const offsetInThread = (container, element) => element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
+// The room below your message is bottom padding on the thread itself: it survives every re-render, so the scroll
+// position is never clamped while the answer grows. The view glides to your message once, then stays put.
+let anchorBasePad = null;
+const clearAnchorPad = () => {
+  const container = byId("messages");
+  if (anchorBasePad !== null) container.style.paddingBottom = "";
+  anchorBasePad = null;
+};
 const applyAnchor = (container) => {
   const runId = threadFollow.anchorRunId;
   const message = runId && container.querySelector(`[data-user-id="${CSS.escape(`${runId}-prompt`)}"]`);
   if (!message) return false;
+  const isFirst = anchorBasePad === null;
+  if (isFirst) anchorBasePad = parseFloat(getComputedStyle(container).paddingBottom) || 0;
+  const currentPad = parseFloat(container.style.paddingBottom) || anchorBasePad;
   const top = offsetInThread(container, message);
-  const below = container.scrollHeight - top;
+  const below = container.scrollHeight - (currentPad - anchorBasePad) - top;
   const room = container.clientHeight - ANCHOR_OFFSET_PX;
   if (below >= room) {
     threadFollow.anchorRunId = null;
     threadFollow.isStuck = true;
+    clearAnchorPad();
     return false;
   }
-  container.insertAdjacentHTML("beforeend", `<div class="anchor-space" aria-hidden="true" style="height: ${Math.ceil(room - below)}px"></div>`);
-  container.style.scrollBehavior = "smooth";
-  container.scrollTop = top - ANCHOR_OFFSET_PX;
+  container.style.paddingBottom = `${anchorBasePad + Math.ceil(room - below)}px`;
+  const target = top - ANCHOR_OFFSET_PX;
+  if (Math.abs(container.scrollTop - target) > 2) {
+    container.style.scrollBehavior = isFirst ? "smooth" : "auto";
+    container.scrollTop = target;
+  }
   return true;
 };
 const THREAD_END_PX = 40;
@@ -2066,7 +2083,10 @@ const scrollThreadToEnd = () => {
   hideJumpLatest();
 };
 const releaseFollow = () => {
-  threadFollow.anchorRunId = null;
+  if (threadFollow.anchorRunId) {
+    threadFollow.anchorRunId = null;
+    clearAnchorPad();
+  }
   threadFollow.isStuck = false;
 };
 {
@@ -2233,6 +2253,19 @@ const renderThread = () => {
       </div>`;
     }
   } else {
+    // A text chunk only touches the answer being written: rebuilding the whole thread every frame is what made
+    // the scroll jump and the cost grow with the session.
+    const live = liveOnlyRender && streaming && container.dataset.view === state.viewKey && container.querySelector(".message-assistant.is-live, .message-assistant.streaming");
+    if (live) {
+      live.outerHTML = renderStreaming(streaming);
+      const patched = container.querySelector(".message-assistant.is-live");
+      if (patched && run) animateStreaming(patched, clockFor(run.runId), workspace.color);
+      if (applyAnchor(container)) hideJumpLatest();
+      else if (threadFollow.isStuck) scrollThreadToEnd();
+      else showJumpLatest();
+      updateThinking(run, streaming);
+      return;
+    }
     if (wasEmpty) container.classList.add("is-arriving");
     delete container.dataset.hero;
     container.innerHTML =
@@ -2250,7 +2283,10 @@ const renderThread = () => {
     // Opening a chat lands on its last message; after that the thread follows new text only while you're at the end.
     const isNewView = container.dataset.view !== state.viewKey;
     container.dataset.view = state.viewKey;
-    if (isNewView) Object.assign(threadFollow, { isStuck: true, anchorRunId: null });
+    if (isNewView) {
+      Object.assign(threadFollow, { isStuck: true, anchorRunId: null });
+      clearAnchorPad();
+    }
     if (applyAnchor(container)) hideJumpLatest();
     else if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
     else showJumpLatest();
@@ -2740,7 +2776,12 @@ const scheduleRender = () => {
   if (pendingRenderFrame) return;
   pendingRenderFrame = requestAnimationFrame(() => {
     pendingRenderFrame = 0;
-    renderAll();
+    liveOnlyRender = true;
+    try {
+      renderThread();
+    } finally {
+      liveOnlyRender = false;
+    }
   });
 };
 const handleEvent = (event) => {
