@@ -3309,3 +3309,31 @@ body[data-view="board"] .main { display: none !important; }
 .cite-button svg { fill: currentColor; }
 .cite-button:hover { background: rgba(44, 45, 50, 0.98); }
 @keyframes cite-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* Sources in Claude's answers: a pill with the site's favicon and name ("GitHub +1") that opens the list. */
+.source-chip { position: relative; display: inline-block; vertical-align: middle; margin-inline: 3px; }
+.source-chip-button {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 170px; padding: 2px 7px 2px 3px; border: 0; border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07); color: var(--dim); font: 500 11px/16px var(--font); cursor: pointer; transition: background 120ms ease-out, color 120ms ease-out;
+}
+.source-chip-button:hover, .source-chip.is-open .source-chip-button { background: var(--ink); color: var(--ground, #141414); }
+.source-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source-more { opacity: 0.6; }
+.source-icon { position: relative; display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.12); font-size: 8px; font-weight: 600; color: var(--dim); vertical-align: -1px; }
+.source-icon img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 1px; box-sizing: border-box; background: #fff; object-fit: contain; }
+.source-list {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; display: none; min-width: 240px; max-width: 340px; padding: 5px; border-radius: 14px;
+  background: rgba(28, 29, 33, 0.98); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--hairline-strong);
+}
+.source-chip.is-open .source-list { display: flex; flex-direction: column; gap: 2px; animation: cite-in 140ms ease-out; }
+.source-list a { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 9px; color: var(--ink); text-decoration: none; }
+.source-list a:hover { background: rgba(255, 255, 255, 0.06); }
+.source-list a .source-icon { width: 16px; height: 16px; font-size: 9px; }
+.source-list a span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.source-list b { font-size: 12.5px; font-weight: 500; }
+.source-list small { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Descriptive links keep their text, with the site's favicon in front. */
+.source-link .source-icon { margin-right: 4px; }
+/* A quote picked with "Citar", as a card in the composer. */
+.attachment.is-quote .quote-mark { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--accent, #c6f432) 14%, transparent); color: var(--accent, #c6f432); }
+.attachment.is-quote .quote-mark svg { fill: currentColor; }

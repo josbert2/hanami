@@ -124,8 +124,14 @@ const referenceAttachmentMarkup = (attachment) => `<div class="attachment is-ima
     <img src="${escapeHtml(attachment.reference.thumbUrl)}" alt="${escapeHtml(attachment.reference.app)}"><span class="reference-tag">${escapeHtml(attachment.reference.app)}</span>
     <button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar referencia">×</button></div>`;
 
+const quoteMarkup = (attachment) => `<div class="attachment is-paste is-quote" data-attachment="${attachment.id}" title="${escapeHtml(attachment.text.slice(0, 400))}">
+    <span class="quote-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M7 7h4v4H8a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1ZM15 7h4v4h-3a3 3 0 0 0 3 3v2a5 5 0 0 1-5-5V8a1 1 0 0 1 1-1Z"></path></svg></span>
+    <span class="paste-info"><b>Cita</b><small>${escapeHtml(attachment.text.replace(/\s+/g, " ").slice(0, 60))}</small></span>
+    <button type="button" class="attachment-remove" data-remove-attachment="${attachment.id}" aria-label="Quitar cita">×</button></div>`;
+
 const attachmentMarkup = (attachment) => {
   if (attachment.isPaste) return pasteMarkup(attachment);
+  if (attachment.isQuote) return quoteMarkup(attachment);
   if (attachment.isReference) return referenceAttachmentMarkup(attachment);
   const ring = attachment.status === "uploading"
     ? `<span class="attachment-progress" aria-label="Subiendo ${attachment.progress}%"><svg viewBox="0 0 22 22" width="22" height="22"><circle cx="11" cy="11" r="9" class="ring-track"></circle><circle cx="11" cy="11" r="9" class="ring-fill" style="stroke-dasharray: ${UPLOAD_RING}; stroke-dashoffset: ${UPLOAD_RING * (1 - attachment.progress / 100)}"></circle></svg><b>${attachment.progress}%</b></span>`
@@ -228,8 +234,11 @@ const referencesNote = () => {
     ? `Referencias de diseño elegidas (pantallas reales; ábrelas con Read antes de diseñar, o con mcp__mobbin-pro__get_screen por id). Son inspiración, no para copiar:\n${references.map((reference) => `- #${reference.id} ${reference.app} · ${reference.title}: ${reference.path}`).join("\n")}`
     : "";
 };
+// Quotes picked with "Citar" go first, as markdown quotes, so the message reads "about this: …".
+const quotedTexts = () =>
+  state.attachments.filter((attachment) => attachment.isQuote).map((attachment) => attachment.text.split("\n").map((line) => `> ${line}`).join("\n"));
 const withAttachedFiles = (typedText) => {
-  const text = [typedText.trim(), ...pastedTexts(), referencesNote()].filter(Boolean).join("\n\n");
+  const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote()].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
   return files.length
     ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
@@ -412,7 +421,84 @@ const inlineMarkdown = (text) =>
   text
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+    // Bare URLs become links too (they turn into source chips in Claude's answers).
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+
+// Sources as chips (after Kobra): in Claude's answers, a link that is just a URL or a domain becomes a pill with the
+// site's favicon and name, and links in a row merge into one ("GitHub +1") that opens the list. Descriptive links
+// stay links, with the favicon in front.
+const SITE_NAMES = { "github.com": "GitHub", "developer.mozilla.org": "MDN", "stackoverflow.com": "Stack Overflow", "npmjs.com": "npm", "www.npmjs.com": "npm", "docs.anthropic.com": "Anthropic", "en.wikipedia.org": "Wikipedia", "es.wikipedia.org": "Wikipedia", "youtube.com": "YouTube", "www.youtube.com": "YouTube" };
+const hostOf = (url) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+};
+const siteName = (host) => SITE_NAMES[host] ?? host.replace(/^www\./, "").split(".").slice(-2, -1)[0]?.replace(/^./, (letter) => letter.toUpperCase()) ?? host;
+const faviconUrl = (host) => `https://icons.duckduckgo.com/ip3/${host}.ico`;
+const sourceIcon = (host) => `<span class="source-icon" aria-hidden="true">${escapeHtml(siteName(host)[0] ?? "?")}<img src="${faviconUrl(host)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+const isBareLink = (anchor) => {
+  const text = anchor.textContent.trim();
+  const host = hostOf(anchor.href);
+  return /^https?:\/\//.test(text) || text === host || text === host.replace(/^www\./, "");
+};
+const chipifySources = (html) => {
+  if (!html.includes("<a ")) return html;
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  for (const anchor of template.content.querySelectorAll("a[href^='http']:not(.source-link)")) {
+    if (!anchor.parentNode || anchor.closest(".source-chip")) continue;
+    if (!isBareLink(anchor)) {
+      anchor.classList.add("source-link");
+      anchor.insertAdjacentHTML("afterbegin", sourceIcon(hostOf(anchor.href)));
+      continue;
+    }
+    // Gather this link and the bare links right after it (only spaces, commas or "·" between them).
+    const run = [anchor];
+    let next = anchor.nextSibling;
+    while (next) {
+      if (next.nodeType === Node.TEXT_NODE && /^[\s,·|]*$/.test(next.textContent)) {
+        next = next.nextSibling;
+        continue;
+      }
+      if (next.nodeType === Node.ELEMENT_NODE && next.matches("a[href^='http']") && isBareLink(next)) {
+        run.push(next);
+        next = next.nextSibling;
+        continue;
+      }
+      break;
+    }
+    const urls = run.map((link) => link.href);
+    const first = hostOf(urls[0]);
+    const chip = document.createElement("span");
+    chip.className = "source-chip";
+    chip.innerHTML = `<button type="button" class="source-chip-button" data-source-chip aria-haspopup="true" aria-expanded="false" aria-label="${urls.length} fuente${urls.length === 1 ? "" : "s"}: ${escapeHtml(urls.map((url) => siteName(hostOf(url))).join(", "))}">${sourceIcon(first)}<span class="source-name">${escapeHtml(siteName(first))}</span>${urls.length > 1 ? `<span class="source-more">+${urls.length - 1}</span>` : ""}</button>
+      <span class="source-list" role="menu">${urls.map((url) => `<a href="${escapeHtml(url)}" target="_blank" rel="noreferrer" role="menuitem">${sourceIcon(hostOf(url))}<span><b>${escapeHtml(siteName(hostOf(url)))}</b><small>${escapeHtml(url.replace(/^https?:\/\//, "").slice(0, 70))}</small></span></a>`).join("")}</span>`;
+    // Remove the separators between merged links, then swap the run for the chip.
+    for (let index = 1; index < run.length; index++) {
+      while (run[index].previousSibling && run[index].previousSibling !== run[index - 1]) run[index].previousSibling.remove();
+    }
+    run[0].replaceWith(chip);
+    for (const link of run.slice(1)) link.remove();
+  }
+  return template.innerHTML;
+};
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("[data-source-chip]");
+  for (const open of document.querySelectorAll(".source-chip.is-open")) {
+    if (open !== button?.parentElement) {
+      open.classList.remove("is-open");
+      open.querySelector("[data-source-chip]").setAttribute("aria-expanded", "false");
+    }
+  }
+  if (!button) return;
+  const chip = button.parentElement;
+  const isOpen = !chip.classList.contains("is-open");
+  chip.classList.toggle("is-open", isOpen);
+  button.setAttribute("aria-expanded", String(isOpen));
+});
 
 const renderMarkdown = (source) => {
   const blocks = [];
@@ -650,7 +736,7 @@ const streamStyle = (element, workspaceColor) => {
 const wrapLiveWords = (element, bornAt, now) => {
   const settle = Number(appearance.streamSettle);
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => (node.parentElement.closest("pre, code, .live-word") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (node) => (node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   const textNodes = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode);
@@ -1177,7 +1263,7 @@ byId("slash-menu").addEventListener("mouseleave", () => {
 // Beautiful UI's stream tail: the last few characters arrive blurred and fade in as more text lands.
 const STREAM_TAIL_CHARS = 18;
 const renderStreaming = (text) => {
-  if (appearance.streamMotion !== "classic") return `<div class="message-assistant streaming is-live">${renderMarkdown(text)}</div>`;
+  if (appearance.streamMotion !== "classic") return `<div class="message-assistant streaming is-live">${chipifySources(renderMarkdown(text))}</div>`;
   const cut = Math.max(0, text.length - STREAM_TAIL_CHARS);
   const settled = text.slice(0, cut);
   const tail = text.slice(cut);
@@ -1268,7 +1354,7 @@ const renderItem = (item) => {
   if (item.kind === "text") {
     messageTexts.set(item.id, item.text);
     const meta = `<div class="message-meta">${item.at ? `<time title="${escapeHtml(new Date(item.at).toLocaleString("es"))}">${formatWhen(item.at)}</time>` : ""}<button type="button" class="message-copy" data-copy-message="${escapeHtml(item.id)}" aria-label="Copiar respuesta" title="Copiar"><svg viewBox="0 0 24 24" width="13" height="13"><rect x="9" y="9" width="12" height="12" rx="2.5"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg></button></div>`;
-    return `<div class="message-assistant${enterClass(item.id)}" data-text-id="${escapeHtml(item.id)}">${renderMarkdown(item.text)}${meta}</div>`;
+    return `<div class="message-assistant${enterClass(item.id)}" data-text-id="${escapeHtml(item.id)}">${chipifySources(renderMarkdown(item.text))}${meta}</div>`;
   }
   if (item.kind === "tool") {
     const output = item.output ? `<pre>${escapeHtml(item.output)}</pre>` : "";
@@ -2087,12 +2173,9 @@ document.addEventListener("selectionchange", () => {
 });
 citeButton.addEventListener("mousedown", (event) => event.preventDefault());
 citeButton.addEventListener("click", () => {
-  const prompt = byId("prompt");
-  const quote = `${citedText.split("\n").map((line) => `> ${line}`).join("\n")}\n\n`;
-  prompt.value = prompt.value.trim() ? `${prompt.value.trimEnd()}\n\n${quote}` : quote;
-  prompt.dispatchEvent(new Event("input", { bubbles: true }));
-  prompt.focus();
-  prompt.setSelectionRange(prompt.value.length, prompt.value.length);
+  state.attachments.push({ id: crypto.randomUUID(), isQuote: true, text: citedText, status: "ready" });
+  renderAttachments();
+  byId("prompt").focus();
   document.getSelection()?.removeAllRanges();
   citeButton.hidden = true;
 });
