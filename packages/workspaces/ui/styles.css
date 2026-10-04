@@ -3953,3 +3953,6 @@ body[data-view="agents"] .main { display: none !important; }
 .session-row.is-node:hover .session-when, .session-row.is-node:hover .session-extra, .session-row.is-node:focus-visible .session-when, .session-row.is-node:focus-visible .session-extra { visibility: hidden; }
 .session-row.is-node .session-actions { grid-column: 2; grid-row: 1 / span 2; justify-self: end; }
 @media (prefers-reduced-motion: reduce) { .session-node.is-live::after { animation: none; } }
+/* Air between the workspace and its sessions; the timeline grows out of the avatar above. */
+.session-sublist.is-timeline { margin-top: 8px; margin-bottom: 10px; }
+.session-sublist.is-timeline::before { top: -8px; }
