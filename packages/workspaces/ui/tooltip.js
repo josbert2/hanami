@@ -42,6 +42,13 @@ const place = (target) => {
   const rect = target.getBoundingClientRect();
   const width = element.offsetWidth;
   const height = element.offsetHeight;
+  // data-tip-side="right": beside the target (the rail's icons), vertically centred.
+  if (target.dataset.tipSide === "right") {
+    element.style.left = `${rect.right + GAP}px`;
+    element.style.top = `${rect.top + rect.height / 2 - height / 2}px`;
+    element.dataset.side = "right";
+    return;
+  }
   const above = rect.top - GAP - height >= 6;
   const left = Math.max(6, Math.min(window.innerWidth - width - 6, rect.left + rect.width / 2 - width / 2));
   element.style.left = `${left}px`;

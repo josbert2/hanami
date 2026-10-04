@@ -2966,7 +2966,11 @@ const renderPedidosChip = () => {
   chip.hidden = !open;
   if (!open) return;
   const parts = [pending && `${pending} pendiente${pending === 1 ? "" : "s"}`, working && `${working} en curso`, review && `${review} para revisar`].filter(Boolean);
-  const html = `<span class="pedidos-chip-dot${review ? " is-review" : working ? " is-working" : ""}"></span>${open} ${open === 1 ? "pedido" : "pedidos"} en el tablero`;
+  // The color grows with the load: calm up to 3, warm up to 7, hot from 8 (and it pulses).
+  const tone = open >= 8 ? "hot" : open >= 4 ? "warm" : "calm";
+  chip.dataset.tone = tone;
+  chip.dataset.status = working ? "working" : review ? "review" : "pending";
+  const html = `<span class="pedidos-chip-dot"></span><b>${open}</b>${open === 1 ? "pedido" : "pedidos"} en el tablero${review ? `<span class="pedidos-chip-review">${review} para revisar</span>` : ""}`;
   if (chip.innerHTML !== html) chip.innerHTML = html;
   chip.title = `${parts.join(" · ")} · clic para abrir el tablero`;
 };
@@ -7496,3 +7500,13 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   card.querySelector(event.key === "Enter" ? '[data-choice="allow"]' : '[data-choice="deny"]')?.click();
 });
+
+// Rail tooltips: each icon shows its name on hover (the labels are hidden to keep the rail icon-only).
+for (const item of document.querySelectorAll(".rail .rail-item")) {
+  const label = item.querySelector("span")?.textContent.trim();
+  if (!label) continue;
+  item.dataset.tip = label;
+  item.dataset.tipSide = "right";
+  item.setAttribute("aria-label", label);
+  item.removeAttribute("title");
+}
