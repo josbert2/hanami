@@ -459,12 +459,27 @@ const editLocation = (toolName, input) => {
   return undefined;
 };
 
-const normalizeMessage = (message) => {
+// When each message was written, read from Claude Code's own transcript (the SDK's history doesn't carry it), so the
+// thread can mark a session picked up again after a long pause.
+const transcriptTimes = (workspacePath, sessionId) => {
+  const times = new Map();
+  try {
+    const file = join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      const uuid = /"uuid":"([^"]+)"/.exec(line)?.[1];
+      const timestamp = /"timestamp":"([^"]+)"/.exec(line)?.[1];
+      if (uuid && timestamp) times.set(uuid, Date.parse(timestamp));
+    }
+  } catch {}
+  return times;
+};
+
+const normalizeMessage = (message, at) => {
   if (message.type === "assistant") {
     const items = [];
     for (const block of message.message?.content ?? []) {
       if (block.type === "text" && block.text.trim()) {
-        items.push({ kind: "text", role: "assistant", id: `${message.uuid}-text-${items.length}`, text: block.text });
+        items.push({ kind: "text", role: "assistant", id: `${message.uuid}-text-${items.length}`, text: block.text, at });
       } else if (block.type === "tool_use") {
         items.push({
           kind: "tool",
@@ -484,7 +499,7 @@ const normalizeMessage = (message) => {
     const content = message.message?.content;
     if (typeof content === "string") {
       if (message.isSynthetic || content.startsWith("<")) return [];
-      return [{ kind: "text", role: "user", id: message.uuid, text: content }];
+      return [{ kind: "text", role: "user", id: message.uuid, text: content, at }];
     }
     const items = [];
     for (const block of content ?? []) {
@@ -497,7 +512,7 @@ const normalizeMessage = (message) => {
         });
       } else if (block.type === "text" && !message.isSynthetic && !message.parent_tool_use_id) {
         if (block.text.startsWith("<")) continue;
-        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: block.text });
+        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: block.text, at });
       }
     }
     return items;
@@ -568,7 +583,7 @@ const handleRunMessage = (liveRun, message) => {
     });
     return;
   }
-  const items = normalizeMessage(message);
+  const items = normalizeMessage(message, Date.now());
   for (const item of items) {
     if (item.kind === "tool" && !item.parent) {
       liveRun.lastToolName = item.name;
@@ -872,6 +887,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         kind: "text",
         role: "user",
         id: `${liveRun.id}-prompt`,
+        at: Date.now(),
         text: images?.length ? `${text}\n\n📎 ${images.length} imagen${images.length === 1 ? "" : "es"}` : text,
       },
     ],
@@ -1236,8 +1252,9 @@ const loadSessionItems = async (workspace, sessionId) => {
   const items = [];
   const lastUsage = [...messages].reverse().find((message) => message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage);
   const toolsById = new Map();
+  const times = transcriptTimes(workspace.path, sessionId);
   for (const message of messages) {
-    for (const item of normalizeMessage(message)) {
+    for (const item of normalizeMessage(message, times.get(message.uuid))) {
       if (item.kind === "tool-result") {
         const tool = toolsById.get(item.id);
         if (tool) {

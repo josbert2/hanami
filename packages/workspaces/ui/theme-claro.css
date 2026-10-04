@@ -973,6 +973,17 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .stream-custom-text:focus { border-color: color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
 :root[data-scheme="light"] .stream-custom-color { border: 1px dashed var(--hairline-strong); color: var(--dim); }
 :root[data-scheme="light"] .stream-custom-color:hover { color: var(--ink); }
+:root[data-scheme="light"] .resume-divider { color: var(--dim); }
+:root[data-scheme="light"] .resume-divider::before, :root[data-scheme="light"] .resume-divider::after { background: linear-gradient(to right, transparent, var(--hairline-strong), transparent); }
+:root[data-scheme="light"] .resume-divider span { background: rgba(0, 0, 0, 0.036); box-shadow: inset 0 0 0 1px var(--hairline); }
+:root[data-scheme="light"] .resume-divider b { color: var(--ink-2); }
+:root[data-scheme="light"] .resume-divider svg, :root[data-scheme="light"] .resume-note svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .resume-note { background: color-mix(in srgb, var(--accent, #c6f432) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 18%, transparent); color: var(--ink-2); }
+:root[data-scheme="light"] .resume-note svg { color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .resume-note b { color: var(--ink); }
+:root[data-scheme="light"] .jump-latest { border: 0; background: rgba(236, 236, 239, 0.92); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.122), inset 0 0 0 1px var(--hairline-strong); color: var(--ink); }
+:root[data-scheme="light"] .jump-latest svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .jump-latest:hover { background: rgba(227, 228, 231, 0.96); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

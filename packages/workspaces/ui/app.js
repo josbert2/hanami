@@ -1695,6 +1695,46 @@ document.addEventListener("focusout", (event) => {
 
 const renderEntry = (entry) => (entry.type === "trace" ? renderTrace(entry) : renderItem(entry.item));
 
+// Picking a session back up: after a long pause the thread gets a divider with how long it was and when it resumed,
+// and an old session opened again says how long ago it was last touched.
+const RESUME_GAP_MS = 45 * 60 * 1000;
+const formatGap = (milliseconds) => {
+  const minutes = Math.round(milliseconds / 60000);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  const days = Math.round(hours / 24);
+  return `${days} ${days === 1 ? "día" : "días"}`;
+};
+const formatWhen = (timestamp) => {
+  const date = new Date(timestamp);
+  const time = date.toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+  const startOfToday = new Date().setHours(0, 0, 0, 0);
+  if (timestamp >= startOfToday) return `hoy ${time}`;
+  if (timestamp >= startOfToday - 86400000) return `ayer ${time}`;
+  return `${date.toLocaleDateString("es", { day: "numeric", month: "short" })} ${time}`;
+};
+const resumeDivider = (gap, at, label) =>
+  `<div class="resume-divider" role="separator"><span><svg viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>${label} · <b>${formatGap(gap)} después</b> · ${formatWhen(at)}</span></div>`;
+const renderEntriesWithPauses = (entries) => {
+  let lastAt = null;
+  return entries
+    .map((entry) => {
+      const at = entry.type === "item" ? entry.item.at : null;
+      let divider = "";
+      if (at && lastAt && at - lastAt >= RESUME_GAP_MS) divider = resumeDivider(at - lastAt, at, entry.item.role === "user" ? "Retomaste la sesión" : "Claude siguió");
+      if (at) lastAt = at;
+      return divider + renderEntry(entry);
+    })
+    .join("");
+};
+const lastActivityNote = (items, run) => {
+  if (run) return "";
+  const lastAt = items.reduce((latest, item) => Math.max(latest, item.at ?? 0), 0);
+  if (!lastAt || Date.now() - lastAt < RESUME_GAP_MS) return "";
+  return `<div class="resume-note"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg><span>Última actividad hace <b>${formatGap(Date.now() - lastAt)}</b> (${formatWhen(lastAt)}). Escribe y retomas donde quedó.</span></div>`;
+};
+
 // Claude's questions live in a dock above the composer, outside #messages: the thread re-renders on every
 // event, and the card has to keep its own state (current step, picks, typed text) across those renders.
 const renderQuestionDock = (questionPermissions) => {
@@ -1795,6 +1835,40 @@ byId("empty-projects").addEventListener("click", async (event) => {
 byId("empty-other").addEventListener("click", () => openWorkspaceDialog());
 byId("empty-new").addEventListener("click", () => openWorkspaceDialog());
 
+// Following the thread: it sticks to the end while you're there; scrolling up (wheel, keys, dragging) lets go, and
+// coming back to the end picks it up again. Jumps are instant so a smooth glide never reads as "you scrolled away".
+const threadFollow = { isStuck: true, isProgrammatic: false };
+const THREAD_END_PX = 32;
+const scrollThreadToEnd = () => {
+  const container = byId("messages");
+  threadFollow.isProgrammatic = true;
+  container.style.scrollBehavior = "auto";
+  container.scrollTop = container.scrollHeight;
+  byId("jump-latest").hidden = true;
+  setTimeout(() => {
+    threadFollow.isProgrammatic = false;
+  }, 60);
+};
+{
+  const container = byId("messages");
+  container.addEventListener("wheel", (event) => {
+    if (event.deltaY < 0) threadFollow.isStuck = false;
+  }, { passive: true });
+  container.addEventListener("scroll", () => {
+    if (threadFollow.isProgrammatic) return;
+    const isAtEnd = container.scrollHeight - container.scrollTop - container.clientHeight < THREAD_END_PX;
+    threadFollow.isStuck = isAtEnd;
+    if (isAtEnd) byId("jump-latest").hidden = true;
+  }, { passive: true });
+  const jump = Object.assign(document.createElement("button"), { type: "button", id: "jump-latest", className: "jump-latest", hidden: true });
+  jump.innerHTML = `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>Ir al final`;
+  jump.addEventListener("click", () => {
+    threadFollow.isStuck = true;
+    scrollThreadToEnd();
+  });
+  container.after(jump);
+}
+
 const renderThread = () => {
   // While the app boots or a workspace's session is still loading, nothing is drawn: no flash of the empty
   // screen or of the welcome before the real conversation arrives.
@@ -1821,7 +1895,6 @@ const renderThread = () => {
   renderQuestionDock(runPermissions.filter((permission) => permission.toolName === "AskUserQuestion"));
   const streaming = run ? state.streamingByRun.get(run.runId) : "";
   const container = byId("messages");
-  const isAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
   const entries = groupTraces(items);
   const lastTaskTrace = entries.filter((entry) => entry.type === "trace" && entry.tools.some((tool) => TASK_TOOLS.has(tool.name))).at(-1);
   taskCard = lastTaskTrace ? { traceId: lastTaskTrace.id, html: renderTaskRows(taskListRows(buildTaskList(items))) } : { traceId: null, html: "" };
@@ -1848,19 +1921,18 @@ const renderThread = () => {
     if (wasEmpty) container.classList.add("is-arriving");
     delete container.dataset.hero;
     container.innerHTML =
-      entries.map(renderEntry).join("") +
+      renderEntriesWithPauses(entries) +
+      lastActivityNote(items, run) +
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
     const liveMessage = container.querySelector(".message-assistant.is-live");
     if (liveMessage && run) animateStreaming(liveMessage, run.runId, workspace.color);
-    // Opening a chat lands on its last message at once; only new messages in the same chat glide down.
+    // Opening a chat lands on its last message; after that the thread follows new text only while you're at the end.
     const isNewView = container.dataset.view !== state.viewKey;
     container.dataset.view = state.viewKey;
-    if (isNewView) {
-      container.style.scrollBehavior = "auto";
-      container.scrollTop = container.scrollHeight;
-      requestAnimationFrame(() => container.style.removeProperty("scroll-behavior"));
-    } else if (isAtBottom || wasEmpty) container.scrollTop = container.scrollHeight;
+    if (isNewView) threadFollow.isStuck = true;
+    if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
+    else byId("jump-latest").hidden = false;
     if (wasEmpty) setTimeout(() => container.classList.remove("is-arriving"), 500);
   }
 
@@ -1885,14 +1957,16 @@ const activitySince = { activity: "", at: 0 };
 const updateThinking = (run, streaming) => {
   const thinking = byId("thinking");
   const traceIsWorking = Boolean(document.querySelector('#messages .trace[data-working="true"]'));
-  const isVisible = Boolean(run) && !streaming && run.state !== "approval" && !traceIsWorking;
+  const isVisible = Boolean(run) && run.state !== "approval" && (Boolean(streaming) || !traceIsWorking);
   thinking.hidden = !isVisible;
   if (!isVisible) return;
   const activity = run.activity || "Pensando";
   if (activitySince.activity !== activity) Object.assign(activitySince, { activity, at: Date.now() });
   // A long think gets its own words, so a quiet minute doesn't look stuck.
   const isLongThink = ["Razonando", "Pensando"].includes(activity) && Date.now() - activitySince.at > LONG_THINK_MS;
-  byId("thinking-label").textContent = isLongThink ? `${activity} a fondo` : activity;
+  // While the answer streams, the status says so and counts the words as they land.
+  const wordCount = streaming ? streaming.trim().split(/\s+/).filter(Boolean).length : 0;
+  byId("thinking-label").textContent = streaming ? `Escribiendo · ${wordCount} ${wordCount === 1 ? "palabra" : "palabras"}` : isLongThink ? `${activity} a fondo` : activity;
   byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
 };
 // Tenths under a minute ("3.4s"), then "1m 12.0s", like beUI's LoadingState.
@@ -2239,8 +2313,9 @@ const sendPrompt = async (rawText) => {
     autosizePrompt();
     state.attachments = [];
     renderAttachments();
+    threadFollow.isStuck = true;
     renderAll();
-    byId("messages").scrollTop = byId("messages").scrollHeight;
+    scrollThreadToEnd();
   } catch (error) {
     alert(error.message);
   }

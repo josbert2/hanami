@@ -3243,3 +3243,24 @@ body[data-view="board"] .main { display: none !important; }
 .stream-custom-color { position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; border: 1px dashed var(--hairline-strong); color: var(--dim); font-size: 13px; cursor: pointer; }
 .stream-custom-color:hover { color: var(--ink); }
 .stream-custom-color input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+/* A long pause in a session: a quiet divider with how long it was, and a note when an old session is reopened. */
+.resume-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--dim); font-size: 11.5px; }
+.resume-divider::before, .resume-divider::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, transparent, var(--hairline-strong), transparent); }
+.resume-divider span { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 99px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px var(--hairline); white-space: nowrap; }
+.resume-divider b { color: var(--ink-2); font-weight: 500; }
+.resume-divider svg, .resume-note svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.resume-note { display: flex; align-items: center; gap: 8px; margin: 16px auto 4px; padding: 8px 14px; width: fit-content; max-width: 100%; border-radius: 14px; background: color-mix(in srgb, var(--accent, #c6f432) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 18%, transparent); color: var(--ink-2); font-size: 12px; }
+.resume-note svg { color: var(--accent, #c6f432); }
+.resume-note b { color: var(--ink); font-weight: 500; }
+
+/* "Ir al final": shows when new text lands while you're reading further up. */
+.jump-latest {
+  position: absolute; left: 50%; bottom: 168px; z-index: 5; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px; border: 0; border-radius: 99px;
+  background: rgba(30, 31, 35, 0.92); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 0 0 1px var(--hairline-strong);
+  color: var(--ink); font: 500 12px/1 var(--font); cursor: pointer; animation: jump-in 180ms ease-out;
+}
+.jump-latest svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.jump-latest:hover { background: rgba(44, 45, 50, 0.96); }
+@keyframes jump-in { from { opacity: 0; transform: translate(-50%, 6px); } }
