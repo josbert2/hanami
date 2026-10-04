@@ -196,6 +196,18 @@ const addFiles = (files) => {
   renderAttachments();
 };
 
+const PASTE_TOKEN_MIN_LINES = 8;
+const PASTE_TOKEN_MIN_CHARS = 800;
+const pastedTexts = new Map();
+let pasteCounter = 0;
+// Swaps each paste token for the text it stands for (a token the user deleted simply has nothing to expand).
+const expandPastes = (text) => {
+  let expanded = text;
+  for (const [token, pastedText] of pastedTexts) expanded = expanded.split(token).join(pastedText);
+  return expanded;
+};
+const clearPastes = () => pastedTexts.clear();
+
 const isUploadingAttachments = () => state.attachments.some((attachment) => ["uploading", "reading"].includes(attachment.status));
 const attachedImages = () =>
   state.attachments.filter((attachment) => attachment.isImage && attachment.data).map(({ mediaType, data }) => ({ mediaType, data }));
@@ -1952,8 +1964,9 @@ const queueFor = (key) => state.queues.get(key) ?? [];
 
 const enqueuePrompt = () => {
   if (holdForUploads()) return;
-  const text = withAttachedFiles(byId("prompt").value.trim());
+  const text = withAttachedFiles(expandPastes(byId("prompt").value).trim());
   if (!text && !state.attachments.length) return;
+  clearPastes();
   const key = state.viewKey;
   state.queues.set(key, [
     ...queueFor(key),
@@ -2046,7 +2059,7 @@ const sendPrompt = async (rawText) => {
   const workspace = currentWorkspace();
   if (!workspace) return;
   if (holdForUploads()) return;
-  const text = withAttachedFiles(rawText);
+  const text = withAttachedFiles(expandPastes(rawText));
   if (!text.trim() && !attachedImages().length) return;
   unarchiveCurrent();
   try {
@@ -2065,6 +2078,7 @@ const sendPrompt = async (rawText) => {
     if (!state.sessionId) state.viewKey = keyForRun(run);
     byId("prompt").value = "";
     autosizePrompt();
+    clearPastes();
     state.attachments = [];
     renderAttachments();
     renderAll();
@@ -2593,7 +2607,19 @@ byId("prompt").addEventListener("paste", (event) => {
   if (files.length) {
     event.preventDefault();
     addFiles(files);
+    return;
   }
+  // A big paste stays out of the way as a token, like Claude Code; it's expanded back when the message goes out.
+  const pastedText = event.clipboardData?.getData("text/plain") ?? "";
+  const lineCount = pastedText.split("\n").length;
+  if (lineCount <= PASTE_TOKEN_MIN_LINES && pastedText.length <= PASTE_TOKEN_MIN_CHARS) return;
+  event.preventDefault();
+  pasteCounter += 1;
+  const token = `[Texto pegado #${pasteCounter} +${lineCount} ${lineCount === 1 ? "línea" : "líneas"}]`;
+  pastedTexts.set(token, pastedText);
+  const prompt = byId("prompt");
+  prompt.setRangeText(token, prompt.selectionStart, prompt.selectionEnd, "end");
+  prompt.dispatchEvent(new Event("input", { bubbles: true }));
 });
 const composerBox = document.querySelector(".composer-box");
 composerBox.addEventListener("dragover", (event) => {
