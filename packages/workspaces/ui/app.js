@@ -2993,7 +2993,7 @@ document.addEventListener("keydown", (event) => {
 // A small morph: makes `container` match `html` touching only what differs. Children pair up by their key
 // (workspace, session or group id) or by position; attributes are synced except the ones painters and the
 // tooltip add on their own.
-const MORPH_KEY_ATTRS = ["data-workspace", "data-session", "data-group-toggle"];
+const MORPH_KEY_ATTRS = ["data-workspace", "data-session", "data-group-toggle", "data-board-id", "data-board-drop"];
 const morphKey = (node) => (node.nodeType === 1 ? MORPH_KEY_ATTRS.map((name) => node.getAttribute(name)).find(Boolean) ?? "" : "");
 const keepAttribute = (element, name, fresh) => name.startsWith("data-painted") || (name === "data-tip" && fresh.hasAttribute("title"));
 const morphNode = (current, fresh) => {
@@ -6099,14 +6099,15 @@ const renderBoard = () => {
   byId("board-queue").setAttribute("aria-checked", String(queue));
   byId("board-queue").closest("label").classList.toggle("is-disabled", !auto);
   byId("board-keeper").classList.toggle("is-off", !auto);
-  byId("board-keeper").innerHTML = `${avatarCanvas(KEEPER.avatar, 22, working && auto ? 'class="is-working"' : "")}<span><b>${KEEPER.name}</b>${!auto ? "Apagado: el tablero es manual, tú mandas cada pedido" : queue ? (working ? "En cola: toma el siguiente cuando termina el actual" : "En cola: manda el primero y sigue solo, de a uno") : working ? "Claude está trabajando: lo que anotes le llega en el próximo paso" : "Anota cada pedido y lo mueve de columna"}</span>`;
-  byId("board-columns").innerHTML = BOARD_COLUMNS.map(
+  morphInto(byId("board-keeper"), `${avatarCanvas(KEEPER.avatar, 22, working && auto ? 'class="is-working"' : "")}<span><b>${KEEPER.name}</b>${!auto ? "Apagado: el tablero es manual, tú mandas cada pedido" : queue ? (working ? "En cola: toma el siguiente cuando termina el actual" : "En cola: manda el primero y sigue solo, de a uno") : working ? "Claude está trabajando: lo que anotes le llega en el próximo paso" : "Anota cada pedido y lo mueve de columna"}</span>`);
+  // Patched in place: a reload that changes one card leaves the rest (and their animations) alone.
+  morphInto(byId("board-columns"), BOARD_COLUMNS.map(
     (column) => `<section class="board-column" data-board-drop="${column.id}" data-column="${column.id}">
       <header><span class="board-dot" data-column="${column.id}"></span><strong>${column.label}</strong><span class="board-count">${columns[column.id].length}</span></header>
       <p class="board-hint">${column.hint}</p>
       <div class="board-cards">${columns[column.id].map((card) => boardCardMarkup(card, column.id)).join("") || boardEmptyMarkup(column.id)}</div>
     </section>`,
-  ).join("");
+  ).join(""));
   paintAgentAvatars(byId("board"));
 };
 // Each empty column keeps its shape: a faded card where the next one will land.
