@@ -9,11 +9,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400..600&family=Literata:opsz,wght@7..72,400..600&display=swap">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/theme-grafito.css">
+<link rel="stylesheet" href="/theme-palettes.css">
 <link rel="stylesheet" href="/theme-claro.css">
 <script>
   // Theme before first paint, so there is no flash of the other one.
   try {
-    document.documentElement.dataset.theme = localStorage.getItem("lens-ws-theme") || "grafito";
+    var savedTheme = localStorage.getItem("lens-ws-theme") || "grafito";
+    var palettes = ["medianoche", "tinta", "bosque", "ciruela", "oled"];
+    document.documentElement.dataset.theme = palettes.indexOf(savedTheme) >= 0 ? "grafito" : savedTheme;
+    if (palettes.indexOf(savedTheme) >= 0) document.documentElement.dataset.palette = savedTheme;
     document.documentElement.dataset.accent = localStorage.getItem("lens-ws-accent") || "lima";
     var prefs = JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}");
     for (var key in prefs) document.documentElement.dataset["pref" + key.charAt(0).toUpperCase() + key.slice(1)] = prefs[key];
@@ -224,7 +228,8 @@
     <section class="dev-pane" id="dev-pane" data-surface="menu" hidden>
       <div class="surface-head">
         <button type="button" class="dev-icon" id="surface-back" aria-label="Superficies" title="Superficies"><svg viewBox="0 0 24 24" width="14" height="14"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></button>
-        <strong id="surface-title">Superficies</strong>
+        <strong id="surface-title" class="visually-hidden">Superficies</strong>
+        <nav class="surface-tabs" id="surface-tabs" role="tablist" aria-label="Superficies"></nav>
         <span class="spacer"></span>
         <button type="button" class="dev-icon" id="dev-close-pane" aria-label="Cerrar panel" title="Cerrar panel"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
       </div>
@@ -385,9 +390,14 @@
         <h2>Temas</h2>
         <div class="theme-cards" id="theme-cards">
           <button type="button" class="theme-card" data-theme-pick="grafito"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #4a4a4a, #141414 70%)"></i><i class="is-accent"></i></span><strong>Grafito</strong><span>Gris neutro, sin sombras</span></button>
+<button type="button" class="theme-card" data-theme-pick="medianoche"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #3a4a6b, #0f1420 72%)"></i><i class="is-accent"></i></span><strong>Medianoche</strong><span>Azul muy oscuro, frío</span></button>
+          <button type="button" class="theme-card" data-theme-pick="tinta"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #6b5640, #1a1714 72%)"></i><i class="is-accent"></i></span><strong>Tinta</strong><span>Negro cálido, como papel quemado</span></button>
+          <button type="button" class="theme-card" data-theme-pick="bosque"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #3f5a48, #121815 72%)"></i><i class="is-accent"></i></span><strong>Bosque</strong><span>Verde apagado, descansa la vista</span></button>
+          <button type="button" class="theme-card" data-theme-pick="ciruela"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #5a4673, #17131c 72%)"></i><i class="is-accent"></i></span><strong>Ciruela</strong><span>Morado oscuro y suave</span></button>
+          <button type="button" class="theme-card" data-theme-pick="oled"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #2b2b2b, #000000 72%)"></i><i class="is-accent"></i></span><strong>OLED</strong><span>Negro puro, para pantallas OLED</span></button>
           <button type="button" class="theme-card" data-theme-pick="vidrio"><span class="theme-orbs"><i style="background: radial-gradient(circle at 35% 30%, #a78bfa, #1c1d22 72%)"></i><i style="background: radial-gradient(circle at 35% 30%, #22d3ee, #1c1d22 72%)"></i></span><strong>Vidrio</strong><span>Translúcido con reflejos de color</span></button>
         </div>
-        <label class="select" hidden><select id="theme"><option value="grafito">Grafito</option><option value="vidrio">Vidrio</option></select></label>
+        <label class="select" hidden><select id="theme"><option value="grafito">Grafito</option><option value="medianoche">Medianoche</option><option value="tinta">Tinta</option><option value="bosque">Bosque</option><option value="ciruela">Ciruela</option><option value="oled">OLED</option><option value="vidrio">Vidrio</option></select></label>
       </section>
 
       <section class="settings-group" data-settings-section="appearance">
@@ -401,9 +411,14 @@
               <button type="button" data-accent-pick="violeta" style="--orb: #a78bfa" aria-label="Violeta"></button>
               <button type="button" data-accent-pick="naranja" style="--orb: #ff9f43" aria-label="Naranja"></button>
               <button type="button" data-accent-pick="rosa" style="--orb: #f472b6" aria-label="Rosa"></button>
+              <button type="button" data-accent-pick="cian" style="--orb: #22d3ee" aria-label="Cian"></button>
+              <button type="button" data-accent-pick="menta" style="--orb: #34d399" aria-label="Menta"></button>
+              <button type="button" data-accent-pick="rojo" style="--orb: #ff6b6b" aria-label="Rojo"></button>
+              <button type="button" data-accent-pick="ambar" style="--orb: #fbbf24" aria-label="Ámbar"></button>
+              <button type="button" data-accent-pick="blanco" style="--orb: #f1f1f1" aria-label="Blanco"></button>
             </div>
           </div>
-          <label class="select" hidden><select id="accent"><option value="lima">Lima</option><option value="azul">Azul</option><option value="violeta">Violeta</option><option value="naranja">Naranja</option><option value="rosa">Rosa</option></select></label>
+          <label class="select" hidden><select id="accent"><option value="lima">Lima</option><option value="azul">Azul</option><option value="violeta">Violeta</option><option value="naranja">Naranja</option><option value="rosa">Rosa</option><option value="cian">Cian</option><option value="menta">Menta</option><option value="rojo">Rojo</option><option value="ambar">Ámbar</option><option value="blanco">Blanco</option></select></label>
         </div>
       </section>
 

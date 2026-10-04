@@ -1,0 +1,32 @@
+/* Paletas sobre Grafito: misma estructura, otros grises. Se activan con data-palette (solo en modo oscuro). */
+:root[data-theme="grafito"][data-palette="medianoche"]:not([data-scheme="light"]) {
+  --ground: #0f1420; --raised: #151b29; --raised-2: #1b2232; --ink: #e8ecf4; --ink-2: #cdd4e1; --dim: #8e99ad; --dim-3: #5d6880;
+  --card: #151b29; --card-flat: #131926; --tab-on: #1d2536; --hairline: #1c2333; --hairline-strong: #252e41;
+  --glass: #151b29; --glass-strong: #151b29; --glass-edge: inset 0 0 0 1px #252e41;
+}
+:root[data-theme="grafito"][data-palette="tinta"]:not([data-scheme="light"]) {
+  --ground: #1a1714; --raised: #211d19; --raised-2: #28231e; --ink: #efe9e1; --ink-2: #d9d0c4; --dim: #a89b8b; --dim-3: #6f6457;
+  --card: #211d19; --card-flat: #1e1a16; --tab-on: #2a241f; --hairline: #2a241e; --hairline-strong: #342c25;
+  --glass: #211d19; --glass-strong: #211d19; --glass-edge: inset 0 0 0 1px #342c25;
+}
+:root[data-theme="grafito"][data-palette="bosque"]:not([data-scheme="light"]) {
+  --ground: #121815; --raised: #18201c; --raised-2: #1e2722; --ink: #e6efe9; --ink-2: #cbd8cf; --dim: #8fa397; --dim-3: #5b6d62;
+  --card: #18201c; --card-flat: #151d19; --tab-on: #212b25; --hairline: #1f2924; --hairline-strong: #283329;
+  --glass: #18201c; --glass-strong: #18201c; --glass-edge: inset 0 0 0 1px #283329;
+}
+:root[data-theme="grafito"][data-palette="ciruela"]:not([data-scheme="light"]) {
+  --ground: #17131c; --raised: #1e1925; --raised-2: #251f2d; --ink: #eee8f5; --ink-2: #d6cde2; --dim: #a297b3; --dim-3: #6b6079;
+  --card: #1e1925; --card-flat: #1b1622; --tab-on: #282131; --hairline: #262030; --hairline-strong: #30283b;
+  --glass: #1e1925; --glass-strong: #1e1925; --glass-edge: inset 0 0 0 1px #30283b;
+}
+:root[data-theme="grafito"][data-palette="oled"]:not([data-scheme="light"]) {
+  --ground: #000000; --raised: #0d0d0d; --raised-2: #141414; --ink: #f2f2f2; --ink-2: #d4d4d4; --dim: #9a9a9a; --dim-3: #5f5f5f;
+  --card: #0d0d0d; --card-flat: #0a0a0a; --tab-on: #171717; --hairline: #161616; --hairline-strong: #1f1f1f;
+  --glass: #0d0d0d; --glass-strong: #0d0d0d; --glass-edge: inset 0 0 0 1px #1f1f1f;
+}
+/* Más acentos. */
+:root[data-theme="grafito"][data-accent="cian"] { --accent: #22d3ee; --accent-ink: #04161a; }
+:root[data-theme="grafito"][data-accent="menta"] { --accent: #34d399; --accent-ink: #03170f; }
+:root[data-theme="grafito"][data-accent="rojo"] { --accent: #ff6b6b; --accent-ink: #200606; }
+:root[data-theme="grafito"][data-accent="ambar"] { --accent: #fbbf24; --accent-ink: #1f1503; }
+:root[data-theme="grafito"][data-accent="blanco"] { --accent: #f1f1f1; --accent-ink: #141414; }

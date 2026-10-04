@@ -1147,6 +1147,13 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .mockup-scope button[aria-selected="true"]::after { background: var(--accent, #c6f432); }
 :root[data-scheme="light"] .tab-count { background: rgba(0, 0, 0, 0.063); color: var(--dim); }
 :root[data-scheme="light"] .mockup-scope button[aria-selected="true"] .tab-count { background: color-mix(in srgb, var(--accent, #c6f432) 16%, transparent); color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .surface-tabs { mask-image: linear-gradient(to right, #fefefe calc(100% - 18px), transparent); -webkit-mask-image: linear-gradient(to right, #fefefe calc(100% - 18px), transparent); }
+:root[data-scheme="light"] .surface-tab { border: 0; background: transparent; color: var(--dim); }
+:root[data-scheme="light"] .surface-tab svg { fill: none; stroke: currentColor; }
+:root[data-scheme="light"] .surface-tab:hover { background: rgba(0, 0, 0, 0.045); color: var(--ink-2); }
+:root[data-scheme="light"] .surface-tab[aria-selected="true"] { background: rgba(0, 0, 0, 0.072); color: var(--ink); }
+:root[data-scheme="light"] .surface-tab[aria-selected="true"] svg { color: var(--accent, #7a9f05); }
+:root[data-scheme="light"] .surface-tab[aria-selected="true"]::after { background: var(--accent, #c6f432); }
 
 /* ── from theme-grafito.css ── */
 :root[data-scheme="light"][data-theme="grafito"] { --ground: #f1f1f1; --raised: #ededed; --raised-2: #eaeaea; --ink: #252525; --ink-2: #393939; --dim: #676767; --dim-3: #c4c4c4; --card: #ededed; --card-flat: #efefef; --tab-on: #eaeaea; --hairline: #eaeaea; --hairline-strong: #e6e6e6; --glass: #ededed; --glass-strong: #ededed; --glass-edge: inset 0 0 0 1px #e8e8e8; }

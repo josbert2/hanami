@@ -3447,11 +3447,26 @@ for (const id of ["model", "effort", "access"]) {
   });
 }
 
+const THEME_PALETTES = ["medianoche", "tinta", "bosque", "ciruela", "oled"];
+// Palettes are Grafito with other greys: the theme stays "grafito" and data-palette swaps the tokens.
+const applyTheme = (value) => {
+  const root = document.documentElement;
+  const isPalette = THEME_PALETTES.includes(value);
+  root.dataset.theme = isPalette ? "grafito" : value;
+  if (isPalette) root.dataset.palette = value;
+  else delete root.dataset.palette;
+};
+const currentThemeChoice = () => document.documentElement.dataset.palette || document.documentElement.dataset.theme;
 const THEME_DETAILS = {
   grafito: { description: "Gris neutro, sin sombras" },
+  medianoche: { description: "Azul muy oscuro, frío" },
+  tinta: { description: "Negro cálido" },
+  bosque: { description: "Verde apagado" },
+  ciruela: { description: "Morado oscuro y suave" },
+  oled: { description: "Negro puro" },
   vidrio: { description: "Vidrio translúcido con reflejos de color" },
 };
-const ACCENT_COLORS = { lima: "#c6f432", azul: "#4da3ff", violeta: "#a78bfa", naranja: "#ff9f43", rosa: "#f472b6" };
+const ACCENT_COLORS = { lima: "#c6f432", azul: "#4da3ff", violeta: "#a78bfa", naranja: "#ff9f43", rosa: "#f472b6", cian: "#22d3ee", menta: "#34d399", rojo: "#ff6b6b", ambar: "#fbbf24", blanco: "#f1f1f1" };
 const setupAccentPicker = () => {
   const select = byId("accent");
   select.value = document.documentElement.dataset.accent;
@@ -3501,10 +3516,10 @@ const setupSessionStylePicker = () => {
 
 const setupThemePicker = () => {
   const select = byId("theme");
-  select.value = document.documentElement.dataset.theme;
+  select.value = currentThemeChoice();
   enhanceSelect(select, { title: "Tema", align: "end", describe: (value) => THEME_DETAILS[value] ?? {} });
   select.addEventListener("change", () => {
-    document.documentElement.dataset.theme = select.value;
+    applyTheme(select.value);
     try {
       localStorage.setItem("lens-ws-theme", select.value);
     } catch {}
@@ -3513,7 +3528,7 @@ const setupThemePicker = () => {
 
 const setupAppearance = () => {
   const markTheme = () => {
-    for (const card of document.querySelectorAll("[data-theme-pick]")) card.classList.toggle("is-on", card.dataset.themePick === document.documentElement.dataset.theme);
+    for (const card of document.querySelectorAll("[data-theme-pick]")) card.classList.toggle("is-on", card.dataset.themePick === currentThemeChoice());
     for (const orb of document.querySelectorAll("[data-accent-pick]")) orb.classList.toggle("is-on", orb.dataset.accentPick === document.documentElement.dataset.accent);
   };
   byId("theme-cards").addEventListener("click", (event) => {
@@ -4012,10 +4027,24 @@ const showBinding = (binding) =>
     .split("+")
     .map((part) => `<kbd>${escapeHtml(part === "Mod" ? (navigator.platform.includes("Mac") ? "⌘" : "Ctrl") : part)}</kbd>`)
     .join("<em>+</em>");
+// One tab per surface in the pane's header (built from the surface menu, so both always list the same ones).
+const renderSurfaceTabs = () => {
+  const tabs = byId("surface-tabs");
+  if (!tabs.childElementCount) {
+    tabs.innerHTML = [...document.querySelectorAll("#surface-menu [data-surface-open]")]
+      .filter((option) => !option.disabled)
+      .map((option) => `<button type="button" role="tab" class="surface-tab" data-surface-tab="${option.dataset.surfaceOpen}" title="${escapeHtml(option.querySelector("span")?.textContent ?? "")} (${escapeHtml(option.querySelector("kbd")?.textContent ?? "")})">${option.querySelector("svg")?.outerHTML ?? ""}<span>${escapeHtml(option.querySelector("span")?.textContent ?? "")}</span></button>`)
+      .join("");
+  }
+  for (const tab of tabs.querySelectorAll("[data-surface-tab]")) tab.setAttribute("aria-selected", String(tab.dataset.surfaceTab === dev.surface));
+  const selected = tabs.querySelector('[aria-selected="true"]');
+  if (selected && (selected.offsetLeft < tabs.scrollLeft || selected.offsetLeft + selected.offsetWidth > tabs.scrollLeft + tabs.clientWidth)) tabs.scrollLeft = selected.offsetLeft - 8;
+};
 const setSurface = (surface) => {
   dev.surface = surface;
   byId("dev-pane").dataset.surface = surface;
   byId("surface-title").textContent = SURFACE_TITLES[surface] ?? "";
+  renderSurfaceTabs();
   try {
     localStorage.setItem("lens-ws-surface", surface);
   } catch {}
@@ -4033,6 +4062,10 @@ const setSurface = (surface) => {
   if (surface === "terminal" || surface === "browser") loadTerminals();
 };
 byId("surface-back").addEventListener("click", () => setSurface("menu"));
+byId("surface-tabs").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-surface-tab]");
+  if (tab) setSurface(tab.dataset.surfaceTab);
+});
 byId("surface-menu").addEventListener("click", (event) => {
   const option = event.target.closest("[data-surface-open]");
   if (option) setSurface(option.dataset.surfaceOpen);
