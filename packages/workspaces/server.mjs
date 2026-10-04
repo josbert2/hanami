@@ -16,6 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
+import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
@@ -870,6 +871,8 @@ const handleRunMessage = (liveRun, message) => {
 };
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
+  // The board tools only touch the pedidos list, never the project: no need to ask.
+  if (toolName.startsWith("mcp__pedidos__")) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
   const previousActivity = liveRun.activity;
   const isQuestion = toolName === "AskUserQuestion";
@@ -1165,6 +1168,18 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     ...(accessMode.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     canUseTool: askPermission(liveRun),
     includePartialMessages: true,
+    // The board's pedidos: Claude keeps them with these tools, and the ones you add mid-run reach it after its next tool.
+    mcpServers: { pedidos: pedidosServer(workspace.id, liveRun.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })) },
+    hooks: {
+      PostToolUse: [{
+        hooks: [async () => {
+          const fresh = takeNewPedidos(workspace.id, liveRun.id);
+          if (!fresh.length) return { continue: true };
+          broadcast({ type: "pedidos", workspaceId: workspace.id });
+          return { continue: true, hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: newPedidosNote(fresh) } };
+        }],
+      }],
+    },
     settingSources: ["user", "project", "local"],
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
     agents: toSdkAgents(agentsForWorkspace(workspace.id)),
@@ -1176,7 +1191,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       preset: "claude_code",
       ...(() => {
         const triggerRules = agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : ""].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : ""].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -2048,6 +2063,46 @@ const route = async (request, response) => {
       if (parts[4] === "suggest") return sendJson(response, 200, await suggestMemory(workspace.path, String(body.sessionId ?? "")));
       if (parts[4] === "apply") return sendJson(response, 200, applyMemory(workspace.path, Array.isArray(body.lines) ? body.lines : []));
     } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+
+  // Pedidos: the workspace's to-do list (you add them on the board; Claude keeps them with its own tools).
+  if (parts[3] === "pedidos") {
+    const changed = () => broadcast({ type: "pedidos", workspaceId: workspace.id });
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, listPedidos(workspace.id));
+      if (!parts[4] && method === "POST") {
+        const pedido = createPedido(workspace.id, { ...(await readBody(request)), source: "tu" });
+        changed();
+        const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
+        return sendJson(response, 201, { ...pedido, deliverLive: Boolean(liveRun) });
+      }
+      if (parts[4] && !parts[5] && method === "PATCH") {
+        const pedido = updatePedido(workspace.id, parts[4], await readBody(request));
+        changed();
+        return sendJson(response, 200, pedido);
+      }
+      if (parts[4] && !parts[5] && method === "DELETE") {
+        deletePedido(workspace.id, parts[4]);
+        changed();
+        return sendJson(response, 200, { ok: true });
+      }
+      // Send to Claude: a live run picks it up after its next tool; otherwise it starts a run of its own.
+      if (parts[4] && parts[5] === "send" && method === "POST") {
+        const pedido = listPedidos(workspace.id).find((candidate) => candidate.id === parts[4]);
+        if (!pedido) throw new HttpError(404, "Ese pedido ya no existe");
+        const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
+        if (liveRun) return sendJson(response, 200, { queued: true });
+        const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
+        const text = `Pedido del tablero #${pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
+        const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
+        updatePedido(workspace.id, pedido.id, { state: "trabajando", runId: run.id });
+        changed();
+        return sendJson(response, 202, runSnapshot(run));
+      }
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
       throw new HttpError(400, error.message);
     }
   }
