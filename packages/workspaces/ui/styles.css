@@ -4109,3 +4109,14 @@ body[data-view="agents"] .main { display: none !important; }
 .board-auto.is-disabled { opacity: 0.4; pointer-events: none; }
 .board-flag.is-queue { color: var(--dim); font-variant-numeric: tabular-nums; }
 .board-flag.is-queue:first-letter { text-transform: uppercase; }
+/* Timeline ticks stay thin; at rest only the current one carries color, and softly. */
+.thread-minimap .minimap-tick { height: 2px; margin-top: 0; }
+.thread-minimap .minimap-tick.is-current:not(.is-pointed) { opacity: 0.8; filter: saturate(0.7); }
+.thread-minimap .minimap-tick.is-pointed { height: 3px; }
+
+/* Permission dock: the full card above the composer for a permission of another session of this workspace. */
+.permission-dock { display: flex; flex-direction: column; gap: 8px; padding: 0 max(28px, calc((100% - 780px) / 2)) 10px; max-height: 46vh; overflow-y: auto; }
+.permission-dock[hidden] { display: none; }
+.permission-dock-item { display: flex; flex-direction: column; gap: 6px; animation: fade-in 200ms ease both; }
+.permission-dock-where { align-self: flex-start; padding: 0 4px; border: 0; background: transparent; color: var(--dim); font: 500 11.5px/1.4 var(--font); cursor: pointer; }
+.permission-dock-where:hover { color: var(--ink); }

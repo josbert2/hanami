@@ -2195,6 +2195,33 @@ const lastActivityNote = (items, run) => {
 
 // Claude's questions live in a dock above the composer, outside #messages: the thread re-renders on every
 // event, and the card has to keep its own state (current step, picks, typed text) across those renders.
+// Permissions of this workspace that the open thread doesn't show (another session, or a run started from the
+// board) get the full card above the composer, with the session they belong to, instead of a one-line notice.
+const dockPermissionsFor = (workspaceId, viewRun) =>
+  [...state.permissions.values()].filter((permission) => permission.workspaceId === workspaceId && (!viewRun || permission.runId !== viewRun.runId) && !["AskUserQuestion", "ExitPlanMode"].includes(permission.toolName));
+const renderPermissionDock = (workspace, viewRun) => {
+  const dock = byId("permission-dock");
+  const permissions = dockPermissionsFor(workspace.id, viewRun);
+  const html = permissions
+    .map((permission) => {
+      const run = state.runs.get(permission.runId);
+      const session = state.sessions.find((candidate) => candidate.sessionId === (run?.sessionId ?? permission.sessionId));
+      const where = session?.title ?? run?.title ?? "otra sesión";
+      return `<div class="permission-dock-item"><button type="button" class="permission-dock-where" data-dock-open="${escapeHtml(permission.runId)}">En «${escapeHtml(where.slice(0, 60))}» · abrir</button>${renderPermission(permission)}</div>`;
+    })
+    .join("");
+  dock.hidden = !permissions.length;
+  if (dock.dataset.html !== html) {
+    dock.dataset.html = html;
+    dock.innerHTML = html;
+  }
+};
+byId("permission-dock").addEventListener("click", (event) => {
+  const open = event.target.closest("[data-dock-open]");
+  if (!open) return;
+  const run = state.runs.get(open.dataset.dockOpen);
+  if (run) openRunSession(run);
+});
 const renderQuestionDock = (questionPermissions) => {
   const dock = byId("question-dock");
   const wanted = new Set(questionPermissions.map((permission) => permission.id));
@@ -2642,9 +2669,10 @@ const applyMagnet = () => {
     // Neighbours make room like dock icons: pushed away from the pointer, more the closer they are.
     const shift = pull ? Math.sign(offset) * Math.sin(pull * Math.PI) * 3 : 0;
     tick.dataset.shift = String(shift);
-    tick.style.transform = pull && !magnetReducedMotion.matches ? `translate(${pull * 3}px, ${shift}px) scale(${1 + pull * 1.1}, ${1 + pull * 0.3})` : "";
-    tick.style.opacity = pull ? String(Math.min(1, 0.3 + pull * 1.1)) : "";
-    tick.style.background = pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 100)}%, var(--dim))` : "";
+    tick.style.transform = pull && !magnetReducedMotion.matches ? `translate(${pull * 3}px, ${shift}px) scaleX(${1 + pull * 1.1})` : "";
+    // Neighbours only lean toward the color; the full gradient is for the one you point at.
+    tick.style.opacity = pull ? String(Math.min(0.75, 0.35 + pull * 0.4)) : "";
+    tick.style.background = pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 35)}%, var(--dim))` : "";
     tick.classList.remove("is-pointed");
   }
   if (nearest && nearestDistance < 14) {
@@ -2736,6 +2764,7 @@ const renderThread = () => {
   const runPermissions = [...state.permissions.values()].filter((permission) => run && permission.runId === run.runId);
   const permissions = runPermissions.filter((permission) => permission.toolName !== "AskUserQuestion");
   renderQuestionDock(runPermissions.filter((permission) => permission.toolName === "AskUserQuestion"));
+  renderPermissionDock(workspace, run);
   const streaming = run ? state.streamingByRun.get(run.runId) : "";
   const container = byId("messages");
   const entries = groupTraces(items);
@@ -2849,7 +2878,7 @@ const placeThinking = () => {
   const thread = byId("thread").getBoundingClientRect();
   const view = container.getBoundingClientRect();
   if (!last) return thinking.style.removeProperty("--thinking-top");
-  const below = last.getBoundingClientRect().bottom + 10;
+  const below = last.getBoundingClientRect().bottom + 18;
   const top = Math.min(below, view.bottom - thinking.offsetHeight - 4);
   thinking.style.setProperty("--thinking-top", `${Math.round(top - thread.top)}px`);
   thinking.classList.add("is-inline");
@@ -3540,6 +3569,11 @@ const notifyRunEnded = (run) => {
 
 const notifyPermission = (permission) => {
   const agentWorkspace = state.workspaces.find((workspace) => workspace.id === permission.workspaceId);
+  // In the open workspace the full card shows (in the thread or above the composer): no one-line notice too.
+  if (permission.workspaceId === state.workspaceId && document.body.dataset.view === "workspaces" && !["AskUserQuestion", "ExitPlanMode"].includes(permission.toolName)) {
+    playCue("attention");
+    return;
+  }
   if (agentWorkspace && agentProfileOf(agentWorkspace).notify === false) return;
   playCue("attention");
   const run = state.runs.get(permission.runId) ?? { runId: permission.runId, workspaceId: permission.workspaceId, sessionId: permission.sessionId };
@@ -7571,7 +7605,7 @@ byId("dev-resizer").addEventListener("dblclick", () => {
 // Permission keys: Enter allows and Esc rejects the waiting permission, unless you are typing something.
 document.addEventListener("keydown", (event) => {
   if ((event.key !== "Enter" && event.key !== "Escape") || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
-  const card = [...document.querySelectorAll("#messages .perm-card")].at(-1);
+  const card = [...document.querySelectorAll("#messages .perm-card, #permission-dock .perm-card")].at(-1);
   if (!card || document.querySelector("dialog[open]")) return;
   const field = event.target.closest?.("input, textarea, select, [contenteditable]");
   if (field && !(field.id === "prompt" && !field.value.trim())) return;
