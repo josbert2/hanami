@@ -667,7 +667,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", minimap: "on", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", minimap: "on", sessionTabs: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -5874,7 +5874,12 @@ byId("pref-sounds")?.addEventListener("click", () => {
   setAppearance("sounds", appearance.sounds === "off" ? "on" : "off");
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
+  byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
   playCue("finished");
+});
+byId("pref-sessionTabs")?.addEventListener("click", () => {
+  setAppearance("sessionTabs", appearance.sessionTabs === "on" ? "off" : "on");
+  byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
 });
 byId("pref-minimap")?.addEventListener("click", () => {
   setAppearance("minimap", appearance.minimap === "off" ? "on" : "off");

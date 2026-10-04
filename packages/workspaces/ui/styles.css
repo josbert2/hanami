@@ -3767,7 +3767,7 @@ body[data-view="agents"] .main { display: none !important; }
 .session-row.is-two-line[aria-current="true"]::before { left: 7px; }
 
 /* Session tabs in the thread header. */
-.thread-header .sr-only-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-pref-session-tabs="on"] .thread-header .sr-only-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .session-tabs { flex: 0 1 auto; min-width: 0; max-width: calc(50% - 150px); display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; margin-left: -8px; padding: 2px 0; }
 .main.has-dev .session-tabs { max-width: 46%; }
 .session-tabs::-webkit-scrollbar { display: none; }
@@ -3876,8 +3876,8 @@ body[data-view="agents"] .main { display: none !important; }
 #thread-workspace, #thread-branch { display: none !important; }
 
 /* Chrome-style session tabs: a darker strip, the active tab takes the conversation's color and flares into it. */
-#thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground, #1a1a1a) 72%, black); background: var(--tab-strip); align-items: stretch; }
-#thread .thread-header > :not(.session-tabs):not(.island) { align-self: center; }
+:root[data-pref-session-tabs="on"] #thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground, #1a1a1a) 72%, black); background: var(--tab-strip); align-items: stretch; }
+:root[data-pref-session-tabs="on"] #thread .thread-header > :not(.session-tabs):not(.island) { align-self: center; }
 .session-tabs { align-self: flex-end; height: 44px; align-items: flex-end; gap: 0; margin: 0 0 -1px -10px; padding: 0 12px; max-width: calc(50% - 130px); }
 .session-tab {
   position: relative; flex: 0 1 210px; min-width: 96px; max-width: 210px; height: 36px; gap: 8px;
@@ -3901,9 +3901,9 @@ body[data-view="agents"] .main { display: none !important; }
 .session-tab-close:hover { background: rgba(255, 255, 255, 0.12); }
 .session-tab-pixels { order: 0; }
 .session-tabs { overflow-y: visible; }
-:root[data-scheme="light"] #thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground) 92%, black); }
+:root[data-pref-session-tabs="on"][data-scheme="light"] #thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground) 92%, black); }
 /* Tabs v2: fixed width (they scroll instead of squeezing), more contrast between the strip and the active tab. */
-#thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground, #1a1a1a) 52%, black); }
+:root[data-pref-session-tabs="on"] #thread .thread-header { --tab-strip: color-mix(in srgb, var(--ground, #1a1a1a) 52%, black); }
 .session-tabs { flex: 1 1 auto; max-width: none; }
 #thread .thread-header:has(.island:not([hidden])) .session-tabs { max-width: calc(50% - 130px); }
 .session-tab { flex: 0 0 188px; width: 188px; min-width: 188px; max-width: 188px; color: color-mix(in srgb, var(--ink-2, #d6d6d6) 70%, transparent); }
@@ -3913,3 +3913,6 @@ body[data-view="agents"] .main { display: none !important; }
 .session-tab[aria-selected="true"] { color: #fff; font-weight: 600; }
 .session-tab[aria-selected="true"] .session-tab-close { color: var(--ink-2); }
 .session-tab-icon { width: 18px; height: 18px; }
+
+/* Session tabs are opt-in (Ajustes → Pestañas de sesiones); off, the header shows the session title as before. */
+:root:not([data-pref-session-tabs="on"]) .session-tabs { display: none; }
