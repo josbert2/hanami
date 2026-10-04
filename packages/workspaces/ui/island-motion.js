@@ -171,8 +171,14 @@ export const createIslandMotion = (island, inner, panel) => {
           apply();
         }
       }
+      // Not laid out yet (its header hidden): measure again on the next frame instead of locking in a 0 size.
+      if (!inner.scrollHeight) {
+        requestAnimationFrame(() => isOpen && this.show());
+        return;
+      }
       const { w, h, r } = targetSize();
-      if (Math.abs(width.target - w) > 0.5 || Math.abs(height.target - h) > 0.5 || Math.abs(radius.target - r) > 0.5) retarget();
+      const off = (tracked, value) => Math.abs(tracked.target - value) > 0.5 || (!tracked.animating && Math.abs(tracked.value - value) > 0.5);
+      if (off(width, w) || off(height, h) || off(radius, r)) retarget();
     },
     /** Open into the full panel on the spring, or fold back into the pill on the close curve (Coucou's expand). */
     setExpanded(value) {

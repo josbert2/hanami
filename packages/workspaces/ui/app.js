@@ -2912,7 +2912,7 @@ const islandMotion = createIslandMotion(byId("island"), byId("island-inner"), by
 let islandFeatured = null;
 const celebratedRuns = new Set();
 const islandSeenRuns = new Set();
-let islandSeeded = false;
+const PAGE_OPENED_AT = Date.now();
 
 const renderIsland = () => {
   // Runs of a workspace you already removed don't belong in the island.
@@ -2921,8 +2921,7 @@ const renderIsland = () => {
   const island = byId("island");
   // A run that just started makes the island jump (you sent something and Mochi woke up).
   // (The runs already going when the page opens don't count.)
-  const fresh = islandSeeded ? live.find((run) => !islandSeenRuns.has(run.runId)) : null;
-  islandSeeded = true;
+  const fresh = live.find((run) => !islandSeenRuns.has(run.runId) && (run.startedAt ?? 0) > PAGE_OPENED_AT);
   for (const run of live) islandSeenRuns.add(run.runId);
   let featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
   // Always there: with nothing going on it rests on the open workspace, Mochi asleep.
