@@ -2514,9 +2514,9 @@ const applyMagnet = () => {
     }
     const pull = distance >= MAGNET_RANGE_PX ? 0 : (Math.cos((distance / MAGNET_RANGE_PX) * Math.PI) + 1) / 2;
     // Neighbours make room like dock icons: pushed away from the pointer, more the closer they are.
-    const shift = pull ? Math.sign(offset) * Math.sin(pull * Math.PI) * 5 : 0;
+    const shift = pull ? Math.sign(offset) * Math.sin(pull * Math.PI) * 3 : 0;
     tick.dataset.shift = String(shift);
-    tick.style.transform = pull && !magnetReducedMotion.matches ? `translate(${pull * 7}px, ${shift}px) scale(${1 + pull * 2.4}, ${1 + pull * 1})` : "";
+    tick.style.transform = pull && !magnetReducedMotion.matches ? `translate(${pull * 3}px, ${shift}px) scale(${1 + pull * 1.1}, ${1 + pull * 0.3})` : "";
     tick.style.opacity = pull ? String(Math.min(1, 0.3 + pull * 1.1)) : "";
     tick.style.background = pull > 0.1 ? `color-mix(in oklch, var(--stream-c3) ${Math.round(pull * 100)}%, var(--dim))` : "";
     tick.classList.remove("is-pointed");
