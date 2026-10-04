@@ -1,6 +1,7 @@
 // The feature log: shown at /features/ and in Ajustes → Novedades. img = file in features/img/ (from
 // scripts/capture-features.mjs); date = when it landed; from = where the idea came from; how = how to use it.
 export const FEATURES = [
+  { area: "Conversación", title: "Sesiones largas sin trabarse", date: "4 oct", desc: "Una sesión abre con sus últimos 120 hilos; al llegar arriba se cargan los anteriores solos, sin saltos. Lo que queda fuera de pantalla no se pinta, así que miles de hilos se mueven fluido." },
   { area: "Conversación", title: "Línea de tiempo a la izquierda", date: "4 oct", desc: "Las marcas de tus mensajes viven a la izquierda y solo aparecen al pasar el mouse por la conversación. Clic en una para saltar ahí.", how: "Ajustes → Línea de tiempo de la conversación" },
   { area: "Navegación", title: "Pestañas de sesiones", date: "4 oct", desc: "Las sesiones que abres quedan como pestañas arriba, aunque sean de otro workspace. Cada una lleva el punto de color de su workspace y avisa si está trabajando o esperando tu permiso.", how: "Clic para cambiar · X o clic con la rueda para cerrar" },
   { area: "Navegación", title: "Barra lateral en dos líneas", date: "4 oct", desc: "Cada workspace y cada sesión muestran debajo su estado o su rama y hora; a la derecha, Trabajando, Permiso o Nuevo para lo que no leíste." },

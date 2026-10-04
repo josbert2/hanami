@@ -3844,3 +3844,13 @@ body[data-view="agents"] .main { display: none !important; }
 .thread-minimap .minimap-tick.is-pointed { opacity: 1; }
 @keyframes minimap-sheen { from { background-position: 0% 0; } to { background-position: 150% 0; } }
 @media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed { animation: none; } }
+
+/* Long sessions open on their latest messages; this loads the rest. */
+.older-messages { display: flex; justify-content: center; padding: 8px 0 18px; }
+.older-button { height: 32px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--raised-2, #262626); color: var(--dim); font: 500 12.5px/1 var(--font); cursor: pointer; font-variant-numeric: tabular-nums; }
+.older-button:hover { color: var(--ink); background: var(--hairline-strong, #2e2e2e); }
+/* Off-screen messages skip layout and paint; the browser keeps their last measured height. */
+#messages > .message-user, #messages > .message-assistant, #messages > .turn-fold, #messages > .result-note { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+#messages > .message-assistant.is-live { content-visibility: visible; }
+/* The last screens always render for real, so opening a chat lands exactly on its end. */
+#messages > :nth-last-child(-n+40) { content-visibility: visible; }

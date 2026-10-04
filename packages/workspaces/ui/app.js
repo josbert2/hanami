@@ -2067,10 +2067,53 @@ const splitTurns = (entries) => {
   const turns = [];
   for (const entry of entries) {
     const isUser = entry.type === "item" && entry.item.kind === "text" && entry.item.role === "user";
-    if (isUser || !turns.length) turns.push({ key: isUser ? entry.item.id : "turn-0", user: isUser ? entry : null, rest: [] });
+    if (isUser) turns.push({ key: entry.item.id, user: entry, rest: [] });
+    else if (!turns.length) turns.push({ key: "turn-0", user: null, rest: [entry] });
     else turns.at(-1).rest.push(entry);
   }
   return turns;
+};
+// Windowed thread: only the latest TURN_WINDOW turns are in the DOM; reaching the top adds the previous batch
+// (and, for long sessions the server cut, first fetches the rest). Off-screen messages skip layout via
+// content-visibility, so even thousands of turns scroll smoothly.
+const TURN_WINDOW = 120;
+const turnWindow = new Map();
+let olderObserver = null;
+const watchOlderSentinel = () => {
+  olderObserver?.disconnect();
+  const sentinel = byId("messages").querySelector("[data-load-older]");
+  if (!sentinel) return;
+  olderObserver = new IntersectionObserver((records) => {
+    if (records.some((record) => record.isIntersecting)) {
+      olderObserver.disconnect();
+      void loadOlderTurns();
+    }
+  }, { root: byId("messages"), rootMargin: "600px 0px 0px 0px" });
+  olderObserver.observe(sentinel);
+};
+let isLoadingOlder = false;
+const loadOlderTurns = async () => {
+  if (isLoadingOlder) return;
+  isLoadingOlder = true;
+  const container = byId("messages");
+  const key = state.viewKey;
+  const fromBottom = container.scrollHeight - container.scrollTop;
+  const items = state.itemsByKey.get(key) ?? [];
+  const totalTurns = splitTurns(groupTraces(items)).length;
+  const shown = turnWindow.get(key) ?? TURN_WINDOW;
+  try {
+    if (shown >= totalTurns && items[0]?.kind === "older" && state.sessionId) {
+      const all = await api(`/workspaces/${currentWorkspace().id}/sessions/${state.sessionId}?all=1`).catch(() => null);
+      if (!all || state.viewKey !== key) return;
+      state.itemsByKey.set(key, all);
+    }
+    turnWindow.set(key, shown + TURN_WINDOW);
+    renderThread();
+    container.scrollTop = container.scrollHeight - fromBottom;
+  } finally {
+    isLoadingOlder = false;
+    requestAnimationFrame(watchOlderSentinel);
+  }
 };
 const renderEntriesWithPauses = (entries, run) => {
   let lastAt = null;
@@ -2081,8 +2124,14 @@ const renderEntriesWithPauses = (entries, run) => {
     if (at) lastAt = at;
     return divider + renderEntry(entry);
   };
-  const turns = splitTurns(entries);
-  return turns
+  const allTurns = splitTurns(entries).filter((turn) => !(turn.key === "turn-0" && turn.rest.every((entry) => entry.type === "item" && entry.item.kind === "older")));
+  const limit = turnWindow.get(state.viewKey) ?? TURN_WINDOW;
+  const turns = allTurns.slice(-limit);
+  const hiddenTurns = allTurns.length - turns.length;
+  const serverHidden = entries[0]?.type === "item" && entries[0].item.kind === "older" ? entries[0].item.count : 0;
+  const olderCount = hiddenTurns + serverHidden;
+  const older = olderCount ? `<div class="older-messages"><button type="button" class="older-button" data-load-older>${olderCount.toLocaleString("es")} mensajes anteriores · Cargar</button></div>` : "";
+  return older + turns
     .map((turn, index) => {
       const head = turn.user ? withPause(turn.user) : "";
       const traces = turn.rest.filter((entry) => entry.type === "trace");
@@ -2541,6 +2590,7 @@ const renderThread = () => {
       lastActivityNote(items, run) +
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
+    watchOlderSentinel();
     const liveMessage = container.querySelector(".message-assistant.is-live");
     if (liveMessage && run) animateStreaming(liveMessage, clockFor(run.runId), workspace.color);
     for (const [itemId, clock] of finishingClocks) {
@@ -3649,6 +3699,7 @@ document.addEventListener("click", async (event) => {
   }
   const workspaceButton = target.closest("[data-workspace]");
   if (workspaceButton) return openWorkspace(workspaceButton.dataset.workspace);
+  if (target.closest("[data-load-older]")) return loadOlderTurns();
   const sessionButton = target.closest("[data-session]");
   if (sessionButton) return openSession(sessionButton.dataset.session);
   const choiceButton = target.closest("[data-choice]");

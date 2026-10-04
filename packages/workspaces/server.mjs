@@ -1526,8 +1526,12 @@ const usageFrom = (usage) => ({
   cacheWrite: usage.cache_creation_input_tokens ?? 0,
 });
 
-const loadSessionItems = async (workspace, sessionId) => {
-  const messages = await getSessionMessages(sessionId, { dir: workspace.path, limit: HISTORY_LIMIT });
+// Long sessions open on their latest HISTORY_LIMIT messages (the SDK's limit counts from the start); the UI asks for
+// everything with ?all=1 when you press "Cargar anteriores".
+const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
+  const everything = await getSessionMessages(sessionId, { dir: workspace.path });
+  const hidden = all ? 0 : Math.max(0, everything.length - HISTORY_LIMIT);
+  const messages = hidden ? everything.slice(hidden) : everything;
   const items = [];
   const lastUsage = [...messages].reverse().find((message) => message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage);
   const toolsById = new Map();
@@ -1565,6 +1569,7 @@ const loadSessionItems = async (workspace, sessionId) => {
   if (lastUsage) {
     items.push({ kind: "usage", id: "usage", usage: { ...usageFrom(lastUsage.message.usage), model: lastUsage.message.model, contextWindow: windowFor(lastUsage.message.model) } });
   }
+  if (hidden) items.unshift({ kind: "older", id: `older-${sessionId}`, count: everything.slice(0, hidden).filter((message) => message.type === "user" && !message.parent_tool_use_id).length });
   return items;
 };
 
@@ -1989,7 +1994,7 @@ const route = async (request, response) => {
   }
 
   if (parts[3] === "sessions" && method === "GET") {
-    if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4]));
+    if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4], { all: url.searchParams.get("all") === "1" }));
     return sendJson(response, 200, await listWorkspaceSessions(workspace));
   }
 
