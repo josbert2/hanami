@@ -3039,3 +3039,24 @@ body[data-view="board"] .main { display: none !important; }
 .mockup-group-head em { padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--accent, #c6f432) 16%, transparent); color: var(--accent, #c6f432); font: 500 10.5px/1.5 var(--font); font-style: normal; }
 .mockup-group-head b { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: var(--dim); font: 500 11px/1.5 var(--font); text-align: center; font-variant-numeric: tabular-nums; }
 .mockup-group.is-unfiled .mockup-group-head { color: var(--dim); }
+
+/* Workspace rules: toggle chips for the usual ones and a box for your own lines. */
+.label-hint { margin-left: 6px; font-weight: 400; color: var(--dim); font-size: 11.5px; }
+.rules-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.rules-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.rule-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px 0 9px; border-radius: 99px;
+  border: 1px solid var(--hairline-strong); background: transparent; color: var(--ink-2); font: 500 12px/1 var(--font); cursor: pointer;
+  transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+}
+.rule-chip svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; color: var(--dim); }
+.rule-chip:hover { background: rgba(255, 255, 255, 0.05); color: var(--ink); }
+.rule-chip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent, #c6f432) 45%, transparent); background: color-mix(in srgb, var(--accent, #c6f432) 12%, transparent); color: var(--ink); }
+.rule-chip[aria-pressed="true"] svg { color: var(--accent, #c6f432); }
+.rules-custom {
+  width: 100%; min-height: 64px; padding: 9px 12px; border-radius: 12px; resize: vertical; box-sizing: border-box;
+  border: 1px solid var(--hairline-strong); background: rgba(255, 255, 255, 0.04); color: var(--ink); font: 12.5px/1.5 var(--font);
+}
+.rules-custom:focus { outline: none; border-color: rgba(165, 180, 252, 0.6); box-shadow: 0 0 0 3px rgba(165, 180, 252, 0.18); }
+.rules-custom::placeholder { color: var(--dim); }
+#workspace-dialog form { max-height: 90dvh; overflow-y: auto; }

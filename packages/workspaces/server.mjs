@@ -231,6 +231,15 @@ const readSuggestions = () => {
     .slice(0, SUGGESTIONS_MAX);
 };
 
+// The workspace's own rules: short lines Claude gets on top of CLAUDE.md in every session of it.
+const RULES_MAX = 30;
+const cleanRules = (rules) =>
+  (Array.isArray(rules) ? rules : [])
+    .map((rule) => String(rule).replace(/\s+/g, " ").trim().slice(0, 300))
+    .filter(Boolean)
+    .slice(0, RULES_MAX);
+const rulesPrompt = (rules) => (rules?.length ? `Reglas de este workspace, puestas por el usuario (cúmplelas siempre):\n${rules.map((rule) => `- ${rule}`).join("\n")}` : "");
+
 const createWorkspace = (input) => {
   const path = resolve(expandHome(String(input.path ?? "").trim()));
   if (!existsSync(path) || !statSync(path).isDirectory()) throw new HttpError(400, "La carpeta no existe");
@@ -243,6 +252,7 @@ const createWorkspace = (input) => {
     model: MODELS.some((model) => model.id === input.model) ? input.model : readSettings().defaults.model,
     effort: EFFORTS.includes(input.effort) ? input.effort : readSettings().defaults.effort,
     access: ACCESS_MODES[input.access] ? input.access : readSettings().defaults.access,
+    rules: cleanRules(input.rules),
     color: WORKSPACE_COLORS[workspaces.length % WORKSPACE_COLORS.length],
     createdAt: new Date().toISOString(),
   };
@@ -257,6 +267,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions"];
   const next = { ...workspaces[index] };
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
+  if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
   workspaces[index] = next;
   writeWorkspaces(workspaces);
   return next;
@@ -860,7 +871,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     canUseTool: askPermission(liveRun),
     includePartialMessages: true,
     settingSources: ["user", "project", "local"],
-    systemPrompt: { type: "preset", preset: "claude_code" },
+    systemPrompt: { type: "preset", preset: "claude_code", ...(workspace.rules?.length ? { append: rulesPrompt(workspace.rules) } : {}) },
     abortController,
     ...(sessionId ? { resume: sessionId } : {}),
     stderr: (data) => process.stderr.write(`[${workspace.name}] ${data}`),

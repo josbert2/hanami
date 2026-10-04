@@ -2328,6 +2328,46 @@ const renderBrowser = async (path) => {
       .join("");
 };
 
+// Workspace rules: one tap for the usual ones, plus free lines of your own. They go to Claude with every request.
+const RULE_PRESETS = [
+  { label: "Español neutro", rule: "Responde en español neutro, con tú." },
+  { label: "Respuestas cortas", rule: "Respuestas cortas y directas, sin secciones ni títulos." },
+  { label: "Sin commits solos", rule: "No hagas commit ni push sin que te lo pida." },
+  { label: "Nada de producción", rule: "Nunca toques la base de datos ni los servidores de producción." },
+  { label: "Sin builds", rule: "No corras builds de producción; para probar, levanta el servidor de desarrollo." },
+  { label: "Cambio mínimo", rule: "Haz solo el cambio pedido; no reescribas, muevas ni renombres lo demás." },
+  { label: "Tokens semánticos", rule: "Usa los tokens de color del proyecto (bg-primary, bg-danger…), nunca colores de Tailwind sueltos." },
+  { label: "Pregunta antes de borrar", rule: "Pregunta antes de borrar archivos o carpetas." },
+  { label: "Prueba antes de cerrar", rule: "Antes de decir que terminaste, prueba el cambio y dime cómo lo verificaste." },
+  { label: "Sigue el estilo", rule: "Escribe el código como el que ya hay alrededor: mismos nombres, comentarios e idioms." },
+];
+const presetRules = new Set(RULE_PRESETS.map((preset) => preset.rule));
+const RULE_CHECK = `<svg viewBox="0 0 24 24" width="12" height="12"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>`;
+const RULE_PLUS = `<svg viewBox="0 0 24 24" width="12" height="12"><path d="M12 5v14M5 12h14"></path></svg>`;
+const rulesEditorMarkup = (rules = []) => {
+  const custom = rules.filter((rule) => !presetRules.has(rule));
+  return `<div class="rules-presets">${RULE_PRESETS.map((preset) => {
+    const isOn = rules.includes(preset.rule);
+    return `<button type="button" class="rule-chip" data-rule="${escapeHtml(preset.rule)}" aria-pressed="${isOn}" title="${escapeHtml(preset.rule)}">${isOn ? RULE_CHECK : RULE_PLUS}${escapeHtml(preset.label)}</button>`;
+  }).join("")}</div>
+    <textarea class="rules-custom" rows="3" placeholder="Tus reglas, una por línea: usa pnpm, los textos sin voseo, el backend está en /api…">${escapeHtml(custom.join("\n"))}</textarea>`;
+};
+const readRules = (container) => [
+  ...[...container.querySelectorAll('.rule-chip[aria-pressed="true"]')].map((chip) => chip.dataset.rule),
+  ...container.querySelector(".rules-custom").value.split("\n").map((line) => line.trim()).filter(Boolean),
+];
+const wireRulesEditor = (container, onChange) => {
+  container.addEventListener("click", (event) => {
+    const chip = event.target.closest(".rule-chip");
+    if (!chip) return;
+    const isOn = chip.getAttribute("aria-pressed") !== "true";
+    chip.setAttribute("aria-pressed", String(isOn));
+    chip.querySelector("svg").outerHTML = isOn ? RULE_CHECK : RULE_PLUS;
+    onChange?.();
+  });
+  container.querySelector(".rules-custom").addEventListener("change", () => onChange?.());
+};
+
 const openWorkspaceDialog = () => {
   byId("workspace-form").reset();
   byId("ws-detected").textContent = "";
@@ -2337,6 +2377,8 @@ const openWorkspaceDialog = () => {
   byId("ws-groups").innerHTML = [...new Set(state.workspaces.map((workspace) => workspace.group))]
     .map((group) => `<option value="${escapeHtml(group)}"></option>`)
     .join("");
+  byId("ws-rules").innerHTML = rulesEditorMarkup(state.settings?.defaults?.rules ?? []);
+  wireRulesEditor(byId("ws-rules"));
   byId("workspace-dialog").showModal();
   byId("ws-path").focus();
 };
@@ -2564,6 +2606,7 @@ byId("workspace-form").addEventListener("submit", async (event) => {
         group: byId("ws-group").value,
         model: byId("ws-model").value,
         access: byId("ws-access").value,
+        rules: readRules(byId("ws-rules")),
       },
     });
     state.workspaces.push(workspace);
@@ -3971,6 +4014,10 @@ const openWorkspaceSettings = (workspaceId) => {
         <label class="wss-section select"><span class="wss-label">Esfuerzo</span><select data-wss-field="effort"></select></label>
         <label class="wss-section select"><span class="wss-label">Acceso</span><select data-wss-field="access"></select></label>
       </div>
+      <div class="wss-section">
+        <div class="wss-label">Reglas <span class="label-hint">Claude las cumple en cada sesión de este workspace</span></div>
+        <div class="rules-editor" id="wss-rules">${rulesEditorMarkup(workspace.rules ?? [])}</div>
+      </div>
     </div>
     <div class="wss-foot">
       <button type="button" class="wss-remove" id="wss-remove">Quitar de Lens</button>
@@ -4011,6 +4058,7 @@ const openWorkspaceSettings = (workspaceId) => {
     const value = byId("wss-name").value.trim();
     if (value) saveWorkspaceField(workspace, { name: value });
   });
+  wireRulesEditor(byId("wss-rules"), () => saveWorkspaceField(workspace, { rules: readRules(byId("wss-rules")) }));
   byId("wss-group").addEventListener("change", () => {
     const value = byId("wss-group").value.trim();
     if (value) saveWorkspaceField(workspace, { group: value });
