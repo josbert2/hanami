@@ -43,6 +43,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS ws_agents (id VARCHAR(80) PRIMARY KEY, position INT NOT NULL DEFAULT 0, name VARCHAR(120), data JSON NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS ws_runs (run_id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), title TEXT, state VARCHAR(20), model VARCHAR(80), source VARCHAR(30), started_at BIGINT, ended_at BIGINT, files INT, lines_added INT, lines_removed INT, cost_usd DECIMAL(12,6), data JSON NOT NULL, INDEX (workspace_id, started_at))`,
   `CREATE TABLE IF NOT EXISTS ws_checkpoints (id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), sha VARCHAR(64), created_at VARCHAR(40), data JSON NOT NULL, INDEX (workspace_id))`,
+  `CREATE TABLE IF NOT EXISTS ws_waitlist (email VARCHAR(191) PRIMARY KEY, position INT NOT NULL DEFAULT 0, created_at VARCHAR(40))`,
   `CREATE TABLE IF NOT EXISTS ws_kv (k VARCHAR(191) PRIMARY KEY, v JSON NOT NULL, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
 ];
 
@@ -140,8 +141,15 @@ const STORES = {
     },
   },
 };
+STORES["waitlist.json"] = {
+  save: (list) => replaceRows("ws_waitlist", "email", (list ?? []).map((entry, index) => ({ email: entry.email, position: index + 1, created_at: entry.at ?? null }))),
+  load: async () => {
+    const [rows] = await pool.query("SELECT email, created_at FROM ws_waitlist ORDER BY position");
+    return rows.length ? rows.map((row) => ({ email: row.email, at: row.created_at })) : undefined;
+  },
+};
 // Whole documents for the files without a table of their own.
-for (const name of ["board.json", "workspaces-settings.json", "waitlist.json"]) {
+for (const name of ["board.json", "workspaces-settings.json"]) {
   STORES[name] = { save: (value) => setKv(`file:${name}`, value), load: () => getKv(`file:${name}`) };
 }
 
@@ -236,7 +244,7 @@ export const writePrefs = async (prefs) => {
 // Counts per table, for the status in Ajustes.
 export const dbCounts = async () => {
   if (!pool) return null;
-  const tables = ["ws_workspaces", "ws_pedidos", "ws_profiles", "ws_agents", "ws_runs", "ws_checkpoints", "ws_kv"];
+  const tables = ["ws_workspaces", "ws_pedidos", "ws_profiles", "ws_agents", "ws_runs", "ws_checkpoints", "ws_waitlist", "ws_kv"];
   const counts = {};
   for (const table of tables) counts[table] = (await pool.query(`SELECT COUNT(*) AS n FROM ${table}`))[0][0].n;
   return counts;
