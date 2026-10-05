@@ -794,27 +794,40 @@
 
 <dialog class="modal" id="workspace-dialog">
   <form method="dialog" id="workspace-form">
-    <h1>Nuevo workspace</h1>
-    <p class="muted">Una carpeta de proyecto con sus propias sesiones de Claude.</p>
-    <label for="ws-path">Carpeta</label>
-    <div class="row">
-      <input id="ws-path" class="mono" placeholder="~/dev/erp" autocomplete="off" required>
-      <button type="button" class="ghost" id="ws-browse-toggle">Explorar</button>
+    <div class="wsd-head">
+      <h1>Nuevo workspace</h1>
+      <p class="muted">Una carpeta de proyecto con sus propias sesiones de Claude.</p>
     </div>
-    <div class="browser" id="ws-browser" hidden></div>
-    <div class="detected" id="ws-detected"></div>
-    <label for="ws-name">Nombre</label>
-    <input id="ws-name" placeholder="erp" autocomplete="off">
-    <label for="ws-group">Grupo</label>
-    <input id="ws-group" placeholder="Trabajo" autocomplete="off" list="ws-groups">
-    <datalist id="ws-groups"></datalist>
-    <label>Reglas <span class="label-hint">Claude las cumple en cada sesión de este workspace</span></label>
-    <div class="rules-editor" id="ws-rules"></div>
-    <div class="row">
-      <div class="grow"><label for="ws-model">Modelo</label><select id="ws-model"></select></div>
-      <div class="grow"><label for="ws-access">Acceso</label><select id="ws-access"></select></div>
+    <div class="wsd-cols">
+      <section class="wsd-col">
+        <span class="wsd-sec">El proyecto</span>
+        <label for="ws-path">Carpeta</label>
+        <div class="row">
+          <input id="ws-path" class="mono" placeholder="~/dev/erp" autocomplete="off" required>
+          <button type="button" class="ghost" id="ws-browse-toggle">Explorar</button>
+        </div>
+        <div class="browser" id="ws-browser" hidden></div>
+        <div class="detected" id="ws-detected"></div>
+        <div class="wsd-two">
+          <div class="grow"><label for="ws-name">Nombre</label><input id="ws-name" placeholder="erp" autocomplete="off"></div>
+          <div class="grow"><label for="ws-group">Grupo</label><input id="ws-group" placeholder="Trabajo" autocomplete="off" list="ws-groups"></div>
+        </div>
+        <datalist id="ws-groups"></datalist>
+        <label>Reglas <span class="label-hint">Claude las cumple en cada sesión</span></label>
+        <div class="rules-editor" id="ws-rules"></div>
+      </section>
+      <section class="wsd-col wsd-split">
+        <span class="wsd-sec">Cómo trabaja Claude</span>
+        <label>Modelo</label>
+        <select id="ws-model" hidden></select>
+        <div class="wsd-options wsd-models" id="ws-model-cards" role="radiogroup" aria-label="Modelo"></div>
+        <label>Acceso</label>
+        <select id="ws-access" hidden></select>
+        <div class="wsd-options wsd-access" id="ws-access-cards" role="radiogroup" aria-label="Acceso"></div>
+      </section>
     </div>
     <div class="dialog-actions">
+      <span class="wsd-hint">Lo puedes cambiar después en la configuración del workspace</span>
       <button type="button" class="ghost" id="ws-cancel">Cancelar</button>
       <button type="submit" class="primary">Crear workspace</button>
     </div>

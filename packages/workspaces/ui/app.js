@@ -3999,9 +3999,10 @@ const inspectPath = () => {
     try {
       const info = await api(`/inspect?path=${encodeURIComponent(path)}`);
       byId("ws-name").placeholder = info.name;
-      byId("ws-detected").textContent = [info.git ? `Repo de git · rama ${info.git.branch}` : "Sin git", info.stack.join(" + ")]
-        .filter(Boolean)
-        .join(" · ");
+      byId("ws-detected").innerHTML = [
+        `<span class="wsd-tag${info.git ? " is-ok" : ""}">${info.git ? `Git · ${escapeHtml(info.git.branch)}` : "Sin git"}</span>`,
+        ...info.stack.map((item) => `<span class="wsd-tag">${escapeHtml(item)}</span>`),
+      ].join("");
       byId("ws-detected").style.color = "";
     } catch {
       byId("ws-detected").textContent = "Esa carpeta no existe";
@@ -4110,12 +4111,36 @@ const wireRulesEditor = (container, onChange) => {
   container.querySelector(".rules-custom").addEventListener("change", () => onChange?.());
 };
 
+// Model and access as cards that explain themselves; the hidden select keeps the value the form sends.
+const OPTION_SHORT = { "claude-opus-5-5": "El más capaz", "claude-sonnet-5-5": "Equilibrado", "claude-haiku-4-5": "El más rápido" };
+const renderOptionCards = (selectId, kind) => {
+  const select = byId(selectId);
+  byId(`${selectId}-cards`).innerHTML = [...select.options]
+    .map((option) => {
+      const detail = PICKER_DETAILS[kind][option.value] ?? {};
+      const hint = kind === "model" ? OPTION_SHORT[option.value] : detail.description;
+      const icon = kind === "access" && detail.icon ? `<span class="wsd-option-icon">${detail.icon}</span>` : "";
+      return `<button type="button" class="wsd-option" role="radio" aria-checked="${option.value === select.value}" data-value="${escapeHtml(option.value)}">${icon}<span class="wsd-option-text"><b>${escapeHtml(option.label)}</b>${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</span></button>`;
+    })
+    .join("");
+};
+for (const selectId of ["ws-model", "ws-access"]) {
+  byId(`${selectId}-cards`).addEventListener("click", (event) => {
+    const card = event.target.closest(".wsd-option");
+    if (!card) return;
+    byId(selectId).value = card.dataset.value;
+    for (const other of event.currentTarget.querySelectorAll(".wsd-option")) other.setAttribute("aria-checked", String(other === card));
+  });
+}
+
 const openWorkspaceDialog = () => {
   byId("workspace-form").reset();
   byId("ws-detected").textContent = "";
   byId("ws-browser").hidden = true;
   fillSelect(byId("ws-model"), state.config.models, state.settings?.defaults?.model ?? state.config.models[0].id);
   fillSelect(byId("ws-access"), state.config.access, state.settings?.defaults?.access ?? "ask");
+  renderOptionCards("ws-model", "model");
+  renderOptionCards("ws-access", "access");
   byId("ws-groups").innerHTML = [...new Set(state.workspaces.map((workspace) => workspace.group))]
     .map((group) => `<option value="${escapeHtml(group)}"></option>`)
     .join("");
@@ -8010,8 +8035,6 @@ const boot = async () => {
   enhanceSelect(byId("model"), pickerFor("model", "Modelo"));
   enhanceSelect(byId("effort"), pickerFor("effort", "Esfuerzo"));
   enhanceSelect(byId("access"), pickerFor("access", "Acceso"));
-  enhanceSelect(byId("ws-model"), pickerFor("model", "Modelo"));
-  enhanceSelect(byId("ws-access"), pickerFor("access", "Acceso"));
   setupThemePicker();
   setupAccentPicker();
   setupSessionStylePicker();
