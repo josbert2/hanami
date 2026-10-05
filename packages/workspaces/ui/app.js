@@ -8401,8 +8401,9 @@ try {
 } catch {}
 
 
-// The tab's icon is Mochi, in the mood of the moment: asleep when nothing runs, working, asking (a permission
-// waits), happy when something just finished. One still frame per change, not an animation.
+// The tab's icon (and title) is Mochi in the mood of the moment, by priority: permission, question, water, error,
+// working (animated), done, music, AFK (asleep after 10 min without you), calm. A small badge in the corner says
+// what it is at a glance: a red dot for a permission, a blue drop for water, a note for music.
 const faviconLink = (() => {
   let link = document.querySelector('link[rel="icon"]');
   if (!link) {
@@ -8411,19 +8412,94 @@ const faviconLink = (() => {
   }
   return link;
 })();
-let faviconState = "";
+const BASE_TITLE = document.title;
+const AFK_AFTER_MS = 10 * 60 * 1000;
+const RECENT_MS = 2 * 60 * 1000;
+let lastActivityAt = Date.now();
+for (const type of ["pointerdown", "keydown", "wheel", "pointermove"]) document.addEventListener(type, () => (lastActivityAt = Date.now()), { passive: true, capture: true });
+const FAVICON_LOOKS = {
+  approval: { mochi: "approval", badge: "#ff5a5f", title: "Pide permiso", animate: true },
+  question: { mochi: "question", badge: "#f5a524", title: "Te pregunta", animate: true },
+  water: { mochi: "question", badge: "water", title: "Hora de tomar agua" },
+  error: { mochi: "error", badge: "#ff5a5f", title: "Se detuvo con un error" },
+  working: { mochi: "working", title: "Trabajando", animate: true },
+  done: { mochi: "finished", badge: "#3dd68c", title: "Listo", animate: true },
+  music: { mochi: "idle", badge: "music" },
+  afk: { mochi: "sleeping", title: "", animate: true },
+  idle: { mochi: "idle" },
+};
+const faviconEngine = { engine: null, mochi: "" };
+const faviconCanvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
+const currentFaviconLook = () => {
+  const permissions = [...state.permissions.values()];
+  if (permissions.some((permission) => permission.toolName !== "AskUserQuestion")) return "approval";
+  if (permissions.length) return "question";
+  if (waterDue) return "water";
+  const recent = [...state.finishedRuns.values()].filter((run) => Date.now() - (run.endedAt ?? 0) < RECENT_MS);
+  if (recent.some((run) => run.state === "error")) return "error";
+  if (state.runs.size) return "working";
+  if (recent.some((run) => run.state === "finished")) return "done";
+  if (musicState.playing) return "music";
+  if (Date.now() - lastActivityAt > AFK_AFTER_MS) return "afk";
+  return "idle";
+};
+const drawBadge = (context, badge) => {
+  if (!badge) return;
+  context.save();
+  if (badge === "water") {
+    context.fillStyle = "#38bdf8";
+    context.beginPath();
+    context.moveTo(50, 34);
+    context.bezierCurveTo(50, 34, 62, 46, 62, 52);
+    context.arc(50, 52, 12, 0, Math.PI, false);
+    context.bezierCurveTo(38, 46, 50, 34, 50, 34);
+    context.fill();
+  } else if (badge === "music") {
+    context.fillStyle = "#c6f432";
+    context.beginPath();
+    context.arc(46, 56, 6, 0, Math.PI * 2);
+    context.fill();
+    context.fillRect(50, 36, 3.5, 20);
+    context.fillRect(50, 36, 10, 3.5);
+  } else {
+    context.fillStyle = "#111";
+    context.beginPath();
+    context.arc(52, 12, 11, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = badge;
+    context.beginPath();
+    context.arc(52, 12, 8, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+};
+let faviconKey = "";
+let faviconFrameAt = 0;
 const paintFavicon = () => {
   const library = window.MochiEngine;
   if (!library) return;
-  const wanted = state.permissions.size ? "approval" : state.runs.size ? "working" : [...state.finishedRuns.values()].some((run) => run.state === "error") ? "error" : state.finishedRuns.size ? "finished" : "idle";
-  if (wanted === faviconState) return;
-  faviconState = wanted;
-  const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
-  const engine = new library.BotEngine();
-  engine.setState(wanted, true);
-  engine.update(0.6);
-  engine.draw(canvas.getContext("2d"), 64, 64);
-  faviconLink.href = canvas.toDataURL("image/png");
+  const lookName = currentFaviconLook();
+  const look = FAVICON_LOOKS[lookName];
+  // Animated looks redraw a few times a second; still ones only when they change.
+  const now = performance.now();
+  if (lookName === faviconKey && (!look.animate || now - faviconFrameAt < 240)) return;
+  if (!faviconEngine.engine) faviconEngine.engine = new library.BotEngine();
+  const engine = faviconEngine.engine;
+  if (faviconEngine.mochi !== look.mochi) {
+    engine.setState(look.mochi, true);
+    faviconEngine.mochi = look.mochi;
+    engine.update(0.5);
+  } else engine.update(Math.min(0.5, (now - faviconFrameAt) / 1000 || 0.25));
+  faviconFrameAt = now;
+  faviconKey = lookName;
+  const context = faviconCanvas.getContext("2d");
+  context.clearRect(0, 0, 64, 64);
+  engine.draw(context, 64, 64);
+  drawBadge(context, look.badge);
+  faviconLink.href = faviconCanvas.toDataURL("image/png");
+  const where = workspaceName(state.runs.values().next().value?.workspaceId ?? state.workspaceId);
+  const title = lookName === "music" ? `${musicState.label}` : look.title;
+  document.title = title ? `${title}${where && lookName !== "water" && lookName !== "music" ? ` · ${where}` : ""} — ${BASE_TITLE}` : BASE_TITLE;
 };
 paintFavicon();
-setInterval(paintFavicon, 1000);
+setInterval(paintFavicon, 250);
