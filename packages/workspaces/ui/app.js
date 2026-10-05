@@ -771,14 +771,14 @@ const streamStyle = (element, workspaceColor) => {
   element.classList.toggle("stream-has-dot", appearance.streamDot === "on");
 };
 // Wraps the words of an element's text in animated spans; bornAt(index) says when each word arrived.
-const wrapLiveWords = (element, bornAt, now) => {
+const wrapLiveWords = (element, bornAt, now, { offset = 0 } = {}) => {
   const settle = Number(appearance.streamSettle);
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => (node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (node) => (node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   const textNodes = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode);
-  let wordIndex = 0;
+  let wordIndex = offset;
   for (const textNode of textNodes) {
     const parts = textNode.textContent.split(/(\s+)/);
     if (parts.every((part) => !part.trim())) continue;
@@ -1391,6 +1391,83 @@ const renderStreaming = (text) => {
   const tail = text.slice(cut);
   return `<div class="message-assistant streaming">${renderMarkdown(settled)}<span class="stream-tail">${escapeHtml(tail)}</span></div>`;
 };
+
+// Long answers: the finished paragraphs of the live answer stay as they are and only the rest is rebuilt each frame.
+// A part freezes only once all its words finished animating, and only at a safe break (outside code, and not where
+// a list, table, quote, heading or indented block continues), so the result matches rebuilding everything.
+const liveFreeze = new Map();
+const SAFE_BREAK = /\n\n(?=[^\s>|*+\-\d#`])/g;
+const freezablePrefix = (text) => {
+  let best = "";
+  for (const match of text.matchAll(SAFE_BREAK)) {
+    const prefix = text.slice(0, match.index);
+    if ((prefix.match(/```/g) ?? []).length % 2 === 0) best = prefix;
+  }
+  return best;
+};
+// Counts words exactly as wrapLiveWords numbers them, so the tail keeps its place on the clock.
+const countLiveWords = (html) => {
+  const box = document.createElement("div");
+  box.innerHTML = html;
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement.closest("pre, code, .source-chip, .source-icon") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  let count = 0;
+  while (walker.nextNode()) {
+    for (const part of walker.currentNode.textContent.split(/(\s+)/)) {
+      if (!part.trim()) continue;
+      count += appearance.streamUnit === "char" ? [...part].length : 1;
+    }
+  }
+  return count;
+};
+// Returns true when it patched the live answer in place; false means "do the full rebuild as before".
+const patchLiveAnswer = (live, text, run, workspaceColor) => {
+  if (["classic", "bloques"].includes(appearance.streamMotion) || !live.classList.contains("is-live")) return false;
+  const clock = clockFor(run.runId);
+  let frozen = liveFreeze.get(run.runId);
+  if (frozen && !text.startsWith(frozen.source)) frozen = null;
+  const candidate = freezablePrefix(text);
+  if (candidate.length > (frozen?.source.length ?? 0)) {
+    const html = chipifySources(renderMarkdown(candidate));
+    const words = countLiveWords(html);
+    const lastBorn = clock.born[words - 1];
+    if (words && lastBorn !== undefined && performance.now() - lastBorn > Number(appearance.streamSettle) + 150) {
+      frozen = { source: candidate, words, html };
+      liveFreeze.set(run.runId, frozen);
+    }
+  }
+  if (!frozen) return false;
+  if (live.dataset.frozenLength !== String(frozen.source.length)) {
+    live.innerHTML = frozen.html;
+    for (const child of live.children) child.dataset.frozen = "";
+    live.dataset.frozenLength = String(frozen.source.length);
+  }
+  for (const child of [...live.childNodes]) if (!(child.nodeType === 1 && "frozen" in child.dataset)) child.remove();
+  live.insertAdjacentHTML("beforeend", chipifySources(renderMarkdown(text.slice(frozen.source.length))));
+  if (!live.dataset.styled) {
+    streamStyle(live, workspaceColor);
+    live.dataset.styled = "1";
+  }
+  const now = performance.now();
+  const slot = 1000 / Number(appearance.streamSpeed);
+  wrapLiveWords(
+    live,
+    (index) => {
+      if (clock.born[index] === undefined) {
+        const backlog = clock.last - now;
+        const next = Math.max(now, clock.last + (backlog > STREAM_BACKLOG_MS ? slot / 3 : slot));
+        clock.born[index] = next;
+        clock.last = next;
+      }
+      return clock.born[index];
+    },
+    now,
+    { offset: frozen.words },
+  );
+  return true;
+};
+if (location.search.includes("streamtest")) window.__streamTest = { patchLiveAnswer, renderStreaming, freezablePrefix, countLiveWords, clockFor, renderMarkdown, chipifySources, animateStreaming };
 
 // Only items the user hasn't seen yet animate in; every render rebuilds the list, so remember what was shown.
 const shownItemIds = new Set();
@@ -2828,9 +2905,11 @@ const renderThread = () => {
     // the scroll jump and the cost grow with the session.
     const live = liveOnlyRender && streaming && container.dataset.view === state.viewKey && container.querySelector(".message-assistant.is-live, .message-assistant.streaming");
     if (live) {
-      live.outerHTML = renderStreaming(streaming);
-      const patched = container.querySelector(".message-assistant.is-live");
-      if (patched && run) animateStreaming(patched, clockFor(run.runId), workspace.color);
+      if (!(run && patchLiveAnswer(live, streaming, run, workspace.color))) {
+        live.outerHTML = renderStreaming(streaming);
+        const patched = container.querySelector(".message-assistant.is-live");
+        if (patched && run) animateStreaming(patched, clockFor(run.runId), workspace.color);
+      }
       if (applyAnchor(container)) hideJumpLatest();
       else if (threadFollow.isStuck) scrollThreadToEnd();
       else showJumpLatest();
@@ -3782,6 +3861,7 @@ const handleEvent = (event) => {
       state.runs.delete(run.runId);
       state.streamingByRun.delete(run.runId);
       streamClocks.delete(run.runId);
+      liveFreeze.delete(run.runId);
       state.finishedRuns.set(run.runId, run);
       setTimeout(() => {
         state.finishedRuns.delete(run.runId);
@@ -3817,6 +3897,7 @@ const handleEvent = (event) => {
         shownItemIds.add(finalText.id);
       }
       streamClocks.delete(event.runId);
+      liveFreeze.delete(event.runId);
     }
     appendItems(key, event.items);
   } else if (event.type === "result") {
