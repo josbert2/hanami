@@ -17,7 +17,7 @@ const STATUS_COLORS = { working: "#3b9eff", approval: "#f5a524", question: "#f5a
 const STATUS_WORDS = { working: "trabajando", approval: "te necesita", question: "te pregunta", finished: "terminó", error: "se trabó", idle: "libre" };
 
 // Painted floors (two-tone patterns) and the building colors, from the Gather office look.
-const FLOORS = [
+const BASE_FLOORS = [
   { kind: "check", a: "#8a82cf", b: "#7f77c4" },
   { kind: "check", a: "#8c9096", b: "#83878d" },
   { kind: "diamond", a: "#dcd8ee", b: "#cfcae6" },
@@ -25,7 +25,7 @@ const FLOORS = [
   { kind: "check", a: "#9fb7c9", b: "#94adc0" },
   { kind: "diamond", a: "#d7e8f3", b: "#c8dcea" },
 ];
-const COLORS = {
+const BASE_COLORS = {
   grass: "#cfe8c9",
   grassDot: "#bfdcb8",
   corridor: "#f1dcc0",
@@ -38,6 +38,75 @@ const COLORS = {
   windowFrame: "#2e3a37",
   outline: "#2b2f36",
 };
+
+// Office themes, like Gather's: the same building with its own floors, walls and furniture.
+export const MAP_THEMES = {
+  startup: { label: "Startup", colors: {}, floors: null, sprites: {} },
+  antique: {
+    label: "Antique",
+    colors: { wall: "#4a3a2e", wallCap: "#3a2d23", wallBand: "#2b211a", corridor: "#efd9bd", corridorLine: "#e3c9a6" },
+    floors: [
+      { kind: "check", a: "#3f5f5a", b: "#38554f" },
+      { kind: "diamond", a: "#8a4a45", b: "#7d413c" },
+      { kind: "check", a: "#4b4038", b: "#433931" },
+      { kind: "diamond", a: "#c9a77a", b: "#bd996b" },
+    ],
+    sprites: {
+      desk: "objects/desk_drawer_darkwood_down.png", chair: "objects/Jugendsil_Chair_Black_Down.png",
+      monitor: "objects/desktop_monitor_black_down_coding.png", monitorOff: "objects/desktop_monitor_black_down_coding.png",
+      shelf: "objects/bookshelf_darkwood_short_down [2x2].png", libraryShelf: "objects/bookshelf_darkwood_short_down [2x2].png",
+      sofaDown: "objects/artdeco_couch_white_down.png", sofaUp: "objects/artdeco_couch_white_up.png", plant: "objects/plant_banana_leaf_large_terracotta.png",
+    },
+  },
+  zen: {
+    label: "Zen",
+    colors: { wall: "#6b5b48", wallCap: "#5a4b3a", wallBand: "#43382b", corridor: "#f3e7d3", corridorLine: "#e9dbc2" },
+    floors: [
+      { kind: "diamond", a: "#eeeaf6", b: "#e1dcef" },
+      { kind: "check", a: "#e9dcc3", b: "#e0d1b5" },
+      { kind: "diamond", a: "#f4efe4", b: "#e8e0d0" },
+      { kind: "check", a: "#d9cfbd", b: "#cfc4b0" },
+    ],
+    sprites: {
+      desk: "objects/desk_drawer_lightwood_down.png", chair: "objects/bamboo_chair_woven_lightwood_down.png",
+      plant: "objects/bamboo_lucky.png", plantSmall: "objects/plant_bonsai.png",
+      sofaDown: "objects/artdeco_couch_darkwood_down.png", sofaUp: "objects/artdeco_couch_darkwood_up.png",
+    },
+  },
+  eco: {
+    label: "Eco",
+    colors: { wall: "#b5653d", wallCap: "#9c5332", wallBand: "#6e3a24", corridor: "#f1d9bb", corridorLine: "#e6caa6" },
+    floors: [
+      { kind: "diamond", a: "#f2c9a4", b: "#e8bb93" },
+      { kind: "check", a: "#9cc08f", b: "#91b684" },
+      { kind: "diamond", a: "#e6d2a8", b: "#dac393" },
+      { kind: "check", a: "#7fa97a", b: "#759f70" },
+    ],
+    sprites: {
+      desk: "objects/desk_drawer_lightwood_down.png", chair: "objects/chair_mod_teal_down.png",
+      sofaDown: "objects/couch_green_down.png", sofaUp: "objects/couch_green_up.png",
+      plant: "objects/plant_banana_leaf_large_green.png", plantSmall: "objects/plant_banana_leaf_small_green.png",
+    },
+  },
+};
+const THEME_KEY = "lens-ws-office-map-theme";
+let mapTheme = (() => {
+  try {
+    return MAP_THEMES[localStorage.getItem(THEME_KEY)] ? localStorage.getItem(THEME_KEY) : "startup";
+  } catch {
+    return "startup";
+  }
+})();
+let COLORS = { ...BASE_COLORS };
+let FLOORS = BASE_FLOORS;
+let themeSprites = {};
+const applyMapTheme = () => {
+  const theme = MAP_THEMES[mapTheme] ?? MAP_THEMES.startup;
+  COLORS = { ...BASE_COLORS, ...theme.colors };
+  FLOORS = theme.floors ?? BASE_FLOORS;
+  themeSprites = theme.sprites;
+};
+applyMapTheme();
 
 const SPRITES = {
   desk: "objects/desk_drawer_white_down.png",
@@ -68,6 +137,8 @@ const SPRITES = {
   tree: "objects/tree_ginkgo.png",
   treePink: "objects/tree_zen_cherryblossom.png",
   bush: "objects/plant_banana_leaf_small_green.png",
+  pond: "objects/koi_pond.png",
+  bench: "objects/Jugendsil_Chair_Wood_Down.png",
 };
 const AVATAR_FILES = [
   "dark_bald_blue", "light_bald_red", "dark_braided_green_black", "dark_casualjacket_blue_brown", "dark_dreadlocks_purple",
@@ -186,13 +257,13 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
       // Doors open onto the corridor: at the bottom of the top rooms, at the top of the bottom ones.
       const door = { x: x + Math.floor(ROOM_W / 2), y: isTop ? y + ROOM_H - 1 : y + WALL_ROWS };
       const corridorY = isTop ? corridorTop + 1 : corridorBottom + 1;
-      return { workspace, index, x, y, w: ROOM_W, h: ROOM_H, isTop, door, corridorY, floor: FLOORS[index % FLOORS.length] };
+      return { workspace, index, x, y, w: ROOM_W, h: ROOM_H, isTop, door, corridorY, slot: index };
     });
     // Slots of the bottom row without a workspace are a quiet library, so the building has no empty holes.
     const libraries = [];
     for (let slot = Math.max(0, workspaces.length - topCount); slot < bottomCount; slot += 1) {
       const x = x0 + 1 + slot * ROOM_W;
-      libraries.push({ x, y: rowBottom, w: ROOM_W, h: ROOM_H, isTop: false, door: { x: x + Math.floor(ROOM_W / 2), y: rowBottom + WALL_ROWS }, floor: { kind: "diamond", a: "#f2c9a4", b: "#e8bb93" } });
+      libraries.push({ isLibrary: true, x, y: rowBottom, w: ROOM_W, h: ROOM_H, isTop: false, door: { x: x + Math.floor(ROOM_W / 2), y: rowBottom + WALL_ROWS }, floor: { kind: "diamond", a: "#f2c9a4", b: "#e8bb93" } });
     }
     const commonW = buildingW - 2;
     const loungeW = Math.floor(commonW * 0.45);
@@ -215,7 +286,7 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
   };
 
   // ── Static scene: grass, trees, the building's floors and walls, then the furniture.
-  const sprite = (context, key, tx, ty, { scaleBy = 1, file = SPRITES[key], crop = null } = {}) => {
+  const sprite = (context, key, tx, ty, { scaleBy = 1, file = themeSprites[key] ?? SPRITES[key], crop = null } = {}) => {
     const image = images.get(file);
     if (!image) return;
     const sourceH = crop ?? image.height;
@@ -248,6 +319,7 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
   // A room: its floor, the wall face with windows along the top, thin walls on every side and a door gap toward the
   // corridor (bottom for the top row, top for the bottom row).
   const drawRoomShell = (context, room, color) => {
+    room.floor = room.isLibrary ? room.floor : FLOORS[(room.slot ?? 0) % FLOORS.length];
     // Open: a floor island with a low partition and a color strip, no walls or door.
     if (isOpenRoom(room)) {
       fillPattern(context, (room.x + 0.5) * TILE, (room.y + 1) * TILE, room.w - 1, room.h - 2, room.floor);
@@ -373,11 +445,15 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
       sprite(context, "meetingChairR", tableX + 2.25, meeting.y + 1 + index * 2, {});
     }
     // Trees and bushes around the building.
-    for (let index = 0; index < plan.cols - 1; index += 3) {
+    // A little garden in the top-left corner: the koi pond with two benches, like Gather's offices.
+    sprite(context, "pond", 0.3, 0.3, { scaleBy: 1.5 });
+    sprite(context, "bench", 3.4, 0.6, {});
+    sprite(context, "bench", 3.4, 1.8, {});
+    for (let index = 6; index < plan.cols - 1; index += 3) {
       sprite(context, "tree", index + (hash(`t${index}`) % 2) * 0.5, 0.4, {});
       sprite(context, "tree", index + 1 + (hash(`b${index}`) % 2) * 0.5, plan.rows - 3.4, {});
     }
-    for (let index = 3; index < plan.rows - 4; index += 3) {
+    for (let index = 4; index < plan.rows - 4; index += 3) {
       sprite(context, "tree", 0.6, index, {});
       sprite(context, "tree", plan.cols - 2.6, index, {});
     }
@@ -532,7 +608,7 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
     frame = requestAnimationFrame(loop);
   };
 
-  const loadAll = Promise.all([...Object.values(SPRITES).map(load), load(meSheet), loadAvatarPool]);
+  const loadAll = Promise.all([...Object.values(SPRITES).map(load), ...Object.values(MAP_THEMES).flatMap((theme) => Object.values(theme.sprites)).map(load), load(meSheet), loadAvatarPool]);
 
   labels.addEventListener("click", (event) => {
     const label = event.target.closest("[data-omap-key]");
@@ -553,11 +629,44 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
       sceneKey = "";
     },
     layout: () => officeLayout,
+    theme: () => mapTheme,
+    setTheme: (id) => {
+      if (!MAP_THEMES[id]) return;
+      mapTheme = id;
+      applyMapTheme();
+      try {
+        localStorage.setItem(THEME_KEY, id);
+      } catch {}
+      sceneKey = "";
+    },
+    // A picture of the office in each theme, for the chooser's previews (drawn with the current workspaces).
+    snapshots: async (statuses) => {
+      await loadAll;
+      if (!plan) return null;
+      const current = mapTheme;
+      const shots = {};
+      for (const id of Object.keys(MAP_THEMES)) {
+        mapTheme = id;
+        applyMapTheme();
+        drawScene(statuses);
+        const shot = document.createElement("canvas");
+        shot.width = scene.width;
+        shot.height = scene.height;
+        const context = shot.getContext("2d");
+        context.drawImage(scene, 0, 0);
+        drawFront(context);
+        shots[id] = shot;
+      }
+      mapTheme = current;
+      applyMapTheme();
+      drawScene(statuses);
+      return shots;
+    },
     hasChosenLayout: () => Boolean(readLayout()),
     render: (statuses, stageWidth) => {
       const next = layout(state.workspaces);
       scale = Math.max(0.6, Math.min(1.25, (stageWidth - 8) / (next.cols * TILE)));
-      const key = JSON.stringify([officeLayout, scale, next.cols, next.rows, state.workspaces.map((workspace) => [workspace.id, workspace.color, statuses.get(workspace.id)?.status !== "idle", pedidosCountOf(workspace.id)])]);
+      const key = JSON.stringify([mapTheme, officeLayout, scale, next.cols, next.rows, state.workspaces.map((workspace) => [workspace.id, workspace.color, statuses.get(workspace.id)?.status !== "idle", pedidosCountOf(workspace.id)])]);
       plan = next;
       if (key !== sceneKey) {
         sceneKey = key;

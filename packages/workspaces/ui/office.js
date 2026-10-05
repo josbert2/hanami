@@ -298,7 +298,7 @@ const gather = (context, key, x, y, fit = 1) => {
   return true;
 };
 
-import { OFFICE_LAYOUTS, initOfficeMap } from "./office-map.js";
+import { MAP_THEMES, OFFICE_LAYOUTS, initOfficeMap } from "./office-map.js";
 
 const MODE_KEY = "lens-ws-office-mode";
 const moodOf = (status) =>
@@ -459,29 +459,72 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
   layoutCard.hidden = true;
   stage.append(layoutCard);
   const layoutButton = view.querySelector(".office-layout-button");
+  // Two steps, like Gather's onboarding: the theme (with the four offices as pictures on the right), then the layout.
+  let layoutStep = "theme";
+  let shots = null;
+  const currentStatuses = () => new Map(state.workspaces.map((workspace) => [workspace.id, statusOf(workspace)]));
   const paintLayout = () => {
-    const current = map.layout();
-    layoutCard.innerHTML = `<div class="office-layout-panel" role="dialog" aria-label="Diseño de la oficina">
-      <h2>Elige el diseño de tu oficina</h2>
-      <p>Elige el diseño de espacio de trabajo que mejor se adapte a tus workspaces. Puedes cambiarlo cuando quieras desde «Diseño».</p>
-      <div class="office-layout-options" role="radiogroup">${OFFICE_LAYOUTS.map((option) => `<button type="button" role="radio" aria-checked="${option.id === current}" data-office-layout="${option.id}"><span class="office-layout-check" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg></span><b>${option.label}</b><small>${option.hint}</small></button>`).join("")}</div>
-      <button type="button" class="office-layout-done" data-office-layout-done>Listo</button>
+    const isTheme = layoutStep === "theme";
+    const options = isTheme
+      ? Object.entries(MAP_THEMES).map(([id, theme]) => ({ id, label: theme.label, hint: "", checked: id === map.theme(), attr: "data-office-map-theme" }))
+      : OFFICE_LAYOUTS.map((option) => ({ ...option, checked: option.id === map.layout(), attr: "data-office-layout" }));
+    layoutCard.innerHTML = `<div class="office-onboard" role="dialog" aria-label="${isTheme ? "Tema de la oficina" : "Diseño de la oficina"}">
+      <div class="office-onboard-side">
+        <span class="office-onboard-step">Paso ${isTheme ? 1 : 2} de 2</span>
+        <h2>${isTheme ? "Elige el tema de tu oficina" : "Elige el diseño de tu oficina"}</h2>
+        <p>${isTheme ? "Puedes cambiarlo cuando quieras desde «Diseño»." : "Elige el diseño de espacio de trabajo que mejor se adapte a tus workspaces. Puedes cambiarlo cuando quieras desde «Diseño»."}</p>
+        <div class="office-layout-options" role="radiogroup">${options.map((option) => `<button type="button" role="radio" aria-checked="${option.checked}" ${option.attr}="${option.id}"><span class="office-layout-check" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg></span><b>${option.label}</b>${option.hint ? `<small>${option.hint}</small>` : ""}</button>`).join("")}</div>
+        <div class="office-onboard-actions">${isTheme ? "" : '<button type="button" class="office-onboard-back" data-office-step="theme">Atrás</button>'}<button type="button" class="office-layout-done" ${isTheme ? 'data-office-step="layout"' : "data-office-layout-done"}>${isTheme ? "Continuar" : "Listo"}</button></div>
+      </div>
+      <div class="office-onboard-preview" aria-hidden="true">${isTheme ? Object.keys(MAP_THEMES).map((id, index) => `<figure class="office-shot is-${index}${id === map.theme() ? " is-on" : ""}" data-shot="${id}"><figcaption>${MAP_THEMES[id].label}</figcaption></figure>`).join("") : '<figure class="office-shot is-single" data-shot="live"></figure>'}</div>
     </div>`;
-    if (layoutButton) layoutButton.querySelector("span").textContent = OFFICE_LAYOUTS.find((option) => option.id === current)?.label.replace(/ \(.*\)$/, "") ?? "Híbrido";
+    // The pictures: one per theme on the theme step, the office as it will look on the layout step.
+    for (const figure of layoutCard.querySelectorAll("[data-shot]")) {
+      const shot = figure.dataset.shot === "live" ? stage.querySelector(".omap-scene") : shots?.[figure.dataset.shot];
+      if (!shot) continue;
+      const copy = document.createElement("canvas");
+      copy.width = shot.width;
+      copy.height = shot.height;
+      copy.getContext("2d").drawImage(shot, 0, 0);
+      figure.prepend(copy);
+    }
+    if (layoutButton) layoutButton.querySelector("span").textContent = `${MAP_THEMES[map.theme()]?.label ?? "Startup"} · ${OFFICE_LAYOUTS.find((option) => option.id === map.layout())?.label.replace(/ \(.*\)$/, "") ?? "Híbrido"}`;
   };
-  paintLayout();
-  if (!map.hasChosenLayout()) layoutCard.hidden = false;
-  layoutButton?.addEventListener("click", () => {
+  const openOnboard = async (step = "theme") => {
+    layoutStep = step;
+    layoutCard.hidden = false;
     paintLayout();
-    layoutCard.hidden = !layoutCard.hidden;
+    // The map may not be laid out yet (first open): try again shortly.
+    for (let attempt = 0; attempt < 10 && !shots; attempt += 1) {
+      shots = await map.snapshots(currentStatuses());
+      if (!shots) await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    if (!layoutCard.hidden) paintLayout();
+  };
+  if (!map.hasChosenLayout()) void openOnboard("theme");
+  else paintLayout();
+  layoutButton?.addEventListener("click", () => {
+    if (layoutCard.hidden) void openOnboard("theme");
+    else layoutCard.hidden = true;
   });
   layoutCard.addEventListener("click", (event) => {
+    const theme = event.target.closest("[data-office-map-theme]");
+    if (theme) {
+      map.setTheme(theme.dataset.officeMapTheme);
+      render();
+      return paintLayout();
+    }
     const option = event.target.closest("[data-office-layout]");
     if (option) {
       map.setLayout(option.dataset.officeLayout);
-      paintLayout();
       render();
+      requestAnimationFrame(paintLayout);
       return;
+    }
+    const step = event.target.closest("[data-office-step]");
+    if (step) {
+      layoutStep = step.dataset.officeStep;
+      return requestAnimationFrame(paintLayout);
     }
     if (event.target.closest("[data-office-layout-done]") || event.target === layoutCard) {
       if (!map.hasChosenLayout()) map.setLayout(map.layout());
