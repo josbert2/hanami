@@ -4355,3 +4355,6 @@ span.ocio-chip { cursor: default; }
 /* The app frame can't be scrolled sideways (overflow: clip, unlike hidden, can't be scrolled by focus or
    scrollIntoView), so nothing wider than the panel can shove the sidebar off screen. */
 .app, #main { overflow: clip; }
+/* The thread can't slide sideways either: its frame clips, and the message list resets any horizontal scroll. */
+#thread { overflow: clip; }
+#messages { overflow-x: hidden; }

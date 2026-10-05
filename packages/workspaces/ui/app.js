@@ -7929,3 +7929,9 @@ setInterval(() => {
     for (const run of state.runs.values()) set.add(run.runId);
   }
 }, 60000);
+
+// Something wide (a long code line, a focus jump) could scroll the thread sideways and hide its left edge: undo it.
+byId("messages").addEventListener("scroll", () => {
+  const container = byId("messages");
+  if (container.scrollLeft) container.scrollLeft = 0;
+}, { passive: true });
