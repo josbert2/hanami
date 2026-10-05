@@ -590,6 +590,45 @@ document.addEventListener("click", async (event) => {
   }, 1500);
 });
 
+// Tables in answers: a card with the title (the short line right above it), the row count and "Copiar" (the
+// Markdown back), the first column as the row's label ("0. Bases (1-2 sem)" becomes a number pill, a name and a
+// quiet note), quotes as quotes. Wide ones scroll sideways; in a narrow column each row turns into a card.
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const tableCells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+const plainText = (escaped) => escaped.replace(/`/g, "").replace(/\*\*/g, "");
+const tableCellHtml = (cell) => inlineMarkdown(cell).replace(/&quot;(.{2,}?)&quot;/g, '<q class="md-q">$1</q>');
+const tableLabelHtml = (cell) => {
+  const step = /^(\d+)\.\s+(.*?)(?:\s*\(([^)]+)\))?$/.exec(cell);
+  if (!step) return `<span class="md-label">${tableCellHtml(cell)}</span>`;
+  return `<span class="md-step">${step[1]}</span><span class="md-label">${tableCellHtml(step[2])}${step[3] ? `<small>${tableCellHtml(step[3])}</small>` : ""}</span>`;
+};
+const tableHtml = (rows, title) => {
+  const [head, ...body] = rows;
+  const columns = head.length;
+  const cell = (row, index) => row[index] ?? "";
+  return `<div class="md-table" style="--md-cols: ${columns}">
+    <div class="md-table-head">${title ? `<span class="md-table-title">${inlineMarkdown(title)}</span>` : ""}<span class="md-table-count">${body.length} ${body.length === 1 ? "fila" : "filas"}</span><button type="button" class="code-copy md-table-copy" data-copy-table>${COPY_ICON}<span>Copiar</span></button></div>
+    <div class="md-table-scroll"><table>
+      <thead><tr>${head.map((name, index) => `<th data-md="${name}"${index === 0 ? ' class="is-label"' : ""}>${inlineMarkdown(name)}</th>`).join("")}</tr></thead>
+      <tbody>${body.map((row) => `<tr>${head.map((name, index) => `<td data-md="${cell(row, index)}" data-label="${plainText(name)}"${index === 0 ? ' class="is-label"' : ""}>${index === 0 ? tableLabelHtml(cell(row, index)) : tableCellHtml(cell(row, index))}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>
+  </div>`;
+};
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest?.("[data-copy-table]");
+  if (!button) return;
+  const rows = [...button.closest(".md-table").querySelectorAll("tr")].map((row) => [...row.children].map((cell) => unescapeHtml(cell.dataset.md ?? cell.textContent)));
+  const markdown = rows.map((row, index) => `| ${row.join(" | ")} |${index === 0 ? `\n|${row.map(() => "---").join("|")}|` : ""}`).join("\n");
+  await navigator.clipboard.writeText(markdown).catch(() => {});
+  const label = button.querySelector("span");
+  label.textContent = "Copiada";
+  button.classList.add("is-done");
+  setTimeout(() => {
+    label.textContent = "Copiar";
+    button.classList.remove("is-done");
+  }, 1500);
+});
+
 const renderMarkdown = (source) => {
   const blocks = [];
   const lines = escapeHtml(source).split("\n");
@@ -613,6 +652,20 @@ const renderMarkdown = (source) => {
       index++;
       while (index < lines.length && !lines[index].startsWith("```")) code.push(lines[index++]);
       blocks.push(codeBlockHtml(code.join("\n"), language));
+      continue;
+    }
+    // A table: a row of cells right above a |---|---| line, then every following line that still has a "|".
+    if (line.includes("|") && TABLE_SEPARATOR.test(lines[index + 1] ?? "") && lines[index + 1].includes("-")) {
+      // A single short line just above it (no period at the end) is the table's title, not a paragraph.
+      const title = paragraph.length === 1 && paragraph[0].length <= 60 && !/[.:;!?]$/.test(paragraph[0].trim()) ? paragraph[0].trim() : "";
+      if (title) paragraph = [];
+      flushParagraph();
+      flushList();
+      const rows = [tableCells(line)];
+      index += 2;
+      while (index < lines.length && lines[index].includes("|") && lines[index].trim()) rows.push(tableCells(lines[index++]));
+      index--;
+      blocks.push(tableHtml(rows, title));
       continue;
     }
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
