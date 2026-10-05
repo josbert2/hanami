@@ -4947,3 +4947,5 @@ body[data-view="office"] .main { display: none !important; }
 .board-cards { isolation: isolate; }
 .message-user-chip.is-annotation { background: color-mix(in srgb, #a78bfa 18%, transparent); color: #d9ccff; }
 .message-user-chip.is-annotation .ichip-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* The live status follows the same column as the conversation when the side panel is open. */
+.main.has-dev .thinking { padding-inline: max(22px, calc((100% - 700px) / 2)); }
