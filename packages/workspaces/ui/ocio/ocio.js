@@ -438,5 +438,5 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
   }, 30000);
   render();
   renderVideo();
-  return { toggle: () => (playing ? pause() : play()), next: () => next(1), isPlaying: () => playing, drank, snooze };
+  return { toggle: () => (playing ? pause() : play()), next: () => next(1), prev: () => next(-1), isPlaying: () => playing, drank, snooze };
 };

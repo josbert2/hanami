@@ -2945,6 +2945,8 @@ const celebratedRuns = new Set();
 const islandSeenRuns = new Set();
 // Set by Ocio → Agua when it's time to drink; the island shows it.
 let waterDue = null;
+// Ocio → Música: what's playing, for the island's controls.
+const musicState = { active: false, playing: false, label: "" };
 const PAGE_OPENED_AT = Date.now();
 
 const renderIsland = () => {
@@ -2957,6 +2959,9 @@ const renderIsland = () => {
   const fresh = live.find((run) => !islandSeenRuns.has(run.runId) && (run.startedAt ?? 0) > PAGE_OPENED_AT);
   for (const run of live) islandSeenRuns.add(run.runId);
   let featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
+  // Music controls: shown once you played something; with nothing else going on, the island is the player.
+  byId("island-music").hidden = !musicState.active;
+  byId("island-music-toggle").innerHTML = musicState.playing ? '<svg viewBox="0 0 24 24"><path d="M8 5h3v14H8zM13 5h3v14h-3z" class="fill"></path></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" class="fill"></path></svg>';
   // Time to drink: the island turns water-blue with "Listo" / "10 min" (a waiting permission still goes first).
   const showWater = Boolean(waterDue) && featured?.state !== "approval";
   byId("island-water").hidden = !showWater;
@@ -2981,6 +2986,7 @@ const renderIsland = () => {
     }
     featured = { runId: "", workspaceId: current.id, state: "rest", title: "", activity: "Escribe abajo y despierta" };
   }
+  if (musicState.active && featured.state === "rest") featured = { ...featured, state: "music" };
   const workspace = state.workspaces.find((candidate) => candidate.id === featured.workspaceId);
   byId("island-mochi").dataset.mochi = RUN_STATE_TO_MOCHI[featured.state] ?? "idle";
   for (const id of ["island-mochi", "island-panel-mochi"]) {
@@ -2988,6 +2994,14 @@ const renderIsland = () => {
     byId(id).dataset.mochiEmote = workspace?.mochiEmote ?? "";
   }
   island.dataset.state = featured.state;
+  if (featured.state === "music") {
+    byId("island-mochi").dataset.mochi = musicState.playing ? "idle" : "sleeping";
+    byId("island-title").textContent = musicState.label;
+    byId("island-activity").textContent = musicState.playing ? "Sonando" : "En pausa";
+    byId("island-dots").innerHTML = "";
+    islandMotion.show();
+    return;
+  }
   if (featured.state === "rest") island.dataset.tip = `${workspace?.name ?? ""} · en calma`;
   else delete island.dataset.tip;
   byId("island-title").textContent = `${workspace?.name ?? "Workspace"} · ${STATE_LABELS[featured.state] ?? featured.state}`;
@@ -3042,6 +3056,11 @@ const openRunSession = async (run) => {
   if (run.sessionId) await openSession(run.sessionId);
 };
 byId("island").addEventListener("click", (event) => {
+  const musicButton = event.target.closest("[data-island-music]");
+  if (musicButton) {
+    event.stopPropagation();
+    return ocio[musicButton.dataset.islandMusic]();
+  }
   const water = event.target.closest("[data-island-water]");
   if (water) {
     event.stopPropagation();
@@ -7868,6 +7887,10 @@ const ocio = initOcio({
   },
   isClaudeWaiting: () => state.permissions.size > 0,
   onMusicChange: ({ playing, label }) => {
+    // Once you start something, its controls live in the island (until you reload).
+    if (playing) musicState.active = true;
+    Object.assign(musicState, { playing, label });
+    renderIsland();
     document.documentElement.dataset.musicPlaying = String(playing);
     const option = document.querySelector('#surface-menu [data-surface-open="music"] span');
     if (option) option.textContent = playing ? "Música · sonando" : "Música";

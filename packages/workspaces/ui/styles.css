@@ -4318,3 +4318,19 @@ span.ocio-chip { cursor: default; }
 .island[data-state="rest"] #island-mochi { left: calc(50% - 15px); top: calc(50% - 15px); transform: none; }
 /* At rest no orbiting color ring: a plain dark circle with a hairline edge. */
 .island[data-state="rest"] { background: var(--island-bg, #1d1d1d) !important; border-color: var(--hairline-strong, #2e2e2e) !important; animation: none !important; box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); }
+
+/* Music controls in the island: three small round buttons; as the resting player, a calm dark pill. */
+.island-music { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; flex: none; }
+.island-music[hidden] { display: none; }
+.island-music button { width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 99px; background: transparent; color: var(--ink-2); cursor: pointer; transition: background 140ms ease; }
+.island-music button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.island-music button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.island-music button svg .fill { fill: currentColor; stroke: none; }
+.island-music button#island-music-toggle { background: rgba(255, 255, 255, 0.1); }
+.island[data-state="music"] { background: var(--island-bg, #1d1d1d) !important; animation: none !important; box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); }
+.island[data-state="music"]::before, .island[data-state="music"]::after { display: none; }
+.island[data-state="music"] #island-title { font-weight: 600; }
+.island[data-state="music"] #island-activity, .island[data-state="music"] .island-dots { display: none; }
+.island[data-state="music"] .island-text { max-width: 150px; }
+.island[data-state="music"] #island-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.island:not([data-state="music"]):not([data-state="rest"]) .island-music button[data-island-music="prev"] { display: none; }
