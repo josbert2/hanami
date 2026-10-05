@@ -5056,3 +5056,39 @@ body[data-view="office"] .main { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .dropzone, .dropzone-card { transition: none; }
 }
+
+/* ── Modo ausente · Mochi 3D (afk-3d.js): the scene fills the screen, the clock and the way back float over it ── */
+.afk[data-template="mochi3d"] { background: #07080d; }
+.afk-3d-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.afk-3d-canvas.is-over { cursor: grab; }
+.afk-3d-canvas.is-dragging { cursor: grabbing; }
+.afk-3d-top { position: absolute; top: 9%; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; pointer-events: none; }
+.afk-3d-top b { font-size: clamp(64px, 9vw, 112px); font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 8px 40px rgba(0, 0, 0, 0.25); }
+.afk-3d-top span { color: rgba(255, 255, 255, 0.72); font-size: 14px; text-wrap: balance; }
+.afk-3d-top .afk-pills { margin-top: 4px; }
+.afk-3d-top .afk-pill { background: rgba(12, 12, 16, 0.38); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); backdrop-filter: blur(10px); color: rgba(255, 255, 255, 0.86); }
+.afk-3d-zzz { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; transition: opacity 150ms; }
+.afk-3d-zzz i { position: absolute; left: 0; bottom: 0; font: 700 24px var(--font); font-style: normal; color: #fff; opacity: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 14px rgba(0, 0, 0, 0.35); animation: afk-3d-z 3.6s ease-out infinite; }
+.afk-3d-zzz i:nth-child(2) { animation-delay: 1.2s; font-size: 18px; }
+.afk-3d-zzz i:nth-child(3) { animation-delay: 2.4s; font-size: 14px; }
+@keyframes afk-3d-z { 0% { opacity: 0; transform: translate(0, 0) rotate(-8deg); } 15%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate(34px, -70px) rotate(14deg); } }
+.afk-3d-bubble { position: absolute; left: 0; top: 0; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: #fff; color: #18181b; font-weight: 600; font-size: 13px; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-100%, -100%) scale(0.9); transform-origin: 100% 100%; transition: opacity 180ms ease-out, transform 180ms ease-out; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
+.afk-3d-bubble.is-on { opacity: 1; transform: translate(-100%, -100%) scale(1); }
+.afk-3d-bubble::after { content: ""; position: absolute; right: 0; bottom: -6px; width: 12px; height: 12px; background: #fff; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.afk-3d-foot { position: absolute; bottom: 26px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; white-space: nowrap; }
+.afk-3d-foot span { color: rgba(255, 255, 255, 0.62); font-size: 12.5px; }
+.afk-3d-foot kbd { font: 500 11px var(--font); padding: 2px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.8); }
+.afk-3d-foot .primary { height: 36px; padding: 0 16px; border-radius: 12px; }
+@media (max-width: 760px) { .afk-3d-foot span { display: none; } }
+.afk-thumb-art[data-art="mochi3d"] { background: radial-gradient(circle at 25% 25%, #9b6bff, transparent 55%), radial-gradient(circle at 80% 30%, #ff7ab6, transparent 50%), radial-gradient(circle at 50% 100%, #3b5bdb, transparent 60%), #0b0d1a; }
+.afk-thumb-art[data-art="mochi3d"] i { width: 20px; height: 16px; background: radial-gradient(circle at 35% 30%, #fff, #e4e0d8 70%); box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3); }
+/* Its settings: material and kind of background as chips, the ten palettes as round swatches. */
+.afk-3d-options[hidden] { display: none; }
+.afk-3d-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 330px; }
+.afk-3d-chip { height: 30px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--dim); font: 500 12px/1 var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.afk-3d-chip:hover { color: var(--ink); }
+.afk-3d-chip[aria-checked="true"] { color: var(--ink); background: var(--raised-2, #262626); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent, #c6f432) 60%, transparent); }
+.afk-3d-palettes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 200px; }
+.afk-3d-palette { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 99px; background: var(--g); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.afk-3d-palette[aria-checked="true"] { box-shadow: 0 0 0 2px var(--raised, #202020), 0 0 0 3.5px var(--accent, #c6f432); }
+.afk-3d-range { width: 160px; accent-color: var(--ink, #ededed); }

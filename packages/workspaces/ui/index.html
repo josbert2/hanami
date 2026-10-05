@@ -732,9 +732,31 @@
                 <div><div class="settings-label">Plantilla</div><div class="settings-hint">Cómo se ve la pantalla.</div></div>
               </div>
               <div class="afk-template-grid" id="afk-template-grid" role="radiogroup" aria-label="Plantilla"></div>
-              <div class="settings-row">
+              <div class="settings-row" id="afk-palette-row">
                 <div><div class="settings-label">Paleta</div><div class="settings-hint">Los colores del fondo.</div></div>
                 <div class="afk-palettes" id="afk-palettes" role="radiogroup" aria-label="Paleta"></div>
+              </div>
+              <div class="afk-3d-options" id="afk-3d-options" hidden>
+                <div class="settings-row">
+                  <div><div class="settings-label">Material</div><div class="settings-hint">De qué está hecho Mochi.</div></div>
+                  <div class="afk-3d-chips" id="afk-3d-materials" role="radiogroup" aria-label="Material"></div>
+                </div>
+                <div class="settings-row">
+                  <div><div class="settings-label">Fondo</div><div class="settings-hint">El tipo de gradiente que se mueve detrás.</div></div>
+                  <div class="afk-3d-chips is-wrap" id="afk-3d-modes" role="radiogroup" aria-label="Fondo"></div>
+                </div>
+                <div class="settings-row">
+                  <div><div class="settings-label">Colores del fondo</div><div class="settings-hint">Mochi también los refleja.</div></div>
+                  <div class="afk-3d-palettes" id="afk-3d-palettes" role="radiogroup" aria-label="Colores del fondo"></div>
+                </div>
+                <div class="settings-row">
+                  <div><div class="settings-label">Grano</div><div class="settings-hint">Textura de película sobre el fondo.</div></div>
+                  <input class="afk-3d-range" type="range" id="afk-3d-grain" min="0" max="1" step="0.05" aria-label="Grano">
+                </div>
+                <div class="settings-row">
+                  <div><div class="settings-label">Movimiento del fondo</div><div class="settings-hint">Más lento cuesta menos.</div></div>
+                  <input class="afk-3d-range" type="range" id="afk-3d-speed" min="0" max="3" step="0.1" aria-label="Movimiento del fondo">
+                </div>
               </div>
               <div class="settings-row">
                 <div><div class="settings-label">Color de Mochi</div><div class="settings-hint">Solo en la pantalla de ausente.</div></div>

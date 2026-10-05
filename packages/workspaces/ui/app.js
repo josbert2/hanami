@@ -8,6 +8,7 @@ import "./tooltip.js";
 import { createQuestionCard } from "./question-card.js";
 import { createIslandMotion } from "./island-motion.js";
 import { initOcio } from "./ocio/ocio.js";
+import { MOCHI_3D_DEFAULTS, MOCHI_3D_MATERIALS, MOCHI_3D_MODES, MOCHI_3D_PALETTES, mountMochi3D } from "./afk-3d.js";
 import { dismissNotification, notify, setNoticeSink, setNotificationPreferences } from "./notify.js";
 import { createKnowledgeCanvas } from "./knowledge.js";
 
@@ -9011,10 +9012,11 @@ const faviconLink = (() => {
 })();
 const BASE_TITLE = document.title;
 // Modo ausente: its settings live here because the favicon (just below) also goes to sleep with them.
-const AFK_DEFAULTS = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true, palette: "bosque", mochiColor: "" };
+const AFK_DEFAULTS = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true, palette: "bosque", mochiColor: "", three: { ...MOCHI_3D_DEFAULTS } };
 let afkSettings = { ...AFK_DEFAULTS };
 try {
-  afkSettings = { ...AFK_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-afk") ?? "{}") };
+  const saved = JSON.parse(localStorage.getItem("lens-ws-afk") ?? "{}");
+  afkSettings = { ...AFK_DEFAULTS, ...saved, three: { ...MOCHI_3D_DEFAULTS, ...saved.three } };
 } catch {}
 const afkAfterMs = () => Math.max(1, Number(afkSettings.minutes) || AFK_DEFAULTS.minutes) * 60 * 1000;
 let afkActive = false;
@@ -9112,7 +9114,7 @@ setInterval(paintFavicon, 250);
 // After a while without keyboard or mouse (or Alt+A), the window goes to sleep with Mochi: three templates —
 // Noche (full screen), Tarjeta (a card over the blurred app with what happened) and Paseo (Mochi walks around).
 // Any key, click or a real mouse move brings you back.
-const AFK_TEMPLATES = { noche: "Noche", aurora: "Aurora", tarjeta: "Tarjeta", paseo: "Paseo", pecera: "Pecera", minimal: "Mínimo" };
+const AFK_TEMPLATES = { mochi3d: "Mochi 3D", noche: "Noche", aurora: "Aurora", tarjeta: "Tarjeta", paseo: "Paseo", pecera: "Pecera", minimal: "Mínimo" };
 const AFK_PALETTES = { bosque: "Bosque", medianoche: "Medianoche", atardecer: "Atardecer", grafito: "Grafito" };
 const AFK_MOCHI_COLORS = [["", "Original"], ["#ffd6e0", "Rosa"], ["#ffe8a3", "Amarillo"], ["#bfe3ff", "Celeste"], ["#d9c8ff", "Lila"], ["#c6f432", "Lima"], ["#ffffff", "Blanco"]];
 const AFK_WALK_LINES = ["¿Sigues ahí?", "Te guardo el lugar.", "Claude sigue en lo suyo.", "No estaba durmiendo, eh.", "¿Fuiste por agua?", "Aquí te espero."];
@@ -9159,6 +9161,14 @@ function afkMarkup(settings, { preview = false } = {}) {
       <div class="afk-hint">Mueve el mouse para volver</div>`;
   }
   const since_ = `desde las ${afkClock(since)}`;
+  // Mochi 3D: the scene is mounted on the canvas after this markup lands (see mountAfk3d).
+  if (settings.template === "mochi3d") {
+    return `<canvas class="afk-3d-canvas" data-afk-3d aria-label="Mochi en 3D"></canvas>
+      <div class="afk-3d-top"><b data-afk-clock>${afkClock()}</b><span>${message} · ${since_}</span>${pills ? `<div class="afk-pills">${pills}</div>` : ""}</div>
+      <div class="afk-3d-zzz" data-afk-3d-zzz><i>z</i><i>z</i><i>z</i></div>
+      <div class="afk-3d-bubble" data-afk-3d-bubble></div>
+      <div class="afk-3d-foot"><span>Toca a Mochi, arrástralo o acarícialo · <kbd>Esc</kbd> o cualquier tecla para volver</span><button type="button" class="primary" data-afk-exit>Volver</button></div>`;
+  }
   if (settings.template === "aurora") {
     return `<div class="afk-aurora"><i></i><i></i><i></i><i></i></div><div class="afk-grain"></div>
       <div class="afk-glass">
@@ -9198,6 +9208,33 @@ afkLayer.setAttribute("aria-label", "Modo ausente");
 document.body.append(afkLayer);
 let afkPointer = null;
 let afkLineTimer = 0;
+// The live 3D scenes: the AFK screen and the settings preview, each with its own WebGL context.
+const afk3d = { screen: null, preview: null };
+const afk3dOptions = () => ({ ...afkSettings.three, mochiColor: afkSettings.mochiColor });
+const mountAfk3d = (slot, host, { interactive, lines = [] }) => {
+  const canvas = host.querySelector("[data-afk-3d]");
+  if (!canvas) return;
+  const token = {};
+  afk3d[slot] = token;
+  mountMochi3D(host, { canvas, zzz: host.querySelector("[data-afk-3d-zzz]"), bubble: host.querySelector("[data-afk-3d-bubble]"), options: afk3dOptions(), lines, interactive, maxPixelRatio: interactive ? 1.5 : 1 })
+    .then((scene) => {
+      if (afk3d[slot] === token) afk3d[slot] = scene;
+      else scene.destroy();
+    })
+    .catch((error) => {
+      if (afk3d[slot] !== token) return;
+      afk3d[slot] = null;
+      console.warn("Mochi 3D no pudo arrancar", error);
+      // Without WebGL the screen falls back to Aurora instead of staying black.
+      if (slot === "screen" && !afkActive) return;
+      host.dataset.template = "aurora";
+      host.innerHTML = afkMarkup({ ...afkSettings, template: "aurora" }, { preview: slot === "preview" });
+    });
+};
+const unmountAfk3d = (slot) => {
+  afk3d[slot]?.destroy?.();
+  afk3d[slot] = null;
+};
 const enterAfk = (manual = false) => {
   if (afkActive) return;
   afkActive = true;
@@ -9207,6 +9244,10 @@ const enterAfk = (manual = false) => {
   afkLayer.dataset.palette = afkSettings.palette;
   afkLayer.innerHTML = afkMarkup(afkSettings);
   afkLayer.hidden = false;
+  if (afkSettings.template === "mochi3d") {
+    const lines = [...AFK_WALK_LINES, ...afkActivity(afkSince).map((item) => item.text)];
+    mountAfk3d("screen", afkLayer, { interactive: true, lines });
+  }
   clearInterval(afkLineTimer);
   let line = 0;
   afkLineTimer = setInterval(() => {
@@ -9236,6 +9277,7 @@ const exitAfk = () => {
   if (!afkActive) return;
   afkActive = false;
   clearInterval(afkLineTimer);
+  unmountAfk3d("screen");
   afkLayer.hidden = true;
   afkLayer.innerHTML = "";
   delete afkLayer.dataset.last;
@@ -9255,12 +9297,15 @@ document.addEventListener("keydown", (event) => {
     enterAfk(true);
   }
 }, { capture: true });
+// In Mochi 3D the mouse plays with Mochi, so only «Volver» or a key bring you back.
 afkLayer.addEventListener("pointerdown", (event) => {
+  if (afkSettings.template === "mochi3d" && !event.target.closest("[data-afk-exit]")) return;
   event.preventDefault();
   exitAfk();
 });
 // A nudge of the desk shouldn't wake it: only a real move (40px) does.
 afkLayer.addEventListener("pointermove", (event) => {
+  if (afkSettings.template === "mochi3d") return;
   if (!afkPointer) afkPointer = { x: event.clientX, y: event.clientY };
   else if (Math.hypot(event.clientX - afkPointer.x, event.clientY - afkPointer.y) > 40) exitAfk();
 });
@@ -9283,11 +9328,46 @@ function renderAfkSettings() {
   for (const option of card.querySelectorAll("[data-afk-template]")) option.setAttribute("aria-checked", String(option.dataset.afkTemplate === afkSettings.template));
   for (const option of card.querySelectorAll("[data-afk-palette]")) option.setAttribute("aria-checked", String(option.dataset.afkPalette === afkSettings.palette));
   for (const option of card.querySelectorAll("[data-afk-mochi]")) option.setAttribute("aria-checked", String(option.dataset.afkMochi === afkSettings.mochiColor));
+  const is3d = afkSettings.template === "mochi3d";
+  byId("afk-palette-row").hidden = is3d;
+  byId("afk-3d-options").hidden = !is3d;
+  if (is3d) {
+    const three = afkSettings.three;
+    for (const option of card.querySelectorAll("[data-afk3d-material]")) option.setAttribute("aria-checked", String(option.dataset.afk3dMaterial === three.material));
+    for (const option of card.querySelectorAll("[data-afk3d-mode]")) option.setAttribute("aria-checked", String(Number(option.dataset.afk3dMode) === Number(three.mode)));
+    for (const option of card.querySelectorAll("[data-afk3d-palette]")) option.setAttribute("aria-checked", String(option.dataset.afk3dPalette === three.palette));
+    if (document.activeElement !== byId("afk-3d-grain")) byId("afk-3d-grain").value = String(three.grain);
+    if (document.activeElement !== byId("afk-3d-speed")) byId("afk-3d-speed").value = String(three.speed);
+  }
   const stage = byId("afk-preview");
+  // A 3D preview that is already running only takes the new settings: rebuilding it would flash.
+  if (is3d && stage.dataset.template === "mochi3d" && afk3d.preview) {
+    stage.querySelector(".afk-3d-top")?.replaceWith(Object.assign(document.createElement("template"), { innerHTML: afkMarkup(afkSettings, { preview: true }) }).content.querySelector(".afk-3d-top"));
+    afk3d.preview.update?.(afk3dOptions());
+    return;
+  }
+  unmountAfk3d("preview");
   stage.dataset.template = afkSettings.template;
   stage.dataset.palette = afkSettings.palette;
   stage.innerHTML = afkMarkup(afkSettings, { preview: true });
+  syncAfk3dPreview();
 }
+// The 3D preview only exists while Ajustes shows it: a WebGL context per hidden preview would be waste.
+let isAfkPreviewSeen = false;
+function syncAfk3dPreview() {
+  const stage = byId("afk-preview");
+  if (!stage) return;
+  const wants = isAfkPreviewSeen && afkSettings.template === "mochi3d";
+  if (wants && !afk3d.preview) mountAfk3d("preview", stage, { interactive: false });
+  else if (!wants && afk3d.preview) unmountAfk3d("preview");
+}
+if (byId("afk-preview")) {
+  new IntersectionObserver(([entry]) => {
+    isAfkPreviewSeen = entry.isIntersecting;
+    syncAfk3dPreview();
+  }).observe(byId("afk-preview"));
+}
+const saveAfk3d = (changes) => saveAfkSettings({ three: { ...afkSettings.three, ...changes } });
 byId("afk-settings")?.addEventListener("click", (event) => {
   const template = event.target.closest("[data-afk-template]");
   if (template) return saveAfkSettings({ template: template.dataset.afkTemplate });
@@ -9295,6 +9375,12 @@ byId("afk-settings")?.addEventListener("click", (event) => {
   if (palette) return saveAfkSettings({ palette: palette.dataset.afkPalette });
   const mochiColor = event.target.closest("[data-afk-mochi]");
   if (mochiColor) return saveAfkSettings({ mochiColor: mochiColor.dataset.afkMochi });
+  const material3d = event.target.closest("[data-afk3d-material]");
+  if (material3d) return saveAfk3d({ material: material3d.dataset.afk3dMaterial });
+  const mode3d = event.target.closest("[data-afk3d-mode]");
+  if (mode3d) return saveAfk3d({ mode: Number(mode3d.dataset.afk3dMode) });
+  const palette3d = event.target.closest("[data-afk3d-palette]");
+  if (palette3d) return saveAfk3d({ palette: palette3d.dataset.afk3dPalette });
   if (event.target.closest("#afk-enabled")) return saveAfkSettings({ enabled: !afkSettings.enabled });
   if (event.target.closest("#afk-showRuns")) return saveAfkSettings({ showRuns: !afkSettings.showRuns });
   if (event.target.closest("#afk-try")) {
@@ -9304,11 +9390,16 @@ byId("afk-settings")?.addEventListener("click", (event) => {
 });
 byId("afk-minutes")?.addEventListener("change", (event) => saveAfkSettings({ minutes: Number(event.target.value) }));
 byId("afk-message")?.addEventListener("input", (event) => saveAfkSettings({ message: event.target.value.slice(0, 60) }));
+byId("afk-3d-grain")?.addEventListener("input", (event) => saveAfk3d({ grain: Number(event.target.value) }));
+byId("afk-3d-speed")?.addEventListener("input", (event) => saveAfk3d({ speed: Number(event.target.value) }));
   {
   const card = byId("afk-settings");
   if (card) {
     byId("afk-template-grid").innerHTML = Object.entries(AFK_TEMPLATES).map(([id, label]) => `<button type="button" role="radio" class="afk-thumb" data-afk-template="${id}" aria-checked="false"><span class="afk-thumb-art" data-art="${id}"><i></i></span>${label}</button>`).join("");
     byId("afk-palettes").innerHTML = Object.entries(AFK_PALETTES).map(([id, label]) => `<button type="button" role="radio" class="afk-palette" data-afk-palette="${id}" aria-checked="false" title="${label}" aria-label="${label}"><i data-palette="${id}"></i></button>`).join("");
+    byId("afk-3d-materials").innerHTML = Object.entries(MOCHI_3D_MATERIALS).map(([id, label]) => `<button type="button" role="radio" class="afk-3d-chip" data-afk3d-material="${id}" aria-checked="false">${label}</button>`).join("");
+    byId("afk-3d-modes").innerHTML = MOCHI_3D_MODES.map((label, index) => `<button type="button" role="radio" class="afk-3d-chip" data-afk3d-mode="${index}" aria-checked="false">${label}</button>`).join("");
+    byId("afk-3d-palettes").innerHTML = Object.entries(MOCHI_3D_PALETTES).map(([id, palette]) => `<button type="button" role="radio" class="afk-3d-palette" data-afk3d-palette="${id}" aria-checked="false" title="${palette.label}" aria-label="${palette.label}" style="--g: linear-gradient(135deg, ${palette.c[1]}, ${palette.c[2]} 55%, ${palette.c[3]})"></button>`).join("");
     byId("afk-mochi-colors").innerHTML = AFK_MOCHI_COLORS.map(([color, label]) => `<button type="button" role="radio" class="afk-swatch" data-afk-mochi="${color}" aria-checked="false" title="${label}" aria-label="Mochi ${label.toLowerCase()}"${color ? ` style="--swatch: ${color}"` : ""}></button>`).join("");
     enhanceSelect(byId("afk-minutes"), { title: "Entrar después de", align: "end" });
   }
