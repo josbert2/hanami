@@ -62,18 +62,19 @@ const sprite = (context, x, y, width, height, color) => {
   block(context, x, y, width, height, color);
 };
 
+const themeColor = (name) => OFFICE_THEMES[officeTheme]?.colors?.[name] ?? PALETTE[name];
 const drawFloor = (context, width, height) => {
   const plank = PIXEL * 8;
   for (let y = WALL_H, row = 0; y < height; y += plank, row += 1) {
-    block(context, 0, y, width, plank, row % 2 ? PALETTE.plankA : PALETTE.plankB);
-    block(context, 0, y + plank - PIXEL, width, PIXEL, PALETTE.plankLine);
-    for (let x = (row % 3) * 40; x < width; x += 120) block(context, x, y, PIXEL, plank, PALETTE.plankLine);
+    block(context, 0, y, width, plank, row % 2 ? themeColor("plankA") : themeColor("plankB"));
+    block(context, 0, y + plank - PIXEL, width, PIXEL, themeColor("plankLine"));
+    for (let x = (row % 3) * 40; x < width; x += 120) block(context, x, y, PIXEL, plank, themeColor("plankLine"));
   }
 };
 const drawWall = (context, width) => {
-  block(context, 0, 0, width, WALL_H, PALETTE.wall);
-  block(context, 0, 0, width, PIXEL * 3, PALETTE.wallTop);
-  block(context, 0, WALL_H - PIXEL * 5, width, PIXEL * 5, PALETTE.base);
+  block(context, 0, 0, width, WALL_H, themeColor("wall"));
+  block(context, 0, 0, width, PIXEL * 3, themeColor("wallTop"));
+  block(context, 0, WALL_H - PIXEL * 5, width, PIXEL * 5, themeColor("base"));
   block(context, 0, WALL_H - PIXEL, width, PIXEL, PALETTE.wallDark);
   for (let x = 60; x < width - 110; x += 180) {
     sprite(context, x, 12, 102, 40, PALETTE.trim);
@@ -178,42 +179,122 @@ const drawLamp = (context, x, y) => {
 // becomes 48 px, about one Mochi). While the images load, or if the bank is missing, the hand-drawn pixel
 // furniture above is used instead.
 const GATHER_SCALE = 1.5;
-const GATHER = {
-  desk: "objects/bauhaus_desk_black_down.png",
-  monitor: "objects/desktop_monitor_black_down_coding.png",
-  chair: "objects/chair_office_rolling_black_up.png",
-  plant: "objects/plant_banana_leaf_large_black.png",
-  board: "assets/whiteboard_new_blank [2x2].png",
-  rug: "objects/rug_chinese_art_deco_purple_horizontal [3x3].png",
-  roomRug: "objects/rug_chinese_art_deco_pastelblue_horizontal [3x3].png",
-  shelf: "objects/bookshelf_black_short_down [2x2].png",
-  sofa: "objects/artdeco_couch_viridian_down.png",
-  lamp: "objects/floorlamp_black_down.png",
-  coffee: "objects/coffee_espresso_machine.png",
-  cooler: "assets/water_cooler_better [1x2].png",
+// Six offices to pick from (Oficina → the chips in the header). Each one names the Gather sprite for every spot and
+// its floor and wall colors; a spot can carry its own scale when the sprite is drawn bigger or smaller than 1.5×.
+export const OFFICE_THEMES = {
+  clasica: {
+    label: "Clásica",
+    colors: { plankA: "#3b2f27", plankB: "#352a22", plankLine: "#2a211b", wall: "#363a46", wallTop: "#424756", base: "#262932" },
+    pieces: {
+      desk: "objects/bauhaus_desk_black_down.png", monitor: "objects/desktop_monitor_black_down_coding.png", chair: "objects/chair_office_rolling_black_up.png",
+      plant: "objects/plant_banana_leaf_large_black.png", board: "assets/whiteboard_new_blank [2x2].png",
+      roomRug: ["objects/rug_chinese_art_deco_pastelblue_horizontal [3x3].png", 1], rug: ["objects/rug_chinese_art_deco_purple_horizontal [3x3].png", 1],
+      shelf: "objects/bookshelf_black_short_down [2x2].png", sofa: "objects/artdeco_couch_viridian_down.png", lamp: "objects/floorlamp_black_down.png",
+      coffee: "objects/coffee_espresso_machine.png", cooler: "assets/water_cooler_better [1x2].png",
+    },
+  },
+  neon: {
+    label: "Cyberpunk",
+    colors: { plankA: "#1c1530", plankB: "#18122a", plankLine: "#2b1f48", wall: "#141024", wallTop: "#2a1d4a", base: "#0d0a18" },
+    pieces: {
+      desk: ["objects/desk_cyberpunk_blue_down.png", 1], monitor: "objects/desktop_set_black_down_coding.png", chair: "objects/chair_neonoir_black_up.png",
+      plant: "objects/CyberpunkStreetlight_Cyan.png", board: "assets/whiteboard_new_blank [2x2].png",
+      roomRug: ["objects/rug_chinese_art_deco_purple_horizontal [3x3].png", 1], rug: ["objects/rug_chinese_art_deco_pastelblue_horizontal [3x3].png", 1],
+      shelf: ["objects/arcade_cabinet_pink.png", 1.5, 62], sofa: "objects/couch_cyberpunk_blue_down.png", lamp: "objects/CyberpunkStreetlight_Lilac.png",
+      coffee: ["objects/arcade_cabinet_teal.png", 1.5, 62], cooler: "objects/CyberpunkStreetlight_Cyan.png",
+    },
+  },
+  zen: {
+    label: "Zen",
+    colors: { plankA: "#6b5b3e", plankB: "#62533a", plankLine: "#4f4330", wall: "#3a3226", wallTop: "#4a4031", base: "#2a241b" },
+    pieces: {
+      desk: "objects/table_zen_1x2_darkwood_horizontal.png", monitor: "objects/desktop_monitor_white_down_coding.png", chair: "objects/cushion_zen.png",
+      plant: "objects/plant_bonsai.png", board: ["objects/zen_screen_horizontal.png", 1],
+      roomRug: null, rug: null,
+      shelf: ["objects/tree_zen_cherryblossom.png", 1], sofa: "objects/artdeco_couch_darkwood_down.png", lamp: "objects/statue_zen_lantern.png",
+      coffee: "objects/teaset_zen_down.png", cooler: "objects/lamp_zen.png",
+    },
+  },
+  playa: {
+    label: "Playa",
+    colors: { plankA: "#c9b27c", plankB: "#c2aa73", plankLine: "#b09862", wall: "#4f8fc8", wallTop: "#7fb2e5", base: "#2f6aa3" },
+    pieces: {
+      desk: ["objects/desk_round_white_down.png", 1], monitor: "objects/desktop_monitor_white_down_coding.png", chair: "objects/chair_andirondack_slatted_pastelblue_up.png",
+      plant: ["objects/tree_palm_0.png", 0.75], board: "assets/whiteboard_new_blank [2x2].png",
+      roomRug: ["objects/rug_chinese_art_deco_pastelblue_horizontal [3x3].png", 1], rug: ["objects/rug_chinese_art_deco_pastelgreen_horizontal [3x3].png", 1],
+      shelf: ["objects/beach_umbrella_thatched.png", 1], sofa: "objects/couch_blue_down.png", lamp: "objects/surfboard_white.png",
+      coffee: "objects/sand_castle.png", cooler: "objects/beach_barrel.png",
+    },
+  },
+  arcade: {
+    label: "Arcade",
+    colors: { plankA: "#26262e", plankB: "#1f1f26", plankLine: "#34343f", wall: "#2a1f2e", wallTop: "#3d2c44", base: "#18121c" },
+    pieces: {
+      desk: ["objects/desk_drawer_black_down.png", 1], monitor: "objects/desktop_set_black_down_coding.png", chair: "objects/chair_eames_black_up.png",
+      plant: "objects/jukebox_tan.png", board: "assets/whiteboard_new_blank [2x2].png",
+      roomRug: ["objects/rug_chinese_art_deco_red_horizontal [3x3].png", 1], rug: ["objects/rug_chinese_art_deco_purple_horizontal [3x3].png", 1],
+      shelf: ["objects/piano_inactive_down.png", 1], sofa: "objects/couch_black_down.png", lamp: "objects/floorlamp_red_down.png",
+      coffee: ["objects/arcade_cabinet_pink.png", 1.5, 62], cooler: ["objects/arcade_cabinet_teal.png", 1.5, 62],
+    },
+  },
+  cafe: {
+    label: "Café",
+    colors: { plankA: "#4a3426", plankB: "#432f22", plankLine: "#33241a", wall: "#5a3e2e", wallTop: "#6e4c38", base: "#3a271c" },
+    pieces: {
+      desk: ["objects/desk_round_darkwood_down.png", 1], monitor: "objects/desktop_monitor_black_down_coding.png", chair: "objects/Jugendsil_Chair_Wood_Up.png",
+      plant: "objects/Plant_Stand_3.png", board: "assets/whiteboard_new_blank [2x2].png",
+      roomRug: ["objects/rug_chinese_art_deco_tan_horizontal [3x3].png", 1], rug: ["objects/rug_chinese_art_deco_red_horizontal [3x3].png", 1],
+      shelf: "objects/jukebox_darkwood.png", sofa: "objects/artdeco_couch_red_down.png", lamp: "objects/Lamp_Floor_Glass_Stained_1.png",
+      coffee: "objects/coffee_espresso_machine.png", cooler: "assets/water_cooler_better [1x2].png",
+    },
+  },
+};
+const THEME_KEY = "lens-ws-office-theme";
+let officeTheme = (() => {
+  try {
+    return OFFICE_THEMES[localStorage.getItem(THEME_KEY)] ? localStorage.getItem(THEME_KEY) : "clasica";
+  } catch {
+    return "clasica";
+  }
+})();
+// null in a theme means "nothing here" (not even the hand-drawn fallback).
+const pieceOf = (key) => {
+  const piece = OFFICE_THEMES[officeTheme].pieces[key];
+  if (piece === null) return { file: null };
+  if (!piece) return null;
+  // [file, scale, cropHeight]: the crop drops a sprite's baked-in floor glow (the arcade cabinets have one).
+  return Array.isArray(piece) ? { file: piece[0], scale: piece[1] ?? GATHER_SCALE, cropH: piece[2] } : { file: piece, scale: GATHER_SCALE };
 };
 const gatherImages = new Map();
-let gatherReady = null;
-const loadGather = () =>
-  (gatherReady ??= Promise.all(
-    Object.entries(GATHER).map(
-      ([key, file]) =>
-        new Promise((resolve) => {
-          const image = new Image();
-          image.onload = () => {
-            gatherImages.set(key, image);
-            resolve();
-          };
-          image.onerror = () => resolve();
-          image.src = `/gather/${file.split("/").map(encodeURIComponent).join("/")}`;
-        }),
-    ),
-  ));
-// Draws a Gather piece with its top-left at (x, y); false when it isn't loaded, so the caller can fall back.
-const gather = (context, key, x, y, scale = GATHER_SCALE) => {
-  const image = gatherImages.get(key);
+const gatherLoads = new Map();
+const loadImage = (file) => {
+  if (!gatherLoads.has(file)) {
+    gatherLoads.set(
+      file,
+      new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => {
+          gatherImages.set(file, image);
+          resolve();
+        };
+        image.onerror = () => resolve();
+        image.src = `/gather/${file.split("/").map(encodeURIComponent).join("/")}`;
+      }),
+    );
+  }
+  return gatherLoads.get(file);
+};
+const loadTheme = () => Promise.all(Object.keys(OFFICE_THEMES[officeTheme].pieces).map((key) => pieceOf(key)).filter((piece) => piece?.file).map((piece) => loadImage(piece.file)));
+// Draws the theme's piece for this spot with its top-left at (x, y); false when it isn't loaded (or the theme has
+// none there), so the caller can fall back. `fit` scales against the theme's own scale for that piece.
+const gather = (context, key, x, y, fit = 1) => {
+  const piece = pieceOf(key);
+  if (piece && !piece.file) return true;
+  const image = piece && gatherImages.get(piece.file);
   if (!image) return false;
-  context.drawImage(image, Math.round(x), Math.round(y), Math.round(image.width * scale), Math.round(image.height * scale));
+  const scale = piece.scale * fit;
+  const height = piece.cropH ?? image.height;
+  context.drawImage(image, 0, 0, image.width, height, Math.round(x), Math.round(y), Math.round(image.width * scale), Math.round(height * scale));
   return true;
 };
 
@@ -270,7 +351,7 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     for (const room of plan.rooms) {
       const status = statuses.get(room.workspace.id)?.status ?? "idle";
       drawRoom(context, room.x, room.y, room.workspace.color);
-      if (!gather(context, "roomRug", room.x + 70, room.y + 108, 1)) drawRug(context, room.x + 60, room.y + 120, 150, 54);
+      if (!gather(context, "roomRug", room.x + 70, room.y + 108)) drawRug(context, room.x + 60, room.y + 120, 150, 54);
       // The Mochi working sits at (x + 70, y + 92): desk above it, the chair under it.
       if (gather(context, "desk", room.x + 40, room.y + 44)) {
         // The monitor on the desk; when Claude works its screen glows with the workspace color.
@@ -297,7 +378,7 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     if (!gather(context, "coffee", ocio.x + 16, ocio.y + 14)) drawCoffee(context, ocio.x + 18, ocio.y + 24);
     gather(context, "cooler", ocio.x + 66, ocio.y + 14);
     if (!gather(context, "lamp", ocio.x + 116, ocio.y + 14)) drawLamp(context, ocio.x + 70, ocio.y + 18);
-    if (!gather(context, "rug", ocio.x + (ocio.w - 160) / 2, ocio.y + 128, 1)) drawRug(context, ocio.x + 14, ocio.y + 128, ocio.w - 28, 96);
+    if (!gather(context, "rug", ocio.x + (ocio.w - 160) / 2, ocio.y + 128)) drawRug(context, ocio.x + 14, ocio.y + 128, ocio.w - 28, 96);
     if (!gather(context, "sofa", ocio.x + (ocio.w - 192) / 2, ocio.y + 146)) drawSofa(context, ocio.x + 30, ocio.y + 164, ocio.w - 60);
     if (!gather(context, "plant", ocio.x + ocio.w - 56, ocio.y + 104)) drawPlant(context, ocio.x + ocio.w - 46, ocio.y + 130);
     drawRug(context, plan.me.x - 30, plan.me.y - 10, 120, 50);
@@ -350,10 +431,30 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     return current;
   };
 
-  // Once the Gather furniture is in, the scene is drawn again with it.
-  void loadGather().then(() => {
+  // Once the theme's Gather furniture is in, the scene is drawn again with it.
+  const redrawWithTheme = () =>
+    loadTheme().then(() => {
+      sceneKey = "";
+      render();
+    });
+  void redrawWithTheme();
+  const themesBox = view.querySelector(".office-themes");
+  const paintThemes = () => {
+    if (!themesBox) return;
+    themesBox.innerHTML = Object.entries(OFFICE_THEMES).map(([id, theme]) => `<button type="button" role="radio" aria-checked="${id === officeTheme}" data-office-theme="${id}" style="--a: ${theme.colors.wallTop}; --b: ${theme.colors.plankA}">${theme.label}</button>`).join("");
+  };
+  paintThemes();
+  themesBox?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-office-theme]");
+    if (!button || button.dataset.officeTheme === officeTheme) return;
+    officeTheme = button.dataset.officeTheme;
+    try {
+      localStorage.setItem(THEME_KEY, officeTheme);
+    } catch {}
+    paintThemes();
     sceneKey = "";
     render();
+    void redrawWithTheme();
   });
   const render = () => {
     if (view.hidden) return;
