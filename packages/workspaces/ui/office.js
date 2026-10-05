@@ -531,6 +531,79 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
       layoutCard.hidden = true;
     }
   });
+  // Decorar: a panel over the map to search the Gather objects and drop them anywhere (office-map.js places them).
+  const decorButton = view.querySelector(".office-decor-button");
+  const decorPanel = document.createElement("aside");
+  decorPanel.className = "office-decor";
+  decorPanel.hidden = true;
+  decorPanel.setAttribute("aria-label", "Decorar la oficina");
+  decorPanel.innerHTML = `<header><strong>Decorar</strong><button type="button" class="office-decor-close" data-decor-close>Listo</button></header>
+    <label class="office-decor-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input data-decor-search placeholder="Buscar: planta, sofá, arcade, rug…" autocomplete="off" spellcheck="false"></label>
+    <div class="office-decor-chips" data-decor-chips></div>
+    <p class="office-decor-hint" data-decor-hint></p>
+    <div class="office-decor-grid" data-decor-grid></div>
+    <footer><span data-decor-count></span><button type="button" data-decor-delete disabled>Quitar el elegido</button></footer>`;
+  stage.append(decorPanel);
+  const DECOR_CHIPS = [["", "Todo"], ["plant", "Plantas"], ["couch|sofa|armchair|chair", "Asientos"], ["desk|table", "Mesas"], ["rug", "Alfombras"], ["lamp|light|lantern", "Luces"], ["shelf|bookcase", "Libreros"], ["arcade|piano|jukebox|tv|game", "Juegos"], ["tree|bush|flower|pond", "Exterior"]];
+  let catalog = null;
+  let decorQuery = "";
+  let decorChip = "";
+  const loadCatalog = async () => {
+    if (catalog) return catalog;
+    const data = await fetch("/gather/catalog.json").then((response) => (response.ok ? response.json() : null)).catch(() => null);
+    // Single objects only: the big sprite sheets (the "all hands" boards, tile sets) don't make sense as one piece.
+    catalog = (data?.entries ?? []).filter((entry) => entry.kind !== "avatars" && entry.w <= 256 && entry.h <= 288 && !/sheet|tileset|items|exploration|consolidation/i.test(entry.name));
+    return catalog;
+  };
+  const decorUrl = (file) => `/gather/${file.split("/").map(encodeURIComponent).join("/")}`;
+  const paintDecor = async () => {
+    const entries = await loadCatalog();
+    const words = decorQuery.toLowerCase().split(/\s+/).filter(Boolean);
+    const chip = decorChip ? new RegExp(decorChip, "i") : null;
+    const found = entries.filter((entry) => (!chip || chip.test(entry.name)) && words.every((word) => entry.name.toLowerCase().includes(word)));
+    const shown = found.slice(0, 90);
+    decorPanel.querySelector("[data-decor-chips]").innerHTML = DECOR_CHIPS.map(([value, label]) => `<button type="button" data-decor-chip="${value}" aria-pressed="${value === decorChip}">${label}</button>`).join("");
+    decorPanel.querySelector("[data-decor-grid]").innerHTML = shown.length
+      ? shown.map((entry) => `<button type="button" class="office-decor-item${map.picked() === entry.file ? " is-on" : ""}" data-decor-file="${escapeHtml(entry.file)}" title="${escapeHtml(entry.name)}"><img src="${decorUrl(entry.file)}" alt="" loading="lazy"></button>`).join("")
+      : '<p class="office-decor-empty">Nada con ese nombre. Prueba en inglés: «plant», «couch», «lamp».</p>';
+    decorPanel.querySelector("[data-decor-hint]").textContent = map.picked() ? "Haz clic en el mapa para ponerlo; puedes poner varios. Esc para soltarlo." : found.length > shown.length ? `${found.length} objetos · mostrando ${shown.length}. Afina la búsqueda para ver más.` : `${found.length} objetos. Elige uno y haz clic en el mapa.`;
+    paintDecorFooter();
+  };
+  const paintDecorFooter = () => {
+    const count = map.decorCount();
+    decorPanel.querySelector("[data-decor-count]").textContent = count ? `${count} ${count === 1 ? "objeto puesto" : "objetos puestos"}` : "Todavía no pusiste nada";
+    decorPanel.querySelector("[data-decor-delete]").disabled = !map.hasSelection();
+    for (const item of decorPanel.querySelectorAll("[data-decor-file]")) item.classList.toggle("is-on", item.dataset.decorFile === map.picked());
+  };
+  map.onDecorChange(paintDecorFooter);
+  const setDecorOpen = (open) => {
+    decorPanel.hidden = !open;
+    map.setEditing(open);
+    decorButton?.setAttribute("aria-pressed", String(open));
+    if (open) void paintDecor();
+  };
+  decorButton?.addEventListener("click", () => setDecorOpen(decorPanel.hidden));
+  let decorTimer = 0;
+  decorPanel.addEventListener("input", (event) => {
+    if (!event.target.matches("[data-decor-search]")) return;
+    decorQuery = event.target.value.trim();
+    clearTimeout(decorTimer);
+    decorTimer = setTimeout(() => void paintDecor(), 150);
+  });
+  decorPanel.addEventListener("click", (event) => {
+    if (event.target.closest("[data-decor-close]")) return setDecorOpen(false);
+    const chip = event.target.closest("[data-decor-chip]");
+    if (chip) {
+      decorChip = chip.dataset.decorChip;
+      return void paintDecor();
+    }
+    const item = event.target.closest("[data-decor-file]");
+    if (item) {
+      map.pick(map.picked() === item.dataset.decorFile ? null : item.dataset.decorFile);
+      return void paintDecor();
+    }
+    if (event.target.closest("[data-decor-delete]")) map.removeSelected();
+  });
   const modesBox = view.querySelector(".office-modes");
   const paintModes = () => {
     if (modesBox) modesBox.innerHTML = [["mapa", "Mapa"], ["salas", "Salas"]].map(([id, label]) => `<button type="button" role="radio" aria-checked="${id === mode}" data-office-mode="${id}">${label}</button>`).join("");

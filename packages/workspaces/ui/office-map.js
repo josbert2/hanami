@@ -163,6 +163,17 @@ const readLayout = () => {
 let officeLayout = OFFICE_LAYOUTS.some((option) => option.id === readLayout()) ? readLayout() : "hibrido";
 const isOpenRoom = (room) => officeLayout === "abierto" || (officeLayout === "hibrido" && !room.isTop);
 
+// Decorar: objects you place yourself, saved as { id, file, x, y } in map pixels (snapped to half a tile).
+const DECOR_KEY = "lens-ws-office-decor";
+const readDecor = () => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DECOR_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.file === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
 const images = new Map();
 const loading = new Map();
 const imageUrl = (file) => `/gather/${file.split("/").map(encodeURIComponent).join("/")}`;
@@ -444,6 +455,12 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
       sprite(context, "meetingChairL", tableX - 0.55, meeting.y + 1 + index * 2, {});
       sprite(context, "meetingChairR", tableX + 2.25, meeting.y + 1 + index * 2, {});
     }
+    // What you placed with Decorar, back to front.
+    for (const item of [...decor].sort((first, second) => first.y - second.y)) {
+      const image = images.get(item.file);
+      if (image) context.drawImage(image, item.x, item.y);
+      else void load(item.file).then((loaded) => loaded && redrawScene());
+    }
     // Trees and bushes around the building.
     // A little garden in the top-left corner: the koi pond with two benches, like Gather's offices.
     sprite(context, "pond", 0.3, 0.3, { scaleBy: 1.5 });
@@ -573,6 +590,7 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
       context.drawImage(sheet, frameIndex * 32, 0, 32, 32, Math.round(actor.x), Math.round(actor.y - hop), 32, 32);
     }
     drawFront(context);
+    drawEditing(context);
     // "Tú" at the entrance.
     const me = images.get(meSheet);
     if (me) context.drawImage(me, 0, 0, 32, 32, plan.me.x * TILE + 16, plan.me.y * TILE, 32, 32);
@@ -610,6 +628,111 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
 
   const loadAll = Promise.all([...Object.values(SPRITES).map(load), ...Object.values(MAP_THEMES).flatMap((theme) => Object.values(theme.sprites)).map(load), load(meSheet), loadAvatarPool]);
 
+  // ── Decorar: pick an object, click the map to place it (as many as you like), click one to select it, drag it to
+  // move it, Supr to delete it, Esc to stop placing.
+  let decor = readDecor();
+  let editing = false;
+  let pending = null;
+  let selectedId = null;
+  let pointer = null;
+  let drag = null;
+  let lastStatuses = new Map();
+  let onDecorChange = () => {};
+  const redrawScene = () => {
+    if (plan) drawScene(lastStatuses);
+  };
+  const saveDecor = () => {
+    try {
+      localStorage.setItem(DECOR_KEY, JSON.stringify(decor));
+    } catch {}
+    redrawScene();
+    onDecorChange();
+  };
+  const snap = (value) => Math.round(value / (TILE / 2)) * (TILE / 2);
+  const mapPoint = (event) => {
+    const rect = actorsCanvas.getBoundingClientRect();
+    return { x: ((event.clientX - rect.left) / rect.width) * actorsCanvas.width, y: ((event.clientY - rect.top) / rect.height) * actorsCanvas.height };
+  };
+  const itemAt = (point) =>
+    [...decor].reverse().find((item) => {
+      const image = images.get(item.file);
+      return image && point.x >= item.x && point.x <= item.x + image.width && point.y >= item.y && point.y <= item.y + image.height;
+    }) ?? null;
+  const drawEditing = (context) => {
+    if (!editing) return;
+    const selected = decor.find((item) => item.id === selectedId);
+    const selectedImage = selected && images.get(selected.file);
+    if (selectedImage) {
+      // While dragging, the scene still shows it at the old spot: draw it where it goes.
+      if (drag?.moved) context.drawImage(selectedImage, selected.x, selected.y);
+      context.strokeStyle = "#c6f432";
+      context.lineWidth = 2;
+      context.setLineDash([5, 4]);
+      context.strokeRect(selected.x - 2, selected.y - 2, selectedImage.width + 4, selectedImage.height + 4);
+      context.setLineDash([]);
+    }
+    const ghost = pending && images.get(pending);
+    if (ghost && pointer) {
+      context.globalAlpha = 0.7;
+      context.drawImage(ghost, snap(pointer.x - ghost.width / 2), snap(pointer.y - ghost.height / 2));
+      context.globalAlpha = 1;
+    }
+  };
+  world.addEventListener("pointermove", (event) => {
+    if (!editing) return;
+    pointer = mapPoint(event);
+    if (drag) {
+      const item = decor.find((candidate) => candidate.id === drag.id);
+      if (item) {
+        item.x = snap(pointer.x - drag.dx);
+        item.y = snap(pointer.y - drag.dy);
+        drag.moved = true;
+      }
+    }
+    world.style.cursor = pending ? "copy" : itemAt(pointer) ? "move" : "default";
+  });
+  world.addEventListener("pointerleave", () => {
+    pointer = null;
+  });
+  world.addEventListener("pointerdown", (event) => {
+    if (!editing || event.button !== 0) return;
+    const point = mapPoint(event);
+    if (pending) {
+      const image = images.get(pending);
+      if (!image) return;
+      decor.push({ id: Math.random().toString(36).slice(2, 10), file: pending, x: snap(point.x - image.width / 2), y: snap(point.y - image.height / 2) });
+      saveDecor();
+      return;
+    }
+    const item = itemAt(point);
+    selectedId = item?.id ?? null;
+    if (item) {
+      drag = { id: item.id, dx: point.x - item.x, dy: point.y - item.y, moved: false };
+      world.setPointerCapture(event.pointerId);
+    }
+    onDecorChange();
+  });
+  world.addEventListener("pointerup", () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    if (moved) saveDecor();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (!editing || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) return;
+    if (event.key === "Escape") {
+      if (pending) pending = null;
+      else selectedId = null;
+      onDecorChange();
+    }
+    if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
+      event.preventDefault();
+      decor = decor.filter((item) => item.id !== selectedId);
+      selectedId = null;
+      saveDecor();
+    }
+  });
+
   labels.addEventListener("click", (event) => {
     const label = event.target.closest("[data-omap-key]");
     if (!label) return;
@@ -620,6 +743,38 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
   });
 
   return {
+    setEditing: (value) => {
+      editing = value;
+      pending = null;
+      selectedId = null;
+      world.classList.toggle("is-editing", value);
+      world.style.cursor = "";
+      onDecorChange();
+    },
+    isEditing: () => editing,
+    pick: (file) => {
+      pending = file || null;
+      selectedId = null;
+      if (pending) void load(pending);
+      onDecorChange();
+    },
+    picked: () => pending,
+    hasSelection: () => Boolean(selectedId),
+    removeSelected: () => {
+      if (!selectedId) return;
+      decor = decor.filter((item) => item.id !== selectedId);
+      selectedId = null;
+      saveDecor();
+    },
+    clearDecor: () => {
+      decor = [];
+      selectedId = null;
+      saveDecor();
+    },
+    decorCount: () => decor.length,
+    onDecorChange: (listener) => {
+      onDecorChange = listener;
+    },
     setLayout: (id) => {
       if (!OFFICE_LAYOUTS.some((option) => option.id === id)) return;
       officeLayout = id;
@@ -668,6 +823,7 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
       scale = Math.max(0.6, Math.min(1.25, (stageWidth - 8) / (next.cols * TILE)));
       const key = JSON.stringify([mapTheme, officeLayout, scale, next.cols, next.rows, state.workspaces.map((workspace) => [workspace.id, workspace.color, statuses.get(workspace.id)?.status !== "idle", pedidosCountOf(workspace.id)])]);
       plan = next;
+      lastStatuses = statuses;
       if (key !== sceneKey) {
         sceneKey = key;
         void loadAll.then(() => drawScene(statuses));
