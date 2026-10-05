@@ -2187,6 +2187,19 @@ const route = async (request, response) => {
         changed();
         return sendJson(response, 200, { ok: true });
       }
+      // Ship it: Claude commits the pedido's changes and, where the repo works with PRs, opens one — following the
+      // repo's own rules (CLAUDE.md), asking before it pushes, and noting the commit or PR on the pedido.
+      if (parts[4] && parts[5] === "ship" && method === "POST") {
+        const pedido = listPedidos(workspace.id).find((candidate) => candidate.id === parts[4]);
+        if (!pedido) throw new HttpError(404, "Ese pedido ya no existe");
+        if ([...runs.values()].some((candidate) => candidate.workspaceId === workspace.id)) throw new HttpError(409, "Claude está trabajando en este workspace; hazlo cuando termine.");
+        const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
+        const text = `Pedido del tablero #${pedido.number ?? pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está hecho y revisado. Ahora:\n1. Mira git status y deja en el commit solo lo que corresponde a este pedido.\n2. Haz el commit con un mensaje claro que siga la convención del repo (incluye el número #${pedido.number ?? pedido.id}).\n3. Si el repo trabaja con PRs (estás en una rama que no es la principal y gh está disponible), sube la rama y abre un PR con el pedido como descripción. Si el repo trabaja directo en la rama principal, solo haz push si sus reglas lo dicen. Respeta siempre las reglas del CLAUDE.md del repo.\n4. Al terminar, márcalo "listo" con actualizar_pedido y deja en la nota el hash del commit o el link del PR.`;
+        const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
+        updatePedido(workspace.id, pedido.id, { runId: run.id });
+        changed();
+        return sendJson(response, 202, runSnapshot(run));
+      }
       // Send to Claude: a live run picks it up after its next tool; otherwise it starts a run of its own.
       if (parts[4] && parts[5] === "send" && method === "POST") {
         const pedido = listPedidos(workspace.id).find((candidate) => candidate.id === parts[4]);

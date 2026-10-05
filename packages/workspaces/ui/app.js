@@ -970,7 +970,9 @@ const renderSidebar = () => {
     .filter(([group]) => !grouped || !BOTTOM_CATEGORIES.includes(group))
     .sort(([a], [b]) => (a === "Fijados" ? -2 : a === "En curso" ? -1 : 0) - (b === "Fijados" ? -2 : b === "En curso" ? -1 : 0));
   const bottomGroups = entries.filter(([group]) => grouped && BOTTOM_CATEGORIES.includes(group));
-  const sidebarHtml = topGroups.map(renderGroup).join("") + (bottomGroups.length ? `<div class="sidebar-bottom-groups">${bottomGroups.map(renderGroup).join("")}</div>` : "");
+  // Empty groups ("En curso (0)") stay out of the way.
+  const filled = (groups) => groups.filter(([, members]) => members?.length);
+  const sidebarHtml = filled(topGroups).map(renderGroup).join("") + (filled(bottomGroups).length ? `<div class="sidebar-bottom-groups">${filled(bottomGroups).map(renderGroup).join("")}</div>` : "");
   // Every event of a reply calls this; rebuilding identical rows made the list (and its Mochis) flicker.
   const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
   if (sidebarKey !== lastSidebarKey || sidebarHtml.includes(" is-entering")) {
@@ -6297,7 +6299,7 @@ const boardCardMarkup = (card, column) => {
     ? column === "pending"
       ? pendingPedidoActions(card)
       : column === "review"
-        ? `${card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""}<button type="button" class="board-action" data-pedido-state="listo">Listo</button>`
+        ? `${card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""}<button type="button" class="board-action is-quiet" data-pedido-ship title="Claude hace el commit y, si el repo usa PRs, abre uno; pide permiso antes de subir">Commit y PR</button><button type="button" class="board-action" data-pedido-state="listo">Listo</button>`
         : column === "done"
           ? '<button type="button" class="board-action is-quiet" data-pedido-state="pendiente">Reabrir</button>'
           : card.runId ? '<button type="button" class="board-action is-quiet" data-pedido-open>Ver</button>' : ""
@@ -6414,6 +6416,16 @@ byId("board-columns").addEventListener("click", async (event) => {
   const move = event.target.closest("[data-board-move]");
   if (move) return void moveBoardCard(card, move.dataset.boardMove);
   if (event.target.closest("[data-pedido-send]")) return void sendPedido(card);
+  if (event.target.closest("[data-pedido-ship]")) {
+    card.classList.add("is-moving");
+    const result = await api(`/workspaces/${workspace.id}/pedidos/${card.dataset.boardId}/ship`, { method: "POST" }).catch((error) => ({ error: error.message }));
+    if (result.error) notify({ kind: "error", title: "No se pudo mandar", body: result.error });
+    else {
+      if (result.runId) state.runs.set(result.runId, result);
+      notify({ kind: "info", title: "Claude prepara el commit", body: "Te pide permiso antes de subir nada. Lo ves en el hilo." });
+    }
+    return void loadBoard();
+  }
   const deliver = event.target.closest("[data-pedido-deliver]");
   if (deliver) {
     card.classList.add("is-moving");
