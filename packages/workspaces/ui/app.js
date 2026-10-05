@@ -6148,63 +6148,67 @@ const openWorkspaceSettings = (workspaceId) => {
   const groups = [...new Set(state.workspaces.map((candidate) => candidate.group).filter(Boolean))];
   const favicon = faviconFor(workspace.id);
   const useFavicon = workspace.icon !== "letter" && favicon;
+  // Variante 3: Mochi big in a header tinted with the workspace color, then cards in a grid — Apariencia and
+  // Claude side by side, Lens and Reglas full width.
   dialog.innerHTML = `
-    <div class="wss-head">
-      <span class="wss-badge" id="wss-badge" style="--ws: ${workspace.color}">${useFavicon ? `<img src="${favicon}" alt="">` : escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>
-      <div class="wss-head-text">
-        <label class="visually-hidden" for="wss-name">Nombre</label>
-        <input id="wss-name" class="wss-name" value="${escapeHtml(workspace.name)}" autocomplete="off">
+    <div class="wss-hero" style="--ws: ${workspace.color}">
+      <canvas class="mochi wss-mochi-preview" id="wss-mochi-preview" data-mochi="idle"${mochiAttrs(workspace)} width="220" height="220"></canvas>
+      <div class="wss-hero-text">
+        <div class="wss-hero-title">
+          <span class="wss-badge" id="wss-badge" style="--ws: ${workspace.color}">${useFavicon ? `<img src="${favicon}" alt="">` : escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>
+          <label class="visually-hidden" for="wss-name">Nombre</label>
+          <input id="wss-name" class="wss-name" value="${escapeHtml(workspace.name)}" autocomplete="off">
+        </div>
         <code>${escapeHtml(workspace.displayPath ?? workspace.path)}</code>
+        <div class="wss-mochi-moods" role="radiogroup" aria-label="Personalidad">
+          ${MOCHI_MOODS.map(([value, label]) => `<button type="button" role="radio" data-wss-mochi-emote="${value}" aria-checked="${(workspace.mochiEmote ?? "") === value}">${label}</button>`).join("")}
+        </div>
+        <div class="wss-hero-row">
+          <div class="wss-mochi-colors" role="radiogroup" aria-label="Color de Mochi">
+            ${MOCHI_COLORS.map(([value, label, swatch]) => `<button type="button" role="radio" class="wss-mochi-color" data-wss-mochi-color="${value}" aria-checked="${(workspace.mochiColor ?? "classic") === value}" title="${label}" style="background: ${swatch === "workspace" ? mixWithWhite(workspace.color, 0.45) : swatch}"></button>`).join("")}
+          </div>
+          <button type="button" class="wss-agent-open" data-open-agent-editor="${workspace.id}">Editar agente</button>
+        </div>
       </div>
       <button type="button" class="wss-close" id="wss-close" aria-label="Cerrar"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
     </div>
-    <div class="wss-body">
-      <div class="wss-section">
-        <div class="wss-label">Color</div>
+    <div class="wss-cards">
+      <section class="wss-card">
+        <span class="wss-card-title">Apariencia</span>
         <div class="wss-colors">
           ${WORKSPACE_PALETTE.map((color) => `<button type="button" class="wss-swatch" data-wss-color="${color}" style="background: ${color}" aria-pressed="${color === workspace.color}" aria-label="Color ${color}"></button>`).join("")}
           <label class="wss-custom" title="Otro color"><input type="color" id="wss-color" value="${workspace.color}"><span>+</span></label>
         </div>
-      </div>
-      <div class="wss-section">
-        <div class="wss-label">Ícono</div>
-        <div class="wss-segment" role="radiogroup">
-          <button type="button" role="radio" data-wss-icon="favicon" aria-checked="${workspace.icon !== "letter"}" ${favicon ? "" : "disabled"}>${favicon ? `<img src="${favicon}" alt="">` : ""}Favicon del proyecto</button>
+        <div class="wss-segment" role="radiogroup" aria-label="Ícono">
+          <button type="button" role="radio" data-wss-icon="favicon" aria-checked="${workspace.icon !== "letter"}" ${favicon ? "" : "disabled"}>${favicon ? `<img src="${favicon}" alt="">` : ""}Favicon</button>
           <button type="button" role="radio" data-wss-icon="letter" aria-checked="${workspace.icon === "letter" || !favicon}"><span class="wss-letter" style="--ws: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>Letra</button>
         </div>
-      </div>
-      <div class="wss-section">
-        <div class="wss-label">Mochi <button type="button" class="wss-agent-open" data-open-agent-editor="${workspace.id}">Editar agente</button></div>
-        <div class="wss-mochi">
-          <canvas class="mochi wss-mochi-preview" id="wss-mochi-preview" data-mochi="idle"${mochiAttrs(workspace)} width="168" height="168"></canvas>
-          <div class="wss-mochi-options">
-            <div class="wss-mochi-colors" role="radiogroup" aria-label="Color de Mochi">
-              ${MOCHI_COLORS.map(([value, label, swatch]) => `<button type="button" role="radio" class="wss-mochi-color" data-wss-mochi-color="${value}" aria-checked="${(workspace.mochiColor ?? "classic") === value}" title="${label}" style="background: ${swatch === "workspace" ? mixWithWhite(workspace.color, 0.45) : swatch}"></button>`).join("")}
-            </div>
-            <div class="wss-mochi-moods" role="radiogroup" aria-label="Personalidad">
-              ${MOCHI_MOODS.map(([value, label]) => `<button type="button" role="radio" data-wss-mochi-emote="${value}" aria-checked="${(workspace.mochiEmote ?? "") === value}">${label}</button>`).join("")}
-            </div>
-          </div>
+        <div class="wss-section">
+          <label class="wss-label" for="wss-group">Grupo</label>
+          <input id="wss-group" class="wss-input" value="${escapeHtml(workspace.group ?? "")}" list="wss-groups" autocomplete="off">
+          <datalist id="wss-groups">${groups.map((group) => `<option value="${escapeHtml(group)}"></option>`).join("")}</datalist>
         </div>
-      </div>
-      <div class="wss-section">
-        <label class="wss-label" for="wss-group">Grupo</label>
-        <input id="wss-group" class="wss-input" value="${escapeHtml(workspace.group ?? "")}" list="wss-groups" autocomplete="off">
-        <datalist id="wss-groups">${groups.map((group) => `<option value="${escapeHtml(group)}"></option>`).join("")}</datalist>
-      </div>
-      <div class="wss-section">
-        <label class="wss-label" for="wss-devurl">URL del proyecto <span class="label-hint">Donde corre en dev; «Abrir con Lens» la abre con la toolbar mandando a este workspace</span></label>
-        <input id="wss-devurl" class="wss-input mono" value="${escapeHtml(workspace.devUrl ?? "")}" placeholder="http://localhost:3000" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="wss-grid">
-        <label class="wss-section select"><span class="wss-label">Modelo</span><select data-wss-field="model"></select></label>
-        <label class="wss-section select"><span class="wss-label">Esfuerzo</span><select data-wss-field="effort"></select></label>
-        <label class="wss-section select"><span class="wss-label">Acceso</span><select data-wss-field="access"></select></label>
-      </div>
-      <div class="wss-section">
-        <div class="wss-label">Reglas <span class="label-hint">Claude las cumple en cada sesión de este workspace</span></div>
+      </section>
+      <section class="wss-card">
+        <span class="wss-card-title">Claude</span>
+        <div class="wss-grid">
+          <label class="wss-section select wss-wide"><span class="wss-label">Modelo</span><select data-wss-field="model"></select></label>
+          <label class="wss-section select"><span class="wss-label">Esfuerzo</span><select data-wss-field="effort"></select></label>
+          <label class="wss-section select"><span class="wss-label">Acceso</span><select data-wss-field="access"></select></label>
+        </div>
+      </section>
+      <section class="wss-card wss-span">
+        <span class="wss-card-title">Lens</span>
+        <div class="wss-lens-row">
+          <label class="wss-lens-url"><span class="visually-hidden">URL del proyecto</span><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg><input id="wss-devurl" value="${escapeHtml(workspace.devUrl ?? "")}" placeholder="http://localhost:3000" autocomplete="off" spellcheck="false"></label>
+          <button type="button" class="wss-lens-open" id="wss-open-lens"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>Abrir con Lens</button>
+        </div>
+        <span class="wss-lens-status" id="wss-lens-status"></span>
+      </section>
+      <section class="wss-card wss-span">
+        <span class="wss-card-title">Reglas <span class="label-hint">Claude las cumple en cada sesión de este workspace</span></span>
         <div class="rules-editor" id="wss-rules">${rulesEditorMarkup(workspace.rules ?? [])}</div>
-      </div>
+      </section>
     </div>
     <div class="wss-foot">
       <button type="button" class="wss-remove" id="wss-remove">Quitar de Lens</button>
@@ -6246,11 +6250,37 @@ const openWorkspaceSettings = (workspaceId) => {
     if (value) saveWorkspaceField(workspace, { name: value });
   });
   wireRulesEditor(byId("wss-rules"), () => saveWorkspaceField(workspace, { rules: readRules(byId("wss-rules")) }));
+  // Lens card: the URL, whether the project answers there, and who the toolbar sends to.
+  const refreshLensStatus = async () => {
+    const status = byId("wss-lens-status");
+    if (!status) return;
+    const lens = await api(`/workspaces/${workspace.id}/lens`).catch(() => null);
+    if (!byId("wss-devurl").value.trim() && lens?.url) byId("wss-devurl").placeholder = lens.url;
+    const url = byId("wss-devurl").value.trim() || lens?.url;
+    if (!url) {
+      status.dataset.state = "none";
+      status.textContent = "Pon dónde corre en dev para abrirlo con la toolbar.";
+      return;
+    }
+    status.dataset.state = "checking";
+    status.textContent = "Revisando…";
+    // no-cors: any answer means the dev server is up; only a network error means it isn't.
+    const up = await fetch(url, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(2500) }).then(() => true, () => false);
+    status.dataset.state = up ? "up" : "down";
+    status.textContent = up ? `Respondiendo · lo que anotes llega a «${lens?.agentName ?? workspace.name}»` : "No responde: ¿está levantado el servidor de dev?";
+  };
+  void refreshLensStatus();
   byId("wss-devurl").addEventListener("change", async () => {
     const value = byId("wss-devurl").value.trim();
     const saved = await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { devUrl: value } }).catch((error) => ({ error: error.message }));
     if (saved.error) return notify({ kind: "error", title: "No guardé la URL", body: saved.error });
     workspace.devUrl = saved.devUrl;
+    void refreshLensStatus();
+  });
+  byId("wss-open-lens").addEventListener("click", async () => {
+    if (byId("wss-devurl").value.trim() !== (workspace.devUrl ?? "")) byId("wss-devurl").dispatchEvent(new Event("change"));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    openWithLens(workspace);
   });
   byId("wss-group").addEventListener("change", () => {
     const value = byId("wss-group").value.trim();
@@ -8851,9 +8881,11 @@ renderAfkSettings();
 
 // Abrir con Lens: the project's page in the browser with the old Lens toolbar (react-scan + Agentation), its
 // "Enviar a" already pointing at this workspace (?lens-destino=…), so what you annotate lands in its session.
-byId("open-lens").addEventListener("click", async () => {
+byId("open-lens").addEventListener("click", () => {
   const workspace = state.workspaces.find((candidate) => candidate.id === state.workspaceId);
-  if (!workspace) return;
+  if (workspace) void openWithLens(workspace);
+});
+async function openWithLens(workspace) {
   const lens = await api(`/workspaces/${workspace.id}/lens`).catch((error) => ({ error: error.message }));
   if (lens.error) return notify({ kind: "error", title: "No pude abrir Lens", body: lens.error });
   if (!lens.url) {
@@ -8866,7 +8898,7 @@ byId("open-lens").addEventListener("click", async () => {
   url.searchParams.set("lens-destino", lens.agentName);
   window.open(url.toString(), `lens-${workspace.id}`);
   notify({ kind: "info", title: `Lens abierto en ${workspace.name}`, body: `Lo que anotes con «Enviar a» llega a ${lens.agentName}.` });
-});
+}
 
 // Notas del borde (EdgeNotes inside Workspaces), off until you turn them on in Ajustes.
 initEdgeNotes();

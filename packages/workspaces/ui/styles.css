@@ -4705,3 +4705,38 @@ span.ocio-chip { cursor: default; }
 .afk-palette i[data-palette="atardecer"] { background: linear-gradient(135deg, #8a432c, #3a1724 60%, #ffb46b 140%); }
 .afk-palette i[data-palette="grafito"] { background: linear-gradient(135deg, #2a2a2a, #0a0a0a 60%, #ededed 140%); }
 .afk-swatch { background: var(--swatch, conic-gradient(from 45deg, #c9f2d9 0 50%, #a8e6bf 0)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25); }
+
+/* Workspace settings, variante 3: a header with Mochi big over the workspace color, then cards in a grid. */
+.ws-settings { width: min(760px, 94vw); max-height: 92dvh; }
+.wss-hero { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; padding: 22px 56px 20px 22px; border-bottom: 1px solid var(--hairline); border-radius: 18px 18px 0 0; background: radial-gradient(ellipse at 12% 50%, color-mix(in srgb, var(--ws) 20%, transparent), transparent 62%); }
+.wss-hero .wss-mochi-preview { width: 120px; height: 120px; }
+.wss-hero-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wss-hero-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wss-hero-title .wss-badge { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; margin: 0; flex: none; }
+.wss-hero-title .wss-name { flex: 1; min-width: 0; font-size: 22px; margin-left: -6px; }
+.wss-hero-text > code { font-family: var(--mono); font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wss-hero-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wss-hero .wss-close { position: absolute; top: 16px; right: 16px; }
+.wss-hero .wss-agent-open { margin-left: 0; }
+.wss-cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 16px 18px; overflow-y: auto; }
+.wss-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 18px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline); min-width: 0; }
+.wss-span { grid-column: 1 / -1; }
+.wss-card-title { color: var(--dim-3, #6b6b6b); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+.wss-card-title .label-hint { text-transform: none; letter-spacing: 0; }
+.wss-card .wss-grid { grid-template-columns: 1fr 1fr; }
+.wss-card .wss-grid .wss-wide { grid-column: 1 / -1; }
+.wss-lens-row { display: flex; gap: 8px; }
+.wss-lens-url { flex: 1; min-width: 0; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: var(--ground, #1a1a1a); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim-3, #6b6b6b); }
+.wss-lens-url:focus-within { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.wss-lens-url svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.wss-lens-url input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: transparent; box-shadow: none; color: var(--ink); font: 12.5px var(--mono); }
+.wss-lens-open { height: 38px; padding: 0 14px; border: 0; border-radius: 12px; display: inline-flex; align-items: center; gap: 7px; background: var(--ink, #ededed); color: #111; font: 600 13px/1 var(--font); cursor: pointer; white-space: nowrap; }
+.wss-lens-open svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.wss-lens-open:hover { background: #fff; }
+.wss-lens-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); min-height: 16px; }
+.wss-lens-status::before { content: ""; width: 7px; height: 7px; border-radius: 99px; background: var(--dim-3, #6b6b6b); flex: none; }
+.wss-lens-status[data-state="up"]::before { background: #3dd68c; }
+.wss-lens-status[data-state="down"]::before { background: #ff8d97; }
+.wss-lens-status[data-state="checking"]::before { animation: afk-twinkle 1s ease-in-out infinite; }
+.wss-lens-status:empty::before { display: none; }
+@media (max-width: 640px) { .wss-cards { grid-template-columns: minmax(0, 1fr); } .wss-hero { grid-template-columns: minmax(0, 1fr); } }
