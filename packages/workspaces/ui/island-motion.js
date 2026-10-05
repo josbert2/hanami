@@ -124,7 +124,9 @@ export const createIslandMotion = (island, inner, panel) => {
   };
 
   const targetSize = () => {
-    const parentWidth = island.parentElement?.clientWidth ?? 800;
+    // In the corner dock the parent is a zero-size anchor: measure against the chat column around it instead.
+    const host = island.parentElement;
+    const parentWidth = host?.clientWidth || host?.parentElement?.clientWidth || 800;
     if (isExpanded) {
       return { w: clamp(panel.scrollWidth, 320, Math.min(560, parentWidth - 32)), h: panel.scrollHeight, r: PANEL_RADIUS };
     }

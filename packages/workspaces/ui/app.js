@@ -754,7 +754,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -7169,6 +7169,30 @@ byId("pref-desktopNotify")?.addEventListener("click", async () => {
   setNotificationPreferences({ desktop: turningOn });
   byId("pref-desktopNotify").setAttribute("aria-checked", String(turningOn));
   if (turningOn) new Notification("Avisos del sistema activados", { body: "Te aviso cuando algo termine o te necesite y no estés mirando." });
+});
+// Where Mochi lives: in the middle of the header, or as a bubble in the chat's bottom-right corner, just above the
+// composer, growing up and to the left into its card. The island element moves between the two hosts as is.
+const islandHome = { parent: byId("island").parentElement, next: byId("island").nextSibling };
+const islandDock = Object.assign(document.createElement("div"), { className: "island-dock" });
+document.querySelector(".main")?.append(islandDock);
+const placeIsland = () => {
+  const island = byId("island");
+  const toCorner = appearance.islandPlace === "corner";
+  if (toCorner && island.parentElement !== islandDock) islandDock.append(island);
+  else if (!toCorner && island.parentElement !== islandHome.parent) islandHome.parent.insertBefore(island, islandHome.next);
+  for (const option of document.querySelectorAll("[data-island-place]")) option.setAttribute("aria-checked", String(option.dataset.islandPlace === (toCorner ? "corner" : "header")));
+};
+// The dock sits right above the composer, whatever its height (notices, queue, a long draft).
+if (byId("composer")) {
+  new ResizeObserver(() => document.querySelector(".main")?.style.setProperty("--composer-h", `${byId("composer").offsetHeight}px`)).observe(byId("composer"));
+}
+placeIsland();
+document.addEventListener("click", (event) => {
+  const option = event.target.closest("[data-island-place]");
+  if (!option) return;
+  setAppearance("islandPlace", option.dataset.islandPlace);
+  placeIsland();
+  renderIsland();
 });
 byId("pref-islandOthers")?.addEventListener("click", () => {
   setAppearance("islandOthers", appearance.islandOthers === "off" ? "on" : "off");
