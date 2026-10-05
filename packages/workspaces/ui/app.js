@@ -543,6 +543,28 @@ document.addEventListener("click", (event) => {
   button.setAttribute("aria-expanded", String(isOpen));
 });
 
+// Code blocks in answers: a header with the language and "Copiar", colored line by line with the diff
+// card's highlighter (highlightCode, further down; called only at render time).
+const unescapeHtml = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+const COPY_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>';
+const codeBlockHtml = (escapedCode, language) => {
+  const raw = unescapeHtml(escapedCode);
+  return `<div class="code-block"><div class="code-head"><span class="code-lang">${escapeHtml(language || "código")}</span><button type="button" class="code-copy" data-copy-code>${COPY_ICON}<span>Copiar</span></button></div><pre><code>${raw.split("\n").map((codeLine) => highlightCode(codeLine)).join("\n")}</code></pre></div>`;
+};
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest?.("[data-copy-code]");
+  if (!button) return;
+  const code = button.closest(".code-block")?.querySelector("code")?.textContent ?? "";
+  await navigator.clipboard.writeText(code).catch(() => {});
+  const label = button.querySelector("span");
+  label.textContent = "Copiado";
+  button.classList.add("is-done");
+  setTimeout(() => {
+    label.textContent = "Copiar";
+    button.classList.remove("is-done");
+  }, 1500);
+});
+
 const renderMarkdown = (source) => {
   const blocks = [];
   const lines = escapeHtml(source).split("\n");
@@ -561,10 +583,11 @@ const renderMarkdown = (source) => {
     if (line.startsWith("```")) {
       flushParagraph();
       flushList();
+      const language = line.slice(3).trim().toLowerCase();
       const code = [];
       index++;
       while (index < lines.length && !lines[index].startsWith("```")) code.push(lines[index++]);
-      blocks.push(`<pre><code>${code.join("\n")}</code></pre>`);
+      blocks.push(codeBlockHtml(code.join("\n"), language));
       continue;
     }
     const heading = /^(#{1,3})\s+(.*)$/.exec(line);
