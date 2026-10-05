@@ -297,15 +297,29 @@ const mochiColorFor = (workspace) => {
 };
 const mochiAttrs = (workspace) =>
   workspace ? ` data-mochi-color="${mochiColorFor(workspace)}" data-mochi-emote="${workspace.mochiEmote ?? ""}"` : "";
-let lastFrame = performance.now();
+// The canvases (and which are on screen) are looked up twice a second, not every frame; a sleeping or idle
+// Mochi is drawn at ~20 fps, an active one at full speed.
+const MOCHI_SCAN_MS = 500;
+const MOCHI_CALM_FRAME_MS = 50;
+let mochiCanvases = [];
+let lastMochiScan = 0;
+const mochiLive = document.getElementsByClassName("mochi");
+let mochiSeenCount = -1;
 const paintMochis = (time) => {
-  const step = Math.min(MOCHI_MAX_STEP_SECONDS, (time - lastFrame) / 1000);
-  lastFrame = time;
   const library = window.MochiEngine;
   if (library) {
-    for (const canvas of document.querySelectorAll("canvas.mochi")) {
-      if (!canvas.offsetParent && canvas.id !== "island-mochi") continue;
+    // A live collection is free to read: a new or removed Mochi rescans right away, so none starts blank.
+    if (time - lastMochiScan > MOCHI_SCAN_MS || mochiLive.length !== mochiSeenCount) {
+      mochiSeenCount = mochiLive.length;
+      lastMochiScan = time;
+      mochiCanvases = [...document.querySelectorAll("canvas.mochi")].filter((canvas) => canvas.offsetParent || canvas.id === "island-mochi");
+    }
+    for (const canvas of mochiCanvases) {
+      if (!canvas.isConnected) continue;
       let entry = mochiEngines.get(canvas);
+      const calm = ["sleeping", "idle"].includes(canvas.dataset.mochi || "idle");
+      if (entry && calm && time - (entry.drawnAt ?? 0) < MOCHI_CALM_FRAME_MS) continue;
+      const step = Math.min(MOCHI_MAX_STEP_SECONDS, (time - (entry?.drawnAt ?? time)) / 1000);
       const wanted = canvas.dataset.mochi || "idle";
       if (!entry) {
         entry = { engine: new library.BotEngine(), state: null };
@@ -326,6 +340,7 @@ const paintMochis = (time) => {
         entry.emote = emote;
         entry.engine.setPermanentEmote(emote || null);
       }
+      entry.drawnAt = time;
       entry.engine.update(step);
       const context = canvas.getContext("2d");
       context.clearRect(0, 0, canvas.width, canvas.height);
@@ -2566,6 +2581,7 @@ const minimap = Object.assign(document.createElement("nav"), { className: "threa
 minimap.setAttribute("aria-label", "Tus mensajes en esta sesión");
 byId("messages").after(minimap);
 let minimapFrame = 0;
+const minimapCache = { height: 0, count: 0, first: null, offsets: [], labels: [] };
 const scheduleMinimap = () => {
   if (minimapFrame) return;
   minimapFrame = requestAnimationFrame(() => {
@@ -2580,7 +2596,14 @@ const scheduleMinimap = () => {
     minimap.hidden = false;
     // Ticks sit together in one short column; the one you are reading (and those on screen) light up.
     const top = container.scrollTop;
-    const offsets = messages.map((message) => offsetInThread(container, message));
+    // Measured once per thread shape (height and message count), not on every scroll frame.
+    if (minimapCache.height !== height || minimapCache.count !== messages.length || minimapCache.first !== messages[0]) {
+      const base = container.getBoundingClientRect().top - container.scrollTop;
+      minimapCache.offsets = messages.map((message) => message.getBoundingClientRect().top - base);
+      minimapCache.labels = messages.map((message) => message.querySelector(".message-user-text")?.textContent.trim().slice(0, 80) ?? "");
+      Object.assign(minimapCache, { height, count: messages.length, first: messages[0] });
+    }
+    const offsets = minimapCache.offsets;
     let current = 0;
     offsets.forEach((offset, index) => {
       if (offset <= top + container.clientHeight / 2) current = index;
@@ -2589,10 +2612,11 @@ const scheduleMinimap = () => {
     if (top + container.clientHeight >= container.scrollHeight - 48) current = messages.length - 1;
     // Same colors as the live text (Ajustes → Apariencia → Texto en vivo).
     const [c1, c2, c3] = streamStops(currentWorkspace()?.color);
-    minimap.style.cssText = `--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}`;
+    const colors = `--stream-c1: ${c1}; --stream-c2: ${c2}; --stream-c3: ${c3}`;
+    if (minimap.style.cssText !== colors) minimap.style.cssText = colors;
     const html = messages
       .map((message, index) => {
-        const text = message.querySelector(".message-user-text")?.textContent.trim().slice(0, 80) ?? "";
+        const text = minimapCache.labels[index];
         const onScreen = offsets[index] >= top && offsets[index] <= top + container.clientHeight;
         return `<button type="button" class="minimap-tick${index === current ? " is-current" : onScreen ? " is-visible" : ""}" data-minimap-index="${index}" aria-label="${escapeHtml(text)}"></button>`;
       })
@@ -2811,6 +2835,7 @@ const renderThread = () => {
       else if (threadFollow.isStuck) scrollThreadToEnd();
       else showJumpLatest();
       updateThinking(run, streaming);
+      placeThinking();
       return;
     }
     if (wasEmpty) container.classList.add("is-arriving");
@@ -2821,6 +2846,7 @@ const renderThread = () => {
       (streaming ? renderStreaming(streaming) : "") +
       permissions.map(renderPermission).join("");
     watchOlderSentinel();
+    requestAnimationFrame(placeThinking);
     const liveMessage = container.querySelector(".message-assistant.is-live");
     if (liveMessage && run) animateStreaming(liveMessage, clockFor(run.runId), workspace.color);
     for (const [itemId, clock] of finishingClocks) {
@@ -2865,8 +2891,11 @@ const updateThinking = (run, streaming) => {
   const thinking = byId("thinking");
   const traceIsWorking = Boolean(document.querySelector('#messages .trace[data-working="true"]'));
   const isVisible = Boolean(run) && run.state !== "approval" && (Boolean(streaming) || !traceIsWorking);
+  const wasHidden = thinking.hidden;
   thinking.hidden = !isVisible;
   if (!isVisible) return;
+  // Placing it measures the thread, so only when it shows up (renders and scrolling place it otherwise).
+  if (wasHidden) requestAnimationFrame(placeThinking);
   const activity = run.activity || "Pensando";
   if (activitySince.activity !== activity) Object.assign(activitySince, { activity, at: Date.now() });
   // A long think gets its own words, so a quiet minute doesn't look stuck.
@@ -2875,7 +2904,6 @@ const updateThinking = (run, streaming) => {
   const wordCount = streaming ? streaming.trim().split(/\s+/).filter(Boolean).length : 0;
   byId("thinking-label").textContent = streaming ? `Escribiendo · ${wordCount} ${wordCount === 1 ? "palabra" : "palabras"}` : isLongThink ? `${activity} a fondo` : activity;
   byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
-  placeThinking();
 };
 // The status rides right under the last thing in the thread (your message, a tool, the text so far), not at the
 // bottom of an empty screen; it only falls back to the bottom once the thread fills the view.
@@ -2902,6 +2930,8 @@ const formatElapsed = (milliseconds) => {
   return seconds < 60 ? `${seconds.toFixed(1)}s` : `${Math.floor(seconds / 60)}m ${(seconds % 60).toFixed(1)}s`;
 };
 setInterval(() => {
+  // Nobody sees the timer in a hidden tab.
+  if (document.hidden) return;
   const run = runForView();
   if (run) updateThinking(run, state.streamingByRun.get(run.runId));
 }, 100);
@@ -3684,6 +3714,16 @@ const scheduleRender = () => {
     }
   });
 };
+// Events that only touch one session's thread; the rest (permissions, pedidos, workspaces…) redraw everything.
+const THREAD_EVENTS = new Set(["items", "usage", "checkpoint", "result", "run"]);
+const isEventInView = (event) => {
+  const runId = event.runId ?? event.run?.runId;
+  const sessionId = event.sessionId ?? event.run?.sessionId;
+  if (sessionId && sessionId === state.sessionId) return true;
+  if (runId && (state.viewKey === `run:${runId}` || runForView()?.runId === runId)) return true;
+  // A run that just got its session id, or anything unclear, is drawn to be safe.
+  return !sessionId && !runId;
+};
 const handleEvent = (event) => {
   if (event.type.startsWith("terminal")) return handleTerminalEvent(event);
   if (event.type === "hello") {
@@ -3788,7 +3828,11 @@ const handleEvent = (event) => {
   }
   // Text chunks arriving together are drawn once per frame; everything else draws right away.
   if (event.type === "delta") scheduleRender();
-  else {
+  else if (THREAD_EVENTS.has(event.type) && !isEventInView(event)) {
+    // Another session's step: its row and the island may change, the open thread doesn't.
+    renderSidebar();
+    renderIsland();
+  } else {
     cancelAnimationFrame(pendingRenderFrame);
     pendingRenderFrame = 0;
     renderAll();
