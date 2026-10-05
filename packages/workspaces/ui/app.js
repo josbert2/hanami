@@ -3210,6 +3210,8 @@ const musicState = { active: false, playing: false, label: "" };
 const PAGE_OPENED_AT = Date.now();
 
 const renderIsland = () => {
+  // The corner's globe copies what the island ends up saying, whichever of the returns below this render takes.
+  queueMicrotask(renderIslandGlobe);
   // Runs of a workspace you already removed don't belong in the island.
   const live = [...state.runs.values()].filter((run) => state.workspaces.some((workspace) => workspace.id === run.workspaceId));
   const recent = [...state.finishedRuns.values()];
@@ -3311,6 +3313,55 @@ const renderIsland = () => {
   if (featured.state === "finished" && !celebratedRuns.has(featured.runId)) {
     celebratedRuns.add(featured.runId);
     islandMotion.celebrate();
+  }
+};
+
+// Mochi in the corner is only a bubble: what the header pill says (and a waiting permission's buttons) goes in a
+// globe above it, its tail pointing down at Mochi. Hidden at rest and while the island is open into its panel.
+const renderIslandGlobe = () => {
+  const globe = byId("island-globe");
+  if (!globe) return;
+  const island = byId("island");
+  const islandState = island.dataset.state;
+  const isShown = island.parentElement?.classList.contains("island-dock") && island.classList.contains("is-open") && islandState !== "rest";
+  globe.classList.toggle("is-shown", Boolean(isShown));
+  globe.inert = !isShown;
+  if (!isShown) return;
+  let activity = byId("island-activity").textContent;
+  let isCommand = false;
+  let actions = "";
+  if (islandState === "approval" && islandFeatured) {
+    const pending = [...state.permissions.values()].filter((permission) => permission.runId === islandFeatured.runId);
+    const permission = pending.find((candidate) => !["AskUserQuestion", "ExitPlanMode"].includes(candidate.toolName)) ?? pending[0];
+    if (permission?.toolName === "AskUserQuestion") {
+      activity = permission.input?.questions?.[0]?.question || activity;
+      actions = `<button type="button" class="toast-action is-primary" data-globe-open-run="${escapeHtml(permission.id)}">Responder</button>`;
+    } else if (permission?.toolName === "ExitPlanMode") {
+      activity = "Propuso un plan para que lo revises";
+      actions = `<button type="button" class="toast-action is-primary" data-globe-open-run="${escapeHtml(permission.id)}">Ver plan</button>`;
+    } else if (permission) {
+      isCommand = permission.toolName === "Bash" && Boolean(permission.input?.command);
+      activity = isCommand ? String(permission.input.command) : `Quiere usar ${permission.toolName} ${permission.summary ?? ""}`.trim();
+      actions = ["allow", "deny"]
+        .map((choice) => `<button type="button" class="toast-action${choice === "allow" ? " is-primary" : ""}" data-globe-permission="${escapeHtml(permission.id)}" data-choice="${choice}">${choice === "allow" ? "Permitir" : "Rechazar"}</button>`)
+        .join("");
+    }
+  } else if (islandState === "water") {
+    actions = `<button type="button" class="toast-action is-primary" data-globe-water="drank">Listo</button><button type="button" class="toast-action" data-globe-water="snooze">10 min</button>`;
+  } else if (islandState === "music") {
+    actions = `<button type="button" class="toast-action" data-globe-music="toggle">${musicState.playing ? "Pausar" : "Seguir"}</button>`;
+  }
+  globe.style.setProperty("--globe-dot", islandState === "water" ? "var(--cyan)" : (STATE_COLORS[islandState] ?? "var(--dim)"));
+  byId("island-globe-title").textContent = byId("island-title").textContent;
+  const activityLine = byId("island-globe-activity");
+  activityLine.textContent = activity;
+  activityLine.hidden = !activity;
+  activityLine.classList.toggle("mono", isCommand);
+  const actionsRow = byId("island-globe-actions");
+  actionsRow.hidden = !actions;
+  if (actionsRow.dataset.html !== actions) {
+    actionsRow.dataset.html = actions;
+    actionsRow.innerHTML = actions;
   }
 };
 
@@ -7175,6 +7226,33 @@ byId("pref-desktopNotify")?.addEventListener("click", async () => {
 const islandHome = { parent: byId("island").parentElement, next: byId("island").nextSibling };
 const islandDock = Object.assign(document.createElement("div"), { className: "island-dock" });
 document.querySelector(".main")?.append(islandDock);
+const islandGlobe = Object.assign(document.createElement("div"), { className: "island-globe", id: "island-globe", inert: true });
+islandGlobe.innerHTML = `<button type="button" class="island-globe-open"><strong class="island-globe-title"><i aria-hidden="true"></i><span id="island-globe-title"></span></strong><span class="island-globe-activity" id="island-globe-activity"></span><span class="visually-hidden">. Abrir el detalle</span></button><div class="island-globe-actions" id="island-globe-actions" hidden></div>`;
+islandDock.append(islandGlobe);
+islandGlobe.addEventListener("click", (event) => {
+  const permissionButton = event.target.closest("[data-globe-permission]");
+  if (permissionButton) {
+    for (const button of permissionButton.parentElement.querySelectorAll("button")) button.disabled = true;
+    api(`/permissions/${permissionButton.dataset.globePermission}`, { method: "POST", body: { choice: permissionButton.dataset.choice } })
+      .catch(() => notify({ kind: "error", title: "No se pudo responder el permiso", body: "Vuelve a intentarlo o ábrelo en su sesión." }))
+      .finally(() => {
+        for (const button of permissionButton.parentElement?.querySelectorAll("button") ?? []) button.disabled = false;
+      });
+    return;
+  }
+  const openButton = event.target.closest("[data-globe-open-run]");
+  if (openButton) {
+    const permission = state.permissions.get(openButton.dataset.globeOpenRun);
+    const run = permission && (state.runs.get(permission.runId) ?? { runId: permission.runId, workspaceId: permission.workspaceId, sessionId: permission.sessionId });
+    if (run) openRunSession(run);
+    return;
+  }
+  const water = event.target.closest("[data-globe-water]");
+  if (water) return water.dataset.globeWater === "drank" ? ocio.drank() : ocio.snooze();
+  const music = event.target.closest("[data-globe-music]");
+  if (music) return ocio[music.dataset.globeMusic]();
+  islandMotion.setExpanded(true);
+});
 const placeIsland = () => {
   const island = byId("island");
   const toCorner = appearance.islandPlace === "corner";
@@ -7182,6 +7260,7 @@ const placeIsland = () => {
   else if (!toCorner && island.parentElement !== islandHome.parent) islandHome.parent.insertBefore(island, islandHome.next);
   for (const option of document.querySelectorAll("[data-island-place]")) option.setAttribute("aria-checked", String(option.dataset.islandPlace === (toCorner ? "corner" : "header")));
   for (const option of document.querySelectorAll("[data-island-size]")) option.setAttribute("aria-pressed", String(option.dataset.islandSize === (appearance.islandSize || "m")));
+  renderIslandGlobe();
 };
 // The dock sits right above the composer, whatever its height (notices, queue, a long draft).
 if (byId("composer")) {

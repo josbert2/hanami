@@ -7,6 +7,7 @@ const RESPONSE = 0.5;
 const DAMPING = 0.72;
 const CLOSE_MS = 340;
 const COMPACT = { w: 120, h: 30, r: 15 };
+const DOCK_BUBBLE = 52;
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
@@ -130,6 +131,8 @@ export const createIslandMotion = (island, inner, panel) => {
     if (isExpanded) {
       return { w: clamp(panel.scrollWidth, 320, Math.min(560, parentWidth - 32)), h: panel.scrollHeight, r: PANEL_RADIUS };
     }
+    // In the corner it stays a round bubble whatever is going on; the words go in the globe above it.
+    if (isDocked()) return { w: DOCK_BUBBLE, h: DOCK_BUBBLE, r: DOCK_BUBBLE / 2 };
     // Compact, it lives in the header's middle: never wider than ~half of it, so the title and buttons stay clear.
     // The water reminder carries two buttons, so it may grow a bit more.
     const maxWidth = island.dataset.state === "water" ? Math.min(470, parentWidth - 40) : Math.min(340, parentWidth * 0.42);
@@ -162,6 +165,7 @@ export const createIslandMotion = (island, inner, panel) => {
   };
 
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isDocked = () => Boolean(island.parentElement?.classList.contains("island-dock"));
 
   return {
     /** Open from the compact notch, or re-spring to fit new content. */
@@ -178,7 +182,7 @@ export const createIslandMotion = (island, inner, panel) => {
         }
       }
       // Not laid out yet (its header hidden): measure again on the next frame instead of locking in a 0 size.
-      if (!inner.scrollHeight && island.dataset.state !== "rest") {
+      if (!inner.scrollHeight && island.dataset.state !== "rest" && !isDocked()) {
         requestAnimationFrame(() => isOpen && this.show());
         return;
       }
