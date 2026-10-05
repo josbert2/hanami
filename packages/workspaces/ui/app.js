@@ -6553,7 +6553,7 @@ const boardCardMarkup = (card, column) => {
     : "";
   const delivered = queued || (isPedido && column === "pending" && card.source === "tu" && card.deliveredTo?.length ? '<span class="board-flag">Claude ya lo vio</span>' : "");
   return `<article class="board-card${column === "working" ? " is-working" : ""}" draggable="${isPedido || column === "pending"}" ${dataset} data-board-column="${column}">
-    <div class="board-card-top">${isPedido && card.number ? `<span class="board-num">#${card.number}</span>` : ""}${by}<span class="board-when">${relativeTime(card.updatedAt ?? card.createdAt ?? Date.now())}</span>${isPedido ? `<button type="button" class="board-delete" data-pedido-delete aria-label="Borrar pedido" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : ""}</div>
+    <div class="board-card-top">${isPedido && card.number ? `<span class="board-num">#${card.number}</span>` : ""}${by}<span class="board-when">${relativeTime(card.updatedAt ?? card.createdAt ?? Date.now())}</span>${isPedido ? `<button type="button" class="board-delete" data-pedido-delete aria-label="Borrar pedido" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : card.kind === "annotation" && column === "pending" ? `<button type="button" class="board-delete" data-board-delete aria-label="Borrar anotación" title="Borrar"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>` : ""}</div>
     <p class="board-card-title">${column === "working" ? `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>` : ""}${escapeHtml(card.title)}</p>
     ${card.detail ? `<p class="board-card-detail">${escapeHtml(card.detail)}</p>` : ""}
     ${card.note ? `<p class="board-card-note"><b>Claude:</b> ${escapeHtml(card.note)}</p>` : ""}
@@ -6561,6 +6561,37 @@ const boardCardMarkup = (card, column) => {
     ${delivered || actions ? `<div class="board-actions">${delivered}<span class="spacer"></span>${actions}</div>` : ""}
   </article>`;
 };
+// Pilas (variante 1): cards dropped on each other become one stacked card with a count; it opens to show and take
+// out each one, and goes to Claude as a single pedido. It can be split again or deleted with everything inside.
+const openStacks = new Set();
+const stackMarkup = (stack, members) => {
+  const isOpen = openStacks.has(stack.id);
+  const newest = Math.max(...members.map((card) => card.updatedAt ?? card.createdAt ?? 0));
+  const kinds = [...new Set(members.map((card) => (card.kind === "pedido" ? "Pedidos" : card.kind === "issue" ? "Issues" : "Anotaciones")))].join(" y ");
+  return `<article class="board-card board-stack${isOpen ? " is-open" : ""}" data-board-kind="stack" data-board-id="${escapeHtml(stack.id)}" data-board-column="pending" draggable="false">
+    <div class="board-card-top"><span class="board-by"><span class="board-source" data-kind="stack">Pila · ${escapeHtml(kinds)}</span></span><span class="board-when">${relativeTime(newest || Date.now())}</span><button type="button" class="board-delete" data-stack-delete aria-label="Borrar la pila y sus tarjetas" title="Borrar la pila"><svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+    <p class="board-card-title">${escapeHtml(members[0].title)}${members.length > 1 ? ` <span class="board-stack-more">+${members.length - 1}</span>` : ""}</p>
+    ${isOpen
+      ? `<div class="board-stack-items">${members.map((card) => `<div class="board-stack-item" data-stack-item-kind="${card.kind}" data-stack-item-id="${escapeHtml(String(card.id))}"><i></i><span>${escapeHtml(card.title)}</span><button type="button" data-stack-remove title="Sacar de la pila" aria-label="Sacar de la pila"><svg viewBox="0 0 24 24" width="11" height="11"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>`).join("")}</div>`
+      : `<span class="board-meta">${escapeHtml(members.slice(1, 3).map((card) => card.title).join(" · "))}${members.length > 3 ? " …" : ""}</span>`}
+    <div class="board-actions"><span class="board-stack-count">${members.length}</span><button type="button" class="board-action is-quiet" data-stack-toggle>${isOpen ? "Cerrar" : "Ver"}</button><button type="button" class="board-action is-quiet" data-stack-dissolve>Separar</button><span class="spacer"></span><button type="button" class="board-action" data-stack-send>Mandar la pila</button></div>
+  </article>`;
+};
+const groupStacks = (pending) => {
+  const stacks = boardData?.stacks ?? [];
+  const keyOf = (card) => `${card.kind}:${card.id}`;
+  const byKey = new Map(pending.map((card) => [keyOf(card), card]));
+  const used = new Set();
+  const groups = [];
+  for (const stack of stacks) {
+    const members = stack.items.map((item) => byKey.get(`${item.kind}:${item.id}`)).filter(Boolean);
+    if (members.length < 2) continue;
+    for (const member of members) used.add(keyOf(member));
+    groups.push({ stack, members, sortAt: Math.max(...members.map((card) => card.updatedAt ?? card.createdAt ?? 0)) });
+  }
+  return { rest: pending.filter((card) => !used.has(keyOf(card))), groups };
+};
+
 const renderBoard = () => {
   const columns = Object.fromEntries(BOARD_COLUMNS.map((column) => [column.id, []]));
   for (const pedido of boardPedidos) columns[STATE_TO_COLUMN[pedido.state] ?? "pending"].push({ ...pedido, kind: "pedido" });
@@ -6585,10 +6616,15 @@ const renderBoard = () => {
     (column) => `<section class="board-column" data-board-drop="${column.id}" data-column="${column.id}">
       <header><span class="board-dot" data-column="${column.id}"></span><strong>${column.label}</strong><span class="board-count">${columns[column.id].length}</span></header>
       <p class="board-hint">${column.hint}</p>
-      <div class="board-cards">${columns[column.id].map((card) => boardCardMarkup(card, column.id)).join("") || boardEmptyMarkup(column.id)}</div>
+      <div class="board-cards">${(column.id === "pending" ? pendingWithStacks(columns.pending) : columns[column.id].map((card) => boardCardMarkup(card, column.id)).join("")) || boardEmptyMarkup(column.id)}</div>
     </section>`,
   ).join(""));
   paintAgentAvatars(byId("board"));
+};
+const pendingWithStacks = (pending) => {
+  const { rest, groups } = groupStacks(pending);
+  const entries = [...groups.map((group) => ({ at: group.sortAt, html: stackMarkup(group.stack, group.members) })), ...rest.map((card) => ({ at: card.queuePosition ? Infinity - card.queuePosition : card.updatedAt ?? card.createdAt ?? 0, html: boardCardMarkup(card, "pending") }))];
+  return entries.sort((first, second) => second.at - first.at).map((entry) => entry.html).join("");
 };
 // Each empty column keeps its shape: a faded card where the next one will land.
 const boardEmptyMarkup = (column) =>
@@ -6654,6 +6690,47 @@ byId("board-columns").addEventListener("click", async (event) => {
   const card = event.target.closest(".board-card");
   if (!card) return;
   const workspace = currentWorkspace();
+  if (card.dataset.boardKind === "stack") {
+    const stackId = card.dataset.boardId;
+    const base = `/workspaces/${workspace.id}/board/stack/${stackId}`;
+    if (event.target.closest("[data-stack-toggle]")) {
+      if (openStacks.has(stackId)) openStacks.delete(stackId);
+      else openStacks.add(stackId);
+      return renderBoard();
+    }
+    const remove = event.target.closest("[data-stack-remove]");
+    if (remove) {
+      const item = remove.closest("[data-stack-item-id]");
+      await api(`${base}/remove`, { method: "POST", body: { kind: item.dataset.stackItemKind, id: item.dataset.stackItemId } }).catch(() => {});
+      return void loadBoard();
+    }
+    if (event.target.closest("[data-stack-dissolve]")) {
+      await api(base, { method: "DELETE" }).catch(() => {});
+      return void loadBoard();
+    }
+    if (event.target.closest("[data-stack-delete]")) {
+      const count = card.querySelector(".board-stack-count")?.textContent ?? "";
+      if (!confirm(`¿Borrar la pila y sus ${count} tarjetas? Las anotaciones y pedidos de adentro se borran.`)) return;
+      card.classList.add("is-leaving");
+      await api(`${base}?cards=1`, { method: "DELETE" }).catch(() => {});
+      return void loadBoard();
+    }
+    if (event.target.closest("[data-stack-send]")) {
+      card.classList.add("is-moving");
+      const result = await api(`${base}/send`, { method: "POST", body: {} }).catch((error) => ({ error: error.message }));
+      if (result.error) notify({ kind: "error", title: "No se pudo mandar la pila", body: result.error });
+      else if (result.queued) notify({ kind: "info", title: "Pila mandada", body: `Quedó como pedido #${result.pedido?.number}: Claude la toma en su próximo paso.` });
+      else if (result.runId) state.runs.set(result.runId, result);
+      return void loadBoard();
+    }
+    return;
+  }
+  if (event.target.closest("[data-board-delete]")) {
+    card.classList.add("is-leaving");
+    const result = await api(`/workspaces/${workspace.id}/board/delete`, { method: "POST", body: { kind: card.dataset.boardKind, id: card.dataset.boardId } }).catch((error) => ({ error: error.message }));
+    if (result.error) notify({ kind: "error", title: "No se pudo borrar", body: result.error });
+    return void loadBoard();
+  }
   const move = event.target.closest("[data-board-move]");
   if (move) return void moveBoardCard(card, move.dataset.boardMove);
   if (event.target.closest("[data-pedido-send]")) return void sendPedido(card);
@@ -6699,9 +6776,22 @@ byId("board-columns").addEventListener("dragstart", (event) => {
   card.classList.add("is-dragging");
 });
 byId("board-columns").addEventListener("dragend", (event) => event.target.closest(".board-card")?.classList.remove("is-dragging"));
+// Dropping a pending card on another pending card (or a stack) stacks them.
+const stackTargetOf = (event, dragging) => {
+  const target = event.target.closest(".board-card");
+  if (!target || target === dragging || target.dataset.boardColumn !== "pending" || dragging.dataset.boardColumn !== "pending") return null;
+  return target;
+};
 byId("board-columns").addEventListener("dragover", (event) => {
-  const column = event.target.closest("[data-board-drop]");
   const dragging = byId("board-columns").querySelector(".is-dragging");
+  const stackTarget = dragging && stackTargetOf(event, dragging);
+  for (const element of byId("board-columns").querySelectorAll(".is-stack-target")) if (element !== stackTarget) element.classList.remove("is-stack-target");
+  if (stackTarget) {
+    event.preventDefault();
+    stackTarget.classList.add("is-stack-target");
+    return;
+  }
+  const column = event.target.closest("[data-board-drop]");
   if (!column || !dragging) return;
   if (dragging.dataset.boardKind !== "pedido" && !BOARD_MOVES[`${dragging.dataset.boardKind}:${column.dataset.boardDrop}`]) return;
   event.preventDefault();
@@ -6709,8 +6799,18 @@ byId("board-columns").addEventListener("dragover", (event) => {
 });
 byId("board-columns").addEventListener("dragleave", (event) => event.target.closest("[data-board-drop]")?.classList.remove("is-over"));
 byId("board-columns").addEventListener("drop", (event) => {
-  const column = event.target.closest("[data-board-drop]");
   const dragging = byId("board-columns").querySelector(".is-dragging");
+  const stackTarget = dragging && stackTargetOf(event, dragging);
+  if (stackTarget) {
+    event.preventDefault();
+    stackTarget.classList.remove("is-stack-target");
+    const workspace = currentWorkspace();
+    const stack = (boardData?.stacks ?? []).find((candidate) => candidate.id === stackTarget.dataset.boardId);
+    const target = stack ? stack.items[0] : { kind: stackTarget.dataset.boardKind, id: stackTarget.dataset.boardId };
+    void api(`/workspaces/${workspace.id}/board/stack`, { method: "POST", body: { target, source: { kind: dragging.dataset.boardKind, id: dragging.dataset.boardId } } }).catch(() => {}).then(() => loadBoard());
+    return;
+  }
+  const column = event.target.closest("[data-board-drop]");
   if (!column || !dragging) return;
   event.preventDefault();
   column.classList.remove("is-over");

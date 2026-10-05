@@ -15,7 +15,7 @@ import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
-import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
+import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
 import { dbCounts, dbStatus, exportSeeds, initDatabase, readPrefs, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
@@ -2457,6 +2457,59 @@ const route = async (request, response) => {
         runLog: readRunLog(),
         issues: github?.available ? github.issues : [],
       }));
+    }
+    // Pilas: drop a card on another to stack them, take one out, dissolve or delete a stack (with its cards), or
+    // send it as one pedido that carries every card inside.
+    if (parts[4] === "stack" && !parts[5] && method === "POST") {
+      const body = await readBody(request);
+      return sendJson(response, 200, { stacks: stackCards(workspace.id, body.target, body.source) });
+    }
+    if (parts[4] === "stack" && parts[5] && parts[6] === "remove" && method === "POST") {
+      return sendJson(response, 200, { stacks: unstackCard(workspace.id, parts[5], await readBody(request)) });
+    }
+    if (parts[4] === "stack" && parts[5] && !parts[6] && method === "DELETE") {
+      const stack = listStacks(workspace.id).find((candidate) => candidate.id === parts[5]);
+      if (stack && url.searchParams.get("cards") === "1") {
+        for (const item of stack.items) {
+          if (item.kind === "pedido") deletePedido(workspace.id, item.id);
+          if (item.kind === "annotation") await deleteAnnotation(item.id).catch(() => {});
+        }
+        broadcast({ type: "pedidos", workspaceId: workspace.id });
+      }
+      return sendJson(response, 200, { stacks: dissolveStack(workspace.id, parts[5]) });
+    }
+    if (parts[4] === "stack" && parts[5] && parts[6] === "send" && method === "POST") {
+      const stack = listStacks(workspace.id).find((candidate) => candidate.id === parts[5]);
+      if (!stack) throw new HttpError(404, "Esa pila ya no existe");
+      const board = await readBoard({ workspace, agentName, liveRuns: [], runLog: [], issues: [] });
+      const pedidos = listPedidos(workspace.id);
+      const lines = stack.items.map((item, index) => {
+        if (item.kind === "pedido") {
+          const pedido = pedidos.find((candidate) => candidate.id === item.id);
+          return pedido ? `${index + 1}. ${pedido.title}${pedido.detail ? ` — ${pedido.detail}` : ""}` : null;
+        }
+        const card = board.pending.find((candidate) => candidate.kind === item.kind && String(candidate.id) === String(item.id));
+        return card ? `${index + 1}. ${card.title}${card.meta ? ` (${card.meta})` : ""}${item.kind === "annotation" ? ` [anotación ${item.id}]` : ""}` : null;
+      }).filter(Boolean);
+      const body = await readBody(request).catch(() => ({}));
+      const pedido = createPedido(workspace.id, { title: String(body.title || `Pila de ${lines.length} pedidos`).slice(0, 200), detail: `Hazlos juntos, como un solo trabajo:\n${lines.join("\n")}`, source: "tu", delivery: "now" });
+      for (const item of stack.items) {
+        if (item.kind === "pedido") deletePedido(workspace.id, item.id);
+        if (item.kind === "annotation") await markAnnotationStacked(item.id, pedido.number).catch(() => {});
+      }
+      dissolveStack(workspace.id, stack.id);
+      const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
+      const run = liveRun ? null : await startPedidoRun(workspace, pedido);
+      broadcast({ type: "pedidos", workspaceId: workspace.id });
+      return sendJson(response, 202, run ? runSnapshot(run) : { queued: true, pedido: { number: pedido.number } });
+    }
+    if (parts[4] === "delete" && method === "POST") {
+      const body = await readBody(request);
+      if (body.kind === "annotation") await deleteAnnotation(String(body.id)).catch((error) => {
+        throw new HttpError(502, `Agentation no respondió: ${error.message}`);
+      });
+      for (const stack of listStacks(workspace.id)) unstackCard(workspace.id, stack.id, body);
+      return sendJson(response, 200, { ok: true });
     }
     if (parts[4] === "move" && method === "POST") {
       const body = await readBody(request);

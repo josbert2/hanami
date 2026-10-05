@@ -19,10 +19,38 @@ const readJson = (filePath, fallback) => {
     return fallback;
   }
 };
-const readReviewed = () => readJson(BOARD_FILE, { reviewed: {} }).reviewed ?? {};
-const writeReviewed = (reviewed) => {
+const readBoardFile = () => readJson(BOARD_FILE, { reviewed: {}, stacks: {} });
+const writeBoardFile = (changes) => {
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
-  writeFileSync(BOARD_FILE, `${JSON.stringify({ reviewed }, null, 2)}\n`);
+  writeFileSync(BOARD_FILE, `${JSON.stringify({ ...readBoardFile(), ...changes }, null, 2)}\n`);
+};
+const readReviewed = () => readBoardFile().reviewed ?? {};
+const writeReviewed = (reviewed) => writeBoardFile({ reviewed });
+
+// Pilas: pending cards grouped in one, per workspace. An item is { kind, id }; a stack with fewer than two dissolves.
+const sameItem = (first, second) => first.kind === second.kind && String(first.id) === String(second.id);
+export const listStacks = (workspaceId) => readBoardFile().stacks?.[workspaceId] ?? [];
+const saveStacks = (workspaceId, stacks) => {
+  const all = readBoardFile().stacks ?? {};
+  all[workspaceId] = stacks.filter((stack) => stack.items.length >= 2);
+  writeBoardFile({ stacks: all });
+  return all[workspaceId];
+};
+export const stackCards = (workspaceId, target, source) => {
+  const stacks = listStacks(workspaceId).map((stack) => ({ ...stack, items: stack.items.filter((item) => !sameItem(item, source)) }));
+  const holder = stacks.find((stack) => stack.items.some((item) => sameItem(item, target)));
+  if (holder) holder.items.push({ kind: source.kind, id: String(source.id) });
+  else stacks.push({ id: Math.random().toString(36).slice(2, 10), items: [{ kind: target.kind, id: String(target.id) }, { kind: source.kind, id: String(source.id) }], createdAt: Date.now() });
+  return saveStacks(workspaceId, stacks);
+};
+export const unstackCard = (workspaceId, stackId, item) =>
+  saveStacks(workspaceId, listStacks(workspaceId).map((stack) => (stack.id === stackId ? { ...stack, items: stack.items.filter((candidate) => !sameItem(candidate, item)) } : stack)));
+export const dissolveStack = (workspaceId, stackId) => saveStacks(workspaceId, listStacks(workspaceId).filter((stack) => stack.id !== stackId));
+export const deleteAnnotation = (annotationId) => agentation(`/annotations/${annotationId}`, { method: "DELETE" });
+// Annotations that went into a sent stack leave the board: they travel inside its pedido.
+export const markAnnotationStacked = async (annotationId, pedidoNumber) => {
+  const annotation = await agentation(`/annotations/${annotationId}`);
+  await agentation(`/annotations/${annotationId}`, { method: "PATCH", body: JSON.stringify({ attributes: { ...annotation.attributes, tablero: `#${pedidoNumber}` } }) });
 };
 
 const agentation = async (path, init = {}) => {
@@ -53,7 +81,7 @@ export const readBoard = async ({ workspace, agentName, liveRuns, runLog, issues
     .then((data) => data.annotations ?? [])
     .catch(() => null);
   const pendingAnnotations = (annotations ?? []).filter((annotation) => {
-    if (annotation.comment === PRESENCE_COMMENT || annotation.attributes?.tomadoPor) return false;
+    if (annotation.comment === PRESENCE_COMMENT || annotation.attributes?.tomadoPor || annotation.attributes?.tablero) return false;
     const destination = annotation.attributes?.destino;
     if (destination) return destination === agentName;
     return Boolean(origin) && String(annotation.url ?? "").startsWith(origin);
@@ -62,6 +90,7 @@ export const readBoard = async ({ workspace, agentName, liveRuns, runLog, issues
   const finished = runLog.filter((entry) => entry.workspaceId === workspace.id && ["finished", "error"].includes(entry.state)).reverse();
   return {
     agentationOnline: annotations !== null,
+    stacks: listStacks(workspace.id),
     pending: [
       ...pendingAnnotations.map((annotation) => ({
         kind: "annotation",
