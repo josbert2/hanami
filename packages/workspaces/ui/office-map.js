@@ -74,6 +74,24 @@ const AVATAR_FILES = [
   "dark_female_pkmn_orange", "dark_formaldress_purple_gray", "dark_casualjacket_red_gray", "dark_braided_yellow_redbrown", "dark_bald_green",
 ];
 
+// The office layout, like Gather's: private rooms for every workspace, an open floor of desk pods, or a hybrid
+// (private rooms on top, open pods below). Picked the first time the map opens, changed later from the header.
+export const OFFICE_LAYOUTS = [
+  { id: "hibrido", label: "Híbrido (recomendado)", hint: "Salas privadas arriba y escritorios abiertos abajo." },
+  { id: "abierto", label: "Abierto", hint: "Todo en una planta abierta, cada workspace en su isla." },
+  { id: "privado", label: "Privado", hint: "Una sala cerrada con puerta para cada workspace." },
+];
+const LAYOUT_KEY = "lens-ws-office-layout";
+const readLayout = () => {
+  try {
+    return localStorage.getItem(LAYOUT_KEY);
+  } catch {
+    return null;
+  }
+};
+let officeLayout = OFFICE_LAYOUTS.some((option) => option.id === readLayout()) ? readLayout() : "hibrido";
+const isOpenRoom = (room) => officeLayout === "abierto" || (officeLayout === "hibrido" && !room.isTop);
+
 const images = new Map();
 const loading = new Map();
 const imageUrl = (file) => `/gather/${file.split("/").map(encodeURIComponent).join("/")}`;
@@ -230,6 +248,15 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
   // A room: its floor, the wall face with windows along the top, thin walls on every side and a door gap toward the
   // corridor (bottom for the top row, top for the bottom row).
   const drawRoomShell = (context, room, color) => {
+    // Open: a floor island with a low partition and a color strip, no walls or door.
+    if (isOpenRoom(room)) {
+      fillPattern(context, (room.x + 0.5) * TILE, (room.y + 1) * TILE, room.w - 1, room.h - 2, room.floor);
+      context.fillStyle = "rgba(0,0,0,0.12)";
+      context.fillRect((room.x + 0.5) * TILE, (room.y + room.h - 1) * TILE - 3, (room.w - 1) * TILE, 3);
+      context.fillStyle = color;
+      context.fillRect((room.x + 0.5) * TILE, (room.y + 1) * TILE, (room.w - 1) * TILE, 4);
+      return;
+    }
     fillPattern(context, room.x * TILE, room.y * TILE, room.w, room.h, room.floor);
     wallRow(context, room.x, room.y, room.w);
     windowAt(context, room.x + 1, room.y, 3);
@@ -517,10 +544,20 @@ export const initOfficeMap = ({ host, state, escapeHtml, openRunSession, openWor
   });
 
   return {
+    setLayout: (id) => {
+      if (!OFFICE_LAYOUTS.some((option) => option.id === id)) return;
+      officeLayout = id;
+      try {
+        localStorage.setItem(LAYOUT_KEY, id);
+      } catch {}
+      sceneKey = "";
+    },
+    layout: () => officeLayout,
+    hasChosenLayout: () => Boolean(readLayout()),
     render: (statuses, stageWidth) => {
       const next = layout(state.workspaces);
       scale = Math.max(0.6, Math.min(1.25, (stageWidth - 8) / (next.cols * TILE)));
-      const key = JSON.stringify([scale, next.cols, next.rows, state.workspaces.map((workspace) => [workspace.id, workspace.color, statuses.get(workspace.id)?.status !== "idle", pedidosCountOf(workspace.id)])]);
+      const key = JSON.stringify([officeLayout, scale, next.cols, next.rows, state.workspaces.map((workspace) => [workspace.id, workspace.color, statuses.get(workspace.id)?.status !== "idle", pedidosCountOf(workspace.id)])]);
       plan = next;
       if (key !== sceneKey) {
         sceneKey = key;

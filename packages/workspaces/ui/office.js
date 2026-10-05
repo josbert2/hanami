@@ -298,7 +298,7 @@ const gather = (context, key, x, y, fit = 1) => {
   return true;
 };
 
-import { initOfficeMap } from "./office-map.js";
+import { OFFICE_LAYOUTS, initOfficeMap } from "./office-map.js";
 
 const MODE_KEY = "lens-ws-office-mode";
 const moodOf = (status) =>
@@ -453,6 +453,41 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
   mapHost.className = "office-map";
   stage.append(mapHost);
   const map = initOfficeMap({ host: mapHost, state, escapeHtml, openRunSession, openWorkspace, pedidosCountOf, statusOf });
+  // "Elige el diseño de tu oficina": a card over the map the first time, then the "Diseño" button in the header.
+  const layoutCard = document.createElement("div");
+  layoutCard.className = "office-layout-card";
+  layoutCard.hidden = true;
+  stage.append(layoutCard);
+  const layoutButton = view.querySelector(".office-layout-button");
+  const paintLayout = () => {
+    const current = map.layout();
+    layoutCard.innerHTML = `<div class="office-layout-panel" role="dialog" aria-label="Diseño de la oficina">
+      <h2>Elige el diseño de tu oficina</h2>
+      <p>Elige el diseño de espacio de trabajo que mejor se adapte a tus workspaces. Puedes cambiarlo cuando quieras desde «Diseño».</p>
+      <div class="office-layout-options" role="radiogroup">${OFFICE_LAYOUTS.map((option) => `<button type="button" role="radio" aria-checked="${option.id === current}" data-office-layout="${option.id}"><span class="office-layout-check" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12.5 2.5 2.5 4.5-5"></path></svg></span><b>${option.label}</b><small>${option.hint}</small></button>`).join("")}</div>
+      <button type="button" class="office-layout-done" data-office-layout-done>Listo</button>
+    </div>`;
+    if (layoutButton) layoutButton.querySelector("span").textContent = OFFICE_LAYOUTS.find((option) => option.id === current)?.label.replace(/ \(.*\)$/, "") ?? "Híbrido";
+  };
+  paintLayout();
+  if (!map.hasChosenLayout()) layoutCard.hidden = false;
+  layoutButton?.addEventListener("click", () => {
+    paintLayout();
+    layoutCard.hidden = !layoutCard.hidden;
+  });
+  layoutCard.addEventListener("click", (event) => {
+    const option = event.target.closest("[data-office-layout]");
+    if (option) {
+      map.setLayout(option.dataset.officeLayout);
+      paintLayout();
+      render();
+      return;
+    }
+    if (event.target.closest("[data-office-layout-done]") || event.target === layoutCard) {
+      if (!map.hasChosenLayout()) map.setLayout(map.layout());
+      layoutCard.hidden = true;
+    }
+  });
   const modesBox = view.querySelector(".office-modes");
   const paintModes = () => {
     if (modesBox) modesBox.innerHTML = [["mapa", "Mapa"], ["salas", "Salas"]].map(([id, label]) => `<button type="button" role="radio" aria-checked="${id === mode}" data-office-mode="${id}">${label}</button>`).join("");

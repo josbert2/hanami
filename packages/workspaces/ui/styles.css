@@ -5366,3 +5366,25 @@ body[data-view="notes"] .main { display: none !important; }
 .omap-sign { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 8px; border-radius: 6px; background: rgba(17, 17, 20, 0.72); color: rgba(255, 255, 255, 0.92); font: 600 10.5px/1 var(--font); white-space: nowrap; pointer-events: none; }
 .omap-sign::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--ws); }
 @media (prefers-reduced-motion: reduce) { .omap-bubble b { animation: none; } }
+/* Oficina · Mapa: "Elige el diseño de tu oficina" (Híbrido, Abierto, Privado), first as a card, then from «Diseño». */
+.office-layout-button { height: 34px; display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: var(--dim); font: 500 12px var(--font); cursor: pointer; }
+.office-layout-button span { color: var(--ink); font-weight: 600; }
+.office-layout-button svg { fill: none; stroke: currentColor; stroke-width: 1.8; }
+#office-view:not([data-office-mode="mapa"]) .office-layout-button { display: none; }
+.office-stage { position: relative; }
+.office-layout-card { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(10, 10, 14, 0.45); backdrop-filter: blur(3px); }
+.office-layout-card[hidden] { display: none; }
+#office-view:not([data-office-mode="mapa"]) .office-layout-card { display: none; }
+.office-layout-panel { width: min(400px, calc(100% - 32px)); padding: 22px; border-radius: 22px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 24px 60px -20px rgba(0, 0, 0, 0.6); }
+.office-layout-panel h2 { margin: 0; font-size: 19px; font-weight: 600; text-wrap: balance; }
+.office-layout-panel p { margin: 8px 0 16px; color: var(--dim); font-size: 13.5px; line-height: 1.5; text-wrap: pretty; }
+.office-layout-options { display: grid; gap: 8px; }
+.office-layout-options button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px; background: transparent; color: var(--dim); font: 600 13.5px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.office-layout-options button b { font-weight: 600; }
+.office-layout-options button small { font-weight: 400; font-size: 11.5px; color: var(--dim-3, #6b6b6b); }
+.office-layout-options button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
+.office-layout-check { position: absolute; left: 14px; top: 50%; translate: 0 -50%; display: none; color: var(--accent, #c6f432); }
+.office-layout-check svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.office-layout-options button[aria-checked="true"] { color: var(--accent, #c6f432); box-shadow: inset 0 0 0 1.5px var(--accent, #c6f432); }
+.office-layout-options button[aria-checked="true"] .office-layout-check { display: block; }
+.office-layout-done { width: 100%; height: 36px; margin-top: 14px; border: 0; border-radius: 11px; background: var(--ink); color: var(--ground, #1a1a1a); font: 600 13px var(--font); cursor: pointer; }
