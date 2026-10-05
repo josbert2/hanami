@@ -210,6 +210,14 @@ export const createQuestionCard = (permission, { onSubmit, onDismiss }) => {
   });
 
   // Height can only be measured once the card is in the document.
-  card.mount = () => requestAnimationFrame(() => sync({ animate: false }));
+  // A card that arrives while its view is hidden (another section open) measures 0 and would stay empty:
+  // it measures again as soon as it is visible or its content changes size.
+  card.mount = () => {
+    requestAnimationFrame(() => sync({ animate: false }));
+    new ResizeObserver(() => {
+      const active = questionElements[current];
+      if (active && active.offsetHeight && Math.abs(active.offsetHeight - parseFloat(viewport.style.height || "0")) > 1) sync({ animate: false });
+    }).observe(card.querySelector(".qcard-track"));
+  };
   return card;
 };

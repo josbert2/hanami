@@ -249,9 +249,13 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     if (!view.hidden) renderFeed();
   };
   const renderFeed = () => {
-    feedBox.innerHTML = feed.length
+    const next = feed.length
       ? feed.map((entry) => `<div class="office-feed-item"><i style="background: ${entry.color}"></i><span>${entry.text}</span></div>`).join("")
       : '<div class="office-feed-item is-quiet"><span>Todo tranquilo por ahora.</span></div>';
+    if (feedBox.dataset.html !== next) {
+      feedBox.dataset.html = next;
+      feedBox.innerHTML = next;
+    }
   };
 
   const lastStatus = new Map();
@@ -344,7 +348,7 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
         const mood = info.status === "idle" ? (position.mood === "sleeping" && !isWalking ? "sleeping" : "idle") : moodOf(info.status);
         const bubbleTone = { approval: "warn", question: "warn", finished: "ok", error: "err" }[info.status] ?? "";
         const label = `<span class="office-name" style="--ws: ${workspace.color}">${escapeHtml(workspace.name)}</span>`;
-        return `<button type="button" class="office-actor is-${info.status}${isWalking ? " is-walking" : ""}${facesLeft ? " faces-left" : ""}" data-office-workspace="${workspace.id}" data-walk-ms="${Math.max(0, walk.arriveAt - Date.now())}" style="left: ${position.x.toFixed(1)}px; top: ${position.y.toFixed(1)}px; --walk-ms: ${walkMs}ms" title="Abrir ${escapeHtml(workspace.name)}">
+        return `<button type="button" class="office-actor is-${info.status}${isWalking ? " is-walking" : ""}${facesLeft ? " faces-left" : ""}" data-office-workspace="${workspace.id}" data-arrive="${walk.arriveAt}" style="left: ${position.x.toFixed(1)}px; top: ${position.y.toFixed(1)}px; --walk-ms: ${walkMs}ms" title="Abrir ${escapeHtml(workspace.name)}">
             <canvas class="mochi office-mochi" data-mochi="${mood}"${mochiAttrs(workspace)} width="96" height="96"></canvas>
             ${info.text ? `<span class="office-bubble ${bubbleTone}">${escapeHtml(info.text.slice(0, 48))}</span>` : ""}
             ${label}
@@ -365,21 +369,22 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
   const morph = (container, html) => {
     const incoming = document.createElement("div");
     incoming.innerHTML = html;
-    const existing = new Map([...container.querySelectorAll("[data-office-workspace]")].map((element) => [element.dataset.officeWorkspace, element]));
-    for (const element of [...container.children]) if (!element.dataset.officeWorkspace) element.remove();
+    const keyOf = (element) => element.dataset.officeWorkspace ?? `${element.className}|${element.getAttribute("style")}|${element.innerHTML}`;
+    const existing = new Map([...container.children].map((element) => [keyOf(element), element]));
+    const keep = new Set();
     for (const element of [...incoming.children]) {
-      const id = element.dataset.officeWorkspace;
-      const current = id && existing.get(id);
+      const key = keyOf(element);
+      const current = existing.get(key);
       if (!current) {
         container.append(element);
+        keep.add(element);
         continue;
       }
-      existing.delete(id);
-      current.className = element.className;
-      current.setAttribute("style", element.getAttribute("style"));
-      clearTimeout(Number(current.dataset.walkTimer));
-      if (current.classList.contains("is-walking")) current.dataset.walkTimer = String(setTimeout(() => current.classList.remove("is-walking"), Number(element.dataset.walkMs) || 0));
-      current.title = element.title;
+      keep.add(current);
+      if (!element.dataset.officeWorkspace) continue;
+      if (current.className !== element.className) current.className = element.className;
+      if (current.getAttribute("style") !== element.getAttribute("style")) current.setAttribute("style", element.getAttribute("style"));
+      if (current.title !== element.title) current.title = element.title;
       const currentCanvas = current.querySelector("canvas");
       const nextCanvas = element.querySelector("canvas");
       for (const attribute of ["data-mochi", "data-mochi-color", "data-mochi-emote"]) {
@@ -387,11 +392,18 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
         if (value === null) currentCanvas.removeAttribute(attribute);
         else if (currentCanvas.getAttribute(attribute) !== value) currentCanvas.setAttribute(attribute, value);
       }
-      for (const element2 of [...current.children]) if (element2 !== currentCanvas) element2.remove();
-      for (const element2 of [...element.children]) if (element2.tagName !== "CANVAS") current.append(element2);
-      container.append(current);
+      // Bubble and name are replaced only when their text changes, so their pop-in doesn't replay every second.
+      const extrasOf = (actor) => [...actor.children].filter((child) => child.tagName !== "CANVAS");
+      const nextExtras = extrasOf(element).map((child) => child.outerHTML).join("");
+      if (extrasOf(current).map((child) => child.outerHTML).join("") !== nextExtras) {
+        for (const child of extrasOf(current)) child.remove();
+        for (const child of extrasOf(element)) current.append(child);
+      }
+      clearTimeout(Number(current.dataset.walkTimer));
+      const remainingMs = Number(element.dataset.arrive) - Date.now();
+      if (remainingMs > 0) current.dataset.walkTimer = String(setTimeout(() => current.classList.remove("is-walking"), remainingMs));
     }
-    for (const leftover of existing.values()) leftover.remove();
+    for (const element of [...container.children]) if (!keep.has(element)) element.remove();
   };
 
   actors.addEventListener("click", (event) => {
