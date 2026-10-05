@@ -50,6 +50,7 @@
 </script>
 <script src="/vendor/mochi-engine.js"></script>
 <script src="/vendor/dot-matrix.js"></script>
+<script src="/vendor/idiomorph.min.js"></script>
 </head>
 <body>
 <div class="app">
@@ -170,6 +171,13 @@
       </div>
     </div>
     <section class="thread" id="thread" hidden>
+      <div class="dropzone" id="dropzone" hidden aria-hidden="true">
+        <div class="dropzone-card">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0-4 4m4-4 4 4"></path><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path></svg>
+          <strong>Suelta para adjuntar</strong>
+          <span>Imágenes y archivos van al mensaje que estás escribiendo</span>
+        </div>
+      </div>
       <header class="thread-header">
         <nav class="session-tabs" id="session-tabs" aria-label="Sesiones abiertas"></nav>
         <h1 id="thread-title" class="sr-only-title">Nueva sesión</h1>
@@ -223,6 +231,7 @@
         <span class="shimmer" id="thinking-label">Pensando</span>
         <span class="thinking-timer" id="thinking-timer"></span>
         </span>
+        <span class="thinking-trail" id="thinking-trail" hidden></span>
       </div>
       <div class="permission-dock" id="permission-dock" hidden></div>
       <div class="question-dock" id="question-dock" hidden></div>
@@ -426,10 +435,11 @@
       <nav class="tabs-side" aria-label="Categorías"></nav>
       <div class="tabs-main">
         <div class="tabs-input-row">
-          <label class="tabs-input"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input data-tabs-input placeholder="Buscar o pegar una URL…" autocomplete="off" spellcheck="false"></label>
+          <label class="tabs-input"><svg viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input data-tabs-input placeholder="Buscar o pegar una URL…" autocomplete="off" spellcheck="false" aria-describedby="tabs-check"></label>
           <button type="button" class="tabs-many-toggle" data-tabs-many>Pegar varias</button>
         </div>
-        <div class="tabs-many" hidden><textarea placeholder="Un link por línea (o todos juntos, como los copies)"></textarea><button type="button" class="primary" data-tabs-many-save>Guardar todas</button></div>
+        <p class="tabs-check" id="tabs-check" data-tabs-check aria-live="polite" hidden></p>
+        <div class="tabs-many" hidden><textarea placeholder="Un link por línea (o todos juntos, como los copies)" aria-describedby="tabs-many-count"></textarea><div class="tabs-many-foot"><span class="tabs-many-count" id="tabs-many-count" data-tabs-many-count aria-live="polite"></span><button type="button" class="primary" data-tabs-many-save disabled>Guardar todas</button></div></div>
         <div class="tabs-list"></div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { checkTabUrl, tabUrlKey } from "./ui/tab-url.js";
 
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 const TABS_FILE = join(CONFIG_DIRECTORY, "tabs.json");
@@ -127,15 +128,32 @@ export const editTab = (id, input) => {
 };
 
 // Saves each new URL at once (as "leyendo"), then fills it in the background; onChange fires after each step.
+// Every link is checked first: the bad ones come back with why, and the ones already saved are not added twice.
 export const addTabs = (rawUrls, { ask, onChange }) => {
   const existing = readTabs();
-  const known = new Set(existing.map((tab) => tab.url));
-  const urls = [...new Set(rawUrls.map((raw) => String(raw).trim()).filter((raw) => /^https?:\/\/\S+$/i.test(raw)))].filter((url) => !known.has(url));
+  const known = new Map(existing.map((tab) => [tabUrlKey(tab.url), tab]));
+  const urls = [];
+  const invalid = [];
+  const duplicates = [];
+  for (const raw of rawUrls.map((value) => String(value ?? "").trim()).filter(Boolean)) {
+    const check = checkTabUrl(raw);
+    if (!check.ok) {
+      invalid.push({ text: raw.slice(0, 200), reason: check.reason });
+      continue;
+    }
+    const saved = known.get(tabUrlKey(check.url));
+    if (saved) {
+      if (!duplicates.some((duplicate) => duplicate.id === saved.id)) duplicates.push({ id: saved.id, url: saved.url, title: saved.title });
+      continue;
+    }
+    known.set(tabUrlKey(check.url), { id: "", url: check.url, title: "" });
+    urls.push(check.url);
+  }
   const now = Date.now();
   const created = urls.map((url, index) => ({ id: randomUUID().slice(0, 8), url, title: new URL(url).hostname.replace(/^www\./, ""), description: "", image: "", favicon: "", siteName: "", purpose: "", category: "", tags: [], state: "leyendo", createdAt: now + index, updatedAt: now }));
   if (created.length) writeTabs([...existing, ...created]);
   for (const tab of created) void enrichTab(tab, { ask, onChange });
-  return { created, skipped: rawUrls.length - created.length };
+  return { created, duplicates, invalid };
 };
 
 const enrichTab = async (tab, { ask, onChange }) => {

@@ -1,10 +1,14 @@
 // Pestañas guardadas (variante 3): categories on the side, one box that searches or saves the URLs you paste, and
 // each tab with its favicon, title, link and what Claude says it is for. Opening one reopens it in a new tab.
 const CATEGORY_COLORS = ["#3b9eff", "#a78bfa", "#f5a524", "#f472b6", "#3dd68c", "#22d3ee", "#ff8d97", "#c6f432", "#ededed"];
-const URL_PATTERN = /https?:\/\/\S+/g;
 const OPEN_ICON = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path></svg>';
 const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>';
 const SPARK_ICON = '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>';
+
+import { readTabLinks, tabUrlKey } from "./tab-url.js";
+
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const shortUrl = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 export const initTabsView = ({ api, notify, escapeHtml }) => {
   const view = document.getElementById("tabs-view");
@@ -83,52 +87,149 @@ export const initTabsView = ({ api, notify, escapeHtml }) => {
     render();
   };
 
-  const save = async (text) => {
-    const urls = text.match(URL_PATTERN) ?? [];
-    if (!urls.length) return false;
-    const result = await api("/tabs", { method: "POST", body: { urls } }).catch((error) => ({ error: error.message }));
-    if (result.error) {
-      notify({ kind: "error", title: "No pude guardar", body: result.error });
-      return true;
+  // Each link in the text, sorted into new, already saved and not valid (with why). The server checks again.
+  const sortLinks = (text) => {
+    const savedByKey = new Map(tabs.map((tab) => [tabUrlKey(tab.url), tab]));
+    const seen = new Set();
+    const fresh = [];
+    const duplicates = [];
+    const invalid = [];
+    for (const link of readTabLinks(text)) {
+      if (!link.ok) {
+        invalid.push(link);
+        continue;
+      }
+      const key = tabUrlKey(link.url);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const saved = savedByKey.get(key);
+      if (saved) duplicates.push({ ...link, tab: saved });
+      else fresh.push(link);
     }
-    const saved = result.created.length;
-    notify({ kind: "info", title: saved ? (saved === 1 ? "Pestaña guardada" : `${saved} pestañas guardadas`) : "Ya estaban guardadas", body: saved ? "La IA le pone para qué es y su categoría en unos segundos." : "" });
-    await load();
-    return true;
+    return { fresh, duplicates, invalid, total: fresh.length + duplicates.length + invalid.length };
   };
 
+  const check = view.querySelector("[data-tabs-check]");
   const search = view.querySelector("[data-tabs-input]");
-  search.addEventListener("input", () => {
-    filter.query = URL_PATTERN.test(search.value) ? "" : search.value.trim();
-    URL_PATTERN.lastIndex = 0;
+  const showCheck = (tone, html) => {
+    check.hidden = !html;
+    check.dataset.tone = tone;
+    check.innerHTML = html ? `<i></i>${html}` : "";
+    search.setAttribute("aria-invalid", String(tone === "bad"));
+  };
+  const summary = ({ fresh, duplicates, invalid }) =>
+    [fresh.length && plural(fresh.length, "nuevo", "nuevos"), duplicates.length && plural(duplicates.length, "ya guardado", "ya guardados"), invalid.length && `<span class="is-bad">${plural(invalid.length, "no válido", "no válidos")}</span>`].filter(Boolean).join(" · ");
+
+  // What Enter would do with the box as it is, said under it before you press it.
+  const previewCheck = () => {
+    const links = sortLinks(search.value);
+    if (!links.total) return showCheck("", "");
+    if (links.total === 1) {
+      const [bad] = links.invalid;
+      if (bad) return showCheck("bad", `<span>${escapeHtml(bad.reason)}</span><code>${escapeHtml(bad.text)}</code>`);
+      const [duplicate] = links.duplicates;
+      if (duplicate) return showCheck("warn", `<span>Ya la tienes guardada:</span><code>${escapeHtml(duplicate.tab.title || shortUrl(duplicate.tab.url))}</code><button type="button" data-tabs-show="${escapeHtml(duplicate.tab.id)}">Ver</button>`);
+      return showCheck("ok", `<span><kbd>Enter</kbd> para guardar</span><code>${escapeHtml(shortUrl(links.fresh[0].url))}</code>`);
+    }
+    return showCheck(links.fresh.length ? (links.invalid.length ? "warn" : "ok") : "bad", `<span>${plural(links.total, "link", "links")}: ${summary(links)}${links.fresh.length ? " · <kbd>Enter</kbd> guarda los nuevos" : ""}</span>`);
+  };
+
+  // Saves the valid new links and returns what was left out, so the box can keep it for you to fix.
+  const save = async (text) => {
+    const links = sortLinks(text);
+    if (!links.fresh.length) return links;
+    const result = await api("/tabs", { method: "POST", body: { urls: links.fresh.map((link) => link.url) } }).catch((error) => ({ error: error.message }));
+    if (result.error) {
+      notify({ kind: "error", title: "No pude guardar", body: result.error });
+      return { ...links, failed: true };
+    }
+    const saved = result.created.length;
+    if (saved) notify({ kind: "info", title: saved === 1 ? "Pestaña guardada" : `${saved} pestañas guardadas`, body: "La IA le pone para qué es y su categoría en unos segundos." });
+    await load();
+    return { ...links, saved, invalid: [...links.invalid, ...(result.invalid ?? [])] };
+  };
+  const afterSave = (result) => {
+    const leftover = result.invalid.map((link) => link.text).join(" ");
+    if (result.saved && result.invalid.length) showCheck("bad", `<span>Guardé ${plural(result.saved, "link", "links")}; ${result.invalid.length === 1 ? `este no: ${escapeHtml(result.invalid[0].reason)}` : `estos ${result.invalid.length} no son válidos`}</span>`);
+    else if (result.saved && result.duplicates.length) showCheck("warn", `<span>Guardé ${plural(result.saved, "link", "links")}; ${plural(result.duplicates.length, "ya estaba", "ya estaban")} guardado${result.duplicates.length === 1 ? "" : "s"}</span>`);
+    else if (result.saved) showCheck("", "");
+    return leftover;
+  };
+  const flashTab = (id) => {
+    filter = { category: null, tag: null, query: "" };
     render();
+    const card = view.querySelector(`[data-tab="${CSS.escape(id)}"]`);
+    if (!card) return;
+    card.scrollIntoView({ block: "nearest" });
+    card.classList.add("is-flash");
+    setTimeout(() => card.classList.remove("is-flash"), 1200);
+  };
+
+  search.addEventListener("input", () => {
+    const hasLinks = readTabLinks(search.value).length > 0;
+    filter.query = hasLinks ? "" : search.value.trim();
+    render();
+    previewCheck();
   });
   search.addEventListener("keydown", async (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    if (await save(search.value)) {
-      search.value = "";
+    const links = sortLinks(search.value);
+    if (!links.total) return;
+    if (!links.fresh.length) return previewCheck();
+    const result = await save(search.value);
+    if (result.failed) return;
+    search.value = afterSave(result);
+    filter.query = "";
+    render();
+  });
+  search.addEventListener("paste", async (event) => {
+    const text = event.clipboardData?.getData("text") ?? "";
+    const links = sortLinks(text);
+    if (!links.total) return;
+    event.preventDefault();
+    if (!links.fresh.length) {
+      search.value = text.trim();
       filter.query = "";
       render();
+      return previewCheck();
     }
+    const result = await save(text);
+    if (!result.failed) search.value = afterSave(result);
   });
-  search.addEventListener("paste", (event) => {
-    const text = event.clipboardData?.getData("text") ?? "";
-    if (!(text.match(URL_PATTERN) ?? []).length) return;
-    event.preventDefault();
-    void save(text);
+  check.addEventListener("click", (event) => {
+    const show = event.target.closest("[data-tabs-show]");
+    if (!show) return;
+    search.value = "";
+    showCheck("", "");
+    flashTab(show.dataset.tabsShow);
   });
+
+  const area = view.querySelector(".tabs-many textarea");
+  const manyCount = view.querySelector("[data-tabs-many-count]");
+  const manySave = view.querySelector("[data-tabs-many-save]");
+  const previewMany = () => {
+    const links = sortLinks(area.value);
+    manySave.disabled = !links.fresh.length;
+    manySave.textContent = links.fresh.length > 1 ? `Guardar ${links.fresh.length}` : "Guardar";
+    manyCount.innerHTML = links.total ? summary(links) + (links.invalid.length ? ` <span class="is-bad">— ${escapeHtml(links.invalid[0].reason)}: ${escapeHtml(links.invalid[0].text)}</span>` : "") : "";
+  };
+  area.addEventListener("input", previewMany);
   view.querySelector("[data-tabs-many]").addEventListener("click", () => {
     const box = view.querySelector(".tabs-many");
     box.hidden = !box.hidden;
-    if (!box.hidden) box.querySelector("textarea").focus();
-  });
-  view.querySelector("[data-tabs-many-save]").addEventListener("click", async () => {
-    const area = view.querySelector(".tabs-many textarea");
-    if (await save(area.value)) {
-      area.value = "";
-      view.querySelector(".tabs-many").hidden = true;
+    if (!box.hidden) {
+      area.focus();
+      previewMany();
     }
+  });
+  manySave.addEventListener("click", async () => {
+    const result = await save(area.value);
+    if (result.failed) return;
+    // The ones that could not be saved stay in the box, one per line, so you can fix them.
+    area.value = result.invalid.map((link) => link.text).join("\n");
+    previewMany();
+    if (!area.value) view.querySelector(".tabs-many").hidden = true;
   });
 
   view.addEventListener("click", async (event) => {

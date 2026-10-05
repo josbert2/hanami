@@ -581,6 +581,8 @@ button:active:not(:disabled) { transform: scale(0.96); }
   animation: shimmer-text 2.2s linear infinite;
 }
 .thinking-timer { font-family: var(--mono); font-size: 12px; color: var(--dim-3); }
+/* The reasoning as it streams: its last words, one quiet line beside the status. */
+.thinking-trail { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; font-size: 12.5px; font-style: italic; color: var(--dim-3); opacity: 0.85; mask-image: linear-gradient(90deg, transparent, #000 24px); }
 .stream-tail {
   filter: blur(1.6px);
   -webkit-mask-image: linear-gradient(to right, #000 20%, rgba(0, 0, 0, 0.2));
@@ -1413,6 +1415,13 @@ body { font-size: 12.5px; }
 .thread-header .island-activity { font-family: inherit; color: var(--dim); }
 .thread-header .island-title { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 .thread-header h1 { max-width: calc(50% - 200px); }
+/* Centered with left: 50%, the island only had the right half of the header to grow into: on a narrow window its
+   content got wider than the pill and was clipped dry by the border, without the ellipsis. It now sizes to its
+   content up to a cap, and the activity line is the part that gives way, with "…". */
+.thread-header > .island { width: max-content; max-width: min(400px, 60%); }
+.thread-header .island-inner { max-width: 100%; min-width: 0; box-sizing: border-box; }
+.thread-header .island-text { flex: 1 1 auto; max-width: none; overflow: hidden; }
+.thread-header .island-activity { flex: 1 1 auto; white-space: nowrap; }
 
 /* ── Composer menu (Prompt Bar): gliding highlight, icons, footer hint ──────────────────────── */
 .slash-menu { padding: 4px; }
@@ -4779,7 +4788,25 @@ body[data-view="tabs"] .main { display: none !important; }
 .tabs-many { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 16px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline); }
 .tabs-many[hidden] { display: none; }
 .tabs-many textarea { min-height: 96px; padding: 10px 12px; border: 0; border-radius: 12px; outline: none; resize: vertical; background: var(--ground, #1a1a1a); color: var(--ink); font: 12.5px/1.5 var(--mono); }
-.tabs-many .primary { align-self: flex-end; height: 34px; padding: 0 14px; border-radius: 11px; }
+.tabs-many-foot { display: flex; align-items: center; gap: 12px; }
+.tabs-many-count { flex: 1; min-width: 0; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tabs-many-count b { font-weight: 600; color: var(--ink-2); }
+.tabs-many-count .is-bad { color: var(--danger, #ff6b6b); }
+.tabs-many .primary { height: 34px; padding: 0 14px; border-radius: 11px; }
+.tabs-many .primary:disabled { opacity: 0.45; cursor: default; }
+/* The line under the box: what Enter would do with what you typed, or why it would not save it. */
+.tabs-check { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: -2px 2px 0; color: var(--dim); font-size: 12.5px; text-wrap: pretty; }
+.tabs-check[hidden] { display: none; }
+.tabs-check i { width: 7px; height: 7px; border-radius: 99px; flex: none; background: var(--dim-3, #6b6b6b); }
+.tabs-check[data-tone="ok"] i { background: var(--success, #3dd68c); }
+.tabs-check[data-tone="warn"] i { background: var(--warning, #f5a524); }
+.tabs-check[data-tone="bad"] { color: var(--danger, #ff6b6b); }
+.tabs-check[data-tone="bad"] i { background: var(--danger, #ff6b6b); }
+.tabs-check code { font: 12px var(--mono); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch; }
+.tabs-check kbd { font: 500 11px var(--font); padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--ink-2); }
+.tabs-check button { height: 24px; padding: 0 9px; border: 0; border-radius: 8px; background: var(--raised-2, #262626); color: var(--ink); font: 500 12px var(--font); cursor: pointer; }
+.tabs-input:has(input[aria-invalid="true"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger, #ff6b6b) 70%, transparent); }
+.tab-card.is-flash { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent, #c6f432) 60%, transparent); transition: box-shadow 300ms ease-out; }
 .tabs-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 .tab-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 14px 14px 16px; border-radius: 16px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline); }
 .tab-card:hover { box-shadow: inset 0 0 0 1px var(--hairline-strong); }
@@ -4995,3 +5022,37 @@ body[data-view="office"] .main { display: none !important; }
 .files-view-action:hover { color: var(--ink); background: var(--hairline-strong, #2e2e2e); }
 .files-view-action.is-claude { background: color-mix(in srgb, #a78bfa 18%, transparent); color: #d9ccff; }
 .surface-diff-file.is-flash { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent, #c6f432) 60%, transparent); transition: box-shadow 300ms ease-out; }
+
+/* Dropzone over the whole chat while files are dragged in. */
+.dropzone {
+  position: absolute;
+  inset: 10px;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--cyan);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ground) 84%, transparent);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.dropzone.is-on { opacity: 1; }
+.dropzone-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--ink);
+  transform: scale(0.97);
+  transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.dropzone.is-on .dropzone-card { transform: none; }
+.dropzone-card svg { color: var(--cyan); }
+.dropzone-card strong { font-size: 16px; font-weight: 600; }
+.dropzone-card span { font-size: 13px; color: var(--dim); }
+@media (prefers-reduced-motion: reduce) {
+  .dropzone, .dropzone-card { transition: none; }
+}
