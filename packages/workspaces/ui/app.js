@@ -3853,6 +3853,11 @@ const handleEvent = (event) => {
   if (event.type.startsWith("terminal")) return handleTerminalEvent(event);
   if (event.type === "hello") {
     for (const run of event.runs) state.runs.set(run.runId, run);
+    // Pending permissions come back on every (re)connect, so a reload never leaves a run waiting with no card.
+    if (Array.isArray(event.permissions)) {
+      state.permissions.clear();
+      for (const permission of event.permissions) state.permissions.set(permission.id, permission);
+    }
     if (event.agentation) state.agentation = event.agentation;
   } else if (event.type === "pedidos") {
     void loadPedidosCount(event.workspaceId);

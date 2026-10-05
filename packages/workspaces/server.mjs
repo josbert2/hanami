@@ -953,20 +953,20 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
   const isQuestion = toolName === "AskUserQuestion";
   setRunState(liveRun, "approval", isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`);
   const decision = await new Promise((resolvePermission) => {
-    permissions.set(permissionId, { resolvePermission, runId: liveRun.id });
-    broadcast({
-      type: "permission",
-      permission: {
-        id: permissionId,
-        runId: liveRun.id,
-        workspaceId: liveRun.workspaceId,
-        sessionId: liveRun.sessionId,
-        toolName,
-        summary: describeTool(toolName, input),
-        input,
-        canAlwaysAllow: Boolean(suggestions?.length),
-      },
-    });
+    const permission = {
+      id: permissionId,
+      runId: liveRun.id,
+      workspaceId: liveRun.workspaceId,
+      sessionId: liveRun.sessionId,
+      toolName,
+      summary: describeTool(toolName, input),
+      input,
+      canAlwaysAllow: Boolean(suggestions?.length),
+    };
+    // The payload stays with the pending entry so a page that (re)connects gets it in "hello": otherwise the run
+    // says "espera tu permiso" and there's no card to answer.
+    permissions.set(permissionId, { resolvePermission, runId: liveRun.id, permission });
+    broadcast({ type: "permission", permission });
     signal.addEventListener("abort", () => resolvePermission({ choice: "deny", message: "Cancelado" }), {
       once: true,
     });
@@ -1774,7 +1774,7 @@ const route = async (request, response) => {
       Connection: "keep-alive",
     });
     response.write(
-      `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), agentation: agentation.status() })}\n\n`,
+      `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), agentation: agentation.status() })}\n\n`,
     );
     eventClients.add(response);
     const heartbeat = setInterval(() => response.write(": ping\n\n"), SSE_HEARTBEAT_MS);
