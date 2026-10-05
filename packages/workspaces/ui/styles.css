@@ -4308,3 +4308,13 @@ span.ocio-chip { cursor: default; }
 /* At rest the island is just Mochi; the words come back as soon as there's something going on. */
 .island[data-state="rest"] .island-text, .island[data-state="rest"] .island-dots { display: none; }
 .island[data-state="rest"] .island-inner { justify-content: center; padding: 0; }
+/* Resting circle: Mochi centred inside, with even room around it. */
+.island[data-state="rest"] .island-inner { padding: 5px !important; gap: 0; }
+.island[data-state="rest"] #island-mochi { width: 30px !important; height: 30px !important; margin: 0 !important; display: block; }
+.island[data-state="rest"]::before, .island[data-state="rest"]::after { display: none; }
+.island[data-state="rest"] .island-inner { position: absolute; inset: 0; padding: 0 !important; width: auto; max-width: none; margin: 0 !important; display: grid; place-items: center; }
+.island[data-state="rest"] .island-inner { position: static; display: block; }
+.island[data-state="rest"] #island-mochi { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.island[data-state="rest"] #island-mochi { left: calc(50% - 15px); top: calc(50% - 15px); transform: none; }
+/* At rest no orbiting color ring: a plain dark circle with a hairline edge. */
+.island[data-state="rest"] { background: var(--island-bg, #1d1d1d) !important; border-color: var(--hairline-strong, #2e2e2e) !important; animation: none !important; box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); }

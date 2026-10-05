@@ -133,7 +133,7 @@ export const createIslandMotion = (island, inner, panel) => {
     const h = inner.scrollHeight;
     // At rest it is only Mochi, so it may be narrower than the usual pill.
     // At rest it is only Mochi: a full circle as wide as it is tall.
-    if (island.dataset.state === "rest") return { w: h, h, r: h / 2 };
+    if (island.dataset.state === "rest") return { w: 40, h: 40, r: 20 };
     return { w: clamp(inner.scrollWidth, COMPACT.w, maxWidth), h, r: h / 2 };
   };
   const retarget = ({ shrinking = false } = {}) => {
@@ -175,7 +175,7 @@ export const createIslandMotion = (island, inner, panel) => {
         }
       }
       // Not laid out yet (its header hidden): measure again on the next frame instead of locking in a 0 size.
-      if (!inner.scrollHeight) {
+      if (!inner.scrollHeight && island.dataset.state !== "rest") {
         requestAnimationFrame(() => isOpen && this.show());
         return;
       }

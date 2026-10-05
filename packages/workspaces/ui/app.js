@@ -3306,6 +3306,8 @@ const openSession = async (sessionId) => {
   state.isLoadingSession = false;
   renderSidebar();
   renderThread();
+  // The resting island follows the open workspace.
+  renderIsland();
 };
 
 // The branch chip in the composer: branch name plus how many files have uncommitted changes.
