@@ -12,6 +12,10 @@ const WALL_H = 70;
 const OCIO_W = 260;
 const RECENT_MS = 2 * 60 * 1000;
 const FEED_LIMIT = 6;
+const WALK_SPEED_PX_S = 70;
+const WANDER_MIN_MS = 5000;
+const WANDER_MAX_MS = 11000;
+const NAP_CHANCE = 0.35;
 
 const PALETTE = {
   plankA: "#3b2f27",
@@ -251,6 +255,37 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
   };
 
   const lastStatus = new Map();
+  // Idle Mochis stroll: each picks a spot (a window, the coffee machine, between rooms, the rug) and walks there,
+  // waits a bit and picks another; now and then it naps on the sofa.
+  const wander = new Map();
+  const lastPosition = new Map();
+  const randomBetween = (low, high) => low + Math.random() * (high - low);
+  const wanderSpots = (plan) => {
+    const spots = [
+      { x: plan.ocio.x + 40, y: plan.ocio.y + 96, mood: "idle" },
+      { x: plan.ocio.x + plan.ocio.w / 2, y: plan.ocio.y + 250, mood: "idle" },
+      { x: plan.me.x - 50, y: plan.me.y - 10, mood: "idle" },
+    ];
+    for (const room of plan.rooms) {
+      spots.push({ x: room.x + ROOM_W / 2, y: room.y + ROOM_H + GAP / 2, mood: "idle" });
+      spots.push({ x: room.x + 40, y: WALL_H + 6, mood: "idle" });
+      spots.push({ x: room.x + ROOM_W - 70, y: room.y + 110, mood: "idle" });
+    }
+    return spots.map((spot) => ({ ...spot, x: Math.max(30, Math.min(plan.width - 30, spot.x)), y: Math.max(WALL_H + 4, Math.min(plan.height - 30, spot.y)) }));
+  };
+  const wanderPosition = (workspaceId, plan, seat) => {
+    const now = Date.now();
+    let current = wander.get(workspaceId);
+    if (!current || now > current.until) {
+      const nap = Math.random() < NAP_CHANCE;
+      const spots = wanderSpots(plan);
+      const spot = nap ? { ...seat, mood: "sleeping" } : spots[Math.floor(Math.random() * spots.length)];
+      current = { ...spot, x: spot.x + randomBetween(-12, 12), y: spot.y + randomBetween(-6, 6), until: now + randomBetween(WANDER_MIN_MS, WANDER_MAX_MS) * (nap ? 2 : 1) };
+      wander.set(workspaceId, current);
+    }
+    return current;
+  };
+
   const render = () => {
     if (view.hidden) return;
     const workspaces = state.workspaces;
@@ -287,16 +322,30 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
         }
         lastStatus.set(workspace.id, info.status);
         const atDesk = { x: room.x + 70, y: room.y + 92 };
+        if (info.status !== "idle") wander.delete(workspace.id);
         const position =
           info.status === "approval" || info.status === "question"
             ? { x: plan.me.x + 46, y: plan.me.y - 30 }
             : info.status === "idle"
-              ? sofaSeats[seat++ % sofaSeats.length]
+              ? wanderPosition(workspace.id, plan, sofaSeats[seat++ % sofaSeats.length])
               : atDesk;
+        // A new spot starts a walk (its length by distance); re-renders on the way keep it walking until it arrives.
+        const previousPosition = lastPosition.get(workspace.id);
+        const distance = previousPosition ? Math.hypot(position.x - previousPosition.x, position.y - previousPosition.y) : 0;
+        let walk = previousPosition ?? { x: position.x, y: position.y, walkMs: 0, arriveAt: 0, facesLeft: false };
+        if (distance > 4) {
+          const walkMs = Math.round(Math.max(300, (distance / WALK_SPEED_PX_S) * 1000));
+          walk = { x: position.x, y: position.y, walkMs, arriveAt: Date.now() + walkMs, facesLeft: position.x < previousPosition.x - 2 };
+        }
+        lastPosition.set(workspace.id, walk);
+        const isWalking = Date.now() < walk.arriveAt;
+        const walkMs = walk.walkMs;
+        const facesLeft = walk.facesLeft;
+        const mood = info.status === "idle" ? (position.mood === "sleeping" && !isWalking ? "sleeping" : "idle") : moodOf(info.status);
         const bubbleTone = { approval: "warn", question: "warn", finished: "ok", error: "err" }[info.status] ?? "";
         const label = `<span class="office-name" style="--ws: ${workspace.color}">${escapeHtml(workspace.name)}</span>`;
-        return `<button type="button" class="office-actor is-${info.status}" data-office-workspace="${workspace.id}" style="left: ${position.x}px; top: ${position.y}px" title="Abrir ${escapeHtml(workspace.name)}">
-            <canvas class="mochi office-mochi" data-mochi="${moodOf(info.status)}"${mochiAttrs(workspace)} width="96" height="96"></canvas>
+        return `<button type="button" class="office-actor is-${info.status}${isWalking ? " is-walking" : ""}${facesLeft ? " faces-left" : ""}" data-office-workspace="${workspace.id}" data-walk-ms="${Math.max(0, walk.arriveAt - Date.now())}" style="left: ${position.x.toFixed(1)}px; top: ${position.y.toFixed(1)}px; --walk-ms: ${walkMs}ms" title="Abrir ${escapeHtml(workspace.name)}">
+            <canvas class="mochi office-mochi" data-mochi="${mood}"${mochiAttrs(workspace)} width="96" height="96"></canvas>
             ${info.text ? `<span class="office-bubble ${bubbleTone}">${escapeHtml(info.text.slice(0, 48))}</span>` : ""}
             ${label}
           </button>${info.hasHelper ? `<span class="office-helper" style="left: ${room.x + 190}px; top: ${room.y + 120}px"><canvas class="mochi" data-mochi="working"${mochiAttrs(workspace)} width="64" height="64"></canvas></span>` : ""}`;
@@ -328,6 +377,8 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
       existing.delete(id);
       current.className = element.className;
       current.setAttribute("style", element.getAttribute("style"));
+      clearTimeout(Number(current.dataset.walkTimer));
+      if (current.classList.contains("is-walking")) current.dataset.walkTimer = String(setTimeout(() => current.classList.remove("is-walking"), Number(element.dataset.walkMs) || 0));
       current.title = element.title;
       const currentCanvas = current.querySelector("canvas");
       const nextCanvas = element.querySelector("canvas");
@@ -353,8 +404,8 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
   });
   new ResizeObserver(() => render()).observe(stage);
   setInterval(() => {
-    if (!view.hidden) render();
-  }, 5000);
+    if (!view.hidden && !document.hidden) render();
+  }, 1000);
 
   return { render, isOpen: () => !view.hidden, pushFeed };
 };

@@ -4861,3 +4861,13 @@ body[data-view="office"] .main { display: none !important; }
 @media (max-width: 900px) { .office-body { grid-template-columns: minmax(0, 1fr); } .office-feed { display: none; } }
 .office-stage { display: flex; }
 .office-world { position: relative; margin: auto; flex: none; border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); }
+
+/* The session title in the header: short (about 20 letters), smaller, and the full one on hover. */
+:root:not([data-pref-session-tabs="on"]) #thread-title { max-width: 20ch; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+
+/* Office: walking — the move takes as long as the distance needs, with little steps and facing the way it goes. */
+.office-actor { transition: left var(--walk-ms, 1.6s) linear, top var(--walk-ms, 1.6s) linear; }
+.office-actor.is-walking .office-mochi { animation: office-step 0.36s ease-in-out infinite; }
+.office-actor.faces-left .office-mochi { scale: -1 1; }
+@keyframes office-step { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-4px) scale(0.96, 1.05); } 60% { transform: translateY(0) scale(1.05, 0.95); } }
+.office-actor.is-walking .office-bubble { display: none; }
