@@ -44,13 +44,15 @@
   background: var(--color); box-shadow: none; transform: translateX(0); transform-origin: 100% 50%;
   transition: width var(--dur) var(--ease), height var(--dur) var(--ease), margin-block var(--dur) var(--ease),
     border-radius var(--dur-mid) var(--ease), box-shadow var(--dur-mid) var(--ease), transform var(--dur-mid) var(--ease);
-  transition-delay: calc(var(--i) * var(--stagger));
+  transition-delay: var(--ripple, 0ms);
 }
+/* Fanning out and folding back go one by one; following the cursor uses the ripple instead. */
+#en-rail.staggered .en-note { transition-delay: calc(var(--i) * var(--stagger)); }
 #en-rail.collapsed .en-note.pinned { height: calc(var(--dash-h) * 1.9); }
 #en-rail.fanned .en-note, #en-rail.expanded .en-note {
-  width: var(--tab-w); height: var(--tab-h); border-radius: 11px 0 0 11px;
+  width: calc(var(--tab-w) + var(--mag, 0px)); height: var(--tab-h); border-radius: 11px 0 0 11px;
   box-shadow: -2px 3px 6px rgba(0, 0, 0, 0.14), -8px 12px 24px rgba(0, 0, 0, 0.24);
-  transform: translateY(clamp(calc(-1 * var(--push-max)), calc(var(--rel) * var(--push)), var(--push-max)))
+  transform: translateY(calc(clamp(calc(-1 * var(--push-max)), calc(var(--rel) * var(--push)), var(--push-max)) + var(--pull, 0px)))
     rotate(clamp(calc(-1 * var(--lean-max)), calc(var(--rel) * var(--lean)), var(--lean-max)));
 }
 #en-rail.fanned .en-note.hovered, #en-rail.expanded .en-note.hovered, #en-rail.expanded .en-note.open {
@@ -59,13 +61,13 @@
   z-index: 2; transition-delay: 0ms;
 }
 #en-rail.fanned .en-note.hovered, #en-rail.expanded .en-note.hovered {
-  transform: translateX(var(--peek)) rotate(calc(var(--tilt) + var(--pos) * var(--tilt-spread)));
+  transform: translateX(var(--peek)) translateY(var(--pull, 0px)) rotate(calc(var(--tilt) + var(--pos) * var(--tilt-spread)));
 }
 #en-rail.expanded .en-note.open {
   transform: translateX(var(--peek-open)) rotate(calc(-1deg + var(--pos) * var(--tilt-spread) * 0.5)); z-index: 3;
 }
 .en-note.dragging { transition: none; z-index: 200; opacity: 0.92; }
-.en-band { position: relative; flex: 0 0 var(--tab-w); display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.045); overflow: hidden; }
+.en-band { position: relative; flex: 0 0 calc(var(--tab-w) + var(--mag, 0px)); display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.045); overflow: hidden; }
 .en-band span {
   writing-mode: vertical-rl; text-transform: uppercase; font-size: 9px; font-weight: 600; letter-spacing: 0.14em;
   color: rgba(0, 0, 0, 0.45); white-space: nowrap; opacity: 0; transform: rotate(180deg) translateY(9px);
@@ -107,7 +109,7 @@
 #en-rail[data-side="left"] .en-note { flex-direction: row-reverse; border-radius: 0 3px 3px 0; transform-origin: 0 50%; }
 #en-rail[data-side="left"].fanned .en-note, #en-rail[data-side="left"].expanded .en-note { border-radius: 0 11px 11px 0; }
 #en-rail[data-side="left"].fanned .en-note.hovered, #en-rail[data-side="left"].expanded .en-note.hovered, #en-rail[data-side="left"].expanded .en-note.open { border-radius: 0 13px 13px 0; box-shadow: 3px 5px 10px rgba(0, 0, 0, 0.14), 14px 20px 38px rgba(0, 0, 0, 0.3); }
-#en-rail[data-side="left"].fanned .en-note.hovered, #en-rail[data-side="left"].expanded .en-note.hovered { transform: translateX(calc(-1 * var(--peek))) rotate(calc(-1 * (var(--tilt) + var(--pos) * var(--tilt-spread)))); }
+#en-rail[data-side="left"].fanned .en-note.hovered, #en-rail[data-side="left"].expanded .en-note.hovered { transform: translateX(calc(-1 * var(--peek))) translateY(var(--pull, 0px)) rotate(calc(-1 * (var(--tilt) + var(--pos) * var(--tilt-spread)))); }
 #en-rail[data-side="left"].expanded .en-note.open { transform: translateX(calc(-1 * var(--peek-open))) rotate(calc(-1 * (-1deg + var(--pos) * var(--tilt-spread) * 0.5))); }
 #en-rail[data-side="left"] .en-add { margin-right: 0; margin-left: 4px; }
 /* Context menu and undo toast. */

@@ -84,11 +84,25 @@ export const initEdgeNotes = () => {
     const middle = (total - 1) / 2;
     return middle === 0 ? 0 : (index - middle) / middle;
   };
-  const setHoverAnchor = (index) =>
+  // Dock in steps, like the conversation timeline: the tab you point at opens, each one away sticks out a step
+  // less until they are back to normal, and the wave reaches them a beat later (--ripple). Everything also leans a
+  // little toward the cursor (--pull), so the deck feels magnetic.
+  const MAG_STEPS_PX = [0, 20, 12, 5];
+  const RIPPLE_MS = 28;
+  const setHoverAnchor = (index, cursorY = lastCursorY) => {
+    const box = list.getBoundingClientRect();
+    const pitch = CSS.tabH + CSS.gap;
     noteEls.forEach((element, position) => {
+      const steps = index === null ? Infinity : Math.abs(position - index);
       element.style.setProperty("--rel", index === null ? "0" : String(position - index));
+      element.style.setProperty("--mag", `${MAG_STEPS_PX[steps] ?? 0}px`);
+      element.style.setProperty("--ripple", `${Math.min(steps, 5) * RIPPLE_MS}ms`);
+      const center = box.top + position * pitch + CSS.tabH / 2;
+      const pull = index === null || steps > 3 ? 0 : Math.max(-7, Math.min(7, (cursorY - center) * (steps === 0 ? 0.08 : 0.05)));
+      element.style.setProperty("--pull", `${pull.toFixed(1)}px`);
       element.classList.toggle("hovered", position === index);
     });
+  };
 
   const fannedDeckHeight = () => (notes.length ? notes.length * CSS.tabH + (notes.length - 1) * CSS.gap : 0);
   const maxScroll = () => Math.max(0, fannedDeckHeight() - (window.innerHeight - 24));
@@ -345,9 +359,9 @@ export const initEdgeNotes = () => {
       return;
     }
     const next = noteUnderCursor(event.clientX, event.clientY);
-    if (next !== hovered) {
+    if (next !== hovered || (next !== null && state === "fanned")) {
       hovered = next;
-      setHoverAnchor(next);
+      setHoverAnchor(next, event.clientY);
     }
   });
   document.addEventListener("mousemove", (event) => {
