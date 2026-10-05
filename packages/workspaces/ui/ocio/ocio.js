@@ -270,6 +270,23 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
 
   // ── Video ────────────────────────────────────────────────────────────────
   const videoState = read("lens-ws-video", { url: "", muted: false, loop: false, history: [] });
+  // Each watched video gets a label from Claude (Música, Tutorial, Podcast…) by its title and channel; "Vistos"
+  // filters by it.
+  const VIDEO_LABEL_COLORS = { Música: "#f472b6", Tutorial: "#3b9eff", Podcast: "#f5a524", Charla: "#a78bfa", Noticias: "#22d3ee", Entretenimiento: "#3dd68c", Otro: "#a3a3a3" };
+  let videoLabelFilter = null;
+  const labelVideo = async (entry) => {
+    if (entry.labelState) return;
+    entry.labelState = "pending";
+    const result = await fetch("/api/videos/classify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: entry.url }) })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    const stored = videoState.history.find((candidate) => candidate.url === entry.url);
+    if (!stored) return;
+    stored.labelState = result ? "done" : "";
+    if (result) Object.assign(stored, { label: result.label, title: result.title || stored.title, author: result.author || stored.author });
+    saveVideo();
+    renderVideo();
+  };
   const saveVideo = () => write("lens-ws-video", videoState);
   const parseVideo = (raw) => {
     const url = String(raw ?? "").trim();
@@ -288,21 +305,29 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     if (video.kind === "vimeo") return `<div class="ocio-player"><iframe src="https://player.vimeo.com/video/${video.id}?autoplay=1${videoState.muted ? "&muted=1" : ""}${videoState.loop ? "&loop=1" : ""}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Video de Vimeo"></iframe></div>`;
     return `<div class="ocio-player"><video src="${escapeHtml(video.url)}" controls autoplay playsinline${videoState.muted ? " muted" : ""}${videoState.loop ? " loop" : ""}></video></div>`;
   };
+  const videoFilterHtml = () => {
+    const labels = [...new Set(videoState.history.filter((entry) => entry.labelState === "done").map((entry) => entry.label))];
+    if (labels.length < 2) return "";
+    return `<div class="ocio-pills ocio-video-filters"><button type="button" class="ocio-pill" data-ocio-video-label="" aria-pressed="${!videoLabelFilter}">Todos</button>${labels.map((label) => `<button type="button" class="ocio-pill" data-ocio-video-label="${escapeHtml(label)}" aria-pressed="${videoLabelFilter === label}">${escapeHtml(label)}</button>`).join("")}</div>`;
+  };
   const videoHtml = () => {
     const video = parseVideo(videoState.url);
     return `<form class="ocio-url" data-ocio-video-form><input type="url" placeholder="Link de YouTube, Vimeo o .mp4" value="${escapeHtml(videoState.url)}" data-ocio-video-url aria-label="Link del video"><button type="submit">Ver</button></form>
       ${playerHtml(video)}
       <div class="ocio-pills"><button type="button" class="ocio-pill" data-ocio-video-flag="muted" aria-pressed="${videoState.muted}">Sin sonido</button><button type="button" class="ocio-pill" data-ocio-video-flag="loop" aria-pressed="${videoState.loop}">Repetir</button>${video && video.kind !== "file" ? `<a class="ocio-pill" href="${escapeHtml(video.url)}" target="_blank" rel="noopener">Abrir en ${video.label} ↗</a>` : ""}</div>
-      ${videoState.history.length ? `<p class="ocio-group">Vistos</p><div class="ocio-list">${videoState.history.map((entry) => `<button type="button" class="ocio-row" data-ocio-video-again="${escapeHtml(entry.url)}"><span class="ocio-thumb"${entry.kind === "youtube" ? ` style="background-image: url(https://i.ytimg.com/vi/${entry.id}/mqdefault.jpg)"` : ""}></span><span><b>${escapeHtml(entry.label)} · ${escapeHtml(entry.short)}</b><small>${new Date(entry.at).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></span></button>`).join("")}</div>` : ""}`;
+      ${videoState.history.length ? `<p class="ocio-group">Vistos</p>${videoFilterHtml()}<div class="ocio-list">${videoState.history.filter((entry) => !videoLabelFilter || entry.label === videoLabelFilter).map((entry) => `<button type="button" class="ocio-row" data-ocio-video-again="${escapeHtml(entry.url)}"><span class="ocio-thumb"${entry.kind === "youtube" ? ` style="background-image: url(https://i.ytimg.com/vi/${entry.id}/mqdefault.jpg)"` : ""}></span><span><b>${escapeHtml(entry.title || `${entry.source ?? entry.label} · ${entry.short}`)}</b><small>${entry.author ? `${escapeHtml(entry.author)} · ` : ""}${new Date(entry.at).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>${entry.labelState === "done" && VIDEO_LABEL_COLORS[entry.label] ? `<i class="ocio-video-label" style="--label: ${VIDEO_LABEL_COLORS[entry.label]}">${escapeHtml(entry.label)}</i>` : entry.labelState === "pending" ? '<i class="ocio-video-label is-pending">Etiquetando…</i>' : ""}</span></button>`).join("")}</div>` : ""}`;
   };
   const openVideo = (raw) => {
     const video = parseVideo(raw);
     if (!video) return notify?.({ kind: "error", title: "No reconozco ese link", body: "Sirven YouTube, Vimeo o un archivo .mp4/.webm." });
     videoState.url = video.url;
     const short = video.kind === "file" ? video.url.split("/").pop().slice(0, 40) : video.id;
-    videoState.history = [{ url: video.url, kind: video.kind, id: video.id, label: video.label, short, at: Date.now() }, ...videoState.history.filter((entry) => entry.url !== video.url)].slice(0, 8);
+    const previous = videoState.history.find((entry) => entry.url === video.url);
+    const entry = previous?.labelState === "done" ? { ...previous, at: Date.now() } : { url: video.url, kind: video.kind, id: video.id, source: video.label, label: "", short, at: Date.now() };
+    videoState.history = [entry, ...videoState.history.filter((candidate) => candidate.url !== video.url)].slice(0, 12);
     saveVideo();
     renderVideo();
+    if (entry.labelState !== "done" && video.kind !== "file") void labelVideo(entry);
   };
 
   // ── Rendering and events ─────────────────────────────────────────────────
@@ -423,6 +448,11 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     openVideo(event.target.querySelector("[data-ocio-video-url]").value);
   });
   surfaces.video?.addEventListener("click", (event) => {
+    const labelFilter = event.target.closest("[data-ocio-video-label]");
+    if (labelFilter) {
+      videoLabelFilter = labelFilter.dataset.ocioVideoLabel || null;
+      return renderVideo();
+    }
     const again = event.target.closest("[data-ocio-video-again]");
     if (again) return openVideo(again.dataset.ocioVideoAgain);
     const flag = event.target.closest("[data-ocio-video-flag]");

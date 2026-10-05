@@ -1,5 +1,6 @@
 import { enhanceSelect } from "./picker.js";
 import { initEdgeNotes } from "./edgenotes.js";
+import { initTabsView } from "./tabs.js";
 import { FEATURES } from "./features/data.js";
 import { AVATAR_SIZE, EMOTIONS, EMOTION_LABELS, GEMS, GEM_NAMES, SHAPES, SHAPE_LABELS, colorStops, drawAgentAvatar, drawFace, outlineOf, paintAgentAvatars } from "./agent-avatar.js";
 import "./tooltip.js";
@@ -3976,6 +3977,8 @@ const handleEvent = (event) => {
   } else if (event.type === "agentation") {
     state.agentation = { connected: event.connected, pending: event.pending };
     renderNotices();
+  } else if (event.type === "tabs") {
+    if (tabsView.isOpen()) void tabsView.load();
   } else if (event.type === "lens") {
     lensConnections = event.connections ?? [];
     renderLensButton();
@@ -7787,6 +7790,8 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !byId("agent-lib-editor").hidden) closeAgentEditor();
 });
 
+// Pestañas guardadas (its own view, like the board).
+const tabsView = initTabsView({ api, notify, escapeHtml });
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -7798,6 +7803,8 @@ const setView = (view) => {
   byId("settings").hidden = view !== "settings";
   byId("work-panel").hidden = view !== "panel";
   byId("board").hidden = view !== "board";
+  byId("tabs-view").hidden = view !== "tabs";
+  if (view === "tabs") void tabsView.load();
   byId("agents-view").hidden = view !== "agents";
   if (view === "agents") void loadAgentLibrary();
   else closeAgentEditor();

@@ -18,6 +18,7 @@ import { attachSession, createCheckpoint, listCheckpoints, previewRestore, resto
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { dbCounts, dbStatus, exportSeeds, initDatabase, readPrefs, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
+import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } from "./tabs.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
@@ -1762,6 +1763,18 @@ const workspaceSummary = async (workspace) => ({
   ...sessionActivity(workspace.path),
 });
 
+// One quick answer from Claude (Haiku, no tools, none of the user's settings or hooks): labels and summaries.
+const askClaudeOnce = async (prompt) => {
+  let answer = "";
+  for await (const message of query({
+    prompt,
+    options: { model: "claude-haiku-4-5", maxTurns: 1, allowedTools: [], settingSources: [], env: { ...process.env, ...profileEnv() } },
+  })) {
+    if (message.type === "result") answer = message.result ?? "";
+  }
+  return answer;
+};
+
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const LENS_RECENT_MS = 2 * 60 * 1000;
 // Which workspace a page belongs to: the Agentation name its toolbar sends to, else the page's origin matched
@@ -2090,6 +2103,34 @@ const route = async (request, response) => {
       broadcast({ type: "terminal-removed", id: terminal.id });
       return sendJson(response, 200, { ok: true });
     }
+  }
+
+  // Pestañas guardadas: list, paste URLs (one or many), edit category/tags, delete.
+  if (parts[1] === "tabs") {
+    const changed = () => broadcast({ type: "tabs" });
+    if (!parts[2] && method === "GET") return sendJson(response, 200, { tabs: listTabs(), categories: TAB_CATEGORIES });
+    if (!parts[2] && method === "POST") {
+      const body = await readBody(request);
+      const urls = Array.isArray(body.urls) ? body.urls : String(body.text ?? "").split(/\s+/);
+      const result = addTabs(urls, { ask: askClaudeOnce, onChange: changed });
+      changed();
+      return sendJson(response, 201, result);
+    }
+    if (parts[2] && method === "PATCH") {
+      const tab = editTab(parts[2], await readBody(request));
+      if (!tab) throw new HttpError(404, "Esa pestaña ya no existe");
+      changed();
+      return sendJson(response, 200, tab);
+    }
+    if (parts[2] && method === "DELETE") {
+      deleteTab(parts[2]);
+      changed();
+      return sendJson(response, 200, { ok: true });
+    }
+  }
+
+  if (parts[1] === "videos" && parts[2] === "classify" && method === "POST") {
+    return sendJson(response, 200, await classifyVideo(await readBody(request), { ask: askClaudeOnce }));
   }
 
   if (parts[1] === "runs" && !parts[2] && method === "GET") {

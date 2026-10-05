@@ -45,6 +45,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS ws_checkpoints (id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), sha VARCHAR(64), created_at VARCHAR(40), data JSON NOT NULL, INDEX (workspace_id))`,
   `CREATE TABLE IF NOT EXISTS ws_waitlist (email VARCHAR(191) PRIMARY KEY, position INT NOT NULL DEFAULT 0, created_at VARCHAR(40))`,
   `CREATE TABLE IF NOT EXISTS ws_trash (id BIGINT AUTO_INCREMENT PRIMARY KEY, source VARCHAR(40) NOT NULL, item_id VARCHAR(191) NOT NULL, data JSON NOT NULL, deleted_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX (source, deleted_at))`,
+  `CREATE TABLE IF NOT EXISTS ws_tabs (id VARCHAR(32) PRIMARY KEY, url TEXT NOT NULL, title VARCHAR(500), category VARCHAR(60), created_at BIGINT, data JSON NOT NULL, INDEX (category))`,
   `CREATE TABLE IF NOT EXISTS ws_kv (k VARCHAR(191) PRIMARY KEY, v JSON NOT NULL, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
 ];
 
@@ -146,6 +147,13 @@ const STORES = {
       const [rows] = await pool.query("SELECT data FROM (SELECT data, created_at FROM ws_checkpoints ORDER BY created_at DESC LIMIT 200) recent ORDER BY created_at");
       return rows.length ? rows.map((row) => parse(row.data)) : undefined;
     },
+  },
+};
+STORES["tabs.json"] = {
+  save: (list) => replaceRows("ws_tabs", "id", (list ?? []).map((tab) => ({ id: tab.id, url: tab.url, title: String(tab.title ?? "").slice(0, 500), category: tab.category || null, created_at: tab.createdAt ?? null, data: json(tab) }))),
+  load: async () => {
+    const [rows] = await pool.query("SELECT data FROM ws_tabs ORDER BY created_at");
+    return rows.length ? rows.map((row) => parse(row.data)) : undefined;
   },
 };
 STORES["waitlist.json"] = {
