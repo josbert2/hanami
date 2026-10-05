@@ -44,6 +44,20 @@ const getPresenceLabel = (option: DestinationOption) => {
 const DESTINATION_STORAGE_KEY = "react-scan-agentation-destination-v1";
 const ANY_AGENT_LABEL = "Cualquier sesión";
 
+// Workspaces opens the project with ?lens-destino=<workspace>: that becomes the destination (saved like a manual
+// pick) and the parameter leaves the address bar, so a reload or a shared link doesn't carry it.
+const DESTINATION_URL_PARAM = "lens-destino";
+const adoptDestinationFromUrl = () => {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  const fromUrl = url.searchParams.get(DESTINATION_URL_PARAM)?.trim();
+  if (!fromUrl) return;
+  saveLocalStorage(DESTINATION_STORAGE_KEY, fromUrl);
+  url.searchParams.delete(DESTINATION_URL_PARAM);
+  window.history.replaceState(window.history.state, "", url.toString());
+};
+adoptDestinationFromUrl();
+
 export const readSavedDestination = () => readLocalStorage<string>(DESTINATION_STORAGE_KEY) ?? ANY_AGENT;
 
 export const getDestinationLabel = (destination: string) =>

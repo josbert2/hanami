@@ -302,6 +302,12 @@ const updateWorkspace = (workspaceId, changes) => {
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
   const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue"];
   const next = { ...workspaces[index] };
+  // The project's page in dev (where the Lens toolbar runs): only http(s), or empty to forget it.
+  if (changes.devUrl !== undefined) {
+    const devUrl = String(changes.devUrl ?? "").trim();
+    if (devUrl && !/^https?:\/\/[^\s]+$/i.test(devUrl)) throw new HttpError(400, "La URL tiene que empezar con http:// o https://");
+    next.devUrl = devUrl;
+  }
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
   // Pinned design references: the screen's few fields, never anything else the client sends.
@@ -2051,6 +2057,15 @@ const route = async (request, response) => {
       return sendJson(response, 200, { ok: true });
     }
     if (method === "GET") return sendJson(response, 200, await workspaceSummary(workspace));
+  }
+
+  // Open the project with the Lens toolbar, already sending to this workspace: its dev URL (set in its settings,
+  // or the one ~/.config/agentation/proyectos.json lists for its folder) plus the Agentation name it answers to.
+  if (parts[3] === "lens" && method === "GET") {
+    const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
+    const listed = (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && project.url && resolve(expandHome(project.ruta)) === workspace.path);
+    const url = workspace.devUrl || listed?.url || "";
+    return sendJson(response, 200, { url, source: workspace.devUrl ? "workspace" : listed ? "proyectos" : null, agentName: agentNameFor(workspace) });
   }
 
   if (parts[3] === "favicon" && method === "GET") {

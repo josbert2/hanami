@@ -6192,6 +6192,10 @@ const openWorkspaceSettings = (workspaceId) => {
         <input id="wss-group" class="wss-input" value="${escapeHtml(workspace.group ?? "")}" list="wss-groups" autocomplete="off">
         <datalist id="wss-groups">${groups.map((group) => `<option value="${escapeHtml(group)}"></option>`).join("")}</datalist>
       </div>
+      <div class="wss-section">
+        <label class="wss-label" for="wss-devurl">URL del proyecto <span class="label-hint">Donde corre en dev; «Abrir con Lens» la abre con la toolbar mandando a este workspace</span></label>
+        <input id="wss-devurl" class="wss-input mono" value="${escapeHtml(workspace.devUrl ?? "")}" placeholder="http://localhost:3000" autocomplete="off" spellcheck="false">
+      </div>
       <div class="wss-grid">
         <label class="wss-section select"><span class="wss-label">Modelo</span><select data-wss-field="model"></select></label>
         <label class="wss-section select"><span class="wss-label">Esfuerzo</span><select data-wss-field="effort"></select></label>
@@ -6242,6 +6246,12 @@ const openWorkspaceSettings = (workspaceId) => {
     if (value) saveWorkspaceField(workspace, { name: value });
   });
   wireRulesEditor(byId("wss-rules"), () => saveWorkspaceField(workspace, { rules: readRules(byId("wss-rules")) }));
+  byId("wss-devurl").addEventListener("change", async () => {
+    const value = byId("wss-devurl").value.trim();
+    const saved = await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { devUrl: value } }).catch((error) => ({ error: error.message }));
+    if (saved.error) return notify({ kind: "error", title: "No guardé la URL", body: saved.error });
+    workspace.devUrl = saved.devUrl;
+  });
   byId("wss-group").addEventListener("change", () => {
     const value = byId("wss-group").value.trim();
     if (value) saveWorkspaceField(workspace, { group: value });
@@ -8838,6 +8848,25 @@ byId("afk-message")?.addEventListener("input", (event) => saveAfkSettings({ mess
   if (frame) new ResizeObserver(() => frame.style.setProperty("--afk-scale", String(frame.clientWidth / 960 || 0.3))).observe(frame);
 }
 renderAfkSettings();
+
+// Abrir con Lens: the project's page in the browser with the old Lens toolbar (react-scan + Agentation), its
+// "Enviar a" already pointing at this workspace (?lens-destino=…), so what you annotate lands in its session.
+byId("open-lens").addEventListener("click", async () => {
+  const workspace = state.workspaces.find((candidate) => candidate.id === state.workspaceId);
+  if (!workspace) return;
+  const lens = await api(`/workspaces/${workspace.id}/lens`).catch((error) => ({ error: error.message }));
+  if (lens.error) return notify({ kind: "error", title: "No pude abrir Lens", body: lens.error });
+  if (!lens.url) {
+    notify({ kind: "info", title: "Falta la URL del proyecto", body: `Ponla en la configuración de ${workspace.name} (por ejemplo http://localhost:3000).` });
+    openWorkspaceSettings(workspace.id);
+    requestAnimationFrame(() => byId("wss-devurl")?.focus());
+    return;
+  }
+  const url = new URL(lens.url);
+  url.searchParams.set("lens-destino", lens.agentName);
+  window.open(url.toString(), `lens-${workspace.id}`);
+  notify({ kind: "info", title: `Lens abierto en ${workspace.name}`, body: `Lo que anotes con «Enviar a» llega a ${lens.agentName}.` });
+});
 
 // Notas del borde (EdgeNotes inside Workspaces), off until you turn them on in Ajustes.
 initEdgeNotes();
