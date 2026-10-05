@@ -132,8 +132,9 @@ export const createIslandMotion = (island, inner, panel) => {
     const maxWidth = Math.min(340, parentWidth * 0.42);
     const h = inner.scrollHeight;
     // At rest it is only Mochi, so it may be narrower than the usual pill.
-    const minWidth = island.dataset.state === "rest" ? h : COMPACT.w;
-    return { w: clamp(inner.scrollWidth, minWidth, maxWidth), h, r: h / 2 };
+    // At rest it is only Mochi: a full circle as wide as it is tall.
+    if (island.dataset.state === "rest") return { w: h, h, r: h / 2 };
+    return { w: clamp(inner.scrollWidth, COMPACT.w, maxWidth), h, r: h / 2 };
   };
   const retarget = ({ shrinking = false } = {}) => {
     const { w, h, r } = targetSize();

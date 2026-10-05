@@ -4307,4 +4307,4 @@ span.ocio-chip { cursor: default; }
 .ocio-seg button { white-space: nowrap; }
 /* At rest the island is just Mochi; the words come back as soon as there's something going on. */
 .island[data-state="rest"] .island-text, .island[data-state="rest"] .island-dots { display: none; }
-.island[data-state="rest"] .island-inner { justify-content: center; padding-left: 6px; padding-right: 6px; }
+.island[data-state="rest"] .island-inner { justify-content: center; padding: 0; }

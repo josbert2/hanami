@@ -251,6 +251,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
       <div class="ocio-two"><button type="button" class="ocio-action is-water" data-ocio-drank><svg viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11Z"></path></svg>Tomé agua</button><button type="button" class="ocio-action" data-ocio-snooze>En 10 min</button></div>
       <div class="ocio-setting"><div>Cada cuánto<small>Te avisa arriba, en la isla</small></div><div class="ocio-seg">${[[30, "30 min"], [60, "1 h"], [0, "No"]].map(([value, label]) => `<button type="button" data-ocio-interval="${value}" aria-pressed="${water.interval === value}">${label}</button>`).join("")}</div></div>
       <div class="ocio-setting"><div>Vasos al día<small>Tu meta</small></div><div class="ocio-seg">${[6, 8, 10].map((value) => `<button type="button" data-ocio-goal="${value}" aria-pressed="${water.goal === value}">${value}</button>`).join("")}</div></div>
+      <div class="ocio-setting"><div>Probar el aviso<small>Lo muestra ahora en la isla, como cuando toca</small></div><button type="button" class="ocio-mini" data-ocio-water-test>Probar</button></div>
       <div class="ocio-setting"><div>No avisar si Claude te espera<small>Primero el permiso, después el agua</small></div><button type="button" class="switch" data-ocio-skip role="switch" aria-checked="${water.skipWhenWaiting}"><i></i></button></div>`;
   };
   // Checked every 30 s, only while you are looking at the app.
@@ -393,6 +394,10 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     const target = event.target;
     if (target.closest("[data-ocio-drank]")) return drank();
     if (target.closest("[data-ocio-snooze]")) return snooze();
+    if (target.closest("[data-ocio-water-test]")) {
+      const minutes = Math.max(1, Math.round((Date.now() - water.last) / 60000));
+      return onWater({ due: true, message: `Llevas ${minutes} ${minutes === 1 ? "minuto" : "minutos"} · es una prueba` });
+    }
     const interval = target.closest("[data-ocio-interval]");
     if (interval) {
       water.interval = Number(interval.dataset.ocioInterval);
