@@ -597,6 +597,14 @@ const renderMarkdown = (source) => {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 const currentWorkspace = () => state.workspaces.find((workspace) => workspace.id === state.workspaceId);
+// Profiles (see the Profiles section at the end): which one is active and which workspaces it shows.
+const profiles = { activeId: "principal", list: [] };
+const activeProfileOf = () => profiles.list.find((profile) => profile.id === profiles.activeId) ?? profiles.list[0];
+// The sidebar shows the active profile's workspaces ("Principal", with no list, shows them all).
+const profileWorkspaces = () => {
+  const ids = activeProfileOf()?.workspaceIds;
+  return Array.isArray(ids) ? state.workspaces.filter((workspace) => ids.includes(workspace.id)) : state.workspaces;
+};
 const runsOfWorkspace = (workspaceId) => [...state.runs.values()].filter((run) => run.workspaceId === workspaceId);
 const runForView = () =>
   [...state.runs.values()].find(
@@ -917,11 +925,12 @@ const renderSidebar = () => {
   // Pinned workspaces live in their own section at the top, then the custom groups; the default categories
   // (always shown, with their count even at 0) close the list.
   const groups = new Map();
-  const pinned = state.workspaces.filter((workspace) => workspace.pinned);
+  const shown = profileWorkspaces();
+  const pinned = shown.filter((workspace) => workspace.pinned);
   if (pinned.length) groups.set("Fijados", pinned);
   const grouped = appearance.grouping !== "off";
   if (grouped) for (const category of DEFAULT_CATEGORIES) groups.set(category, []);
-  for (const workspace of state.workspaces) {
+  for (const workspace of shown) {
     if (workspace.pinned) continue;
     const group = grouped ? categoryOf(workspace) : "Proyectos";
     groups.set(group, [...(groups.get(group) ?? []), workspace]);
@@ -8017,3 +8026,166 @@ byId("messages").addEventListener("scroll", () => {
   const container = byId("messages");
   if (container.scrollLeft) container.scrollLeft = 0;
 }, { passive: true });
+
+
+// ── Profiles: an account of Claude, its workspaces and its look. Switched from the avatar at the bottom of the rail. ──
+const profileInitial = (profile) => escapeHtml((profile?.name ?? "?").trim()[0]?.toUpperCase() ?? "?");
+const renderProfileButton = () => {
+  const profile = activeProfileOf();
+  const button = byId("profile-button");
+  if (!profile) return;
+  button.style.setProperty("--profile", profile.color);
+  button.innerHTML = `<span>${profileInitial(profile)}</span>`;
+  button.dataset.tip = `${profile.name}${profile.signedIn ? ` · ${profile.signedIn.email}` : profile.account === "own" ? " · sin iniciar sesión" : ""}`;
+};
+const planLabel = (account) => (account?.plan === "stripe_subscription" ? "Suscripción" : account?.plan ? account.plan : "");
+const renderProfileMenu = () => {
+  const menu = byId("profile-menu");
+  menu.innerHTML = `<p class="profile-menu-head">Perfiles</p>${profiles.list
+    .map((profile, index) => {
+      const count = Array.isArray(profile.workspaceIds) ? profile.workspaceIds.length : state.workspaces.length;
+      const who = profile.signedIn ? escapeHtml(profile.signedIn.email) : profile.account === "own" ? "Sin iniciar sesión" : "La cuenta de Claude Code";
+      return `<button type="button" class="profile-row" role="menuitemradio" aria-checked="${profile.id === profiles.activeId}" data-profile-pick="${profile.id}">
+        <span class="profile-avatar" style="--profile: ${profile.color}">${profileInitial(profile)}</span>
+        <span class="profile-text"><b>${escapeHtml(profile.name)}${planLabel(profile.signedIn) ? `<i>${escapeHtml(planLabel(profile.signedIn))}</i>` : ""}</b><small class="${profile.account === "own" && !profile.signedIn ? "is-warn" : ""}">${who}</small><small>${count} ${count === 1 ? "workspace" : "workspaces"}${profile.account === "main" && profile.id !== "principal" ? " · misma cuenta" : ""}</small></span>
+        ${profile.id === profiles.activeId ? '<svg class="profile-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"></path></svg>' : index < 9 ? `<kbd>Alt ${index + 1}</kbd>` : ""}
+      </button>`;
+    })
+    .join("")}<div class="profile-menu-sep"></div>
+    <button type="button" class="profile-action" data-profile-new><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Agregar perfil</button>
+    <button type="button" class="profile-action" data-profile-edit="${profiles.activeId}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Editar este perfil</button>`;
+};
+const loadProfiles = async () => {
+  const data = await api("/profiles").catch(() => null);
+  if (!data) return;
+  profiles.activeId = data.activeId;
+  profiles.list = data.profiles;
+  renderProfileButton();
+  if (!byId("profile-menu").hidden) renderProfileMenu();
+  renderSidebar();
+};
+const setProfileMenu = (open) => {
+  byId("profile-menu").hidden = !open;
+  byId("profile-button").setAttribute("aria-expanded", String(open));
+  if (open) renderProfileMenu();
+};
+const switchProfile = async (id) => {
+  if (id === profiles.activeId) return setProfileMenu(false);
+  const data = await api("/profiles/active", { method: "POST", body: { id } }).catch((error) => ({ error: error.message }));
+  if (data.error) return notify({ kind: "error", title: "No pude cambiar de perfil", body: data.error });
+  profiles.activeId = data.activeId;
+  profiles.list = data.profiles;
+  setProfileMenu(false);
+  renderProfileButton();
+  const profile = activeProfileOf();
+  notify({ kind: "info", title: `Perfil: ${profile.name}`, body: profile.signedIn ? `Las corridas nuevas usan ${profile.signedIn.email}.` : profile.account === "own" ? "Este perfil todavía no inició sesión en Claude." : "Usa la cuenta de Claude Code." });
+  // If the open workspace isn't part of this profile, open its first one.
+  const shown = profileWorkspaces();
+  if (state.workspaceId && !shown.some((workspace) => workspace.id === state.workspaceId)) {
+    if (shown[0]) await openWorkspace(shown[0].id);
+    else {
+      state.workspaceId = null;
+      renderAll();
+    }
+  } else renderSidebar();
+};
+byId("profile-button").addEventListener("click", (event) => {
+  event.stopPropagation();
+  setProfileMenu(byId("profile-menu").hidden);
+});
+byId("profile-menu").addEventListener("click", (event) => {
+  const pick = event.target.closest("[data-profile-pick]");
+  if (pick) return void switchProfile(pick.dataset.profilePick);
+  if (event.target.closest("[data-profile-new]")) {
+    setProfileMenu(false);
+    return openProfileDialog(null);
+  }
+  const edit = event.target.closest("[data-profile-edit]");
+  if (edit) {
+    setProfileMenu(false);
+    openProfileDialog(edit.dataset.profileEdit);
+  }
+});
+document.addEventListener("click", (event) => {
+  if (!byId("profile-menu").hidden && !event.target.closest("#profile-menu, #profile-button")) setProfileMenu(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !byId("profile-menu").hidden) setProfileMenu(false);
+  // Alt+1…9 switches profile.
+  if (event.altKey && !event.ctrlKey && !event.metaKey && /^Digit[1-9]$/.test(event.code)) {
+    const profile = profiles.list[Number(event.code.slice(5)) - 1];
+    if (profile) {
+      event.preventDefault();
+      void switchProfile(profile.id);
+    }
+  }
+});
+
+// The editor: name, color, account (only when creating), its workspaces, and the login steps for another account.
+const openProfileDialog = (id) => {
+  const editing = profiles.list.find((profile) => profile.id === id) ?? null;
+  const draft = {
+    name: editing?.name ?? "",
+    color: editing?.color ?? ["#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#a78bfa"][profiles.list.length % 6],
+    account: editing ? editing.account : "main",
+    workspaceIds: editing ? (Array.isArray(editing.workspaceIds) ? [...editing.workspaceIds] : null) : [],
+  };
+  const dialog = byId("profile-dialog");
+  const isPrincipal = editing?.id === "principal";
+  const render = () => {
+    const current = profiles.list.find((profile) => profile.id === editing?.id) ?? editing;
+    dialog.innerHTML = `<form method="dialog" class="profile-form">
+      <header class="profile-form-head"><span class="profile-avatar is-big" style="--profile: ${draft.color}">${escapeHtml((draft.name || "?")[0].toUpperCase())}</span><div><h2>${editing ? "Editar perfil" : "Nuevo perfil"}</h2><p>Una cuenta de Claude, sus workspaces y su color.</p></div></header>
+      <label class="profile-field"><span>Nombre</span><input name="name" maxlength="40" required value="${escapeHtml(draft.name)}" placeholder="Por ejemplo: Personal"></label>
+      <div class="profile-field"><span>Color</span><div class="profile-swatches">${["#a78bfa", "#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#c6f432"].map((color) => `<button type="button" class="profile-swatch" data-profile-color="${color}" style="--profile: ${color}" aria-pressed="${draft.color === color}" aria-label="Color ${color}"></button>`).join("")}</div></div>
+      ${isPrincipal ? "" : `<div class="profile-field"><span>Cuenta de Claude</span>${editing
+        ? `<div class="profile-account">${draft.account === "own" ? (current?.signedIn ? `<b>${escapeHtml(current.signedIn.email)}</b><small>${escapeHtml(current.signedIn.organization || "")}</small>` : `<b>Todavía sin iniciar sesión</b><small>Corre esto en tu terminal y entra con la otra cuenta (/login):</small><code>${escapeHtml(current?.loginCommand ?? "")}</code><div class="profile-account-actions"><button type="button" class="profile-mini" data-profile-copy>Copiar comando</button><button type="button" class="profile-mini" data-profile-recheck>Ya inicié sesión</button></div>`) : "<b>La misma de Principal</b><small>Comparten límites de uso.</small>"}</div>`
+        : `<div class="profile-options"><button type="button" class="profile-option" data-profile-account="main" aria-pressed="${draft.account === "main"}"><b>La misma de Principal</b><small>Comparten límites de uso</small></button><button type="button" class="profile-option" data-profile-account="new" aria-pressed="${draft.account === "new"}"><b>Otra cuenta</b><small>Su propio login y su propio plan</small></button></div>`}</div>`}
+      ${isPrincipal ? '<p class="profile-hint">Principal ve todos los workspaces y usa la cuenta de Claude Code.</p>' : `<div class="profile-field"><span>Workspaces de este perfil</span><div class="profile-workspaces">${state.workspaces.map((workspace) => `<button type="button" class="profile-ws" data-profile-ws="${workspace.id}" aria-pressed="${draft.workspaceIds?.includes(workspace.id) ?? false}"><i style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</i>${escapeHtml(workspace.name)}</button>`).join("") || '<small class="profile-hint">Todavía no tienes workspaces.</small>'}</div></div>`}
+      <footer class="profile-form-foot">${editing && !isPrincipal ? '<button type="button" class="profile-delete" data-profile-delete>Borrar perfil</button>' : ""}<span class="spacer"></span><button type="button" class="profile-cancel" data-profile-cancel>Cancelar</button><button type="submit" class="profile-save">${editing ? "Guardar" : "Crear perfil"}</button></footer>
+    </form>`;
+  };
+  render();
+  dialog.onclick = async (event) => {
+    const color = event.target.closest("[data-profile-color]");
+    const account = event.target.closest("[data-profile-account]");
+    const ws = event.target.closest("[data-profile-ws]");
+    draft.name = dialog.querySelector('input[name="name"]')?.value ?? draft.name;
+    if (color) draft.color = color.dataset.profileColor;
+    else if (account) draft.account = account.dataset.profileAccount;
+    else if (ws) {
+      draft.workspaceIds ??= [];
+      const index = draft.workspaceIds.indexOf(ws.dataset.profileWs);
+      if (index === -1) draft.workspaceIds.push(ws.dataset.profileWs);
+      else draft.workspaceIds.splice(index, 1);
+    } else if (event.target.closest("[data-profile-cancel]")) return dialog.close();
+    else if (event.target.closest("[data-profile-copy]")) {
+      await navigator.clipboard?.writeText(profiles.list.find((profile) => profile.id === editing.id)?.loginCommand ?? "").catch(() => {});
+      return notify({ kind: "info", title: "Comando copiado", body: "Pégalo en tu terminal y entra con /login." });
+    } else if (event.target.closest("[data-profile-recheck]")) {
+      await loadProfiles();
+      const fresh = profiles.list.find((profile) => profile.id === editing.id);
+      if (!fresh?.signedIn) notify({ kind: "info", title: "Todavía no veo la sesión", body: "Termina el /login en la terminal y vuelve a probar." });
+    } else if (event.target.closest("[data-profile-delete]")) {
+      await api(`/profiles/${editing.id}`, { method: "DELETE" }).catch(() => {});
+      dialog.close();
+      return loadProfiles();
+    } else return;
+    render();
+  };
+  dialog.onsubmit = async (event) => {
+    event.preventDefault();
+    draft.name = dialog.querySelector('input[name="name"]').value.trim();
+    if (!draft.name) return;
+    const body = { name: draft.name, color: draft.color, ...(isPrincipal ? {} : { workspaceIds: draft.workspaceIds ?? [] }) };
+    const saved = editing
+      ? await api(`/profiles/${editing.id}`, { method: "PATCH", body }).catch((error) => ({ error: error.message }))
+      : await api("/profiles", { method: "POST", body: { ...body, account: draft.account } }).catch((error) => ({ error: error.message }));
+    if (saved.error) return notify({ kind: "error", title: "No pude guardar el perfil", body: saved.error });
+    await loadProfiles();
+    if (!editing && saved.account === "own") return openProfileDialog(saved.id);
+    dialog.close();
+  };
+  if (!dialog.open) dialog.showModal();
+};
+void loadProfiles();

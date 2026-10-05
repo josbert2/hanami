@@ -16,6 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
+import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
@@ -1151,6 +1152,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     (liveRun) => liveRun.workspaceId === workspace.id && sessionId && liveRun.sessionId === sessionId,
   );
   if (busyRun) throw new HttpError(409, "Esa sesión ya está trabajando");
+  const notReady = profileReadyError();
+  if (notReady) throw new HttpError(409, notReady);
   const accessMode = ACCESS_MODES[access] ?? ACCESS_MODES[workspace.access] ?? ACCESS_MODES.ask;
   const abortController = new AbortController();
   const liveRun = {
@@ -1216,7 +1219,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     agents: toSdkAgents(agentsForWorkspace(workspace.id)),
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
-    env: { ...process.env, LENS_WORKSPACES: "1" },
+    // The active profile's Claude account (its own config folder) when it isn't the main one.
+    env: { ...process.env, LENS_WORKSPACES: "1", ...profileEnv() },
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
@@ -1759,6 +1763,21 @@ const route = async (request, response) => {
     }
     throw new HttpError(404, "No encontré esa imagen");
   }
+  // Profiles: list, create, edit, delete, and which one is active (its account runs the next requests).
+  if (parts[1] === "profiles") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listProfiles());
+      if (!parts[2] && method === "POST") return sendJson(response, 201, createProfile(await readBody(request)));
+      if (parts[2] === "active" && method === "POST") return sendJson(response, 200, setActiveProfile(String((await readBody(request)).id ?? "")));
+      if (parts[2] && method === "PATCH") return sendJson(response, 200, updateProfile(parts[2], await readBody(request)));
+      if (parts[2] && method === "DELETE") {
+        deleteProfile(parts[2]);
+        return sendJson(response, 200, { ok: true });
+      }
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
   // Consultas: a workspace of its own (a quiet folder, no project) to ask Claude anything; made the first time.
   if (parts[1] === "consultas" && method === "POST") {
     const folder = join(homedir(), ".local", "share", "lens-workspaces", "consultas");
@@ -1960,7 +1979,9 @@ const route = async (request, response) => {
   if (!parts[2]) {
     if (method === "GET") return sendJson(response, 200, await Promise.all(readWorkspaces().map(workspaceSummary)));
     if (method === "POST") {
-      return sendJson(response, 201, await workspaceSummary(createWorkspace(await readBody(request))));
+      const created = createWorkspace(await readBody(request));
+      addWorkspaceToActive(created.id);
+      return sendJson(response, 201, await workspaceSummary(created));
     }
   }
 
