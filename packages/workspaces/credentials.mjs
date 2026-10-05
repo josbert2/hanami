@@ -1,0 +1,147 @@
+// Credenciales: the logins of each workspace, local (test users, seeds, dev admin) and production, so asking Claude
+// for them twice is over. Passwords are encrypted with AES-256-GCM; the key lives in ~/.config/react-scan-lens/
+// credentials.key (0600) and never leaves this machine, so the MySQL mirror only holds ciphertext. Production ones
+// are marked and never handed to an agent in clear: it has to ask you.
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
+
+const { z } = await import(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod"));
+
+const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
+const KEY_FILE = join(CONFIG_DIRECTORY, "credentials.key");
+const STORE_FILE = join(CONFIG_DIRECTORY, "credentials.json");
+
+const readKey = () => {
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  if (!existsSync(KEY_FILE)) {
+    writeFileSync(KEY_FILE, randomBytes(32).toString("base64"), { mode: 0o600 });
+    chmodSync(KEY_FILE, 0o600);
+  }
+  return Buffer.from(readFileSync(KEY_FILE, "utf8").trim(), "base64");
+};
+const encrypt = (plain) => {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", readKey(), iv);
+  const data = Buffer.concat([cipher.update(String(plain), "utf8"), cipher.final()]);
+  return { iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") };
+};
+const decrypt = (secret) => {
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", readKey(), Buffer.from(secret.iv, "base64"));
+    decipher.setAuthTag(Buffer.from(secret.tag, "base64"));
+    return Buffer.concat([decipher.update(Buffer.from(secret.data, "base64")), decipher.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+};
+
+const readStore = () => {
+  try {
+    const parsed = JSON.parse(readFileSync(STORE_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+const writeStore = (entries) => {
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  const temporary = `${STORE_FILE}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(entries, null, 2)}\n`, { mode: 0o600 });
+  renameSync(temporary, STORE_FILE);
+};
+
+const originOf = (value) => {
+  try {
+    return new URL(value).origin;
+  } catch {
+    return "";
+  }
+};
+// What the UI sees: everything but the password.
+const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|[\w.-]+\.local|[\w.-]+\.test|[\w.-]+\.localhost)(:\d+)?(\/|$)/i;
+const envOf = (entry) => (entry.env === "prod" || entry.env === "local" ? entry.env : LOCAL_URL.test(entry.url ?? "") || !entry.url ? "local" : "prod");
+const publicEntry = (entry) => ({ id: entry.id, label: entry.label, url: entry.url, origin: originOf(entry.url), username: entry.username, env: envOf(entry), source: entry.source, createdAt: entry.createdAt, updatedAt: entry.updatedAt });
+
+export const listCredentials = (workspaceId) => readStore().filter((entry) => entry.workspaceId === workspaceId).map(publicEntry);
+
+export const saveCredential = (workspaceId, { label, url, username, password, env, source = "tu" }) => {
+  const cleanUser = String(username ?? "").trim().slice(0, 200);
+  const cleanPassword = String(password ?? "");
+  if (!cleanUser || !cleanPassword) throw new Error("Falta el usuario o la contraseña");
+  const cleanUrl = String(url ?? "").trim();
+  if (cleanUrl && !/^https?:\/\/\S+$/i.test(cleanUrl)) throw new Error("La URL tiene que empezar con http:// o https://");
+  const entries = readStore();
+  const now = Date.now();
+  // Same login for the same place is updated, not duplicated.
+  const existing = entries.find((entry) => entry.workspaceId === workspaceId && entry.username === cleanUser && originOf(entry.url) === originOf(cleanUrl));
+  const next = {
+    id: existing?.id ?? randomUUID().slice(0, 8),
+    workspaceId,
+    label: String(label ?? "").trim().slice(0, 60) || existing?.label || cleanUser,
+    url: cleanUrl,
+    username: cleanUser,
+    secret: encrypt(cleanPassword),
+    env: env === "prod" || env === "local" ? env : LOCAL_URL.test(cleanUrl) || !cleanUrl ? "local" : "prod",
+    source: source === "claude" ? "claude" : "tu",
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  writeStore([...entries.filter((entry) => entry.id !== next.id), next]);
+  return publicEntry(next);
+};
+
+export const deleteCredential = (workspaceId, id) => writeStore(readStore().filter((entry) => !(entry.workspaceId === workspaceId && entry.id === id)));
+
+export const revealCredential = (workspaceId, id) => {
+  const entry = readStore().find((candidate) => candidate.workspaceId === workspaceId && candidate.id === id);
+  return entry ? decrypt(entry.secret) : null;
+};
+
+// For the Lens toolbar: only the logins whose URL is on the very origin asking for them.
+export const credentialsForOrigin = (workspaceId, origin) =>
+  readStore()
+    .filter((entry) => entry.workspaceId === workspaceId && originOf(entry.url) === origin)
+    .map((entry) => ({ ...publicEntry(entry), password: decrypt(entry.secret) }))
+    .filter((entry) => entry.password !== null);
+
+export const CREDENTIALS_RULES = `Credenciales: este workspace guarda sus logins (los de prueba del entorno local y los de producción) con las herramientas del servidor "credenciales".
+- Cuando crees, encuentres o le pases al usuario un login, guárdalo con guardar_credencial (para qué es, URL, usuario, contraseña) y dile en una línea que quedó guardado. No repitas la contraseña en el chat.
+- Si necesitas entrar al entorno local, mira primero ver_credenciales.
+- Las de producción las ves sin contraseña: si de verdad necesitas entrar a producción, pídesela al usuario y confirma antes de tocar nada.`;
+
+export const credentialsServer = (workspaceId, onChange = () => {}) =>
+  createSdkMcpServer({
+    name: "credenciales",
+    version: "1.0.0",
+    tools: [
+      tool(
+        "guardar_credencial",
+        "Guarda (o actualiza) un login de este workspace, local o de producción. La contraseña queda cifrada.",
+        {
+          label: z.string().describe("Para qué es: «Panel · probador», «Admin»…"),
+          url: z.string().describe("URL donde se usa, ej. http://localhost:3010/login o https://app.wasin.ai/login"),
+          username: z.string().describe("Usuario o email"),
+          password: z.string().describe("Contraseña"),
+          env: z.enum(["local", "prod"]).optional().describe("local o prod; si no lo pones se deduce de la URL"),
+        },
+        async ({ label, url, username, password, env }) => {
+          try {
+            const saved = saveCredential(workspaceId, { label, url, username, password, env, source: "claude" });
+            onChange();
+            return { content: [{ type: "text", text: `Guardado el login «${saved.label}» (${saved.username}) para ${saved.origin || "este workspace"}.` }] };
+          } catch (error) {
+            return { content: [{ type: "text", text: `No lo guardé: ${error.message}` }], isError: true };
+          }
+        },
+      ),
+      tool("ver_credenciales", "Lista los logins guardados en este workspace: los locales con su contraseña, los de producción sin ella.", {}, async () => {
+        const entries = readStore().filter((entry) => entry.workspaceId === workspaceId);
+        // Production passwords never go to an agent: it gets the login without it and has to ask.
+        return { content: [{ type: "text", text: entries.length ? entries.map((entry) => `- [${envOf(entry) === "prod" ? "PROD" : "local"}] ${entry.label}: ${entry.url || "(sin URL)"} · ${entry.username} · ${envOf(entry) === "prod" ? "(contraseña de producción: pídesela al usuario)" : decrypt(entry.secret) ?? "(no se pudo descifrar)"}`).join("\n") : "No hay logins guardados." }] };
+      }),
+    ],
+  });

@@ -6265,6 +6265,22 @@ const openWorkspaceSettings = (workspaceId) => {
         </div>
         <span class="wss-lens-status" id="wss-lens-status"></span>
       </section>
+      <section class="wss-card wss-span wss-creds" id="wss-creds">
+        <div class="creds-head">
+          <span class="mochi-guard" aria-hidden="true"><canvas class="mochi" data-mochi="idle"${mochiAttrs(workspace)} width="96" height="96"></canvas><i class="guard-cap"></i><i class="guard-badge"></i></span>
+          <div><span class="wss-card-title">Credenciales</span><p class="creds-sub">Mochi las cuida cifradas en esta PC, locales y de producción. Lens las ofrece en los logins de la página.</p></div>
+        </div>
+        <div class="creds-list" id="wss-creds-list"><p class="creds-empty">Cargando…</p></div>
+        <form class="creds-add" id="wss-creds-form" autocomplete="off">
+          <input name="label" placeholder="Para qué (Panel, Admin…)" maxlength="60">
+          <input name="url" placeholder="${escapeHtml(workspace.devUrl || "http://localhost:3000")}/login" spellcheck="false">
+          <input name="username" placeholder="usuario o email" required spellcheck="false">
+          <input name="password" type="password" placeholder="contraseña" required autocomplete="new-password">
+          <select name="env" aria-label="Entorno"><option value="">Auto</option><option value="local">Local</option><option value="prod">Producción</option></select>
+          <button type="submit" class="wss-lens-open">Guardar</button>
+        </form>
+        <p class="creds-note">Las de producción quedan marcadas y Claude no ve su contraseña: si la necesita, te la pide.</p>
+      </section>
       <section class="wss-card wss-span">
         <span class="wss-card-title">Reglas <span class="label-hint">Claude las cumple en cada sesión de este workspace</span></span>
         <div class="rules-editor" id="wss-rules">${rulesEditorMarkup(workspace.rules ?? [])}</div>
@@ -6330,6 +6346,56 @@ const openWorkspaceSettings = (workspaceId) => {
     status.textContent = up ? `Respondiendo · lo que anotes llega a «${lens?.agentName ?? workspace.name}»` : "No responde: ¿está levantado el servidor de dev?";
   };
   void refreshLensStatus();
+  // Credenciales de dev: list (passwords hidden), reveal or copy on demand, add, delete.
+  const credsList = byId("wss-creds-list");
+  const loadCreds = async () => {
+    const entries = await api(`/workspaces/${workspace.id}/credentials`).catch(() => []);
+    credsList.innerHTML = entries.length
+      ? entries.map((entry) => `<div class="creds-row" data-cred="${escapeHtml(entry.id)}">
+          <span class="creds-key"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"></circle><path d="m11 12 9-9M17 6l3 3M15 8l2 2"></path></svg></span>
+          <div class="creds-text"><b>${escapeHtml(entry.label)}${entry.env === "prod" ? ' <i class="creds-prod">Producción</i>' : ""}</b><span>${escapeHtml(entry.origin.replace(/^https?:\/\//, "") || "sin URL")} · ${escapeHtml(entry.username)}</span></div>
+          <code class="creds-pass" data-cred-pass>••••••••</code>
+          <span class="creds-who${entry.source === "claude" ? " is-ai" : ""}">${entry.source === "claude" ? "la guardó Claude" : "tú"} · ${escapeHtml(relativeTime(entry.updatedAt))}</span>
+          <span class="creds-acts"><button type="button" data-cred-reveal title="Ver" aria-label="Ver contraseña"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg></button><button type="button" data-cred-copy title="Copiar contraseña" aria-label="Copiar contraseña"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="3"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg></button><button type="button" data-cred-delete title="Borrar" aria-label="Borrar login"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button></span>
+        </div>`).join("")
+      : '<p class="creds-empty">Todavía no hay logins. Agrega uno abajo o pídele a Claude que guarde el que te pase.</p>';
+  };
+  void loadCreds();
+  credsList.addEventListener("click", async (event) => {
+    const row = event.target.closest("[data-cred]");
+    if (!row) return;
+    const credentialId = row.dataset.cred;
+    const reveal = () => api(`/workspaces/${workspace.id}/credentials/${credentialId}/reveal`).then((result) => result.password);
+    if (event.target.closest("[data-cred-reveal]")) {
+      const pass = row.querySelector("[data-cred-pass]");
+      if (pass.dataset.shown) {
+        pass.textContent = "••••••••";
+        delete pass.dataset.shown;
+      } else {
+        pass.textContent = await reveal().catch(() => "?");
+        pass.dataset.shown = "1";
+      }
+    } else if (event.target.closest("[data-cred-copy]")) {
+      await navigator.clipboard.writeText(await reveal()).catch(() => {});
+      notify({ kind: "info", title: "Contraseña copiada" });
+    } else if (event.target.closest("[data-cred-delete]")) {
+      await api(`/workspaces/${workspace.id}/credentials/${credentialId}`, { method: "DELETE" }).catch(() => {});
+      void loadCreds();
+    }
+  });
+  byId("wss-creds-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = Object.fromEntries(new FormData(form));
+    if (!body.url) body.url = workspace.devUrl || "";
+    const saved = await api(`/workspaces/${workspace.id}/credentials`, { method: "POST", body }).catch((error) => ({ error: error.message }));
+    if (saved.error) return notify({ kind: "error", title: "No guardé el login", body: saved.error });
+    form.reset();
+    getActiveGuard()?.classList.add("is-happy");
+    setTimeout(() => getActiveGuard()?.classList.remove("is-happy"), 1200);
+    void loadCreds();
+  });
+  const getActiveGuard = () => dialog.querySelector(".mochi-guard");
   byId("wss-devurl").addEventListener("change", async () => {
     const value = byId("wss-devurl").value.trim();
     const saved = await api(`/workspaces/${workspace.id}`, { method: "PATCH", body: { devUrl: value } }).catch((error) => ({ error: error.message }));

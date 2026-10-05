@@ -164,7 +164,7 @@ STORES["waitlist.json"] = {
   },
 };
 // Whole documents for the files without a table of their own.
-for (const name of ["board.json", "workspaces-settings.json"]) {
+for (const name of ["board.json", "workspaces-settings.json", "credentials.json"]) {
   STORES[name] = { save: (value) => setKv(`file:${name}`, value), load: () => getKv(`file:${name}`) };
 }
 

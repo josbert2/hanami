@@ -117,6 +117,7 @@ import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import { WorkspaceIslandPanel, type WorkspaceIslandMode, readWorkspaceIslandMode } from "./companion-island-workspace";
 import { signalWorkspaceLens, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
+import { startLoginAutofill } from "~web/utils/login-autofill";
 import { BOARD_ATTRIBUTE } from "~web/utils/board-delivery";
 import { AgentationControlsRow, useAgentationControls } from "./agentation-menu";
 import {
@@ -420,6 +421,7 @@ const IslandAgentationTools = ({ pendingCount }: { pendingCount: number }) => {
 export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
   useEffect(() => startWorkspacesPolling(), []);
+  useEffect(() => startLoginAutofill(), []);
   useEffect(() => {
     void loadAgentAvatars();
   }, []);

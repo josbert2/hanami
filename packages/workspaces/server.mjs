@@ -18,6 +18,7 @@ import { attachSession, createCheckpoint, listCheckpoints, previewRestore, resto
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
 import { dbCounts, dbStatus, exportSeeds, initDatabase, readPrefs, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
+import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } from "./tabs.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
@@ -951,7 +952,7 @@ const handleRunMessage = (liveRun, message) => {
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
   // The board tools only touch the pedidos list, never the project: no need to ask.
-  if (toolName.startsWith("mcp__pedidos__")) return { behavior: "allow", updatedInput: input };
+  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__")) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
   const previousActivity = liveRun.activity;
   const isQuestion = toolName === "AskUserQuestion";
@@ -1253,7 +1254,10 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     // Off in the board's switch ("Claude toma los pedidos"), none of this is attached: the board stays manual.
     // Always attached, so a pedido you send "now" or "to the queue" reaches the run even with the board manual.
     ...({
-    mcpServers: { pedidos: pedidosServer(workspace.id, liveRun.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })) },
+    mcpServers: {
+      pedidos: pedidosServer(workspace.id, liveRun.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })),
+      credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
+    },
     hooks: {
       PostToolUse: [{
         hooks: [async () => {
@@ -1280,7 +1284,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       preset: "claude_code",
       ...(() => {
         const triggerRules = agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : ""].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -1877,6 +1881,11 @@ const route = async (request, response) => {
     }
     if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
     if (parts[2] === "pedidos" && method === "POST") return sendJson(response, 201, await createLensPedido(await readBody(request)));
+    // Logins for the page asking: only those saved for its exact origin, in its workspace.
+    if (parts[2] === "credentials" && method === "GET") {
+      const workspace = lensWorkspaceFor(url.searchParams.get("agent") ?? "", origin);
+      return sendJson(response, 200, { workspace: workspace?.name ?? null, credentials: workspace ? credentialsForOrigin(workspace.id, origin) : [] });
+    }
     if (parts[2] === "permissions" && parts[3] && method === "POST") {
       const pending = permissions.get(parts[3]);
       if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");
@@ -2216,6 +2225,30 @@ const route = async (request, response) => {
     const listed = (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && project.url && resolve(expandHome(project.ruta)) === workspace.path);
     const url = workspace.devUrl || listed?.url || "";
     return sendJson(response, 200, { url, source: workspace.devUrl ? "workspace" : listed ? "proyectos" : null, agentName: agentNameFor(workspace) });
+  }
+
+  if (parts[3] === "credentials") {
+    const changed = () => broadcast({ type: "credentials", workspaceId: workspace.id });
+    if (!parts[4] && method === "GET") return sendJson(response, 200, listCredentials(workspace.id));
+    if (!parts[4] && method === "POST") {
+      try {
+        const saved = saveCredential(workspace.id, { ...(await readBody(request)), source: "tu" });
+        changed();
+        return sendJson(response, 201, saved);
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+    }
+    if (parts[4] && parts[5] === "reveal" && method === "GET") {
+      const password = revealCredential(workspace.id, parts[4]);
+      if (password === null) throw new HttpError(404, "Ese login ya no existe");
+      return sendJson(response, 200, { password });
+    }
+    if (parts[4] && !parts[5] && method === "DELETE") {
+      deleteCredential(workspace.id, parts[4]);
+      changed();
+      return sendJson(response, 200, { ok: true });
+    }
   }
 
   if (parts[3] === "favicon" && method === "GET") {
