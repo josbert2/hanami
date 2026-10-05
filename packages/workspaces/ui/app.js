@@ -469,10 +469,22 @@ const localFileButton = (_, path) => {
   const href = `/api/local${path.split("/").map(encodeURIComponent).join("/")}`;
   return `<a class="local-file" href="${href}" target="_blank" rel="noreferrer" data-tip="${path}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path></svg><b>${label}</b><span>${name}</span></a>`;
 };
+// A source file Claude names (`frontend/src/routes/profile.tsx`, or a bare /home/… path) becomes a chip: its type's icon
+// and name, the full path on hover, and a click opens it in the side panel with its diff and Claude's edits.
+const FILE_EXTENSIONS = "tsx?|jsx?|mjs|cjs|css|scss|sass|less|php|py|rb|go|rs|java|kt|swift|vue|svelte|astro|json|mdx?|ya?ml|toml|sql|sh|env|twig|html?|xml|prisma|graphql|lock";
+const FILE_PATH = new RegExp(`^(?:~|\\.{1,2})?\\/?[\\w@.$[\\]()+-]+(?:\\/[\\w@.$[\\]()+-]+)*\\.(?:${FILE_EXTENSIONS})$`);
+const FILE_COLORS = { ts: "#3b9eff", tsx: "#3b9eff", js: "#f5d76e", jsx: "#f5d76e", mjs: "#f5d76e", cjs: "#f5d76e", css: "#f472b6", scss: "#f472b6", php: "#a78bfa", py: "#3dd68c", json: "#f5a524", md: "#a3a3a3", mdx: "#a3a3a3", html: "#ff8d97", htm: "#ff8d97", vue: "#3dd68c", svelte: "#ff8d97", sql: "#22d3ee", sh: "#c6f432", yml: "#ff8d97", yaml: "#ff8d97" };
+const fileChip = (path) => {
+  const name = path.split("/").pop();
+  const extension = name.split(".").pop().toLowerCase();
+  const color = FILE_COLORS[extension] ?? "#a3a3a3";
+  return `<button type="button" class="file-chip" data-file-chip="${path}" data-tip="${path}" style="--file: ${color}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path></svg><span class="file-chip-ext">${extension}</span><span class="file-chip-name">${name}</span></button>`;
+};
 const inlineMarkdown = (text) =>
   text
     .replace(LOCAL_FILE_LINK, localFileButton)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(new RegExp(`(^|[\\s(])(\\/home\\/[^\\s<\`"']+\\.(?:${FILE_EXTENSIONS}))(?=[\\s<.,;:!?)]|$)`, "g"), (_, before, path) => `${before}${fileChip(path)}`)
+    .replace(/`([^`]+)`/g, (match, inner) => (inner.includes("/") && FILE_PATH.test(inner.trim()) ? fileChip(inner.trim()) : `<code>${inner}</code>`))
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
     // Bare URLs become links too (they turn into source chips in Claude's answers).
@@ -824,8 +836,8 @@ const wrapLiveWords = (element, bornAt, now, { offset = 0 } = {}) => {
   // Inline `code` arrives as one word on the clock (its chip fades in whole); code blocks stay as they are.
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".live-word, .source-chip, .source-icon, [data-frozen]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      return node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".live-word, .source-chip, .source-icon, .file-chip, .local-file, [data-frozen]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon, .file-chip, .local-file, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     },
   });
   const textNodes = [];
@@ -1488,8 +1500,8 @@ const countLiveWords = (html) => {
   box.innerHTML = html;
   const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".source-chip, .source-icon") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      return node.parentElement.closest("pre, code, .source-chip, .source-icon") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".source-chip, .source-icon, .file-chip, .local-file") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return node.parentElement.closest("pre, code, .source-chip, .source-icon, .file-chip, .local-file") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     },
   });
   let count = 0;
@@ -2066,7 +2078,7 @@ const renderTraceRow = (tool) => {
       <span class="chip-icon">${icon}</span>
       <span class="chip-label">${escapeHtml(chipLabel(tool))}</span>
       ${chipText(tool) ? `<span class="chip${MONO_TOOLS.has(tool.name) ? " mono" : ""}" title="${escapeHtml(tool.summary ?? "")}">${escapeHtml(chipText(tool))}</span>` : ""}
-      ${tool.status === "error" ? '<span class="chip-failed">falló</span>' : ""}
+      ${softExit(tool) ? `<span class="chip-exit">código ${softExit(tool)}</span>` : tool.status === "error" ? '<span class="chip-failed">falló</span>' : ""}
     </button>
     <div class="chip-detail"><div class="chip-detail-clip">${
       editLines.length
@@ -2163,6 +2175,16 @@ const taskListRows = (tasks) =>
   }));
 // Set by renderThread: which trace carries the task list (the last one that touched it) and its markup.
 let taskCard = { traceId: null, html: "" };
+/**
+ * Un Bash que termina con codigo distinto de 0 pero devolvio salida no es una falla: `grep` sin coincidencias
+ * da 1, y un `ls x; ...` con un glob vacio tambien. Se muestra el codigo en gris y no cuenta como error.
+ */
+const softExit = (tool) => {
+  if (tool.name !== "Bash" || tool.status !== "error") return null;
+  const m = /^Exit code (\d+)\n([\s\S]*)/.exec(String(tool.output ?? ""));
+  return m && m[2].trim() ? m[1] : null;
+};
+const isFailure = (tool) => tool.status === "error" && !softExit(tool);
 const isPlumbing = (tool) => tool.name === "ToolSearch" && String(tool.input?.query ?? "").startsWith("select:");
 
 const SUBAGENT_TOOLS = new Set(["Task", "Agent"]);
@@ -2186,7 +2208,7 @@ const renderTrace = (trace) => {
   const running = trace.tools.find((tool) => tool.status === "running");
   const isWorking = Boolean(running);
   const isExpanded = traceExpanded.get(trace.id) ?? isWorking;
-  const errors = trace.tools.filter((tool) => tool.status === "error").length;
+  const errors = trace.tools.filter(isFailure).length;
   const count = trace.tools.length;
   const label = isWorking
     ? `<span class="trace-label shimmer">${escapeHtml(`${ACTIVE_VERBS[running.name] ?? "Usando herramientas"}${running.name !== "Bash" && running.summary ? ` ${shortSummary(running)}` : ""}`)}</span>`
@@ -2359,7 +2381,7 @@ const renderEntriesWithPauses = (entries, run) => {
       if (isLive || !traces.length || traces.some((trace) => trace.tools.some((tool) => tool.status === "running"))) return head + turn.rest.map(withPause).join("");
       const isOpen = openTurnFolds.has(turn.key);
       const toolCount = traces.reduce((total, trace) => total + trace.tools.length, 0);
-      const errors = traces.reduce((total, trace) => total + trace.tools.filter((tool) => tool.status === "error").length, 0);
+      const errors = traces.reduce((total, trace) => total + trace.tools.filter(isFailure).length, 0);
       const times = turn.rest.map((entry) => (entry.type === "item" ? entry.item.at : null)).filter(Boolean);
       const startedAt = turn.user?.item.at;
       const worked = startedAt && times.length ? `Trabajó ${formatWorked(Math.max(...times) - startedAt)}` : "Trabajó";
@@ -2690,6 +2712,28 @@ const scrollThreadToEnd = () => {
   container.scrollTop = container.scrollHeight;
   hideJumpLatest();
 };
+// While the thread grows, it glides to the end instead of jumping: each frame covers a third of what's left, so a
+// burst of text or a new tool block slides in. Opening a chat and reduced motion still land instantly.
+let followFrame = 0;
+const followThreadEnd = () => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return scrollThreadToEnd();
+  hideJumpLatest();
+  if (followFrame) return;
+  const container = byId("messages");
+  container.style.scrollBehavior = "auto";
+  const step = () => {
+    const target = container.scrollHeight - container.clientHeight;
+    const gap = target - container.scrollTop;
+    if (!threadFollow.isStuck || gap <= 1) {
+      if (threadFollow.isStuck) container.scrollTop = target;
+      followFrame = 0;
+      return;
+    }
+    container.scrollTop += Math.max(1, gap / 3);
+    followFrame = requestAnimationFrame(step);
+  };
+  followFrame = requestAnimationFrame(step);
+};
 const releaseFollow = () => {
   if (threadFollow.anchorRunId) {
     threadFollow.anchorRunId = null;
@@ -2938,6 +2982,23 @@ byId("terminal-output")?.addEventListener("scroll", () => {
   citeButton.hidden = true;
 }, { passive: true });
 
+// Rebuilding the thread with innerHTML threw away every node on each tool, result or status change: shimmers and
+// entry animations restarted, avatars repainted and the scroll moved, which read as flicker. Morphing keeps the
+// nodes that didn't change and only touches the ones that did.
+const morphThread = (container, html) => {
+  if (!window.Idiomorph || !container.firstElementChild || container.querySelector(".hero-empty")) {
+    container.innerHTML = html;
+    return;
+  }
+  window.Idiomorph.morph(container, html, {
+    morphStyle: "innerHTML",
+    callbacks: {
+      // A block still playing its entry animation keeps its classes until it lands, or it would snap into place.
+      beforeAttributeUpdated: (name, node) =>
+        !(name === "class" && node.classList?.contains("enter") && node.getAnimations?.().some((animation) => animation.playState === "running")),
+    },
+  });
+};
 const renderThread = () => {
   // While the app boots or a workspace's session is still loading, nothing is drawn: no flash of the empty
   // screen or of the welcome before the real conversation arrives.
@@ -3003,7 +3064,7 @@ const renderThread = () => {
         if (patched && run) animateStreaming(patched, clockFor(run.runId), workspace.color);
       }
       if (applyAnchor(container)) hideJumpLatest();
-      else if (threadFollow.isStuck) scrollThreadToEnd();
+      else if (threadFollow.isStuck) followThreadEnd();
       else showJumpLatest();
       updateThinking(run, streaming);
       placeThinking();
@@ -3011,11 +3072,13 @@ const renderThread = () => {
     }
     if (wasEmpty) container.classList.add("is-arriving");
     delete container.dataset.hero;
-    container.innerHTML =
+    morphThread(
+      container,
       renderEntriesWithPauses(entries, run) +
-      lastActivityNote(items, run) +
-      (streaming ? renderStreaming(streaming) : "") +
-      permissions.map(renderPermission).join("");
+        lastActivityNote(items, run) +
+        (streaming ? renderStreaming(streaming) : "") +
+        permissions.map(renderPermission).join(""),
+    );
     watchOlderSentinel();
     requestAnimationFrame(placeThinking);
     const liveMessage = container.querySelector(".message-assistant.is-live");
@@ -3033,7 +3096,8 @@ const renderThread = () => {
       clearAnchorPad();
     }
     if (applyAnchor(container)) hideJumpLatest();
-    else if (threadFollow.isStuck || wasEmpty) scrollThreadToEnd();
+    else if (isNewView || wasEmpty) scrollThreadToEnd();
+    else if (threadFollow.isStuck) followThreadEnd();
     else showJumpLatest();
     scheduleMinimap();
     paintAgentAvatars(container);
@@ -3073,7 +3137,16 @@ const updateThinking = (run, streaming) => {
   const isLongThink = ["Razonando", "Pensando"].includes(activity) && Date.now() - activitySince.at > LONG_THINK_MS;
   // While the answer streams, the status says so and counts the words as they land.
   const wordCount = streaming ? streaming.trim().split(/\s+/).filter(Boolean).length : 0;
-  byId("thinking-label").textContent = streaming ? `Escribiendo · ${wordCount} ${wordCount === 1 ? "palabra" : "palabras"}` : isLongThink ? `${activity} a fondo` : activity;
+  const label = byId("thinking-label");
+  const phase = streaming ? "Escribiendo" : isLongThink ? `${activity} a fondo` : activity;
+  label.textContent = streaming ? `Escribiendo · ${wordCount} ${wordCount === 1 ? "palabra" : "palabras"}` : phase;
+  // A new activity fades in instead of cutting; the word counter ticking up does not.
+  if (label.dataset.phase !== phase) {
+    if (label.dataset.phase && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      label.animate([{ opacity: 0.2, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+    }
+    label.dataset.phase = phase;
+  }
   byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
 };
 // The status rides right under the last thing in the thread (your message, a tool, the text so far), not at the
@@ -3794,9 +3867,16 @@ const appendItems = (key, items) => {
         list.find((candidate) => candidate.kind === "tool" && candidate.id === item.id) ??
         list.flatMap((candidate) => candidate.children ?? []).find((child) => child.id === item.id);
       if (tool) {
-        tool.status = item.isError ? "error" : "done";
+        tool.status = item.isError ? "error" : item.background ? "running" : "done";
         tool.output = item.output;
       }
+      continue;
+    }
+    if (item.kind === "tool-done") {
+      const tool =
+        list.find((candidate) => candidate.kind === "tool" && candidate.id === item.id) ??
+        list.flatMap((candidate) => candidate.children ?? []).find((child) => child.id === item.id);
+      if (tool) tool.status = item.isError ? "error" : "done";
       continue;
     }
     if (item.kind === "tool" && item.parent) {
@@ -5854,11 +5934,73 @@ const loadFolder = async (relativePath) => {
     })
     .join("");
 };
+// From a chip in an answer: the file in the side panel, with its diff and what Claude changed in it.
+const relativeToWorkspace = (path) => {
+  const workspace = currentWorkspace();
+  const clean = path.replace(/^file:\/\//, "").replace(/^~(?=\/)/, workspace?.path?.startsWith("/home/") ? workspace.path.split("/").slice(0, 3).join("/") : "~");
+  if (!workspace) return null;
+  if (clean.startsWith(`${workspace.path}/`)) return clean.slice(workspace.path.length + 1);
+  if (!clean.startsWith("/")) return clean.replace(/^\.\//, "");
+  return null;
+};
+const claudeEditsFor = (relativePath) =>
+  [...diffToolsByTrace.values()].flat().filter((tool) => {
+    const target = String(tool.input?.file_path ?? tool.input?.path ?? tool.summary ?? "");
+    return target === relativePath || target.endsWith(`/${relativePath}`);
+  });
+const openFileChip = async (path) => {
+  const relativePath = relativeToWorkspace(path);
+  if (!relativePath) {
+    if (/^\/home\//.test(path)) return window.open(`/api/local${path.split("/").map(encodeURIComponent).join("/")}`, "_blank", "noreferrer");
+    return notify({ kind: "info", title: "Ese archivo está fuera del workspace", body: path });
+  }
+  if (document.body.dataset.view !== "workspaces") setView("workspaces");
+  if (!dev.open) setDevOpen(true);
+  setSurface("files");
+  const folder = relativePath.includes("/") ? relativePath.slice(0, relativePath.lastIndexOf("/")) : "";
+  await loadFolder(folder);
+  await openFile(relativePath);
+};
+const showClaudeEdits = (relativePath) => {
+  const tools = claudeEditsFor(relativePath);
+  if (!tools.length) return notify({ kind: "info", title: "Claude no tocó este archivo en esta sesión" });
+  byId("diff-dialog-title").textContent = `Lo que Claude cambió en ${relativePath.split("/").pop()}`;
+  byId("diff-dialog-body").innerHTML = tools.map(renderDiffCard).join("");
+  byId("diff-dialog").showModal();
+};
+const showFileDiff = async (relativePath) => {
+  setSurface("diff");
+  for (let attempt = 0; attempt < 30; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const card = [...byId("surface-diff").querySelectorAll(".surface-diff-file")].find((element) => element.querySelector(".diff-card-file")?.textContent === relativePath);
+    if (card) {
+      card.open = true;
+      card.scrollIntoView({ block: "start", behavior: "smooth" });
+      card.classList.add("is-flash");
+      setTimeout(() => card.classList.remove("is-flash"), 1200);
+      return;
+    }
+    if (byId("surface-diff").querySelector(".surface-empty:not(:empty)") && attempt > 5) break;
+  }
+  notify({ kind: "info", title: "Ese archivo no tiene cambios sin commit" });
+};
+document.addEventListener("click", (event) => {
+  const chip = event.target.closest?.("[data-file-chip]");
+  if (chip) {
+    event.preventDefault();
+    return void openFileChip(chip.dataset.fileChip);
+  }
+  const action = event.target.closest?.("[data-file-action]");
+  if (!action || !files.open) return;
+  if (action.dataset.fileAction === "diff") void showFileDiff(files.open);
+  if (action.dataset.fileAction === "claude") showClaudeEdits(files.open);
+});
 const openFile = async (relativePath) => {
   const workspace = currentWorkspace();
   const data = await api(`/workspaces/${workspace.id}/files?read=1&path=${encodeURIComponent(relativePath)}`).catch((error) => ({ text: error.message }));
   files.open = relativePath;
-  byId("files-view-head").textContent = relativePath;
+  const edits = claudeEditsFor(relativePath).length;
+  byId("files-view-head").innerHTML = `<span class="files-view-path" data-tip="${escapeHtml(relativePath)}">${escapeHtml(relativePath)}</span><span class="files-view-actions"><button type="button" class="files-view-action" data-file-action="diff">Diff sin commit</button><button type="button" class="files-view-action${edits ? " is-claude" : ""}" data-file-action="claude">Cambios de Claude${edits ? ` · ${edits}` : ""}</button></span>`;
   byId("files-code").innerHTML = data.binary
     ? `<div class="files-binary">Archivo binario (${Math.round(data.size / 1024)} KB)</div>`
     : String(data.text ?? "")
