@@ -173,6 +173,50 @@ const drawLamp = (context, x, y) => {
   sprite(context, x + 6, y + 57, 24, PIXEL * 2, PALETTE.metal);
 };
 
+// Gather Town furniture (the community asset bank, kept outside the repo in ~/.local/share/react-scan-lens/gather
+// and served at /gather/ through a symlink; see tools/gather-catalog.mjs). Each piece is drawn at 1.5× (a 32 px tile
+// becomes 48 px, about one Mochi). While the images load, or if the bank is missing, the hand-drawn pixel
+// furniture above is used instead.
+const GATHER_SCALE = 1.5;
+const GATHER = {
+  desk: "objects/bauhaus_desk_black_down.png",
+  monitor: "objects/desktop_monitor_black_down_coding.png",
+  chair: "objects/chair_office_rolling_black_up.png",
+  plant: "objects/plant_banana_leaf_large_black.png",
+  board: "assets/whiteboard_new_blank [2x2].png",
+  rug: "objects/rug_chinese_art_deco_purple_horizontal [3x3].png",
+  roomRug: "objects/rug_chinese_art_deco_pastelblue_horizontal [3x3].png",
+  shelf: "objects/bookshelf_black_short_down [2x2].png",
+  sofa: "objects/artdeco_couch_viridian_down.png",
+  lamp: "objects/floorlamp_black_down.png",
+  coffee: "objects/coffee_espresso_machine.png",
+  cooler: "assets/water_cooler_better [1x2].png",
+};
+const gatherImages = new Map();
+let gatherReady = null;
+const loadGather = () =>
+  (gatherReady ??= Promise.all(
+    Object.entries(GATHER).map(
+      ([key, file]) =>
+        new Promise((resolve) => {
+          const image = new Image();
+          image.onload = () => {
+            gatherImages.set(key, image);
+            resolve();
+          };
+          image.onerror = () => resolve();
+          image.src = `/gather/${file.split("/").map(encodeURIComponent).join("/")}`;
+        }),
+    ),
+  ));
+// Draws a Gather piece with its top-left at (x, y); false when it isn't loaded, so the caller can fall back.
+const gather = (context, key, x, y, scale = GATHER_SCALE) => {
+  const image = gatherImages.get(key);
+  if (!image) return false;
+  context.drawImage(image, Math.round(x), Math.round(y), Math.round(image.width * scale), Math.round(image.height * scale));
+  return true;
+};
+
 const moodOf = (status) =>
   status === "working" ? "working" : status === "approval" ? "approval" : status === "question" ? "question" : status === "finished" ? "finished" : status === "error" ? "error" : "sleeping";
 
@@ -226,20 +270,36 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     for (const room of plan.rooms) {
       const status = statuses.get(room.workspace.id)?.status ?? "idle";
       drawRoom(context, room.x, room.y, room.workspace.color);
-      drawRug(context, room.x + 60, room.y + 120, 150, 54);
-      drawDesk(context, room.x + 40, room.y + 40, status !== "idle", room.workspace.color);
-      drawChair(context, room.x + 72, room.y + 128);
-      drawBoard(context, room.x + ROOM_W - 120, room.y + 18, pedidosCountOf(room.workspace.id));
-      drawPlant(context, room.x + ROOM_W - 42, room.y + ROOM_H - 50);
+      if (!gather(context, "roomRug", room.x + 70, room.y + 108, 1)) drawRug(context, room.x + 60, room.y + 120, 150, 54);
+      // The Mochi working sits at (x + 70, y + 92): desk above it, the chair under it.
+      if (gather(context, "desk", room.x + 40, room.y + 44)) {
+        // The monitor on the desk; when Claude works its screen glows with the workspace color.
+        if (status !== "idle") {
+          context.shadowColor = room.workspace.color;
+          context.shadowBlur = 18;
+        }
+        gather(context, "monitor", room.x + 64, room.y + 18);
+        context.shadowBlur = 0;
+        gather(context, "chair", room.x + 64, room.y + 78);
+      } else {
+        drawDesk(context, room.x + 40, room.y + 40, status !== "idle", room.workspace.color);
+        drawChair(context, room.x + 72, room.y + 128);
+      }
+      if (gather(context, "board", room.x + ROOM_W - 118, room.y + 12)) {
+        const colors = ["#ffe08a", "#bfe3ff", "#f9c9db", "#a9e6c6", "#dcd2f5"];
+        for (let index = 0; index < Math.min(pedidosCountOf(room.workspace.id), 6); index += 1) sprite(context, room.x + ROOM_W - 104 + (index % 3) * 22, room.y + 26 + Math.floor(index / 3) * 22, 15, 12, colors[index % colors.length]);
+      } else drawBoard(context, room.x + ROOM_W - 120, room.y + 18, pedidosCountOf(room.workspace.id));
+      if (!gather(context, "plant", room.x + ROOM_W - 56, room.y + ROOM_H - 104)) drawPlant(context, room.x + ROOM_W - 42, room.y + ROOM_H - 50);
     }
     const ocio = plan.ocio;
     drawRoom(context, ocio.x, ocio.y, "#a78bfa");
-    drawShelf(context, ocio.x + ocio.w - 66, ocio.y + 18);
-    drawCoffee(context, ocio.x + 18, ocio.y + 24);
-    drawLamp(context, ocio.x + 70, ocio.y + 18);
-    drawRug(context, ocio.x + 14, ocio.y + 128, ocio.w - 28, 96);
-    drawSofa(context, ocio.x + 30, ocio.y + 164, ocio.w - 60);
-    drawPlant(context, ocio.x + ocio.w - 46, ocio.y + 130);
+    if (!gather(context, "shelf", ocio.x + ocio.w - 108, ocio.y + 14)) drawShelf(context, ocio.x + ocio.w - 66, ocio.y + 18);
+    if (!gather(context, "coffee", ocio.x + 16, ocio.y + 14)) drawCoffee(context, ocio.x + 18, ocio.y + 24);
+    gather(context, "cooler", ocio.x + 66, ocio.y + 14);
+    if (!gather(context, "lamp", ocio.x + 116, ocio.y + 14)) drawLamp(context, ocio.x + 70, ocio.y + 18);
+    if (!gather(context, "rug", ocio.x + (ocio.w - 160) / 2, ocio.y + 128, 1)) drawRug(context, ocio.x + 14, ocio.y + 128, ocio.w - 28, 96);
+    if (!gather(context, "sofa", ocio.x + (ocio.w - 192) / 2, ocio.y + 146)) drawSofa(context, ocio.x + 30, ocio.y + 164, ocio.w - 60);
+    if (!gather(context, "plant", ocio.x + ocio.w - 56, ocio.y + 104)) drawPlant(context, ocio.x + ocio.w - 46, ocio.y + 130);
     drawRug(context, plan.me.x - 30, plan.me.y - 10, 120, 50);
   };
 
@@ -290,6 +350,11 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     return current;
   };
 
+  // Once the Gather furniture is in, the scene is drawn again with it.
+  void loadGather().then(() => {
+    sceneKey = "";
+    render();
+  });
   const render = () => {
     if (view.hidden) return;
     const workspaces = state.workspaces;

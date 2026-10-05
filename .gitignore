@@ -13,3 +13,4 @@ playgrounds
 test-results/
 playwright-report/
 .cursor
+packages/workspaces/ui/gather
