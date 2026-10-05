@@ -317,7 +317,8 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     const video = parseVideo(videoState.url);
     return `<form class="ocio-url" data-ocio-video-form><input type="url" placeholder="Link de YouTube, Vimeo o .mp4" value="${escapeHtml(videoState.url)}" data-ocio-video-url aria-label="Link del video"><button type="submit">Ver</button></form>
       ${playerHtml(video)}
-      <div class="ocio-pills"><button type="button" class="ocio-pill" data-ocio-video-flag="muted" aria-pressed="${videoState.muted}">Sin sonido</button><button type="button" class="ocio-pill" data-ocio-video-flag="loop" aria-pressed="${videoState.loop}">Repetir</button>${video && video.kind !== "file" ? `<a class="ocio-pill" href="${escapeHtml(video.url)}" target="_blank" rel="noopener">Abrir en ${video.label} ↗</a>` : ""}</div>
+      <button type="button" class="ocio-clean-exit" data-ocio-video-clean aria-label="Salir de la vista limpia" title="Salir de la vista limpia"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"></path></svg></button>
+      <div class="ocio-pills"><button type="button" class="ocio-pill" data-ocio-video-clean title="Solo el video, sin nada alrededor">Vista limpia</button><button type="button" class="ocio-pill" data-ocio-video-flag="muted" aria-pressed="${videoState.muted}">Sin sonido</button><button type="button" class="ocio-pill" data-ocio-video-flag="loop" aria-pressed="${videoState.loop}">Repetir</button>${video && video.kind !== "file" ? `<a class="ocio-pill" href="${escapeHtml(video.url)}" target="_blank" rel="noopener">Abrir en ${video.label} ↗</a>` : ""}</div>
       ${videoState.history.length ? `<p class="ocio-group">Vistos</p>${videoFilterHtml()}<div class="ocio-list">${videoState.history.filter((entry) => !videoLabelFilter || entry.label === videoLabelFilter).map((entry) => `<button type="button" class="ocio-row" data-ocio-video-again="${escapeHtml(entry.url)}"><span class="ocio-thumb"${entry.kind === "youtube" ? ` style="background-image: url(https://i.ytimg.com/vi/${entry.id}/mqdefault.jpg)"` : ""}></span><span><b>${escapeHtml(entry.title || `${entry.source ?? entry.label} · ${entry.short}`)}</b><small>${entry.author ? `${escapeHtml(entry.author)} · ` : ""}${new Date(entry.at).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small>${entry.labelState === "done" && VIDEO_LABEL_COLORS[entry.label] ? `<i class="ocio-video-label" style="--label: ${VIDEO_LABEL_COLORS[entry.label]}">${escapeHtml(entry.label)}</i>` : entry.labelState === "pending" ? '<i class="ocio-video-label is-pending">Etiquetando…</i>' : ""}</span></button>`).join("")}</div>` : ""}`;
   };
   const openVideo = (raw) => {
@@ -352,6 +353,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
   };
   const renderVideo = ({ keepPlayer = false } = {}) => {
     if (!surfaces.video) return;
+    surfaces.video.classList.toggle("is-clean", Boolean(videoState.clean));
     const player = keepPlayer ? surfaces.video.querySelector(".ocio-player") : null;
     surfaces.video.innerHTML = videoHtml();
     // A label arriving mid-video must not rebuild the iframe (that would stop it): the old player stays.
@@ -457,6 +459,13 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     openVideo(event.target.querySelector("[data-ocio-video-url]").value);
   });
   surfaces.video?.addEventListener("click", (event) => {
+    // Clean view is only a class on the surface: the playing iframe is never rebuilt.
+    if (event.target.closest("[data-ocio-video-clean]")) {
+      videoState.clean = !videoState.clean;
+      saveVideo();
+      surfaces.video.classList.toggle("is-clean", videoState.clean);
+      return;
+    }
     const labelFilter = event.target.closest("[data-ocio-video-label]");
     if (labelFilter) {
       videoLabelFilter = labelFilter.dataset.ocioVideoLabel || null;

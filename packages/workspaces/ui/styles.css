@@ -4883,3 +4883,14 @@ body[data-view="office"] .main { display: none !important; }
    a centred column instead of stretching to the left edge. */
 .surface-head { min-height: 56px; box-sizing: border-box; align-items: center; }
 .main.has-dev .messages, .main.has-dev .composer, .main.has-dev .question-dock, .main.has-dev .permission-dock { padding-inline: max(22px, calc((100% - 700px) / 2)); }
+
+/* Ocio video, clean view: only the player, filling the panel; a small button (on hover) brings the rest back. */
+.surface-video { position: relative; }
+.ocio-clean-exit { display: none; }
+.surface-video.is-clean > :not(.ocio-player):not(.ocio-clean-exit) { display: none !important; }
+.surface-video.is-clean { padding: 0 !important; gap: 0 !important; }
+.surface-video.is-clean .ocio-player { flex: 1; height: 100%; min-height: 0; border-radius: 0; aspect-ratio: auto; }
+.surface-video.is-clean .ocio-player iframe, .surface-video.is-clean .ocio-player video { width: 100%; height: 100%; }
+.surface-video.is-clean .ocio-clean-exit { display: grid; place-items: center; position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; border: 0; border-radius: 10px; background: rgba(0, 0, 0, 0.6); color: #fff; cursor: pointer; opacity: 0; transition: opacity 160ms ease-out; }
+.surface-video.is-clean:hover .ocio-clean-exit, .ocio-clean-exit:focus-visible { opacity: 1; }
+.ocio-clean-exit svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
