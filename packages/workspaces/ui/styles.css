@@ -4411,3 +4411,8 @@ span.ocio-chip { cursor: default; }
 .profile-save { background: var(--ink); color: var(--ground, #1a1a1a); }
 .profile-cancel { background: var(--raised-2, #262626); color: var(--ink-2); font-weight: 500; }
 .profile-delete { background: transparent; color: #ff8d97; font-weight: 500; padding: 0 6px; }
+
+/* A search hit you jumped to flashes once. */
+.is-found { animation: found-flash 1.8s ease-out; border-radius: 12px; }
+@keyframes found-flash { 0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); background-color: color-mix(in srgb, var(--accent, #c6f432) 10%, transparent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .is-found { animation: none; outline: 2px solid color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); } }

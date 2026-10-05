@@ -6638,10 +6638,27 @@ const loadPaletteSessions = async () => {
   paletteState.sessions = lists.flat().sort((first, second) => (second.lastModified ?? 0) - (first.lastModified ?? 0));
   paletteState.sessionsAt = Date.now();
 };
-const goToSession = async (workspaceId, sessionId) => {
+const goToSession = async (workspaceId, sessionId, messageId = null) => {
   setView("workspaces");
   if (state.workspaceId !== workspaceId) await openWorkspace(workspaceId);
   await openSession(sessionId);
+  if (messageId) await revealMessage(messageId);
+};
+// Jumps to one message of the open thread (a search hit): loads older turns until it's there, centres it, flashes it.
+const revealMessage = async (messageId) => {
+  const find = () => byId("messages").querySelector(`[data-user-id^="${CSS.escape(messageId)}"], [data-text-id^="${CSS.escape(messageId)}"]`);
+  for (let attempt = 0; attempt < 40 && !find(); attempt += 1) {
+    if (!byId("messages").querySelector("[data-load-older]")) break;
+    await loadOlderTurns();
+  }
+  const target = find();
+  if (!target) return notify({ kind: "info", title: "No encontré ese mensaje", body: "Puede haber cambiado; te dejé en la sesión." });
+  releaseFollow();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  target.scrollIntoView({ block: "center", behavior: "smooth" });
+  target.classList.remove("is-found");
+  void target.offsetWidth;
+  target.classList.add("is-found");
 };
 const buildPaletteRows = () => {
   const query = paletteInput.value.trim();
@@ -6657,7 +6674,7 @@ const buildPaletteRows = () => {
   if (paletteState.matches.length && paletteState.matchQuery === query) {
     rows.push({ group: "En las conversaciones" }, ...paletteState.matches.map((match) => {
       const session = paletteState.sessions.find((candidate) => candidate.sessionId === match.sessionId);
-      return { icon: match.role === "user" ? "you" : "claude", label: match.snippet, hint: `${session?.title ?? "Sesión"} · ${workspaceName(match.workspaceId)} · ${relativeTime(match.at)}`, run: () => goToSession(match.workspaceId, match.sessionId) };
+      return { icon: match.role === "user" ? "you" : "claude", label: match.snippet, hint: `${session?.title ?? "Sesión"} · ${workspaceName(match.workspaceId)} · ${relativeTime(match.at)}`, run: () => goToSession(match.workspaceId, match.sessionId, match.messageId) };
     }));
   } else if (query.length >= 2) rows.push({ group: "En las conversaciones", pending: true });
   return rows;

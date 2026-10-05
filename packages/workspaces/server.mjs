@@ -648,54 +648,82 @@ const readUsage = async () => {
 // asynchronously and only their tail, so a big history never blocks the server.
 const SEARCH_FILES_PER_WORKSPACE = 30;
 const SEARCH_TAIL_BYTES = 3 * 1024 * 1024;
-const SEARCH_RESULTS_MAX = 30;
+const SEARCH_RESULTS_MAX = 40;
 const messageText = (content) =>
   typeof content === "string" ? content : (content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("\n");
+// Search everywhere: every session of every workspace, whole transcripts. Each file is boiled down once to its
+// messages (who, text, when, id) and kept until it changes, so the first search pays and the next ones are quick.
+const searchIndex = new Map();
+const SEARCH_INDEX_MAX_FILES = 600;
+const indexTranscript = async (file) => {
+  let info;
+  try {
+    info = statSync(file);
+  } catch {
+    return [];
+  }
+  const stamp = `${info.size}:${info.mtimeMs}`;
+  const cached = searchIndex.get(file);
+  if (cached?.stamp === stamp) return cached.entries;
+  const entries = [];
+  const text = await fsPromises.readFile(file, "utf8").catch(() => "");
+  for (const line of text.split("\n")) {
+    if (!line.includes('"type":"user"') && !line.includes('"type":"assistant"')) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (!["user", "assistant"].includes(entry.type) || entry.isSidechain || entry.isMeta) continue;
+    const body = messageText(entry.message?.content);
+    if (!body.trim() || body.startsWith("<")) continue;
+    entries.push({ uuid: entry.uuid, role: entry.type, body, lower: body.toLowerCase(), at: Date.parse(entry.timestamp ?? "") || info.mtimeMs });
+  }
+  searchIndex.set(file, { stamp, entries });
+  if (searchIndex.size > SEARCH_INDEX_MAX_FILES) searchIndex.delete(searchIndex.keys().next().value);
+  return entries;
+};
+// Warm the index in the background a few seconds after start (one file at a time), so even the first search is quick.
+setTimeout(async () => {
+  for (const workspace of readWorkspaces()) {
+    const directory = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"));
+    let names = [];
+    try {
+      names = readdirSync(directory).filter((name) => name.endsWith(".jsonl"));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      await indexTranscript(join(directory, name));
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+  }
+}, 4000);
 const searchConversations = async (text) => {
   const needle = text.toLowerCase();
   const results = [];
   for (const workspace of readWorkspaces()) {
     const directory = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"));
-    let files = [];
+    let names = [];
     try {
-      files = readdirSync(directory)
-        .filter((name) => name.endsWith(".jsonl"))
-        .map((name) => ({ name, mtime: statSync(join(directory, name)).mtimeMs }))
-        .sort((first, second) => second.mtime - first.mtime)
-        .slice(0, SEARCH_FILES_PER_WORKSPACE);
+      names = readdirSync(directory).filter((name) => name.endsWith(".jsonl"));
     } catch {
       continue;
     }
-    for (const file of files) {
-      const handle = await fsPromises.open(join(directory, file.name), "r").catch(() => null);
-      if (!handle) continue;
-      try {
-        const { size } = await handle.stat();
-        const length = Math.min(size, SEARCH_TAIL_BYTES);
-        const buffer = Buffer.alloc(length);
-        await handle.read(buffer, 0, length, size - length);
-        for (const line of buffer.toString("utf8").split("\n")) {
-          if (!line.toLowerCase().includes(needle)) continue;
-          let entry;
-          try {
-            entry = JSON.parse(line);
-          } catch {
-            continue;
-          }
-          if (!["user", "assistant"].includes(entry.type) || entry.isSidechain) continue;
-          const body = messageText(entry.message?.content);
-          const index = body.toLowerCase().indexOf(needle);
-          if (index < 0 || body.startsWith("<")) continue;
-          results.push({
-            workspaceId: workspace.id,
-            sessionId: file.name.replace(/\.jsonl$/, ""),
-            role: entry.type,
-            snippet: `${index > 50 ? "…" : ""}${body.slice(Math.max(0, index - 50), index + needle.length + 70).replace(/\s+/g, " ")}`,
-            at: Date.parse(entry.timestamp ?? "") || file.mtime,
-          });
-        }
-      } finally {
-        await handle.close();
+    for (const name of names) {
+      const entries = await indexTranscript(join(directory, name));
+      for (const entry of entries) {
+        const index = entry.lower.indexOf(needle);
+        if (index < 0) continue;
+        results.push({
+          workspaceId: workspace.id,
+          sessionId: name.replace(/\.jsonl$/, ""),
+          messageId: entry.uuid,
+          role: entry.role,
+          snippet: `${index > 50 ? "…" : ""}${entry.body.slice(Math.max(0, index - 50), index + needle.length + 70).replace(/\s+/g, " ")}`,
+          at: entry.at,
+        });
       }
     }
   }
