@@ -298,6 +298,9 @@ const gather = (context, key, x, y, fit = 1) => {
   return true;
 };
 
+import { initOfficeMap } from "./office-map.js";
+
+const MODE_KEY = "lens-ws-office-mode";
 const moodOf = (status) =>
   status === "working" ? "working" : status === "approval" ? "approval" : status === "question" ? "question" : status === "finished" ? "finished" : status === "error" ? "error" : "sleeping";
 
@@ -438,6 +441,35 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
       render();
     });
   void redrawWithTheme();
+  // Two ways to see it: the Gather map (default) or the old rooms with their six styles.
+  let mode = (() => {
+    try {
+      return localStorage.getItem(MODE_KEY) === "salas" ? "salas" : "mapa";
+    } catch {
+      return "mapa";
+    }
+  })();
+  const mapHost = document.createElement("div");
+  mapHost.className = "office-map";
+  stage.append(mapHost);
+  const map = initOfficeMap({ host: mapHost, state, escapeHtml, openRunSession, openWorkspace, pedidosCountOf, statusOf });
+  const modesBox = view.querySelector(".office-modes");
+  const paintModes = () => {
+    if (modesBox) modesBox.innerHTML = [["mapa", "Mapa"], ["salas", "Salas"]].map(([id, label]) => `<button type="button" role="radio" aria-checked="${id === mode}" data-office-mode="${id}">${label}</button>`).join("");
+    view.dataset.officeMode = mode;
+  };
+  paintModes();
+  modesBox?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-office-mode]");
+    if (!button || button.dataset.officeMode === mode) return;
+    mode = button.dataset.officeMode;
+    try {
+      localStorage.setItem(MODE_KEY, mode);
+    } catch {}
+    paintModes();
+    sceneKey = "";
+    render();
+  });
   const themesBox = view.querySelector(".office-themes");
   const paintThemes = () => {
     if (!themesBox) return;
@@ -457,7 +489,10 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
     void redrawWithTheme();
   });
   const render = () => {
-    if (view.hidden) return;
+    if (view.hidden) {
+      map?.stop();
+      return;
+    }
     const workspaces = state.workspaces;
     const statuses = new Map(workspaces.map((workspace) => [workspace.id, statusOf(workspace)]));
     const plan = layout(workspaces, stage.clientWidth || 1100);
@@ -521,6 +556,10 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
           </button>${info.hasHelper ? `<span class="office-helper" style="left: ${room.x + 190}px; top: ${room.y + 120}px"><canvas class="mochi" data-mochi="working"${mochiAttrs(workspace)} width="64" height="64"></canvas></span>` : ""}`;
       })
       .join("");
+    if (mode === "mapa") {
+      map.render(statuses, stage.clientWidth || 1100);
+      map.start();
+    } else map.stop();
     const meHtml = `<span class="office-me" style="left: ${plan.me.x}px; top: ${plan.me.y}px">Tú</span>`;
     const next = html + meHtml;
     if (actors.dataset.html !== next) {

@@ -5337,3 +5337,32 @@ body[data-view="notes"] .main { display: none !important; }
 .office-themes button::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
 .office-themes button:hover { color: var(--ink); }
 .office-themes button[aria-checked="true"] { background: rgba(255, 255, 255, 0.11); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+/* Oficina · Mapa (office-map.js): the Gather-style map, its mode switch, and Gather's name pills. */
+.office-modes { margin-left: auto; display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
+.office-modes + .office-themes { margin-left: 8px; }
+.office-modes button { height: 28px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--dim); font: 500 12px var(--font); cursor: pointer; }
+.office-modes button[aria-checked="true"] { background: rgba(255, 255, 255, 0.11); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+#office-view[data-office-mode="mapa"] .office-themes, #office-view[data-office-mode="mapa"] .office-world { display: none; }
+#office-view:not([data-office-mode="mapa"]) .office-map { display: none; }
+.office-map { overflow: auto; border-radius: 18px; }
+.omap-world { position: relative; margin: 0 auto; }
+.omap-world canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.omap-labels { position: absolute; inset: 0; pointer-events: none; }
+.omap-label { position: absolute; transform: translate(-50%, calc(-100% - 4px)); display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px 0 7px; border: 0; border-radius: 99px; background: rgba(17, 17, 20, 0.88); color: #fff; font: 600 11.5px/1 var(--font); white-space: nowrap; cursor: pointer; pointer-events: auto; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.omap-label::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; translate: -50% 0; rotate: 45deg; background: inherit; border-radius: 1px; z-index: -1; }
+.omap-label.is-me { cursor: default; }
+.omap-dot { width: 7px; height: 7px; border-radius: 99px; flex: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12); }
+.omap-alert { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 99px; background: #f5a524; color: #1a1205; font: 800 10px/1 var(--font); font-style: normal; }
+.omap-typing { display: inline-flex; gap: 2px; margin-left: 1px; font-style: normal; }
+.omap-typing b { width: 3px; height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.85); animation: omap-typing 1.2s ease-in-out infinite; }
+.omap-typing b:nth-child(2) { animation-delay: 0.15s; }
+.omap-typing b:nth-child(3) { animation-delay: 0.3s; }
+@keyframes omap-typing { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .omap-typing b { animation: none; } }
+.omap-bubble { position: absolute; transform: translate(0, -50%); display: inline-flex; align-items: center; gap: 2px; height: 16px; padding: 0 5px; border-radius: 99px; background: #fff; box-shadow: 0 0 0 1.5px #111; pointer-events: none; }
+.omap-bubble b { width: 3px; height: 3px; border-radius: 99px; background: #111; animation: omap-typing 1.2s ease-in-out infinite; }
+.omap-bubble b:nth-child(2) { animation-delay: 0.15s; }
+.omap-bubble b:nth-child(3) { animation-delay: 0.3s; }
+.omap-sign { position: absolute; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 8px; border-radius: 6px; background: rgba(17, 17, 20, 0.72); color: rgba(255, 255, 255, 0.92); font: 600 10.5px/1 var(--font); white-space: nowrap; pointer-events: none; }
+.omap-sign::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--ws); }
+@media (prefers-reduced-motion: reduce) { .omap-bubble b { animation: none; } }
