@@ -44,9 +44,10 @@
   background: var(--color); box-shadow: none; transform: translateX(0); transform-origin: 100% 50%;
   transition: width var(--dur) var(--ease), height var(--dur) var(--ease), margin-block var(--dur) var(--ease),
     border-radius var(--dur-mid) var(--ease), box-shadow var(--dur-mid) var(--ease), transform var(--dur-mid) var(--ease);
-  transition-delay: var(--ripple, 0ms);
+  transition-delay: 0ms;
 }
-/* Fanning out and folding back go one by one; following the cursor uses the ripple instead. */
+/* Fanning out and folding back go one by one; following the cursor is quick, so the dock tracks the pointer. */
+#en-rail.fanned:not(.staggered) .en-note:not(.hovered), #en-rail.expanded:not(.staggered) .en-note:not(.open):not(.hovered) { transition-duration: 160ms, var(--dur), var(--dur), var(--dur-mid), var(--dur-mid), 160ms; }
 #en-rail.staggered .en-note { transition-delay: calc(var(--i) * var(--stagger)); }
 #en-rail.collapsed .en-note.pinned { height: calc(var(--dash-h) * 1.9); }
 #en-rail.fanned .en-note, #en-rail.expanded .en-note {
