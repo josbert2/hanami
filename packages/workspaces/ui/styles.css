@@ -5242,8 +5242,9 @@ body[data-view="notes"] .main { display: none !important; }
 .island-place-art i { position: absolute; width: 14px; height: 14px; border-radius: 99px; background: radial-gradient(circle at 40% 35%, #f3d2dc, #e8b4c4 70%); box-shadow: 0 0 0 1.5px #1f1f24, 0 0 0 2.5px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
 .island-place-art.is-header i { left: 50%; top: -1px; translate: -50% 0; width: 13px; height: 13px; }
 .island-place-art.is-corner i { right: 9px; bottom: 23px; }
-/* The last lines of the chat can always scroll clear of the bubble. */
-.main:has(> .island-dock > .island:not([hidden])) .thread { padding-bottom: 64px; }
+/* The last lines of the chat can always scroll clear of the bubble: the room goes inside the message list, never
+   under the composer (the composer lives in .thread, so padding there lifted it off the bottom). */
+.main:has(> .island-dock > .island:not([hidden])) .messages { padding-bottom: 72px; }
 /* Tamaño de Mochi: the whole island (rest bubble, pill and card) scales together. */
 :root[data-pref-island-size="s"] .island { zoom: 0.85; }
 :root[data-pref-island-size="l"] .island { zoom: 1.25; }
