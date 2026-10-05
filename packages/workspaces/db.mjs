@@ -11,6 +11,9 @@ import mysql from "mysql2/promise";
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 const DATABASE_URL = process.env.WORKSPACES_DATABASE_URL ?? "mysql://workspaces:workspaces@127.0.0.1:3350/workspaces";
 const SYNC_DELAY_MS = 300;
+// Seeds in the repo (packages/workspaces/seeds): what a fresh machine starts with — your agents and preferences.
+const SEEDS_DIRECTORY = join(new URL(".", import.meta.url).pathname, "seeds");
+const SEEDED_STORES = { "agents.json": "agents.json" };
 
 let pool = null;
 const status = { connected: false, lastSync: 0, lastError: "", synced: {} };
@@ -186,7 +189,12 @@ export const initDatabase = async () => {
     const fileTime = fileExists ? statSync(file).mtimeMs : 0;
     const stored = await STORES[name].load().catch(() => undefined);
     if (stored === undefined) {
-      if (fileExists) await pushFile(name);
+      // Nothing in MySQL nor on disk: start from the repo's seed when there is one (a fresh machine).
+      if (!fileExists && SEEDED_STORES[name] && existsSync(join(SEEDS_DIRECTORY, SEEDED_STORES[name]))) {
+        writeJsonFile(file, readJson(join(SEEDS_DIRECTORY, SEEDED_STORES[name])));
+        console.log(`[db] ${name} sembrado desde seeds/`);
+      }
+      if (existsSync(file)) await pushFile(name);
     } else if (!fileExists || fileTime <= syncedAt) {
       // MySQL has the latest: the file is rewritten from it (only if different).
       if (JSON.stringify(readJson(file)) !== JSON.stringify(stored)) writeJsonFile(file, stored);
@@ -204,10 +212,22 @@ export const initDatabase = async () => {
 };
 
 // The browser's preferences (appearance, music, water…), backed up in ws_kv under "prefs:<key>".
+// With nothing saved yet (a fresh machine), the repo's seeds/prefs.json is the starting point.
+const seedPrefs = () => readJson(join(SEEDS_DIRECTORY, "prefs.json")) ?? {};
 export const readPrefs = async () => {
-  if (!pool) return {};
+  if (!pool) return seedPrefs();
   const [rows] = await pool.query("SELECT k, v FROM ws_kv WHERE k LIKE 'prefs:%'");
-  return Object.fromEntries(rows.map((row) => [row.k.slice("prefs:".length), parse(row.v)]));
+  return { ...seedPrefs(), ...Object.fromEntries(rows.map((row) => [row.k.slice("prefs:".length), parse(row.v)])) };
+};
+// "Guardar como seeds": writes your current agents and preferences into the repo's seeds folder.
+const PREFS_NOT_SEEDED = /^lens-ws-(last-seen|current|seen-sessions|view|surface|open-surfaces|session-tabs|history|stash|water|video|dev-width|collapsed-groups|sessions-collapsed|settings-section|prefs-.*)$/;
+export const exportSeeds = async () => {
+  mkdirSync(SEEDS_DIRECTORY, { recursive: true });
+  const agents = readJson(join(CONFIG_DIRECTORY, "agents.json")) ?? [];
+  writeFileSync(join(SEEDS_DIRECTORY, "agents.json"), `${JSON.stringify(agents, null, 2)}\n`);
+  const prefs = Object.fromEntries(Object.entries(await readPrefs()).filter(([key]) => !PREFS_NOT_SEEDED.test(key)));
+  writeFileSync(join(SEEDS_DIRECTORY, "prefs.json"), `${JSON.stringify(prefs, null, 2)}\n`);
+  return { agents: agents.length, prefs: Object.keys(prefs).length, folder: SEEDS_DIRECTORY };
 };
 export const writePrefs = async (prefs) => {
   if (!pool) throw new Error("MySQL no está conectado");

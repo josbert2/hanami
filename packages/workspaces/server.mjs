@@ -16,7 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
-import { dbCounts, dbStatus, initDatabase, readPrefs, writePrefs } from "./db.mjs";
+import { dbCounts, dbStatus, exportSeeds, initDatabase, readPrefs, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
@@ -1794,6 +1794,7 @@ const route = async (request, response) => {
   }
   // The database: status (Ajustes) and the browser's preferences backup.
   if (parts[1] === "db" && method === "GET") return sendJson(response, 200, { ...dbStatus(), counts: await dbCounts().catch(() => null) });
+  if (parts[1] === "db" && parts[2] === "seeds" && method === "POST") return sendJson(response, 200, await exportSeeds());
   if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, await readPrefs().catch(() => ({})));
   if (parts[1] === "prefs" && method === "PUT") {
     await writePrefs(await readBody(request)).catch((error) => {

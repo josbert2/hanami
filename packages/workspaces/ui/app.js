@@ -7814,6 +7814,11 @@ document.addEventListener("keydown", (event) => {
   renderKeyEditor();
 }, true);
 
+byId("db-export-seeds")?.addEventListener("click", async () => {
+  const result = await api("/db/seeds", { method: "POST" }).catch((error) => ({ error: error.message }));
+  if (result.error) return notify({ kind: "error", title: "No pude guardar los seeds", body: result.error });
+  notify({ kind: "info", title: "Seeds guardados", body: `${result.agents} agentes y ${result.prefs} preferencias en packages/workspaces/seeds. Súbelos al repo para tenerlos en otra PC.` });
+});
 // Ajustes → General → Base de datos: whether MySQL is connected and what it holds.
 const renderDbStatus = async () => {
   const data = await api("/db").catch(() => null);
