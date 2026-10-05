@@ -1783,9 +1783,29 @@ const lensWorkspaceFor = (agent, origin) => {
   const listedUrl = (workspace) => (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && resolve(expandHome(project.ruta)) === workspace.path)?.url ?? "";
   return workspaces.find((workspace) => origin && [workspace.devUrl, listedUrl(workspace)].some((value) => value && originOf(value) === origin)) ?? null;
 };
+// Which workspaces have a project page with the Lens toolbar open right now (it asks every 2 s): the "Abrir con
+// Lens" button shows a dot while it's there. A sweep drops pages that stopped asking.
+const LENS_SEEN_MS = 7000;
+const lensPages = new Map();
+const lensConnections = () => [...lensPages.entries()].map(([workspaceId, page]) => ({ workspaceId, origin: page.origin }));
+const markLensPage = (workspaceId, origin) => {
+  const isNew = !lensPages.has(workspaceId);
+  lensPages.set(workspaceId, { origin, at: Date.now() });
+  if (isNew) broadcast({ type: "lens", connections: lensConnections() });
+};
+setInterval(() => {
+  let changed = false;
+  for (const [workspaceId, page] of lensPages) {
+    if (Date.now() - page.at <= LENS_SEEN_MS) continue;
+    lensPages.delete(workspaceId);
+    changed = true;
+  }
+  if (changed) broadcast({ type: "lens", connections: lensConnections() });
+}, 3000).unref();
 const lensState = (agent, origin) => {
   const workspace = lensWorkspaceFor(agent, origin);
   if (!workspace) return { connected: true, workspace: null };
+  markLensPage(workspace.id, origin);
   const live = [...runs.values()].filter((liveRun) => liveRun.workspaceId === workspace.id).sort((first, second) => second.startedAt - first.startedAt)[0];
   const recent = readRunLog().filter((entry) => entry.workspaceId === workspace.id && Date.now() - entry.endedAt < LENS_RECENT_MS).at(-1);
   const pending = [...permissions.values()].map((entry) => entry.permission).filter((permission) => permission?.workspaceId === workspace.id);
@@ -1838,7 +1858,7 @@ const route = async (request, response) => {
       Connection: "keep-alive",
     });
     response.write(
-      `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), agentation: agentation.status() })}\n\n`,
+      `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), lens: lensConnections(), agentation: agentation.status() })}\n\n`,
     );
     eventClients.add(response);
     const heartbeat = setInterval(() => response.write(": ping\n\n"), SSE_HEARTBEAT_MS);

@@ -3403,10 +3403,13 @@ byId("session-tabs").addEventListener("wheel", (event) => {
   event.preventDefault();
 }, { passive: false });
 
+// Pages with the Lens toolbar open, per workspace (from the server's "lens" events).
+let lensConnections = [];
 const renderAll = () => {
   renderSidebar();
   renderThread();
   renderIsland();
+  renderLensButton();
 };
 
 // ── Navigation ──────────────────────────────────────────────────────────────
@@ -3880,6 +3883,7 @@ const handleEvent = (event) => {
       for (const permission of event.permissions) state.permissions.set(permission.id, permission);
     }
     if (event.agentation) state.agentation = event.agentation;
+    if (Array.isArray(event.lens)) lensConnections = event.lens;
   } else if (event.type === "pedidos") {
     void loadPedidosCount(event.workspaceId);
     if (event.workspaceId === state.workspaceId && document.body.dataset.view === "board") scheduleBoardReload();
@@ -3972,6 +3976,9 @@ const handleEvent = (event) => {
   } else if (event.type === "agentation") {
     state.agentation = { connected: event.connected, pending: event.pending };
     renderNotices();
+  } else if (event.type === "lens") {
+    lensConnections = event.connections ?? [];
+    renderLensButton();
   } else if (event.type === "permission") {
     state.permissions.set(event.permission.id, event.permission);
     notifyPermission(event.permission);
@@ -8907,6 +8914,13 @@ renderAfkSettings();
 
 // Abrir con Lens: the project's page in the browser with the old Lens toolbar (react-scan + Agentation), its
 // "Enviar a" already pointing at this workspace (?lens-destino=…), so what you annotate lands in its session.
+// The eye gets a green dot while its project page has the Lens toolbar open (see lensConnections).
+function renderLensButton() {
+  const button = byId("open-lens");
+  const connection = lensConnections.find((candidate) => candidate.workspaceId === state.workspaceId);
+  button.classList.toggle("is-connected", Boolean(connection));
+  button.title = connection ? `Lens conectado en ${connection.origin.replace(/^https?:\/\//, "")}` : "Abrir el proyecto con Lens (la toolbar manda a este workspace)";
+}
 byId("open-lens").addEventListener("click", () => {
   const workspace = state.workspaces.find((candidate) => candidate.id === state.workspaceId);
   if (workspace) void openWithLens(workspace);

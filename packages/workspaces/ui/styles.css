@@ -4746,3 +4746,9 @@ span.ocio-chip { cursor: default; }
 .live-word.live-code { animation-name: none, var(--stream-move, stream-move-kobra); background-image: none; -webkit-text-fill-color: currentColor; }
 .stream-shimmer .live-word.live-code { animation-name: stream-move-kobra, none; animation-duration: var(--stream-settle), 0s; animation-iteration-count: 1, 1; }
 .stream-has-dot .live-word.live-code::after { display: none; }
+
+/* "Abrir con Lens" with its project page connected: a green dot on the eye. */
+#open-lens { position: relative; }
+#open-lens.is-connected::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 99px; background: #3dd68c; box-shadow: 0 0 0 2px var(--ground, #1a1a1a), 0 0 8px rgba(61, 214, 140, 0.6); animation: lens-dot-in 260ms var(--spring, ease-out) both; }
+#open-lens.is-connected { color: var(--ink); }
+@keyframes lens-dot-in { from { transform: scale(0); } }
