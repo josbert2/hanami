@@ -79,6 +79,8 @@ const CONTENT_TYPES = {
   ".wav": "audio/wav",
 };
 
+// The mockups the /mockup skill writes live under a hidden folder; that one is let through.
+const MOCKUPS_DIRECTORY = join(homedir(), ".cache", "agentation", "mockups");
 const LOCAL_FILE_TYPES = { ...CONTENT_TYPES, ".htm": "text/html; charset=utf-8", ".jpeg": "image/jpeg", ".gif": "image/gif", ".pdf": "application/pdf", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".woff2": "font/woff2" };
 delete LOCAL_FILE_TYPES[".wav"];
 
@@ -816,6 +818,15 @@ const readTranscriptTimes = (file) => {
   return times;
 };
 
+const BACKGROUND_LAUNCH = /Async agent launched|running in the background|moved to the background|Running in background/i;
+/** Avisos de fin de tareas en segundo plano: cierran la herramienta que las lanzo. */
+const taskNotifications = (text) =>
+  [...String(text).matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)].flatMap(([, body]) => {
+    const id = /<tool-use-id>([^<]+)<\/tool-use-id>/.exec(body)?.[1]?.trim();
+    const status = /<status>([^<]+)<\/status>/.exec(body)?.[1]?.trim();
+    return id ? [{ kind: "tool-done", id, isError: Boolean(status) && !/^completed$/i.test(status) }] : [];
+  });
+
 const normalizeMessage = (message, at) => {
   if (message.type === "assistant") {
     const items = [];
@@ -839,6 +850,8 @@ const normalizeMessage = (message, at) => {
   }
   if (message.type === "user") {
     const content = message.message?.content;
+    const done = taskNotifications(typeof content === "string" ? content : (content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("\n"));
+    if (done.length) return done;
     if (typeof content === "string") {
       if (message.isSynthetic || content.startsWith("<")) return [];
       return [{ kind: "text", role: "user", id: message.uuid, text: content, at }];
@@ -848,11 +861,15 @@ const normalizeMessage = (message, at) => {
     const imageCount = (content ?? []).filter((block) => block.type === "image").length;
     for (const block of content ?? []) {
       if (block.type === "tool_result") {
+        const output = toolResultText(block.content);
         items.push({
           kind: "tool-result",
           id: block.tool_use_id,
-          output: truncate(toolResultText(block.content)),
+          output: truncate(output),
           isError: Boolean(block.is_error),
+          // Un agente o un comando en segundo plano responde al instante pero sigue trabajando: queda
+          // corriendo hasta que llegue su <task-notification>.
+          background: !block.is_error && BACKGROUND_LAUNCH.test(output),
         });
       } else if (block.type === "text" && !message.isSynthetic && !message.parent_tool_use_id) {
         if (block.text.startsWith("<")) continue;
@@ -1661,9 +1678,14 @@ const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
       if (item.kind === "tool-result") {
         const tool = toolsById.get(item.id);
         if (tool) {
-          tool.status = item.isError ? "error" : "done";
+          tool.status = item.isError ? "error" : item.background ? "running" : "done";
           tool.output = item.output;
         }
+        continue;
+      }
+      if (item.kind === "tool-done") {
+        const tool = toolsById.get(item.id);
+        if (tool) tool.status = item.isError ? "error" : "done";
         continue;
       }
       if (item.kind === "tool") {
@@ -1879,7 +1901,7 @@ const route = async (request, response) => {
     const extension = extname(filePath).toLowerCase();
     const isAllowed =
       filePath.startsWith(`${homedir()}/`) &&
-      !filePath.split("/").some((segment) => segment.startsWith(".")) &&
+      (filePath.startsWith(`${MOCKUPS_DIRECTORY}/`) || !filePath.split("/").some((segment) => segment.startsWith("."))) &&
       LOCAL_FILE_TYPES[extension];
     if (!isAllowed) throw new HttpError(403, "Ese archivo no se puede abrir desde acá");
     let body;
