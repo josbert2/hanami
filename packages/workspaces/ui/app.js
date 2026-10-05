@@ -8529,7 +8529,7 @@ const faviconLink = (() => {
 })();
 const BASE_TITLE = document.title;
 // Modo ausente: its settings live here because the favicon (just below) also goes to sleep with them.
-const AFK_DEFAULTS = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true };
+const AFK_DEFAULTS = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true, palette: "bosque", mochiColor: "" };
 let afkSettings = { ...AFK_DEFAULTS };
 try {
   afkSettings = { ...AFK_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-afk") ?? "{}") };
@@ -8630,7 +8630,9 @@ setInterval(paintFavicon, 250);
 // After a while without keyboard or mouse (or Alt+A), the window goes to sleep with Mochi: three templates —
 // Noche (full screen), Tarjeta (a card over the blurred app with what happened) and Paseo (Mochi walks around).
 // Any key, click or a real mouse move brings you back.
-const AFK_TEMPLATES = { noche: "Noche", tarjeta: "Tarjeta", paseo: "Paseo" };
+const AFK_TEMPLATES = { noche: "Noche", aurora: "Aurora", tarjeta: "Tarjeta", paseo: "Paseo", pecera: "Pecera", minimal: "Mínimo" };
+const AFK_PALETTES = { bosque: "Bosque", medianoche: "Medianoche", atardecer: "Atardecer", grafito: "Grafito" };
+const AFK_MOCHI_COLORS = [["", "Original"], ["#ffd6e0", "Rosa"], ["#ffe8a3", "Amarillo"], ["#bfe3ff", "Celeste"], ["#d9c8ff", "Lila"], ["#c6f432", "Lima"], ["#ffffff", "Blanco"]];
 const AFK_WALK_LINES = ["¿Sigues ahí?", "Te guardo el lugar.", "Claude sigue en lo suyo.", "No estaba durmiendo, eh.", "¿Fuiste por agua?", "Aquí te espero."];
 let afkSince = 0;
 const afkClock = (time = Date.now()) => new Date(time).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
@@ -8646,7 +8648,9 @@ const afkActivity = (since) => {
   }
   return items.slice(0, 4);
 };
-const afkMochi = (size, mochi = "sleeping") => `<canvas class="mochi afk-mochi" data-mochi="${mochi}" width="${size}" height="${size}" aria-hidden="true"></canvas>`;
+const afkMochi = (size, mochi = "sleeping") => `<canvas class="mochi afk-mochi" data-mochi="${mochi}"${afkSettings.mochiColor ? ` data-mochi-color="${afkSettings.mochiColor}"` : ""} width="${size}" height="${size}" aria-hidden="true"></canvas>`;
+// Deterministic sprinkles (stars, fireflies, bubbles): same layout every render, so a re-render doesn't jump.
+const afkScatter = (count, seed, make) => Array.from({ length: count }, (_, index) => make(((index + 1) * seed * 9301 + 49297) % 233280 / 233280, ((index + 7) * seed * 4253 + 1931) % 104729 / 104729, index)).join("");
 const afkZs = '<span class="afk-z"><i>z</i><i>z</i><i>z</i></span>';
 function afkMarkup(settings, { preview = false } = {}) {
   const since = preview ? Date.now() - 27 * 60000 : afkSince;
@@ -8672,9 +8676,37 @@ function afkMarkup(settings, { preview = false } = {}) {
       <div class="afk-walker"><span class="afk-bubble" data-afk-line>${AFK_WALK_LINES[0]}</span>${afkMochi(160, "idle")}</div>
       <div class="afk-hint">Mueve el mouse para volver</div>`;
   }
-  return `<div class="afk-stars">${Array.from({ length: 14 }, (_, index) => `<i style="left: ${(index * 37) % 100}%; top: ${(index * 53) % 70}%; animation-delay: ${index * 0.4}s"></i>`).join("")}</div>
+  const since_ = `desde las ${afkClock(since)}`;
+  if (settings.template === "aurora") {
+    return `<div class="afk-aurora"><i></i><i></i><i></i><i></i></div><div class="afk-grain"></div>
+      <div class="afk-glass">
+        <div class="afk-mochi-wrap">${afkMochi(150)}${afkZs}</div>
+        <b class="afk-glass-clock" data-afk-clock>${afkClock()}</b>
+        <h2>${message}</h2><p>Ausente ${since_}</p>
+        ${pills ? `<div class="afk-pills">${pills}</div>` : ""}
+      </div>
+      <div class="afk-hint">Toca cualquier tecla para volver</div>`;
+  }
+  if (settings.template === "pecera") {
+    return `<div class="afk-rays"><i></i><i></i><i></i></div>
+      <div class="afk-bubbles">${afkScatter(18, 7, (x, y, index) => `<i style="left: ${(x * 100).toFixed(1)}%; width: ${4 + Math.round(y * 12)}px; height: ${4 + Math.round(y * 12)}px; animation-duration: ${7 + y * 8}s; animation-delay: -${(x * 12).toFixed(1)}s"></i>`)}</div>
+      <div class="afk-weeds"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="afk-center afk-float"><div class="afk-mochi-wrap">${afkMochi(170)}</div><h2>${message}</h2><p>Ausente ${since_} · <span data-afk-clock>${afkClock()}</span></p>${pills ? `<div class="afk-pills">${pills}</div>` : ""}</div>
+      <div class="afk-hint">Toca cualquier tecla para volver</div>`;
+  }
+  if (settings.template === "minimal") {
+    const date = new Date().toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+    return `<div class="afk-min"><b data-afk-clock>${afkClock()}</b><span>${escapeHtml(date)}</span><em>${message} · ${since_}</em>${pills ? `<div class="afk-pills">${pills}</div>` : ""}</div>
+      <div class="afk-min-mochi">${afkMochi(96)}${afkZs}</div>`;
+  }
+  return `<div class="afk-sky"></div><div class="afk-band"></div>
+    <div class="afk-stars">${afkScatter(46, 3, (x, y, index) => `<i style="left: ${(x * 100).toFixed(1)}%; top: ${(y * 62).toFixed(1)}%; width: ${index % 7 === 0 ? 3 : index % 3 === 0 ? 2 : 1}px; height: ${index % 7 === 0 ? 3 : index % 3 === 0 ? 2 : 1}px; animation-delay: ${(y * 5).toFixed(2)}s"></i>`)}</div>
+    <span class="afk-shooting"></span><span class="afk-shooting is-late"></span>
+    <span class="afk-moon"></span>
+    <div class="afk-hills"><i></i><i></i><i></i></div>
+    <div class="afk-flies">${afkScatter(12, 11, (x, y) => `<i style="left: ${(10 + x * 80).toFixed(1)}%; top: ${(58 + y * 30).toFixed(1)}%; animation-delay: -${(x * 9).toFixed(1)}s; animation-duration: ${6 + y * 6}s"></i>`)}</div>
     <div class="afk-clock" data-afk-clock>${afkClock()}</div>
-    <div class="afk-center"><div class="afk-mochi-wrap">${afkMochi(180)}${afkZs}</div><h2>${message}</h2><p>Ausente desde las ${afkClock(since)}</p>${pills ? `<div class="afk-pills">${pills}</div>` : ""}</div>
+    <div class="afk-center"><div class="afk-mochi-wrap">${afkMochi(180)}${afkZs}</div><h2>${message}</h2><p>Ausente ${since_}</p>${pills ? `<div class="afk-pills">${pills}</div>` : ""}</div>
     <div class="afk-hint">Toca cualquier tecla para volver · <kbd>Esc</kbd></div>`;
 }
 const afkLayer = Object.assign(document.createElement("div"), { className: "afk", id: "afk" });
@@ -8690,6 +8722,7 @@ const enterAfk = (manual = false) => {
   afkSince = manual ? Date.now() : lastActivityAt;
   afkPointer = null;
   afkLayer.dataset.template = afkSettings.template;
+  afkLayer.dataset.palette = afkSettings.palette;
   afkLayer.innerHTML = afkMarkup(afkSettings);
   afkLayer.hidden = false;
   clearInterval(afkLineTimer);
@@ -8757,11 +8790,6 @@ const saveAfkSettings = (changes) => {
     localStorage.setItem("lens-ws-afk", JSON.stringify(afkSettings));
   } catch {}
   renderAfkSettings();
-// The preview is the real screen at 960×600, scaled down to fit its frame.
-{
-  const frame = document.querySelector(".afk-preview-frame");
-  if (frame) new ResizeObserver(() => frame.style.setProperty("--afk-scale", String(frame.clientWidth / 960 || 0.3))).observe(frame);
-}
 };
 function renderAfkSettings() {
   const card = byId("afk-settings");
@@ -8771,13 +8799,20 @@ function renderAfkSettings() {
   if (document.activeElement !== byId("afk-message")) byId("afk-message").value = afkSettings.message;
   byId("afk-showRuns").setAttribute("aria-checked", String(afkSettings.showRuns));
   for (const option of card.querySelectorAll("[data-afk-template]")) option.setAttribute("aria-checked", String(option.dataset.afkTemplate === afkSettings.template));
+  for (const option of card.querySelectorAll("[data-afk-palette]")) option.setAttribute("aria-checked", String(option.dataset.afkPalette === afkSettings.palette));
+  for (const option of card.querySelectorAll("[data-afk-mochi]")) option.setAttribute("aria-checked", String(option.dataset.afkMochi === afkSettings.mochiColor));
   const stage = byId("afk-preview");
   stage.dataset.template = afkSettings.template;
+  stage.dataset.palette = afkSettings.palette;
   stage.innerHTML = afkMarkup(afkSettings, { preview: true });
 }
 byId("afk-settings")?.addEventListener("click", (event) => {
   const template = event.target.closest("[data-afk-template]");
   if (template) return saveAfkSettings({ template: template.dataset.afkTemplate });
+  const palette = event.target.closest("[data-afk-palette]");
+  if (palette) return saveAfkSettings({ palette: palette.dataset.afkPalette });
+  const mochiColor = event.target.closest("[data-afk-mochi]");
+  if (mochiColor) return saveAfkSettings({ mochiColor: mochiColor.dataset.afkMochi });
   if (event.target.closest("#afk-enabled")) return saveAfkSettings({ enabled: !afkSettings.enabled });
   if (event.target.closest("#afk-showRuns")) return saveAfkSettings({ showRuns: !afkSettings.showRuns });
   if (event.target.closest("#afk-try")) {
@@ -8787,4 +8822,18 @@ byId("afk-settings")?.addEventListener("click", (event) => {
 });
 byId("afk-minutes")?.addEventListener("change", (event) => saveAfkSettings({ minutes: Number(event.target.value) }));
 byId("afk-message")?.addEventListener("input", (event) => saveAfkSettings({ message: event.target.value.slice(0, 60) }));
+  {
+  const card = byId("afk-settings");
+  if (card) {
+    byId("afk-template-grid").innerHTML = Object.entries(AFK_TEMPLATES).map(([id, label]) => `<button type="button" role="radio" class="afk-thumb" data-afk-template="${id}" aria-checked="false"><span class="afk-thumb-art" data-art="${id}"><i></i></span>${label}</button>`).join("");
+    byId("afk-palettes").innerHTML = Object.entries(AFK_PALETTES).map(([id, label]) => `<button type="button" role="radio" class="afk-palette" data-afk-palette="${id}" aria-checked="false" title="${label}" aria-label="${label}"><i data-palette="${id}"></i></button>`).join("");
+    byId("afk-mochi-colors").innerHTML = AFK_MOCHI_COLORS.map(([color, label]) => `<button type="button" role="radio" class="afk-swatch" data-afk-mochi="${color}" aria-checked="false" title="${label}" aria-label="Mochi ${label.toLowerCase()}"${color ? ` style="--swatch: ${color}"` : ""}></button>`).join("");
+    enhanceSelect(byId("afk-minutes"), { title: "Entrar después de", align: "end" });
+  }
+}
+// The preview is the real screen at 960×600, scaled down to fit its frame.
+{
+  const frame = document.querySelector(".afk-preview-frame");
+  if (frame) new ResizeObserver(() => frame.style.setProperty("--afk-scale", String(frame.clientWidth / 960 || 0.3))).observe(frame);
+}
 renderAfkSettings();
