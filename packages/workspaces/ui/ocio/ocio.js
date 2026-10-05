@@ -298,12 +298,15 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     if (/^https?:\/\/.+\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url)) return { kind: "file", url, label: "Video" };
     return null;
   };
+  // Only a video you just asked for plays by itself; opening Ocio again or re-rendering shows it paused.
+  let playRequested = false;
   const playerHtml = (video) => {
     if (!video) return '<div class="ocio-player is-empty"><span>Pega arriba un link de YouTube, Vimeo o un .mp4</span></div>';
+    const autoplay = playRequested ? 1 : 0;
     const flags = `${videoState.muted ? "&mute=1" : ""}${videoState.loop && video.kind === "youtube" ? `&loop=1&playlist=${video.id}` : ""}`;
-    if (video.kind === "youtube") return `<div class="ocio-player"><iframe src="https://www.youtube.com/embed/${video.id}?autoplay=1&rel=0${flags}&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video de YouTube"></iframe></div>`;
-    if (video.kind === "vimeo") return `<div class="ocio-player"><iframe src="https://player.vimeo.com/video/${video.id}?autoplay=1${videoState.muted ? "&muted=1" : ""}${videoState.loop ? "&loop=1" : ""}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Video de Vimeo"></iframe></div>`;
-    return `<div class="ocio-player"><video src="${escapeHtml(video.url)}" controls autoplay playsinline${videoState.muted ? " muted" : ""}${videoState.loop ? " loop" : ""}></video></div>`;
+    if (video.kind === "youtube") return `<div class="ocio-player"><iframe src="https://www.youtube.com/embed/${video.id}?autoplay=${autoplay}&rel=0${flags}&origin=${encodeURIComponent(location.origin)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video de YouTube"></iframe></div>`;
+    if (video.kind === "vimeo") return `<div class="ocio-player"><iframe src="https://player.vimeo.com/video/${video.id}?autoplay=${autoplay}${videoState.muted ? "&muted=1" : ""}${videoState.loop ? "&loop=1" : ""}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Video de Vimeo"></iframe></div>`;
+    return `<div class="ocio-player"><video src="${escapeHtml(video.url)}" controls${autoplay ? " autoplay" : ""} playsinline${videoState.muted ? " muted" : ""}${videoState.loop ? " loop" : ""}></video></div>`;
   };
   const videoFilterHtml = () => {
     const labels = [...new Set(videoState.history.filter((entry) => entry.labelState === "done").map((entry) => entry.label))];
@@ -321,6 +324,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     const video = parseVideo(raw);
     if (!video) return notify?.({ kind: "error", title: "No reconozco ese link", body: "Sirven YouTube, Vimeo o un archivo .mp4/.webm." });
     videoState.url = video.url;
+    playRequested = true;
     const short = video.kind === "file" ? video.url.split("/").pop().slice(0, 40) : video.id;
     const previous = videoState.history.find((entry) => entry.url === video.url);
     const entry = previous?.labelState === "done" ? { ...previous, at: Date.now() } : { url: video.url, kind: video.kind, id: video.id, source: video.label, label: "", short, at: Date.now() };
@@ -346,8 +350,13 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     if (surfaces.water) surfaces.water.innerHTML = waterHtml();
     onMusicChange({ playing, label: station().tracks ? `${station().name} · tema ${music.track + 1}` : station().name });
   };
-  const renderVideo = () => {
-    if (surfaces.video) surfaces.video.innerHTML = videoHtml();
+  const renderVideo = ({ keepPlayer = false } = {}) => {
+    if (!surfaces.video) return;
+    const player = keepPlayer ? surfaces.video.querySelector(".ocio-player") : null;
+    surfaces.video.innerHTML = videoHtml();
+    // A label arriving mid-video must not rebuild the iframe (that would stop it): the old player stays.
+    if (player) surfaces.video.querySelector(".ocio-player")?.replaceWith(player);
+    playRequested = false;
   };
   surfaces.music?.addEventListener("click", (event) => {
     const target = event.target;
@@ -451,7 +460,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     const labelFilter = event.target.closest("[data-ocio-video-label]");
     if (labelFilter) {
       videoLabelFilter = labelFilter.dataset.ocioVideoLabel || null;
-      return renderVideo();
+      return renderVideo({ keepPlayer: true });
     }
     const again = event.target.closest("[data-ocio-video-again]");
     if (again) return openVideo(again.dataset.ocioVideoAgain);
