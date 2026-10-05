@@ -4969,3 +4969,7 @@ body[data-view="office"] .main { display: none !important; }
 .code-copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .code-copy.is-done { color: #3dd68c; }
 
+
+/* The notice's main action ("Permitir") stands out: amber, so it reads at a glance next to Rechazar / Abrir. */
+.notice-action.is-warn, .toast-action.is-warn { background: #f5a524; color: #1a1205; font-weight: 700; }
+.notice-action.is-warn:hover, .toast-action.is-warn:hover { background: #ffb940; }
