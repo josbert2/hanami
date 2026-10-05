@@ -779,16 +779,30 @@ const streamStyle = (element, workspaceColor) => {
   element.classList.toggle("stream-shimmer", appearance.streamMotion === "shimmer");
   element.classList.toggle("stream-has-dot", appearance.streamDot === "on");
 };
+const isInlineCode = (node) => node.tagName === "CODE" && !node.closest("pre");
 // Wraps the words of an element's text in animated spans; bornAt(index) says when each word arrived.
 const wrapLiveWords = (element, bornAt, now, { offset = 0 } = {}) => {
   const settle = Number(appearance.streamSettle);
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => (node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  // Inline `code` arrives as one word on the clock (its chip fades in whole); code blocks stay as they are.
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: (node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".live-word, .source-chip, .source-icon, [data-frozen]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
   });
   const textNodes = [];
   while (walker.nextNode()) textNodes.push(walker.currentNode);
   let wordIndex = offset;
   for (const textNode of textNodes) {
+    if (textNode.nodeType === Node.ELEMENT_NODE) {
+      const age = now - bornAt(wordIndex);
+      wordIndex += 1;
+      if (age < settle) {
+        textNode.classList.add("live-word", "live-code");
+        textNode.style.animationDelay = `${-age}ms, ${-age}ms`;
+      }
+      continue;
+    }
     const parts = textNode.textContent.split(/(\s+)/);
     if (parts.every((part) => !part.trim())) continue;
     const fragment = document.createDocumentFragment();
@@ -1421,11 +1435,18 @@ const freezablePrefix = (text) => {
 const countLiveWords = (html) => {
   const box = document.createElement("div");
   box.innerHTML = html;
-  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) => (node.parentElement.closest("pre, code, .source-chip, .source-icon") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: (node) => {
+      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".source-chip, .source-icon") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return node.parentElement.closest("pre, code, .source-chip, .source-icon") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
   });
   let count = 0;
   while (walker.nextNode()) {
+    if (walker.currentNode.nodeType === Node.ELEMENT_NODE) {
+      count += 1;
+      continue;
+    }
     for (const part of walker.currentNode.textContent.split(/(\s+)/)) {
       if (!part.trim()) continue;
       count += appearance.streamUnit === "char" ? [...part].length : 1;

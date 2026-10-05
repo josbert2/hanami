@@ -4740,3 +4740,9 @@ span.ocio-chip { cursor: default; }
 .wss-lens-status[data-state="checking"]::before { animation: afk-twinkle 1s ease-in-out infinite; }
 .wss-lens-status:empty::before { display: none; }
 @media (max-width: 640px) { .wss-cards { grid-template-columns: minmax(0, 1fr); } .wss-hero { grid-template-columns: minmax(0, 1fr); } }
+
+/* Inline code in a live answer arrives on its turn as one piece: the chip keeps its look and only fades and moves in
+   (no tint or shimmer fill, which would paint over its background). */
+.live-word.live-code { animation-name: none, var(--stream-move, stream-move-kobra); background-image: none; -webkit-text-fill-color: currentColor; }
+.stream-shimmer .live-word.live-code { animation-name: stream-move-kobra, none; animation-duration: var(--stream-settle), 0s; animation-iteration-count: 1, 1; }
+.stream-has-dot .live-word.live-code::after { display: none; }
