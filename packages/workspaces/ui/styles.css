@@ -4973,3 +4973,10 @@ body[data-view="office"] .main { display: none !important; }
 /* The notice's main action ("Permitir") stands out: amber, so it reads at a glance next to Rechazar / Abrir. */
 .notice-action.is-warn, .toast-action.is-warn { background: #f5a524; color: #1a1205; font-weight: 700; }
 .notice-action.is-warn:hover, .toast-action.is-warn:hover { background: #ffb940; }
+
+/* A local file in an answer (a mockup, a screenshot): a colored button that opens it. */
+.local-file { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 30px; padding: 0 12px 0 10px; margin: 2px 2px; border-radius: 10px; background: color-mix(in srgb, var(--accent, #c6f432) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 45%, transparent); color: var(--ink); text-decoration: none; vertical-align: middle; font-size: 12.5px; transition: background 140ms ease-out; }
+.local-file:hover { background: color-mix(in srgb, var(--accent, #c6f432) 26%, transparent); }
+.local-file svg { width: 14px; height: 14px; flex: none; fill: none; stroke: var(--accent, #c6f432); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.local-file b { font-weight: 600; white-space: nowrap; }
+.local-file span { min-width: 0; color: var(--dim); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

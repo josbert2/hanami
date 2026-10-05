@@ -459,8 +459,19 @@ document.addEventListener("pointermove", (event) => {
 
 // ── Markdown (small, escaped first) ─────────────────────────────────────────
 
+// A local file Claude points to (file:///…/mockup.html or /home/…/shot.png, bare or in backticks) becomes a button that
+// opens it through Workspaces (/api/local/…): a web page can't follow file:// links.
+const LOCAL_FILE_LINK = /(?:<code>)?(?:file:\/\/)?(\/home\/[^\s<`"']+?\.(?:html?|png|jpe?g|gif|webp|svg|pdf|mp4|webm))(?:<\/code>)?(?=[\s<.,;:!?)]|$)/g;
+const localFileButton = (_, path) => {
+  const name = path.split("/").pop();
+  const isPage = /\.html?$/.test(path);
+  const label = isPage ? (/mockup/i.test(path) ? "Abrir mockup" : "Abrir página") : /\.(png|jpe?g|gif|webp|svg)$/.test(path) ? "Ver imagen" : "Abrir archivo";
+  const href = `/api/local${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `<a class="local-file" href="${href}" target="_blank" rel="noreferrer" data-tip="${path}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path></svg><b>${label}</b><span>${name}</span></a>`;
+};
 const inlineMarkdown = (text) =>
   text
+    .replace(LOCAL_FILE_LINK, localFileButton)
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')

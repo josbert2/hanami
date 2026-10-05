@@ -79,6 +79,9 @@ const CONTENT_TYPES = {
   ".wav": "audio/wav",
 };
 
+const LOCAL_FILE_TYPES = { ...CONTENT_TYPES, ".htm": "text/html; charset=utf-8", ".jpeg": "image/jpeg", ".gif": "image/gif", ".pdf": "application/pdf", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".md": "text/plain; charset=utf-8", ".mp4": "video/mp4", ".webm": "video/webm", ".woff2": "font/woff2" };
+delete LOCAL_FILE_TYPES[".wav"];
+
 // Where projects usually keep their icon (Laravel/Vite/CRA in public/, Next in app/, SvelteKit in static/).
 const FAVICON_CANDIDATES = [
   "public/favicon.svg",
@@ -1867,6 +1870,27 @@ const route = async (request, response) => {
   const method = request.method ?? "GET";
 
   if (parts[0] !== "api") return serveStatic(response, url.pathname);
+
+  // Local files Claude points to (a mockup it wrote, a screenshot): /api/local/<absolute path> opens them in the
+  // browser, which can't follow file:// from a web page; relative assets of an HTML page resolve the same way.
+  // Only under your home, never inside hidden folders (.ssh, .config, .claude…), only types a browser shows.
+  if (parts[1] === "local" && method === "GET") {
+    const filePath = resolve("/" + decodeURIComponent(url.pathname.slice("/api/local/".length)));
+    const extension = extname(filePath).toLowerCase();
+    const isAllowed =
+      filePath.startsWith(`${homedir()}/`) &&
+      !filePath.split("/").some((segment) => segment.startsWith(".")) &&
+      LOCAL_FILE_TYPES[extension];
+    if (!isAllowed) throw new HttpError(403, "Ese archivo no se puede abrir desde acá");
+    let body;
+    try {
+      body = readFileSync(filePath);
+    } catch {
+      throw new HttpError(404, "No encontré ese archivo");
+    }
+    response.writeHead(200, { "Content-Type": LOCAL_FILE_TYPES[extension], "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+    return response.end(body);
+  }
 
   // The Lens toolbar inside a project's page (another localhost origin) reads its workspace's state from here and
   // answers its permissions. Only local pages get CORS; everything else stays same-origin.
