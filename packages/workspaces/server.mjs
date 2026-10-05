@@ -16,6 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed } from "./board.mjs";
+import { dbCounts, dbStatus, initDatabase, readPrefs, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
@@ -1791,6 +1792,15 @@ const route = async (request, response) => {
     }
     throw new HttpError(404, "No encontré esa imagen");
   }
+  // The database: status (Ajustes) and the browser's preferences backup.
+  if (parts[1] === "db" && method === "GET") return sendJson(response, 200, { ...dbStatus(), counts: await dbCounts().catch(() => null) });
+  if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, await readPrefs().catch(() => ({})));
+  if (parts[1] === "prefs" && method === "PUT") {
+    await writePrefs(await readBody(request)).catch((error) => {
+      throw new HttpError(503, error.message);
+    });
+    return sendJson(response, 200, { ok: true });
+  }
   // Profiles: list, create, edit, delete, and which one is active (its account runs the next requests).
   if (parts[1] === "profiles") {
     try {
@@ -2336,6 +2346,8 @@ const agentation = startAgentationBridge({
   onStatus: (status) => broadcast({ type: "agentation", ...status }),
 });
 
+// MySQL first: it may restore files that are missing or older before anything reads them.
+await initDatabase();
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

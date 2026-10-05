@@ -1,0 +1,223 @@
+// Workspaces data lives in MySQL (container react-scan-lens-mysql, 127.0.0.1:3350, database "workspaces").
+// Workspaces, pedidos, profiles, agents, runs and checkpoints get real tables; the rest (board, settings, the
+// browser's preferences…) goes to ws_kv. The JSON files under ~/.config/react-scan-lens stay as a local mirror: the
+// app keeps reading them (fast and synchronous), every change to them reaches MySQL within ~300 ms, and at start a
+// missing or older file is restored from MySQL. If MySQL is down the app keeps working on the files and catches up.
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import mysql from "mysql2/promise";
+
+const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
+const DATABASE_URL = process.env.WORKSPACES_DATABASE_URL ?? "mysql://workspaces:workspaces@127.0.0.1:3350/workspaces";
+const SYNC_DELAY_MS = 300;
+
+let pool = null;
+const status = { connected: false, lastSync: 0, lastError: "", synced: {} };
+export const dbStatus = () => ({ ...status, url: DATABASE_URL.replace(/\/\/[^@]+@/, "//") });
+
+const readJson = (file) => {
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+};
+const writeJsonFile = (file, value) => {
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  const temporary = `${file}.${process.pid}.db.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
+  renameSync(temporary, file);
+};
+const json = (value) => JSON.stringify(value ?? null);
+// mysql2 already returns JSON columns parsed (a stored string comes back as that string), so nothing to undo.
+const parse = (value) => value;
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS ws_workspaces (id VARCHAR(64) PRIMARY KEY, position INT NOT NULL DEFAULT 0, name VARCHAR(255), path TEXT, grupo VARCHAR(120), data JSON NOT NULL, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
+  `CREATE TABLE IF NOT EXISTS ws_pedidos (id VARCHAR(32) PRIMARY KEY, workspace_id VARCHAR(64) NOT NULL, number INT, title VARCHAR(255), detail TEXT, state VARCHAR(20), source VARCHAR(20), note TEXT, created_at BIGINT, updated_at BIGINT, data JSON NOT NULL, INDEX (workspace_id, state))`,
+  `CREATE TABLE IF NOT EXISTS ws_profiles (id VARCHAR(32) PRIMARY KEY, position INT NOT NULL DEFAULT 0, name VARCHAR(120), data JSON NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ws_agents (id VARCHAR(80) PRIMARY KEY, position INT NOT NULL DEFAULT 0, name VARCHAR(120), data JSON NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS ws_runs (run_id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), title TEXT, state VARCHAR(20), model VARCHAR(80), source VARCHAR(30), started_at BIGINT, ended_at BIGINT, files INT, lines_added INT, lines_removed INT, cost_usd DECIMAL(12,6), data JSON NOT NULL, INDEX (workspace_id, started_at))`,
+  `CREATE TABLE IF NOT EXISTS ws_checkpoints (id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), sha VARCHAR(64), created_at VARCHAR(40), data JSON NOT NULL, INDEX (workspace_id))`,
+  `CREATE TABLE IF NOT EXISTS ws_kv (k VARCHAR(191) PRIMARY KEY, v JSON NOT NULL, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
+];
+
+// Replaces a table's rows with a list, in one transaction (rows that disappeared from the file are removed).
+const replaceRows = async (table, key, rows, columns) => {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const ids = rows.map((row) => row[key]);
+    if (ids.length) await connection.query(`DELETE FROM ${table} WHERE ${key} NOT IN (?)`, [ids]);
+    else await connection.query(`DELETE FROM ${table}`);
+    for (const row of rows) {
+      const names = Object.keys(row);
+      await connection.query(`INSERT INTO ${table} (${names.join(", ")}) VALUES (?) ON DUPLICATE KEY UPDATE ${names.filter((name) => name !== key).map((name) => `${name} = VALUES(${name})`).join(", ")}`, [names.map((name) => row[name])]);
+    }
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback().catch(() => {});
+    throw error;
+  } finally {
+    connection.release();
+  }
+};
+// Upserts without removing (the run log file keeps only the last 500; MySQL keeps every run).
+const upsertRows = async (table, key, rows) => {
+  for (const row of rows) {
+    const names = Object.keys(row);
+    await pool.query(`INSERT INTO ${table} (${names.join(", ")}) VALUES (?) ON DUPLICATE KEY UPDATE ${names.filter((name) => name !== key).map((name) => `${name} = VALUES(${name})`).join(", ")}`, [names.map((name) => row[name])]);
+  }
+};
+const setKv = (k, v) => pool.query("INSERT INTO ws_kv (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)", [k, json(v)]);
+const getKv = async (k) => {
+  const [rows] = await pool.query("SELECT v FROM ws_kv WHERE k = ?", [k]);
+  return rows.length ? parse(rows[0].v) : undefined;
+};
+
+// Each JSON file: how it becomes rows (save) and how the rows become the file again (load).
+const STORES = {
+  "workspaces.json": {
+    save: (list) => replaceRows("ws_workspaces", "id", (list ?? []).map((workspace, position) => ({ id: workspace.id, position, name: workspace.name ?? null, path: workspace.path ?? null, grupo: workspace.group ?? null, data: json(workspace) }))),
+    load: async () => {
+      const [rows] = await pool.query("SELECT data FROM ws_workspaces ORDER BY position");
+      return rows.length ? rows.map((row) => parse(row.data)) : undefined;
+    },
+  },
+  "pedidos.json": {
+    save: async (all) => {
+      const rows = [];
+      for (const [key, value] of Object.entries(all ?? {})) {
+        if (key.endsWith(":last")) await setKv(`pedidos:${key}`, value);
+        else for (const pedido of value ?? []) rows.push({ id: pedido.id, workspace_id: key, number: pedido.number ?? null, title: pedido.title ?? null, detail: pedido.detail ?? null, state: pedido.state ?? null, source: pedido.source ?? null, note: pedido.note ?? null, created_at: pedido.createdAt ?? null, updated_at: pedido.updatedAt ?? null, data: json(pedido) });
+      }
+      await replaceRows("ws_pedidos", "id", rows);
+    },
+    load: async () => {
+      const [rows] = await pool.query("SELECT workspace_id, data FROM ws_pedidos ORDER BY workspace_id, created_at");
+      const [counters] = await pool.query("SELECT k, v FROM ws_kv WHERE k LIKE 'pedidos:%'");
+      if (!rows.length && !counters.length) return undefined;
+      const all = {};
+      for (const row of rows) (all[row.workspace_id] ??= []).push(parse(row.data));
+      for (const counter of counters) all[counter.k.slice("pedidos:".length)] = parse(counter.v);
+      return all;
+    },
+  },
+  "profiles.json": {
+    save: async (store) => {
+      await setKv("profiles:activeId", store?.activeId ?? "principal");
+      await replaceRows("ws_profiles", "id", (store?.profiles ?? []).map((profile, position) => ({ id: profile.id, position, name: profile.name ?? null, data: json(profile) })));
+    },
+    load: async () => {
+      const [rows] = await pool.query("SELECT data FROM ws_profiles ORDER BY position");
+      const activeId = await getKv("profiles:activeId");
+      return rows.length || activeId ? { activeId: activeId ?? "principal", profiles: rows.map((row) => parse(row.data)) } : undefined;
+    },
+  },
+  "agents.json": {
+    save: (list) => replaceRows("ws_agents", "id", (list ?? []).map((agent, position) => ({ id: agent.id, position, name: agent.name ?? null, data: json(agent) }))),
+    load: async () => {
+      const [rows] = await pool.query("SELECT data FROM ws_agents ORDER BY position");
+      return rows.length ? rows.map((row) => parse(row.data)) : undefined;
+    },
+  },
+  "run-log.json": {
+    save: (list) => upsertRows("ws_runs", "run_id", (list ?? []).filter((run) => run.runId).map((run) => ({ run_id: run.runId, workspace_id: run.workspaceId ?? null, session_id: run.sessionId ?? null, title: run.title ?? null, state: run.state ?? null, model: run.model ?? null, source: run.source ?? null, started_at: run.startedAt ?? null, ended_at: run.endedAt ?? null, files: run.files ?? null, lines_added: run.add ?? null, lines_removed: run.del ?? null, cost_usd: run.costUsd ?? null, data: json(run) }))),
+    load: async () => {
+      const [rows] = await pool.query("SELECT data FROM (SELECT data, started_at FROM ws_runs ORDER BY started_at DESC LIMIT 500) recent ORDER BY started_at");
+      return rows.length ? rows.map((row) => parse(row.data)) : undefined;
+    },
+  },
+  "checkpoints.json": {
+    save: (list) => upsertRows("ws_checkpoints", "id", (list ?? []).filter((checkpoint) => checkpoint.id).map((checkpoint) => ({ id: checkpoint.id, workspace_id: checkpoint.workspaceId ?? null, session_id: checkpoint.sessionId ?? null, sha: checkpoint.sha ?? null, created_at: checkpoint.createdAt ?? null, data: json(checkpoint) }))),
+    load: async () => {
+      const [rows] = await pool.query("SELECT data FROM (SELECT data, created_at FROM ws_checkpoints ORDER BY created_at DESC LIMIT 200) recent ORDER BY created_at");
+      return rows.length ? rows.map((row) => parse(row.data)) : undefined;
+    },
+  },
+};
+// Whole documents for the files without a table of their own.
+for (const name of ["board.json", "workspaces-settings.json", "waitlist.json"]) {
+  STORES[name] = { save: (value) => setKv(`file:${name}`, value), load: () => getKv(`file:${name}`) };
+}
+
+const syncTimers = new Map();
+const lastPushed = new Map();
+const pushFile = async (name) => {
+  const file = join(CONFIG_DIRECTORY, name);
+  const value = readJson(file);
+  if (value === undefined || !pool) return;
+  const text = JSON.stringify(value);
+  if (lastPushed.get(name) === text) return;
+  try {
+    await STORES[name].save(value);
+    lastPushed.set(name, text);
+    await setKv(`synced:${name}`, Date.now());
+    Object.assign(status, { connected: true, lastSync: Date.now(), lastError: "" });
+    status.synced[name] = Date.now();
+  } catch (error) {
+    Object.assign(status, { connected: false, lastError: error.message });
+  }
+};
+const schedulePush = (name) => {
+  clearTimeout(syncTimers.get(name));
+  syncTimers.set(name, setTimeout(() => void pushFile(name), SYNC_DELAY_MS));
+};
+
+// At start: connect, create the tables, and reconcile each file with MySQL (the newer side wins; a missing file is
+// restored, a store MySQL doesn't have yet is imported). Then watch the folder and push every change.
+export const initDatabase = async () => {
+  try {
+    pool = mysql.createPool({ uri: DATABASE_URL, connectionLimit: 4, charset: "utf8mb4", supportBigNumbers: true });
+    for (const statement of SCHEMA) await pool.query(statement);
+    status.connected = true;
+  } catch (error) {
+    Object.assign(status, { connected: false, lastError: error.message });
+    console.error(`[db] MySQL no responde (${error.message}); sigo con los archivos y reintento en 30 s`);
+    pool = null;
+    setTimeout(() => void initDatabase(), 30000);
+    return status;
+  }
+  for (const name of Object.keys(STORES)) {
+    const file = join(CONFIG_DIRECTORY, name);
+    const fileExists = existsSync(file);
+    const syncedAt = (await getKv(`synced:${name}`).catch(() => undefined)) ?? 0;
+    const fileTime = fileExists ? statSync(file).mtimeMs : 0;
+    const stored = await STORES[name].load().catch(() => undefined);
+    if (stored === undefined) {
+      if (fileExists) await pushFile(name);
+    } else if (!fileExists || fileTime <= syncedAt) {
+      // MySQL has the latest: the file is rewritten from it (only if different).
+      if (JSON.stringify(readJson(file)) !== JSON.stringify(stored)) writeJsonFile(file, stored);
+      lastPushed.set(name, JSON.stringify(stored));
+      status.synced[name] = Date.now();
+    } else await pushFile(name);
+  }
+  mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  watch(CONFIG_DIRECTORY, (event, name) => {
+    if (name && STORES[name]) schedulePush(name);
+  });
+  status.lastSync = Date.now();
+  console.log(`[db] MySQL conectado: ${Object.keys(status.synced).length} almacenes sincronizados`);
+  return status;
+};
+
+// The browser's preferences (appearance, music, water…), backed up in ws_kv under "prefs:<key>".
+export const readPrefs = async () => {
+  if (!pool) return {};
+  const [rows] = await pool.query("SELECT k, v FROM ws_kv WHERE k LIKE 'prefs:%'");
+  return Object.fromEntries(rows.map((row) => [row.k.slice("prefs:".length), parse(row.v)]));
+};
+export const writePrefs = async (prefs) => {
+  if (!pool) throw new Error("MySQL no está conectado");
+  for (const [key, value] of Object.entries(prefs ?? {})) if (/^lens-ws-[\w-]+$/.test(key)) await setKv(`prefs:${key}`, value);
+};
+// Counts per table, for the status in Ajustes.
+export const dbCounts = async () => {
+  if (!pool) return null;
+  const tables = ["ws_workspaces", "ws_pedidos", "ws_profiles", "ws_agents", "ws_runs", "ws_checkpoints", "ws_kv"];
+  const counts = {};
+  for (const table of tables) counts[table] = (await pool.query(`SELECT COUNT(*) AS n FROM ${table}`))[0][0].n;
+  return counts;
+};

@@ -7814,8 +7814,20 @@ document.addEventListener("keydown", (event) => {
   renderKeyEditor();
 }, true);
 
+// Ajustes → General → Base de datos: whether MySQL is connected and what it holds.
+const renderDbStatus = async () => {
+  const data = await api("/db").catch(() => null);
+  const dot = byId("db-dot");
+  if (!data) return;
+  dot.dataset.on = String(data.connected);
+  const counts = data.counts ?? {};
+  byId("db-status").textContent = data.connected
+    ? `Conectado a ${data.url.replace("mysql://", "")} · ${counts.ws_workspaces ?? 0} workspaces · ${counts.ws_pedidos ?? 0} pedidos · ${counts.ws_runs ?? 0} corridas · ${counts.ws_agents ?? 0} agentes · última copia ${relativeTime(data.lastSync)}`
+    : `Sin conexión (${data.lastError || "MySQL no responde"}). Todo sigue guardándose en archivos y se copia apenas vuelva.`;
+};
 const renderSettingsExtras = async () => {
   void renderUsage();
+  void renderDbStatus();
   renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
@@ -8304,3 +8316,32 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(() => document.visibilityState === "visible" && markSeen(), 30000);
 setTimeout(checkAway, 2500);
+
+
+// Every preference this app keeps in the browser (lens-ws-*) is also saved in MySQL, a moment after it changes.
+const PREFS_SKIP = new Set(["lens-ws-prefs-restored", "lens-ws-prefs-sent"]);
+const pendingPrefs = new Map();
+let prefsTimer = 0;
+const originalSetItem = Storage.prototype.setItem;
+Storage.prototype.setItem = function setItem(key, value) {
+  originalSetItem.call(this, key, value);
+  if (this !== window.localStorage || !String(key).startsWith("lens-ws-") || PREFS_SKIP.has(key)) return;
+  pendingPrefs.set(key, value);
+  clearTimeout(prefsTimer);
+  prefsTimer = setTimeout(() => {
+    const body = Object.fromEntries(pendingPrefs);
+    pendingPrefs.clear();
+    api("/prefs", { method: "PUT", body }).catch(() => {});
+  }, 1500);
+};
+// First run against the database: send everything you already have.
+try {
+  if (!localStorage.getItem("lens-ws-prefs-sent")) {
+    const all = {};
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key?.startsWith("lens-ws-") && !PREFS_SKIP.has(key)) all[key] = localStorage.getItem(key);
+    }
+    api("/prefs", { method: "PUT", body: all }).then(() => originalSetItem.call(localStorage, "lens-ws-prefs-sent", "1")).catch(() => {});
+  }
+} catch {}

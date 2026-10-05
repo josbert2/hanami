@@ -12,6 +12,21 @@
 <link rel="stylesheet" href="/theme-palettes.css">
 <link rel="stylesheet" href="/theme-claro.css">
 <script>
+  // Preferences backed up in MySQL: a new browser (or cleared storage) gets yours back before anything reads them.
+  try {
+    if (!localStorage.getItem("lens-ws-prefs-restored")) {
+      const request = new XMLHttpRequest();
+      request.open("GET", "/api/prefs", false);
+      request.send();
+      if (request.status === 200) {
+        const saved = JSON.parse(request.responseText || "{}");
+        for (const [key, value] of Object.entries(saved)) if (localStorage.getItem(key) === null) localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
+      }
+      localStorage.setItem("lens-ws-prefs-restored", "1");
+    }
+  } catch {}
+</script>
+<script>
   // Theme before first paint, so there is no flash of the other one.
   try {
     var savedTheme = localStorage.getItem("lens-ws-theme") || "grafito";
@@ -622,6 +637,10 @@
         </div>
       </section>
 
+      <section class="settings-group" data-settings-section="general">
+        <h2>Base de datos</h2>
+        <div class="settings-card"><div class="settings-row"><div><div class="settings-label">MySQL</div><div class="settings-hint" id="db-status">Revisando…</div></div><span class="db-dot" id="db-dot"></span></div></div>
+      </section>
       <section class="settings-group" data-settings-section="general">
         <h2>Workspaces nuevos</h2>
         <div class="settings-card">
