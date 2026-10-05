@@ -8528,7 +8528,14 @@ const faviconLink = (() => {
   return link;
 })();
 const BASE_TITLE = document.title;
-const AFK_AFTER_MS = 10 * 60 * 1000;
+// Modo ausente: its settings live here because the favicon (just below) also goes to sleep with them.
+const AFK_DEFAULTS = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true };
+let afkSettings = { ...AFK_DEFAULTS };
+try {
+  afkSettings = { ...AFK_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-afk") ?? "{}") };
+} catch {}
+const afkAfterMs = () => Math.max(1, Number(afkSettings.minutes) || AFK_DEFAULTS.minutes) * 60 * 1000;
+let afkActive = false;
 const RECENT_MS = 2 * 60 * 1000;
 let lastActivityAt = Date.now();
 for (const type of ["pointerdown", "keydown", "wheel", "pointermove"]) document.addEventListener(type, () => (lastActivityAt = Date.now()), { passive: true, capture: true });
@@ -8555,7 +8562,7 @@ const currentFaviconLook = () => {
   if (state.runs.size) return "working";
   if (recent.some((run) => run.state === "finished")) return "done";
   if (musicState.playing) return "music";
-  if (Date.now() - lastActivityAt > AFK_AFTER_MS) return "afk";
+  if (afkActive || Date.now() - lastActivityAt > afkAfterMs()) return "afk";
   return "idle";
 };
 const drawBadge = (context, badge) => {
@@ -8618,3 +8625,166 @@ const paintFavicon = () => {
 };
 paintFavicon();
 setInterval(paintFavicon, 250);
+
+// ── Modo ausente ──
+// After a while without keyboard or mouse (or Alt+A), the window goes to sleep with Mochi: three templates —
+// Noche (full screen), Tarjeta (a card over the blurred app with what happened) and Paseo (Mochi walks around).
+// Any key, click or a real mouse move brings you back.
+const AFK_TEMPLATES = { noche: "Noche", tarjeta: "Tarjeta", paseo: "Paseo" };
+const AFK_WALK_LINES = ["¿Sigues ahí?", "Te guardo el lugar.", "Claude sigue en lo suyo.", "No estaba durmiendo, eh.", "¿Fuiste por agua?", "Aquí te espero."];
+let afkSince = 0;
+const afkClock = (time = Date.now()) => new Date(time).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" });
+const afkMinutes = () => Math.max(1, Math.round((Date.now() - afkSince) / 60000));
+// What kept going while you were away: live runs, the ones that ended and anything waiting for you.
+const afkActivity = (since) => {
+  const items = [];
+  for (const run of state.runs.values()) items.push({ color: "#3b9eff", text: `${workspaceName(run.workspaceId) || "Sesión"} · trabajando` });
+  if (state.permissions.size) items.push({ color: "#f5a524", text: `${state.permissions.size === 1 ? "Una sesión pide" : `${state.permissions.size} sesiones piden`} tu respuesta` });
+  for (const run of state.finishedRuns.values()) {
+    if ((run.endedAt ?? 0) < since) continue;
+    items.push({ color: run.state === "error" ? "#ff5a5f" : "#3dd68c", text: `${workspaceName(run.workspaceId) || "Sesión"} · ${run.state === "error" ? "se detuvo" : "terminó"}`, at: afkClock(run.endedAt) });
+  }
+  return items.slice(0, 4);
+};
+const afkMochi = (size, mochi = "sleeping") => `<canvas class="mochi afk-mochi" data-mochi="${mochi}" width="${size}" height="${size}" aria-hidden="true"></canvas>`;
+const afkZs = '<span class="afk-z"><i>z</i><i>z</i><i>z</i></span>';
+function afkMarkup(settings, { preview = false } = {}) {
+  const since = preview ? Date.now() - 27 * 60000 : afkSince;
+  const activity = settings.showRuns ? (preview ? [{ color: "#3b9eff", text: "relay · trabajando" }, { color: "#3dd68c", text: "ERP · terminó", at: afkClock(Date.now() - 14 * 60000) }] : afkActivity(since)) : [];
+  const message = escapeHtml(settings.message?.trim() || "Ausente");
+  const minutes = preview ? 27 : afkMinutes();
+  const pills = activity.map((item) => `<span class="afk-pill"><i style="background: ${item.color}"></i>${escapeHtml(item.text)}</span>`).join("");
+  if (settings.template === "tarjeta") {
+    return `<div class="afk-veil"></div><div class="afk-card">
+      <div class="afk-mochi-wrap">${afkMochi(140)}${afkZs}</div>
+      <span class="afk-status"><i></i>Ausente · ${minutes} min</span>
+      <h2>${message}</h2>
+      <p>Claude sigue trabajando; te aviso cuando necesite algo.</p>
+      ${activity.length ? `<div class="afk-summary">${activity.map((item) => `<div><i style="background: ${item.color}"></i><span>${escapeHtml(item.text)}</span>${item.at ? `<small>${item.at}</small>` : ""}</div>`).join("")}</div>` : ""}
+      <button type="button" class="afk-back primary" data-afk-exit>Volver</button>
+    </div>`;
+  }
+  if (settings.template === "paseo") {
+    const working = activity.filter((item) => item.color === "#3b9eff").length;
+    return `<div class="afk-big"><b data-afk-clock>${afkClock()}</b><span>${message} · desde las ${afkClock(since)}</span></div>
+      ${working ? `<span class="afk-tag"><i></i>${working === 1 ? "1 sesión trabajando" : `${working} sesiones trabajando`}</span>` : ""}
+      <div class="afk-floor"></div><span class="afk-yarn"></span>
+      <div class="afk-walker"><span class="afk-bubble" data-afk-line>${AFK_WALK_LINES[0]}</span>${afkMochi(160, "idle")}</div>
+      <div class="afk-hint">Mueve el mouse para volver</div>`;
+  }
+  return `<div class="afk-stars">${Array.from({ length: 14 }, (_, index) => `<i style="left: ${(index * 37) % 100}%; top: ${(index * 53) % 70}%; animation-delay: ${index * 0.4}s"></i>`).join("")}</div>
+    <div class="afk-clock" data-afk-clock>${afkClock()}</div>
+    <div class="afk-center"><div class="afk-mochi-wrap">${afkMochi(180)}${afkZs}</div><h2>${message}</h2><p>Ausente desde las ${afkClock(since)}</p>${pills ? `<div class="afk-pills">${pills}</div>` : ""}</div>
+    <div class="afk-hint">Toca cualquier tecla para volver · <kbd>Esc</kbd></div>`;
+}
+const afkLayer = Object.assign(document.createElement("div"), { className: "afk", id: "afk" });
+afkLayer.hidden = true;
+afkLayer.setAttribute("role", "dialog");
+afkLayer.setAttribute("aria-label", "Modo ausente");
+document.body.append(afkLayer);
+let afkPointer = null;
+let afkLineTimer = 0;
+const enterAfk = (manual = false) => {
+  if (afkActive) return;
+  afkActive = true;
+  afkSince = manual ? Date.now() : lastActivityAt;
+  afkPointer = null;
+  afkLayer.dataset.template = afkSettings.template;
+  afkLayer.innerHTML = afkMarkup(afkSettings);
+  afkLayer.hidden = false;
+  clearInterval(afkLineTimer);
+  let line = 0;
+  afkLineTimer = setInterval(() => {
+    for (const clock of afkLayer.querySelectorAll("[data-afk-clock]")) clock.textContent = afkClock();
+    const bubble = afkLayer.querySelector("[data-afk-line]");
+    if (bubble && Date.now() % 3 === 0) {
+      line = (line + 1) % AFK_WALK_LINES.length;
+      bubble.textContent = AFK_WALK_LINES[line];
+      bubble.classList.remove("is-new");
+      void bubble.offsetWidth;
+      bubble.classList.add("is-new");
+    }
+    // The summary keeps up with what Claude does while you're away.
+    if (afkSettings.template === "tarjeta" && afkSettings.showRuns) {
+      const summary = afkLayer.querySelector(".afk-card");
+      if (summary) {
+        const fresh = afkMarkup(afkSettings);
+        if (fresh !== afkLayer.dataset.last) {
+          afkLayer.dataset.last = fresh;
+          afkLayer.innerHTML = fresh;
+        }
+      }
+    }
+  }, 4000);
+};
+const exitAfk = () => {
+  if (!afkActive) return;
+  afkActive = false;
+  clearInterval(afkLineTimer);
+  afkLayer.hidden = true;
+  afkLayer.innerHTML = "";
+  delete afkLayer.dataset.last;
+  lastActivityAt = Date.now();
+};
+setInterval(() => {
+  if (!afkActive && afkSettings.enabled && Date.now() - lastActivityAt > afkAfterMs()) enterAfk();
+}, 5000);
+document.addEventListener("keydown", (event) => {
+  if (afkActive) {
+    event.preventDefault();
+    event.stopPropagation();
+    return exitAfk();
+  }
+  if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyA") {
+    event.preventDefault();
+    enterAfk(true);
+  }
+}, { capture: true });
+afkLayer.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  exitAfk();
+});
+// A nudge of the desk shouldn't wake it: only a real move (40px) does.
+afkLayer.addEventListener("pointermove", (event) => {
+  if (!afkPointer) afkPointer = { x: event.clientX, y: event.clientY };
+  else if (Math.hypot(event.clientX - afkPointer.x, event.clientY - afkPointer.y) > 40) exitAfk();
+});
+
+// Settings: on/off, after how long, template (with a live preview), message and the activity summary.
+const saveAfkSettings = (changes) => {
+  afkSettings = { ...afkSettings, ...changes };
+  try {
+    localStorage.setItem("lens-ws-afk", JSON.stringify(afkSettings));
+  } catch {}
+  renderAfkSettings();
+// The preview is the real screen at 960×600, scaled down to fit its frame.
+{
+  const frame = document.querySelector(".afk-preview-frame");
+  if (frame) new ResizeObserver(() => frame.style.setProperty("--afk-scale", String(frame.clientWidth / 960 || 0.3))).observe(frame);
+}
+};
+function renderAfkSettings() {
+  const card = byId("afk-settings");
+  if (!card) return;
+  byId("afk-enabled").setAttribute("aria-checked", String(afkSettings.enabled));
+  byId("afk-minutes").value = String(afkSettings.minutes);
+  if (document.activeElement !== byId("afk-message")) byId("afk-message").value = afkSettings.message;
+  byId("afk-showRuns").setAttribute("aria-checked", String(afkSettings.showRuns));
+  for (const option of card.querySelectorAll("[data-afk-template]")) option.setAttribute("aria-checked", String(option.dataset.afkTemplate === afkSettings.template));
+  const stage = byId("afk-preview");
+  stage.dataset.template = afkSettings.template;
+  stage.innerHTML = afkMarkup(afkSettings, { preview: true });
+}
+byId("afk-settings")?.addEventListener("click", (event) => {
+  const template = event.target.closest("[data-afk-template]");
+  if (template) return saveAfkSettings({ template: template.dataset.afkTemplate });
+  if (event.target.closest("#afk-enabled")) return saveAfkSettings({ enabled: !afkSettings.enabled });
+  if (event.target.closest("#afk-showRuns")) return saveAfkSettings({ showRuns: !afkSettings.showRuns });
+  if (event.target.closest("#afk-try")) {
+    event.stopPropagation();
+    setTimeout(() => enterAfk(true), 0);
+  }
+});
+byId("afk-minutes")?.addEventListener("change", (event) => saveAfkSettings({ minutes: Number(event.target.value) }));
+byId("afk-message")?.addEventListener("input", (event) => saveAfkSettings({ message: event.target.value.slice(0, 60) }));
+renderAfkSettings();

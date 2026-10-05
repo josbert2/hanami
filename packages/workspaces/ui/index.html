@@ -643,6 +643,48 @@
           <div class="settings-row"><div><div class="settings-label">Guardar como seeds</div><div class="settings-hint">Copia tus agentes y tus preferencias al repo (packages/workspaces/seeds). En otra PC, Workspaces arranca con ellos.</div></div><button type="button" class="settings-button" id="db-export-seeds">Guardar seeds</button></div></div>
       </section>
       <section class="settings-group" data-settings-section="general">
+        <h2>Modo ausente</h2>
+        <div class="settings-card afk-settings" id="afk-settings">
+          <div class="afk-settings-grid">
+            <div class="afk-settings-rows">
+              <div class="settings-row">
+                <div><div class="settings-label">Activar modo ausente</div><div class="settings-hint">Mochi se duerme cuando no tocas nada. Cualquier tecla te devuelve.</div></div>
+                <button type="button" class="switch" id="afk-enabled" role="switch" aria-checked="true" aria-label="Activar modo ausente"><i></i></button>
+              </div>
+              <div class="settings-row">
+                <div><div class="settings-label">Entrar después de</div><div class="settings-hint">Sin teclado ni mouse.</div></div>
+                <label class="select"><span class="visually-hidden">Entrar después de</span><select id="afk-minutes"><option value="2">2 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select></label>
+              </div>
+              <div class="settings-row">
+                <div><div class="settings-label">Plantilla</div><div class="settings-hint">Cómo se ve la pantalla.</div></div>
+                <div class="afk-templates" role="radiogroup" aria-label="Plantilla">
+                  <button type="button" role="radio" data-afk-template="noche" aria-checked="true">Noche</button>
+                  <button type="button" role="radio" data-afk-template="tarjeta" aria-checked="false">Tarjeta</button>
+                  <button type="button" role="radio" data-afk-template="paseo" aria-checked="false">Paseo</button>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div><div class="settings-label">Mensaje</div><div class="settings-hint">Lo que dice la pantalla.</div></div>
+                <input class="afk-message" id="afk-message" maxlength="60" placeholder="Fui por un café" autocomplete="off">
+              </div>
+              <div class="settings-row">
+                <div><div class="settings-label">Mostrar lo que sigue corriendo</div><div class="settings-hint">Sesiones trabajando, lo que terminó y lo que te espera.</div></div>
+                <button type="button" class="switch" id="afk-showRuns" role="switch" aria-checked="true" aria-label="Mostrar lo que sigue corriendo"><i></i></button>
+              </div>
+              <div class="settings-row">
+                <div><div class="settings-label">Entrar ahora</div><div class="settings-hint">Para irte sin esperar.</div></div>
+                <kbd>Alt A</kbd>
+              </div>
+            </div>
+            <div class="afk-preview-box">
+              <div class="settings-label">Vista previa</div>
+              <div class="afk-preview-frame"><div class="afk is-preview" id="afk-preview" aria-hidden="true"></div></div>
+              <button type="button" class="settings-button" id="afk-try">Probar ahora</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="settings-group" data-settings-section="general">
         <h2>Workspaces nuevos</h2>
         <div class="settings-card">
           <div class="settings-row">

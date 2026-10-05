@@ -4525,3 +4525,82 @@ span.ocio-chip { cursor: default; }
 .pb-add b { color: var(--ink-2); font-size: 13px; }
 .pb-add small { font-size: 11.5px; }
 .pb-add:hover { background: rgba(255, 255, 255, 0.03); color: var(--ink); }
+
+/* ── Modo ausente ──────────────────────────────────────────────────────── */
+.afk { position: fixed; inset: 0; z-index: 9000; overflow: hidden; color: var(--ink, #ededed); font-family: var(--font); cursor: default; animation: afk-in 600ms ease-out both; }
+.afk[hidden] { display: none; }
+@keyframes afk-in { from { opacity: 0; } }
+.afk h2 { margin: 0; font-weight: 600; letter-spacing: -0.01em; text-wrap: balance; }
+.afk p { margin: 0; color: var(--dim, #a3a3a3); text-wrap: pretty; }
+.afk kbd { font: 500 11px/1 var(--mono, monospace); padding: 3px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); color: var(--dim, #a3a3a3); }
+.afk-mochi-wrap { position: relative; display: grid; place-items: center; }
+.afk-mochi { display: block; }
+.afk-z { position: absolute; right: 6%; top: 4%; pointer-events: none; }
+.afk-z i { position: absolute; font: 700 22px/1 var(--font); font-style: normal; color: var(--dim, #a3a3a3); opacity: 0; animation: afk-z 3.2s ease-out infinite; }
+.afk-z i:nth-child(2) { animation-delay: 1.07s; font-size: 17px; }
+.afk-z i:nth-child(3) { animation-delay: 2.13s; font-size: 13px; }
+@keyframes afk-z { 0% { opacity: 0; transform: translate(0, 0); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translate(30px, -48px); } }
+.afk-hint { position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; color: #6b6b6b; font-size: 12.5px; }
+.afk-pill, .afk-summary div, .afk-tag, .afk-status { display: inline-flex; align-items: center; gap: 8px; }
+.afk-pill i, .afk-summary i, .afk-tag i, .afk-status i { width: 7px; height: 7px; border-radius: 99px; flex: none; }
+
+/* Noche */
+.afk[data-template="noche"] { background: radial-gradient(ellipse at 50% 125%, #1f2a1a 0%, #141414 55%, #0b0b0b 100%); display: grid; place-items: center; }
+.afk-stars i { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; opacity: 0.25; animation: afk-twinkle 4s ease-in-out infinite; }
+@keyframes afk-twinkle { 50% { opacity: 0.6; } }
+.afk-clock { position: absolute; top: 26px; left: 0; right: 0; text-align: center; font: 500 14px/1 var(--mono, monospace); color: #6b6b6b; }
+.afk-center { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.afk-center h2 { font-size: 32px; margin-top: 4px; }
+.afk-center p { font-size: 14px; }
+.afk-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.afk-pill { height: 30px; padding: 0 12px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: var(--ink-2, #d6d6d6); font-size: 12.5px; }
+
+/* Tarjeta */
+.afk[data-template="tarjeta"] { background: rgba(10, 10, 10, 0.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: grid; place-items: center; }
+.afk-veil { position: absolute; inset: 0; }
+.afk-card { position: relative; width: min(400px, 90vw); padding: 26px 24px 20px; border-radius: 28px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e), 0 30px 80px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; animation: afk-card-in 520ms var(--spring, ease-out) both; }
+@keyframes afk-card-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
+.afk-status { margin-top: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: color-mix(in srgb, #f5a524 14%, transparent); color: #f5a524; font-size: 12px; font-weight: 600; }
+.afk-status i { background: #f5a524; }
+.afk-card h2 { font-size: 21px; margin-top: 6px; }
+.afk-card p { font-size: 13px; }
+.afk-summary { width: 100%; margin-top: 12px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.afk-summary div { height: 36px; padding: 0 12px; border-radius: 12px; background: var(--ground, #1a1a1a); font-size: 12.5px; color: var(--ink-2, #d6d6d6); }
+.afk-summary span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.afk-summary small { color: #6b6b6b; font-size: 11.5px; }
+.afk-back { width: 100%; height: 40px; margin-top: 14px; border-radius: 13px; font-weight: 600; }
+
+/* Paseo */
+.afk[data-template="paseo"] { background: #111; }
+.afk-big { position: absolute; left: 48px; top: 44px; }
+.afk-big b { display: block; font: 600 72px/1 var(--font); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.afk-big span { display: block; margin-top: 10px; color: var(--dim, #a3a3a3); font-size: 15px; }
+.afk-tag { position: absolute; right: 36px; top: 44px; height: 30px; padding: 0 12px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: var(--ink-2, #d6d6d6); font-size: 12.5px; }
+.afk-tag i { background: #3b9eff; animation: afk-twinkle 1.6s ease-in-out infinite; }
+.afk-floor { position: absolute; left: 0; right: 0; bottom: 110px; height: 1px; background: linear-gradient(90deg, transparent, #2e2e2e 20%, #2e2e2e 80%, transparent); }
+.afk-yarn { position: absolute; bottom: 110px; left: 22%; width: 24px; height: 24px; border-radius: 50%; background: #f472b6; box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.2); animation: afk-roll 9s ease-in-out infinite; }
+@keyframes afk-roll { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(60px) rotate(240deg); } }
+.afk-walker { position: absolute; bottom: 102px; left: 10%; width: 160px; animation: afk-walk 22s ease-in-out infinite; }
+.afk-walker .afk-mochi { animation: afk-step 0.9s ease-in-out infinite, afk-face 22s steps(1) infinite; transform-origin: 50% 100%; }
+@keyframes afk-walk { 0%, 6% { left: 10%; } 44%, 56% { left: calc(90% - 160px); } 94%, 100% { left: 10%; } }
+@keyframes afk-step { 50% { translate: 0 -5px; } }
+@keyframes afk-face { 0% { scale: 1 1; } 50% { scale: -1 1; } }
+.afk-bubble { position: absolute; bottom: 150px; left: 96px; padding: 8px 12px; border-radius: 14px 14px 14px 4px; background: var(--raised-2, #262626); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); font-size: 13px; white-space: nowrap; color: var(--ink, #ededed); }
+.afk-bubble.is-new { animation: afk-pop 360ms var(--spring, ease-out) both; }
+@keyframes afk-pop { from { opacity: 0; transform: translateY(6px) scale(0.9); } }
+.afk[data-template="paseo"] .afk-hint { left: 48px; right: auto; text-align: left; }
+
+/* Settings + preview */
+.afk-settings-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+.afk-settings-rows { min-width: 0; }
+.afk-templates { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--ground, #1a1a1a); box-shadow: inset 0 0 0 1px var(--hairline); }
+.afk-templates button { height: 28px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--dim); font: 500 12.5px/1 var(--font); cursor: pointer; }
+.afk-templates button[aria-checked="true"] { background: var(--raised-2, #262626); color: var(--ink); }
+.afk-message { width: 220px; height: 34px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--hairline-strong); background: var(--ground, #1a1a1a); color: var(--ink); font: 13px var(--font); }
+.afk-preview-box { display: flex; flex-direction: column; gap: 10px; padding: 14px 0 14px; }
+.afk-preview-frame { position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--hairline); background: #151515; }
+.afk.is-preview { position: absolute; inset: auto; left: 0; top: 0; width: 960px; height: 600px; transform: scale(var(--afk-scale, 0.3)); transform-origin: 0 0; z-index: 0; pointer-events: none; animation: none; }
+.afk.is-preview[data-template="tarjeta"] { background: linear-gradient(90deg, #181818 0 220px, #1c1c1c 220px); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.afk.is-preview[data-template="tarjeta"] .afk-veil { background: rgba(10, 10, 10, 0.35); }
+@media (max-width: 900px) { .afk-settings-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .afk *, .afk { animation: none !important; } }
