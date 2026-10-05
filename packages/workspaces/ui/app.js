@@ -696,7 +696,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -3160,7 +3160,7 @@ const renderIsland = () => {
   byId("island-panel-activity").textContent = featured.activity ? `› ${byId("island-activity").textContent}` : "";
   byId("island-panel-stop").hidden = !live.includes(featured);
   byId("island-panel-others").innerHTML = live
-    .filter((run) => run !== featured)
+    .filter((run) => run !== featured && (appearance.islandOthers !== "off" || run.workspaceId === state.workspaceId))
     .slice(0, 3)
     .map((run) => {
       const other = state.workspaces.find((candidate) => candidate.id === run.workspaceId);
@@ -6972,6 +6972,11 @@ byId("pref-desktopNotify")?.addEventListener("click", async () => {
   byId("pref-desktopNotify").setAttribute("aria-checked", String(turningOn));
   if (turningOn) new Notification("Avisos del sistema activados", { body: "Te aviso cuando algo termine o te necesite y no estés mirando." });
 });
+byId("pref-islandOthers")?.addEventListener("click", () => {
+  setAppearance("islandOthers", appearance.islandOthers === "off" ? "on" : "off");
+  byId("pref-islandOthers").setAttribute("aria-checked", String(appearance.islandOthers !== "off"));
+  renderIsland();
+});
 byId("pref-minimap")?.addEventListener("click", () => {
   setAppearance("minimap", appearance.minimap === "off" ? "on" : "off");
   byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
@@ -8210,6 +8215,7 @@ const renderSettingsExtras = async () => {
   renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
+  byId("pref-islandOthers").setAttribute("aria-checked", String(appearance.islandOthers !== "off"));
   byId("pref-desktopNotify").setAttribute("aria-checked", String(appearance.desktopNotify === "on"));
   byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
   renderSoundSettings();
