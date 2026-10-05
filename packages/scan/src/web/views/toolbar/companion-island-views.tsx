@@ -21,7 +21,8 @@ export type IslandView =
   | "water"
   | "mockup"
   | "music"
-  | "settings";
+  | "settings"
+  | "workspace";
 
 export interface IslandAttachment {
   nombre: string;
@@ -61,6 +62,7 @@ export const ISLAND_VIEW_LAYOUTS: Record<IslandView, IslandViewLayout> = {
   settings: { height: 460, character: [52, 74, 28], wash: wash("rgba(255, 255, 255, 0.05)") },
   music: { height: 186, character: [62, null, 56], wash: wash("rgba(167, 139, 250, 0.24)") },
   mockup: { height: 262, character: [52, null, 44], wash: wash("rgba(52, 211, 153, 0.22)") },
+  workspace: { height: 186, character: [62, null, 56], wash: wash("rgba(59, 158, 255, 0.24)") },
 };
 
 const ACTIVITY_LINES_SHOWN = 3;

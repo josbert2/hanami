@@ -30,10 +30,7 @@ import {
 import { Icon } from "~web/components/icon";
 import {
   signalIsAnnotating,
-  signalIsPlaying,
   signalIsWorkBoardOpen,
-  signalNotificationEvents,
-  signalSeenNotificationIds,
   signalThreadModalAnnotationId,
   signalWidgetViews,
 } from "~web/state";
@@ -58,8 +55,6 @@ import {
   signalCompanionPreview,
   signalIsCompanionShown,
   signalIslandMode,
-  setCompanionSound,
-  signalCompanionSound,
   signalIslandSimulation,
   signalWaterReminder,
   simulateIslandView,
@@ -109,20 +104,18 @@ import { CaptureButton } from "./capture-button";
 import { RequestPreviewModal, signalRequestPreview } from "./request-preview-modal";
 import { IslandMockupPanel } from "./companion-island-mockup";
 import {
-  setAnnotationActive,
   toggleAnnotating,
-  toggleNotificationsView,
   toggleScanOutlines,
 } from "./index";
 import { Toggle } from "~web/components/toggle";
 import { ReactScanInternals } from "~core/index";
 import { FPSMeter } from "~web/widget/fps-meter";
-import { Notification } from "../notifications/icons";
 import { IslandMusicPanel } from "./companion-island-music";
 import { IslandSettingsPanel } from "./companion-island-settings";
 import { DotMatrixCheck } from "./dot-matrix-check";
-import { RecordButton } from "./record-button";
 import { DotMatrixLoader } from "./dot-matrix-loader";
+import { WorkspaceIslandPanel, type WorkspaceIslandMode, readWorkspaceIslandMode } from "./companion-island-workspace";
+import { signalWorkspaceLens, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
 import {
   ISLAND_VIEW_LAYOUTS,
   type IslandAttachment,
@@ -180,6 +173,38 @@ const ENGINE_STATE_BY_VIEW: Partial<Record<IslandView, string>> = {
   confused: "dizzy",
   searching: "searching",
   empty: "idle",
+  workspace: "working",
+};
+
+const WORKSPACE_ENGINE_STATES: Record<WorkspaceIslandMode, string> = {
+  permission: "approval",
+  working: "working",
+  finished: "finished",
+  error: "error",
+  offline: "sleeping",
+};
+const WORKSPACE_GLOW_COLORS: Record<WorkspaceIslandMode, string> = {
+  permission: "rgba(245, 165, 36, 0.75)",
+  working: "rgba(59, 158, 255, 0.7)",
+  finished: "rgba(52, 211, 153, 0.7)",
+  error: "rgba(248, 113, 113, 0.7)",
+  offline: "rgba(140, 140, 140, 0.5)",
+};
+const WORKSPACE_RING_COLORS: Record<WorkspaceIslandMode | "idle", string> = {
+  permission: "#f5a524",
+  working: "#3b9eff",
+  finished: "#3dd68c",
+  error: "#ff5a5f",
+  offline: "#6b6b6b",
+  idle: "#6b6b6b",
+};
+const WORKSPACE_STATE_LABELS: Record<WorkspaceIslandMode | "idle", string> = {
+  permission: "espera tu permiso",
+  working: "trabajando",
+  finished: "listo",
+  error: "se detuvo",
+  offline: "sin conexión",
+  idle: "libre",
 };
 
 // The prototype's motion: a springy open (it overshoots a hair) and a quicker, flat close.
@@ -386,6 +411,7 @@ const describeAttachments = (attachments: Array<IslandAttachment>) =>
 // covers this, so the island stays out of the page there.
 export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
+  useEffect(() => startWorkspacesPolling(), []);
   useEffect(() => {
     void loadAgentAvatars();
   }, []);
@@ -395,6 +421,14 @@ export const CompanionIsland = () => {
 
   const status = signalAgentationStatus.value;
   const annotations = signalAgentationStatusAnnotations.value;
+  const workspaceLens = signalWorkspaceLens.value;
+  const workspaceMode = readWorkspaceIslandMode();
+  const workspaceAttentionKey =
+    workspaceMode === "permission"
+      ? `permission:${workspaceLens?.permissions?.[0]?.id}`
+      : workspaceMode === "finished" || workspaceMode === "error"
+        ? `${workspaceMode}:${workspaceLens?.lastRun?.runId}`
+        : null;
   const isUnreachable = signalIsAgentationUnreachable.value;
   const isExpanded = signalIsExpanded.value;
   const chosenView = signalChosenView.value;
@@ -461,6 +495,14 @@ export const CompanionIsland = () => {
       remainingMs: COMPANION_FINISHED_AUTO_CLOSE_MS,
     };
   }, [autoOpenKey]);
+
+  const refWorkspaceOpenedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!workspaceAttentionKey || refWorkspaceOpenedFor.current === workspaceAttentionKey) return;
+    refWorkspaceOpenedFor.current = workspaceAttentionKey;
+    signalChosenView.value = "workspace";
+    signalIsExpanded.value = true;
+  }, [workspaceAttentionKey]);
 
   // The auto-close clock: ticks while it runs, closes at zero, and stops if the view changed meanwhile.
   const autoClose = signalAutoClose.value;
@@ -635,7 +677,7 @@ export const CompanionIsland = () => {
     Boolean(quickOffer) && signalKitMode.value === "preguntar" && signalKits.value.length > 0;
   const isHiddenByMode =
     islandMode === "never" ||
-    (islandMode === "requests" && !status && !readyMockup && !isMusicPlaying);
+    (islandMode === "requests" && !status && !readyMockup && !isMusicPlaying && !workspaceMode);
   const simulatedView = ALL_VIEWS.find((viewName) => viewName === signalIslandSimulation.value);
   const hasOffer = Boolean(quickOffer) || simulatedView === "offer";
   const isWaterShown = signalIsWaterTime.value && !quickOffer && status?.kind !== "waiting";
@@ -651,12 +693,16 @@ export const CompanionIsland = () => {
         ? "offer"
         : isWaterShown
           ? "water"
-          : isUnreachable
-            ? "error"
-            : (chosenView ??
-              (readyMockup && (!status || status.kind === "done")
-                ? "mockup"
-                : deriveView(status, isUnreachable)))));
+          : workspaceMode === "permission"
+            ? "workspace"
+            : isUnreachable
+              ? "error"
+              : (chosenView ??
+                (readyMockup && (!status || status.kind === "done")
+                  ? "mockup"
+                  : !status && workspaceMode && workspaceMode !== "offline"
+                    ? "workspace"
+                    : deriveView(status, isUnreachable)))));
   const engineState = signalIsConfused.value
     ? "dizzy"
     : isResting && signalIsAsleep.value
@@ -668,7 +714,9 @@ export const CompanionIsland = () => {
             ? "searching"
             : view === "error"
               ? "error"
-              : COMPANION_STATES[mood]));
+              : view === "workspace" && workspaceMode
+                ? WORKSPACE_ENGINE_STATES[workspaceMode]
+                : COMPANION_STATES[mood]));
   const previewIrisMood = IRIS_MOODS.find((irisMood) => irisMood === preview?.state);
   const destination = readSavedDestination();
   const destinationLabel =
@@ -819,7 +867,6 @@ export const CompanionIsland = () => {
 
   const isOpen = isExpanded || Boolean(simulatedView) || hasOffer || isWaterShown;
   const isAgainstTop = position.top <= 2;
-  const sound = signalCompanionSound.value;
   const readViewLayout = (viewName: IslandView) =>
     viewName === "offer" && isAskingKit
       ? {
@@ -839,24 +886,16 @@ export const CompanionIsland = () => {
     fixedCenterY ?? ISLAND_HEADER_PX + (islandHeight - ISLAND_HEADER_PX - ISLAND_CARD_INSET_PX) / 2;
   // The canvas leaves room around the body for badges and particles: Mochi's body is 60% of it, Iris's 84%.
   const characterBox = bodySize / (localCompanion ? 0.6 : 0.84);
-  const glowColor = GLOW_COLORS[view] ?? GLOW_COLORS.empty;
+  const glowColor =
+    view === "workspace" && workspaceMode
+      ? WORKSPACE_GLOW_COLORS[workspaceMode]
+      : (GLOW_COLORS[view] ?? GLOW_COLORS.empty);
   const sizeTransition = isOpen
     ? `width 520ms ${SPRING}, height 520ms ${SPRING}, border-radius 500ms ${SPRING}`
     : `width 340ms ${CLOSING_EASE}, height 340ms ${CLOSING_EASE}, border-radius 300ms ease`;
   const characterTransition = `left 520ms ${SPRING}, top 520ms ${SPRING}, width 520ms ${SPRING}, height 520ms ${SPRING}`;
 
   const tabs: Array<{ id: IslandView | null; label: string; icon: string }> = [
-    {
-      id: null,
-      label: "Resumen",
-      icon: "M2.5 7.2L8 2.5l5.5 4.7V13a.8.8 0 01-.8.8H10V10H6v3.8H3.3a.8.8 0 01-.8-.8z",
-    },
-    {
-      id: "prompt",
-      label: "Pídele a Claude",
-      icon: "M3 2.5h10a1.5 1.5 0 011.5 1.5v6a1.5 1.5 0 01-1.5 1.5H7l-3.5 3v-3H3A1.5 1.5 0 011.5 10V4A1.5 1.5 0 013 2.5z",
-    },
-    { id: "upload", label: "Adjuntar archivos", icon: "M8 3v10M3 8h10" },
     {
       id: "music",
       label: "Música",
@@ -1177,6 +1216,37 @@ export const CompanionIsland = () => {
             })}
           </div>
           <div className="flex items-center gap-2 text-[12px] text-[#8b9099]">
+            {workspaceLens?.workspace && (
+              <button
+                type="button"
+                title={`Workspaces · ${workspaceLens.workspace.name}`}
+                onClick={() => openView("workspace")}
+                className="flex items-center gap-1.5 h-7 pl-1 pr-2.5 rounded-full bg-white/[0.06] hover:bg-white/10 text-[#d6d8dc]"
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-5 h-5 rounded-full grid place-items-center"
+                  style={{ boxShadow: `inset 0 0 0 1.5px ${WORKSPACE_RING_COLORS[workspaceMode ?? "idle"]}` }}
+                >
+                  <span
+                    className="w-2.5 h-2 rounded-[45%]"
+                    style={{ background: workspaceLens.workspace.color }}
+                  />
+                </span>
+                <b className="font-semibold text-white">{workspaceLens.workspace.name}</b>
+                <span className="text-[#8b9099]">· {WORKSPACE_STATE_LABELS[workspaceMode ?? "idle"]}</span>
+              </button>
+            )}
+            {workspaceMode === "offline" && (
+              <button
+                type="button"
+                onClick={() => openView("workspace")}
+                className="flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/[0.06] text-[#8b9099]"
+              >
+                <i className="w-1.5 h-1.5 rounded-full bg-[#6b6b6b]" />
+                Workspaces sin conexión
+              </button>
+            )}
             {pendingCount > 0 && (
               <span className="tabular-nums whitespace-nowrap">
                 {pendingCount === 1 ? "1 pendiente" : `${pendingCount} pendientes`}
@@ -1198,7 +1268,6 @@ export const CompanionIsland = () => {
               <Icon name="icon-annotate" size={15} />
             </button>
             <CaptureButton isCompact />
-            <RecordButton isCompact />
             <button
               type="button"
               aria-label="Abrir en mobile-lab"
@@ -1212,24 +1281,6 @@ export const CompanionIsland = () => {
               className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
             >
               <Icon name="icon-smartphone" size={14} />
-            </button>
-            <button
-              type="button"
-              aria-label={
-                signalIsPlaying.value ? "Pausar el escaneo de renders" : "Escanear renders"
-              }
-              title={signalIsPlaying.value ? "Pausar el escaneo de renders" : "Escanear renders"}
-              onClick={() => {
-                const isPlaying = signalIsPlaying.peek();
-                if (!isPlaying && signalIsAnnotating.peek()) setAnnotationActive(false);
-                signalIsPlaying.value = !isPlaying;
-              }}
-              className={cn(
-                "flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10",
-                signalIsPlaying.value ? "text-[#a78bfa]" : "hover:text-white",
-              )}
-            >
-              <Icon name={signalIsPlaying.value ? "icon-pause" : "icon-play"} size={13} />
             </button>
             {isMusicPlaying && (
               <button
@@ -1245,46 +1296,6 @@ export const CompanionIsland = () => {
                 <MusicEqualizer />
               </button>
             )}
-            {localCompanion?.sound && (
-              <button
-                type="button"
-                aria-label={sound.isEnabled ? "Silenciar" : "Activar el sonido"}
-                title={sound.isEnabled ? "Silenciar" : "Activar el sonido"}
-                onClick={() => setCompanionSound({ ...sound, isEnabled: !sound.isEnabled })}
-                className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor" />
-                  <path
-                    d="M10.5 5.5a3.5 3.5 0 010 5M12.3 3.8a6 6 0 010 8.4"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    fill="none"
-                    strokeLinecap="round"
-                    style={{ opacity: sound.isEnabled ? 1 : 0.2 }}
-                  />
-                </svg>
-              </button>
-            )}
-            <button
-              type="button"
-              aria-label="Notificaciones"
-              title="Notificaciones"
-              onClick={toggleNotificationsView}
-              className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
-            >
-              <Notification
-                events={signalNotificationEvents.value
-                  .filter((event) => !signalSeenNotificationIds.value.includes(event.id))
-                  .map((event) => event.isSevere)}
-                size={14}
-                className={cn(
-                  signalWidgetViews.value.view === "notifications"
-                    ? "text-[#a78bfa]"
-                    : "text-[#8b9099]",
-                )}
-              />
-            </button>
             <span className="flex items-center h-7 leading-none">
               <Toggle
                 checked={!ReactScanInternals.instrumentation?.isPaused.value}
@@ -1344,7 +1355,9 @@ export const CompanionIsland = () => {
                           ISLAND_CARD_INSET_PX,
                   }}
                 >
-                  {viewName === "settings" ? (
+                  {viewName === "workspace" ? (
+                    <WorkspaceIslandPanel onCollapse={collapse} />
+                  ) : viewName === "settings" ? (
                     <IslandSettingsPanel />
                   ) : viewName === "music" ? (
                     <IslandMusicPanel onOpenStations={collapse} />

@@ -1,0 +1,101 @@
+import { signal } from "@preact/signals";
+import { WORKSPACES_POLL_MS, WORKSPACES_REQUEST_TIMEOUT_MS, WORKSPACES_URL } from "~web/constants";
+import { readSavedDestination } from "~web/views/toolbar/agentation-send-bar";
+
+export interface WorkspaceLensQuestion {
+  question: string;
+  header?: string;
+  options?: Array<{ label: string; description?: string }>;
+}
+
+export interface WorkspaceLensPermission {
+  id: string;
+  toolName: string;
+  summary: string;
+  questions?: Array<WorkspaceLensQuestion>;
+  canAlwaysAllow: boolean;
+}
+
+export interface WorkspaceLensRun {
+  runId: string;
+  state: "working" | "approval" | "finished" | "error" | "idle";
+  activity: string;
+  title: string;
+  startedAt: number;
+}
+
+export interface WorkspaceLensLastRun {
+  runId: string;
+  state: "finished" | "error" | "idle";
+  title: string;
+  endedAt: number;
+  files: number;
+  add: number;
+  del: number;
+  errorText: string | null;
+}
+
+export interface WorkspaceLensState {
+  connected: boolean;
+  workspace: {
+    id: string;
+    name: string;
+    agentName: string;
+    color: string;
+    mochiColor: string | null;
+    mochiEmote: string | null;
+  } | null;
+  run?: WorkspaceLensRun | null;
+  lastRun?: WorkspaceLensLastRun | null;
+  permissions?: Array<WorkspaceLensPermission>;
+  pedidos?: { pending: number; working: number };
+}
+
+export const signalWorkspaceLens = /* @__PURE__ */ signal<WorkspaceLensState | null>(null);
+export const signalIsWorkspacesUnreachable = /* @__PURE__ */ signal(false);
+
+const fetchWorkspaceLens = async (): Promise<WorkspaceLensState> => {
+  const query = new URLSearchParams({ agent: readSavedDestination(), origin: window.location.origin });
+  const response = await fetch(`${WORKSPACES_URL}/api/lens/state?${query}`, {
+    signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Workspaces ${response.status}`);
+  return response.json();
+};
+
+export const refreshWorkspaceLens = async () => {
+  try {
+    signalWorkspaceLens.value = await fetchWorkspaceLens();
+    signalIsWorkspacesUnreachable.value = false;
+  } catch {
+    signalWorkspaceLens.value = null;
+    signalIsWorkspacesUnreachable.value = true;
+  }
+};
+
+export const answerWorkspacePermission = async (
+  permissionId: string,
+  choice: "allow" | "always" | "deny" | "answer",
+  answers?: Record<string, string>,
+) => {
+  await fetch(`${WORKSPACES_URL}/api/lens/permissions/${encodeURIComponent(permissionId)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ choice, answers }),
+    signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS),
+  });
+  await refreshWorkspaceLens();
+};
+
+export const openInWorkspaces = (sessionHint?: string) => {
+  const target = sessionHint ? `${WORKSPACES_URL}/#${encodeURIComponent(sessionHint)}` : WORKSPACES_URL;
+  window.open(target, "lens-workspaces");
+};
+
+export const startWorkspacesPolling = () => {
+  void refreshWorkspaceLens();
+  const pollIntervalId = window.setInterval(() => {
+    if (!document.hidden) void refreshWorkspaceLens();
+  }, WORKSPACES_POLL_MS);
+  return () => window.clearInterval(pollIntervalId);
+};

@@ -1294,6 +1294,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       for await (const message of query({ prompt: buildPrompt(text, images), options })) handleRunMessage(liveRun, message);
     } catch (error) {
       finalState = abortController.signal.aborted ? "idle" : "error";
+      if (!abortController.signal.aborted) liveRun.errorText = error instanceof Error ? error.message : String(error);
       if (!abortController.signal.aborted) {
         broadcast({
           type: "result",
@@ -1327,6 +1328,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         del: changes.reduce((total, change) => total + change.del, 0),
         costUsd: liveRun.usage?.costUsd ?? null,
         usageModel: liveRun.usage?.model ?? null,
+        errorText: liveRun.errorText ?? null,
       });
     }
   })();
@@ -1760,12 +1762,74 @@ const workspaceSummary = async (workspace) => ({
   ...sessionActivity(workspace.path),
 });
 
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const LENS_RECENT_MS = 2 * 60 * 1000;
+// Which workspace a page belongs to: the Agentation name its toolbar sends to, else the page's origin matched
+// against each workspace's dev URL (its own, or the one proyectos.json lists for its folder).
+const lensWorkspaceFor = (agent, origin) => {
+  const workspaces = readWorkspaces();
+  if (agent && agent !== "*") {
+    const byName = workspaces.find((workspace) => agentNameFor(workspace).toLowerCase() === agent.toLowerCase());
+    if (byName) return byName;
+  }
+  const originOf = (value) => {
+    try {
+      return new URL(value).origin;
+    } catch {
+      return "";
+    }
+  };
+  const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
+  const listedUrl = (workspace) => (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && resolve(expandHome(project.ruta)) === workspace.path)?.url ?? "";
+  return workspaces.find((workspace) => origin && [workspace.devUrl, listedUrl(workspace)].some((value) => value && originOf(value) === origin)) ?? null;
+};
+const lensState = (agent, origin) => {
+  const workspace = lensWorkspaceFor(agent, origin);
+  if (!workspace) return { connected: true, workspace: null };
+  const live = [...runs.values()].filter((liveRun) => liveRun.workspaceId === workspace.id).sort((first, second) => second.startedAt - first.startedAt)[0];
+  const recent = readRunLog().filter((entry) => entry.workspaceId === workspace.id && Date.now() - entry.endedAt < LENS_RECENT_MS).at(-1);
+  const pending = [...permissions.values()].map((entry) => entry.permission).filter((permission) => permission?.workspaceId === workspace.id);
+  const pedidos = listPedidos(workspace.id);
+  return {
+    connected: true,
+    workspace: { id: workspace.id, name: workspace.name, agentName: agentNameFor(workspace), color: workspace.color, mochiColor: workspace.mochiColor ?? null, mochiEmote: workspace.mochiEmote ?? null },
+    run: live ? { runId: live.id, state: live.state, activity: live.activity, title: live.title, startedAt: live.startedAt } : null,
+    lastRun: !live && recent ? { runId: recent.runId, state: recent.state, title: recent.title, endedAt: recent.endedAt, files: recent.files, add: recent.add, del: recent.del, errorText: recent.errorText ?? null } : null,
+    permissions: pending.map((permission) => ({ id: permission.id, toolName: permission.toolName, summary: permission.summary, questions: permission.toolName === "AskUserQuestion" ? permission.input?.questions ?? [] : undefined, canAlwaysAllow: permission.canAlwaysAllow })),
+    pedidos: { pending: pedidos.filter((pedido) => pedido.state === "pendiente").length, working: pedidos.filter((pedido) => pedido.state === "trabajando").length },
+  };
+};
+
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
   const parts = url.pathname.split("/").filter(Boolean);
   const method = request.method ?? "GET";
 
   if (parts[0] !== "api") return serveStatic(response, url.pathname);
+
+  // The Lens toolbar inside a project's page (another localhost origin) reads its workspace's state from here and
+  // answers its permissions. Only local pages get CORS; everything else stays same-origin.
+  if (parts[1] === "lens") {
+    const origin = request.headers.origin ?? "";
+    if (!LOCAL_ORIGIN.test(origin)) throw new HttpError(403, "Solo para páginas locales");
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Vary", "Origin");
+    if (method === "OPTIONS") {
+      response.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+      return response.end();
+    }
+    if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
+    if (parts[2] === "permissions" && parts[3] && method === "POST") {
+      const pending = permissions.get(parts[3]);
+      if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");
+      const body = await readBody(request);
+      const choice = ["allow", "always", "deny", "answer"].includes(body.choice) ? body.choice : "deny";
+      const answers = choice === "answer" && body.answers && typeof body.answers === "object" ? Object.fromEntries(Object.entries(body.answers).map(([question, answer]) => [String(question), String(answer)])) : undefined;
+      pending.resolvePermission({ choice, message: body.message, answers });
+      return sendJson(response, 200, { ok: true });
+    }
+    throw new HttpError(404, "Ruta desconocida");
+  }
 
   if (parts[1] === "events" && method === "GET") {
     response.writeHead(200, {
