@@ -1802,6 +1802,27 @@ setInterval(() => {
   }
   if (changed) broadcast({ type: "lens", connections: lensConnections() });
 }, 3000).unref();
+// A pedido sent to Claude while nothing runs in its workspace starts a run of its own, in the last session.
+const startPedidoRun = async (workspace, pedido) => {
+  const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
+  const text = `Pedido del tablero #${pedido.number ?? pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
+  const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
+  updatePedido(workspace.id, pedido.id, { state: "trabajando", runId: run.id });
+  return run;
+};
+// An annotation from the Lens toolbar becomes a pedido: only on the board ("board", held until you send it), or
+// also handed to Claude now / when the current run is done.
+const createLensPedido = async ({ agent, origin, title, detail, mode }) => {
+  const workspace = lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
+  if (!workspace) throw new HttpError(404, "Esta página no está ligada a ningún workspace");
+  const delivery = mode === "now" ? "now" : mode === "queue" ? "queue" : "hold";
+  const pedido = createPedido(workspace.id, { title, detail: String(detail ?? "").slice(0, 4000), source: "tu", delivery });
+  const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
+  let started = null;
+  if (delivery !== "hold" && !liveRun) started = await startPedidoRun(workspace, pedido);
+  broadcast({ type: "pedidos", workspaceId: workspace.id });
+  return { pedido: { id: pedido.id, number: pedido.number, title: pedido.title }, workspace: workspace.name, delivery, startedRun: Boolean(started), busy: Boolean(liveRun) };
+};
 const lensState = (agent, origin) => {
   const workspace = lensWorkspaceFor(agent, origin);
   if (!workspace) return { connected: true, workspace: null };
@@ -1839,6 +1860,7 @@ const route = async (request, response) => {
       return response.end();
     }
     if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
+    if (parts[2] === "pedidos" && method === "POST") return sendJson(response, 201, await createLensPedido(await readBody(request)));
     if (parts[2] === "permissions" && parts[3] && method === "POST") {
       const pending = permissions.get(parts[3]);
       if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");
@@ -2336,10 +2358,7 @@ const route = async (request, response) => {
           changed();
           return sendJson(response, 200, { queued: true, delivery });
         }
-        const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
-        const text = `Pedido del tablero #${pedido.number ?? pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
-        const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
-        updatePedido(workspace.id, pedido.id, { state: "trabajando", runId: run.id });
+        const run = await startPedidoRun(workspace, pedido);
         changed();
         return sendJson(response, 202, runSnapshot(run));
       }

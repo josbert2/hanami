@@ -39,6 +39,7 @@ import {
   type AgentationAnnotation,
   createAnnotation,
   fetchClaudeAgents,
+  isCompletedAnnotation,
   releaseStuckAnnotation,
   readQuestionOptions,
   replyInThread,
@@ -116,6 +117,8 @@ import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import { WorkspaceIslandPanel, type WorkspaceIslandMode, readWorkspaceIslandMode } from "./companion-island-workspace";
 import { signalWorkspaceLens, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
+import { BOARD_ATTRIBUTE } from "~web/utils/board-delivery";
+import { AgentationControlsRow, useAgentationControls } from "./agentation-menu";
 import {
   ISLAND_VIEW_LAYOUTS,
   type IslandAttachment,
@@ -409,6 +412,11 @@ const describeAttachments = (attachments: Array<IslandAttachment>) =>
 // A notch-like island at the top of the page with the lens's companion, saying what Claude is doing with your
 // requests; it opens into views to answer, ask and drop files. Inside the Lens app the app's own Claude line
 // covers this, so the island stays out of the page there.
+const IslandAgentationTools = ({ pendingCount }: { pendingCount: number }) => {
+  const controls = useAgentationControls();
+  return <AgentationControlsRow controls={controls} pendingCount={pendingCount} />;
+};
+
 export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
   useEffect(() => startWorkspacesPolling(), []);
@@ -560,6 +568,7 @@ export const CompanionIsland = () => {
       if (event.key === "Escape") collapse();
     };
     const handlePointerDown = (event: PointerEvent) => {
+      if (signalIsAnnotating.peek()) return;
       const eventPath = event.composedPath();
       if (!refIsland.current || eventPath.includes(refIsland.current)) return;
       // The capture and record menus open outside the island; using them shouldn't close it.
@@ -865,7 +874,8 @@ export const CompanionIsland = () => {
     <IrisCanvas mood={previewIrisMood ?? mood} size={COMPANION_CHARACTER_RESOLUTION_PX} />
   );
 
-  const isOpen = isExpanded || Boolean(simulatedView) || hasOffer || isWaterShown;
+  const isAnnotating = signalIsAnnotating.value;
+  const isOpen = isExpanded || isAnnotating || Boolean(simulatedView) || hasOffer || isWaterShown;
   const isAgainstTop = position.top <= 2;
   const readViewLayout = (viewName: IslandView) =>
     viewName === "offer" && isAskingKit
@@ -907,7 +917,7 @@ export const CompanionIsland = () => {
       icon: "M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.5 1.5-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.5 1.5-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.5-1.5 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.5-1.5 1.6 1 1.2-.5zM8 5.6a2.4 2.4 0 100 4.8 2.4 2.4 0 000-4.8z",
     },
   ];
-  const pendingCount = annotations.filter((annotation) => annotation.status === "pending").length;
+  const pendingCount = annotations.filter((annotation) => annotation.status === "pending" && !annotation.attributes?.[BOARD_ATTRIBUTE]).length;
   const queuedRequests = simulatedView
     ? ["Ajustar el header", "Revisar el footer"]
     : annotations
@@ -1179,6 +1189,11 @@ export const CompanionIsland = () => {
             transition: isOpen ? "opacity 300ms ease 160ms" : "opacity 150ms ease",
           }}
         >
+          {isAnnotating ? (
+            <div className="flex items-center gap-0.5 text-[#8b9099]" role="toolbar" aria-label="Agentation">
+              <IslandAgentationTools pendingCount={annotations.filter((annotation) => !isCompletedAnnotation(annotation)).length} />
+            </div>
+          ) : (
           <div className="flex gap-1.5" role="tablist">
             {tabs.map((tab) => {
               const isActive =
@@ -1215,6 +1230,7 @@ export const CompanionIsland = () => {
               );
             })}
           </div>
+          )}
           <div className="flex items-center gap-2 text-[12px] text-[#8b9099]">
             {workspaceLens?.workspace && (
               <button

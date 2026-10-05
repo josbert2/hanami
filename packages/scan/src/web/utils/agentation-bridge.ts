@@ -7,6 +7,7 @@ import {
 import { signalOutputPreview } from "~web/state";
 import type { AgentationAnnotation } from "./agentation-server";
 import { AGENTATION_TRANSLATIONS } from "./agentation-translations";
+import { closeBoardArm, injectBoardActions, refreshBoardActions } from "./board-delivery";
 import { buildDraftAnnotation } from "./build-draft-annotation";
 import { buildLensApiUrl } from "./build-lens-api-url";
 import {
@@ -445,6 +446,7 @@ interface ArmedMockup {
 
 const MOCKUP_MODES_ATTRIBUTE = "data-react-scan-mockup-modes";
 let armedMockup: ArmedMockup | null = null;
+export const isMockupArmed = () => Boolean(armedMockup);
 
 const dropExpiredMockup = () => {
   if (armedMockup?.closedAt && Date.now() - armedMockup.closedAt > MOCKUP_ARM_GRACE_MS)
@@ -884,6 +886,7 @@ const injectDetailTabs = (popup: Element) => {
   const actionsRow = document.createElement("div");
   Object.assign(actionsRow.style, { display: "flex", gap: "6px", marginBottom: "6px" });
   actionsRow.append(mockupChip, createPreviewButton(popup));
+  injectBoardActions(popup);
   popup.prepend(
     createDetailPicker(),
     createIconPicker(),
@@ -909,6 +912,8 @@ export const watchAnnotationPopups = () => {
     if (!openPopups.length && armedTags && !armedTags.closedAt) {
       armedTags = { ...armedTags, closedAt: Date.now() };
     }
+    if (!openPopups.length) closeBoardArm();
+    for (const popup of openPopups) refreshBoardActions(popup);
     if (!openPopups.length && armedReferences && !armedReferences.closedAt) {
       armedReferences = { ...armedReferences, closedAt: Date.now() };
     }

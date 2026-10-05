@@ -34,6 +34,7 @@ import {
   attachElementCapture,
 } from "~web/utils/enrich-annotation";
 import { enrichNewAnnotation } from "~web/utils/enrich-new-annotation";
+import { consumeArmedBoard, sendAnnotationToBoard } from "~web/utils/board-delivery";
 import { offerQuickSend } from "~web/utils/quick-send";
 import { readSavedDestination } from "./agentation-send-bar";
 import { resetStyleEdits, resetStyleEditsWithin } from "~web/utils/style-edits";
@@ -191,6 +192,98 @@ const showResolvedChange = (annotation: AgentationAnnotation) =>
     );
   }, AGENTATION_AFTER_CAPTURE_DELAY_MS);
 
+
+interface AgentationControlsRowProps {
+  controls: Array<AgentationControlState>;
+  pendingCount: number;
+}
+
+// The Agentation tools (pause, layout, markers, copy, send, clear, settings, history): in the floating menu, or in
+// the companion island's header while you annotate.
+export const AgentationControlsRow = ({ controls, pendingCount }: AgentationControlsRowProps) => (
+  <>
+    {AGENTATION_MENU_ITEMS.map((menuItem, itemIndex) => {
+      const control = controls[itemIndex];
+      if (!control?.isAvailable) return null;
+      const isActive =
+        menuItem.id === "settings"
+          ? signalIsAgentationSettingsOpen.value
+          : control.isActive || control.matchedLabel === menuItem.activeLabel;
+      const title = isActive && menuItem.activeTitle ? menuItem.activeTitle : menuItem.title;
+      const icon = isActive && menuItem.activeIcon ? menuItem.activeIcon : menuItem.icon;
+      return (
+        <div key={menuItem.id} className="flex shrink-0 items-center h-full">
+          <button
+            type="button"
+            title={title}
+            aria-label={title}
+            aria-pressed={isActive}
+            disabled={control.isDisabled}
+            onClick={() => {
+              if (menuItem.id !== "settings") {
+                clickAgentationControl(menuItem.labels);
+                return;
+              }
+              signalIsAgentationHistoryOpen.value = false;
+              signalIsAgentationSettingsOpen.value = !signalIsAgentationSettingsOpen.value;
+            }}
+            className={cn(
+              "flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
+              isActive
+                ? "bg-[#8e61e3]/15 text-[#8e61e3]"
+                : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
+              "disabled:text-[#3a3a3a] disabled:hover:bg-transparent disabled:cursor-default",
+            )}
+          >
+            <Icon name={icon} size={15} />
+          </button>
+          {menuItem.hasSeparatorAfter && <span className="w-px h-4 mx-1 shrink-0 bg-[#222]" />}
+        </div>
+      );
+    })}
+    <span className="w-px h-4 mx-1 shrink-0 bg-[#222]" />
+    <button
+      type="button"
+      title="Historial de anotaciones"
+      aria-label="Historial de anotaciones"
+      aria-pressed={signalIsAgentationHistoryOpen.value}
+      onClick={() => {
+        signalIsAgentationSettingsOpen.value = false;
+        signalIsAgentationHistoryOpen.value = !signalIsAgentationHistoryOpen.value;
+      }}
+      className={cn(
+        "relative flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
+        signalIsAgentationHistoryOpen.value
+          ? "bg-[#8e61e3]/15 text-[#8e61e3]"
+          : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
+      )}
+    >
+      <Icon name="icon-history" size={15} />
+      {pendingCount > 0 && (
+        <span className="absolute -top-1 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#8e61e3] text-[9px] leading-[14px] text-white text-center">
+          {pendingCount}
+        </span>
+      )}
+    </button>
+  </>
+);
+
+// Keeps the tools' on/off state in sync with Agentation's own (hidden) toolbar while it is mounted.
+export const useAgentationControls = () => {
+  const controls = useSignal<Array<AgentationControlState>>(readAllControls());
+  useEffect(() => {
+    let frameId = 0;
+    const syncControls = () => {
+      const nextControls = readAllControls();
+      if (!isSameControls(controls.peek(), nextControls)) controls.value = nextControls;
+      frameId = requestFrame(syncControls);
+    };
+    syncControls();
+    return () => cancelFrame(frameId);
+  }, []);
+  return controls.value;
+};
+
 const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps) => {
   const refMenu = useRef<HTMLDivElement>(null);
   const controls = useSignal<Array<AgentationControlState>>(readAllControls());
@@ -226,8 +319,10 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           }
           if (didStatusChange && annotation.status === "acknowledged") soundEvents.add("working");
           if (isNewAnnotation) {
-            void enrichNewAnnotation(annotation);
-            offerQuickSend(annotation, readSavedDestination());
+            const boardMode = consumeArmedBoard(annotation);
+            const enriched = enrichNewAnnotation(annotation);
+            if (boardMode) void enriched.then(() => sendAnnotationToBoard(annotation, boardMode));
+            else offerQuickSend(annotation, readSavedDestination());
           }
         }
         soundEvents.forEach(playEventSound);
@@ -335,7 +430,10 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
         role="toolbar"
         aria-label="Agentation"
         onPointerDown={(event) => event.stopPropagation()}
-        className="fixed flex items-center justify-between gap-0.5 h-9 px-1.5 rounded-lg bg-[#0a0a0a] font-mono shadow-lg pointer-events-auto"
+        className={cn(
+          "fixed items-center justify-between gap-0.5 h-9 px-1.5 rounded-lg bg-[#0a0a0a] font-mono shadow-lg pointer-events-auto",
+          signalIsBottomBarHidden.value ? "hidden" : "flex",
+        )}
         style={{
           left: position.value?.left ?? -9999,
           ...(position.value?.top === undefined
@@ -348,69 +446,7 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           transformOrigin: "bottom left",
         }}
       >
-        {AGENTATION_MENU_ITEMS.map((menuItem, itemIndex) => {
-          const control = controls.value[itemIndex];
-          if (!control?.isAvailable) return null;
-          const isActive =
-            menuItem.id === "settings"
-              ? signalIsAgentationSettingsOpen.value
-              : control.isActive || control.matchedLabel === menuItem.activeLabel;
-          const title = isActive && menuItem.activeTitle ? menuItem.activeTitle : menuItem.title;
-          const icon = isActive && menuItem.activeIcon ? menuItem.activeIcon : menuItem.icon;
-          return (
-            <div key={menuItem.id} className="flex shrink-0 items-center h-full">
-              <button
-                type="button"
-                title={title}
-                aria-label={title}
-                aria-pressed={isActive}
-                disabled={control.isDisabled}
-                onClick={() => {
-                  if (menuItem.id !== "settings") {
-                    clickAgentationControl(menuItem.labels);
-                    return;
-                  }
-                  signalIsAgentationHistoryOpen.value = false;
-                  signalIsAgentationSettingsOpen.value = !signalIsAgentationSettingsOpen.value;
-                }}
-                className={cn(
-                  "flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
-                  isActive
-                    ? "bg-[#8e61e3]/15 text-[#8e61e3]"
-                    : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
-                  "disabled:text-[#3a3a3a] disabled:hover:bg-transparent disabled:cursor-default",
-                )}
-              >
-                <Icon name={icon} size={15} />
-              </button>
-              {menuItem.hasSeparatorAfter && <span className="w-px h-4 mx-1 shrink-0 bg-[#222]" />}
-            </div>
-          );
-        })}
-        <span className="w-px h-4 mx-1 shrink-0 bg-[#222]" />
-        <button
-          type="button"
-          title="Historial de anotaciones"
-          aria-label="Historial de anotaciones"
-          aria-pressed={signalIsAgentationHistoryOpen.value}
-          onClick={() => {
-            signalIsAgentationSettingsOpen.value = false;
-            signalIsAgentationHistoryOpen.value = !signalIsAgentationHistoryOpen.value;
-          }}
-          className={cn(
-            "relative flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
-            signalIsAgentationHistoryOpen.value
-              ? "bg-[#8e61e3]/15 text-[#8e61e3]"
-              : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
-          )}
-        >
-          <Icon name="icon-history" size={15} />
-          {pendingCount > 0 && (
-            <span className="absolute -top-1 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-[#8e61e3] text-[9px] leading-[14px] text-white text-center">
-              {pendingCount}
-            </span>
-          )}
-        </button>
+        <AgentationControlsRow controls={controls.value} pendingCount={pendingCount} />
       </div>
     </>
   );
