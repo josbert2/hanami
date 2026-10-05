@@ -7959,6 +7959,7 @@ const renderSettings = () => {
   const connected = state.agentation.connected;
   byId("settings-agentation-status").textContent = connected ? "Conectado a localhost:4747" : "Sin conexión con localhost:4747 (levántalo con npx agentation-mcp server)";
   byId("settings-agentation-dot").dataset.connected = String(connected);
+  renderProfileBoard();
   const list = byId("settings-workspaces");
   if (!state.workspaces.length) {
     list.innerHTML = '<div class="settings-row"><div class="settings-hint">Todavía no hay workspaces.</div></div>';
@@ -8201,8 +8202,91 @@ const renderProfileMenu = () => {
     })
     .join("")}<div class="profile-menu-sep"></div>
     <button type="button" class="profile-action" data-profile-new><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Agregar perfil</button>
-    <button type="button" class="profile-action" data-profile-edit="${profiles.activeId}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Editar este perfil</button>`;
+    <button type="button" class="profile-action" data-profile-edit="${profiles.activeId}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Editar este perfil</button>
+    <button type="button" class="profile-action" data-profile-board><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg>Workspaces por perfil</button>`;
 };
+// Workspaces por perfil: one column per profile; dragging a card moves it, Alt+drag shares it. Principal sees them
+// all, so its column is only a source (dropping there takes the workspace out of the profile it came from).
+function dragDots() {
+  return '<svg class="pb-grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"></circle><circle cx="15" cy="6" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="9" cy="18" r="1"></circle><circle cx="15" cy="18" r="1"></circle></svg>';
+}
+function renderProfileBoard() {
+  const board = byId("profile-board");
+  if (!board || !profiles.list.length) return;
+  const card = (workspace, profileId) =>
+    `<div class="pb-card" draggable="true" data-pb-ws="${workspace.id}" data-pb-from="${profileId}">${dragDots()}<i style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</i><span>${escapeHtml(workspace.name)}</span>${profileId === "principal" ? "" : `<button type="button" class="pb-remove" data-pb-remove="${workspace.id}" data-pb-from="${profileId}" aria-label="Quitar ${escapeHtml(workspace.name)} de este perfil" title="Quitar de este perfil"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>`}</div>`;
+  const columns = profiles.list.map((profile) => {
+    const isPrincipal = profile.id === "principal";
+    const members = isPrincipal ? state.workspaces : state.workspaces.filter((workspace) => profile.workspaceIds?.includes(workspace.id));
+    const who = profile.signedIn ? escapeHtml(profile.signedIn.email) : profile.account === "own" ? "sin sesión" : isPrincipal ? "ve todos" : "misma cuenta";
+    return `<div class="pb-col" data-pb-col="${profile.id}">
+      <div class="pb-head"><span class="profile-avatar" style="--profile: ${profile.color}">${profileInitial(profile)}</span><b>${escapeHtml(profile.name)}</b><small>${who}${isPrincipal ? "" : ` · ${members.length}`}</small></div>
+      ${isPrincipal ? '<p class="pb-note">Principal ve todos los workspaces. Arrastra desde acá a un perfil para dárselo.</p>' : ""}
+      ${members.map((workspace) => card(workspace, profile.id)).join("") || '<p class="pb-note">Arrastra un workspace acá.</p>'}
+    </div>`;
+  });
+  if (profiles.list.length === 1) columns.push('<button type="button" class="pb-col pb-add" data-profile-new><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg><b>Agregar perfil</b><small>Para repartir tus workspaces entre cuentas</small></button>');
+  board.innerHTML = columns.join("");
+};
+const saveProfileWorkspaces = (profileId, workspaceIds) => api(`/profiles/${profileId}`, { method: "PATCH", body: { workspaceIds } });
+const transferWorkspace = async ({ workspaceId, from, to, share }) => {
+  if (from === to) return;
+  const byIdOf = (id) => profiles.list.find((profile) => profile.id === id);
+  const source = byIdOf(from);
+  const target = byIdOf(to);
+  const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+  if (!target || !workspace) return;
+  try {
+    if (to !== "principal") {
+      if (target.workspaceIds?.includes(workspaceId)) return notify({ kind: "info", title: `${workspace.name} ya está en ${target.name}` });
+      await saveProfileWorkspaces(to, [...(target.workspaceIds ?? []), workspaceId]);
+    }
+    const leaves = from !== "principal" && (to === "principal" || !share);
+    if (leaves) await saveProfileWorkspaces(from, (source.workspaceIds ?? []).filter((id) => id !== workspaceId));
+    notify({ kind: "info", title: to === "principal" ? `${workspace.name} salió de ${source.name}` : `${workspace.name} ${leaves || from === "principal" ? "ahora está en" : "también está en"} ${target.name}` });
+  } catch (error) {
+    notify({ kind: "error", title: "No pude pasar el workspace", body: error.message });
+  }
+  await loadProfiles();
+};
+{
+  const board = byId("profile-board");
+  let dragging = null;
+  board.addEventListener("dragstart", (event) => {
+    const card = event.target.closest(".pb-card");
+    if (!card) return;
+    dragging = { workspaceId: card.dataset.pbWs, from: card.dataset.pbFrom };
+    event.dataTransfer.effectAllowed = "copyMove";
+    event.dataTransfer.setData("text/plain", card.dataset.pbWs);
+    requestAnimationFrame(() => card.classList.add("is-dragging"));
+  });
+  board.addEventListener("dragend", () => {
+    dragging = null;
+    for (const element of board.querySelectorAll(".is-dragging, .is-over")) element.classList.remove("is-dragging", "is-over");
+  });
+  board.addEventListener("dragover", (event) => {
+    const column = event.target.closest("[data-pb-col]");
+    if (!dragging || !column) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = event.altKey ? "copy" : "move";
+    for (const other of board.querySelectorAll(".pb-col.is-over")) if (other !== column) other.classList.remove("is-over");
+    column.classList.toggle("is-over", column.dataset.pbCol !== dragging.from);
+  });
+  board.addEventListener("drop", (event) => {
+    const column = event.target.closest("[data-pb-col]");
+    if (!dragging || !column) return;
+    event.preventDefault();
+    const move = { ...dragging, to: column.dataset.pbCol, share: event.altKey };
+    column.classList.remove("is-over");
+    void transferWorkspace(move);
+  });
+  board.addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-pb-remove]");
+    if (remove) return void transferWorkspace({ workspaceId: remove.dataset.pbRemove, from: remove.dataset.pbFrom, to: "principal" });
+    if (event.target.closest("[data-profile-new]")) openProfileDialog(null);
+  });
+}
+
 const loadProfiles = async () => {
   const data = await api("/profiles").catch(() => null);
   if (!data) return;
@@ -8210,6 +8294,7 @@ const loadProfiles = async () => {
   profiles.list = data.profiles;
   renderProfileButton();
   if (!byId("profile-menu").hidden) renderProfileMenu();
+  renderProfileBoard();
   renderSidebar();
 };
 const setProfileMenu = (open) => {
@@ -8247,6 +8332,13 @@ byId("profile-menu").addEventListener("click", (event) => {
   if (event.target.closest("[data-profile-new]")) {
     setProfileMenu(false);
     return openProfileDialog(null);
+  }
+  if (event.target.closest("[data-profile-board]")) {
+    setProfileMenu(false);
+    setView("settings");
+    showSettingsSection("general");
+    requestAnimationFrame(() => byId("profile-board-section").scrollIntoView({ block: "start", behavior: "smooth" }));
+    return;
   }
   const edit = event.target.closest("[data-profile-edit]");
   if (edit) {
