@@ -876,6 +876,24 @@ const createTagControls = (popup: Element) => {
   return row;
 };
 
+const COMPACT_ICON_BUTTON_PX = "30px";
+
+// The text box comes first; under it one compact row (what kind / how urgent, then mockup, preview and "how
+// others do it" as icons). Detail level, icon library and the full tag list fold under "Más".
+const toIconButton = (button: HTMLButtonElement, title: string) => {
+  const label = button.querySelector("span");
+  if (label) label.style.display = "none";
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  Object.assign(button.style, { width: COMPACT_ICON_BUTTON_PX, padding: "0", flex: "none", borderRadius: "8px" });
+};
+
+const describeTags = () => {
+  const priority = armedTags?.priority ?? DEFAULT_PRIORITY;
+  const priorityLabel = PRIORITY_OPTIONS.find((option) => option.id === priority)?.label ?? "Normal";
+  return [priorityLabel, ...(armedTags?.labels ?? [])].join(" · ");
+};
+
 const injectDetailTabs = (popup: Element) => {
   if (popup.querySelector(`[${DETAIL_TABS_ATTRIBUTE}]`)) return;
   if (armedMockup && !armedMockup.closedAt) armedMockup = null;
@@ -883,19 +901,53 @@ const injectDetailTabs = (popup: Element) => {
   if (armedTags && !armedTags.closedAt) armedTags = null;
   const { mockupChip, modesRow } = createMockupControls(popup);
   const { searchButton, panel } = createReferenceControls(popup);
-  const actionsRow = document.createElement("div");
-  Object.assign(actionsRow.style, { display: "flex", gap: "6px", marginBottom: "6px" });
-  actionsRow.append(mockupChip, createPreviewButton(popup));
-  injectBoardActions(popup);
-  popup.prepend(
-    createDetailPicker(),
-    createIconPicker(),
-    createTagControls(popup),
-    actionsRow,
-    modesRow,
-    searchButton,
-    panel,
+  const previewButton = createPreviewButton(popup);
+  toIconButton(mockupChip, "Pedir un mockup");
+  toIconButton(previewButton, "Vista previa de lo que recibe el agente");
+  toIconButton(searchButton, "Ver cómo lo hacen otros");
+
+  const morePanel = document.createElement("div");
+  Object.assign(morePanel.style, { display: "none", flexDirection: "column", gap: "6px", marginTop: "6px" });
+  morePanel.append(createDetailPicker(), createIconPicker(), createTagControls(popup));
+
+  const summaryChip = document.createElement("button");
+  summaryChip.type = "button";
+  summaryChip.innerHTML = `<span></span>${CHEVRON_SVG}`;
+  styleScanButton(summaryChip, false);
+  Object.assign(summaryChip.style, { borderRadius: "99px", font: "500 11.5px/1 Inter, ui-sans-serif, system-ui, sans-serif", maxWidth: "150px", overflow: "hidden" });
+  const renderSummary = () => {
+    const text = describeTags();
+    const label = summaryChip.querySelector("span");
+    if (label && label.textContent !== text) label.textContent = text;
+    summaryChip.title = morePanel.style.display === "none" ? "Más: detalle, íconos, tipo y prioridad" : "Ocultar opciones";
+  };
+  summaryChip.addEventListener(
+    "click",
+    stopAndRun(() => {
+      morePanel.style.display = morePanel.style.display === "none" ? "flex" : "none";
+      const chevron = summaryChip.querySelector("svg");
+      if (chevron) chevron.style.transform = morePanel.style.display === "none" ? "" : "rotate(180deg)";
+      renderSummary();
+    }),
   );
+  morePanel.addEventListener("click", () => requestAnimationFrame(renderSummary));
+
+  const compactRow = document.createElement("div");
+  compactRow.setAttribute(DETAIL_TABS_ATTRIBUTE, "");
+  Object.assign(compactRow.style, { display: "flex", alignItems: "center", gap: "6px", marginTop: "8px" });
+  const spacer = document.createElement("span");
+  spacer.style.flex = "1";
+  compactRow.append(summaryChip, spacer, mockupChip, previewButton, searchButton);
+
+  const extras = document.createElement("div");
+  extras.append(compactRow, modesRow, panel, morePanel);
+  // The text box and the buttons share one wrapper: the extras go right above the buttons, under the text.
+  const editorActions = popup.querySelector("[data-editor-actions]");
+  if (editorActions) editorActions.insertAdjacentElement("beforebegin", extras);
+  else popup.append(extras);
+  (popup as HTMLElement).style.borderRadius = "20px";
+  renderSummary();
+  injectBoardActions(popup);
 };
 
 const detailTabRoots = new WeakSet<ShadowRoot>();
