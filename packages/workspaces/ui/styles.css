@@ -4949,3 +4949,12 @@ body[data-view="office"] .main { display: none !important; }
 .message-user-chip.is-annotation .ichip-icon { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* The live status follows the same column as the conversation when the side panel is open. */
 .main.has-dev .thinking { padding-inline: max(22px, calc((100% - 700px) / 2)); }
+
+/* Crown badge: a golden crown instead of the letter, for the workspace you pick (Apariencia → Corona). */
+.workspace-badge.is-crown { background: radial-gradient(circle at 50% 40%, #3a2a0a, #1f1608) !important; box-shadow: 0 0 0 2px var(--ground, #1a1a1a), 0 0 10px rgba(245, 165, 36, 0.55); display: grid; place-items: center; animation: crown-glint 3.2s ease-in-out infinite; }
+.workspace-badge.is-crown .crown-icon { width: 78%; height: 78%; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.4)); }
+@keyframes crown-glint { 0%, 100% { box-shadow: 0 0 0 2px var(--ground, #1a1a1a), 0 0 8px rgba(245, 165, 36, 0.45); } 50% { box-shadow: 0 0 0 2px var(--ground, #1a1a1a), 0 0 14px rgba(255, 229, 138, 0.8); } }
+.wss-crown { width: 18px; height: 18px; display: inline-grid; place-items: center; }
+.wss-crown .crown-icon, #wss-badge .crown-icon { width: 100%; height: 100%; }
+.wss-card .wss-segment { grid-template-columns: repeat(3, 1fr); }
+@media (prefers-reduced-motion: reduce) { .workspace-badge.is-crown { animation: none; } }

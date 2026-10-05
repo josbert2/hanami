@@ -55,6 +55,8 @@ const PICKER_DETAILS = {
     plan: { icon: svgIcon('<path d="M3 6h18M3 12h12M3 18h8"></path>'), description: "Solo lee y propone un plan" },
   },
 };
+// A golden crown for the one workspace that deserves it (Ajustes del workspace → Apariencia → Corona).
+const CROWN_ICON = '<svg viewBox="0 0 24 24" class="crown-icon" aria-hidden="true"><defs><linearGradient id="crown-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#f5a524"/></linearGradient></defs><path d="M3 8.5 7.5 12 12 5l4.5 7L21 8.5 19 18H5Z" fill="url(#crown-gold)" stroke="#8a5a0b" stroke-width="1.2" stroke-linejoin="round"/><rect x="5" y="18.5" width="14" height="2.5" rx="1" fill="#f5a524" stroke="#8a5a0b" stroke-width="1"/><circle cx="12" cy="13.5" r="1.4" fill="#ff5a5f"/></svg>';
 const GAUGE_ICON = svgIcon('<path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path>');
 const pickerFor = (kind, title) => ({
   title,
@@ -968,7 +970,7 @@ const renderSidebar = () => {
             return `<button type="button" class="workspace-row" data-workspace="${workspace.id}" aria-current="${workspace.id === state.workspaceId}"${["rail", "both"].includes(appearance.compact) ? ` data-tip="${escapeHtml(workspace.name)}"` : ""}>
               <span class="workspace-avatar${WORKSPACE_RING[runState] ? ` ${WORKSPACE_RING[runState]}` : ""}">
                 <canvas class="mochi" data-mochi="${mochiState}"${mochiAttrs(workspace)} width="56" height="56" style="width: 24px; height: 24px"></canvas>
-                <span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>
+                ${workspace.icon === "crown" ? `<span class="workspace-badge is-crown" title="Workspace principal">${CROWN_ICON}</span>` : `<span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}${workspace.icon !== "letter" && faviconFor(workspace.id) ? `<img class="workspace-favicon" src="${faviconFor(workspace.id)}" alt="">` : ""}</span>`}
               </span>
               <span class="workspace-text"><span class="workspace-name">${escapeHtml(workspace.name)}</span>${workspaceSubline(workspace, runState)}</span>
               ${workspace.id === state.workspaceId && state.sessions.length ? `<span class="workspace-collapse" data-sessions-toggle role="button" tabindex="-1" aria-expanded="${!sessionsCollapsed}" aria-label="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones" title="${sessionsCollapsed ? "Mostrar" : "Ocultar"} sesiones"><svg viewBox="0 0 24 24" width="14" height="14"><path d="m6 9 6 6 6-6"></path></svg></span>` : ""}
@@ -6246,8 +6248,9 @@ const openWorkspaceSettings = (workspaceId) => {
           <label class="wss-custom" title="Otro color"><input type="color" id="wss-color" value="${workspace.color}"><span>+</span></label>
         </div>
         <div class="wss-segment" role="radiogroup" aria-label="Ícono">
-          <button type="button" role="radio" data-wss-icon="favicon" aria-checked="${workspace.icon !== "letter"}" ${favicon ? "" : "disabled"}>${favicon ? `<img src="${favicon}" alt="">` : ""}Favicon</button>
-          <button type="button" role="radio" data-wss-icon="letter" aria-checked="${workspace.icon === "letter" || !favicon}"><span class="wss-letter" style="--ws: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>Letra</button>
+          <button type="button" role="radio" data-wss-icon="favicon" aria-checked="${workspace.icon !== "letter" && workspace.icon !== "crown"}" ${favicon ? "" : "disabled"}>${favicon ? `<img src="${favicon}" alt="">` : ""}Favicon</button>
+          <button type="button" role="radio" data-wss-icon="letter" aria-checked="${workspace.icon === "letter" || (!favicon && workspace.icon !== "crown")}"><span class="wss-letter" style="--ws: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>Letra</button>
+          <button type="button" role="radio" data-wss-icon="crown" aria-checked="${workspace.icon === "crown"}"><span class="wss-crown">${CROWN_ICON}</span>Corona</button>
         </div>
         <div class="wss-section">
           <label class="wss-label" for="wss-group">Grupo</label>
@@ -6315,7 +6318,7 @@ const openWorkspaceSettings = (workspaceId) => {
     const badge = byId("wss-badge");
     badge.style.setProperty("--ws", workspace.color);
     const letter = escapeHtml(workspace.name[0]?.toUpperCase() ?? "?");
-    badge.innerHTML = workspace.icon !== "letter" && favicon ? `<img src="${favicon}" alt="">` : letter;
+    badge.innerHTML = workspace.icon === "crown" ? CROWN_ICON : workspace.icon !== "letter" && favicon ? `<img src="${favicon}" alt="">` : letter;
     for (const element of dialog.querySelectorAll(".wss-letter")) {
       element.style.setProperty("--ws", workspace.color);
       element.textContent = workspace.name[0]?.toUpperCase() ?? "?";
