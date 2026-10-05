@@ -63,8 +63,40 @@ document.addEventListener(
   { once: true },
 );
 
+// Notices opened with `keys: true` answer to the number keys: 1 runs its first action, 2 the second… Only the
+// oldest one listens (and shows the hints), so a key never lands on a notice you weren't looking at.
+const keyedNotices = new Map();
+export const keyedNoticeId = () => keyedNotices.keys().next().value ?? null;
+const kbdHint = (id, index) => (id === keyedNoticeId() && index < 9 ? ` <kbd>${index + 1}</kbd>` : "");
+const isTyping = (element) => {
+  if (!element || element === document.body) return false;
+  // An empty message box doesn't count: that's where the focus sits while you wait.
+  if (element.id === "prompt") return element.value !== "";
+  return element.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName);
+};
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || !/^[1-9]$/.test(event.key)) return;
+  const id = keyedNoticeId();
+  const action = id && keyedNotices.get(id)?.[Number(event.key) - 1];
+  if (!action || isTyping(document.activeElement)) return;
+  event.preventDefault();
+  action.run();
+  dismissNotification(id);
+});
+const refreshKeyHints = () => {
+  const firstId = keyedNoticeId();
+  for (const [id, toast] of toasts) {
+    for (const button of toast.element.querySelectorAll?.("[data-action]") ?? []) {
+      button.querySelector("kbd")?.remove();
+      if (id === firstId && keyedNotices.has(id)) button.insertAdjacentHTML("beforeend", kbdHint(id, Number(button.dataset.action)));
+    }
+  }
+};
+
 export const dismissNotification = (id) => {
+  const wasKeyed = keyedNotices.delete(id);
   noticeSink?.remove(id);
+  if (wasKeyed) refreshKeyHints();
   const toast = toasts.get(id);
   if (!toast) return;
   toasts.delete(id);
@@ -78,7 +110,7 @@ export const dismissNotification = (id) => {
  * @param {{ id: string, kind: "finished"|"approval"|"question"|"error", title: string, body?: string,
  *   persistent?: boolean, actions?: { label: string, tone?: "primary"|"warn", run: () => void }[], onOpen?: () => void }} options
  */
-export const notify = ({ id, kind, title, body = "", persistent = false, actions = [], onOpen }) => {
+export const notify = ({ id, kind, title, body = "", persistent = false, actions = [], onOpen, keys = false }) => {
   const preferenceKey = kind === "error" ? "finished" : kind;
   // Kinds without their own switch (info, water…) always show; only the ones you can turn off are filtered.
   if (preferenceKey in preferences && !preferences[preferenceKey]) return;
@@ -97,8 +129,9 @@ export const notify = ({ id, kind, title, body = "", persistent = false, actions
     };
   }
 
+  if (keys && actions.length) keyedNotices.set(id, actions);
   if (noticeStyle() === "composer" && noticeSink) {
-    noticeSink.add({ id, kind, title, body, actions, persistent, lifetime: TOAST_LIFETIME_MS });
+    noticeSink.add({ id, kind, title, body, actions, persistent, keys, lifetime: TOAST_LIFETIME_MS });
     if (system) toasts.set(id, { element: document.createElement("i"), timer: 0, system });
     return;
   }
@@ -110,7 +143,7 @@ export const notify = ({ id, kind, title, body = "", persistent = false, actions
     <div class="toast-body">
       <div class="toast-title"><strong>${escapeHtml(title)}</strong><button type="button" class="toast-close" aria-label="Cerrar aviso">✕</button></div>
       ${body ? `<div class="toast-text">${body}</div>` : ""}
-      ${actions.length ? `<div class="toast-actions">${actions.map((action, index) => `<button type="button" class="toast-action${action.tone ? ` is-${action.tone}` : ""}" data-action="${index}">${escapeHtml(action.label)}</button>`).join("")}</div>` : ""}
+      ${actions.length ? `<div class="toast-actions">${actions.map((action, index) => `<button type="button" class="toast-action${action.tone ? ` is-${action.tone}` : ""}" data-action="${index}">${escapeHtml(action.label)}${keys ? kbdHint(id, index) : ""}</button>`).join("")}</div>` : ""}
     </div>`;
   element.addEventListener("click", (event) => {
     if (event.target.closest(".toast-close")) return dismissNotification(id);

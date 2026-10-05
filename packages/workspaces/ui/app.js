@@ -9,7 +9,7 @@ import { createQuestionCard } from "./question-card.js";
 import { createIslandMotion } from "./island-motion.js";
 import { initOcio } from "./ocio/ocio.js";
 import { MOCHI_3D_DEFAULTS, MOCHI_3D_MATERIALS, MOCHI_3D_MODES, MOCHI_3D_PALETTES, mountMochi3D } from "./afk-3d.js";
-import { dismissNotification, notify, setNoticeSink, setNotificationPreferences } from "./notify.js";
+import { dismissNotification, keyedNoticeId, notify, setNoticeSink, setNotificationPreferences } from "./notify.js";
 import { createKnowledgeCanvas } from "./knowledge.js";
 
 // Lens Workspaces UI: talks to server.mjs over /api and its SSE stream; Mochi (Coucou's engine) shows each state.
@@ -4006,6 +4006,7 @@ const notifyPermission = (permission) => {
       { label: "Rechazar", run: () => answer("deny") },
       { label: "Abrir", run: () => openRunSession(run) },
     ],
+    keys: true,
     onOpen: () => openRunSession(run),
   });
 };
@@ -5147,7 +5148,9 @@ const renderNotices = () => {
   const MAX_VISIBLE = 3;
   const overflow = !noticesExpanded && notices.length > MAX_VISIBLE ? notices.length - (MAX_VISIBLE - 1) : 0;
   const shown = overflow ? notices.slice(0, MAX_VISIBLE - 1) : notices;
-  const signature = `${noticesExpanded}|` + notices.map((notice) => `${notice.id}:${notice.title}:${notice.text ?? notice.html}`).join("|");
+  // The notice that answers to 1/2/3 shows them on its buttons (see keyedNoticeId in notify.js).
+  const keyedId = keyedNoticeId();
+  const signature = `${noticesExpanded}|${keyedId}|` + notices.map((notice) => `${notice.id}:${notice.title}:${notice.text ?? notice.html}`).join("|");
   if (container.dataset.signature === signature) return;
   container.dataset.signature = signature;
   container.innerHTML = shown
@@ -5158,7 +5161,7 @@ const renderNotices = () => {
         <span class="notice-text">${notice.html ?? escapeHtml(notice.text)}</span>
         <span class="spacer"></span>
         ${notice.action ? `<button type="button" class="notice-action" data-notice-action="${notice.id}">${escapeHtml(notice.action)}</button>` : ""}
-        ${(notice.live?.actions ?? []).map((action, index) => `<button type="button" class="notice-action${action.tone ? ` is-${action.tone}` : ""}" data-live-notice="${notice.id}" data-live-action="${index}">${escapeHtml(action.label)}</button>`).join("")}
+        ${(notice.live?.actions ?? []).map((action, index) => `<button type="button" class="notice-action${action.tone ? ` is-${action.tone}` : ""}" data-live-notice="${notice.id}" data-live-action="${index}">${escapeHtml(action.label)}${notice.id === keyedId && index < 9 ? ` <kbd>${index + 1}</kbd>` : ""}</button>`).join("")}
         ${notice.dismiss ? `<button type="button" class="notice-dismiss" data-notice-dismiss="${notice.id}" aria-label="Descartar">✕</button>` : ""}
       </div>`,
     )

@@ -5092,3 +5092,7 @@ body[data-view="office"] .main { display: none !important; }
 .afk-3d-palette { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 99px; background: var(--g); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
 .afk-3d-palette[aria-checked="true"] { box-shadow: 0 0 0 2px var(--raised, #202020), 0 0 0 3.5px var(--accent, #c6f432); }
 .afk-3d-range { width: 160px; accent-color: var(--ink, #ededed); }
+
+/* Number-key hints on the notice that answers to 1/2/3 (a permission: Permitir, Rechazar, Abrir). */
+.notice-action kbd, .toast-action kbd { margin-left: 6px; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); color: inherit; font: 500 10.5px/1.4 var(--font); font-variant-numeric: tabular-nums; opacity: 0.75; }
+.notice-action.is-warn kbd, .toast-action.is-warn kbd { background: rgba(0, 0, 0, 0.14); }
