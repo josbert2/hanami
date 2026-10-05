@@ -6,11 +6,12 @@
 <title>Lens · Workspaces</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400..600&family=Literata:opsz,wght@7..72,400..600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400..600&family=Literata:opsz,wght@7..72,400..600&family=Caveat:wght@400;600&display=swap">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/theme-grafito.css">
 <link rel="stylesheet" href="/theme-palettes.css">
 <link rel="stylesheet" href="/theme-claro.css">
+<link rel="stylesheet" href="/edgenotes.css">
 <script>
   // Preferences backed up in MySQL: a new browser (or cleared storage) gets yours back before anything reads them.
   try {
@@ -641,6 +642,31 @@
         <h2>Base de datos</h2>
         <div class="settings-card"><div class="settings-row"><div><div class="settings-label">MySQL</div><div class="settings-hint" id="db-status">Revisando…</div></div><span class="db-dot" id="db-dot"></span></div>
           <div class="settings-row"><div><div class="settings-label">Guardar como seeds</div><div class="settings-hint">Copia tus agentes y tus preferencias al repo (packages/workspaces/seeds). En otra PC, Workspaces arranca con ellos.</div></div><button type="button" class="settings-button" id="db-export-seeds">Guardar seeds</button></div></div>
+      </section>
+      <section class="settings-group" data-settings-section="general">
+        <h2>Notas del borde</h2>
+        <div class="settings-card" id="edgenotes-settings">
+          <div class="settings-row">
+            <div><div class="settings-label">Activar notas del borde</div><div class="settings-hint">Notas adhesivas pegadas al borde, como EdgeNotes. Acerca el mouse al borde para abrirlas. <span id="en-count"></span></div></div>
+            <button type="button" class="switch" id="en-enabled" role="switch" aria-checked="false" aria-label="Activar notas del borde"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Lado</div><div class="settings-hint">En qué borde de la ventana viven.</div></div>
+            <div class="en-sides" role="radiogroup" aria-label="Lado"><button type="button" role="radio" data-en-side="left" aria-checked="false">Izquierdo</button><button type="button" role="radio" data-en-side="right" aria-checked="true">Derecho</button></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Colores</div><div class="settings-hint">Clic derecho en una nota para cambiar el suyo; Ctrl + . lo rota.</div></div>
+            <div class="en-palettes" id="en-palettes" role="radiogroup" aria-label="Colores"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Modo compacto</div><div class="settings-hint">Mismas proporciones, todo más chico.</div></div>
+            <button type="button" class="switch" id="en-compact" role="switch" aria-checked="false" aria-label="Modo compacto"><i></i></button>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-label">Nota nueva</div><div class="settings-hint">También con el + al abrir el riel.</div></div>
+            <button type="button" class="settings-button" id="en-new">Nueva nota</button>
+          </div>
+        </div>
       </section>
       <section class="settings-group" data-settings-section="general">
         <h2>Modo ausente</h2>

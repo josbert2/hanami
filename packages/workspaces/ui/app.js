@@ -1,4 +1,5 @@
 import { enhanceSelect } from "./picker.js";
+import { initEdgeNotes } from "./edgenotes.js";
 import { FEATURES } from "./features/data.js";
 import { AVATAR_SIZE, EMOTIONS, EMOTION_LABELS, GEMS, GEM_NAMES, SHAPES, SHAPE_LABELS, colorStops, drawAgentAvatar, drawFace, outlineOf, paintAgentAvatars } from "./agent-avatar.js";
 import "./tooltip.js";
@@ -8837,3 +8838,6 @@ byId("afk-message")?.addEventListener("input", (event) => saveAfkSettings({ mess
   if (frame) new ResizeObserver(() => frame.style.setProperty("--afk-scale", String(frame.clientWidth / 960 || 0.3))).observe(frame);
 }
 renderAfkSettings();
+
+// Notas del borde (EdgeNotes inside Workspaces), off until you turn them on in Ajustes.
+initEdgeNotes();
