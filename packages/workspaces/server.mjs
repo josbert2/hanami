@@ -491,6 +491,14 @@ const runSnapshot = (liveRun) => ({
 });
 
 const setRunState = (liveRun, state, activity = liveRun.activity) => {
+  // While a permission or question of this run waits, the run keeps saying so: a subagent's step, a tool streamed
+  // in parallel or another permission resolving must not cover it. What it did meanwhile is kept for afterwards.
+  const waiting = state === "working" && [...permissions.values()].filter((entry) => entry.runId === liveRun.id).at(-1);
+  if (waiting) {
+    liveRun.resumeActivity = activity;
+    state = "approval";
+    activity = waiting.activity;
+  }
   liveRun.state = state;
   liveRun.activity = activity;
   broadcast({ type: "run", run: runSnapshot(liveRun) });
@@ -974,9 +982,11 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
   // The board tools only touch the pedidos list, never the project: no need to ask.
   if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__")) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
-  const previousActivity = liveRun.activity;
   const isQuestion = toolName === "AskUserQuestion";
-  setRunState(liveRun, "approval", isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`);
+  const waitingActivity = isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`;
+  // Only the first waiting permission saves what the run was doing; a second one would save "Necesita permiso".
+  if (liveRun.state !== "approval") liveRun.resumeActivity = liveRun.activity;
+  setRunState(liveRun, "approval", waitingActivity);
   const decision = await new Promise((resolvePermission) => {
     const permission = {
       id: permissionId,
@@ -990,7 +1000,7 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
     };
     // The payload stays with the pending entry so a page that (re)connects gets it in "hello": otherwise the run
     // says "espera tu permiso" and there's no card to answer.
-    permissions.set(permissionId, { resolvePermission, runId: liveRun.id, permission });
+    permissions.set(permissionId, { resolvePermission, runId: liveRun.id, permission, activity: waitingActivity });
     broadcast({ type: "permission", permission });
     signal.addEventListener("abort", () => resolvePermission({ choice: "deny", message: "Cancelado" }), {
       once: true,
@@ -998,7 +1008,7 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
   });
   permissions.delete(permissionId);
   broadcast({ type: "permission-resolved", permissionId, choice: decision.choice });
-  setRunState(liveRun, "working", previousActivity);
+  setRunState(liveRun, "working", liveRun.resumeActivity);
   if (decision.choice === "deny") {
     return {
       behavior: "deny",

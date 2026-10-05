@@ -672,9 +672,19 @@ const relativeTime = (timestamp) => {
   return `hace ${Math.round(hours / 24)} d`;
 };
 
+// What a run waits on from you: a pending permission or question always wins over the state the run reports, which
+// can say "working" (a subagent's step, or another permission resolved) while a question still waits.
+const runAttention = (run) => {
+  const pending = [...state.permissions.values()].filter((permission) => permission.runId === run.runId);
+  if (pending.some((permission) => permission.toolName !== "AskUserQuestion")) return "approval";
+  if (pending.length) return "question";
+  return run.state === "approval" ? "approval" : null;
+};
+const ATTENTION_LABEL = { approval: "Esperando tu permiso", question: "Te pregunta" };
+
 const workspaceState = (workspaceId) => {
   const live = runsOfWorkspace(workspaceId);
-  if (live.some((run) => run.state === "approval")) return "approval";
+  if (live.some(runAttention)) return "approval";
   if (live.length) return "working";
   const finished = [...state.finishedRuns.values()].find((run) => run.workspaceId === workspaceId);
   return finished ? finished.state : null;
@@ -963,7 +973,10 @@ const SUB_ICON_OK = '<svg class="workspace-sub-icon" viewBox="0 0 24 24" aria-hi
 const SUB_ICON_SHIELD = '<svg class="workspace-sub-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22.76c-1.09 0-2.17-.32-3.02-.95l-4.3-3.21c-1.14-.85-2.03-2.63-2.03-4.04V7.12c0-1.54 1.13-3.18 2.58-3.72l4.99-1.87c.99-.37 2.55-.37 3.54 0l4.99 1.87c1.45.54 2.58 2.18 2.58 3.72v7.43c0 1.42-.89 3.19-2.03 4.04L15 21.8c-.83.64-1.91.96-3 .96ZM10.75 2.94 5.76 4.81c-.85.32-1.6 1.4-1.6 2.32v7.43c0 .95.67 2.28 1.42 2.84l4.3 3.21c1.15.86 3.09.86 4.25 0l4.3-3.21c.76-.57 1.42-1.89 1.42-2.84V7.12c0-.91-.75-1.99-1.6-2.32l-4.99-1.87c-.68-.24-1.84-.24-2.51.01Z"/><path d="M10.66 14.23a.74.74 0 0 1-.53-.22l-1.61-1.61a.75.75 0 0 1 1.06-1.06l1.08 1.08 3.77-3.77a.75.75 0 0 1 1.06 1.06l-4.3 4.3a.74.74 0 0 1-.53.22Z"/></svg>';
 const workspaceSubline = (workspace, runState) => {
   const working = runsOfWorkspace(workspace.id).filter((run) => run.state === "working").length;
-  if (runState === "approval") return `<span class="workspace-sub is-approval">${SUB_ICON_SHIELD}<span class="workspace-sub-text">Esperando tu permiso</span></span>`;
+  if (runState === "approval") {
+    const onlyQuestions = runsOfWorkspace(workspace.id).map(runAttention).filter(Boolean).every((attention) => attention === "question");
+    return `<span class="workspace-sub is-approval">${SUB_ICON_SHIELD}<span class="workspace-sub-text">${ATTENTION_LABEL[onlyQuestions ? "question" : "approval"]}</span></span>`;
+  }
   if (runState === "working") return `<span class="workspace-sub is-live"><span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="workspace-sub-text">Trabajando${working > 1 ? ` · ${working} sesiones` : ""}</span></span>`;
   if (runState === "finished") return `<span class="workspace-sub is-done">${SUB_ICON_OK}<span class="workspace-sub-text">Listo</span></span>`;
   if (runState === "error") return '<span class="workspace-sub is-error">Se detuvo con un error</span>';
@@ -1157,11 +1170,12 @@ const renderSessionSublist = () => {
             const isPinned = pinnedIds.has(session.sessionId);
             const unread = !run && isSessionUnread(session);
             // Variant 2 of the row: a node on the timeline tells the state; the second line says what is going on.
-            const isApproval = run?.state === "approval";
+            const attention = run ? runAttention(run) : null;
+            const isApproval = Boolean(attention);
             const node = run ? (isApproval ? " is-approval" : " is-live") : unread ? " is-new" : "";
             const time = isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : run ? "ahora" : relativeTime(session.lastModified).replace(/^hace /, "");
             const sub = run
-              ? `<span class="session-activity${isApproval ? " is-approval" : ""}">${escapeHtml(isApproval ? "Esperando tu permiso" : run.activity || "Trabajando")}</span>`
+              ? `<span class="session-activity${isApproval ? " is-approval" : ""}">${escapeHtml(isApproval ? ATTENTION_LABEL[attention] : run.activity || "Trabajando")}</span>`
               : `${branch ? `${BRANCH_ICON}<span>${escapeHtml(branch)}</span>` : ""}${unread ? `${branch ? '<i aria-hidden="true">·</i>' : ""}<span>respuesta nueva</span>` : ""}`;
             return `<button type="button" class="session-row is-two-line is-node${unread ? " is-unread" : ""}" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
             <span class="session-node${node}" aria-hidden="true"></span>
@@ -3203,7 +3217,10 @@ const renderIsland = () => {
   // (The runs already going when the page opens don't count.)
   const fresh = live.find((run) => !islandSeenRuns.has(run.runId) && (run.startedAt ?? 0) > PAGE_OPENED_AT);
   for (const run of live) islandSeenRuns.add(run.runId);
-  let featured = live.find((run) => run.state === "approval") ?? live[0] ?? recent[recent.length - 1];
+  // A run with a question or permission waiting goes first, even if its last state still says "working".
+  const waiting = live.find(runAttention);
+  const waitingRun = waiting && waiting.state !== "approval" ? { ...waiting, state: "approval", activity: runAttention(waiting) === "question" ? "Te hizo una pregunta" : "Necesita tu permiso" } : waiting;
+  let featured = waitingRun ?? live[0] ?? recent[recent.length - 1];
   // Music controls: shown once you played something; with nothing else going on, the island is the player.
   byId("island-music").hidden = !musicState.active;
   byId("island-music-toggle").innerHTML = musicState.playing ? '<svg viewBox="0 0 24 24"><path d="M8 5h3v14H8zM13 5h3v14h-3z" class="fill"></path></svg>' : '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" class="fill"></path></svg>';
@@ -3464,7 +3481,7 @@ const rememberSessionTab = (title) => {
 const sessionTabState = (tab) => {
   const run = [...state.runs.values()].find((candidate) => candidate.sessionId === tab.sessionId);
   if (!run) return "";
-  return run.state === "approval" ? "approval" : "working";
+  return runAttention(run) ? "approval" : "working";
 };
 let lastSessionTabsHtml = "";
 const renderSessionTabs = (title) => {
