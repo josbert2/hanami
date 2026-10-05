@@ -2,7 +2,7 @@
 // goes Pendiente → Trabajando → Para revisar → Listo. A pedido you add while Claude is working reaches it mid-run
 // (a PostToolUse hook hands it over), so it can say "tengo un pedido nuevo" and apply it.
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +25,10 @@ const readAll = () => {
 };
 const writeAll = (all) => {
   mkdirSync(PEDIDOS_DIR, { recursive: true });
-  writeFileSync(PEDIDOS_FILE, `${JSON.stringify(all, null, 2)}\n`);
+  // Whole or nothing (temp file + rename), so a crash never leaves the list half written.
+  const temporary = `${PEDIDOS_FILE}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(all, null, 2)}\n`);
+  renameSync(temporary, PEDIDOS_FILE);
 };
 
 // Every pedido has a number of its own in its workspace (#1, #2…), in the order they were written; old ones

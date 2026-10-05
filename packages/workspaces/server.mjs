@@ -5,7 +5,7 @@
 
 import { execFile, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import * as fsPromises from "node:fs/promises";
@@ -138,9 +138,15 @@ const readWorkspaces = () => {
   }
 };
 
+// Written whole or not at all: a crash halfway through never leaves a broken JSON file behind.
+const writeFileAtomic = (filePath, text) => {
+  const temporary = `${filePath}.${process.pid}.tmp`;
+  writeFileSync(temporary, text);
+  renameSync(temporary, filePath);
+};
 const writeWorkspaces = (workspaces) => {
   mkdirSync(CONFIG_DIRECTORY, { recursive: true });
-  writeFileSync(WORKSPACES_FILE, `${JSON.stringify(workspaces, null, 2)}\n`);
+  writeFileAtomic(WORKSPACES_FILE, `${JSON.stringify(workspaces, null, 2)}\n`);
 };
 
 const findWorkspace = (workspaceId) => readWorkspaces().find((workspace) => workspace.id === workspaceId);
@@ -189,7 +195,7 @@ const updateSettings = (changes) => {
     if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
   }
   mkdirSync(CONFIG_DIRECTORY, { recursive: true });
-  writeFileSync(SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`);
+  writeFileAtomic(SETTINGS_FILE, `${JSON.stringify(next, null, 2)}\n`);
   return next;
 };
 
@@ -704,10 +710,28 @@ const searchConversations = async (text) => {
     })
     .slice(0, SEARCH_RESULTS_MAX);
 };
+// Re-reading the same transcript tail on every open is the slow part of opening a session: kept per file until it
+// changes (size or mtime).
+const transcriptTimesCache = new Map();
 const transcriptTimes = (workspacePath, sessionId) => {
+  const file = join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
+  let stamp = "";
+  try {
+    const info = statSync(file);
+    stamp = `${info.size}:${info.mtimeMs}`;
+  } catch {}
+  const cached = transcriptTimesCache.get(file);
+  if (cached && stamp && cached.stamp === stamp) return cached.times;
+  const times = readTranscriptTimes(file);
+  if (stamp) {
+    transcriptTimesCache.set(file, { stamp, times });
+    if (transcriptTimesCache.size > 40) transcriptTimesCache.delete(transcriptTimesCache.keys().next().value);
+  }
+  return times;
+};
+const readTranscriptTimes = (file) => {
   const times = new Map();
   try {
-    const file = join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
     // Only the tail: the thread shows the last messages, and transcripts can weigh tens of MB.
     const size = statSync(file).size;
     const descriptor = openSync(file, "r");
@@ -1096,7 +1120,7 @@ const readRunLog = () => {
 const appendRunLog = (entry) => {
   const log = [...readRunLog(), entry].slice(-RUN_LOG_LIMIT);
   mkdirSync(CONFIG_DIRECTORY, { recursive: true });
-  writeFileSync(RUN_LOG_FILE, `${JSON.stringify(log)}\n`);
+  writeFileAtomic(RUN_LOG_FILE, `${JSON.stringify(log)}\n`);
 };
 
 // Lines added/removed per file by the run's own (not subagent) edits.
