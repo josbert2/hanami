@@ -3051,6 +3051,7 @@ const renderIsland = () => {
     island.dataset.state = "water";
     byId("island-title").textContent = "¡Hora de tomar agua!";
     byId("island-activity").textContent = waterDue.message;
+    island.dataset.tip = `¡Hora de tomar agua! · ${waterDue.message}`;
     byId("island-dots").innerHTML = "";
     islandFeatured = featured ?? { runId: "", workspaceId: current?.id, state: "rest" };
     islandMotion.show();

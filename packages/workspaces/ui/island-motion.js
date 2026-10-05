@@ -129,7 +129,8 @@ export const createIslandMotion = (island, inner, panel) => {
       return { w: clamp(panel.scrollWidth, 320, Math.min(560, parentWidth - 32)), h: panel.scrollHeight, r: PANEL_RADIUS };
     }
     // Compact, it lives in the header's middle: never wider than ~half of it, so the title and buttons stay clear.
-    const maxWidth = Math.min(340, parentWidth * 0.42);
+    // The water reminder carries two buttons, so it may grow a bit more.
+    const maxWidth = island.dataset.state === "water" ? Math.min(470, parentWidth - 40) : Math.min(340, parentWidth * 0.42);
     const h = inner.scrollHeight;
     // At rest it is only Mochi, so it may be narrower than the usual pill.
     // At rest it is only Mochi: a full circle as wide as it is tall.

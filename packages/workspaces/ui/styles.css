@@ -4350,3 +4350,9 @@ span.ocio-chip { cursor: default; }
 /* The thread can't slide sideways either: its frame clips, and the message list resets any horizontal scroll. */
 #thread { overflow: clip; }
 #messages { overflow-x: hidden; }
+.island[data-state="water"] .island-dots { display: none; }
+.island[data-state="water"] .island-inner { padding-right: 8px; }
+/* Water in the island: just the call and the two buttons (the minutes are in the tooltip). */
+.island[data-state="water"] #island-activity { display: none; }
+.island[data-state="water"] .island-text { min-width: 0; }
+.island[data-state="water"] #island-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
