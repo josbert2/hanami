@@ -126,7 +126,9 @@ export const takeNewPedidos = (workspaceId, runId, { auto = true, queue = false 
   for (const pedido of handed) {
     pedido.deliveredTo = [...(pedido.deliveredTo ?? []), runId];
     // When and how it reached each run, so the thread can show "Llegó del tablero" in its place.
-    pedido.arrivals = { ...(pedido.arrivals ?? {}), [runId]: { at, mode: pedido === next ? "queue" : "now" } };
+    // Kept to the last 20 runs, so a pedido that waits through many runs doesn't grow forever.
+    pedido.arrivals = Object.fromEntries(Object.entries({ ...(pedido.arrivals ?? {}), [runId]: { at, mode: pedido === next ? "queue" : "now" } }).slice(-20));
+    pedido.deliveredTo = pedido.deliveredTo.slice(-20);
   }
   savePedidos(workspaceId, pedidos);
   return { now, next };

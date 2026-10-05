@@ -4334,3 +4334,24 @@ span.ocio-chip { cursor: default; }
 .island[data-state="music"] .island-text { max-width: 150px; }
 .island[data-state="music"] #island-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .island:not([data-state="music"]):not([data-state="rest"]) .island-music button[data-island-music="prev"] { display: none; }
+
+/* Ocio surfaces never wider than the panel: every row may shrink, long texts cut with "…". */
+.surface-ocio { min-width: 0; width: 100%; box-sizing: border-box; overflow-x: hidden; }
+.surface-ocio > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.ocio-scene-chips { overflow: hidden; flex-wrap: nowrap; }
+.ocio-scene-chips .ocio-chip { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocio-now > div { min-width: 0; }
+.ocio-slider { grid-template-columns: 56px minmax(0, 1fr) 36px; }
+.ocio-mix { grid-template-columns: minmax(0, 1fr) minmax(80px, 1.2fr); }
+.ocio-mix span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ocio-setting { flex-wrap: wrap; }
+.ocio-setting .ocio-seg { width: auto; min-width: 150px; flex: 0 1 168px; }
+.ocio-row > span:not(.ocio-row-dot):not(.ocio-row-tag):not(.ocio-thumb) { min-width: 0; overflow: hidden; }
+.ocio-row b, .ocio-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The Música tab shows it's playing with a small pulsing dot, without changing its width. */
+:root[data-music-playing="true"] .surface-tab[data-surface-tab="music"] svg { color: var(--accent, #c6f432); animation: music-tab-pulse 1.6s ease-in-out infinite; }
+@keyframes music-tab-pulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { :root[data-music-playing="true"] .surface-tab[data-surface-tab="music"] svg { animation: none; } }
+/* The app frame can't be scrolled sideways (overflow: clip, unlike hidden, can't be scrolled by focus or
+   scrollIntoView), so nothing wider than the panel can shove the sidebar off screen. */
+.app, #main { overflow: clip; }

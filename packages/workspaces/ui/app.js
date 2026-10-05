@@ -4932,7 +4932,11 @@ const renderSurfaceTabs = () => {
     })
     .join("") + `<button type="button" class="surface-tab-add" data-surface-add aria-label="Abrir otra superficie" title="Abrir otra superficie"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 5v14M5 12h14"></path></svg></button>`;
   const selected = tabs.querySelector('[aria-selected="true"]');
-  if (selected && (selected.offsetLeft < tabs.scrollLeft || selected.offsetLeft + selected.offsetWidth > tabs.scrollLeft + tabs.clientWidth)) tabs.scrollLeft = selected.offsetLeft - 8;
+  // Positions relative to the strip itself (offsetLeft counts from the pane), so the selected tab is never half cut.
+  if (selected) {
+    const left = selected.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft;
+    if (left < tabs.scrollLeft || left + selected.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = Math.max(0, left - 8);
+  }
 };
 const closeSurface = (surface) => {
   const index = openSurfaces.indexOf(surface);
@@ -7893,7 +7897,35 @@ const ocio = initOcio({
     renderIsland();
     document.documentElement.dataset.musicPlaying = String(playing);
     const option = document.querySelector('#surface-menu [data-surface-open="music"] span');
-    if (option) option.textContent = playing ? "Música · sonando" : "Música";
-    if (dev.open) renderSurfaceTabs();
+    // The tab keeps its name; a small pulsing dot (CSS, data-music-playing) says it's playing.
+    if (option) option.textContent = "Música";
   },
 });
+
+// Memory housekeeping, once a minute: only the sessions you opened lately stay cached (a closed one reloads when
+// you come back), the thumbnails of what you sent keep the last 20, and the island's run memory stays short.
+const SESSION_CACHE_KEEP = 12;
+const recentViewKeys = [];
+const noteViewKey = () => {
+  if (!state.viewKey) return;
+  const index = recentViewKeys.indexOf(state.viewKey);
+  if (index !== -1) recentViewKeys.splice(index, 1);
+  recentViewKeys.push(state.viewKey);
+  if (recentViewKeys.length > SESSION_CACHE_KEEP) recentViewKeys.shift();
+};
+setInterval(noteViewKey, 2000);
+setInterval(() => {
+  noteViewKey();
+  const keep = new Set([state.viewKey, ...recentViewKeys]);
+  for (const run of state.runs.values()) {
+    keep.add(run.sessionId);
+    keep.add(`run:${run.runId}`);
+  }
+  for (const key of [...state.itemsByKey.keys()]) if (!keep.has(key)) state.itemsByKey.delete(key);
+  while (sentImages.size > 20) sentImages.delete(sentImages.keys().next().value);
+  for (const set of [islandSeenRuns, celebratedRuns]) {
+    if (set.size <= 300) continue;
+    set.clear();
+    for (const run of state.runs.values()) set.add(run.runId);
+  }
+}, 60000);
