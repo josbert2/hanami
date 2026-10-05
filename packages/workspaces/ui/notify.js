@@ -80,14 +80,15 @@ export const dismissNotification = (id) => {
  */
 export const notify = ({ id, kind, title, body = "", persistent = false, actions = [], onOpen }) => {
   const preferenceKey = kind === "error" ? "finished" : kind;
-  if (!preferences[preferenceKey]) return;
+  // Kinds without their own switch (info, water…) always show; only the ones you can turn off are filtered.
+  if (preferenceKey in preferences && !preferences[preferenceKey]) return;
   const isInFront = document.visibilityState === "visible" && document.hasFocus();
   if (preferences.onlyWhenHidden && isInFront) return;
   dismissNotification(id);
   playSound(kind);
 
   let system = null;
-  if (!isInFront && "Notification" in window && Notification.permission === "granted") {
+  if (!isInFront && preferences.desktop !== false && "Notification" in window && Notification.permission === "granted") {
     system = new Notification(title, { body: body.replace(/<[^>]+>/g, ""), tag: id, silent: true });
     system.onclick = () => {
       window.focus();

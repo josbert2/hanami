@@ -4416,3 +4416,6 @@ span.ocio-chip { cursor: default; }
 .is-found { animation: found-flash 1.8s ease-out; border-radius: 12px; }
 @keyframes found-flash { 0%, 30% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); background-color: color-mix(in srgb, var(--accent, #c6f432) 10%, transparent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .is-found { animation: none; outline: 2px solid color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); } }
+.work-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
+.work-action.is-quiet { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); }
+.work-action.is-quiet:hover { color: #ff8d97; }

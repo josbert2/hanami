@@ -691,7 +691,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", sessionTabs: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -3741,6 +3741,19 @@ const openRunAndDiff = async (run) => {
   setTimeout(() => [...document.querySelectorAll("#messages .changes-open")].at(-1)?.click(), 150);
 };
 
+// Desktop notifications (Ajustes → Avisos del sistema): only when you aren't looking at the app.
+const desktopNotify = (title, body, onClick) => {
+  if (appearance.desktopNotify !== "on" || !("Notification" in window) || Notification.permission !== "granted") return;
+  if (document.visibilityState === "visible" && document.hasFocus()) return;
+  try {
+    const notification = new Notification(title, { body, tag: title });
+    notification.onclick = () => {
+      window.focus();
+      onClick?.();
+      notification.close();
+    };
+  } catch {}
+};
 const notifyRunEnded = (run) => {
   const name = workspaceName(run.workspaceId);
   const agentWorkspace = state.workspaces.find((workspace) => workspace.id === run.workspaceId);
@@ -3777,6 +3790,7 @@ const notifyPermission = (permission) => {
   // In the open workspace the full card shows (in the thread or above the composer): no one-line notice too.
   if (permission.workspaceId === state.workspaceId && document.body.dataset.view === "workspaces" && !["AskUserQuestion", "ExitPlanMode"].includes(permission.toolName)) {
     playCue("attention");
+    desktopNotify(`${workspaceName(permission.workspaceId)} necesita permiso`, permission.toolName === "Bash" ? String(permission.input?.command ?? "").slice(0, 120) : permission.toolName, () => window.focus());
     return;
   }
   if (agentWorkspace && agentProfileOf(agentWorkspace).notify === false) return;
@@ -5989,7 +6003,7 @@ const renderWorkPanel = () => {
               <span class="work-muted">${escapeHtml(modelLabel(row.model))}</span>
               <span class="work-mono"${row.live ? ` data-started="${row.startedAt}"` : ""}>${formatDuration(row.duration)}</span>
               <span class="work-mono">${row.files ? `<span class="add">+${row.add}</span> <span class="del">−${row.del}</span>` : "—"}</span>
-              <button type="button" class="work-action${row.status === "approval" ? " is-warn" : ""}" data-work-action="${action[1]}">${action[0]}</button>
+              <span class="work-actions">${row.live ? '<button type="button" class="work-action is-quiet" data-work-action="stop" title="Detener esta corrida">Detener</button>' : ""}<button type="button" class="work-action${row.status === "approval" ? " is-warn" : ""}" data-work-action="${action[1]}">${action[0]}</button></span>
             </div>`;
           })
           .join("")
@@ -6009,6 +6023,10 @@ byId("work-table").addEventListener("click", async (event) => {
   if (!button) return;
   const row = panelRows().find((candidate) => candidate.runId === button.closest("[data-run]").dataset.run);
   if (!row) return;
+  if (button.dataset.workAction === "stop") {
+    await api(`/runs/${row.runId}/stop`, { method: "POST" }).catch(() => {});
+    return;
+  }
   if (button.dataset.workAction === "allow" && row.permission) {
     await api(`/permissions/${row.permission.id}`, { method: "POST", body: { choice: "allow" } }).catch(() => {});
     return;
@@ -6580,6 +6598,17 @@ byId("pref-sounds")?.addEventListener("click", () => {
 byId("pref-sessionTabs")?.addEventListener("click", () => {
   setAppearance("sessionTabs", appearance.sessionTabs === "on" ? "off" : "on");
   byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
+});
+byId("pref-desktopNotify")?.addEventListener("click", async () => {
+  const turningOn = appearance.desktopNotify !== "on";
+  if (turningOn && "Notification" in window && Notification.permission !== "granted") {
+    const answer = await Notification.requestPermission().catch(() => "denied");
+    if (answer !== "granted") return notify({ kind: "error", title: "El navegador no dio permiso", body: "Actívalo en los permisos del sitio para recibir avisos del escritorio." });
+  }
+  setAppearance("desktopNotify", turningOn ? "on" : "off");
+  setNotificationPreferences({ desktop: turningOn });
+  byId("pref-desktopNotify").setAttribute("aria-checked", String(turningOn));
+  if (turningOn) new Notification("Avisos del sistema activados", { body: "Te aviso cuando algo termine o te necesite y no estés mirando." });
 });
 byId("pref-minimap")?.addEventListener("click", () => {
   setAppearance("minimap", appearance.minimap === "off" ? "on" : "off");
@@ -7638,7 +7667,7 @@ const setupSettings = async () => {
     enhanceSelect(byId(id), pickerFor(key, title));
     byId(id).addEventListener("change", () => saveSettings({ defaults: { [key]: byId(id).value } }));
   }
-  setNotificationPreferences(state.settings.notifications ?? {});
+  setNotificationPreferences({ ...(state.settings.notifications ?? {}), desktop: appearance.desktopNotify === "on" });
   for (const toggle of document.querySelectorAll("[data-notify]")) {
     const key = toggle.dataset.notify;
     toggle.setAttribute("aria-checked", String(state.settings.notifications?.[key] ?? key !== "onlyWhenHidden"));
@@ -7778,6 +7807,7 @@ const renderSettingsExtras = async () => {
   renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
+  byId("pref-desktopNotify").setAttribute("aria-checked", String(appearance.desktopNotify === "on"));
   byId("pref-sessionTabs").setAttribute("aria-checked", String(appearance.sessionTabs === "on"));
   renderSoundSettings();
   byId("pref-autoArchiveDays").value = String(appearance.autoArchiveDays ?? 0);
@@ -8206,3 +8236,59 @@ const openProfileDialog = (id) => {
   if (!dialog.open) dialog.showModal();
 };
 void loadProfiles();
+
+// "Mientras no estabas": back after more than an hour away (tab hidden or app closed), a card says what happened —
+// runs that finished or failed, permissions waiting, and pedidos ready to review — with a way into the panel.
+const AWAY_SUMMARY_AFTER_MS = 60 * 60 * 1000;
+const LAST_SEEN_KEY = "lens-ws-last-seen";
+const readLastSeen = () => {
+  try {
+    return Number(localStorage.getItem(LAST_SEEN_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+};
+const markSeen = () => {
+  try {
+    localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+  } catch {}
+};
+const showAwaySummary = async (since) => {
+  const data = await api(`/runs?since=${since}`).catch(() => null);
+  const recent = (data?.recent ?? []).filter((run) => (run.endedAt ?? 0) > since);
+  const finished = recent.filter((run) => run.state === "finished").length;
+  const failed = recent.filter((run) => run.state === "error").length;
+  const waiting = state.permissions.size;
+  const pedidoLists = await Promise.all(state.workspaces.map((workspace) => api(`/workspaces/${workspace.id}/pedidos`).catch(() => [])));
+  const review = pedidoLists.flat().filter((pedido) => pedido.state === "revisar").length;
+  const parts = [
+    finished && `${finished} ${finished === 1 ? "corrida terminó" : "corridas terminaron"}`,
+    failed && `${failed} con error`,
+    waiting && `${waiting} ${waiting === 1 ? "permiso te espera" : "permisos te esperan"}`,
+    review && `${review} ${review === 1 ? "pedido para revisar" : "pedidos para revisar"}`,
+  ].filter(Boolean);
+  if (!parts.length) return;
+  const hours = Math.round((Date.now() - since) / 3600000);
+  notify({
+    id: "away-summary",
+    kind: "info",
+    title: `Mientras no estabas${hours >= 1 ? ` (${hours} h)` : ""}`,
+    body: escapeHtml(parts.join(" · ")),
+    persistent: true,
+    actions: [
+      { label: "Ver el panel", tone: "primary", run: () => setView("panel") },
+      ...(review ? [{ label: "Ver pedidos", run: () => setView("board") }] : []),
+    ],
+  });
+};
+const checkAway = () => {
+  const lastSeen = readLastSeen();
+  if (lastSeen && Date.now() - lastSeen > AWAY_SUMMARY_AFTER_MS) void showAwaySummary(lastSeen);
+  markSeen();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") checkAway();
+  else markSeen();
+});
+setInterval(() => document.visibilityState === "visible" && markSeen(), 30000);
+setTimeout(checkAway, 2500);
