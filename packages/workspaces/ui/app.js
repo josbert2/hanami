@@ -1,6 +1,7 @@
 import { enhanceSelect } from "./picker.js";
 import { initEdgeNotes } from "./edgenotes.js";
 import { initTabsView } from "./tabs.js";
+import { initOffice } from "./office.js";
 import { FEATURES } from "./features/data.js";
 import { AVATAR_SIZE, EMOTIONS, EMOTION_LABELS, GEMS, GEM_NAMES, SHAPES, SHAPE_LABELS, colorStops, drawAgentAvatar, drawFace, outlineOf, paintAgentAvatars } from "./agent-avatar.js";
 import "./tooltip.js";
@@ -3406,11 +3407,14 @@ byId("session-tabs").addEventListener("wheel", (event) => {
 
 // Pages with the Lens toolbar open, per workspace (from the server's "lens" events).
 let lensConnections = [];
+// Set once office.js is wired (further down); renderAll can run before that.
+let officeView = null;
 const renderAll = () => {
   renderSidebar();
   renderThread();
   renderIsland();
   renderLensButton();
+  if (officeView?.isOpen()) officeView.render();
 };
 
 // ── Navigation ──────────────────────────────────────────────────────────────
@@ -7790,6 +7794,21 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !byId("agent-lib-editor").hidden) closeAgentEditor();
 });
 
+// Oficina: the workspaces as rooms and their sessions as Mochis (office.js).
+const office = (officeView = initOffice({
+  state,
+  escapeHtml,
+  mochiAttrs,
+  pedidosCountOf: (workspaceId) => (pedidosByWorkspace.get(workspaceId) ?? []).filter((pedido) => !["listo", "revisar"].includes(pedido.state)).length,
+  openWorkspace: (workspaceId) => {
+    setView("workspaces");
+    return openWorkspace(workspaceId);
+  },
+  openRunSession: (run) => {
+    setView("workspaces");
+    return openRunSession(run);
+  },
+}));
 // Pestañas guardadas (its own view, like the board).
 const tabsView = initTabsView({ api, notify, escapeHtml });
 const setView = (view) => {
@@ -7804,6 +7823,11 @@ const setView = (view) => {
   byId("work-panel").hidden = view !== "panel";
   byId("board").hidden = view !== "board";
   byId("tabs-view").hidden = view !== "tabs";
+  byId("office-view").hidden = view !== "office";
+  if (view === "office") {
+    for (const workspace of state.workspaces) void loadPedidosCount(workspace.id);
+    requestAnimationFrame(() => office.render());
+  }
   if (view === "tabs") void tabsView.load();
   byId("agents-view").hidden = view !== "agents";
   if (view === "agents") void loadAgentLibrary();

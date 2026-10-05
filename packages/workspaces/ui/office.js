@@ -1,0 +1,360 @@
+// Oficina: the workspaces as rooms of a pixel-art office and their Claude sessions as Mochis that work, get stuck and
+// play, driven by the live run state. The furniture is drawn as pixel sprites on one canvas (redrawn only when the
+// layout or a screen changes); the Mochis are the real engine canvases on top, so they keep every mood. A Mochi
+// working sits typing at its desk, one waiting for you walks to your spot with a sign, one that just finished
+// celebrates, and the idle ones go to the sofa in the Ocio corner. Clicking a Mochi opens its session.
+
+const PIXEL = 3;
+const ROOM_W = 300;
+const ROOM_H = 210;
+const GAP = 18;
+const WALL_H = 70;
+const OCIO_W = 260;
+const RECENT_MS = 2 * 60 * 1000;
+const FEED_LIMIT = 6;
+
+const PALETTE = {
+  plankA: "#3b2f27",
+  plankB: "#352a22",
+  plankLine: "#2a211b",
+  wall: "#363a46",
+  wallTop: "#424756",
+  wallDark: "#1b1d22",
+  base: "#262932",
+  trim: "#545a6b",
+  sky: "#7fb2e5",
+  skyDark: "#4f7fb3",
+  cloud: "#e6f1fb",
+  wood: "#a0714f",
+  woodDark: "#6b4a33",
+  woodLight: "#c28c63",
+  metal: "#6b7280",
+  metalDark: "#3a3f4a",
+  screenOff: "#141821",
+  screenOn: "#1f4b7a",
+  code: "#9fd4ff",
+  leaf: "#4fe39a",
+  leafDark: "#24965e",
+  pot: "#c86a45",
+  potDark: "#8a4329",
+  sofa: "#7b68b5",
+  sofaDark: "#4e4180",
+  cushion: "#9785d1",
+  rug: "#4a3b6a",
+  rugEdge: "#a78bfa",
+  paper: "#f6f3ea",
+  outline: "#0f1013",
+  book: ["#ff8d97", "#f5a524", "#3b9eff", "#a78bfa", "#3dd68c"],
+};
+
+// Pixel helpers: every sprite sits on a PIXEL grid and gets a dark outline, so it reads as a sprite at any size.
+const snap = (value) => Math.round(value / PIXEL) * PIXEL;
+const block = (context, x, y, width, height, color) => {
+  context.fillStyle = color;
+  context.fillRect(snap(x), snap(y), Math.max(PIXEL, snap(width)), Math.max(PIXEL, snap(height)));
+};
+const sprite = (context, x, y, width, height, color) => {
+  block(context, x - PIXEL, y - PIXEL, width + PIXEL * 2, height + PIXEL * 2, PALETTE.outline);
+  block(context, x, y, width, height, color);
+};
+
+const drawFloor = (context, width, height) => {
+  const plank = PIXEL * 8;
+  for (let y = WALL_H, row = 0; y < height; y += plank, row += 1) {
+    block(context, 0, y, width, plank, row % 2 ? PALETTE.plankA : PALETTE.plankB);
+    block(context, 0, y + plank - PIXEL, width, PIXEL, PALETTE.plankLine);
+    for (let x = (row % 3) * 40; x < width; x += 120) block(context, x, y, PIXEL, plank, PALETTE.plankLine);
+  }
+};
+const drawWall = (context, width) => {
+  block(context, 0, 0, width, WALL_H, PALETTE.wall);
+  block(context, 0, 0, width, PIXEL * 3, PALETTE.wallTop);
+  block(context, 0, WALL_H - PIXEL * 5, width, PIXEL * 5, PALETTE.base);
+  block(context, 0, WALL_H - PIXEL, width, PIXEL, PALETTE.wallDark);
+  for (let x = 60; x < width - 110; x += 180) {
+    sprite(context, x, 12, 102, 40, PALETTE.trim);
+    block(context, x + PIXEL * 2, 12 + PIXEL * 2, 102 - PIXEL * 4, 40 - PIXEL * 4, PALETTE.sky);
+    block(context, x + PIXEL * 2, 12 + 26, 102 - PIXEL * 4, 40 - 26 - PIXEL * 2, PALETTE.skyDark);
+    block(context, x + 18, 20, 21, 6, PALETTE.cloud);
+    block(context, x + 24, 17, 12, 6, PALETTE.cloud);
+    block(context, x + 50, 12, PIXEL, 40, PALETTE.trim);
+  }
+};
+const drawRoom = (context, x, y, color) => {
+  context.fillStyle = "rgba(0,0,0,0.18)";
+  context.fillRect(x, y, ROOM_W, ROOM_H);
+  block(context, x, y, ROOM_W, PIXEL * 2, color);
+  block(context, x, y, PIXEL, ROOM_H, "rgba(255,255,255,0.08)");
+  block(context, x + ROOM_W - PIXEL, y, PIXEL, ROOM_H, "rgba(255,255,255,0.08)");
+  block(context, x, y + ROOM_H - PIXEL, ROOM_W, PIXEL, "rgba(255,255,255,0.08)");
+};
+const drawDesk = (context, x, y, isScreenOn, glow) => {
+  sprite(context, x, y + 33, 108, 27, PALETTE.wood);
+  block(context, x, y + 33, 108, PIXEL * 2, PALETTE.woodLight);
+  block(context, x, y + 54, 108, PIXEL * 2, PALETTE.woodDark);
+  sprite(context, x + PIXEL * 2, y + 60, PIXEL * 2, 15, PALETTE.woodDark);
+  sprite(context, x + 99, y + 60, PIXEL * 2, 15, PALETTE.woodDark);
+  sprite(context, x + 33, y, 42, 27, PALETTE.metalDark);
+  block(context, x + 36, y + 3, 36, 21, isScreenOn ? PALETTE.screenOn : PALETTE.screenOff);
+  if (isScreenOn) {
+    context.shadowColor = glow;
+    context.shadowBlur = 16;
+    block(context, x + 39, y + 6, 21, PIXEL, PALETTE.code);
+    block(context, x + 42, y + 12, 15, PIXEL, glow);
+    block(context, x + 39, y + 18, 24, PIXEL, PALETTE.code);
+    context.shadowBlur = 0;
+  }
+  block(context, x + 51, y + 27, PIXEL * 2, PIXEL * 2, PALETTE.metal);
+  sprite(context, x + 12, y + 39, 24, PIXEL * 2, "#d6d8dc");
+  sprite(context, x + 81, y + 36, 12, 12, "#f3efe6");
+  block(context, x + 84, y + 39, 6, 3, "#6b4a33");
+};
+const drawChair = (context, x, y) => {
+  sprite(context, x + 3, y - 18, 30, 18, PALETTE.metalDark);
+  sprite(context, x, y, 36, 12, PALETTE.metal);
+  block(context, x + 15, y + 12, PIXEL * 2, 9, PALETTE.metalDark);
+  block(context, x + 6, y + 21, 24, PIXEL, PALETTE.metalDark);
+};
+const drawPlant = (context, x, y) => {
+  sprite(context, x + 6, y + 27, 24, 18, PALETTE.pot);
+  block(context, x + 6, y + 27, 24, PIXEL * 2, PALETTE.potDark);
+  sprite(context, x, y + 9, 36, 21, PALETTE.leafDark);
+  sprite(context, x + 9, y, 18, 15, PALETTE.leaf);
+  block(context, x + 3, y + 15, 9, 6, PALETTE.leaf);
+  block(context, x + 24, y + 12, 9, 6, PALETTE.leaf);
+};
+const drawShelf = (context, x, y) => {
+  sprite(context, x, y, 60, 90, PALETTE.woodDark);
+  for (let row = 0; row < 3; row += 1) {
+    block(context, x + PIXEL, y + 27 + row * 28, 54, PIXEL * 2, PALETTE.wood);
+    for (let book = 0; book < 5; book += 1) block(context, x + 6 + book * 10, y + 6 + row * 28 + (book % 2) * 3, 7, 21 - (book % 2) * 3, PALETTE.book[(book + row) % 5]);
+  }
+};
+const drawBoard = (context, x, y, notes) => {
+  sprite(context, x, y, 108, 63, PALETTE.trim);
+  block(context, x + PIXEL * 2, y + PIXEL * 2, 108 - PIXEL * 4, 63 - PIXEL * 4, PALETTE.paper);
+  const colors = ["#ffe08a", "#bfe3ff", "#f9c9db", "#a9e6c6", "#dcd2f5"];
+  for (let index = 0; index < Math.min(notes, 8); index += 1) sprite(context, x + 10 + (index % 4) * 24, y + 10 + Math.floor(index / 4) * 24, 18, 15, colors[index % colors.length]);
+  block(context, x + 20, y + 63, PIXEL * 2, 12, PALETTE.metalDark);
+  block(context, x + 84, y + 63, PIXEL * 2, 12, PALETTE.metalDark);
+};
+const drawRug = (context, x, y, width, height) => {
+  block(context, x, y, width, height, PALETTE.rug);
+  block(context, x + PIXEL * 2, y + PIXEL * 2, width - PIXEL * 4, PIXEL, PALETTE.rugEdge);
+  block(context, x + PIXEL * 2, y + height - PIXEL * 3, width - PIXEL * 4, PIXEL, PALETTE.rugEdge);
+  for (let dot = x + 12; dot < x + width - 12; dot += 24) block(context, dot, y + height / 2 - PIXEL, PIXEL * 2, PIXEL * 2, "rgba(167,139,250,0.5)");
+};
+const drawSofa = (context, x, y, width) => {
+  sprite(context, x, y - 24, width, 27, PALETTE.sofaDark);
+  sprite(context, x, y, width, 33, PALETTE.sofa);
+  for (let cushion = x + 9; cushion < x + width - 30; cushion += 54) block(context, cushion, y + 3, 45, 15, PALETTE.cushion);
+  sprite(context, x - 12, y - 15, 15, 51, PALETTE.sofaDark);
+  sprite(context, x + width - 3, y - 15, 15, 51, PALETTE.sofaDark);
+};
+const drawCoffee = (context, x, y) => {
+  sprite(context, x, y, 39, 51, PALETTE.metalDark);
+  block(context, x + 3, y + 3, 33, 15, PALETTE.metal);
+  sprite(context, x + 15, y + 30, 9, 12, "#f3efe6");
+  block(context, x + 6, y + 6, PIXEL * 2, PIXEL * 2, PALETTE.leaf);
+  block(context, x + 15, y + 6, PIXEL * 2, PIXEL * 2, "#ff5a5f");
+  context.fillStyle = "rgba(255,255,255,0.35)";
+  context.fillRect(x + 18, y + 20, PIXEL, 6);
+};
+const drawLamp = (context, x, y) => {
+  context.shadowColor = "#ffd27a";
+  context.shadowBlur = 22;
+  sprite(context, x + 6, y, 24, 15, "#f5d78a");
+  context.shadowBlur = 0;
+  block(context, x + 16, y + 15, PIXEL, 42, PALETTE.metal);
+  sprite(context, x + 6, y + 57, 24, PIXEL * 2, PALETTE.metal);
+};
+
+const moodOf = (status) =>
+  status === "working" ? "working" : status === "approval" ? "approval" : status === "question" ? "question" : status === "finished" ? "finished" : status === "error" ? "error" : "sleeping";
+
+export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openRunSession, pedidosCountOf }) => {
+  const view = document.getElementById("office-view");
+  if (!view) return { render: () => {}, isOpen: () => false, pushFeed: () => {} };
+  const stage = view.querySelector(".office-stage");
+  const canvas = view.querySelector(".office-canvas");
+  const actors = view.querySelector(".office-actors");
+  const feedBox = view.querySelector(".office-feed");
+  let sceneKey = "";
+  const feed = [];
+
+  const statusOf = (workspace) => {
+    const live = [...state.runs.values()].filter((run) => run.workspaceId === workspace.id);
+    const permission = [...state.permissions.values()].find((candidate) => candidate.workspaceId === workspace.id);
+    if (permission) return { status: permission.toolName === "AskUserQuestion" ? "question" : "approval", run: live[0], text: permission.toolName === "AskUserQuestion" ? "Te hace una pregunta" : `Quiere: ${permission.summary || permission.toolName}` };
+    if (live.length) return { status: "working", run: live[0], text: live[0].activity || "Trabajando…", hasHelper: /subagente/i.test(live[0].activity ?? "") };
+    const recent = [...state.finishedRuns.values()].filter((run) => run.workspaceId === workspace.id && Date.now() - (run.endedAt ?? 0) < RECENT_MS).sort((first, second) => (second.endedAt ?? 0) - (first.endedAt ?? 0))[0];
+    if (recent?.state === "error") return { status: "error", run: recent, text: "Se trabó con un error" };
+    if (recent?.state === "finished") return { status: "finished", run: recent, text: "¡Listo!" };
+    return { status: "idle", run: null, text: "" };
+  };
+
+  const layout = (workspaces, width) => {
+    const usable = Math.max(ROOM_W, width - OCIO_W - GAP * 3);
+    const columns = Math.max(1, Math.floor((usable + GAP) / (ROOM_W + GAP)));
+    const rooms = workspaces.map((workspace, index) => ({
+      workspace,
+      x: GAP + (index % columns) * (ROOM_W + GAP),
+      y: WALL_H + GAP + Math.floor(index / columns) * (ROOM_H + GAP),
+    }));
+    const rows = Math.max(1, Math.ceil(workspaces.length / columns));
+    const ocio = { x: GAP + columns * (ROOM_W + GAP), y: WALL_H + GAP, w: OCIO_W, h: Math.max(ROOM_H * 2 + GAP, rows * (ROOM_H + GAP) - GAP) };
+    const height = Math.max(ocio.y + ocio.h, WALL_H + GAP + rows * (ROOM_H + GAP)) + GAP;
+    const me = { x: ocio.x + 40, y: ocio.y + ocio.h - 70 };
+    return { rooms, ocio, me, width: ocio.x + OCIO_W + GAP, height };
+  };
+
+  const drawScene = (plan, statuses) => {
+    const ratio = window.devicePixelRatio || 1;
+    canvas.width = plan.width * ratio;
+    canvas.height = plan.height * ratio;
+    canvas.style.width = `${plan.width}px`;
+    canvas.style.height = `${plan.height}px`;
+    const context = canvas.getContext("2d");
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.imageSmoothingEnabled = false;
+    drawFloor(context, plan.width, plan.height);
+    drawWall(context, plan.width);
+    for (const room of plan.rooms) {
+      const status = statuses.get(room.workspace.id)?.status ?? "idle";
+      drawRoom(context, room.x, room.y, room.workspace.color);
+      drawRug(context, room.x + 60, room.y + 120, 150, 54);
+      drawDesk(context, room.x + 40, room.y + 40, status !== "idle", room.workspace.color);
+      drawChair(context, room.x + 72, room.y + 128);
+      drawBoard(context, room.x + ROOM_W - 120, room.y + 18, pedidosCountOf(room.workspace.id));
+      drawPlant(context, room.x + ROOM_W - 42, room.y + ROOM_H - 50);
+    }
+    const ocio = plan.ocio;
+    drawRoom(context, ocio.x, ocio.y, "#a78bfa");
+    drawShelf(context, ocio.x + ocio.w - 66, ocio.y + 18);
+    drawCoffee(context, ocio.x + 18, ocio.y + 24);
+    drawLamp(context, ocio.x + 70, ocio.y + 18);
+    drawRug(context, ocio.x + 14, ocio.y + 128, ocio.w - 28, 96);
+    drawSofa(context, ocio.x + 30, ocio.y + 164, ocio.w - 60);
+    drawPlant(context, ocio.x + ocio.w - 46, ocio.y + 130);
+    drawRug(context, plan.me.x - 30, plan.me.y - 10, 120, 50);
+  };
+
+  const pushFeed = (text, color) => {
+    feed.unshift({ text, color, at: Date.now() });
+    feed.length = Math.min(feed.length, FEED_LIMIT);
+    if (!view.hidden) renderFeed();
+  };
+  const renderFeed = () => {
+    feedBox.innerHTML = feed.length
+      ? feed.map((entry) => `<div class="office-feed-item"><i style="background: ${entry.color}"></i><span>${entry.text}</span></div>`).join("")
+      : '<div class="office-feed-item is-quiet"><span>Todo tranquilo por ahora.</span></div>';
+  };
+
+  const lastStatus = new Map();
+  const render = () => {
+    if (view.hidden) return;
+    const workspaces = state.workspaces;
+    const statuses = new Map(workspaces.map((workspace) => [workspace.id, statusOf(workspace)]));
+    const plan = layout(workspaces, stage.clientWidth || 1100);
+    const key = JSON.stringify([plan.width, plan.height, workspaces.map((workspace) => [workspace.id, workspace.color, statuses.get(workspace.id).status !== "idle", pedidosCountOf(workspace.id)])]);
+    if (key !== sceneKey) {
+      sceneKey = key;
+      drawScene(plan, statuses);
+    }
+    actors.style.width = `${plan.width}px`;
+    actors.style.height = `${plan.height}px`;
+    // Seats on the sofa, then standing around the rug, so idle Mochis never cover each other's names.
+    const sofaSeats = [
+      { x: plan.ocio.x + 64, y: plan.ocio.y + 150 },
+      { x: plan.ocio.x + plan.ocio.w - 64, y: plan.ocio.y + 150 },
+      { x: plan.ocio.x + plan.ocio.w / 2, y: plan.ocio.y + 150 },
+      { x: plan.ocio.x + 60, y: plan.ocio.y + 250 },
+      { x: plan.ocio.x + plan.ocio.w - 60, y: plan.ocio.y + 250 },
+    ];
+    let seat = 0;
+    const html = plan.rooms
+      .map((room) => {
+        const { workspace } = room;
+        const info = statuses.get(workspace.id);
+        const previous = lastStatus.get(workspace.id);
+        if (previous && previous !== info.status) {
+          const name = `<b>${escapeHtml(workspace.name)}</b>`;
+          if (info.status === "working") pushFeed(`${name} se puso a trabajar`, "#3b9eff");
+          if (info.status === "approval" || info.status === "question") pushFeed(`${name} fue a tu lugar: ${escapeHtml(info.text)}`, "#f5a524");
+          if (info.status === "finished") pushFeed(`${name} terminó`, "#3dd68c");
+          if (info.status === "error") pushFeed(`${name} se trabó con un error`, "#ff5a5f");
+          if (info.status === "idle" && previous !== "idle") pushFeed(`${name} se fue al sofá`, "#a78bfa");
+        }
+        lastStatus.set(workspace.id, info.status);
+        const atDesk = { x: room.x + 70, y: room.y + 92 };
+        const position =
+          info.status === "approval" || info.status === "question"
+            ? { x: plan.me.x + 46, y: plan.me.y - 30 }
+            : info.status === "idle"
+              ? sofaSeats[seat++ % sofaSeats.length]
+              : atDesk;
+        const bubbleTone = { approval: "warn", question: "warn", finished: "ok", error: "err" }[info.status] ?? "";
+        const label = `<span class="office-name" style="--ws: ${workspace.color}">${escapeHtml(workspace.name)}</span>`;
+        return `<button type="button" class="office-actor is-${info.status}" data-office-workspace="${workspace.id}" style="left: ${position.x}px; top: ${position.y}px" title="Abrir ${escapeHtml(workspace.name)}">
+            <canvas class="mochi office-mochi" data-mochi="${moodOf(info.status)}"${mochiAttrs(workspace)} width="96" height="96"></canvas>
+            ${info.text ? `<span class="office-bubble ${bubbleTone}">${escapeHtml(info.text.slice(0, 48))}</span>` : ""}
+            ${label}
+          </button>${info.hasHelper ? `<span class="office-helper" style="left: ${room.x + 190}px; top: ${room.y + 120}px"><canvas class="mochi" data-mochi="working"${mochiAttrs(workspace)} width="64" height="64"></canvas></span>` : ""}`;
+      })
+      .join("");
+    const meHtml = `<span class="office-me" style="left: ${plan.me.x}px; top: ${plan.me.y}px">Tú</span>`;
+    const next = html + meHtml;
+    if (actors.dataset.html !== next) {
+      actors.dataset.html = next;
+      morph(actors, next);
+    }
+    renderFeed();
+  };
+
+  // Keep each actor element (and its Mochi canvas) when only its position or text changes, so it walks there
+  // with a CSS transition instead of popping.
+  const morph = (container, html) => {
+    const incoming = document.createElement("div");
+    incoming.innerHTML = html;
+    const existing = new Map([...container.querySelectorAll("[data-office-workspace]")].map((element) => [element.dataset.officeWorkspace, element]));
+    for (const element of [...container.children]) if (!element.dataset.officeWorkspace) element.remove();
+    for (const element of [...incoming.children]) {
+      const id = element.dataset.officeWorkspace;
+      const current = id && existing.get(id);
+      if (!current) {
+        container.append(element);
+        continue;
+      }
+      existing.delete(id);
+      current.className = element.className;
+      current.setAttribute("style", element.getAttribute("style"));
+      current.title = element.title;
+      const currentCanvas = current.querySelector("canvas");
+      const nextCanvas = element.querySelector("canvas");
+      for (const attribute of ["data-mochi", "data-mochi-color", "data-mochi-emote"]) {
+        const value = nextCanvas.getAttribute(attribute);
+        if (value === null) currentCanvas.removeAttribute(attribute);
+        else if (currentCanvas.getAttribute(attribute) !== value) currentCanvas.setAttribute(attribute, value);
+      }
+      for (const element2 of [...current.children]) if (element2 !== currentCanvas) element2.remove();
+      for (const element2 of [...element.children]) if (element2.tagName !== "CANVAS") current.append(element2);
+      container.append(current);
+    }
+    for (const leftover of existing.values()) leftover.remove();
+  };
+
+  actors.addEventListener("click", (event) => {
+    const actor = event.target.closest("[data-office-workspace]");
+    if (!actor) return;
+    const workspaceId = actor.dataset.officeWorkspace;
+    const run = [...state.runs.values()].find((candidate) => candidate.workspaceId === workspaceId);
+    if (run) return void openRunSession(run);
+    void openWorkspace(workspaceId);
+  });
+  new ResizeObserver(() => render()).observe(stage);
+  setInterval(() => {
+    if (!view.hidden) render();
+  }, 5000);
+
+  return { render, isOpen: () => !view.hidden, pushFeed };
+};
