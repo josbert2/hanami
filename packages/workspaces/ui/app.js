@@ -1703,7 +1703,10 @@ const renderItem = (item) => {
       ? `<div class="message-user-images">${images.slice(0, 4).map((src, index) => `<button type="button" class="message-user-image" data-feature-zoom="${escapeHtml(src)}" aria-label="Ver imagen ${index + 1}"><img src="${escapeHtml(src)}" alt="" loading="lazy">${index === 3 && images.length > 4 ? `<span>+${images.length - 4}</span>` : ""}</button>`).join("")}</div>`
       : "";
     const quotes = parsed.quotes.map((quote) => `<div class="message-user-quote">${escapeHtml(quote)}</div>`).join("");
+    // A request that came from a Lens annotation says so, with the page it was made on.
+    const annotationPage = parsed.text.match(/## Page Feedback:\s*(\S+)/)?.[1];
     const chips = [
+      ...(annotationPage ? [`<span class="message-user-chip is-annotation" data-tip="Viene de una anotación de Lens en ${escapeHtml(annotationPage)}"><svg viewBox="0 0 24 24" class="ichip-icon" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M12 8v5M9.5 10.5h5"></path></svg>Anotación · ${escapeHtml(annotationPage)}</span>`] : []),
       ...(parsed.fromBoard ? ['<span class="message-user-chip is-board" data-board-in data-tip="Desde el tablero · clic para abrirlo" aria-label="Desde el tablero"><svg viewBox="0 0 24 24" class="ichip-icon" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="10" rx="1.5"></rect><rect x="17" y="4" width="4" height="6" rx="1.5"></rect></svg></span>'] : []),
       ...parsed.files.map((path) => `<span class="message-user-chip" title="${escapeHtml(path)}">${CHIP_FILE_ICON}${escapeHtml(path.split("/").pop())}</span>`),
       ...parsed.references.map((reference) => `<span class="message-user-chip" title="${escapeHtml(reference)}">${CHIP_REF_ICON}${escapeHtml(reference.split(":")[0].replace(/^#\d+\s*/, ""))}</span>`),
@@ -2348,17 +2351,20 @@ const lastActivityNote = (items, run) => {
 // event, and the card has to keep its own state (current step, picks, typed text) across those renders.
 // Permissions of this workspace that the open thread doesn't show (another session, or a run started from the
 // board) get the full card above the composer, with the session they belong to, instead of a one-line notice.
-const dockPermissionsFor = (workspaceId, viewRun) =>
-  [...state.permissions.values()].filter((permission) => permission.workspaceId === workspaceId && (!viewRun || permission.runId !== viewRun.runId) && !["AskUserQuestion", "ExitPlanMode"].includes(permission.toolName));
+// Every permission of the workspace lives in the dock above the composer, the open session's too: inline at the end
+// of the thread it could sit below the fold while you were scrolled up, and you'd never see it.
+const dockPermissionsFor = (workspaceId) =>
+  [...state.permissions.values()].filter((permission) => permission.workspaceId === workspaceId && !["AskUserQuestion", "ExitPlanMode"].includes(permission.toolName));
 const renderPermissionDock = (workspace, viewRun) => {
   const dock = byId("permission-dock");
-  const permissions = dockPermissionsFor(workspace.id, viewRun);
+  const permissions = dockPermissionsFor(workspace.id);
   const html = permissions
     .map((permission) => {
       const run = state.runs.get(permission.runId);
       const session = state.sessions.find((candidate) => candidate.sessionId === (run?.sessionId ?? permission.sessionId));
       const where = session?.title ?? run?.title ?? "otra sesión";
-      return `<div class="permission-dock-item"><button type="button" class="permission-dock-where" data-dock-open="${escapeHtml(permission.runId)}">En «${escapeHtml(where.slice(0, 60))}» · abrir</button>${renderPermission(permission)}</div>`;
+      const isHere = viewRun && permission.runId === viewRun.runId;
+      return `<div class="permission-dock-item">${isHere ? "" : `<button type="button" class="permission-dock-where" data-dock-open="${escapeHtml(permission.runId)}">En «${escapeHtml(where.slice(0, 60))}» · abrir</button>`}${renderPermission(permission)}</div>`;
     })
     .join("");
   dock.hidden = !permissions.length;
@@ -2922,7 +2928,7 @@ const renderThread = () => {
 
   const items = state.itemsByKey.get(state.viewKey) ?? [];
   const runPermissions = [...state.permissions.values()].filter((permission) => run && permission.runId === run.runId);
-  const permissions = runPermissions.filter((permission) => permission.toolName !== "AskUserQuestion");
+  const permissions = runPermissions.filter((permission) => permission.toolName === "ExitPlanMode");
   renderQuestionDock(runPermissions.filter((permission) => permission.toolName === "AskUserQuestion"));
   renderPermissionDock(workspace, run);
   const streaming = run ? state.streamingByRun.get(run.runId) : "";
