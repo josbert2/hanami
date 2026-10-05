@@ -179,7 +179,8 @@ export const fetchClaudeAgents = async (): Promise<Array<ClaudeAgent>> => {
         isOpen: lastSeenAgoMs < AGENTATION_AGENT_OPEN_MS,
       };
     })
-    .filter((agent) => Boolean(agent.name) && agent.hasPresence)
+    // Agentation can't delete sessions, so destinations silent for over 12 h (old tests, closed terminals) drop out.
+    .filter((agent) => Boolean(agent.name) && agent.hasPresence && agent.isOpen)
     .map(({ name, isAlive, isOpen }) => ({ name, isAlive, isOpen }))
     .sort(
       (first, second) =>
