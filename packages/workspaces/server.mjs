@@ -82,6 +82,7 @@ const CONTENT_TYPES = {
 const FAVICON_CANDIDATES = [
   "public/favicon.svg",
   "public/favicon.png",
+  "public/favicon-32x32.png",
   "public/favicon.ico",
   "public/icon.svg",
   "public/icon.png",
@@ -110,8 +111,10 @@ const FAVICON_CANDIDATES = [
   "src/assets/logo.png",
 ];
 // Empty placeholder files (a 0-byte favicon.ico is common) don't count.
+// Monorepos keep the app (and its favicon) one folder down: frontend/public, web/public, apps/web/public…
+const FAVICON_APP_FOLDERS = ["", "frontend", "web", "client", "app", "apps/web", "apps/app", "apps/frontend"];
 const findFavicon = (projectPath) =>
-  FAVICON_CANDIDATES.map((candidate) => join(projectPath, candidate)).find((filePath) => {
+  FAVICON_APP_FOLDERS.flatMap((folder) => FAVICON_CANDIDATES.map((candidate) => join(projectPath, folder, candidate))).find((filePath) => {
     try {
       return statSync(filePath).size > 0;
     } catch {

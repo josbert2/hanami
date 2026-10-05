@@ -4871,3 +4871,10 @@ body[data-view="office"] .main { display: none !important; }
 .office-actor.faces-left .office-mochi { scale: -1 1; }
 @keyframes office-step { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-4px) scale(0.96, 1.05); } 60% { transform: translateY(0) scale(1.05, 0.95); } }
 .office-actor.is-walking .office-bubble { display: none; }
+
+/* Permission cards with long commands (17 steps…): the steps scroll inside and the buttons stay in view. */
+.perm-card { display: flex; flex-direction: column; max-height: min(62vh, 540px); }
+.perm-card > .perm-head, .perm-card > .perm-foot { flex: none; }
+.perm-card > .perm-steps, .perm-card > .perm-detail { flex: 1 1 auto; min-height: 60px; max-height: none; }
+.permission-dock .perm-card { max-height: 40vh; }
+.perm-foot { position: relative; box-shadow: 0 -12px 18px -12px rgba(0, 0, 0, 0.6); }
