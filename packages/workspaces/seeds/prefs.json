@@ -1,1 +1,7 @@
-{}
+{
+  "lens-ws-accent": "lima",
+  "lens-ws-appearance": "{\"font\":\"verdana\",\"mono\":\"system\",\"typeAdvanced\":\"on\",\"streamMotion\":\"kobra\",\"streamColor\":\"aurora\",\"streamSettle\":490,\"streamBlurPx\":13,\"streamDot\":\"on\"}",
+  "lens-ws-music": "{\"stationId\":\"lofito-chill\",\"volume\":60,\"rain\":0,\"sceneId\":\"green-house-garden\",\"night\":false,\"weather\":false,\"tab\":\"stations\",\"track\":0,\"effects\":{}}",
+  "lens-ws-session-style": "cards",
+  "lens-ws-theme": "grafito"
+}
