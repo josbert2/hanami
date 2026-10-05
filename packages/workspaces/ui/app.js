@@ -754,7 +754,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -7181,6 +7181,7 @@ const placeIsland = () => {
   if (toCorner && island.parentElement !== islandDock) islandDock.append(island);
   else if (!toCorner && island.parentElement !== islandHome.parent) islandHome.parent.insertBefore(island, islandHome.next);
   for (const option of document.querySelectorAll("[data-island-place]")) option.setAttribute("aria-checked", String(option.dataset.islandPlace === (toCorner ? "corner" : "header")));
+  for (const option of document.querySelectorAll("[data-island-size]")) option.setAttribute("aria-pressed", String(option.dataset.islandSize === (appearance.islandSize || "m")));
 };
 // The dock sits right above the composer, whatever its height (notices, queue, a long draft).
 if (byId("composer")) {
@@ -7188,6 +7189,13 @@ if (byId("composer")) {
 }
 placeIsland();
 document.addEventListener("click", (event) => {
+  // Size is a zoom on the whole island (Mochi, text and card), set on <html> as data-pref-island-size.
+  const size = event.target.closest("[data-island-size]");
+  if (size) {
+    setAppearance("islandSize", size.dataset.islandSize);
+    placeIsland();
+    return renderIsland();
+  }
   const option = event.target.closest("[data-island-place]");
   if (!option) return;
   setAppearance("islandPlace", option.dataset.islandPlace);
