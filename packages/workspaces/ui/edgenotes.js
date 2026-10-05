@@ -29,10 +29,37 @@ const write = (key, value) => {
   } catch {}
 };
 const uid = () => Math.random().toString(36).slice(2, 10);
+const SORT_KEY = "lens-ws-notes-sort";
+const OLD_WELCOME_BODY = "Acerca el mouse al borde para abrir tus notas.\nClic derecho para fijar, cambiar el color o borrar.";
+const WELCOME_BODY = "Acerca el mouse al borde para abrir tus notas.\nCon ✓ la marcas cumplida y pasa al historial (el reloj, junto al +).\nLas flechas ordenan por últimas editadas.\nClic derecho para fijar, cambiar el color o borrar.";
+const DONE_KEY = "lens-ws-notes-done";
+const SEEN_KEY = "lens-ws-notes-seen-v1";
 
-export const initEdgeNotes = () => {
+export const EDGE_COLOR_NAMES = ["Azul", "Verde", "Violeta", "Amarillo", "Rosa", "Naranja"];
+
+// onHistory: when Workspaces has the Notas view, the clock button on the deck opens it instead of the small modal.
+export const initEdgeNotes = ({ onHistory = null } = {}) => {
   let settings = { ...DEFAULTS, ...read(SETTINGS_KEY, {}) };
   let notes = read(NOTES_KEY, []);
+  // "manual" keeps the order you dragged; "recent" puts the last edited first. Pinned stay on top either way.
+  let sortMode = read(SORT_KEY, "manual");
+  // New = created or changed somewhere and not opened yet. The first time this runs, the notes you already had
+  // count as seen, so they don't all light up.
+  if (!read(SEEN_KEY, false)) {
+    for (const note of notes) note.seenAt ??= note.updatedAt ?? Date.now();
+    write(NOTES_KEY, notes);
+    write(SEEN_KEY, true);
+  }
+  // Fulfilled notes leave the deck and land here, newest first, with when they were done.
+  let done = read(DONE_KEY, []);
+  // The welcome note you never edited gets the current tips (✓, history, sort); an edited one is left alone.
+  for (const note of notes) {
+    if (note.body === OLD_WELCOME_BODY) {
+      note.body = WELCOME_BODY;
+      write(NOTES_KEY, notes);
+    }
+  }
+  const isNew = (note) => !note.seenAt || (note.updatedAt ?? 0) > note.seenAt + 1000;
   let state = "collapsed";
   let openId = null;
   let hovered = null;
@@ -48,9 +75,17 @@ export const initEdgeNotes = () => {
   const rail = document.createElement("div");
   rail.id = "en-rail";
   rail.className = "collapsed";
-  rail.innerHTML = '<div class="en-notes"></div><button type="button" class="en-add" title="Nueva nota" aria-label="Nueva nota">+</button>';
+  rail.innerHTML = '<div class="en-notes"></div><div class="en-tools"><button type="button" class="en-sort" aria-pressed="false"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4"></path><path d="M14 6h7M14 12h5M14 18h3"></path></svg></button><button type="button" class="en-history" title="Historial de notas" aria-label="Historial de notas"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg></button><button type="button" class="en-add" title="Nueva nota" aria-label="Nueva nota">+</button></div>';
   const list = rail.querySelector(".en-notes");
   const addBtn = rail.querySelector(".en-add");
+  const sortBtn = rail.querySelector(".en-sort");
+  const paintSortButton = () => {
+    const recent = sortMode === "recent";
+    sortBtn.setAttribute("aria-pressed", String(recent));
+    sortBtn.title = recent ? "Ordenadas por últimas editadas · clic para orden manual" : "Orden manual · clic para ver las últimas editadas primero";
+    sortBtn.setAttribute("aria-label", sortBtn.title);
+  };
+  paintSortButton();
   const ctx = Object.assign(document.createElement("div"), { className: "en-ctx", hidden: true });
   const toastEl = Object.assign(document.createElement("div"), { className: "en-toast", hidden: true });
   toastEl.innerHTML = '<span></span><button type="button">Deshacer</button>';
@@ -66,9 +101,22 @@ export const initEdgeNotes = () => {
   const colorOf = (note) => EDGE_PALETTES[settings.palette]?.[note.color] ?? EDGE_PALETTES.pastel[0];
   const label = (note) => note.title.trim() || "sin título";
 
-  // Pinned first, then the manual order.
-  const sorted = () => [...notes.filter((note) => note.pinned), ...notes.filter((note) => !note.pinned)];
-  const persist = () => write(NOTES_KEY, notes);
+  // Pinned first, then the manual order or the last edited first.
+  const byMode = (group) => (sortMode === "recent" ? [...group].sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0)) : group);
+  const sorted = () => [...byMode(notes.filter((note) => note.pinned)), ...byMode(notes.filter((note) => !note.pinned))];
+  // Whoever shows the notes elsewhere (the Notas view) hears every change, from the deck or from itself.
+  const listeners = new Set();
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  const persist = () => {
+    write(NOTES_KEY, notes);
+    emit();
+  };
+  const saveDone = () => {
+    write(DONE_KEY, done);
+    emit();
+  };
   const schedulePersist = () => {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(persist, SAVE_DEBOUNCE);
@@ -170,7 +218,7 @@ export const initEdgeNotes = () => {
     list.textContent = "";
     ordered.forEach((note, index) => {
       const element = document.createElement("div");
-      element.className = `en-note${note.id === openId ? " open" : ""}${note.pinned ? " pinned" : ""}`;
+      element.className = `en-note${note.id === openId ? " open" : ""}${note.pinned ? " pinned" : ""}${isNew(note) ? " is-new" : ""}`;
       element.dataset.id = note.id;
       element.style.setProperty("--i", String(index));
       element.style.setProperty("--pos", String(deckPosition(index, ordered.length)));
@@ -188,12 +236,21 @@ export const initEdgeNotes = () => {
         note.title = title.value;
         note.body = body.value;
         note.updatedAt = Date.now();
+        note.seenAt = note.updatedAt; // your own edits never mark it as new
         bandText.textContent = label(note);
         schedulePersist();
       };
       title.addEventListener("input", onEdit);
       body.addEventListener("input", onEdit);
-      content.append(title, body);
+      const doneBtn = Object.assign(document.createElement("button"), { type: "button", className: "en-done", title: "Marcar cumplida", ariaLabel: "Marcar cumplida" });
+      doneBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>';
+      // Handled on mousedown, before the deck reads it as a drag or an open.
+      doneBtn.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        completeNote(note);
+      });
+      content.append(title, body, doneBtn);
       element.append(band, content);
       list.append(element);
     });
@@ -247,6 +304,12 @@ export const initEdgeNotes = () => {
   };
   const open = (id, focus = "body") => {
     openId = id;
+    const opened = notes.find((note) => note.id === id);
+    if (opened && isNew(opened)) {
+      opened.seenAt = Date.now();
+      persist();
+      list.querySelector(`.en-note[data-id="${id}"]`)?.classList.remove("is-new");
+    }
     applyOpenClass();
     setState("expanded");
     requestAnimationFrame(() => list.querySelector(`.en-note[data-id="${id}"] .en-${focus}`)?.focus());
@@ -261,7 +324,7 @@ export const initEdgeNotes = () => {
     setState("collapsed");
   };
   const addNote = () => {
-    const note = { id: uid(), title: "", body: "", color: notes.length % 6, pinned: false, createdAt: Date.now(), updatedAt: Date.now() };
+    const note = { id: uid(), title: "", body: "", color: notes.length % 6, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), seenAt: Date.now() };
     notes.push(note);
     persist();
     render();
@@ -282,6 +345,84 @@ export const initEdgeNotes = () => {
       render();
     });
   };
+  const completeNote = (note) => {
+    flush();
+    const index = notes.indexOf(note);
+    notes = notes.filter((candidate) => candidate !== note);
+    const record = { ...note, completedAt: Date.now() };
+    done = [record, ...done];
+    persist();
+    saveDone();
+    openId = null;
+    hovered = null;
+    setHoverAnchor(null);
+    render();
+    setState("collapsed");
+    toast(`${note.title.trim() || "La nota"} cumplida`, () => {
+      done = done.filter((entry) => entry !== record);
+      saveDone();
+      notes.splice(Math.max(0, index), 0, note);
+      persist();
+      render();
+    });
+  };
+  const restoreNote = (record) => {
+    done = done.filter((entry) => entry !== record);
+    saveDone();
+    const { completedAt, ...note } = record;
+    void completedAt;
+    notes.push({ ...note, updatedAt: Date.now(), seenAt: Date.now() });
+    persist();
+    render();
+  };
+
+  // History: every note you have (with when it was created) and the fulfilled ones (with when they were done).
+  const historyPanel = Object.assign(document.createElement("div"), { className: "en-history-panel", hidden: true });
+  document.body.append(historyPanel);
+  const when = (at) => (at ? new Date(at).toLocaleString("es", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
+  const excerpt = (note) => (note.title.trim() || note.body.trim().split("\n")[0] || "Sin título").slice(0, 80);
+  const renderHistory = () => {
+    const active = [...notes].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
+    historyPanel.innerHTML = `<div class="en-history-card" role="dialog" aria-label="Historial de notas">
+      <header><strong>Historial de notas</strong><button type="button" class="en-history-close" aria-label="Cerrar">×</button></header>
+      <section><h4>Activas <em>${active.length}</em></h4>${
+        active.length ? `<ul>${active.map((note) => `<li><i style="background:${colorOf(note)}"></i><div><b></b><small>Creada ${when(note.createdAt)}</small></div></li>`).join("")}</ul>` : '<p class="en-history-empty">No tienes notas activas.</p>'
+      }</section>
+      <section><h4>Cumplidas <em>${done.length}</em></h4>${
+        done.length ? `<ul>${done.map((entry, index) => `<li class="is-done"><i style="background:${colorOf(entry)}"></i><div><b></b><small>Creada ${when(entry.createdAt)} · cumplida ${when(entry.completedAt)}</small></div><button type="button" data-restore="${index}">Restaurar</button><button type="button" data-forget="${index}" class="is-danger">Borrar</button></li>`).join("")}</ul>` : '<p class="en-history-empty">Todavía no marcaste ninguna como cumplida.</p>'
+      }</section>
+    </div>`;
+    // Titles go in as text, never as HTML.
+    const titles = historyPanel.querySelectorAll("li b");
+    [...active, ...done].forEach((note, index) => {
+      if (titles[index]) titles[index].textContent = excerpt(note);
+    });
+  };
+  const openHistory = () => {
+    renderHistory();
+    historyPanel.hidden = false;
+    requestAnimationFrame(() => historyPanel.classList.add("show"));
+  };
+  const closeHistory = () => {
+    historyPanel.classList.remove("show");
+    setTimeout(() => (historyPanel.hidden = true), 180);
+  };
+  historyPanel.addEventListener("click", (event) => {
+    if (event.target === historyPanel || event.target.closest(".en-history-close")) return closeHistory();
+    const restore = event.target.closest("[data-restore]");
+    if (restore) {
+      restoreNote(done[Number(restore.dataset.restore)]);
+      return renderHistory();
+    }
+    const forget = event.target.closest("[data-forget]");
+    if (forget) {
+      done = done.filter((_, index) => index !== Number(forget.dataset.forget));
+      saveDone();
+      renderHistory();
+    }
+  });
+  document.addEventListener("keydown", (event) => event.key === "Escape" && !historyPanel.hidden && closeHistory());
+
   const togglePin = (note) => {
     reorderAnimated(() => {
       note.pinned = !note.pinned;
@@ -300,6 +441,22 @@ export const initEdgeNotes = () => {
   addBtn.addEventListener("mousedown", (event) => {
     event.preventDefault();
     addNote();
+  });
+  rail.querySelector(".en-history").addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    if (onHistory) {
+      collapse();
+      onHistory();
+    } else openHistory();
+  });
+  sortBtn.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    reorderAnimated(() => {
+      sortMode = sortMode === "recent" ? "manual" : "recent";
+      write(SORT_KEY, sortMode);
+      paintSortButton();
+      render();
+    });
   });
 
   // Context menu: right click on a tab to manage it without opening it.
@@ -341,7 +498,7 @@ export const initEdgeNotes = () => {
       });
       colors.append(swatch);
     });
-    ctx.append(colors, separator(), item("Eliminar", () => (closeCtx(), deleteNote(note)), { danger: true }));
+    ctx.append(colors, separator(), item("Marcar cumplida", () => (closeCtx(), completeNote(note))), item("Eliminar", () => (closeCtx(), deleteNote(note)), { danger: true }));
   };
 
   // ── Pointer: the deck fans when the cursor reaches the edge and folds when it leaves the live region. ──
@@ -379,6 +536,11 @@ export const initEdgeNotes = () => {
     const [moved] = ordered.splice(drag.from, 1);
     ordered.splice(target, 0, moved);
     notes = ordered;
+    if (sortMode !== "manual") {
+      sortMode = "manual";
+      write(SORT_KEY, sortMode);
+      paintSortButton();
+    }
     drag.from = target;
     hovered = target;
     render();
@@ -387,7 +549,7 @@ export const initEdgeNotes = () => {
   document.addEventListener("mousedown", (event) => {
     if (!settings.enabled) return;
     if (!ctx.hidden && !event.target.closest(".en-ctx")) closeCtx();
-    if (event.target.closest(".en-ctx, .en-toast, .en-add")) return;
+    if (event.target.closest(".en-ctx, .en-toast, .en-add, .en-sort, .en-history, .en-history-panel")) return;
     if (state === "expanded" && !insideLive(event.clientX, event.clientY)) return collapse();
     if (state === "collapsed" || hovered === null || event.button !== 0) return;
     const note = orderedNotes()[hovered];
@@ -460,6 +622,11 @@ export const initEdgeNotes = () => {
     if (event.key === NOTES_KEY && state !== "expanded") {
       notes = read(NOTES_KEY, []);
       render();
+      emit();
+    }
+    if (event.key === DONE_KEY) {
+      done = read(DONE_KEY, []);
+      emit();
     }
     if (event.key === SETTINGS_KEY) applySettings({ ...DEFAULTS, ...read(SETTINGS_KEY, {}) });
   });
@@ -513,9 +680,61 @@ export const initEdgeNotes = () => {
 
   // First run with the feature on: leave one note ready, closed.
   if (!notes.length) {
-    notes = [{ id: uid(), title: "Bienvenida", body: "Acerca el mouse al borde para abrir tus notas.\nClic derecho para fijar, cambiar el color o borrar.", color: 0, pinned: false, createdAt: Date.now(), updatedAt: Date.now() }];
+    notes = [{ id: uid(), title: "Bienvenida", body: WELCOME_BODY, color: 0, pinned: false, createdAt: Date.now(), updatedAt: Date.now() }];
     persist();
   }
   applySettings(settings);
-  return { addNote, setEnabled: (enabled) => save({ enabled }) };
+
+  // The same notes for the Notas view: it reads and edits through here, so the deck and the view never disagree.
+  const byId = (id) => notes.find((note) => note.id === id);
+  const store = {
+    notes: () => sorted(),
+    done: () => done,
+    colors: () => EDGE_PALETTES[settings.palette] ?? EDGE_PALETTES.pastel,
+    colorOf,
+    isNew,
+    sortMode: () => sortMode,
+    setSortMode: (mode) => {
+      sortMode = mode === "recent" ? "recent" : "manual";
+      write(SORT_KEY, sortMode);
+      paintSortButton();
+      render();
+      emit();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    create: () => {
+      const note = { id: uid(), title: "", body: "", color: notes.length % 6, pinned: false, createdAt: Date.now(), updatedAt: Date.now(), seenAt: Date.now() };
+      notes.push(note);
+      persist();
+      render();
+      return note;
+    },
+    update: (id, changes) => {
+      const note = byId(id);
+      if (!note) return;
+      Object.assign(note, changes, { updatedAt: Date.now(), seenAt: Date.now() });
+      schedulePersist();
+      render();
+    },
+    markSeen: (id) => {
+      const note = byId(id);
+      if (!note || !isNew(note)) return;
+      note.seenAt = Date.now();
+      persist();
+      render();
+    },
+    togglePin: (id) => byId(id) && togglePin(byId(id)),
+    complete: (id) => byId(id) && completeNote(byId(id)),
+    remove: (id) => byId(id) && deleteNote(byId(id)),
+    restore: (record) => restoreNote(record),
+    forget: (record) => {
+      done = done.filter((entry) => entry !== record);
+      saveDone();
+    },
+    flush,
+  };
+  return { addNote, setEnabled: (enabled) => save({ enabled }), store };
 };

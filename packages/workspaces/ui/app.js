@@ -1,5 +1,6 @@
 import { enhanceSelect } from "./picker.js";
 import { initEdgeNotes } from "./edgenotes.js";
+import { initNotesView } from "./notes-view.js";
 import { initTabsView } from "./tabs.js";
 import { initOffice } from "./office.js";
 import { FEATURES } from "./features/data.js";
@@ -8208,6 +8209,8 @@ const office = (officeView = initOffice({
 }));
 // Pestañas guardadas (its own view, like the board).
 const tabsView = initTabsView({ api, notify, escapeHtml });
+// The Notas view is wired once the edge notes exist (end of this file).
+let notesView = null;
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -8221,6 +8224,8 @@ const setView = (view) => {
   byId("board").hidden = view !== "board";
   byId("tabs-view").hidden = view !== "tabs";
   byId("office-view").hidden = view !== "office";
+  byId("notes-view").hidden = view !== "notes";
+  if (view === "notes") notesView?.show();
   if (view === "office") {
     for (const workspace of state.workspaces) void loadPedidosCount(workspace.id);
     requestAnimationFrame(() => office.render());
@@ -9459,5 +9464,8 @@ async function openWithLens(workspace) {
   notify({ kind: "info", title: `Lens abierto en ${workspace.name}`, body: `Lo que anotes con «Enviar a» llega a ${lens.agentName}.` });
 }
 
-// Notas del borde (EdgeNotes inside Workspaces), off until you turn them on in Ajustes.
-initEdgeNotes();
+// Notas del borde (EdgeNotes inside Workspaces), off until you turn them on in Ajustes. Their history is the
+// Notas view, which reads and edits the same notes.
+const edgeNotes = initEdgeNotes({ onHistory: () => setView("notes") });
+notesView = initNotesView({ store: edgeNotes.store, escapeHtml, notify });
+if (document.body.dataset.view === "notes") notesView.show();
