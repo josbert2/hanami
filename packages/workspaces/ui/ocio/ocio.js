@@ -285,7 +285,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
     stored.labelState = result ? "done" : "";
     if (result) Object.assign(stored, { label: result.label, title: result.title || stored.title, author: result.author || stored.author });
     saveVideo();
-    renderVideo();
+    renderVideo({ keepPlayer: true });
   };
   const saveVideo = () => write("lens-ws-video", videoState);
   const parseVideo = (raw) => {
