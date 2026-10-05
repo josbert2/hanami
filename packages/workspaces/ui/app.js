@@ -970,8 +970,8 @@ const renderSidebar = () => {
     .filter(([group]) => !grouped || !BOTTOM_CATEGORIES.includes(group))
     .sort(([a], [b]) => (a === "Fijados" ? -2 : a === "En curso" ? -1 : 0) - (b === "Fijados" ? -2 : b === "En curso" ? -1 : 0));
   const bottomGroups = entries.filter(([group]) => grouped && BOTTOM_CATEGORIES.includes(group));
-  // Empty groups ("En curso (0)") stay out of the way.
-  const filled = (groups) => groups.filter(([, members]) => members?.length);
+  // The default categories always show, even empty ("En pausa (0)"); other empty groups stay out of the way.
+  const filled = (groups) => groups.filter(([group, members]) => members?.length || (grouped && DEFAULT_CATEGORIES.includes(group)));
   const sidebarHtml = filled(topGroups).map(renderGroup).join("") + (filled(bottomGroups).length ? `<div class="sidebar-bottom-groups">${filled(bottomGroups).map(renderGroup).join("")}</div>` : "");
   // Every event of a reply calls this; rebuilding identical rows made the list (and its Mochis) flicker.
   const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
