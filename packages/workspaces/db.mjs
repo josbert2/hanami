@@ -44,6 +44,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS ws_runs (run_id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), title TEXT, state VARCHAR(20), model VARCHAR(80), source VARCHAR(30), started_at BIGINT, ended_at BIGINT, files INT, lines_added INT, lines_removed INT, cost_usd DECIMAL(12,6), data JSON NOT NULL, INDEX (workspace_id, started_at))`,
   `CREATE TABLE IF NOT EXISTS ws_checkpoints (id VARCHAR(64) PRIMARY KEY, workspace_id VARCHAR(64), session_id VARCHAR(64), sha VARCHAR(64), created_at VARCHAR(40), data JSON NOT NULL, INDEX (workspace_id))`,
   `CREATE TABLE IF NOT EXISTS ws_waitlist (email VARCHAR(191) PRIMARY KEY, position INT NOT NULL DEFAULT 0, created_at VARCHAR(40))`,
+  `CREATE TABLE IF NOT EXISTS ws_trash (id BIGINT AUTO_INCREMENT PRIMARY KEY, source VARCHAR(40) NOT NULL, item_id VARCHAR(191) NOT NULL, data JSON NOT NULL, deleted_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX (source, deleted_at))`,
   `CREATE TABLE IF NOT EXISTS ws_kv (k VARCHAR(191) PRIMARY KEY, v JSON NOT NULL, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
 ];
 
@@ -53,6 +54,12 @@ const replaceRows = async (table, key, rows, columns) => {
   try {
     await connection.beginTransaction();
     const ids = rows.map((row) => row[key]);
+    // Nothing leaves a table for good: what disappears from the file goes to ws_trash first, recoverable.
+    const [gone] = ids.length
+      ? await connection.query(`SELECT ${key} AS item_id, data FROM ${table} WHERE ${key} NOT IN (?)`, [ids])
+      : await connection.query(`SELECT ${key} AS item_id, data FROM ${table}`);
+    for (const row of gone) await connection.query("INSERT INTO ws_trash (source, item_id, data) VALUES (?, ?, ?)", [table, String(row.item_id), JSON.stringify(row.data ?? null)]);
+    if (gone.length > 1) console.warn(`[db] ${table}: ${gone.length} filas salieron del archivo; quedaron en ws_trash`);
     if (ids.length) await connection.query(`DELETE FROM ${table} WHERE ${key} NOT IN (?)`, [ids]);
     else await connection.query(`DELETE FROM ${table}`);
     for (const row of rows) {
@@ -248,4 +255,11 @@ export const dbCounts = async () => {
   const counts = {};
   for (const table of tables) counts[table] = (await pool.query(`SELECT COUNT(*) AS n FROM ${table}`))[0][0].n;
   return counts;
+};
+
+// The trash: what left each table lately (newest first), and putting an item back into its JSON file.
+export const listTrash = async (limit = 50) => {
+  if (!pool) return [];
+  const [rows] = await pool.query("SELECT id, source, item_id, data, deleted_at FROM ws_trash ORDER BY id DESC LIMIT ?", [limit]);
+  return rows.map((row) => ({ id: row.id, source: row.source, itemId: row.item_id, name: row.data?.name ?? row.data?.title ?? row.item_id, deletedAt: row.deleted_at }));
 };

@@ -270,6 +270,8 @@
   moods.innerHTML = MOODS.map(([id, label], i) => `<button class="mood" data-mood="${id}" aria-pressed="${i === 0}">${label}</button>`).join("");
   moods.addEventListener("click", (e) => { const b = e.target.closest("[data-mood]"); if (!b) return; custom.setPermanentEmote(b.dataset.mood || null); for (const x of moods.children) x.setAttribute("aria-pressed", String(x === b)); });
 
+  // Mochi as the tab icon too.
+  { const c = Object.assign(document.createElement("canvas"), { width: 64, height: 64 }); const e = new BotEngine(); e.setState("idle", true); e.update(0.6); e.draw(c.getContext("2d"), 64, 64); document.head.append(Object.assign(document.createElement("link"), { rel: "icon", type: "image/png", href: c.toDataURL("image/png") })); }
   const final = add(document.getElementById("final-mochi"), (e) => e.setState("idle", true));
   setInterval(() => final.greet(), 6000);
   // Waitlist (stored by the Workspaces server, in MySQL): Mochi celebrates or frowns.

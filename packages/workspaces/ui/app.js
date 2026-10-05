@@ -4010,16 +4010,65 @@ const inspectPath = () => {
   }, 250);
 };
 
+// Folder picker: your Claude projects on top, a clickable path, a filter, and each folder with its icon and what
+// it is (Git, Node, Laravel…, or already a workspace). Click enters it (and picks it); arrows and Enter work too.
+const FOLDER_ICON = '<svg viewBox="0 0 24 24" class="fb-icon" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.4l2 2h7.6A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5Z"></path></svg>';
+const browserState = { listing: null, filter: "", active: 0, suggestions: null };
 const renderBrowser = async (path) => {
-  const listing = await api(`/browse?path=${encodeURIComponent(path)}`);
+  const listing = await api(`/browse?path=${encodeURIComponent(path)}`).catch(() => null);
+  if (!listing) return;
+  Object.assign(browserState, { listing, filter: "", active: 0 });
   byId("ws-path").value = listing.display;
   inspectPath();
-  byId("ws-browser").innerHTML =
-    `<button type="button" data-browse="${escapeHtml(listing.parent)}">↑ subir</button>` +
-    listing.folders
-      .map((folder) => `<button type="button" data-browse="${escapeHtml(`${listing.path}/${folder}`)}">${escapeHtml(folder)}/</button>`)
-      .join("");
+  browserState.suggestions ??= await api("/suggestions").catch(() => []);
+  paintBrowser();
+  byId("ws-browser").querySelector(".fb-filter")?.focus();
 };
+const paintBrowser = () => {
+  const { listing, filter, suggestions } = browserState;
+  if (!listing) return;
+  const shown = listing.folders.filter((folder) => !filter || folder.name.toLowerCase().includes(filter.toLowerCase()));
+  browserState.active = Math.min(browserState.active, Math.max(0, shown.length - 1));
+  // Breadcrumb from the home folder (~) down to here.
+  const relative = listing.path.startsWith(listing.home) ? listing.path.slice(listing.home.length) : listing.path;
+  const parts = relative.split("/").filter(Boolean);
+  const base = listing.path.startsWith(listing.home) ? listing.home : "";
+  const crumbs = [`<button type="button" class="fb-crumb" data-browse="${escapeHtml(base || "/")}">${base ? "~" : "/"}</button>`, ...parts.map((part, index) => `<span class="fb-sep">/</span><button type="button" class="fb-crumb${index === parts.length - 1 ? " is-here" : ""}" data-browse="${escapeHtml(`${base}/${parts.slice(0, index + 1).join("/")}`)}">${escapeHtml(part)}</button>`)].join("");
+  const picks = (suggestions ?? []).filter((project) => !state.workspaces.some((workspace) => workspace.path === project.path)).slice(0, 6);
+  byId("ws-browser").innerHTML = `
+    ${picks.length ? `<div class="fb-picks"><span class="fb-picks-title">Tus proyectos con Claude</span><div class="fb-picks-row">${picks.map((project) => `<button type="button" class="fb-pick" data-browse="${escapeHtml(project.path)}" title="${escapeHtml(project.displayPath)}">${FOLDER_ICON}<span>${escapeHtml(project.name)}</span>${project.sessions ? `<small>${project.sessions} ${project.sessions === 1 ? "sesión" : "sesiones"}</small>` : ""}</button>`).join("")}</div></div>` : ""}
+    <div class="fb-bar"><button type="button" class="fb-up" data-browse="${escapeHtml(listing.parent)}" aria-label="Subir una carpeta" title="Subir"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button><div class="fb-crumbs">${crumbs}</div>${listing.isProject ? '<span class="fb-here-tag">Proyecto</span>' : ""}</div>
+    <input class="fb-filter" type="text" placeholder="Filtrar carpetas…" value="${escapeHtml(filter)}" aria-label="Filtrar carpetas" autocomplete="off">
+    <div class="fb-list" role="listbox">${shown.length ? shown.map((folder, index) => `<button type="button" role="option" class="fb-row${folder.tags.length ? " is-project" : ""}" aria-selected="${index === browserState.active}" data-browse="${escapeHtml(`${listing.path}/${folder.name}`)}">${FOLDER_ICON}<span class="fb-name">${escapeHtml(folder.name)}</span><span class="fb-tags">${folder.isWorkspace ? '<i class="is-ws">Ya es workspace</i>' : ""}${folder.tags.slice(0, 3).map((tag) => `<i>${escapeHtml(tag)}</i>`).join("")}</span><svg viewBox="0 0 24 24" class="fb-chevron" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg></button>`).join("") : `<p class="fb-empty">${filter ? "Ninguna carpeta con ese nombre." : "Esta carpeta no tiene subcarpetas."}</p>`}</div>`;
+  byId("ws-browser").querySelector('.fb-row[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+};
+byId("ws-browser").addEventListener("input", (event) => {
+  if (!event.target.matches(".fb-filter")) return;
+  browserState.filter = event.target.value;
+  browserState.active = 0;
+  const caret = event.target.selectionStart;
+  paintBrowser();
+  const input = byId("ws-browser").querySelector(".fb-filter");
+  input.focus();
+  input.setSelectionRange(caret, caret);
+});
+byId("ws-browser").addEventListener("keydown", (event) => {
+  if (!event.target.matches(".fb-filter")) return;
+  const rows = [...byId("ws-browser").querySelectorAll(".fb-row")];
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!rows.length) return;
+    browserState.active = (browserState.active + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+    for (const [index, row] of rows.entries()) row.setAttribute("aria-selected", String(index === browserState.active));
+    rows[browserState.active].scrollIntoView({ block: "nearest" });
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    rows[browserState.active]?.click();
+  } else if (event.key === "Backspace" && !event.target.value && browserState.listing) {
+    event.preventDefault();
+    void renderBrowser(browserState.listing.parent);
+  }
+});
 
 // Workspace rules: one tap for the usual ones, plus free lines of your own. They go to Claude with every request.
 const RULE_PRESETS = [
@@ -8350,3 +8399,31 @@ try {
     api("/prefs", { method: "PUT", body: all }).then(() => originalSetItem.call(localStorage, "lens-ws-prefs-sent", "1")).catch(() => {});
   }
 } catch {}
+
+
+// The tab's icon is Mochi, in the mood of the moment: asleep when nothing runs, working, asking (a permission
+// waits), happy when something just finished. One still frame per change, not an animation.
+const faviconLink = (() => {
+  let link = document.querySelector('link[rel="icon"]');
+  if (!link) {
+    link = Object.assign(document.createElement("link"), { rel: "icon", type: "image/png" });
+    document.head.append(link);
+  }
+  return link;
+})();
+let faviconState = "";
+const paintFavicon = () => {
+  const library = window.MochiEngine;
+  if (!library) return;
+  const wanted = state.permissions.size ? "approval" : state.runs.size ? "working" : [...state.finishedRuns.values()].some((run) => run.state === "error") ? "error" : state.finishedRuns.size ? "finished" : "idle";
+  if (wanted === faviconState) return;
+  faviconState = wanted;
+  const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
+  const engine = new library.BotEngine();
+  engine.setState(wanted, true);
+  engine.update(0.6);
+  engine.draw(canvas.getContext("2d"), 64, 64);
+  faviconLink.href = canvas.toDataURL("image/png");
+};
+paintFavicon();
+setInterval(paintFavicon, 1000);

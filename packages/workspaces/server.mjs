@@ -148,6 +148,14 @@ const writeFileAtomic = (filePath, text) => {
 };
 const writeWorkspaces = (workspaces) => {
   mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+  // Guard: a write that would drop two or more workspaces at once is not normal (deleting is one at a time).
+  // The previous list is kept next to the file and the call is logged, so it can be traced and undone.
+  const before = readWorkspaces();
+  const dropped = before.filter((old) => !workspaces.some((workspace) => workspace.id === old.id));
+  if (dropped.length > 1) {
+    writeFileAtomic(join(CONFIG_DIRECTORY, `workspaces.antes-${Date.now()}.json`), `${JSON.stringify(before, null, 2)}\n`);
+    console.warn(`[workspaces] se quitaban ${dropped.length} a la vez (${dropped.map((workspace) => workspace.name).join(", ")}); copia guardada`, new Error().stack);
+  }
   writeFileAtomic(WORKSPACES_FILE, `${JSON.stringify(workspaces, null, 2)}\n`);
 };
 
@@ -427,13 +435,20 @@ const gitChanges = async (path) => {
   }
 };
 
+// What a folder looks like at a glance: whether it's a project (git, Node, Laravel…) and already a workspace.
+const PROJECT_MARKERS = [[".git", "Git"], ["package.json", "Node"], ["composer.json", "PHP"], ["artisan", "Laravel"], ["app.json", "Expo"], ["pyproject.toml", "Python"], ["requirements.txt", "Python"], ["Cargo.toml", "Rust"], ["go.mod", "Go"], ["docker-compose.yml", "Docker"]];
 const browseFolder = (rawPath) => {
   const path = resolve(expandHome(rawPath || "~"));
+  const workspacePaths = new Set(readWorkspaces().map((workspace) => workspace.path));
   const folders = readdirSync(path, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-    .map((entry) => entry.name)
-    .sort((first, second) => first.localeCompare(second));
-  return { path, display: tildePath(path), parent: dirname(path), folders };
+    .map((entry) => {
+      const full = join(path, entry.name);
+      const tags = [...new Set(PROJECT_MARKERS.filter(([file]) => existsSync(join(full, file))).map(([, tag]) => tag))];
+      return { name: entry.name, tags, isWorkspace: workspacePaths.has(full) };
+    })
+    .sort((first, second) => Number(second.tags.length > 0) - Number(first.tags.length > 0) || first.name.localeCompare(second.name));
+  return { path, display: tildePath(path), parent: dirname(path), home: homedir(), folders, isProject: PROJECT_MARKERS.some(([file]) => existsSync(join(path, file))) };
 };
 
 // ── Live runs ────────────────────────────────────────────────────────────────────────────────────
