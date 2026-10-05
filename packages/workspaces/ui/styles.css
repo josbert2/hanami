@@ -3294,11 +3294,34 @@ body[data-view="board"] .main { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .live-block { animation: none; } }
 
 /* Minimap beside the thread: a tick per message of yours and the visible window. */
-.thread-minimap { position: absolute; right: 6px; top: 64px; bottom: 190px; width: 14px; z-index: 4; }
+.thread-minimap { position: absolute; left: 8px; right: auto; top: 64px; bottom: 190px; z-index: 4; width: 54px; padding: 0 4px; display: flex; flex-direction: column; justify-content: center; gap: 8px; overflow-y: auto; scrollbar-width: none; opacity: 0; pointer-events: none; transition: opacity 160ms ease-out; }
+.thread-minimap::-webkit-scrollbar { display: none; }
+#messages:hover ~ .thread-minimap, .thread-minimap:hover, .thread-minimap:focus-within { opacity: 1; pointer-events: auto; }
+:root[data-pref-minimap="off"] .thread-minimap { display: none; }
+@media (hover: none) { .thread-minimap { display: none; } }
 .minimap-window { position: absolute; left: 3px; right: 3px; min-height: 12px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
 .minimap-tick { position: absolute; left: 2px; width: 10px; height: 3px; margin-top: -1.5px; padding: 0; border: 0; border-radius: 2px; background: var(--dim); opacity: 0.55; cursor: pointer; transition: opacity 120ms ease-out, transform 120ms ease-out; }
 .minimap-tick::before { content: ""; position: absolute; inset: -5px -3px; }
 .minimap-tick:hover, .minimap-tick:focus-visible { opacity: 1; transform: scaleX(1.4); background: var(--accent, #c6f432); outline: none; }
+/* Ticks stack together, thin; app.js grows them in steps (dock) while you point at the timeline. */
+.thread-minimap .minimap-tick { position: relative; top: auto; left: auto; flex: none; width: 12px; height: 2px; margin: 0; opacity: 0.35; transform-origin: left center; transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out, background 160ms ease-out; will-change: auto; }
+.thread-minimap .minimap-tick.is-visible { opacity: 0.7; }
+.thread-minimap .minimap-tick:hover, .thread-minimap .minimap-tick:focus-visible { opacity: 1; background: var(--accent, #c6f432); }
+.thread-minimap.is-magnet .minimap-tick { will-change: transform; }
+.thread-minimap .minimap-tick:hover { transform: none; }
+@media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick { transition: none; } }
+.thread-minimap .minimap-tick.is-current { opacity: 1; width: 12px; }
+/* The current and the pointed tick take the live-text gradient, sweeping like the shimmer. */
+.thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed {
+  background: linear-gradient(90deg, var(--stream-c1), var(--stream-c2), var(--stream-c3), var(--stream-c1)) 0 0 / 300% 100%;
+  animation: minimap-sheen 2.4s linear infinite;
+}
+.thread-minimap .minimap-tick.is-pointed { opacity: 1; height: 3px; }
+@keyframes minimap-sheen { from { background-position: 0% 0; } to { background-position: 150% 0; } }
+@media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed { animation: none; } }
+.thread-minimap .minimap-tick.is-current:not(.is-pointed) { opacity: 0.8; filter: saturate(0.7); }
+.thread-minimap .minimap-tick.is-current { transform: none; }
+.minimap-window { position: absolute; left: 3px; right: 3px; min-height: 12px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); pointer-events: none; }
 
 /* "Citar" floats over a selection inside the thread. */
 .cite-button {
@@ -3818,32 +3841,9 @@ body[data-view="agents"] .main { display: none !important; }
 :root[data-pref-compact="rail"] #workspace-list .workspace-avatar .workspace-badge, :root[data-pref-compact="both"] #workspace-list .workspace-avatar .workspace-badge { width: 17px; height: 17px; font-size: 9.5px; border-radius: 6px; }
 
 /* Conversation timeline: on the left, only while the pointer is over the conversation; can be turned off. */
-.thread-minimap { left: 8px; right: auto; opacity: 0; pointer-events: none; transition: opacity 160ms ease-out; }
-#messages:hover ~ .thread-minimap, .thread-minimap:hover, .thread-minimap:focus-within { opacity: 1; pointer-events: auto; }
-:root[data-pref-minimap="off"] .thread-minimap { display: none; }
-@media (hover: none) { .thread-minimap { display: none; } }
 /* The timeline ticks stack together, centred on the left edge, instead of spreading over the whole height. */
-.thread-minimap { top: 64px; bottom: 190px; width: 22px; display: flex; flex-direction: column; justify-content: center; gap: 7px; overflow-y: auto; scrollbar-width: none; padding: 0 4px; }
-.thread-minimap::-webkit-scrollbar { display: none; }
-.thread-minimap .minimap-tick { position: relative; top: auto; left: auto; flex: none; width: 12px; height: 3px; margin: 0; opacity: 0.35; transform-origin: left center; }
-.thread-minimap .minimap-tick.is-visible { opacity: 0.7; }
-.thread-minimap .minimap-tick.is-current { opacity: 1; width: 16px; background: var(--ink); }
-.thread-minimap .minimap-tick:hover, .thread-minimap .minimap-tick:focus-visible { opacity: 1; background: var(--accent, #c6f432); }
 /* Dock-style magnetic hover: app.js scales each tick by its distance to the pointer while you are over the timeline. */
-.thread-minimap { width: 34px; padding: 0 4px; }
-.thread-minimap .minimap-tick { transition: transform 90ms ease-out, opacity 120ms ease-out, background 120ms ease-out; will-change: auto; }
-.thread-minimap.is-magnet .minimap-tick { will-change: transform; }
-.thread-minimap .minimap-tick.is-current { width: 12px; transform: scaleX(1.35); }
-.thread-minimap .minimap-tick:hover { transform: none; }
-@media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick { transition: none; } }
 /* The current and the pointed tick take the live-text gradient, sweeping like the shimmer. */
-.thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed {
-  background: linear-gradient(90deg, var(--stream-c1), var(--stream-c2), var(--stream-c3), var(--stream-c1)) 0 0 / 300% 100%;
-  animation: minimap-sheen 2.4s linear infinite;
-}
-.thread-minimap .minimap-tick.is-pointed { opacity: 1; }
-@keyframes minimap-sheen { from { background-position: 0% 0; } to { background-position: 150% 0; } }
-@media (prefers-reduced-motion: reduce) { .thread-minimap .minimap-tick.is-current, .thread-minimap .minimap-tick.is-pointed { animation: none; } }
 
 /* Long sessions open on their latest messages; this loads the rest. */
 .older-messages { display: flex; justify-content: center; padding: 8px 0 18px; }
@@ -3855,8 +3855,6 @@ body[data-view="agents"] .main { display: none !important; }
 /* The last screens always render for real, so opening a chat lands exactly on its end. */
 #messages > :nth-last-child(-n+40) { content-visibility: visible; }
 /* Timeline hover card: number and time, the full question, and the start of the answer. */
-.thread-minimap { width: 44px; gap: 8px; }
-.thread-minimap .minimap-tick { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out, background 160ms ease-out; }
 .minimap-card {
   position: absolute; left: 58px; z-index: 6; width: 340px; padding: 12px 14px 10px; border-radius: 16px;
   background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e), 0 18px 40px rgba(0, 0, 0, 0.45);
@@ -4110,9 +4108,6 @@ body[data-view="agents"] .main { display: none !important; }
 .board-flag.is-queue { color: var(--dim); font-variant-numeric: tabular-nums; }
 .board-flag.is-queue:first-letter { text-transform: uppercase; }
 /* Timeline ticks stay thin; at rest only the current one carries color, and softly. */
-.thread-minimap .minimap-tick { height: 2px; margin-top: 0; }
-.thread-minimap .minimap-tick.is-current:not(.is-pointed) { opacity: 0.8; filter: saturate(0.7); }
-.thread-minimap .minimap-tick.is-pointed { height: 3px; }
 
 /* Permission dock: the full card above the composer for a permission of another session of this workspace. */
 .permission-dock { display: flex; flex-direction: column; gap: 8px; padding: 0 max(28px, calc((100% - 780px) / 2)) 10px; max-height: 46vh; overflow-y: auto; }
@@ -4123,7 +4118,6 @@ body[data-view="agents"] .main { display: none !important; }
 /* In the flow (thread full), the status gets air above and below. */
 .thinking:not(.is-inline) { padding-top: 10px; padding-bottom: 14px; }
 /* All ticks the same size at rest, the current one included; only the pointed one grows. */
-.thread-minimap .minimap-tick.is-current { transform: none; width: 12px; }
 
 /* Split button (outline, 32 px, like a shadcn/Base UI outline button): "Nuevo workspace" + an arrow with a menu. */
 .ws-split { position: relative; display: flex; height: 32px; flex-shrink: 0; }
@@ -4186,8 +4180,6 @@ body[data-view="agents"] .main { display: none !important; }
 /* "Desde el tablero" in your message: just the board icon; the words are the tooltip. */
 .message-user-chip.is-board { width: 26px; height: 24px; padding: 0; justify-content: center; color: #f6a06c; background: color-mix(in srgb, #f47327 12%, transparent); }
 .message-user-chip.is-board .ichip-icon { width: 14px; height: 14px; }
-.thread-minimap .minimap-tick { transform-origin: left center; }
-.thread-minimap { width: 54px; }
 .board-num { flex: none; color: var(--dim); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* The island stays: at rest it is a quiet pill (Mochi asleep); a new run makes it jump and flash its ring. */
