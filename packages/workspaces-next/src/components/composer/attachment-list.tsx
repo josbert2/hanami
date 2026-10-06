@@ -1,0 +1,125 @@
+import { useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
+import {
+  ATTACHMENT_TITLE_CHARS,
+  FILE_EXTENSION_CHARS,
+  PASTE_PREVIEW_LINE_CHARS,
+  PASTE_PREVIEW_LINES,
+  PASTE_THOUSAND_CHARS,
+  QUOTE_PREVIEW_CHARS,
+  UPLOAD_RING_LENGTH_PX,
+} from "./composer-constants";
+import { FileSheetIcon, QuoteIcon } from "./composer-icons";
+import { useComposerStore } from "./composer-store";
+import type { ComposerAttachment, FileAttachment, PasteAttachment, QuoteAttachment } from "./composer-types";
+import { fileKindColor } from "./utils/file-kind-color";
+
+interface RemoveButtonProps {
+  attachmentId: string;
+  label: string;
+}
+
+const RemoveButton = ({ attachmentId, label }: RemoveButtonProps) => (
+  <button type="button" className="attachment-remove" data-remove-attachment={attachmentId} aria-label={label} onClick={() => useComposerStore.getState().removeAttachment(attachmentId)}>
+    ×
+  </button>
+);
+
+const PasteCard = ({ attachment }: { attachment: PasteAttachment }) => {
+  const previewLines = attachment.text.split("\n").filter((line) => line.trim()).slice(0, PASTE_PREVIEW_LINES);
+  const size = attachment.text.length >= PASTE_THOUSAND_CHARS ? `${(attachment.text.length / PASTE_THOUSAND_CHARS).toFixed(1).replace(".", ",")} k caracteres` : `${attachment.text.length} caracteres`;
+  return (
+    <div className="attachment is-paste" data-attachment={attachment.id} title={attachment.text.slice(0, ATTACHMENT_TITLE_CHARS)}>
+      <span className="paste-sheet" aria-hidden="true">
+        {previewLines.map((line, lineIndex) => (
+          <i key={lineIndex}>{line.trim().slice(0, PASTE_PREVIEW_LINE_CHARS)}</i>
+        ))}
+      </span>
+      <span className="paste-info">
+        <b>Texto pegado</b>
+        <small>
+          {attachment.lines} {attachment.lines === 1 ? "línea" : "líneas"} · {size}
+        </small>
+      </span>
+      <RemoveButton attachmentId={attachment.id} label="Quitar texto pegado" />
+    </div>
+  );
+};
+
+const QuoteCard = ({ attachment }: { attachment: QuoteAttachment }) => (
+  <div className="attachment is-paste is-quote" data-attachment={attachment.id} title={attachment.text.slice(0, ATTACHMENT_TITLE_CHARS)}>
+    <span className="quote-mark" aria-hidden="true">
+      <QuoteIcon sizePx={15} />
+    </span>
+    <span className="paste-info">
+      <b>{attachment.source?.label ?? "Cita"}</b>
+      <small>{attachment.text.replace(/\s+/g, " ").slice(0, QUOTE_PREVIEW_CHARS)}</small>
+    </span>
+    <RemoveButton attachmentId={attachment.id} label="Quitar cita" />
+  </div>
+);
+
+const UploadRing = ({ progress }: { progress: number }) => (
+  <span className="attachment-progress" aria-label={`Subiendo ${progress}%`}>
+    <svg viewBox="0 0 22 22" width="22" height="22">
+      <circle cx="11" cy="11" r="9" className="ring-track"></circle>
+      <circle cx="11" cy="11" r="9" className="ring-fill" style={{ strokeDasharray: UPLOAD_RING_LENGTH_PX, strokeDashoffset: UPLOAD_RING_LENGTH_PX * (1 - progress / 100) }}></circle>
+    </svg>
+    <b>{progress}%</b>
+  </span>
+);
+
+const FileCard = ({ attachment }: { attachment: FileAttachment }) => {
+  const stateClass = attachment.status === "uploading" ? " is-uploading" : attachment.status === "error" ? " is-error" : "";
+  const ring = attachment.status === "uploading" ? <UploadRing progress={attachment.progress} /> : null;
+  const remove = <RemoveButton attachmentId={attachment.id} label={`Quitar ${attachment.name}`} />;
+  if (attachment.isImage) {
+    return (
+      <div className={`attachment is-image${stateClass}`} data-attachment={attachment.id} title={attachment.name}>
+        <img src={attachment.url} alt={attachment.name} />
+        {ring}
+        {remove}
+      </div>
+    );
+  }
+  const extension = (attachment.name.split(".").pop() ?? "").slice(0, FILE_EXTENSION_CHARS).toUpperCase();
+  return (
+    <div className={`attachment is-file${stateClass}`} data-attachment={attachment.id} title={attachment.name} style={{ "--kind": fileKindColor(attachment.name) }}>
+      <span className="attachment-icon">
+        <FileSheetIcon />
+        {extension ? <i>{extension}</i> : null}
+      </span>
+      <span className="attachment-name">{attachment.name}</span>
+      {ring}
+      {remove}
+    </div>
+  );
+};
+
+const AttachmentCard = ({ attachment }: { attachment: ComposerAttachment }) => {
+  if (attachment.kind === "paste") return <PasteCard attachment={attachment} />;
+  if (attachment.kind === "quote") return <QuoteCard attachment={attachment} />;
+  return <FileCard attachment={attachment} />;
+};
+
+export const AttachmentList = () => {
+  const { attachments, uploadWaitPulse } = useComposerStore(useShallow((state) => ({ attachments: state.attachments, uploadWaitPulse: state.uploadWaitPulse })));
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Sending waits for uploads: the row blinks (class re-added after a reflow) so it's clear why nothing went out.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !uploadWaitPulse) return;
+    container.classList.remove("is-waiting");
+    void container.offsetWidth;
+    container.classList.add("is-waiting");
+  }, [uploadWaitPulse]);
+
+  return (
+    <div className="attachments" id="attachments" ref={containerRef} hidden={!attachments.length}>
+      {attachments.map((attachment) => (
+        <AttachmentCard key={attachment.id} attachment={attachment} />
+      ))}
+    </div>
+  );
+};

@@ -1,0 +1,194 @@
+import type { ReactNode } from "react";
+
+export interface ComposerOption {
+  id: string;
+  label: string;
+}
+
+export interface ComposerConfig {
+  models: ComposerOption[];
+  efforts: string[];
+  access: ComposerOption[];
+}
+
+export interface ComposerWorkspace {
+  id: string;
+  name: string;
+  model?: string;
+  effort?: string;
+  access?: string;
+  archivedSessions?: string[];
+  git?: { branch?: string; dirtyFiles?: number } | null;
+}
+
+export type ComposerSettingKey = "model" | "effort" | "access";
+
+export interface ComposerSettings {
+  model: string;
+  effort: string;
+  access: string;
+}
+
+export interface AgentAvatarSpec {
+  color?: string;
+  shape?: string;
+  emotion?: string;
+}
+
+export interface AgentTriggers {
+  always?: boolean;
+  images?: boolean;
+  pdfs?: boolean;
+  keywords?: string[];
+}
+
+export interface LibraryAgent {
+  id: string;
+  name: string;
+  label?: string;
+  description?: string;
+  scope?: string;
+  workspaceIds?: string[];
+  avatar?: AgentAvatarSpec;
+  triggers?: AgentTriggers;
+}
+
+export interface SlashCommand {
+  name: string;
+  description?: string;
+  source: string;
+}
+
+export interface MentionResults {
+  apps: { name: string; scope?: string }[];
+  files: string[];
+}
+
+export type MenuKind = "at" | "slash";
+export type MenuIcon = "attach" | "app" | "file" | "command" | "skill";
+
+export interface MenuRow {
+  kind: "command" | "agent" | "attach" | "app" | "file";
+  name: string;
+  insert?: string;
+  description?: string;
+  tag?: string;
+  icon?: MenuIcon;
+  avatar?: AgentAvatarSpec;
+}
+
+export interface MenuToken {
+  kind: MenuKind;
+  query: string;
+}
+
+export type UploadStatus = "uploading" | "reading" | "ready" | "error";
+
+export interface FileAttachment {
+  kind: "file";
+  id: string;
+  name: string;
+  mediaType: string;
+  isImage: boolean;
+  url: string;
+  data: string | null;
+  progress: number;
+  status: UploadStatus;
+  path: string | null;
+  source: string | null;
+}
+
+export interface PasteAttachment {
+  kind: "paste";
+  id: string;
+  text: string;
+  lines: number;
+  status: "ready";
+}
+
+export interface QuoteSource {
+  label: string;
+  fence: string;
+}
+
+export interface QuoteAttachment {
+  kind: "quote";
+  id: string;
+  text: string;
+  source: QuoteSource | null;
+  status: "ready";
+}
+
+export type ComposerAttachment = FileAttachment | PasteAttachment | QuoteAttachment;
+
+export interface SentImage {
+  mediaType: string;
+  data: string;
+}
+
+export interface QueueItem {
+  id: string;
+  workspaceId: string;
+  text: string;
+  images: SentImage[];
+  model: string;
+  effort: string;
+  access: string;
+}
+
+export interface StashedDraft {
+  id: string;
+  text: string;
+  attachments: ComposerAttachment[];
+  workspaceId: string;
+  at: number;
+}
+
+export interface ContextUsage {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  model?: string;
+  contextWindow?: number;
+  costUsd?: number;
+}
+
+export interface MessageRequest {
+  text: string;
+  images: SentImage[];
+  sessionId: string | null;
+  model: string;
+  effort: string;
+  access: string;
+}
+
+export interface SentRun {
+  runId: string;
+  workspaceId: string;
+  sessionId: string | null;
+  state: "working" | "approval" | "finished" | "error" | "stopped";
+  title?: string;
+}
+
+export interface ComposerNotice {
+  id: string;
+  icon: "offline" | "agentation" | "archived" | "compact";
+  title: string;
+  text: string;
+  action?: string;
+  dismiss?: boolean;
+}
+
+export interface PickerDetail {
+  icon?: ReactNode;
+  description?: string;
+  meter?: number;
+  menuIcon?: boolean;
+}
+
+export interface DroppedFiles {
+  files: File[];
+  sources: Map<File, string>;
+  links: string[];
+}

@@ -1,0 +1,318 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { workspacesQuery } from "@/api/queries";
+import { useLiveConnectionStore } from "@/live/live-connection-store";
+import { useRunsStore } from "@/live/runs-store";
+import { addComposerFiles, addPastedText } from "./add-files";
+import { AttachmentList } from "./attachment-list";
+import { BranchChip } from "./branch-chip";
+import { CiteButton } from "./cite-button";
+import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, EFFORT_LABELS, FLAGSHIP_MODEL, FLAGSHIP_SWEEP_MS, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
+import { AttachIcon } from "./composer-icons";
+import { ComposerMenu } from "./composer-menu";
+import { ComposerNotices } from "./composer-notices";
+import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace, stopRun } from "./composer-queries";
+import { ComposerQueue } from "./composer-queue";
+import { composerActions, useComposerStore } from "./composer-store";
+import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
+import { ContextMeter } from "./context-meter";
+import { DictateButton } from "./dictate-button";
+import { PickerSelect } from "./picker-select";
+import { describePickerOption } from "./picker-details";
+import { QuickActions } from "./quick-actions";
+import { SendButton } from "./send-button";
+import { StashBadge, StashMenu } from "./stash-controls";
+import { useComposerActions } from "./use-composer-actions";
+import { useComposerLiveEvents } from "./use-composer-live-events";
+import { useComposerMenu } from "./use-composer-menu";
+import { usePromptHistory } from "./use-prompt-history";
+import { useStash } from "./use-stash";
+import { useStashShortcut } from "./use-stash-shortcut";
+import { agentAppliesTo } from "./utils/compose-message-text";
+import { autosizePrompt } from "./utils/autosize-prompt";
+import { compactTokens } from "./utils/compact-tokens";
+import { PROMPT_ELEMENT_ID } from "./utils/prompt-element";
+import { ComposerDropzone } from "./composer-dropzone";
+import { useComposerDropTarget } from "./use-file-drop";
+
+export interface ComposerProps {
+  workspaceId: string;
+  sessionId: string | null;
+  runId?: string | null;
+  sessionPrompts?: string[];
+  sessionUsage?: ContextUsage | null;
+  isSidePanelOpen?: boolean;
+  ownDropTarget?: boolean;
+  onSent?: (run: SentRun, imageUrls: string[]) => void;
+}
+
+const EMPTY_PROMPTS: string[] = [];
+const EMPTY_QUEUE: QueueItem[] = [];
+
+const settingsOf = (workspace: ComposerWorkspace | undefined, fallback: ComposerSettings): ComposerSettings => ({
+  model: workspace?.model ?? fallback.model,
+  effort: workspace?.effort ?? fallback.effort,
+  access: workspace?.access ?? fallback.access,
+});
+
+export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY_PROMPTS, sessionUsage = null, isSidePanelOpen = false, ownDropTarget = true, onSent }: ComposerProps) => {
+  const queryClient = useQueryClient();
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const hasConnectedRef = useRef(false);
+
+  const { data: config } = useQuery(composerConfigQuery);
+  const { data: workspace } = useQuery(composerWorkspaceQuery(workspaceId));
+  const { data: workspaces } = useQuery(workspacesQuery);
+  const { data: agentLibrary = [] } = useQuery(agentLibraryQuery);
+  const agents = agentLibrary.filter((agent) => agentAppliesTo(agent, workspaceId));
+  const workspaceName = workspace?.name ?? workspaces?.find((candidate) => candidate.id === workspaceId)?.name ?? "";
+
+  const rememberedRunId = useComposerStore((state) => state.runIdByWorkspace[workspaceId] ?? null);
+  const candidateRunId = sessionId ? null : runId === undefined ? rememberedRunId : runId;
+  const viewKey = sessionId ?? (candidateRunId ? `run:${candidateRunId}` : null);
+  const run = useRunsStore((state) =>
+    Object.values(state.runs).find((candidate) => candidate.workspaceId === workspaceId && (candidate.sessionId ? candidate.sessionId === sessionId : candidate.runId === candidateRunId)),
+  );
+  const { text, queue, liveUsage, windowByModel, agentationPending, isCompactDismissed } = useComposerStore(
+    useShallow((state) => ({
+      text: state.text,
+      queue: (viewKey ? state.queues[viewKey] : undefined) ?? EMPTY_QUEUE,
+      liveUsage: viewKey ? state.usageByKey[viewKey] : undefined,
+      windowByModel: state.windowByModel,
+      agentationPending: state.agentationPending[workspaceId] ?? 0,
+      isCompactDismissed: Boolean(viewKey && state.dismissedCompact[viewKey]),
+    })),
+  );
+  const connectionStatus = useLiveConnectionStore((state) => state.status);
+  if (connectionStatus === "open") hasConnectedRef.current = true;
+
+  const fallbackSettings: ComposerSettings = { model: config?.models[0]?.id ?? "", effort: config?.efforts[0] ?? "", access: config?.access[0]?.id ?? "" };
+  const settings = settingsOf(workspace, fallbackSettings);
+  const isArchived = Boolean(sessionId && workspace?.archivedSessions?.includes(sessionId));
+
+  const unarchiveCurrent = async () => {
+    if (!sessionId || !workspace?.archivedSessions?.includes(sessionId)) return;
+    const archivedSessions = workspace.archivedSessions.filter((archivedId) => archivedId !== sessionId);
+    queryClient.setQueryData(composerWorkspaceQuery(workspaceId).queryKey, (current) => (current ? { ...current, archivedSessions } : current));
+    await patchWorkspace(workspaceId, { archivedSessions });
+    void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
+  };
+
+  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents, onBeforeSend: () => void unarchiveCurrent(), onSent });
+  useComposerLiveEvents(workspaceId, actions.onRunEnded);
+  const history = usePromptHistory(sessionPrompts);
+  const stash = useStash(workspaceId);
+  useStashShortcut(stash.stashDraft);
+  const composerMenu = useComposerMenu(workspaceId);
+  const fileDrop = useComposerDropTarget();
+
+  // Like the legacy one, the empty prompt keeps its rows="3" height until there's text to fit.
+  const hasSizedPrompt = useRef(false);
+  useLayoutEffect(() => {
+    if (!hasSizedPrompt.current && !text) return;
+    hasSizedPrompt.current = true;
+    autosizePrompt(promptRef.current);
+  }, [text]);
+
+  const usage = liveUsage ?? sessionUsage;
+  const contextWindow = usage ? (usage.contextWindow ?? (usage.model ? windowByModel[usage.model] : undefined) ?? DEFAULT_CONTEXT_WINDOW_TOKENS) : DEFAULT_CONTEXT_WINDOW_TOKENS;
+  const usedTokens = usage ? usage.input + usage.cacheRead + usage.cacheWrite + usage.output : 0;
+  const usedPercent = Math.round(Math.min(1, usedTokens / contextWindow) * 100);
+  const isCompactSuggested = Boolean(usage) && (usedPercent >= COMPACT_SUGGEST_PERCENT || usedTokens >= COMPACT_SUGGEST_TOKENS) && !run && !isCompactDismissed;
+  const modelLabel = usage?.model ? (config?.models.find((model) => model.id === usage.model)?.label ?? usage.model) : "—";
+
+  const notices: ComposerNotice[] = [];
+  if (connectionStatus !== "open" && hasConnectedRef.current) notices.push({ id: "offline", icon: "offline", title: "Sin conexión con Lens", text: "reintentando…" });
+  if (agentationPending) notices.push({ id: "agentation", icon: "agentation", title: `${agentationPending} anotación${agentationPending === 1 ? "" : "es"} de Agentation`, text: "Claude las toma en cuanto esté libre" });
+  if (isArchived) notices.push({ id: "archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" });
+  if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", dismiss: true });
+
+  const setPromptText = (nextText: string) => {
+    composerActions().setText(nextText);
+    requestAnimationFrame(() => promptRef.current?.setSelectionRange(nextText.length, nextText.length));
+  };
+
+  const changeSetting = (key: ComposerSettingKey, value: string) => {
+    queryClient.setQueryData(composerWorkspaceQuery(workspaceId).queryKey, (current) => (current ? { ...current, [key]: value } : current));
+    void patchWorkspace(workspaceId, { [key]: value });
+    if (key !== "model" || value !== FLAGSHIP_MODEL) return;
+    // Picking the most capable model sweeps a rainbow across the composer (restarted with a reflow, like the legacy).
+    const box = boxRef.current;
+    if (!box) return;
+    box.classList.remove("is-sweeping");
+    void box.offsetWidth;
+    box.classList.add("is-sweeping");
+    window.setTimeout(() => box.classList.remove("is-sweeping"), FLAGSHIP_SWEEP_MS);
+  };
+
+  const pickMenuRow = (row: MenuRow) => {
+    const prompt = promptRef.current;
+    if (!prompt) return;
+    const before = prompt.value.slice(0, prompt.selectionStart).replace(/(^|\s)[@/][^\s]*$/, "$1");
+    const after = prompt.value.slice(prompt.selectionStart);
+    const inserted = row.kind === "attach" ? before : before + (row.insert ?? "");
+    composerActions().setText(inserted + after);
+    requestAnimationFrame(() => {
+      prompt.setSelectionRange(inserted.length, inserted.length);
+      prompt.focus();
+    });
+    composerMenu.close();
+    if (row.kind === "attach") fileInputRef.current?.click();
+  };
+
+  const handleMenuKey = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    const { menu } = composerMenu;
+    if (!menu.kind) return false;
+    const activeRow = menu.rows[menu.active];
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && menu.rows.length) composerMenu.step(event.key === "ArrowDown" ? 1 : -1);
+    else if (((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") && activeRow) pickMenuRow(activeRow);
+    else if (event.key === "Escape") composerMenu.close();
+    else return false;
+    event.preventDefault();
+    return true;
+  };
+
+  const onPromptKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (handleMenuKey(event)) return;
+    if (history.handleKey(event, setPromptText)) return;
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (run) actions.enqueuePrompt();
+      else void actions.sendPrompt(event.currentTarget.value);
+    }
+  };
+
+  const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = [...event.clipboardData.files];
+    if (files.length) {
+      event.preventDefault();
+      addComposerFiles(files);
+      return;
+    }
+    if (addPastedText(event.clipboardData.getData("text/plain"))) event.preventDefault();
+  };
+
+  const onNoticeAction = (noticeId: string) => {
+    if (noticeId === "archived") void unarchiveCurrent();
+    if (noticeId === "compact" && viewKey) {
+      composerActions().dismissCompact(viewKey);
+      void actions.sendPrompt("/compact");
+    }
+  };
+
+  const placeholder = run
+    ? "Claude está trabajando · Enter encola tu mensaje"
+    : isSidePanelOpen
+      ? `Pídele algo en ${workspaceName}…`
+      : `Pídele algo a Mochi en ${workspaceName}…  ( / comandos · @ archivos y apps )`;
+
+  return (
+    <form
+      className="composer"
+      id="composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (run) void stopRun(run.runId);
+        else void actions.sendPrompt(composerActions().text);
+      }}
+    >
+      <ComposerQueue
+        queue={queue}
+        onSendNow={actions.sendQueuedNow}
+        onEdit={(item) => {
+          actions.removeQueued(item);
+          setPromptText(item.text);
+          promptRef.current?.focus();
+        }}
+        onRemove={actions.removeQueued}
+      />
+      <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
+      <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
+      <div className="composer-box" ref={boxRef} {...(ownDropTarget ? fileDrop.dropHandlers : {})}>
+        {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}
+        <ComposerMenu menu={composerMenu.menu} onPick={pickMenuRow} onHover={composerMenu.hover} onLeave={composerMenu.disengage} />
+        <div className="composer-field">
+          <AttachmentList />
+          <label className="visually-hidden" htmlFor={PROMPT_ELEMENT_ID}>
+            Mensaje para Claude
+          </label>
+          <textarea
+            id={PROMPT_ELEMENT_ID}
+            ref={promptRef}
+            rows={3}
+            placeholder={placeholder}
+            value={text}
+            onChange={(event) => {
+              composerActions().setText(event.target.value);
+              history.noteInput(event.target.value);
+              void composerMenu.update(event.target.value, event.target.selectionStart);
+            }}
+            onKeyDown={onPromptKeyDown}
+            onPaste={onPaste}
+            onBlur={() => window.setTimeout(composerMenu.close, MENU_CLOSE_AFTER_BLUR_MS)}
+          ></textarea>
+        </div>
+        <div className="composer-row">
+          <button type="button" className="attach" id="attach" aria-label="Adjuntar imagen" onClick={() => fileInputRef.current?.click()}>
+            <AttachIcon />
+          </button>
+          <input
+            type="file"
+            id="file-input"
+            ref={fileInputRef}
+            multiple
+            hidden
+            onChange={(event) => {
+              if (event.target.files) addComposerFiles([...event.target.files]);
+              event.target.value = "";
+            }}
+          />
+          <PickerSelect
+            id="effort"
+            label="Esfuerzo"
+            title="Esfuerzo"
+            options={(config?.efforts ?? []).map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort }))}
+            value={settings.effort}
+            describe={(value) => describePickerOption("effort", value)}
+            onChange={(value) => changeSetting("effort", value)}
+          />
+          <PickerSelect
+            id="access"
+            label="Acceso"
+            title="Acceso"
+            options={config?.access ?? []}
+            value={settings.access}
+            describe={(value) => describePickerOption("access", value)}
+            onChange={(value) => changeSetting("access", value)}
+          />
+          <BranchChip git={workspace?.git} />
+          <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
+          <span className="spacer"></span>
+          <ContextMeter usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} />
+          <PickerSelect
+            id="model"
+            label="Modelo"
+            title="Modelo"
+            options={config?.models ?? []}
+            value={settings.model}
+            describe={(value) => describePickerOption("model", value)}
+            onChange={(value) => changeSetting("model", value)}
+          />
+          <DictateButton
+            onTranscript={(transcript) => {
+              const current = composerActions().text;
+              setPromptText(current ? `${current.trimEnd()} ${transcript}` : transcript);
+              promptRef.current?.focus();
+            }}
+          />
+          <SendButton isRunning={Boolean(run)} />
+        </div>
+        <StashMenu stashes={stash.stashes} isOpen={stash.isMenuOpen} onRestore={stash.restore} onRemove={stash.remove} onClose={() => stash.setIsMenuOpen(false)} />
+      </div>
+      <CiteButton />
+    </form>
+  );
+};

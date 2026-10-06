@@ -8,6 +8,7 @@ import { UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { savePref } from "@/utils/save-pref";
+import { sessionToOpen } from "@/utils/session-to-open";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { GroupHeader } from "./group-header";
@@ -43,9 +44,11 @@ export const WorkspaceList = () => {
   }, [sessions.data, noteSessionsBaseline]);
 
   const openWorkspace = useCallback(
-    (workspaceId: string) => {
+    async (workspaceId: string) => {
       savePref("lens-ws-current", workspaceId);
-      void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
+      const sessionId = await sessionToOpen(workspaceId);
+      if (sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } });
+      else void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
     },
     [navigate],
   );

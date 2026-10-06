@@ -1,0 +1,72 @@
+import type { ToolItem } from "../thread-types";
+import { countLines } from "./count-lines";
+
+const TOOL_VERBS: Record<string, string> = {
+  Bash: "Ejecutar",
+  Read: "Leer",
+  Write: "Escribir",
+  Edit: "Editar",
+  MultiEdit: "Editar",
+  NotebookEdit: "Editar",
+  Grep: "Buscar",
+  Glob: "Buscar archivos",
+  WebFetch: "Abrir",
+  WebSearch: "Buscar en la web",
+  Task: "Delegar",
+  Agent: "Delegar",
+  Skill: "Skill",
+  TodoWrite: "Tareas",
+};
+export const ACTIVE_VERBS: Record<string, string> = {
+  Bash: "Ejecutando",
+  Read: "Leyendo",
+  Write: "Escribiendo",
+  Edit: "Editando",
+  MultiEdit: "Editando",
+  Grep: "Buscando",
+  Glob: "Buscando archivos",
+  WebFetch: "Abriendo",
+  WebSearch: "Buscando en la web",
+  Task: "Delegando",
+  Agent: "Delegando",
+};
+const PEDIDO_STATES: Record<string, string> = { trabajando: "en curso", revisar: "para revisar", listo: "listo", pendiente: "pendiente" };
+const FILE_TOOLS = ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"];
+export const MONO_TOOLS = new Set(["Bash", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep"]);
+
+const toolVerb = (name: string) => TOOL_VERBS[name] ?? name.replace(/^mcp__/, "").replaceAll("__", " · ");
+
+export const shortSummary = (tool: ToolItem) => {
+  // For commands show what actually runs, not Claude's description of it.
+  if (tool.name === "Bash" && tool.input?.command) return String(tool.input.command).split("\n")[0] ?? "";
+  const summary = tool.summary ?? "";
+  return FILE_TOOLS.includes(tool.name) ? summary.split("/").slice(-2).join("/") : summary;
+};
+
+export const chipLabel = (tool: ToolItem) => {
+  const input = tool.input ?? {};
+  // Still being written: just the verb, until its input lands ("Escribir 0 líneas" would be wrong).
+  if (tool.pending) return toolVerb(tool.name);
+  if (tool.name === "Bash" && input.description) return input.description;
+  if (tool.name === "Write") return `Escribir ${countLines(input.content)} líneas`;
+  if (tool.name === "mcp__pedidos__anotar_pedido") return "Gestor de pedidos · anotó";
+  if (tool.name === "mcp__pedidos__actualizar_pedido") return `Gestor de pedidos · ${PEDIDO_STATES[String(input.state)] ?? "actualizó"}`;
+  if (tool.name === "mcp__pedidos__ver_pedidos") return "Gestor de pedidos · revisó la lista";
+  return toolVerb(tool.name);
+};
+
+export const chipText = (tool: ToolItem) => {
+  if (tool.name === "Bash") return String(tool.input?.command ?? "").split("\n")[0] ?? "";
+  if (tool.name.startsWith("mcp__pedidos__")) return tool.input?.title ?? tool.input?.note ?? (tool.input?.id ? `#${String(tool.input.id).replace(/^#/, "")}` : "");
+  return shortSummary(tool);
+};
+
+export type ChipIconKind = "think" | "write" | "run" | "read" | "search";
+
+export const iconKind = (toolName: string): ChipIconKind => {
+  if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) return "write";
+  if (toolName === "Bash") return "run";
+  if (toolName === "Read") return "read";
+  if (["Grep", "Glob", "WebSearch", "WebFetch"].includes(toolName)) return "search";
+  return "think";
+};

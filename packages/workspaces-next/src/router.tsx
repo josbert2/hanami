@@ -1,16 +1,20 @@
 import { createRootRoute, createRoute, createRouter, notFound, redirect } from "@tanstack/react-router";
 import { readStoredText } from "./utils/read-stored-text";
+import { sessionToOpen } from "./utils/session-to-open";
 import { isView } from "./views";
 import { RootLayout } from "./routes/root-layout";
 
 const rootRoute = createRootRoute({ component: RootLayout });
-// "/" reopens the workspace you had open (the legacy keeps it in lens-ws-current too).
+// "/" reopens the workspace you had open (the legacy keeps it in lens-ws-current too), on its current session.
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  beforeLoad: () => {
+  beforeLoad: async () => {
     const savedWorkspaceId = readStoredText("lens-ws-current");
-    if (savedWorkspaceId) throw redirect({ to: "/w/$workspaceId", params: { workspaceId: savedWorkspaceId } });
+    if (!savedWorkspaceId) return;
+    const sessionId = await sessionToOpen(savedWorkspaceId);
+    if (sessionId) throw redirect({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: savedWorkspaceId, sessionId } });
+    throw redirect({ to: "/w/$workspaceId", params: { workspaceId: savedWorkspaceId } });
   },
 });
 const workspaceRoute = createRoute({ getParentRoute: () => rootRoute, path: "/w/$workspaceId" });

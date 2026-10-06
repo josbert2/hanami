@@ -1,0 +1,97 @@
+import { create } from "zustand";
+import type { Checkpoint, IncomingItem, ThreadItem, ToolItem } from "./thread-types";
+
+interface ThreadState {
+  itemsByKey: Record<string, ThreadItem[]>;
+  loadedKeys: Record<string, boolean>;
+  streamingByRun: Record<string, string>;
+  thinkingByRun: Record<string, string>;
+  checkpointsByWorkspace: Record<string, Checkpoint[]>;
+  sentImages: Record<string, string[]>;
+  anchorRunId: string | null;
+  receiveSession: (key: string, items: ThreadItem[], options?: { replace?: boolean }) => void;
+  appendItems: (key: string, items: IncomingItem[]) => void;
+  appendStreaming: (deltas: Record<string, string>) => void;
+  appendThinking: (runId: string, text: string, maxChars: number) => void;
+  clearRunText: (runId: string, which: "streaming" | "thinking" | "both") => void;
+  moveRunItems: (runId: string, sessionId: string) => void;
+  receiveCheckpoints: (workspaceId: string, checkpoints: Checkpoint[]) => void;
+  addCheckpoint: (checkpoint: Checkpoint) => void;
+  rememberSentImages: (itemId: string, urls: string[]) => void;
+  setAnchorRunId: (runId: string | null) => void;
+}
+
+const withoutKey = <Value>(record: Record<string, Value>, key: string) => Object.fromEntries(Object.entries(record).filter(([candidate]) => candidate !== key));
+
+const updateToolById = (list: ThreadItem[], toolId: string, update: (tool: ToolItem) => ToolItem) => {
+  const topIndex = list.findIndex((candidate) => candidate.kind === "tool" && candidate.id === toolId);
+  const top = list[topIndex];
+  if (top?.kind === "tool") return list.with(topIndex, update(top));
+  const parentIndex = list.findIndex((candidate) => candidate.kind === "tool" && (candidate.children ?? []).some((child) => child.id === toolId));
+  const parent = list[parentIndex];
+  if (parent?.kind !== "tool") return list;
+  return list.with(parentIndex, { ...parent, children: (parent.children ?? []).map((child) => (child.id === toolId ? update(child) : child)) });
+};
+
+const applyItem = (list: ThreadItem[], item: IncomingItem): ThreadItem[] => {
+  if (item.kind === "tool-result") {
+    return updateToolById(list, item.id, (tool) => ({ ...tool, status: item.isError ? "error" : item.background ? "running" : "done", output: item.output }));
+  }
+  if (item.kind === "tool-done") return updateToolById(list, item.id, (tool) => ({ ...tool, status: item.isError ? "error" : "done" }));
+  if (item.kind === "tool" && item.parent) {
+    const parentId = item.parent;
+    const parentIndex = list.findIndex((candidate) => candidate.kind === "tool" && candidate.id === parentId);
+    const parent = list[parentIndex];
+    if (parent?.kind !== "tool" || (parent.children ?? []).some((child) => child.id === item.id)) return list;
+    return list.with(parentIndex, { ...parent, children: [...(parent.children ?? []), item] });
+  }
+  const existingIndex = list.findIndex((candidate) => candidate.id === item.id);
+  const existing = list[existingIndex];
+  // The provisional row from tool-start becomes the real tool in place, so nothing jumps.
+  if (existing?.kind === "tool" && existing.pending && item.kind === "tool") return list.with(existingIndex, { ...existing, ...item, pending: undefined });
+  return existing ? list : [...list, item];
+};
+
+export const useThreadStore = create<ThreadState>((set) => ({
+  itemsByKey: {},
+  loadedKeys: {},
+  streamingByRun: {},
+  thinkingByRun: {},
+  checkpointsByWorkspace: {},
+  sentImages: {},
+  anchorRunId: null,
+  receiveSession: (key, items, options) =>
+    set((current) => {
+      if (current.loadedKeys[key] && !options?.replace) return current;
+      // Live items that arrived before the transcript was loaded stay at the end.
+      const serverIds = new Set(items.map((item) => item.id));
+      const liveOnly = options?.replace ? [] : (current.itemsByKey[key] ?? []).filter((item) => !serverIds.has(item.id));
+      return { itemsByKey: { ...current.itemsByKey, [key]: [...items, ...liveOnly] }, loadedKeys: { ...current.loadedKeys, [key]: true } };
+    }),
+  appendItems: (key, items) =>
+    set((current) => ({ itemsByKey: { ...current.itemsByKey, [key]: items.reduce(applyItem, current.itemsByKey[key] ?? []) } })),
+  appendStreaming: (deltas) =>
+    set((current) => ({
+      streamingByRun: { ...current.streamingByRun, ...Object.fromEntries(Object.entries(deltas).map(([runId, text]) => [runId, (current.streamingByRun[runId] ?? "") + text])) },
+      thinkingByRun: Object.fromEntries(Object.entries(current.thinkingByRun).filter(([runId]) => !(runId in deltas))),
+    })),
+  appendThinking: (runId, text, maxChars) => set((current) => ({ thinkingByRun: { ...current.thinkingByRun, [runId]: ((current.thinkingByRun[runId] ?? "") + text).slice(-maxChars) } })),
+  clearRunText: (runId, which) =>
+    set((current) => ({
+      streamingByRun: which === "thinking" ? current.streamingByRun : withoutKey(current.streamingByRun, runId),
+      thinkingByRun: which === "streaming" ? current.thinkingByRun : withoutKey(current.thinkingByRun, runId),
+    })),
+  moveRunItems: (runId, sessionId) =>
+    set((current) => {
+      const oldKey = `run:${runId}`;
+      const moving = current.itemsByKey[oldKey];
+      if (!moving) return current;
+      // A brand-new session's transcript is what already arrived live: like the legacy, it isn't fetched again.
+      return { itemsByKey: { ...withoutKey(current.itemsByKey, oldKey), [sessionId]: [...(current.itemsByKey[sessionId] ?? []), ...moving] }, loadedKeys: { ...current.loadedKeys, [sessionId]: true } };
+    }),
+  receiveCheckpoints: (workspaceId, checkpoints) => set((current) => ({ checkpointsByWorkspace: { ...current.checkpointsByWorkspace, [workspaceId]: checkpoints } })),
+  addCheckpoint: (checkpoint) =>
+    set((current) => ({ checkpointsByWorkspace: { ...current.checkpointsByWorkspace, [checkpoint.workspaceId]: [...(current.checkpointsByWorkspace[checkpoint.workspaceId] ?? []), checkpoint] } })),
+  rememberSentImages: (itemId, urls) => set((current) => ({ sentImages: { ...current.sentImages, [itemId]: urls } })),
+  setAnchorRunId: (anchorRunId) => set({ anchorRunId }),
+}));

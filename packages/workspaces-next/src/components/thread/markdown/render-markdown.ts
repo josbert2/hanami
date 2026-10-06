@@ -1,0 +1,84 @@
+import { TABLE_TITLE_MAX_CHARS } from "../thread-constants";
+import { escapeHtml } from "../utils/escape-html";
+import { codeBlockHtml } from "./code-block-html";
+import { inlineMarkdown } from "./inline-markdown";
+import { TABLE_SEPARATOR, tableCells, tableHtml } from "./table-html";
+
+interface OpenList {
+  tag: "ul" | "ol";
+  items: string[];
+}
+
+// Small Markdown: escaped first, then blocks (code, tables, headings, lists, rules, paragraphs) and inline marks.
+export const renderMarkdown = (source: string) => {
+  const blocks: string[] = [];
+  const lines = escapeHtml(source).split("\n");
+  let paragraph: string[] = [];
+  const openList: { current: OpenList | null } = { current: null };
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push(`<p>${inlineMarkdown(paragraph.join("<br>"))}</p>`);
+    paragraph = [];
+  };
+  const flushList = () => {
+    const list = openList.current;
+    if (list) blocks.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineMarkdown(item)}</li>`).join("")}</${list.tag}>`);
+    openList.current = null;
+  };
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index] ?? "";
+    if (line.startsWith("```")) {
+      flushParagraph();
+      flushList();
+      const language = line.slice(3).trim().toLowerCase();
+      const code: string[] = [];
+      index++;
+      while (index < lines.length && !(lines[index] ?? "").startsWith("```")) code.push(lines[index++] ?? "");
+      blocks.push(codeBlockHtml(code.join("\n"), language));
+      continue;
+    }
+    const nextLine = lines[index + 1] ?? "";
+    if (line.includes("|") && TABLE_SEPARATOR.test(nextLine) && nextLine.includes("-")) {
+      // A single short line just above it (no period at the end) is the table's title, not a paragraph.
+      const onlyLine = paragraph.length === 1 ? (paragraph[0] ?? "") : "";
+      const title = onlyLine && onlyLine.length <= TABLE_TITLE_MAX_CHARS && !/[.:;!?]$/.test(onlyLine.trim()) ? onlyLine.trim() : "";
+      if (title) paragraph = [];
+      flushParagraph();
+      flushList();
+      const rows = [tableCells(line)];
+      index += 2;
+      while (index < lines.length && (lines[index] ?? "").includes("|") && (lines[index] ?? "").trim()) rows.push(tableCells(lines[index++] ?? ""));
+      index--;
+      blocks.push(tableHtml(rows, title));
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.*)$/.exec(line);
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+    const numbered = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flushParagraph();
+      flushList();
+      blocks.push("<hr>");
+    } else if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push(`<h3>${inlineMarkdown(heading[2] ?? "")}</h3>`);
+    } else if (bullet || numbered) {
+      flushParagraph();
+      const tag = bullet ? "ul" : "ol";
+      if (openList.current?.tag !== tag) {
+        flushList();
+        openList.current = { tag, items: [] };
+      }
+      openList.current.items.push((bullet ?? numbered)?.[1] ?? "");
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushList();
+    } else {
+      flushList();
+      paragraph.push(line);
+    }
+  }
+  flushParagraph();
+  flushList();
+  return blocks.join("");
+};

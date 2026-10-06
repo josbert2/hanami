@@ -1,0 +1,43 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useCallback, useMemo } from "react";
+import { Composer } from "@/components/composer/composer";
+import type { ContextUsage, SentRun } from "@/components/composer/composer-types";
+import { ThreadMain } from "@/components/thread/thread-main";
+import { useThreadStore } from "@/components/thread/thread-store";
+import type { ThreadItem } from "@/components/thread/thread-types";
+import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useRunsStore } from "@/live/runs-store";
+
+// The thread and its composer: a sent message becomes a live run, rises to the top of the view and, once it has a
+// session, the route follows it.
+const EMPTY_ITEMS: ThreadItem[] = [];
+
+const isContextUsage = (value: unknown): value is ContextUsage => typeof value === "object" && value !== null && "input" in value && "output" in value;
+
+export const Conversation = () => {
+  const workspaceId = useCurrentWorkspaceId();
+  const sessionId = useCurrentSessionId();
+  const navigate = useNavigate();
+  const items = useThreadStore((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS));
+
+  // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage.
+  const sessionPrompts = useMemo(() => items.flatMap((item) => (item.kind === "text" && item.role === "user" ? [item.text] : [])), [items]);
+  const sessionUsage = useMemo(() => {
+    const usageItem = items.find((item) => item.kind === "usage");
+    const usage = usageItem && "usage" in usageItem ? usageItem.usage : null;
+    return isContextUsage(usage) ? usage : null;
+  }, [items]);
+
+  const onSent = useCallback(
+    (run: SentRun, imageUrls: string[]) => {
+      useRunsStore.getState().receiveRun(run);
+      const thread = useThreadStore.getState();
+      thread.setAnchorRunId(run.runId);
+      if (imageUrls.length) thread.rememberSentImages(`${run.runId}-prompt`, imageUrls);
+      if (run.sessionId && run.sessionId !== sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: run.workspaceId, sessionId: run.sessionId } });
+    },
+    [navigate, sessionId],
+  );
+
+  return <ThreadMain composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
+};

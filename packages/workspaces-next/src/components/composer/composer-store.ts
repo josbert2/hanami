@@ -1,0 +1,66 @@
+import { create } from "zustand";
+import type { ComposerAttachment, ContextUsage, FileAttachment, QueueItem } from "./composer-types";
+
+interface ComposerState {
+  text: string;
+  attachments: ComposerAttachment[];
+  uploadWaitPulse: number;
+  queues: Record<string, QueueItem[]>;
+  usageByKey: Record<string, ContextUsage>;
+  windowByModel: Record<string, number>;
+  agentationPending: Record<string, number>;
+  dismissedCompact: Record<string, boolean>;
+  runIdByWorkspace: Record<string, string>;
+  setText: (text: string) => void;
+  addAttachments: (attachments: ComposerAttachment[]) => void;
+  updateFileAttachment: (attachmentId: string, patch: Partial<FileAttachment>) => void;
+  removeAttachment: (attachmentId: string) => void;
+  replaceDraft: (text: string, attachments: ComposerAttachment[]) => void;
+  pulseUploadWait: () => void;
+  setQueue: (key: string, queue: QueueItem[]) => void;
+  moveQueue: (fromKey: string, toKey: string) => void;
+  receiveUsage: (key: string, usage: Partial<ContextUsage>) => void;
+  setAgentationPending: (pending: Record<string, number>) => void;
+  dismissCompact: (key: string) => void;
+  rememberViewedRun: (workspaceId: string, runId: string) => void;
+}
+
+export const useComposerStore = create<ComposerState>((set) => ({
+  text: "",
+  attachments: [],
+  uploadWaitPulse: 0,
+  queues: {},
+  usageByKey: {},
+  windowByModel: {},
+  agentationPending: {},
+  dismissedCompact: {},
+  runIdByWorkspace: {},
+  setText: (text) => set({ text }),
+  addAttachments: (attachments) => set((current) => ({ attachments: [...current.attachments, ...attachments] })),
+  updateFileAttachment: (attachmentId, patch) =>
+    set((current) => ({
+      attachments: current.attachments.map((attachment) => (attachment.kind === "file" && attachment.id === attachmentId ? { ...attachment, ...patch } : attachment)),
+    })),
+  removeAttachment: (attachmentId) => set((current) => ({ attachments: current.attachments.filter((attachment) => attachment.id !== attachmentId) })),
+  replaceDraft: (text, attachments) => set({ text, attachments }),
+  pulseUploadWait: () => set((current) => ({ uploadWaitPulse: current.uploadWaitPulse + 1 })),
+  setQueue: (key, queue) => set((current) => ({ queues: { ...current.queues, [key]: queue } })),
+  moveQueue: (fromKey, toKey) =>
+    set((current) => {
+      const moved = current.queues[fromKey];
+      if (!moved) return current;
+      const { [fromKey]: _removed, ...rest } = current.queues;
+      return { queues: { ...rest, [toKey]: moved } };
+    }),
+  receiveUsage: (key, usage) =>
+    set((current) => {
+      const merged = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ...current.usageByKey[key], ...usage };
+      const windowByModel = usage.contextWindow && usage.model ? { ...current.windowByModel, [usage.model]: usage.contextWindow } : current.windowByModel;
+      return { usageByKey: { ...current.usageByKey, [key]: merged }, windowByModel };
+    }),
+  setAgentationPending: (pending) => set({ agentationPending: pending }),
+  dismissCompact: (key) => set((current) => ({ dismissedCompact: { ...current.dismissedCompact, [key]: true } })),
+  rememberViewedRun: (workspaceId, runId) => set((current) => ({ runIdByWorkspace: { ...current.runIdByWorkspace, [workspaceId]: runId } })),
+}));
+
+export const composerActions = () => useComposerStore.getState();

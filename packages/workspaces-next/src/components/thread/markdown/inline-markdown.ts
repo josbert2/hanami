@@ -1,0 +1,35 @@
+import { fileChipHtml } from "./file-chip-html";
+
+// A local file Claude points to becomes a button that opens it through Workspaces (/api/local/…): a web page can't follow file:// links.
+const LOCAL_FILE_LINK = /(?:<code>)?(?:file:\/\/)?(\/home\/[^\s<`"']+?\.(?:html?|png|jpe?g|gif|webp|svg|pdf|mp4|webm))(?:<\/code>)?(?=[\s<.,;:!?)]|$)/g;
+const FILE_EXTENSIONS = "tsx?|jsx?|mjs|cjs|css|scss|sass|less|php|py|rb|go|rs|java|kt|swift|vue|svelte|astro|json|mdx?|ya?ml|toml|sql|sh|env|twig|html?|xml|prisma|graphql|lock";
+const FILE_PATH = new RegExp(`^(?:~|\\.{1,2})?\\/?[\\w@.$[\\]()+-]+(?:\\/[\\w@.$[\\]()+-]+)*\\.(?:${FILE_EXTENSIONS})$`);
+const HOME_FILE_PATH = new RegExp(`(^|[\\s(])(\\/home\\/[^\\s<\`"']+\\.(?:${FILE_EXTENSIONS}))(?=[\\s<.,;:!?)]|$)`, "g");
+
+const localFileLabel = (path: string) => {
+  if (/\.html?$/.test(path)) return /mockup/i.test(path) ? "Abrir mockup" : "Abrir página";
+  return /\.(png|jpe?g|gif|webp|svg)$/.test(path) ? "Ver imagen" : "Abrir archivo";
+};
+
+const localFileButton = (_match: string, path: string) => {
+  const name = path.split("/").pop();
+  const href = `/api/local${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `<a class="local-file" href="${href}" target="_blank" rel="noreferrer" data-tip="${path}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path></svg><b>${localFileLabel(path)}</b><span>${name}</span></a>`;
+};
+
+const inlineCode = (_match: string, inner: string) => {
+  const trimmed = inner.trim();
+  if (/^https?:\/\/\S+$/.test(trimmed)) return `<a href="${trimmed}" target="_blank" rel="noreferrer">${trimmed}</a>`;
+  if (inner.includes("/") && FILE_PATH.test(trimmed)) return fileChipHtml(trimmed);
+  return `<code>${inner}</code>`;
+};
+
+// Works on text that is already HTML-escaped.
+export const inlineMarkdown = (text: string) =>
+  text
+    .replace(LOCAL_FILE_LINK, localFileButton)
+    .replace(HOME_FILE_PATH, (_match, before: string, path: string) => `${before}${fileChipHtml(path)}`)
+    .replace(/`([^`]+)`/g, inlineCode)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');

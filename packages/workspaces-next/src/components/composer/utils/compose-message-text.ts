@@ -1,0 +1,71 @@
+import { MAX_KEYWORD_AGENTS } from "../composer-constants";
+import type { ComposerAttachment, FileAttachment, LibraryAgent, QuoteAttachment } from "../composer-types";
+import { escapeRegExp } from "./escape-reg-exp";
+import { foldText } from "./fold-text";
+
+const fileAttachments = (attachments: ComposerAttachment[]) => attachments.filter((attachment): attachment is FileAttachment => attachment.kind === "file");
+
+const mentionPattern = (agentId: string) => new RegExp(`(^|\\s)@${escapeRegExp(agentId)}(?![\\w-])`);
+
+const quoteText = (attachment: QuoteAttachment) => {
+  if (!attachment.source) return attachment.text.split("\n").map((line) => `> ${line}`).join("\n");
+  const origin = attachment.source.label.toLowerCase().startsWith("terminal") ? "la terminal" : `el ${attachment.source.label}`;
+  return `De ${origin}:\n\`\`\`${attachment.source.fence}\n${attachment.text}\n\`\`\``;
+};
+
+const agentCallNote = (typedText: string, agents: LibraryAgent[]) =>
+  agents
+    .filter((agent) => mentionPattern(agent.id).test(typedText))
+    .map((agent) => `Delega lo que pido con @${agent.id} en el subagente "${agent.id}" (${agent.name}): usa la herramienta Agent con subagent_type "${agent.id}".`)
+    .join("\n");
+
+// Triggers that depend on your message (attached images or PDFs, words in it, "always"); agents called with @ aren't repeated.
+const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments: ComposerAttachment[]) => {
+  const folded = foldText(typedText);
+  const files = fileAttachments(attachments);
+  const images = files.filter((attachment) => attachment.isImage && attachment.path).map((attachment) => attachment.path);
+  const pdfs = files.filter((attachment) => !attachment.isImage && /\.pdf$/i.test(attachment.name) && attachment.path).map((attachment) => attachment.path);
+  const lines: string[] = [];
+  const byWord: { agent: LibraryAgent; word: string }[] = [];
+  for (const agent of agents) {
+    if (mentionPattern(agent.id).test(typedText)) continue;
+    const triggers = agent.triggers ?? {};
+    const call = `pásale esto al subagente "${agent.id}" (${agent.name}) con la herramienta Agent y subagent_type "${agent.id}"`;
+    if (triggers.images && images.length) lines.push(`- Imágenes adjuntas (también en disco):\n${images.map((path) => `  - ${path}`).join("\n")}\n  Antes de responder, ${call}, dándole estas rutas, y usa lo que te devuelva.`);
+    else if (triggers.pdfs && pdfs.length) lines.push(`- PDFs adjuntos: ${pdfs.join(", ")}. Antes de responder, ${call} con esas rutas.`);
+    else if (triggers.always) lines.push(`- Siempre: ${call} para lo que le corresponde.`);
+    else {
+      const word = (triggers.keywords ?? []).find((keyword) => new RegExp(`(^|[^\\p{L}])${escapeRegExp(foldText(keyword))}([^\\p{L}]|$)`, "u").test(folded));
+      if (word) byWord.push({ agent, word });
+    }
+  }
+  // A word is a guess, not an order: Claude asks which matching agent to use (AskUserQuestion takes 3 + "Sin agente").
+  const guessed = byWord.slice(0, MAX_KEYWORD_AGENTS);
+  if (guessed.length) {
+    const options = guessed.map(({ agent, word }) => `  - label "${agent.name}", description "${(agent.description ?? "").replace(/"/g, "'")} (por «${word}»)"`).join("\n");
+    lines.push(
+      `- Tu pedido podría ir a ${guessed.length === 1 ? "un agente" : "varios agentes"}. Antes de empezar, pregúntame con la herramienta AskUserQuestion (header "Agente", multiSelect ${guessed.length > 1 ? "true" : "false"}) cuál usar, con estas opciones:\n${options}\n  - label "Sin agente", description "Lo haces tú directamente"\n  Luego pásale el pedido a cada agente que elija con la herramienta Agent y su subagent_type (${guessed.map(({ agent }) => `"${agent.name}" → "${agent.id}"`).join(", ")}); si elijo "Sin agente", hazlo tú.`,
+    );
+  }
+  return lines.length ? `Agentes para este pedido:\n${lines.join("\n")}` : "";
+};
+
+export const composeMessageText = (typedText: string, attachments: ComposerAttachment[], agents: LibraryAgent[]) => {
+  const quotes = attachments.filter((attachment): attachment is QuoteAttachment => attachment.kind === "quote").map(quoteText);
+  const pasted = attachments.flatMap((attachment) => (attachment.kind === "paste" ? [attachment.text] : []));
+  const text = [...quotes, typedText.trim(), ...pasted, agentCallNote(typedText, agents), agentTriggerNote(typedText, agents, attachments)].filter(Boolean).join("\n\n");
+  const files = fileAttachments(attachments);
+  const byPath = files.filter((attachment) => !attachment.isImage && attachment.path);
+  const origins = files.filter((attachment) => attachment.source);
+  const withFiles = byPath.length ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${byPath.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim() : text;
+  return origins.length
+    ? `${withFiles}\n\nDe dónde vienen los adjuntos:\n${origins.map((attachment) => `- ${attachment.name} ← ${attachment.source}${attachment.path ? ` (copia: ${attachment.path})` : ""}`).join("\n")}`
+    : withFiles;
+};
+
+export const attachedImages = (attachments: ComposerAttachment[]) =>
+  fileAttachments(attachments).flatMap((attachment) => (attachment.isImage && attachment.data ? [{ mediaType: attachment.mediaType, data: attachment.data }] : []));
+
+export const isUploadingAttachments = (attachments: ComposerAttachment[]) => attachments.some((attachment) => attachment.status === "uploading" || attachment.status === "reading");
+
+export const agentAppliesTo = (agent: LibraryAgent, workspaceId: string) => agent.scope !== "workspaces" || (agent.workspaceIds ?? []).includes(workspaceId);

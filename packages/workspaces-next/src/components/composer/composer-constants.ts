@@ -1,0 +1,76 @@
+export const PROMPT_MIN_HEIGHT_PX = 64;
+export const PROMPT_MAX_HEIGHT_PX = 220;
+
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+export const IMAGE_ATTACHMENT_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+export const IMAGE_MAX_SIDE_PX = 2400;
+export const IMAGE_COMPRESS_ATTEMPTS = 6;
+export const IMAGE_COMPRESS_QUALITIES = [0.86, 0.74, 0.62];
+export const IMAGE_COMPRESS_SCALE_STEP = 0.75;
+export const UPLOAD_RING_RADIUS_PX = 9;
+export const UPLOAD_RING_LENGTH_PX = 2 * Math.PI * UPLOAD_RING_RADIUS_PX;
+export const UPLOAD_PROGRESS_CAP_PERCENT = 99;
+
+export const PASTE_CARD_MIN_LINES = 8;
+export const PASTE_CARD_MIN_CHARS = 800;
+export const PASTE_PREVIEW_LINES = 4;
+export const PASTE_PREVIEW_LINE_CHARS = 60;
+export const PASTE_THOUSAND_CHARS = 1000;
+export const ATTACHMENT_TITLE_CHARS = 400;
+export const QUOTE_PREVIEW_CHARS = 60;
+export const FILE_EXTENSION_CHARS = 4;
+
+export const MENU_LIMIT = 9;
+export const MENU_CLOSE_AFTER_BLUR_MS = 120;
+export const AGENTS_STALE_MS = 30_000;
+
+export const PICKER_MENU_GAP_PX = 8;
+export const PICKER_VIEWPORT_MARGIN_PX = 12;
+export const PICKER_METER_STEPS = [1, 2, 3, 4, 5];
+
+export const HISTORY_KEY = "lens-ws-history";
+export const HISTORY_MAX = 60;
+export const STASH_KEY = "lens-ws-stash";
+export const STASH_MAX = 12;
+export const STASH_IMAGE_MAX_CHARS = 800_000;
+export const STASH_PREVIEW_CHARS = 80;
+
+export const QUEUE_SEND_DELAY_MS = 350;
+export const QUEUE_STAGGER_MS = 60;
+export const FLAGSHIP_MODEL = "claude-opus-5-5";
+export const FLAGSHIP_SWEEP_MS = 900;
+
+export const CONTEXT_RING_LENGTH_PX = 2 * Math.PI * 7.5;
+export const DEFAULT_CONTEXT_WINDOW_TOKENS = 200_000;
+export const CONTEXT_HIGH_PERCENT = 85;
+export const CONTEXT_MID_PERCENT = 60;
+export const COMPACT_SUGGEST_PERCENT = 50;
+export const COMPACT_SUGGEST_TOKENS = 150_000;
+export const MAX_VISIBLE_NOTICES = 3;
+
+export const CITE_BUTTON_WIDTH_PX = 90;
+export const CITE_BUTTON_EDGE_PX = 8;
+export const CITE_BUTTON_RIGHT_OFFSET_PX = 40;
+export const CITE_BUTTON_ABOVE_PX = 38;
+
+export const DROPZONE_HIDE_MS = 180;
+
+export const AGENT_AVATAR_RESOLUTION_PX = 40;
+export const AGENT_AVATAR_SIZE_PX = 20;
+export const STASH_SHORTCUT_KEY = "s";
+export const COST_DECIMALS = 3;
+export const MAX_KEYWORD_AGENTS = 3;
+export const TOKENS_PER_MILLION = 1_000_000;
+export const TOKENS_PER_THOUSAND = 1000;
+
+export const EMPTY_MESSAGE_TEXT = "Mira lo que adjunto.";
+
+export const EFFORT_LABELS: Record<string, string> = { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" };
+
+export const QUICK_ACTIONS = [
+  { label: "Levantar servidores", prompt: "Levanta los servidores de desarrollo de este proyecto y dime las URLs." },
+  { label: "Bajar cambios", prompt: "Baja los cambios del repo (git pull) y dime qué llegó." },
+  { label: "Subir al repo", prompt: "Haz commit de los cambios con un buen mensaje y súbelos al repo." },
+  { label: "Correr tests", prompt: "Corre los tests del proyecto y resume lo que falla." },
+  { label: "¿Qué cambió?", prompt: "Resume los cambios sin commit que hay en el repo." },
+];

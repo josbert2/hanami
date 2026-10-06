@@ -1,0 +1,210 @@
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { sessionsQuery, workspacesQuery } from "@/api/queries";
+import type { Run } from "@/api/types";
+import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { isRun } from "@/live/event-guards";
+import { useRunsStore } from "@/live/runs-store";
+import { useLiveEvent } from "@/live/use-live-event";
+import { DiffDialog, type OpenDiff } from "./diff-dialog";
+import { EmptyState } from "./empty-state";
+import { PermissionDock } from "./permission-dock";
+import { QuestionDock } from "./question-dock";
+import { ThinkingStatus } from "./thinking-status";
+import { type ThreadHeaderActions, ThreadHeader } from "./thread-header";
+import { isThreadPermission } from "./thread-guards";
+import { ThreadMessages } from "./thread-messages";
+import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
+import { useThreadStore } from "./thread-store";
+import type { ThreadItem, TraceEntry } from "./thread-types";
+import { useThreadUiStore } from "./thread-ui-store";
+import { useThreadLiveEvents } from "./use-thread-live-events";
+import { checkpointForText } from "./utils/checkpoint-for-text";
+import { diffStat } from "./utils/diff-stat";
+
+export interface ThreadMainProps extends ThreadHeaderActions {
+  composer?: ReactNode;
+  island?: ReactNode;
+  sidePanel?: ReactNode;
+  onNewWorkspace?: () => void;
+  onOpenBoard?: () => void;
+  onOpenFile?: (path: string) => void;
+  onZoomImage?: (source: string) => void;
+  onRewind?: (checkpointId: string, userItemId: string, text: string) => void;
+}
+
+const NO_ITEMS: ThreadItem[] = [];
+const DOCK_HIDDEN_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
+
+// The open session's thread inside <main>: the empty screen without a workspace, the header, the conversation with its
+// live answer, the status line and the permission and question docks. The composer goes in its slot below the docks.
+export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpenBoard, onOpenFile, onZoomImage, onRewind, onNewSession, ...headerActions }: ThreadMainProps) => {
+  useThreadLiveEvents();
+  const navigate = useNavigate();
+  const workspaceId = useCurrentWorkspaceId();
+  const sessionId = useCurrentSessionId();
+  const threadRef = useRef<HTMLElement>(null);
+  const thinkingRef = useRef<HTMLDivElement>(null);
+  const [openDiff, setOpenDiff] = useState<OpenDiff | null>(null);
+
+  const workspaces = useQuery(workspacesQuery);
+  const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
+  const sessions = useQuery({ ...sessionsQuery(workspaceId ?? ""), enabled: Boolean(workspaceId) });
+  useQuery({ ...checkpointsQuery(workspaceId ?? ""), enabled: Boolean(workspace) });
+  const agents = useQuery(agentsQuery);
+  const { runs, permissions } = useRunsStore(useShallow((state) => ({ runs: state.runs, permissions: state.permissions })));
+
+  const run: Run | undefined = Object.values(runs).find((candidate) => candidate.workspaceId === workspaceId && (candidate.sessionId ? candidate.sessionId === sessionId : !sessionId));
+  // A run that ends before it got a session id keeps its thread on screen until you open something else.
+  const runKeyRef = useRef<{ workspaceId: string | null; key: string } | null>(null);
+  if (!sessionId && run) runKeyRef.current = { workspaceId, key: `run:${run.runId}` };
+  if (sessionId || runKeyRef.current?.workspaceId !== workspaceId) runKeyRef.current = null;
+  const viewKey = sessionId ?? runKeyRef.current?.key ?? null;
+  const isSessionLoaded = useThreadStore((state) => (sessionId ? Boolean(state.loadedKeys[sessionId]) : true));
+  useQuery({ ...sessionItemsQuery(workspaceId ?? "", sessionId ?? ""), enabled: Boolean(workspace && sessionId && !isSessionLoaded) });
+
+  // While a session loads, the thread keeps showing what it showed: no flash of the welcome before the real conversation.
+  const shownKeyRef = useRef<string | null>(null);
+  if (isSessionLoaded) shownKeyRef.current = viewKey;
+  const displayKey = isSessionLoaded ? viewKey : shownKeyRef.current;
+  const items = useThreadStore((state) => (displayKey ? (state.itemsByKey[displayKey] ?? NO_ITEMS) : NO_ITEMS));
+  const streaming = useThreadStore((state) => (run ? (state.streamingByRun[run.runId] ?? "") : ""));
+  const thought = useThreadStore((state) => (run ? (state.thinkingByRun[run.runId] ?? "") : ""));
+  const checkpoints = useThreadStore((state) => (workspaceId ? state.checkpointsByWorkspace[workspaceId] : undefined));
+  const sentImages = useThreadStore((state) => state.sentImages);
+  const expandedMessages = useThreadUiStore((state) => state.expandedMessages);
+  const setToggle = useThreadUiStore((state) => state.setToggle);
+
+  // A run started without a session gets its id a moment later: the view follows it to the session's route.
+  const viewRunIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    viewRunIdRef.current = !sessionId && run ? run.runId : null;
+  }, [run, sessionId]);
+  useLiveEvent("run", (event) => {
+    const updated = event.run;
+    if (!isRun(updated) || !updated.sessionId || viewRunIdRef.current !== updated.runId) return;
+    void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: updated.workspaceId, sessionId: updated.sessionId } });
+  });
+
+  // Source chips ("GitHub +1") open their list; a click anywhere else closes the open ones.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const button = event.target instanceof Element ? event.target.closest("[data-source-chip]") : null;
+      for (const open of document.querySelectorAll(".source-chip.is-open")) {
+        if (open === button?.parentElement) continue;
+        open.classList.remove("is-open");
+        open.querySelector("[data-source-chip]")?.setAttribute("aria-expanded", "false");
+      }
+      const chip = button?.parentElement;
+      if (!button || !chip) return;
+      const isOpen = !chip.classList.contains("is-open");
+      chip.classList.toggle("is-open", isOpen);
+      button.setAttribute("aria-expanded", String(isOpen));
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
+  const threadPermissions = Object.values(permissions).filter(isThreadPermission);
+  const runPermissions = run ? threadPermissions.filter((permission) => permission.runId === run.runId) : [];
+  const planPermissions = runPermissions.filter((permission) => permission.toolName === "ExitPlanMode");
+  const questionPermissions = runPermissions.filter((permission) => permission.toolName === "AskUserQuestion");
+  const dockPermissions = threadPermissions.filter((permission) => permission.workspaceId === workspaceId && !DOCK_HIDDEN_TOOLS.includes(permission.toolName));
+  const isEmpty = isSessionLoaded && !items.some((item) => item.kind !== "usage") && !run && !streaming;
+  const session = sessions.data?.find((candidate) => candidate.sessionId === sessionId);
+  const title = session?.title ?? run?.title ?? "Nueva sesión";
+
+  const choosePermission = useCallback((permissionId: string, choice: string) => void answerPermission(permissionId, { choice }), []);
+  const submitAnswers = useCallback((permissionId: string, answers: Record<string, string>) => void answerPermission(permissionId, { choice: "answer", answers }), []);
+  const dismissQuestion = useCallback((permissionId: string) => void answerPermission(permissionId, { choice: "deny" }), []);
+  const openRun = useCallback(
+    (target: Run) => void (target.sessionId ? navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: target.workspaceId, sessionId: target.sessionId } }) : navigate({ to: "/w/$workspaceId", params: { workspaceId: target.workspaceId } })),
+    [navigate],
+  );
+  const openDiffSheet = useCallback((trace: TraceEntry, file: string | null) => {
+    const tools = trace.tools.filter((tool) => diffStat(tool) && tool.status !== "error" && (!file || tool.summary === file));
+    if (tools.length) setOpenDiff({ tools, file });
+  }, []);
+  const toggleMessage = useCallback((itemId: string, isOpen: boolean) => setToggle("expandedMessages", itemId, isOpen), [setToggle]);
+  const checkpointFor = useCallback((text: string) => checkpointForText(checkpoints ?? [], text, sessionId), [checkpoints, sessionId]);
+  const startNewSession = useCallback(() => {
+    runKeyRef.current = null;
+    if (onNewSession) return onNewSession();
+    if (workspaceId) void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
+    document.getElementById("prompt")?.focus();
+  }, [navigate, onNewSession, workspaceId]);
+
+  const context = useMemo(
+    () => ({
+      workspaceColor: workspace?.color,
+      imageBase: workspaceId && sessionId ? `/api/workspaces/${workspaceId}/sessions/${sessionId}/image` : null,
+      sentImages,
+      checkpointFor,
+      expandedMessages,
+      onToggleMessage: toggleMessage,
+      onRewind,
+      onOpenBoard,
+      agents: agents.data ?? [],
+      onOpenDiff: openDiffSheet,
+    }),
+    [workspace?.color, workspaceId, sessionId, sentImages, checkpointFor, expandedMessages, toggleMessage, onRewind, onOpenBoard, agents.data, openDiffSheet],
+  );
+
+  return (
+    <main className="main" id="main">
+      <EmptyState isHidden={Boolean(workspace)} onNewWorkspace={onNewWorkspace} />
+      <section className={`thread${isEmpty ? " is-empty" : ""}`} id="thread" hidden={!workspace} ref={threadRef}>
+        <div className="dropzone" id="dropzone" hidden aria-hidden="true">
+          <div className="dropzone-card">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 15V4m0 0-4 4m4-4 4 4" />
+              <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+            </svg>
+            <strong>Suelta para adjuntar</strong>
+            <span>Imágenes y archivos van al mensaje que estás escribiendo</span>
+          </div>
+        </div>
+        {workspace ? (
+          <>
+            <ThreadHeader
+              workspace={workspace}
+              workspaces={workspaces.data ?? []}
+              sessionId={sessionId}
+              title={title}
+              runs={runs}
+              permissions={permissions}
+              hasViewRun={Boolean(run)}
+              island={island}
+              onNewSession={startNewSession}
+              {...headerActions}
+            />
+            <ThreadMessages
+              workspace={workspace}
+              sessionId={sessionId}
+              viewKey={displayKey}
+              items={items}
+              run={run}
+              streaming={streaming}
+              planPermissions={planPermissions}
+              isEmpty={isEmpty}
+              context={context}
+              threadRef={threadRef}
+              thinkingRef={thinkingRef}
+              onChoosePermission={choosePermission}
+              onOpenFile={onOpenFile}
+              onZoomImage={onZoomImage}
+            />
+          </>
+        ) : null}
+        <ThinkingStatus ref={thinkingRef} run={run} streaming={streaming} thought={thought} />
+        <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
+        <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
+        {composer ?? <div data-composer-slot="" />}
+      </section>
+      {sidePanel}
+      <DiffDialog openDiff={openDiff} onClose={() => setOpenDiff(null)} />
+    </main>
+  );
+};
