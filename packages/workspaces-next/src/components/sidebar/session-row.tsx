@@ -1,0 +1,78 @@
+import { memo } from "react";
+import type { Permission, Run, Session } from "@/api/types";
+import { BranchIcon, PencilIcon, PinIcon, SnoozeIcon, TrashIcon } from "@/components/icons/session-icons";
+import { formatWhen } from "@/utils/format-when";
+import { relativeTime } from "@/utils/relative-time";
+import { runAttention } from "@/utils/run-attention";
+import { isSubagentRun } from "./workspace-status";
+
+const ATTENTION_LABEL = { approval: "Esperando tu permiso", question: "Te pregunta" };
+
+interface SessionRowProps {
+  session: Session;
+  index: number;
+  run: Run | undefined;
+  permissions: Record<string, Permission>;
+  isCurrent: boolean;
+  isPinned: boolean;
+  isUnread: boolean;
+  snoozedUntil: number | null;
+  branch: string | undefined;
+  now: number;
+  onOpen: (sessionId: string) => void;
+}
+
+export const SessionRow = memo(({ session, index, run, permissions, isCurrent, isPinned, isUnread, snoozedUntil, branch, now, onOpen }: SessionRowProps) => {
+  const attention = run ? runAttention(run, permissions) : null;
+  const isSub = !attention && run !== undefined && isSubagentRun(run);
+  const node = run ? (attention ? ` is-approval${attention === "question" ? " is-question" : ""}` : ` is-live${isSub ? " is-sub" : ""}`) : isUnread ? " is-new" : "";
+  const time = snoozedUntil ? `hasta ${formatWhen(snoozedUntil)}` : run ? "ahora" : relativeTime(session.lastModified, now).replace(/^hace /, "");
+  return (
+    <button type="button" className={`session-row is-two-line is-node${isUnread ? " is-unread" : ""}`} style={{ "--i": index }} data-session={session.sessionId} aria-current={isCurrent} title={session.title} onClick={() => onOpen(session.sessionId)}>
+      <span className={`session-node${node}`} aria-hidden="true" />
+      <span className="session-title">{session.title}</span>
+      <span className="session-when">{time}</span>
+      <span className="session-sub">
+        {run ? (
+          <span className={`session-activity${attention ? " is-approval" : ""}${attention === "question" ? " is-question" : ""}${isSub ? " is-sub" : ""}`}>{attention ? ATTENTION_LABEL[attention] : run.activity || "Trabajando"}</span>
+        ) : (
+          <>
+            {branch ? (
+              <>
+                <BranchIcon />
+                <span>{branch}</span>
+              </>
+            ) : null}
+            {isUnread ? (
+              <>
+                {branch ? <i aria-hidden="true">·</i> : null}
+                <span>respuesta nueva</span>
+              </>
+            ) : null}
+          </>
+        )}
+      </span>
+      <span className="session-extra">
+        {isPinned ? (
+          <span className="session-pinned" aria-label="Fijada">
+            <PinIcon />
+          </span>
+        ) : null}
+      </span>
+      <span className="session-actions">
+        <span className="session-pin" role="button" tabIndex={-1} aria-pressed={isPinned} aria-label={`${isPinned ? "Desfijar" : "Fijar"} sesión`} title={isPinned ? "Desfijar" : "Fijar arriba"}>
+          <PinIcon />
+        </span>
+        <span className="session-delete session-snooze" role="button" tabIndex={-1} aria-label={`${snoozedUntil ? "Despertar" : "Posponer"} sesión`} title={snoozedUntil ? `Pospuesta hasta ${formatWhen(snoozedUntil)} · clic para despertarla` : "Posponer"}>
+          <SnoozeIcon />
+        </span>
+        <span className="session-delete session-rename" role="button" tabIndex={-1} aria-label="Renombrar sesión">
+          <PencilIcon />
+        </span>
+        <span className="session-delete" role="button" tabIndex={-1} aria-label="Borrar sesión">
+          <TrashIcon />
+        </span>
+      </span>
+    </button>
+  );
+});

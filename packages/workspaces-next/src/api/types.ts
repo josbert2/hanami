@@ -56,6 +56,16 @@ export interface Workspace {
   lastActivity?: number;
   recentSessions?: { id: string; mtime: number }[];
   archivedSessions?: string[];
+  pinnedSessions?: string[];
+  snoozedSessions?: Record<string, number>;
+  git?: { branch?: string };
+}
+
+export interface Session {
+  sessionId: string;
+  title: string;
+  lastModified: number;
+  gitBranch?: string;
 }
 
 export interface Run {

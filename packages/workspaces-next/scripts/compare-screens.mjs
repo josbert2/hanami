@@ -1,6 +1,7 @@
 // Same screen in the legacy UI (4360) and the new one (5180): one capture each and the percentage of pixels that differ.
 //   node scripts/compare-screens.mjs [ruta-nueva] [ruta-legacy] [ancho] [alto]
 //   CLIP=x,y,ancho,alto compara solo esa zona (por ejemplo el rail: CLIP=0,0,64,900).
+//   STORAGE='{"clave":"valor"}' precarga localStorage en las dos (por ejemplo el workspace abierto).
 // The test browser never writes preferences or sessions: those requests are answered here and never reach the server.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -23,10 +24,11 @@ const capture = async (baseUrl, path, name) => {
   const page = await browser.newPage({ viewport: { width: Number(width), height: Number(height) } });
   await page.route("**/api/prefs*", (route) => (route.request().method() === "GET" ? route.continue() : route.fulfill({ status: 200, body: "{}" })));
   await page.route("**/api/sync/{login,logout,password}", (route) => route.fulfill({ status: 403, body: '{"error":"bloqueado en pruebas"}' }));
-  await page.addInitScript(() => {
+  await page.addInitScript((storage) => {
     localStorage.setItem("lens-ws-prefs-sent-v2", "1");
     localStorage.setItem("lens-ws-prefs-restored", "1");
-  });
+    for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
+  }, JSON.parse(process.env.STORAGE ?? "{}"));
   await page.goto(`${baseUrl}${path}`);
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(1500);

@@ -13,7 +13,10 @@ interface SidebarPrefsState {
   collapsedGroups: string[];
   groupOrder: string[];
   seenSessions: Record<string, number>;
+  sessionsCollapsed: boolean;
   toggleGroup: (group: string) => void;
+  toggleSessions: () => void;
+  noteSessionsBaseline: (sessions: { sessionId: string; lastModified: number }[]) => void;
 }
 
 const APPEARANCE_DEFAULTS: Appearance = { grouping: "on", compact: "off", unreadMode: "sessions" };
@@ -23,10 +26,25 @@ export const useSidebarPrefsStore = create<SidebarPrefsState>((set, get) => ({
   collapsedGroups: readStoredJson<string[]>("lens-ws-collapsed-groups", []),
   groupOrder: readStoredJson<string[]>("lens-ws-group-order", []),
   seenSessions: readStoredJson<Record<string, number>>("lens-ws-seen-sessions", {}),
+  sessionsCollapsed: readStoredJson<boolean>("lens-ws-sessions-collapsed", false),
   toggleGroup: (group) => {
     const collapsed = get().collapsedGroups;
     const collapsedGroups = collapsed.includes(group) ? collapsed.filter((candidate) => candidate !== group) : [...collapsed, group];
     set({ collapsedGroups });
     savePref("lens-ws-collapsed-groups", collapsedGroups);
+  },
+  toggleSessions: () => {
+    const sessionsCollapsed = !get().sessionsCollapsed;
+    set({ sessionsCollapsed });
+    savePref("lens-ws-sessions-collapsed", String(sessionsCollapsed));
+  },
+  // Sessions seen for the first time start as read, so only what changes from now on is marked new.
+  noteSessionsBaseline: (sessions) => {
+    const seen = get().seenSessions;
+    const unseen = sessions.filter((session) => seen[session.sessionId] === undefined);
+    if (!unseen.length) return;
+    const seenSessions = { ...seen, ...Object.fromEntries(unseen.map((session) => [session.sessionId, session.lastModified ?? Date.now()])) };
+    set({ seenSessions });
+    savePref("lens-ws-seen-sessions", seenSessions);
   },
 }));

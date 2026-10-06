@@ -17,14 +17,14 @@ const leadRank = (name: string) => (name === PINNED_GROUP ? -2 : name === "En cu
 
 // Pinned workspaces first, then "En curso" and your own groups; "En pausa" and "Terminados" close the list. The
 // default categories always show, even empty; other empty groups don't.
-export const groupWorkspaces = ({ workspaces, isGrouped, groupOrder, live, now }: { workspaces: Workspace[]; isGrouped: boolean; groupOrder: string[]; live: LiveRuns; now: number }) => {
+export const groupWorkspaces = ({ workspaces, isGrouped, groupOrder, live, now, currentWorkspaceId }: { workspaces: Workspace[]; isGrouped: boolean; groupOrder: string[]; live: LiveRuns; now: number; currentWorkspaceId: string | null }) => {
   const groups = new Map<string, Workspace[]>();
   const pinned = workspaces.filter((workspace) => workspace.pinned);
   if (pinned.length) groups.set(PINNED_GROUP, pinned);
   if (isGrouped) for (const category of DEFAULT_CATEGORIES) groups.set(category, []);
   for (const workspace of workspaces) {
     if (workspace.pinned) continue;
-    const name = isGrouped ? categoryOf(workspace, live, now) : UNGROUPED_GROUP;
+    const name = isGrouped ? categoryOf(workspace, live, now, currentWorkspaceId) : UNGROUPED_GROUP;
     groups.set(name, [...(groups.get(name) ?? []), workspace]);
   }
   const entries = [...groups].map(([name, members]) => ({ name, workspaces: members }));

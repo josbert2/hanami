@@ -1,5 +1,6 @@
 import { memo } from "react";
 import type { Workspace } from "@/api/types";
+import { ChevronDownIcon } from "@/components/icons/session-icons";
 import { CrownIcon } from "@/components/icons/status-icons";
 import { Mochi } from "@/components/mochi/mochi";
 import { useFavicon } from "@/hooks/use-favicon";
@@ -19,13 +20,16 @@ interface WorkspaceRowProps {
   showTip: boolean;
   unread: number;
   unreadAsDot: boolean;
+  sessionCount: number;
+  sessionsToggle: { isCollapsed: boolean; onToggle: () => void } | null;
+  onOpen: (workspaceId: string) => void;
 }
 
-export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, showTip, unread, unreadAsDot }: WorkspaceRowProps) => {
+export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, showTip, unread, unreadAsDot, sessionCount, sessionsToggle, onOpen }: WorkspaceRowProps) => {
   const favicon = useFavicon(workspace.id);
   const ring = runState ? WORKSPACE_RING[runState] : undefined;
   return (
-    <button type="button" className="workspace-row" data-workspace={workspace.id} aria-current={isCurrent} data-tip={showTip ? workspace.name : undefined}>
+    <button type="button" className="workspace-row" data-workspace={workspace.id} aria-current={isCurrent} data-tip={showTip ? workspace.name : undefined} onClick={() => onOpen(workspace.id)}>
       <span className={ring ? `workspace-avatar ${ring}` : "workspace-avatar"}>
         <Mochi sizePx={24} resolutionPx={56} state={(runState && RUN_STATE_TO_MOCHI[runState]) || "sleeping"} color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} />
         {workspace.icon === "crown" ? (
@@ -43,6 +47,22 @@ export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, s
         <span className="workspace-name">{workspace.name}</span>
         <WorkspaceSubline workspace={workspace} runState={runState} live={live} now={now} />
       </span>
+      {sessionsToggle ? (
+        <span
+          className="workspace-collapse"
+          role="button"
+          tabIndex={-1}
+          aria-expanded={!sessionsToggle.isCollapsed}
+          aria-label={`${sessionsToggle.isCollapsed ? "Mostrar" : "Ocultar"} sesiones`}
+          title={`${sessionsToggle.isCollapsed ? "Mostrar" : "Ocultar"} sesiones`}
+          onClick={(event) => {
+            event.stopPropagation();
+            sessionsToggle.onToggle();
+          }}
+        >
+          <ChevronDownIcon />
+        </span>
+      ) : null}
       <span className="workspace-pin" role="button" tabIndex={-1} aria-pressed={Boolean(workspace.pinned)} aria-label={`${workspace.pinned ? "Desfijar" : "Fijar"} ${workspace.name}`} title={workspace.pinned ? "Desfijar" : "Fijar arriba"}>
         <svg viewBox="0 0 24 24" width="13" height="13">
           <path d="M12 17v5" />
@@ -60,7 +80,7 @@ export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, s
           {unreadAsDot ? "" : unread}
         </span>
       ) : null}
-      {workspace.sessionCount ? <span className="workspace-count">{workspace.sessionCount}</span> : null}
+      {sessionCount ? <span className="workspace-count">{sessionCount}</span> : null}
     </button>
   );
 });
