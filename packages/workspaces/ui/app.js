@@ -2,6 +2,7 @@ import { enhanceSelect } from "./picker.js";
 import { initEdgeNotes } from "./edgenotes.js";
 import { initNotesView } from "./notes-view.js";
 import { initCopyView } from "./copy-view.js";
+import { initPinnedAsk } from "./pinned-ask.js";
 import { initAttachmentsView } from "./attachments-view.js";
 import { initTabsView } from "./tabs.js";
 import { initOffice } from "./office.js";
@@ -845,7 +846,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", unreadMode: "sessions", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", unreadMode: "sessions", pinnedAsk: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -10150,6 +10151,15 @@ const noteTargets = {
 };
 notesView = initNotesView({ store: edgeNotes.store, escapeHtml, notify, sendTo: noteTargets });
 copyView = initCopyView({ api, state, notify, escapeHtml });
+const pinnedAsk = initPinnedAsk({ state, byId, buildTaskList, parseUserMessage, runForView, mode: () => appearance.pinnedAsk ?? "on", escapeHtml });
+for (const option of document.querySelectorAll("[data-pinned-ask]")) {
+  option.setAttribute("aria-pressed", String(option.dataset.pinnedAsk === (appearance.pinnedAsk ?? "on")));
+  option.addEventListener("click", () => {
+    setAppearance("pinnedAsk", option.dataset.pinnedAsk);
+    for (const other of document.querySelectorAll("[data-pinned-ask]")) other.setAttribute("aria-pressed", String(other.dataset.pinnedAsk === appearance.pinnedAsk));
+    pinnedAsk.update();
+  });
+}
 if (document.body.dataset.view === "copy") copyView.show();
 if (document.body.dataset.view === "notes") notesView.show();
 attachmentsView = initAttachmentsView({ api, escapeHtml, notify });
