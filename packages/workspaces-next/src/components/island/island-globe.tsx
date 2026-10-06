@@ -22,6 +22,7 @@ interface GlobeContent {
   permission: RichPermission | null;
 }
 
+const PERMISSION_CHOICES: ("allow" | "deny")[] = ["allow", "deny"];
 const IN_THREAD_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
 const GLOBE_ACTION_SELECTOR = "[data-globe-permission], [data-globe-open-run], [data-globe-water], [data-globe-music]";
 
@@ -59,7 +60,7 @@ export const IslandGlobe = ({ model, isShown, permissions, onOpenPermission, onE
         {permission.toolName === "AskUserQuestion" ? "Responder" : "Ver plan"}
       </button>
     ) : (
-      (["allow", "deny"] as const).map((choice) => (
+      PERMISSION_CHOICES.map((choice) => (
         <button type="button" key={choice} className={`toast-action${choice === "allow" ? " is-primary" : ""}`} data-globe-permission={permission.id} data-choice={choice} disabled={isAnswering} onClick={() => answer(permission.id, choice)}>
           {choice === "allow" ? "Permitir" : "Rechazar"}
         </button>
@@ -95,7 +96,7 @@ export const IslandGlobe = ({ model, isShown, permissions, onOpenPermission, onE
           <i aria-hidden="true"></i>
           <span id="island-globe-title">{isShown ? model?.title : null}</span>
         </strong>
-        <span className={`island-globe-activity${content?.isCommand ? " mono" : ""}`} id="island-globe-activity" hidden={!content?.activity}>
+        <span className={`island-globe-activity${content?.isCommand ? " mono" : ""}`} id="island-globe-activity" hidden={isShown && !content?.activity}>
           {content?.activity}
         </span>
         <span className="visually-hidden">. Abrir el detalle</span>

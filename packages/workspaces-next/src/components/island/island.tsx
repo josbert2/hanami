@@ -12,7 +12,7 @@ import { useRunsStore } from "@/live/runs-store";
 import { DEFAULT_PANEL_GLOW, ISLAND_MOCHI_PX, ISLAND_MOCHI_RESOLUTION_PX, WAKE_MS } from "./island-constants";
 import { IslandCanvas } from "./island-canvas";
 import { registerIslandCollapse } from "./island-expansion";
-import { useIslandExtrasStore } from "./island-extras-store";
+import { type MusicCommand, useIslandExtrasStore } from "./island-extras-store";
 import { IslandGlobe } from "./island-globe";
 import { createIslandMotion, type IslandMotion } from "./island-motion";
 import { IslandPanel } from "./island-panel";
@@ -27,6 +27,7 @@ const WAKE_KEYFRAMES: Keyframe[] = [
   { transform: "translateY(1px) scale(0.98)", offset: 0.7 },
   { transform: "translateY(0) scale(1)" },
 ];
+const MUSIC_COMMANDS: MusicCommand[] = ["prev", "toggle", "next"];
 const WAKE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 // The runs already going when the page opens don't make the island jump.
 const PAGE_OPENED_AT = Date.now();
@@ -132,7 +133,7 @@ export const Island = () => {
     if (run) void openRunSession(run);
   };
   const onWater = (choice: "drank" | "snooze") => useIslandExtrasStore.getState().onWater(choice);
-  const onMusic = (command: "prev" | "toggle" | "next") => useIslandExtrasStore.getState().onMusic(command);
+  const onMusic = (command: MusicCommand) => useIslandExtrasStore.getState().onMusic(command);
 
   const island = (
     <div className="island" id="island" hidden ref={islandRef} data-state={model?.state} data-attention={model?.attention} data-sub={model ? String(model.isSub) : undefined} data-tip={model?.tip} onClick={toggleExpanded}>
@@ -152,7 +153,7 @@ export const Island = () => {
           ))}
         </div>
         <span className="island-music" id="island-music" hidden={!music.isActive}>
-          {(["prev", "toggle", "next"] as const).map((command) => (
+          {MUSIC_COMMANDS.map((command) => (
             <button
               type="button"
               key={command}
@@ -211,7 +212,6 @@ export const Island = () => {
 
   return (
     <>
-      {islandHost ? createPortal(island, islandHost) : island}
       {dock
         ? createPortal(
             <IslandGlobe
@@ -224,6 +224,7 @@ export const Island = () => {
             dock,
           )
         : null}
+      {islandHost ? createPortal(island, islandHost) : island}
     </>
   );
 };

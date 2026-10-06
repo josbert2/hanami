@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+export type MusicCommand = "prev" | "toggle" | "next";
+
 interface IslandMusic {
   isActive: boolean;
   isPlaying: boolean;
@@ -10,7 +12,7 @@ interface IslandExtrasState {
   water: { message: string } | null;
   music: IslandMusic;
   onWater: (choice: "drank" | "snooze") => void;
-  onMusic: (command: "prev" | "toggle" | "next") => void;
+  onMusic: (command: MusicCommand) => void;
 }
 
 // What Ocio (not ported yet) shows in the island: the water reminder and the music player's controls. Ocio sets

@@ -2,6 +2,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
 import { Composer } from "@/components/composer/composer";
 import type { ContextUsage, SentRun } from "@/components/composer/composer-types";
+import { Island } from "@/components/island/island";
+import { PinnedAsk } from "@/components/island/pinned-ask";
+import { playCue } from "@/components/notify/utils/play-cue";
 import { ThreadMain } from "@/components/thread/thread-main";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { ThreadItem } from "@/components/thread/thread-types";
@@ -30,6 +33,7 @@ export const Conversation = () => {
 
   const onSent = useCallback(
     (run: SentRun, imageUrls: string[]) => {
+      playCue("send");
       useRunsStore.getState().receiveRun(run);
       const thread = useThreadStore.getState();
       thread.setAnchorRunId(run.runId);
@@ -39,5 +43,5 @@ export const Conversation = () => {
     [navigate, sessionId],
   );
 
-  return <ThreadMain composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
+  return <ThreadMain island={<><Island /><PinnedAsk /></>} composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
 };

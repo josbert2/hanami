@@ -1,3 +1,5 @@
+import { LiveNoticeRow } from "@/components/notify/live-notice-row";
+import { useLiveNotices } from "@/components/notify/use-live-notices";
 import { useState } from "react";
 import { MAX_VISIBLE_NOTICES } from "./composer-constants";
 import { NOTICE_ICONS } from "./composer-icons";
@@ -12,11 +14,13 @@ interface ComposerNoticesProps {
 // Heads-ups docked on top of the composer: up to three, the rest fold into "+N avisos más".
 export const ComposerNotices = ({ notices, onAction, onDismiss }: ComposerNoticesProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const overflow = !isExpanded && notices.length > MAX_VISIBLE_NOTICES ? notices.length - (MAX_VISIBLE_NOTICES - 1) : 0;
-  const shown = overflow ? notices.slice(0, MAX_VISIBLE_NOTICES - 1) : notices;
-  return (
-    <div className="composer-notices" id="composer-notices">
-      {shown.map((notice) => (
+  const { notices: liveNotices, keyedId } = useLiveNotices();
+  // Live notices (permissions, questions, finished runs) come first; both kinds share the "+N avisos más" fold.
+  const entries = [
+    ...liveNotices.map((notice) => ({ key: `live-${notice.renderKey}`, node: <LiveNoticeRow key={`live-${notice.renderKey}`} notice={notice} isKeyed={notice.id === keyedId} /> })),
+    ...notices.map((notice) => ({
+      key: notice.id,
+      node: (
         <div className="notice" data-notice={notice.id} key={notice.id}>
           <span className="notice-icon">{NOTICE_ICONS[notice.icon]}</span>
           <strong>{notice.title}</strong>
@@ -33,12 +37,19 @@ export const ComposerNotices = ({ notices, onAction, onDismiss }: ComposerNotice
             </button>
           ) : null}
         </div>
-      ))}
+      ),
+    })),
+  ];
+  const overflow = !isExpanded && entries.length > MAX_VISIBLE_NOTICES ? entries.length - (MAX_VISIBLE_NOTICES - 1) : 0;
+  const shown = overflow ? entries.slice(0, MAX_VISIBLE_NOTICES - 1) : entries;
+  return (
+    <div className="composer-notices" id="composer-notices">
+      {shown.map((entry) => entry.node)}
       {overflow ? (
         <button type="button" className="notice notice-more" data-notices-more onClick={() => setIsExpanded(true)}>
           +{overflow} aviso{overflow === 1 ? "" : "s"} más
         </button>
-      ) : isExpanded && notices.length > MAX_VISIBLE_NOTICES ? (
+      ) : isExpanded && entries.length > MAX_VISIBLE_NOTICES ? (
         <button type="button" className="notice notice-more" data-notices-more onClick={() => setIsExpanded(false)}>
           Mostrar menos
         </button>
