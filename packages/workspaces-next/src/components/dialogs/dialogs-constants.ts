@@ -51,3 +51,68 @@ export const WORKSPACE_PALETTE = ["#22d3ee", "#3b9eff", "#a78bfa", "#f472b6", "#
 export const PICKER_MENU_GAP_PX = 8;
 export const PICKER_VIEWPORT_MARGIN_PX = 12;
 export const PICKER_METER_STEPS = [1, 2, 3, 4, 5];
+
+export const MEMORY_LOADING_PIXELS = 9;
+export const MEMORY_BOX_EXTRA_PX = 2;
+
+export const AGENT_EMOTIONS = [
+  { value: "", label: "Normal" },
+  { value: "happy", label: "Feliz" },
+  { value: "love", label: "Enamorado" },
+  { value: "surprised", label: "Sorprendido" },
+  { value: "proud", label: "Orgulloso" },
+  { value: "wink", label: "Guiño" },
+  { value: "yawn", label: "Con sueño" },
+  { value: "annoyed", label: "Gruñón" },
+];
+export const AGENT_STATES = [
+  { value: "sleeping", label: "Durmiendo" },
+  { value: "idle", label: "Normal" },
+  { value: "thinking", label: "Pensando" },
+  { value: "working", label: "Trabajando" },
+  { value: "searching", label: "Buscando" },
+  { value: "question", label: "Pregunta" },
+  { value: "approval", label: "Pide permiso" },
+  { value: "finished", label: "Terminó" },
+  { value: "error", label: "Error" },
+];
+export const AGENT_LANGUAGES = [
+  { value: "auto", label: "Automático" },
+  { value: "es", label: "Español" },
+  { value: "en", label: "English" },
+  { value: "pt", label: "Português" },
+  { value: "fr", label: "Français" },
+  { value: "de", label: "Deutsch" },
+  { value: "it", label: "Italiano" },
+];
+export const AGENT_GEMS = [
+  { value: "classic", label: "Clásico", light: [237, 237, 239], deep: [196, 197, 202] },
+  { value: "#3b82f6", label: "Azul", light: [67, 126, 247], deep: [0, 77, 233] },
+  { value: "#14b8a6", label: "Turquesa", light: [39, 181, 162], deep: [0, 149, 124] },
+  { value: "#8b5cf6", label: "Violeta", light: [133, 84, 246], deep: [62, 0, 205] },
+  { value: "#ec4899", label: "Rosa", light: [227, 71, 152], deep: [211, 0, 109] },
+  { value: "#ef4444", label: "Rojo", light: [231, 66, 65], deep: [207, 1, 0] },
+  { value: "#f97316", label: "Naranja", light: [244, 115, 39], deep: [216, 63, 0] },
+  { value: "#06b6d4", label: "Cian", light: [27, 180, 206], deep: [0, 147, 173] },
+  { value: "#84cc16", label: "Lima", light: [136, 200, 28], deep: [106, 164, 0] },
+  { value: "#22c55e", label: "Verde", light: [54, 193, 92], deep: [0, 159, 19] },
+];
+export const AGENT_ARC_SLOTS = [
+  { x: 0, y: 34 },
+  { x: 70, y: 22 },
+  { x: 132, y: -12.7 },
+  { x: 179, y: -66 },
+  { x: 205, y: -132 },
+];
+export const AGENT_VOICE_RATES = [0.75, 1, 1.25, 1.5];
+export const AGENT_VOICES_SHOWN = 12;
+export const AGENT_VOICE_NAME_CHARS = 28;
+export const AGENT_CUSTOM_COLOR_FALLBACK = "#c6f432";
+export const AGENT_RING_FILL_FALLBACK = "#e9e9ec";
+export const AGENT_RING_MOCHI_PX = 34;
+export const AGENT_ARC_MOCHI_PX = 56;
+export const AGENT_LIVE_RESOLUTION_PX = 324;
+export const AGENT_NAME_MAX_CHARS = 48;
+export const AGENT_LABEL_MAX_CHARS = 60;
+export const AGENT_DESCRIPTION_MAX_CHARS = 500;
+export const FULL_TURN_DEG = 360;

@@ -78,3 +78,43 @@ export const SOURCE_URL_CHARS = 70;
 export const SNIPPET_TIP_CHARS = 300;
 export const FOLLOW_GLIDE_DIVISOR = 3;
 export const ANCHOR_SNAP_PX = 2;
+export const REWIND_FILES_SHOWN = 40;
+
+export const MOCHI_BUBBLE_MS = 2600;
+export const MOCHI_BUBBLE_HOVER_MS = 1800;
+export const MOCHI_BUBBLE_SLAP_MS = 1200;
+export const MOCHI_BUBBLE_DIZZY_MS = 2200;
+export const MOCHI_TYPE_CHAR_MS = 24;
+export const MOCHI_BUBBLE_LEAVE_MS = 220;
+export const MOCHI_REGREET_MS = 8000;
+export const MOCHI_DIZZY_MS = 2600;
+export const MOCHI_MOVE_EVERY_MS = 5200;
+export const MOCHI_MOVE_EMOTE_SECONDS = 1.8;
+export const MOCHI_SPEAK_CHANCE = 0.55;
+export const MOCHI_MOVE_LINE_CHANCE = 0.5;
+export const MOCHI_LOOK_RANGE_X_PX = 500;
+export const MOCHI_LOOK_RANGE_Y_PX = 400;
+export const HERO_MOVES = ["happy", "love", "wink", "proud", "surprised", "greet", "happy", "wink"];
+export const MOCHI_LINES: Record<string, string[]> = {
+  idle: [
+    "¿Le metemos a algo?",
+    "Estoy listo cuando tú digas.",
+    "Pídeme lo que sea… bueno, casi.",
+    "¿Arreglamos algo hoy?",
+    "Tip: escribe / para ver tus comandos.",
+    "Tip: con @ mencionas un archivo.",
+    "Me encanta cuando los tests pasan.",
+    "Puedo leerme el repo en un ratito.",
+    "¿Qué hay de nuevo en {ws}?",
+    "{ws} y yo nos llevamos bien.",
+  ],
+  hover: ["¡Hola!", "¡Ey! ¿Qué tal?", "Aquí estoy.", "¿Me necesitas?"],
+  happy: ["¡Qué bien que viniste!", "Hoy se siente productivo."],
+  love: ["Te quiero, eh.", "Eres mi humano favorito."],
+  wink: ["Lo tengo.", "Confía en mí."],
+  proud: ["Soy bueno en esto.", "Modestia aparte…"],
+  surprised: ["¡Oh!", "¿Viste eso?"],
+  greet: ["¡Hola, hola!", "¡Bienvenido de vuelta!"],
+  slap: ["¡Ay!", "¡Oye, para!", "Eso dolió…"],
+  dizzy: ["Todo da vueltas…", "¿Quién apagó la gravedad?"],
+};

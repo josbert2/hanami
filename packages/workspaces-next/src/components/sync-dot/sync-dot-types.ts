@@ -4,7 +4,7 @@ export interface RemoteStatus {
   upstream: string | null;
   ahead: number;
   behind: number;
-  incoming: { subject?: string }[];
+  incoming: { sha?: string; subject?: string; author?: string; at?: number }[];
   fetchedAt: number;
 }
 

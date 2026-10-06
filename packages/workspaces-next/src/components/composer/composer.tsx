@@ -288,7 +288,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             describe={(value) => describePickerOption("access", value)}
             onChange={(value) => changeSetting("access", value)}
           />
-          <BranchChip git={workspace?.git} />
+          <BranchChip workspaceId={workspaceId} git={workspace?.git} />
           <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
           <span className="spacer"></span>
           <ContextMeter usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} />

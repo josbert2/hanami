@@ -12,7 +12,6 @@ import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-f
 import { WORKSPACE_MOCHI_TINT } from "@/constants";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useFavicon } from "@/hooks/use-favicon";
-import { useGoToView } from "@/hooks/use-go-to-view";
 import { mixWithWhite } from "@/utils/mix-with-white";
 import { mochiColorFor } from "@/utils/mochi-color-for";
 import { CredentialsCard } from "./credentials-card";
@@ -41,7 +40,6 @@ const blurOnEnter = (event: KeyboardEvent<HTMLInputElement>) => event.key === "E
 const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: EditableWorkspace; focusDevUrl: boolean; onClose: () => void }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const goToView = useGoToView();
   const currentWorkspaceId = useCurrentWorkspaceId();
   const config = useQuery(composerConfigQuery);
   const workspaces = useQuery(workspacesQuery);
@@ -150,7 +148,7 @@ const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: Edita
               data-open-agent-editor={workspace.id}
               onClick={() => {
                 onClose();
-                void goToView("agents");
+                useDialogsStore.getState().openAgentEditor(workspace.id);
               }}
             >
               Editar agente

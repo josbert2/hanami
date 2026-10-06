@@ -6,6 +6,10 @@ interface MochiBotEngine {
   setPermanentEmote: (emote: string | null) => void;
   update: (stepSeconds: number) => void;
   draw: (context: CanvasRenderingContext2D, width: number, height: number) => void;
+  slap?: () => void;
+  greet?: () => void;
+  triggerEmote?: (emote: string, seconds: number) => void;
+  onDizzy?: (() => void) | null;
 }
 
 interface MochiStateConfig {

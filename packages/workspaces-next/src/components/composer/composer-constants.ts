@@ -83,3 +83,9 @@ export const DEMO_NOTICES: ComposerNotice[] = [
   { id: "demo-archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" },
   { id: "demo-compact", icon: "compact", title: "Retomar con menos contexto", text: "457K tokens de antes", action: "Compactar", dismiss: true },
 ];
+
+export const REMOTE_MENU_EDGE_PX = 8;
+export const REMOTE_MENU_GAP_PX = 8;
+export const MINUTES_PER_HOUR = 60;
+export const HOURS_PER_DAY = 24;
+export const ONE_MINUTE_MS = 60_000;

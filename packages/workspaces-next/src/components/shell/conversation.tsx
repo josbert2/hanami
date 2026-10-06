@@ -1,18 +1,28 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
+import { workspacesQuery } from "@/api/queries";
 import { addComposerReference } from "@/components/composer/add-files";
 import { Composer } from "@/components/composer/composer";
 import { useComposerStore } from "@/components/composer/composer-store";
 import type { ContextUsage, SentRun } from "@/components/composer/composer-types";
+import { AgentProfileDialog } from "@/components/dialogs/agent-profile-dialog";
+import { useDialogsStore } from "@/components/dialogs/dialogs-store";
+import { MemoryDialog, openMemoryDialog } from "@/components/dialogs/memory-dialog";
+import { openWithLens } from "@/components/dialogs/open-with-lens";
 import { Island } from "@/components/island/island";
 import { PinnedAsk } from "@/components/island/pinned-ask";
 import { playCue } from "@/components/notify/utils/play-cue";
 import { SidePanel } from "@/components/side-panel/side-panel";
 import { useSidePanel } from "@/components/side-panel/side-panel-store";
 import { useOpenFileInPanel } from "@/components/side-panel/use-open-file-in-panel";
+import { ImageZoom } from "@/components/thread/image-zoom";
 import { ThreadMain } from "@/components/thread/thread-main";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { ThreadItem } from "@/components/thread/thread-types";
+import { useRewind } from "@/components/thread/use-rewind";
+import { useViewRun } from "@/components/thread/use-view-run";
+import { useGoToView } from "@/hooks/use-go-to-view";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
 
@@ -30,6 +40,13 @@ export const Conversation = () => {
   const openFileInPanel = useOpenFileInPanel();
   const attachments = useComposerStore((store) => store.attachments);
   const usedReferenceIds = useMemo(() => attachments.flatMap((attachment) => (attachment.kind === "reference" ? [attachment.reference.id] : [])), [attachments]);
+  const goToView = useGoToView();
+  const workspaces = useQuery(workspacesQuery);
+  const viewRun = useViewRun(workspaceId, sessionId);
+  const [zoomSource, setZoomSource] = useState<string | null>(null);
+  const closeZoom = useCallback(() => setZoomSource(null), []);
+  const rewind = useRewind(workspaceId);
+  const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
   const items = useThreadStore((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS));
 
   // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage.
@@ -52,5 +69,42 @@ export const Conversation = () => {
     [navigate, sessionId],
   );
 
-  return <ThreadMain sidePanel={<SidePanel usedReferenceIds={usedReferenceIds} onUseReference={addComposerReference} />} isDevOpen={isDevOpen} onToggleDev={toggleDev} onOpenFile={openFileInPanel} island={<><Island /><PinnedAsk /></>} composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
+  const openLens = useCallback(() => {
+    const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
+    if (workspace) void openWithLens(workspace);
+  }, [workspaces.data, workspaceId]);
+  const learnSession = useCallback(() => openMemoryDialog(workspaceId, sessionId), [workspaceId, sessionId]);
+  const openBoard = useCallback(() => void goToView("board"), [goToView]);
+  const rewindTo = useCallback((checkpointId: string, userItemId: string, text: string) => void rewind(checkpointId, userItemId, text), [rewind]);
+
+  return (
+    <>
+      <ThreadMain
+        sidePanel={<SidePanel usedReferenceIds={usedReferenceIds} onUseReference={addComposerReference} />}
+        isDevOpen={isDevOpen}
+        onToggleDev={toggleDev}
+        onOpenFile={openFileInPanel}
+        onOpenLens={openLens}
+        onLearnSession={learnSession}
+        onOpenBoard={openBoard}
+        onNewWorkspace={openNewWorkspace}
+        onZoomImage={setZoomSource}
+        onRewind={rewindTo}
+        island={
+          <>
+            <Island />
+            <PinnedAsk />
+          </>
+        }
+        composer={
+          workspaceId ? (
+            <Composer workspaceId={workspaceId} sessionId={sessionId} runId={sessionId ? undefined : (viewRun?.runId ?? null)} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} ownDropTarget={false} onSent={onSent} />
+          ) : null
+        }
+      />
+      <ImageZoom source={zoomSource} onClose={closeZoom} />
+      <MemoryDialog />
+      <AgentProfileDialog />
+    </>
+  );
 };

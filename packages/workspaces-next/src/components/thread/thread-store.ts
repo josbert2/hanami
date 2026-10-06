@@ -9,6 +9,7 @@ interface ThreadState {
   checkpointsByWorkspace: Record<string, Checkpoint[]>;
   sentImages: Record<string, string[]>;
   anchorRunId: string | null;
+  runsBehindNewSession: Record<string, string[]>;
   receiveSession: (key: string, items: ThreadItem[], options?: { replace?: boolean }) => void;
   appendItems: (key: string, items: IncomingItem[]) => void;
   appendStreaming: (deltas: Record<string, string>) => void;
@@ -19,6 +20,8 @@ interface ThreadState {
   addCheckpoint: (checkpoint: Checkpoint) => void;
   rememberSentImages: (itemId: string, urls: string[]) => void;
   setAnchorRunId: (runId: string | null) => void;
+  startNewSessionOver: (workspaceId: string, runId: string) => void;
+  forgetNewSession: (workspaceId: string) => void;
 }
 
 const withoutKey = <Value>(record: Record<string, Value>, key: string) => Object.fromEntries(Object.entries(record).filter(([candidate]) => candidate !== key));
@@ -60,6 +63,7 @@ export const useThreadStore = create<ThreadState>((set) => ({
   checkpointsByWorkspace: {},
   sentImages: {},
   anchorRunId: null,
+  runsBehindNewSession: {},
   receiveSession: (key, items, options) =>
     set((current) => {
       if (current.loadedKeys[key] && !options?.replace) return current;
@@ -94,4 +98,7 @@ export const useThreadStore = create<ThreadState>((set) => ({
     set((current) => ({ checkpointsByWorkspace: { ...current.checkpointsByWorkspace, [checkpoint.workspaceId]: [...(current.checkpointsByWorkspace[checkpoint.workspaceId] ?? []), checkpoint] } })),
   rememberSentImages: (itemId, urls) => set((current) => ({ sentImages: { ...current.sentImages, [itemId]: urls } })),
   setAnchorRunId: (anchorRunId) => set({ anchorRunId }),
+  startNewSessionOver: (workspaceId, runId) =>
+    set((current) => ({ runsBehindNewSession: { ...current.runsBehindNewSession, [workspaceId]: [...(current.runsBehindNewSession[workspaceId] ?? []), runId] } })),
+  forgetNewSession: (workspaceId) => set((current) => (current.runsBehindNewSession[workspaceId] ? { runsBehindNewSession: withoutKey(current.runsBehindNewSession, workspaceId) } : current)),
 }));

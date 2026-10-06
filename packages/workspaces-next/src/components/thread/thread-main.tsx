@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import type { Run } from "@/api/types";
+import { ComposerDropzone } from "@/components/composer/composer-dropzone";
+import { useComposerDropTarget } from "@/components/composer/use-file-drop";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { isRun } from "@/live/event-guards";
 import { useRunsStore } from "@/live/runs-store";
@@ -21,6 +23,7 @@ import { useThreadStore } from "./thread-store";
 import type { ThreadItem, TraceEntry } from "./thread-types";
 import { useThreadUiStore } from "./thread-ui-store";
 import { useThreadLiveEvents } from "./use-thread-live-events";
+import { useViewRun } from "./use-view-run";
 import { checkpointForText } from "./utils/checkpoint-for-text";
 import { diffStat } from "./utils/diff-stat";
 
@@ -48,6 +51,8 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const threadRef = useRef<HTMLElement>(null);
   const thinkingRef = useRef<HTMLDivElement>(null);
   const [openDiff, setOpenDiff] = useState<OpenDiff | null>(null);
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
+  const fileDrop = useComposerDropTarget();
 
   const workspaces = useQuery(workspacesQuery);
   const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
@@ -56,7 +61,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const agents = useQuery(agentsQuery);
   const { runs, permissions } = useRunsStore(useShallow((state) => ({ runs: state.runs, permissions: state.permissions })));
 
-  const run: Run | undefined = Object.values(runs).find((candidate) => candidate.workspaceId === workspaceId && (candidate.sessionId ? candidate.sessionId === sessionId : !sessionId));
+  const run: Run | undefined = useViewRun(workspaceId, sessionId);
   // A run that ends before it got a session id keeps its thread on screen until you open something else.
   const runKeyRef = useRef<{ workspaceId: string | null; key: string } | null>(null);
   if (!sessionId && run) runKeyRef.current = { workspaceId, key: `run:${run.runId}` };
@@ -76,6 +81,12 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const sentImages = useThreadStore((state) => state.sentImages);
   const expandedMessages = useThreadUiStore((state) => state.expandedMessages);
   const setToggle = useThreadUiStore((state) => state.setToggle);
+
+  // A new session started over a running one lasts while you stay in the workspace; coming back shows that run again.
+  useEffect(() => {
+    if (!workspaceId) return;
+    return () => useThreadStore.getState().forgetNewSession(workspaceId);
+  }, [workspaceId]);
 
   // A run started without a session gets its id a moment later: the view follows it to the session's route.
   const viewRunIdRef = useRef<string | null>(null);
@@ -131,10 +142,12 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const checkpointFor = useCallback((text: string) => checkpointForText(checkpoints ?? [], text, sessionId), [checkpoints, sessionId]);
   const startNewSession = useCallback(() => {
     runKeyRef.current = null;
+    if (workspaceId && run && !run.sessionId) useThreadStore.getState().startNewSessionOver(workspaceId, run.runId);
+    rerender();
     if (onNewSession) return onNewSession();
     if (workspaceId) void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
     document.getElementById("prompt")?.focus();
-  }, [navigate, onNewSession, workspaceId]);
+  }, [navigate, onNewSession, workspaceId, run]);
 
   const context = useMemo(
     () => ({
@@ -155,17 +168,8 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   return (
     <main className="main" id="main">
       <EmptyState isHidden={Boolean(workspace)} onNewWorkspace={onNewWorkspace} />
-      <section className={`thread${isEmpty ? " is-empty" : ""}`} id="thread" hidden={!workspace} ref={threadRef}>
-        <div className="dropzone" id="dropzone" hidden aria-hidden="true">
-          <div className="dropzone-card">
-            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 15V4m0 0-4 4m4-4 4 4" />
-              <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-            </svg>
-            <strong>Suelta para adjuntar</strong>
-            <span>Imágenes y archivos van al mensaje que estás escribiendo</span>
-          </div>
-        </div>
+      <section className={`thread${isEmpty ? " is-empty" : ""}`} id="thread" hidden={!workspace} ref={threadRef} {...fileDrop.dropHandlers}>
+        <ComposerDropzone isShown={fileDrop.isShown} isOn={fileDrop.isOn} />
         {workspace ? (
           <>
             <ThreadHeader

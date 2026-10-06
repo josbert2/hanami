@@ -1,44 +1,58 @@
-import { useEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { type MochiEntry, registerMochi } from "@/components/mochi/mochi-loop";
 
 interface PlainMochiProps {
-  className: string;
+  className?: string;
   id?: string;
   state: string;
   resolutionPx: number;
+  sizePx?: number;
   color?: string;
   emote?: string;
   hasColorAttributes?: boolean;
+  ariaLabel?: string | null;
+  entryRef?: RefObject<MochiEntry | null>;
+  onClick?: () => void;
+  onMouseOver?: () => void;
 }
 
-// A Mochi canvas sized by the legacy CSS (no inline size), as the hero and the empty screen draw it.
-export const PlainMochi = ({ className, id, state, resolutionPx, color = "", emote = "", hasColorAttributes = false }: PlainMochiProps) => {
+// A Mochi canvas as the legacy markup draws it: sized by the CSS unless a size is given, with its color and mood
+// in data attributes when asked. The hero reaches its engine through entryRef.
+export const PlainMochi = ({ className, id, state, resolutionPx, sizePx, color = "", emote = "", hasColorAttributes = false, ariaLabel = "Mochi", entryRef, onClick, onMouseOver }: PlainMochiProps) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const entryRef = useRef<MochiEntry | null>(null);
+  const ownEntryRef = useRef<MochiEntry | null>(null);
+  const sharedEntryRef = entryRef ?? ownEntryRef;
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const entry: MochiEntry = { canvas, state, color, emote, lookX: null, lookY: null, engine: null, appliedState: null, appliedColor: null, appliedEmote: null, drawnAt: 0, isVisible: true };
-    entryRef.current = entry;
-    return registerMochi(entry);
+    sharedEntryRef.current = entry;
+    const unregister = registerMochi(entry);
+    return () => {
+      unregister();
+      sharedEntryRef.current = null;
+    };
     // The entry is created once per canvas; later prop changes are written into it below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    const entry = entryRef.current;
+    const entry = sharedEntryRef.current;
     if (entry) Object.assign(entry, { state, color, emote });
-  }, [state, color, emote]);
+  }, [sharedEntryRef, state, color, emote]);
   return (
     <canvas
       ref={canvasRef}
-      className={`mochi ${className}`}
+      className={className ? `mochi ${className}` : "mochi"}
       id={id}
       data-mochi={state}
       data-mochi-color={hasColorAttributes ? color : undefined}
       data-mochi-emote={hasColorAttributes ? emote : undefined}
       width={resolutionPx}
       height={resolutionPx}
-      aria-label="Mochi"
+      style={sizePx ? { width: sizePx, height: sizePx } : undefined}
+      aria-label={ariaLabel ?? undefined}
+      onClick={onClick}
+      onMouseOver={onMouseOver}
     />
   );
 };
