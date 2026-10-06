@@ -1,3 +1,5 @@
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { useMochiStateFor } from "@/components/settings/states/state-mochis";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
@@ -61,7 +63,9 @@ export const Island = () => {
   const panelRef = useRef<HTMLDivElement>(null);
   const motionRef = useRef<IslandMotion | null>(null);
 
-  const model = buildIslandModel({ runs, finishedRuns, permissions, workspaces, currentWorkspaceId, water, music, isShowingOthers: appearanceText("islandOthers", "on") !== "off" });
+  const mochiStateFor = useMochiStateFor();
+  useAppearanceStore((state) => `${state.values.islandPlace ?? ""}|${state.values.islandOthers ?? ""}`);
+  const model = buildIslandModel({ mochiStateFor, runs, finishedRuns, permissions, workspaces, currentWorkspaceId, water, music, isShowingOthers: appearanceText("islandOthers", "on") !== "off" });
   const islandHost = isCorner ? dock : null;
 
   useLayoutEffect(() => {

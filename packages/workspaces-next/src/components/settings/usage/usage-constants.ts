@@ -1,0 +1,9 @@
+export const DAY_MS = 86_400_000;
+export const USAGE_DAYS = 30;
+export const WEEK_DAYS = 7;
+export const ISO_DAY_LENGTH = 10;
+export const MONTH_DAY_START = 5;
+export const MILLION = 1e6;
+export const THOUSAND = 1e3;
+export const PERCENT = 100;
+export const COST_DECIMALS = 2;

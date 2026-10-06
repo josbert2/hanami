@@ -9,5 +9,9 @@
   "group:Barra lateral": "SidebarGroup@./appearance/sidebar-group",
   "group:Tipografía": "TypographyGroup@./appearance/typography-group",
   "group:Loader": "LoaderGroup@./appearance/loader-group",
-  "group:Texto en vivo": "LiveTextGroup@./appearance/live-text-group"
+  "group:Texto en vivo": "LiveTextGroup@./appearance/live-text-group",
+  "group:Estados": "StatesGroup@./states/states-group",
+  "group:Notificaciones": "NotificationsGroup@./notifications/notifications-group",
+  "group:Sonidos": "SoundsGroup@./notifications/sounds-group",
+  "group:Mochi": "MochiGroup@./notifications/mochi-group"
 }

@@ -52,6 +52,7 @@ export interface IslandModel {
 }
 
 export interface IslandInputs {
+  mochiStateFor?: (runState: string, run: FeaturedRun, attention: string | null | undefined) => string;
   runs: Record<string, Run>;
   finishedRuns: Record<string, Run>;
   permissions: Record<string, Permission>;
@@ -66,7 +67,7 @@ const SUBAGENT_ACTIVITY = /^(?:preparando: )?delegando/i;
 
 // What the legacy renderIsland decides, as data: which run the island features (a waiting permission or question
 // first, then a live run, then the last one that ended, else the open workspace at rest) and every text it shows.
-export const buildIslandModel = ({ runs, finishedRuns, permissions, workspaces, currentWorkspaceId, water, music, isShowingOthers }: IslandInputs): IslandModel | null => {
+export const buildIslandModel = ({ mochiStateFor, runs, finishedRuns, permissions, workspaces, currentWorkspaceId, water, music, isShowingOthers }: IslandInputs): IslandModel | null => {
   // Runs of a workspace you already removed don't belong in the island.
   const live: FeaturedRun[] = Object.values(runs).filter((run) => workspaces.some((workspace) => workspace.id === run.workspaceId));
   const recent: FeaturedRun[] = Object.values(finishedRuns);
@@ -111,7 +112,7 @@ export const buildIslandModel = ({ runs, finishedRuns, permissions, workspaces, 
     tip: featured.state === "rest" ? `${workspace?.name ?? ""} · en calma` : undefined,
     title: `${workspace?.name ?? "Workspace"} · ${label}`,
     activity,
-    mochi: islandMochiState(featured.state, attention),
+    mochi: mochiStateFor ? mochiStateFor(featured.state, featured, attention) : islandMochiState(featured.state, attention),
     dots: [...live, ...recent]
       .filter((run) => run !== featuredRun)
       .slice(0, MAX_ISLAND_DOTS)

@@ -4,9 +4,13 @@ import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
 import { InterfaceGroup } from "./appearance/interface-group";
 import { LiveTextGroup } from "./appearance/live-text-group";
 import { LoaderGroup } from "./appearance/loader-group";
+import { MochiGroup } from "./notifications/mochi-group";
 import { MotionGroup } from "./appearance/motion-group";
+import { NotificationsGroup } from "./notifications/notifications-group";
 import { SchemeGroup } from "./appearance/scheme-group";
 import { SidebarGroup } from "./appearance/sidebar-group";
+import { SoundsGroup } from "./notifications/sounds-group";
+import { StatesGroup } from "./states/states-group";
 import { SyncSettingsCard } from "./sync-settings-card";
 import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
@@ -155,12 +159,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <TypographyGroup isSectionShown={isSectionShown} />
       <LoaderGroup isSectionShown={isSectionShown} />
       <LiveTextGroup isSectionShown={isSectionShown} />
-      <section className="settings-group" data-settings-section="states" hidden={!isSectionShown("states")}>
-        <h2>
-          Estados
-        </h2>
-        <div className="states-studio" id="states-studio" data-unify="on" />
-      </section>
+      <StatesGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
         <h2>
           Base de datos
@@ -513,263 +512,9 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
         </p>
         <div className="profile-board" id="profile-board" />
       </section>
-      <section className="settings-group" data-settings-section="notifications" hidden={!isSectionShown("notifications")}>
-        <h2>
-          Notificaciones
-        </h2>
-        <div className="settings-card">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Dónde aparecen
-              </div>
-              <div className="settings-hint">
-                Sobre el cuadro de mensaje (por defecto) o como tarjetas en la esquina.
-              </div>
-            </div>
-            <label className="select">
-              <span className="visually-hidden">
-                Estilo de avisos
-              </span>
-              <select id="notice-style">
-                <option value="composer">
-                  Sobre el cuadro de mensaje
-                </option>
-                <option value="corner">
-                  En la esquina
-                </option>
-              </select>
-            </label>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Ver cómo se ven
-              </div>
-              <div className="settings-hint">
-                Muestra por unos segundos los avisos sobre el cuadro de mensaje y uno de cada tipo arriba a la derecha.
-              </div>
-            </div>
-            <button type="button" className="settings-button" id="notice-examples">
-              Ver ejemplos
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Avisos del sistema
-              </div>
-              <div className="settings-hint">
-                Cuando terminó, te necesita o falló, y no estás mirando la app: un aviso del escritorio. Clic en el aviso te lleva a la sesión.
-              </div>
-            </div>
-            <button type="button" className="switch" id="pref-desktopNotify" role="switch" aria-checked="false" aria-label="Avisos del sistema">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Cuando termina
-              </div>
-              <div className="settings-hint">
-                Con el resumen de archivos cambiados y “Ver diff”.
-              </div>
-            </div>
-            <button type="button" className="switch" data-notify="finished" role="switch" aria-checked="true" aria-label="Cuando termina">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Cuando pide permiso
-              </div>
-              <div className="settings-hint">
-                Permitir o rechazar desde el aviso.
-              </div>
-            </div>
-            <button type="button" className="switch" data-notify="approval" role="switch" aria-checked="true" aria-label="Cuando pide permiso">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Cuando pregunta
-              </div>
-              <div className="settings-hint">
-                Te lleva a la tarjeta de preguntas.
-              </div>
-            </div>
-            <button type="button" className="switch" data-notify="question" role="switch" aria-checked="true" aria-label="Cuando pregunta">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Sugerir entrenamiento al terminar
-              </div>
-              <div className="settings-hint">
-                Si una tarea usó agentes, al terminar te pregunta si los mandas al Mentor a entrenar con esa sesión. Entrenar gasta tokens.
-              </div>
-            </div>
-            <button type="button" className="switch" id="pref-mentorOffer" role="switch" aria-checked="false" aria-label="Sugerir entrenamiento al terminar">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Solo si Lens no está al frente
-              </div>
-              <div className="settings-hint">
-                No te avisa de lo que ya estás mirando.
-              </div>
-            </div>
-            <button type="button" className="switch" data-notify="onlyWhenHidden" role="switch" aria-checked="true" aria-label="Solo si Lens no está al frente">
-              <i />
-            </button>
-          </div>
-        </div>
-      </section>
-      <section className="settings-group" data-settings-section="notifications" hidden={!isSectionShown("notifications")}>
-        <h2>
-          Sonidos
-        </h2>
-        <div className="settings-card">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Sonidos
-              </div>
-              <div className="settings-hint">
-                Un aviso corto según lo que pase. Elige cuáles, cómo suenan y qué tan fuerte.
-              </div>
-            </div>
-            <button type="button" className="switch" id="pref-sounds" role="switch" aria-checked="true" aria-label="Sonidos">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Sonidos de Mochi
-              </div>
-              <div className="settings-hint">
-                Un sonido distinto para cada momento.
-              </div>
-            </div>
-            <button type="button" className="switch" data-notify="sounds" role="switch" aria-checked="true" aria-label="Sonidos de Mochi">
-              <i />
-            </button>
-          </div>
-          <div className="sound-settings" id="sound-settings">
-            <div className="sound-line">
-              <span className="sound-line-label">
-                Volumen
-              </span>
-              <div className="range-field">
-                <output id="sound-volume-out">
-                  60%
-                </output>
-                <input type="range" id="sound-volume" min="0" max="100" step="5" defaultValue="60" aria-label="Volumen" />
-              </div>
-            </div>
-            <div className="sound-line">
-              <span className="sound-line-label">
-                Cómo suena
-              </span>
-              <div className="sound-styles" id="sound-styles" />
-            </div>
-            <div className="sound-events" id="sound-events" />
-            <div className="sound-line">
-              <span className="sound-line-label">
-                Solo en segundo plano
-                <small>
-                  Callado mientras miras la app
-                </small>
-              </span>
-              <button type="button" className="switch" id="sound-hidden" role="switch" aria-checked="false" aria-label="Solo en segundo plano">
-                <i />
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <section className="settings-group" data-settings-section="notifications" hidden={!isSectionShown("notifications")}>
-        <h2>
-          Mochi
-        </h2>
-        <div className="settings-card">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Dónde vive Mochi
-              </div>
-              <div className="settings-hint">
-                Arriba en el header, o como burbuja abajo a la derecha del chat que se abre en tarjeta cuando pasa algo.
-              </div>
-            </div>
-            <div className="island-place" role="radiogroup" aria-label="Dónde vive Mochi">
-              <button type="button" role="radio" className="island-place-option" data-island-place="header" aria-checked="true">
-                <span className="island-place-art is-header">
-                  <i />
-                  <b />
-                  <em />
-                </span>
-                Arriba en el header
-              </button>
-              <button type="button" role="radio" className="island-place-option" data-island-place="corner" aria-checked="false">
-                <span className="island-place-art is-corner">
-                  <i />
-                  <b />
-                  <em />
-                </span>
-                Abajo a la derecha
-              </button>
-            </div>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Tamaño de Mochi
-              </div>
-              <div className="settings-hint">
-                Mochi, su texto y su tarjeta, arriba o en la esquina.
-              </div>
-            </div>
-            <div className="island-size" role="group" aria-label="Tamaño de Mochi">
-              <button type="button" data-island-size="s" aria-pressed="false">
-                <i style={{ "--d": "10px" }} />
-                Pequeño
-              </button>
-              <button type="button" data-island-size="m" aria-pressed="true">
-                <i style={{ "--d": "13px" }} />
-                Mediano
-              </button>
-              <button type="button" data-island-size="l" aria-pressed="false">
-                <i style={{ "--d": "16px" }} />
-                Grande
-              </button>
-            </div>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                La isla muestra los otros workspaces
-              </div>
-              <div className="settings-hint">
-                Debajo del que te necesita, lo que está corriendo en los demás. Apagado, solo el que te necesita y el workspace abierto.
-              </div>
-            </div>
-            <button type="button" className="switch" id="pref-islandOthers" role="switch" aria-checked="true" aria-label="La isla muestra los otros workspaces">
-              <i />
-            </button>
-          </div>
-        </div>
-      </section>
+      <NotificationsGroup isSectionShown={isSectionShown} />
+      <SoundsGroup isSectionShown={isSectionShown} />
+      <MochiGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="integrations" hidden={!isSectionShown("integrations")}>
         <h2>
           Agentation
