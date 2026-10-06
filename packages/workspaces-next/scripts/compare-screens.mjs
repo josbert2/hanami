@@ -1,5 +1,6 @@
 // Same screen in the legacy UI (4360) and the new one (5180): one capture each and the percentage of pixels that differ.
 //   node scripts/compare-screens.mjs [ruta-nueva] [ruta-legacy] [ancho] [alto]
+//   CLIP=x,y,ancho,alto compara solo esa zona (por ejemplo el rail: CLIP=0,0,64,900).
 // The test browser never writes preferences or sessions: those requests are answered here and never reach the server.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -11,6 +12,8 @@ const PLAYWRIGHT = process.env.PLAYWRIGHT_CORE ?? new URL("../../mobile-lab/node
 const BROWSER = process.env.CHROME_PATH ?? join(homedir(), ".cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell");
 const OUTPUT_DIRECTORY = new URL("../.screens/", import.meta.url).pathname;
 const [nextPath = "/", legacyPath = nextPath, width = "1440", height = "900"] = process.argv.slice(2);
+const [clipX, clipY, clipWidth, clipHeight] = (process.env.CLIP ?? "").split(",").map(Number);
+const clip = process.env.CLIP ? { x: clipX, y: clipY, width: clipWidth, height: clipHeight } : undefined;
 
 const { chromium } = await import(PLAYWRIGHT);
 const browser = await chromium.launch({ executablePath: BROWSER });
@@ -28,7 +31,7 @@ const capture = async (baseUrl, path, name) => {
   await page.waitForLoadState("networkidle").catch(() => {});
   await page.waitForTimeout(1500);
   const file = join(OUTPUT_DIRECTORY, `${name}.png`);
-  await page.screenshot({ path: file, animations: "disabled" });
+  await page.screenshot({ path: file, animations: "disabled", clip });
   await page.close();
   return file;
 };

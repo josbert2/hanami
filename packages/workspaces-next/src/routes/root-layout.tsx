@@ -1,9 +1,17 @@
-import { Outlet } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { syncStatusQuery } from "@/api/queries";
+import { LoginGate } from "@/components/login/login-gate";
+import { AppShell } from "@/components/shell/app-shell";
 import { LiveCacheBridge } from "@/live/live-cache-bridge";
 
-export const RootLayout = () => (
-  <>
-    <LiveCacheBridge />
-    <Outlet />
-  </>
-);
+// Workspaces opens only with a session of your Lens Sync account on this PC; without one, the login screen.
+export const RootLayout = () => {
+  const syncStatus = useQuery(syncStatusQuery);
+  if (syncStatus.isPending) return null;
+  return (
+    <>
+      <LiveCacheBridge />
+      {syncStatus.data?.configured === false ? <LoginGate status={syncStatus.data} /> : <AppShell />}
+    </>
+  );
+};

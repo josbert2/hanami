@@ -17,3 +17,59 @@ export interface LiveEvent {
   type: string;
   [field: string]: unknown;
 }
+
+export interface SignedInAccount {
+  email: string;
+  name: string;
+  organization: string;
+  plan: string;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  color: string;
+  account: "main" | "own";
+  configDir: string | null;
+  workspaceIds: string[] | null;
+  description?: string;
+  signedIn: SignedInAccount | null;
+}
+
+export interface ProfilesResponse {
+  activeId: string;
+  profiles: Profile[];
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  path: string;
+  color: string;
+  group?: string;
+  icon?: string;
+  pinned?: boolean;
+  sessionCount?: number;
+  mochiColor?: string;
+  mochiEmote?: string;
+  createdAt?: string;
+  lastActivity?: number;
+  recentSessions?: { id: string; mtime: number }[];
+  archivedSessions?: string[];
+}
+
+export interface Run {
+  runId: string;
+  workspaceId: string;
+  sessionId: string | null;
+  state: "working" | "approval" | "finished" | "error" | "stopped";
+  title?: string;
+  activity?: string;
+  startedAt?: number;
+}
+
+export interface Permission {
+  id: string;
+  runId: string;
+  toolName: string;
+}

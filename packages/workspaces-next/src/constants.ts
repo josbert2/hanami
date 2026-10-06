@@ -12,3 +12,20 @@ export const MOCHI_MAX_STEP_SECONDS = 0.05;
 export const MOCHI_CALM_STATES = ["sleeping", "idle"];
 
 export const QUERY_STALE_MS = 30_000;
+
+export const LOGIN_BUBBLE_MS = 2600;
+export const LOGIN_LEAVE_MS = 900;
+export const LOGIN_MOOD_RESET_MS = 1800;
+export const LOGIN_POKE_RESET_MS = 1400;
+export const DEFAULT_SYNC_URL = "https://sync.josbert.dev";
+
+export const FINISHED_VISIBLE_MS = 8000;
+export const AUTO_PAUSE_MS = 60 * 60 * 1000;
+export const CLOCK_TICK_MS = 60_000;
+export const UNREAD_GRACE_MS = 1500;
+export const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
+export const BOTTOM_CATEGORIES = ["En pausa", "Terminados"];
+export const PINNED_GROUP = "Fijados";
+export const UNGROUPED_GROUP = "Proyectos";
+export const LOADER_PIXELS = 9;
+export const WORKSPACE_MOCHI_TINT = 0.45;

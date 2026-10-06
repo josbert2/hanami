@@ -1,0 +1,5 @@
+export const VIEWS = ["workspaces", "knowledge", "agents", "board", "panel", "office", "tabs", "copy", "notes", "transfer", "attachments", "settings"] as const;
+
+export type View = (typeof VIEWS)[number];
+
+export const isView = (value: string): value is View => VIEWS.some((view) => view === value);

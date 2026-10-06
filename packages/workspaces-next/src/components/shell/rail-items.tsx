@@ -1,0 +1,87 @@
+import type { ReactNode } from "react";
+import type { View } from "@/views";
+
+export interface RailItem {
+  view: View;
+  title: string;
+  label: string;
+  icon: ReactNode;
+}
+
+export const RAIL_ITEMS: RailItem[] = [
+  {
+    view: "workspaces",
+    title: "Workspaces",
+    label: "Proyectos",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg>,
+  },
+  {
+    view: "knowledge",
+    title: "Contexto del workspace",
+    label: "Contexto",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="5" cy="12" r="2.5"></circle><circle cx="19" cy="5" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M7.5 12H12V5h4.5M12 12v7h4.5"></path></svg>,
+  },
+  {
+    view: "agents",
+    title: "Agentes",
+    label: "Agentes",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="4" y="7" width="16" height="13" rx="5"></rect><path d="M12 7V4M9.5 13v1.5M14.5 13v1.5M2 13v2M22 13v2"></path></svg>,
+  },
+  {
+    view: "board",
+    title: "Tablero del workspace",
+    label: "Tablero",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg>,
+  },
+  {
+    view: "panel",
+    title: "Panel de trabajo",
+    label: "Panel",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 3v18h18"></path><path d="M7 15l4-4 3 3 5-6"></path></svg>,
+  },
+  {
+    view: "office",
+    title: "Oficina de agentes",
+    label: "Oficina",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 21V8l9-5 9 5v13"></path><path d="M9 21v-6h6v6M8 11h.01M16 11h.01"></path></svg>,
+  },
+  {
+    view: "tabs",
+    title: "Pestañas guardadas",
+    label: "Pestañas",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><path d="M8 13h8"></path></svg>,
+  },
+  {
+    view: "copy",
+    title: "Copiar secciones de una web (section-grab)",
+    label: "Copiar",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><rect x="7" y="12" width="10" height="5" rx="1" strokeDasharray="2 2"></rect></svg>,
+  },
+  {
+    view: "notes",
+    title: "Notas",
+    label: "Notas",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"></path><path d="M15 20v-4a1 1 0 0 1 1-1h4M8 9h8M8 13h5"></path></svg>,
+  },
+  {
+    view: "transfer",
+    title: "Transferir archivos por wifi",
+    label: "Transferir",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 7h11l-3-3M17 17H6l3 3"></path></svg>,
+  },
+  {
+    view: "attachments",
+    title: "Adjuntos",
+    label: "Adjuntos",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"></path></svg>,
+  },
+];
+
+export const RAIL_SETTINGS_ITEM: RailItem = {
+    view: "settings",
+    title: "Configuración",
+    label: "Ajustes",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>,
+  };
+
+export const MOCHI_LINK_ICON = <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>;

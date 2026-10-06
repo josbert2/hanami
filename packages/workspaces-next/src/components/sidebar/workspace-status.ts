@@ -1,0 +1,30 @@
+import type { Permission, Run, Workspace } from "@/api/types";
+import { AUTO_PAUSE_MS } from "@/constants";
+import { runAttention } from "@/utils/run-attention";
+
+export type WorkspaceRunState = "working" | "approval" | "finished" | "error" | "stopped" | null;
+
+export interface LiveRuns {
+  runs: Record<string, Run>;
+  finishedRuns: Record<string, Run>;
+  permissions: Record<string, Permission>;
+}
+
+export const runsOfWorkspace = ({ runs }: LiveRuns, workspaceId: string) => Object.values(runs).filter((run) => run.workspaceId === workspaceId);
+
+export const workspaceRunState = (live: LiveRuns, workspaceId: string): WorkspaceRunState => {
+  const active = runsOfWorkspace(live, workspaceId);
+  if (active.some((run) => runAttention(run, live.permissions))) return "approval";
+  if (active.length) return "working";
+  return Object.values(live.finishedRuns).find((run) => run.workspaceId === workspaceId)?.state ?? null;
+};
+
+// "Trabajo" (the old default) and no group mean "En curso"; one with nothing running for over an hour drifts to
+// "En pausa" until its next activity.
+export const categoryOf = (workspace: Workspace, live: LiveRuns, now: number) => {
+  const group = !workspace.group || workspace.group === "Trabajo" ? "En curso" : workspace.group;
+  if (group !== "En curso" || runsOfWorkspace(live, workspace.id).length) return group;
+  return now - (workspace.lastActivity ?? 0) > AUTO_PAUSE_MS ? "En pausa" : group;
+};
+
+export const isSubagentRun = (run: Run) => run.state === "working" && /^(?:preparando: )?delegando/i.test(run.activity ?? "");
