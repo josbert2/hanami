@@ -49,3 +49,4 @@ export const SOUND_PEAK_GAIN = 0.12;
 export const SOUND_SILENT_GAIN = 0.0001;
 export const SOUND_STOP_TAIL_SECONDS = 0.03;
 export const PERCENT = 100;
+export const SPOKEN_TEXT_MAX_CHARS = 700;

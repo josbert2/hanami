@@ -13,5 +13,17 @@
   "group:Estados": "StatesGroup@./states/states-group",
   "group:Notificaciones": "NotificationsGroup@./notifications/notifications-group",
   "group:Sonidos": "SoundsGroup@./notifications/sounds-group",
-  "group:Mochi": "MochiGroup@./notifications/mochi-group"
+  "group:Mochi": "MochiGroup@./notifications/mochi-group",
+  "group:Base de datos": "DatabaseGroup@./general/database-group",
+  "afk-settings": "AfkSettingsCard@./general/afk/afk-settings-card",
+  "group:Workspaces nuevos": "NewWorkspacesGroup@./general/new-workspaces-group",
+  "settings-workspaces": "SettingsWorkspaces@./general/settings-workspaces",
+  "profile-board": "ProfileBoard@./general/profile-board",
+  "group:Agentation": "AgentationGroup@./integrations/agentation-group",
+  "settings-keys": "KeysEditor@./keys/keys-editor",
+  "settings-features": "FeatureLog@./features/feature-log",
+  "settings-usage": "UsageCard@./usage/usage-card",
+  "settings-models": "ModelsList@./models/models-list",
+  "settings-git": "GitList@./git/git-list",
+  "settings-archive": "ArchivedSessions@./archive/archived-sessions"
 }

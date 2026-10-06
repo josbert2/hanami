@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
+import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
 import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
@@ -101,6 +102,7 @@ export const Sidebar = () => (
     </div>
     <WorkspaceDialog />
     <WorkspaceSettingsDialog />
+    <ConfirmDialog />
     <Tooltip />
   </aside>
 );

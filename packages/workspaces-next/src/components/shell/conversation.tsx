@@ -1,6 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo } from "react";
+import { addComposerReference } from "@/components/composer/add-files";
 import { Composer } from "@/components/composer/composer";
+import { useComposerStore } from "@/components/composer/composer-store";
 import type { ContextUsage, SentRun } from "@/components/composer/composer-types";
 import { Island } from "@/components/island/island";
 import { PinnedAsk } from "@/components/island/pinned-ask";
@@ -26,6 +28,8 @@ export const Conversation = () => {
   const navigate = useNavigate();
   const { isOpen: isDevOpen, toggle: toggleDev } = useSidePanel();
   const openFileInPanel = useOpenFileInPanel();
+  const attachments = useComposerStore((store) => store.attachments);
+  const usedReferenceIds = useMemo(() => attachments.flatMap((attachment) => (attachment.kind === "reference" ? [attachment.reference.id] : [])), [attachments]);
   const items = useThreadStore((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS));
 
   // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage.
@@ -48,5 +52,5 @@ export const Conversation = () => {
     [navigate, sessionId],
   );
 
-  return <ThreadMain sidePanel={<SidePanel />} isDevOpen={isDevOpen} onToggleDev={toggleDev} onOpenFile={openFileInPanel} island={<><Island /><PinnedAsk /></>} composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
+  return <ThreadMain sidePanel={<SidePanel usedReferenceIds={usedReferenceIds} onUseReference={addComposerReference} />} isDevOpen={isDevOpen} onToggleDev={toggleDev} onOpenFile={openFileInPanel} island={<><Island /><PinnedAsk /></>} composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
 };

@@ -8,6 +8,7 @@ import type { SyncRepo } from "./sync-dot-types";
 import { SyncPanelBody } from "./sync-panel-body";
 import type { SyncAction } from "./sync-row";
 import { syncDotLabel, syncDotState, syncRepoOf } from "./utils/sync-repos";
+import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
 
 interface PanelPlacement {
@@ -87,12 +88,31 @@ export const SyncDot = () => {
     }
     if (action === "pull" && remote) {
       const count = remote.behind;
-      if (!window.confirm(`¿Traigo ${count} cambio${count === 1 ? "" : "s"} de ${remote.upstream} a ${workspace.name}?`)) return;
+      const isConfirmed = await confirmAction({
+        title: `¿Traigo ${count} cambio${count === 1 ? "" : "s"} de ${remote.upstream} a ${workspace.name}?`,
+        detail: (
+          <p>
+            Es un <code>git pull --ff-only</code>: solo avanza tu rama, no mezcla ni pisa nada. Si tienes cambios que chocan o las ramas se separaron, git no hace nada y te dice por qué.
+          </p>
+        ),
+        confirmLabel: "Traer cambios",
+      });
+      if (!isConfirmed) return;
       await runBusy(workspace.id, `Bajando ${count}…`, () => pullRemote(workspace.id));
       return;
     }
     if (action === "push") {
-      if (!window.confirm(`¿Subo ${repo.branch} de ${workspace.name} a GitHub?`)) return;
+      const target = remote?.upstream ?? `origin/${repo.branch}`;
+      const isConfirmed = await confirmAction({
+        title: `¿Subo ${repo.branch} de ${workspace.name} a GitHub?`,
+        detail: (
+          <p>
+            {remote?.ahead ? `${remote.ahead} ${remote.ahead === 1 ? "commit" : "commits"}` : "La rama"} a <b className="mono">{target}</b>.
+          </p>
+        ),
+        confirmLabel: "Push",
+      });
+      if (!isConfirmed) return;
       await runBusy(workspace.id, "Subiendo…", () => pushBranch(workspace.id));
     }
   };

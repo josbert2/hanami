@@ -54,3 +54,9 @@ export interface RunLike {
   workspaceId: string;
   sessionId: string | null;
 }
+
+export interface AgentVoice {
+  voice: string;
+  voiceRate: number;
+  language: string;
+}

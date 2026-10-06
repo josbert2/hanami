@@ -1,19 +1,30 @@
 // Generated from the legacy index.html by scripts/html-to-jsx.mjs — same markup as the legacy UI. Regenerate, don't edit by hand.
 import { AccentGroup } from "./appearance/accent-group";
+import { AfkSettingsCard } from "./general/afk/afk-settings-card";
+import { AgentationGroup } from "./integrations/agentation-group";
+import { ArchivedSessions } from "./archive/archived-sessions";
+import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
+import { FeatureLog } from "./features/feature-log";
+import { GitList } from "./git/git-list";
 import { InterfaceGroup } from "./appearance/interface-group";
+import { KeysEditor } from "./keys/keys-editor";
 import { LiveTextGroup } from "./appearance/live-text-group";
 import { LoaderGroup } from "./appearance/loader-group";
 import { MochiGroup } from "./notifications/mochi-group";
+import { ModelsList } from "./models/models-list";
 import { MotionGroup } from "./appearance/motion-group";
+import { NewWorkspacesGroup } from "./general/new-workspaces-group";
 import { NotificationsGroup } from "./notifications/notifications-group";
+import { ProfileBoard } from "./general/profile-board";
 import { SchemeGroup } from "./appearance/scheme-group";
+import { SettingsWorkspaces } from "./general/settings-workspaces";
 import { SidebarGroup } from "./appearance/sidebar-group";
 import { SoundsGroup } from "./notifications/sounds-group";
 import { StatesGroup } from "./states/states-group";
-import { SyncSettingsCard } from "./sync-settings-card";
 import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
+import { UsageCard } from "./usage/usage-card";
 
 interface SettingsMarkupProps {
   isSectionShown: (key: string) => boolean;
@@ -160,46 +171,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <LoaderGroup isSectionShown={isSectionShown} />
       <LiveTextGroup isSectionShown={isSectionShown} />
       <StatesGroup isSectionShown={isSectionShown} />
-      <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-        <h2>
-          Base de datos
-        </h2>
-        <div className="settings-card">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                MySQL
-              </div>
-              <div className="settings-hint" id="db-status">
-                Revisando…
-              </div>
-            </div>
-            <span className="db-dot" id="db-dot" />
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Guardar como seeds
-              </div>
-              <div className="settings-hint">
-                Copia tus agentes y tus preferencias al repo (packages/workspaces/seeds). En otra PC, Workspaces arranca con ellos.
-              </div>
-            </div>
-            <div className="settings-actions">
-              <button type="button" className="settings-button" id="db-export-seeds">
-                Guardar seeds
-              </button>
-              <button type="button" className="settings-button" id="db-sync-seeds">
-                Sincronizar y subir
-              </button>
-            </div>
-          </div>
-        </div>
-        <h3 className="settings-subhead">
-          Sincronizar entre PCs
-        </h3>
-        <SyncSettingsCard />
-      </section>
+      <DatabaseGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
         <h2>
           Notas del borde
@@ -210,298 +182,14 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
         <h2>
           Modo ausente
         </h2>
-        <div className="settings-card afk-settings" id="afk-settings">
-          <div className="afk-settings-grid">
-            <div className="afk-settings-rows">
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Activar modo ausente
-                  </div>
-                  <div className="settings-hint">
-                    Mochi se duerme cuando no tocas nada. Cualquier tecla te devuelve.
-                  </div>
-                </div>
-                <button type="button" className="switch" id="afk-enabled" role="switch" aria-checked="true" aria-label="Activar modo ausente">
-                  <i />
-                </button>
-              </div>
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Entrar después de
-                  </div>
-                  <div className="settings-hint">
-                    Sin teclado ni mouse.
-                  </div>
-                </div>
-                <label className="select">
-                  <span className="visually-hidden">
-                    Entrar después de
-                  </span>
-                  <select id="afk-minutes">
-                    <option value="2">
-                      2 min
-                    </option>
-                    <option value="5">
-                      5 min
-                    </option>
-                    <option value="10">
-                      10 min
-                    </option>
-                    <option value="15">
-                      15 min
-                    </option>
-                    <option value="30">
-                      30 min
-                    </option>
-                  </select>
-                </label>
-              </div>
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Plantilla
-                  </div>
-                  <div className="settings-hint">
-                    Cómo se ve la pantalla.
-                  </div>
-                </div>
-              </div>
-              <div className="afk-template-grid" id="afk-template-grid" role="radiogroup" aria-label="Plantilla" />
-              <div className="settings-row" id="afk-palette-row">
-                <div>
-                  <div className="settings-label">
-                    Paleta
-                  </div>
-                  <div className="settings-hint">
-                    Los colores del fondo.
-                  </div>
-                </div>
-                <div className="afk-palettes" id="afk-palettes" role="radiogroup" aria-label="Paleta" />
-              </div>
-              <div className="afk-3d-options" id="afk-3d-options" hidden>
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-label">
-                      Material
-                    </div>
-                    <div className="settings-hint">
-                      De qué está hecho Mochi.
-                    </div>
-                  </div>
-                  <div className="afk-3d-chips" id="afk-3d-materials" role="radiogroup" aria-label="Material" />
-                </div>
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-label">
-                      Fondo
-                    </div>
-                    <div className="settings-hint">
-                      El tipo de gradiente que se mueve detrás.
-                    </div>
-                  </div>
-                  <div className="afk-3d-chips is-wrap" id="afk-3d-modes" role="radiogroup" aria-label="Fondo" />
-                </div>
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-label">
-                      Colores del fondo
-                    </div>
-                    <div className="settings-hint">
-                      Mochi también los refleja.
-                    </div>
-                  </div>
-                  <div className="afk-3d-palettes" id="afk-3d-palettes" role="radiogroup" aria-label="Colores del fondo" />
-                </div>
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-label">
-                      Grano
-                    </div>
-                    <div className="settings-hint">
-                      Textura de película sobre el fondo.
-                    </div>
-                  </div>
-                  <input className="afk-3d-range" type="range" id="afk-3d-grain" min="0" max="1" step="0.05" aria-label="Grano" />
-                </div>
-                <div className="settings-row">
-                  <div>
-                    <div className="settings-label">
-                      Movimiento del fondo
-                    </div>
-                    <div className="settings-hint">
-                      Más lento cuesta menos.
-                    </div>
-                  </div>
-                  <input className="afk-3d-range" type="range" id="afk-3d-speed" min="0" max="3" step="0.1" aria-label="Movimiento del fondo" />
-                </div>
-              </div>
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Color de Mochi
-                  </div>
-                  <div className="settings-hint">
-                    Solo en la pantalla de ausente.
-                  </div>
-                </div>
-                <div className="afk-mochi-colors" id="afk-mochi-colors" role="radiogroup" aria-label="Color de Mochi" />
-              </div>
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Mensaje
-                  </div>
-                  <div className="settings-hint">
-                    Lo que dice la pantalla.
-                  </div>
-                </div>
-                <input className="afk-message" id="afk-message" maxLength={60} placeholder="Fui por un café" autoComplete="off" />
-              </div>
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Mostrar lo que sigue corriendo
-                  </div>
-                  <div className="settings-hint">
-                    Sesiones trabajando, lo que terminó y lo que te espera.
-                  </div>
-                </div>
-                <button type="button" className="switch" id="afk-showRuns" role="switch" aria-checked="true" aria-label="Mostrar lo que sigue corriendo">
-                  <i />
-                </button>
-              </div>
-              <div className="settings-row">
-                <div>
-                  <div className="settings-label">
-                    Entrar ahora
-                  </div>
-                  <div className="settings-hint">
-                    Para irte sin esperar.
-                  </div>
-                </div>
-                <kbd>
-                  Alt A
-                </kbd>
-              </div>
-            </div>
-            <div className="afk-preview-box">
-              <div className="settings-label">
-                Vista previa
-              </div>
-              <div className="afk-preview-frame">
-                <div className="afk is-preview" id="afk-preview" aria-hidden="true" />
-              </div>
-              <button type="button" className="settings-button" id="afk-try">
-                Probar ahora
-              </button>
-            </div>
-          </div>
-        </div>
+        <AfkSettingsCard />
       </section>
-      <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-        <h2>
-          Workspaces nuevos
-        </h2>
-        <div className="settings-card">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Modelo por defecto
-              </div>
-              <div className="settings-hint">
-                El que trae cada workspace al crearlo.
-              </div>
-            </div>
-            <label className="select">
-              <span className="visually-hidden">
-                Modelo por defecto
-              </span>
-              <select id="default-model" />
-            </label>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Esfuerzo por defecto
-              </div>
-              <div className="settings-hint">
-                Cuánto piensa Claude antes de responder.
-              </div>
-            </div>
-            <label className="select">
-              <span className="visually-hidden">
-                Esfuerzo por defecto
-              </span>
-              <select id="default-effort" />
-            </label>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Acceso por defecto
-              </div>
-              <div className="settings-hint">
-                Qué puede hacer Claude sin preguntarte.
-              </div>
-            </div>
-            <label className="select">
-              <span className="visually-hidden">
-                Acceso por defecto
-              </span>
-              <select id="default-access" />
-            </label>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Archivar solas las sesiones sin uso
-              </div>
-              <div className="settings-hint">
-                Las que no tocas hace un tiempo pasan a Archivadas. Las fijadas nunca.
-              </div>
-            </div>
-            <label className="select">
-              <span className="visually-hidden">
-                Archivar sesiones sin uso
-              </span>
-              <select id="pref-autoArchiveDays">
-                <option value="0">
-                  Nunca
-                </option>
-                <option value="7">
-                  Tras 7 días
-                </option>
-                <option value="14">
-                  Tras 14 días
-                </option>
-                <option value="30">
-                  Tras 30 días
-                </option>
-              </select>
-            </label>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Archivar al mergear o cerrar su PR
-              </div>
-              <div className="settings-hint">
-                Las sesiones de esa rama pasan a Archivadas. Nunca las de main ni las fijadas.
-              </div>
-            </div>
-            <button type="button" className="switch" id="pref-archiveOnMerge" role="switch" aria-checked="true" aria-label="Archivar al mergear o cerrar su PR">
-              <i />
-            </button>
-          </div>
-        </div>
-      </section>
+      <NewWorkspacesGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
         <h2>
           Tus workspaces
         </h2>
-        <div className="settings-card" id="settings-workspaces" />
+        <SettingsWorkspaces />
       </section>
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")} id="profile-board-section">
         <h2>
@@ -510,47 +198,17 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
         <p className="settings-hint pb-hint">
           Arrastra un workspace a otro perfil para moverlo. Con Alt lo compartes y queda en los dos.
         </p>
-        <div className="profile-board" id="profile-board" />
+        <ProfileBoard />
       </section>
       <NotificationsGroup isSectionShown={isSectionShown} />
       <SoundsGroup isSectionShown={isSectionShown} />
       <MochiGroup isSectionShown={isSectionShown} />
-      <section className="settings-group" data-settings-section="integrations" hidden={!isSectionShown("integrations")}>
-        <h2>
-          Agentation
-        </h2>
-        <div className="settings-card">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Conexión
-              </div>
-              <div className="settings-hint" id="settings-agentation-status">
-                Servidor en localhost:4747
-              </div>
-            </div>
-            <span className="settings-dot" id="settings-agentation-dot" />
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Despertar workspaces
-              </div>
-              <div className="settings-hint">
-                Si le mandas anotaciones a un workspace quieto, retoma su última sesión y las resuelve.
-              </div>
-            </div>
-            <button type="button" className="switch" id="setting-wake" role="switch" aria-checked="true">
-              <i />
-            </button>
-          </div>
-        </div>
-      </section>
+      <AgentationGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="keys" hidden={!isSectionShown("keys")}>
         <h2>
           Atajos
         </h2>
-        <div className="settings-card" id="settings-keys" />
+        <KeysEditor />
       </section>
       <section className="settings-group" data-settings-section="features" hidden={!isSectionShown("features")}>
         <div className="settings-group-head">
@@ -561,31 +219,31 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
             Abrir en una pestaña
           </a>
         </div>
-        <div id="settings-features" />
+        <FeatureLog />
       </section>
       <section className="settings-group" data-settings-section="usage" hidden={!isSectionShown("usage")}>
         <h2>
           Uso · últimos 30 días
         </h2>
-        <div className="settings-card usage-card" id="settings-usage" />
+        <UsageCard />
       </section>
       <section className="settings-group" data-settings-section="models" hidden={!isSectionShown("models")}>
         <h2>
           Modelos
         </h2>
-        <div className="settings-card" id="settings-models" />
+        <ModelsList />
       </section>
       <section className="settings-group" data-settings-section="git" hidden={!isSectionShown("git")}>
         <h2>
           Control de versiones
         </h2>
-        <div className="settings-card" id="settings-git" />
+        <GitList />
       </section>
       <section className="settings-group" data-settings-section="archive" hidden={!isSectionShown("archive")}>
         <h2>
           Sesiones archivadas
         </h2>
-        <div className="settings-card" id="settings-archive" />
+        <ArchivedSessions />
       </section>
       <section className="settings-group" data-settings-section="about" hidden={!isSectionShown("about")}>
         <h2>

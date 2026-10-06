@@ -156,6 +156,9 @@ export interface Reference {
   platform: string;
   imageUrl: string;
   thumbUrl: string;
+  type?: string;
+  flow?: string;
+  path?: string;
 }
 
 export interface ReferencesResponse {

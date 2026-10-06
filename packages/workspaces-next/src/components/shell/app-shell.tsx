@@ -1,4 +1,5 @@
 import { EdgeNotes } from "@/components/edgenotes/edgenotes";
+import { AfkLayer } from "@/components/settings/general/afk/afk-layer";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { Conversation } from "./conversation";
@@ -16,6 +17,7 @@ export const AppShell = () => {
       <Conversation />
       <CurrentView view={currentView} />
       <EdgeNotes />
+      <AfkLayer />
     </div>
   );
 };

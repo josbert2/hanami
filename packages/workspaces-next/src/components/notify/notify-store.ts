@@ -7,6 +7,7 @@ interface NotifyState {
   keyedIds: string[];
   composerSinks: number;
   hasToastStack: boolean;
+  demoNotices: boolean;
 }
 
 export const useNotifyStore = create<NotifyState>(() => ({
@@ -15,4 +16,7 @@ export const useNotifyStore = create<NotifyState>(() => ({
   keyedIds: [],
   composerSinks: 0,
   hasToastStack: false,
+  demoNotices: false,
 }));
+
+export const setDemoNotices = (demoNotices: boolean) => useNotifyStore.setState({ demoNotices });

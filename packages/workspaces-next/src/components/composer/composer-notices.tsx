@@ -1,7 +1,8 @@
 import { LiveNoticeRow } from "@/components/notify/live-notice-row";
+import { useNotifyStore } from "@/components/notify/notify-store";
 import { useLiveNotices } from "@/components/notify/use-live-notices";
 import { useState } from "react";
-import { MAX_VISIBLE_NOTICES } from "./composer-constants";
+import { DEMO_NOTICES, MAX_VISIBLE_NOTICES } from "./composer-constants";
 import { NOTICE_ICONS } from "./composer-icons";
 import type { ComposerNotice } from "./composer-types";
 
@@ -15,10 +16,12 @@ interface ComposerNoticesProps {
 export const ComposerNotices = ({ notices, onAction, onDismiss }: ComposerNoticesProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { notices: liveNotices, keyedId } = useLiveNotices();
-  // Live notices (permissions, questions, finished runs) come first; both kinds share the "+N avisos más" fold.
+  const demoNotices = useNotifyStore((store) => store.demoNotices);
+  // Live notices (permissions, questions, finished runs) come first, then the "Ver ejemplos" samples while they
+  // show; all share the "+N avisos más" fold.
   const entries = [
     ...liveNotices.map((notice) => ({ key: `live-${notice.renderKey}`, node: <LiveNoticeRow key={`live-${notice.renderKey}`} notice={notice} isKeyed={notice.id === keyedId} /> })),
-    ...notices.map((notice) => ({
+    ...[...(demoNotices ? DEMO_NOTICES : []), ...notices].map((notice) => ({
       key: notice.id,
       node: (
         <div className="notice" data-notice={notice.id} key={notice.id}>

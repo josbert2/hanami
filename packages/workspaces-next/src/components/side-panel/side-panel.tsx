@@ -6,7 +6,6 @@ import { workspacesQuery } from "@/api/queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { AgentsSurface } from "./agents-surface";
 import { BrowserPreview } from "./browser-preview";
-import { ConfirmDialog } from "./confirm-dialog";
 import { DevResizer } from "./dev-resizer";
 import { DeviceSurface } from "./device-surface";
 import { DiffSurface } from "./diff-surface";
@@ -115,7 +114,6 @@ export const SidePanel = ({
         <BrowserPreview />
         <TerminalPanel workspaceId={workspaceId} />
       </section>
-      <ConfirmDialog />
     </>
   );
 };

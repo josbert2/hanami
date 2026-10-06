@@ -1,5 +1,6 @@
 import { MAX_KEYWORD_AGENTS } from "../composer-constants";
 import type { ComposerAttachment, FileAttachment, LibraryAgent, QuoteAttachment } from "../composer-types";
+import { referencesNote } from "./references-note";
 import { escapeRegExp } from "./escape-reg-exp";
 import { foldText } from "./fold-text";
 
@@ -53,7 +54,7 @@ const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments
 export const composeMessageText = (typedText: string, attachments: ComposerAttachment[], agents: LibraryAgent[]) => {
   const quotes = attachments.filter((attachment): attachment is QuoteAttachment => attachment.kind === "quote").map(quoteText);
   const pasted = attachments.flatMap((attachment) => (attachment.kind === "paste" ? [attachment.text] : []));
-  const text = [...quotes, typedText.trim(), ...pasted, agentCallNote(typedText, agents), agentTriggerNote(typedText, agents, attachments)].filter(Boolean).join("\n\n");
+  const text = [...quotes, typedText.trim(), ...pasted, referencesNote(attachments), agentCallNote(typedText, agents), agentTriggerNote(typedText, agents, attachments)].filter(Boolean).join("\n\n");
   const files = fileAttachments(attachments);
   const byPath = files.filter((attachment) => !attachment.isImage && attachment.path);
   const origins = files.filter((attachment) => attachment.source);

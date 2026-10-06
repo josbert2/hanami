@@ -2,9 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
 import { notify } from "@/components/notify/notify";
+import { setDemoNotices } from "@/components/notify/notify-store";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { readStoredText } from "@/utils/read-stored-text";
-import { CURRENT_WORKSPACE_STORAGE_KEY, FALLBACK_EXAMPLE_WORKSPACE, NOTICE_EXAMPLE_STEP_MS } from "./notifications-constants";
+import { CURRENT_WORKSPACE_STORAGE_KEY, FALLBACK_EXAMPLE_WORKSPACE, NOTICE_EXAMPLE_STEP_MS, NOTICE_EXAMPLES_MS } from "./notifications-constants";
 
 const doNothing = () => {};
 
@@ -14,6 +15,7 @@ export const useShowNoticeExamples = () => {
   const queryClient = useQueryClient();
   const goToView = useGoToView();
   return () => {
+    setDemoNotices(true);
     void goToView("workspaces");
     const currentId = readStoredText(CURRENT_WORKSPACE_STORAGE_KEY);
     const workspaces = queryClient.getQueryData<Workspace[]>(workspacesQuery.queryKey) ?? [];
@@ -53,5 +55,6 @@ export const useShowNoticeExamples = () => {
         }),
       NOTICE_EXAMPLE_STEP_MS * 2,
     );
+    window.setTimeout(() => setDemoNotices(false), NOTICE_EXAMPLES_MS);
   };
 };

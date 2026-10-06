@@ -46,3 +46,4 @@ export const SOUND_VOLUME_STEP = 5;
 export const NOTICE_EXAMPLE_STEP_MS = 500;
 export const FALLBACK_EXAMPLE_WORKSPACE = "erp";
 export const CURRENT_WORKSPACE_STORAGE_KEY = "lens-ws-current";
+export const NOTICE_EXAMPLES_MS = 12_000;

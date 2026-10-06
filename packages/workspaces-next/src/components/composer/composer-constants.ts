@@ -1,3 +1,5 @@
+import type { ComposerNotice } from "./composer-types";
+
 export const PROMPT_MIN_HEIGHT_PX = 64;
 export const PROMPT_MAX_HEIGHT_PX = 220;
 
@@ -73,4 +75,11 @@ export const QUICK_ACTIONS = [
   { label: "Subir al repo", prompt: "Haz commit de los cambios con un buen mensaje y súbelos al repo." },
   { label: "Correr tests", prompt: "Corre los tests del proyecto y resume lo que falla." },
   { label: "¿Qué cambió?", prompt: "Resume los cambios sin commit que hay en el repo." },
+];
+
+export const DEMO_NOTICES: ComposerNotice[] = [
+  { id: "demo-offline", icon: "offline", title: "Sin conexión con Lens", text: "reintentando…" },
+  { id: "demo-agentation", icon: "agentation", title: "2 anotaciones de Agentation", text: "Claude las toma en cuanto esté libre", dismiss: true },
+  { id: "demo-archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" },
+  { id: "demo-compact", icon: "compact", title: "Retomar con menos contexto", text: "457K tokens de antes", action: "Compactar", dismiss: true },
 ];

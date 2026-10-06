@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { workspacesQuery } from "@/api/queries";
 import type { Run } from "@/api/types";
+import type { TextItem } from "@/components/thread/thread-types";
 import { useThreadStore } from "@/components/thread/thread-store";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -11,8 +12,10 @@ import { answerPermission } from "@/components/thread/thread-queries";
 import { DESKTOP_COMMAND_CHARS, MS_PER_SECOND, OPEN_DIFF_DELAY_MS } from "./notify-constants";
 import { dismissNotification, notify } from "./notify";
 import type { NotifyAction, RichPermission, RunLike } from "./notify-types";
+import { speakText } from "./speak-text";
 import { useOpenRunSession } from "./use-open-run-session";
 import { isAgentNotifying } from "./utils/agent-profile-of";
+import { agentVoiceOf } from "./utils/agent-voice-of";
 import { desktopNotify } from "./utils/desktop-notify";
 import { lastTurnChanges } from "./utils/last-turn-changes";
 import { playCue } from "./utils/play-cue";
@@ -45,7 +48,15 @@ export const useLiveNotifications = () => {
       await openRunRef.current(run);
       window.setTimeout(() => [...document.querySelectorAll<HTMLElement>("#messages .changes-open")].at(-1)?.click(), OPEN_DIFF_DELAY_MS);
     };
+    const speakLastAnswer = (run: Run) => {
+      const voice = agentVoiceOf(workspaceOfRef.current(run.workspaceId));
+      if (run.state !== "finished" || voice.voice === "off") return;
+      const items = useThreadStore.getState().itemsByKey[run.sessionId ?? `run:${run.runId}`] ?? [];
+      const lastAnswer = items.findLast((item): item is TextItem => item.kind === "text" && item.role === "assistant");
+      if (lastAnswer) speakText(lastAnswer.text, voice);
+    };
     const notifyRunEnded = (run: Run) => {
+      speakLastAnswer(run);
       if (!isAgentNotifying(workspaceOfRef.current(run.workspaceId))) return;
       playCue(run.state === "error" ? "error" : run.state === "finished" ? "finished" : "");
       const name = workspaceNameRef.current(run.workspaceId);

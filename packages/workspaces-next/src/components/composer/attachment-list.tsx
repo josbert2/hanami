@@ -11,7 +11,7 @@ import {
 } from "./composer-constants";
 import { FileSheetIcon, QuoteIcon } from "./composer-icons";
 import { useComposerStore } from "./composer-store";
-import type { ComposerAttachment, FileAttachment, PasteAttachment, QuoteAttachment } from "./composer-types";
+import type { ComposerAttachment, FileAttachment, PasteAttachment, QuoteAttachment, ReferenceAttachment } from "./composer-types";
 import { fileKindColor } from "./utils/file-kind-color";
 
 interface RemoveButtonProps {
@@ -59,6 +59,14 @@ const QuoteCard = ({ attachment }: { attachment: QuoteAttachment }) => (
   </div>
 );
 
+const ReferenceCard = ({ attachment }: { attachment: ReferenceAttachment }) => (
+  <div className="attachment is-image is-reference" data-attachment={attachment.id} title={`Referencia: ${attachment.reference.app} · ${attachment.reference.title}`}>
+    <img src={attachment.reference.thumbUrl} alt={attachment.reference.app} />
+    <span className="reference-tag">{attachment.reference.app}</span>
+    <RemoveButton attachmentId={attachment.id} label="Quitar referencia" />
+  </div>
+);
+
 const UploadRing = ({ progress }: { progress: number }) => (
   <span className="attachment-progress" aria-label={`Subiendo ${progress}%`}>
     <svg viewBox="0 0 22 22" width="22" height="22">
@@ -99,6 +107,7 @@ const FileCard = ({ attachment }: { attachment: FileAttachment }) => {
 const AttachmentCard = ({ attachment }: { attachment: ComposerAttachment }) => {
   if (attachment.kind === "paste") return <PasteCard attachment={attachment} />;
   if (attachment.kind === "quote") return <QuoteCard attachment={attachment} />;
+  if (attachment.kind === "reference") return <ReferenceCard attachment={attachment} />;
   return <FileCard attachment={attachment} />;
 };
 

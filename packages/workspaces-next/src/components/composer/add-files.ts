@@ -1,6 +1,6 @@
 import { IMAGE_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, PASTE_CARD_MIN_CHARS, PASTE_CARD_MIN_LINES } from "./composer-constants";
 import { composerActions } from "./composer-store";
-import type { FileAttachment, QuoteSource } from "./composer-types";
+import type { AttachedReference, FileAttachment, QuoteSource } from "./composer-types";
 import { compressImage } from "./utils/compress-image";
 import { readFileBase64 } from "./utils/read-file-base64";
 import { uploadFile } from "./utils/upload-file";
@@ -72,3 +72,6 @@ export const addPastedText = (pastedText: string) => {
 };
 
 export const addQuote = (text: string, source: QuoteSource | null) => composerActions().addAttachments([{ kind: "quote", id: crypto.randomUUID(), text, source, status: "ready" }]);
+
+export const addComposerReference = (reference: AttachedReference) =>
+  composerActions().addAttachments([{ kind: "reference", id: crypto.randomUUID(), reference, status: "ready" }]);

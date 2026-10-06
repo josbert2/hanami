@@ -119,7 +119,22 @@ export interface QuoteAttachment {
   status: "ready";
 }
 
-export type ComposerAttachment = FileAttachment | PasteAttachment | QuoteAttachment;
+export interface AttachedReference {
+  id: number;
+  app: string;
+  title: string;
+  thumbUrl: string;
+  path?: string;
+}
+
+export interface ReferenceAttachment {
+  kind: "reference";
+  id: string;
+  reference: AttachedReference;
+  status: "ready";
+}
+
+export type ComposerAttachment = FileAttachment | PasteAttachment | QuoteAttachment | ReferenceAttachment;
 
 export interface SentImage {
   mediaType: string;

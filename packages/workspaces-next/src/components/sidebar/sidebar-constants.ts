@@ -18,3 +18,5 @@ export const GROUP_FLASH_MS = 700;
 export const GROUP_LIFT_SCALE = "scale(1.02)";
 export const GROUP_SETTLE_EASING = "cubic-bezier(0.32, 0.72, 0, 1)";
 export const MODEL_FIELDS = ["model", "effort", "access"];
+export const CONTEXT_MENU_EDGE_PX = 8;
+export const CONTEXT_SUBMENU_ROOM_PX = 200;
