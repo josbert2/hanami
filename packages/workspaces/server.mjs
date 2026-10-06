@@ -1864,7 +1864,10 @@ const sessionActivity = (workspacePath) => {
   try {
     const directory = join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"));
     const files = readdirSync(directory).filter((name) => name.endsWith(".jsonl"));
-    return { sessionCount: files.length, lastActivity: Math.max(0, ...files.map((name) => statSync(join(directory, name)).mtimeMs)) };
+    const stamped = files.map((name) => ({ id: name.slice(0, -".jsonl".length), mtime: statSync(join(directory, name)).mtimeMs }));
+    // The newest sessions with when they last changed: the sidebar counts the unread ones for every workspace.
+    const recent = stamped.sort((first, second) => second.mtime - first.mtime).slice(0, 60);
+    return { sessionCount: files.length, lastActivity: recent[0]?.mtime ?? 0, recentSessions: recent };
   } catch {
     return { sessionCount: 0, lastActivity: 0 };
   }

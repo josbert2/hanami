@@ -1062,6 +1062,12 @@ const markSessionSeen = (session) => {
     localStorage.setItem(SEEN_KEY, JSON.stringify(seenSessions));
   } catch {}
 };
+// Unread sessions of any workspace, from the summary's newest sessions (the open one counts from its live list).
+const unreadCountOf = (workspace) => {
+  const archived = new Set(workspace.archivedSessions ?? []);
+  if (workspace.id === state.workspaceId) return state.sessions.filter((session) => !archived.has(session.sessionId) && isSessionUnread(session)).length;
+  return (workspace.recentSessions ?? []).filter((session) => !archived.has(session.id) && seenSessions[session.id] !== undefined && session.mtime > seenSessions[session.id] + 1500).length;
+};
 const isSessionUnread = (session) => session.sessionId !== state.sessionId && seenSessions[session.sessionId] !== undefined && (session.lastModified ?? 0) > seenSessions[session.sessionId] + 1500;
 const renderSidebar = () => {
   // Pinned workspaces live in their own section at the top, then the custom groups; the default categories
@@ -1100,6 +1106,7 @@ const renderSidebar = () => {
               <span class="workspace-pin${justPinned === workspace.id ? " is-popping" : ""}" data-pin-workspace="${workspace.id}" role="button" tabindex="-1" aria-pressed="${Boolean(workspace.pinned)}" aria-label="${workspace.pinned ? "Desfijar" : "Fijar"} ${escapeHtml(workspace.name)}" title="${workspace.pinned ? "Desfijar" : "Fijar arriba"}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 17v5"></path><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path></svg></span>
               <span class="workspace-gear" data-workspace-settings="${workspace.id}" role="button" tabindex="-1" aria-label="Configurar ${escapeHtml(workspace.name)}"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></span>
               ${pendingAnnotations(workspace.id) ? `<span class="annotation-count" title="Anotaciones de Agentation esperando">${pendingAnnotations(workspace.id)}</span>` : ""}
+              ${unreadCountOf(workspace) ? `<span class="workspace-unread" title="${unreadCountOf(workspace) === 1 ? "1 sesión con respuesta nueva" : `${unreadCountOf(workspace)} sesiones con respuesta nueva`}">${unreadCountOf(workspace)}</span>` : ""}
               ${(workspace.id === state.workspaceId ? currentSessionCount(workspace) : workspace.sessionCount) ? `<span class="workspace-count">${workspace.id === state.workspaceId ? currentSessionCount(workspace) : workspace.sessionCount}</span>` : ""}
             </button>${workspace.id === state.workspaceId && !sessionsCollapsed ? renderSessionSublist() : ""}`;
           })
@@ -1167,6 +1174,7 @@ const CHECK_ICON = '<svg viewBox="0 0 24 24" width="12" height="12"><path d="M20
 const SESSION_MARK = '<svg viewBox="0 0 24 24" width="14" height="14" class="session-card-mark"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1"></path></svg>';
 let showArchivedSessions = false;
 let showSnoozedSessions = false;
+let showUnreadSessions = false;
 let showOlderSessions = false;
 const SNOOZE_ICON = '<svg viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 1.5M5 3 2 6M19 3l3 3"></path></svg>';
 // Motion flags: the sublist animates in only when it (re)appears, not on every live re-render.
@@ -1199,7 +1207,9 @@ const renderSessionSublist = () => {
   const active = state.sessions.filter((session) => !archivedIds.has(session.sessionId) && !isSnoozed(session) && !isOlder(session));
   const archived = state.sessions.filter((session) => archivedIds.has(session.sessionId));
   const snoozedList = state.sessions.filter((session) => !archivedIds.has(session.sessionId) && isSnoozed(session));
-  const source = showArchivedSessions ? archived : showSnoozedSessions ? snoozedList : active;
+  const unreadList = active.filter((session) => isSessionUnread(session) && ![...state.runs.values()].some((candidate) => candidate.sessionId === session.sessionId));
+  if (showUnreadSessions && !unreadList.length && !showArchivedSessions && !showSnoozedSessions) showUnreadSessions = false;
+  const source = showArchivedSessions ? archived : showSnoozedSessions ? snoozedList : showUnreadSessions ? unreadList : active;
   const ordered = [...source.filter((session) => pinnedIds.has(session.sessionId)), ...source.filter((session) => !pinnedIds.has(session.sessionId))];
   const visible = showAllSessions ? ordered : ordered.slice(0, Math.max(SESSIONS_SHOWN, pinnedIds.size));
   const hidden = ordered.length - visible.length;
@@ -1260,12 +1270,15 @@ const renderSessionSublist = () => {
   const olderToggle = olderCount && !showArchivedSessions && !showSnoozedSessions
     ? `<button type="button" class="session-more" data-sessions-older>${showOlderSessions ? "Ocultar las anteriores" : `Anteriores al workspace (${olderCount})`}</button>`
     : "";
+  const unreadToggle = (unreadList.length || showUnreadSessions) && !showArchivedSessions && !showSnoozedSessions
+    ? `<button type="button" class="session-more is-unread-filter" data-sessions-unread aria-pressed="${showUnreadSessions}">${showUnreadSessions ? "← Ver todas" : `No leídas (${unreadList.length})`}</button>`
+    : "";
   const snoozedToggle = (snoozedList.length || showSnoozedSessions) && !showArchivedSessions
     ? `<button type="button" class="session-more" data-sessions-snoozed>${showSnoozedSessions ? "← Volver a las activas" : `Pospuestas (${snoozedList.length})`}</button>`
     : "";
   const entering = animateSublist;
   animateSublist = false;
-  return `<div class="session-sublist${cards ? " is-cards" : " is-timeline"}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${olderToggle}${snoozedToggle}${archivedToggle}</div>`;
+  return `<div class="session-sublist${cards ? " is-cards" : " is-timeline"}${entering ? " is-entering" : ""}">${rows || '<span class="session-empty">Nada por aquí.</span>'}${more}${unreadToggle}${olderToggle}${snoozedToggle}${archivedToggle}</div>`;
 };
 
 const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
@@ -4618,6 +4631,11 @@ document.addEventListener("click", async (event) => {
     renderSidebar();
     return;
   }
+  if (target.closest("[data-sessions-unread]")) {
+    showUnreadSessions = !showUnreadSessions;
+    animateSublist = true;
+    return renderSidebar();
+  }
   if (target.closest("[data-sessions-snoozed]")) {
     showSnoozedSessions = !showSnoozedSessions;
     animateSublist = true;
@@ -7711,6 +7729,7 @@ const refreshActivity = async () => {
     for (const workspace of state.workspaces) {
       const match = fresh.find((candidate) => candidate.id === workspace.id);
       if (match && (match.lastActivity ?? 0) > (workspace.lastActivity ?? 0)) workspace.lastActivity = match.lastActivity;
+      if (match?.recentSessions) workspace.recentSessions = match.recentSessions;
     }
   } catch {}
   renderSidebar();
