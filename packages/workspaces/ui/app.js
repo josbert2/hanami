@@ -332,7 +332,7 @@ const paintMochis = (time) => {
     for (const canvas of mochiCanvases) {
       if (!canvas.isConnected) continue;
       let entry = mochiEngines.get(canvas);
-      const calm = ["sleeping", "idle"].includes(canvas.dataset.mochi || "idle");
+      const calm = ["sleeping", "idle"].includes(library.BOT_STATES?.[canvas.dataset.mochi]?.lensBase ?? (canvas.dataset.mochi || "idle"));
       if (entry && calm && time - (entry.drawnAt ?? 0) < MOCHI_CALM_FRAME_MS) continue;
       const step = Math.min(MOCHI_MAX_STEP_SECONDS, (time - (entry?.drawnAt ?? time)) / 1000);
       const wanted = canvas.dataset.mochi || "idle";
@@ -794,25 +794,55 @@ const PIXEL_LOADERS = [
   { id: "px-pulse", title: "Latido" },
   { id: "px-checker", title: "Ajedrez" },
 ];
-const LOADER_FAMILIES = [{ prefix: "px-", label: "Píxeles" }, ...(window.LensDotMatrix?.families ?? [])];
-const loaderOptions = () => [...PIXEL_LOADERS, ...(window.LensDotMatrix?.loaders ?? [])];
+// Pro loaders: CSS only (styles.css, "Pro loaders"), drawn with the same nine <i> as the pixel ones.
+const PRO_LOADERS = [
+  { id: "pro-orbit", title: "Anillo orbital" },
+  { id: "pro-breath", title: "Puntos que respiran" },
+  { id: "pro-shim", title: "Barra shimmer" },
+  { id: "pro-waves", title: "Ondas" },
+  { id: "pro-comet", title: "Cometa" },
+  { id: "pro-morph", title: "Morph de Mochi" },
+  { id: "pro-bars", title: "Ecualizador" },
+  { id: "pro-ring", title: "Anillo de puntos" },
+];
+const isCssLoader = (id) => id.startsWith("px-") || id.startsWith("pro-");
+const LOADER_FAMILIES = [{ prefix: "px-", label: "Píxeles" }, { prefix: "pro-", label: "Pro" }, ...(window.LensDotMatrix?.families ?? [])];
+const loaderOptions = () => [...PIXEL_LOADERS, ...PRO_LOADERS, ...(window.LensDotMatrix?.loaders ?? [])];
 const LOADER_COLORS = [
   { id: "indigo", label: "Índigo", swatch: "#a5b4fc", solid: "#a5b4fc" },
   { id: "accent", label: "Acento del tema", swatch: "var(--accent, #c6f432)", solid: "var(--accent, #c6f432)" },
   { id: "violet", label: "Violeta", swatch: "#a78bfa", solid: "#a78bfa" },
   { id: "mint", label: "Menta", swatch: "#34d399", solid: "#34d399" },
+  // The color of the state of the place the loader sits in (data-loader-state), Trabajando by default.
+  { id: "state", label: "Por estado", swatch: "var(--loader-state, var(--state-working))", solid: "var(--loader-state, var(--state-working))" },
   ...(window.LensDotMatrix?.colors ?? []).filter((color) => color.id.startsWith("grad-")),
 ];
 const loaderColorProps = () => {
   const color = LOADER_COLORS.find((candidate) => candidate.id === appearance.loaderColor) ?? LOADER_COLORS[0];
   return color.solid ? { color: color.solid } : { colorPreset: color.id };
 };
+// Ajustes → Estados keeps its maps (colors, loaders, Mochi by state) as JSON strings in the appearance prefs.
+const parseJsonPref = (text) => {
+  try {
+    const value = JSON.parse(text || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+};
+// The loader of a place: Trabajando uses the main one; a subagent can have its own, or "none".
+const loaderFor = (pixels) => {
+  const place = pixels.closest("[data-loader-state]")?.dataset.loaderState;
+  const own = place && place !== "working" ? parseJsonPref(appearance.stateLoaders)[place] : null;
+  return own || appearance.loader;
+};
 // Every loader in the app is a ".pixels" span; with a dot-matrix loader chosen, each one gets it mounted inside.
 const hydrateLoader = (pixels) => {
-  const loaderId = appearance.loader;
+  if (pixels.closest("[data-loader-fixed]")) return;
+  const loaderId = loaderFor(pixels);
   pixels.style.setProperty("--loader-swatch", (LOADER_COLORS.find((color) => color.id === appearance.loaderColor) ?? LOADER_COLORS[0]).swatch);
   if (pixels.closest(".loader-pick")) return;
-  const isDotMatrix = !loaderId.startsWith("px-") && window.LensDotMatrix;
+  const isDotMatrix = loaderId !== "none" && !isCssLoader(loaderId) && window.LensDotMatrix;
   const host = pixels.querySelector(":scope > [data-dmx-live]");
   if (!isDotMatrix) {
     if (host) {
@@ -846,7 +876,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", unreadMode: "sessions", pinnedAsk: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15 };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", unreadMode: "sessions", pinnedAsk: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15, stateUnify: "on", statePalette: "grafito", stateColors: "", stateLoaders: "", stateMochi: "" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -872,6 +902,141 @@ const setAppearance = (key, value) => {
     localStorage.setItem("lens-ws-appearance", JSON.stringify(changed));
   } catch {}
 };
+
+// ── Estados (Ajustes → Estados): one color per state, from a palette plus the ones you set by hand, and the
+// loader and Mochi of each. The palettes are also :root[data-pref-state-palette] rules in styles.css (first paint);
+// single colors go inline on <html> as --state-*. ──
+const STATE_KEYS = ["working", "subagent", "approval", "question", "done", "error", "unread", "idle"];
+const STATE_INFO = {
+  working: { label: "Trabajando", hint: "Corre un pedido", sample: "Leyendo styles.css" },
+  subagent: { label: "Subagente", hint: "Un agente trabaja por Claude", sample: "Un subagente: leyendo app.js" },
+  approval: { label: "Espera tu permiso", hint: "Bash, Edit o Write sin permiso", sample: "Espera tu permiso · Bash" },
+  question: { label: "Pregunta", hint: "Tarjeta de pregunta abierta", sample: "Te hace una pregunta" },
+  done: { label: "Listo", hint: "Terminó el pedido", sample: "Listo · 4 archivos" },
+  error: { label: "Con error", hint: "El pedido falló", sample: "Con error" },
+  unread: { label: "No leída", hint: "Terminó y no la abriste", sample: "Respuesta nueva" },
+  idle: { label: "En calma", hint: "Nada corriendo", sample: "Detenido" },
+};
+// "accent" is the theme accent. Every color passes 3:1 on #1a1a1a.
+const STATE_PALETTES = [
+  { id: "grafito", label: "Grafito", colors: { working: "accent", subagent: "#a5b4fc", approval: "#f5a524", question: "#22d3ee", done: "#34d399", error: "#ff8d97", unread: "#3ddcff", idle: "#6b6b6b" } },
+  { id: "neon", label: "Neón", colors: { working: "#b4ff39", subagent: "#ff3cac", approval: "#fbbf24", question: "#00c6ff", done: "#39ffb6", error: "#ff6b6b", unread: "#00d4ff", idle: "#6b6b6b" } },
+  { id: "pastel", label: "Pastel", colors: { working: "#dcf58f", subagent: "#c4b5fd", approval: "#ffd27a", question: "#bae6fd", done: "#a7f3d0", error: "#ffb3b6", unread: "#a5f3fc", idle: "#737373" } },
+  { id: "mono", label: "Mono", hint: "por forma", colors: { working: "#ededed", subagent: "#d6d6d6", approval: "#d6d6d6", question: "#d6d6d6", done: "#a3a3a3", error: "#ededed", unread: "#ffffff", idle: "#6b6b6b" } },
+  { id: "atardecer", label: "Atardecer", colors: { working: "#ff9f43", subagent: "#e8417f", approval: "#ffc371", question: "#ffd9a0", done: "#ffe29a", error: "#ff5f6d", unread: "#f472b6", idle: "#7a6e60" } },
+];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const accentHex = () => {
+  const value = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  return HEX_COLOR.test(value) ? value : "#c6f432";
+};
+const paletteColor = (paletteId, key) => {
+  const color = (STATE_PALETTES.find((palette) => palette.id === paletteId) ?? STATE_PALETTES[0]).colors[key];
+  return color === "accent" ? accentHex() : color;
+};
+// Everything the Estados section edits, as plain values (the maps parsed).
+const stateSettings = (source = appearance) => ({
+  stateUnify: source.stateUnify,
+  statePalette: source.statePalette,
+  stateColors: parseJsonPref(source.stateColors),
+  stateLoaders: parseJsonPref(source.stateLoaders),
+  stateMochi: parseJsonPref(source.stateMochi),
+  loader: source.loader,
+  loaderColor: source.loaderColor,
+});
+const stateColorOf = (settings, key) => (HEX_COLOR.test(settings.stateColors[key] ?? "") ? settings.stateColors[key] : paletteColor(settings.statePalette, key));
+// WCAG contrast, for the warnings under 3:1.
+const luminance = (hex) => hexToUnitRgb(hex).map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)).reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+const contrastRatio = (first, second) => {
+  const [high, low] = [luminance(first), luminance(second)].sort((a, b) => b - a);
+  return (high + 0.05) / (low + 0.05);
+};
+const formatRatio = (ratio) => `${ratio.toFixed(1).replace(".", ",")}:1`;
+
+// A run's state in these terms: a subagent is a run whose step is the Agent/Task tool.
+const isSubagentRun = (run) => run?.state === "working" && /^(?:preparando: )?delegando/i.test(run.activity ?? "");
+const stateKeyOf = (runState, run, attention) => {
+  if (runState === "approval") return attention === "question" ? "question" : "approval";
+  if (runState === "working") return isSubagentRun(run) ? "subagent" : "working";
+  return { finished: "done", error: "error", rest: "idle" }[runState] ?? null;
+};
+const STATE_TOKEN = { working: "working", approval: "approval", finished: "done", error: "error", idle: "idle", rest: "idle" };
+const stateColor = (runState) => (appearance.stateUnify !== "off" && STATE_TOKEN[runState] ? `var(--state-${STATE_TOKEN[runState]})` : STATE_COLORS[runState]);
+
+// Mochi: each of our states rides on one of the engine's (its face, badge and one-shot moves) with its own color.
+const MOCHI_ANIMS = [
+  ["working", "Trabaja, con puntos"], ["thinking", "Piensa, mira arriba"], ["searching", "Busca de lado a lado"],
+  ["approval", "Salta con «!»"], ["question", "Inclina la cabeza con «?»"], ["finished", "Da una vuelta"],
+  ["error", "Se sacude"], ["ratelimit", "Suda, cansado"], ["sleeping", "Duerme"], ["idle", "Quieto"], ["dizzy", "Mareado"],
+];
+const MOCHI_DEFAULT_ANIM = { working: "working", subagent: "working", approval: "approval", question: "question", done: "finished", error: "error", unread: "idle", idle: "sleeping" };
+let mochiPristine = null;
+let mochiPatched = false;
+const patchMochiEngine = (library) => {
+  if (mochiPatched) return;
+  mochiPatched = true;
+  const proto = library.BotEngine.prototype;
+  const original = proto.setState;
+  proto.setState = function setState(name, force = false) {
+    const custom = library.BOT_STATES[name];
+    if (!custom?.lensBase) return original.call(this, name, force || Boolean(this.cfg?.lensBase));
+    original.call(this, custom.lensBase, force);
+    this.cfg = custom;
+    this.colT = custom.color;
+    this.setBadge(custom.badge);
+  };
+};
+// The color Mochi takes in a state: your own, else the state's (with "unificar" on), else the engine's.
+const mochiColorOf = (settings, key) => {
+  const own = settings.stateMochi[key]?.color;
+  if (HEX_COLOR.test(own ?? "")) return own;
+  return settings.stateUnify !== "off" ? stateColorOf(settings, key) : null;
+};
+const mochiAnimOf = (settings, key) => {
+  const anim = settings.stateMochi[key]?.anim;
+  return MOCHI_ANIMS.some(([id]) => id === anim) ? anim : MOCHI_DEFAULT_ANIM[key];
+};
+// Registers "<prefix>-<state>" in the engine; a new prefix each time, so every Mochi on screen switches over.
+const registerMochiStates = (prefix, settings) => {
+  const library = window.MochiEngine;
+  if (!library?.BOT_STATES || !library.BotEngine) return false;
+  mochiPristine ??= Object.fromEntries(Object.entries(library.BOT_STATES).map(([name, config]) => [name, { ...config }]));
+  patchMochiEngine(library);
+  for (const key of STATE_KEYS) {
+    const anim = mochiAnimOf(settings, key);
+    const base = mochiPristine[anim] ?? mochiPristine.idle;
+    const hex = mochiColorOf(settings, key);
+    const color = hex ? hexToUnitRgb(hex) : base.color;
+    library.BOT_STATES[`${prefix}-${key}`] = { ...base, color, badge: base.badge ? { ...base.badge, color } : null, lensBase: anim };
+  }
+  return true;
+};
+let mochiVersion = 0;
+let liveMochiPrefix = "";
+const mochiStateFor = (runState, run, attention) => {
+  const key = liveMochiPrefix && stateKeyOf(runState, run, attention);
+  return key ? `${liveMochiPrefix}-${key}` : RUN_STATE_TO_MOCHI[runState] ?? "idle";
+};
+// Saved prefs → the page: single colors inline on <html>, and the Mochi states.
+const applyStateTheme = () => {
+  const settings = stateSettings();
+  const root = document.documentElement;
+  for (const key of STATE_KEYS) {
+    const own = settings.stateColors[key];
+    if (HEX_COLOR.test(own ?? "")) root.style.setProperty(`--state-${key}`, own);
+    else root.style.removeProperty(`--state-${key}`);
+  }
+  mochiVersion += 1;
+  const usesOwnMochi = settings.stateUnify !== "off" || Object.keys(settings.stateMochi).length > 0;
+  liveMochiPrefix = usesOwnMochi && registerMochiStates(`lens${mochiVersion}`, settings) ? `lens${mochiVersion}` : "";
+};
+applyStateTheme();
+// Working follows the accent: a new accent (or theme) recolors Mochi too.
+new MutationObserver(() => {
+  applyStateTheme();
+  if (state.workspaces?.length) renderIsland();
+  if (studio.draft) renderStatesStudio();
+}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-accent", "data-theme"] });
 
 // ── Texto en vivo: Claude's answer arrives word by word. Each word fades in through a gradient (from the workspace
 // color, the theme accent or a preset) and settles into the text color; "Shimmer" runs a light band across the tail.
@@ -1072,7 +1237,8 @@ const workspaceSubline = (workspace, runState) => {
     const onlyQuestions = runsOfWorkspace(workspace.id).map(runAttention).filter(Boolean).every((attention) => attention === "question");
     return `<span class="workspace-sub is-approval">${SUB_ICON_SHIELD}<span class="workspace-sub-text">${ATTENTION_LABEL[onlyQuestions ? "question" : "approval"]}</span></span>`;
   }
-  if (runState === "working") return `<span class="workspace-sub is-live"><span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="workspace-sub-text">Trabajando${working > 1 ? ` · ${working} sesiones` : ""}</span></span>`;
+  const workingRuns = runsOfWorkspace(workspace.id).filter((run) => run.state === "working");
+  if (runState === "working") return `<span class="workspace-sub is-live"${workingRuns.length && workingRuns.every(isSubagentRun) ? ' data-loader-state="subagent"' : ""}><span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span><span class="workspace-sub-text">Trabajando${working > 1 ? ` · ${working} sesiones` : ""}</span></span>`;
   if (runState === "finished") return `<span class="workspace-sub is-done">${SUB_ICON_OK}<span class="workspace-sub-text">Listo</span></span>`;
   if (runState === "error") return '<span class="workspace-sub is-error">Se detuvo con un error</span>';
   const last = workspace.id === state.workspaceId ? Math.max(workspace.lastActivity ?? 0, ...state.sessions.map((session) => session.lastModified ?? 0)) : workspace.lastActivity;
@@ -1283,10 +1449,11 @@ const renderSessionSublist = () => {
             // Variant 2 of the row: a node on the timeline tells the state; the second line says what is going on.
             const attention = run ? runAttention(run) : null;
             const isApproval = Boolean(attention);
-            const node = run ? (isApproval ? " is-approval" : " is-live") : unread ? " is-new" : "";
+            const isSub = !isApproval && isSubagentRun(run);
+            const node = run ? (isApproval ? ` is-approval${attention === "question" ? " is-question" : ""}` : ` is-live${isSub ? " is-sub" : ""}`) : unread ? " is-new" : "";
             const time = isSnoozed(session) ? `hasta ${formatWhen(snoozed[session.sessionId])}` : run ? "ahora" : relativeTime(session.lastModified).replace(/^hace /, "");
             const sub = run
-              ? `<span class="session-activity${isApproval ? " is-approval" : ""}">${escapeHtml(isApproval ? ATTENTION_LABEL[attention] : run.activity || "Trabajando")}</span>`
+              ? `<span class="session-activity${isApproval ? " is-approval" : ""}${attention === "question" ? " is-question" : ""}${isSub ? " is-sub" : ""}">${escapeHtml(isApproval ? ATTENTION_LABEL[attention] : run.activity || "Trabajando")}</span>`
               : `${branch ? `${BRANCH_ICON}<span>${escapeHtml(branch)}</span>` : ""}${unread ? `${branch ? '<i aria-hidden="true">·</i>' : ""}<span>respuesta nueva</span>` : ""}`;
             return `<button type="button" class="session-row is-two-line is-node${unread ? " is-unread" : ""}" style="--i: ${index}" data-session="${session.sessionId}" aria-current="${session.sessionId === state.sessionId}" title="${escapeHtml(session.title)}">
             <span class="session-node${node}" aria-hidden="true"></span>
@@ -3374,7 +3541,10 @@ const renderIsland = () => {
   }
   if (musicState.active && featured.state === "rest") featured = { ...featured, state: "music" };
   const workspace = state.workspaces.find((candidate) => candidate.id === featured.workspaceId);
-  byId("island-mochi").dataset.mochi = RUN_STATE_TO_MOCHI[featured.state] ?? "idle";
+  const attention = waiting && featured === waitingRun ? runAttention(waiting) : null;
+  island.dataset.attention = attention ?? "";
+  island.dataset.sub = String(isSubagentRun(featured));
+  byId("island-mochi").dataset.mochi = mochiStateFor(featured.state, featured, attention);
   for (const id of ["island-mochi", "island-panel-mochi"]) {
     byId(id).dataset.mochiColor = mochiColorFor(workspace);
     byId(id).dataset.mochiEmote = workspace?.mochiEmote ?? "";
@@ -3396,13 +3566,13 @@ const renderIsland = () => {
   byId("island-dots").innerHTML = [...live, ...recent]
     .filter((run) => run !== featured)
     .slice(0, 5)
-    .map((run) => `<span style="background: ${STATE_COLORS[run.state]}" title="${escapeHtml(run.title)}"></span>`)
+    .map((run) => `<span style="background: ${stateColor(run.state)}" title="${escapeHtml(run.title)}"></span>`)
     .join("");
   // The expanded panel (Coucou's open island): big Mochi, what it's doing, and a way into that session.
   islandFeatured = featured;
-  byId("island-panel-mochi").dataset.mochi = RUN_STATE_TO_MOCHI[featured.state] ?? "idle";
-  byId("island-panel-dot").style.background = STATE_COLORS[featured.state] ?? "var(--dim)";
-  island.style.setProperty("--panel-glow", STATE_COLORS[featured.state] ?? "#a78bfa");
+  byId("island-panel-mochi").dataset.mochi = mochiStateFor(featured.state, featured, attention);
+  byId("island-panel-dot").style.background = stateColor(featured.state) ?? "var(--dim)";
+  island.style.setProperty("--panel-glow", stateColor(featured.state) ?? "#a78bfa");
   byId("island-panel-ws").textContent = workspace?.name ?? "Workspace";
   byId("island-panel-what").textContent = featured.state === "rest" ? "Nada en marcha ahora" : `${(STATE_LABELS[featured.state] ?? featured.state).toLowerCase()} en “${featured.title ?? ""}”`;
   byId("island-panel-activity").textContent = featured.activity ? `› ${byId("island-activity").textContent}` : "";
@@ -3412,7 +3582,7 @@ const renderIsland = () => {
     .slice(0, 3)
     .map((run) => {
       const other = state.workspaces.find((candidate) => candidate.id === run.workspaceId);
-      return `<button type="button" class="island-panel-other" data-island-run="${run.runId}"><i style="background: ${STATE_COLORS[run.state]}"></i><strong>${escapeHtml(other?.name ?? "")}</strong><span>${escapeHtml(run.activity ?? "")}</span></button>`;
+      return `<button type="button" class="island-panel-other" data-island-run="${run.runId}"><i style="background: ${stateColor(run.state)}"></i><strong>${escapeHtml(other?.name ?? "")}</strong><span>${escapeHtml(run.activity ?? "")}</span></button>`;
     })
     .join("");
   islandMotion.show();
@@ -3471,7 +3641,7 @@ const renderIslandGlobe = () => {
   } else if (islandState === "music") {
     actions = `<button type="button" class="toast-action" data-globe-music="toggle">${musicState.playing ? "Pausar" : "Seguir"}</button>`;
   }
-  globe.style.setProperty("--globe-dot", islandState === "water" ? "var(--cyan)" : (STATE_COLORS[islandState] ?? "var(--dim)"));
+  globe.style.setProperty("--globe-dot", islandState === "water" ? "var(--cyan)" : (stateColor(islandState) ?? "var(--dim)"));
   byId("island-globe-title").textContent = byId("island-title").textContent;
   const activityLine = byId("island-globe-activity");
   activityLine.textContent = activity;
@@ -5163,7 +5333,7 @@ const setupAppearance = () => {
       .filter((option) => option.id.startsWith(shownFamily))
       .map(
         (option) => `<button type="button" class="loader-pick${option.id === appearance.loader ? " is-on" : ""}" data-loader-pick="${option.id}" title="${escapeHtml(option.title)}">
-          ${option.id.startsWith("px-") ? `<span class="pixels" data-pattern="${option.id}">${"<i></i>".repeat(9)}</span>` : `<span class="loader-pick-dmx" data-dmx-host="${option.id}"></span>`}
+          ${isCssLoader(option.id) ? `<span class="pixels" data-pattern="${option.id}">${"<i></i>".repeat(9)}</span>` : `<span class="loader-pick-dmx" data-dmx-host="${option.id}"></span>`}
           <span class="loader-pick-name">${escapeHtml(option.title)}</span>
         </button>`,
       )
@@ -5197,6 +5367,7 @@ const setupAppearance = () => {
     refreshLoaders();
   });
   renderLoaderPicker();
+  document.addEventListener("lens-states-applied", renderLoaderPicker);
 
   // Texto en vivo: motion, color, pace and how long the color takes to settle; every change replays the preview.
   const renderStreamSettings = () => {
@@ -8941,6 +9112,423 @@ const applySettingsFilter = () => {
 };
 for (const item of document.querySelectorAll("[data-settings-nav]")) item.addEventListener("click", () => showSettingsSection(item.dataset.settingsNav));
 byId("settings-search").addEventListener("input", applySettingsFilter);
+
+// ── Ajustes → Estados: the studio. Everything you touch goes to a draft that only the preview shows; «Aplicar»
+// saves it in the appearance prefs (and so in MySQL and the seeds), «Descartar» goes back to what is saved. ──
+const STATE_SAVED_KEY = "lens-ws-state-palettes";
+const STATE_SWATCHES = ["#c6f432", "#a5b4fc", "#a78bfa", "#22d3ee", "#4da3ff", "#f472b6", "#34d399", "#ff9f43", "#f5a524", "#ff8d97", "#ededed"];
+const MOCHI_SWATCHES = ["#3b9eff", "#a78bfa", "#22d3ee", "#34d399", "#f5a524", "#f472b6"];
+const STATE_NODE = { working: "is-live", subagent: "is-live is-sub", approval: "is-approval", question: "is-approval is-question", done: "is-done", error: "is-error", unread: "is-new", idle: "" };
+const STATE_SAMPLE_TITLE = { working: "Personalización de colores", subagent: "Dónde está lo de Instagram", approval: "Scraper de referencias", question: "Revisar el onboarding", done: "Levantar Workspaces", error: "Configurar el puente", unread: "Soporte multiplataforma", idle: "Lo más pesado" };
+const STATE_SAMPLE_WHEN = { working: "ahora", subagent: "1 min", approval: "3 min", question: "5 min", done: "8 min", error: "1 h", unread: "12 min", idle: "2 h" };
+const STATE_GROUND = "#1a1a1a";
+const ST_ICON = {
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>',
+  save: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><path d="M17 21v-8H7v8M7 3v5h8"></path></svg>',
+  chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>',
+  arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>',
+  x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>',
+  drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"></path></svg>',
+};
+const studio = { draft: null, tab: "palette", open: null, hexDraft: {}, mochiHexDraft: {}, family: "pro-", version: 0 };
+const cloneSettings = (settings) => JSON.parse(JSON.stringify(settings));
+const savedPalettes = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(STATE_SAVED_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((palette) => palette?.colors) : [];
+  } catch {
+    return [];
+  }
+};
+const storePalettes = (list) => {
+  try {
+    localStorage.setItem(STATE_SAVED_KEY, JSON.stringify(list));
+  } catch {}
+};
+const draftColors = (draft) => Object.fromEntries(STATE_KEYS.map((key) => [key, stateColorOf(draft, key)]));
+// How many things differ from what is saved: each scalar, and each state inside the maps.
+const studioChanges = () => {
+  const saved = stateSettings();
+  const draft = studio.draft;
+  let count = ["stateUnify", "statePalette", "loader", "loaderColor"].filter((key) => draft[key] !== saved[key]).length;
+  for (const map of ["stateColors", "stateLoaders", "stateMochi"]) {
+    for (const key of new Set([...Object.keys(draft[map]), ...Object.keys(saved[map])])) {
+      if (JSON.stringify(draft[map][key]) !== JSON.stringify(saved[map][key])) count += 1;
+    }
+  }
+  return count;
+};
+// The loader each state shows: Trabajando is the main one, Subagente its own (or Trabajando's); the rest none.
+const studioLoaderOf = (key) => {
+  const draft = studio.draft;
+  if (key === "working") return draft.loader;
+  if (key === "subagent") return draft.stateLoaders.subagent || draft.loader;
+  return "none";
+};
+const loaderTitle = (id) => (id === "none" ? "Ninguno" : loaderOptions().find((option) => option.id === id)?.title ?? id);
+const studioLoaderSwatch = (key) => {
+  if (studio.draft.loaderColor === "state") return `var(--state-${key})`;
+  return (LOADER_COLORS.find((color) => color.id === studio.draft.loaderColor) ?? LOADER_COLORS[0]).swatch;
+};
+const studioLoader = (id, key, size = "") => {
+  if (!id || id === "none") return '<span class="st-tag">Ninguno</span>';
+  if (isCssLoader(id)) return `<span class="st-loader${size}" data-loader-fixed><span class="pixels" data-pattern="${id}" style="--loader-swatch: ${studioLoaderSwatch(key)}">${"<i></i>".repeat(9)}</span></span>`;
+  return `<span class="st-loader${size}" data-loader-fixed><span class="loader-pick-dmx" data-dmx-host="${id}" data-dmx-key="${key}"></span></span>`;
+};
+const studioMochi = (name, css) => `<canvas class="mochi" data-mochi="${name}" width="${css * 2}" height="${css * 2}" style="width: ${css}px; height: ${css}px" aria-hidden="true"></canvas>`;
+const animLabel = (anim) => MOCHI_ANIMS.find(([id]) => id === anim)?.[1] ?? anim;
+const contrastNote = (hex, { low = "Casi no se ve" } = {}) => {
+  const ratio = contrastRatio(hex, STATE_GROUND);
+  return ratio < 3
+    ? `<div class="st-warn">${ST_ICON.warn}${low} sobre ${STATE_GROUND} · ${formatRatio(ratio)}. Elige uno más claro.</div>`
+    : `<div class="st-contrast">${ST_ICON.check}<b>Se lee bien</b> sobre ${STATE_GROUND} · ${formatRatio(ratio)}</div>`;
+};
+const sampleRow = (key, { current = false, title = STATE_SAMPLE_TITLE[key] } = {}) => `<span class="st-row${current ? " is-current" : ""}${key === "unread" ? " is-unread" : ""}" data-k="${key}">
+    <span class="session-node ${STATE_NODE[key]}" aria-hidden="true"></span><b>${escapeHtml(title)}</b><time>${STATE_SAMPLE_WHEN[key]}</time>
+    <small class="${["unread", "idle"].includes(key) ? "" : "is-act"}">${escapeHtml(STATE_INFO[key].sample)}</small></span>`;
+
+const renderStatesStudio = () => {
+  const host = byId("states-studio");
+  if (!host || !studio.draft) return;
+  const draft = studio.draft;
+  const isUnified = draft.stateUnify !== "off";
+  // Keep the focus where it was across the re-render (same data-st-* attributes).
+  const active = host.contains(document.activeElement) ? document.activeElement : null;
+  const signature = active ? [...active.attributes].filter((attribute) => attribute.name.startsWith("data-st-")).map((attribute) => `[${attribute.name}="${CSS.escape(attribute.value)}"]`).join("") : "";
+  const caret = active?.selectionStart;
+  for (const dmx of host.querySelectorAll("[data-dmx-host]")) window.LensDotMatrix?.unmount(dmx);
+
+  host.dataset.unify = isUnified ? "on" : "off";
+  for (const key of STATE_KEYS) host.style.setProperty(`--state-${key}`, stateColorOf(draft, key));
+  studio.version += 1;
+  const prefix = `lensdraft${studio.version}`;
+  registerMochiStates(prefix, draft);
+  const mochi = (key, css) => studioMochi(`${prefix}-${key}`, css);
+  const changes = studioChanges();
+  const colors = draftColors(draft);
+
+  const bar = `<div class="st-bar">
+      <p class="st-bar-lead">Elige cómo se ve cada estado de una corrida. La vista previa cambia al instante; «Aplicar» lo lleva a la app.</p>
+      <div class="st-draft" data-count="${changes}" aria-live="polite">
+        <span>${changes === 0 ? "Sin cambios" : changes === 1 ? "1 cambio sin aplicar" : `${changes} cambios sin aplicar`}</span>
+        <button type="button" class="st-btn is-ghost" data-st-discard ${changes ? "" : "disabled"}>Descartar</button>
+        <button type="button" class="st-btn is-primary" data-st-apply ${changes ? "" : "disabled"}>Aplicar</button>
+      </div>
+    </div>`;
+
+  const workspaceHead = (name, color, meta) => `<div class="st-ws" style="--w: ${color}"><i></i>${name}<small>${meta}</small></div>`;
+  const island = (key, activity) =>
+    key === "idle"
+      ? `<span class="st-island is-rest" data-k="idle">${mochi("idle", 26)}</span>`
+      : `<span class="st-island" data-k="${key}">${mochi(key, 30)}<span class="st-it"><b>Lens-Mochi</b><span>${escapeHtml(activity)}</span></span>${["working", "subagent"].includes(key) && studioLoaderOf(key) !== "none" ? studioLoader(studioLoaderOf(key), key) : ""}</span>`;
+  const stage = `<div class="st-stage" aria-label="Vista previa">
+      <div class="st-side">
+        ${workspaceHead("Lens-Mochi", "#ff8d97", "4")}
+        <div class="st-list">${sampleRow("working", { current: true })}${sampleRow("subagent")}${sampleRow("unread")}${sampleRow("idle")}</div>
+        ${workspaceHead("Wasin", "#f5a524", "master")}
+        <div class="st-list">${sampleRow("approval")}${sampleRow("question")}</div>
+        ${workspaceHead("ERP", "#4da3ff", "rediseno")}
+        <div class="st-list">${sampleRow("done")}${sampleRow("error")}</div>
+      </div>
+      <div class="st-main">
+        <div class="st-top">${island("working", "Leyendo island-motion.js")}</div>
+        <div class="st-body">
+          <span class="st-pin" data-k="working"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle class="st-trk" cx="15" cy="15" r="12"></circle><circle class="st-fil" cx="15" cy="15" r="12" stroke-dasharray="30 76"></circle></svg><span><b>Personalización de colores de estados y carga</b><small>2 de 5 · Detectar estados de la app</small></span></span>
+          <div class="st-msg">Haz un mockup de la configuración y detecta qué estados existen en la app.</div>
+          <div class="st-tool" data-k="subagent">${studioLoader(studioLoaderOf("subagent"), "subagent")}Agent<span>explorador · inventario de estados</span><em>Subagente · 3 pasos</em></div>
+          <div class="st-thinking">${studioLoader(draft.loader, "working")}Pensando</div>
+        </div>
+      </div>
+    </div>`;
+
+  const frames = [
+    ["working", "1 · Trabajando", "0:00", "Leyendo app.js"],
+    ["approval", "2 · Pide permiso", "0:42", "Espera tu permiso"],
+    ["subagent", "3 · Subagente", "1:05", "Un subagente: leyendo"],
+    ["done", "4 · Listo", "3:18", "Listo"],
+    ["idle", "5 · En calma", "3:26", ""],
+  ];
+  const story = `<div class="st-story" aria-label="Una corrida, paso a paso">${frames
+    .map(([key, label, when, activity]) => `<div class="st-frame"><div class="st-frame-k"><b>${label}</b><span>${when}</span></div>${island(key, activity)}<p>Mochi: <span>${escapeHtml(animLabel(mochiAnimOf(draft, key)))}</span>${["working", "subagent"].includes(key) ? ` · Loader: <span>${escapeHtml(loaderTitle(studioLoaderOf(key)))}</span>` : ""}</p></div>`)
+    .join("")}</div>`;
+
+  const tabs = `<div class="st-tabs" role="tablist" aria-label="Secciones de Estados">
+      ${[["palette", "Paleta"], ["states", "Por estado"], ["loaders", "Loaders"], ["mochi", "Mochi"]].map(([id, label]) => `<button type="button" class="st-tab" role="tab" data-st-tab="${id}" aria-selected="${studio.tab === id}">${label}</button>`).join("")}
+      <div class="st-unify">
+        <button type="button" class="switch" role="switch" data-st-unify aria-checked="${isUnified}" aria-label="Unificar colores de estado"><i></i></button>
+        <span><b>Unificar colores de estado</b><small>${isUnified ? "Un color por estado en la barra, la isla, Mochi y el mensaje fijado" : "Hoy Trabajando sale en lima, cian y azul"}</small></span>
+        <span class="st-was" aria-hidden="true"><i style="background: #c6f432"></i><i style="background: #22d3ee"></i><i style="background: #3b9eff"></i>${ST_ICON.arrow}<i style="background: var(--state-working)"></i></span>
+      </div>
+    </div>`;
+
+  let panel = "";
+  if (studio.tab === "palette") {
+    const custom = draft.statePalette === "custom" || Object.keys(draft.stateColors).length > 0;
+    const dotKeys = ["working", "approval", "subagent", "done", "error", "unread"];
+    const mine = savedPalettes();
+    panel = `<div class="st-sec-h"><h3>Paleta</h3><p>Un juego de colores para todos los estados. Después cambias el que quieras en Por estado.</p></div>
+      <div class="st-presets">
+        ${STATE_PALETTES.map((palette) => `<button type="button" class="st-preset" data-st-palette="${palette.id}" aria-pressed="${!custom && draft.statePalette === palette.id}"><span class="st-dots">${dotKeys.map((key) => `<i style="--c: ${paletteColor(palette.id, key)}"></i>`).join("")}</span><span>${palette.label}${palette.hint ? ` <small>${palette.hint}</small>` : ""}</span></button>`).join("")}
+        <button type="button" class="st-preset${custom ? "" : " is-custom"}" data-st-palette="custom" aria-pressed="${custom}"><span class="st-dots">${dotKeys.map((key) => `<i style="--c: ${colors[key]}"></i>`).join("")}</span><span>Personalizada</span></button>
+      </div>
+      <div class="st-mine">
+        <div class="st-mine-head"><div><div class="settings-label">Mis paletas</div><div class="settings-hint">${mine.length ? "Toca una para usarla en la vista previa." : "Aún no guardas ninguna. Guarda la combinación actual para volver a ella."}</div></div><button type="button" class="st-btn is-primary" data-st-save-palette>${ST_ICON.save}Guardar como paleta</button></div>
+        <div class="st-mine-slots">
+          ${mine.map((palette) => `<div class="st-slot" role="button" tabindex="0" data-st-mine="${escapeHtml(palette.id)}" aria-pressed="${STATE_KEYS.every((key) => palette.colors[key] === colors[key])}"><span class="st-bars">${["working", "approval", "done", "error"].map((key) => `<i style="--c: ${HEX_COLOR.test(palette.colors[key] ?? "") ? palette.colors[key] : "transparent"}"></i>`).join("")}</span>${escapeHtml(palette.name)}<button type="button" class="st-slot-del" data-st-mine-del="${escapeHtml(palette.id)}" aria-label="Borrar ${escapeHtml(palette.name)}" title="Borrar">${ST_ICON.x}</button></div>`).join("")}
+          ${'<div class="st-slot is-ghost" aria-hidden="true"><span class="st-bars"><i></i><i></i><i></i></span><span></span></div>'.repeat(Math.max(0, 3 - mine.length))}
+        </div>
+      </div>`;
+  } else if (studio.tab === "states") {
+    const head = '<div class="st-tr is-head" aria-hidden="true"><span>Estado</span><span>Color</span><span>Loader</span><span>Mochi</span><span>Así se ve</span><span></span></div>';
+    const editor = (key) => {
+      const hex = colors[key];
+      const typed = studio.hexDraft[key];
+      const isBad = typed != null && !HEX_COLOR.test(typed);
+      const hasLoader = ["working", "subagent"].includes(key);
+      const loaderChoices = key === "working" ? [...new Set([draft.loader, ...PRO_LOADERS.map((option) => option.id)])] : ["", "none", ...PRO_LOADERS.map((option) => option.id)];
+      const current = key === "working" ? draft.loader : draft.stateLoaders.subagent ?? "";
+      const chipPrefix = `${prefix}-x${key}`;
+      const library = window.MochiEngine;
+      for (const [anim] of MOCHI_ANIMS) {
+        const base = mochiPristine?.[anim];
+        if (!library?.BOT_STATES || !base) continue;
+        const own = mochiColorOf(draft, key);
+        const color = own ? hexToUnitRgb(own) : base.color;
+        library.BOT_STATES[`${chipPrefix}-${anim}`] = { ...base, color, badge: base.badge ? { ...base.badge, color } : null, lensBase: anim };
+      }
+      return `<div class="st-edit" data-k="${key}">
+        <div class="st-box"><h4>Color</h4>
+          <div class="st-sgrid">${STATE_SWATCHES.map((color) => `<button type="button" style="--c: ${color}" data-st-color="${color}" aria-pressed="${color === hex}" aria-label="${color}" title="${color}"></button>`).join("")}</div>
+          <div class="st-hexrow">
+            <input class="st-hex" data-st-hex="${key}" value="${escapeHtml(typed ?? hex)}" aria-invalid="${isBad}" aria-label="Color de ${STATE_INFO[key].label} en hex" spellcheck="false" autocomplete="off" maxlength="7">
+            <button type="button" class="st-btn is-quiet" data-st-pick="${key}">${ST_ICON.drop}Otro color</button>
+            <input type="color" class="st-color-input" data-st-native="${key}" value="${hex}" tabindex="-1" aria-hidden="true">
+            ${draft.stateColors[key] ? `<button type="button" class="st-btn is-ghost" data-st-reset="${key}">Volver a la paleta</button>` : ""}
+          </div>
+          <div data-st-hex-msg="${key}">${isBad ? `<div class="st-warn">${ST_ICON.warn}Usa el formato #RRGGBB</div>` : contrastNote(hex)}</div>
+        </div>
+        <div class="st-box"><h4>${hasLoader ? "Loader en la barra y el panel" : "Loader"}</h4>${
+          hasLoader
+            ? `<div class="st-chips">${loaderChoices.map((id) => `<button type="button" class="st-chip" data-st-sloader="${id}" aria-pressed="${id === current}">${id === "" ? `${studioLoader(draft.loader, key)}Como Trabajando` : id === "none" ? '<span class="st-tag">Ninguno</span>Solo el nodo' : `${studioLoader(id, key)}${escapeHtml(loaderTitle(id))}`}</button>`).join("")}</div>`
+            : '<p class="settings-hint">Este estado no muestra loader: lo cuentan el nodo y Mochi.</p>'
+        }</div>
+        <div class="st-box"><h4>Mochi de la isla</h4><div class="st-chips">${MOCHI_ANIMS.map(([anim, label]) => `<button type="button" class="st-chip" data-st-anim="${anim}" aria-pressed="${anim === mochiAnimOf(draft, key)}">${studioMochi(`${chipPrefix}-${anim}`, 26)}${escapeHtml(label)}</button>`).join("")}</div></div>
+      </div>`;
+    };
+    const rows = STATE_KEYS.map((key) => {
+      const hex = colors[key];
+      const ratio = contrastRatio(hex, STATE_GROUND);
+      const isOpen = studio.open === key;
+      const loaderCell = ["working", "subagent"].includes(key) ? `${studioLoader(studioLoaderOf(key), key)}${escapeHtml(loaderTitle(studioLoaderOf(key)))}` : `<span class="st-tag">${key === "unread" ? "Halo" : "Ninguno"}</span>`;
+      return `<button type="button" class="st-tr" data-k="${key}" data-st-row="${key}" aria-expanded="${isOpen}">
+          <span class="st-name"><b>${STATE_INFO[key].label}</b><small>${STATE_INFO[key].hint}</small></span>
+          <span><span class="st-cell"><span class="st-swatch"></span><span class="mono">${hex}</span></span>${ratio < 3 ? `<span class="st-warn">${ST_ICON.warn}Casi no se ve · ${formatRatio(ratio)}</span>` : ""}</span>
+          <span class="st-cell">${loaderCell}</span>
+          <span class="st-cell">${mochi(key, 22)}${escapeHtml(animLabel(mochiAnimOf(draft, key)))}</span>
+          <span class="st-cell">${sampleRow(key)}</span>
+          <span class="st-chev">${ST_ICON.chevron}</span>
+        </button>${isOpen ? editor(key) : ""}`;
+    }).join("");
+    panel = `<div class="st-sec-h"><h3>Por estado</h3><p>Cada estado con su color, loader y Mochi. ${isUnified ? "Con colores unificados, el color de la fila se usa en la barra lateral, la isla, Mochi y el mensaje fijado." : "Sin unificar, el color se usa en la barra lateral."}</p></div>
+      <div class="st-table">${head}${rows}</div>`;
+  } else if (studio.tab === "loaders") {
+    const tags = (id) => [id === draft.loader ? "Trabajando" : "", draft.stateLoaders.subagent === id ? "Subagente" : ""].filter(Boolean);
+    panel = `<div class="st-sec-h"><h3>Loaders</h3><p>La animación mientras Claude trabaja: junto a «Pensando», en la barra lateral y en las pestañas.</p></div>
+      <div class="st-card">
+        <div class="loader-families" role="tablist" aria-label="Familias de loaders">${LOADER_FAMILIES.map((family) => `<button type="button" role="tab" class="loader-family" data-st-family="${family.prefix}" aria-selected="${family.prefix === studio.family}">${family.label}${family.prefix === "pro-" ? ` <span class="st-tag">${PRO_LOADERS.length} nuevos</span>` : ""}</button>`).join("")}</div>
+        <div class="st-lgrid">${loaderOptions()
+          .filter((option) => option.id.startsWith(studio.family))
+          .map((option) => `<button type="button" class="st-ltile" data-st-loader="${option.id}" aria-pressed="${option.id === draft.loader}"><span class="st-tags">${tags(option.id).map((tag) => `<span class="st-tag">${tag}</span>`).join("")}</span>${studioLoader(option.id, draft.stateLoaders.subagent === option.id && option.id !== draft.loader ? "subagent" : "working", " is-lg")}${escapeHtml(option.title)}</button>`)
+          .join("")}</div>
+        <p class="settings-hint" style="margin-top: 10px">Toca uno para Trabajando. El de Subagente se elige en Por estado. Los 6 de píxeles y los de la lente siguen en sus pestañas.</p>
+      </div>
+      <div class="st-card"><div class="st-row-set">
+        <div><div class="settings-label">Color del loader</div><div class="settings-hint">El acento del tema, uno fijo o el del estado del lugar donde aparece.</div></div>
+        <div class="st-lcolors">${LOADER_COLORS.map((color) =>
+          color.id === "state"
+            ? `<button type="button" class="st-lcolor is-state" data-st-lcolor="state" aria-pressed="${draft.loaderColor === "state"}" aria-label="Por estado" title="Por estado"><i style="--c: var(--state-working)"></i><i style="--c: var(--state-approval)"></i><i style="--c: var(--state-done)"></i><i style="--c: var(--state-error)"></i></button>`
+            : `<button type="button" class="st-lcolor" data-st-lcolor="${color.id}" style="--swatch: ${color.swatch}" aria-pressed="${draft.loaderColor === color.id}" aria-label="${color.label}" title="${color.label}"></button>`).join("")}
+          <span class="settings-hint" style="margin: 0">${escapeHtml((LOADER_COLORS.find((color) => color.id === draft.loaderColor) ?? LOADER_COLORS[0]).label)}</span></div>
+      </div></div>`;
+  } else {
+    const keys = ["working", "approval", "subagent", "question", "done", "error", "idle"];
+    panel = `<div class="st-sec-h"><h3>Mochi</h3><p>Color y animación del Mochi de la isla en cada estado. ${isUnified ? "Con colores unificados toma el color del estado." : "Sin unificar, cada estado usa el color de siempre de Mochi."}</p></div>
+      <div class="st-mgrid">${keys
+        .map((key) => {
+          const own = draft.stateMochi[key]?.color;
+          const typed = studio.mochiHexDraft[key];
+          const isBad = typed != null && typed !== "" && !HEX_COLOR.test(typed);
+          const warn = isBad ? `<div class="st-warn">${ST_ICON.warn}Usa el formato #RRGGBB</div>` : own && contrastRatio(own, STATE_GROUND) < 3 ? `<div class="st-warn">${ST_ICON.warn}Se pierde en la isla. Elige uno más claro.</div>` : "";
+          return `<div class="st-mcard" data-k="${key}">
+            <div class="st-mbig">${mochi(key, 52)}</div>
+            <b>${STATE_INFO[key].label}</b>
+            <div class="st-mcolors">
+              <button type="button" class="st-lcolor is-follow" data-st-mcolor="" aria-pressed="${!own}" aria-label="${isUnified ? "Color del estado" : "Color de siempre"}" title="${isUnified ? "Color del estado" : "Color de siempre"}"></button>
+              ${MOCHI_SWATCHES.map((color) => `<button type="button" class="st-lcolor" data-st-mcolor="${color}" style="--swatch: ${color}" aria-pressed="${own === color}" aria-label="${color}" title="${color}"></button>`).join("")}
+              <input class="st-hex" data-st-mhex="${key}" value="${escapeHtml(typed ?? own ?? "")}" placeholder="#RRGGBB" aria-invalid="${isBad}" aria-label="Color de Mochi en ${STATE_INFO[key].label}, en hex" spellcheck="false" autocomplete="off" maxlength="7">
+            </div>
+            <div data-st-mhex-msg="${key}">${warn}</div>
+            <label class="select"><span class="visually-hidden">Animación en ${STATE_INFO[key].label}</span><select data-st-manim="${key}">${MOCHI_ANIMS.map(([anim, label]) => `<option value="${anim}"${anim === mochiAnimOf(draft, key) ? " selected" : ""}>${escapeHtml(label)}</option>`).join("")}</select></label>
+          </div>`;
+        })
+        .join("")}</div>`;
+  }
+
+  host.innerHTML = `${bar}${stage}${story}${tabs}<div class="st-panel" role="tabpanel">${panel}</div>`;
+  for (const dmx of host.querySelectorAll("[data-dmx-host]")) {
+    const color = LOADER_COLORS.find((candidate) => candidate.id === draft.loaderColor) ?? LOADER_COLORS[0];
+    const paint = draft.loaderColor === "state" ? { color: `var(--state-${dmx.dataset.dmxKey || "working"})` } : color.solid ? { color: color.solid } : { colorPreset: color.id };
+    window.LensDotMatrix?.mount(dmx, dmx.dataset.dmxHost, { size: 18, dotSize: 2.8, ...paint });
+  }
+  if (signature) {
+    const again = host.querySelector(signature);
+    again?.focus({ preventScroll: true });
+    if (caret != null && again?.setSelectionRange) again.setSelectionRange(caret, caret);
+  }
+};
+
+const setStudioColor = (key, hex) => {
+  const draft = studio.draft;
+  const base = paletteColor(draft.statePalette, key);
+  if (hex.toLowerCase() === base.toLowerCase() && draft.statePalette !== "custom") delete draft.stateColors[key];
+  else draft.stateColors[key] = hex.toLowerCase();
+  delete studio.hexDraft[key];
+};
+const setStudioMochi = (key, patch) => {
+  const next = { ...(studio.draft.stateMochi[key] ?? {}), ...patch };
+  if (!next.anim || next.anim === MOCHI_DEFAULT_ANIM[key]) delete next.anim;
+  if (!next.color) delete next.color;
+  if (Object.keys(next).length) studio.draft.stateMochi[key] = next;
+  else delete studio.draft.stateMochi[key];
+};
+const applyStudio = () => {
+  const draft = studio.draft;
+  setAppearance("stateUnify", draft.stateUnify);
+  setAppearance("statePalette", draft.statePalette);
+  for (const key of ["stateColors", "stateLoaders", "stateMochi"]) setAppearance(key, Object.keys(draft[key]).length ? JSON.stringify(draft[key]) : "");
+  setAppearance("loader", draft.loader);
+  setAppearance("loaderColor", draft.loaderColor);
+  applyStateTheme();
+  refreshLoaders();
+  renderSidebar();
+  renderIsland();
+  document.dispatchEvent(new Event("lens-states-applied"));
+  studio.draft = cloneSettings(stateSettings());
+  studio.hexDraft = {};
+  studio.mochiHexDraft = {};
+  renderStatesStudio();
+};
+
+const setupStatesStudio = () => {
+  const host = byId("states-studio");
+  if (!host) return;
+  studio.draft = cloneSettings(stateSettings());
+  if (!PRO_LOADERS.some((option) => option.id === appearance.loader)) studio.family = (LOADER_FAMILIES.find((family) => appearance.loader.startsWith(family.prefix)) ?? LOADER_FAMILIES[0]).prefix;
+  host.addEventListener("click", (event) => {
+    const target = event.target.closest("button, [data-st-mine]");
+    if (!target || !host.contains(target)) return;
+    const draft = studio.draft;
+    const key = target.closest("[data-k]")?.dataset.k;
+    const data = target.dataset;
+    if (data.stApply != null) return applyStudio();
+    if (data.stDiscard != null) {
+      studio.draft = cloneSettings(stateSettings());
+      studio.hexDraft = {};
+      studio.mochiHexDraft = {};
+    } else if (data.stTab) studio.tab = data.stTab;
+    else if (data.stUnify != null) draft.stateUnify = draft.stateUnify === "off" ? "on" : "off";
+    else if (data.stPalette === "custom") {
+      draft.stateColors = draftColors(draft);
+      draft.statePalette = "custom";
+      studio.tab = "states";
+      studio.open ??= "working";
+    } else if (data.stPalette) {
+      draft.statePalette = data.stPalette;
+      draft.stateColors = {};
+      studio.hexDraft = {};
+    } else if (data.stMineDel) {
+      storePalettes(savedPalettes().filter((palette) => palette.id !== data.stMineDel));
+    } else if (data.stMine) {
+      const palette = savedPalettes().find((candidate) => candidate.id === data.stMine);
+      if (!palette) return;
+      draft.statePalette = "custom";
+      draft.stateColors = Object.fromEntries(STATE_KEYS.filter((name) => HEX_COLOR.test(palette.colors[name] ?? "")).map((name) => [name, palette.colors[name]]));
+    } else if (data.stSavePalette != null) {
+      const list = savedPalettes();
+      const used = new Set(list.map((palette) => palette.name));
+      let number = list.length + 1;
+      while (used.has(`Mi paleta ${number}`)) number += 1;
+      storePalettes([...list, { id: Date.now().toString(36), name: `Mi paleta ${number}`, colors: draftColors(draft) }].slice(-12));
+      notify({ kind: "info", title: "Paleta guardada", body: `Quedó como «Mi paleta ${number}» en Mis paletas.` });
+    } else if (data.stRow) studio.open = studio.open === data.stRow ? null : data.stRow;
+    else if (data.stColor && key) setStudioColor(key, data.stColor);
+    else if (data.stPick) {
+      const picker = host.querySelector(`[data-st-native="${data.stPick}"]`);
+      try {
+        picker?.showPicker();
+      } catch {
+        picker?.click();
+      }
+      return;
+    } else if (data.stReset && key) {
+      delete draft.stateColors[key];
+      delete studio.hexDraft[key];
+    } else if (data.stSloader != null && key) {
+      if (key === "working") draft.loader = data.stSloader;
+      else if (data.stSloader) draft.stateLoaders[key] = data.stSloader;
+      else delete draft.stateLoaders[key];
+    } else if (data.stAnim && key) setStudioMochi(key, { anim: data.stAnim });
+    else if (data.stFamily) studio.family = data.stFamily;
+    else if (data.stLoader) draft.loader = data.stLoader;
+    else if (data.stLcolor) draft.loaderColor = data.stLcolor;
+    else if (data.stMcolor != null && key) {
+      setStudioMochi(key, { color: data.stMcolor });
+      delete studio.mochiHexDraft[key];
+    } else return;
+    renderStatesStudio();
+  });
+  host.addEventListener("keydown", (event) => {
+    if (!["Enter", " "].includes(event.key) || !event.target.matches?.("[data-st-mine]")) return;
+    event.preventDefault();
+    event.target.click();
+  });
+  // Hex fields: a valid color goes to the draft right away; anything else only shows the inline error.
+  host.addEventListener("input", (event) => {
+    const field = event.target;
+    const typed = field.value.trim();
+    if (field.dataset.stHex) {
+      const key = field.dataset.stHex;
+      if (HEX_COLOR.test(typed)) {
+        setStudioColor(key, typed);
+        return renderStatesStudio();
+      }
+      studio.hexDraft[key] = typed;
+      field.setAttribute("aria-invalid", "true");
+      host.querySelector(`[data-st-hex-msg="${key}"]`).innerHTML = `<div class="st-warn">${ST_ICON.warn}Usa el formato #RRGGBB</div>`;
+    } else if (field.dataset.stMhex) {
+      const key = field.dataset.stMhex;
+      if (HEX_COLOR.test(typed) || typed === "") {
+        setStudioMochi(key, { color: typed.toLowerCase() });
+        delete studio.mochiHexDraft[key];
+        return renderStatesStudio();
+      }
+      studio.mochiHexDraft[key] = typed;
+      field.setAttribute("aria-invalid", "true");
+      host.querySelector(`[data-st-mhex-msg="${key}"]`).innerHTML = `<div class="st-warn">${ST_ICON.warn}Usa el formato #RRGGBB</div>`;
+    }
+  });
+  host.addEventListener("change", (event) => {
+    const field = event.target;
+    if (field.dataset.stNative) setStudioColor(field.dataset.stNative, field.value);
+    else if (field.dataset.stManim) setStudioMochi(field.dataset.stManim, { anim: field.value });
+    else return;
+    renderStatesStudio();
+  });
+  // The preview follows the theme accent, and is drawn fresh whenever you open the section.
+  document.querySelector('[data-settings-nav="states"]')?.addEventListener("click", renderStatesStudio);
+  renderStatesStudio();
+};
 document.addEventListener("keydown", (event) => {
   if (document.body.dataset.view !== "settings" || event.key !== "/" || event.target.closest?.("input, textarea")) return;
   event.preventDefault();
@@ -9184,6 +9772,7 @@ const boot = async () => {
   setupAccentPicker();
   setupSessionStylePicker();
   setupAppearance();
+  setupStatesStudio();
   setupNoticeStylePicker();
   await setupSettings();
   byId("quick-actions").innerHTML = QUICK_ACTIONS.map(
