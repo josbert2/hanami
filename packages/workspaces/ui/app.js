@@ -8937,6 +8937,24 @@ document.addEventListener("keydown", (event) => {
   renderKeyEditor();
 }, true);
 
+// Sincronizar y subir: seeds written, the change shown, then committed (only the seeds folder) and pushed on your OK.
+byId("db-sync-seeds")?.addEventListener("click", async () => {
+  const button = byId("db-sync-seeds");
+  button.disabled = true;
+  try {
+    const check = await api("/db/seeds/sync", { method: "POST", body: {} }).catch((error) => ({ error: error.message }));
+    if (check.error) return notify({ kind: "error", title: "No pude preparar los seeds", body: escapeHtml(check.error) });
+    if (!check.changed) return notify({ kind: "info", title: "Los seeds ya estaban al día", body: `${check.agents} agentes y ${check.prefs} preferencias, igual que en el repo.` });
+    const isConfirmed = await confirmAction({ title: "¿Subo los seeds al repo?", detail: `<p>Se commitea solo <code>packages/workspaces/seeds</code> y se hace push. Lo demás que tengas pendiente no se toca.</p><pre class="confirm-pre">${escapeHtml(check.stat)}</pre>`, confirmLabel: "Subir" });
+    if (!isConfirmed) return;
+    const result = await api("/db/seeds/sync", { method: "POST", body: { push: true } }).catch((error) => ({ error: error.message }));
+    if (result.error) return notify({ kind: "error", title: "No pude subir los seeds", body: escapeHtml(result.error) });
+    if (!result.pushed) return notify({ kind: "error", title: "Commit hecho, pero el push falló", body: `${escapeHtml(result.commit)} · ${escapeHtml(result.pushError ?? "")}. Baja los cambios y vuelve a intentar.` });
+    notify({ kind: "info", title: "Seeds subidos", body: `${result.agents} agentes y ${result.prefs} preferencias · commit ${escapeHtml(result.commit)} en ${escapeHtml(result.branch)}.` });
+  } finally {
+    button.disabled = false;
+  }
+});
 byId("db-export-seeds")?.addEventListener("click", async () => {
   const result = await api("/db/seeds", { method: "POST" }).catch((error) => ({ error: error.message }));
   if (result.error) return notify({ kind: "error", title: "No pude guardar los seeds", body: result.error });

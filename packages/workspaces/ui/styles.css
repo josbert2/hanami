@@ -5613,3 +5613,7 @@ body[data-view="transfer"] .main { display: none !important; }
 .tr-scan:disabled { opacity: 0.7; cursor: default; }
 .tr-spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--hairline-strong); border-top-color: var(--indigo-soft); animation: tr-spin 0.8s linear infinite; }
 @keyframes tr-spin { to { transform: rotate(360deg); } }
+
+/* Ajustes → Base de datos: «Guardar seeds» and «Sincronizar y subir» side by side; the change shown before pushing. */
+.settings-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.confirm-pre { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: var(--ink-2); font: 12px/1.5 var(--mono); white-space: pre-wrap; max-height: 180px; overflow: auto; }

@@ -9,7 +9,7 @@ import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, 
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import * as fsPromises from "node:fs/promises";
-import { basename, dirname, extname, join, resolve } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
@@ -2072,6 +2072,32 @@ const route = async (request, response) => {
   }
   // The database: status (Ajustes) and the browser's preferences backup.
   if (parts[1] === "db" && method === "GET") return sendJson(response, 200, { ...dbStatus(), counts: await dbCounts().catch(() => null) });
+  // "Sincronizar y subir": writes the seeds, says what changed, and (with push) commits only the seeds folder and
+  // pushes it, so another PC that clones or pulls starts with the same agents and preferences.
+  if (parts[1] === "db" && parts[2] === "seeds" && parts[3] === "sync" && method === "POST") {
+    const body = await readBody(request);
+    const exported = await exportSeeds();
+    const repo = (await run("git", ["rev-parse", "--show-toplevel"], { cwd: HERE })).stdout.trim();
+    const seedsPath = relative(repo, join(HERE, "seeds"));
+    const status = (await run("git", ["status", "--porcelain", "--", seedsPath], { cwd: repo })).stdout.trim();
+    if (!status) return sendJson(response, 200, { ...exported, changed: false });
+    await run("git", ["add", "--", seedsPath], { cwd: repo });
+    const stat = (await run("git", ["diff", "--cached", "--stat", "--", seedsPath], { cwd: repo })).stdout.trim();
+    if (!body.push) {
+      await run("git", ["reset", "-q", "--", seedsPath], { cwd: repo });
+      return sendJson(response, 200, { ...exported, changed: true, stat });
+    }
+    // Only the seeds go in this commit, whatever else is pending in the working tree.
+    await run("git", ["commit", "-q", "-m", `Workspaces: seeds al día (${exported.agents} agentes, ${exported.prefs} preferencias)`, "--", seedsPath], { cwd: repo });
+    const commit = (await run("git", ["rev-parse", "--short", "HEAD"], { cwd: repo })).stdout.trim();
+    const branch = (await run("git", ["branch", "--show-current"], { cwd: repo })).stdout.trim();
+    try {
+      await run("git", ["push", "-q", "origin", branch], { cwd: repo, timeout: 60_000 });
+    } catch (error) {
+      return sendJson(response, 200, { ...exported, changed: true, stat, commit, pushed: false, pushError: String(error.stderr || error.message).trim().split("\n").slice(-2).join(" ") });
+    }
+    return sendJson(response, 200, { ...exported, changed: true, stat, commit, pushed: true, branch });
+  }
   if (parts[1] === "db" && parts[2] === "seeds" && method === "POST") return sendJson(response, 200, await exportSeeds());
   if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, await readPrefs().catch(() => ({})));
   if (parts[1] === "prefs" && method === "PUT") {
