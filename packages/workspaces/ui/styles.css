@@ -6125,3 +6125,9 @@ a.url-pill.url-pill.is-local:hover { background: color-mix(in srgb, #9be3b6 18%,
 .st-tpl-text small { flex-basis: 100%; font-size: 11.5px; color: var(--dim-3); }
 .st-tag.is-on { background: var(--ink); color: var(--ground, #1a1a1a); }
 .st-tpl-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: auto; }
+
+/* Timeline rail: drawn per node row so it ends at the last session's node instead of running into «Archivadas». */
+.session-sublist:has(> .session-row.is-node) { border-left-color: transparent; }
+.session-sublist .session-row.is-node::after { content: ""; position: absolute; left: -14.5px; top: 0; bottom: -1px; width: 1px; background: var(--hairline-strong); pointer-events: none; }
+.session-sublist .session-row.is-node:not(:has(~ .session-row.is-node))::after { bottom: 50%; }
+.session-row.is-node .session-node { z-index: 1; }
