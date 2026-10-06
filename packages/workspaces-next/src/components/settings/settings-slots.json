@@ -1,0 +1,13 @@
+{
+  "settings-sync": "SyncSettingsCard",
+  "edgenotes-settings": "EdgeNotesSettingsCard",
+  "group:Esquema de color": "SchemeGroup@./appearance/scheme-group",
+  "group:Temas": "ThemesGroup@./appearance/themes-group",
+  "group:Color de acento": "AccentGroup@./appearance/accent-group",
+  "group:Interfaz": "InterfaceGroup@./appearance/interface-group",
+  "group:Movimiento": "MotionGroup@./appearance/motion-group",
+  "group:Barra lateral": "SidebarGroup@./appearance/sidebar-group",
+  "group:Tipografía": "TypographyGroup@./appearance/typography-group",
+  "group:Loader": "LoaderGroup@./appearance/loader-group",
+  "group:Texto en vivo": "LiveTextGroup@./appearance/live-text-group"
+}

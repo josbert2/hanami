@@ -1,0 +1,293 @@
+export const APPEARANCE_STORAGE_KEY = "lens-ws-appearance";
+export const THEME_STORAGE_KEY = "lens-ws-theme";
+export const ACCENT_STORAGE_KEY = "lens-ws-accent";
+export const SESSION_STYLE_STORAGE_KEY = "lens-ws-session-style";
+export const CURRENT_WORKSPACE_STORAGE_KEY = "lens-ws-current";
+
+export const APPEARANCE_PREF_SYNC_DELAY_MS = 1500;
+export const PERCENT = 100;
+export const SECOND_MS = 1000;
+
+export const DEFAULT_THEME = "grafito";
+export const DEFAULT_ACCENT = "lima";
+export const DEFAULT_WORKSPACE_COLOR = "#3b9eff";
+
+// Same object as the legacy APPEARANCE_DEFAULTS: what isn't stored is this, and only what differs gets saved.
+export const APPEARANCE_DEFAULTS = {
+  scheme: "dark",
+  panel: 220,
+  compact: "off",
+  contrast: 100,
+  glass: 80,
+  diff: "classic",
+  motion: "on",
+  grouping: "on",
+  font: "inter",
+  size: 13,
+  mono: "jetbrains",
+  wrap: "off",
+  leading: "normal",
+  monoSize: 13,
+  loader: "px-spiral",
+  loaderColor: "indigo",
+  typeAdvanced: "off",
+  streamMotion: "shimmer",
+  streamColor: "workspace",
+  streamCustom: "#3b9eff",
+  streamSpeed: 20,
+  streamSettle: 870,
+  streamBlur: "off",
+  streamBlurPx: 0,
+  streamIntensity: 1,
+  streamUnit: "word",
+  streamDot: "off",
+  sounds: "on",
+  soundVolume: 60,
+  soundStyle: "suave",
+  soundFinished: "on",
+  soundAttention: "on",
+  soundError: "on",
+  soundPedido: "on",
+  soundSend: "off",
+  soundHidden: "off",
+  minimap: "on",
+  islandOthers: "on",
+  islandPlace: "header",
+  islandSize: "m",
+  unreadMode: "sessions",
+  pinnedAsk: "on",
+  sessionTabs: "off",
+  desktopNotify: "off",
+  autoArchiveDays: 0,
+  archiveOnMerge: "on",
+  readingFont: "inter",
+  readingSize: 15,
+  stateUnify: "on",
+  statePalette: "grafito",
+  stateColors: "",
+  stateLoaders: "",
+  stateMochi: "",
+  stateTemplate: "",
+} as const;
+
+export const NUMERIC_SELECT_KEYS = new Set(["size", "monoSize", "readingSize"]);
+
+export const THEME_PALETTES = ["medianoche", "tinta", "bosque", "ciruela", "oled"];
+
+export const THEME_OPTIONS = [
+  { id: "grafito", label: "Grafito", description: "Gris neutro, sin sombras" },
+  { id: "medianoche", label: "Medianoche", description: "Azul muy oscuro, frío" },
+  { id: "tinta", label: "Tinta", description: "Negro cálido" },
+  { id: "bosque", label: "Bosque", description: "Verde apagado" },
+  { id: "ciruela", label: "Ciruela", description: "Morado oscuro y suave" },
+  { id: "oled", label: "OLED", description: "Negro puro" },
+  { id: "vidrio", label: "Vidrio", description: "Vidrio translúcido con reflejos de color" },
+];
+
+export const THEME_CARDS = [
+  { id: "grafito", label: "Grafito", hint: "Gris neutro, sin sombras", orbs: ["radial-gradient(circle at 35% 30%, #4a4a4a, #141414 70%)"] },
+  { id: "medianoche", label: "Medianoche", hint: "Azul muy oscuro, frío", orbs: ["radial-gradient(circle at 35% 30%, #3a4a6b, #0f1420 72%)"] },
+  { id: "tinta", label: "Tinta", hint: "Negro cálido, como papel quemado", orbs: ["radial-gradient(circle at 35% 30%, #6b5640, #1a1714 72%)"] },
+  { id: "bosque", label: "Bosque", hint: "Verde apagado, descansa la vista", orbs: ["radial-gradient(circle at 35% 30%, #3f5a48, #121815 72%)"] },
+  { id: "ciruela", label: "Ciruela", hint: "Morado oscuro y suave", orbs: ["radial-gradient(circle at 35% 30%, #5a4673, #17131c 72%)"] },
+  { id: "oled", label: "OLED", hint: "Negro puro, para pantallas OLED", orbs: ["radial-gradient(circle at 35% 30%, #2b2b2b, #000000 72%)"] },
+  { id: "vidrio", label: "Vidrio", hint: "Translúcido con reflejos de color", orbs: ["radial-gradient(circle at 35% 30%, #a78bfa, #1c1d22 72%)", "radial-gradient(circle at 35% 30%, #22d3ee, #1c1d22 72%)"] },
+];
+
+export const ACCENT_OPTIONS = [
+  { id: "lima", label: "Lima", color: "#c6f432" },
+  { id: "azul", label: "Azul", color: "#4da3ff" },
+  { id: "violeta", label: "Violeta", color: "#a78bfa" },
+  { id: "naranja", label: "Naranja", color: "#ff9f43" },
+  { id: "rosa", label: "Rosa", color: "#f472b6" },
+  { id: "cian", label: "Cian", color: "#22d3ee" },
+  { id: "menta", label: "Menta", color: "#34d399" },
+  { id: "rojo", label: "Rojo", color: "#ff6b6b" },
+  { id: "ambar", label: "Ámbar", color: "#fbbf24" },
+  { id: "blanco", label: "Blanco", color: "#f1f1f1" },
+];
+
+export const SCHEME_CARDS = [
+  { id: "system", label: "Sistema" },
+  { id: "light", label: "Claro" },
+  { id: "dark", label: "Oscuro" },
+];
+
+export const DIFF_OPTIONS = [
+  { id: "classic", label: "Rojo y verde" },
+  { id: "colorblind", label: "Azul y naranja" },
+];
+
+export const UNREAD_MODES = [
+  { id: "sessions", label: "Por sesión" },
+  { id: "dot", label: "Solo un punto" },
+  { id: "off", label: "No" },
+];
+
+export const PINNED_ASK_MODES = [
+  { id: "on", label: "Siempre" },
+  { id: "tasks", label: "Solo con tareas" },
+  { id: "off", label: "No" },
+];
+
+export const SESSION_STYLE_OPTIONS = [
+  { id: "list", label: "Lista" },
+  { id: "cards", label: "Tarjetas" },
+];
+
+export const COMPACT_OPTIONS = [
+  { id: "off", label: "No" },
+  { id: "rail", label: "Solo workspaces" },
+  { id: "threads", label: "Solo sesiones" },
+  { id: "both", label: "Ambas" },
+];
+
+export const COMPACT_DESCRIPTIONS: Record<string, string> = {
+  off: "Nombres, categorías y sesiones completas",
+  rail: "La barra queda en iconos; el nombre sale al pasar el mouse",
+  threads: "Filas de sesión más bajas, sin hora",
+  both: "Iconos y sesiones apretadas",
+};
+
+export const FONT_OPTIONS = [
+  { id: "inter", label: "Inter" },
+  { id: "geist", label: "Geist" },
+  { id: "manrope", label: "Manrope" },
+  { id: "plex", label: "IBM Plex Sans" },
+  { id: "verdana", label: "Verdana" },
+  { id: "system", label: "Del sistema" },
+];
+
+export const SIZE_OPTIONS = ["12", "13", "14", "15", "16"].map((size) => ({ id: size, label: `${size} px` }));
+
+export const LEADING_OPTIONS = [
+  { id: "tight", label: "Compacto" },
+  { id: "normal", label: "Normal" },
+  { id: "relaxed", label: "Amplio" },
+];
+
+export const READING_FONT_OPTIONS = [
+  { id: "inter", label: "Inter" },
+  { id: "serif", label: "Source Serif (como Claude)" },
+  { id: "literata", label: "Literata" },
+  { id: "geist", label: "Geist" },
+  { id: "ui", label: "Igual que la interfaz" },
+];
+
+export const READING_SIZE_OPTIONS = ["14", "15", "16", "17"].map((size) => ({ id: size, label: `${size} px` }));
+
+export const MONO_OPTIONS = [
+  { id: "jetbrains", label: "JetBrains Mono" },
+  { id: "geist", label: "Geist Mono" },
+  { id: "system", label: "Del sistema" },
+];
+
+export const MONO_SIZE_OPTIONS = ["11", "12", "13", "14"].map((size) => ({ id: size, label: `${size} px` }));
+
+export const UI_FONT_RESET_KEYS = ["font", "size", "leading"] as const;
+
+export const PIXEL_LOADERS = [
+  { id: "px-spiral", title: "Espiral" },
+  { id: "px-wave", title: "Onda" },
+  { id: "px-rain", title: "Lluvia" },
+  { id: "px-diagonal", title: "Diagonal" },
+  { id: "px-pulse", title: "Latido" },
+  { id: "px-checker", title: "Ajedrez" },
+];
+
+export const PRO_LOADERS = [
+  { id: "pro-orbit", title: "Anillo orbital" },
+  { id: "pro-breath", title: "Puntos que respiran" },
+  { id: "pro-shim", title: "Barra shimmer" },
+  { id: "pro-waves", title: "Ondas" },
+  { id: "pro-comet", title: "Cometa" },
+  { id: "pro-morph", title: "Morph de Mochi" },
+  { id: "pro-bars", title: "Ecualizador" },
+  { id: "pro-ring", title: "Anillo de puntos" },
+];
+
+export const CSS_LOADER_FAMILIES = [
+  { prefix: "px-", label: "Píxeles" },
+  { prefix: "pro-", label: "Pro" },
+];
+
+export const LOADER_PICK_SIZE_PX = 26;
+export const LOADER_PICK_DOT_SIZE_PX = 4;
+export const LOADER_CELL_COUNT = 9;
+
+export const BASE_LOADER_COLOR_LABELS: Record<string, string> = {
+  indigo: "Índigo",
+  accent: "Acento del tema",
+  violet: "Violeta",
+  mint: "Menta",
+  state: "Por estado",
+};
+
+export const STREAM_MOTIONS = [
+  { id: "kobra", label: "Kobra" },
+  { id: "bloques", label: "Bloques" },
+  { id: "shimmer", label: "Shimmer" },
+  { id: "ola", label: "Ola" },
+  { id: "subida", label: "Subida" },
+  { id: "giro", label: "Giro 3D" },
+  { id: "brillo", label: "Brillo" },
+  { id: "niebla", label: "Niebla" },
+  { id: "caida", label: "Caída" },
+  { id: "humo", label: "Humo" },
+  { id: "enfoque", label: "Enfoque" },
+  { id: "barrido", label: "Barrido" },
+  { id: "tinta", label: "Tinta" },
+  { id: "fantasma", label: "Fantasma" },
+  { id: "classic", label: "Clásico" },
+];
+
+export interface StreamColorOption {
+  id: string;
+  label: string;
+  base?: string;
+  stops?: string[];
+}
+
+export const STREAM_COLORS: StreamColorOption[] = [
+  { id: "workspace", label: "Color del workspace" },
+  { id: "custom", label: "Tu color" },
+  { id: "accent", label: "Acento del tema", base: "var(--accent, #c6f432)" },
+  { id: "reflejo", label: "Reflejo", stops: ["oklch(0.55 0.2 262)", "oklch(0.95 0.05 230)", "oklch(0.72 0.17 245)"] },
+  { id: "aurora", label: "Aurora", stops: ["oklch(0.78 0.13 250)", "oklch(0.72 0.16 295)", "oklch(0.76 0.12 350)"] },
+  { id: "oceano", label: "Océano", stops: ["oklch(0.5 0.16 255)", "oklch(0.7 0.15 235)", "oklch(0.85 0.1 210)"] },
+  { id: "brasa", label: "Brasa", stops: ["#a3434f", "#e0784f", "#f4c27a"] },
+  { id: "mono", label: "Mono", stops: ["#55575c", "#8a8d93", "#c4c6ca"] },
+];
+
+export const STREAM_SAMPLES = [
+  { label: "Respuesta", text: "Revisé los últimos commits de main: el boot del lens ya vive en el plugin de Vite, los mockups se agrupan por workspace y las reglas llegan a cada sesión. Nada toca producción." },
+  { label: "El tren", text: "Miss the keys on ls and sl sends a steam locomotive across the terminal instead, at its own unhurried pace. It was written in 1993 as a gentle punishment for fast fingers." },
+  { label: "Corto", text: "Ya quedó en main. Lo probé pegando 25 líneas y se mandaron completas." },
+];
+
+export const STREAM_UNITS = [
+  { id: "word", label: "Por palabra" },
+  { id: "char", label: "Por letra" },
+];
+
+export const STREAM_SETTLE_MIN_MS = 120;
+export const STREAM_SETTLE_MAX_MS = 3000;
+export const STREAM_SETTLE_STEP_MS = 30;
+export const STREAM_INTENSITY_STEPS_PER_UNIT = 10;
+export const STREAM_LEGACY_BLUR_PX = 5;
+export const STREAM_PREVIEW_START_DELAY_MS = 250;
+export const STREAM_PREVIEW_BLOCK_GAP_MS = 450;
+export const STREAM_CLASSIC_TAIL_CHARS = 18;
+
+// Kobra's exact numbers, read off their page: 20 words/s, 180 ms, opacity and hue only.
+export const KOBRA_STREAM = {
+  streamMotion: "kobra",
+  streamColor: "aurora",
+  streamSpeed: 20,
+  streamSettle: 180,
+  streamBlur: "off",
+  streamBlurPx: 0,
+  streamUnit: "word",
+  streamDot: "off",
+  streamIntensity: 1,
+} as const;

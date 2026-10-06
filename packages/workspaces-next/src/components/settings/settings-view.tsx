@@ -6,19 +6,27 @@ import { SettingsMarkup } from "./settings-markup";
 const ROW_SELECTOR = ".settings-row, .settings-workspace";
 
 // While searching, every group is a candidate: one stays if its title or any of its rows matches, and only the
-// matching rows show (a title match keeps all of its rows).
+// matching rows show (a title match keeps all of its rows). Only rows the search hid come back when it's cleared, so
+// rows a setting keeps hidden (like the live-text tuning in "Clásico") stay hidden.
 const applySearch = (container: HTMLElement, query: string) => {
   for (const group of container.querySelectorAll<HTMLElement>("[data-settings-section]")) {
     const rows = [...group.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
     if (!query) {
-      for (const row of rows) row.hidden = false;
+      for (const row of rows) {
+        if (row.dataset.searchHidden === undefined) continue;
+        row.hidden = false;
+        delete row.dataset.searchHidden;
+      }
       continue;
     }
     const titleMatches = (group.querySelector("h2")?.textContent ?? "").toLowerCase().includes(query);
     let anyRow = false;
     for (const row of rows) {
+      if (row.hidden && row.dataset.searchHidden === undefined) continue;
       const rowMatches = titleMatches || (row.textContent ?? "").toLowerCase().includes(query);
       row.hidden = !rowMatches;
+      if (rowMatches) delete row.dataset.searchHidden;
+      else row.dataset.searchHidden = "";
       anyRow ||= rowMatches;
     }
     group.hidden = !(titleMatches || anyRow);

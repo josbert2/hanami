@@ -1,6 +1,8 @@
 // Turns a fragment of the legacy index.html into JSX, so a ported view keeps exactly the same markup.
 //   node scripts/html-to-jsx.mjs <selector-start-line> <end-line> <ComponentName> <output.tsx> [slots.json]
-// slots.json maps element ids to components that replace them: { "settings-sync": "SyncSettingsCard" }.
+// slots.json maps element ids to components that replace them: { "settings-sync": "SyncSettingsCard" }, and whole
+// settings groups by their title: { "group:Temas": "ThemesGroup@./appearance/themes-group" } (the component gets
+// isSectionShown and renders the <section> itself). "Name@path" sets the import path; without it, ./kebab-name.
 // Elements with data-settings-section / data-settings-nav get their visibility and current state from props.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -17,7 +19,12 @@ const RENAMES = { class: "className", for: "htmlFor", tabindex: "tabIndex", maxl
 const BOOLEANS = new Set(["disabled", "required", "multiple", "open", "readonly", "autofocus", "novalidate"]);
 const NUMERIC = new Set(["maxLength", "minLength", "tabIndex", "colSpan", "rowSpan", "rows", "cols", "size", "span"]);
 const VOID = new Set(["input", "img", "br", "hr", "meta", "link", "source", "col", "area", "wbr"]);
-const usedSlots = new Set();
+const usedSlots = new Map();
+const useSlot = (slot) => {
+  const [name, path] = slot.split("@");
+  usedSlots.set(name, path ?? `./${name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}`);
+  return name;
+};
 const usesCurrent = { section: false, nav: false };
 
 const camel = (name) => name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
@@ -90,17 +97,32 @@ const attributes = (node) => {
   return parts.length ? ` ${parts.join(" ")}` : "";
 };
 
-const render = (node, depth) => {
+// A group's title is its <h2>, directly or inside .settings-group-head.
+const titleOf = (node) => {
+  const head = node.childNodes.find((child) => child.attrs?.some((attr) => attr.name === "class" && attr.value.split(" ").includes("settings-group-head")));
+  const heading = node.childNodes.find((child) => child.tagName === "h2") ?? head?.childNodes.find((child) => child.tagName === "h2");
+  return heading?.childNodes.map((child) => child.value ?? "").join("").trim() ?? null;
+};
+
+// JSX drops whitespace at line breaks, so text that starts or ends with a space (and the space between two inline
+// elements on one line) goes in as a string literal; <pre> keeps its text exactly.
+const renderText = (node, indent, isInPre) => {
+  if (isInPre) return `${indent}{${JSON.stringify(node.value)}}`;
+  const text = node.value.replace(/\s+/g, " ");
+  if (!text.trim()) return node.value.includes("\n") ? "" : `${indent}{" "}`;
+  return text.trim() === text ? `${indent}${escapeText(text)}` : `${indent}{${JSON.stringify(text)}}`;
+};
+
+const render = (node, depth, isInPre = false) => {
   const indent = "  ".repeat(depth);
-  if (node.nodeName === "#text") {
-    const text = node.value.replace(/\s+/g, " ");
-    return text.trim() ? `${indent}${escapeText(text.trim() === text ? text : text)}` : "";
-  }
+  if (node.nodeName === "#text") return renderText(node, indent, isInPre);
   if (node.nodeName === "#comment") return `${indent}{/* ${node.data.trim().replace(/\*\//g, "* /")} */}`;
   const id = node.attrs?.find((attr) => attr.name === "id")?.value;
-  if (id && slots[id]) {
-    usedSlots.add(slots[id]);
-    return `${indent}<${slots[id]} />`;
+  if (id && slots[id]) return `${indent}<${useSlot(slots[id])} />`;
+  const groupTitle = node.attrs?.some((attr) => attr.name === "data-settings-section") ? titleOf(node) : null;
+  if (groupTitle && slots[`group:${groupTitle}`]) {
+    usesCurrent.section = true;
+    return `${indent}<${useSlot(slots[`group:${groupTitle}`])} isSectionShown={isSectionShown} />`;
   }
   const tag = node.tagName;
   const children = (tag === "template" ? node.content.childNodes : node.childNodes) ?? [];
@@ -109,14 +131,14 @@ const render = (node, depth) => {
     const text = children.map((child) => child.value ?? "").join("");
     return `${indent}<textarea${attributes(node)}${text ? ` defaultValue=${JSON.stringify(text)}` : ""} />`;
   }
-  const inner = children.map((child) => render(child, depth + 1)).filter(Boolean);
+  const inner = children.map((child) => render(child, depth + 1, isInPre || tag === "pre")).filter(Boolean);
   if (!inner.length) return `${indent}<${tag}${attributes(node)} />`;
   return `${indent}<${tag}${attributes(node)}>\n${inner.join("\n")}\n${indent}</${tag}>`;
 };
 
 const body = fragment.childNodes.map((node) => render(node, 2)).filter(Boolean).join("\n");
 const props = [usesCurrent.section && "isSectionShown", usesCurrent.nav && "isNavCurrent"].filter(Boolean);
-const imports = [...usedSlots].sort().map((slot) => `import { ${slot} } from "./${slot.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase()}";`);
+const imports = [...usedSlots].sort(([first], [second]) => first.localeCompare(second)).map(([name, path]) => `import { ${name} } from "${path}";`);
 writeFileSync(
   outputFile,
   `// Generated from the legacy index.html by scripts/html-to-jsx.mjs — same markup as the legacy UI. Regenerate, don't edit by hand.

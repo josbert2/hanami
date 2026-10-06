@@ -1,0 +1,58 @@
+import { useShallow } from "zustand/react/shallow";
+import { DIFF_OPTIONS, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
+import type { AppearanceGroupProps } from "./appearance-group-props";
+import { AppearancePicker } from "./appearance-picker";
+import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearance-store";
+import { PressedOptions } from "./pressed-options";
+import { RangeInput } from "./range-input";
+import { SettingsRowText } from "./settings-row-text";
+import { SwitchButton } from "./switch-button";
+
+const describeDiff = (value: string) => ({ description: value === "colorblind" ? "Para daltonismo rojo-verde" : "El clásico de GitHub" });
+
+export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
+  const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
+  const contrast = appearanceNumber(values, "contrast");
+  const glass = appearanceNumber(values, "glass");
+  return (
+    <section className="settings-group" data-settings-section="appearance" hidden={!isSectionShown("appearance")}>
+      <h2>Interfaz</h2>
+      <div className="settings-card">
+        <div className="settings-row">
+          <SettingsRowText label="Contraste" hint="Ajusta el contraste de colores y bordes en toda la interfaz." />
+          <div className="range-field">
+            <output id="out-contrast">{`${contrast}%`}</output>
+            <RangeInput id="pref-contrast" min={50} max={200} step={5} value={contrast} onValue={(value) => setAppearance({ contrast: value })} />
+          </div>
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Opacidad del vidrio" hint="Más alto: menús, diálogos y el cuadro de mensaje más sólidos." />
+          <div className="range-field">
+            <output id="out-glass">{`${glass}%`}</output>
+            <RangeInput id="pref-glass" min={40} max={100} step={5} value={glass} onValue={(value) => setAppearance({ glass: value })} />
+          </div>
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Colores del diff" hint="Cómo se marcan las líneas agregadas y quitadas." />
+          <AppearancePicker id="pref-diff" title="Colores del diff" srLabel="Colores del diff" options={DIFF_OPTIONS} value={appearanceText(values, "diff")} describe={describeDiff} onChange={(value) => setAppearance({ diff: value })} />
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Respuestas nuevas" hint="Cómo se marcan las sesiones con una respuesta que no viste: cada sesión y un número en su workspace, solo un punto en el workspace, o nada." />
+          <PressedOptions label="Respuestas nuevas" dataKey="data-unread-mode" options={UNREAD_MODES} value={appearanceText(values, "unreadMode")} onPick={(value) => setAppearance({ unreadMode: value })} />
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Mensaje fijado" hint="Cuando tu último mensaje queda fuera de vista, arriba aparece lo que pediste en pocas palabras y cómo va Claude con sus tareas. Un clic te lleva al mensaje." />
+          <PressedOptions label="Mensaje fijado" dataKey="data-pinned-ask" options={PINNED_ASK_MODES} value={appearanceText(values, "pinnedAsk")} onPick={(value) => setAppearance({ pinnedAsk: value })} />
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Pestañas de sesiones" hint="Las sesiones que abres quedan como pestañas arriba, estilo Chrome, aunque sean de otro workspace." />
+          <SwitchButton id="pref-sessionTabs" label="Pestañas de sesiones" isOn={values.sessionTabs === "on"} onToggle={() => setAppearance({ sessionTabs: values.sessionTabs === "on" ? "off" : "on" })} />
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Línea de tiempo de la conversación" hint="Marcas de tus mensajes a la izquierda; aparece al pasar el mouse por la conversación." />
+          <SwitchButton id="pref-minimap" label="Línea de tiempo de la conversación" isOn={values.minimap !== "off"} onToggle={() => setAppearance({ minimap: values.minimap === "off" ? "on" : "off" })} />
+        </div>
+      </div>
+    </section>
+  );
+};
