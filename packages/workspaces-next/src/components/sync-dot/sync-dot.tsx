@@ -1,3 +1,4 @@
+import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -84,7 +85,11 @@ export const SyncDot = () => {
     if (busy[workspace.id]) return;
     if (action === "commit") {
       hidePanel();
-      return openWorkspace(workspace.id);
+      await openWorkspace(workspace.id);
+      // Like the legacy: the commit happens in the side panel's GitHub surface of that workspace.
+      useSidePanelStore.getState().setOpen(true);
+      useSidePanelStore.getState().setSurface("github");
+      return;
     }
     if (action === "pull" && remote) {
       const count = remote.behind;
