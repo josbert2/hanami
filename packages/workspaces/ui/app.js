@@ -4161,7 +4161,7 @@ const SYNC_ICONS = {
 const syncIcon = (name, extra = "") => `<svg class="sync-icon ${extra}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${SYNC_ICONS[name]}</svg>`;
 const syncCell = (count, tone) => (count ? `<span class="sync-cell is-${tone}">${count}</span>` : '<span class="sync-cell is-zero">—</span>');
 const syncBadge = (workspace) =>
-  `<span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, var(--raised-2, #262626)); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>`;
+  `<span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, var(--raised-2, var(--tab-on))); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>`;
 const syncBusy = new Map(); // workspaceId → label of the action running there
 const paintSyncPanel = () => {
   const { repos, waiting } = syncSummary();
