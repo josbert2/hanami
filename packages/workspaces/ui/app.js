@@ -529,7 +529,11 @@ const urlPill = (href) => {
   }
   const isLocal = LOCAL_HOST.test(url.hostname);
   const name = isLocal ? url.host : siteName(url.hostname);
-  const path = `${url.pathname === "/" ? "" : url.pathname}${url.search}`.slice(0, 48);
+  // Long paths read by their last meaningful piece (a mockup's folder, not «/api/local» or «mockup.html»).
+  const segments = url.pathname.split("/").filter(Boolean);
+  if (segments.length > 1 && /^(index|mockup)\.html?$/i.test(segments.at(-1))) segments.pop();
+  const tail = segments.length > 2 ? `…/${segments.at(-1)}` : segments.length ? `/${segments.join("/")}` : "";
+  const path = `${tail}${segments.length > 2 ? "" : url.search}`.slice(0, 44);
   const icon = isLocal ? '<span class="url-pill-dot" aria-hidden="true"></span>' : sourceIcon(url.hostname);
   return `<a class="url-pill${isLocal ? " is-local" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(href)}">${icon}<b>${escapeHtml(name)}</b>${path ? `<span>${escapeHtml(path)}</span>` : ""}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></a>`;
 };
