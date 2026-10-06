@@ -19,6 +19,7 @@ import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dis
 import { dbCounts, dbStatus, exportSeeds, initDatabase, readPrefs, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
+import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } from "./tabs.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
@@ -2173,6 +2174,9 @@ const route = async (request, response) => {
     }
   }
 
+  // Transferir: files to and from devices on the same wifi (transfer.mjs).
+  if (parts[1] === "transfer") return handleTransferApi(request, response, url, parts, method);
+
   // Pestañas guardadas: list, paste URLs (one or many), edit category/tags, delete.
   if (parts[1] === "tabs") {
     const changed = () => broadcast({ type: "tabs" });
@@ -2668,6 +2672,7 @@ const agentation = startAgentationBridge({
 
 // MySQL first: it may restore files that are missing or older before anything reads them.
 await initDatabase();
+startTransferServer({ onEvent: broadcast });
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

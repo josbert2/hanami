@@ -4242,6 +4242,8 @@ const handleEvent = (event) => {
   } else if (event.type === "agentation") {
     state.agentation = { connected: event.connected, pending: event.pending };
     renderNotices();
+  } else if (event.type === "transfer") {
+    onTransferEvent(event);
   } else if (event.type === "tabs") {
     if (tabsView.isOpen()) void tabsView.load();
   } else if (event.type === "lens") {
@@ -8375,6 +8377,270 @@ const office = (officeView = initOffice({
 const tabsView = initTabsView({ api, notify, escapeHtml });
 // The Notas view is wired once the edge notes exist (end of this file).
 let notesView = null;
+// ── Transferir: files to and from devices on the same wifi (transfer.mjs). A full view: connect a device (QR, link
+// or code) and see who's connected; send files to one or all and follow what comes and goes; and who else is on the
+// network, with the ones that also run Lens marked so you can open theirs. ──
+const transferUi = { data: null, to: "all", copied: "", renaming: null };
+const TRANSFER_ICONS = {
+  self: `<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><path d="M8 21h8M12 16v5"></path>`,
+  pc: `<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><path d="M8 21h8M12 16v5"></path>`,
+  phone: `<rect x="7" y="2" width="10" height="20" rx="2.5"></rect><path d="M11 18h2"></path>`,
+  router: `<rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 16.5h.01M11 16.5h.01M8 9a6 6 0 0 1 8 0M5.5 6.5a10 10 0 0 1 13 0"></path>`,
+  device: `<rect x="4" y="4" width="16" height="16" rx="3"></rect><circle cx="12" cy="12" r="3"></circle>`,
+};
+const transferSize = (bytes) => {
+  if (!bytes) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const index = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  return `${(bytes / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`;
+};
+const isTransferShown = () => document.body.dataset.view === "transfer";
+const loadTransfer = async ({ fresh = false, scan = false } = {}) => {
+  if (!transferUi.data) renderTransfer();
+  transferUi.data = await api(`/transfer${fresh ? "?fresh" : ""}`).catch((error) => ({ error: error.message }));
+  renderTransfer();
+  // The network list is scanned when you open the view, unless the last scan is under two minutes old.
+  if (scan && transferUi.data.lan && !transferUi.data.lan.scanning && Date.now() - transferUi.data.lan.at > 120_000) void scanTransferNetwork();
+};
+const scanTransferNetwork = async () => {
+  const lan = await api("/transfer/scan", { method: "POST" }).catch(() => null);
+  if (lan && transferUi.data) transferUi.data.lan = lan;
+  renderTransfer();
+};
+const transferItemRow = (item) => {
+  const isIn = item.direction === "in";
+  const isBusy = ["recibiendo", "subiendo"].includes(item.state);
+  const percent = item.size ? Math.min(100, Math.round((item.received / item.size) * 100)) : 0;
+  const extension = (/\.([a-z0-9]{1,4})$/i.exec(item.name)?.[1] ?? "file").toLowerCase();
+  const detail = isBusy
+    ? `${isIn ? "Recibiendo" : "Subiendo"} · ${transferSize(item.received)} de ${transferSize(item.size)}`
+    : item.state === "error"
+      ? `<span class="tr-bad">${escapeHtml(item.error ?? "Falló")}</span>`
+      : `${transferSize(item.size)} · ${isIn ? `de ${escapeHtml(item.peerName)}` : `para ${escapeHtml(item.peerName)}${item.downloads ? ` · descargado${item.downloads > 1 ? ` ${item.downloads} veces` : ""}` : " · esperando que lo descarguen"}`} · ${escapeHtml(relativeTime(item.at))}`;
+  const actions = isIn && item.state === "recibido"
+    ? `<button type="button" class="tr-icon" data-tr-show="${item.id}" title="Mostrar en la carpeta" aria-label="Mostrar en la carpeta"><svg viewBox="0 0 24 24" width="15" height="15"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path></svg></button>`
+    : !isIn && !isBusy
+      ? `<button type="button" class="tr-icon" data-tr-remove="${item.id}" title="Dejar de ofrecerlo" aria-label="Dejar de ofrecerlo"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>`
+      : "<span></span>";
+  return `<li class="tr-item" data-tr-item="${item.id}">
+    <span class="tr-ext tr-${isIn ? "in" : "out"}">${escapeHtml(extension)}</span>
+    <span class="tr-name"><b title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</b><span>${detail}</span></span>
+    ${actions}
+    ${isBusy ? `<span class="tr-bar"><i style="width:${percent}%"></i></span>` : ""}
+  </li>`;
+};
+const transferLanRow = (device) => {
+  const title = device.name ?? device.label;
+  const isRenaming = transferUi.renaming === device.key;
+  const name = isRenaming
+    ? `<input class="tr-rename" data-tr-rename-input="${escapeHtml(device.key)}" value="${escapeHtml(device.name ?? "")}" placeholder="${escapeHtml(device.label)}" maxlength="40">`
+    : `<b>${escapeHtml(title)}</b>`;
+  const detail = `${escapeHtml(device.ip)}${device.name ? ` · ${escapeHtml(device.label)}` : ""}${device.privateMac ? " · MAC privada" : ""}`;
+  const lens = device.hasLens && !device.isSelf ? `<a class="tr-lens" href="http://${escapeHtml(device.ip)}:4361/" target="_blank" rel="noopener" title="Abrir su Transferir: te pedirá el código de esa PC">Tiene Lens · Abrir</a>` : "";
+  const rename = device.isSelf ? "" : `<button type="button" class="tr-icon" data-tr-rename="${escapeHtml(device.key)}" title="Ponerle nombre" aria-label="Ponerle nombre"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>`;
+  return `<li class="tr-lan${device.isSelf ? " is-self" : ""}" title="${escapeHtml(device.mac ?? "")}">
+    <span class="tr-lan-icon tr-kind-${device.kind}"><svg viewBox="0 0 24 24" width="17" height="17">${TRANSFER_ICONS[device.kind] ?? TRANSFER_ICONS.device}</svg></span>
+    <span class="tr-name">${name}<span>${detail}</span></span>
+    ${lens}${rename}
+  </li>`;
+};
+const renderTransfer = () => {
+  const host = byId("transfer-body");
+  const netChip = byId("transfer-net");
+  if (!host) return;
+  const data = transferUi.data;
+  if (!data) return void (host.innerHTML = `<p class="gh-none">Preparando la transferencia…</p>`);
+  if (data.error) return void (host.innerHTML = `<p class="gh-none is-error">${escapeHtml(data.error)}</p>`);
+  const { network, lan } = data;
+  const isReady = network.proxyReady && network.firewallReady;
+  netChip.className = `tv-net${isReady ? " is-ready" : " is-pending"}`;
+  netChip.innerHTML = `<i></i>${isReady ? `Red lista · ${escapeHtml(network.lanIp ?? "")}` : "Falta abrir el puerto en Windows"}`;
+  const setup = isReady
+    ? ""
+    : `<section class="tr-card tr-setup">
+        <h3>Falta abrir el puerto en Windows</h3>
+        <p>Las otras PCs no llegan a WSL por sí solas. Corre esto una vez en <b>PowerShell como administrador</b>:</p>
+        <pre class="tr-code">${escapeHtml(network.setup.join("\n"))}</pre>
+        <div class="tr-row">
+          <button type="button" class="ghost" data-tr-copy="setup">${transferUi.copied === "setup" ? "Copiado" : "Copiar comandos"}</button>
+          <button type="button" class="ghost" data-tr-recheck>Ya lo corrí, revisar</button>
+        </div>
+        <p class="tr-hint">${network.proxyReady ? "El puerto ya se reenvía; falta la regla del firewall." : "Falta el reenvío del puerto."} Tu red wifi tiene que estar como <b>privada</b> en Windows.</p>
+      </section>`;
+  const peers = data.peers;
+  if (!peers.some((peer) => peer.id === transferUi.to)) transferUi.to = "all";
+  const targets = [`<option value="all">Todos los dispositivos conectados</option>`, ...peers.map((peer) => `<option value="${peer.id}"${transferUi.to === peer.id ? " selected" : ""}>${escapeHtml(peer.name)}</option>`)].join("");
+  const copyIcon = transferUi.copied === "link" ? `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M20 6 9 17l-5-5"></path></svg>` : `<svg viewBox="0 0 24 24" width="13" height="13"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>`;
+  const lanDevices = lan?.devices ?? [];
+  host.innerHTML = `
+    <div class="tv-col tv-left">
+      <section class="tr-card tr-pair">
+        <h3>Conecta un dispositivo</h3>
+        <div class="tr-qr" aria-label="Código QR para conectar">${data.qr}</div>
+        <p>Escanea el QR con el celular o abre el link en la otra PC.</p>
+        <div class="tr-url"><span class="mono">${escapeHtml(data.url)}</span><button type="button" class="tr-icon" data-tr-copy="link" title="Copiar el link con el acceso" aria-label="Copiar link">${copyIcon}</button></div>
+        <p>O entra con el código:</p>
+        <div class="tr-pin" aria-label="Código ${data.pin.split("").join(" ")}">${data.pin.split("").map((digit) => `<span>${digit}</span>`).join("")}</div>
+        <button type="button" class="tr-link" data-tr-newcode>Cambiar código (desconecta a todos)</button>
+      </section>
+      <section class="tr-card">
+        <h3>Conectados${peers.length ? ` · ${peers.length}` : ""}</h3>
+        ${peers.length
+          ? `<ul class="tr-peers">${peers.map((peer) => `<li><span class="tr-dot${peer.online ? " is-on" : ""}"></span><span class="tr-name"><b>${escapeHtml(peer.name)}</b><span>${escapeHtml(peer.device)}${peer.online ? " · en línea" : " · desconectado"}</span></span><button type="button" class="tr-icon" data-tr-kick="${peer.id}" title="Desconectar" aria-label="Desconectar ${escapeHtml(peer.name)}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></li>`).join("")}</ul>`
+          : `<p>Todavía no se conectó nadie. Cuando alguien entre con el QR o el código, aparece aquí.</p>`}
+      </section>
+    </div>
+    <div class="tv-col tv-center">
+      ${setup}
+      <section class="tr-card">
+        <h3>Mandar</h3>
+        <label class="tr-drop" id="tr-drop">
+          <svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path></svg>
+          <b>Arrastra archivos aquí</b>
+          <span>o haz clic para elegirlos</span>
+          <input type="file" multiple hidden id="tr-files">
+        </label>
+        <label class="tr-to">Para <select id="tr-to"${peers.length ? "" : " disabled"}>${targets}</select></label>
+      </section>
+      <section class="tr-card tr-activity">
+        <div class="tr-head"><h3>Actividad</h3><button type="button" class="tr-link" data-tr-folder title="${escapeHtml(data.folder)}">Abrir carpeta de recibidos</button></div>
+        ${data.items.length ? `<ul class="tr-items">${data.items.map(transferItemRow).join("")}</ul>` : `<p>Lo que mandes o recibas aparece aquí. Lo recibido se guarda en <span class="mono">${escapeHtml(data.folder)}</span>.</p>`}
+      </section>
+    </div>
+    <div class="tv-col tv-right">
+      <section class="tr-card tr-network">
+        <div class="tr-head">
+          <h3>En tu red${lanDevices.length ? ` · ${lanDevices.length}` : ""}</h3>
+          <button type="button" class="ghost tr-scan" data-tr-scan ${lan?.scanning ? "disabled" : ""}>${lan?.scanning ? `<span class="tr-spin"></span>Buscando…` : "Buscar de nuevo"}</button>
+        </div>
+        ${lan?.error ? `<p class="tr-bad">${escapeHtml(lan.error)}</p>` : ""}
+        ${lanDevices.length
+          ? `<ul class="tr-lans">${lanDevices.map(transferLanRow).join("")}</ul><p class="tr-hint">Para pasarle archivos a uno, ábrele el QR o el link desde ese dispositivo. Los que tienen Lens se abren directo.${lan.at ? ` Revisado ${escapeHtml(relativeTime(lan.at))}.` : ""}</p>`
+          : `<p>${lan?.scanning ? "Buscando dispositivos en la red…" : "Todavía no se buscó en la red."}</p>`}
+      </section>
+    </div>`;
+  if (transferUi.renaming) {
+    const input = host.querySelector("[data-tr-rename-input]");
+    input?.focus();
+    input?.select();
+  }
+};
+// Progress of one row without rebuilding the whole view.
+const patchTransferItem = (item) => {
+  const items = transferUi.data?.items;
+  if (!items) return;
+  const index = items.findIndex((entry) => entry.id === item.id);
+  if (index >= 0) items[index] = item;
+  else items.unshift(item);
+  const row = document.querySelector(`[data-tr-item="${item.id}"]`);
+  if (!row || index < 0) return renderTransfer();
+  row.outerHTML = transferItemRow(item);
+};
+const onTransferEvent = (event) => {
+  if (event.action === "received") {
+    notify({ id: `transfer-${event.item.id}`, kind: "finished", title: "Llegó un archivo", body: `${event.item.name} (${transferSize(event.item.size)}) desde ${event.item.peerName}.`, actions: [{ label: "Mostrar", tone: "primary", run: () => void api("/transfer/open", { method: "POST", body: { id: event.item.id } }) }] });
+  } else if (event.action === "joined") {
+    notify({ id: `transfer-peer-${event.peer.id}`, kind: "info", title: `${event.peer.name} se conectó`, body: "Ya puede mandarte archivos y recibir los tuyos." });
+  }
+  if (!isTransferShown() || !transferUi.data) return;
+  if (event.action === "item" || event.action === "received") patchTransferItem(event.item);
+  else if (!transferUi.renaming) void loadTransfer();
+};
+const sendTransferFiles = (files) => {
+  for (const file of files) {
+    const request = new XMLHttpRequest();
+    request.open("POST", `/api/transfer/send?name=${encodeURIComponent(file.name)}&size=${file.size}&to=${encodeURIComponent(transferUi.to)}`);
+    request.onload = () => {
+      if (request.status === 200) return;
+      let message = "No se pudo mandar";
+      try {
+        message = JSON.parse(request.responseText).error ?? message;
+      } catch {}
+      notify({ id: `transfer-error-${file.name}`, kind: "error", title: `No se mandó ${file.name}`, body: message });
+    };
+    request.send(file);
+  }
+};
+const saveTransferName = async (key, name) => {
+  transferUi.renaming = null;
+  const lan = await api(`/transfer/devices/${encodeURIComponent(key)}`, { method: "PUT", body: { name } }).catch(() => null);
+  if (lan && transferUi.data) transferUi.data.lan = lan;
+  renderTransfer();
+};
+const transferView = byId("transfer-view");
+transferView?.addEventListener("click", async (event) => {
+  const target = event.target;
+  const copy = target.closest("[data-tr-copy]");
+  if (copy && transferUi.data) {
+    const which = copy.dataset.trCopy;
+    try {
+      await navigator.clipboard.writeText(which === "setup" ? transferUi.data.network.setup.join("\n") : transferUi.data.link);
+    } catch {
+      return;
+    }
+    transferUi.copied = which;
+    renderTransfer();
+    setTimeout(() => {
+      transferUi.copied = "";
+      renderTransfer();
+    }, 1600);
+    return;
+  }
+  if (target.closest("[data-tr-recheck]")) return void loadTransfer({ fresh: true });
+  if (target.closest("[data-tr-scan]")) return void scanTransferNetwork();
+  if (target.closest("[data-tr-newcode]")) {
+    transferUi.data = await api("/transfer/code", { method: "POST" }).catch(() => transferUi.data);
+    return renderTransfer();
+  }
+  const rename = target.closest("[data-tr-rename]");
+  if (rename) {
+    transferUi.renaming = rename.dataset.trRename;
+    return renderTransfer();
+  }
+  const kick = target.closest("[data-tr-kick]");
+  if (kick) return void api(`/transfer/peers/${kick.dataset.trKick}`, { method: "DELETE" }).then(() => loadTransfer());
+  const remove = target.closest("[data-tr-remove]");
+  if (remove) return void api(`/transfer/items/${remove.dataset.trRemove}`, { method: "DELETE" }).then(() => loadTransfer());
+  const show = target.closest("[data-tr-show]");
+  if (show) return void api("/transfer/open", { method: "POST", body: { id: show.dataset.trShow } });
+  if (target.closest("[data-tr-folder]")) return void api("/transfer/open", { method: "POST", body: {} });
+});
+transferView?.addEventListener("keydown", (event) => {
+  const input = event.target.closest?.("[data-tr-rename-input]");
+  if (!input) return;
+  if (event.key === "Enter") void saveTransferName(input.dataset.trRenameInput, input.value);
+  if (event.key === "Escape") {
+    transferUi.renaming = null;
+    renderTransfer();
+  }
+});
+transferView?.addEventListener("focusout", (event) => {
+  const input = event.target.closest?.("[data-tr-rename-input]");
+  if (input && transferUi.renaming === input.dataset.trRenameInput) void saveTransferName(input.dataset.trRenameInput, input.value);
+});
+transferView?.addEventListener("change", (event) => {
+  if (event.target.id === "tr-to") transferUi.to = event.target.value;
+  if (event.target.id === "tr-files") {
+    sendTransferFiles(event.target.files);
+    event.target.value = "";
+  }
+});
+// The whole view takes a drop, not only the box.
+transferView?.addEventListener("dragover", (event) => {
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  byId("tr-drop")?.classList.add("is-over");
+});
+transferView?.addEventListener("dragleave", (event) => {
+  if (!transferView.contains(event.relatedTarget)) byId("tr-drop")?.classList.remove("is-over");
+});
+transferView?.addEventListener("drop", (event) => {
+  if (!event.dataTransfer?.files.length) return;
+  event.preventDefault();
+  byId("tr-drop")?.classList.remove("is-over");
+  sendTransferFiles(event.dataTransfer.files);
+});
+
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -8389,6 +8655,8 @@ const setView = (view) => {
   byId("tabs-view").hidden = view !== "tabs";
   byId("office-view").hidden = view !== "office";
   byId("notes-view").hidden = view !== "notes";
+  byId("transfer-view").hidden = view !== "transfer";
+  if (view === "transfer") void loadTransfer({ scan: true });
   if (view === "notes") notesView?.show();
   if (view === "office") {
     for (const workspace of state.workspaces) void loadPedidosCount(workspace.id);

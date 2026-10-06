@@ -90,6 +90,10 @@
       <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"></path><path d="M15 20v-4a1 1 0 0 1 1-1h4M8 9h8M8 13h5"></path></svg>
       <span>Notas</span>
     </button>
+    <button type="button" class="rail-item" data-view="transfer" aria-current="false" title="Transferir archivos por wifi">
+      <svg viewBox="0 0 24 24" width="18" height="18"><path d="M7 7h11l-3-3M17 17H6l3 3"></path></svg>
+      <span>Transferir</span>
+    </button>
     <span class="rail-spacer"></span>
     <span class="rail-divider" aria-hidden="true"></span>
     <button type="button" class="rail-profile" id="profile-button" aria-haspopup="menu" aria-expanded="false" aria-label="Perfil" data-tip-side="right"></button>
@@ -436,6 +440,13 @@
     </div>
   </section>
   <section class="notes-view" id="notes-view" hidden></section>
+  <section class="transfer-view" id="transfer-view" hidden>
+    <header class="tv-header">
+      <div><h1>Transferir</h1><p>Pasa archivos entre esta PC y cualquier dispositivo de tu red wifi, sin instalar nada en el otro lado.</p></div>
+      <span class="tv-net" id="transfer-net"></span>
+    </header>
+    <div class="tv-body" id="transfer-body"></div>
+  </section>
   <section class="tabs-view" id="tabs-view" hidden>
     <header class="tabs-header">
       <div><h1>Pestañas guardadas</h1><p>Cierra pestañas de Chrome sin perderlas: pega su link y Claude te dice para qué la guardaste.</p></div>
