@@ -8377,14 +8377,13 @@ const office = (officeView = initOffice({
 const tabsView = initTabsView({ api, notify, escapeHtml });
 // The Notas view is wired once the edge notes exist (end of this file).
 let notesView = null;
-// ── Transferir: files to and from devices on the same wifi (transfer.mjs). A full view: connect a device (QR, link
+// ── Transferir: files between PCs on the same wifi (transfer.mjs). A full view: connect another PC (link
 // or code) and see who's connected; send files to one or all and follow what comes and goes; and who else is on the
 // network, with the ones that also run Lens marked so you can open theirs. ──
 const transferUi = { data: null, to: "all", copied: "", renaming: null };
 const TRANSFER_ICONS = {
   self: `<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><path d="M8 21h8M12 16v5"></path>`,
   pc: `<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path><path d="M8 21h8M12 16v5"></path>`,
-  phone: `<rect x="7" y="2" width="10" height="20" rx="2.5"></rect><path d="M11 18h2"></path>`,
   router: `<rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 16.5h.01M11 16.5h.01M8 9a6 6 0 0 1 8 0M5.5 6.5a10 10 0 0 1 13 0"></path>`,
   device: `<rect x="4" y="4" width="16" height="16" rx="3"></rect><circle cx="12" cy="12" r="3"></circle>`,
 };
@@ -8471,15 +8470,15 @@ const renderTransfer = () => {
   if (!peers.some((peer) => peer.id === transferUi.to)) transferUi.to = "all";
   const targets = [`<option value="all">Todos los dispositivos conectados</option>`, ...peers.map((peer) => `<option value="${peer.id}"${transferUi.to === peer.id ? " selected" : ""}>${escapeHtml(peer.name)}</option>`)].join("");
   const copyIcon = transferUi.copied === "link" ? `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M20 6 9 17l-5-5"></path></svg>` : `<svg viewBox="0 0 24 24" width="13" height="13"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>`;
-  const lanDevices = lan?.devices ?? [];
+  // Only computers: the router and phones (randomized MAC, iPhone port) stay out of the list.
+  const lanDevices = (lan?.devices ?? []).filter((device) => !["phone", "router"].includes(device.kind)).sort((a, b) => Number(b.kind === "pc") - Number(a.kind === "pc"));
   host.innerHTML = `
     <div class="tv-col tv-left">
       <section class="tr-card tr-pair">
-        <h3>Conecta un dispositivo</h3>
-        <div class="tr-qr" aria-label="Código QR para conectar">${data.qr}</div>
-        <p>Escanea el QR con el celular o abre el link en la otra PC.</p>
-        <div class="tr-url"><span class="mono">${escapeHtml(data.url)}</span><button type="button" class="tr-icon" data-tr-copy="link" title="Copiar el link con el acceso" aria-label="Copiar link">${copyIcon}</button></div>
-        <p>O entra con el código:</p>
+        <h3>Conecta otra PC</h3>
+        <p>En el navegador de la otra PC, abre esta dirección:</p>
+        <div class="tr-url"><span class="mono">${escapeHtml(data.url)}</span><button type="button" class="tr-icon" data-tr-copy="link" title="Copiar el link con el acceso (entra sin pedir el código)" aria-label="Copiar link">${copyIcon}</button></div>
+        <p>Y escribe este código:</p>
         <div class="tr-pin" aria-label="Código ${data.pin.split("").join(" ")}">${data.pin.split("").map((digit) => `<span>${digit}</span>`).join("")}</div>
         <button type="button" class="tr-link" data-tr-newcode>Cambiar código (desconecta a todos)</button>
       </section>
@@ -8487,7 +8486,7 @@ const renderTransfer = () => {
         <h3>Conectados${peers.length ? ` · ${peers.length}` : ""}</h3>
         ${peers.length
           ? `<ul class="tr-peers">${peers.map((peer) => `<li><span class="tr-dot${peer.online ? " is-on" : ""}"></span><span class="tr-name"><b>${escapeHtml(peer.name)}</b><span>${escapeHtml(peer.device)}${peer.online ? " · en línea" : " · desconectado"}</span></span><button type="button" class="tr-icon" data-tr-kick="${peer.id}" title="Desconectar" aria-label="Desconectar ${escapeHtml(peer.name)}"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></li>`).join("")}</ul>`
-          : `<p>Todavía no se conectó nadie. Cuando alguien entre con el QR o el código, aparece aquí.</p>`}
+          : `<p>Todavía no se conectó nadie. Cuando otra PC entre con el link o el código, aparece aquí.</p>`}
       </section>
     </div>
     <div class="tv-col tv-center">
@@ -8510,13 +8509,13 @@ const renderTransfer = () => {
     <div class="tv-col tv-right">
       <section class="tr-card tr-network">
         <div class="tr-head">
-          <h3>En tu red${lanDevices.length ? ` · ${lanDevices.length}` : ""}</h3>
+          <h3>Computadores en tu red${lanDevices.length ? ` · ${lanDevices.length}` : ""}</h3>
           <button type="button" class="ghost tr-scan" data-tr-scan ${lan?.scanning ? "disabled" : ""}>${lan?.scanning ? `<span class="tr-spin"></span>Buscando…` : "Buscar de nuevo"}</button>
         </div>
         ${lan?.error ? `<p class="tr-bad">${escapeHtml(lan.error)}</p>` : ""}
         ${lanDevices.length
-          ? `<ul class="tr-lans">${lanDevices.map(transferLanRow).join("")}</ul><p class="tr-hint">Para pasarle archivos a uno, ábrele el QR o el link desde ese dispositivo. Los que tienen Lens se abren directo.${lan.at ? ` Revisado ${escapeHtml(relativeTime(lan.at))}.` : ""}</p>`
-          : `<p>${lan?.scanning ? "Buscando dispositivos en la red…" : "Todavía no se buscó en la red."}</p>`}
+          ? `<ul class="tr-lans">${lanDevices.map(transferLanRow).join("")}</ul><p class="tr-hint">Para pasarle archivos a una, abre el link desde esa PC. Las que tienen Lens se abren directo.${lan.at ? ` Revisado ${escapeHtml(relativeTime(lan.at))}.` : ""}</p>`
+          : `<p>${lan?.scanning ? "Buscando PCs en la red…" : "Todavía no se buscó en la red."}</p>`}
       </section>
     </div>`;
   if (transferUi.renaming) {

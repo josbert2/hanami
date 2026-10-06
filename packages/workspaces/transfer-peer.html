@@ -76,7 +76,7 @@
     <div class="logo"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"></path></svg></div>
     <div>
       <h1>Transferir</h1>
-      <p class="sub" id="who">Archivos con Lens por la red wifi</p>
+      <p class="sub" id="who">Archivos entre PCs por la red wifi</p>
     </div>
     <span class="status" id="status" hidden><span class="dot" id="dot"></span><span id="status-text">Conectando…</span></span>
   </header>
@@ -89,7 +89,7 @@
     <div class="pin" id="pin">
       <input inputmode="numeric" maxlength="6" aria-label="Dígito 1" autocomplete="one-time-code"><input inputmode="numeric" maxlength="6" aria-label="Dígito 2"><input inputmode="numeric" maxlength="6" aria-label="Dígito 3"><input inputmode="numeric" maxlength="6" aria-label="Dígito 4"><input inputmode="numeric" maxlength="6" aria-label="Dígito 5"><input inputmode="numeric" maxlength="6" aria-label="Dígito 6">
     </div>
-    <label class="field">Nombre de este dispositivo (opcional)<input id="name" maxlength="40" placeholder="Por ejemplo: Laptop de la oficina"></label>
+    <label class="field">Nombre de esta PC (opcional)<input id="name" maxlength="40" placeholder="Por ejemplo: Laptop de la oficina"></label>
     <button class="primary" id="join-button" disabled>Conectar</button>
     <p class="error" id="join-error" role="alert"></p>
   </section>
@@ -100,7 +100,7 @@
       <label class="drop" id="drop">
         <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"></path></svg>
         <strong>Arrastra archivos aquí</strong>
-        <span>o elígelos desde este dispositivo</span>
+        <span>o elígelos desde esta PC</span>
         <span class="pick">Elegir archivos</span>
         <input type="file" id="files" multiple hidden>
       </label>
@@ -113,7 +113,7 @@
       <p class="empty" id="offers-empty">Lo que te mandes desde la PC aparece aquí.</p>
     </section>
 
-    <button class="leave" id="leave">Desconectar este dispositivo</button>
+    <button class="leave" id="leave">Desconectar esta PC</button>
   </div>
 </main>
 <script>

@@ -1,8 +1,8 @@
-// Transferir: pass files between this PC and any device on the same wifi, with nothing installed on the other side.
-// The other device opens a link (or scans the QR) and gets a small page to send and download files. That page lives
+// Transferir: pass files between this PC and another PC on the same wifi, with nothing installed on the other one.
+// The other PC opens a link in its browser and gets a small page to send and download files. That page lives
 // on its own server (127.0.0.1:4362), never on Workspaces' port: 4360 holds the Claude sessions and the credentials.
 // WSL runs in NAT, so Windows forwards the LAN port 4361 to it (netsh portproxy → 127.0.0.1:4362, which WSL's
-// localhost relay brings in). Every device joins with the 6-digit code or the QR's key and gets its own token.
+// localhost relay brings in). Every PC joins with the 6-digit code or the link's key and gets its own token.
 import { execFile } from "node:child_process";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -11,7 +11,6 @@ import { Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, extname, join } from "node:path";
 import { promisify } from "node:util";
-import QRCode from "qrcode";
 
 const run = promisify(execFile);
 const PUBLIC_PORT = Number(process.env.LENS_TRANSFER_PORT ?? 4361);
@@ -242,10 +241,10 @@ const guessKind = ({ isSelf, isGateway, tags, mac }) => {
   if (tags.includes("apple-mobile")) return { kind: "phone", label: "iPhone o iPad" };
   if (tags.includes("windows")) return { kind: "pc", label: "PC con Windows" };
   if (tags.includes("mac")) return { kind: "pc", label: "Mac" };
-  if (isPrivateMac(mac)) return { kind: "phone", label: "Celular o tablet" };
+  if (isPrivateMac(mac)) return { kind: "phone", label: "Celular" };
   if (tags.includes("ssh")) return { kind: "pc", label: "Linux o servidor" };
   if (tags.includes("web")) return { kind: "device", label: "Equipo con panel web" };
-  return { kind: "device", label: "Dispositivo" };
+  return { kind: "device", label: "Equipo" };
 };
 const neighborTable = async (prefix) => {
   const command = `Get-NetNeighbor -AddressFamily IPv4 | Where-Object { $_.IPAddress -like '${prefix}.*' -and $_.State -ne 'Unreachable' -and $_.State -ne 'Permanent' } | ForEach-Object { $_.IPAddress + '|' + $_.LinkLayerAddress }`;
@@ -307,7 +306,6 @@ export const transferState = async ({ fresh = false } = {}) => {
     url,
     link,
     pin: state.pin,
-    qr: await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M" }),
     network,
     folder: config.folder,
     peers: [...state.peers.values()].map(publicPeer),
