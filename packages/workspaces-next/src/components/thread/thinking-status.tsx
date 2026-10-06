@@ -1,6 +1,6 @@
+import { PixelLoader } from "@/components/loaders";
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "@/api/types";
-import { LOADER_PIXELS } from "@/constants";
 import { useNow } from "@/hooks/use-now";
 import { LONG_THINK_MS, THINKING_FADE_MS, THINKING_TICK_MS, THINKING_TRAIL_SHOWN_CHARS } from "./thread-constants";
 import { formatElapsed } from "./utils/format-elapsed";
@@ -13,13 +13,7 @@ interface ThinkingStatusProps {
 
 const LONG_THINK_ACTIVITIES = ["Razonando", "Pensando"];
 
-const Pixels = () => (
-  <span className="pixels" aria-hidden="true">
-    {Array.from({ length: LOADER_PIXELS }, (_, index) => (
-      <i key={index} />
-    ))}
-  </span>
-);
+const Pixels = () => <PixelLoader />;
 
 const LiveStatus = ({ run, streaming, thought }: { run: Run; streaming: string; thought: string }) => {
   const now = useNow(THINKING_TICK_MS);

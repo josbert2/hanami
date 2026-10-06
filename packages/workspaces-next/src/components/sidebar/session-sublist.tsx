@@ -4,7 +4,9 @@ import type { Session, Workspace } from "@/api/types";
 import { SESSIONS_SHOWN, UNREAD_GRACE_MS } from "@/constants";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
+import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { SessionRow } from "./session-row";
+import { useSessionActions } from "./use-session-actions";
 
 type SessionFilter = "active" | "archived" | "snoozed" | "unread";
 
@@ -21,6 +23,8 @@ interface SessionSublistProps {
 export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onOpen }: SessionSublistProps) => {
   const { runs, permissions } = useRunsStore(useShallow((store) => ({ runs: store.runs, permissions: store.permissions })));
   const { seenSessions, unreadMode } = useSidebarPrefsStore(useShallow((store) => ({ seenSessions: store.seenSessions, unreadMode: store.appearance.unreadMode })));
+  const { justPinnedId, removingSessionIds } = useSidebarActionsStore(useShallow((store) => ({ justPinnedId: store.justPinnedId, removingSessionIds: store.removingSessionIds })));
+  const actions = useSessionActions(workspace.id, currentSessionId);
   const [filter, setFilter] = useState<SessionFilter>("active");
   const [showAll, setShowAll] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
@@ -62,6 +66,9 @@ export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onO
             snoozedUntil={isSnoozed(session) ? (snoozed[session.sessionId] ?? null) : null}
             branch={[session.gitBranch, workspace.git?.branch].find((candidate) => candidate && candidate !== "HEAD")}
             now={now}
+            isPopping={justPinnedId === session.sessionId}
+            isRemoving={removingSessionIds.includes(session.sessionId)}
+            actions={actions}
             onOpen={onOpen}
           />
         ))

@@ -1,0 +1,56 @@
+export type NotifyKind = "finished" | "approval" | "question" | "error" | "info" | "mentor";
+
+export interface NotifyAction {
+  label: string;
+  tone?: "primary" | "warn";
+  run: () => void;
+}
+
+export interface NotifyOptions {
+  id?: string;
+  kind: NotifyKind;
+  title: string;
+  /** HTML, as in the legacy: callers escape what they interpolate. */
+  body?: string;
+  persistent?: boolean;
+  actions?: NotifyAction[];
+  onOpen?: () => void;
+  keys?: boolean;
+}
+
+export interface ShownNotice {
+  id: string;
+  renderKey: number;
+  kind: NotifyKind;
+  title: string;
+  body: string;
+  actions: NotifyAction[];
+  keys: boolean;
+  isLeaving: boolean;
+}
+
+export interface NotificationPreferences {
+  finished: boolean;
+  approval: boolean;
+  question: boolean;
+  sounds: boolean;
+  onlyWhenHidden: boolean;
+  desktop?: boolean;
+}
+
+export interface RichPermission {
+  id: string;
+  runId: string;
+  workspaceId: string;
+  sessionId: string | null;
+  toolName: string;
+  summary: string;
+  command: string;
+  question: string;
+}
+
+export interface RunLike {
+  runId: string;
+  workspaceId: string;
+  sessionId: string | null;
+}

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { profilesQuery } from "@/api/queries";
 import { Mochi } from "@/components/mochi/mochi";
+import { SyncDot } from "@/components/sync-dot/sync-dot";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import type { View } from "@/views";
 import { profileInitial } from "@/utils/profile-initial";
@@ -75,9 +76,7 @@ export const Rail = ({ currentView }: { currentView: View }) => {
         {MOCHI_LINK_ICON}
         <span>Mochi</span>
       </a>
-      <span className="rail-status" id="rail-status" role="button" tabIndex={0} aria-label="Sincronización de los repositorios">
-        <i />
-      </span>
+      <SyncDot />
     </nav>
   );
 };

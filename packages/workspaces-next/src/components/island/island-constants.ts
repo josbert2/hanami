@@ -1,0 +1,66 @@
+export const SPRING_RESPONSE_SECONDS = 0.5;
+export const SPRING_DAMPING = 0.72;
+export const CLOSE_MS = 340;
+export const SPRING_STEP_SECONDS = 1 / 240;
+export const MAX_FRAME_SECONDS = 0.05;
+export const FALLBACK_FRAME_SECONDS = 1 / 60;
+export const SETTLE_DISTANCE_PX = 0.01;
+export const SETTLE_VELOCITY = 0.05;
+export const RETARGET_THRESHOLD_PX = 0.5;
+export const BISECTION_STEPS = 12;
+export const CLOSE_CURVE = [0.45, 0, 0.2, 1] as const;
+
+export const COMPACT_SIZE = { width: 120, height: 30, radius: 15 };
+export const REST_SIZE = { width: 40, height: 40, radius: 20 };
+export const DOCK_BUBBLE_PX = 52;
+export const PANEL_RADIUS_PX = 24;
+export const PANEL_MIN_WIDTH_PX = 320;
+export const PANEL_MAX_WIDTH_PX = 560;
+export const PANEL_SIDE_ROOM_PX = 32;
+export const FALLBACK_PARENT_WIDTH_PX = 800;
+export const WATER_MAX_WIDTH_PX = 470;
+export const WATER_SIDE_ROOM_PX = 40;
+export const PILL_MAX_WIDTH_PX = 340;
+export const PILL_MAX_SHARE = 0.42;
+
+export const SPARK_COUNT = 7;
+export const SPARK_COLORS = ["#F7B32B", "#FFFFFF", "#9DD4FF", "#FF4D6D"];
+export const SPARK_MIN_PX = 7;
+export const SPARK_EXTRA_PX = 6;
+export const SPARK_RADIUS = 11;
+export const SPARK_INNER_SHARE = 0.3;
+export const SPARK_POINTS = 10;
+export const SPARK_EDGE_PX = 30;
+export const SPARK_DRIFT_PX = 60;
+export const SPARK_FALL_MIN_PX = 24;
+export const SPARK_FALL_EXTRA_PX = 36;
+export const SPARK_SPIN_DEG = 220;
+export const SPARK_STAGGER_MS = 70;
+export const SPARK_LIFETIME_MS = 2200;
+export const SPARK_LIFT_PX = 6;
+
+export const WAKE_MS = 560;
+export const ISLAND_MOCHI_PX = 44;
+export const ISLAND_MOCHI_RESOLUTION_PX = 96;
+export const PANEL_MOCHI_PX = 108;
+export const PANEL_MOCHI_RESOLUTION_PX = 216;
+export const MAX_ISLAND_DOTS = 5;
+export const MAX_PANEL_OTHERS = 3;
+export const DEFAULT_PANEL_GLOW = "#a78bfa";
+
+export const FAVICON_PX = 64;
+export const FAVICON_TICK_MS = 250;
+export const FAVICON_FRAME_MS = 240;
+export const FAVICON_FIRST_STEP_SECONDS = 0.5;
+export const FAVICON_FALLBACK_STEP_SECONDS = 0.25;
+export const RECENT_RUN_MS = 2 * 60 * 1000;
+export const AFK_DEFAULT_MINUTES = 5;
+export const MS_PER_MINUTE = 60 * 1000;
+
+export const PINNED_ASK_RING_RADIUS = 13;
+export const PINNED_ASK_SPIN_SHARE = 0.25;
+export const PINNED_ASK_TOP_GAP_PX = 10;
+export const PINNED_ASK_FALLBACK_HEADER_PX = 52;
+export const PINNED_ASK_VIEW_SLACK_PX = 8;
+export const SHORT_ASK_MAX_CHARS = 64;
+export const SHORT_ASK_FILLER_PASSES = 6;

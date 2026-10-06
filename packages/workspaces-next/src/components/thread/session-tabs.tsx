@@ -1,7 +1,7 @@
+import { PixelLoader } from "@/components/loaders";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import type { Permission, Run, Workspace } from "@/api/types";
-import { LOADER_PIXELS } from "@/constants";
 import { useFavicon } from "@/hooks/use-favicon";
 import { runAttention } from "@/utils/run-attention";
 import { useSessionTabsStore } from "./session-tabs-store";
@@ -122,11 +122,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
             <TabIcon workspace={workspace} />
             <span className="session-tab-title">{tab.title}</span>
             {status === "working" ? (
-              <span className="pixels session-tab-pixels" aria-label="Trabajando">
-                {Array.from({ length: LOADER_PIXELS }, (_, index) => (
-                  <i key={index} />
-                ))}
-              </span>
+              <PixelLoader className="session-tab-pixels" ariaLabel="Trabajando" />
             ) : status === "approval" ? (
               <span className="session-tab-approval" aria-label="Esperando tu permiso" />
             ) : null}

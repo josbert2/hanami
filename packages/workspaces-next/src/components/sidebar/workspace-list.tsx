@@ -7,12 +7,16 @@ import type { Session, Workspace } from "@/api/types";
 import { UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
-import { savePref } from "@/utils/save-pref";
-import { sessionToOpen } from "@/utils/session-to-open";
+import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { GroupHeader } from "./group-header";
 import { SessionSublist } from "./session-sublist";
+import { useSidebarActionsStore } from "./sidebar-actions-store";
+import { SnoozeMenu } from "./snooze-menu";
+import { useGroupSort } from "./use-group-sort";
+import { useOpenWorkspace } from "./use-open-workspace";
+import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
 import { WorkspaceRow } from "./workspace-row";
 import { workspaceRunState } from "./workspace-status";
@@ -38,23 +42,30 @@ export const WorkspaceList = () => {
   const currentWorkspaceId = useCurrentWorkspaceId();
   const currentSessionId = useCurrentSessionId();
   const sessions = useQuery({ ...sessionsQuery(currentWorkspaceId ?? ""), enabled: Boolean(currentWorkspaceId) });
+  const justPinnedId = useSidebarActionsStore((store) => store.justPinnedId);
+  const openWorkspaceSettings = useDialogsStore((store) => store.openWorkspaceSettings);
+  const { mutate: saveField } = useSaveWorkspaceField();
+  const groupSort = useGroupSort();
 
   useEffect(() => {
     if (sessions.data) noteSessionsBaseline(sessions.data);
   }, [sessions.data, noteSessionsBaseline]);
 
-  const openWorkspace = useCallback(
-    async (workspaceId: string) => {
-      savePref("lens-ws-current", workspaceId);
-      const sessionId = await sessionToOpen(workspaceId);
-      if (sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } });
-      else void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
-    },
-    [navigate],
-  );
+  const openWorkspaceAsync = useOpenWorkspace();
+  const openWorkspace = useCallback((workspaceId: string) => void openWorkspaceAsync(workspaceId), [openWorkspaceAsync]);
   const openSession = useCallback(
     (sessionId: string) => currentWorkspaceId && void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: currentWorkspaceId, sessionId } }),
     [navigate, currentWorkspaceId],
+  );
+
+  const onTogglePin = useCallback(
+    (workspaceId: string) => {
+      const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
+      if (!workspace) return;
+      if (!workspace.pinned) useSidebarActionsStore.getState().popPin(workspace.id);
+      saveField({ workspaceId, changes: { pinned: !workspace.pinned } });
+    },
+    [workspaces.data, saveField],
   );
 
   const shown = useMemo(() => {
@@ -69,7 +80,7 @@ export const WorkspaceList = () => {
     const isExpanded = !collapsedGroups.includes(group.name);
     return (
       <Fragment key={group.name}>
-        <GroupHeader group={group.name} count={group.workspaces.length} isExpanded={isExpanded} onToggle={() => toggleGroup(group.name)} />
+        <GroupHeader group={group.name} count={group.workspaces.length} isExpanded={isExpanded} onToggle={() => !groupSort.isClickAfterDrag() && toggleGroup(group.name)} />
         {isExpanded
           ? group.workspaces.map((workspace) => {
               const isCurrent = workspace.id === currentWorkspaceId;
@@ -87,7 +98,10 @@ export const WorkspaceList = () => {
                 unreadAsDot={appearance.unreadMode === "dot"}
                 sessionCount={isCurrent ? currentSessionCount(workspace, currentSessions) : (workspace.sessionCount ?? 0)}
                 sessionsToggle={isCurrent && currentSessions.length ? { isCollapsed: sessionsCollapsed, onToggle: toggleSessions } : null}
+                isPopping={justPinnedId === workspace.id}
                 onOpen={openWorkspace}
+                onTogglePin={onTogglePin}
+                onSettings={openWorkspaceSettings}
               />
               {isCurrent && currentSessions.length && !sessionsCollapsed ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
                 </Fragment>
@@ -99,9 +113,10 @@ export const WorkspaceList = () => {
   };
 
   return (
-    <nav className="workspace-list" id="workspace-list" aria-label="Workspaces">
+    <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces" onPointerDown={groupSort.onPointerDown} onKeyDown={groupSort.onKeyDown}>
       {top.map(renderGroup)}
       {bottom.length ? <div className="sidebar-bottom-groups">{bottom.map(renderGroup)}</div> : null}
+      <SnoozeMenu />
     </nav>
   );
 };

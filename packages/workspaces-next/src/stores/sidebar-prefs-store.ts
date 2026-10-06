@@ -16,6 +16,7 @@ interface SidebarPrefsState {
   sessionsCollapsed: boolean;
   toggleGroup: (group: string) => void;
   toggleSessions: () => void;
+  setGroupOrder: (groupOrder: string[]) => void;
   noteSessionsBaseline: (sessions: { sessionId: string; lastModified: number }[]) => void;
 }
 
@@ -37,6 +38,10 @@ export const useSidebarPrefsStore = create<SidebarPrefsState>((set, get) => ({
     const sessionsCollapsed = !get().sessionsCollapsed;
     set({ sessionsCollapsed });
     savePref("lens-ws-sessions-collapsed", String(sessionsCollapsed));
+  },
+  setGroupOrder: (groupOrder) => {
+    set({ groupOrder });
+    savePref("lens-ws-group-order", groupOrder);
   },
   // Sessions seen for the first time start as read, so only what changes from now on is marked new.
   noteSessionsBaseline: (sessions) => {
