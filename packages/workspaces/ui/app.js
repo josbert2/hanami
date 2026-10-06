@@ -1099,7 +1099,8 @@ const unreadCountOf = (workspace) => {
 // Respuestas nuevas (Ajustes → Interfaz): "sessions" marks each session and counts them on the workspace,
 // "dot" only puts a dot on the workspace, "off" marks nothing.
 const unreadMode = () => appearance.unreadMode ?? "sessions";
-const isSessionUnread = (session) => unreadMode() === "sessions" && isSessionUnreadRaw(session);
+// Each thread always gets its own dot; the mode only changes the workspace above (count, a dot, or nothing).
+const isSessionUnread = (session) => unreadMode() !== "off" && isSessionUnreadRaw(session);
 const isSessionUnreadRaw = (session) => session.sessionId !== state.sessionId && seenSessions[session.sessionId] !== undefined && (session.lastModified ?? 0) > seenSessions[session.sessionId] + 1500;
 const renderSidebar = () => {
   // Pinned workspaces live in their own section at the top, then the custom groups; the default categories
