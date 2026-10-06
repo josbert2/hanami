@@ -5664,3 +5664,6 @@ body[data-view="copy"] .main { display: none !important; }
 .session-more.is-unread-filter { color: var(--ink); }
 .session-more.is-unread-filter::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 99px; background: var(--accent, #c6f432); vertical-align: 1px; }
 .session-more.is-unread-filter[aria-pressed="true"]::before { display: none; }
+
+/* «Solo un punto»: the workspace gets a dot instead of the count of unread sessions. */
+.workspace-unread.is-dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }
