@@ -6007,3 +6007,104 @@ a.url-pill.url-pill.is-local:hover { background: color-mix(in srgb, #9be3b6 18%,
   .st-edit { grid-template-columns: minmax(0, 1fr); }
 }
 .loader-color[data-loader-color="state"] { background: conic-gradient(var(--state-working) 0 25%, var(--state-approval) 0 50%, var(--state-done) 0 75%, var(--state-error) 0); }
+
+/* Estados a pantalla completa: a sample app with the real classes, inside a full-screen modal. */
+.modal.states-demo { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--ground, #1a1a1a); }
+.modal.states-demo[open] { display: flex; flex-direction: column; }
+.modal.states-demo::backdrop { background: var(--ground, #1a1a1a); }
+.states-demo .sd-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--hairline, #262626); }
+.states-demo .sd-title { flex: 1; min-width: 240px; }
+.states-demo .sd-title h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.states-demo .sd-title p { margin: 2px 0 0; font-size: 12px; color: var(--dim-3); }
+.states-demo .sd-select { margin: 0; }
+.states-demo .sd-select select { height: 32px; margin: 0; padding: 0 28px 0 12px; border: 0; border-radius: 10px; background-color: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); color: var(--ink-2); font-size: 12.5px; }
+.states-demo .sd-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid var(--hairline, #262626); }
+.sd-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, #2e2e2e); color: var(--dim); font: 500 12px var(--font); cursor: pointer; }
+.sd-chip i { width: 8px; height: 8px; border-radius: 99px; background: var(--c); }
+.sd-chip[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--c); }
+.states-demo [data-k="working"] { --c: var(--state-working); }
+.states-demo [data-k="subagent"] { --c: var(--state-subagent); }
+.states-demo [data-k="approval"] { --c: var(--state-approval); }
+.states-demo [data-k="question"] { --c: var(--state-question); }
+.states-demo [data-k="done"] { --c: var(--state-done); }
+.states-demo [data-k="error"] { --c: var(--state-error); }
+.states-demo [data-k="unread"] { --c: var(--state-unread); }
+.states-demo [data-k="idle"] { --c: var(--state-idle); }
+.states-demo .sd-app { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
+.states-demo .sd-side { padding: 14px 10px; border-right: 1px solid var(--hairline, #262626); overflow-y: auto; }
+.sd-ws { display: flex; align-items: center; gap: 10px; padding: 6px 10px; }
+.sd-ws > i { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 7px; background: color-mix(in srgb, var(--w) 24%, #262626); color: var(--w); font: 700 12px var(--font); font-style: normal; }
+.sd-ws > span { display: flex; flex-direction: column; min-width: 0; }
+.sd-ws b { font-size: 13px; font-weight: 600; }
+.sd-ws .workspace-sub .st-loader { width: 16px; height: 16px; }
+.states-demo .session-row { width: auto; cursor: default; }
+.states-demo .sd-thread { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.states-demo .sd-header { position: relative; height: 56px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0 18px; border-bottom: 1px solid var(--hairline, #262626); }
+.sd-crumb { position: absolute; left: 18px; color: var(--dim-3); font-size: 12.5px; }
+.states-demo .island.sd-island { position: relative; top: auto; left: auto; transform: none; width: auto; height: 44px; padding: 0; border-radius: 99px; z-index: auto; box-shadow: none; }
+.states-demo .island.sd-island .island-inner { padding: 3px 16px 3px 6px; gap: 8px; }
+.states-demo .island.sd-island .island-title { font-size: 12.5px; }
+.states-demo .island.sd-island .island-activity { font-size: 11px; }
+.states-demo .island.sd-island.is-rest { width: 44px; }
+.states-demo .island.sd-island.is-rest .island-inner { padding: 0; justify-content: center; }
+.states-demo .sd-messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; width: min(760px, 100%); margin: 0 auto; padding: 80px 24px 20px; }
+.states-demo .sd-messages .message-user { align-self: flex-end; }
+.sd-tasks { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline, #262626); }
+.sd-task { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--dim); }
+.sd-task i { width: 9px; height: 9px; flex: none; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--dim-3, #6b6b6b); }
+.sd-task.is-done { color: var(--ink-2); }
+.sd-task.is-done i { background: var(--c); box-shadow: none; }
+.sd-task.is-now { color: var(--ink); }
+.sd-task.is-now i { box-shadow: inset 0 0 0 2px var(--c); }
+.states-demo .sd-thinking { position: static; display: flex; }
+.states-demo .sd-card { margin: 0; }
+.sd-question .perm-foot { justify-content: flex-end; }
+.sd-error { padding: 10px 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent); }
+.sd-note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; color: var(--dim); }
+.sd-note i { width: 8px; height: 8px; border-radius: 99px; background: var(--c); }
+.states-demo .sd-composer { flex: none; width: min(760px, 100%); margin: 0 auto; padding: 0 24px 20px; }
+.states-demo .sd-composer textarea { width: 100%; margin: 0; padding: 0; border: 0; background: transparent; resize: none; color: var(--ink); }
+.states-demo .sd-composer .send { display: inline-grid; place-items: center; }
+/* The demo follows the draft's "unificar", not the saved one (ids beat the :root rules above). */
+#states-demo[data-unify="on"] .session-node.is-question { background: var(--state-question); }
+#states-demo[data-unify="on"] .session-activity.is-question { color: var(--state-question); }
+#states-demo[data-unify="on"] .session-node.is-sub { background: var(--state-subagent); box-shadow: 0 0 0 2px var(--card-flat, #1e1e1e), 0 0 0 3px color-mix(in srgb, var(--state-subagent) 60%, transparent); }
+#states-demo[data-unify="on"] .session-node.is-sub::after { border-color: var(--state-subagent); }
+#states-demo[data-unify="on"] .session-activity.is-sub { color: var(--state-subagent); }
+#states-demo[data-unify="on"] .workspace-sub.is-live { color: var(--state-working); }
+#states-demo[data-unify="on"] .workspace-sub.is-approval { color: var(--state-approval); }
+#states-demo[data-unify="on"] .workspace-sub.is-done { color: var(--state-done); }
+#states-demo[data-unify="on"] .workspace-sub.is-error { color: var(--state-error); }
+#states-demo[data-unify="on"] .island[data-state="working"] { --island-a: var(--state-working); --island-b: color-mix(in srgb, var(--state-working) 55%, #fff); }
+#states-demo[data-unify="on"] .island[data-state="working"][data-sub="true"] { --island-a: var(--state-subagent); --island-b: color-mix(in srgb, var(--state-subagent) 55%, #fff); }
+#states-demo[data-unify="on"] .island[data-state="approval"] { --island-a: var(--state-approval); --island-b: color-mix(in srgb, var(--state-approval) 55%, #fff); }
+#states-demo[data-unify="on"] .island[data-state="approval"][data-attention="question"] { --island-a: var(--state-question); --island-b: color-mix(in srgb, var(--state-question) 55%, #fff); }
+#states-demo[data-unify="on"] .island[data-state="finished"] { --island-a: var(--state-done); --island-b: color-mix(in srgb, var(--state-done) 55%, #fff); }
+#states-demo[data-unify="on"] .island[data-state="error"] { --island-a: var(--state-error); --island-b: color-mix(in srgb, var(--state-error) 55%, #fff); }
+#states-demo[data-unify="on"] .pinned-ask-fill { stroke: var(--state-working); }
+#states-demo[data-unify="on"] .pinned-ask[data-status="waiting"] .pinned-ask-fill { stroke: var(--state-approval); }
+#states-demo[data-unify="on"] .pinned-ask[data-status="waiting"] .pinned-ask-now b { color: var(--state-approval); }
+#states-demo[data-unify="on"] .pinned-ask[data-status="done"] .pinned-ask-fill, #states-demo[data-unify="on"] .pinned-ask[data-status="done"] .pinned-ask-check { stroke: var(--state-done); }
+#states-demo[data-unify="on"] .pinned-ask[data-status="stopped"] .pinned-ask-fill { stroke: var(--state-idle); }
+#states-demo[data-unify="off"] .session-node.is-sub { background: var(--state-working); box-shadow: none; }
+#states-demo[data-unify="off"] .session-node.is-sub::after { border-color: var(--state-working); }
+#states-demo[data-unify="off"] .session-node.is-question { background: var(--state-approval); }
+#states-demo[data-unify="off"] .session-activity.is-question { color: var(--state-approval); }
+#states-demo[data-unify="off"] .session-activity.is-sub { color: var(--state-working); }
+#states-demo[data-unify="off"] .workspace-sub.is-live { color: var(--accent, #c6f432); }
+#states-demo[data-unify="off"] .workspace-sub.is-approval { color: #f5a524; }
+#states-demo[data-unify="off"] .workspace-sub.is-done { color: #3dd68c; }
+#states-demo[data-unify="off"] .workspace-sub.is-error { color: #ff8d97; }
+#states-demo[data-unify="off"] .island[data-state="working"] { --island-a: #a78bfa; --island-b: #22d3ee; }
+#states-demo[data-unify="off"] .island[data-state="approval"] { --island-a: #f5a524; --island-b: #ffd27a; }
+#states-demo[data-unify="off"] .island[data-state="finished"] { --island-a: #3dd68c; --island-b: #a7f3d0; }
+#states-demo[data-unify="off"] .island[data-state="error"] { --island-a: #e5484d; --island-b: #ffb3b6; }
+#states-demo[data-unify="off"] .pinned-ask-fill { stroke: var(--accent, #c6f432); }
+#states-demo[data-unify="off"] .pinned-ask[data-status="waiting"] .pinned-ask-fill { stroke: #f5a524; }
+#states-demo[data-unify="off"] .pinned-ask[data-status="waiting"] .pinned-ask-now b { color: #f5a524; }
+#states-demo[data-unify="off"] .pinned-ask[data-status="done"] .pinned-ask-fill, #states-demo[data-unify="off"] .pinned-ask[data-status="done"] .pinned-ask-check { stroke: var(--accent, #c6f432); }
+#states-demo[data-unify="off"] .pinned-ask[data-status="stopped"] .pinned-ask-fill { stroke: var(--dim, #a3a3a3); }
+@media (max-width: 860px) {
+  .states-demo .sd-app { grid-template-columns: minmax(0, 1fr); }
+  .states-demo .sd-side { display: none; }
+}

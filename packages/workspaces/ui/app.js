@@ -9210,6 +9210,7 @@ const renderStatesStudio = () => {
 
   const bar = `<div class="st-bar">
       <p class="st-bar-lead">Elige cómo se ve cada estado de una corrida. La vista previa cambia al instante; «Aplicar» lo lleva a la app.</p>
+      <button type="button" class="st-btn is-quiet" data-st-fullscreen><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>Ver en pantalla completa</button>
       <div class="st-draft" data-count="${changes}" aria-live="polite">
         <span>${changes === 0 ? "Sin cambios" : changes === 1 ? "1 cambio sin aplicar" : `${changes} cambios sin aplicar`}</span>
         <button type="button" class="st-btn is-ghost" data-st-discard ${changes ? "" : "disabled"}>Descartar</button>
@@ -9432,6 +9433,7 @@ const setupStatesStudio = () => {
     const key = target.closest("[data-k]")?.dataset.k;
     const data = target.dataset;
     if (data.stApply != null) return applyStudio();
+    if (data.stFullscreen != null) return openStatesDemo();
     if (data.stDiscard != null) {
       studio.draft = cloneSettings(stateSettings());
       studio.hexDraft = {};
@@ -9527,7 +9529,238 @@ const setupStatesStudio = () => {
   });
   // The preview follows the theme accent, and is drawn fresh whenever you open the section.
   document.querySelector('[data-settings-nav="states"]')?.addEventListener("click", renderStatesStudio);
+  setupStatesDemo();
   renderStatesStudio();
+};
+
+// ── Estados a pantalla completa: a sample app drawn with the real CSS and a simulated run that loops through
+// every state with your draft. All of it is pretend: no API, no runs, no pedidos. ──
+const DEMO_TASKS = [
+  ["Leer la configuración", "Leyendo styles.css"],
+  ["Detectar estados de la app", "Buscando \"data-state\""],
+  ["Armar la paleta", "Editando app.js"],
+  ["Probar el contraste", "Corriendo node contrast.mjs"],
+  ["Dejar la vista previa", "Comprobando el cambio"],
+];
+const DEMO_FRAMES = [
+  ...DEMO_TASKS.map(([task, activity], index) => ({ key: "working", step: index + 1, task, activity })),
+  { key: "approval", activity: "Necesita tu permiso" },
+  { key: "subagent", activity: "Delegando: explorador" },
+  { key: "question", activity: "Te hizo una pregunta" },
+  { key: "done", activity: "Listo · 4 archivos" },
+  { key: "error", activity: "Se detuvo con un error" },
+  { key: "unread", activity: "Listo en otra sesión" },
+  { key: "idle", activity: "Escribe abajo y despierta" },
+];
+const DEMO_SPEEDS = [["slow", "Lenta", 1.7], ["normal", "Normal", 1], ["fast", "Rápida", 0.55]];
+const DEMO_STEP_MS = 2600;
+const demo = { frame: 0, playing: true, speed: "normal", timer: 0, mochiKey: "", prefix: "", version: 0 };
+const DEMO_ISLAND_STATE = { working: "working", subagent: "working", approval: "approval", question: "approval", done: "finished", error: "error", unread: "finished", idle: "rest" };
+
+const renderDemoControls = () => {
+  const dialog = byId("states-demo");
+  const draft = studio.draft;
+  const changes = studioChanges();
+  const custom = draft.statePalette === "custom" || Object.keys(draft.stateColors).length > 0;
+  const families = LOADER_FAMILIES.map((family) => {
+    const options = loaderOptions().filter((option) => option.id.startsWith(family.prefix));
+    return options.length ? `<optgroup label="${escapeHtml(family.label)}">${options.map((option) => `<option value="${option.id}"${option.id === draft.loader ? " selected" : ""}>${escapeHtml(option.title)}</option>`).join("")}</optgroup>` : "";
+  }).join("");
+  dialog.querySelector(".sd-bar").innerHTML = `
+    <div class="sd-title"><h1>Vista previa de Estados</h1><p>${demo.reduced ? "Tienes el movimiento reducido: avanza con los estados de abajo." : "Una corrida de mentira, en bucle, con tu borrador. No toca tus sesiones."}</p></div>
+    <button type="button" class="st-btn is-quiet" data-sd-play aria-pressed="${demo.playing}">${demo.playing ? "Pausar" : "Reproducir"}</button>
+    <div class="island-size" role="group" aria-label="Velocidad">${DEMO_SPEEDS.map(([id, label]) => `<button type="button" data-sd-speed="${id}" aria-pressed="${demo.speed === id}">${label}</button>`).join("")}</div>
+    <label class="select sd-select"><span class="visually-hidden">Paleta</span><select data-sd-palette>${STATE_PALETTES.map((palette) => `<option value="${palette.id}"${!custom && draft.statePalette === palette.id ? " selected" : ""}>Paleta ${escapeHtml(palette.label)}</option>`).join("")}${custom ? '<option value="custom" selected>Paleta personalizada</option>' : ""}</select></label>
+    <label class="select sd-select"><span class="visually-hidden">Loader</span><select data-sd-loader>${families}</select></label>
+    <div class="st-draft" data-count="${changes}" aria-live="polite"><span>${changes === 0 ? "Sin cambios" : changes === 1 ? "1 cambio sin aplicar" : `${changes} cambios sin aplicar`}</span><button type="button" class="st-btn is-primary" data-sd-apply ${changes ? "" : "disabled"}>Aplicar</button></div>
+    <button type="button" class="st-btn is-ghost" data-sd-close>Cerrar</button>`;
+  dialog.querySelector(".sd-chips").innerHTML = STATE_KEYS.map((key) => `<button type="button" class="sd-chip" data-k="${key}" data-sd-jump="${key}" aria-pressed="false"><i></i>${STATE_INFO[key].label}</button>`).join("");
+};
+
+const renderDemoApp = () => {
+  const dialog = byId("states-demo");
+  if (!dialog?.open) return;
+  const draft = studio.draft;
+  const frame = DEMO_FRAMES[demo.frame];
+  const key = frame.key;
+  dialog.dataset.unify = draft.stateUnify === "off" ? "off" : "on";
+  for (const name of STATE_KEYS) dialog.style.setProperty(`--state-${name}`, stateColorOf(draft, name));
+  // Mochi states only get registered again when the draft changes, not every frame.
+  const mochiKey = JSON.stringify([draft, accentHex()]);
+  if (mochiKey !== demo.mochiKey) {
+    demo.mochiKey = mochiKey;
+    demo.version += 1;
+    demo.prefix = `lensdemo${demo.version}`;
+    registerMochiStates(demo.prefix, draft);
+  }
+  for (const chip of dialog.querySelectorAll("[data-sd-jump]")) chip.setAttribute("aria-pressed", String(chip.dataset.sdJump === key));
+  for (const dmx of dialog.querySelectorAll(".sd-app [data-dmx-host]")) window.LensDotMatrix?.unmount(dmx);
+
+  const step = frame.step ?? 5;
+  const isRunning = ["working", "subagent", "approval", "question"].includes(key);
+  const mochi = (name, css) => studioMochi(`${demo.prefix}-${name}`, css);
+  // The demo session in the sidebar, as the real row would draw it in each state.
+  const sessionNode = { working: " is-live", subagent: " is-live is-sub", approval: " is-approval", question: " is-approval is-question" }[key] ?? "";
+  const sessionSub = {
+    working: `<span class="session-activity">${escapeHtml(frame.activity)}</span>`,
+    subagent: `<span class="session-activity is-sub">${escapeHtml(frame.activity)}</span>`,
+    approval: '<span class="session-activity is-approval">Esperando tu permiso</span>',
+    question: '<span class="session-activity is-approval is-question">Te pregunta</span>',
+  }[key] ?? `<span>${key === "error" ? "Con error" : "rediseno"}</span>`;
+  const row = (title, when, node, sub, { current = false, unread = false } = {}) => `<div class="session-row is-two-line is-node${unread ? " is-unread" : ""}" aria-current="${current}">
+      <span class="session-node${node}" aria-hidden="true"></span><span class="session-title">${escapeHtml(title)}</span><span class="session-when">${when}</span><span class="session-sub">${sub}</span></div>`;
+  const workspaceSub = {
+    working: `<span class="workspace-sub is-live"><span class="pixels" aria-hidden="true"></span>Trabajando</span>`,
+    subagent: `<span class="workspace-sub is-live"><span class="pixels" aria-hidden="true"></span>Trabajando</span>`,
+    approval: '<span class="workspace-sub is-approval">Esperando tu permiso</span>',
+    question: '<span class="workspace-sub is-approval">Te pregunta</span>',
+    done: '<span class="workspace-sub is-done">Listo</span>',
+    error: '<span class="workspace-sub is-error">Se detuvo con un error</span>',
+  }[key] ?? '<span class="workspace-sub">hace 2 min</span>';
+  const loaderOf = (name) => studioLoader(studioLoaderOf(name), name);
+  const side = `<aside class="sd-side" aria-label="Sesiones de ejemplo">
+      <div class="sd-ws" style="--w: #ff8d97"><i>L</i><span><b>Lens-Mochi</b>${workspaceSub.replace('<span class="pixels" aria-hidden="true"></span>', loaderOf(key === "subagent" ? "subagent" : "working"))}</span></div>
+      <div class="session-sublist is-timeline">
+        ${row("Personalización de colores", isRunning ? "ahora" : "1 min", sessionNode, sessionSub, { current: true })}
+        ${row("Soporte multiplataforma", "12 min", key === "unread" ? " is-new" : "", key === "unread" ? "<span>respuesta nueva</span>" : "<span>main</span>", { unread: key === "unread" })}
+        ${row("Lo más pesado", "2 h", "", "<span>main</span>")}
+      </div>
+      <div class="sd-ws" style="--w: #f5a524"><i>W</i><span><b>Wasin</b><span class="workspace-sub">hace 1 h</span></span></div>
+      <div class="session-sublist is-timeline">${row("Scraper de referencias", "1 h", "", "<span>master</span>")}${row("Revisar el onboarding", "3 h", "", "<span>master</span>")}</div>
+    </aside>`;
+
+  const islandState = DEMO_ISLAND_STATE[key];
+  const islandLabel = { working: "trabajando", subagent: "trabajando", approval: "espera tu permiso", question: "te pregunta", done: "listo", error: "con error", unread: "listo" }[key];
+  const island = islandState === "rest"
+    ? `<div class="island is-open sd-island is-rest" data-state="rest"><div class="island-inner">${mochi("idle", 34)}</div></div>`
+    : `<div class="island is-open sd-island" data-state="${islandState}" data-attention="${key === "question" ? "question" : ""}" data-sub="${key === "subagent"}"><div class="island-inner">${mochi(key === "unread" ? "done" : key, 38)}<div class="island-text"><span class="island-title">${key === "unread" ? "Soporte multiplataforma" : "Lens-Mochi"} · ${islandLabel}</span><span class="island-activity">${escapeHtml(frame.activity)}</span></div>${["working", "subagent"].includes(key) ? loaderOf(key) : ""}</div></div>`;
+
+  const ring = 2 * Math.PI * 13;
+  const pinStatus = { approval: "waiting", question: "waiting", done: "done", unread: "done", error: "stopped" }[key] ?? "working";
+  const pinNow = {
+    working: `<b>${escapeHtml(frame.task)}</b><span> · ${step} de 5</span>`,
+    subagent: "<b>Un subagente revisa los estados</b><span> · 5 de 5</span>",
+    approval: "<b>Esperando tu permiso</b><span> · 5 de 5</span>",
+    question: "<b>Esperando tu respuesta</b><span> · 5 de 5</span>",
+    done: "5 tareas listas en 3 min 18 s",
+    unread: "5 tareas listas en 3 min 18 s",
+    error: "Claude paró<span> · 4 de 5</span>",
+  }[key];
+  const share = key === "error" ? 4 / 5 : step / 5;
+  const pin = key === "idle" ? "" : `<div class="pinned-ask-wrap" style="top: 66px"><span class="pinned-ask" data-status="${pinStatus}">
+      <span class="pinned-ask-ring"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="13" class="pinned-ask-track"></circle><circle cx="17" cy="17" r="13" class="pinned-ask-fill" stroke-dasharray="${share * ring} ${ring}"></circle></svg><span class="pinned-ask-mid">${pinStatus === "done" ? '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" class="pinned-ask-check"><path d="m6 12.5 4 4 8-9"></path></svg>' : `<span>${key === "error" ? 4 : step}</span>`}</span></span>
+      <span class="pinned-ask-line"><span class="pinned-ask-sum">Personalización de colores de estados</span><span class="pinned-ask-now">${pinNow}</span></span></span></div>`;
+
+  const tasks = `<div class="sd-tasks">${DEMO_TASKS.map(([task], index) => {
+    const isDone = index < (key === "working" ? step - 1 : key === "error" ? 4 : 5);
+    const isNow = key === "working" && index === step - 1;
+    return `<div class="sd-task${isDone ? " is-done" : ""}${isNow ? " is-now" : ""}" data-k="${isDone ? "done" : "working"}"><i></i>${escapeHtml(task)}</div>`;
+  }).join("")}</div>`;
+  const live = {
+    working: `<div class="thinking sd-thinking"><span class="thinking-pill">${loaderOf("working")}<span class="shimmer">Pensando</span></span></div>`,
+    approval: `<div class="permission perm-card sd-card">
+        <div class="perm-head">${mochi("approval", 32)}<div class="perm-what"><b>Mochi quiere usar Bash</b><span>Necesita tu permiso para seguir</span></div><span class="perm-chip is-tool">Bash</span></div>
+        <pre class="perm-detail">npm run build --workspace lens</pre>
+        <div class="perm-foot"><span class="perm-cwd"><span>~/root/personal/react-scan-lens</span></span><button type="button" class="perm-btn is-ghost" data-sd-next>Rechazar</button><button type="button" class="perm-btn is-primary" data-sd-next>Permitir</button></div>
+      </div>`,
+    subagent: `<div class="st-tool" data-k="subagent">${loaderOf("subagent")}Agent<span>explorador · inventario de estados</span><em>Subagente · 3 pasos</em></div>`,
+    question: `<div class="permission perm-card sd-card sd-question">
+        <div class="perm-head">${mochi("question", 32)}<div class="perm-what"><b>Mochi te pregunta</b><span>¿Qué paleta dejo por defecto?</span></div></div>
+        <div class="perm-foot"><button type="button" class="perm-btn is-ghost" data-sd-next>Neón</button><button type="button" class="perm-btn is-primary" data-sd-next>Grafito</button></div>
+      </div>`,
+    done: '<div class="message-assistant"><p>Listo. Dejé la sección Estados con las paletas, los colores por estado, los loaders y Mochi.</p></div>',
+    error: '<div class="message-assistant sd-error" data-k="error"><p>El build falló: <code>styles.css:5712</code> tiene una llave de más. Lo reviso cuando me digas.</p></div>',
+    unread: '<div class="message-assistant"><p>Listo. Dejé la sección Estados con las paletas, los colores por estado, los loaders y Mochi.</p></div><p class="sd-note" data-k="unread"><i></i>«Soporte multiplataforma» terminó mientras mirabas esta sesión.</p>',
+    idle: '<div class="message-assistant"><p>Listo. Dejé la sección Estados con las paletas, los colores por estado, los loaders y Mochi.</p></div>',
+  }[key];
+  const thread = `<section class="sd-thread" aria-label="Conversación de ejemplo">
+      <header class="sd-header"><span class="sd-crumb">Lens-Mochi / Personalización de colores</span>${island}</header>
+      ${pin}
+      <div class="sd-messages">
+        <div class="message-user">Haz la personalización de colores de estados y de carga, con una vista previa.</div>
+        <div class="message-assistant"><p>Voy por partes: primero leo cómo están armados los estados y después armo la paleta.</p></div>
+        ${tasks}
+        ${live}
+      </div>
+      <div class="sd-composer"><div class="composer-box"><div class="composer-field"><textarea rows="2" placeholder="Pídele algo a Mochi…" aria-label="Mensaje de ejemplo" disabled></textarea></div>
+        <div class="composer-row"><span class="spacer"></span><span class="send" data-mode="${isRunning ? "stop" : "send"}" aria-hidden="true"><svg class="icon-send" viewBox="0 0 24 24" width="17" height="17"><path d="m5 12 7-7 7 7M12 19V5"></path></svg><svg class="icon-stop" viewBox="0 0 24 24" width="12" height="12"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"></rect></svg></span></div></div></div>
+    </section>`;
+  const app = dialog.querySelector(".sd-app");
+  app.innerHTML = side + thread;
+  for (const dmx of app.querySelectorAll("[data-dmx-host]")) {
+    const color = LOADER_COLORS.find((candidate) => candidate.id === draft.loaderColor) ?? LOADER_COLORS[0];
+    const paint = draft.loaderColor === "state" ? { color: `var(--state-${dmx.dataset.dmxKey || "working"})` } : color.solid ? { color: color.solid } : { colorPreset: color.id };
+    window.LensDotMatrix?.mount(dmx, dmx.dataset.dmxHost, { size: 18, dotSize: 2.8, ...paint });
+  }
+};
+const scheduleDemo = () => {
+  clearTimeout(demo.timer);
+  if (!demo.playing || !byId("states-demo")?.open) return;
+  const factor = DEMO_SPEEDS.find(([id]) => id === demo.speed)?.[2] ?? 1;
+  const isTask = DEMO_FRAMES[demo.frame].key === "working";
+  demo.timer = setTimeout(() => {
+    demo.frame = (demo.frame + 1) % DEMO_FRAMES.length;
+    renderDemoApp();
+    scheduleDemo();
+  }, DEMO_STEP_MS * factor * (isTask ? 0.55 : 1));
+};
+const openStatesDemo = () => {
+  const dialog = byId("states-demo");
+  if (!dialog) return;
+  demo.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  demo.playing = !demo.reduced;
+  demo.frame = 0;
+  renderDemoControls();
+  if (!dialog.open) dialog.showModal();
+  renderDemoApp();
+  scheduleDemo();
+  dialog.querySelector("[data-sd-close]")?.focus();
+};
+const setupStatesDemo = () => {
+  const dialog = byId("states-demo");
+  if (!dialog) return;
+  dialog.addEventListener("close", () => {
+    clearTimeout(demo.timer);
+    for (const dmx of dialog.querySelectorAll("[data-dmx-host]")) window.LensDotMatrix?.unmount(dmx);
+    dialog.querySelector(".sd-app").innerHTML = "";
+    renderStatesStudio();
+  });
+  dialog.addEventListener("click", (event) => {
+    const target = event.target.closest("button");
+    if (!target) return;
+    const data = target.dataset;
+    if (data.sdClose != null) return dialog.close();
+    if (data.sdApply != null) {
+      applyStudio();
+      demo.mochiKey = "";
+      renderDemoControls();
+    } else if (data.sdPlay != null) {
+      demo.playing = !demo.playing;
+      renderDemoControls();
+    } else if (data.sdSpeed) {
+      demo.speed = data.sdSpeed;
+      renderDemoControls();
+    } else if (data.sdJump) demo.frame = DEMO_FRAMES.findIndex((frame) => frame.key === data.sdJump);
+    else if (data.sdNext != null) demo.frame = (demo.frame + 1) % DEMO_FRAMES.length;
+    else return;
+    renderDemoApp();
+    scheduleDemo();
+  });
+  // Palette and loader: they change the same draft as the section, without applying it.
+  dialog.addEventListener("change", (event) => {
+    const field = event.target;
+    if (field.matches("[data-sd-palette]")) {
+      if (field.value !== "custom") {
+        studio.draft.statePalette = field.value;
+        studio.draft.stateColors = {};
+        studio.hexDraft = {};
+      }
+    } else if (field.matches("[data-sd-loader]")) studio.draft.loader = field.value;
+    else return;
+    renderDemoControls();
+    dialog.querySelector(field.matches("[data-sd-palette]") ? "[data-sd-palette]" : "[data-sd-loader]")?.focus();
+    renderDemoApp();
+  });
 };
 document.addEventListener("keydown", (event) => {
   if (document.body.dataset.view !== "settings" || event.key !== "/" || event.target.closest?.("input, textarea")) return;
