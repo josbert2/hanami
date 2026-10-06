@@ -16,6 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
+import { ensureGrab, portSection } from "./grab.mjs";
 import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
@@ -2323,6 +2324,35 @@ const route = async (request, response) => {
   if (parts[1] === "transfer") return handleTransferApi(request, response, url, parts, method);
 
   // Pestañas guardadas: list, paste URLs (one or many), edit category/tags, delete.
+  // Copiar (section-grab): start its server when the view opens; port a copied section to a workspace as a pedido.
+  if (parts[1] === "grab" && !parts[2] && method === "GET") return sendJson(response, 200, await ensureGrab());
+  if (parts[1] === "grab" && parts[2] === "port" && method === "POST") {
+    const body = await readBody(request);
+    const workspace = findWorkspace(String(body.workspaceId ?? ""));
+    if (!workspace) throw new HttpError(404, "Ese workspace ya no existe");
+    const project = String(body.project ?? "");
+    const section = String(body.section ?? "");
+    const ported = await portSection({ project, section, workspacePath: workspace.path }).catch((error) => {
+      throw new HttpError(400, `No pude armar el PORT.md: ${String(error.stderr || error.message).trim().split("\n").slice(-1)[0]}`);
+    });
+    const detail = [
+      `Porta la sección «${section}» que copié de ${project} (section-grab) a este proyecto, como componente.`,
+      `- Brief con la estructura, los valores de diseño y el movimiento: ${ported.file}`,
+      `- La sección bajada (index.html, css/, assets/, referencia.png): ${ported.sectionDir}`,
+      ported.tokens ? `- Usa los tokens de ${ported.tokens} en vez de valores crudos.` : "- No encontré un archivo de tokens en el proyecto: usa los que ya tenga su CSS.",
+      String(body.note ?? "").trim() ? `\nNota: ${String(body.note).trim().slice(0, 600)}` : "",
+    ].join("\n");
+    const pedido = createPedido(workspace.id, { title: `Portar ${section} de ${project}`, detail, source: "tu", delivery: body.send ? "now" : "hold" });
+    broadcast({ type: "pedidos", workspaceId: workspace.id });
+    let started = false;
+    if (body.send && ![...runs.values()].some((candidate) => candidate.workspaceId === workspace.id)) {
+      await startPedidoRun(workspace, pedido);
+      started = true;
+      broadcast({ type: "pedidos", workspaceId: workspace.id });
+    }
+    return sendJson(response, 201, { pedido, started, tokens: ported.tokens, port: ported.file });
+  }
+
   if (parts[1] === "tabs") {
     const changed = () => broadcast({ type: "tabs" });
     if (!parts[2] && method === "GET") return sendJson(response, 200, { tabs: listTabs(), categories: TAB_CATEGORIES });

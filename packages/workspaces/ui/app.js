@@ -1,6 +1,7 @@
 import { enhanceSelect } from "./picker.js";
 import { initEdgeNotes } from "./edgenotes.js";
 import { initNotesView } from "./notes-view.js";
+import { initCopyView } from "./copy-view.js";
 import { initAttachmentsView } from "./attachments-view.js";
 import { initTabsView } from "./tabs.js";
 import { initOffice } from "./office.js";
@@ -8484,6 +8485,7 @@ const office = (officeView = initOffice({
 const tabsView = initTabsView({ api, notify, escapeHtml });
 // The Notas view is wired once the edge notes exist (end of this file).
 let notesView = null;
+let copyView = null;
 // ── Transferir: files between PCs on the same wifi (transfer.mjs). A full view: connect another PC (link
 // or code) and see who's connected; send files to one or all and follow what comes and goes; and who else is on the
 // network, with the ones that also run Lens marked so you can open theirs. ──
@@ -8763,6 +8765,8 @@ const setView = (view) => {
   byId("tabs-view").hidden = view !== "tabs";
   byId("office-view").hidden = view !== "office";
   byId("notes-view").hidden = view !== "notes";
+  byId("copy-view").hidden = view !== "copy";
+  if (view === "copy") copyView?.show();
   byId("transfer-view").hidden = view !== "transfer";
   if (view === "transfer") void loadTransfer({ scan: true });
   if (view === "notes") notesView?.show();
@@ -10074,6 +10078,8 @@ const noteTargets = {
   },
 };
 notesView = initNotesView({ store: edgeNotes.store, escapeHtml, notify, sendTo: noteTargets });
+copyView = initCopyView({ api, state, notify, escapeHtml });
+if (document.body.dataset.view === "copy") copyView.show();
 if (document.body.dataset.view === "notes") notesView.show();
 attachmentsView = initAttachmentsView({ api, escapeHtml, notify });
 if (document.body.dataset.view === "attachments") attachmentsView.show();
