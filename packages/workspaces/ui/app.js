@@ -1324,10 +1324,10 @@ const renderSidebar = () => {
   const topGroups = entries
     .filter(([group]) => !grouped || !BOTTOM_CATEGORIES.includes(group))
     .sort(([a], [b]) => (a === "Fijados" ? -2 : a === "En curso" ? -1 : 0) - (b === "Fijados" ? -2 : b === "En curso" ? -1 : 0));
-  const bottomGroups = entries.filter(([group]) => grouped && BOTTOM_CATEGORIES.includes(group));
+  const bottomGroups = byGroupOrder(entries.filter(([group]) => grouped && BOTTOM_CATEGORIES.includes(group)));
   // The default categories always show, even empty ("En pausa (0)"); other empty groups stay out of the way.
   const filled = (groups) => groups.filter(([group, members]) => members?.length || (grouped && DEFAULT_CATEGORIES.includes(group)));
-  const sidebarHtml = filled(topGroups).map(renderGroup).join("") + (filled(bottomGroups).length ? `<div class="sidebar-bottom-groups">${filled(bottomGroups).map(renderGroup).join("")}</div>` : "");
+  const sidebarHtml = filled(byGroupOrder(topGroups)).map(renderGroup).join("") + (filled(bottomGroups).length ? `<div class="sidebar-bottom-groups">${filled(bottomGroups).map(renderGroup).join("")}</div>` : "");
   // Every event of a reply calls this; rebuilding identical rows made the list (and its Mochis) flicker.
   const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
   if (sidebarKey !== lastSidebarKey || sidebarHtml.includes(" is-entering")) {
@@ -1504,11 +1504,74 @@ let collapsedGroups = new Set();
 try {
   collapsedGroups = new Set(JSON.parse(localStorage.getItem("lens-ws-collapsed-groups") ?? "[]"));
 } catch {}
+// Category order you set by dragging their headers (Fijados always leads); unknown categories keep their place after.
+let groupOrder = [];
+try {
+  groupOrder = JSON.parse(localStorage.getItem("lens-ws-group-order") ?? "[]");
+} catch {}
+const byGroupOrder = (entries) =>
+  entries
+    .map((entry, index) => [entry, entry[0] === "Fijados" ? -1e6 : groupOrder.includes(entry[0]) ? groupOrder.indexOf(entry[0]) : 1000 + index])
+    .sort((a, b) => a[1] - b[1])
+    .map(([entry]) => entry);
 const groupHeader = (group, count) =>
-  `<button type="button" class="group-header" data-group-toggle="${escapeHtml(group)}" aria-expanded="${!collapsedGroups.has(group)}">
+  `<button type="button" class="group-header" data-group-toggle="${escapeHtml(group)}" aria-expanded="${!collapsedGroups.has(group)}"${group === "Fijados" ? "" : ` draggable="true" data-group-drag="${escapeHtml(group)}"`}>
     <span>${escapeHtml(group)} <em>(${count})</em></span><i></i>
     <svg viewBox="0 0 24 24" width="12" height="12"><path d="m6 9 6 6 6-6"></path></svg>
   </button>`;
+
+// Drag a category header onto another to move it there (within the top list or within the bottom one).
+let draggedGroup = null;
+let groupDragEndedAt = 0;
+const clearGroupDrop = () => {
+  for (const header of document.querySelectorAll(".group-header.is-drop-before, .group-header.is-drop-after, .group-header.is-dragging")) header.classList.remove("is-drop-before", "is-drop-after", "is-dragging");
+};
+const groupDropTarget = (event) => {
+  const header = event.target.closest?.(".group-header[data-group-drag]");
+  const source = draggedGroup && byId("workspace-list").querySelector(`[data-group-drag="${CSS.escape(draggedGroup)}"]`);
+  if (!header || !source || header === source) return null;
+  if (Boolean(header.closest(".sidebar-bottom-groups")) !== Boolean(source.closest(".sidebar-bottom-groups"))) return null;
+  const box = header.getBoundingClientRect();
+  return { header, isAfter: event.clientY > box.top + box.height / 2 };
+};
+byId("workspace-list").addEventListener("dragstart", (event) => {
+  const header = event.target.closest?.(".group-header[data-group-drag]");
+  if (!header) return;
+  draggedGroup = header.dataset.groupDrag;
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", draggedGroup);
+  header.classList.add("is-dragging");
+});
+byId("workspace-list").addEventListener("dragover", (event) => {
+  if (!draggedGroup) return;
+  const drop = groupDropTarget(event);
+  for (const header of document.querySelectorAll(".group-header.is-drop-before, .group-header.is-drop-after")) if (header !== drop?.header) header.classList.remove("is-drop-before", "is-drop-after");
+  if (!drop) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  drop.header.classList.toggle("is-drop-after", drop.isAfter);
+  drop.header.classList.toggle("is-drop-before", !drop.isAfter);
+});
+byId("workspace-list").addEventListener("drop", (event) => {
+  const drop = draggedGroup && groupDropTarget(event);
+  if (!drop) return;
+  event.preventDefault();
+  const shown = [...byId("workspace-list").querySelectorAll("[data-group-drag]")].map((header) => header.dataset.groupDrag).filter((group) => group !== draggedGroup);
+  const at = shown.indexOf(drop.header.dataset.groupDrag) + (drop.isAfter ? 1 : 0);
+  shown.splice(at, 0, draggedGroup);
+  groupOrder = [...shown, ...groupOrder.filter((group) => !shown.includes(group))];
+  try {
+    localStorage.setItem("lens-ws-group-order", JSON.stringify(groupOrder));
+  } catch {}
+  clearGroupDrop();
+  renderSidebar();
+});
+byId("workspace-list").addEventListener("dragend", () => {
+  if (!draggedGroup) return;
+  draggedGroup = null;
+  groupDragEndedAt = Date.now();
+  clearGroupDrop();
+});
 
 // ── Workspace context menu ──
 const contextMenu = document.createElement("div");
@@ -4889,6 +4952,7 @@ document.addEventListener("click", async (event) => {
     return;
   }
   const groupToggle = target.closest("[data-group-toggle]");
+  if (groupToggle && groupDragEndedAt && Date.now() - groupDragEndedAt < 250) return;
   if (groupToggle) {
     const group = groupToggle.dataset.groupToggle;
     if (collapsedGroups.has(group)) collapsedGroups.delete(group);

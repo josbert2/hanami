@@ -6131,3 +6131,8 @@ a.url-pill.url-pill.is-local:hover { background: color-mix(in srgb, #9be3b6 18%,
 .session-sublist .session-row.is-node::after { content: ""; position: absolute; left: -14.5px; top: 0; bottom: -1px; width: 1px; background: var(--hairline-strong); pointer-events: none; }
 .session-sublist .session-row.is-node:not(:has(~ .session-row.is-node))::after { bottom: 50%; }
 .session-row.is-node .session-node { z-index: 1; }
+
+/* Category headers can be dragged to reorder: a lime line marks where it lands. */
+.group-header[draggable="true"].is-dragging { opacity: 0.45; }
+.group-header.is-drop-before { box-shadow: inset 0 2px 0 var(--accent, #c6f432); }
+.group-header.is-drop-after { box-shadow: inset 0 -2px 0 var(--accent, #c6f432); }
