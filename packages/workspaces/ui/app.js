@@ -493,7 +493,9 @@ const inlineMarkdown = (text) =>
   text
     .replace(LOCAL_FILE_LINK, localFileButton)
     .replace(new RegExp(`(^|[\\s(])(\\/home\\/[^\\s<\`"']+\\.(?:${FILE_EXTENSIONS}))(?=[\\s<.,;:!?)]|$)`, "g"), (_, before, path) => `${before}${fileChip(path)}`)
-    .replace(/`([^`]+)`/g, (match, inner) => (inner.includes("/") && FILE_PATH.test(inner.trim()) ? fileChip(inner.trim()) : `<code>${inner}</code>`))
+    .replace(/`([^`]+)`/g, (match, inner) =>
+      /^https?:\/\/\S+$/.test(inner.trim()) ? `<a href="${inner.trim()}" target="_blank" rel="noreferrer">${inner.trim()}</a>` : inner.includes("/") && FILE_PATH.test(inner.trim()) ? fileChip(inner.trim()) : `<code>${inner}</code>`,
+    )
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
     // Bare URLs become links too (they turn into source chips in Claude's answers).
@@ -514,6 +516,23 @@ const siteName = (host) => SITE_NAMES[host] ?? host.replace(/^www\./, "").split(
 // Served by Workspaces, which asks the site itself and caches it: no icon service learns what Claude cites.
 const faviconUrl = (host) => `/api/favicon?host=${encodeURIComponent(host)}`;
 const sourceIcon = (host) => `<span class="source-icon" aria-hidden="true">${escapeHtml(siteName(host)[0] ?? "?")}<img src="${faviconUrl(host)}" alt="" loading="lazy" onerror="this.remove()"></span>`;
+// A link Claude hands you on its own (a dev server, a page) is a soft pastel pill you open with one click: local
+// ones show host:port and the path (green), the rest the site's name and the path (blue). Several in a row still
+// merge into one chip with the list.
+const LOCAL_HOST = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|[\w-]+\.(test|local|localhost))$/i;
+const urlPill = (href) => {
+  let url;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  const isLocal = LOCAL_HOST.test(url.hostname);
+  const name = isLocal ? url.host : siteName(url.hostname);
+  const path = `${url.pathname === "/" ? "" : url.pathname}${url.search}`.slice(0, 48);
+  const icon = isLocal ? '<span class="url-pill-dot" aria-hidden="true"></span>' : sourceIcon(url.hostname);
+  return `<a class="url-pill${isLocal ? " is-local" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(href)}">${icon}<b>${escapeHtml(name)}</b>${path ? `<span>${escapeHtml(path)}</span>` : ""}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></a>`;
+};
 const isBareLink = (anchor) => {
   const text = anchor.textContent.trim();
   const host = hostOf(anchor.href);
@@ -547,6 +566,14 @@ const chipifySources = (html) => {
     }
     const urls = run.map((link) => link.href);
     const first = hostOf(urls[0]);
+    if (run.length === 1) {
+      const pill = urlPill(anchor.getAttribute("href") ?? anchor.href);
+      if (pill) {
+        anchor.insertAdjacentHTML("beforebegin", pill);
+        anchor.remove();
+        continue;
+      }
+    }
     const chip = document.createElement("span");
     chip.className = "source-chip";
     chip.innerHTML = `<button type="button" class="source-chip-button" data-source-chip aria-haspopup="true" aria-expanded="false" aria-label="${urls.length} fuente${urls.length === 1 ? "" : "s"}: ${escapeHtml(urls.map((url) => siteName(hostOf(url))).join(", "))}">${sourceIcon(first)}<span class="source-name">${escapeHtml(siteName(first))}</span>${urls.length > 1 ? `<span class="source-more">+${urls.length - 1}</span>` : ""}</button>
@@ -908,8 +935,8 @@ const wrapLiveWords = (element, bornAt, now, { offset = 0 } = {}) => {
   // Inline `code` arrives as one word on the clock (its chip fades in whole); code blocks stay as they are.
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".live-word, .source-chip, .source-icon, .file-chip, .local-file, [data-frozen]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      return node.parentElement.closest("pre, code, .live-word, .source-chip, .source-icon, .file-chip, .local-file, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".live-word, .source-chip, .url-pill, .source-icon, .file-chip, .local-file, [data-frozen]") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return node.parentElement.closest("pre, code, .live-word, .source-chip, .url-pill, .source-icon, .file-chip, .local-file, [data-frozen]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     },
   });
   const textNodes = [];
@@ -1596,8 +1623,8 @@ const countLiveWords = (html) => {
   box.innerHTML = html;
   const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) => {
-      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".source-chip, .source-icon, .file-chip, .local-file") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
-      return node.parentElement.closest("pre, code, .source-chip, .source-icon, .file-chip, .local-file") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      if (node.nodeType === Node.ELEMENT_NODE) return isInlineCode(node) && !node.closest(".source-chip, .url-pill, .source-icon, .file-chip, .local-file") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      return node.parentElement.closest("pre, code, .source-chip, .url-pill, .source-icon, .file-chip, .local-file") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     },
   });
   let count = 0;
