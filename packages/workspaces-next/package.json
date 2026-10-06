@@ -1,0 +1,30 @@
+{
+  "name": "@react-scan/workspaces-next",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Lens Workspaces en Vite + React + TypeScript: la misma UI que el legacy, sobre el mismo servidor.",
+  "scripts": {
+    "dev": "vp dev",
+    "typecheck": "tsc --noEmit",
+    "compare": "node scripts/compare-screens.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.104.1",
+    "@tanstack/react-router": "^1.170.41",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "pixelmatch": "^7.2.0",
+    "pngjs": "^7.0.0",
+    "tailwindcss": "^4.2.4",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5"
+  }
+}

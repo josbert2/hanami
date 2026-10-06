@@ -1,0 +1,55 @@
+/* Tailwind 4 without its preflight: the legacy stylesheets (loaded before this, in index.html) are the base, so the
+   UI stays identical. Utilities are unlayered and come last, so a utility wins over a legacy rule of equal weight. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css";
+
+/* The legacy root font is 14px, so Tailwind's rem scale would come out 12% small: spacing, text and radii in px. */
+@theme {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 22px;
+  --text-3xl: 28px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+}
+
+/* The legacy tokens as Tailwind colors and fonts: every theme, palette and accent applies to the utilities too. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-dim: var(--dim);
+  --color-dim-3: var(--dim-3);
+  --color-dim-5: var(--dim-5);
+  --color-ground: var(--ground);
+  --color-card: var(--card);
+  --color-card-flat: var(--card-flat);
+  --color-tab-on: var(--tab-on);
+  --color-hairline: var(--hairline);
+  --color-hairline-strong: var(--hairline-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-red: var(--red);
+  --color-red-text: var(--red-text);
+  --color-green: var(--green);
+  --color-green-2: var(--green-2);
+  --color-amber: var(--amber);
+  --color-cyan: var(--cyan);
+  --color-indigo-soft: var(--indigo-soft);
+  --color-state-working: var(--state-working);
+  --color-state-approval: var(--state-approval);
+  --color-state-question: var(--state-question);
+  --color-state-error: var(--state-error);
+  --color-state-done: var(--state-done);
+  --color-state-idle: var(--state-idle);
+  --color-state-unread: var(--state-unread);
+  --font-sans: var(--font);
+  --font-mono: var(--mono);
+}
