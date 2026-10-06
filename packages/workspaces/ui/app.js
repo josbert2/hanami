@@ -7771,10 +7771,17 @@ const refreshActivity = async () => {
       if (match && (match.lastActivity ?? 0) > (workspace.lastActivity ?? 0)) workspace.lastActivity = match.lastActivity;
       if (match?.recentSessions) workspace.recentSessions = match.recentSessions;
     }
+    // The open workspace's list only reloads on open or when a run ends: carry over what changed elsewhere (a
+    // terminal session, a subagent) so its unread dot shows without reloading.
+    const open = currentWorkspace();
+    for (const recent of open?.recentSessions ?? []) {
+      const session = state.sessions.find((candidate) => candidate.sessionId === recent.id);
+      if (session && recent.mtime > (session.lastModified ?? 0)) session.lastModified = recent.mtime;
+    }
   } catch {}
   renderSidebar();
 };
-setInterval(refreshActivity, 60000);
+setInterval(refreshActivity, 20000);
 document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refreshActivity());
 
 // ── Sounds (after T3 Code): short cues synthesized on the fly, no audio files — done, needs you, failed. ──
