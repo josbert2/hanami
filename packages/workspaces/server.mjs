@@ -29,6 +29,28 @@ import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
 import {
+  acceptAllSuggestions,
+  acceptSuggestion,
+  addComment,
+  agentUsage,
+  deleteComment,
+  ignoreComment,
+  listComments,
+  listSkills,
+  listSuggestions,
+  listVersions,
+  mentorOnRunEnd,
+  mentorState,
+  proposeFromComment,
+  rejectSuggestion,
+  restoreVersion,
+  runMentor,
+  startMentorScheduler,
+  updateAgentWithHistory,
+  updateComment,
+  updateMentorConfig,
+} from "./mentor.mjs";
+import {
   commitAll,
   createPullRequest,
   listReviewComments,
@@ -1394,6 +1416,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         usageModel: liveRun.usage?.model ?? null,
         errorText: liveRun.errorText ?? null,
       });
+      mentorOnRunEnd();
     }
   })();
   return liveRun;
@@ -2135,12 +2158,64 @@ const route = async (request, response) => {
     writeWorkspaces(readWorkspaces().map((candidate) => (candidate.id === workspace.id ? workspace : candidate)));
     return sendJson(response, 201, await workspaceSummary(workspace));
   }
+  // Agent pages: skills, 7-day usage, prompt versions, the Mentor's suggestions and comments, and the Mentor itself.
+  if (parts[1] === "agents" && parts[2] === "skills" && method === "GET") return sendJson(response, 200, listSkills());
+  if (parts[1] === "agents" && parts[2] === "usage" && method === "GET") return sendJson(response, 200, await agentUsage());
+  if (parts[1] === "agents" && parts[2] && parts[3] === "versions") {
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, listVersions(parts[2]));
+      if (parts[4] && parts[5] === "restore" && method === "POST") return sendJson(response, 200, restoreVersion(parts[2], parts[4]));
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+  if (parts[1] === "agent-suggestions") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listSuggestions({ agentId: url.searchParams.get("agentId") || undefined, status: url.searchParams.get("status") || undefined }));
+      if (parts[2] === "accept-all" && method === "POST") return sendJson(response, 200, acceptAllSuggestions(String((await readBody(request)).agentId ?? "")));
+      if (parts[2] && parts[3] === "accept" && method === "POST") return sendJson(response, 200, acceptSuggestion(parts[2]));
+      if (parts[2] && parts[3] === "reject" && method === "POST") return sendJson(response, 200, rejectSuggestion(parts[2]));
+    } catch (error) {
+      throw new HttpError(409, error.message);
+    }
+  }
+  if (parts[1] === "agent-comments") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listComments({ agentId: url.searchParams.get("agentId") || undefined }));
+      if (!parts[2] && method === "POST") return sendJson(response, 201, addComment(await readBody(request)));
+      if (parts[2] && parts[3] === "propose" && method === "POST") return sendJson(response, 200, proposeFromComment(parts[2]));
+      if (parts[2] && parts[3] === "ignore" && method === "POST") return sendJson(response, 200, ignoreComment(parts[2]));
+      if (parts[2] && !parts[3] && method === "PATCH") return sendJson(response, 200, updateComment(parts[2], await readBody(request)));
+      if (parts[2] && !parts[3] && method === "DELETE") {
+        deleteComment(parts[2]);
+        return sendJson(response, 200, { ok: true });
+      }
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+  if (parts[1] === "mentor") {
+    if (!parts[2] && method === "GET") return sendJson(response, 200, mentorState());
+    if (!parts[2] && method === "PATCH") return sendJson(response, 200, updateMentorConfig(await readBody(request)));
+    if (parts[2] === "run" && method === "POST") {
+      const body = await readBody(request);
+      const dryRun = body.dryRun === true;
+      if (!dryRun && !mentorState().config.enabled) throw new HttpError(409, "El Mentor está apagado: préndelo para analizar");
+      if (mentorState().running) throw new HttpError(409, "El Mentor ya está corriendo");
+      // A dry run answers with the material; a real one answers at once and reports when it's done.
+      if (dryRun) return sendJson(response, 200, await runMentor({ trigger: "manual", dryRun: true }));
+      void runMentor({ trigger: "manual" })
+        .catch((error) => console.error(`[mentor] ${error.message}`))
+        .finally(() => broadcast({ type: "mentor", state: mentorState() }));
+      return sendJson(response, 202, mentorState());
+    }
+  }
   if (parts[1] === "agents") {
     try {
       if (!parts[2] && method === "GET") return sendJson(response, 200, listAgents());
       if (!parts[2] && method === "POST") return sendJson(response, 201, createAgent(await readBody(request)));
       if (parts[2] === "restore" && method === "POST") return sendJson(response, 200, restoreDefaultAgents());
-      if (parts[2] && method === "PATCH") return sendJson(response, 200, updateAgent(parts[2], await readBody(request)));
+      if (parts[2] && !parts[3] && method === "PATCH") return sendJson(response, 200, updateAgentWithHistory(parts[2], await readBody(request)));
       if (parts[2] && method === "DELETE") {
         deleteAgent(parts[2]);
         return sendJson(response, 200, { ok: true });
@@ -2851,6 +2926,7 @@ const agentation = startAgentationBridge({
 // MySQL first: it may restore files that are missing or older before anything reads them.
 await initDatabase();
 startTransferServer({ onEvent: broadcast });
+startMentorScheduler();
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

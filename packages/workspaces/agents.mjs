@@ -94,6 +94,32 @@ const writeAll = (agents) => {
 const slugify = (text) =>
   String(text).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "agente";
 
+// Memory: facts the agent learned (from you or the Mentor), pending until approved. Examples: good and bad uses.
+const factId = () => `f_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+const cleanMemory = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((fact) => ({
+      id: /^[\w-]{1,40}$/.test(fact?.id ?? "") ? fact.id : factId(),
+      text: String(fact?.text ?? "").trim().slice(0, 500),
+      source: fact?.source === "mentor" ? "mentor" : "tu",
+      sessions: (Array.isArray(fact?.sessions) ? fact.sessions : []).map(String).filter((id) => /^[\w-]{1,64}$/.test(id)).slice(0, 10),
+      at: Number(fact?.at) || Date.now(),
+      status: fact?.status === "pending" ? "pending" : "approved",
+      ...(/^[\w-]{1,40}$/.test(fact?.suggestionId ?? "") ? { suggestionId: fact.suggestionId } : {}),
+    }))
+    .filter((fact) => fact.text)
+    .slice(0, 60);
+const cleanExamples = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((example) => ({
+      id: /^[\w-]{1,40}$/.test(example?.id ?? "") ? example.id : factId().replace(/^f_/, "e_"),
+      kind: example?.kind === "bad" ? "bad" : "good",
+      ask: String(example?.ask ?? "").trim().slice(0, 400),
+      answer: String(example?.answer ?? "").trim().slice(0, 1200),
+      note: String(example?.note ?? "").trim().slice(0, 300),
+    }))
+    .slice(0, 12);
+
 // Only known fields with safe values make it to disk (and from there to the SDK).
 const clean = (input, base = {}) => {
   const agent = { ...base };
@@ -103,6 +129,10 @@ const clean = (input, base = {}) => {
   if (input.prompt !== undefined) agent.prompt = String(input.prompt).trim().slice(0, 6000);
   if (input.tools !== undefined) agent.tools = (Array.isArray(input.tools) ? input.tools : []).filter((tool) => TOOL_NAMES.has(tool));
   if (input.skills !== undefined) agent.skills = (Array.isArray(input.skills) ? input.skills : []).map(String).filter((skill) => /^[\w:.-]{1,80}$/.test(skill)).slice(0, 12);
+  if (input.skillsOff !== undefined) agent.skillsOff = (Array.isArray(input.skillsOff) ? input.skillsOff : []).map(String).filter((skill) => /^[\w:.-]{1,80}$/.test(skill)).slice(0, 12);
+  if (input.category !== undefined) agent.category = String(input.category ?? "").trim().slice(0, 40);
+  if (input.memory !== undefined) agent.memory = cleanMemory(input.memory);
+  if (input.examples !== undefined) agent.examples = cleanExamples(input.examples);
   if (input.model !== undefined) agent.model = MODELS.has(input.model) ? input.model : "inherit";
   if (input.scope !== undefined) agent.scope = input.scope === "workspaces" ? "workspaces" : "global";
   if (input.workspaceIds !== undefined) agent.workspaceIds = (Array.isArray(input.workspaceIds) ? input.workspaceIds : []).map(String).slice(0, 100);
@@ -170,6 +200,13 @@ export const restoreDefaultAgents = () => {
 export const agentsForWorkspace = (workspaceId) =>
   readAll().filter((agent) => agent.scope !== "workspaces" || (agent.workspaceIds ?? []).includes(workspaceId));
 
+// The prompt a run gets: the instructions plus the approved memory ("Lo que aprendiste:") and the examples.
+export const agentPromptFor = (agent) => {
+  const learned = (agent.memory ?? []).filter((fact) => fact.status === "approved" && fact.text).map((fact) => `- ${fact.text}`);
+  const examples = (agent.examples ?? []).filter((example) => example.ask || example.answer).map((example) => `- ${example.kind === "bad" ? "Mal uso" : "Buen uso"}: pedido «${example.ask}» → ${example.answer}${example.note ? ` (${example.note})` : ""}`);
+  return [agent.prompt, learned.length ? `Lo que aprendiste:\n${learned.join("\n")}` : "", examples.length ? `Ejemplos de lo que se espera:\n${examples.join("\n")}` : ""].filter(Boolean).join("\n\n");
+};
+
 // The SDK's shape: { [id]: { description, prompt, tools?, model?, skills? } }.
 export const toSdkAgents = (agents) =>
   Object.fromEntries(
@@ -177,7 +214,7 @@ export const toSdkAgents = (agents) =>
       agent.id,
       {
         description: `${agent.name}${agent.label ? ` (${agent.label})` : ""}: ${agent.description}`,
-        prompt: agent.prompt,
+        prompt: agentPromptFor(agent),
         ...(agent.tools?.length ? { tools: agent.tools } : {}),
         ...(agent.model && agent.model !== "inherit" ? { model: agent.model } : {}),
         ...(agent.skills?.length ? { skills: agent.skills } : {}),

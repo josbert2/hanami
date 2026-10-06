@@ -168,7 +168,9 @@ STORES["waitlist.json"] = {
   },
 };
 // Whole documents for the files without a table of their own.
-for (const name of ["board.json", "workspaces-settings.json", "credentials.json"]) {
+// Agent versions, the Mentor's suggestions and comments, and its config + last report go the same way (its read cursor
+// stays local: the transcripts it points into are this machine's).
+for (const name of ["board.json", "workspaces-settings.json", "credentials.json", "agent-versions.json", "agent-suggestions.json", "agent-comments.json", "mentor.json"]) {
   STORES[name] = { save: (value) => setKv(`file:${name}`, value), load: () => getKv(`file:${name}`) };
 }
 

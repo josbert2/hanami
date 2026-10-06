@@ -15,6 +15,7 @@ import { initOcio } from "./ocio/ocio.js";
 import { MOCHI_3D_DEFAULTS, MOCHI_3D_MATERIALS, MOCHI_3D_MODES, MOCHI_3D_PALETTES, mountMochi3D } from "./afk-3d.js";
 import { dismissNotification, keyedNoticeId, notify, setNoticeSink, setNotificationPreferences } from "./notify.js";
 import { createKnowledgeCanvas } from "./knowledge.js";
+import { initAgentDoc } from "./agent-doc.js";
 
 // Lens Workspaces UI: talks to server.mjs over /api and its SSE stream; Mochi (Coucou's engine) shows each state.
 
@@ -4526,6 +4527,7 @@ const handleEvent = (event) => {
   }
   if (document.body.dataset.view === "panel" && ["run", "permission", "permission-resolved"].includes(event.type)) renderWorkPanel();
   if (dev.open && dev.surface === "agents" && ["run", "items"].includes(event.type)) renderAgentsSurface();
+  if (event.type === "mentor") agentDoc?.onMentor(event.state);
 };
 
 const connectEvents = () => {
@@ -8405,6 +8407,9 @@ document.addEventListener("click", (event) => {
 
 // ── Agents library (rail → Agentes): subagents with an avatar, role, instructions, tools, model and scope. ──
 const agentLibrary = { list: [], loadedAt: 0, tab: "all", editingId: null };
+// The agents as documents (agent-doc.js) or as the cards grid; set up after the editor below.
+let agentDoc = null;
+const agentsMode = () => (localStorage.getItem("lens-ws-agents-mode") === "cards" ? "cards" : "doc");
 const TOOL_CHOICES = [["Read", "Leer archivos"], ["Grep", "Buscar en el código"], ["Glob", "Buscar archivos"], ["Bash", "Terminal"], ["Edit", "Editar"], ["Write", "Crear archivos"], ["WebSearch", "Buscar en la web"], ["WebFetch", "Abrir páginas"], ["TodoWrite", "Lista de tareas"]];
 const MODEL_CHOICES = [["inherit", "El de la sesión"], ["haiku", "Haiku"], ["sonnet", "Sonnet"], ["opus", "Opus"]];
 const agentAppliesHere = (agent) => agent.scope !== "workspaces" || (agent.workspaceIds ?? []).includes(state.workspaceId);
@@ -8441,6 +8446,7 @@ const renderAgentLibrary = () => {
     })
     .join("") || '<p class="gh-none">No hay agentes acá. Crea uno con «Nuevo agente».</p>';
   paintAgentAvatars(byId("agents-grid"));
+  agentDoc?.render(shown);
 };
 byId("agents-tabs").addEventListener("click", (event) => {
   const tab = event.target.closest("[data-agents-tab]");
@@ -8465,6 +8471,7 @@ byId("agents-new").addEventListener("click", async () => {
   const agent = await api("/agents", { method: "POST", body: { name: "Nuevo agente", avatar: { shape: SHAPES[Math.floor(Math.random() * SHAPES.length)], emotion: "curious", color: GEMS[Math.floor(Math.random() * GEMS.length)][0] } } });
   agentLibrary.list.push(agent);
   renderAgentLibrary();
+  void agentDoc?.select(agent.id);
   openAgentLibEditor(agent.id);
 });
 byId("agents-restore").addEventListener("click", async () => {
@@ -8709,6 +8716,54 @@ byId("agent-lib-editor").addEventListener("change", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !byId("agent-lib-editor").hidden) closeAgentEditor();
 });
+agentDoc = initAgentDoc({
+  root: byId("agents-doc"),
+  api,
+  escapeHtml,
+  notify,
+  confirmAction,
+  avatarCanvas,
+  paintAgentAvatars,
+  agents: () => agentLibrary.list,
+  openEditor: (agentId) => openAgentLibEditor(agentId),
+  useAgent: (agentId) => {
+    setView("workspaces");
+    const prompt = byId("prompt");
+    prompt.value = `${prompt.value.trim() ? `${prompt.value.trimEnd()} ` : ""}@${agentId} `;
+    autosizePrompt();
+    prompt.focus();
+  },
+  newAgent: () => byId("agents-new").click(),
+  gemNames: GEM_NAMES,
+  modelChoices: MODEL_CHOICES,
+  toolChoices: TOOL_CHOICES,
+  workspaceName: (workspaceId) => state.workspaces.find((workspace) => workspace.id === workspaceId)?.name,
+  onChange: async ({ reload = false, removed = null } = {}) => {
+    if (removed) agentLibrary.list = agentLibrary.list.filter((agent) => agent.id !== removed);
+    if (reload) {
+      agentLibrary.list = await api("/agents").catch(() => agentLibrary.list);
+      agentLibrary.loadedAt = Date.now();
+    }
+    renderAgentLibrary();
+  },
+});
+// Documento / Tarjetas: which of the two the Agentes view shows.
+const applyAgentsMode = () => {
+  const mode = agentsMode();
+  byId("agents-view").classList.toggle("is-doc", mode === "doc");
+  byId("agents-grid").hidden = mode === "doc";
+  byId("agents-doc").hidden = mode !== "doc";
+  for (const button of document.querySelectorAll("[data-agents-mode]")) button.setAttribute("aria-selected", String(button.dataset.agentsMode === mode));
+};
+for (const button of document.querySelectorAll("[data-agents-mode]")) {
+  button.addEventListener("click", () => {
+    localStorage.setItem("lens-ws-agents-mode", button.dataset.agentsMode);
+    applyAgentsMode();
+    if (button.dataset.agentsMode === "doc") void agentDoc.show();
+    else renderAgentLibrary();
+  });
+}
+applyAgentsMode();
 
 // Oficina: the workspaces as rooms and their sessions as Mochis (office.js).
 const office = (officeView = initOffice({
@@ -9022,7 +9077,7 @@ const setView = (view) => {
   }
   if (view === "tabs") void tabsView.load();
   byId("agents-view").hidden = view !== "agents";
-  if (view === "agents") void loadAgentLibrary();
+  if (view === "agents") void loadAgentLibrary().then(() => agentsMode() === "doc" && agentDoc?.show());
   else closeAgentEditor();
   if (view === "board") void loadBoard();
   byId("knowledge").hidden = view !== "knowledge";

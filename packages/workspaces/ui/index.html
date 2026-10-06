@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/theme-palettes.css">
 <link rel="stylesheet" href="/theme-claro.css">
 <link rel="stylesheet" href="/edgenotes.css">
+<link rel="stylesheet" href="/agent-doc.css">
 <script>
   // Preferences backed up in MySQL: a new browser (or cleared storage) gets yours back before anything reads them.
   try {
@@ -429,10 +430,11 @@
   <section class="agents-view" id="agents-view" hidden>
     <header class="agents-header">
       <div><h1>Agentes</h1><p>Subagentes que Claude puede llamar solo o cuando escribes <code>@nombre</code> en el composer. Cada uno con su rol, herramientas, modelo y alcance.</p></div>
-      <div class="agents-actions"><button type="button" class="gh-fix is-quiet" id="agents-restore" title="Vuelve a traer los de fábrica que borraste">Restaurar los de fábrica</button><button type="button" class="gh-fix" id="agents-new">Nuevo agente</button></div>
+      <div class="agents-actions"><div class="mockup-scope agents-mode" role="tablist" aria-label="Cómo ver los agentes"><button type="button" role="tab" data-agents-mode="doc" aria-selected="true">Documento</button><button type="button" role="tab" data-agents-mode="cards" aria-selected="false">Tarjetas</button></div><button type="button" class="gh-fix is-quiet" id="agents-restore" title="Vuelve a traer los de fábrica que borraste">Restaurar los de fábrica</button><button type="button" class="gh-fix" id="agents-new">Nuevo agente</button></div>
     </header>
     <div class="mockup-scope" id="agents-tabs" role="tablist"></div>
     <div class="agents-grid" id="agents-grid"></div>
+    <div class="adoc" id="agents-doc" hidden></div>
   </section>
   <aside class="agent-lib-editor" id="agent-lib-editor" hidden aria-label="Editar agente"></aside>
 
