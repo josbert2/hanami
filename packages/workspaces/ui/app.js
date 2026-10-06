@@ -1336,8 +1336,7 @@ const renderSidebar = () => {
     // the pixel loaders keep running while "Razonando" turns into "Leyendo…".
     morphInto(byId("workspace-list"), sidebarHtml);
   }
-  byId("rail-status").dataset.connected = String(state.agentation.connected);
-  byId("rail-status").title = state.agentation.connected ? "Agentation conectado" : "Agentation sin conexión";
+  renderSyncDot();
   if (document.body.dataset.view === "settings") {
     byId("settings-agentation-dot").dataset.connected = String(state.agentation.connected);
   }
@@ -4115,8 +4114,37 @@ const openSession = async (sessionId) => {
   renderIsland();
 };
 
+// The rail dot: green when the open workspace's repo is all committed and in step with its remote, yellow when
+// something is waiting (changes to commit, commits to push or to pull), gray without a repo.
+const renderSyncDot = () => {
+  const dot = byId("rail-status");
+  const workspace = currentWorkspace();
+  const git = workspace?.git;
+  let remote = null;
+  try {
+    remote = workspace && remoteByWorkspace.get(workspace.id);
+  } catch {} // the remote map is declared further down; the first sidebar paint can come before it
+  const agentation = state.agentation.connected ? "Agentation conectado" : "Agentation sin conexión";
+  if (!git) {
+    dot.dataset.sync = "none";
+    dot.title = `${workspace ? `${workspace.name} no es un repositorio git` : "Elige un workspace"} · ${agentation}`;
+    return;
+  }
+  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+  const pending = [
+    git.dirtyFiles && plural(git.dirtyFiles, "archivo sin commit", "archivos sin commit"),
+    remote?.ahead && plural(remote.ahead, "commit por subir", "commits por subir"),
+    remote?.behind && plural(remote.behind, "commit por bajar", "commits por bajar"),
+    remote && !remote.upstream && "la rama no tiene remoto",
+  ].filter(Boolean);
+  dot.dataset.sync = pending.length ? "pending" : "synced";
+  dot.title = `${workspace.name} · ${git.branch}: ${pending.length ? pending.join(", ") : "todo commiteado y sincronizado"} · ${agentation}`;
+  dot.setAttribute("aria-label", dot.title);
+};
+
 // The branch chip in the composer: branch name plus how many files have uncommitted changes.
 const renderBranch = (workspace) => {
+  renderSyncDot();
   const chip = byId("branch-chip");
   chip.hidden = !workspace.git;
   if (!workspace.git) return;
@@ -8097,6 +8125,7 @@ const refreshActivity = async () => {
       const match = fresh.find((candidate) => candidate.id === workspace.id);
       if (match && (match.lastActivity ?? 0) > (workspace.lastActivity ?? 0)) workspace.lastActivity = match.lastActivity;
       if (match?.recentSessions) workspace.recentSessions = match.recentSessions;
+      if (match && "git" in match) workspace.git = match.git;
     }
     // The open workspace's list only reloads on open or when a run ends: carry over what changed elsewhere (a
     // terminal session, a subagent) so its unread dot shows without reloading.
@@ -8342,6 +8371,16 @@ byId("branch-chip").addEventListener("click", (event) => {
   else remoteMenu.hidden = true;
 });
 byId("branch-chip").style.cursor = "pointer";
+// The sync dot opens the same remote menu, and checks the remote again while you look at the app.
+byId("rail-status").addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (!currentWorkspace()?.git || !byId("branch-chip").offsetParent) return;
+  if (remoteMenu.hidden) void openRemoteMenu();
+  else remoteMenu.hidden = true;
+});
+setInterval(() => {
+  if (document.visibilityState === "visible" && state.workspaceId) void loadRemote(state.workspaceId);
+}, 60000);
 remoteMenu.addEventListener("click", async (event) => {
   event.stopPropagation();
   if (event.target.closest("[data-remote-refresh]")) return openRemoteMenu();

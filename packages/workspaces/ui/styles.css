@@ -6145,3 +6145,11 @@ a.url-pill.url-pill.is-local:hover { background: color-mix(in srgb, #9be3b6 18%,
 .workspace-list.is-sorting .is-lifted .group-grip { opacity: 1; color: var(--accent, #c6f432); }
 .workspace-list.is-sorting .is-lifted-row { opacity: 0.85; }
 @media (prefers-reduced-motion: reduce) { .workspace-list.is-sorting > *, .workspace-list.is-sorting .sidebar-bottom-groups > * { transition: none; } }
+
+/* Rail sync dot: green when the open repo is committed and in step with its remote, amber when something waits. */
+.rail-status { cursor: pointer; }
+.rail-status[data-sync="synced"] i { background: var(--state-done, #34d399); box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-done, #34d399) 20%, transparent), 0 0 8px color-mix(in srgb, var(--state-done, #34d399) 55%, transparent); }
+.rail-status[data-sync="pending"] i { background: var(--state-approval, #f5a524); box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-approval, #f5a524) 22%, transparent), 0 0 8px color-mix(in srgb, var(--state-approval, #f5a524) 60%, transparent); animation: sync-dot-wait 2.2s ease-in-out infinite; }
+.rail-status[data-sync="none"] i { background: #6b7079; box-shadow: none; }
+@keyframes sync-dot-wait { 50% { transform: scale(0.82); opacity: 0.75; } }
+@media (prefers-reduced-motion: reduce) { .rail-status[data-sync="pending"] i { animation: none; } }
