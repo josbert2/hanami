@@ -8,7 +8,7 @@ import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { Socket } from "node:net";
-import { homedir } from "node:os";
+import { homedir, networkInterfaces } from "node:os";
 import { basename, extname, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -173,6 +173,18 @@ const parseIpconfig = (text) => {
   }
   return found.sort((a, b) => Number(Boolean(b.gateway)) - Number(Boolean(a.gateway)));
 };
+// Native Linux: the LAN is the interface of the default route (docker/bridge addresses never qualify).
+const linuxAddresses = async () => {
+  const route = await run("ip", ["-4", "route", "show", "default"], { timeout: 4000 }).then((result) => result.stdout).catch(() => "");
+  const gateway = /via ([\d.]+)/.exec(route)?.[1] ?? null;
+  const device = /dev (\S+)/.exec(route)?.[1] ?? null;
+  const found = [];
+  for (const [name, entries] of Object.entries(networkInterfaces())) {
+    if (/^(lo|docker|br-|veth|lxc|virbr|tun|tap|wg)/.test(name)) continue;
+    for (const entry of entries ?? []) if (entry.family === "IPv4" && !entry.internal) found.push({ ip: entry.address, name, gateway: name === device ? gateway : null });
+  }
+  return found.sort((a, b) => Number(Boolean(b.gateway)) - Number(Boolean(a.gateway)));
+};
 export const transferNetwork = async ({ fresh = false } = {}) => {
   if (!fresh && networkCache.value && Date.now() - networkCache.at < 30_000) return networkCache.value;
   const [ipconfig, proxy, firewall] = await Promise.all([
@@ -180,8 +192,8 @@ export const transferNetwork = async ({ fresh = false } = {}) => {
     run("netsh.exe", ["interface", "portproxy", "show", "v4tov4"], { encoding: "latin1", timeout: 8000 }).then((result) => result.stdout).catch(() => null),
     run("powershell.exe", ["-NoProfile", "-Command", "(Get-NetFirewallRule -DisplayName 'Lens Transferir' -ErrorAction SilentlyContinue | Where-Object Enabled -eq 'True' | Measure-Object).Count"], { timeout: 15000 }).then((result) => Number(result.stdout.trim()) > 0).catch(() => null),
   ]);
-  const addresses = parseIpconfig(ipconfig);
   const isWindows = proxy !== null;
+  const addresses = isWindows ? parseIpconfig(ipconfig) : await linuxAddresses();
   const proxyReady = isWindows ? new RegExp(`\\b${PUBLIC_PORT}\\b[^\\n]*127\\.0\\.0\\.1[^\\n]*\\b${INTERNAL_PORT}\\b`).test(proxy) : true;
   const value = {
     isWindows,
@@ -247,6 +259,10 @@ const guessKind = ({ isSelf, isGateway, tags, mac }) => {
   return { kind: "device", label: "Equipo" };
 };
 const neighborTable = async (prefix) => {
+  if (!(await transferNetwork()).isWindows) {
+    const { stdout } = await run("ip", ["-4", "neigh", "show"], { timeout: 4000 }).catch(() => ({ stdout: "" }));
+    return new Map([...stdout.matchAll(/^([\d.]+) .*lladdr ([0-9a-f:]+) (?!FAILED)/gim)].filter(([, ip]) => ip.startsWith(`${prefix}.`)).map(([, ip, mac]) => [ip, mac]));
+  }
   const command = `Get-NetNeighbor -AddressFamily IPv4 | Where-Object { $_.IPAddress -like '${prefix}.*' -and $_.State -ne 'Unreachable' -and $_.State -ne 'Permanent' } | ForEach-Object { $_.IPAddress + '|' + $_.LinkLayerAddress }`;
   const { stdout } = await run("powershell.exe", ["-NoProfile", "-Command", command], { timeout: 15000 }).catch(() => ({ stdout: "" }));
   return new Map(stdout.trim().split(/\r?\n/).filter(Boolean).map((line) => line.split("|")).filter(([, mac]) => mac && mac !== "00-00-00-00-00-00"));
@@ -300,7 +316,7 @@ const saveConfig = () => {
 export const transferState = async ({ fresh = false } = {}) => {
   const network = await transferNetwork({ fresh });
   const host = network.lanIp ?? "localhost";
-  const url = `http://${host}:${network.isWindows ? PUBLIC_PORT : INTERNAL_PORT}`;
+  const url = `http://${host}:${PUBLIC_PORT}`;
   const link = `${url}/?k=${state.key}`;
   return {
     url,
@@ -526,13 +542,20 @@ export const startTransferServer = ({ onEvent }) => {
   // Whatever was waiting to be sent before a restart can't be offered again (the list lives in memory).
   rmSync(OUTBOX_DIRECTORY, { recursive: true, force: true });
   for (const file of existsSync(config.folder) ? readdirSync(config.folder).filter((name) => name.endsWith(".part")) : []) unlinkSync(join(config.folder, file));
-  createServer((request, response) => {
-    handlePeer(request, response).catch((error) => {
-      console.error("[transferir]", error);
-      if (!response.headersSent) sendJson(response, 500, { error: "Algo falló" });
-      else response.end();
+  const peerServer = () =>
+    createServer((request, response) => {
+      handlePeer(request, response).catch((error) => {
+        console.error("[transferir]", error);
+        if (!response.headersSent) sendJson(response, 500, { error: "Algo falló" });
+        else response.end();
+      });
     });
-  })
+  peerServer()
     .on("error", (error) => console.error(`[transferir] no se pudo abrir el puerto ${INTERNAL_PORT}: ${error.message}`))
     .listen(INTERNAL_PORT, "127.0.0.1", () => console.log(`Transferir en http://127.0.0.1:${INTERNAL_PORT} (LAN: puerto ${PUBLIC_PORT})`));
+  // Native Linux has no Windows in front forwarding the LAN port, so the peers' server listens on it directly.
+  if (!existsSync("/proc/sys/fs/binfmt_misc/WSLInterop"))
+    peerServer()
+      .on("error", (error) => console.error(`[transferir] no se pudo abrir el puerto ${PUBLIC_PORT} en la red: ${error.message}`))
+      .listen(PUBLIC_PORT, "0.0.0.0", () => console.log(`Transferir en la red: puerto ${PUBLIC_PORT}`));
 };
