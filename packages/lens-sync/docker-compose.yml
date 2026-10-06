@@ -1,0 +1,38 @@
+# Lens Sync: MySQL 8 + the API. The API only listens on the host's 127.0.0.1:8097 (nginx puts HTTPS in front);
+# MySQL isn't published at all. Passwords come from .env (see .env.example).
+services:
+  mysql:
+    image: mysql:8
+    container_name: lens-sync-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: lens_sync
+      MYSQL_USER: lens_sync
+      MYSQL_PASSWORD: ${LENS_SYNC_DB_PASSWORD:?falta LENS_SYNC_DB_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${LENS_SYNC_DB_ROOT_PASSWORD:?falta LENS_SYNC_DB_ROOT_PASSWORD en .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "lens_sync", "-p${LENS_SYNC_DB_PASSWORD}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: .
+    container_name: lens-sync-api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      LENS_SYNC_DATABASE_URL: mysql://lens_sync:${LENS_SYNC_DB_PASSWORD}@mysql:3306/lens_sync
+    ports:
+      - "127.0.0.1:${LENS_SYNC_PORT:-8097}:8090"
+    volumes:
+      - blobs:/data/blobs
+
+volumes:
+  mysql:
+  blobs:

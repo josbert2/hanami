@@ -1,0 +1,373 @@
+#!/usr/bin/env node
+// Lens Sync: the backend that keeps Workspaces the same on every PC. Each PC works on its own files and pushes what
+// changed (one record per agent, note, profile, pedido, preference…); this server keeps the latest version of each
+// record in MySQL and hands every PC whatever changed since it last asked. The newest edit of a record wins (ties go
+// to the device id). Files (attachments) are kept on disk by their SHA-256, so the same file is never stored twice.
+//
+// Accounts: email + password (scrypt). There's no sign-up: accounts are made here, from the command line. Logging in
+// from a PC creates a session for that PC (a device with its own token, which can be closed from any other PC); only
+// the token's hash is stored. Every record belongs to an account.
+//
+//   node server.mjs                             serve (LENS_SYNC_PORT, default 8090)
+//   node server.mjs add-user correo@x.com       create the account (prints a temporary password to change in the app)
+//   node server.mjs reset-password correo@x.com new temporary password
+//   node server.mjs users | devices             list them
+import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import mysql from "mysql2/promise";
+
+const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
+const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
+const DATABASE_URL = process.env.LENS_SYNC_DATABASE_URL ?? "mysql://lens_sync:lens_sync@127.0.0.1:3351/lens_sync";
+const BLOBS_DIRECTORY = process.env.LENS_SYNC_BLOBS ?? join(process.cwd(), "blobs");
+const MAX_JSON_BYTES = 32 * 1024 * 1024;
+const MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
+const PULL_PAGE = 500;
+const CONNECT_RETRIES = 30;
+const CONNECT_RETRY_MS = 2000;
+const LOGIN_FAILURES_ALLOWED = 8;
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const MIN_PASSWORD_LENGTH = 10;
+const scryptAsync = promisify(scrypt);
+
+// Records are kept as text, not as a JSON column: MySQL reorders the keys of JSON values, and a record has to come back
+// exactly as it went up (the clients compare hashes).
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (id VARCHAR(16) PRIMARY KEY, email VARCHAR(191) NOT NULL UNIQUE, password_hash VARCHAR(200) NOT NULL, created_at BIGINT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS devices (id VARCHAR(16) PRIMARY KEY, name VARCHAR(120) NOT NULL, token_hash CHAR(64) NOT NULL UNIQUE, created_at BIGINT NOT NULL, last_seen BIGINT NULL, revoked TINYINT(1) NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS records (store VARCHAR(80) NOT NULL, id VARCHAR(300) NOT NULL, data LONGTEXT NULL, deleted TINYINT(1) NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL, device VARCHAR(16) NOT NULL, seq BIGINT NOT NULL, PRIMARY KEY (store, id), INDEX records_seq (seq))`,
+  `CREATE TABLE IF NOT EXISTS blobs (sha256 CHAR(64) PRIMARY KEY, size BIGINT NOT NULL, created_at BIGINT NOT NULL, device VARCHAR(16) NULL)`,
+];
+
+mkdirSync(BLOBS_DIRECTORY, { recursive: true });
+const pool = mysql.createPool({ uri: DATABASE_URL, connectionLimit: 8, charset: "utf8mb4", supportBigNumbers: true, bigNumberStrings: false });
+const hasColumn = async (table, column) => Boolean((await pool.query("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", [table, column]))[0].length);
+// Before accounts existed, devices and records had no owner: they get a user_id column (empty until the first account
+// is created, which adopts them) and records are keyed by account.
+const migrate = async () => {
+  if (!(await hasColumn("devices", "user_id"))) await pool.query("ALTER TABLE devices ADD COLUMN user_id VARCHAR(16) NOT NULL DEFAULT '' AFTER id, ADD INDEX devices_user (user_id)");
+  if (!(await hasColumn("records", "user_id"))) await pool.query("ALTER TABLE records ADD COLUMN user_id VARCHAR(16) NOT NULL DEFAULT '' FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (user_id, store, id)");
+};
+// MySQL may still be starting when the container comes up.
+const connect = async () => {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      for (const statement of SCHEMA) await pool.query(statement);
+      await migrate();
+      return;
+    } catch (error) {
+      if (attempt >= CONNECT_RETRIES) throw error;
+      console.log(`MySQL todavía no responde (${error.code ?? error.message}); reintento ${attempt}/${CONNECT_RETRIES}`);
+      await new Promise((resolveWait) => setTimeout(resolveWait, CONNECT_RETRY_MS));
+    }
+  }
+};
+
+// ── Accounts & devices ───────────────────────────────────────────────────────────────────────────
+
+const hashPassword = async (password) => {
+  const salt = randomBytes(16);
+  const key = await scryptAsync(password, salt, 64);
+  return `scrypt$${salt.toString("base64")}$${key.toString("base64")}`;
+};
+const verifyPassword = async (password, stored) => {
+  const [scheme, salt, expected] = String(stored).split("$");
+  if (scheme !== "scrypt" || !salt || !expected) return false;
+  const key = await scryptAsync(String(password), Buffer.from(salt, "base64"), 64);
+  return timingSafeEqual(key, Buffer.from(expected, "base64"));
+};
+const temporaryPassword = () => randomBytes(12).toString("base64url");
+const normalizeEmail = (email) => String(email ?? "").trim().toLowerCase();
+
+const hashToken = (token) => createHash("sha256").update(token).digest("hex");
+const createDevice = async (userId, name) => {
+  const token = `ls_${randomBytes(24).toString("base64url")}`;
+  const id = randomUUID().slice(0, 8);
+  await pool.query("INSERT INTO devices (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)", [id, userId, String(name).slice(0, 120), hashToken(token), Date.now()]);
+  return { id, name, token };
+};
+
+// Login attempts per address: after too many failures in a window, that address waits.
+const loginFailures = new Map();
+const isLockedOut = (address) => {
+  const failures = (loginFailures.get(address) ?? []).filter((at) => Date.now() - at < LOGIN_WINDOW_MS);
+  loginFailures.set(address, failures);
+  return failures.length >= LOGIN_FAILURES_ALLOWED;
+};
+const noteFailure = (address) => loginFailures.set(address, [...(loginFailures.get(address) ?? []), Date.now()]);
+// The API is only reachable through nginx on the same host, so the client's address is nginx's X-Forwarded-For.
+const clientAddress = (request) => String(request.headers["x-forwarded-for"] ?? request.socket.remoteAddress ?? "").split(",")[0].trim();
+
+// ── Records ──────────────────────────────────────────────────────────────────────────────────────
+
+// A change wins over what's stored when it's newer; on the same millisecond the higher device id wins, so the server
+// and every client agree on one order.
+const isNewer = (incoming, stored) => !stored || incoming.updatedAt > Number(stored.updated_at) || (incoming.updatedAt === Number(stored.updated_at) && incoming.device > stored.device);
+
+// Pushes run one at a time, so seq grows without gaps or reorderings and a pull never skips a change.
+let lastSeq = 0;
+let pushQueue = Promise.resolve();
+const push = (device, changes) => {
+  const run = pushQueue.then(async () => {
+    const accepted = [];
+    const rejected = [];
+    const connection = await pool.getConnection();
+    let seq = lastSeq;
+    try {
+      await connection.beginTransaction();
+      for (const change of changes) {
+        const store = String(change.store ?? "");
+        const id = String(change.id ?? "");
+        const updatedAt = Number(change.updatedAt);
+        if (!store || !id || !Number.isFinite(updatedAt) || store.length > 80 || id.length > 300) continue;
+        const [[stored]] = await connection.query("SELECT updated_at, device, data, deleted FROM records WHERE user_id = ? AND store = ? AND id = ? FOR UPDATE", [device.user_id, store, id]);
+        if (!isNewer({ updatedAt, device: device.id }, stored)) {
+          rejected.push({ store, id, updatedAt: Number(stored.updated_at), device: stored.device, deleted: Boolean(stored.deleted), data: stored.data === null ? null : JSON.parse(stored.data) });
+          continue;
+        }
+        seq += 1;
+        await connection.query(
+          "INSERT INTO records (user_id, store, id, data, deleted, updated_at, device, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data), deleted = VALUES(deleted), updated_at = VALUES(updated_at), device = VALUES(device), seq = VALUES(seq)",
+          [device.user_id, store, id, change.deleted ? null : JSON.stringify(change.data ?? null), change.deleted ? 1 : 0, updatedAt, device.id, seq],
+        );
+        accepted.push({ store, id, seq });
+      }
+      await connection.commit();
+      lastSeq = seq;
+    } catch (error) {
+      await connection.rollback().catch(() => {});
+      throw error;
+    } finally {
+      connection.release();
+    }
+    return { accepted, rejected, cursor: lastSeq };
+  });
+  pushQueue = run.catch(() => {});
+  return run;
+};
+
+// ── HTTP ─────────────────────────────────────────────────────────────────────────────────────────
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+const sendJson = (response, status, body) => {
+  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  response.end(JSON.stringify(body));
+};
+const readJson = (request) =>
+  new Promise((resolveBody, rejectBody) => {
+    const chunks = [];
+    let size = 0;
+    request.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_JSON_BYTES) {
+        rejectBody(new HttpError(413, "Demasiado grande"));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on("end", () => {
+      try {
+        resolveBody(chunks.length ? JSON.parse(Buffer.concat(chunks).toString("utf8")) : {});
+      } catch {
+        rejectBody(new HttpError(400, "JSON inválido"));
+      }
+    });
+    request.on("error", rejectBody);
+  });
+const authenticate = async (request) => {
+  const token = /^Bearer\s+(\S+)$/i.exec(request.headers.authorization ?? "")?.[1];
+  const [[device]] = token
+    ? await pool.query("SELECT devices.id, devices.user_id, devices.name, devices.revoked, users.email FROM devices JOIN users ON users.id = devices.user_id WHERE devices.token_hash = ?", [hashToken(token)])
+    : [[]];
+  if (!device || device.revoked) throw new HttpError(401, "La sesión de esta PC se cerró: vuelve a iniciar sesión");
+  void pool.query("UPDATE devices SET last_seen = ? WHERE id = ?", [Date.now(), device.id]);
+  return device;
+};
+const blobPath = (hash) => join(BLOBS_DIRECTORY, hash.slice(0, 2), hash);
+const hasBlob = async (hash) => Boolean((await pool.query("SELECT 1 FROM blobs WHERE sha256 = ?", [hash]))[0].length) && existsSync(blobPath(hash));
+
+// Streams an upload to disk while hashing it; it only lands under its name if the hash matches the URL.
+const receiveBlob = (request, hash) =>
+  new Promise((resolveBlob, rejectBlob) => {
+    const target = blobPath(hash);
+    mkdirSync(join(BLOBS_DIRECTORY, hash.slice(0, 2)), { recursive: true });
+    const partial = `${target}.${process.pid}.${Date.now()}.part`;
+    const output = createWriteStream(partial);
+    const hasher = createHash("sha256");
+    let size = 0;
+    let failed = false;
+    const fail = (error) => {
+      if (failed) return;
+      failed = true;
+      output.destroy();
+      rmSync(partial, { force: true });
+      rejectBlob(error);
+    };
+    request.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BLOB_BYTES) {
+        request.destroy();
+        return fail(new HttpError(413, "Archivo demasiado grande"));
+      }
+      hasher.update(chunk);
+    });
+    request.on("aborted", () => fail(new HttpError(400, "Se cortó la subida")));
+    output.on("error", fail);
+    output.on("finish", () => {
+      if (failed) return;
+      if (hasher.digest("hex") !== hash) return fail(new HttpError(400, "El contenido no coincide con su hash"));
+      renameSync(partial, target);
+      resolveBlob(size);
+    });
+    request.pipe(output);
+  });
+
+const route = async (request, response) => {
+  const url = new URL(request.url ?? "/", "http://localhost");
+  const method = request.method ?? "GET";
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts[0] !== "v1") throw new HttpError(404, "No existe");
+
+  if (parts[1] === "health" && method === "GET") return sendJson(response, 200, { ok: true });
+
+  // Logging in from a PC: a session (device + token) for that PC.
+  if (parts[1] === "auth" && parts[2] === "login" && method === "POST") {
+    const address = clientAddress(request);
+    if (isLockedOut(address)) throw new HttpError(429, "Demasiados intentos. Espera unos minutos.");
+    const { email, password, device: deviceName } = await readJson(request);
+    const [[user]] = await pool.query("SELECT id, email, password_hash FROM users WHERE email = ?", [normalizeEmail(email)]);
+    if (!user || !(await verifyPassword(password ?? "", user.password_hash))) {
+      noteFailure(address);
+      throw new HttpError(401, "Correo o contraseña incorrectos");
+    }
+    loginFailures.delete(address);
+    const device = await createDevice(user.id, String(deviceName ?? "").trim() || "PC");
+    return sendJson(response, 200, { token: device.token, device: { id: device.id, name: device.name }, user: { email: user.email } });
+  }
+
+  const device = await authenticate(request);
+
+  if (parts[1] === "me" && method === "GET") return sendJson(response, 200, { device: { id: device.id, name: device.name }, user: { email: device.email }, cursor: lastSeq });
+
+  if (parts[1] === "auth" && parts[2] === "password" && method === "POST") {
+    const { current, next } = await readJson(request);
+    const [[user]] = await pool.query("SELECT password_hash FROM users WHERE id = ?", [device.user_id]);
+    if (!(await verifyPassword(current ?? "", user.password_hash))) throw new HttpError(400, "La contraseña actual no es esa");
+    if (String(next ?? "").length < MIN_PASSWORD_LENGTH) throw new HttpError(400, `La nueva contraseña tiene que tener al menos ${MIN_PASSWORD_LENGTH} caracteres`);
+    await pool.query("UPDATE users SET password_hash = ? WHERE id = ?", [await hashPassword(String(next)), device.user_id]);
+    return sendJson(response, 200, { ok: true });
+  }
+
+  if (parts[1] === "push" && method === "POST") {
+    const { changes } = await readJson(request);
+    if (!Array.isArray(changes)) throw new HttpError(400, "Falta changes");
+    return sendJson(response, 200, await push(device, changes));
+  }
+
+  if (parts[1] === "pull" && method === "GET") {
+    const since = Number(url.searchParams.get("since")) || 0;
+    const limit = Math.min(PULL_PAGE, Math.max(1, Number(url.searchParams.get("limit")) || PULL_PAGE));
+    const [rows] = await pool.query("SELECT store, id, data, deleted, updated_at, device, seq FROM records WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?", [device.user_id, since, limit]);
+    const changes = rows.map((row) => ({ store: row.store, id: row.id, updatedAt: Number(row.updated_at), device: row.device, deleted: Boolean(row.deleted), data: row.data === null ? null : JSON.parse(row.data), seq: Number(row.seq) }));
+    return sendJson(response, 200, { changes, cursor: changes.at(-1)?.seq ?? since, more: rows.length === limit });
+  }
+
+  // What the server holds for this account, per group: live records only, without the shape markers ("__shape",
+  // "key#"); the notes (prefs "lens-ws-notes#<id>") are counted apart from the other preferences.
+  if (parts[1] === "stats" && method === "GET") {
+    const [rows] = await pool.query(
+      `SELECT CASE WHEN store = 'prefs' AND id LIKE 'lens-ws-notes#_%' THEN 'notes' ELSE store END AS grp, COUNT(*) AS live
+       FROM records WHERE user_id = ? AND deleted = 0 AND id <> '__shape' AND id NOT LIKE '%#' GROUP BY grp ORDER BY grp`,
+      [device.user_id],
+    );
+    return sendJson(response, 200, { cursor: lastSeq, groups: Object.fromEntries(rows.map((row) => [row.grp, Number(row.live)])) });
+  }
+
+  // Which of these files the server doesn't have yet (so a client only uploads those).
+  if (parts[1] === "blobs" && parts[2] === "missing" && method === "POST") {
+    const { hashes } = await readJson(request);
+    const valid = (Array.isArray(hashes) ? hashes : []).filter((hash) => /^[0-9a-f]{64}$/.test(hash));
+    const missing = [];
+    for (const hash of valid) if (!(await hasBlob(hash))) missing.push(hash);
+    return sendJson(response, 200, { missing });
+  }
+  if (parts[1] === "blobs" && /^[0-9a-f]{64}$/.test(parts[2] ?? "")) {
+    const hash = parts[2];
+    if (method === "PUT") {
+      if (await hasBlob(hash)) {
+        request.resume();
+        return sendJson(response, 200, { ok: true, existed: true });
+      }
+      const size = await receiveBlob(request, hash);
+      await pool.query("INSERT IGNORE INTO blobs (sha256, size, created_at, device) VALUES (?, ?, ?, ?)", [hash, size, Date.now(), device.id]);
+      return sendJson(response, 200, { ok: true, size });
+    }
+    if (method === "GET" || method === "HEAD") {
+      if (!existsSync(blobPath(hash))) throw new HttpError(404, "No existe");
+      response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": statSync(blobPath(hash)).size, "Cache-Control": "private, max-age=31536000, immutable" });
+      if (method === "HEAD") return response.end();
+      return void createReadStream(blobPath(hash)).pipe(response);
+    }
+  }
+
+  // This account's PCs: the list, and closing one's session (closing your own is logging out).
+  if (parts[1] === "devices") {
+    if (method === "GET" && parts.length === 2) {
+      const [rows] = await pool.query("SELECT id, name, created_at, last_seen FROM devices WHERE user_id = ? AND revoked = 0 ORDER BY created_at", [device.user_id]);
+      return sendJson(response, 200, { devices: rows.map((row) => ({ id: row.id, name: row.name, createdAt: Number(row.created_at), lastSeen: row.last_seen === null ? null : Number(row.last_seen), isYou: row.id === device.id })) });
+    }
+    if (method === "DELETE" && parts[2]) {
+      await pool.query("UPDATE devices SET revoked = 1 WHERE id = ? AND user_id = ?", [parts[2], device.user_id]);
+      return sendJson(response, 200, { ok: true });
+    }
+  }
+
+  throw new HttpError(404, "No existe");
+};
+
+// ── Command line ─────────────────────────────────────────────────────────────────────────────────
+
+await connect();
+lastSeq = Number((await pool.query("SELECT COALESCE(MAX(seq), 0) AS seq FROM records"))[0][0].seq);
+const [command, argument] = process.argv.slice(2);
+if (command === "add-user") {
+  const email = normalizeEmail(argument);
+  if (!/^[^@\s]+@[^@\s]+$/.test(email)) throw new Error("Uso: node server.mjs add-user correo@dominio");
+  const password = temporaryPassword();
+  const id = randomUUID().slice(0, 8);
+  await pool.query("INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)", [id, email, await hashPassword(password), Date.now()]);
+  // Data from before accounts existed (no owner) becomes this account's.
+  const [adoptedDevices] = await pool.query("UPDATE devices SET user_id = ? WHERE user_id = ''", [id]);
+  const [adoptedRecords] = await pool.query("UPDATE records SET user_id = ? WHERE user_id = ''", [id]);
+  console.log(`Cuenta ${email} creada (${adoptedRecords.affectedRows} registros y ${adoptedDevices.affectedRows} PCs pasaron a ella).\nContraseña temporal (cámbiala en Workspaces): ${password}`);
+  await pool.end();
+} else if (command === "reset-password") {
+  const password = temporaryPassword();
+  const [result] = await pool.query("UPDATE users SET password_hash = ? WHERE email = ?", [await hashPassword(password), normalizeEmail(argument)]);
+  console.log(result.affectedRows ? `Contraseña temporal: ${password}` : "No hay una cuenta con ese correo");
+  await pool.end();
+} else if (command === "users") {
+  console.table((await pool.query("SELECT id, email, created_at FROM users"))[0]);
+  await pool.end();
+} else if (command === "devices") {
+  console.table((await pool.query("SELECT id, user_id, name, created_at, last_seen, revoked FROM devices ORDER BY created_at"))[0]);
+  await pool.end();
+} else {
+  createServer((request, response) => {
+    route(request, response).catch((error) => {
+      const status = error instanceof HttpError ? error.status : 500;
+      if (status === 500) console.error(error);
+      if (!response.headersSent) sendJson(response, status, { error: status === 500 ? "Error del servidor" : error.message });
+      else response.end();
+    });
+  }).listen(PORT, HOST, () => console.log(`Lens Sync en http://${HOST}:${PORT}`));
+}

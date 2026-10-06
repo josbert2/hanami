@@ -326,14 +326,18 @@ export const initDatabase = async () => {
 
 // The browser's preferences (appearance, music, water…), backed up in ws_kv under "prefs:<key>".
 // With nothing saved yet (a fresh machine), the repo's seeds/prefs.json is the starting point.
+// They're also kept in prefs.json, so they survive without MySQL and sync between PCs (sync.mjs); that file is the
+// freshest copy, since every change lands there first.
+const PREFS_FILE = join(CONFIG_DIRECTORY, "prefs.json");
 const seedPrefs = () => readJson(join(SEEDS_DIRECTORY, "prefs.json")) ?? {};
 export const readPrefs = async () => {
-  if (!pool) return seedPrefs();
+  const local = readJson(PREFS_FILE) ?? {};
+  if (!pool) return { ...seedPrefs(), ...local };
   const [rows] = await pool.query("SELECT k, v FROM ws_kv WHERE k LIKE 'prefs:%'");
-  return { ...seedPrefs(), ...Object.fromEntries(rows.map((row) => [row.k.slice("prefs:".length), parse(row.v)])) };
+  return { ...seedPrefs(), ...Object.fromEntries(rows.map((row) => [row.k.slice("prefs:".length), parse(row.v)])), ...local };
 };
 // "Guardar como seeds": writes your current agents and preferences into the repo's seeds folder.
-const PREFS_NOT_SEEDED = /^lens-ws-(last-seen|current|seen-sessions|view|surface|open-surfaces|session-tabs|history|stash|water|video|dev-width|collapsed-groups|sessions-collapsed|settings-section|prefs-.*)$/;
+export const PREFS_NOT_SEEDED = /^lens-ws-(last-seen|current|seen-sessions|view|surface|open-surfaces|session-tabs|history|stash|water|video|dev-width|collapsed-groups|sessions-collapsed|settings-section|prefs-.*)$/;
 export const exportSeeds = async () => {
   mkdirSync(SEEDS_DIRECTORY, { recursive: true });
   const agents = readJson(join(CONFIG_DIRECTORY, "agents.json")) ?? [];
@@ -342,9 +346,13 @@ export const exportSeeds = async () => {
   writeFileSync(join(SEEDS_DIRECTORY, "prefs.json"), `${JSON.stringify(prefs, null, 2)}\n`);
   return { agents: agents.length, prefs: Object.keys(prefs).length, folder: SEEDS_DIRECTORY };
 };
+// What this PC's prefs.json holds for the keys shared between PCs: a browser applies it on every load, so a tab
+// opened with old values never sends them back over newer ones that came from another PC.
+export const readSyncedPrefs = () => Object.fromEntries(Object.entries(readJson(PREFS_FILE) ?? {}).filter(([key]) => !PREFS_NOT_SEEDED.test(key)));
 export const writePrefs = async (prefs) => {
-  if (!pool) throw new Error("MySQL no está conectado");
-  for (const [key, value] of Object.entries(prefs ?? {})) if (/^lens-ws-[\w-]+$/.test(key)) await setKv(`prefs:${key}`, value);
+  const valid = Object.entries(prefs ?? {}).filter(([key]) => /^lens-ws-[\w-]+$/.test(key));
+  if (valid.length) writeJsonFile(PREFS_FILE, { ...(readJson(PREFS_FILE) ?? {}), ...Object.fromEntries(valid) });
+  if (pool) for (const [key, value] of valid) await setKv(`prefs:${key}`, value);
 };
 // Counts per table, for the status in Ajustes.
 export const dbCounts = async () => {

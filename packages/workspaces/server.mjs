@@ -17,10 +17,11 @@ import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.m
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
 import { ensureGrab, portSection } from "./grab.mjs";
-import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
+import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, readSyncedPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
+import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } from "./tabs.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
@@ -1171,12 +1172,14 @@ const stopTerminal = (terminal) =>
   });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => {
+  process.once(signal, async () => {
     for (const terminal of terminals.values()) {
       try {
         process.kill(-terminal.child.pid, "SIGTERM");
       } catch {}
     }
+    // What hasn't reached the other PCs yet goes up before closing (never more than a few seconds).
+    await flushSync();
     process.exit(0);
   });
 }
@@ -1428,6 +1431,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         errorText: liveRun.errorText ?? null,
       });
       mentorOnRunEnd();
+      void flushSync();
       const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
       if (offer) broadcast({ type: "mentor-offer", offer });
     }
@@ -2139,7 +2143,7 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ...exported, changed: true, stat, commit, pushed: true, branch });
   }
   if (parts[1] === "db" && parts[2] === "seeds" && method === "POST") return sendJson(response, 200, await exportSeeds());
-  if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, await readPrefs().catch(() => ({})));
+  if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, url.searchParams.has("synced") ? readSyncedPrefs() : await readPrefs().catch(() => ({})));
   if (parts[1] === "prefs" && method === "PUT") {
     await writePrefs(await readBody(request)).catch((error) => {
       throw new HttpError(503, error.message);
@@ -2426,6 +2430,20 @@ const route = async (request, response) => {
       broadcast({ type: "terminal-removed", id: terminal.id });
       return sendJson(response, 200, { ok: true });
     }
+  }
+
+  // Sincronizar entre PCs (sync.mjs, against Lens Sync on the VPS).
+  if (parts[1] === "sync") {
+    if (parts.length === 2 && method === "GET") return sendJson(response, 200, syncStatus());
+    if (parts.length === 2 && method === "PUT") return sendJson(response, 200, await configureSync(await readBody(request)));
+    if (parts[2] === "login" && method === "POST") return sendJson(response, 200, await loginSync(await readBody(request)));
+    if (parts[2] === "logout" && method === "POST") return sendJson(response, 200, await logoutSync());
+    if (parts[2] === "password" && method === "POST") return sendJson(response, 200, await changeSyncPassword(await readBody(request)));
+    if (parts[2] === "now" && method === "POST") return sendJson(response, 200, await syncNow());
+    if (parts[2] === "check" && method === "GET") return sendJson(response, 200, await checkSync());
+    if (parts[2] === "devices" && parts.length === 3 && method === "GET") return sendJson(response, 200, { devices: await syncDevices() });
+    if (parts[2] === "devices" && parts[3] && method === "DELETE") return sendJson(response, 200, await revokeDevice(parts[3]));
+    if (parts[2] === "workspaces" && parts[3] && method === "PUT") return sendJson(response, 200, await setWorkspaceFolder(parts[3], (await readBody(request)).path));
   }
 
   // Transferir: files to and from devices on the same wifi (transfer.mjs).
@@ -2956,6 +2974,7 @@ const agentation = startAgentationBridge({
 // MySQL first: it may restore files that are missing or older before anything reads them.
 await initDatabase();
 startTransferServer({ onEvent: broadcast });
+startSync({ onEvent: broadcast });
 startMentorScheduler();
 createServer((request, response) => {
   route(request, response).catch((error) => {

@@ -4833,6 +4833,8 @@ const handleEvent = (event) => {
   } else if (event.type === "agentation") {
     state.agentation = { connected: event.connected, pending: event.pending };
     renderNotices();
+  } else if (event.type === "sync" || event.type === "sync-prefs" || event.type === "sync-applied") {
+    onSyncEvent(event);
   } else if (event.type === "transfer") {
     onTransferEvent(event);
   } else if (event.type === "tabs") {
@@ -10516,6 +10518,188 @@ byId("db-export-seeds")?.addEventListener("click", async () => {
   notify({ kind: "info", title: "Seeds guardados", body: `${result.agents} agentes y ${result.prefs} preferencias en packages/workspaces/seeds. Súbelos al repo para tenerlos en otra PC.` });
 });
 // Ajustes → General → Base de datos: whether MySQL is connected and what it holds.
+// ── Sincronizar entre PCs (sync.mjs ↔ Lens Sync on the VPS): link this PC, pick how often changes go up, see what's
+// pending, place workspaces that came from other PCs, and link or unlink PCs. ──
+const SYNC_INTERVAL_LABELS = { realtime: "En tiempo real", "5m": "Cada 5 minutos", "10m": "Cada 10 minutos", "30m": "Cada 30 minutos", manual: "Solo cuando lo pida" };
+const syncUi = { status: null, devices: null, error: "", busy: false, check: null, checking: false, passwordOpen: false, passwordDone: false };
+const loadSyncSettings = async () => {
+  syncUi.status = await api("/sync").catch(() => null);
+  renderSyncSettings();
+  if (syncUi.status?.configured) {
+    syncUi.devices = await api("/sync/devices").then((data) => data.devices).catch(() => null);
+    renderSyncSettings();
+    void runSyncCheck();
+  }
+};
+const runSyncCheck = async () => {
+  if (syncUi.checking) return;
+  syncUi.checking = true;
+  renderSyncSettings();
+  syncUi.check = await api("/sync/check").catch((error) => ({ error: error.message }));
+  syncUi.checking = false;
+  renderSyncSettings();
+};
+// The checklist: one row per group with what's on this PC and on the server; ✓ once nothing waits to go up.
+const syncCheckBlock = () => {
+  const check = syncUi.check;
+  const head = `<div class="sync-check-head"><div><div class="settings-label">${!check || syncUi.checking ? "Verificando el servidor…" : check.error ? "No se pudo verificar" : check.ok ? "Todo está en el servidor" : "Falta subir algo"}</div><div class="settings-hint">${check?.error ? escapeHtml(check.error) : check?.checkedAt ? `Revisado ${escapeHtml(relativeTime(check.checkedAt))}` : "Compara lo que hay en esta PC con lo que guarda el servidor."}</div></div><button type="button" class="ghost" data-sync-check ${syncUi.checking ? "disabled" : ""}>Verificar</button></div>`;
+  if (!check?.rows) return `<div class="settings-row sync-stack">${head}</div>`;
+  const rows = check.rows
+    .map((row) => `<li class="${row.ok ? "is-ok" : "is-waiting"}"><span class="sync-check-mark" aria-hidden="true">${row.ok ? `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M20 6 9 17l-5-5"></path></svg>` : `<svg viewBox="0 0 24 24" width="13" height="13"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l2.5 1.5"></path></svg>`}</span><b>${escapeHtml(row.label)}</b><span>${row.local} en esta PC · ${row.server} en el servidor${row.pending ? ` · <em>${row.pending} por subir</em>` : ""}</span></li>`)
+    .join("");
+  return `<div class="settings-row sync-stack">${head}<ul class="sync-check">${rows}</ul></div>`;
+};
+const syncStateLine = (status) => {
+  if (status.running) return { tone: "busy", text: "Sincronizando…" };
+  if (status.lastError) return { tone: "error", text: status.lastError };
+  if (!status.enabled) return { tone: "off", text: "En pausa: los cambios se guardan aquí y suben cuando la actives" };
+  if (status.pending) return { tone: "pending", text: `${status.pending} ${status.pending === 1 ? "cambio espera" : "cambios esperan"} para subir` };
+  return { tone: "ok", text: status.lastSyncAt ? `Al día · ${relativeTime(status.lastSyncAt)}` : "Al día" };
+};
+const renderSyncSettings = () => {
+  const host = byId("settings-sync");
+  if (!host) return;
+  const status = syncUi.status;
+  if (!status) return void (host.innerHTML = `<div class="settings-row"><div class="settings-hint">Cargando…</div></div>`);
+  const error = syncUi.error ? `<div class="settings-row"><div class="settings-hint sync-error">${escapeHtml(syncUi.error)}</div></div>` : "";
+  if (!status.configured) {
+    host.innerHTML = `
+      <div class="settings-row sync-intro"><div><div class="settings-label">Tus cosas iguales en todas tus PCs</div><div class="settings-hint">Agentes, notas, perfiles, ajustes, workspaces, pedidos y adjuntos se guardan aquí primero y se suben a tu cuenta. Cada PC baja lo que cambió en las otras.</div></div></div>
+      <form class="sync-login" id="sync-login">
+        <div class="settings-row"><div><div class="settings-label">Servidor</div><div class="settings-hint">La dirección de Lens Sync en tu VPS.</div></div><input class="settings-input sync-field" id="sync-url" value="${escapeHtml(status.url || "https://sync.josbert.dev")}" autocomplete="url"></div>
+        <div class="settings-row"><div><div class="settings-label">Correo</div></div><input class="settings-input sync-field" id="sync-email" type="email" value="${escapeHtml(status.email ?? "")}" autocomplete="username" required></div>
+        <div class="settings-row"><div><div class="settings-label">Contraseña</div></div><input class="settings-input sync-field" id="sync-password" type="password" autocomplete="current-password" required></div>
+        <div class="settings-row"><div><div class="settings-label">Nombre de esta PC</div><div class="settings-hint">Así la ves en la lista de tus PCs. La sesión queda abierta en esta PC hasta que la cierres.</div></div><input class="settings-input sync-field" id="sync-device" value="${escapeHtml(status.deviceName ?? "")}" maxlength="80"></div>
+        ${error}
+        <div class="settings-row sync-actions"><span></span><button type="submit" class="primary sync-button" ${syncUi.busy ? "disabled" : ""}>${syncUi.busy ? "Entrando…" : "Iniciar sesión"}</button></div>
+      </form>`;
+    return;
+  }
+  const line = syncStateLine(status);
+  const options = status.intervals.map((interval) => `<option value="${interval}"${interval === status.interval ? " selected" : ""}>${SYNC_INTERVAL_LABELS[interval] ?? interval}</option>`).join("");
+  const remote = status.remoteWorkspaces.length
+    ? `<div class="settings-row sync-stack"><div><div class="settings-label">Workspaces de otras PCs</div><div class="settings-hint">Aparecen en la barra cuando les eliges una carpeta en esta PC.</div></div>
+        <div class="sync-remote">${status.remoteWorkspaces.map((workspace) => `<div class="sync-remote-row"><b>${escapeHtml(workspace.name)}</b><input class="settings-input mono" data-sync-folder-input="${escapeHtml(workspace.id)}" placeholder="/home/jos/dev/${escapeHtml(workspace.name)}"><button type="button" class="ghost" data-sync-folder="${escapeHtml(workspace.id)}">Usar esta carpeta</button></div>`).join("")}</div></div>`
+    : "";
+  const devices = syncUi.devices
+    ? syncUi.devices
+        .filter((device) => !device.revoked)
+        .map((device) => `<div class="sync-device"><span class="sync-dot is-${device.isYou ? "ok" : "off"}"></span><b>${escapeHtml(device.name)}</b><span class="settings-hint">${device.isYou ? "Esta PC" : device.lastSeen ? `Vista ${escapeHtml(relativeTime(device.lastSeen))}` : "Nunca se conectó"}</span>${device.isYou ? "" : `<button type="button" class="settings-remove" data-sync-revoke="${escapeHtml(device.id)}">Cerrar su sesión</button>`}</div>`)
+        .join("")
+    : `<div class="settings-hint">Cargando…</div>`;
+  host.innerHTML = `
+    <div class="settings-row"><div class="sync-state"><span class="sync-dot is-${line.tone}"></span><div><div class="settings-label">${escapeHtml(line.text)}</div><div class="settings-hint">${escapeHtml(status.email ?? "")} · ${escapeHtml(status.deviceName ?? "")}</div></div></div><button type="button" class="ghost" data-sync-now ${status.running ? "disabled" : ""}>Sincronizar ahora</button></div>
+    ${error}
+    ${syncCheckBlock()}
+    <div class="settings-row"><div><div class="settings-label">Subir cambios</div><div class="settings-hint">Además, siempre sube al terminar una corrida de Claude y al cerrar Workspaces.</div></div><select class="settings-input" id="sync-interval">${options}</select></div>
+    <div class="settings-row"><div><div class="settings-label">Sincronización activa</div><div class="settings-hint">Apagada, todo se sigue guardando en esta PC y sube al volver a prenderla.</div></div><button type="button" class="switch" id="sync-enabled" role="switch" aria-checked="${status.enabled}"><i></i></button></div>
+    ${remote}
+    <div class="settings-row sync-stack"><div><div class="settings-label">Tus PCs</div><div class="settings-hint">Para sumar otra, inicia sesión con tu correo en esa PC.</div></div><div class="sync-devices">${devices}</div></div>
+    <div class="settings-row sync-stack">
+      <div class="sync-check-head"><div><div class="settings-label">Contraseña</div><div class="settings-hint">${syncUi.passwordDone ? "Contraseña cambiada." : "Mínimo 10 caracteres."}</div></div><button type="button" class="ghost" data-sync-password-toggle>${syncUi.passwordOpen ? "Cancelar" : "Cambiar"}</button></div>
+      ${syncUi.passwordOpen ? `<form class="sync-password" id="sync-password-form"><input class="settings-input" id="sync-current" type="password" placeholder="Contraseña actual" autocomplete="current-password" required><input class="settings-input" id="sync-next" type="password" placeholder="Nueva contraseña" autocomplete="new-password" minlength="10" required><button type="submit" class="ghost">Guardar</button></form>` : ""}
+    </div>
+    <div class="settings-row"><div><div class="settings-label">Cerrar sesión en esta PC</div><div class="settings-hint">Sube lo pendiente y deja de sincronizar. Tus archivos quedan como están.</div></div><button type="button" class="settings-remove" data-sync-logout>Cerrar sesión</button></div>`;
+};
+const syncAction = async (work) => {
+  syncUi.error = "";
+  syncUi.busy = true;
+  renderSyncSettings();
+  try {
+    await work();
+  } catch (error) {
+    syncUi.error = error.message;
+  } finally {
+    syncUi.busy = false;
+    renderSyncSettings();
+  }
+};
+byId("settings-sync")?.addEventListener("click", (event) => {
+  const target = event.target;
+  if (target.closest("[data-sync-now]")) {
+    return void syncAction(async () => {
+      syncUi.status = await api("/sync/now", { method: "POST" });
+      void runSyncCheck();
+    });
+  }
+  if (target.closest("[data-sync-check]")) return void runSyncCheck();
+  if (target.closest("#sync-enabled")) return void syncAction(async () => (syncUi.status = await api("/sync", { method: "PUT", body: { enabled: !syncUi.status.enabled } })));
+  const revoke = target.closest("[data-sync-revoke]");
+  if (revoke) {
+    return void syncAction(async () => {
+      await api(`/sync/devices/${revoke.dataset.syncRevoke}`, { method: "DELETE" });
+      syncUi.devices = (await api("/sync/devices")).devices;
+    });
+  }
+  const folder = target.closest("[data-sync-folder]");
+  if (folder) {
+    const input = byId("settings-sync").querySelector(`[data-sync-folder-input="${CSS.escape(folder.dataset.syncFolder)}"]`);
+    return void syncAction(async () => {
+      syncUi.status = await api(`/sync/workspaces/${encodeURIComponent(folder.dataset.syncFolder)}`, { method: "PUT", body: { path: input.value.trim() } });
+      state.workspaces = await api("/workspaces");
+      renderSidebar();
+    });
+  }
+  if (target.closest("[data-sync-password-toggle]")) {
+    Object.assign(syncUi, { passwordOpen: !syncUi.passwordOpen, passwordDone: false, error: "" });
+    return renderSyncSettings();
+  }
+  if (target.closest("[data-sync-logout]")) {
+    if (!confirm("¿Cerrar la sesión de esta PC? Lo pendiente se sube antes y tus archivos quedan como están.")) return;
+    return void syncAction(async () => {
+      syncUi.status = await api("/sync/logout", { method: "POST" });
+      Object.assign(syncUi, { devices: null, check: null });
+    });
+  }
+});
+byId("settings-sync")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (event.target.id === "sync-login") {
+    const body = { url: byId("sync-url").value, email: byId("sync-email").value, password: byId("sync-password").value, deviceName: byId("sync-device").value };
+    return void syncAction(async () => {
+      syncUi.status = await api("/sync/login", { method: "POST", body });
+      void loadSyncSettings();
+    });
+  }
+  if (event.target.id === "sync-password-form") {
+    const body = { current: byId("sync-current").value, next: byId("sync-next").value };
+    return void syncAction(async () => {
+      await api("/sync/password", { method: "POST", body });
+      Object.assign(syncUi, { passwordOpen: false, passwordDone: true });
+    });
+  }
+});
+byId("settings-sync")?.addEventListener("change", (event) => {
+  if (event.target.id === "sync-interval") void syncAction(async () => (syncUi.status = await api("/sync", { method: "PUT", body: { interval: event.target.value } })));
+});
+// Notes and preferences that came from another PC: written into this browser's storage (without sending them back),
+// and a notice to reload so every view picks them up.
+let syncReloadOffered = 0;
+const onSyncEvent = (event) => {
+  if (event.type === "sync") {
+    const wasRunning = syncUi.status?.running;
+    syncUi.status = event.status;
+    // The session ended (closed here or from another PC): back to the login screen.
+    if (!event.status.configured) void showLoginGate(event.status);
+    if (document.body.dataset.view !== "settings") return;
+    renderSyncSettings();
+    // A pass just ended: the checklist is refreshed with what's on the server now.
+    if (wasRunning && !event.status.running && event.status.configured) void runSyncCheck();
+    return;
+  }
+  if (event.type === "sync-prefs") {
+    for (const [key, value] of Object.entries(event.prefs ?? {})) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else originalSetItem.call(localStorage, key, typeof value === "string" ? value : JSON.stringify(value));
+      } catch {}
+    }
+  }
+  if (Date.now() - syncReloadOffered < 60_000) return;
+  syncReloadOffered = Date.now();
+  notify({ id: "sync-arrived", kind: "info", title: "Llegaron cambios de otra PC", body: "Notas, agentes o ajustes que editaste en otra PC ya están aquí.", actions: [{ label: "Recargar", tone: "primary", run: () => location.reload() }] });
+};
+
 const renderDbStatus = async () => {
   const data = await api("/db").catch(() => null);
   const dot = byId("db-dot");
@@ -10529,6 +10713,7 @@ const renderDbStatus = async () => {
 const renderSettingsExtras = async () => {
   void renderUsage();
   void renderDbStatus();
+  void loadSyncSettings();
   renderFeatureLog();
   byId("pref-sounds").setAttribute("aria-checked", String(appearance.sounds !== "off"));
   byId("pref-minimap").setAttribute("aria-checked", String(appearance.minimap !== "off"));
@@ -10651,7 +10836,139 @@ byId("settings").addEventListener("click", async (event) => {
   }
 });
 
+// ── Login gate: Workspaces opens only with a session of your Lens Sync account on this PC. The session doesn't expire;
+// it ends when you close it (here or from another PC), and then this screen comes back. ──
+let loginGate = null;
+const showLoginGate = (status) => {
+  if (loginGate) return loginGate.done;
+  const element = document.createElement("div");
+  element.className = "login-gate";
+  element.setAttribute("role", "dialog");
+  element.setAttribute("aria-modal", "true");
+  element.setAttribute("aria-labelledby", "login-gate-title");
+  const returning = Boolean(status?.email);
+  element.innerHTML = `
+    <div class="login-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="login-stage">
+      <div class="login-mochi" aria-hidden="true">
+        <p class="login-bubble">${returning ? "¡Hola de nuevo!" : "¡Hola! Soy Mochi"}</p>
+        <canvas class="mochi" data-mochi="idle" width="320" height="320"></canvas>
+        <span class="login-shadow"></span>
+      </div>
+      <form class="login-card" novalidate>
+        <div class="login-head"><h1 id="login-gate-title">Lens Workspaces</h1><p>${returning ? "Entra para seguir donde quedaste." : "Inicia sesión con tu cuenta para entrar."}</p></div>
+        <label class="login-field"><span>Correo</span><input name="email" type="email" autocomplete="username" required value="${escapeHtml(status?.email ?? "")}"></label>
+        <label class="login-field"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <details class="login-more"><summary>Opciones</summary>
+          <label class="login-field"><span>Servidor</span><input name="url" autocomplete="url" value="${escapeHtml(status?.url || "https://sync.josbert.dev")}"></label>
+          <label class="login-field"><span>Nombre de esta PC</span><input name="device" maxlength="80" value="${escapeHtml(status?.deviceName ?? "")}"></label>
+        </details>
+        <p class="login-error" role="alert"></p>
+        <button type="submit" class="primary login-submit"><span>Entrar</span></button>
+        <p class="login-hint">La sesión queda abierta en esta PC hasta que la cierres.</p>
+      </form>
+    </div>`;
+  document.body.append(element);
+  document.body.classList.add("is-locked");
+  const form = element.querySelector("form");
+  const canvas = element.querySelector("canvas.mochi");
+  const bubble = element.querySelector(".login-bubble");
+  let mood = "idle";
+  let peekAway = false;
+  let bubbleTimer = 0;
+  // Mochi's face: its state, a line in the bubble (gone after a while unless it should stay), and where it looks.
+  const say = (text, { state = mood, stay = false } = {}) => {
+    mood = state;
+    canvas.dataset.mochi = state;
+    clearTimeout(bubbleTimer);
+    bubble.textContent = text;
+    bubble.classList.remove("is-out");
+    bubble.classList.remove("is-pop");
+    void bubble.offsetWidth;
+    bubble.classList.add("is-pop");
+    if (!stay) bubbleTimer = setTimeout(() => bubble.classList.add("is-out"), 2600);
+  };
+  const look = (x, y) => {
+    const engine = mochiEngines.get(canvas)?.engine;
+    if (!engine) return;
+    engine.lookX = Math.max(-1, Math.min(1, x));
+    engine.lookY = Math.max(-1, Math.min(1, y));
+  };
+  element.addEventListener("pointermove", (event) => {
+    if (peekAway) return;
+    const box = canvas.getBoundingClientRect();
+    look((event.clientX - (box.left + box.width / 2)) / (window.innerWidth / 2), (event.clientY - (box.top + box.height / 2)) / (window.innerHeight / 2));
+  });
+  const POKE_LINES = ["¡Eso hace cosquillas!", "¡Hola!", "Escribe tu contraseña y entramos"];
+  canvas.addEventListener("click", () => {
+    say(POKE_LINES[Math.floor(Math.random() * POKE_LINES.length)], { state: "finished" });
+    setTimeout(() => mood === "finished" && (canvas.dataset.mochi = mood = "idle"), 1400);
+  });
+  form.password.addEventListener("focus", () => {
+    peekAway = true;
+    look(-0.9, -0.8);
+    say("No miro, lo prometo", { state: "idle", stay: true });
+  });
+  form.password.addEventListener("blur", () => {
+    peekAway = false;
+    look(0, 0);
+    bubble.classList.add("is-out");
+  });
+  form.email.addEventListener("focus", () => say("¿Con qué correo entras?", { state: "searching" }));
+  form.email.addEventListener("blur", () => mood === "searching" && (canvas.dataset.mochi = mood = "idle"));
+  setTimeout(() => bubble.classList.add("is-out"), 2600);
+  (returning ? form.password : form.email).focus();
+  let resolveDone;
+  loginGate = { element, done: new Promise((resolve) => (resolveDone = resolve)) };
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const error = form.querySelector(".login-error");
+    const submit = form.querySelector(".login-submit");
+    const shake = () => {
+      form.classList.remove("is-shaking");
+      void form.offsetWidth;
+      form.classList.add("is-shaking");
+    };
+    if (!form.email.value.trim() || !form.password.value) {
+      error.textContent = "Escribe tu correo y tu contraseña.";
+      say("Falta algo…", { state: "question" });
+      return shake();
+    }
+    submit.disabled = true;
+    submit.classList.add("is-busy");
+    error.textContent = "";
+    say("Revisando…", { state: "thinking", stay: true });
+    try {
+      syncUi.status = await api("/sync/login", { method: "POST", body: { url: form.url.value, email: form.email.value, password: form.password.value, deviceName: form.device.value } });
+      say("¡Listo! Vamos", { state: "finished", stay: true });
+      element.classList.add("is-leaving");
+      setTimeout(() => {
+        element.remove();
+        document.body.classList.remove("is-locked");
+        loginGate = null;
+        resolveDone();
+      }, 900);
+    } catch (loginError) {
+      error.textContent = loginError.message;
+      say("Mmm, esa no es", { state: "error" });
+      setTimeout(() => mood === "error" && (canvas.dataset.mochi = mood = "idle"), 1800);
+      shake();
+      form.password.select();
+    } finally {
+      submit.disabled = false;
+      submit.classList.remove("is-busy");
+    }
+  });
+  return loginGate.done;
+};
+const ensureSignedIn = async () => {
+  const status = await api("/sync").catch(() => null);
+  syncUi.status = status;
+  if (status && !status.configured) await showLoginGate(status);
+};
+
 const boot = async () => {
+  await ensureSignedIn();
   state.config = await api("/config");
   fillSelect(byId("model"), state.config.models);
   fillSelect(byId("effort"), state.config.efforts.map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort })));
@@ -10827,7 +11144,8 @@ const renderProfileMenu = () => {
     .join("")}<div class="profile-menu-sep"></div>
     <button type="button" class="profile-action" data-profile-new><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>Agregar perfil</button>
     <button type="button" class="profile-action" data-profile-edit="${profiles.activeId}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Editar este perfil</button>
-    <button type="button" class="profile-action" data-profile-board><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg>Workspaces por perfil</button>`;
+    <button type="button" class="profile-action" data-profile-board><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg>Workspaces por perfil</button>
+    ${syncUi.status?.configured ? `<div class="profile-menu-sep"></div><button type="button" class="profile-action profile-logout" data-sync-signout><svg viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"></path></svg><span>Cerrar sesión<small>${escapeHtml(syncUi.status.email ?? "")}</small></span></button>` : ""}`;
 };
 // Workspaces por perfil: one column per profile; dragging a card moves it, Alt+drag shares it. Principal sees them
 // all, so its column is only a source (dropping there takes the workspace out of the profile it came from).
@@ -10956,6 +11274,16 @@ byId("profile-menu").addEventListener("click", (event) => {
   if (event.target.closest("[data-profile-new]")) {
     setProfileMenu(false);
     return openProfileDialog(null);
+  }
+  if (event.target.closest("[data-sync-signout]")) {
+    setProfileMenu(false);
+    if (!confirm("¿Cerrar sesión en esta PC? Lo pendiente se sube antes y tus archivos quedan como están.")) return;
+    return void api("/sync/logout", { method: "POST" })
+      .then((status) => {
+        syncUi.status = status;
+        void showLoginGate(status);
+      })
+      .catch((error) => notify({ id: "sync-logout", kind: "error", title: "No se pudo cerrar la sesión", body: error.message }));
   }
   if (event.target.closest("[data-profile-board]")) {
     setProfileMenu(false);
@@ -11112,7 +11440,7 @@ setTimeout(checkAway, 2500);
 
 
 // Every preference this app keeps in the browser (lens-ws-*) is also saved in MySQL, a moment after it changes.
-const PREFS_SKIP = new Set(["lens-ws-prefs-restored", "lens-ws-prefs-sent"]);
+const PREFS_SKIP = new Set(["lens-ws-prefs-restored", "lens-ws-prefs-sent-v2"]);
 const pendingPrefs = new Map();
 let prefsTimer = 0;
 const originalSetItem = Storage.prototype.setItem;
@@ -11129,13 +11457,13 @@ Storage.prototype.setItem = function setItem(key, value) {
 };
 // First run against the database: send everything you already have.
 try {
-  if (!localStorage.getItem("lens-ws-prefs-sent")) {
+  if (!localStorage.getItem("lens-ws-prefs-sent-v2")) {
     const all = {};
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);
       if (key?.startsWith("lens-ws-") && !PREFS_SKIP.has(key)) all[key] = localStorage.getItem(key);
     }
-    api("/prefs", { method: "PUT", body: all }).then(() => originalSetItem.call(localStorage, "lens-ws-prefs-sent", "1")).catch(() => {});
+    api("/prefs", { method: "PUT", body: all }).then(() => originalSetItem.call(localStorage, "lens-ws-prefs-sent-v2", "1")).catch(() => {});
   }
 } catch {}
 

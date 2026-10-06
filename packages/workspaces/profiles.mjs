@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 const CONFIG_DIR = join(homedir(), ".config", "react-scan-lens");
 const PROFILES_FILE = join(CONFIG_DIR, "profiles.json");
-const ACCOUNTS_DIR = join(CONFIG_DIR, "claude-profiles");
+export const ACCOUNTS_DIR = join(CONFIG_DIR, "claude-profiles");
 const MAIN_CLAUDE_DIR = join(homedir(), ".claude");
 // Shared with the main install so a second account sees the same sessions and setup. Never the credentials.
 const SHARED_ENTRIES = ["projects", "settings.json", "settings.local.json", "CLAUDE.md", "agents", "commands", "skills", "plugins", "hooks", "keybindings.json", "output-styles", "todos", "shell-snapshots"];
@@ -60,7 +60,7 @@ export const profileEnv = () => {
   return profile?.configDir ? { CLAUDE_CONFIG_DIR: profile.configDir } : {};
 };
 
-const prepareAccountDir = (directory) => {
+export const prepareAccountDir = (directory) => {
   mkdirSync(directory, { recursive: true });
   for (const entry of SHARED_ENTRIES) {
     const source = join(MAIN_CLAUDE_DIR, entry);

@@ -1,0 +1,14 @@
+{
+  "name": "@react-scan/lens-sync",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Backend de sincronización de Lens Workspaces entre PCs (Node + MySQL, en Docker).",
+  "scripts": {
+    "start": "node server.mjs",
+    "add-device": "node server.mjs add-device"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.5"
+  }
+}
