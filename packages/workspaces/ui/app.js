@@ -876,7 +876,7 @@ new MutationObserver((mutations) => {
   }
 }).observe(document.body, { childList: true, subtree: true });
 
-const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", unreadMode: "sessions", pinnedAsk: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15, stateUnify: "on", statePalette: "grafito", stateColors: "", stateLoaders: "", stateMochi: "" };
+const APPEARANCE_DEFAULTS = { scheme: "dark", panel: 220, compact: "off", contrast: 100, glass: 80, diff: "classic", motion: "on", grouping: "on", font: "inter", size: 13, mono: "jetbrains", wrap: "off", leading: "normal", monoSize: 13, loader: "px-spiral", loaderColor: "indigo", typeAdvanced: "off", streamMotion: "shimmer", streamColor: "workspace", streamCustom: "#3b9eff", streamSpeed: 20, streamSettle: 870, streamBlur: "off", streamBlurPx: 0, streamIntensity: 1, streamUnit: "word", streamDot: "off", sounds: "on", soundVolume: 60, soundStyle: "suave", soundFinished: "on", soundAttention: "on", soundError: "on", soundPedido: "on", soundSend: "off", soundHidden: "off", minimap: "on", islandOthers: "on", islandPlace: "header", islandSize: "m", unreadMode: "sessions", pinnedAsk: "on", sessionTabs: "off", desktopNotify: "off", autoArchiveDays: 0, archiveOnMerge: "on", readingFont: "inter", readingSize: 15, stateUnify: "on", statePalette: "grafito", stateColors: "", stateLoaders: "", stateMochi: "", stateTemplate: "" };
 const appearance = (() => {
   try {
     return { ...APPEARANCE_DEFAULTS, ...JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}") };
@@ -943,6 +943,7 @@ const stateSettings = (source = appearance) => ({
   stateMochi: parseJsonPref(source.stateMochi),
   loader: source.loader,
   loaderColor: source.loaderColor,
+  stateTemplate: source.stateTemplate ?? "",
 });
 const stateColorOf = (settings, key) => (HEX_COLOR.test(settings.stateColors[key] ?? "") ? settings.stateColors[key] : paletteColor(settings.statePalette, key));
 // WCAG contrast, for the warnings under 3:1.
@@ -9131,7 +9132,7 @@ const ST_ICON = {
   x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>',
   drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.2 6 10.5a6 6 0 0 1-12 0C6 9.2 12 3 12 3z"></path></svg>',
 };
-const studio = { draft: null, tab: "palette", open: null, hexDraft: {}, mochiHexDraft: {}, family: "pro-", version: 0 };
+const studio = { draft: null, tab: "templates", open: null, hexDraft: {}, mochiHexDraft: {}, family: "pro-", version: 0 };
 const cloneSettings = (settings) => JSON.parse(JSON.stringify(settings));
 const savedPalettes = () => {
   try {
@@ -9145,6 +9146,68 @@ const storePalettes = (list) => {
   try {
     localStorage.setItem(STATE_SAVED_KEY, JSON.stringify(list));
   } catch {}
+};
+// Plantillas: a whole look in one go (palette, loaders, Mochi and «unificar»). Every color passes 3:1 on #1a1a1a.
+const STATE_TEMPLATES = [
+  { id: "grafito", label: "Grafito clásico", hint: "Lo de siempre: lima al trabajar y ámbar al pedir permiso.", palette: "grafito", loader: "px-spiral", loaderColor: "indigo" },
+  { id: "terminal", label: "Terminal", hint: "Verde fósforo y un ecualizador, como una consola de antes.", colors: { working: "#39ff6a", subagent: "#8bd450", approval: "#e6db74", question: "#66d9ef", done: "#a6e22e", error: "#ff6e6e", unread: "#50fa7b", idle: "#6b7d6b" }, loader: "pro-bars", loaderColor: "state", loaders: { subagent: "px-rain" }, mochi: { working: { anim: "searching" } } },
+  { id: "neon", label: "Neón noche", hint: "Colores encendidos y un cometa que no para.", palette: "neon", loader: "pro-comet", loaderColor: "state", loaders: { subagent: "pro-orbit" } },
+  { id: "pastel", label: "Pastel suave", hint: "Tonos claros y puntos que respiran.", palette: "pastel", loader: "pro-breath", loaderColor: "state" },
+  { id: "zen", label: "Zen", hint: "Todo calmo: ondas lentas y un Mochi que piensa sin apuro.", colors: { working: "#9ad1c4", subagent: "#b9b4e8", approval: "#e8c48f", question: "#a9cfe8", done: "#a8d5a2", error: "#e8a3a3", unread: "#c8e3f0", idle: "#7d7d7d" }, loader: "pro-breath", loaderColor: "state", loaders: { subagent: "pro-waves" }, mochi: { working: { anim: "thinking" }, subagent: { anim: "thinking" }, done: { anim: "idle" }, error: { anim: "ratelimit" } } },
+  { id: "arcade", label: "Arcade", hint: "Colores vivos, órbita y un Mochi que gira al terminar.", colors: { working: "#ffe14d", subagent: "#ff4dd2", approval: "#ff9f1c", question: "#4dd2ff", done: "#3dff8f", error: "#ff4d6a", unread: "#b48cff", idle: "#7a7a9a" }, loader: "pro-orbit", loaderColor: "state", loaders: { subagent: "pro-comet" }, mochi: { done: { anim: "dizzy" } } },
+  { id: "atardecer", label: "Atardecer", hint: "Naranjas y rosas cálidos con un anillo orbital.", palette: "atardecer", loader: "pro-orbit", loaderColor: "state" },
+  { id: "alto", label: "Alto contraste", hint: "Colores bien separados y fáciles de leer, pensada para accesibilidad.", colors: { working: "#ffe600", subagent: "#ff9eff", approval: "#ffb000", question: "#00e5ff", done: "#00ff85", error: "#ff5c5c", unread: "#8fb8ff", idle: "#a3a3a3" }, loader: "pro-bars", loaderColor: "state" },
+];
+const STATE_TEMPLATES_KEY = "lens-ws-state-templates";
+const templateSettings = (template) => ({
+  stateUnify: "on",
+  statePalette: template.palette ?? "custom",
+  stateColors: { ...(template.colors ?? {}) },
+  stateLoaders: { ...(template.loaders ?? {}) },
+  stateMochi: cloneSettings(template.mochi ?? {}),
+  loader: template.loader,
+  loaderColor: template.loaderColor,
+});
+const savedTemplates = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(STATE_TEMPLATES_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((template) => template?.settings) : [];
+  } catch {
+    return [];
+  }
+};
+const storeTemplates = (list) => {
+  try {
+    localStorage.setItem(STATE_TEMPLATES_KEY, JSON.stringify(list));
+  } catch {}
+};
+// Built-in ones by id, yours as "mine:<id>".
+const allTemplates = () => [
+  ...STATE_TEMPLATES.map((template) => ({ id: template.id, label: template.label, hint: template.hint, settings: templateSettings(template) })),
+  ...savedTemplates().map((template) => ({ id: `mine:${template.id}`, label: template.name, hint: "Tu plantilla", settings: template.settings, isMine: true })),
+];
+const sortedEntries = (object) => Object.keys(object ?? {}).sort().map((key) => [key, object[key] && typeof object[key] === "object" ? sortedEntries(object[key]) : object[key]]);
+const configKey = (settings) => JSON.stringify([settings.stateUnify, settings.statePalette, sortedEntries(settings.stateColors), sortedEntries(settings.stateLoaders), sortedEntries(settings.stateMochi), settings.loader, settings.loaderColor]);
+const templateStatus = (settings) => {
+  const key = configKey(settings);
+  const templates = allTemplates();
+  const exact = templates.find((template) => configKey(template.settings) === key);
+  if (exact) return { template: exact, modified: false };
+  const base = templates.find((template) => template.id === settings.stateTemplate);
+  return base ? { template: base, modified: true } : null;
+};
+const loadTemplate = (id) => {
+  const template = allTemplates().find((candidate) => candidate.id === id);
+  if (!template) return;
+  Object.assign(studio.draft, cloneSettings(template.settings), { stateTemplate: id });
+  if (!loaderOptions().some((option) => option.id === studio.draft.loader)) studio.draft.loader = APPEARANCE_DEFAULTS.loader;
+  studio.hexDraft = {};
+  studio.mochiHexDraft = {};
+};
+const templateSummary = (settings) => {
+  const status = templateStatus(settings);
+  if (!status) return "Sin plantilla";
+  return status.modified ? `Basada en ${status.template.label} · modificada` : status.template.label;
 };
 const draftColors = (draft) => Object.fromEntries(STATE_KEYS.map((key) => [key, stateColorOf(draft, key)]));
 // How many things differ from what is saved: each scalar, and each state inside the maps.
@@ -9255,7 +9318,7 @@ const renderStatesStudio = () => {
     .join("")}</div>`;
 
   const tabs = `<div class="st-tabs" role="tablist" aria-label="Secciones de Estados">
-      ${[["palette", "Paleta"], ["states", "Por estado"], ["loaders", "Loaders"], ["mochi", "Mochi"]].map(([id, label]) => `<button type="button" class="st-tab" role="tab" data-st-tab="${id}" aria-selected="${studio.tab === id}">${label}</button>`).join("")}
+      ${[["templates", "Plantillas"], ["palette", "Paleta"], ["states", "Por estado"], ["loaders", "Loaders"], ["mochi", "Mochi"]].map(([id, label]) => `<button type="button" class="st-tab" role="tab" data-st-tab="${id}" aria-selected="${studio.tab === id}">${label}</button>`).join("")}
       <div class="st-unify">
         <button type="button" class="switch" role="switch" data-st-unify aria-checked="${isUnified}" aria-label="Unificar colores de estado"><i></i></button>
         <span><b>Unificar colores de estado</b><small>${isUnified ? "Un color por estado en la barra, la isla, Mochi y el mensaje fijado" : "Hoy Trabajando sale en lima, cian y azul"}</small></span>
@@ -9264,7 +9327,43 @@ const renderStatesStudio = () => {
     </div>`;
 
   let panel = "";
-  if (studio.tab === "palette") {
+  if (studio.tab === "templates") {
+    const saved = stateSettings();
+    const savedStatus = templateStatus(saved);
+    const draftKey = configKey(draft);
+    const card = (template, index) => {
+      const settings = template.settings;
+      const tplPrefix = `${prefix}t${index}`;
+      registerMochiStates(tplPrefix, settings);
+      const working = stateColorOf(settings, "working");
+      const swatch = settings.loaderColor === "state" ? working : (LOADER_COLORS.find((color) => color.id === settings.loaderColor) ?? LOADER_COLORS[0]).swatch;
+      const loader = isCssLoader(settings.loader)
+        ? `<span class="st-loader is-lg" data-loader-fixed><span class="pixels" data-pattern="${settings.loader}" style="--loader-swatch: ${swatch}">${"<i></i>".repeat(9)}</span></span>`
+        : `<span class="st-loader is-lg" data-loader-fixed><span class="loader-pick-dmx" data-dmx-host="${escapeHtml(settings.loader)}" data-dmx-color="${escapeHtml(swatch)}"></span></span>`;
+      const isActive = savedStatus?.template.id === template.id && !savedStatus.modified;
+      const isBase = savedStatus?.template.id === template.id && savedStatus.modified;
+      const inDraft = !isActive && configKey(settings) === draftKey;
+      const tag = isActive ? '<span class="st-tag is-on">Activa</span>' : isBase ? '<span class="st-tag">Base · modificada</span>' : inDraft ? '<span class="st-tag">En la vista previa</span>' : "";
+      return `<div class="st-tpl${isActive ? " is-active" : ""}" aria-current="${isActive}">
+          <div class="st-tpl-stage">${studioMochi(`${tplPrefix}-working`, 40)}${loader}
+            <span class="st-tpl-nodes">${STATE_KEYS.map((key) => `<i style="--c: ${stateColorOf(settings, key)}" title="${STATE_INFO[key].label}"></i>`).join("")}</span></div>
+          <div class="st-tpl-text"><b>${escapeHtml(template.label)}</b>${tag}<small>${escapeHtml(template.hint)}</small></div>
+          <div class="st-tpl-foot">
+            ${template.isMine ? `<button type="button" class="st-btn is-ghost" data-st-template-del="${escapeHtml(template.id)}" aria-label="Borrar ${escapeHtml(template.label)}">Borrar</button>` : ""}
+            <button type="button" class="st-btn ${inDraft ? "is-ghost" : "is-quiet"}" data-st-template="${escapeHtml(template.id)}" ${inDraft ? "disabled" : ""}>${inDraft ? "En uso" : "Usar"}</button>
+          </div>
+        </div>`;
+    };
+    const builtIn = allTemplates().filter((template) => !template.isMine);
+    const mine = allTemplates().filter((template) => template.isMine);
+    panel = `<div class="st-sec-h"><h3>Plantillas</h3><p>Un look completo de una vez: paleta, loaders, Mochi y el interruptor Unificar. «Usar» lo lleva a la vista previa; «Aplicar» lo guarda.</p></div>
+      <p class="st-tpl-now">Guardada: <b>${escapeHtml(templateSummary(saved))}</b>${changes ? ` · En la vista previa: <b>${escapeHtml(templateSummary(draft))}</b>` : ""}</p>
+      <div class="st-tpls">${builtIn.map((template, index) => card(template, index)).join("")}</div>
+      <div class="st-mine">
+        <div class="st-mine-head"><div><div class="settings-label">Mis plantillas</div><div class="settings-hint">${mine.length ? "Tus combinaciones guardadas. Úsalas o bórralas cuando quieras." : "Aún no guardas ninguna. Guarda lo que ves en la vista previa para volver a ello."}</div></div><button type="button" class="st-btn is-primary" data-st-save-template>${ST_ICON.save}Guardar como plantilla</button></div>
+        ${mine.length ? `<div class="st-tpls" style="margin-top: 12px">${mine.map((template, index) => card(template, builtIn.length + index)).join("")}</div>` : ""}
+      </div>`;
+  } else if (studio.tab === "palette") {
     const custom = draft.statePalette === "custom" || Object.keys(draft.stateColors).length > 0;
     const dotKeys = ["working", "approval", "subagent", "done", "error", "unread"];
     const mine = savedPalettes();
@@ -9379,7 +9478,7 @@ const renderStatesStudio = () => {
   host.innerHTML = `${bar}${stage}${story}${tabs}<div class="st-panel" role="tabpanel">${panel}</div>`;
   for (const dmx of host.querySelectorAll("[data-dmx-host]")) {
     const color = LOADER_COLORS.find((candidate) => candidate.id === draft.loaderColor) ?? LOADER_COLORS[0];
-    const paint = draft.loaderColor === "state" ? { color: `var(--state-${dmx.dataset.dmxKey || "working"})` } : color.solid ? { color: color.solid } : { colorPreset: color.id };
+    const paint = dmx.dataset.dmxColor ? { color: dmx.dataset.dmxColor } : draft.loaderColor === "state" ? { color: `var(--state-${dmx.dataset.dmxKey || "working"})` } : color.solid ? { color: color.solid } : { colorPreset: color.id };
     window.LensDotMatrix?.mount(dmx, dmx.dataset.dmxHost, { size: 18, dotSize: 2.8, ...paint });
   }
   if (signature) {
@@ -9410,6 +9509,7 @@ const applyStudio = () => {
   for (const key of ["stateColors", "stateLoaders", "stateMochi"]) setAppearance(key, Object.keys(draft[key]).length ? JSON.stringify(draft[key]) : "");
   setAppearance("loader", draft.loader);
   setAppearance("loaderColor", draft.loaderColor);
+  setAppearance("stateTemplate", draft.stateTemplate ?? "");
   applyStateTheme();
   refreshLoaders();
   renderSidebar();
@@ -9439,7 +9539,19 @@ const setupStatesStudio = () => {
       studio.hexDraft = {};
       studio.mochiHexDraft = {};
     } else if (data.stTab) studio.tab = data.stTab;
-    else if (data.stUnify != null) draft.stateUnify = draft.stateUnify === "off" ? "on" : "off";
+    else if (data.stTemplate) loadTemplate(data.stTemplate);
+    else if (data.stTemplateDel) storeTemplates(savedTemplates().filter((template) => `mine:${template.id}` !== data.stTemplateDel));
+    else if (data.stSaveTemplate != null) {
+      const list = savedTemplates();
+      const used = new Set(list.map((template) => template.name));
+      let number = list.length + 1;
+      while (used.has(`Mi plantilla ${number}`)) number += 1;
+      const id = Date.now().toString(36);
+      const { stateTemplate, ...settings } = cloneSettings(draft);
+      storeTemplates([...list, { id, name: `Mi plantilla ${number}`, settings }].slice(-12));
+      draft.stateTemplate = `mine:${id}`;
+      notify({ kind: "info", title: "Plantilla guardada", body: `Quedó como «Mi plantilla ${number}» en Mis plantillas.` });
+    } else if (data.stUnify != null) draft.stateUnify = draft.stateUnify === "off" ? "on" : "off";
     else if (data.stPalette === "custom") {
       draft.stateColors = draftColors(draft);
       draft.statePalette = "custom";
@@ -9570,6 +9682,11 @@ const renderDemoControls = () => {
     <div class="sd-title"><h1>Vista previa de Estados</h1><p>${demo.reduced ? "Tienes el movimiento reducido: avanza con los estados de abajo." : "Una corrida de mentira, en bucle, con tu borrador. No toca tus sesiones."}</p></div>
     <button type="button" class="st-btn is-quiet" data-sd-play aria-pressed="${demo.playing}">${demo.playing ? "Pausar" : "Reproducir"}</button>
     <div class="island-size" role="group" aria-label="Velocidad">${DEMO_SPEEDS.map(([id, label]) => `<button type="button" data-sd-speed="${id}" aria-pressed="${demo.speed === id}">${label}</button>`).join("")}</div>
+    <label class="select sd-select"><span class="visually-hidden">Plantilla</span><select data-sd-template>${(() => {
+      const status = templateStatus(draft);
+      const current = status && !status.modified ? status.template.id : "";
+      return `<option value=""${current ? "" : " selected"}>${escapeHtml(status ? `Basada en ${status.template.label} · modificada` : "Sin plantilla")}</option>${allTemplates().map((template) => `<option value="${escapeHtml(template.id)}"${template.id === current ? " selected" : ""}>Plantilla ${escapeHtml(template.label)}</option>`).join("")}`;
+    })()}</select></label>
     <label class="select sd-select"><span class="visually-hidden">Paleta</span><select data-sd-palette>${STATE_PALETTES.map((palette) => `<option value="${palette.id}"${!custom && draft.statePalette === palette.id ? " selected" : ""}>Paleta ${escapeHtml(palette.label)}</option>`).join("")}${custom ? '<option value="custom" selected>Paleta personalizada</option>' : ""}</select></label>
     <label class="select sd-select"><span class="visually-hidden">Loader</span><select data-sd-loader>${families}</select></label>
     <div class="st-draft" data-count="${changes}" aria-live="polite"><span>${changes === 0 ? "Sin cambios" : changes === 1 ? "1 cambio sin aplicar" : `${changes} cambios sin aplicar`}</span><button type="button" class="st-btn is-primary" data-sd-apply ${changes ? "" : "disabled"}>Aplicar</button></div>
@@ -9756,9 +9873,12 @@ const setupStatesDemo = () => {
         studio.hexDraft = {};
       }
     } else if (field.matches("[data-sd-loader]")) studio.draft.loader = field.value;
-    else return;
+    else if (field.matches("[data-sd-template]")) {
+      if (field.value) loadTemplate(field.value);
+    } else return;
+    const which = ["data-sd-template", "data-sd-palette", "data-sd-loader"].find((name) => field.hasAttribute(name));
     renderDemoControls();
-    dialog.querySelector(field.matches("[data-sd-palette]") ? "[data-sd-palette]" : "[data-sd-loader]")?.focus();
+    dialog.querySelector(`[${which}]`)?.focus();
     renderDemoApp();
   });
 };
