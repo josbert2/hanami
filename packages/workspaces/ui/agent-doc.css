@@ -291,3 +291,10 @@ button.adoc-pill { cursor: pointer; }
   .adoc-mem-row { grid-template-columns: 1fr 120px 60px 96px; }
 }
 @media (prefers-reduced-motion: reduce) { .adoc-switch span::after, .adoc-gutter { transition: none; } }
+
+/* The end-of-run offer ("¿Mandarlos al Mentor a entrenar?") inside a notice: one box per agent. */
+.train-offer { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+.train-agent { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); cursor: pointer; }
+.train-agent input { margin: 0; accent-color: var(--accent, #c6f432); }
+.train-av { width: 14px; height: 14px; flex: none; border-radius: 5px; }
+[data-open-agent] { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }

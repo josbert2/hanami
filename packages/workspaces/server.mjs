@@ -33,19 +33,24 @@ import {
   acceptSuggestion,
   addComment,
   agentUsage,
+  answerOffer,
   deleteComment,
   ignoreComment,
   listComments,
+  listOffers,
   listSkills,
   listSuggestions,
   listVersions,
   mentorOnRunEnd,
   mentorState,
+  offerTraining,
   proposeFromComment,
   rejectSuggestion,
   restoreVersion,
   runMentor,
   startMentorScheduler,
+  trainAgents,
+  trainingJob,
   updateAgentWithHistory,
   updateComment,
   updateMentorConfig,
@@ -933,6 +938,12 @@ const normalizeMessage = (message, at) => {
 };
 
 const handleRunMessage = (liveRun, message) => {
+  // The agents this run delegated to: when it ends, the Mentor may offer to train them with it.
+  if (message.type === "assistant") {
+    for (const block of message.message?.content ?? []) {
+      if (block.type === "tool_use" && ["Agent", "Task"].includes(block.name) && typeof block.input?.subagent_type === "string") (liveRun.agentsUsed ??= new Set()).add(block.input.subagent_type);
+    }
+  }
   if (message.session_id && !liveRun.sessionId) {
     liveRun.sessionId = message.session_id;
     rememberLastSession(liveRun.workspaceId, liveRun.sessionId);
@@ -1417,6 +1428,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
         errorText: liveRun.errorText ?? null,
       });
       mentorOnRunEnd();
+      const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
+      if (offer) broadcast({ type: "mentor-offer", offer });
     }
   })();
   return liveRun;
@@ -2197,6 +2210,23 @@ const route = async (request, response) => {
   if (parts[1] === "mentor") {
     if (!parts[2] && method === "GET") return sendJson(response, 200, mentorState());
     if (!parts[2] && method === "PATCH") return sendJson(response, 200, updateMentorConfig(await readBody(request)));
+    // The end-of-run offer: pending ones (a tab that opens later still sees them), "Ahora no", and "Entrenar".
+    if (parts[2] === "offers" && !parts[3] && method === "GET") return sendJson(response, 200, listOffers());
+    if (parts[2] === "offers" && parts[3] && parts[4] === "dismiss" && method === "POST") return sendJson(response, 200, answerOffer(parts[3], "dismissed") ?? { ok: true });
+    if (parts[2] === "train" && method === "POST") {
+      const body = await readBody(request);
+      try {
+        const job = trainAgents({ sessionId: body.sessionId, agentIds: body.agentIds, runId: body.runId || null, dryRun: body.dryRun === true, onDone: (done) => broadcast({ type: "mentor-train", job: done }) });
+        return sendJson(response, 202, job);
+      } catch (error) {
+        throw new HttpError(409, error.message);
+      }
+    }
+    if (parts[2] === "jobs" && parts[3] && method === "GET") {
+      const job = trainingJob(parts[3]);
+      if (!job) throw new HttpError(404, "No existe ese entrenamiento");
+      return sendJson(response, 200, job);
+    }
     if (parts[2] === "run" && method === "POST") {
       const body = await readBody(request);
       const dryRun = body.dryRun === true;

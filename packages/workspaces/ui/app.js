@@ -4528,6 +4528,8 @@ const handleEvent = (event) => {
   if (document.body.dataset.view === "panel" && ["run", "permission", "permission-resolved"].includes(event.type)) renderWorkPanel();
   if (dev.open && dev.surface === "agents" && ["run", "items"].includes(event.type)) renderAgentsSurface();
   if (event.type === "mentor") agentDoc?.onMentor(event.state);
+  if (event.type === "mentor-offer") void showTrainOffer(event.offer);
+  if (event.type === "mentor-train") finishTrainJob(event.job);
 };
 
 const connectEvents = () => {
@@ -5497,6 +5499,7 @@ let eventsConnected = true;
 
 // ── Composer notices: a small stack of heads-ups docked on top of the composer ──
 const NOTICE_ICONS = {
+  mentor: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M3.5 20.5l11-11M12.5 7.5l2-2 4 4-2 2"></path><path d="M9 2.5l.6 1.6 1.6.6-1.6.6L9 6.9l-.6-1.6-1.6-.6 1.6-.6z"></path></svg>',
   archived: '<svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>',
   compact: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="m4 14 6 0 0 6M20 10l-6 0 0-6M14 10l7-7M3 21l7-7"></path></svg>',
   agentation: '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>',
@@ -5531,7 +5534,7 @@ const showNoticeExamples = () => {
 
 // Notifications land here (above the composer) by default: finished, approval, question, error.
 const liveNotices = new Map();
-const LIVE_ICONS = { finished: "finished", approval: "approval", question: "question", error: "error" };
+const LIVE_ICONS = { finished: "finished", approval: "approval", question: "question", error: "error", mentor: "mentor" };
 setNoticeSink({
   add: (notice) => {
     clearTimeout(liveNotices.get(notice.id)?.timer);
@@ -8764,6 +8767,132 @@ for (const button of document.querySelectorAll("[data-agents-mode]")) {
   });
 }
 applyAgentsMode();
+
+// "¿Mandarlos al Mentor a entrenar?": when a run that used agents ends (only with "Sugerir entrenamiento al
+// terminar" on), a notice with a box per agent. "Entrenar" trains them with that session alone; the answer —
+// either one — closes the offer on the server, so it never shows again for that run.
+const trainOffers = new Map();
+const trainJobs = new Map();
+const gemColor = (color) => {
+  const gem = GEMS.find(([name]) => name === color);
+  return gem ? `rgb(${gem[1].join(" ")})` : /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : "var(--dim)";
+};
+const agentNameOf = (agentId) => agentLibrary.list.find((agent) => agent.id === agentId)?.name ?? agentId;
+const trainOfferBody = (entry) =>
+  `<span class="train-offer">${entry.offer.agentIds
+    .map((agentId) => `<label class="train-agent"><input type="checkbox" data-train-run="${escapeHtml(entry.offer.runId)}" data-train-agent="${escapeHtml(agentId)}"${entry.selected.has(agentId) ? " checked" : ""}><span class="train-av" style="background: ${gemColor(agentLibrary.list.find((agent) => agent.id === agentId)?.avatar?.color)}"></span>${escapeHtml(agentNameOf(agentId))}</label>`)
+    .join("")}</span>`;
+const openAgentPage = (agentId) => {
+  localStorage.setItem("lens-ws-agents-mode", "doc");
+  setView("agents");
+  applyAgentsMode();
+  void agentDoc?.select(agentId);
+};
+const showTrainOffer = async (offer) => {
+  if (!offer?.runId || trainOffers.has(offer.runId)) return;
+  if (!agentLibrary.list.length) await loadAgentLibrary({ quiet: true });
+  const entry = { offer, selected: new Set(offer.agentIds) };
+  trainOffers.set(offer.runId, entry);
+  const count = offer.agentIds.length;
+  notify({
+    id: `train-offer-${offer.runId}`,
+    kind: "mentor",
+    title: `Usaste ${count === 1 ? "1 agente" : `${count} agentes`} en esta tarea · ¿Mandarlos al Mentor a entrenar?`,
+    body: trainOfferBody(entry),
+    persistent: true,
+    actions: [
+      { label: "Entrenar", tone: "primary", run: () => void startTraining(entry) },
+      { label: "Ahora no", run: () => void api(`/mentor/offers/${encodeURIComponent(offer.runId)}/dismiss`, { method: "POST" }).catch(() => {}) },
+    ],
+  });
+};
+const startTraining = async (entry) => {
+  const agentIds = entry.offer.agentIds.filter((agentId) => entry.selected.has(agentId));
+  const noticeId = `train-job-${entry.offer.runId}`;
+  if (!agentIds.length) {
+    notify({ id: noticeId, kind: "error", title: "No elegiste ningún agente", body: "Marca al menos uno para entrenarlo." });
+    trainOffers.delete(entry.offer.runId);
+    return showTrainOffer(entry.offer);
+  }
+  notify({ id: noticeId, kind: "mentor", title: "El Mentor está entrenando…", body: `${escapeHtml(agentIds.map(agentNameOf).join(", "))} · con esta sesión`, persistent: true });
+  try {
+    const job = await api("/mentor/train", { method: "POST", body: { sessionId: entry.offer.sessionId, agentIds, runId: entry.offer.runId } });
+    trainJobs.set(job.id, noticeId);
+    pollTrainJob(job.id);
+  } catch (error) {
+    notify({ id: noticeId, kind: "error", title: "El Mentor no pudo entrenar", body: escapeHtml(error.message), persistent: true });
+  }
+};
+const pollTrainJob = (jobId) =>
+  setTimeout(async () => {
+    if (!trainJobs.has(jobId)) return;
+    const job = await api(`/mentor/jobs/${jobId}`).catch(() => null);
+    if (job && job.state !== "running") return finishTrainJob(job);
+    pollTrainJob(jobId);
+  }, 3000);
+const finishTrainJob = (job) => {
+  const noticeId = trainJobs.get(job?.id);
+  if (!noticeId) return;
+  trainJobs.delete(job.id);
+  if (job.state === "error") return notify({ id: noticeId, kind: "error", title: "El Mentor no terminó", body: escapeHtml(job.error ?? ""), persistent: true });
+  const count = (value, one, many) => `${value} ${value === 1 ? one : many}`;
+  const stats = Object.entries(job.report?.perAgent ?? {});
+  const parts = stats.map(([agentId, agentStats]) => {
+    const what = !agentStats.calls
+      ? "no lo llamaste en esta sesión"
+      : [agentStats.suggestions && count(agentStats.suggestions, "sugerencia", "sugerencias"), agentStats.comments && `${agentStats.comments} en espera de otra sesión`].filter(Boolean).join(" y ") || "sin cambios";
+    return `<a href="#" data-open-agent="${escapeHtml(agentId)}">${escapeHtml(agentNameOf(agentId))}</a>: ${what}`;
+  });
+  const withSuggestions = stats.filter(([, agentStats]) => agentStats.suggestions);
+  const total = withSuggestions.reduce((sum, [, agentStats]) => sum + agentStats.suggestions, 0);
+  const title = total
+    ? `${count(total, "sugerencia", "sugerencias")} para ${agentNameOf(withSuggestions[0][0])}${withSuggestions.length > 1 ? ` y ${withSuggestions.length - 1} más` : ""}`
+    : "El Mentor terminó sin sugerencias";
+  notify({
+    id: noticeId,
+    kind: "mentor",
+    title,
+    body: parts.join(" · "),
+    persistent: true,
+    actions: (withSuggestions.length ? withSuggestions : stats).slice(0, 2).map(([agentId]) => ({ label: `Ver ${agentNameOf(agentId)}`, run: () => openAgentPage(agentId) })),
+  });
+  if (document.body.dataset.view === "agents") void agentDoc?.show();
+};
+document.addEventListener("change", (event) => {
+  const box = event.target.closest?.("[data-train-agent]");
+  const entry = box && trainOffers.get(box.dataset.trainRun);
+  if (!entry) return;
+  if (box.checked) entry.selected.add(box.dataset.trainAgent);
+  else entry.selected.delete(box.dataset.trainAgent);
+  // The composer notices re-render from their stored body: keep it in step with the boxes.
+  const live = liveNotices.get(`train-offer-${entry.offer.runId}`);
+  if (live) live.body = trainOfferBody(entry);
+});
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.("[data-open-agent]");
+  if (link) {
+    event.preventDefault();
+    return openAgentPage(link.dataset.openAgent);
+  }
+  // Closing the offer with ✕ counts as "Ahora no".
+  const closed = event.target.closest?.('[data-notice-dismiss^="train-offer-"]');
+  if (closed) void api(`/mentor/offers/${encodeURIComponent(closed.dataset.noticeDismiss.slice("train-offer-".length))}/dismiss`, { method: "POST" }).catch(() => {});
+});
+// Offers made while no tab was open (or before a reload) still show, until answered.
+void api("/mentor/offers").then((offers) => offers.slice(-3).forEach((offer) => void showTrainOffer(offer))).catch(() => {});
+// Ajustes → Notificaciones: "Sugerir entrenamiento al terminar" (the same switch as in the Mentor's settings).
+const mentorOfferSwitch = byId("pref-mentorOffer");
+const syncMentorOfferSwitch = async () => {
+  const mentor = await api("/mentor").catch(() => null);
+  if (mentor && mentorOfferSwitch) mentorOfferSwitch.setAttribute("aria-checked", String(Boolean(mentor.config.suggestOnFinish)));
+};
+mentorOfferSwitch?.addEventListener("click", async () => {
+  const next = mentorOfferSwitch.getAttribute("aria-checked") !== "true";
+  mentorOfferSwitch.setAttribute("aria-checked", String(next));
+  await api("/mentor", { method: "PATCH", body: { suggestOnFinish: next } }).catch(() => mentorOfferSwitch.setAttribute("aria-checked", String(!next)));
+});
+for (const opener of document.querySelectorAll('.rail-item[data-view="settings"], [data-settings-nav="notifications"]')) opener.addEventListener("click", () => void syncMentorOfferSwitch());
+void syncMentorOfferSwitch();
 
 // Oficina: the workspaces as rooms and their sessions as Mochis (office.js).
 const office = (officeView = initOffice({

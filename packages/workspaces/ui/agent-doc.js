@@ -462,6 +462,7 @@ export const initAgentDoc = ({ root, api, escapeHtml, notify, confirmAction, ava
       <div class="adoc-panel-sec"><h3>Cuándo corre</h3><div class="adoc-seg" role="radiogroup" aria-label="Cuándo corre">${SCHEDULE_LABELS.map(([value, label]) => `<label><input type="radio" name="adoc-schedule" value="${value}" data-mentor-schedule${config.schedule === value ? " checked" : ""}><span>${label}</span></label>`).join("")}</div><p class="adoc-note">${scheduleNote}</p></div>
       <div class="adoc-panel-sec"><h3>Agentes que vigila<button type="button" class="adoc-link is-dim" data-mentor-watch-toggle>${ui.watchEditing ? "Listo" : "Editar"}</button></h3>${ui.watchEditing ? watchEditor : watchSummary()}</div>
       <div class="adoc-panel-sec"><h3>Cómo aplica los cambios</h3>${MODE_LABELS.map(([value, label, hint]) => `<label class="adoc-radio"><input type="radio" name="adoc-mode" value="${value}" data-mentor-mode${config.mode === value ? " checked" : ""}><span><b>${label}</b><small>${hint}</small></span></label>`).join("")}</div>
+      <div class="adoc-panel-sec"><h3>Al terminar una tarea</h3><label class="adoc-radio"><span class="adoc-switch"><input type="checkbox" role="switch" data-mentor-offer${config.suggestOnFinish ? " checked" : ""} aria-label="Sugerir entrenamiento al terminar"><span></span></span><span><b>Sugerir entrenamiento al terminar</b><small>Si la tarea usó agentes, te pregunta si los mandas a entrenar con esa sesión. Funciona aunque el Mentor esté apagado: entrenas tú, a mano.</small></span></label></div>
       <div class="adoc-panel-sec"><h3>Límites</h3><div class="adoc-limits"><label>Hasta <input type="number" min="1" max="50" class="adoc-input is-num" data-mentor-limit="maxSessions" value="${config.maxSessions}"> sesiones por análisis</label><label>Se corta a los <input type="number" min="30" max="900" step="30" class="adoc-input is-num" data-mentor-limit="timeoutSec" value="${config.timeoutSec}"> s</label></div></div>
       <div class="adoc-panel-sec"><h3>Último informe${report ? ` · ${esc(whenLabel(report.at))}` : ""}</h3>${reportRows}</div>
       <div class="adoc-panel-foot"><button type="button" class="gh-fix${lime ? "" : " is-quiet"}" data-mentor-run${config.enabled && !busy ? "" : " disabled"} title="${config.enabled ? "" : "Préndelo primero"}">${icon("play", "sm")}${busy ? "Analizando…" : "Analizar ahora"}</button><button type="button" class="gh-fix is-quiet" data-mentor-dry${busy ? " disabled" : ""} title="Junta el material sin llamar a Claude">Probar sin Claude</button></div>
@@ -994,6 +995,10 @@ export const initAgentDoc = ({ root, api, escapeHtml, notify, confirmAction, ava
     if (target.matches("[data-mentor-enabled]")) {
       ui.mentor = await api("/mentor", { method: "PATCH", body: { enabled: target.checked } }).catch(() => ui.mentor);
       notify({ kind: "info", title: target.checked ? "Mentor prendido" : "Mentor apagado", body: target.checked ? "Cada análisis gasta tokens. Puedes apagarlo cuando quieras." : "No va a leer sesiones ni gastar tokens." });
+      return render();
+    }
+    if (target.matches("[data-mentor-offer]")) {
+      ui.mentor = await api("/mentor", { method: "PATCH", body: { suggestOnFinish: target.checked } }).catch(() => ui.mentor);
       return render();
     }
     if (target.matches("[data-mentor-schedule]")) {

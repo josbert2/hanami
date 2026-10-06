@@ -30,7 +30,7 @@ const CALLS_PER_SESSION = 6;
 const MATERIAL_MAX_CHARS = 40_000;
 const READ_CHUNK = 1 << 20;
 const SESSION_END_DELAY_MS = 90_000;
-export const DEFAULT_MENTOR_CONFIG = { enabled: false, schedule: "manual", watch: "all", mode: "ask", maxSessions: 12, timeoutSec: 180 };
+export const DEFAULT_MENTOR_CONFIG = { enabled: false, schedule: "manual", watch: "all", mode: "ask", maxSessions: 12, timeoutSec: 180, suggestOnFinish: false };
 const SCHEDULES = new Set(["manual", "session-end", "nightly"]);
 const MODES = new Set(["ask", "memory", "auto"]);
 
@@ -379,6 +379,7 @@ const runtime = { running: null, sessionEndTimer: null };
 const cleanConfig = (input, base = DEFAULT_MENTOR_CONFIG) => {
   const config = { ...DEFAULT_MENTOR_CONFIG, ...base };
   if (input.enabled !== undefined) config.enabled = input.enabled === true;
+  if (input.suggestOnFinish !== undefined) config.suggestOnFinish = input.suggestOnFinish === true;
   if (input.schedule !== undefined) config.schedule = SCHEDULES.has(input.schedule) ? input.schedule : "manual";
   if (input.mode !== undefined) config.mode = MODES.has(input.mode) ? input.mode : "ask";
   if (input.watch !== undefined) config.watch = Array.isArray(input.watch) ? input.watch.map(String).filter((id) => /^[\w-]{1,80}$/.test(id)).slice(0, 200) : "all";
@@ -690,4 +691,86 @@ export const startMentorScheduler = () => {
     void runMentor({ trigger: "nightly" }).catch((error) => console.error(`[mentor] ${error.message}`));
   }, 60_000);
   timer.unref?.();
+};
+
+// ── "¿Mandarlos al Mentor a entrenar?" ─────────────────────────────────────────────────────────
+// When a run that delegated to agents finishes (and "Sugerir entrenamiento al terminar" is on), it gets an offer,
+// once per run: you train those agents with that session alone — a manual action, so it runs even with the
+// Mentor off for the automatic analyses — or say "Ahora no". Either answer closes the offer for good.
+const OFFERS_KEPT = 100;
+const OFFER_TTL_MS = DAY_MS;
+const jobs = new Map();
+
+export const offerTraining = ({ runId, sessionId, workspaceId, agentIds }) => {
+  const stored = read(FILES.mentor, {});
+  if (!cleanConfig({}, stored.config ?? {}).suggestOnFinish || !runId || !sessionId) return null;
+  const known = new Set(listAgents().map((agent) => agent.id));
+  const agents = [...new Set(agentIds ?? [])].filter((id) => known.has(id));
+  const offers = stored.offers ?? [];
+  if (!agents.length || offers.some((offer) => offer.runId === runId)) return null;
+  const offer = { runId, sessionId, workspaceId: workspaceId ?? null, agentIds: agents, at: Date.now(), status: "pending" };
+  write(FILES.mentor, { ...stored, offers: [...offers, offer].slice(-OFFERS_KEPT) });
+  return offer;
+};
+
+export const listOffers = () => {
+  const stored = read(FILES.mentor, {});
+  if (!cleanConfig({}, stored.config ?? {}).suggestOnFinish) return [];
+  return (stored.offers ?? []).filter((offer) => offer.status === "pending" && Date.now() - offer.at < OFFER_TTL_MS);
+};
+
+export const answerOffer = (runId, status) => {
+  const stored = read(FILES.mentor, {});
+  const offers = stored.offers ?? [];
+  const offer = offers.find((candidate) => candidate.runId === runId);
+  if (!offer) return null;
+  offer.status = status;
+  offer.answeredAt = Date.now();
+  write(FILES.mentor, { ...stored, offers });
+  return offer;
+};
+
+export const trainingJob = (id) => jobs.get(id) ?? null;
+
+// Trains the chosen agents with one session: reads that transcript from the start (the cursor isn't touched),
+// asks Claude like a normal analysis and files the result the same way (two sessions for a suggestion, so a
+// first sighting waits as a comment unless it confirms one already waiting). dryRun stops before Claude.
+export const trainAgents = ({ sessionId, agentIds, runId = null, dryRun = false, onDone = () => {} }) => {
+  if (runtime.running) throw new Error("El Mentor ya está corriendo");
+  const known = new Set(listAgents().map((agent) => agent.id));
+  const watched = new Set((Array.isArray(agentIds) ? agentIds : []).map(String).filter((id) => known.has(id)));
+  if (!watched.size) throw new Error("Elige al menos un agente");
+  const file = sessionFiles().find((candidate) => candidate.sessionId === String(sessionId ?? ""));
+  if (!file) throw new Error("No encontré la transcripción de esa sesión");
+  if (runId && !dryRun) answerOffer(runId, "trained");
+  const job = { id: newId("j"), sessionId: file.sessionId, runId, agentIds: [...watched], dryRun, state: "running", startedAt: Date.now(), report: null, error: null };
+  jobs.set(job.id, job);
+  runtime.running = { trigger: "training", dryRun, startedAt: job.startedAt };
+  void (async () => {
+    const report = { at: Date.now(), trigger: "training", filesScanned: 1, sessionsRead: 0, calls: 0, suggestions: 0, comments: 0, applied: 0, skipped: 0, perAgent: {}, error: null };
+    try {
+      const { calls } = await scanSession(file, 0, watched);
+      const useful = calls.filter((call) => call.result !== null || call.launched);
+      const { config } = mentorState();
+      if (useful.length) {
+        const session = { sessionId: file.sessionId, short: file.sessionId.slice(0, 8), project: basename(useful[0].cwd || file.folder), at: useful.at(-1).at, calls: useful.slice(-CALLS_PER_SESSION * 2) };
+        report.sessionsRead = 1;
+        report.calls = session.calls.length;
+        for (const agentId of new Set(session.calls.map((call) => call.agentId))) report.perAgent[agentId] = { sessions: 1, calls: session.calls.filter((call) => call.agentId === agentId).length, suggestions: 0, comments: 0 };
+        const prompt = buildPrompt([session], watched);
+        if (dryRun) report.promptChars = prompt.length;
+        else processItems(await askClaude(prompt, config.timeoutSec), [session], watched, config.mode, report);
+      }
+      for (const agentId of watched) report.perAgent[agentId] ??= { sessions: 0, calls: 0, suggestions: 0, comments: 0 };
+      Object.assign(job, { state: "done", report: { ...report, durationMs: Date.now() - job.startedAt } });
+    } catch (error) {
+      Object.assign(job, { state: "error", error: error.message, report: { ...report, error: error.message, durationMs: Date.now() - job.startedAt } });
+    } finally {
+      runtime.running = null;
+      job.endedAt = Date.now();
+      if (!dryRun) saveReport(job.report, { lastTraining: job.report });
+      onDone(job);
+    }
+  })();
+  return job;
 };
