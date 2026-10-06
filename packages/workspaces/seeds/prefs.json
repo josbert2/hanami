@@ -15,6 +15,7 @@
   "lens-ws-office-map-theme": "startup",
   "lens-ws-office-mode": "mapa",
   "lens-ws-office-theme": "neon",
-  "lens-ws-agent-doc": "orquestador-davinci-vfx",
-  "lens-ws-group-order": "[\"En curso\",\"Consultas\",\"Pruebas\",\"En pausa\",\"Terminados\"]"
+  "lens-ws-agent-doc": "mentor",
+  "lens-ws-group-order": "[\"En curso\",\"Consultas\",\"Pruebas\",\"En pausa\",\"Terminados\"]",
+  "lens-ws-agents-mode": "doc"
 }
