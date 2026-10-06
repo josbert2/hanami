@@ -4114,33 +4114,97 @@ const openSession = async (sessionId) => {
   renderIsland();
 };
 
-// The rail dot: green when the open workspace's repo is all committed and in step with its remote, yellow when
-// something is waiting (changes to commit, commits to push or to pull), gray without a repo.
+// The rail dot sums up every workspace's repo: green when all are committed and in step with their remotes, amber
+// when any has changes to commit or commits to push or pull, gray without repos. Hovering it lists the ones waiting.
+const syncRemoteOf = (workspaceId) => {
+  try {
+    return remoteByWorkspace.get(workspaceId) ?? null;
+  } catch {
+    return null; // the remote map is declared further down; the first sidebar paint can come before it
+  }
+};
+const syncPendingOf = (workspace) => {
+  const remote = syncRemoteOf(workspace.id);
+  return { dirty: workspace.git?.dirtyFiles ?? 0, ahead: remote?.ahead ?? 0, behind: remote?.behind ?? 0, noUpstream: Boolean(remote && !remote.upstream) };
+};
+const syncSummary = () => {
+  const repos = profileWorkspaces().filter((workspace) => workspace.git);
+  const waiting = repos.filter((workspace) => {
+    const pending = syncPendingOf(workspace);
+    return pending.dirty || pending.ahead || pending.behind;
+  });
+  return { repos, waiting };
+};
 const renderSyncDot = () => {
   const dot = byId("rail-status");
-  const workspace = currentWorkspace();
-  const git = workspace?.git;
-  let remote = null;
+  const { repos, waiting } = syncSummary();
+  dot.dataset.sync = !repos.length ? "none" : waiting.length ? "pending" : "synced";
+  const label = !repos.length ? "Ningún workspace es un repositorio git" : waiting.length ? `${waiting.length} ${waiting.length === 1 ? "workspace tiene" : "workspaces tienen"} cambios por sincronizar` : "Todos los repositorios están al día";
+  dot.setAttribute("aria-label", label);
+  dot.removeAttribute("title");
   try {
-    remote = workspace && remoteByWorkspace.get(workspace.id);
-  } catch {} // the remote map is declared further down; the first sidebar paint can come before it
-  const agentation = state.agentation.connected ? "Agentation conectado" : "Agentation sin conexión";
-  if (!git) {
-    dot.dataset.sync = "none";
-    dot.title = `${workspace ? `${workspace.name} no es un repositorio git` : "Elige un workspace"} · ${agentation}`;
-    return;
-  }
-  const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-  const pending = [
-    git.dirtyFiles && plural(git.dirtyFiles, "archivo sin commit", "archivos sin commit"),
-    remote?.ahead && plural(remote.ahead, "commit por subir", "commits por subir"),
-    remote?.behind && plural(remote.behind, "commit por bajar", "commits por bajar"),
-    remote && !remote.upstream && "la rama no tiene remoto",
-  ].filter(Boolean);
-  dot.dataset.sync = pending.length ? "pending" : "synced";
-  dot.title = `${workspace.name} · ${git.branch}: ${pending.length ? pending.join(", ") : "todo commiteado y sincronizado"} · ${agentation}`;
-  dot.setAttribute("aria-label", dot.title);
+    if (!syncPanel.hidden) paintSyncPanel();
+  } catch {} // the panel is created right below; the first sidebar paint can come before it
 };
+const syncPanel = Object.assign(document.createElement("div"), { className: "sync-panel", hidden: true });
+syncPanel.setAttribute("role", "dialog");
+syncPanel.setAttribute("aria-label", "Sincronización de los repositorios");
+document.body.append(syncPanel);
+const paintSyncPanel = () => {
+  const { repos, waiting } = syncSummary();
+  const chip = (tone, text, tip) => `<span class="sync-chip is-${tone}" title="${escapeHtml(tip)}">${text}</span>`;
+  const rows = waiting
+    .map((workspace) => {
+      const pending = syncPendingOf(workspace);
+      return `<button type="button" class="sync-row" data-sync-open="${workspace.id}">
+        <span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>
+        <span class="sync-row-text"><b>${escapeHtml(workspace.name)}</b><small>⎇ ${escapeHtml(workspace.git.branch)}</small></span>
+        <span class="sync-chips">${[
+          pending.dirty && chip("dirty", `${pending.dirty} sin commit`, `${pending.dirty} ${pending.dirty === 1 ? "archivo con cambios" : "archivos con cambios"} sin commitear`),
+          pending.behind && chip("pull", `↓ ${pending.behind}`, `${pending.behind} ${pending.behind === 1 ? "commit" : "commits"} para hacer pull`),
+          pending.ahead && chip("push", `↑ ${pending.ahead}`, `${pending.ahead} ${pending.ahead === 1 ? "commit" : "commits"} sin subir`),
+        ].filter(Boolean).join("")}</span>
+      </button>`;
+    })
+    .join("");
+  const checking = repos.filter((workspace) => !syncRemoteOf(workspace.id)).length;
+  const synced = repos.length - waiting.length;
+  syncPanel.innerHTML = `
+    <header><strong>${waiting.length ? "Por sincronizar" : "Todo al día"}</strong><span>${repos.length} ${repos.length === 1 ? "repositorio" : "repositorios"}</span></header>
+    ${rows ? `<div class="sync-list">${rows}</div>` : `<p class="sync-empty">${repos.length ? "Todo commiteado y sin commits por bajar ni subir." : "Ningún workspace de este perfil es un repositorio git."}</p>`}
+    <footer>${synced && waiting.length ? `<span class="sync-ok"><i></i>${synced} al día</span>` : "<span></span>"}${checking ? `<span class="sync-checking">Revisando ${checking} en el remoto…</span>` : ""}</footer>`;
+};
+let syncHideTimer = 0;
+let syncRemoteCheckedAt = 0;
+const openSyncPanel = () => {
+  clearTimeout(syncHideTimer);
+  const box = byId("rail-status").getBoundingClientRect();
+  syncPanel.style.left = `${box.right + 10}px`;
+  syncPanel.style.bottom = `${Math.max(12, innerHeight - box.bottom - 8)}px`;
+  syncPanel.hidden = false;
+  paintSyncPanel();
+  // Every repo's remote, at most once a minute while you look (the server fetches each at most every 2 minutes).
+  if (Date.now() - syncRemoteCheckedAt > 60000) {
+    syncRemoteCheckedAt = Date.now();
+    for (const workspace of syncSummary().repos) void loadRemote(workspace.id).then(() => renderSyncDot());
+  }
+};
+const closeSyncPanelSoon = () => {
+  clearTimeout(syncHideTimer);
+  syncHideTimer = setTimeout(() => (syncPanel.hidden = true), 180);
+};
+byId("rail-status").addEventListener("mouseenter", openSyncPanel);
+byId("rail-status").addEventListener("mouseleave", closeSyncPanelSoon);
+byId("rail-status").addEventListener("focus", openSyncPanel);
+byId("rail-status").addEventListener("blur", closeSyncPanelSoon);
+syncPanel.addEventListener("mouseenter", () => clearTimeout(syncHideTimer));
+syncPanel.addEventListener("mouseleave", closeSyncPanelSoon);
+syncPanel.addEventListener("click", (event) => {
+  const row = event.target.closest("[data-sync-open]");
+  if (!row) return;
+  syncPanel.hidden = true;
+  void openWorkspace(row.dataset.syncOpen);
+});
 
 // The branch chip in the composer: branch name plus how many files have uncommitted changes.
 const renderBranch = (workspace) => {
@@ -8374,13 +8438,17 @@ byId("branch-chip").style.cursor = "pointer";
 // The sync dot opens the same remote menu, and checks the remote again while you look at the app.
 byId("rail-status").addEventListener("click", (event) => {
   event.stopPropagation();
-  if (!currentWorkspace()?.git || !byId("branch-chip").offsetParent) return;
-  if (remoteMenu.hidden) void openRemoteMenu();
-  else remoteMenu.hidden = true;
+  if (syncPanel.hidden) openSyncPanel();
+  else syncPanel.hidden = true;
 });
+// Keep the dot honest without hovering: every repo's remote every few minutes while the app is in view.
 setInterval(() => {
-  if (document.visibilityState === "visible" && state.workspaceId) void loadRemote(state.workspaceId);
-}, 60000);
+  if (document.visibilityState !== "visible") return;
+  for (const workspace of syncSummary().repos) void loadRemote(workspace.id).then(() => renderSyncDot());
+}, 3 * 60 * 1000);
+setTimeout(() => {
+  for (const workspace of syncSummary().repos) void loadRemote(workspace.id).then(() => renderSyncDot());
+}, 4000);
 remoteMenu.addEventListener("click", async (event) => {
   event.stopPropagation();
   if (event.target.closest("[data-remote-refresh]")) return openRemoteMenu();

@@ -6153,3 +6153,29 @@ a.url-pill.url-pill.is-local:hover { background: color-mix(in srgb, #9be3b6 18%,
 .rail-status[data-sync="none"] i { background: #6b7079; box-shadow: none; }
 @keyframes sync-dot-wait { 50% { transform: scale(0.82); opacity: 0.75; } }
 @media (prefers-reduced-motion: reduce) { .rail-status[data-sync="pending"] i { animation: none; } }
+
+/* Sync panel: hovering the rail dot lists the workspaces with changes to commit, push or pull. */
+.sync-panel { position: fixed; z-index: 60; width: 300px; max-height: min(420px, 70vh); display: flex; flex-direction: column; padding: 6px; border: 1px solid var(--hairline-strong, #2e2e2e); border-radius: 16px; background: var(--raised, #202020); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.75); animation: sync-panel-in 160ms ease-out; }
+.sync-panel[hidden] { display: none; }
+.sync-panel header { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px 6px; }
+.sync-panel header strong { font-size: 13px; font-weight: 600; color: var(--ink, #ededed); }
+.sync-panel header span { font-size: 11.5px; color: var(--dim-3, #6b6b6b); font-variant-numeric: tabular-nums; }
+.sync-list { display: flex; flex-direction: column; gap: 2px; overflow: auto; }
+.sync-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background 120ms ease-out; }
+.sync-row:hover, .sync-row:focus-visible { background: var(--raised-2, #262626); outline: none; }
+.sync-row .workspace-badge { position: static; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; font-size: 11px; font-weight: 700; }
+.sync-row-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.sync-row-text b { font-size: 12.5px; font-weight: 600; color: var(--ink, #ededed); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-row-text small { font-size: 11px; color: var(--dim-3, #6b6b6b); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-chips { display: flex; gap: 4px; flex: none; }
+.sync-chip { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 99px; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sync-chip.is-dirty { color: var(--state-approval, #f5a524); background: color-mix(in srgb, var(--state-approval, #f5a524) 13%, transparent); }
+.sync-chip.is-pull { color: var(--state-unread, #3ddcff); background: color-mix(in srgb, var(--state-unread, #3ddcff) 13%, transparent); }
+.sync-chip.is-push { color: var(--ink-2, #cfcfcf); background: rgba(255, 255, 255, 0.07); }
+.sync-empty { margin: 0; padding: 10px 10px 12px; font-size: 12.5px; color: var(--dim, #a3a3a3); }
+.sync-panel footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px 4px; font-size: 11px; color: var(--dim-3, #6b6b6b); }
+.sync-panel footer:empty { display: none; }
+.sync-ok { display: inline-flex; align-items: center; gap: 6px; }
+.sync-ok i { width: 6px; height: 6px; border-radius: 99px; background: var(--state-done, #34d399); }
+@keyframes sync-panel-in { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sync-panel { animation: none; } }
