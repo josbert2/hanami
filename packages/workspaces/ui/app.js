@@ -1,6 +1,7 @@
 import { enhanceSelect } from "./picker.js";
 import { initEdgeNotes } from "./edgenotes.js";
 import { initNotesView } from "./notes-view.js";
+import { initAttachmentsView } from "./attachments-view.js";
 import { initTabsView } from "./tabs.js";
 import { initOffice } from "./office.js";
 import { FEATURES } from "./features/data.js";
@@ -197,11 +198,12 @@ const uploadAttachment = (attachment, file) => {
   request.send(file);
 };
 
-const addFiles = (files) => {
+// `sources` maps a File to where it came from (a path on disk or the page URL), when the drop told us.
+const addFiles = (files, sources = new Map()) => {
   for (const file of files) {
     if (ATTACHMENT_TYPES.has(file.type) && file.size > MAX_ATTACHMENT_BYTES) {
       compressImage(file)
-        .then((smaller) => addFiles([smaller]))
+        .then((smaller) => addFiles([smaller], new Map([[smaller, sources.get(file)]])))
         .catch(() => notify({ kind: "error", title: "No pude achicar la imagen", body: escapeHtml(file.name) }));
       continue;
     }
@@ -216,6 +218,7 @@ const addFiles = (files) => {
       progress: 0,
       status: "uploading",
       path: null,
+      source: sources.get(file) ?? null,
     };
     state.attachments.push(attachment);
     if (isImage) {
@@ -269,9 +272,12 @@ const agentCallNote = (text) => {
 const withAttachedFiles = (typedText) => {
   const text = [...quotedTexts(), typedText.trim(), ...pastedTexts(), referencesNote(), agentCallNote(typedText), agentTriggerNote(typedText)].filter(Boolean).join("\n\n");
   const files = state.attachments.filter((attachment) => !attachment.isImage && attachment.path);
-  return files.length
-    ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim()
-    : text;
+  // Where each dropped file came from, so Claude can go to the original (and its folder) instead of the copy.
+  const origins = state.attachments.filter((attachment) => attachment.source && !attachment.isPaste);
+  const withFiles = files.length ? `${text}\n\nArchivos adjuntos (ábrelos con Read):\n${files.map((attachment) => `- ${attachment.path}`).join("\n")}`.trim() : text;
+  return origins.length
+    ? `${withFiles}\n\nDe dónde vienen los adjuntos:\n${origins.map((attachment) => `- ${attachment.name} ← ${attachment.source}${attachment.path ? ` (copia: ${attachment.path})` : ""}`).join("\n")}`
+    : withFiles;
 };
 // Sending waits for uploads: the attachments blink so it's clear why nothing went out yet.
 const holdForUploads = () => {
@@ -954,6 +960,8 @@ const streamClocks = new Map();
 // When the final text replaces the live one, it keeps the same clock until its last word has landed and settled, so
 // words still queued keep their turn instead of all appearing at once. Keyed by the final text item's id.
 const finishingClocks = new Map();
+// Reasoning text as it streams, per run; the status line shows its last words.
+const thinkingByRun = new Map();
 const clockFor = (runId) => {
   if (!streamClocks.has(runId)) streamClocks.set(runId, { born: [], last: 0 });
   return streamClocks.get(runId);
@@ -1751,6 +1759,7 @@ const parseUserMessage = (raw) => {
       result.imageCount = Number(trimmed.match(/\d+/)[0]);
       continue;
     }
+    if (trimmed.startsWith("De dónde vienen los adjuntos:")) continue;
     if (trimmed.startsWith("Archivos adjuntos (ábrelos con Read):")) {
       result.files.push(...trimmed.split("\n").slice(1).map((line) => line.replace(/^-\s*/, "").trim()).filter(Boolean));
       continue;
@@ -1949,6 +1958,8 @@ const iconKind = (toolName) => {
 };
 const chipLabel = (tool) => {
   const input = tool.input ?? {};
+  // Still being written: just the verb, until its input lands ("Escribir 0 líneas" would be wrong).
+  if (tool.pending) return TOOL_VERBS[tool.name] ?? tool.name.replace(/^mcp__/, "").replaceAll("__", " · ");
   if (tool.name === "Bash" && input.description) return input.description;
   if (tool.name === "Write") return `Escribir ${countLines(input.content)} líneas`;
   // The board keeper's tools read as what happened to the pedido.
@@ -3193,8 +3204,8 @@ const activitySince = { activity: "", at: 0 };
 // Pixel loader + shimmer label from Beautiful UI's Loading State; kept outside #messages so its animation never restarts.
 const updateThinking = (run, streaming) => {
   const thinking = byId("thinking");
-  const traceIsWorking = Boolean(document.querySelector('#messages .trace[data-working="true"]'));
-  const isVisible = Boolean(run) && run.state !== "approval" && (Boolean(streaming) || !traceIsWorking);
+  // The status stays on the whole time Claude works, tools included: it never disappears mid-run.
+  const isVisible = Boolean(run) && run.state !== "approval";
   const wasHidden = thinking.hidden;
   thinking.hidden = !isVisible;
   if (!isVisible) return;
@@ -3217,6 +3228,10 @@ const updateThinking = (run, streaming) => {
     label.dataset.phase = phase;
   }
   byId("thinking-timer").textContent = formatElapsed(Date.now() - run.startedAt);
+  const trail = byId("thinking-trail");
+  const thought = streaming ? "" : (thinkingByRun.get(run.runId) ?? "").replace(/\s+/g, " ").trim();
+  trail.hidden = !thought;
+  if (thought) trail.textContent = thought.length > 120 ? `…${thought.slice(-120)}` : thought;
 };
 // The status rides right under the last thing in the thread (your message, a tool, the text so far), not at the
 // bottom of an empty screen; it only falls back to the bottom once the thread fills the view.
@@ -4007,7 +4022,12 @@ const appendItems = (key, items) => {
       if (parent && !(parent.children ??= []).some((child) => child.id === item.id)) parent.children.push(item);
       continue;
     }
-    if (!list.some((candidate) => candidate.id === item.id)) list.push(item);
+    const existing = list.find((candidate) => candidate.id === item.id);
+    // The provisional row from tool-start becomes the real tool in place, so nothing jumps.
+    if (existing?.pending && item.kind === "tool") {
+      Object.assign(existing, item);
+      delete existing.pending;
+    } else if (!existing) list.push(item);
   }
   state.itemsByKey.set(key, list);
 };
@@ -4130,7 +4150,7 @@ const scheduleRender = () => {
   });
 };
 // Events that only touch one session's thread; the rest (permissions, pedidos, workspaces…) redraw everything.
-const THREAD_EVENTS = new Set(["items", "usage", "checkpoint", "result", "run"]);
+const THREAD_EVENTS = new Set(["items", "usage", "checkpoint", "result", "run", "tool-start"]);
 const isEventInView = (event) => {
   const runId = event.runId ?? event.run?.runId;
   const sessionId = event.sessionId ?? event.run?.sessionId;
@@ -4174,6 +4194,8 @@ const handleEvent = (event) => {
         state.sessionId = run.sessionId;
       }
     }
+    const runWorkspace = state.workspaces.find((workspace) => workspace.id === run.workspaceId);
+    if (runWorkspace) runWorkspace.lastActivity = Date.now();
     if (["working", "approval"].includes(run.state)) {
       state.runs.set(run.runId, run);
     } else {
@@ -4183,6 +4205,7 @@ const handleEvent = (event) => {
       }
       state.runs.delete(run.runId);
       state.streamingByRun.delete(run.runId);
+      thinkingByRun.delete(run.runId);
       streamClocks.delete(run.runId);
       liveFreeze.delete(run.runId);
       state.finishedRuns.set(run.runId, run);
@@ -4203,6 +4226,12 @@ const handleEvent = (event) => {
     }
   } else if (event.type === "delta") {
     state.streamingByRun.set(event.runId, (state.streamingByRun.get(event.runId) ?? "") + event.text);
+    thinkingByRun.delete(event.runId);
+  } else if (event.type === "thinking") {
+    thinkingByRun.set(event.runId, ((thinkingByRun.get(event.runId) ?? "") + event.text).slice(-2000));
+  } else if (event.type === "tool-start") {
+    thinkingByRun.delete(event.runId);
+    appendItems(event.sessionId ?? `run:${event.runId}`, [{ kind: "tool", id: event.id, name: event.name, summary: "", input: {}, status: "running", pending: true }]);
   } else if (event.type === "checkpoint") {
     const list = checkpointsByWorkspace.get(event.checkpoint.workspaceId) ?? [];
     checkpointsByWorkspace.set(event.checkpoint.workspaceId, [...list, event.checkpoint]);
@@ -4258,6 +4287,11 @@ const handleEvent = (event) => {
   }
   // Text chunks arriving together are drawn once per frame; everything else draws right away.
   if (event.type === "delta") scheduleRender();
+  else if (event.type === "thinking") {
+    // Only the status line changes: no need to touch the thread.
+    const run = runForView();
+    if (run?.runId === event.runId) updateThinking(run, state.streamingByRun.get(run.runId) ?? "");
+  }
   else if (THREAD_EVENTS.has(event.type) && !isEventInView(event)) {
     // Another session's step: its row and the island may change, the open thread doesn't.
     renderSidebar();
@@ -4795,17 +4829,74 @@ byId("prompt").addEventListener("paste", (event) => {
   state.attachments.push({ id: crypto.randomUUID(), isPaste: true, text: pastedText, lines: lineCount, status: "ready" });
   renderAttachments();
 });
-const composerBox = document.querySelector(".composer-box");
-composerBox.addEventListener("dragover", (event) => {
-  event.preventDefault();
-  composerBox.classList.add("dragging");
-});
-composerBox.addEventListener("dragleave", () => composerBox.classList.remove("dragging"));
-composerBox.addEventListener("drop", (event) => {
-  event.preventDefault();
-  composerBox.classList.remove("dragging");
-  addFiles(event.dataTransfer?.files ?? []);
-});
+// Dropzone: dragging files anywhere over the chat shows one drop target over the whole thread. A depth counter
+// keeps it from flickering as the drag crosses the thread's children; only file drags trigger it.
+{
+  const thread = byId("thread");
+  const dropzone = byId("dropzone");
+  let depth = 0;
+  const hasFiles = (event) => ["Files", "text/uri-list"].some((type) => [...(event.dataTransfer?.types ?? [])].includes(type));
+  // What the drop says about where its files came from: file:// paths from the file manager, the page URL for an
+  // image dragged out of a site. Matched to each File by name; a lone file with a lone link pairs up directly.
+  const dropSources = (transfer) => {
+    const links = (transfer.getData("text/uri-list") || "").split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith("#"));
+    const asOrigin = (link) => (link.startsWith("file://") ? decodeURIComponent(new URL(link).pathname) : link);
+    const files = [...transfer.files];
+    const sources = new Map();
+    for (const file of files) {
+      const byName = links.find((link) => decodeURIComponent(link.split(/[?#]/)[0]).split("/").pop() === file.name);
+      const link = byName ?? (files.length === 1 && links.length === 1 ? links[0] : null);
+      if (link) sources.set(file, asOrigin(link));
+    }
+    return { files, sources, links };
+  };
+  const close = () => {
+    depth = 0;
+    dropzone.classList.remove("is-on");
+    setTimeout(() => {
+      if (!depth) dropzone.hidden = true;
+    }, 180);
+  };
+  thread.addEventListener("dragenter", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    depth += 1;
+    if (depth === 1) {
+      dropzone.hidden = false;
+      requestAnimationFrame(() => dropzone.classList.add("is-on"));
+    }
+  });
+  thread.addEventListener("dragover", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+  thread.addEventListener("dragleave", (event) => {
+    if (!hasFiles(event)) return;
+    depth = Math.max(0, depth - 1);
+    if (!depth) close();
+  });
+  thread.addEventListener("drop", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    close();
+    const { files, sources, links } = dropSources(event.dataTransfer);
+    if (files.length) addFiles(files, sources);
+    else if (links.length) {
+      // Just a link (no file): it goes into the message, where Claude can open it.
+      const prompt = byId("prompt");
+      prompt.value = `${prompt.value.trimEnd()}${prompt.value.trim() ? "\n" : ""}${links.map((link) => (link.startsWith("file://") ? decodeURIComponent(new URL(link).pathname) : link)).join("\n")}`;
+      prompt.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    byId("prompt").focus();
+  });
+  // A file dropped just outside the chat must not make the browser navigate away to it.
+  window.addEventListener("dragover", (event) => hasFiles(event) && event.preventDefault());
+  window.addEventListener("drop", (event) => {
+    if (hasFiles(event)) event.preventDefault();
+    close();
+  });
+}
 for (const id of ["model", "effort", "access"]) {
   byId(id).addEventListener("change", () => {
     const workspace = currentWorkspace();
@@ -7609,6 +7700,22 @@ setInterval(() => {
   const due = Object.values(workspace?.snoozedSessions ?? {}).some((at) => at <= Date.now() && at > Date.now() - 61000);
   if (due) renderSidebar();
 }, 60000);
+// The list of workspaces was read once at boot, so "Hace 1 h" (and the move to "En pausa") went stale while
+// sessions kept working, here or in a terminal. Every minute the last activity is refreshed from the transcripts
+// and the sidebar redraws; it only touches rows whose text changed.
+const refreshActivity = async () => {
+  if (document.hidden || state.isBooting) return;
+  try {
+    const fresh = await api("/workspaces");
+    for (const workspace of state.workspaces) {
+      const match = fresh.find((candidate) => candidate.id === workspace.id);
+      if (match && (match.lastActivity ?? 0) > (workspace.lastActivity ?? 0)) workspace.lastActivity = match.lastActivity;
+    }
+  } catch {}
+  renderSidebar();
+};
+setInterval(refreshActivity, 60000);
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && void refreshActivity());
 
 // ── Sounds (after T3 Code): short cues synthesized on the fly, no audio files — done, needs you, failed. ──
 // Sounds: one short cue per event, each switchable, in one of four timbres, at your volume. "Solo en segundo
@@ -8471,7 +8578,8 @@ const renderTransfer = () => {
   const targets = [`<option value="all">Todos los dispositivos conectados</option>`, ...peers.map((peer) => `<option value="${peer.id}"${transferUi.to === peer.id ? " selected" : ""}>${escapeHtml(peer.name)}</option>`)].join("");
   const copyIcon = transferUi.copied === "link" ? `<svg viewBox="0 0 24 24" width="13" height="13"><path d="M20 6 9 17l-5-5"></path></svg>` : `<svg viewBox="0 0 24 24" width="13" height="13"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg>`;
   // Only computers: the router and phones (randomized MAC, iPhone port) stay out of the list.
-  const lanDevices = (lan?.devices ?? []).filter((device) => !["phone", "router"].includes(device.kind)).sort((a, b) => Number(b.kind === "pc") - Number(a.kind === "pc"));
+  // Only the other PCs with Workspaces open (their Transferir answers on 4361); the rest of the wifi is noise.
+  const lanDevices = (lan?.devices ?? []).filter((device) => device.hasLens && !device.isSelf);
   host.innerHTML = `
     <div class="tv-col tv-left">
       <section class="tr-card tr-pair">
@@ -8514,8 +8622,8 @@ const renderTransfer = () => {
         </div>
         ${lan?.error ? `<p class="tr-bad">${escapeHtml(lan.error)}</p>` : ""}
         ${lanDevices.length
-          ? `<ul class="tr-lans">${lanDevices.map(transferLanRow).join("")}</ul><p class="tr-hint">Para pasarle archivos a una, abre el link desde esa PC. Las que tienen Lens se abren directo.${lan.at ? ` Revisado ${escapeHtml(relativeTime(lan.at))}.` : ""}</p>`
-          : `<p>${lan?.scanning ? "Buscando PCs en la red…" : "Todavía no se buscó en la red."}</p>`}
+          ? `<ul class="tr-lans">${lanDevices.map(transferLanRow).join("")}</ul><p class="tr-hint">Ábrela para pasarle archivos: te pedirá el código de esa PC.${lan.at ? ` Revisado ${escapeHtml(relativeTime(lan.at))}.` : ""}</p>`
+          : `<p>${lan?.scanning ? "Buscando PCs en la red…" : lan?.at ? "Ninguna otra PC de tu red tiene Workspaces abierto. Ábrelo allá y busca de nuevo." : "Todavía no se buscó en la red."}</p>`}
       </section>
     </div>`;
   if (transferUi.renaming) {
@@ -8640,6 +8748,7 @@ transferView?.addEventListener("drop", (event) => {
   sendTransferFiles(event.dataTransfer.files);
 });
 
+let attachmentsView = null;
 const setView = (view) => {
   document.body.dataset.view = view;
   try {
@@ -8657,6 +8766,8 @@ const setView = (view) => {
   byId("transfer-view").hidden = view !== "transfer";
   if (view === "transfer") void loadTransfer({ scan: true });
   if (view === "notes") notesView?.show();
+  byId("attachments-view").hidden = view !== "attachments";
+  if (view === "attachments") attachmentsView?.show();
   if (view === "office") {
     for (const workspace of state.workspaces) void loadPedidosCount(workspace.id);
     requestAnimationFrame(() => office.render());
@@ -9898,5 +10009,53 @@ async function openWithLens(workspace) {
 // Notas del borde (EdgeNotes inside Workspaces), off until you turn them on in Ajustes. Their history is the
 // Notas view, which reads and edits the same notes.
 const edgeNotes = initEdgeNotes({ onHistory: () => setView("notes") });
-notesView = initNotesView({ store: edgeNotes.store, escapeHtml, notify });
+// Send a note to a session you pick: it arrives as a message there, with that workspace's model and access. A
+// session that is busy gets it in its queue, sent as soon as it finishes, like a message you queue yourself.
+const noteTargets = {
+  list: async () => {
+    const perWorkspace = await Promise.all(
+      state.workspaces.map((workspace) =>
+        api(`/workspaces/${workspace.id}/sessions`)
+          .then((sessions) => sessions.map((session) => ({ ...session, workspaceId: workspace.id })))
+          .catch(() => []),
+      ),
+    );
+    const busy = new Set([...state.runs.values()].map((run) => run.sessionId).filter(Boolean));
+    return state.workspaces
+      .map((workspace, index) => ({
+        workspaceId: workspace.id,
+        workspaceName: workspace.name,
+        color: workspace.color,
+        lastActivity: workspace.lastActivity ?? 0,
+        sessions: perWorkspace[index]
+          .sort((first, second) => (second.lastModified ?? 0) - (first.lastModified ?? 0))
+          .slice(0, 8)
+          .map((session) => ({ sessionId: session.sessionId, title: session.title, lastModified: session.lastModified, busy: busy.has(session.sessionId) })),
+      }))
+      .sort((first, second) => second.lastActivity - first.lastActivity);
+  },
+  send: async ({ workspaceId, sessionId, text }) => {
+    const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
+    if (!workspace) throw new Error("Ese workspace ya no existe");
+    const settings = { model: workspace.model ?? byId("model").value, effort: workspace.effort ?? byId("effort").value, access: workspace.access ?? byId("access").value };
+    const enqueue = () => {
+      state.queues.set(sessionId, [...queueFor(sessionId), { id: crypto.randomUUID(), workspaceId, text, images: [], ...settings }]);
+      renderQueue();
+      return "queued";
+    };
+    if (sessionId && [...state.runs.values()].some((run) => run.sessionId === sessionId)) return enqueue();
+    try {
+      const run = await api(`/workspaces/${workspaceId}/messages`, { method: "POST", body: { text, images: [], sessionId: sessionId ?? null, ...settings } });
+      state.runs.set(run.runId, run);
+      renderAll();
+      return "sent";
+    } catch (error) {
+      if (sessionId && /ya está trabajando/.test(error.message)) return enqueue();
+      throw error;
+    }
+  },
+};
+notesView = initNotesView({ store: edgeNotes.store, escapeHtml, notify, sendTo: noteTargets });
 if (document.body.dataset.view === "notes") notesView.show();
+attachmentsView = initAttachmentsView({ api, escapeHtml, notify });
+if (document.body.dataset.view === "attachments") attachmentsView.show();

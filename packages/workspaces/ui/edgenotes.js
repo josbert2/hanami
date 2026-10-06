@@ -218,7 +218,7 @@ export const initEdgeNotes = ({ onHistory = null } = {}) => {
     list.textContent = "";
     ordered.forEach((note, index) => {
       const element = document.createElement("div");
-      element.className = `en-note${note.id === openId ? " open" : ""}${note.pinned ? " pinned" : ""}${isNew(note) ? " is-new" : ""}`;
+      element.className = `en-note${note.id === openId ? " open" : ""}${note.pinned ? " pinned" : ""}${isNew(note) ? " is-new" : ""}${note.status === "working" ? " is-working" : ""}`;
       element.dataset.id = note.id;
       element.style.setProperty("--i", String(index));
       element.style.setProperty("--pos", String(deckPosition(index, ordered.length)));

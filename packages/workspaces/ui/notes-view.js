@@ -11,10 +11,13 @@ const ICONS = {
   search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>',
   plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>',
   calendar: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M8 3v4M16 3v4M4 10h16"></path></svg>',
+  working: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5v7l5.5-3.5z"></path></svg>',
+  send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14"></path><path d="m21 3-7 18-4-7-7-4z"></path></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
 };
 const TABS = [
   { id: "active", label: "Activas" },
+  { id: "working", label: "En curso" },
   { id: "done", label: "Cumplidas" },
   { id: "pinned", label: "Fijadas" },
 ];
@@ -34,7 +37,7 @@ const time = (at) => new Date(at || 0).toLocaleTimeString("es", { hour: "2-digit
 const whenLong = (at) => `${dayLabel(at).replace(/^./, (letter) => letter.toLowerCase())} · ${time(at)}`;
 const firstLine = (text) => text.trim().split("\n")[0] ?? "";
 
-export const initNotesView = ({ store, escapeHtml, notify }) => {
+export const initNotesView = ({ store, escapeHtml, notify, sendTo }) => {
   const view = document.getElementById("notes-view");
   if (!view || !store) return { show: () => {} };
   let tab = "active";
@@ -62,7 +65,10 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
 
   const label = (note) => note.title.trim() || firstLine(note.body) || "Sin título";
   const colorName = (note) => EDGE_COLOR_NAMES[note.color] ?? "Color";
-  const pool = () => (tab === "done" ? store.done() : tab === "pinned" ? store.notes().filter((note) => note.pinned) : store.notes());
+  // "En curso": a note you are working on right now. It stays an active note, with a flag on top.
+  const isWorking = (note) => note.status === "working";
+  const pool = () =>
+    tab === "done" ? store.done() : tab === "pinned" ? store.notes().filter((note) => note.pinned) : tab === "working" ? store.notes().filter(isWorking) : store.notes();
   const matches = (note) => {
     if (color !== null && note.color !== color) return false;
     if (!query) return true;
@@ -80,7 +86,7 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
   };
 
   const renderTabs = () => {
-    const counts = { active: store.notes().length, done: store.done().length, pinned: store.notes().filter((note) => note.pinned).length };
+    const counts = { active: store.notes().length, working: store.notes().filter(isWorking).length, done: store.done().length, pinned: store.notes().filter((note) => note.pinned).length };
     $("[data-nv-tabs]").innerHTML = TABS.map((entry) => `<button type="button" role="tab" class="nv-tab" data-nv-tab="${entry.id}" aria-selected="${entry.id === tab}">${entry.label}<em>${counts[entry.id]}</em></button>`).join("");
     const colors = store.colors();
     const perColor = new Map();
@@ -97,14 +103,15 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
     const isDone = tab === "done";
     // Color (and pinned) first, then the start of the text, unless the title already is that text.
     const body = note.title.trim() ? firstLine(note.body) : "";
-    const sub = [isDone ? `${colorName(note)} · cumplida ${time(note.completedAt)}` : `${colorName(note)}${note.pinned ? " · Fijada" : ""}`, body || (note.body.trim() ? "" : "Sin texto")].filter(Boolean).join(" · ");
+    const working = !isDone && isWorking(note);
+    const sub = [isDone ? `${colorName(note)} · cumplida ${time(note.completedAt)}` : `${working ? "En curso · " : ""}${colorName(note)}${note.pinned ? " · Fijada" : ""}`, body || (note.body.trim() ? "" : "Sin texto")].filter(Boolean).join(" · ");
     const actions = isDone
       ? `<button type="button" class="nv-icon" data-nv-act="restore" title="Restaurar" aria-label="Restaurar">${ICONS.restore}</button><button type="button" class="nv-icon is-danger" data-nv-act="forget" title="Borrar del historial" aria-label="Borrar del historial">${ICONS.trash}</button>`
-      : `<button type="button" class="nv-icon" data-nv-act="complete" title="Marcar como cumplida" aria-label="Marcar como cumplida">${ICONS.check}</button><button type="button" class="nv-icon${note.pinned ? " is-on" : ""}" data-nv-act="pin" title="${note.pinned ? "Soltar" : "Fijar"}" aria-label="${note.pinned ? "Soltar" : "Fijar"}">${ICONS.pin}</button><button type="button" class="nv-icon is-danger" data-nv-act="remove" title="Olvidar nota" aria-label="Olvidar nota">${ICONS.trash}</button>`;
-    return `<div class="nv-row${isDone ? " is-done" : ""}" role="button" tabindex="0" data-nv-row="${escapeHtml(note.id)}" aria-selected="${note.id === selectedId}" style="--c: ${store.colorOf(note)}">
+      : `<button type="button" class="nv-icon${working ? " is-on" : ""}" data-nv-act="working" title="${working ? "Quitar de en curso" : "Marcar en curso"}" aria-label="${working ? "Quitar de en curso" : "Marcar en curso"}">${ICONS.working}</button>${sendTo ? `<button type="button" class="nv-icon" data-nv-act="send" title="Enviar a una sesión" aria-label="Enviar a una sesión">${ICONS.send}</button>` : ""}<button type="button" class="nv-icon" data-nv-act="complete" title="Marcar como cumplida" aria-label="Marcar como cumplida">${ICONS.check}</button><button type="button" class="nv-icon${note.pinned ? " is-on" : ""}" data-nv-act="pin" title="${note.pinned ? "Soltar" : "Fijar"}" aria-label="${note.pinned ? "Soltar" : "Fijar"}">${ICONS.pin}</button><button type="button" class="nv-icon is-danger" data-nv-act="remove" title="Olvidar nota" aria-label="Olvidar nota">${ICONS.trash}</button>`;
+    return `<div class="nv-row${isDone ? " is-done" : ""}${working ? " is-working" : ""}" role="button" tabindex="0" data-nv-row="${escapeHtml(note.id)}" aria-selected="${note.id === selectedId}" style="--c: ${store.colorOf(note)}">
       <i class="nv-dot"></i>
       <div class="nv-row-text"><p class="nv-row-title">${escapeHtml(label(note))}</p><p class="nv-row-sub">${escapeHtml(sub)}</p></div>
-      <div class="nv-row-side">${!isDone && store.isNew(note) ? '<span class="nv-new" title="Sin abrir" aria-label="Sin abrir"></span>' : ""}${note.pinned && !isDone ? `<span class="nv-pinned">${ICONS.pin}</span>` : ""}<span class="nv-time">${time(isDone ? note.completedAt : note.createdAt)}</span></div>
+      <div class="nv-row-side">${working ? '<span class="nv-working" title="En curso" aria-label="En curso"></span>' : ""}${!isDone && store.isNew(note) ? '<span class="nv-new" title="Sin abrir" aria-label="Sin abrir"></span>' : ""}${note.pinned && !isDone ? `<span class="nv-pinned">${ICONS.pin}</span>` : ""}<span class="nv-time">${time(isDone ? note.completedAt : note.createdAt)}</span></div>
       <div class="nv-row-actions">${actions}</div>
     </div>`;
   };
@@ -120,6 +127,8 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
             ? { title: "Aún no has cumplido ninguna nota", text: "Cuando marques una como cumplida queda aquí, con la hora en que la cerraste." }
             : tab === "pinned"
               ? { title: "No tienes notas fijadas", text: "Fija las que quieras arriba del borde y de esta lista." }
+              : tab === "working"
+                ? { title: "Nada en curso", text: "Marca en curso la nota en la que estás trabajando y la tienes a mano aquí." }
               : { title: "No tienes notas activas", text: "Escribe una con «Nueva nota» o con el + del borde." };
       rows.innerHTML = `<div class="nv-empty"><i class="nv-dot"></i><div><p class="nv-row-title">${empty.title}</p><p class="nv-row-sub">${empty.text}</p></div></div><div class="nv-ghost"><i></i><span></span></div><div class="nv-ghost"><i></i><span></span></div>${tab === "done" && !query && color === null ? '<button type="button" class="nv-btn is-ghost" data-nv-tab="active">Ver activas</button>' : ""}`;
       return;
@@ -162,6 +171,8 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
           <textarea class="nv-edit-body" data-nv-text placeholder="Escribe…" spellcheck="false"${isDone ? " readonly" : ""}>${escapeHtml(note.body)}</textarea>
           <div class="nv-meta">
             <span>${ICONS.calendar}Creada ${whenLong(note.createdAt)}</span>
+            ${note.sentTo ? `<span class="nv-meta-sent">${ICONS.send}Enviada a ${escapeHtml(note.sentTo.label)} · ${whenLong(note.sentTo.at)}</span>` : ""}
+            ${!isDone && isWorking(note) ? `<span class="nv-meta-working">${ICONS.working}En curso desde ${whenLong(note.workingAt)}</span>` : ""}
             ${isDone ? `<span>${ICONS.check}Cumplida ${whenLong(note.completedAt)}</span>` : `<span data-nv-edited>${ICONS.clock}${note.updatedAt && note.updatedAt - (note.createdAt ?? 0) > 60_000 ? `Editada ${whenLong(note.updatedAt)}` : "Sin cambios desde que la creaste"}</span>`}
           </div>
         </div>
@@ -171,7 +182,7 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
         ${
           isDone
             ? `<button type="button" class="nv-btn is-primary" data-nv-act="restore">${ICONS.restore}Restaurar</button><span class="nv-grow"></span><button type="button" class="nv-btn is-danger" data-nv-act="forget">${ICONS.trash}Borrar del historial</button>`
-            : `<button type="button" class="nv-btn is-primary" data-nv-act="complete">${ICONS.check}Marcar como cumplida <kbd>Ctrl ↵</kbd></button><button type="button" class="nv-btn is-ghost" data-nv-act="pin">${ICONS.pin}${note.pinned ? "Soltar" : "Fijar"}</button><span class="nv-grow"></span><button type="button" class="nv-btn is-danger" data-nv-act="remove">${ICONS.trash}Olvidar nota</button>`
+            : `<button type="button" class="nv-btn${isWorking(note) ? " is-on" : " is-ghost"}" data-nv-act="working">${ICONS.working}${isWorking(note) ? "Quitar de en curso" : "Marcar en curso"}</button>${sendTo ? `<button type="button" class="nv-btn is-ghost" data-nv-act="send">${ICONS.send}Enviar a sesión</button>` : ""}<button type="button" class="nv-btn is-primary" data-nv-act="complete">${ICONS.check}Marcar como cumplida <kbd>Ctrl ↵</kbd></button><button type="button" class="nv-btn is-ghost" data-nv-act="pin">${ICONS.pin}${note.pinned ? "Soltar" : "Fijar"}</button><span class="nv-grow"></span><button type="button" class="nv-btn is-danger" data-nv-act="remove">${ICONS.trash}Olvidar nota</button>`
         }
       </div>
     </div>`;
@@ -199,16 +210,85 @@ export const initNotesView = ({ store, escapeHtml, notify }) => {
     isTyping = false;
     render();
   };
+  // ── Send to a session: a picker over the view with your workspaces and their recent sessions. ──
+  const picker = Object.assign(document.createElement("div"), { className: "nv-send", hidden: true });
+  view.append(picker);
+  let pickerNote = null;
+  let pickerTargets = [];
+  const noteMessage = (note) => [`Nota: ${label(note)}`, note.body.trim()].filter(Boolean).join("\n\n");
+  const closeSendPicker = () => {
+    picker.hidden = true;
+    pickerNote = null;
+  };
+  const renderPicker = (filter = "") => {
+    const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+    const fits = (text) => words.every((word) => text.toLowerCase().includes(word));
+    const groups = pickerTargets
+      .map((target) => ({ ...target, sessions: target.sessions.filter((session) => fits(`${target.workspaceName} ${session.title ?? ""}`)), showNew: fits(`${target.workspaceName} nueva sesión`) }))
+      .filter((target) => target.sessions.length || target.showNew);
+    picker.querySelector("[data-nv-send-list]").innerHTML = groups.length
+      ? groups
+          .map(
+            (target) => `<div class="nv-send-group"><span style="--c: ${escapeHtml(target.color ?? "#888")}"><i></i>${escapeHtml(target.workspaceName)}</span>${target.sessions
+              .map((session) => `<button type="button" class="nv-send-item" data-nv-send-ws="${escapeHtml(target.workspaceId)}" data-nv-send-session="${escapeHtml(session.sessionId)}" data-nv-send-label="${escapeHtml(`${target.workspaceName} · ${session.title || "Sesión sin título"}`)}"><b>${escapeHtml(session.title || "Sesión sin título")}</b><small>${session.busy ? "Trabajando · se envía cuando termine" : time(session.lastModified)}</small></button>`)
+              .join("")}${target.showNew ? `<button type="button" class="nv-send-item is-new" data-nv-send-ws="${escapeHtml(target.workspaceId)}" data-nv-send-session="" data-nv-send-label="${escapeHtml(`${target.workspaceName} · sesión nueva`)}"><b>+ Nueva sesión</b><small>en ${escapeHtml(target.workspaceName)}</small></button>` : ""}</div>`,
+          )
+          .join("")
+      : '<p class="nv-send-empty">No hay sesiones con ese nombre.</p>';
+  };
+  const openSendPicker = async (note) => {
+    pickerNote = note;
+    picker.innerHTML = `<div class="nv-send-card" role="dialog" aria-label="Enviar la nota a una sesión">
+      <header><strong>Enviar a una sesión</strong><button type="button" data-nv-send-close aria-label="Cerrar">×</button></header>
+      <p class="nv-send-note"></p>
+      <label class="nv-search">${ICONS.search}<input data-nv-send-search placeholder="Buscar workspace o sesión" autocomplete="off" spellcheck="false"></label>
+      <div class="nv-send-list" data-nv-send-list><p class="nv-send-empty">Cargando sesiones…</p></div>
+    </div>`;
+    picker.querySelector(".nv-send-note").textContent = label(note);
+    picker.hidden = false;
+    requestAnimationFrame(() => picker.querySelector("[data-nv-send-search]")?.focus());
+    try {
+      pickerTargets = await sendTo.list();
+    } catch {
+      pickerTargets = [];
+    }
+    if (pickerNote === note) renderPicker(picker.querySelector("[data-nv-send-search]")?.value ?? "");
+  };
+  picker.addEventListener("input", (event) => {
+    if (event.target.matches("[data-nv-send-search]")) renderPicker(event.target.value);
+  });
+  picker.addEventListener("click", async (event) => {
+    if (event.target === picker || event.target.closest("[data-nv-send-close]")) return closeSendPicker();
+    const item = event.target.closest("[data-nv-send-ws]");
+    if (!item || !pickerNote) return;
+    const note = pickerNote;
+    const target = { workspaceId: item.dataset.nvSendWs, sessionId: item.dataset.nvSendSession || null, label: item.dataset.nvSendLabel };
+    closeSendPicker();
+    try {
+      store.flush();
+      const result = await sendTo.send({ workspaceId: target.workspaceId, sessionId: target.sessionId, text: noteMessage(note) });
+      store.update(note.id, { sentTo: { label: target.label, workspaceId: target.workspaceId, sessionId: target.sessionId, at: Date.now() } });
+      notify?.({ id: `note-sent-${note.id}`, kind: "info", title: result === "queued" ? "Nota en cola" : "Nota enviada", body: escapeHtml(result === "queued" ? `${target.label} está trabajando: le llega cuando termine.` : target.label) });
+    } catch (error) {
+      notify?.({ id: `note-sent-${note.id}`, kind: "error", title: "No pude enviar la nota", body: escapeHtml(error.message) });
+    }
+  });
+  document.addEventListener("keydown", (event) => event.key === "Escape" && !picker.hidden && closeSendPicker());
+
   const act = (action, id) => {
     const isDone = tab === "done";
     const note = isDone ? store.done().find((entry) => entry.id === id) : store.notes().find((entry) => entry.id === id);
     if (!note) return;
+    if (action === "send") return openSendPicker(note);
     if (action === "complete") {
       const next = visible()[visible().indexOf(note) + 1]?.id ?? null;
       store.complete(id);
       selectedId = next;
       const record = store.done()[0];
       notify?.({ id: `note-done-${id}`, kind: "info", title: "Nota cumplida", body: escapeHtml(label(note)), actions: [{ label: "Deshacer", run: () => store.restore(record) }] });
+    } else if (action === "working") {
+      store.update(id, isWorking(note) ? { status: null, workingAt: null } : { status: "working", workingAt: Date.now() });
+      if (tab === "working" && !isWorking(note)) selectedId = null;
     } else if (action === "pin") store.togglePin(id);
     else if (action === "remove") {
       selectedId = null;

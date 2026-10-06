@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-island-rect"
+description = "Enables the island_rect command without any pre-configured scope."
+commands.allow = ["island_rect"]
+
+[[permission]]
+identifier = "deny-island-rect"
+description = "Denies the island_rect command without any pre-configured scope."
+commands.deny = ["island_rect"]

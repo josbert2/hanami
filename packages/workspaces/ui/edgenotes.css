@@ -215,3 +215,11 @@
 .en-history-card li button.is-danger:hover { background: rgba(244, 80, 94, 0.22); color: #ff8d97; }
 .en-history-empty { margin: 4px 10px; color: #8a8e97; }
 @media (prefers-reduced-motion: reduce) { .en-history-panel, .en-history-card, .en-done { transition: none; } }
+
+/* A note "en curso" shows it on its tab: a small green dot that breathes at the bottom of the band. */
+.en-note.is-working .en-band::before {
+  content: ""; position: absolute; bottom: 8px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
+  background: #34d399; box-shadow: 0 0 0 2px var(--color); animation: en-working 1.8s ease-in-out infinite;
+}
+@keyframes en-working { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .en-note.is-working .en-band::before { animation: none; } }

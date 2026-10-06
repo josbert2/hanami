@@ -16,7 +16,7 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
-import { dbCounts, dbStatus, exportSeeds, initDatabase, readPrefs, writePrefs } from "./db.mjs";
+import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
@@ -44,6 +44,8 @@ const UI_DIRECTORY = join(HERE, "ui");
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 // Files attached in the composer land here; the message names their paths so Claude reads them.
 const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
+const ATTACHMENT_IMAGE = /^(png|jpe?g|gif|webp|avif|svg)$/;
+const ATTACHMENT_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", pdf: "application/pdf", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json", csv: "text/csv; charset=utf-8" };
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const WORKSPACES_FILE = join(CONFIG_DIRECTORY, "workspaces.json");
 const TOOL_OUTPUT_MAX_CHARS = 4000;
@@ -810,7 +812,11 @@ const readTranscriptTimes = (file) => {
     readSync(descriptor, buffer, 0, length, size - length);
     closeSync(descriptor);
     times.images = new Map();
+    // Background tasks that already reported back: their notification rides in a queued-command attachment,
+    // which the SDK's history leaves out.
+    times.notified = new Set();
     for (const line of buffer.toString("utf8").split("\n")) {
+      if (line.includes("<task-notification>")) for (const [, id] of line.matchAll(/<tool-use-id>([^<\\]+)<\/tool-use-id>/g)) times.notified.add(id.trim());
       const uuid = /"uuid":"([^"]+)"/.exec(line)?.[1];
       const timestamp = /"timestamp":"([^"]+)"/.exec(line)?.[1];
       if (uuid && timestamp) times.set(uuid, Date.parse(timestamp));
@@ -857,10 +863,20 @@ const normalizeMessage = (message, at) => {
     }
     return items;
   }
+  if (message.type !== "assistant") {
+    // The end of a background task can come as a user message, a queued command or a queue attachment.
+    const content = message.message?.content;
+    const text = [
+      typeof content === "string" ? content : (content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("\n"),
+      message.attachment?.prompt,
+      typeof message.prompt === "string" ? message.prompt : "",
+      typeof message.content === "string" ? message.content : "",
+    ].join("\n");
+    const done = taskNotifications(text);
+    if (done.length) return done;
+  }
   if (message.type === "user") {
     const content = message.message?.content;
-    const done = taskNotifications(typeof content === "string" ? content : (content ?? []).filter((block) => block.type === "text").map((block) => block.text).join("\n"));
-    if (done.length) return done;
     if (typeof content === "string") {
       if (message.isSynthetic || content.startsWith("<")) return [];
       return [{ kind: "text", role: "user", id: message.uuid, text: content, at }];
@@ -919,6 +935,14 @@ const handleRunMessage = (liveRun, message) => {
     }
     if (event?.type === "content_block_delta" && event.delta?.type === "text_delta" && !message.parent_tool_use_id) {
       broadcast({ type: "delta", runId: liveRun.id, sessionId: liveRun.sessionId, text: event.delta.text });
+    }
+    // The reasoning streams too, so "Razonando" shows the thought being written instead of a silent wait.
+    if (event?.type === "content_block_delta" && event.delta?.type === "thinking_delta" && !message.parent_tool_use_id) {
+      broadcast({ type: "thinking", runId: liveRun.id, sessionId: liveRun.sessionId, text: event.delta.thinking ?? "" });
+    }
+    // A tool shows up as soon as Claude starts writing it, not when the whole message lands.
+    if (event?.type === "content_block_start" && event.content_block?.type === "tool_use" && !message.parent_tool_use_id) {
+      broadcast({ type: "tool-start", runId: liveRun.id, sessionId: liveRun.sessionId, id: event.content_block.id, name: event.content_block.name });
     }
     return;
   }
@@ -1669,10 +1693,49 @@ const usageFrom = (usage) => ({
 
 // Long sessions open on their latest HISTORY_LIMIT messages (the SDK's limit counts from the start); the UI asks for
 // everything with ?all=1 when you press "Cargar anteriores".
-const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
+// Opening a long thread used to parse the whole transcript every time (the relay one, 151 MB, took 3.2 s and
+// ~460 MB). The latest HISTORY_LIMIT messages are kept per transcript, keyed by its size and mtime, so reopening
+// an unchanged thread skips the parse. Only the tail is kept, not the whole history, to hold memory down.
+const historyCache = new Map();
+const HISTORY_CACHE_SIZE = 8;
+const transcriptStamp = (workspacePath, sessionId) => {
+  try {
+    const info = statSync(join(homedir(), ".claude", "projects", workspacePath.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`));
+    return `${info.size}:${info.mtimeMs}`;
+  } catch {
+    return "";
+  }
+};
+const recentMessages = async (workspace, sessionId) => {
+  const key = `${workspace.path}:${sessionId}`;
+  const stamp = transcriptStamp(workspace.path, sessionId);
+  const cached = historyCache.get(key);
+  if (cached && stamp && cached.stamp === stamp) {
+    historyCache.delete(key);
+    historyCache.set(key, cached);
+    return cached;
+  }
   const everything = await getSessionMessages(sessionId, { dir: workspace.path });
-  const hidden = all ? 0 : Math.max(0, everything.length - HISTORY_LIMIT);
-  const messages = hidden ? everything.slice(hidden) : everything;
+  const hidden = Math.max(0, everything.length - HISTORY_LIMIT);
+  const entry = {
+    stamp,
+    messages: hidden ? everything.slice(hidden) : everything,
+    hidden,
+    olderCount: everything.slice(0, hidden).filter((message) => message.type === "user" && !message.parent_tool_use_id).length,
+  };
+  if (stamp) {
+    historyCache.set(key, entry);
+    if (historyCache.size > HISTORY_CACHE_SIZE) historyCache.delete(historyCache.keys().next().value);
+  }
+  return entry;
+};
+
+const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
+  // "Cargar anteriores" needs the whole history: that one still parses everything.
+  const recent = all ? null : await recentMessages(workspace, sessionId);
+  const everything = all ? await getSessionMessages(sessionId, { dir: workspace.path }) : null;
+  const hidden = all ? 0 : recent.hidden;
+  const messages = all ? everything : recent.messages;
   const items = [];
   const lastUsage = [...messages].reverse().find((message) => message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage);
   const toolsById = new Map();
@@ -1712,6 +1775,12 @@ const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
       items.push(item);
     }
   }
+  // A background agent stays "running" only while its session runs and it hasn't reported back; otherwise a
+  // stale one would keep the thread looking busy forever and hide the status line.
+  const sessionIsLive = [...runs.values()].some((liveRun) => liveRun.sessionId === sessionId && ["working", "approval"].includes(liveRun.state));
+  for (const tool of toolsById.values()) {
+    if (tool.status === "running" && (!sessionIsLive || times.notified?.has(tool.id))) tool.status = "done";
+  }
   if (lastUsage) {
     items.push({ kind: "usage", id: "usage", usage: { ...usageFrom(lastUsage.message.usage), model: lastUsage.message.model, contextWindow: windowFor(lastUsage.message.model) } });
   }
@@ -1722,7 +1791,7 @@ const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
     if (index === -1) items.push(arrival);
     else items.splice(index, 0, arrival);
   }
-  if (hidden) items.unshift({ kind: "older", id: `older-${sessionId}`, count: everything.slice(0, hidden).filter((message) => message.type === "user" && !message.parent_tool_use_id).length });
+  if (hidden) items.unshift({ kind: "older", id: `older-${sessionId}`, count: recent.olderCount });
   return items;
 };
 
@@ -2095,6 +2164,56 @@ const route = async (request, response) => {
     }
     response.writeHead(200, { "content-type": fileName.endsWith(".webp") ? "image/webp" : "text/html; charset=utf-8", "cache-control": "no-store" });
     return response.end(readFileSync(filePath));
+  }
+
+  // ── Adjuntos view: every file sent from the composer, to look through and clear out. ──
+  if (parts[1] === "attachments") {
+    const safeName = (raw) => {
+      const name = basename(decodeURIComponent(String(raw ?? "")));
+      if (!name || name.startsWith(".") || !existsSync(join(UPLOADS_DIRECTORY, name))) throw new HttpError(404, "Ese adjunto ya no está");
+      return name;
+    };
+    if (!parts[2] && method === "GET") {
+      mkdirSync(UPLOADS_DIRECTORY, { recursive: true });
+      const inDatabase = await uploadsInDatabase().catch(() => null);
+      const list = readdirSync(UPLOADS_DIRECTORY)
+        .filter((name) => !name.startsWith(".") && !name.includes(".tmp"))
+        .map((name) => {
+          const info = statSync(join(UPLOADS_DIRECTORY, name));
+          const stamp = /^(\d{13})-(.+)$/.exec(name);
+          const extension = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? "").toLowerCase();
+          return {
+            name,
+            original: stamp ? stamp[2] : name,
+            at: stamp ? Number(stamp[1]) : info.mtimeMs,
+            size: info.size,
+            extension,
+            kind: ATTACHMENT_IMAGE.test(extension) ? "image" : extension === "pdf" ? "pdf" : "file",
+            path: join(UPLOADS_DIRECTORY, name),
+            inDatabase: inDatabase ? inDatabase.has(name) : null,
+          };
+        })
+        .sort((first, second) => second.at - first.at);
+      return sendJson(response, 200, list);
+    }
+    if (parts[2] && parts[3] === "file" && method === "GET") {
+      const name = safeName(parts[2]);
+      const extension = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? "").toLowerCase();
+      // An SVG can carry scripts: served from the app's own origin it gets a policy that blocks them.
+      response.writeHead(200, {
+        "content-type": ATTACHMENT_TYPES[extension] ?? "application/octet-stream",
+        "cache-control": "private, max-age=3600",
+        "x-content-type-options": "nosniff",
+        ...(extension === "svg" ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
+      });
+      return createReadStream(join(UPLOADS_DIRECTORY, name)).pipe(response);
+    }
+    if (parts[2] && method === "DELETE") {
+      const name = safeName(parts[2]);
+      unlinkSync(join(UPLOADS_DIRECTORY, name));
+      await forgetUpload(name).catch(() => {});
+      return sendJson(response, 200, { ok: true });
+    }
   }
 
   // A composer attachment: the raw file as the body, streamed to disk so the UI can show its upload progress.

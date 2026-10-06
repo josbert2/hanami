@@ -3,9 +3,10 @@
 // browser's preferences…) goes to ws_kv. The JSON files under ~/.config/react-scan-lens stay as a local mirror: the
 // app keeps reading them (fast and synchronous), every change to them reaches MySQL within ~300 ms, and at start a
 // missing or older file is restored from MySQL. If MySQL is down the app keeps working on the files and catches up.
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, utimesSync, watch, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import mysql from "mysql2/promise";
 
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
@@ -47,6 +48,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS ws_trash (id BIGINT AUTO_INCREMENT PRIMARY KEY, source VARCHAR(40) NOT NULL, item_id VARCHAR(191) NOT NULL, data JSON NOT NULL, deleted_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX (source, deleted_at))`,
   `CREATE TABLE IF NOT EXISTS ws_tabs (id VARCHAR(32) PRIMARY KEY, url TEXT NOT NULL, title VARCHAR(500), category VARCHAR(60), created_at BIGINT, data JSON NOT NULL, INDEX (category))`,
   `CREATE TABLE IF NOT EXISTS ws_kv (k VARCHAR(191) PRIMARY KEY, v JSON NOT NULL, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
+  // Binary files of the config folder (the desktop companion, its sounds, Claude profiles). solo_local marks what
+  // may never leave this machine: Mochi and its sounds are licensed for personal use here only.
+  `CREATE TABLE IF NOT EXISTS ws_files (path VARCHAR(255) PRIMARY KEY, data LONGBLOB NOT NULL, size BIGINT NOT NULL, sha256 CHAR(64) NOT NULL, mtime BIGINT NOT NULL, solo_local TINYINT(1) NOT NULL DEFAULT 0, updated_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3))`,
 ];
 
 // Replaces a table's rows with a list, in one transaction (rows that disappeared from the file are removed).
@@ -191,6 +195,88 @@ const schedulePush = (name) => {
   syncTimers.set(name, setTimeout(() => void pushFile(name), SYNC_DELAY_MS));
 };
 
+// ── Binary files: same rule as the JSON stores (a missing file comes back from MySQL, a newer one goes up). ──
+// Paths are relative to the config folder. Single files plus whole folders, walked recursively.
+const BINARY_FILES = ["companion.mjs", "build-companion.mjs"];
+const BINARY_FOLDERS = ["companion-sounds", "claude-profiles"];
+// The companion is built from Coucou's licensed assets: kept in this machine's MySQL, never synced elsewhere.
+const LOCAL_ONLY = /^(companion\.mjs|build-companion\.mjs|companion-sounds\/)/;
+// Composer attachments live outside the config folder; in ws_files they go under "adjuntos/<name>".
+const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
+const UPLOAD_PREFIX = "adjuntos/";
+const fileFor = (path) => (path.startsWith(UPLOAD_PREFIX) ? join(UPLOADS_DIRECTORY, path.slice(UPLOAD_PREFIX.length)) : join(CONFIG_DIRECTORY, path));
+const sha = (buffer) => createHash("sha256").update(buffer).digest("hex");
+const walk = (folder) => {
+  const out = [];
+  for (const entry of readdirSync(join(CONFIG_DIRECTORY, folder), { withFileTypes: true })) {
+    const path = `${folder}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walk(path));
+    else if (entry.isFile()) out.push(path);
+  }
+  return out;
+};
+const binaryPathsOnDisk = () => [
+  ...BINARY_FILES.filter((name) => existsSync(join(CONFIG_DIRECTORY, name))),
+  ...BINARY_FOLDERS.flatMap((folder) => (existsSync(join(CONFIG_DIRECTORY, folder)) ? walk(folder) : [])),
+  ...(existsSync(UPLOADS_DIRECTORY) ? readdirSync(UPLOADS_DIRECTORY).filter((name) => !name.includes(".tmp")).map((name) => `${UPLOAD_PREFIX}${name}`) : []),
+];
+const pushedBinary = new Map();
+const pushBinary = async (path) => {
+  const file = fileFor(path);
+  if (!pool || !existsSync(file)) return;
+  try {
+    const data = readFileSync(file);
+    const hash = sha(data);
+    if (pushedBinary.get(path) === hash) return;
+    await pool.query(
+      "INSERT INTO ws_files (path, data, size, sha256, mtime, solo_local) VALUES (?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE data = VALUES(data), size = VALUES(size), sha256 = VALUES(sha256), mtime = VALUES(mtime), solo_local = VALUES(solo_local)",
+      [path, data, data.length, hash, Math.round(statSync(file).mtimeMs), LOCAL_ONLY.test(path) ? 1 : 0],
+    );
+    pushedBinary.set(path, hash);
+    status.synced[`files:${path.split("/")[0]}`] = Date.now();
+  } catch (error) {
+    Object.assign(status, { lastError: error.message });
+  }
+};
+const binaryTimers = new Map();
+const scheduleBinary = (path) => {
+  clearTimeout(binaryTimers.get(path));
+  binaryTimers.set(path, setTimeout(() => void pushBinary(path), SYNC_DELAY_MS));
+};
+const syncBinaryFiles = async () => {
+  const [rows] = await pool.query("SELECT path, sha256, mtime FROM ws_files");
+  const stored = new Map(rows.map((row) => [row.path, row]));
+  // Missing on disk: restored from MySQL, with its original date.
+  for (const [path, row] of stored) {
+    const file = fileFor(path);
+    if (existsSync(file)) continue;
+    const [[full]] = await pool.query("SELECT data FROM ws_files WHERE path = ?", [path]);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, full.data);
+    utimesSync(file, new Date(Number(row.mtime)), new Date(Number(row.mtime)));
+    pushedBinary.set(path, row.sha256);
+    console.log(`[db] ${path} restaurado desde MySQL`);
+  }
+  // On disk and new or changed: up it goes (the hash decides, not the date).
+  for (const path of binaryPathsOnDisk()) {
+    const hash = sha(readFileSync(fileFor(path)));
+    if (stored.get(path)?.sha256 === hash) pushedBinary.set(path, hash);
+    else await pushBinary(path);
+  }
+  // A new attachment (the upload streams to disk) reaches MySQL once it stops changing.
+  mkdirSync(UPLOADS_DIRECTORY, { recursive: true });
+  watch(UPLOADS_DIRECTORY, (event, name) => {
+    if (name && !name.includes(".tmp") && existsSync(join(UPLOADS_DIRECTORY, name))) scheduleBinary(`${UPLOAD_PREFIX}${name}`);
+  });
+  // Folders are watched too, so a new sound or profile file reaches MySQL on its own.
+  for (const folder of BINARY_FOLDERS) {
+    mkdirSync(join(CONFIG_DIRECTORY, folder), { recursive: true });
+    watch(join(CONFIG_DIRECTORY, folder), { recursive: true }, (event, name) => {
+      if (name && existsSync(join(CONFIG_DIRECTORY, folder, name)) && statSync(join(CONFIG_DIRECTORY, folder, name)).isFile()) scheduleBinary(relative(CONFIG_DIRECTORY, join(CONFIG_DIRECTORY, folder, name)));
+    });
+  }
+};
+
 // At start: connect, create the tables, and reconcile each file with MySQL (the newer side wins; a missing file is
 // restored, a store MySQL doesn't have yet is imported). Then watch the folder and push every change.
 export const initDatabase = async () => {
@@ -228,7 +314,9 @@ export const initDatabase = async () => {
   mkdirSync(CONFIG_DIRECTORY, { recursive: true });
   watch(CONFIG_DIRECTORY, (event, name) => {
     if (name && STORES[name]) schedulePush(name);
+    if (name && BINARY_FILES.includes(name)) scheduleBinary(name);
   });
+  await syncBinaryFiles().catch((error) => console.error(`[db] archivos binarios: ${error.message}`));
   status.lastSync = Date.now();
   console.log(`[db] MySQL conectado: ${Object.keys(status.synced).length} almacenes sincronizados`);
   return status;
@@ -270,4 +358,15 @@ export const listTrash = async (limit = 50) => {
   if (!pool) return [];
   const [rows] = await pool.query("SELECT id, source, item_id, data, deleted_at FROM ws_trash ORDER BY id DESC LIMIT ?", [limit]);
   return rows.map((row) => ({ id: row.id, source: row.source, itemId: row.item_id, name: row.data?.name ?? row.data?.title ?? row.item_id, deletedAt: row.deleted_at }));
+};
+
+// Deleting an attachment from the Adjuntos view removes its copy in MySQL too (it would come back at the next start).
+export const forgetUpload = async (name) => {
+  pushedBinary.delete(`${UPLOAD_PREFIX}${name}`);
+  if (pool) await pool.query("DELETE FROM ws_files WHERE path = ?", [`${UPLOAD_PREFIX}${name}`]);
+};
+export const uploadsInDatabase = async () => {
+  if (!pool) return null;
+  const [rows] = await pool.query("SELECT path FROM ws_files WHERE path LIKE 'adjuntos/%'");
+  return new Set(rows.map((row) => row.path.slice(UPLOAD_PREFIX.length)));
 };

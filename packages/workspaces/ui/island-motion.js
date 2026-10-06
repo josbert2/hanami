@@ -140,7 +140,12 @@ export const createIslandMotion = (island, inner, panel) => {
     // At rest it is only Mochi, so it may be narrower than the usual pill.
     // At rest it is only Mochi: a full circle as wide as it is tall.
     if (island.dataset.state === "rest") return { w: 40, h: 40, r: 20 };
-    return { w: clamp(inner.scrollWidth, COMPACT.w, maxWidth), h, r: h / 2 };
+    // Measured at its natural width: in the header the content is capped to the pill so the activity can end in
+    // "…", and measuring it capped would just read back the pill's current width and keep it stuck small.
+    inner.classList.add("is-measuring");
+    const natural = inner.scrollWidth;
+    inner.classList.remove("is-measuring");
+    return { w: clamp(natural, COMPACT.w, maxWidth), h, r: h / 2 };
   };
   const retarget = ({ shrinking = false } = {}) => {
     const { w, h, r } = targetSize();

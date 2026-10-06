@@ -1418,10 +1418,14 @@ body { font-size: 12.5px; }
 /* Centered with left: 50%, the island only had the right half of the header to grow into: on a narrow window its
    content got wider than the pill and was clipped dry by the border, without the ellipsis. It now sizes to its
    content up to a cap, and the activity line is the part that gives way, with "…". */
-.thread-header > .island { width: max-content; max-width: min(400px, 60%); }
+.thread-header > .island { max-width: min(400px, 60%); }
 .thread-header .island-inner { max-width: 100%; min-width: 0; box-sizing: border-box; }
 .thread-header .island-text { flex: 1 1 auto; max-width: none; overflow: hidden; }
 .thread-header .island-activity { flex: 1 1 auto; white-space: nowrap; }
+/* While island-motion measures the natural width, nothing is capped or shrunk. */
+.thread-header .island-inner.is-measuring { max-width: none; width: max-content; }
+.thread-header .island-inner.is-measuring .island-text, .thread-header .island-inner.is-measuring .island-activity { flex: none; overflow: visible; }
+.thread-header .island-title { min-width: 0; }
 
 /* ── Composer menu (Prompt Bar): gliding highlight, icons, footer hint ──────────────────────── */
 .slash-menu { padding: 4px; }
@@ -5205,6 +5209,36 @@ body[data-view="notes"] .main { display: none !important; }
   .nv-search { width: auto; flex: 1; }
 }
 
+/* Notas: "En curso", a note being worked on. A soft pulse beside the time and a ring on its color dot. */
+.nv-working { position: relative; width: 8px; height: 8px; border-radius: 99px; background: var(--green-2); }
+.nv-working::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; border: 1.5px solid var(--green-2); animation: nv-working-pulse 1.6s ease-out infinite; }
+@keyframes nv-working-pulse { from { opacity: 0.8; transform: scale(0.6); } to { opacity: 0; transform: scale(1.6); } }
+.nv-row.is-working .nv-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.nv-meta-working { color: var(--green-2); }
+.nv-icon.is-on, .nv-btn.is-on { color: var(--green-2); }
+@media (prefers-reduced-motion: reduce) { .nv-working::after { animation: none; } }
+
+/* Notas: send a note to a session. */
+.nv-meta-sent { color: var(--cyan); }
+#notes-view { position: relative; }
+.nv-send { position: absolute; inset: 0; z-index: 30; display: grid; place-items: start center; padding-top: 72px; background: rgba(10, 10, 14, 0.4); backdrop-filter: blur(3px); }
+.nv-send-card { width: min(460px, calc(100% - 32px)); max-height: calc(100% - 110px); display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--ground); box-shadow: var(--shadow-float, 0 20px 50px -12px rgba(0, 0, 0, 0.5)), 0 0 0 1px var(--hairline-strong); }
+.nv-send-card header { display: flex; align-items: center; justify-content: space-between; }
+.nv-send-card header strong { font-size: 15px; }
+.nv-send-card header button { width: 28px; height: 28px; border: 0; border-radius: 50%; background: var(--card); color: var(--ink); font-size: 17px; cursor: pointer; }
+.nv-send-note { margin: 0; color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-send-list { overflow: auto; display: grid; gap: 12px; padding-right: 2px; }
+.nv-send-group { display: grid; gap: 2px; }
+.nv-send-group > span { display: flex; align-items: center; gap: 8px; padding: 0 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.nv-send-group > span i { width: 8px; height: 8px; border-radius: 3px; background: var(--c); }
+.nv-send-item { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.nv-send-item:hover, .nv-send-item:focus-visible { background: var(--card); outline: none; }
+.nv-send-item b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-send-item small { flex: 0 0 auto; color: var(--dim); font-size: 12px; }
+.nv-send-item.is-new b { color: var(--cyan); }
+.nv-send-empty { margin: 8px; color: var(--dim); }
+.nv-send[hidden] { display: none; }
+
 /* ── Mochi abajo a la derecha (Apariencia → Dónde vive Mochi): the island as a bubble in the chat's corner ──
    The dock is a zero-size anchor right above the composer; the island hangs from its bottom-right corner, so it
    grows up and to the left into its card. Same compact layout as in the header. */
@@ -5230,28 +5264,6 @@ body[data-view="notes"] .main { display: none !important; }
 /* At rest it is a round bubble with Mochi; a hover lifts it a little. */
 .island-dock > .island[data-state="rest"]:hover { translate: 0 -2px; }
 .island-dock > .island[data-state="rest"] .island-inner { padding: 0; margin: 0 auto; }
-
-/* The setting: two little windows, Mochi on top or in the corner. */
-.island-place { display: flex; gap: 8px; }
-.island-place-option { display: flex; flex-direction: column; gap: 6px; width: 132px; padding: 6px 6px 8px; border: 0; border-radius: 14px; background: transparent; color: var(--dim); font: 500 12px/1.2 var(--font); text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
-.island-place-option:hover { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
-.island-place-option[aria-checked="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent, #c6f432) 60%, transparent); }
-.island-place-art { position: relative; display: block; height: 62px; border-radius: 9px; background: #151515; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
-.island-place-art b { position: absolute; left: 14%; right: 14%; bottom: 8px; height: 10px; border-radius: 5px; background: #262626; }
-.island-place-art em { position: absolute; left: 0; right: 0; top: 0; height: 12px; border-bottom: 1px solid var(--hairline); }
-.island-place-art i { position: absolute; width: 14px; height: 14px; border-radius: 99px; background: radial-gradient(circle at 40% 35%, #f3d2dc, #e8b4c4 70%); box-shadow: 0 0 0 1.5px #1f1f24, 0 0 0 2.5px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
-.island-place-art.is-header i { left: 50%; top: -1px; translate: -50% 0; width: 13px; height: 13px; }
-.island-place-art.is-corner i { right: 9px; bottom: 23px; }
-/* The last lines of the chat can always scroll clear of the bubble: the room goes inside the message list, never
-   under the composer (the composer lives in .thread, so padding there lifted it off the bottom). */
-.main:has(> .island-dock > .island:not([hidden])) .messages { padding-bottom: 72px; }
-/* Tamaño de Mochi: the whole island (rest bubble, pill and card) scales together. */
-:root[data-pref-island-size="s"] .island { zoom: 0.85; }
-:root[data-pref-island-size="l"] .island { zoom: 1.25; }
-.island-size { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
-.island-size button { height: 30px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; color: var(--dim); font: 500 12.5px var(--font); cursor: pointer; }
-.island-size button i { width: var(--d); height: var(--d); border-radius: 99px; background: radial-gradient(circle at 40% 35%, #f3d2dc, #e8b4c4 70%); }
-.island-size button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.11); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
 /* In the corner it never stretches into a pill: a round bubble with Mochi in the middle and the state ring around
    it; the words live in the globe above it. Clicked, it still opens into the panel. */
 .island-dock > .island:not(.is-expanded) .island-inner { position: static; display: block; width: auto; max-width: none; padding: 0 !important; margin: 0 !important; }
@@ -5295,6 +5307,85 @@ body[data-view="notes"] .main { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .island-globe, .island-globe.is-shown, .island-dock:has(> .island.is-expanded) > .island-globe.is-shown { transform: none; }
 }
+
+/* The setting: two little windows, Mochi on top or in the corner. */
+.island-place { display: flex; gap: 8px; }
+.island-place-option { display: flex; flex-direction: column; gap: 6px; width: 132px; padding: 6px 6px 8px; border: 0; border-radius: 14px; background: transparent; color: var(--dim); font: 500 12px/1.2 var(--font); text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.island-place-option:hover { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
+.island-place-option[aria-checked="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent, #c6f432) 60%, transparent); }
+.island-place-art { position: relative; display: block; height: 62px; border-radius: 9px; background: #151515; box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+.island-place-art b { position: absolute; left: 14%; right: 14%; bottom: 8px; height: 10px; border-radius: 5px; background: #262626; }
+.island-place-art em { position: absolute; left: 0; right: 0; top: 0; height: 12px; border-bottom: 1px solid var(--hairline); }
+.island-place-art i { position: absolute; width: 14px; height: 14px; border-radius: 99px; background: radial-gradient(circle at 40% 35%, #f3d2dc, #e8b4c4 70%); box-shadow: 0 0 0 1.5px #1f1f24, 0 0 0 2.5px color-mix(in srgb, var(--accent, #c6f432) 55%, transparent); }
+.island-place-art.is-header i { left: 50%; top: -1px; translate: -50% 0; width: 13px; height: 13px; }
+.island-place-art.is-corner i { right: 9px; bottom: 23px; }
+/* The last lines of the chat can always scroll clear of the bubble: the room goes inside the message list, never
+   under the composer (the composer lives in .thread, so padding there lifted it off the bottom). */
+.main:has(> .island-dock > .island:not([hidden])) .messages { padding-bottom: 72px; }
+/* Tamaño de Mochi: the whole island (rest bubble, pill and card) scales together. */
+:root[data-pref-island-size="s"] .island { zoom: 0.85; }
+:root[data-pref-island-size="l"] .island { zoom: 1.25; }
+.island-size { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); }
+.island-size button { height: 30px; display: inline-flex; align-items: center; gap: 7px; padding: 0 11px; border: 0; border-radius: 9px; background: transparent; color: var(--dim); font: 500 12.5px var(--font); cursor: pointer; }
+.island-size button i { width: var(--d); height: var(--d); border-radius: 99px; background: radial-gradient(circle at 40% 35%, #f3d2dc, #e8b4c4 70%); }
+.island-size button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.11); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+
+/* ── Adjuntos: the files sent from the composer, to review and clear out ───────────────────────── */
+body[data-view="attachments"] .main { display: none !important; }
+.attachments-view { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; animation: fade-up 320ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.attachments-view[hidden] { display: none; }
+.attachments-view svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.av-head { display: flex; align-items: center; gap: 12px; padding: 22px 24px 14px; border-bottom: 1px solid var(--hairline); flex-wrap: wrap; }
+.av-title { display: flex; align-items: baseline; gap: 12px; margin-right: auto; min-width: 0; }
+.av-title h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.av-count { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.av-search { width: min(280px, 30vw); height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim-3); }
+.av-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; padding: 0; color: var(--ink); font: 13px var(--font); }
+.av-seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--card-flat); }
+.av-seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--dim); font: 500 12.5px var(--font); cursor: pointer; }
+.av-seg button[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.av-btn { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--tab-on); color: var(--ink); font: 600 13px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline-strong); white-space: nowrap; }
+.av-btn.is-danger { background: var(--red); color: #fff; box-shadow: none; }
+.av-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 24px 4px; }
+.av-chip { height: 28px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border: 0; border-radius: 99px; background: transparent; color: var(--dim); font: 500 12.5px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--hairline); }
+.av-chip span { font-variant-numeric: tabular-nums; color: var(--dim-3); }
+.av-chip[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.av-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 24px 96px; }
+.av-day { display: flex; justify-content: space-between; padding: 16px 2px 8px; color: var(--dim); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.av-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; padding-top: 8px; }
+.av-card { position: relative; display: flex; flex-direction: column; border-radius: 16px; background: var(--card-flat); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; cursor: pointer; transition: box-shadow 160ms ease, transform 160ms ease; }
+.av-card:hover { box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.av-card.is-selected { box-shadow: inset 0 0 0 2px var(--cyan); }
+.av-preview { position: relative; aspect-ratio: 4 / 3; display: grid; place-items: center; background: var(--card); overflow: hidden; }
+.av-preview img { width: 100%; height: 100%; object-fit: cover; }
+.av-file { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--dim); }
+.av-file svg { width: 30px; height: 30px; stroke-width: 1.4; }
+.av-file b { font-size: 11px; letter-spacing: 0.08em; }
+.av-check { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7); color: #fff; }
+.av-card.is-selected .av-check { background: var(--cyan); box-shadow: none; color: #0b1a1e; }
+.av-check svg { width: 14px; height: 14px; stroke-width: 2.6; }
+.av-meta { padding: 9px 11px 10px; min-width: 0; }
+.av-name { margin: 0; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av-sub { margin: 2px 0 0; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.av-local { color: var(--amber); }
+.av-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity 140ms ease; }
+.av-card:hover .av-actions, .av-card:focus-within .av-actions { opacity: 1; }
+.av-actions button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 9px; background: rgba(15, 15, 18, 0.72); color: #fff; cursor: pointer; backdrop-filter: blur(6px); }
+.av-actions button svg { width: 14px; height: 14px; }
+.av-actions button.is-danger:hover { background: var(--red); }
+.av-card.is-ghost { cursor: default; }
+.av-card.is-ghost .av-meta p { height: 10px; margin: 4px 0; border-radius: 5px; background: var(--card); }
+.av-card.is-ghost .av-meta p + p { width: 55%; }
+.av-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 72px 16px; text-align: center; }
+.av-empty-art { display: flex; gap: 8px; margin-bottom: 12px; }
+.av-empty-art span { width: 64px; height: 48px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+.av-empty-art span:nth-child(2) { transform: translateY(-8px); }
+.av-empty-title { margin: 0; font-size: 15px; font-weight: 600; }
+.av-empty-text { margin: 0; color: var(--dim); font-size: 13px; max-width: 46ch; }
+.av-confirm { position: absolute; left: 50%; bottom: 22px; z-index: 5; transform: translateX(-50%); width: min(640px, calc(100% - 32px)); display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--ground); box-shadow: var(--shadow-float, 0 20px 50px -12px rgba(0, 0, 0, 0.5)), 0 0 0 1px var(--hairline-strong); animation: fade-up 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.av-confirm[hidden] { display: none; }
+.av-confirm p { flex: 1; margin: 0; font-size: 13px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .attachments-view, .av-confirm { animation: none; } }
 
 /* Tables in answers (renderMarkdown → tableHtml): a card with title, row count and "Copiar"; the first column is the
    row's label; wide tables scroll sideways with the label pinned; in a narrow column each row becomes a card. */
@@ -5388,7 +5479,6 @@ body[data-view="notes"] .main { display: none !important; }
 .office-layout-options button[aria-checked="true"] { color: var(--accent, #c6f432); box-shadow: inset 0 0 0 1.5px var(--accent, #c6f432); }
 .office-layout-options button[aria-checked="true"] .office-layout-check { display: block; }
 .office-layout-done { width: 100%; height: 36px; margin-top: 14px; border: 0; border-radius: 11px; background: var(--ink); color: var(--ground, #1a1a1a); font: 600 13px var(--font); cursor: pointer; }
-
 /* Oficina · Mapa: the onboarding, Gather-style — choices on the left, the offices as pictures on the right. */
 .office-onboard { width: min(980px, calc(100% - 32px)); min-height: min(520px, calc(100% - 40px)); display: grid; grid-template-columns: 340px minmax(0, 1fr); border-radius: 24px; overflow: hidden; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 30px 80px -24px rgba(0, 0, 0, 0.65); }
 .office-onboard-side { display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 32px 28px; }
@@ -5410,7 +5500,6 @@ body[data-view="notes"] .main { display: none !important; }
 .office-shot.is-single { inset: 8% 7%; width: auto; aspect-ratio: auto; rotate: -1deg; }
 .office-shot.is-single canvas { object-fit: cover; object-position: center; }
 @media (max-width: 860px) { .office-onboard { grid-template-columns: 1fr; } .office-onboard-preview { display: none; } }
-
 /* Oficina · Mapa · Decorar: the object picker on the right of the map; the map shows a grid feel while editing. */
 .office-decor-button[aria-pressed="true"] { background: rgba(198, 244, 50, 0.14); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #c6f432) 50%, transparent); }
 .office-decor { position: absolute; top: 12px; right: 12px; bottom: 12px; z-index: 4; width: 300px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 20px 50px -20px rgba(0, 0, 0, 0.6); }
