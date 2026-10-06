@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "./client";
-import type { ProfilesResponse, Session, SyncStatus, Workspace } from "./types";
+import type { ProfilesResponse, Session, SyncCheck, SyncDevice, SyncStatus, Workspace } from "./types";
 
 export const syncStatusQuery = queryOptions({
   queryKey: ["sync"],
@@ -22,3 +22,13 @@ export const sessionsQuery = (workspaceId: string) =>
     queryKey: ["workspaces", workspaceId, "sessions"],
     queryFn: ({ signal }) => apiRequest<Session[]>(`/workspaces/${workspaceId}/sessions`, { signal }),
   });
+
+export const syncDevicesQuery = queryOptions({
+  queryKey: ["sync", "devices"],
+  queryFn: ({ signal }) => apiRequest<{ devices: SyncDevice[] }>("/sync/devices", { signal }).then((data) => data.devices),
+});
+
+export const syncCheckQuery = queryOptions({
+  queryKey: ["sync", "check"],
+  queryFn: ({ signal }) => apiRequest<SyncCheck>("/sync/check", { signal }),
+});

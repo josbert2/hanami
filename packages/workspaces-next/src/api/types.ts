@@ -11,6 +11,30 @@ export interface SyncStatus {
   running: boolean;
   lastSyncAt: number;
   lastError: string;
+  remoteWorkspaces: { id: string; name: string }[];
+}
+
+export interface SyncDevice {
+  id: string;
+  name: string;
+  lastSeen: number | null;
+  isYou: boolean;
+  revoked?: boolean;
+}
+
+export interface SyncCheckRow {
+  group: string;
+  label: string;
+  local: number;
+  server: number;
+  pending: number;
+  ok: boolean;
+}
+
+export interface SyncCheck {
+  checkedAt: number;
+  ok: boolean;
+  rows: SyncCheckRow[];
 }
 
 export interface LiveEvent {

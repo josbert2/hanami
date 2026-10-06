@@ -1,3 +1,4 @@
+import { SettingsView } from "@/components/settings/settings-view";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { Rail } from "./rail";
@@ -12,7 +13,7 @@ export const AppShell = () => {
       <Rail currentView={currentView} />
       <Sidebar />
       <main className="main" id="main" />
-      {currentView === "workspaces" ? null : <ViewPlaceholder view={currentView} />}
+      {currentView === "workspaces" ? null : currentView === "settings" ? <SettingsView /> : <ViewPlaceholder view={currentView} />}
     </div>
   );
 };
