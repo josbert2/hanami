@@ -4150,32 +4150,74 @@ const syncPanel = Object.assign(document.createElement("div"), { className: "syn
 syncPanel.setAttribute("role", "dialog");
 syncPanel.setAttribute("aria-label", "Sincronización de los repositorios");
 document.body.append(syncPanel);
+// Iconsax outline icons, painted with currentColor.
+const SYNC_ICONS = {
+  down: '<path d="M12 21.25c-.19 0-.38-.07-.53-.22L5.4 14.96a.75.75 0 0 1 1.06-1.06L12 19.44l5.54-5.54a.75.75 0 0 1 1.06 1.06l-6.07 6.07c-.15.15-.34.22-.53.22Z"/><path d="M12 21.08a.75.75 0 0 1-.75-.75V3.5a.75.75 0 0 1 1.5 0v16.83c0 .41-.34.75-.75.75Z"/>',
+  doc: '<path d="M15 22.75H9c-5.43 0-7.75-2.32-7.75-7.75V9C1.25 3.57 3.57 1.25 9 1.25h5a.75.75 0 0 1 0 1.5H9C4.39 2.75 2.75 4.39 2.75 9v6c0 4.61 1.64 6.25 6.25 6.25h6c4.61 0 6.25-1.64 6.25-6.25v-5a.75.75 0 0 1 1.5 0v5c0 5.43-2.32 7.75-7.75 7.75Z"/><path d="M22 10.75h-4c-3.42 0-4.75-1.33-4.75-4.75V2a.75.75 0 0 1 1.28-.53l8 8A.75.75 0 0 1 22 10.75ZM14.75 3.81V6c0 2.58.67 3.25 3.25 3.25h2.19l-5.44-5.44Z"/>',
+  git: '<path d="M5.96 8.36a3.49 3.49 0 1 1 0-6.98 3.49 3.49 0 0 1 0 6.98Zm0-5.49a1.99 1.99 0 1 0 0 3.98 1.99 1.99 0 0 0 0-3.98ZM5.96 22.63a3.49 3.49 0 1 1 0-6.98 3.49 3.49 0 0 1 0 6.98Zm0-5.49a1.99 1.99 0 1 0 0 3.98 1.99 1.99 0 0 0 0-3.98Z"/><path d="M5.96 17.14a.75.75 0 0 1-.75-.75V7.61a.75.75 0 0 1 1.5 0v8.78c0 .41-.34.75-.75.75ZM18.04 16.59a3.49 3.49 0 1 1 0-6.98 3.49 3.49 0 0 1 0 6.98Zm0-5.49a1.99 1.99 0 1 0 0 3.98 1.99 1.99 0 0 0 0-3.98Z"/><path d="M15.29 13.85h-3.84a6.25 6.25 0 0 1-6.24-6.24.75.75 0 0 1 1.5 0 4.75 4.75 0 0 0 4.74 4.74h3.84a.75.75 0 0 1 0 1.5Z"/>',
+  tick: '<path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12S6.07 1.25 12 1.25 22.75 6.07 22.75 12 17.93 22.75 12 22.75Zm0-20C6.9 2.75 2.75 6.9 2.75 12S6.9 21.25 12 21.25 21.25 17.1 21.25 12 17.1 2.75 12 2.75Z"/><path d="M10.58 15.58a.75.75 0 0 1-.53-.22l-2.83-2.83a.75.75 0 0 1 1.06-1.06l2.3 2.3 5.14-5.14a.75.75 0 0 1 1.06 1.06l-5.67 5.67a.75.75 0 0 1-.53.22Z"/>',
+  refresh: '<path d="M15.89 17.19h-2.22a.75.75 0 0 1-.53-1.28l2.21-2.22a3.29 3.29 0 0 0-.01-4.54 3.03 3.03 0 0 0-1.75-.85.75.75 0 0 1 .15-1.49 4.53 4.53 0 0 1 2.67 1.3 4.8 4.8 0 0 1 0 6.63l-.95.95h.42a.75.75 0 0 1 0 1.5Z"/><path d="M10.33 17.19h-.08a4.53 4.53 0 0 1-2.67-1.3 4.8 4.8 0 0 1 0-6.63l.95-.95h-.42a.75.75 0 0 1 0-1.5h2.22a.75.75 0 0 1 .53 1.28l-2.21 2.22a3.29 3.29 0 0 0 .01 4.54c.46.48 1.08.78 1.75.85a.75.75 0 0 1-.08 1.49Z"/><path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12S6.07 1.25 12 1.25 22.75 6.07 22.75 12 17.93 22.75 12 22.75Zm0-20C6.9 2.75 2.75 6.9 2.75 12S6.9 21.25 12 21.25 21.25 17.1 21.25 12 17.1 2.75 12 2.75Z"/>',
+};
+const syncIcon = (name, extra = "") => `<svg class="sync-icon ${extra}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${SYNC_ICONS[name]}</svg>`;
+const syncCell = (count, tone) => (count ? `<span class="sync-cell is-${tone}">${count}</span>` : '<span class="sync-cell is-zero">—</span>');
+const syncBadge = (workspace) =>
+  `<span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, var(--raised-2, #262626)); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>`;
+const syncBusy = new Map(); // workspaceId → label of the action running there
 const paintSyncPanel = () => {
   const { repos, waiting } = syncSummary();
-  const chip = (tone, text, tip) => `<span class="sync-chip is-${tone}" title="${escapeHtml(tip)}">${text}</span>`;
-  const rows = waiting
-    .map((workspace) => {
-      const pending = syncPendingOf(workspace);
-      return `<button type="button" class="sync-row" data-sync-open="${workspace.id}">
-        <span class="workspace-badge" style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</span>
-        <span class="sync-row-text"><b>${escapeHtml(workspace.name)}</b><small>⎇ ${escapeHtml(workspace.git.branch)}</small></span>
-        <span class="sync-chips">${[
-          pending.dirty && chip("dirty", `${pending.dirty} sin commit`, `${pending.dirty} ${pending.dirty === 1 ? "archivo con cambios" : "archivos con cambios"} sin commitear`),
-          pending.behind && chip("pull", `↓ ${pending.behind}`, `${pending.behind} ${pending.behind === 1 ? "commit" : "commits"} para hacer pull`),
-          pending.ahead && chip("push", `↑ ${pending.ahead}`, `${pending.ahead} ${pending.ahead === 1 ? "commit" : "commits"} sin subir`),
-        ].filter(Boolean).join("")}</span>
-      </button>`;
-    })
-    .join("");
-  const checking = repos.filter((workspace) => !syncRemoteOf(workspace.id)).length;
-  const synced = repos.length - waiting.length;
-  syncPanel.innerHTML = `
-    <header><strong>${waiting.length ? "Por sincronizar" : "Todo al día"}</strong><span>${repos.length} ${repos.length === 1 ? "repositorio" : "repositorios"}</span></header>
-    ${rows ? `<div class="sync-list">${rows}</div>` : `<p class="sync-empty">${repos.length ? "Todo commiteado y sin commits por bajar ni subir." : "Ningún workspace de este perfil es un repositorio git."}</p>`}
-    <footer>${synced && waiting.length ? `<span class="sync-ok"><i></i>${synced} al día</span>` : "<span></span>"}${checking ? `<span class="sync-checking">Revisando ${checking} en el remoto…</span>` : ""}</footer>`;
+  const checking = repos.filter((workspace) => !syncRemoteOf(workspace.id));
+  const synced = repos.filter((workspace) => syncRemoteOf(workspace.id) && !waiting.includes(workspace));
+  const isAllSynced = repos.length > 0 && !waiting.length && !checking.length;
+  // Waiting repos first, then the ones whose remote is still being read; when all is in step, every repo.
+  const listed = isAllSynced ? repos : [...waiting, ...checking.filter((workspace) => !waiting.includes(workspace))];
+  const row = (workspace) => {
+    const pending = syncPendingOf(workspace);
+    const isChecking = !syncRemoteOf(workspace.id);
+    const busy = syncBusy.get(workspace.id);
+    const isCalm = !pending.dirty && !pending.ahead && !pending.behind;
+    const skel = (width) => `<span class="sync-cell"><span class="sync-skel" style="width: ${width}px"></span></span>`;
+    const actions = [
+      pending.behind && `<button type="button" class="sync-btn is-primary" data-sync-action="pull" data-workspace="${workspace.id}">${syncIcon("down")}Bajar <span class="sync-btn-count">${pending.behind}</span></button>`,
+      pending.dirty && `<button type="button" class="sync-btn${pending.behind ? "" : " is-primary"}" data-sync-action="commit" data-workspace="${workspace.id}">${syncIcon("doc")}Commit…</button>`,
+      (pending.ahead || pending.noUpstream) && `<button type="button" class="sync-btn${pending.behind || pending.dirty ? "" : " is-primary"}" data-sync-action="push" data-workspace="${workspace.id}">${syncIcon("down", "is-up")}Subir${pending.ahead ? ` <span class="sync-btn-count">${pending.ahead}</span>` : ""}</button>`,
+    ].filter(Boolean);
+    return `<div class="sync-row${isCalm ? " is-calm" : ""}">
+      <button type="button" class="sync-repo" data-sync-open="${workspace.id}" title="Abrir ${escapeHtml(workspace.name)}">
+        ${syncBadge(workspace)}
+        <span class="sync-repo-text"><b>${escapeHtml(workspace.name)}</b><small>${syncIcon("git")}<span>${escapeHtml(workspace.git.branch)}</span></small></span>
+      </button>
+      ${syncCell(pending.dirty, "local")}
+      ${isChecking ? skel(26) + skel(18) : syncCell(pending.behind, "remote") + syncCell(pending.ahead, "push")}
+      ${busy ? `<div class="sync-row-actions is-busy">${syncIcon("refresh", "is-spinning")}${escapeHtml(busy)}</div>` : actions.length && !isChecking ? `<div class="sync-row-actions">${actions.join("")}</div>` : ""}
+    </div>`;
+  };
+  const meta = checking.length
+    ? `<span class="sync-meta">${syncIcon("refresh", "is-spinning")}Revisando el remoto…</span>`
+    : `<span class="sync-meta">${isAllSynced ? `${repos.length} ${repos.length === 1 ? "repositorio" : "repositorios"}` : `${waiting.length} de ${repos.length} ${repos.length === 1 ? "repositorio" : "repositorios"}`}</span>`;
+  const footer = checking.length
+    ? `<span>Revisando ${checking.length} en el remoto…</span><span>Las acciones aparecen al terminar</span>`
+    : isAllSynced
+      ? `<span>Todo commiteado y en línea con el remoto</span><button type="button" class="sync-btn is-icon" data-sync-action="refresh" aria-label="Volver a revisar el remoto" title="Volver a revisar el remoto">${syncIcon("refresh")}</button>`
+      : synced.length
+        ? `<span class="sync-ok"><i></i><span>${synced.length} al día</span><span class="sync-ok-names">${synced.map((workspace) => escapeHtml(workspace.name)).join(" · ")}</span></span><button type="button" class="sync-btn is-icon" data-sync-action="refresh" aria-label="Volver a revisar el remoto" title="Volver a revisar el remoto">${syncIcon("refresh")}</button>`
+        : "";
+  syncPanel.innerHTML = !repos.length
+    ? `<header><strong>Sincronización</strong></header><p class="sync-empty">Ningún workspace de este perfil es un repositorio git.</p>`
+    : `<header><strong>${isAllSynced ? `${syncIcon("tick", "is-ok")}Todo al día` : "Por sincronizar"}</strong>${meta}</header>
+    <div class="sync-grid sync-colhead"><span>Repositorio</span><span>Sin commit</span><span>Por bajar</span><span>Por subir</span></div>
+    <div class="sync-list">${listed.map(row).join("")}</div>
+    ${footer ? `<footer>${footer}</footer>` : ""}`;
 };
 let syncHideTimer = 0;
 let syncRemoteCheckedAt = 0;
+const recheckSyncRemotes = ({ fresh = false } = {}) => {
+  syncRemoteCheckedAt = Date.now();
+  for (const workspace of syncSummary().repos) {
+    if (fresh) remoteByWorkspace.delete(workspace.id); // back to "revisando" while the remote answers
+    void loadRemote(workspace.id, { fresh }).then(() => renderSyncDot());
+  }
+  paintSyncPanel();
+};
 const openSyncPanel = () => {
   clearTimeout(syncHideTimer);
   const box = byId("rail-status").getBoundingClientRect();
@@ -4184,10 +4226,7 @@ const openSyncPanel = () => {
   syncPanel.hidden = false;
   paintSyncPanel();
   // Every repo's remote, at most once a minute while you look (the server fetches each at most every 2 minutes).
-  if (Date.now() - syncRemoteCheckedAt > 60000) {
-    syncRemoteCheckedAt = Date.now();
-    for (const workspace of syncSummary().repos) void loadRemote(workspace.id).then(() => renderSyncDot());
-  }
+  if (Date.now() - syncRemoteCheckedAt > 60000) recheckSyncRemotes();
 };
 const closeSyncPanelSoon = () => {
   clearTimeout(syncHideTimer);
@@ -4198,12 +4237,76 @@ byId("rail-status").addEventListener("mouseleave", closeSyncPanelSoon);
 byId("rail-status").addEventListener("focus", openSyncPanel);
 byId("rail-status").addEventListener("blur", closeSyncPanelSoon);
 syncPanel.addEventListener("mouseenter", () => clearTimeout(syncHideTimer));
-syncPanel.addEventListener("mouseleave", closeSyncPanelSoon);
-syncPanel.addEventListener("click", (event) => {
-  const row = event.target.closest("[data-sync-open]");
-  if (!row) return;
-  syncPanel.hidden = true;
-  void openWorkspace(row.dataset.syncOpen);
+syncPanel.addEventListener("mouseleave", () => {
+  if (!syncPanel.contains(document.activeElement)) closeSyncPanelSoon();
+});
+syncPanel.addEventListener("focusin", () => clearTimeout(syncHideTimer));
+syncPanel.addEventListener("focusout", (event) => {
+  if (!syncPanel.contains(event.relatedTarget)) closeSyncPanelSoon();
+});
+// After any action: the repo's files and remote again, then the dot and the panel.
+const refreshSyncOf = async (workspaceId) => {
+  await refreshGit(workspaceId);
+  await loadRemote(workspaceId, { fresh: true });
+  if (workspaceId === state.workspaceId) {
+    renderBranch(currentWorkspace());
+    void loadPublish();
+  }
+  renderSyncDot();
+  if (!syncPanel.hidden) paintSyncPanel();
+};
+const runSyncAction = async (workspaceId, label, request) => {
+  syncBusy.set(workspaceId, label);
+  if (!syncPanel.hidden) paintSyncPanel();
+  try {
+    return await request();
+  } finally {
+    syncBusy.delete(workspaceId);
+    await refreshSyncOf(workspaceId);
+  }
+};
+syncPanel.addEventListener("click", async (event) => {
+  const open = event.target.closest("[data-sync-open]");
+  if (open) {
+    syncPanel.hidden = true;
+    return void openWorkspace(open.dataset.syncOpen);
+  }
+  const button = event.target.closest("[data-sync-action]");
+  if (!button) return;
+  const action = button.dataset.syncAction;
+  if (action === "refresh") return recheckSyncRemotes({ fresh: true });
+  const workspace = state.workspaces.find((candidate) => candidate.id === button.dataset.workspace);
+  if (!workspace?.git || syncBusy.has(workspace.id)) return;
+  const remote = syncRemoteOf(workspace.id);
+  if (action === "commit") {
+    // The app's own publish flow: the GitHub surface lists the files, suggests the message and confirms.
+    syncPanel.hidden = true;
+    await openWorkspace(workspace.id);
+    return openSurfaceFromPalette("github");
+  }
+  if (action === "pull") {
+    const isConfirmed = await confirmAction({
+      title: `¿Traigo ${remote.behind} cambio${remote.behind === 1 ? "" : "s"} de ${remote.upstream} a ${workspace.name}?`,
+      detail: `<p>Es un <code>git pull --ff-only</code>: solo avanza tu rama, no mezcla ni pisa nada. Si tienes cambios que chocan o las ramas se separaron, git no hace nada y te dice por qué.</p>`,
+      confirmLabel: "Traer cambios",
+    });
+    if (!isConfirmed) return;
+    // fetch, not api(): a refused pull answers 409 with git's own output, which is what the toast shows.
+    const result = await runSyncAction(workspace.id, `Bajando ${remote.behind}…`, () => fetch(`/api/workspaces/${workspace.id}/remote/pull`, { method: "POST" }).then((response) => response.json()).catch((error) => ({ ok: false, output: error.message })));
+    notify(result.ok ? { kind: "finished", title: `${workspace.name} quedó al día`, body: `Tu rama avanzó hasta ${escapeHtml(remote.upstream)}.` } : { kind: "error", title: `Git no pudo traer los cambios a ${workspace.name}`, body: `<code>${escapeHtml(result.output ?? "")}</code>` });
+    return;
+  }
+  if (action === "push") {
+    const target = remote?.upstream ?? `origin/${workspace.git.branch}`;
+    const isConfirmed = await confirmAction({
+      title: `¿Subo ${workspace.git.branch} de ${workspace.name} a GitHub?`,
+      detail: `<p>${remote?.ahead ? `${remote.ahead} ${remote.ahead === 1 ? "commit" : "commits"}` : "La rama"} a <b class="mono">${escapeHtml(target)}</b>.</p>`,
+      confirmLabel: "Push",
+    });
+    if (!isConfirmed) return;
+    const result = await runSyncAction(workspace.id, "Subiendo…", () => api(`/workspaces/${workspace.id}/publish/push`, { method: "POST", body: {} }).then(() => ({ ok: true })).catch((error) => ({ ok: false, output: error.message })));
+    notify(result.ok ? { kind: "finished", title: `${workspace.name} subido`, body: `Tus commits ya están en ${escapeHtml(target)}.` } : { kind: "error", title: `Git no pudo subir ${workspace.name}`, body: `<code>${escapeHtml(result.output ?? "")}</code>` });
+  }
 });
 
 // The branch chip in the composer: branch name plus how many files have uncommitted changes.
