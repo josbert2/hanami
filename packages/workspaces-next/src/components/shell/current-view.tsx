@@ -1,0 +1,32 @@
+import { SettingsView } from "@/components/settings/settings-view";
+import { AgentsView } from "@/components/views/agents/agents-view";
+import { AttachmentsView } from "@/components/views/attachments/attachments-view";
+import { BoardView } from "@/components/views/board/board-view";
+import { CopyView } from "@/components/views/copy/copy-view";
+import { KnowledgeView } from "@/components/views/knowledge/knowledge-view";
+import { NotesView } from "@/components/views/notes/notes-view";
+import { OfficeView } from "@/components/views/office/office-view";
+import { WorkPanelView } from "@/components/views/panel/work-panel-view";
+import { TabsView } from "@/components/views/tabs/tabs-view";
+import { TransferView } from "@/components/views/transfer/transfer-view";
+import type { View } from "@/views";
+
+const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, () => React.ReactNode> = {
+  knowledge: KnowledgeView,
+  agents: AgentsView,
+  board: BoardView,
+  panel: WorkPanelView,
+  office: OfficeView,
+  tabs: TabsView,
+  copy: CopyView,
+  notes: NotesView,
+  transfer: TransferView,
+  attachments: AttachmentsView,
+  settings: SettingsView,
+};
+
+export const CurrentView = ({ view }: { view: View }) => {
+  if (view === "workspaces") return null;
+  const ViewComponent = VIEW_COMPONENTS[view];
+  return <ViewComponent />;
+};

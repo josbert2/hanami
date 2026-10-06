@@ -5,6 +5,9 @@ import type { ContextUsage, SentRun } from "@/components/composer/composer-types
 import { Island } from "@/components/island/island";
 import { PinnedAsk } from "@/components/island/pinned-ask";
 import { playCue } from "@/components/notify/utils/play-cue";
+import { SidePanel } from "@/components/side-panel/side-panel";
+import { useSidePanel } from "@/components/side-panel/side-panel-store";
+import { useOpenFileInPanel } from "@/components/side-panel/use-open-file-in-panel";
 import { ThreadMain } from "@/components/thread/thread-main";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { ThreadItem } from "@/components/thread/thread-types";
@@ -21,6 +24,8 @@ export const Conversation = () => {
   const workspaceId = useCurrentWorkspaceId();
   const sessionId = useCurrentSessionId();
   const navigate = useNavigate();
+  const { isOpen: isDevOpen, toggle: toggleDev } = useSidePanel();
+  const openFileInPanel = useOpenFileInPanel();
   const items = useThreadStore((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS));
 
   // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage.
@@ -43,5 +48,5 @@ export const Conversation = () => {
     [navigate, sessionId],
   );
 
-  return <ThreadMain island={<><Island /><PinnedAsk /></>} composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
+  return <ThreadMain sidePanel={<SidePanel />} isDevOpen={isDevOpen} onToggleDev={toggleDev} onOpenFile={openFileInPanel} island={<><Island /><PinnedAsk /></>} composer={workspaceId ? <Composer workspaceId={workspaceId} sessionId={sessionId} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} onSent={onSent} /> : null} />;
 };

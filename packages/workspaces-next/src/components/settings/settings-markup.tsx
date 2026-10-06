@@ -1,4 +1,5 @@
 // Generated from the legacy index.html by scripts/html-to-jsx.mjs — same markup as the legacy UI. Regenerate, don't edit by hand.
+import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
 import { SyncSettingsCard } from "./sync-settings-card";
 
 interface SettingsMarkupProps {
@@ -1207,77 +1208,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
         <h2>
           Notas del borde
         </h2>
-        <div className="settings-card" id="edgenotes-settings">
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Activar notas del borde
-              </div>
-              <div className="settings-hint">
-                Notas adhesivas pegadas al borde, como EdgeNotes. Acerca el mouse al borde para abrirlas. 
-                <span id="en-count" />
-              </div>
-            </div>
-            <button type="button" className="switch" id="en-enabled" role="switch" aria-checked="false" aria-label="Activar notas del borde">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Lado
-              </div>
-              <div className="settings-hint">
-                En qué borde de la ventana viven.
-              </div>
-            </div>
-            <div className="en-sides" role="radiogroup" aria-label="Lado">
-              <button type="button" role="radio" data-en-side="left" aria-checked="false">
-                Izquierdo
-              </button>
-              <button type="button" role="radio" data-en-side="right" aria-checked="true">
-                Derecho
-              </button>
-            </div>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Colores
-              </div>
-              <div className="settings-hint">
-                Clic derecho en una nota para cambiar el suyo; Ctrl + . lo rota.
-              </div>
-            </div>
-            <div className="en-palettes" id="en-palettes" role="radiogroup" aria-label="Colores" />
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Modo compacto
-              </div>
-              <div className="settings-hint">
-                Mismas proporciones, todo más chico.
-              </div>
-            </div>
-            <button type="button" className="switch" id="en-compact" role="switch" aria-checked="false" aria-label="Modo compacto">
-              <i />
-            </button>
-          </div>
-          <div className="settings-row">
-            <div>
-              <div className="settings-label">
-                Nota nueva
-              </div>
-              <div className="settings-hint">
-                También con el + al abrir el riel.
-              </div>
-            </div>
-            <button type="button" className="settings-button" id="en-new">
-              Nueva nota
-            </button>
-          </div>
-        </div>
+        <EdgeNotesSettingsCard />
       </section>
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
         <h2>

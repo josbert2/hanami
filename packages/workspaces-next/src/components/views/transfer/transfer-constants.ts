@@ -1,0 +1,11 @@
+export const TRANSFER_QUERY_KEY = ["transfer"] as const;
+export const TRANSFER_RESCAN_AFTER_MS = 120_000;
+export const TRANSFER_COPIED_MS = 1600;
+export const TRANSFER_PEER_PORT = 4361;
+export const TRANSFER_ALL_TARGET = "all";
+export const TRANSFER_BYTE_UNITS = ["B", "KB", "MB", "GB"];
+export const TRANSFER_BYTES_PER_UNIT = 1024;
+export const TRANSFER_EXTENSION_PATTERN = /\.([a-z0-9]{1,4})$/i;
+export const TRANSFER_BUSY_STATES = ["recibiendo", "subiendo"];
+export const TRANSFER_PERCENT_MAX = 100;
+export const TRANSFER_RENAME_MAX_LENGTH = 40;

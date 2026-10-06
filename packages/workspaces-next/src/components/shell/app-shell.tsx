@@ -1,10 +1,10 @@
-import { SettingsView } from "@/components/settings/settings-view";
+import { EdgeNotes } from "@/components/edgenotes/edgenotes";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { Conversation } from "./conversation";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
-import { ViewPlaceholder } from "./view-placeholder";
+import { CurrentView } from "./current-view";
 
 export const AppShell = () => {
   const currentView = useCurrentView();
@@ -14,7 +14,8 @@ export const AppShell = () => {
       <Rail currentView={currentView} />
       <Sidebar />
       <Conversation />
-      {currentView === "workspaces" ? null : currentView === "settings" ? <SettingsView /> : <ViewPlaceholder view={currentView} />}
+      <CurrentView view={currentView} />
+      <EdgeNotes />
     </div>
   );
 };
