@@ -1330,7 +1330,7 @@ const renderSidebar = () => {
   const sidebarHtml = filled(byGroupOrder(topGroups)).map(renderGroup).join("") + (filled(bottomGroups).length ? `<div class="sidebar-bottom-groups">${filled(bottomGroups).map(renderGroup).join("")}</div>` : "");
   // Every event of a reply calls this; rebuilding identical rows made the list (and its Mochis) flicker.
   const sidebarKey = sidebarHtml.replace(/ is-entering/g, "");
-  if (sidebarKey !== lastSidebarKey || sidebarHtml.includes(" is-entering")) {
+  if (!sidebarHeldBack && (sidebarKey !== lastSidebarKey || sidebarHtml.includes(" is-entering"))) {
     lastSidebarKey = sidebarKey;
     // Patched in place, not replaced: only the rows (and texts) that changed are touched, so Mochi, the rings and
     // the pixel loaders keep running while "Razonando" turns into "Leyendo…".
@@ -1515,62 +1515,142 @@ const byGroupOrder = (entries) =>
     .sort((a, b) => a[1] - b[1])
     .map(([entry]) => entry);
 const groupHeader = (group, count) =>
-  `<button type="button" class="group-header" data-group-toggle="${escapeHtml(group)}" aria-expanded="${!collapsedGroups.has(group)}"${group === "Fijados" ? "" : ` draggable="true" data-group-drag="${escapeHtml(group)}"`}>
-    <span>${escapeHtml(group)} <em>(${count})</em></span><i></i>
+  `<button type="button" class="group-header" data-group-toggle="${escapeHtml(group)}" aria-expanded="${!collapsedGroups.has(group)}"${group === "Fijados" ? "" : ` data-group-drag="${escapeHtml(group)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"`}>
+    <span>${escapeHtml(group)} <em>(${count})</em></span><i></i>${group === "Fijados" ? "" : '<b class="group-grip" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12"><circle cx="9" cy="6" r="1.4"></circle><circle cx="15" cy="6" r="1.4"></circle><circle cx="9" cy="12" r="1.4"></circle><circle cx="15" cy="12" r="1.4"></circle><circle cx="9" cy="18" r="1.4"></circle><circle cx="15" cy="18" r="1.4"></circle></svg></b>'}
     <svg viewBox="0 0 24 24" width="12" height="12"><path d="m6 9 6 6 6-6"></path></svg>
   </button>`;
 
-// Drag a category header onto another to move it there (within the top list or within the bottom one).
-let draggedGroup = null;
+// Reorder categories by dragging their header: the whole category (header and its workspaces) lifts and follows the
+// pointer, the others slide out of the way, and on release it settles into place. Esc cancels; Alt+↑/↓ moves the
+// focused category with the keyboard. Moves stay within the top list or within the bottom one.
+let groupSort = null;
 let groupDragEndedAt = 0;
-const clearGroupDrop = () => {
-  for (const header of document.querySelectorAll(".group-header.is-drop-before, .group-header.is-drop-after, .group-header.is-dragging")) header.classList.remove("is-drop-before", "is-drop-after", "is-dragging");
-};
-const groupDropTarget = (event) => {
-  const header = event.target.closest?.(".group-header[data-group-drag]");
-  const source = draggedGroup && byId("workspace-list").querySelector(`[data-group-drag="${CSS.escape(draggedGroup)}"]`);
-  if (!header || !source || header === source) return null;
-  if (Boolean(header.closest(".sidebar-bottom-groups")) !== Boolean(source.closest(".sidebar-bottom-groups"))) return null;
-  const box = header.getBoundingClientRect();
-  return { header, isAfter: event.clientY > box.top + box.height / 2 };
-};
-byId("workspace-list").addEventListener("dragstart", (event) => {
-  const header = event.target.closest?.(".group-header[data-group-drag]");
-  if (!header) return;
-  draggedGroup = header.dataset.groupDrag;
-  event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", draggedGroup);
-  header.classList.add("is-dragging");
-});
-byId("workspace-list").addEventListener("dragover", (event) => {
-  if (!draggedGroup) return;
-  const drop = groupDropTarget(event);
-  for (const header of document.querySelectorAll(".group-header.is-drop-before, .group-header.is-drop-after")) if (header !== drop?.header) header.classList.remove("is-drop-before", "is-drop-after");
-  if (!drop) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = "move";
-  drop.header.classList.toggle("is-drop-after", drop.isAfter);
-  drop.header.classList.toggle("is-drop-before", !drop.isAfter);
-});
-byId("workspace-list").addEventListener("drop", (event) => {
-  const drop = draggedGroup && groupDropTarget(event);
-  if (!drop) return;
-  event.preventDefault();
-  const shown = [...byId("workspace-list").querySelectorAll("[data-group-drag]")].map((header) => header.dataset.groupDrag).filter((group) => group !== draggedGroup);
-  const at = shown.indexOf(drop.header.dataset.groupDrag) + (drop.isAfter ? 1 : 0);
-  shown.splice(at, 0, draggedGroup);
+let sidebarHeldBack = false;
+const saveGroupOrder = (shown) => {
   groupOrder = [...shown, ...groupOrder.filter((group) => !shown.includes(group))];
   try {
     localStorage.setItem("lens-ws-group-order", JSON.stringify(groupOrder));
   } catch {}
-  clearGroupDrop();
-  renderSidebar();
-});
-byId("workspace-list").addEventListener("dragend", () => {
-  if (!draggedGroup) return;
-  draggedGroup = null;
+};
+// A category's block: its header plus the rows after it, up to the next header.
+const groupBlocks = (zone) =>
+  [...zone.children]
+    .filter((element) => element.matches(".group-header"))
+    .map((header) => {
+      const elements = [header];
+      for (let next = header.nextElementSibling; next && !next.matches(".group-header, .sidebar-bottom-groups"); next = next.nextElementSibling) elements.push(next);
+      const last = elements.at(-1);
+      const top = header.offsetTop - parseFloat(getComputedStyle(header).marginTop || 0);
+      return { name: header.dataset.groupDrag ?? null, header, elements, top, bottom: last.offsetTop + last.offsetHeight };
+    });
+const settleGroup = (name, fromTop) => {
+  const header = byId("workspace-list").querySelector(`[data-group-drag="${CSS.escape(name)}"]`);
+  if (!header) return;
+  const block = groupBlocks(header.parentElement).find((candidate) => candidate.name === name);
+  const delta = fromTop - block.top;
+  if (!delta || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const element of block.elements) {
+    element.animate([{ transform: `translateY(${delta}px)${element === header ? " scale(1.02)" : ""}` }, { transform: "none" }], { duration: 280, easing: "cubic-bezier(0.32, 0.72, 0, 1)" });
+  }
+  header.animate([{ backgroundColor: "color-mix(in srgb, var(--accent, #c6f432) 14%, transparent)" }, { backgroundColor: "transparent" }], { duration: 700, easing: "ease-out" });
+};
+const endGroupSort = (commit) => {
+  const sort = groupSort;
+  groupSort = null;
+  if (!sort?.active) return;
   groupDragEndedAt = Date.now();
-  clearGroupDrop();
+  byId("workspace-list").classList.remove("is-sorting");
+  const visualTop = sort.dragged.top + sort.dy;
+  for (const block of sort.blocks) for (const element of block.elements) {
+    element.style.transform = "";
+    element.style.transition = "";
+    element.classList.remove("is-lifted", "is-lifted-row");
+  }
+  const changed = commit && sort.target !== sort.from;
+  if (changed) {
+    const names = sort.movable.map((block) => block.name);
+    names.splice(sort.from, 1);
+    names.splice(sort.target, 0, sort.dragged.name);
+    const others = [...byId("workspace-list").querySelectorAll("[data-group-drag]")].map((header) => header.dataset.groupDrag).filter((name) => !names.includes(name));
+    saveGroupOrder(sort.zoneIsBottom ? [...others, ...names] : [...names, ...others]);
+  }
+  sidebarHeldBack = false;
+  lastSidebarKey = "";
+  renderSidebar();
+  settleGroup(sort.dragged.name, visualTop);
+};
+byId("workspace-list").addEventListener("pointerdown", (event) => {
+  const header = event.button === 0 && event.target.closest?.(".group-header[data-group-drag]");
+  if (!header) return;
+  groupSort = { header, startY: event.clientY, pointerId: event.pointerId, active: false };
+});
+window.addEventListener("pointermove", (event) => {
+  const sort = groupSort;
+  if (!sort || event.pointerId !== sort.pointerId) return;
+  const dy = event.clientY - sort.startY;
+  if (!sort.active) {
+    if (Math.abs(dy) < 5) return;
+    const zone = sort.header.parentElement;
+    const blocks = groupBlocks(zone);
+    const movable = blocks.filter((block) => block.name);
+    const from = movable.findIndex((block) => block.header === sort.header);
+    if (from < 0) return void (groupSort = null);
+    Object.assign(sort, { active: true, zoneIsBottom: zone.classList.contains("sidebar-bottom-groups"), blocks, movable, from, target: from, dragged: movable[from], scroller: byId("workspace-list") });
+    sort.span = (movable[from + 1]?.top ?? sort.dragged.bottom + 8) - sort.dragged.top;
+    sidebarHeldBack = true;
+    byId("workspace-list").classList.add("is-sorting");
+    sort.header.setPointerCapture?.(event.pointerId);
+    for (const element of sort.dragged.elements) element.classList.add(element === sort.header ? "is-lifted" : "is-lifted-row");
+  }
+  // Nudge the list when the pointer reaches its top or bottom edge.
+  const box = sort.scroller.getBoundingClientRect();
+  if (event.clientY < box.top + 36) sort.scroller.scrollTop -= 10;
+  else if (event.clientY > box.bottom - 36) sort.scroller.scrollTop += 10;
+  sort.dy = dy;
+  for (const element of sort.dragged.elements) element.style.transform = `translateY(${dy}px)${element === sort.header ? " scale(1.02)" : ""}`;
+  // Where it would land: the dragged block's middle against the others' middles.
+  const middle = sort.dragged.top + dy + (sort.dragged.bottom - sort.dragged.top) / 2;
+  let target = sort.from;
+  sort.movable.forEach((block, index) => {
+    const blockMiddle = (block.top + block.bottom) / 2;
+    if (index < sort.from && middle < blockMiddle) target = Math.min(target, index);
+    if (index > sort.from && middle > blockMiddle) target = Math.max(target, index);
+  });
+  sort.target = target;
+  sort.movable.forEach((block, index) => {
+    if (block === sort.dragged) return;
+    const shift = index >= target && index < sort.from ? sort.span : index <= target && index > sort.from ? -sort.span : 0;
+    for (const element of block.elements) element.style.transform = shift ? `translateY(${shift}px)` : "";
+  });
+});
+window.addEventListener("pointerup", (event) => {
+  if (groupSort && event.pointerId === groupSort.pointerId) endGroupSort(true);
+});
+window.addEventListener("pointercancel", () => groupSort && endGroupSort(false));
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && groupSort?.active) {
+    event.preventDefault();
+    groupSort.target = groupSort.from;
+    endGroupSort(false);
+  }
+});
+byId("workspace-list").addEventListener("keydown", (event) => {
+  const header = event.altKey && ["ArrowUp", "ArrowDown"].includes(event.key) && event.target.closest?.(".group-header[data-group-drag]");
+  if (!header) return;
+  event.preventDefault();
+  const zone = header.parentElement;
+  const names = groupBlocks(zone).filter((block) => block.name).map((block) => block.name);
+  const from = names.indexOf(header.dataset.groupDrag);
+  const to = from + (event.key === "ArrowUp" ? -1 : 1);
+  if (to < 0 || to >= names.length) return;
+  const before = groupBlocks(zone).find((block) => block.name === names[from]).top;
+  names.splice(to, 0, names.splice(from, 1)[0]);
+  const others = [...byId("workspace-list").querySelectorAll("[data-group-drag]")].map((candidate) => candidate.dataset.groupDrag).filter((name) => !names.includes(name));
+  saveGroupOrder(zone.classList.contains("sidebar-bottom-groups") ? [...others, ...names] : [...names, ...others]);
+  lastSidebarKey = "";
+  renderSidebar();
+  settleGroup(header.dataset.groupDrag, before);
+  byId("workspace-list").querySelector(`[data-group-drag="${CSS.escape(header.dataset.groupDrag)}"]`)?.focus();
 });
 
 // ── Workspace context menu ──
