@@ -109,6 +109,29 @@ export const simulateIslandView = (view: string | null) => {
   }
 };
 
+// ?lens-isla=<view>, ?lens-estado=<state> or ?lens-emote=<emote> keeps the island on that effect for good
+// (re-applied when it closes on its own), so a gallery of iframes can show every effect at once.
+const PIN_REAPPLY_MS = 1000;
+const PIN_EMOTE_EVERY_MS = 2500;
+export const pinIslandFromUrl = (playEmote: (emote: string) => void) => {
+  const params = new URLSearchParams(window.location.search);
+  const view = params.get("lens-isla");
+  const state = params.get("lens-estado");
+  const emote = params.get("lens-emote");
+  if (!view && !state && !emote) return;
+  const intervalId = window.setInterval(() => {
+    if (view && signalIslandSimulation.peek() !== view) signalIslandSimulation.value = view;
+    if (state && signalCompanionPreview.peek()?.state !== state) {
+      signalCompanionPreview.value = { state, until: Number.MAX_SAFE_INTEGER };
+    }
+  }, PIN_REAPPLY_MS);
+  const emoteIntervalId = emote ? window.setInterval(() => playEmote(emote), PIN_EMOTE_EVERY_MS) : 0;
+  return () => {
+    window.clearInterval(intervalId);
+    window.clearInterval(emoteIntervalId);
+  };
+};
+
 let previewTimeoutId = 0;
 export const previewCompanionState = (state: string) => {
   window.clearTimeout(previewTimeoutId);

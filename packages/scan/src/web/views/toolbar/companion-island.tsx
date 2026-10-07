@@ -56,6 +56,7 @@ import {
   signalCompanionPreview,
   signalIsCompanionShown,
   signalIslandMode,
+  pinIslandFromUrl,
   signalIslandSimulation,
   signalWaterReminder,
   simulateIslandView,
@@ -67,6 +68,7 @@ import {
   getActiveCompanionEngine,
   loadLocalCompanion,
   signalLocalCompanion,
+  triggerCompanionEmote,
 } from "~web/utils/local-companion";
 import {
   getCurrentStation,
@@ -420,6 +422,7 @@ const IslandAgentationTools = ({ pendingCount }: { pendingCount: number }) => {
 
 export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
+  useEffect(() => pinIslandFromUrl(triggerCompanionEmote), []);
   useEffect(() => startWorkspacesPolling(), []);
   useEffect(() => startLoginAutofill(), []);
   useEffect(() => {
