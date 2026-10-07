@@ -1,0 +1,10 @@
+#!/bin/bash
+# Packs the extension as lens-newtab-<version>.zip (what the landing offers for download).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(node -p 'require("./manifest.json").version')
+out="${1:-dist}/lens-newtab-$version.zip"
+mkdir -p "$(dirname "$out")"
+rm -f "$out"
+zip -qr "$out" manifest.json newtab.html newtab.css newtab.js mochi-engine.js icons README.md
+echo "$out"
