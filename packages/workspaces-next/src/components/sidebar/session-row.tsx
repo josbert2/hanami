@@ -1,6 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { memo, type MouseEvent } from "react";
 import type { Permission, Run, Session } from "@/api/types";
 import { BranchIcon, PencilIcon, PinIcon, SnoozeIcon, TrashIcon } from "@/components/icons/session-icons";
+import { prefetchSession } from "@/components/thread/thread-queries";
+import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { formatWhen } from "@/utils/format-when";
 import { relativeTime } from "@/utils/relative-time";
 import { runAttention } from "@/utils/run-attention";
@@ -36,9 +39,15 @@ export const SessionRow = memo(({ session, index, run, permissions, isCurrent, i
   const attention = run ? runAttention(run, permissions) : null;
   const isSub = !attention && run !== undefined && isSubagentRun(run);
   const node = run ? (attention ? ` is-approval${attention === "question" ? " is-question" : ""}` : ` is-live${isSub ? " is-sub" : ""}`) : isUnread ? " is-new" : "";
+  const queryClient = useQueryClient();
+  const workspaceId = useCurrentWorkspaceId();
+  // Hovering a row starts reading its transcript, so by the click it's usually already there.
+  const prefetch = () => {
+    if (!isCurrent && workspaceId) prefetchSession(queryClient, workspaceId, session.sessionId);
+  };
   const time = snoozedUntil ? `hasta ${formatWhen(snoozedUntil)}` : run ? "ahora" : relativeTime(session.lastModified, now).replace(/^hace /, "");
   return (
-    <button type="button" className={`session-row is-two-line is-node${isUnread ? " is-unread" : ""}${isRemoving ? " is-removing" : ""}`} style={{ "--i": index }} data-session={session.sessionId} aria-current={isCurrent} title={session.title} onClick={() => onOpen(session.sessionId)}>
+    <button type="button" className={`session-row is-two-line is-node${isUnread ? " is-unread" : ""}${isRemoving ? " is-removing" : ""}`} style={{ "--i": index }} data-session={session.sessionId} aria-current={isCurrent} title={session.title} onPointerEnter={prefetch} onFocus={prefetch} onClick={() => onOpen(session.sessionId)}>
       <span className={`session-node${node}`} aria-hidden="true" />
       <span className="session-title">{session.title}</span>
       <span className="session-when">{time}</span>

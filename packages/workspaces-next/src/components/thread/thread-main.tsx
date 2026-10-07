@@ -19,6 +19,7 @@ import { ThinkingStatus } from "./thinking-status";
 import { type ThreadHeaderActions, ThreadHeader } from "./thread-header";
 import { isThreadPermission } from "./thread-guards";
 import { ThreadMessages } from "./thread-messages";
+import { readCachedSession } from "./session-cache";
 import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
 import { useThreadStore } from "./thread-store";
 import type { ThreadItem, TraceEntry } from "./thread-types";
@@ -39,6 +40,7 @@ export interface ThreadMainProps extends ThreadHeaderActions {
 }
 
 const NO_ITEMS: ThreadItem[] = [];
+const SKELETON_DELAY_MS = 180;
 const DOCK_HIDDEN_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
 
 // The open session's thread inside <main>: the empty screen without a workspace, the header, the conversation with its
@@ -81,7 +83,27 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const shownKeyRef = useRef<string | null>(null);
   if (isSessionLoaded) shownKeyRef.current = viewKey;
   const displayKey = isSessionLoaded ? viewKey : shownKeyRef.current;
-  const items = useThreadStore((state) => (displayKey ? (state.itemsByKey[displayKey] ?? NO_ITEMS) : NO_ITEMS));
+  // The placeholder only comes in when the load is slow: a quick one swaps straight to the session, without a flash.
+  const [isSlowLoad, setIsSlowLoad] = useState(false);
+  useEffect(() => {
+    if (!sessionId || isSessionLoaded) return setIsSlowLoad(false);
+    const timer = setTimeout(() => setIsSlowLoad(true), SKELETON_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [sessionId, isSessionLoaded]);
+  // A session opened cold paints its saved copy at once; the server's replaces it when it arrives.
+  useEffect(() => {
+    if (!workspaceId || !sessionId || isSessionLoaded) return;
+    let isCurrent = true;
+    void readCachedSession(workspaceId, sessionId).then((cached) => {
+      if (isCurrent && cached) useThreadStore.getState().showCached(sessionId, cached);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [workspaceId, sessionId, isSessionLoaded]);
+  const cachedItems = useThreadStore((state) => (sessionId && !isSessionLoaded ? state.cachedByKey[sessionId] : undefined));
+  const storeItems = useThreadStore((state) => (displayKey ? (state.itemsByKey[displayKey] ?? NO_ITEMS) : NO_ITEMS));
+  const items = cachedItems ?? storeItems;
   // Only whether text is streaming: the text itself is read by the live answer and the status line, so a token never
   // re-renders the thread.
   const hasStreaming = useThreadStore((state) => Boolean(run && state.streamingByRun[run.runId]));
@@ -196,12 +218,13 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
             <ThreadMessages
               workspace={workspace}
               sessionId={sessionId}
-              viewKey={displayKey}
+              viewKey={cachedItems ? viewKey : displayKey}
               items={items}
               run={run}
               hasStreaming={hasStreaming}
               planPermissions={planPermissions}
               isEmpty={isEmpty}
+              isLoading={isSlowLoad && !isSessionLoaded && !cachedItems}
               context={context}
               threadRef={threadRef}
               thinkingRef={thinkingRef}

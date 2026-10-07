@@ -8,6 +8,7 @@ import { PermissionCard } from "./permission-card";
 import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX, THINKING_ROOM_PX, TURN_WINDOW } from "./thread-constants";
 import { ResumeIcon } from "./thread-icons";
 import { ThreadMinimap } from "./thread-minimap";
+import { ThreadSkeleton } from "./thread-skeleton";
 import { sessionItemsQuery } from "./thread-queries";
 import type { TaskRowData, ThreadItem, ThreadPermission, TraceEntry } from "./thread-types";
 import { ThreadTurns, type TurnsContext } from "./thread-turns";
@@ -30,6 +31,7 @@ interface ThreadMessagesProps {
   hasStreaming: boolean;
   planPermissions: ThreadPermission[];
   isEmpty: boolean;
+  isLoading: boolean;
   context: Omit<TurnsContext, "taskCard">;
   threadRef: RefObject<HTMLElement | null>;
   thinkingRef: RefObject<HTMLDivElement | null>;
@@ -92,7 +94,7 @@ const placeThinking = (container: HTMLElement | null, thread: HTMLElement | null
   else thinking.style.removeProperty("--thinking-top");
 };
 
-export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage }: ThreadMessagesProps) => {
+export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, isLoading, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage }: ThreadMessagesProps) => {
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
   const isLoadingOlderRef = useRef(false);
@@ -199,7 +201,9 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
           void handleMarkdownClick(event.target);
         }}
       >
-        {isEmpty ? (
+        {isLoading ? (
+          <ThreadSkeleton />
+        ) : isEmpty ? (
           <HeroEmpty workspace={workspace} />
         ) : (
           <>

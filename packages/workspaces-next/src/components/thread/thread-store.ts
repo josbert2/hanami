@@ -4,6 +4,7 @@ import type { Checkpoint, IncomingItem, ThreadItem, ToolItem } from "./thread-ty
 interface ThreadState {
   itemsByKey: Record<string, ThreadItem[]>;
   loadedKeys: Record<string, boolean>;
+  cachedByKey: Record<string, ThreadItem[]>;
   streamingByRun: Record<string, string>;
   thinkingByRun: Record<string, string>;
   checkpointsByWorkspace: Record<string, Checkpoint[]>;
@@ -11,6 +12,7 @@ interface ThreadState {
   anchorRunId: string | null;
   runsBehindNewSession: Record<string, string[]>;
   receiveSession: (key: string, items: ThreadItem[], options?: { replace?: boolean }) => void;
+  showCached: (key: string, items: ThreadItem[]) => void;
   appendItems: (key: string, items: IncomingItem[]) => void;
   updateToolInput: (key: string, toolId: string, writing: { chars: number; preview: string }) => void;
   appendStreaming: (deltas: Record<string, string>) => void;
@@ -59,6 +61,7 @@ const applyItem = (list: ThreadItem[], item: IncomingItem): ThreadItem[] => {
 export const useThreadStore = create<ThreadState>((set) => ({
   itemsByKey: {},
   loadedKeys: {},
+  cachedByKey: {},
   streamingByRun: {},
   thinkingByRun: {},
   checkpointsByWorkspace: {},
@@ -71,8 +74,10 @@ export const useThreadStore = create<ThreadState>((set) => ({
       // Live items that arrived before the transcript was loaded stay at the end.
       const serverIds = new Set(items.map((item) => item.id));
       const liveOnly = options?.replace ? [] : (current.itemsByKey[key] ?? []).filter((item) => !serverIds.has(item.id));
-      return { itemsByKey: { ...current.itemsByKey, [key]: [...items, ...liveOnly] }, loadedKeys: { ...current.loadedKeys, [key]: true } };
+      return { itemsByKey: { ...current.itemsByKey, [key]: [...items, ...liveOnly] }, loadedKeys: { ...current.loadedKeys, [key]: true }, cachedByKey: withoutKey(current.cachedByKey, key) };
     }),
+  // The last saved copy, shown only until the server's transcript lands.
+  showCached: (key, items) => set((current) => (current.loadedKeys[key] ? current : { cachedByKey: { ...current.cachedByKey, [key]: items } })),
   appendItems: (key, items) =>
     set((current) => ({ itemsByKey: { ...current.itemsByKey, [key]: items.reduce(applyItem, current.itemsByKey[key] ?? []) } })),
   updateToolInput: (key, toolId, writing) =>

@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef, useState } from "react";
 import { formatWhen } from "@/utils/format-when";
-import { markdownHtml } from "./markdown/markdown-html";
+import { cachedMarkdownHtml } from "./markdown/markdown-html";
 import { animateStreaming, isClockDone } from "./stream/animate-streaming";
 import { streamAppearance } from "./stream/stream-appearance";
 import { finishingClocks } from "./stream/stream-registry";
@@ -22,7 +22,7 @@ export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessage
   const [isCopied, setIsCopied] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const isLong = item.text.length >= SUMMARY_MIN_CHARS && !finishingClocks.has(item.id);
-  const html = useMemo(() => markdownHtml(item.text), [item.text]);
+  const html = useMemo(() => cachedMarkdownHtml(item.text), [item.text]);
   useMarkdownPrefix(elementRef, html, (element) => {
     // The words still queued from the live answer keep their turn instead of all appearing at once.
     const clock = finishingClocks.get(item.id);

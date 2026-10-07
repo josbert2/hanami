@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "@/api/client";
 import type { Checkpoint, EmptySuggestion, GithubSummary, LibraryAgent, ThreadItem } from "./thread-types";
+import { saveCachedSession } from "./session-cache";
 import { useThreadStore } from "./thread-store";
 
 export const sessionItemsQuery = (workspaceId: string, sessionId: string, isFull = false) =>
@@ -9,10 +10,17 @@ export const sessionItemsQuery = (workspaceId: string, sessionId: string, isFull
     queryFn: async ({ signal }) => {
       const items = await apiRequest<ThreadItem[]>(`/workspaces/${workspaceId}/sessions/${sessionId}${isFull ? "?all=1" : ""}`, { signal }).catch(() => []);
       useThreadStore.getState().receiveSession(sessionId, items, { replace: isFull });
+      void saveCachedSession(workspaceId, sessionId, items);
       return items;
     },
     staleTime: Infinity,
   });
+
+// Reads a session's transcript ahead of opening it; one already in the store (loaded or live) is left alone.
+export const prefetchSession = (queryClient: QueryClient, workspaceId: string, sessionId: string) => {
+  if (useThreadStore.getState().loadedKeys[sessionId]) return;
+  void queryClient.prefetchQuery(sessionItemsQuery(workspaceId, sessionId));
+};
 
 export const checkpointsQuery = (workspaceId: string) =>
   queryOptions({

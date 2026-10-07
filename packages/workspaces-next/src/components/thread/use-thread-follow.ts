@@ -181,7 +181,7 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
       if (isAtEnd(container)) {
         follow.isStuck = true;
         hideJumpLatest();
-      }
+      } else if (!follow.isStuck) showJumpLatest();
     };
     // The thread never holds keyboard focus (clicking text leaves it on the body), so its keys are handled here.
     const onKeyDown = (event: KeyboardEvent) => {
@@ -208,7 +208,7 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
       cancelAnimationFrame(follow.followFrame);
       window.clearTimeout(follow.jumpTimer);
     };
-  }, [containerRef, hideJumpLatest, releaseFollow]);
+  }, [containerRef, hideJumpLatest, releaseFollow, showJumpLatest]);
 
   const jumpToLatest = useCallback(() => {
     followRef.current.isStuck = true;

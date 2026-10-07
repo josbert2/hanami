@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Session, Workspace } from "@/api/types";
 import { SESSIONS_SHOWN, UNREAD_GRACE_MS } from "@/constants";
+import { prefetchSession } from "@/components/thread/thread-queries";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { SessionRow } from "./session-row";
 import { useSessionActions } from "./use-session-actions";
+
+const PREWARM_COUNT = 3;
 
 type SessionFilter = "active" | "archived" | "snoozed" | "unread";
 
@@ -48,6 +52,16 @@ export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onO
   const ordered = [...source.filter((session) => pinnedIds.has(session.sessionId)), ...source.filter((session) => !pinnedIds.has(session.sessionId))];
   const visible = showAll ? ordered : ordered.slice(0, Math.max(SESSIONS_SHOWN, pinnedIds.size));
   const hiddenCount = ordered.length - visible.length;
+  // The first rows are what you open next: their transcripts are read once the browser is idle, before any hover.
+  const queryClient = useQueryClient();
+  const prewarmKey = visible.slice(0, PREWARM_COUNT).map((session) => session.sessionId).join(",");
+  useEffect(() => {
+    if (!prewarmKey) return;
+    const handle = requestIdleCallback(() => {
+      for (const sessionId of prewarmKey.split(",")) if (sessionId !== currentSessionId) prefetchSession(queryClient, workspace.id, sessionId);
+    });
+    return () => cancelIdleCallback(handle);
+  }, [prewarmKey, workspace.id, currentSessionId, queryClient]);
   const isBrowsingSide = effectiveFilter === "archived" || effectiveFilter === "snoozed";
 
   return (
