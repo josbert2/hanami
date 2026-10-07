@@ -1,16 +1,13 @@
 import type { Workspace } from "@/api/types";
 import { SubIconOk, SubIconShield } from "@/components/icons/status-icons";
 import { PixelLoader } from "@/components/loaders";
-import { runAttention } from "@/utils/run-attention";
 import { relativeTime } from "@/utils/relative-time";
-import { isSubagentRun, type LiveRuns, runsOfWorkspace, type WorkspaceRunState } from "./workspace-status";
+import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
 
 const ATTENTION_LABEL = { approval: "Esperando tu permiso", question: "Te pregunta" };
 
-export const WorkspaceSubline = ({ workspace, runState, live, now }: { workspace: Workspace; runState: WorkspaceRunState; live: LiveRuns; now: number }) => {
-  const active = runsOfWorkspace(live, workspace.id);
+export const WorkspaceSubline = ({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions: onlyQuestions, now }: { workspace: Workspace; runState: WorkspaceRunState; now: number } & WorkspaceLiveInfo) => {
   if (runState === "approval") {
-    const onlyQuestions = active.map((run) => runAttention(run, live.permissions)).filter(Boolean).every((attention) => attention === "question");
     return (
       <span className="workspace-sub is-approval">
         <SubIconShield />
@@ -19,12 +16,11 @@ export const WorkspaceSubline = ({ workspace, runState, live, now }: { workspace
     );
   }
   if (runState === "working") {
-    const working = active.filter((run) => run.state === "working");
-    const loaderState = working.length && working.every(isSubagentRun) ? "subagent" : undefined;
+    const loaderState = isSubagentOnly ? "subagent" : undefined;
     return (
       <span className="workspace-sub is-live" data-loader-state={loaderState}>
         <PixelLoader loaderState={loaderState} />
-        <span className="workspace-sub-text">Trabajando{working.length > 1 ? ` · ${working.length} sesiones` : ""}</span>
+        <span className="workspace-sub-text">Trabajando{workingCount > 1 ? ` · ${workingCount} sesiones` : ""}</span>
       </span>
     );
   }

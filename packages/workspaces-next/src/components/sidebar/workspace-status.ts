@@ -29,3 +29,21 @@ export const categoryOf = (workspace: Workspace, live: LiveRuns, now: number, cu
 };
 
 export const isSubagentRun = (run: Run) => run.state === "working" && /^(?:preparando: )?delegando/i.test(run.activity ?? "");
+
+// What a row's subline shows about its live runs, as plain values: rows stay memoized while another workspace's run
+// changes (the whole live record would re-render every row on every run event).
+export interface WorkspaceLiveInfo {
+  workingCount: number;
+  isSubagentOnly: boolean;
+  isOnlyQuestions: boolean;
+}
+
+export const workspaceLiveInfo = (live: LiveRuns, workspaceId: string): WorkspaceLiveInfo => {
+  const active = runsOfWorkspace(live, workspaceId);
+  const working = active.filter((run) => run.state === "working");
+  return {
+    workingCount: working.length,
+    isSubagentOnly: Boolean(working.length) && working.every(isSubagentRun),
+    isOnlyQuestions: active.map((run) => runAttention(run, live.permissions)).filter(Boolean).every((attention) => attention === "question"),
+  };
+};

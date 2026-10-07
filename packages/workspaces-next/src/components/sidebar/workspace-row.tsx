@@ -7,15 +7,14 @@ import { useFavicon } from "@/hooks/use-favicon";
 import { mochiColorFor } from "@/utils/mochi-color-for";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { WorkspaceSubline } from "./workspace-subline";
-import type { LiveRuns, WorkspaceRunState } from "./workspace-status";
+import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
 
 const RUN_STATE_TO_MOCHI: Record<string, string> = { working: "working", approval: "approval", finished: "finished", error: "error" };
 const WORKSPACE_RING: Record<string, string> = { working: "is-working", approval: "is-wait", finished: "is-ok", error: "is-error" };
 
-interface WorkspaceRowProps {
+interface WorkspaceRowProps extends WorkspaceLiveInfo {
   workspace: Workspace;
   runState: WorkspaceRunState;
-  live: LiveRuns;
   now: number;
   isCurrent: boolean;
   showTip: boolean;
@@ -31,7 +30,7 @@ interface WorkspaceRowProps {
   onSettings: (workspaceId: string) => void;
 }
 
-export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
+export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
   const favicon = useFavicon(workspace.id);
   const ring = runState ? WORKSPACE_RING[runState] : undefined;
   const openWorkspaceMenu = useSidebarActionsStore((store) => store.openWorkspaceMenu);
@@ -63,7 +62,7 @@ export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, s
       </span>
       <span className="workspace-text">
         <span className="workspace-name">{workspace.name}</span>
-        <WorkspaceSubline workspace={workspace} runState={runState} live={live} now={now} />
+        <WorkspaceSubline workspace={workspace} runState={runState} workingCount={workingCount} isSubagentOnly={isSubagentOnly} isOnlyQuestions={isOnlyQuestions} now={now} />
       </span>
       {sessionsToggle ? (
         <span

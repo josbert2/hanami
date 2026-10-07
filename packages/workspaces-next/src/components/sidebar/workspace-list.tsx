@@ -22,7 +22,7 @@ import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
 import { WorkspaceRow } from "./workspace-row";
-import { workspaceRunState } from "./workspace-status";
+import { workspaceLiveInfo, workspaceRunState } from "./workspace-status";
 
 // Unread sessions from the summary's newest ones; the open workspace counts from its live list and never counts the
 // open session.
@@ -43,7 +43,19 @@ export const WorkspaceList = () => {
   const workspaces = useQuery(workspacesQuery);
   const profiles = useQuery(profilesQuery);
   const live = useRunsStore(useShallow((store) => ({ runs: store.runs, finishedRuns: store.finishedRuns, permissions: store.permissions })));
-  const { appearance, collapsedGroups, groupOrder, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline, markSessionSeen } = useSidebarPrefsStore();
+  const { appearance, collapsedGroups, groupOrder, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline, markSessionSeen } = useSidebarPrefsStore(
+    useShallow((store) => ({
+      appearance: store.appearance,
+      collapsedGroups: store.collapsedGroups,
+      groupOrder: store.groupOrder,
+      seenSessions: store.seenSessions,
+      sessionsCollapsed: store.sessionsCollapsed,
+      toggleGroup: store.toggleGroup,
+      toggleSessions: store.toggleSessions,
+      noteSessionsBaseline: store.noteSessionsBaseline,
+      markSessionSeen: store.markSessionSeen,
+    })),
+  );
   const now = useNow();
   const navigate = useNavigate();
   const currentWorkspaceId = useCurrentWorkspaceId();
@@ -108,7 +120,7 @@ export const WorkspaceList = () => {
               <WorkspaceRow
                 workspace={workspace}
                 runState={workspaceRunState(live, workspace.id)}
-                live={live}
+                {...workspaceLiveInfo(live, workspace.id)}
                 now={now}
                 isCurrent={isCurrent}
                 showTip={["rail", "both"].includes(appearance.compact)}
