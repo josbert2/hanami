@@ -135,4 +135,8 @@ export const useLiveNotifications = () => {
   useLiveEvent("permission-resolved", (event) => {
     if (typeof event.permissionId === "string") dismissNotification(`permission-${event.permissionId}`);
   });
+  // A pedido that reaches a session (pedido-in) gets its own cue, wherever you are.
+  useLiveEvent("items", (event) => {
+    if (Array.isArray(event.items) && event.items.some((item: unknown) => typeof item === "object" && item !== null && "kind" in item && item.kind === "pedido-in")) playCue("pedido");
+  });
 };
