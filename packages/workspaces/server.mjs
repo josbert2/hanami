@@ -2695,7 +2695,11 @@ const route = async (request, response) => {
 
   if (parts[3] === "favicon" && method === "GET") {
     const faviconPath = findFavicon(workspace.path);
-    if (!faviconPath) throw new HttpError(404, "Sin favicon");
+    // No favicon is a normal answer (most projects), not an error: 204 keeps the browser console clean.
+    if (!faviconPath) {
+      response.writeHead(204, { "Cache-Control": "max-age=300" });
+      return response.end();
+    }
     response.writeHead(200, {
       "Content-Type": CONTENT_TYPES[extname(faviconPath)] ?? "application/octet-stream",
       "Cache-Control": "max-age=300",
