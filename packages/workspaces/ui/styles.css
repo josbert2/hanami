@@ -6320,3 +6320,11 @@ body.is-locked > :not(.login-gate):not(script) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .login-gate, .login-gate *, .login-gate *::before, .login-gate *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
+
+/* Question card never runs off the screen: the questions scroll inside, the footer with Continuar stays in view, and
+   long option descriptions show two lines until the option is hovered, focused or picked. */
+.qcard { display: flex; flex-direction: column; max-height: calc(100dvh - 180px); }
+.qcard-pad { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.qcard-footer { flex: none; }
+.qcard-option-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.qcard-option:hover .qcard-option-description, .qcard-option:focus-visible .qcard-option-description, .qcard-option[aria-pressed="true"] .qcard-option-description { -webkit-line-clamp: unset; display: block; }
