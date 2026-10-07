@@ -31,6 +31,17 @@ import { useRunsStore } from "@/live/runs-store";
 // session, the route follows it.
 const EMPTY_ITEMS: ThreadItem[] = [];
 
+// Selectors run on every store change (each streaming frame too): the prompts of a list are worked out once per list.
+const promptsByItems = new WeakMap<ThreadItem[], string[]>();
+const promptsOf = (items: ThreadItem[]) => {
+  let prompts = promptsByItems.get(items);
+  if (!prompts) {
+    prompts = items.flatMap((item) => (item.kind === "text" && item.role === "user" ? [item.text] : []));
+    promptsByItems.set(items, prompts);
+  }
+  return prompts;
+};
+
 const isContextUsage = (value: unknown): value is ContextUsage => typeof value === "object" && value !== null && "input" in value && "output" in value;
 
 export const Conversation = () => {
@@ -50,9 +61,7 @@ export const Conversation = () => {
   const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
   // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage. Selected
   // (not the whole list), so a tool event doesn't re-render the composer, the island and the side panel.
-  const sessionPrompts = useThreadStore(
-    useShallow((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS).flatMap((item) => (item.kind === "text" && item.role === "user" ? [item.text] : []))),
-  );
+  const sessionPrompts = useThreadStore(useShallow((store) => promptsOf(sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS)));
   const rawUsage = useThreadStore((store) => {
     const usageItem = (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS).find((item) => item.kind === "usage");
     return usageItem && "usage" in usageItem ? usageItem.usage : null;
