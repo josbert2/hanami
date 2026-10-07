@@ -10,6 +10,8 @@ interface MochiBotEngine {
   greet?: () => void;
   triggerEmote?: (emote: string, seconds: number) => void;
   onDizzy?: (() => void) | null;
+  // The finished state's roll; overridden for one setState when Mochi dances instead.
+  doRoll?: (durationMs: number, turns: number) => void;
 }
 
 interface MochiStateConfig {
