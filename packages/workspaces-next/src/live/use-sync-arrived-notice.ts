@@ -3,6 +3,7 @@ import { SYNC_ARRIVED_NOTICE_GAP_MS } from "@/constants";
 import type { LiveEvent } from "@/api/types";
 import { useLiveEvent } from "./use-live-event";
 import { writeUnmirrored } from "./prefs-mirror";
+import { removeRaw } from "./profile-scope";
 
 let lastOfferedAt = 0;
 
@@ -10,7 +11,7 @@ const writePrefs = (prefs: unknown) => {
   if (typeof prefs !== "object" || prefs === null) return;
   for (const [key, value] of Object.entries(prefs)) {
     try {
-      if (value === null) localStorage.removeItem(key);
+      if (value === null) removeRaw(key);
       else writeUnmirrored(key, typeof value === "string" ? value : JSON.stringify(value));
     } catch {}
   }

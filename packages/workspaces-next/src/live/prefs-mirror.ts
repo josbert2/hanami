@@ -1,5 +1,6 @@
 import { apiRequest } from "@/api/client";
 import { PREFS_KEY_PREFIX, PREFS_MIRROR_DELAY_MS, PREFS_RESTORED_FLAG_KEY, PREFS_SENT_FLAG_KEY } from "@/constants";
+import { scopeKey, writeRaw } from "./profile-scope";
 
 type SetItem = Storage["setItem"];
 
@@ -33,11 +34,7 @@ const queuePref = (key: string, value: string) => {
 };
 
 // What the server sends (another PC's prefs) is written past the mirror, so it never goes back up.
-export const writeUnmirrored = (key: string, value: string) => {
-  try {
-    nativeSetItem.call(localStorage, key, value);
-  } catch {}
-};
+export const writeUnmirrored = (key: string, value: string) => writeRaw(key, value);
 
 const sendEverythingOnce = () => {
   if (localStorage.getItem(PREFS_SENT_FLAG_KEY)) return;
@@ -59,7 +56,8 @@ export const startPrefsMirror = () => {
   // store an item named "setItem".
   const mirroredSetItem = function (this: Storage, key: string, value: string) {
     nativeSetItem.call(this, key, value);
-    if (this === localStorage && isMirroredKey(String(key))) queuePref(String(key), String(value));
+    // The profile scope already stored it under the profile's key: mirror that same key.
+    if (this === localStorage && isMirroredKey(String(key))) queuePref(scopeKey(String(key)), String(value));
   };
   Reflect.set(mirroredSetItem, NATIVE_SET_ITEM_KEY, nativeSetItem);
   Storage.prototype.setItem = mirroredSetItem;

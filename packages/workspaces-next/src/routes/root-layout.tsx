@@ -9,10 +9,12 @@ import { NotificationHost } from "@/components/notify/notification-host";
 import { MentorTrainingHost } from "@/components/views/agents/mentor/mentor-training-host";
 import { TransferNotifier } from "@/components/views/transfer/use-transfer-notifications";
 import { LiveCacheBridge } from "@/live/live-cache-bridge";
+import { useProfileScopeSync } from "@/live/use-profile-scope-sync";
 
 // Workspaces opens only with a session of your Lens Sync account on this PC; without one, the login screen.
 export const RootLayout = () => {
   useEffect(() => startStateTheme(), []);
+  useProfileScopeSync();
   const syncStatus = useQuery(syncStatusQuery);
   if (syncStatus.isPending) return null;
   return (
