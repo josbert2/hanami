@@ -43,6 +43,8 @@ export interface ToolItem {
   output?: string;
   status: ToolStatus;
   pending?: boolean;
+  // While Claude is still writing the input: how much it wrote and the main field so far.
+  writing?: { chars: number; preview: string };
   parent?: string;
   location?: ToolLocation;
   children?: ToolItem[];

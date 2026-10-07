@@ -12,6 +12,7 @@ interface ThreadState {
   runsBehindNewSession: Record<string, string[]>;
   receiveSession: (key: string, items: ThreadItem[], options?: { replace?: boolean }) => void;
   appendItems: (key: string, items: IncomingItem[]) => void;
+  updateToolInput: (key: string, toolId: string, writing: { chars: number; preview: string }) => void;
   appendStreaming: (deltas: Record<string, string>) => void;
   appendThinking: (runId: string, text: string, maxChars: number) => void;
   clearRunText: (runId: string, which: "streaming" | "thinking" | "both") => void;
@@ -51,7 +52,7 @@ const applyItem = (list: ThreadItem[], item: IncomingItem): ThreadItem[] => {
   const existingIndex = list.findIndex((candidate) => candidate.id === item.id);
   const existing = list[existingIndex];
   // The provisional row from tool-start becomes the real tool in place, so nothing jumps.
-  if (existing?.kind === "tool" && existing.pending && item.kind === "tool") return list.with(existingIndex, { ...existing, ...item, pending: undefined });
+  if (existing?.kind === "tool" && existing.pending && item.kind === "tool") return list.with(existingIndex, { ...existing, ...item, pending: undefined, writing: undefined });
   return existing ? list : [...list, item];
 };
 
@@ -74,6 +75,14 @@ export const useThreadStore = create<ThreadState>((set) => ({
     }),
   appendItems: (key, items) =>
     set((current) => ({ itemsByKey: { ...current.itemsByKey, [key]: items.reduce(applyItem, current.itemsByKey[key] ?? []) } })),
+  updateToolInput: (key, toolId, writing) =>
+    set((current) => {
+      const list = current.itemsByKey[key];
+      if (!list) return current;
+      // Only the provisional row grows; once the real tool landed, a late chunk is ignored.
+      const next = updateToolById(list, toolId, (tool) => (tool.pending ? { ...tool, writing } : tool));
+      return next === list ? current : { itemsByKey: { ...current.itemsByKey, [key]: next } };
+    }),
   appendStreaming: (deltas) =>
     set((current) => ({
       streamingByRun: { ...current.streamingByRun, ...Object.fromEntries(Object.entries(deltas).map(([runId, text]) => [runId, (current.streamingByRun[runId] ?? "") + text])) },

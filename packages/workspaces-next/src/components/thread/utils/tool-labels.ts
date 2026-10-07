@@ -30,6 +30,19 @@ export const ACTIVE_VERBS: Record<string, string> = {
   Task: "Delegando",
   Agent: "Delegando",
 };
+// What the pending row says while Claude writes a long input, instead of a bare verb.
+const WRITING_LABELS: Record<string, string> = {
+  Bash: "Escribiendo el comando…",
+  Write: "Escribiendo el archivo…",
+  Edit: "Escribiendo la edición…",
+  MultiEdit: "Escribiendo la edición…",
+};
+const THOUSAND = 1000;
+const writingCountFormat = new Intl.NumberFormat("es", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
+// "850 caracteres", "1,2 k caracteres".
+export const writingCount = (chars: number) => (chars < THOUSAND ? `${chars} caracteres` : `${writingCountFormat.format(chars / THOUSAND)} k caracteres`);
+
 const PEDIDO_STATES: Record<string, string> = { trabajando: "en curso", revisar: "para revisar", listo: "listo", pendiente: "pendiente" };
 const FILE_TOOLS = ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"];
 export const MONO_TOOLS = new Set(["Bash", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep"]);
@@ -46,7 +59,7 @@ export const shortSummary = (tool: ToolItem) => {
 export const chipLabel = (tool: ToolItem) => {
   const input = tool.input ?? {};
   // Still being written: just the verb, until its input lands ("Escribir 0 líneas" would be wrong).
-  if (tool.pending) return toolVerb(tool.name);
+  if (tool.pending) return WRITING_LABELS[tool.name] ?? toolVerb(tool.name);
   if (tool.name === "Bash" && input.description) return input.description;
   if (tool.name === "Write") return `Escribir ${countLines(input.content)} líneas`;
   if (tool.name === "mcp__pedidos__anotar_pedido") return "Gestor de pedidos · anotó";
@@ -56,6 +69,8 @@ export const chipLabel = (tool: ToolItem) => {
 };
 
 export const chipText = (tool: ToolItem) => {
+  // The pending row shows its preview growing below, not in the chip.
+  if (tool.pending) return "";
   if (tool.name === "Bash") return String(tool.input?.command ?? "").split("\n")[0] ?? "";
   if (tool.name.startsWith("mcp__pedidos__")) return tool.input?.title ?? tool.input?.note ?? (tool.input?.id ? `#${String(tool.input.id).replace(/^#/, "")}` : "");
   return shortSummary(tool);

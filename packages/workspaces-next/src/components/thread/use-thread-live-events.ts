@@ -59,6 +59,12 @@ export const useThreadLiveEvents = () => {
     store.clearRunText(runId, "thinking");
     store.appendItems(keyOf(event.sessionId, runId), [{ kind: "tool", id: toolId, name: textOf(event.name), summary: "", input: {}, status: "running", pending: true }]);
   });
+  useLiveEvent("tool-input", (event) => {
+    const runId = textOf(event.runId);
+    const toolId = textOf(event.id);
+    if (!runId || !toolId) return;
+    useThreadStore.getState().updateToolInput(keyOf(event.sessionId, runId), toolId, { chars: Number(event.chars) || 0, preview: textOf(event.preview) });
+  });
   useLiveEvent("checkpoint", (event) => {
     if (isCheckpoint(event.checkpoint)) useThreadStore.getState().addCheckpoint(event.checkpoint);
   });

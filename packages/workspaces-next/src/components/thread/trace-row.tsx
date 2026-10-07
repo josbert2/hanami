@@ -5,7 +5,7 @@ import { ChipIcon, RowChevron } from "./thread-icons";
 import type { ToolItem } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
 import { diffLines } from "./utils/diff-lines";
-import { chipLabel, chipText, iconKind, MONO_TOOLS } from "./utils/tool-labels";
+import { chipLabel, chipText, iconKind, MONO_TOOLS, writingCount } from "./utils/tool-labels";
 import { softExit } from "./utils/tool-status";
 
 const MONO_DETAIL_TOOLS = ["Bash", "Read", "Grep", "Glob"];
@@ -49,8 +49,10 @@ export const TraceRow = memo(({ tool, isOpen, onToggle }: TraceRowProps) => {
             {text}
           </span>
         ) : null}
+        {tool.pending && tool.writing?.chars ? <span className="chip-writing-count">{writingCount(tool.writing.chars)}</span> : null}
         {exitCode ? <span className="chip-exit">código {exitCode}</span> : tool.status === "error" ? <span className="chip-failed">falló</span> : null}
       </button>
+      {tool.pending && tool.writing?.preview ? <div className="chip-writing mono">{tool.writing.preview}</div> : null}
       <div className="chip-detail">
         <div className="chip-detail-clip">
           {editLines.length ? (
