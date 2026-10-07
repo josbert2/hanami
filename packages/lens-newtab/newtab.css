@@ -382,3 +382,8 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 @keyframes mochi-bubble-in { from { opacity: 0; transform: translateY(8px) scale(0.6); } to { opacity: 1; transform: none; } }
 @keyframes mochi-bubble-out { to { opacity: 0; transform: translateY(-6px) scale(0.9); } }
 @media (prefers-reduced-motion: reduce) { .mochi-bubble, .mochi-bubble.is-leaving { animation: none; } }
+
+/* Mochi mascota (mochi-pet.js trae su propio estilo; aquí solo el hueco en cada diseño). */
+.pet-card .pet-slot { padding: 6px 20px 20px; }
+.scene-pet { margin: 10px 0 16px; }
+.w-bottom .pet-card { grid-column: 1 / -1; }

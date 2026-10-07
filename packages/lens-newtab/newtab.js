@@ -7,10 +7,11 @@ const START_CMD = "cd ~/root/personal/react-scan-lens/packages/workspaces && nod
 const REFRESH_MS = 15000;
 const SESSIONS_TTL_MS = 60000;
 const WAKE_MS = 6000;
+const DANCE_MS = 4500;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, sounds: true, background: "none", bgPalette: "aurora" };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, sounds: true, background: "none", bgPalette: "aurora" };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -89,6 +90,12 @@ const mochiBody = (ws) => {
   const choice = ws?.mochiColor;
   if (choice && choice !== "classic" && choice !== "workspace" && hexToRgb(choice)) return choice;
   return ws?.color ? mixWhite(ws.color, 0.5) : "";
+};
+// Sus accesorios (los que eligió en los ajustes del workspace de la app), como "crown,scarf".
+const mochiOutfit = (ws) => {
+  if (!state.settings.outfits) return "";
+  const value = ws?.mochiOutfit;
+  return (Array.isArray(value) ? value : value ? [value] : []).filter((id) => typeof id === "string").join(",");
 };
 
 // ── Datos ────────────────────────────────────────────────────────────────────
@@ -204,11 +211,19 @@ const fav = (t) => `<span class="fav">${t.favicon ? `<img src="${esc(t.favicon)}
 const engines = new Map(); // key -> { engine, state, color }
 const mochi = (key, size, mochiState, ws, extra = "") => {
   const scale = 2;
-  return `<canvas class="mochi ${extra}" data-key="${esc(key)}" data-mochi="${mochiState}" data-color="${esc(ws && mochiState !== "sleeping" ? mochiBody(ws) : "")}" width="${size * scale}" height="${size * scale}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
+  return `<canvas class="mochi ${extra}" data-key="${esc(key)}" data-mochi="${mochiState}" data-color="${esc(ws && mochiState !== "sleeping" ? mochiBody(ws) : "")}" data-outfit="${esc(mochiOutfit(ws))}" width="${size * scale}" height="${size * scale}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
 };
 let lastPaint = 0;
+// Con mochi-extras.js: accesorios y baile. Al terminar una corrida su Mochi baila unos segundos en vez de la vuelta
+// del motor (setState("finished") gira; esa única vez el giro se salta). Con movimiento reducido, como siempre.
+const wearOutfit = (extras, engine, outfit, animated) => {
+  const ids = outfit ? outfit.split(",") : [];
+  if (extras.setOutfits) extras.setOutfits(engine, ids, { animated });
+  else extras.setOutfit(engine, ids[0] ?? null, { animated });
+};
 const paint = (time) => {
   const lib = window.MochiEngine;
+  const extras = window.MochiExtras;
   const calmStep = reducedMotion.matches ? 1000 : 33;
   if (lib && time - lastPaint >= calmStep) {
     const step = Math.min(0.1, (time - (lastPaint || time)) / 1000);
@@ -217,27 +232,60 @@ const paint = (time) => {
       const key = canvas.dataset.key;
       let entry = engines.get(key);
       if (!entry) {
-        entry = { engine: new lib.BotEngine(), state: null, color: null };
+        entry = { engine: new lib.BotEngine(), state: null, color: null, outfit: null, danceUntil: 0 };
         engines.set(key, entry);
       }
+      const engine = entry.engine;
       const wanted = canvas.dataset.mochi || "idle";
       if (entry.state !== wanted) {
-        entry.engine.setState(wanted, entry.state === null);
+        const finishing = entry.state !== null && entry.state !== "finished" && wanted === "finished";
+        if (finishing && extras && state.settings.dance && !reducedMotion.matches) {
+          engine.doRoll = () => {};
+          try { engine.setState(wanted); } finally { delete engine.doRoll; }
+          extras.setDancing(engine, true);
+          entry.danceUntil = time + DANCE_MS;
+        } else engine.setState(wanted, entry.state === null);
         entry.state = wanted;
+      }
+      if (entry.danceUntil && time >= entry.danceUntil) {
+        extras?.setDancing(engine, false);
+        entry.danceUntil = 0;
       }
       const color = canvas.dataset.color || "";
       if (entry.color !== color) {
         entry.color = color;
-        entry.engine.bodyColor = color ? hexToRgb(color) : null;
+        engine.bodyColor = color ? hexToRgb(color) : null;
       }
-      entry.engine.update(reducedMotion.matches ? 0.016 : step);
+      const outfit = canvas.dataset.outfit || "";
+      if (extras && entry.outfit !== outfit) {
+        wearOutfit(extras, engine, outfit, entry.outfit !== null && !reducedMotion.matches);
+        entry.outfit = outfit;
+      }
+      const dt = reducedMotion.matches ? 0.016 : step;
+      if (extras) extras.update(engine, dt); else engine.update(dt);
       const ctx = canvas.getContext("2d");
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      entry.engine.draw(ctx, canvas.width, canvas.height);
+      if (extras) extras.draw(ctx, engine, canvas.width, canvas.height); else engine.draw(ctx, canvas.width, canvas.height);
     }
   }
   requestAnimationFrame(paint);
 };
+
+// ── Mochi mascota (mochi-pet.js, la misma del showcase de la app) ────────────
+// Un solo widget que se muda al hueco [data-pet-slot] de cada diseño después de cada render, para no perder su estado.
+let pet = null;
+const petSlot = () => `<div class="pet-slot" data-pet-slot></div>`;
+const placePet = () => {
+  const slot = document.querySelector("[data-pet-slot]");
+  if (!state.settings.sections.pet) { pet?.destroy(); pet = null; return; }
+  if (!slot || !window.MochiPet || !window.MochiEngine) { pet?.element.remove(); return; }
+  if (!pet) {
+    const holder = document.createElement("div");
+    pet = window.MochiPet.mount(holder, { api: API, size: 170, storageKey: "lens-newtab-mascota" });
+  }
+  if (pet.element.parentElement !== slot) slot.append(pet.element);
+};
+hooks.afterRender.push(placePet);
 
 // ── Piezas compartidas ───────────────────────────────────────────────────────
 const pill = (st) => {
@@ -380,13 +428,14 @@ const welcome = () => {
           <strong class="trunc">${esc(ws.name)}</strong><span class="path mono trunc">${esc(ws.git?.branch ? `${ws.displayPath} · ${ws.git.branch}` : ws.displayPath)}</span>
           <div class="ws-foot">${pill(st)}</div></a>`; }).join("")}
       </div>
-      ${sec("resume") || sec("tabs") ? `<div class="w-bottom">
+      ${sec("resume") || sec("tabs") || sec("pet") ? `<div class="w-bottom">
         ${sec("resume") ? `<div class="card list"><div class="card-head"><h3>Seguir donde quedaste</h3><span class="muted">Últimas sesiones</span></div>
           ${sessions.length ? sessions.map((s) => `<a class="row" href="${wsUrl(s.ws.id, s.id)}">${mochi(`row-${s.ws.id}`, 38, "idle", s.ws)}<span class="grow"><span class="t trunc">${esc(s.title)}</span><span class="m">${esc(s.ws.name)} · ${ago(s.mtime)}</span></span>${icon("arrow-right", 16)}</a>`).join("") : `<p class="row m">Todavía no hay sesiones. Abre un workspace y empieza una.</p>`}
         </div>` : ""}
         ${sec("tabs") ? `<div class="card list"><div class="card-head"><h3>Pestañas guardadas</h3><span class="muted">${icon("bookmark", 14)} ${plural(state.tabs.length, "guardada", "guardadas")}</span></div>
           ${state.tabs.length ? state.tabs.slice(0, 5).map((t) => `<a class="row" href="${esc(t.url)}">${fav(t)}<span class="grow"><span class="t trunc">${esc(tabName(t))}</span><span class="m trunc">${esc(hostOf(t.url))}</span></span>${t.category ? `<span class="pill pill-quiet">${esc(t.category)}</span>` : ""}</a>`).join("") : `<p class="row m">Las pestañas que guardes desde Lens aparecen aquí.</p>`}
         </div>` : ""}
+        ${sec("pet") ? `<div class="card pet-card"><div class="card-head"><h3>Mochi mascota</h3><span class="muted">Su ánimo sigue tus corridas de hoy</span></div>${petSlot()}</div>` : ""}
       </div>` : ""}`;
   return `<div class="l-welcome">
     <div class="topbar">
@@ -438,6 +487,7 @@ const liveFirst = () => {
       ${list.map((ws) => { const st = wsStatus(ws); return `<a class="rw" href="${wsUrl(ws.id)}">${mochi(`rail-${ws.id}`, 42, st.mochi, ws)}<span class="grow"><span class="t trunc">${esc(ws.name)}</span><span class="m mono trunc">${esc(ws.git ? `${ws.git.branch}${ws.git.dirtyFiles ? ` · ${ws.git.dirtyFiles} sin commit` : ""}` : ws.displayPath)}</span></span>${st.dot ? `<i class="dot dot-${st.dot}" title="${esc(st.label)}"></i>` : ""}</a>`; }).join("")}
       <a class="rw add" href="${NEW_WS_URL}">${icon("add")}<span class="grow t">Nuevo workspace</span></a>
     </div>
+    ${sec("pet") ? `<div class="card rail pet-card"><div class="card-head"><h3>Mochi mascota</h3></div>${petSlot()}</div>` : ""}
     ${sec("tabs") && state.tabs.length ? `<div class="card rail"><div class="card-head"><h3>Pestañas guardadas</h3><span class="muted">${state.tabs.length}</span></div>
       <div class="tab-grid">${state.tabs.slice(0, 6).map((t) => `<a class="tab-tile" href="${esc(t.url)}">${fav(t)}<span class="t trunc">${esc(tabName(t))}</span><span class="m trunc">${esc(t.category || hostOf(t.url))}</span></a>`).join("")}</div>
     </div>` : ""}`;
@@ -489,6 +539,7 @@ const scene = () => {
     <div class="v3-bottom">
       ${sec("resume") && state.status === "ready" && sessions.length ? `<div class="sec-head"><h3>Seguir donde quedaste</h3></div>
         <div class="resume">${sessions.map((s) => `<a class="rs-card" href="${wsUrl(s.ws.id, s.id)}"><span class="m tnum">${hhmm(s.mtime)} · ${ago(s.mtime)}</span><span class="rs-t">${esc(s.title)}</span><span class="rs-ws"><i class="tl-dot" style="--ws:${esc(s.ws.color)}"></i>${esc(s.ws.name)}</span></a>`).join("")}</div>` : ""}
+      ${sec("pet") && state.status === "ready" ? `<div class="sec-head"><h3>Mochi mascota</h3></div><div class="card pet-card scene-pet">${petSlot()}</div>` : ""}
       <label class="launcher cmdline"><span class="prompt" aria-hidden="true">›</span>${launcherInput("Escribe para saltar a un workspace o una sesión")}
         ${sec("tabs") && state.tabs.length ? `<span class="tabs-inline">${icon("bookmark", 14)}${state.tabs.slice(0, 4).map((t) => `<a class="chip" href="${esc(t.url)}">${esc(tabName(t))}</a>`).join("")}</span>` : ""}
         <kbd>↵ abrir</kbd><div class="results up" id="results" role="listbox" hidden></div></label>
@@ -715,7 +766,7 @@ const THUMBS = {
 };
 const LAYOUT_NAMES = { welcome: "Bienvenida", live: "Lo vivo primero", scene: "Escena de Mochis" };
 const BACKGROUNDS = [["none", "Ninguno"], ["liquid", "Líquido"], ["blur", "Blur"], ["mesh", "Malla"], ["aurora", "Aurora boreal"], ["waves", "Ondas"], ["bokeh", "Bokeh"]];
-const SECTION_NAMES = { resume: "Seguir donde quedaste", tabs: "Pestañas guardadas", live: "Ahora mismo" };
+const SECTION_NAMES = { resume: "Seguir donde quedaste", tabs: "Pestañas guardadas", live: "Ahora mismo", pet: "Mochi mascota" };
 const renderPanel = () => {
   const s = state.settings;
   $("#panel").innerHTML = `
@@ -740,6 +791,8 @@ const renderPanel = () => {
       <label class="toggle-row">Mostrar segundos<input class="switch" type="checkbox" data-set="seconds" ${s.seconds ? "checked" : ""}></label>
       <label class="toggle-row">Mochis dormidos si no trabajan<input class="switch" type="checkbox" data-set="sleepIdle" ${s.sleepIdle ? "checked" : ""}></label>
       <label class="toggle-row">Mochis que hablan<input class="switch" type="checkbox" data-set="talk" ${s.talk ? "checked" : ""}></label>
+      <label class="toggle-row">Accesorios <span class="muted grow">· los que elegiste para cada workspace en la app</span><input class="switch" type="checkbox" data-set="outfits" ${s.outfits ? "checked" : ""}></label>
+      <label class="toggle-row">Bailar al terminar <span class="muted grow">· en vez de dar la vuelta</span><input class="switch" type="checkbox" data-set="dance" ${s.dance ? "checked" : ""}></label>
     </div>
     <div class="panel-sec"><span class="panel-label">Fondo</span>
       <div class="chips" role="radiogroup" aria-label="Fondo">${BACKGROUNDS.map(([k, label]) => `<button type="button" class="chip-opt" role="radio" aria-checked="${s.background === k}" data-bg="${k}">${label}</button>`).join("")}</div>
@@ -789,6 +842,8 @@ const wire = () => {
     if (el.dataset.set === "seconds") updateSettings({ seconds: el.checked });
     if (el.dataset.set === "sleepIdle") updateSettings({ sleepIdle: el.checked });
     if (el.dataset.set === "talk") updateSettings({ talk: el.checked });
+    if (el.dataset.set === "outfits") updateSettings({ outfits: el.checked });
+    if (el.dataset.set === "dance") updateSettings({ dance: el.checked });
     if (el.dataset.set === "sounds") updateSettings({ sounds: el.checked });
     if (el.dataset.notify) updateSettings({ notify: { [el.dataset.notify]: el.checked } });
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });

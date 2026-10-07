@@ -2,7 +2,7 @@
 
 Extensión de Chrome (MV3) que cambia la pestaña nueva por un tablero de Lens Workspaces: qué workspace está trabajando, cuál espera tu permiso, dónde quedaste y tus pestañas guardadas. Un clic abre Workspaces en ese workspace o esa sesión.
 
-Es HTML, CSS y JS sin build ni dependencias. Mochi usa el mismo motor de la app (`mochi-engine.js`, copiado de `packages/workspaces/ui/vendor`).
+Es HTML, CSS y JS sin build ni dependencias. Mochi usa el mismo motor de la app con sus accesorios, sus extras y la mascota (`mochi-engine.js`, `mochi-outfits.js`, `mochi-extras.js` y `mochi-pet.js`, copiados de `packages/workspaces/ui`). Después de cambiarlos allá, corre `scripts/sync-mochi.sh`.
 
 ## Qué necesita
 
@@ -30,7 +30,8 @@ El botón de la esquina inferior derecha abre los ajustes:
 - **Color del reloj** (en la Escena de Mochis): Grafito, Lima, Cian, Atardecer, Aurora, Mono, Mochi (el color de tu workspace más activo) o Personalizado con dos colores, y **Brillo que pasa** para el destello que recorre la hora cada 6 s.
 - **Fondo:** Ninguno, o uno de los fondos animados del modo ausente de la app (Líquido, Blur, Malla, Aurora boreal, Ondas, Bokeh) con su paleta. Se dibuja en WebGL a media resolución, se pausa con la pestaña oculta y queda quieto con movimiento reducido.
 - **Avisarme cuando…** una sesión pide permiso o pregunta, o termina (notificaciones del navegador), y **Sonidos** (solo con la pestaña a la vista).
-- **Secciones:** Seguir donde quedaste, Pestañas guardadas y Ahora mismo.
+- **Accesorios:** cada Mochi lleva los que elegiste para su workspace en la app. **Bailar al terminar:** al terminar una corrida su Mochi baila unos segundos en vez de dar la vuelta (nada se mueve con movimiento reducido).
+- **Secciones:** Seguir donde quedaste, Pestañas guardadas, Ahora mismo y Mochi mascota (su ánimo sube con las corridas de hoy y baja con errores y paradas; acarícialo, dale una galletita o mándalo a dormir).
 
 Se guardan en `chrome.storage.local` (con `localStorage` de respaldo).
 
