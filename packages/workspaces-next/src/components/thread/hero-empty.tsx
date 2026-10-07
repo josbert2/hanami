@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Workspace } from "@/api/types";
 import type { MochiEntry } from "@/components/mochi/mochi-loop";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { PlainMochi } from "./plain-mochi";
 import {
   HERO_MOCHI_RESOLUTION_PX,
@@ -103,6 +104,8 @@ export const HeroEmpty = ({ workspace }: { workspace: Workspace }) => {
           state={isDizzy ? "dizzy" : "idle"}
           color={mochiColorFor(workspace)}
           emote={workspace.mochiEmote ?? ""}
+          outfit={mochiOutfitFor(workspace)}
+          stage="hero"
           hasColorAttributes
           resolutionPx={HERO_MOCHI_RESOLUTION_PX}
           entryRef={entryRef}

@@ -78,6 +78,8 @@ export interface Workspace {
   sessionCount?: number;
   mochiColor?: string;
   mochiEmote?: string;
+  // Accessories, in the order they were put on (old saves may hold a single id).
+  mochiOutfit?: string[] | string;
   createdAt?: string;
   lastActivity?: number;
   recentSessions?: { id: string; mtime: number }[];

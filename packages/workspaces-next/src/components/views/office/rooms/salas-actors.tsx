@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Mochi } from "@/components/mochi/mochi";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { BUBBLE_MAX_CHARS, BUBBLE_TONES } from "../office-constants";
 import type { Point } from "../office-types";
 import type { SalasActor } from "./salas-motion";
@@ -40,6 +41,7 @@ const ActorButton = memo(
           state={mood}
           color={mochiColorFor(actor.workspace)}
           emote={workspace.mochiEmote ?? ""}
+          outfit={mochiOutfitFor(actor.workspace)}
         />
         {info.text ? (
           <span className={`office-bubble ${bubbleTone}`}>
@@ -72,6 +74,7 @@ export const SalasActors = ({ actors, me, onOpen }: SalasActorsProps) => (
             state="working"
             color={mochiColorFor(actor.workspace)}
             emote={actor.workspace.mochiEmote ?? ""}
+            outfit={mochiOutfitFor(actor.workspace)}
           />
         </span>
       ) : null,

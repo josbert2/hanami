@@ -1,5 +1,6 @@
 import type { Permission, Run, Workspace } from "@/api/types";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { runAttention } from "@/utils/run-attention";
 import { MAX_ISLAND_DOTS, MAX_PANEL_OTHERS } from "../island-constants";
 import { STATE_LABELS } from "../island-labels";
@@ -41,6 +42,7 @@ export interface IslandModel {
   mochi: string;
   mochiColor: string;
   mochiEmote: string;
+  mochiOutfit: string;
   dots: IslandDot[];
   panelWorkspace: string;
   panelWhat: string;
@@ -81,7 +83,7 @@ export const buildIslandModel = ({ mochiStateFor, runs, finishedRuns, permission
   const waitingRun = waiting && waiting.state !== "approval" ? { ...waiting, state: "approval", activity: waitingAttention === "question" ? "Te hizo una pregunta" : "Necesita tu permiso" } : waiting;
   let featured: FeaturedRun | undefined = waitingRun ?? live[0] ?? recent[recent.length - 1];
   const currentWorkspace = workspaces.find((workspace) => workspace.id === currentWorkspaceId);
-  const base = { liveRunIds: live.map((run) => run.runId), liveStarts, isFeaturedLive: false, isSub: false, mochiColor: "", mochiEmote: "", dots: [], others: [], panelWorkspace: "", panelWhat: "", panelActivity: "", panelColor: undefined };
+  const base = { liveRunIds: live.map((run) => run.runId), liveStarts, isFeaturedLive: false, isSub: false, mochiColor: "", mochiEmote: "", mochiOutfit: "", dots: [], others: [], panelWorkspace: "", panelWhat: "", panelActivity: "", panelColor: undefined };
 
   // Time to drink: the island turns water-blue with "Listo" / "10 min" (a waiting permission still goes first).
   if (water && featured?.state !== "approval") {
@@ -98,8 +100,9 @@ export const buildIslandModel = ({ mochiStateFor, runs, finishedRuns, permission
   const attention = waiting && featured === waitingRun ? waitingAttention : null;
   const mochiColor = workspace ? mochiColorFor(workspace) : "";
   const mochiEmote = workspace?.mochiEmote ?? "";
+  const mochiOutfit = mochiOutfitFor(workspace);
   const isSub = featured.state === "working" && SUBAGENT_ACTIVITY.test(featured.activity ?? "");
-  const shared = { ...base, featured, attention: attention ?? "", isSub, mochiColor, mochiEmote, state: featured.state };
+  const shared = { ...base, featured, attention: attention ?? "", isSub, mochiColor, mochiEmote, mochiOutfit, state: featured.state };
   if (featured.state === "music") {
     return { ...shared, tip: undefined, title: music.label, activity: music.isPlaying ? "Sonando" : "En pausa", mochi: music.isPlaying ? "idle" : "sleeping" };
   }

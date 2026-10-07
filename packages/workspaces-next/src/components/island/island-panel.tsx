@@ -17,7 +17,7 @@ const PANEL_MOCHI_STYLE = { width: PANEL_MOCHI_PX, height: PANEL_MOCHI_PX };
 export const IslandPanel = ({ panelRef, model, onOpen, onStop, onOpenOther }: IslandPanelProps) => (
   <div className="island-panel" id="island-panel" ref={panelRef}>
     <span className="island-panel-glow" aria-hidden="true"></span>
-    <IslandCanvas id="island-panel-mochi" state={model?.mochi ?? "idle"} color={model?.mochiColor ?? ""} emote={model?.mochiEmote ?? ""} resolutionPx={PANEL_MOCHI_RESOLUTION_PX} style={PANEL_MOCHI_STYLE} />
+    <IslandCanvas id="island-panel-mochi" state={model?.mochi ?? "idle"} color={model?.mochiColor ?? ""} emote={model?.mochiEmote ?? ""} outfit={model?.mochiOutfit ?? ""} stage="island" resolutionPx={PANEL_MOCHI_RESOLUTION_PX} style={PANEL_MOCHI_STYLE} />
     <div className="island-panel-body">
       <div className="island-panel-title">
         <i className="island-panel-dot" id="island-panel-dot" style={{ background: model?.panelColor ?? "var(--dim)" }}></i>

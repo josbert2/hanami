@@ -1,3 +1,4 @@
+import { playMochiUpload } from "@/components/mochi/mochi-loop";
 import { IMAGE_ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, PASTE_CARD_MIN_CHARS, PASTE_CARD_MIN_LINES } from "./composer-constants";
 import { composerActions } from "./composer-store";
 import type { AttachedReference, FileAttachment, QuoteSource } from "./composer-types";
@@ -61,6 +62,7 @@ export const addComposerFiles = (files: Iterable<File>, sources = new Map<File, 
   if (!added.length) return;
   composerActions().addAttachments(added);
   for (const [attachment, file] of uploads) startUpload(attachment, file);
+  playMochiUpload();
 };
 
 // A big paste becomes a card instead of flooding the composer; returns false when the text should paste normally.

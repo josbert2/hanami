@@ -5,6 +5,7 @@ import { CrownIcon } from "@/components/icons/status-icons";
 import { Mochi } from "@/components/mochi/mochi";
 import { useFavicon } from "@/hooks/use-favicon";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { WorkspaceSubline } from "./workspace-subline";
 import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
@@ -48,7 +49,7 @@ export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagen
       }}
     >
       <span className={ring ? `workspace-avatar ${ring}` : "workspace-avatar"}>
-        <Mochi sizePx={24} resolutionPx={56} state={(runState && RUN_STATE_TO_MOCHI[runState]) || "sleeping"} color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} />
+        <Mochi sizePx={24} resolutionPx={56} state={(runState && RUN_STATE_TO_MOCHI[runState]) || "sleeping"} color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} outfit={mochiOutfitFor(workspace)} />
         {workspace.icon === "crown" ? (
           <span className="workspace-badge is-crown" title="Workspace principal">
             <CrownIcon />

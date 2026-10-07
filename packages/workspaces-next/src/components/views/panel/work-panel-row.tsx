@@ -2,6 +2,7 @@ import { memo } from "react";
 import type { Workspace } from "@/api/types";
 import { Mochi } from "@/components/mochi/mochi";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { PANEL_MOCHI_RESOLUTION_PX, PANEL_MOCHI_SIZE_PX, PANEL_STATES } from "./panel-constants";
 import type { PanelRow } from "./panel-types";
 import { formatDuration } from "./utils/format-duration";
@@ -27,7 +28,7 @@ export const WorkPanelRow = memo(({ row, workspace, modelLabel, onAction }: Work
   const [actionLabel, action] = mainAction(row);
   return (
     <div className="work-row" data-run={row.runId}>
-      <Mochi state={look.mochi} color={workspace ? mochiColorFor(workspace) : ""} emote={workspace?.mochiEmote ?? ""} sizePx={PANEL_MOCHI_SIZE_PX} resolutionPx={PANEL_MOCHI_RESOLUTION_PX} />
+      <Mochi state={look.mochi} color={workspace ? mochiColorFor(workspace) : ""} emote={workspace?.mochiEmote ?? ""} outfit={mochiOutfitFor(workspace)} sizePx={PANEL_MOCHI_SIZE_PX} resolutionPx={PANEL_MOCHI_RESOLUTION_PX} />
       <strong>{workspace?.name ?? "Workspace"}</strong>
       <span className="work-title">{row.title ?? ""}</span>
       <span>

@@ -8,6 +8,7 @@ import type { AgentProfile } from "@/components/sidebar/sidebar-api";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import { PlainMochi } from "@/components/thread/plain-mochi";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import {
   AGENT_ARC_MOCHI_PX,
   AGENT_ARC_SLOTS,
@@ -114,7 +115,7 @@ const AgentEditor = ({ workspace, onClose }: { workspace: Workspace; onClose: ()
               </div>
             ))}
           </div>
-          <PlainMochi className="agent-live" state={previewState} color={color} emote={emote} hasColorAttributes ariaLabel={`Vista en vivo de ${displayName}`} resolutionPx={AGENT_LIVE_RESOLUTION_PX} />
+          <PlainMochi className="agent-live" state={previewState} color={color} emote={emote} outfit={mochiOutfitFor(workspace)} hasColorAttributes ariaLabel={`Vista en vivo de ${displayName}`} resolutionPx={AGENT_LIVE_RESOLUTION_PX} />
           <div className="agent-arc" role="listbox" aria-label="Estado">
             {AGENT_STATES.map((agentState, index) => {
               const offset = index - stateIndex;

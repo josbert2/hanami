@@ -1,17 +1,27 @@
-import { MOCHI_CALM_FRAME_MS, MOCHI_CALM_STATES, MOCHI_MAX_STEP_SECONDS } from "@/constants";
+import { MOCHI_CALM_FRAME_MS, MOCHI_CALM_STATES, MOCHI_DANCE_MS, MOCHI_MAX_STEP_SECONDS } from "@/constants";
 import { hexToUnitRgb } from "@/utils/hex-to-unit-rgb";
+import { mochiPrefs, prefersReducedMotion } from "./mochi-prefs";
+
+// Where a Mochi lives, for the moments that only some of them play: the island and the hero greet and swallow an
+// upload; the rest just wear their accessories and dance.
+export type MochiStage = "island" | "hero";
 
 export interface MochiEntry {
   canvas: HTMLCanvasElement;
   state: string;
   color: string;
   emote: string;
+  // The workspace's accessories as "crown,scarf" (mochiOutfitFor); empty for none.
+  outfit?: string;
+  stage?: MochiStage;
   lookX: number | null;
   lookY: number | null;
   engine: MochiBotEngine | null;
   appliedState: string | null;
   appliedColor: string | null;
   appliedEmote: string | null;
+  appliedOutfit?: string | null;
+  danceUntil?: number;
   drawnAt: number;
   isVisible: boolean;
 }
@@ -19,6 +29,7 @@ export interface MochiEntry {
 const entries = new Set<MochiEntry>();
 const entryByCanvas = new WeakMap<Element, MochiEntry>();
 let frameId = 0;
+let hasGreetedThisLoad = false;
 
 const visibilityObserver = new IntersectionObserver((observations) => {
   for (const observation of observations) {
@@ -27,9 +38,32 @@ const visibilityObserver = new IntersectionObserver((observations) => {
   }
 });
 
-const applyChanges = (entry: MochiEntry, engine: MochiBotEngine) => {
+const baseStateOf = (library: MochiEngineLibrary, state: string) => library.BOT_STATES[state]?.lensBase ?? state;
+
+const wearOutfit = (extras: MochiExtrasLibrary, engine: MochiBotEngine, outfit: string, isAnimated: boolean) => {
+  const ids = outfit ? outfit.split(",") : [];
+  if (extras.setOutfits) extras.setOutfits(engine, ids, { animated: isAnimated });
+  else extras.setOutfit(engine, ids[0] ?? null, { animated: isAnimated });
+};
+
+// A run that just finished: Mochi dances for a few seconds instead of the engine's roll (setState("finished")
+// rolls; the roll is skipped for that one call). Never with reduced motion: then the state changes as always.
+const canDance = (extras: MochiExtrasLibrary | undefined): extras is MochiExtrasLibrary => Boolean(extras) && mochiPrefs().dance && !prefersReducedMotion();
+
+const applyChanges = (library: MochiEngineLibrary, entry: MochiEntry, engine: MochiBotEngine, time: number) => {
+  const extras = window.MochiExtras;
   if (entry.appliedState !== entry.state) {
-    engine.setState(entry.state, entry.appliedState === null);
+    const isFinishing = entry.appliedState !== null && baseStateOf(library, entry.state) === "finished" && baseStateOf(library, entry.appliedState) !== "finished";
+    if (isFinishing && canDance(extras)) {
+      engine.doRoll = () => {};
+      try {
+        engine.setState(entry.state);
+      } finally {
+        delete engine.doRoll;
+      }
+      extras.setDancing(engine, true);
+      entry.danceUntil = time + MOCHI_DANCE_MS;
+    } else engine.setState(entry.state, entry.appliedState === null);
     entry.appliedState = entry.state;
   }
   if (entry.appliedColor !== entry.color) {
@@ -40,28 +74,49 @@ const applyChanges = (entry: MochiEntry, engine: MochiBotEngine) => {
     engine.setPermanentEmote(entry.emote || null);
     entry.appliedEmote = entry.emote;
   }
+  const outfit = mochiPrefs().outfits ? (entry.outfit ?? "") : "";
+  if (extras && (entry.appliedOutfit ?? "") !== outfit) {
+    wearOutfit(extras, engine, outfit, entry.appliedOutfit !== undefined && entry.appliedOutfit !== null && !prefersReducedMotion());
+    entry.appliedOutfit = outfit;
+  } else if (entry.appliedOutfit === undefined) entry.appliedOutfit = outfit;
+  if (entry.danceUntil && time >= entry.danceUntil) {
+    extras?.setDancing(engine, false);
+    entry.danceUntil = 0;
+  }
   if (entry.lookX !== null) engine.lookX = entry.lookX;
   if (entry.lookY !== null) engine.lookY = entry.lookY;
 };
 
+// The greeting v2: once per page load on the first island or hero Mochi drawn, and every time a hero appears.
+const greetOnStart = (entry: MochiEntry, engine: MochiBotEngine) => {
+  const extras = window.MochiExtras;
+  if (!extras || !entry.stage || !mochiPrefs().greeting || prefersReducedMotion()) return;
+  if (entry.stage === "hero" || !hasGreetedThisLoad) extras.playGreeting(engine);
+  hasGreetedThisLoad = true;
+};
+
 const paint = (time: number) => {
   const library = window.MochiEngine;
+  const extras = window.MochiExtras;
   if (library) {
     for (const entry of entries) {
       if (!entry.isVisible) continue;
+      const isNew = !entry.engine;
       const engine = (entry.engine ??= new library.BotEngine());
-      const baseState = library.BOT_STATES[entry.state]?.lensBase ?? entry.state;
-      const isCalm = MOCHI_CALM_STATES.includes(baseState) && entry.appliedState === entry.state;
-      // Sleeping or idle Mochis are drawn at ~20 fps; active ones every frame.
+      const isCalm = MOCHI_CALM_STATES.includes(baseStateOf(library, entry.state)) && entry.appliedState === entry.state && !entry.danceUntil && !(extras?.isBusy(engine) ?? false);
+      // Sleeping or idle Mochis are drawn at ~20 fps; active ones (and any accessory, dance or greeting moving) every frame.
       if (isCalm && time - entry.drawnAt < MOCHI_CALM_FRAME_MS) continue;
-      applyChanges(entry, engine);
+      applyChanges(library, entry, engine, time);
+      if (isNew) greetOnStart(entry, engine);
       const stepSeconds = entry.drawnAt ? Math.min(MOCHI_MAX_STEP_SECONDS, (time - entry.drawnAt) / 1000) : 0;
       entry.drawnAt = time;
-      engine.update(stepSeconds);
+      if (extras) extras.update(engine, stepSeconds);
+      else engine.update(stepSeconds);
       const context = entry.canvas.getContext("2d");
       if (!context) continue;
       context.clearRect(0, 0, entry.canvas.width, entry.canvas.height);
-      engine.draw(context, entry.canvas.width, entry.canvas.height);
+      if (extras) extras.draw(context, engine, entry.canvas.width, entry.canvas.height);
+      else engine.draw(context, entry.canvas.width, entry.canvas.height);
     }
   }
   frameId = entries.size ? requestAnimationFrame(paint) : 0;
@@ -76,4 +131,11 @@ export const registerMochi = (entry: MochiEntry) => {
     entries.delete(entry);
     visibilityObserver.unobserve(entry.canvas);
   };
+};
+
+// A file was attached in the composer: the island's and the thread's Mochi swallow it (playUpload).
+export const playMochiUpload = () => {
+  const extras = window.MochiExtras;
+  if (!extras || !mochiPrefs().upload || prefersReducedMotion()) return;
+  for (const entry of entries) if (entry.stage && entry.isVisible && entry.engine && entry.canvas.isConnected) extras.playUpload(entry.engine);
 };

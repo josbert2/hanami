@@ -5,6 +5,7 @@ import { Mochi } from "@/components/mochi/mochi";
 import { sendJson, type EditableWorkspace } from "@/components/sidebar/sidebar-api";
 import { useNow } from "@/hooks/use-now";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { relativeTime } from "@/utils/relative-time";
 import { GUARD_HAPPY_MS, MOCHI_GUARD_PX, MOCHI_GUARD_RESOLUTION_PX, PASSWORD_MASK } from "./dialogs-constants";
 import { credentialsQuery, revealPassword } from "./dialogs-queries";
@@ -88,7 +89,7 @@ export const CredentialsCard = ({ workspace }: { workspace: EditableWorkspace })
     <section className="wss-card wss-span wss-creds" id="wss-creds">
       <div className="creds-head">
         <span className={isHappy ? "mochi-guard is-happy" : "mochi-guard"} aria-hidden="true">
-          <Mochi sizePx={MOCHI_GUARD_PX} resolutionPx={MOCHI_GUARD_RESOLUTION_PX} state="idle" color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} />
+          <Mochi sizePx={MOCHI_GUARD_PX} resolutionPx={MOCHI_GUARD_RESOLUTION_PX} state="idle" color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} outfit={mochiOutfitFor(workspace)} />
           <i className="guard-cap"></i>
           <i className="guard-badge"></i>
         </span>
