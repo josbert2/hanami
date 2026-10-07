@@ -15,6 +15,7 @@ import { SessionSublist } from "./session-sublist";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { SnoozeMenu } from "./snooze-menu";
 import { WorkspaceContextMenu } from "./workspace-context-menu";
+import { useAutoArchive } from "./use-auto-archive";
 import { useGroupSort } from "./use-group-sort";
 import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
@@ -55,6 +56,8 @@ export const WorkspaceList = () => {
   useEffect(() => {
     if (sessions.data) noteSessionsBaseline(sessions.data);
   }, [sessions.data, noteSessionsBaseline]);
+
+  useAutoArchive({ workspaceId: currentWorkspaceId, sessionId: currentSessionId, sessions: sessions.data, isFetching: sessions.isFetching });
 
   // The open session is read: on opening it, on every refresh of the list while it stays open, and on leaving it.
   const openSessionData = sessions.data?.find((session) => session.sessionId === currentSessionId);
