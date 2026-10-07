@@ -3,6 +3,8 @@
 
 const APP = "http://localhost:4360/";
 const API = `${APP}api`;
+// Los enlaces abren Workspaces Next (5180); los datos siguen viniendo del servidor de 4360.
+const UI = "http://localhost:5180/";
 const START_CMD = "cd ~/root/personal/react-scan-lens/packages/workspaces && node server.mjs";
 const REFRESH_MS = 15000;
 const SESSIONS_TTL_MS = 60000;
@@ -34,6 +36,7 @@ const state = {
   settings: { ...DEFAULTS },
   status: "loading", // loading | ready | offline
   workspaces: [],
+  profiles: [],
   live: [],
   recentRuns: [],
   tabs: [],
@@ -50,8 +53,14 @@ const hooks = { afterRefresh: [], afterRender: [], afterSettings: [] };
 const $ = (selector, root = document) => root.querySelector(selector);
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const icon = (name, size = 18) => `<svg class="ic s${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const wsUrl = (workspaceId, sessionId) => `${APP}?workspace=${encodeURIComponent(workspaceId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""}`;
-const NEW_WS_URL = `${APP}?new=workspace`;
+// The profiles that list this workspace; one without its own list (Principal) only counts when no other claims it.
+const profilesOf = (ws) => {
+  const own = state.profiles.filter((p) => Array.isArray(p.workspaceIds) && p.workspaceIds.includes(ws.id));
+  return own.length ? own : state.profiles.filter((p) => !Array.isArray(p.workspaceIds));
+};
+const profileTag = (ws) => profilesOf(ws).map((p) => `<span class="slot-profile" style="--p:${esc(p.color)}"><i></i>${esc(p.name)}</span>`).join("");
+const wsUrl = (workspaceId, sessionId) => `${UI}?workspace=${encodeURIComponent(workspaceId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""}`;
+const NEW_WS_URL = `${UI}?new=workspace`;
 const pad = (n) => String(n).padStart(2, "0");
 const DAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -118,10 +127,11 @@ const cleanTitle = (title) => {
 
 const refresh = async () => {
   try {
-    const [workspaces, runs, tabs] = await Promise.all([
+    const [workspaces, runs, tabs, profiles] = await Promise.all([
       getJson("/workspaces"),
       getJson("/runs").catch(() => ({ live: [], recent: [] })),
       getJson("/tabs").catch(() => ({ tabs: [] })),
+      getJson("/profiles").catch(() => ({ profiles: [] })),
     ]);
     const before = state.status === "ready" ? new Map(state.workspaces.map((ws) => [ws.id, wsStatus(ws).key])) : null;
     state.workspaces = Array.isArray(workspaces) ? workspaces : [];
@@ -139,6 +149,7 @@ const refresh = async () => {
     }
     state.recentRuns = runs.recent ?? [];
     state.tabs = tabs.tabs ?? [];
+    state.profiles = profiles.profiles ?? [];
     state.status = "ready";
     await loadSessionTitles();
   } catch {
@@ -269,6 +280,30 @@ const paint = (time) => {
     }
   }
   requestAnimationFrame(paint);
+};
+
+// ── Bento de la Escena: «Seguir donde quedaste» + Mochi mascota (docs/mockups/20261007-seguir-y-mascota.html, variante 3) ──
+// La sesión más reciente va grande con el color de su workspace, la mascota ocupa el bloque de la derecha
+// y las demás sesiones llenan lo que queda; al final, un acceso a todas las sesiones en Workspaces.
+const bentoTile = (s, cls = "") => `<a class="tile ${cls}" href="${wsUrl(s.ws.id, s.id)}" style="--ws:${esc(s.ws.color)}">
+  <span class="tile-when tnum"><i class="tl-dot"></i>${hhmm(s.mtime)} · ${ago(s.mtime)}</span>
+  <span class="tile-t">${esc(s.title)}</span>
+  <span class="tile-ws">${mochi(`bento-${s.id}`, 22, cls === "big" ? "finished" : "idle", s.ws)}<span class="trunc">${esc(s.ws.name)}${profilesOf(s.ws).length ? ` · ${esc(profilesOf(s.ws).map((p) => p.name).join(", "))}` : ""}</span>${icon("arrow-right", 16)}</span>
+</a>`;
+const bento = (sessions) => {
+  if (state.status !== "ready") return "";
+  const resume = sec("resume") ? sessions : [];
+  const showPet = sec("pet");
+  if (!resume.length && !showPet) return "";
+  const [first, ...rest] = resume;
+  const pet = showPet ? `<div class="tile pet-tile pet-card">${petSlot()}</div>` : "";
+  const sizes = ["", "", "wide"];
+  return `<div class="sec-head"><h3>${resume.length ? "Seguir donde quedaste" : "Mochi mascota"}</h3></div>
+    <div class="bento">
+      ${first ? bentoTile(first, "big") : ""}${pet}
+      ${rest.map((s, i) => bentoTile(s, sizes[i] ?? "")).join("")}
+      ${resume.length ? `<a class="tile wide tile-all" href="${UI}"><span class="tile-t">Ver todas las sesiones</span><span class="m">Abre Workspaces</span></a>` : ""}
+    </div>`;
 };
 
 // ── Mochi mascota (mochi-pet.js, la misma del showcase de la app) ────────────
@@ -442,7 +477,7 @@ const welcome = () => {
       <span class="brand">${mochi("brand", 32, "idle", { color: "#c6f432" })}Lens Workspaces</span>
       <span class="spacer"></span>
       <span class="live"><i class="dot ${ready ? "dot-ok" : "dot-off"}"></i>${ready ? "En línea" : state.status === "offline" ? "Apagado" : "Conectando"} · localhost:4360</span>
-      <a class="btn ghost" href="${APP}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
+      <a class="btn ghost" href="${UI}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
     </div>
     <div class="w-hero">
       <div class="hero-stage" style="--ws:${esc(lead?.color ?? "#c6f432")}"><div class="hero-glow"></div>
@@ -526,20 +561,18 @@ const scene = () => {
   else shelf = list.map((ws) => { const st = wsStatus(ws); return `<a class="mochi-slot ${st.key === "approval" ? "is-wait" : ""}${st.mochi === "sleeping" ? " is-asleep" : ""}" href="${wsUrl(ws.id)}" style="--ws:${st.mochi === "sleeping" ? "#5c6068" : esc(ws.color)}">
       ${st.key === "approval" ? `<p class="bubble">Necesito tu permiso</p>` : ""}
       <div class="slot-glow"></div>${mochi(`scene-${ws.id}`, 156, st.mochi, ws, st.key === "approval" ? "hop" : "")}
-      <span class="slot-shadow"></span><strong class="trunc">${esc(ws.name)}</strong>${pill(st)}</a>`; }).join("") +
+      <span class="slot-shadow"></span><strong class="trunc">${esc(ws.name)}</strong>${profileTag(ws)}${pill(st)}</a>`; }).join("") +
     `<a class="mochi-slot new" href="${NEW_WS_URL}"><div class="ghost-mochi">${outline}${icon("add", 28)}</div><span class="slot-shadow"></span><strong>Nuevo workspace</strong><span class="m">Una carpeta, sus sesiones</span></a>`;
   const d = new Date();
   return `<div class="l-scene ${state.status === "offline" ? "scene-off" : ""}">
     <div class="v3-head">
       ${bigClock(d)}
       <div class="v3-greet"><p class="date intro-fade">${cap(dateLabel(d))}</p><h1>${words(`${greeting()}.`, 340)}</h1><p class="sub">${words(line, 340 + (greeting().split(" ").length + 1) * 80, 80)}</p></div>
-      <a class="btn ghost v3-open intro-fade" style="--d:520ms" href="${APP}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
+      <a class="btn ghost v3-open intro-fade" style="--d:520ms" href="${UI}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
     </div>
     <div class="shelf">${shelf}${state.status === "ready" ? '<div class="floor"></div>' : ""}</div>
     <div class="v3-bottom">
-      ${sec("resume") && state.status === "ready" && sessions.length ? `<div class="sec-head"><h3>Seguir donde quedaste</h3></div>
-        <div class="resume">${sessions.map((s) => `<a class="rs-card" href="${wsUrl(s.ws.id, s.id)}"><span class="m tnum">${hhmm(s.mtime)} · ${ago(s.mtime)}</span><span class="rs-t">${esc(s.title)}</span><span class="rs-ws"><i class="tl-dot" style="--ws:${esc(s.ws.color)}"></i>${esc(s.ws.name)}</span></a>`).join("")}</div>` : ""}
-      ${sec("pet") && state.status === "ready" ? `<div class="sec-head"><h3>Mochi mascota</h3></div><div class="card pet-card scene-pet">${petSlot()}</div>` : ""}
+      ${bento(sessions)}
       <label class="launcher cmdline"><span class="prompt" aria-hidden="true">›</span>${launcherInput("Escribe para saltar a un workspace o una sesión")}
         ${sec("tabs") && state.tabs.length ? `<span class="tabs-inline">${icon("bookmark", 14)}${state.tabs.slice(0, 4).map((t) => `<a class="chip" href="${esc(t.url)}">${esc(tabName(t))}</a>`).join("")}</span>` : ""}
         <kbd>↵ abrir</kbd><div class="results up" id="results" role="listbox" hidden></div></label>

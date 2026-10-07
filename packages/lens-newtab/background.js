@@ -4,13 +4,15 @@
 
 const APP = "http://localhost:4360/";
 const API = `${APP}api`;
+// Los enlaces abren Workspaces Next (5180); los datos siguen viniendo del servidor de 4360.
+const UI = "http://localhost:5180/";
 const ALARM = "lens-runs";
 const ICON = "icons/icon-128.png";
 const SETTINGS_KEY = "lens-newtab";
 const SEEN_KEY = "lens-notified";
 const MAX_SEEN = 300;
 
-const wsUrl = (workspaceId, sessionId) => `${APP}?workspace=${encodeURIComponent(workspaceId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""}`;
+const wsUrl = (workspaceId, sessionId) => `${UI}?workspace=${encodeURIComponent(workspaceId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""}`;
 const getJson = async (path) => {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
@@ -73,7 +75,7 @@ const check = async () => {
 
 chrome.notifications.onClicked.addListener(async (id) => {
   const links = (await chrome.storage.session.get("lens-links"))["lens-links"] ?? {};
-  await chrome.tabs.create({ url: links[id] ?? APP });
+  await chrome.tabs.create({ url: links[id] ?? UI });
   chrome.notifications.clear(id);
 });
 const ensureAlarm = async () => {
