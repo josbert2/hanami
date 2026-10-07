@@ -11,6 +11,8 @@ import { stateColor } from "./utils/state-color";
 interface IslandGlobeProps {
   model: IslandModel | null;
   isShown: boolean;
+  // Set when the session is in another profile's workspace: the globe still warns, but says whose it is.
+  profileName?: string;
   permissions: Record<string, Permission>;
   onOpenPermission: (permission: RichPermission) => void;
   onExpand: () => void;
@@ -43,7 +45,7 @@ const globeContent = (model: IslandModel, permissions: Record<string, Permission
 
 // Mochi in the corner is only a bubble: what the header pill says (and a waiting permission's buttons) goes in a
 // globe above it, its tail pointing down at Mochi. Hidden at rest.
-export const IslandGlobe = ({ model, isShown, permissions, onOpenPermission, onExpand }: IslandGlobeProps) => {
+export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPermission, onExpand }: IslandGlobeProps) => {
   const [isAnswering, setIsAnswering] = useState(false);
   const isMusicPlaying = useIslandExtrasStore((state) => state.music.isPlaying);
   const content = model && isShown ? globeContent(model, permissions) : null;
@@ -94,7 +96,7 @@ export const IslandGlobe = ({ model, isShown, permissions, onOpenPermission, onE
       <button type="button" className="island-globe-open">
         <strong className="island-globe-title">
           <i aria-hidden="true"></i>
-          <span id="island-globe-title">{isShown ? model?.title : null}</span>
+          <span id="island-globe-title">{isShown ? `${profileName ? `Perfil ${profileName} · ` : ""}${model?.title ?? ""}` : null}</span>
         </strong>
         <span className={`island-globe-activity${content?.isCommand ? " mono" : ""}`} id="island-globe-activity" hidden={isShown && !content?.activity}>
           {content?.activity}

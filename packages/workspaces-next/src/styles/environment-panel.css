@@ -1,0 +1,174 @@
+/* Entorno (top right of the thread header): the trigger pill and its anchored panel. Built on the theme tokens so
+   Grafito, Vidrio, the light scheme and every palette apply; the only fixed color is VS Code's own brand blue. */
+:root {
+  --env-bg: var(--raised, var(--glass-strong));
+  --env-bg-2: var(--raised-2, var(--glass-strong));
+  --env-edge: inset 0 0 0 1px var(--hairline-strong);
+  --env-shadow: 0 18px 44px rgb(0 0 0 / 0.45);
+  --env-hover: color-mix(in srgb, var(--ink) 6%, transparent);
+  --env-press: color-mix(in srgb, var(--ink) 10%, transparent);
+  --env-text: var(--ink-2);
+  --env-icon: var(--dim);
+  --env-off: var(--dim-3);
+  --env-rule: var(--hairline-strong);
+  --env-vscode: #23a9f2;
+}
+:root[data-scheme="light"] { --env-shadow: 0 16px 40px rgb(0 0 0 / 0.16); }
+
+/* ── Trigger ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.env-trigger {
+  flex: none; position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 200px; margin: 0 2px;
+  padding: 0 10px 0 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  color: var(--dim); font: 500 12.5px/1 var(--font); cursor: pointer; transition: background 120ms ease, color 120ms ease;
+}
+.env-trigger:hover, .env-trigger.is-open { background: var(--tab-on); color: var(--ink); }
+.env-trigger:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, var(--ink)) 60%, transparent); outline-offset: 1px; }
+.env-trigger .env-icon { width: 15px; height: 15px; flex: none; }
+.env-trigger.is-plain .env-icon { width: 14px; height: 14px; }
+.env-trigger-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.env-trigger-dot { flex: none; width: 6px; height: 6px; margin-left: 1px; border-radius: 50%; background: var(--amber); }
+.thread-header:not(.has-tabbar) .env-trigger { margin-right: 4px; }
+/* Mochi's island (centered over the header) never grows over the actions on the right: environment-button.tsx
+   measures --island-room. */
+.thread-header > .island { max-width: min(400px, 60%, var(--island-room, 400px)); }
+
+/* ── Panel ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.env-panel {
+  position: fixed; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; padding: 8px; border-radius: 16px;
+  background: var(--env-bg); box-shadow: var(--env-edge), var(--env-shadow); color: var(--env-text); font: 400 14px/1.3 var(--font);
+  backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+  animation: env-pop-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes env-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } }
+
+.env-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.env-brand-vscode { flex: none; fill: var(--env-vscode); }
+
+.env-row {
+  box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px; border: 0;
+  border-radius: 10px; background: transparent; color: var(--env-text); font: inherit; text-align: left;
+}
+.env-row-icon { flex: none; display: inline-flex; width: 18px; justify-content: center; color: var(--env-icon); }
+.env-row-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.env-row-meta { flex: none; color: var(--env-off); font-size: 12px; font-variant-numeric: tabular-nums; }
+.env-row.is-action { cursor: pointer; }
+.env-row.is-action:hover { background: var(--env-hover); color: var(--ink); }
+.env-row.is-action:active { background: var(--env-press); }
+.env-row.is-action:focus-visible, .env-split-caret:focus-visible, .env-menu-item:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--dim-3); }
+.env-row.is-disabled, .env-split.is-disabled .env-split-main { color: var(--env-off); cursor: default; }
+.env-row.is-disabled .env-row-icon, .env-split.is-disabled .env-split-main .env-row-icon { color: var(--env-off); }
+.env-row.is-disabled .env-brand-vscode, .env-split.is-disabled .env-brand-vscode { fill: var(--env-off); }
+.env-row.is-disabled:hover, .env-split.is-disabled .env-split-main:hover { background: transparent; color: var(--env-off); }
+.env-row[aria-busy="true"] { cursor: progress; }
+.env-row[aria-busy="true"] .env-row-icon { animation: env-busy 900ms ease-in-out infinite alternate; }
+@keyframes env-busy { to { opacity: 0.3; } }
+
+.env-split { position: relative; display: flex; align-items: center; border-radius: 10px; }
+.env-split:hover, .env-split.is-menu-open { background: var(--env-hover); }
+.env-split .env-split-main { flex: 1; min-width: 0; background: transparent; border-radius: 10px 0 0 10px; }
+.env-split .env-split-main:hover { background: var(--env-hover); }
+.env-split.is-disabled:not(.is-menu-open):hover { background: transparent; }
+.env-split-sep { flex: none; width: 1px; height: 18px; background: var(--env-rule); }
+.env-split-caret {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 38px; border: 0; border-radius: 0 10px 10px 0;
+  background: transparent; color: var(--env-icon); cursor: pointer;
+}
+.env-split-caret:hover, .env-split-caret[aria-expanded="true"] { background: var(--env-hover); color: var(--ink); }
+.env-split-caret[aria-expanded="true"] .env-icon { transform: rotate(180deg); }
+.env-split-caret .env-icon { transition: transform 160ms ease; }
+.env-split-caret[aria-disabled="true"] { color: var(--env-off); cursor: default; }
+.env-split-caret[aria-disabled="true"]:hover { background: transparent; color: var(--env-off); }
+
+.env-sep { height: 1px; margin: 6px 4px; background: var(--env-rule); }
+.env-mono { font-family: var(--mono); font-size: 13px; }
+.env-detached { color: var(--amber); }
+.env-count { color: var(--dim); font-variant-numeric: tabular-nums; }
+.env-diffstat { display: inline-flex; gap: 8px; font: 500 12.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.env-plus { color: var(--green); }
+.env-minus { color: var(--red-text, var(--red)); }
+
+/* Loading, error and an action's failure (git's own words). */
+.env-state { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 6px; font-size: 13px; }
+.env-state.is-error b { color: var(--ink); font-weight: 600; }
+.env-state.is-error span { color: var(--red-text, var(--red)); font-size: 12.5px; }
+.env-state-retry { align-self: flex-start; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--env-bg-2); box-shadow: var(--env-edge); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.env-state-retry:hover { color: var(--ink); }
+.env-skeleton { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--env-hover), var(--env-press), var(--env-hover)); background-size: 200% 100%; animation: env-shimmer 1.2s linear infinite; }
+.env-skeleton.is-short { width: 60%; }
+@keyframes env-shimmer { to { background-position: -200% 0; } }
+.env-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.env-failure { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--red) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 28%, transparent); }
+.env-failure-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.env-failure-head b { color: var(--ink); font-weight: 600; }
+.env-failure-close { width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--dim); font-size: 16px; line-height: 1; cursor: pointer; }
+.env-failure-close:hover { background: var(--env-hover); color: var(--ink); }
+.env-failure pre { max-height: 140px; margin: 6px 0 0; overflow: auto; white-space: pre-wrap; word-break: break-word; color: var(--red-text, var(--red)); font: 11.5px/1.45 var(--mono); }
+
+/* ── A row's menu (the chevron): under the row, right-aligned, over the rows below ─────────────────────────────── */
+.env-menu {
+  position: absolute; top: calc(100% + 4px); right: 0; z-index: 2; box-sizing: border-box; width: 264px; padding: 6px; border-radius: 12px;
+  background: var(--env-bg-2); box-shadow: var(--env-edge), var(--env-shadow); animation: env-pop-in 130ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.env-menu.is-branches { display: flex; flex-direction: column; gap: 4px; }
+.env-menu-scroll { max-height: 280px; overflow-y: auto; }
+.env-menu-head { padding: 6px 8px 4px; color: var(--env-off); font-size: 12px; }
+.env-menu-head code { font: 11.5px var(--mono); color: var(--dim); }
+.env-menu-note { padding: 8px; color: var(--env-off); font-size: 12.5px; }
+.env-menu-note.is-error { color: var(--red-text, var(--red)); }
+.env-menu-sep { height: 1px; margin: 4px 2px; background: var(--env-rule); }
+.env-menu-filter {
+  box-sizing: border-box; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--ground);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink); font: 13px var(--font); outline: none;
+}
+.env-menu-filter:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
+.env-menu-item {
+  box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--env-text); font: 13px/1.2 var(--font); text-align: left; cursor: pointer;
+}
+.env-menu-item:hover { background: var(--env-hover); color: var(--ink); }
+.env-menu-item[aria-disabled="true"] { color: var(--env-off); cursor: default; }
+.env-menu-item[aria-disabled="true"]:hover { background: transparent; }
+.env-menu-item.is-checked { color: var(--ink); }
+.env-menu-icon { flex: none; display: inline-flex; width: 16px; justify-content: center; color: var(--env-icon); }
+.env-menu-item.is-checked .env-menu-icon { color: var(--ink); }
+.env-menu-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.is-branches .env-menu-label { font-family: var(--mono); font-size: 12.5px; }
+.env-menu-meta { flex: none; color: var(--env-off); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+/* ── The worktree confirmation's form (inside the shared confirm dialog) ───────────────────────────────────────── */
+.env-confirm-form { display: flex; flex-direction: column; gap: 10px; }
+.env-confirm-form p { margin: 0; }
+.env-confirm-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--dim); }
+.env-confirm-field input {
+  height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  color: var(--ink); font: 13px var(--mono); outline: none;
+}
+.env-confirm-field input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
+.env-confirm-path { color: var(--dim); font-size: 12.5px; word-break: break-all; }
+.env-confirm-check { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 13px; cursor: pointer; }
+
+@media (prefers-reduced-motion: reduce) {
+  .env-panel, .env-menu { animation: none; }
+  .env-row[aria-busy="true"] .env-row-icon, .env-skeleton { animation: none; }
+}
+
+/* ── Fijar: the pin at the top right; pinned, the panel floats open over the thread in a compact form ──────────── */
+.env-pin-group { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: 0 -4px 0 2px; }
+.env-pin {
+  display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--env-off); cursor: pointer; transition: background 120ms ease, color 120ms ease;
+}
+.env-pin:hover { background: var(--env-hover); color: var(--ink); }
+.env-pin:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--dim-3); }
+.env-pin.is-on { color: var(--ink); background: var(--env-hover); }
+.env-pin.is-on .env-icon { fill: currentColor; }
+.env-panel.is-pinned { z-index: 30; padding: 6px; border-radius: 14px; font-size: 13px; }
+.env-panel.is-pinned .env-row { min-height: 32px; gap: 9px; padding: 0 8px; }
+.env-panel.is-pinned .env-row-icon { width: 16px; }
+.env-panel.is-pinned .env-icon, .env-panel.is-pinned .env-brand-vscode { width: 16px; height: 16px; }
+.env-panel.is-pinned .env-pin .env-icon { width: 14px; height: 14px; }
+.env-panel.is-pinned .env-split-sep, .env-panel.is-pinned .env-split-caret { display: none; }
+.env-panel.is-pinned .env-split .env-split-main { border-radius: 10px; }
+.env-panel.is-pinned .env-sep { margin: 4px; }
+.env-panel.is-pinned .env-mono { font-size: 12.5px; }

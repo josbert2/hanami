@@ -38,7 +38,6 @@ export const agentLibraryQuery = queryOptions({
 
 export const postMessage = (workspaceId: string, body: MessageRequest) => apiRequest<SentRun>(`/workspaces/${workspaceId}/messages`, { method: "POST", body });
 
-export const stopRun = (runId: string) => apiRequest<unknown>(`/runs/${runId}/stop`, { method: "POST" }).catch(() => {});
 
 export const patchWorkspace = (workspaceId: string, fields: Partial<ComposerWorkspace>) =>
   fetch(`/api/workspaces/${workspaceId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) }).catch(() => {});

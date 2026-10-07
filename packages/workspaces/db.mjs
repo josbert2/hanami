@@ -337,7 +337,7 @@ export const readPrefs = async () => {
   return { ...seedPrefs(), ...Object.fromEntries(rows.map((row) => [row.k.slice("prefs:".length), parse(row.v)])), ...local };
 };
 // "Guardar como seeds": writes your current agents and preferences into the repo's seeds folder.
-export const PREFS_NOT_SEEDED = /^lens-ws-(last-seen|current|seen-sessions|view|surface|open-surfaces|session-tabs|history|stash|water|video|dev-width|collapsed-groups|sessions-collapsed|settings-section|prefs-.*)$/;
+export const PREFS_NOT_SEEDED = /^lens-ws-(last-seen|current|seen-sessions|view|surface|open-surfaces|session-tabs|history|stash|water|video|dev-width|collapsed-groups|sessions-collapsed|settings-section|checklist-.*|prefs-.*)$/;
 export const exportSeeds = async () => {
   mkdirSync(SEEDS_DIRECTORY, { recursive: true });
   const agents = readJson(join(CONFIG_DIRECTORY, "agents.json")) ?? [];

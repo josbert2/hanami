@@ -1,5 +1,8 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatWhen } from "@/utils/format-when";
+import { ChecklistCard, ChecklistUpdate } from "./checklist/checklist";
+import type { SessionChecklists } from "./checklist/checklist-model";
 import { cachedMarkdownHtml } from "./markdown/markdown-html";
 import { animateStreaming, isClockDone } from "./stream/animate-streaming";
 import { streamAppearance } from "./stream/stream-appearance";
@@ -14,9 +17,11 @@ import { useMarkdownPrefix } from "./use-markdown-prefix";
 interface AssistantMessageProps {
   item: TextItem;
   workspaceColor: string | undefined;
+  checklists?: SessionChecklists;
+  sessionId?: string | null;
 }
 
-export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessageProps) => {
+export const AssistantMessage = memo(({ item, workspaceColor, checklists, sessionId = null }: AssistantMessageProps) => {
   const { enterClass, onAnimationEnd } = useEnterClass(item.id);
   const elementRef = useRef<HTMLDivElement>(null);
   const [isCopied, setIsCopied] = useState(false);
@@ -31,6 +36,14 @@ export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessage
     if (isClockDone(clock, appearance)) finishingClocks.delete(item.id);
     else animateStreaming(element, clock, appearance, workspaceColor);
   });
+  // The markdown leaves a frame per checklist; the interactive one mounts in it (replacing the static copy).
+  const [checklistHosts, setChecklistHosts] = useState<HTMLElement[]>([]);
+  const roles = checklists?.blocksByMessage[item.id];
+  useLayoutEffect(() => {
+    const hosts = roles ? [...(elementRef.current?.querySelectorAll<HTMLElement>(":scope > .md-checklist[data-checklist]") ?? [])] : [];
+    for (const host of hosts) host.replaceChildren();
+    setChecklistHosts(hosts);
+  }, [html, Boolean(roles)]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(item.text);
@@ -49,6 +62,12 @@ export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessage
         </button>
       </div>
     </div>
+    {checklistHosts.map((host) => {
+      const role = roles?.[Number(host.dataset.checklist)];
+      const list = role ? checklists?.lists[role.listId] : undefined;
+      if (!role) return null;
+      return createPortal(role.role === "update" ? <ChecklistUpdate list={list} changes={role.changes} /> : list ? <ChecklistCard list={list} sessionId={sessionId} /> : null, host, `checklist-${host.dataset.checklist}`);
+    })}
     </>
   );
 });

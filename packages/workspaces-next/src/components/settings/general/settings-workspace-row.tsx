@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { ComposerOption, ComposerSettingKey } from "@/components/composer/composer-types";
+import type { ComposerOption, ComposerSettingKey, WorkspaceSettingKey } from "@/components/composer/composer-types";
 import { describePickerOption } from "@/components/composer/picker-details";
 import { useFavicon } from "@/hooks/use-favicon";
 import { useNativeChange } from "../appearance/use-native-change";
@@ -14,7 +14,7 @@ interface SettingsWorkspaceRowProps {
   onRemove: () => void;
 }
 
-const MODEL_FIELDS: { key: ComposerSettingKey; title: string }[] = [
+const MODEL_FIELDS: { key: WorkspaceSettingKey; title: string }[] = [
   { key: "model", title: "Modelo" },
   { key: "effort", title: "Esfuerzo" },
   { key: "access", title: "Acceso" },

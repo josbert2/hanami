@@ -1,3 +1,5 @@
+import { log } from "@/utils/log";
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -7,7 +9,7 @@ export class ApiError extends Error {
 }
 
 interface ApiRequestOptions {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -20,6 +22,10 @@ export const apiRequest = async <Result>(path: string, { method = "GET", body, s
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(response.status, data.error ?? `Error ${response.status}`);
+  if (!response.ok) {
+    const message = data.error ?? `Error ${response.status}`;
+    log("warn", "api", `${method} ${path} → ${response.status}`, { error: message });
+    throw new ApiError(response.status, message);
+  }
   return data;
 };

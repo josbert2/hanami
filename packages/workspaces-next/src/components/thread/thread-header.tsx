@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import type { Permission, Run, Workspace } from "@/api/types";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { EnvironmentButton } from "@/components/environment/environment-button";
+import { PlanButton } from "./checklist/plan-panel";
 import { useLensConnectionsStore } from "@/live/lens-connections-store";
 import { GithubPill } from "./github-pill";
 import { PedidosChip } from "./pedidos-chip";
@@ -24,6 +27,8 @@ interface ThreadHeaderProps extends ThreadHeaderActions {
   island?: ReactNode;
 }
 
+const ISLAND_ROOM_GAP_PX = 16;
+
 // The island is ported on its own (phase 2, "Isla y avisos"); until then its legacy markup stays here, hidden.
 const IslandPlaceholder = () => (
   <div className="island" id="island" hidden>
@@ -39,8 +44,8 @@ const IslandPlaceholder = () => (
   </div>
 );
 
-// The eye gets a green dot while the project's page has the Lens toolbar open.
-const LensButton = ({ workspaceId, onOpenLens }: { workspaceId: string; onOpenLens?: () => void }) => {
+// The eye gets a green dot while the project's page has the Lens toolbar open. A Consulta has no project to open.
+const LensButton = ({ workspaceId, onOpenLens, isScratch = false }: { workspaceId: string; onOpenLens?: () => void; isScratch?: boolean }) => {
   const connection = useLensConnectionsStore((state) => state.connections.find((candidate) => candidate.workspaceId === workspaceId));
   return (
     <button
@@ -48,8 +53,9 @@ const LensButton = ({ workspaceId, onOpenLens }: { workspaceId: string; onOpenLe
       className={`header-icon${connection ? " is-connected" : ""}`}
       id="open-lens"
       aria-label="Abrir el proyecto con Lens"
-      title={connection ? `Lens conectado en ${connection.origin.replace(/^https?:\/\//, "")}` : "Abrir el proyecto con Lens (la toolbar manda a este workspace)"}
-      onClick={onOpenLens}
+      aria-disabled={isScratch || undefined}
+      title={isScratch ? "Las consultas no tienen proyecto que abrir" : connection ? `Lens conectado en ${connection.origin.replace(/^https?:\/\//, "")}` : "Abrir el proyecto con Lens (la toolbar manda a este workspace)"}
+      onClick={isScratch ? undefined : onOpenLens}
     >
       <svg viewBox="0 0 24 24" width="16" height="16">
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
@@ -59,40 +65,111 @@ const LensButton = ({ workspaceId, onOpenLens }: { workspaceId: string; onOpenLe
   );
 };
 
-export const ThreadHeader = ({ workspace, workspaces, sessionId, title, runs, permissions, hasViewRun, island, onOpenLens, onToggleDev, isDevOpen = false, onLearnSession, onNewSession }: ThreadHeaderProps) => (
-  <header className="thread-header">
-    <SessionTabs workspaces={workspaces} workspaceId={workspace.id} sessionId={sessionId} title={title} runs={runs} permissions={permissions} hasViewRun={hasViewRun} />
-    <h1 id="thread-title" className="sr-only-title" data-tip={title}>
-      {title}
-    </h1>
-    <PedidosChip workspaceId={workspace.id} />
-    <span className="pill" id="thread-workspace">
-      {workspace.name}
-    </span>
-    <span className="pill mono" id="thread-branch" hidden={!workspace.git}>
-      {workspace.git ? `⎇ ${workspace.git.branch}` : null}
-    </span>
-    <GithubPill workspaceId={workspace.id} />
-    <span className="spacer" />
-    <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} />
-    <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
-      <svg viewBox="0 0 24 24" width="16" height="16">
-        <rect x="3" y="4" width="18" height="16" rx="3" />
-        <path d="M15 4v16" />
-      </svg>
-    </button>
-    <button type="button" className="header-icon" id="learn-session" aria-label="Guardar lo aprendido" title="Guardar lo aprendido en el CLAUDE.md" onClick={onLearnSession}>
-      <svg viewBox="0 0 24 24" width="16" height="16">
-        <path d="M9 18h6M10 21h4" />
-        <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z" />
-      </svg>
-    </button>
-    <button type="button" className="header-icon" id="new-session" aria-label="Nueva sesión" title="Nueva sesión" onClick={onNewSession}>
-      <svg viewBox="0 0 24 24" width="16" height="16">
-        <path d="M12 20h9" />
-        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-      </svg>
-    </button>
-    {island ?? <IslandPlaceholder />}
-  </header>
+const PanelIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16">
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M15 4v16" />
+  </svg>
 );
+
+const LearnIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16">
+    <path d="M9 18h6M10 21h4" />
+    <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z" />
+  </svg>
+);
+
+// With Mochi in the header the island sits in the middle of the bar: the tabs stop half its width (plus a gap) before
+// the middle. In the corner (or hidden) the tabs can run up to the actions.
+const useIslandRoom = (headerRef: RefObject<HTMLElement | null>) => {
+  const islandPlace = useAppearanceStore((state) => state.values.islandPlace);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const island = header.querySelector<HTMLElement>(":scope > .island");
+    const update = () => {
+      if (island?.offsetWidth) header.style.setProperty("--tabbar-max", `calc(50% - ${island.offsetWidth / 2 + ISLAND_ROOM_GAP_PX}px)`);
+      else header.style.removeProperty("--tabbar-max");
+    };
+    update();
+    if (!island) return;
+    const observer = new ResizeObserver(update);
+    observer.observe(island);
+    return () => observer.disconnect();
+  }, [headerRef, islandPlace]);
+};
+
+// Ajustes → Pestañas de sesiones: the tab strip over the thread, the board's pedidos and the workspace's actions on the
+// right. The "+" of the strip replaces the pencil; Mochi stays where Ajustes → Mochi puts it.
+const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissions, hasViewRun, island, onOpenLens, onToggleDev, isDevOpen = false, onLearnSession, onNewSession }: ThreadHeaderProps) => {
+  const headerRef = useRef<HTMLElement>(null);
+  useIslandRoom(headerRef);
+  const canLearn = Boolean(sessionId);
+  return (
+    <header className="thread-header has-tabbar" ref={headerRef}>
+      <SessionTabs workspaces={workspaces} workspaceId={workspace.id} sessionId={sessionId} title={title} runs={runs} permissions={permissions} hasViewRun={hasViewRun} onNewSession={onNewSession} />
+      <h1 id="thread-title" className="sr-only-title">
+        {title}
+      </h1>
+      <div className="tabbar-actions">
+        <PedidosChip workspaceId={workspace.id} />
+        <PlanButton />
+        <EnvironmentButton workspace={workspace} runs={runs} />
+        <span className="tabbar-sep" aria-hidden="true" />
+        <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} isScratch={workspace.scratch} />
+        <button
+          type="button"
+          className="header-icon"
+          id="learn-session"
+          aria-label="Guardar lo aprendido"
+          aria-disabled={!canLearn || undefined}
+          title={canLearn ? "Guardar lo aprendido en el CLAUDE.md" : "Primero tiene que haber una conversación"}
+          onClick={canLearn ? onLearnSession : undefined}
+        >
+          <LearnIcon />
+        </button>
+        <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
+          <PanelIcon />
+        </button>
+      </div>
+      {island ?? <IslandPlaceholder />}
+    </header>
+  );
+};
+
+export const ThreadHeader = (props: ThreadHeaderProps) => {
+  const isTabbed = useAppearanceStore((state) => state.values.sessionTabs === "on");
+  if (isTabbed) return <TabbedHeader {...props} />;
+  const { workspace, title, runs, island, onOpenLens, onToggleDev, isDevOpen = false, onLearnSession, onNewSession } = props;
+  return (
+    <header className="thread-header">
+      <h1 id="thread-title" className="sr-only-title" data-tip={title}>
+        {title}
+      </h1>
+      <PedidosChip workspaceId={workspace.id} />
+      <span className="pill" id="thread-workspace">
+        {workspace.name}
+      </span>
+      {/* The branch now lives in the Entorno pill on the right; the legacy element stays (hidden) for its selectors. */}
+      <span className="pill mono" id="thread-branch" hidden />
+      <GithubPill workspaceId={workspace.id} />
+      <span className="spacer" />
+      <PlanButton />
+      <EnvironmentButton workspace={workspace} runs={runs} />
+      <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} />
+      <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
+        <PanelIcon />
+      </button>
+      <button type="button" className="header-icon" id="learn-session" aria-label="Guardar lo aprendido" title="Guardar lo aprendido en el CLAUDE.md" onClick={onLearnSession}>
+        <LearnIcon />
+      </button>
+      <button type="button" className="header-icon" id="new-session" aria-label="Nueva sesión" title="Nueva sesión" onClick={onNewSession}>
+        <svg viewBox="0 0 24 24" width="16" height="16">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </button>
+      {island ?? <IslandPlaceholder />}
+    </header>
+  );
+};

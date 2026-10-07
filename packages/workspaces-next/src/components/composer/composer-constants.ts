@@ -38,9 +38,10 @@ export const STASH_IMAGE_MAX_CHARS = 800_000;
 export const STASH_PREVIEW_CHARS = 80;
 
 export const QUEUE_SEND_DELAY_MS = 350;
+export const QUEUES_STORAGE_KEY = "lens-ws-next-composer-queues";
 export const QUEUE_STAGGER_MS = 60;
 export const FLAGSHIP_MODEL = "claude-opus-5-5";
-export const FLAGSHIP_SWEEP_MS = 900;
+export const FLAGSHIP_SWEEP_MS = 2200;
 
 export const CONTEXT_RING_LENGTH_PX = 2 * Math.PI * 7.5;
 export const DEFAULT_CONTEXT_WINDOW_TOKENS = 200_000;
@@ -90,3 +91,17 @@ export const REMOTE_MENU_GAP_PX = 8;
 export const MINUTES_PER_HOUR = 60;
 export const HOURS_PER_DAY = 24;
 export const ONE_MINUTE_MS = 60_000;
+
+export const RUN_MODES = [
+  { id: "fast", label: "Rápido" },
+  { id: "normal", label: "Normal" },
+  { id: "full", label: "Full" },
+];
+export const DEFAULT_RUN_MODE = "normal";
+export const FAST_MODE = "fast";
+export const FAST_MODEL = "claude-opus-5-5";
+export const FAST_EFFORT = "medium";
+export const FAST_PREVIOUS_STORAGE_PREFIX = "lens-ws-next-fast-previous:";
+export const FLUID_SWEEP_RING_PX = 2;
+export const FLUID_SWEEP_GLOW_PX = 10;
+export const FLUID_SWEEP_BLUR_PX = 12;

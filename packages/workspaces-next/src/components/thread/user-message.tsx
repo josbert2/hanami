@@ -16,6 +16,19 @@ interface UserMessageProps {
   onOpenBoard?: () => void;
 }
 
+const ChecklistChipIcon = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+    <path d="M4 12.5 8 16.5 15 8.5M13 16.5h7M16 11h4" />
+  </svg>
+);
+
+const checklistChipLabel = (entries: { isDone: boolean }[]) => {
+  const done = entries.filter((entry) => entry.isDone).length;
+  const undone = entries.length - done;
+  const parts = [done ? `${done} listo${done === 1 ? "" : "s"}` : "", undone ? `${undone} desmarcado${undone === 1 ? "" : "s"}` : ""].filter(Boolean);
+  return `Lista · ${parts.join(", ")}`;
+};
+
 // Thumbnails: the images you just sent (kept in this tab), or the ones in the transcript for older messages.
 const imagesOf = (item: TextItem, imageCount: number, sentImages: string[] | undefined, imageBase: string | null) => {
   if (sentImages) return sentImages;
@@ -30,7 +43,7 @@ export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOp
   const images = imagesOf(item, parsed.imageCount, sentImages, imageBase);
   const isLong = parsed.text.length > LONG_MESSAGE_CHARS || parsed.text.split("\n").length > LONG_MESSAGE_LINES;
   const annotationPage = parsed.text.match(/## Page Feedback:\s*(\S+)/)?.[1];
-  const hasChips = Boolean(annotationPage) || parsed.fromBoard || parsed.files.length > 0 || parsed.references.length > 0 || parsed.snippets.length > 0;
+  const hasChips = Boolean(annotationPage) || parsed.fromBoard || parsed.files.length > 0 || parsed.references.length > 0 || parsed.snippets.length > 0 || parsed.checklist.length > 0;
   const hasContent = Boolean(parsed.text) || parsed.quotes.length > 0 || hasChips;
   const thumbs = images.length ? (
     <div className="message-user-images">
@@ -75,6 +88,12 @@ export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOp
               {(reference.split(":")[0] ?? "").replace(/^#\d+\s*/, "")}
             </span>
           ))}
+          {parsed.checklist.length ? (
+            <span className="message-user-chip is-checklist" title={parsed.checklist.map((entry) => `${entry.isDone ? "✓" : "○"} ${entry.text}`).join("\n")}>
+              <ChecklistChipIcon />
+              {checklistChipLabel(parsed.checklist)}
+            </span>
+          ) : null}
           {parsed.snippets.map((snippet, index) => (
             <span key={`snippet-${index}`} className="message-user-chip" title={snippet.text.slice(0, SNIPPET_TIP_CHARS)}>
               <ChipTerminalIcon />

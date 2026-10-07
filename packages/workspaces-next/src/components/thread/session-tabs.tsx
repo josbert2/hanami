@@ -1,13 +1,28 @@
-import { PixelLoader } from "@/components/loaders";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
-import { useFavicon } from "@/hooks/use-favicon";
-import { runAttention } from "@/utils/run-attention";
+import { useProfileOwnership } from "@/hooks/use-profile-ownership";
+import { SessionTabCard } from "./session-tab-card";
+import { SessionTabIcon, SessionTabState, shortTitle, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
+import { SessionTabsMenu } from "./session-tabs-menu";
+import { SessionTabsNotice } from "./session-tabs-notice";
 import { useSessionTabsStore } from "./session-tabs-store";
-import { SESSION_TAB_SCROLL_PAD_PX } from "./thread-constants";
-import { CloseIcon } from "./thread-icons";
+import {
+  MAX_SESSION_TABS,
+  SESSION_TAB_CARD_DELAY_MS,
+  SESSION_TAB_CARD_WARM_DELAY_MS,
+  SESSION_TAB_CARD_WARM_MS,
+  SESSION_TAB_CARD_WIDTH_PX,
+  SESSION_TAB_CLOSE_MS,
+  SESSION_TAB_DRAG_EDGE_PX,
+  SESSION_TAB_DRAG_SCROLL_PX,
+  SESSION_TAB_FADE_PX,
+  SESSION_TAB_TITLE_CHARS,
+} from "./thread-constants";
 import type { SessionTab } from "./thread-types";
+import { useSessionTabShortcuts } from "./use-session-tab-shortcuts";
+import { isBusyStatus, SESSION_TAB_STATUS_LABEL, type SessionTabStatus, useSessionTabStatuses } from "./use-session-tab-statuses";
 
 interface SessionTabsProps {
   workspaces: Workspace[];
@@ -17,50 +32,158 @@ interface SessionTabsProps {
   runs: Record<string, Run>;
   permissions: Record<string, Permission>;
   hasViewRun: boolean;
+  onNewSession?: () => void;
 }
 
 interface ShownTab extends SessionTab {
+  key: string;
   isActive: boolean;
   isDraft: boolean;
+  // Open from a link or a notice but in another profile's workspace: shown while you look at it, never saved here.
+  foreignProfile?: string;
 }
 
-const TAB_FALLBACK_COLOR = "#6b6b6b";
+interface Overflow {
+  isOverflowing: boolean;
+  fadeLeft: boolean;
+  fadeRight: boolean;
+  hiddenKeys: string[];
+}
 
-const TabIcon = ({ workspace }: { workspace: Workspace | undefined }) => {
-  const favicon = useFavicon(workspace?.id ?? "");
-  return (
-    <span className="session-tab-icon" style={{ background: `color-mix(in srgb, ${workspace?.color ?? TAB_FALLBACK_COLOR} 24%, #262626)`, color: workspace?.color ?? "var(--dim)" }}>
-      {workspace?.name[0]?.toUpperCase() ?? "?"}
-      {workspace && workspace.icon !== "letter" && favicon ? <img src={favicon} alt="" /> : null}
-    </span>
-  );
-};
+const DRAFT_KEY = "draft";
+const NO_OVERFLOW: Overflow = { isOverflowing: false, fadeLeft: false, fadeRight: false, hiddenKeys: [] };
+const EDGE_SLACK_PX = 4;
+const SCROLL_SLACK_PX = 10;
+const CARD_GAP_PX = 6;
+const CARD_EDGE_PX = 8;
+const CLOSING_STYLE: CSSProperties = { flexBasis: 0, minWidth: 0, paddingLeft: 0, paddingRight: 0 };
 
-// The sessions you opened, from any workspace, as tabs in the thread header.
-export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, permissions, hasViewRun }: SessionTabsProps) => {
+const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const sameOverflow = (first: Overflow, second: Overflow) =>
+  first.isOverflowing === second.isOverflowing && first.fadeLeft === second.fadeLeft && first.fadeRight === second.fadeRight && first.hiddenKeys.join() === second.hiddenKeys.join();
+
+// Ajustes → Pestañas de sesiones: the sessions you opened, from any workspace, as tabs over the thread. Closing a tab
+// only takes it off the strip; the session keeps going in its workspace.
+export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, permissions, hasViewRun, onNewSession }: SessionTabsProps) => {
   const navigate = useNavigate();
-  const stripRef = useRef<HTMLElement>(null);
-  const tabs = useSessionTabsStore((state) => state.tabs);
-  const rememberTab = useSessionTabsStore((state) => state.rememberTab);
-  const closeTab = useSessionTabsStore((state) => state.closeTab);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const tabRefs = useRef(new Map<string, HTMLDivElement>());
+  const { tabs, lastActiveSessionId } = useSessionTabsStore(useShallow((state) => ({ tabs: state.tabs, lastActiveSessionId: state.lastActiveSessionId })));
+  const { rememberTab, closeTab, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs } = useSessionTabsStore.getState();
+  const ownership = useProfileOwnership();
+  const [dragOrder, setDragOrder] = useState<string[] | null>(null);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const draggingRef = useRef<string | null>(null);
+  const droppedRef = useRef(false);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const refocusRef = useRef<string | null>(null);
+  const [closingKey, setClosingKey] = useState<string | null>(null);
+  const [openingKey, setOpeningKey] = useState<string | null>(null);
+  const [overflow, setOverflow] = useState(NO_OVERFLOW);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [card, setCard] = useState<{ key: string; left: number; top: number } | null>(null);
+  const cardTimerRef = useRef(0);
+  const cardWarmUntilRef = useRef(0);
+  const [announcement, setAnnouncement] = useState("");
+  const previousSessionIdRef = useRef(sessionId);
 
+  // Only this profile's tabs: a session of another profile's workspace never shows (or stays) in this strip.
+  const known = tabs.filter((tab) => workspaces.some((workspace) => workspace.id === tab.workspaceId) && ownership.isOwnWorkspace(tab.workspaceId));
+  const isForeignView = ownership.isReady && !ownership.isOwnWorkspace(workspaceId);
+  const foreignProfile = isForeignView ? (ownership.ownerOf(workspaceId)?.name ?? "otro perfil") : undefined;
+  const { statusOf, activityOf, lastModifiedOf } = useSessionTabStatuses({ tabs: known, workspaces, activeSessionId: sessionId, runs, permissions });
+  const workspaceOf = (tab: SessionTab) => workspaces.find((workspace) => workspace.id === tab.workspaceId);
+
+  let shown: ShownTab[] = known.map((tab) => ({ ...tab, key: tab.sessionId, isActive: tab.sessionId === sessionId && tab.workspaceId === workspaceId, isDraft: false }));
+  // A view that is not a saved tab yet (a new session) shows as the active tab, right after the one you came from.
+  if (!shown.some((tab) => tab.isActive)) {
+    const from = shown.findIndex((tab) => tab.sessionId === lastActiveSessionId);
+    shown.splice(from < 0 ? shown.length : from + 1, 0, { workspaceId, sessionId: sessionId ?? "", title, key: sessionId ?? DRAFT_KEY, isActive: true, isDraft: !sessionId || isForeignView, foreignProfile });
+  }
+  if (dragOrder) {
+    const byKey = new Map(shown.map((tab) => [tab.key, tab]));
+    shown = [...dragOrder.map((key) => byKey.get(key)).filter((tab): tab is ShownTab => Boolean(tab)), ...shown.filter((tab) => !dragOrder.includes(tab.key))];
+  }
+  const activeTab = shown.find((tab) => tab.isActive);
+  const rovingKey = focusKey && shown.some((tab) => tab.key === focusKey) ? focusKey : (activeTab?.key ?? null);
+  const statusFor = (tab: ShownTab): SessionTabStatus => (!tab.sessionId ? (hasViewRun ? "working" : "idle") : statusOf(tab));
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+
+  const openTab = useCallback(
+    (tab: SessionTab) => {
+      if (tab.sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: tab.workspaceId, sessionId: tab.sessionId } });
+      else void navigate({ to: "/w/$workspaceId", params: { workspaceId: tab.workspaceId } });
+    },
+    [navigate],
+  );
+
+  // The open session becomes a tab; over the cap the calmest old tab goes (never one working or waiting on you).
+  const statusOfRef = useRef(statusOf);
+  statusOfRef.current = statusOf;
   useEffect(() => {
-    if (sessionId) rememberTab({ workspaceId, sessionId, title });
-  }, [rememberTab, workspaceId, sessionId, title]);
+    const cameFrom = previousSessionIdRef.current;
+    previousSessionIdRef.current = sessionId;
+    if (!sessionId) {
+      setOpeningKey(DRAFT_KEY);
+      return;
+    }
+    // Until profiles are known nothing is saved; another profile's session is opened but not added to this strip.
+    if (!ownership.isReady || isForeignView) return;
+    const isNew = !useSessionTabsStore.getState().tabs.some((tab) => tab.sessionId === sessionId);
+    const evicted = rememberTab({ workspaceId, sessionId, title }, (tab) => {
+      const status = statusOfRef.current(tab);
+      return isBusyStatus(status) ? null : status === "unread" ? 1 : 0;
+    });
+    if (isNew && cameFrom) setOpeningKey(sessionId);
+    if (evicted) showNotice(`Se cerró «${shortTitle(evicted.title, SESSION_TAB_TITLE_CHARS)}» para dejar espacio (máximo ${MAX_SESSION_TABS}).`);
+  }, [rememberTab, showNotice, workspaceId, sessionId, title, ownership.isReady, isForeignView]);
 
-  const shown: ShownTab[] = tabs
-    .filter((tab) => workspaces.some((workspace) => workspace.id === tab.workspaceId))
-    .map((tab) => ({ ...tab, isActive: tab.sessionId === sessionId && tab.workspaceId === workspaceId, isDraft: false }));
-  // A view that is not a saved session yet shows as a temporary active tab.
-  if (!shown.some((tab) => tab.isActive)) shown.push({ workspaceId, sessionId: "", title, isActive: true, isDraft: true });
-
+  // Tabs saved before they were per profile (or whose workspace moved to another profile) go to their profile's list.
   useEffect(() => {
+    if (ownership.isReady) keepProfileTabs((tab) => ownership.ownerOf(tab.workspaceId)?.id ?? null);
+  }, [ownership, tabs, keepProfileTabs]);
+
+  const scrollIntoView = useCallback((key: string) => {
     const strip = stripRef.current;
-    const active = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!strip || !active) return;
-    const left = active.offsetLeft - strip.offsetLeft;
-    if (left < strip.scrollLeft || left + active.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - SESSION_TAB_SCROLL_PAD_PX;
-  }, [sessionId, workspaceId]);
+    const tab = tabRefs.current.get(key);
+    if (!strip || !tab) return;
+    const left = tab.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < strip.scrollLeft + SCROLL_SLACK_PX) strip.scrollLeft = left - SESSION_TAB_FADE_PX;
+    else if (right > strip.scrollLeft + strip.clientWidth - SCROLL_SLACK_PX) strip.scrollLeft = right - strip.clientWidth + SESSION_TAB_FADE_PX;
+  }, []);
+
+  const activeKey = activeTab?.key ?? "";
+  useEffect(() => {
+    if (activeKey) scrollIntoView(activeKey);
+  }, [activeKey, scrollIntoView]);
+
+  // Overflow: inactive tabs shrink down to their minimum, then the strip scrolls with a fade and "más · N" appears.
+  const measure = useCallback(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const isOverflowing = strip.scrollWidth > strip.clientWidth + 1;
+    const stripRect = strip.getBoundingClientRect();
+    const hiddenKeys = [...strip.querySelectorAll<HTMLElement>("[data-tab-key]")]
+      .filter((tab) => {
+        const rect = tab.getBoundingClientRect();
+        return rect.left < stripRect.left + EDGE_SLACK_PX || rect.right > stripRect.right - EDGE_SLACK_PX;
+      })
+      .map((tab) => tab.dataset.tabKey ?? "");
+    const next = { isOverflowing, fadeLeft: strip.scrollLeft > 2, fadeRight: isOverflowing && strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2, hiddenKeys };
+    setOverflow((current) => (sameOverflow(current, next) ? current : next));
+  }, []);
+  useLayoutEffect(measure);
+
+  const hideCard = useCallback(() => {
+    window.clearTimeout(cardTimerRef.current);
+    setCard((current) => {
+      if (current) cardWarmUntilRef.current = Date.now() + SESSION_TAB_CARD_WARM_MS;
+      return null;
+    });
+  }, []);
 
   useEffect(() => {
     const strip = stripRef.current;
@@ -70,70 +193,327 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       strip.scrollLeft += event.deltaY;
       event.preventDefault();
     };
+    const onScroll = () => {
+      hideCard();
+      measure();
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    if (strip.parentElement) observer.observe(strip.parentElement);
     strip.addEventListener("wheel", onWheel, { passive: false });
-    return () => strip.removeEventListener("wheel", onWheel);
+    strip.addEventListener("scroll", onScroll);
+    return () => {
+      observer.disconnect();
+      strip.removeEventListener("wheel", onWheel);
+      strip.removeEventListener("scroll", onScroll);
+    };
+  }, [measure, hideCard]);
+
+  // After a close or a move, the focus stays in the strip (on the tab that took the place, or on the moved one).
+  useEffect(() => {
+    const key = refocusRef.current;
+    const tab = key ? tabRefs.current.get(key) : null;
+    if (!key || !tab) return;
+    refocusRef.current = null;
+    setFocusKey(key);
+    tab.focus({ preventScroll: true });
+    scrollIntoView(key);
+  });
+
+  const isShowingNumbers = useSessionTabShortcuts((number) => {
+    const list = shownRef.current;
+    const target = number === 9 ? list.at(-1) : list[number - 1];
+    if (target && !target.isActive) openTab(target);
+  });
+
+  const finishClose = (tab: ShownTab, status: SessionTabStatus, hadFocus: boolean) => {
+    setClosingKey(null);
+    const next = closeTab(tab.sessionId);
+    if (tab.isActive) {
+      if (next) openTab(next);
+      else void navigate({ to: "/w/$workspaceId", params: { workspaceId: tab.workspaceId } });
+    }
+    if (hadFocus) refocusRef.current = tab.isActive ? (next?.sessionId ?? DRAFT_KEY) : activeKey;
+    const name = shortTitle(tab.title, SESSION_TAB_TITLE_CHARS);
+    showNotice(isBusyStatus(status) ? `«${name}» sigue en marcha; la encuentras en la barra lateral.` : `Quitaste «${name}» de las pestañas; la sesión sigue en la barra lateral.`, true);
+  };
+
+  const close = (tab: ShownTab) => {
+    hideCard();
+    if (closingKey) return;
+    // The new-session page isn't a saved tab: closing it goes back to a neighbor.
+    if (tab.isDraft) {
+      const at = shown.indexOf(tab);
+      const neighbor = shown[at + 1] ?? shown[at - 1];
+      if (neighbor) openTab(neighbor);
+      return;
+    }
+    const hadFocus = Boolean(tabRefs.current.get(tab.key)?.contains(document.activeElement));
+    const status = statusFor(tab);
+    if (prefersReducedMotion()) return finishClose(tab, status, hadFocus);
+    setClosingKey(tab.key);
+    window.setTimeout(() => finishClose(tab, status, hadFocus), SESSION_TAB_CLOSE_MS);
+  };
+
+  const undoClose = () => {
+    const tab = reopenLast();
+    if (tab) openTab(tab);
+  };
+
+  const focusAt = (index: number) => {
+    const target = shown[index];
+    if (!target) return;
+    setFocusKey(target.key);
+    tabRefs.current.get(target.key)?.focus();
+    scrollIntoView(target.key);
+  };
+
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>, tab: ShownTab) => {
+    const index = shown.indexOf(tab);
+    const isMod = event.ctrlKey || event.metaKey;
+    if (isMod && event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      if (tab.isDraft) return;
+      const to = Math.max(0, Math.min(known.length - 1, known.findIndex((candidate) => candidate.sessionId === tab.sessionId) + (event.key === "ArrowLeft" ? -1 : 1)));
+      moveTab(tab.sessionId, event.key === "ArrowLeft" ? -1 : 1);
+      refocusRef.current = tab.key;
+      setAnnouncement(`${tab.title}: posición ${to + 1} de ${known.length}`);
+      return;
+    }
+    if (event.altKey || isMod) return;
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      focusAt((index + 1) % shown.length);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      focusAt((index - 1 + shown.length) % shown.length);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      focusAt(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      focusAt(shown.length - 1);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!tab.isActive) openTab(tab);
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      close(tab);
+    }
+  };
+
+  // Drag to reorder: the gap stays dashed where the tab will land; Esc or dropping outside keeps the old order.
+  const onDragStart = (event: DragEvent<HTMLDivElement>, tab: ShownTab) => {
+    if (tab.isDraft) return event.preventDefault();
+    hideCard();
+    droppedRef.current = false;
+    draggingRef.current = tab.key;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", tab.title);
+    setDragOrder(shown.map((candidate) => candidate.key));
+    requestAnimationFrame(() => setDragKey(tab.key));
+  };
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    const dragging = draggingRef.current;
+    const strip = stripRef.current;
+    if (!dragging || !dragOrder || !strip) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const others = dragOrder.filter((key) => key !== dragging);
+    const before = others.find((key) => {
+      const rect = tabRefs.current.get(key)?.getBoundingClientRect();
+      return rect ? event.clientX < rect.left + rect.width / 2 : false;
+    });
+    const next = [...others];
+    next.splice(before ? next.indexOf(before) : next.length, 0, dragging);
+    if (next.join() !== dragOrder.join()) setDragOrder(next);
+    const stripRect = strip.getBoundingClientRect();
+    if (event.clientX < stripRect.left + SESSION_TAB_DRAG_EDGE_PX) strip.scrollLeft -= SESSION_TAB_DRAG_SCROLL_PX;
+    else if (event.clientX > stripRect.right - SESSION_TAB_DRAG_EDGE_PX) strip.scrollLeft += SESSION_TAB_DRAG_SCROLL_PX;
+  };
+  const onDragEnd = () => {
+    const dragging = draggingRef.current;
+    const order = dragOrder;
+    draggingRef.current = null;
+    setDragOrder(null);
+    setDragKey(null);
+    if (!droppedRef.current || !order || !dragging) return;
+    const saved = order.filter((key) => known.some((tab) => tab.sessionId === key));
+    setOrder(saved);
+    const moved = known.find((tab) => tab.sessionId === dragging);
+    if (moved) setAnnouncement(`${moved.title}: posición ${saved.indexOf(dragging) + 1} de ${saved.length}`);
+  };
+
+  const onTabPointerEnter = (tab: ShownTab) => {
+    if (draggingRef.current || isMenuOpen) return;
+    window.clearTimeout(cardTimerRef.current);
+    cardTimerRef.current = window.setTimeout(
+      () => {
+        const element = tabRefs.current.get(tab.key);
+        if (!element?.isConnected) return;
+        const rect = element.getBoundingClientRect();
+        setCard({ key: tab.key, left: Math.min(Math.max(CARD_EDGE_PX, rect.left), window.innerWidth - SESSION_TAB_CARD_WIDTH_PX - CARD_EDGE_PX), top: rect.bottom + CARD_GAP_PX });
+      },
+      Date.now() < cardWarmUntilRef.current ? SESSION_TAB_CARD_WARM_DELAY_MS : SESSION_TAB_CARD_DELAY_MS,
+    );
+  };
+
+  const closeMenu = useCallback((restoreFocus: boolean) => {
+    setIsMenuOpen(false);
+    if (restoreFocus) moreRef.current?.focus();
   }, []);
 
-  const openTab = (tab: SessionTab) => void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: tab.workspaceId, sessionId: tab.sessionId } });
-  const close = (tab: SessionTab) => {
-    const next = closeTab(tab.sessionId);
-    if (tab.sessionId !== sessionId) return;
-    if (next) openTab(next);
-    else void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
+  const cardTab = card ? shown.find((tab) => tab.key === card.key) : undefined;
+  const hiddenCount = overflow.hiddenKeys.length;
+  // "+" opens a new session in the active tab's workspace; on another profile's session, in this profile's last tab's.
+  const ownHome = isForeignView ? (known.find((tab) => tab.sessionId === lastActiveSessionId) ?? known.at(-1)) : undefined;
+  const activeWorkspace = ownHome ? workspaceOf(ownHome) : isForeignView ? undefined : activeTab ? workspaceOf(activeTab) : workspaces.find((workspace) => workspace.id === workspaceId);
+  const newSession = () => {
+    if (!isForeignView) return onNewSession?.();
+    if (activeWorkspace) void navigate({ to: "/w/$workspaceId", params: { workspaceId: activeWorkspace.id } });
   };
-  const statusOf = (tab: ShownTab) => {
-    if (tab.isDraft) return hasViewRun ? "working" : "";
-    const run = Object.values(runs).find((candidate) => candidate.sessionId === tab.sessionId);
-    if (!run) return "";
-    return runAttention(run, permissions) ? "approval" : "working";
-  };
+  const newTip = `Nueva sesión en ${activeWorkspace?.name ?? "este workspace"}`;
+  const stripStyle = { "--fade-l": overflow.fadeLeft ? `${SESSION_TAB_FADE_PX}px` : "0px", "--fade-r": overflow.fadeRight ? `${SESSION_TAB_FADE_PX}px` : "0px" } as CSSProperties;
 
   return (
-    <nav className="session-tabs" id="session-tabs" aria-label="Sesiones abiertas" ref={stripRef}>
-      {shown.map((tab) => {
-        const workspace = workspaces.find((candidate) => candidate.id === tab.workspaceId);
-        const status = statusOf(tab);
-        return (
-          <div
-            key={`${tab.workspaceId}:${tab.sessionId}`}
-            className={`session-tab${tab.isDraft ? " is-draft" : ""}`}
-            role="tab"
-            tabIndex={0}
-            aria-selected={tab.isActive}
-            data-tab-session={tab.sessionId}
-            data-tab-workspace={tab.workspaceId}
-            title={`${workspace?.name ?? ""} · ${tab.title}`}
-            onClick={(event) => {
-              if (tab.isDraft) return;
-              if (event.target instanceof Element && event.target.closest("[data-tab-close]")) return close(tab);
-              openTab(tab);
-            }}
-            onAuxClick={(event) => {
-              if (event.button !== 1 || tab.isDraft) return;
-              event.preventDefault();
-              close(tab);
-            }}
-            onKeyDown={(event) => {
-              if (!["Enter", " "].includes(event.key)) return;
-              event.preventDefault();
-              event.currentTarget.click();
-            }}
-          >
-            <TabIcon workspace={workspace} />
-            <span className="session-tab-title">{tab.title}</span>
-            {status === "working" ? (
-              <PixelLoader className="session-tab-pixels" ariaLabel="Trabajando" />
-            ) : status === "approval" ? (
-              <span className="session-tab-approval" aria-label="Esperando tu permiso" />
-            ) : null}
-            {tab.isDraft ? null : (
-              <button type="button" className="session-tab-close" data-tab-close="" aria-label="Cerrar pestaña" title="Cerrar pestaña">
-                <CloseIcon size={12} />
-              </button>
-            )}
-          </div>
-        );
-      })}
-    </nav>
+    <div className="tabbar">
+      <div
+        className={`tabbar-tabs${isShowingNumbers ? " show-nums" : ""}${dragKey ? " is-dragging" : ""}`}
+        id="session-tabs"
+        role="tablist"
+        aria-label="Sesiones abiertas"
+        aria-orientation="horizontal"
+        ref={stripRef}
+        style={stripStyle}
+        onDragOver={onDragOver}
+        onDrop={(event) => {
+          if (!draggingRef.current) return;
+          event.preventDefault();
+          droppedRef.current = true;
+        }}
+        onPointerDown={hideCard}
+        onBlur={(event) => {
+          if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setFocusKey(null);
+        }}
+      >
+        {shown.map((tab, index) => {
+          const workspace = workspaceOf(tab);
+          const status = statusFor(tab);
+          const isClosing = closingKey === tab.key;
+          const canClose = !tab.isDraft || shown.length > 1;
+          const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
+          const classes = ["tabbar-tab", status === "unread" ? "is-unread" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : ""].filter(Boolean).join(" ");
+          return (
+            <div
+              key={tab.key}
+              ref={(element) => {
+                if (element) tabRefs.current.set(tab.key, element);
+                else tabRefs.current.delete(tab.key);
+              }}
+              className={classes}
+              role="tab"
+              data-tab-key={tab.key}
+              aria-selected={tab.isActive}
+              aria-label={label}
+              aria-keyshortcuts="Delete"
+              tabIndex={tab.key === rovingKey ? 0 : -1}
+              draggable={!tab.isDraft}
+              style={isClosing ? CLOSING_STYLE : undefined}
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest("[data-tab-close]")) return close(tab);
+                if (!tab.isActive) openTab(tab);
+              }}
+              onMouseDown={(event) => {
+                if (event.button === 1) event.preventDefault();
+              }}
+              onAuxClick={(event) => {
+                if (event.button !== 1) return;
+                event.preventDefault();
+                close(tab);
+              }}
+              onKeyDown={(event) => onTabKeyDown(event, tab)}
+              onFocus={() => setFocusKey(tab.key)}
+              onPointerEnter={() => onTabPointerEnter(tab)}
+              onPointerLeave={hideCard}
+              onDragStart={(event) => onDragStart(event, tab)}
+              onDragEnd={onDragEnd}
+              onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
+            >
+              <span className="tabbar-hover" aria-hidden="true" />
+              <span className="tabbar-flare is-left" aria-hidden="true" />
+              <span className="tabbar-flare is-right" aria-hidden="true" />
+              <SessionTabIcon workspace={workspace} />
+              <span className="tabbar-num" aria-hidden="true">
+                {tabNumber(index, shown.length)}
+              </span>
+              <span className="tabbar-title">{tab.title}</span>
+              <span className="tabbar-end">
+                <SessionTabState status={status} />
+                {canClose ? (
+                  <button type="button" className="tabbar-close" data-tab-close="" tabIndex={-1} aria-hidden="true">
+                    <TabCloseIcon />
+                  </button>
+                ) : null}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" className="tabbar-new" id="tab-new" aria-label={newTip} data-tip={newTip} disabled={isForeignView && !activeWorkspace} onClick={newSession}>
+        <TabPlusIcon />
+      </button>
+      <button
+        type="button"
+        className="tabbar-more"
+        ref={moreRef}
+        hidden={!overflow.isOverflowing}
+        aria-haspopup="menu"
+        aria-expanded={isMenuOpen}
+        aria-label={`${hiddenCount} ${hiddenCount === 1 ? "pestaña fuera de vista" : "pestañas fuera de vista"}. Ver todas`}
+        data-tip={isMenuOpen ? undefined : "Todas las pestañas"}
+        onClick={() => {
+          hideCard();
+          setIsMenuOpen((isOpen) => !isOpen);
+        }}
+      >
+        <span>{hiddenCount}</span>
+        <TabChevronIcon />
+      </button>
+      {isMenuOpen && moreRef.current ? (
+        <SessionTabsMenu
+          anchor={moreRef.current}
+          items={shown.map((tab) => ({ key: tab.key, title: tab.title, workspace: workspaceOf(tab), status: statusFor(tab), isActive: tab.isActive, isHidden: overflow.hiddenKeys.includes(tab.key) }))}
+          onPick={(key) => {
+            closeMenu(false);
+            const tab = shown.find((candidate) => candidate.key === key);
+            if (!tab) return;
+            refocusRef.current = tab.key;
+            if (!tab.isActive) openTab(tab);
+          }}
+          onClose={closeMenu}
+        />
+      ) : null}
+      <SessionTabCard
+        card={
+          card && cardTab
+            ? {
+                ...card,
+                title: cardTab.title,
+                workspace: workspaceOf(cardTab),
+                status: statusFor(cardTab),
+                activity: cardTab.isDraft ? "" : activityOf(cardTab),
+                lastModified: cardTab.isDraft ? 0 : lastModifiedOf(cardTab),
+                number: tabNumber(shown.indexOf(cardTab), shown.length),
+                isDraft: cardTab.isDraft,
+                foreignProfile: cardTab.foreignProfile,
+              }
+            : null
+        }
+      />
+      <span className="tabbar-live" aria-live="polite">
+        {announcement}
+      </span>
+      <SessionTabsNotice onUndo={undoClose} />
+    </div>
   );
 };

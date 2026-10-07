@@ -1,15 +1,16 @@
+import { stopRun } from "@/api/stop-run";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { useMochiStateFor } from "@/components/settings/states/state-mochis";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
-import { apiRequest } from "@/api/client";
 import { workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
 import { useOpenRunSession } from "@/components/notify/use-open-run-session";
 import { appearanceText } from "@/components/notify/utils/read-appearance";
-import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useProfileOwnership } from "@/hooks/use-profile-ownership";
 import { useRunsStore } from "@/live/runs-store";
 import { DEFAULT_PANEL_GLOW, ISLAND_MOCHI_PX, ISLAND_MOCHI_RESOLUTION_PX, WAKE_MS } from "./island-constants";
 import { IslandCanvas } from "./island-canvas";
@@ -30,6 +31,8 @@ const WAKE_KEYFRAMES: Keyframe[] = [
   { transform: "translateY(0) scale(1)" },
 ];
 const MUSIC_COMMANDS: MusicCommand[] = ["prev", "toggle", "next"];
+// The island states that are about a session (not the water or music reminders).
+const SESSION_STATES = new Set(["working", "approval", "finished", "error", "stopped"]);
 const WAKE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 // The runs already going when the page opens don't make the island jump.
 const PAGE_OPENED_AT = Date.now();
@@ -52,6 +55,8 @@ const PauseIcon = () => (
 // Click it to open the panel. Pass it as ThreadMain's `island`.
 export const Island = () => {
   const currentWorkspaceId = useCurrentWorkspaceId();
+  const currentSessionId = useCurrentSessionId();
+  const ownership = useProfileOwnership();
   const workspaces = useQuery(workspacesQuery).data ?? NO_WORKSPACES;
   const { runs, finishedRuns, permissions } = useRunsStore(useShallow((state) => ({ runs: state.runs, finishedRuns: state.finishedRuns, permissions: state.permissions })));
   const { water, music } = useIslandExtrasStore(useShallow((state) => ({ water: state.water, music: state.music })));
@@ -67,6 +72,10 @@ export const Island = () => {
   useAppearanceStore((state) => `${state.values.islandPlace ?? ""}|${state.values.islandOthers ?? ""}`);
   const model = buildIslandModel({ mochiStateFor, runs, finishedRuns, permissions, workspaces, currentWorkspaceId, water, music, isShowingOthers: appearanceText("islandOthers", "on") !== "off" });
   const islandHost = isCorner ? dock : null;
+  // The globe speaks for the sessions you aren't looking at: for the open one, the thread's own card already says it.
+  const featuredWorkspaceId = model?.featured.workspaceId ?? "";
+  const otherProfileName = model && featuredWorkspaceId && ownership.isReady && !ownership.isOwnWorkspace(featuredWorkspaceId) ? ownership.ownerOf(featuredWorkspaceId)?.name : undefined;
+  const isAboutOpenSession = Boolean(model && SESSION_STATES.has(model.state) && model.featured.workspaceId === currentWorkspaceId && (model.featured.sessionId ?? null) === currentSessionId);
 
   useLayoutEffect(() => {
     const island = islandRef.current;
@@ -130,7 +139,7 @@ export const Island = () => {
     motion?.setExpanded(!motion.isExpanded());
   };
   const stopFeatured = () => {
-    if (model?.featured.runId) void apiRequest(`/runs/${model.featured.runId}/stop`, { method: "POST" }).catch(() => {});
+    if (model?.featured.runId) void stopRun(model.featured.runId);
   };
   const openOther = (runId: string) => {
     const run = useRunsStore.getState().runs[runId];
@@ -220,7 +229,8 @@ export const Island = () => {
         ? createPortal(
             <IslandGlobe
               model={model}
-              isShown={isCorner && Boolean(model) && model?.state !== "rest"}
+              isShown={isCorner && Boolean(model) && model?.state !== "rest" && !isAboutOpenSession}
+              profileName={otherProfileName}
               permissions={permissions}
               onOpenPermission={(permission) => void openRunSession(useRunsStore.getState().runs[permission.runId] ?? permission)}
               onExpand={() => motionRef.current?.setExpanded(true)}

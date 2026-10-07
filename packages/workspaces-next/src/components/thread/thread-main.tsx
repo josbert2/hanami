@@ -11,6 +11,9 @@ import { isRun } from "@/live/event-guards";
 import { useRunsStore } from "@/live/runs-store";
 import { useAppCommand } from "@/stores/app-commands-store";
 import { useLiveEvent } from "@/live/use-live-event";
+import { ChecklistDock } from "./checklist/checklist-dock";
+import { useChecklistStore } from "./checklist/checklist-store";
+import { useSessionChecklists } from "./checklist/use-session-checklists";
 import { DiffDialog, type OpenDiff } from "./diff-dialog";
 import { EmptyState } from "./empty-state";
 import { PermissionDock } from "./permission-dock";
@@ -107,6 +110,11 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const cachedItems = useThreadStore((state) => (sessionId && !isSessionLoaded ? state.cachedByKey[sessionId] : undefined));
   const storeItems = useThreadStore((state) => (displayKey ? (state.itemsByKey[displayKey] ?? NO_ITEMS) : NO_ITEMS));
   const items = cachedItems ?? storeItems;
+  const checklists = useSessionChecklists(items, sessionId);
+  // The header's plan button and panel read the session on screen from the checklist store.
+  useEffect(() => {
+    useChecklistStore.getState().setCurrent(sessionId, checklists);
+  }, [sessionId, checklists]);
   // Only whether text is streaming: the text itself is read by the live answer and the status line, so a token never
   // re-renders the thread.
   const hasStreaming = useThreadStore((state) => Boolean(run && state.streamingByRun[run.runId]));
@@ -195,8 +203,10 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
       onOpenBoard,
       agents: agents.data ?? [],
       onOpenDiff: openDiffSheet,
+      checklists,
+      sessionId,
     }),
-    [workspace?.color, workspaceId, sessionId, sentImages, checkpointFor, expandedMessages, toggleMessage, onRewind, onOpenBoard, agents.data, openDiffSheet],
+    [workspace?.color, workspaceId, sessionId, sentImages, checkpointFor, expandedMessages, toggleMessage, onRewind, onOpenBoard, agents.data, openDiffSheet, checklists],
   );
 
   return (
@@ -240,6 +250,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
         <ThinkingStatus ref={thinkingRef} run={run} />
         <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
         <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
+        {workspace && !isEmpty ? <ChecklistDock checklists={checklists} sessionId={sessionId} /> : null}
         {composer ?? <div data-composer-slot="" />}
       </section>
       {sidePanel}

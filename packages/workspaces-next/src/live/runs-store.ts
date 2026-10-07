@@ -5,6 +5,7 @@ interface RunsState {
   runs: Record<string, Run>;
   finishedRuns: Record<string, Run>;
   permissions: Record<string, Permission>;
+  hasHello: boolean;
   receiveHello: (runs: Run[], permissions: Permission[] | null) => void;
   receiveRun: (run: Run) => void;
   forgetFinished: (runId: string) => void;
@@ -19,8 +20,10 @@ export const useRunsStore = create<RunsState>((set) => ({
   runs: {},
   finishedRuns: {},
   permissions: {},
+  hasHello: false,
   receiveHello: (runs, permissions) =>
     set((current) => ({
+      hasHello: true,
       runs: Object.fromEntries(runs.map((run) => [run.runId, run])),
       permissions: permissions ? Object.fromEntries(permissions.map((permission) => [permission.id, permission])) : current.permissions,
     })),

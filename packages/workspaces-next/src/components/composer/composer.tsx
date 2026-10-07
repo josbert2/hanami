@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import { useLiveConnectionStore } from "@/live/live-connection-store";
@@ -8,11 +8,12 @@ import { addComposerFiles, addPastedText } from "./add-files";
 import { AttachmentList } from "./attachment-list";
 import { BranchChip } from "./branch-chip";
 import { CiteButton } from "./cite-button";
-import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, EFFORT_LABELS, FLAGSHIP_MODEL, FLAGSHIP_SWEEP_MS, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
+import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, EFFORT_LABELS, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon } from "./composer-icons";
 import { ComposerMenu } from "./composer-menu";
 import { ComposerNotices } from "./composer-notices";
-import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace, stopRun } from "./composer-queries";
+import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace } from "./composer-queries";
+import { stopRun } from "@/api/stop-run";
 import { ComposerQueue } from "./composer-queue";
 import { composerActions, useComposerStore } from "./composer-store";
 import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
@@ -23,6 +24,8 @@ import { describePickerOption } from "./picker-details";
 import { QuickActions } from "./quick-actions";
 import { SendButton } from "./send-button";
 import { StashBadge, StashMenu } from "./stash-controls";
+import { ModePicker } from "./mode-picker";
+import { FluidSweep } from "./fluid-sweep";
 import { useComposerActions } from "./use-composer-actions";
 import { useComposerLiveEvents } from "./use-composer-live-events";
 import { useComposerMenu } from "./use-composer-menu";
@@ -55,12 +58,12 @@ const settingsOf = (workspace: ComposerWorkspace | undefined, fallback: Composer
   model: workspace?.model ?? fallback.model,
   effort: workspace?.effort ?? fallback.effort,
   access: workspace?.access ?? fallback.access,
+  mode: workspace?.mode ?? fallback.mode,
 });
 
 export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY_PROMPTS, sessionUsage = null, isSidePanelOpen = false, ownDropTarget = true, onSent }: ComposerProps) => {
   const queryClient = useQueryClient();
   const promptRef = useRef<HTMLTextAreaElement>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasConnectedRef = useRef(false);
 
@@ -90,7 +93,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const connectionStatus = useLiveConnectionStore((state) => state.status);
   if (connectionStatus === "open") hasConnectedRef.current = true;
 
-  const fallbackSettings: ComposerSettings = { model: config?.models[0]?.id ?? "", effort: config?.efforts[0] ?? "", access: config?.access[0]?.id ?? "" };
+  const fallbackSettings: ComposerSettings = { model: config?.models[0]?.id ?? "", effort: config?.efforts[0] ?? "", access: config?.access[0]?.id ?? "", mode: DEFAULT_RUN_MODE };
   const settings = settingsOf(workspace, fallbackSettings);
   const isArchived = Boolean(sessionId && workspace?.archivedSessions?.includes(sessionId));
 
@@ -102,7 +105,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
   };
 
-  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents, onBeforeSend: () => void unarchiveCurrent(), onSent });
+  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents: settings.mode === "full" ? agents : [], onBeforeSend: () => void unarchiveCurrent(), onSent });
   useComposerLiveEvents(workspaceId, actions.onRunEnded);
   const history = usePromptHistory(sessionPrompts);
   const stash = useStash(workspaceId);
@@ -137,17 +140,11 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     requestAnimationFrame(() => promptRef.current?.setSelectionRange(nextText.length, nextText.length));
   };
 
-  const changeSetting = (key: ComposerSettingKey, value: string) => {
+  const [sweepKey, setSweepKey] = useState(0);
+  const changeSetting = (key: ComposerSettingKey, value: string, canSweep = true) => {
     queryClient.setQueryData(composerWorkspaceQuery(workspaceId).queryKey, (current) => (current ? { ...current, [key]: value } : current));
     void patchWorkspace(workspaceId, { [key]: value });
-    if (key !== "model" || value !== FLAGSHIP_MODEL) return;
-    // Picking the most capable model sweeps a rainbow across the composer (restarted with a reflow, like the legacy).
-    const box = boxRef.current;
-    if (!box) return;
-    box.classList.remove("is-sweeping");
-    void box.offsetWidth;
-    box.classList.add("is-sweeping");
-    window.setTimeout(() => box.classList.remove("is-sweeping"), FLAGSHIP_SWEEP_MS);
+    if (canSweep && key === "model" && value === FLAGSHIP_MODEL) setSweepKey((current) => current + 1);
   };
 
   const pickMenuRow = (row: MenuRow) => {
@@ -233,7 +230,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       />
       <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
-      <div className="composer-box" ref={boxRef} {...(ownDropTarget ? fileDrop.dropHandlers : {})}>
+      <div className="composer-box relative isolate" {...(ownDropTarget ? fileDrop.dropHandlers : {})}>
+        <FluidSweep playKey={sweepKey} />
         {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}
         <ComposerMenu menu={composerMenu.menu} onPick={pickMenuRow} onHover={composerMenu.hover} onLeave={composerMenu.disengage} />
         <div className="composer-field">
@@ -281,6 +279,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             describe={(value) => describePickerOption("effort", value)}
             onChange={(value) => changeSetting("effort", value)}
           />
+          <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
           <PickerSelect
             id="access"
             label="Acceso"

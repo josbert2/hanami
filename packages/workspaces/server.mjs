@@ -27,6 +27,7 @@ import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } 
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
+import { CHECKLIST_RULES } from "./checklists.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -68,6 +69,7 @@ import {
   suggestCommitMessage,
   suggestPullRequest,
 } from "./publish.mjs";
+import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -344,7 +346,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue"];
+  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue"];
   const next = { ...workspaces[index] };
   // The project's page in dev (where the Lens toolbar runs): only http(s), or empty to forget it.
   if (changes.devUrl !== undefined) {
@@ -1359,7 +1361,11 @@ const trackChanges = (liveRun, items) => {
   }
 };
 
-const startRun = ({ workspace, sessionId, text, images, model, effort, access, source }) => {
+const LEAN_RULES = "Trabaja directo, como en una sesión de terminal: resuelve el pedido tú mismo, sin lanzar subagentes ni pruebas de punta a punta salvo que te lo pidan. Ve al paso accionable y responde corto.";
+
+const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode }) => {
+  // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
+  const isLean = mode === "normal" || mode === "fast";
   const busyRun = [...runs.values()].find(
     (liveRun) => liveRun.workspaceId === workspace.id && sessionId && liveRun.sessionId === sessionId,
   );
@@ -1431,7 +1437,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     }),
     settingSources: ["user", "project", "local"],
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
-    agents: toSdkAgents(agentsForWorkspace(workspace.id)),
+    agents: isLean ? {} : toSdkAgents(agentsForWorkspace(workspace.id)),
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     // The active profile's Claude account (its own config folder) when it isn't the main one.
@@ -1440,8 +1446,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       type: "preset",
       preset: "claude_code",
       ...(() => {
-        const triggerRules = agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES].filter(Boolean).join("\n\n");
+        const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, CHECKLIST_RULES].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -2795,6 +2801,23 @@ const route = async (request, response) => {
     const result = await pullRemote(workspace.path);
     return sendJson(response, result.ok ? 200 : 409, { ...result, remote: await readRemote(workspace.path) });
   }
+  // The "Entorno" panel: machine, folder/worktree, branch, what's left to push and the diff stat; opening the folder
+  // in an editor; and (only after the user confirms in the UI) switching branch or creating a worktree. Push is
+  // /publish/push.
+  if (parts[3] === "environment") {
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, await readEnvironment(workspace.path));
+      if (parts[4] === "branches" && method === "GET") return sendJson(response, 200, await listBranches(workspace.path));
+      const body = method === "POST" ? await readBody(request) : {};
+      if (parts[4] === "open" && method === "POST") return sendJson(response, 200, await openEnvironment(workspace.path, { editor: body.editor, path: body.path }));
+      if (parts[4] === "checkout" && method === "POST") return sendJson(response, 200, await checkoutBranch(workspace.path, { branch: body.branch, allowDirty: body.allowDirty === true }));
+      if (parts[4] === "worktree" && !parts[5] && method === "GET") return sendJson(response, 200, await suggestWorktree(workspace.path));
+      if (parts[4] === "worktree" && !parts[5] && method === "POST") return sendJson(response, 201, await createWorktree(workspace.path, { branch: body.branch }));
+    } catch (error) {
+      if (error instanceof EnvironmentError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+  }
   if (parts[3] === "history" && method === "GET") return sendJson(response, 200, await readHistory(workspace));
   if (parts[3] === "github" && parts[4] === "done-branches" && method === "GET") {
     return sendJson(response, 200, { branches: await readDoneBranches(workspace.path) });
@@ -3040,6 +3063,7 @@ const route = async (request, response) => {
       model: body.model,
       effort: body.effort,
       access: body.access,
+      mode: body.mode,
     });
     return sendJson(response, 202, runSnapshot(liveRun));
   }

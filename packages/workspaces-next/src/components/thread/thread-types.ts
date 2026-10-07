@@ -223,6 +223,8 @@ export interface ParsedUserMessage {
   files: string[];
   references: string[];
   snippets: { label: string; text: string }[];
+  /** What you marked in a checklist, as it went to Claude ("- [x] …" / "- [ ] … — lo desmarqué"). */
+  checklist: { text: string; isDone: boolean }[];
   imageCount: number;
   fromBoard: boolean;
 }

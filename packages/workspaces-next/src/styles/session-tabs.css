@@ -1,0 +1,179 @@
+/* Pestañas de sesiones (Ajustes → Pestañas de sesiones, mockups/pestanas-disenador.html). Only mounted with the option
+   on, under .thread-header.has-tabbar; off, the header is the legacy one. Built on the theme tokens: the strip color
+   comes from the legacy "Tabs v2" rule, the dots from Ajustes → Estados (--state-*), and white or black only through
+   --ink, so the light theme and every palette apply. */
+:root[data-pref-session-tabs="on"] {
+  --tabbar-ink-off: color-mix(in srgb, var(--ink-2) 70%, transparent);
+  --tabbar-hover: color-mix(in srgb, var(--ink) 7%, transparent);
+  --tabbar-sep: color-mix(in srgb, var(--ink) 14%, transparent);
+  --tabbar-close-hover: color-mix(in srgb, var(--ink) 12%, transparent);
+  --tabbar-focus: color-mix(in srgb, var(--accent) 60%, transparent);
+  --tabbar-pop-bg: var(--raised, var(--card));
+  --tabbar-pop-bg-2: var(--raised-2, var(--card-flat));
+  --tabbar-pop-shadow: inset 0 0 0 1px var(--hairline-strong), 0 18px 40px rgb(0 0 0 / 0.45);
+  --tabbar-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ── The bar: tabs on the left, then the workspace's actions; Mochi in the middle when it lives in the header ───── */
+:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar {
+  height: 48px; min-height: 48px; padding: 0 10px 0 0; gap: 0; align-items: stretch; border-bottom: 0;
+}
+:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar > .tabbar { align-self: stretch; }
+.tabbar { position: relative; flex: 1 1 auto; min-width: 0; max-width: var(--tabbar-max, none); display: flex; align-items: flex-end; padding-right: 10px; }
+
+.tabbar-tabs {
+  position: relative; flex: 0 1 auto; min-width: 0; height: 40px; display: flex; align-items: flex-end;
+  padding: 0 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
+}
+.tabbar-tabs::-webkit-scrollbar { display: none; }
+
+/* Inactive tabs are flat and shrink down to 88px before the strip scrolls; the active one is 188px, raised in the
+   conversation's color and flared into it. */
+.tabbar-tab {
+  position: relative; isolation: isolate; flex: 0 1 168px; min-width: 88px; height: 40px;
+  display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 10px 10px 0 0;
+  color: var(--tabbar-ink-off); font-size: 12.5px; cursor: default; user-select: none; -webkit-user-select: none;
+  transition: color 120ms ease;
+}
+.tabbar-tab:hover { color: var(--ink); }
+.tabbar-tab:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: -2px; }
+.tabbar-hover { position: absolute; inset: 5px 3px; z-index: -1; border-radius: 8px; transition: background 120ms ease; }
+.tabbar-tab:not([aria-selected="true"]):hover .tabbar-hover { background: var(--tabbar-hover); }
+/* 1px separators between inactive tabs; gone next to the active one and the one under the pointer. */
+.tabbar-tab + .tabbar-tab::before { content: ""; position: absolute; left: 0; top: 12.5px; width: 1px; height: 15px; background: var(--tabbar-sep); transition: opacity 120ms ease; }
+.tabbar-tab[aria-selected="true"]::before, .tabbar-tab[aria-selected="true"] + .tabbar-tab::before,
+.tabbar-tab:hover::before, .tabbar-tab:hover + .tabbar-tab::before,
+.tabbar-tab.is-drag-source::before, .tabbar-tab.is-drag-source + .tabbar-tab::before { opacity: 0; }
+.tabbar-tab[aria-selected="true"] { flex: 0 0 188px; z-index: 1; background: var(--ground); color: var(--ink); font-weight: 600; }
+.tabbar-flare { display: none; position: absolute; bottom: 0; width: 10px; height: 10px; pointer-events: none; }
+.tabbar-tab[aria-selected="true"] .tabbar-flare { display: block; }
+.tabbar-flare.is-left { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--ground) 10px); }
+.tabbar-flare.is-right { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--ground) 10px); }
+
+/* The workspace's mark: its letter in its color, its favicon (the sidebar's white tile), the crown or a Consulta's bubble. */
+.tabbar-icon {
+  --ws: var(--dim-3);
+  position: relative; flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; overflow: hidden;
+  background: color-mix(in srgb, var(--ws) 24%, var(--tabbar-pop-bg-2)); color: var(--ws); font-size: 10px; font-weight: 600; line-height: 1;
+}
+.tabbar-icon svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar-icon.is-favicon .workspace-favicon { padding: 1.5px; }
+.tabbar-icon.is-crown { background: transparent; }
+.tabbar-icon.is-crown .crown-icon { width: 100%; height: 100%; }
+.tabbar-icon.is-consulta { background: var(--tabbar-pop-bg-2); color: var(--dim); }
+.tabbar-icon.is-large { width: 20px; height: 20px; font-size: 11px; }
+
+.tabbar-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { color: var(--ink); font-weight: 500; }
+.tabbar-tab.is-draft .tabbar-title { color: var(--dim); font-weight: 500; }
+
+/* State at the end of the tab: the loader while it works, a dot when it waits, failed or finished unseen. */
+.tabbar-end { flex: none; display: flex; align-items: center; }
+.tabbar-state { width: 20px; height: 20px; display: grid; place-items: center; }
+.tabbar-pixels { transform: scale(0.7); }
+.tabbar-dot { display: block; width: 7px; height: 7px; border-radius: 99px; background: var(--tone, var(--dim-3)); }
+.tabbar-dot.is-approval { --tone: var(--state-approval); }
+.tabbar-dot.is-question { --tone: var(--state-question); }
+.tabbar-dot.is-error { --tone: var(--state-error); }
+.tabbar-dot.is-unread { --tone: var(--state-unread); box-shadow: 0 0 6px var(--state-unread); }
+
+.tabbar-close { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: transparent; color: var(--dim-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+.tabbar-close svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.tabbar-close:hover { background: var(--tabbar-close-hover); color: var(--ink); }
+.tabbar-tab[aria-selected="true"] .tabbar-close { color: var(--ink-2); }
+/* Inactive: the "×" shows on hover, in the place of the state (like the sidebar's rows). */
+.tabbar-tab:not([aria-selected="true"]) .tabbar-close { display: none; }
+.tabbar-tab:not([aria-selected="true"]):is(:hover, :focus-visible) .tabbar-close { display: inline-flex; }
+.tabbar-tab:not([aria-selected="true"]):is(:hover, :focus-visible) .tabbar-state { display: none; }
+
+/* Holding Ctrl+Alt shows the numbers Ctrl+Alt+N jumps to. */
+.tabbar-num {
+  position: absolute; left: 7px; top: 8px; z-index: 2; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 4px;
+  background: var(--ink); color: var(--ground); font: 700 10px/14px var(--font); text-align: center;
+  opacity: 0; transform: scale(0.8); transition: opacity 120ms ease, transform 160ms var(--tabbar-ease); pointer-events: none;
+}
+.tabbar-tabs.show-nums .tabbar-num:not(:empty) { opacity: 1; transform: none; }
+
+.tabbar-tab.is-opening { animation: tabbar-in 220ms var(--tabbar-ease); }
+@keyframes tabbar-in { from { opacity: 0; transform: translateY(8px); } }
+.tabbar-tab.is-closing { opacity: 0; overflow: hidden; pointer-events: none; transition: flex-basis 170ms var(--tabbar-ease), padding 170ms var(--tabbar-ease), opacity 110ms ease; }
+
+/* Dragging: the gap stays dashed where the tab will land. */
+.tabbar-tabs.is-dragging .tabbar-tab:hover .tabbar-hover { background: transparent; }
+.tabbar-tab.is-drag-source > :not(.tabbar-hover) { visibility: hidden; }
+.tabbar-tab.is-drag-source .tabbar-hover { inset: 6px 3px 4px; border: 1px dashed color-mix(in srgb, var(--ink) 24%, transparent); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.tabbar-tab.is-drag-source[aria-selected="true"] { background: transparent; }
+
+.tabbar-new, .tabbar-more { flex: none; height: 28px; margin-bottom: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+.tabbar-new { width: 28px; margin-left: 2px; }
+.tabbar-new svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.tabbar-more { gap: 4px; margin-left: auto; padding: 0 7px 0 8px; box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tabbar-more[hidden] { display: none; }
+.tabbar-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar-new:hover, .tabbar-more:hover, .tabbar-more[aria-expanded="true"] { background: var(--tab-on); color: var(--ink); }
+.tabbar-new:focus-visible, .tabbar-more:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }
+
+/* ── Right: the board's pedidos (only when there are some), a separator, Lens, Guardar lo aprendido, Panel lateral ── */
+.tabbar-actions { flex: none; margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.tabbar-sep { width: 1px; height: 16px; margin: 0 6px; background: var(--tabbar-sep); }
+.tabbar-actions .pedidos-chip[hidden] + .tabbar-sep { display: none; }
+.tabbar-actions .header-icon[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+.tabbar-actions .header-icon[aria-disabled="true"]:hover { background: transparent; color: var(--dim); }
+
+/* ── Hover card: the whole title, the workspace and branch, and what is going on ───────────────────────────────── */
+.tabbar-card {
+  position: fixed; z-index: 40; width: 300px; padding: 11px 13px; border-radius: 12px; background: var(--tabbar-pop-bg); box-shadow: var(--tabbar-pop-shadow);
+  pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 120ms ease, transform 160ms var(--tabbar-ease), visibility 0s linear 160ms;
+}
+.tabbar-card.is-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.tabbar-card-head { display: flex; align-items: center; gap: 7px; color: var(--dim); font-size: 11.5px; }
+.tabbar-card-head .mono { color: var(--dim-3); font-family: var(--mono); }
+.tabbar-card-title { margin-top: 6px; color: var(--ink); font-size: 13px; font-weight: 500; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tabbar-card-status { display: flex; align-items: center; gap: 7px; margin-top: 7px; color: var(--ink-2); font-size: 12px; }
+.tabbar-card-status .tabbar-state { width: auto; height: auto; }
+.tabbar-card-status.is-quiet { color: var(--dim-3); }
+.tabbar-card-foot { display: flex; align-items: center; gap: 4px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--hairline-strong); color: var(--dim-3); font-size: 11px; }
+.tabbar-card-foot kbd { display: inline-block; min-width: 18px; padding: 2px 5px; border-radius: 5px; background: var(--tabbar-pop-bg-2); box-shadow: inset 0 -1px 0 var(--hairline-strong), inset 0 0 0 1px var(--hairline-strong); color: var(--ink-2); font: 500 10.5px/1.2 var(--font); text-align: center; }
+
+/* ── "más · N": every open tab ─────────────────────────────────────────────────────────────────────────────────── */
+.tabbar-menu { position: fixed; z-index: 50; width: 320px; max-height: min(460px, calc(100vh - 80px)); overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--tabbar-pop-bg); box-shadow: var(--tabbar-pop-shadow); animation: tabbar-pop-in 160ms var(--tabbar-ease); }
+@keyframes tabbar-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.tabbar-menu-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 6px; color: var(--dim-3); font-size: 12px; }
+.tabbar-menu-head b { color: var(--ink-2); font-weight: 600; }
+.tabbar-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
+.tabbar-menu-item:hover, .tabbar-menu-item:focus-visible { background: var(--tab-on); color: var(--ink); outline: none; }
+.tabbar-menu-item[aria-checked="true"] { color: var(--ink); }
+.tabbar-menu-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tabbar-menu-meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.tabbar-menu-meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim-3); font-size: 11.5px; }
+.tabbar-menu-tag { flex: none; color: var(--dim-3); font-size: 11px; }
+.tabbar-menu-check { flex: none; width: 14px; height: 14px; color: var(--ink); }
+.tabbar-menu-check svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── The notice after closing (with «Deshacer»): centered over the thread, right above the composer ─────────────── */
+.tabbar-notice {
+  position: absolute; left: 50%; bottom: calc(var(--composer-h, 120px) + 14px); z-index: 30;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(560px, calc(100% - 2 * 96px));
+  padding: 7px 7px 7px 14px; border-radius: 12px; background: var(--tabbar-pop-bg-2); box-shadow: var(--tabbar-pop-shadow); color: var(--ink-2); font-size: 13px;
+  opacity: 0; visibility: hidden; transform: translate(-50%, 8px); pointer-events: none;
+  transition: opacity 160ms ease, transform 220ms var(--tabbar-ease), visibility 0s linear 220ms;
+}
+.tabbar-notice.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); pointer-events: auto; transition-delay: 0s; }
+/* With Mochi's globe open it never covers it: narrower beside the globe, or above it when the thread is too narrow. */
+.main:has(> .island-dock > .island-globe.is-shown) .tabbar-notice { max-width: min(560px, calc(100% - 2 * 96px), var(--mochi-globe-room, 560px)); }
+.main:has(> .island-dock > .island-globe.is-shown) .thread.is-globe-tight .tabbar-notice { max-width: min(560px, calc(100% - 2 * 96px)); bottom: calc(var(--composer-h, 120px) + var(--mochi-globe-h, 140px) + 28px); }
+.tabbar-notice-text { min-width: 0; }
+.tabbar-notice-undo { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 9px; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; transition: background 120ms ease; }
+.tabbar-notice-undo:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+
+.tabbar-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar-tab.is-opening, .tabbar-menu { animation: none; }
+  .tabbar-tab, .tabbar-num, .tabbar-card, .tabbar-notice { transition-duration: 0.001ms; }
+}
+
+/* A session of another profile, open from a link or a notice: shown while you look at it, never saved in this strip. */
+.tabbar-tab.is-foreign .tabbar-title { font-style: italic; }

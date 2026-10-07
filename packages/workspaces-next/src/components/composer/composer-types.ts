@@ -17,16 +17,19 @@ export interface ComposerWorkspace {
   model?: string;
   effort?: string;
   access?: string;
+  mode?: string;
   archivedSessions?: string[];
   git?: { branch?: string; dirtyFiles?: number } | null;
 }
 
-export type ComposerSettingKey = "model" | "effort" | "access";
+export type ComposerSettingKey = "model" | "effort" | "access" | "mode";
+export type WorkspaceSettingKey = Exclude<ComposerSettingKey, "mode">;
 
 export interface ComposerSettings {
   model: string;
   effort: string;
   access: string;
+  mode: string;
 }
 
 export interface AgentAvatarSpec {
@@ -149,6 +152,7 @@ export interface QueueItem {
   model: string;
   effort: string;
   access: string;
+  mode?: string;
 }
 
 export interface StashedDraft {
@@ -176,6 +180,7 @@ export interface MessageRequest {
   model: string;
   effort: string;
   access: string;
+  mode?: string;
 }
 
 export interface SentRun {
@@ -200,6 +205,7 @@ export interface PickerDetail {
   description?: string;
   meter?: number;
   menuIcon?: boolean;
+  badge?: string;
 }
 
 export interface DroppedFiles {

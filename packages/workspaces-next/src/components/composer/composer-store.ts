@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import { log } from "@/utils/log";
+import { readStoredJson } from "@/utils/read-stored-json";
+import { QUEUES_STORAGE_KEY } from "./composer-constants";
 import type { ComposerAttachment, ContextUsage, FileAttachment, QueueItem } from "./composer-types";
 
 interface ComposerState {
@@ -25,11 +28,17 @@ interface ComposerState {
   rememberViewedRun: (workspaceId: string, runId: string) => void;
 }
 
+const storedQueues = readStoredJson<Record<string, QueueItem[]>>(QUEUES_STORAGE_KEY, {});
+const initialQueues = Object.fromEntries(Object.entries(storedQueues).filter(([, queue]) => Array.isArray(queue) && queue.length));
+
+// Keys whose queue came back from a reload: their run may have ended meanwhile, so nothing else would send them.
+export const restoredQueueKeys = new Set(Object.keys(initialQueues));
+
 export const useComposerStore = create<ComposerState>((set) => ({
   text: "",
   attachments: [],
   uploadWaitPulse: 0,
-  queues: {},
+  queues: initialQueues,
   usageByKey: {},
   windowByModel: {},
   agentationPending: {},
@@ -64,3 +73,13 @@ export const useComposerStore = create<ComposerState>((set) => ({
 }));
 
 export const composerActions = () => useComposerStore.getState();
+
+useComposerStore.subscribe((state, previous) => {
+  if (state.queues === previous.queues) return;
+  const nonEmpty = Object.fromEntries(Object.entries(state.queues).filter(([, queue]) => queue.length));
+  try {
+    localStorage.setItem(QUEUES_STORAGE_KEY, JSON.stringify(nonEmpty));
+  } catch (error) {
+    log("warn", "cola", "no se pudo guardar la cola (¿imágenes muy pesadas?)", { error: error instanceof Error ? error.message : String(error) });
+  }
+});

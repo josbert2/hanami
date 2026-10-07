@@ -46,6 +46,18 @@ export const KEY_SCROLL_LINE_PX = 40;
 export const KEY_SCROLL_PAGE_SHARE = 0.9;
 export const SESSION_TAB_SCROLL_PAD_PX = 24;
 export const MAX_SESSION_TABS = 10;
+// Pestañas de sesiones: holding Ctrl+Alt this long shows the numbers; the hover card waits, then follows at once.
+export const SESSION_TAB_NUMS_DELAY_MS = 450;
+export const SESSION_TAB_CARD_DELAY_MS = 520;
+export const SESSION_TAB_CARD_WARM_DELAY_MS = 60;
+export const SESSION_TAB_CARD_WARM_MS = 350;
+export const SESSION_TAB_CARD_WIDTH_PX = 300;
+export const SESSION_TAB_CLOSE_MS = 170;
+export const SESSION_TAB_NOTICE_MS = 5000;
+export const SESSION_TAB_FADE_PX = 28;
+export const SESSION_TAB_DRAG_EDGE_PX = 32;
+export const SESSION_TAB_DRAG_SCROLL_PX = 12;
+export const SESSION_TAB_TITLE_CHARS = 34;
 
 export const MINIMAP_BOTTOM_SLACK_PX = 48;
 export const MINIMAP_LABEL_CHARS = 80;

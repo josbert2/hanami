@@ -1,0 +1,212 @@
+import { memo, type MouseEvent, useId, useState } from "react";
+import { PixelLoader } from "@/components/loaders";
+import "@/styles/checklist.css";
+import { inlineMarkdown } from "../markdown/inline-markdown";
+import { escapeHtml } from "../utils/escape-html";
+import type { ChecklistChange, ChecklistItemView, ChecklistPhaseView, ChecklistView } from "./checklist-model";
+import type { ChecklistStatus } from "./checklist-parse";
+import { useChecklistStore } from "./checklist-store";
+
+const percent = (done: number, total: number) => `${total ? Math.round((done / total) * 100) : 0}%`;
+const itemHtml = (text: string) => inlineMarkdown(escapeHtml(text));
+
+export const ProgressBar = ({ done, total, isMini = false }: { done: number; total: number; isMini?: boolean }) => (
+  <span className={`cl-bar${isMini ? " is-mini" : ""}${total && done === total ? " is-complete" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} listos`}>
+    <i style={{ width: percent(done, total) }} />
+  </span>
+);
+
+const Chevron = () => (
+  <svg className="cl-chevron" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+);
+
+const CheckGlyph = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+    <path d="M5 12.5 10 17 19 7.5" />
+  </svg>
+);
+
+const PhaseMark = ({ state }: { state: ChecklistPhaseView["state"] }) => (
+  <span className={`cl-phase-mark is-${state}`} aria-hidden="true">
+    {state === "done" ? <CheckGlyph /> : null}
+  </span>
+);
+
+const STATUS_LABEL: Record<ChecklistStatus, string> = { done: "listo", running: "en curso", pending: "pendiente" };
+
+interface ItemProps {
+  item: ChecklistItemView;
+  listId: string;
+  sessionId: string | null;
+}
+
+const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
+  const id = useId();
+  const toggle = useChecklistStore((state) => state.toggle);
+  const isDone = item.status === "done";
+  const setDone = (done: boolean) => {
+    if (sessionId) toggle(sessionId, listId, item.key, item.text, done, item.claudeStatus === "done");
+  };
+  // The text toggles too, except where it holds its own link or chip.
+  const onTextClick = (event: MouseEvent<HTMLSpanElement>) => {
+    if (event.target instanceof Element && event.target.closest("a, button, .file-chip, .local-file")) return;
+    setDone(!isDone);
+  };
+  const who = item.by === "user" ? "Lo marcaste tú" : "Según Claude";
+  return (
+    <li className="cl-item" data-status={item.status} data-depth={item.depth || undefined} data-by={item.by}>
+      <input
+        id={id}
+        type="checkbox"
+        className="cl-box"
+        checked={isDone}
+        disabled={!sessionId}
+        aria-describedby={`${id}-state`}
+        onChange={(event) => setDone(event.target.checked)}
+      />
+      <span className="cl-text" onClick={sessionId ? onTextClick : undefined} dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
+      <span id={`${id}-state`} className="cl-sr">
+        {STATUS_LABEL[item.status]}. {who}
+        {item.isUnsent ? ". Se le avisa a Claude con tu próximo mensaje" : ""}
+      </span>
+      {item.status === "running" ? <PixelLoader className="cl-loader" ariaLabel="En curso" /> : null}
+      {item.isUnsent ? <span className="cl-unsent" title="Se le avisa a Claude con tu próximo mensaje" aria-hidden="true" /> : null}
+    </li>
+  );
+});
+
+const ItemList = ({ items, listId, sessionId }: { items: ChecklistItemView[]; listId: string; sessionId: string | null }) => (
+  <ul className="cl-items">
+    {items.map((item) => (
+      <ChecklistItem key={item.key} item={item} listId={listId} sessionId={sessionId} />
+    ))}
+  </ul>
+);
+
+interface ChecklistProps {
+  list: ChecklistView;
+  sessionId: string | null;
+  variant?: "message" | "dock";
+}
+
+// A checklist from Claude's answer or from its TodoWrite list: phases fold (complete ones start folded), every item
+// has a real checkbox (Space toggles it) and the progress shows per phase and for the whole list.
+export const Checklist = memo(({ list, sessionId, variant = "message" }: ChecklistProps) => {
+  const [openPhases, setOpenPhases] = useState<Record<number, boolean>>({});
+  const isComplete = list.total > 0 && list.done === list.total;
+  return (
+    <div className={`cl is-${variant}`} data-list={list.id} data-complete={isComplete || undefined}>
+      {variant === "message" ? (
+        <div className="cl-head">
+          <span className="cl-title">{list.title}</span>
+          <span className="cl-count">
+            {list.done}/{list.total}
+          </span>
+          <ProgressBar done={list.done} total={list.total} />
+        </div>
+      ) : null}
+      <div className="cl-scroll">
+        {list.total === 0 ? <p className="cl-empty">La lista está vacía por ahora.</p> : null}
+        {list.isPhased
+          ? list.phases.map((phase, index) => {
+              const isOpen = openPhases[index] ?? phase.state !== "done";
+              return (
+                <section key={index} className="cl-phase" data-state={phase.state} data-open={isOpen}>
+                  <button type="button" className="cl-phase-head" aria-expanded={isOpen} onClick={() => setOpenPhases((current) => ({ ...current, [index]: !isOpen }))}>
+                    <Chevron />
+                    <PhaseMark state={phase.state} />
+                    <span className="cl-phase-title">{phase.title ?? `Fase ${index + 1}`}</span>
+                    <span className="cl-count">
+                      {phase.done}/{phase.total}
+                    </span>
+                    <ProgressBar done={phase.done} total={phase.total} isMini />
+                  </button>
+                  {isOpen ? (
+                    <div className="cl-phase-body">
+                      {phase.description ? <p className="cl-phase-desc" dangerouslySetInnerHTML={{ __html: itemHtml(phase.description) }} /> : null}
+                      <ItemList items={phase.items} listId={list.id} sessionId={sessionId} />
+                    </div>
+                  ) : null}
+                </section>
+              );
+            })
+          : list.phases.map((phase, index) => <ItemList key={index} items={phase.items} listId={list.id} sessionId={sessionId} />)}
+      </div>
+      {isComplete ? (
+        <div className="cl-done">Todo listo ✓</div>
+      ) : null}
+    </div>
+  );
+});
+
+// Claude marking items of a list it already gave (it only wrote the lines that changed): a compact note, the list
+// itself lives above and in the dock.
+export const ChecklistUpdate = memo(({ list, changes }: { list: ChecklistView | undefined; changes: ChecklistChange[] }) => (
+  <div className="cl-update">
+    <span className="cl-update-head">
+      <CheckGlyph />
+      Avance en «{list?.title ?? "la lista"}»
+      {list ? (
+        <span className="cl-count">
+          {list.done}/{list.total}
+        </span>
+      ) : null}
+    </span>
+    <ul>
+      {changes.map((change, index) => (
+        <li key={index} data-status={change.status}>
+          <span className="cl-update-mark" aria-label={STATUS_LABEL[change.status]} />
+          <span dangerouslySetInnerHTML={{ __html: itemHtml(change.text) }} />
+        </li>
+      ))}
+    </ul>
+  </div>
+));
+
+/** What the list shows as "next": the item in progress, else the first not done. */
+export const nextItemOf = (list: ChecklistView) => {
+  const items = list.phases.flatMap((phase) => phase.items);
+  return items.find((item) => item.status === "running") ?? items.find((item) => item.status !== "done") ?? null;
+};
+
+export const NextLine = ({ list }: { list: ChecklistView }) => {
+  const next = nextItemOf(list);
+  if (list.total > 0 && list.done === list.total) return <span className="cl-next is-done">Todo listo ✓</span>;
+  if (!next) return <span className="cl-next">Sin tareas por ahora</span>;
+  return (
+    <span className="cl-next">
+      <b>{next.status === "running" ? "En curso" : "Siguiente"}</b>
+      <span dangerouslySetInnerHTML={{ __html: itemHtml(next.text) }} />
+    </span>
+  );
+};
+
+// In the thread a plan is a compact card (title, progress, what's next); the whole checklist lives in the plan panel.
+export const ChecklistCard = memo(({ list, sessionId }: { list: ChecklistView; sessionId: string | null }) => {
+  const openPanel = useChecklistStore((state) => state.openPanel);
+  const phases = list.isPhased ? `${list.phases.length} fases · ` : "";
+  return (
+    <div className="cl-card" data-list={list.id} data-complete={(list.total > 0 && list.done === list.total) || undefined}>
+      <div className="cl-card-top">
+        <svg className="cl-card-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+          <path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18h2" />
+        </svg>
+        <span className="cl-card-title">{list.title}</span>
+        <span className="cl-count">
+          {phases}
+          {list.done}/{list.total}
+        </span>
+        <ProgressBar done={list.done} total={list.total} />
+      </div>
+      <div className="cl-card-bottom">
+        <NextLine list={list} />
+        {list.unsent ? <span className="cl-card-unsent" title="Claude se entera con tu próximo mensaje">{list.unsent} sin avisar</span> : null}
+        <button type="button" className="cl-card-open" data-plan-open="" disabled={!sessionId} onClick={() => sessionId && openPanel(sessionId, list.id)}>
+          Abrir panel
+        </button>
+      </div>
+    </div>
+  );
+});

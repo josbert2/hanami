@@ -1,0 +1,624 @@
+<!doctype html>
+<html lang="es" data-theme="grafito">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pestañas de workspaces · tres direcciones</title>
+<style>
+/* Tokens reales del tema Grafito (packages/workspaces/ui/theme-grafito.css + styles.css). */
+:root {
+  color-scheme: dark;
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --ground: #1a1a1a;
+  --raised: #202020;
+  --raised-2: #262626;
+  --ink: #ededed;
+  --ink-2: #d6d6d6;
+  --dim: #a3a3a3;
+  --dim-3: #6b6b6b;
+  --hairline: #262626;
+  --hairline-strong: #2e2e2e;
+  --accent: #c6f432;
+  --accent-ink: #111;
+  --tab-strip: color-mix(in srgb, var(--ground) 52%, black);
+  --hover: rgba(255, 255, 255, 0.05);
+  --hover-strong: rgba(255, 255, 255, 0.12);
+  --state-working: var(--accent);
+  --state-approval: #f5a524;
+  --state-question: #22d3ee;
+  --state-done: #34d399;
+  --state-error: #ff8d97;
+  --state-unread: #3ddcff;
+  --state-idle: #6b6b6b;
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--tab-strip); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.i.sm { width: 12px; height: 12px; stroke-width: 2.2; }
+.i.md { width: 14px; height: 14px; }
+
+.page { max-width: 1340px; margin: 0 auto; padding: 40px 28px 80px; }
+.page-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+.page-head h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.page-head span { color: var(--dim-3); font-size: 12.5px; }
+.page-lead { margin: 0 0 36px; max-width: 760px; color: var(--dim); font-size: 13px; }
+
+.variant { margin-bottom: 64px; }
+.variant-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.variant-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.variant-tag { font-family: var(--mono); font-size: 11px; color: var(--dim-3); }
+.variant-decides { margin: 0 0 16px; color: var(--dim); font-size: 13px; }
+.variant-decides b { color: var(--ink-2); font-weight: 500; }
+
+/* ── Marco de la app ── */
+.frame { display: grid; grid-template-columns: 52px 1fr; height: 286px; border-radius: 12px; overflow: hidden; background: var(--ground); box-shadow: 0 0 0 1px var(--hairline-strong); }
+.rail { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border-right: 1px solid var(--hairline); background: var(--ground); }
+.rail-item { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; color: var(--dim-3); }
+.rail-item[aria-current="true"] { background: var(--raised-2); color: var(--ink); }
+.rail-spacer { flex: 1; }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.thread { flex: 1; display: flex; flex-direction: column; gap: 12px; width: min(640px, 100% - 48px); margin: 0 auto; padding: 22px 0 14px; min-height: 0; }
+.msg-user { align-self: flex-end; max-width: 440px; padding: 9px 14px; border-radius: 12px; background: #292929; font-size: 13px; color: var(--ink); }
+.msg-step { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12.5px; }
+.composer { margin-top: auto; padding: 4px; border-radius: 20px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.composer div { padding: 10px 14px; border-radius: 16px; color: var(--dim-3); font-size: 13px; }
+
+.head-icons { display: flex; align-items: center; gap: 2px; flex: none; }
+.hi { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--dim); }
+.hi:hover { background: var(--hover); color: var(--ink); }
+
+/* Avatar del workspace: mismo cálculo que .session-tab-icon (color del workspace al 24% sobre #262626). */
+.av { position: relative; flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; background: color-mix(in srgb, var(--ws) 24%, #262626); color: var(--ws); font-size: 10px; font-weight: 600; line-height: 1; }
+.av.lg { width: 20px; height: 20px; font-size: 11px; }
+
+/* Loader de píxeles del app (.pixels), en chico. */
+.pixels { display: grid; grid-template-columns: repeat(3, 3px); gap: 1.5px; flex: none; }
+.pixels i { width: 3px; height: 3px; border-radius: 0.5px; background: var(--state-working); opacity: 0.15; animation: pixel-on 880ms linear infinite; }
+.pixels i:nth-child(2) { animation-delay: 110ms; } .pixels i:nth-child(3) { animation-delay: 220ms; }
+.pixels i:nth-child(4) { animation-delay: 770ms; } .pixels i:nth-child(5) { animation-delay: 440ms; } .pixels i:nth-child(6) { animation-delay: 330ms; }
+.pixels i:nth-child(7) { animation-delay: 660ms; } .pixels i:nth-child(8) { animation-delay: 550ms; } .pixels i:nth-child(9) { animation-delay: 440ms; }
+@keyframes pixel-on { 0%, 100% { opacity: 0.15; } 12% { opacity: 1; } 40% { opacity: 0.15; } }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes skeleton { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+
+.dot { flex: none; width: 7px; height: 7px; border-radius: 99px; background: var(--c); }
+
+/* Mochi: la mascota del app, dibujada simple. */
+.mochi { width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; background: var(--raised-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); flex: none; }
+.mochi svg { width: 18px; height: 18px; }
+
+/* ── Tablero de estados ── */
+.states { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.cell { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); min-width: 0; }
+.cell.wide { grid-column: span 2; }
+.cell-label { display: flex; justify-content: space-between; gap: 8px; color: var(--dim-3); font-size: 11.5px; }
+.cell-label b { color: var(--dim); font-weight: 500; }
+.stage { display: flex; align-items: flex-end; min-height: 52px; padding: 0 10px; border-radius: 8px; background: var(--tab-strip); overflow: hidden; }
+.stage.center { align-items: center; }
+.stage.tall { align-items: flex-start; padding-top: 10px; min-height: 0; }
+
+.notes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.note { padding: 12px 14px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hairline); font-size: 12.5px; color: var(--dim); }
+.note h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.note ul { margin: 0; padding-left: 16px; }
+.note li + li { margin-top: 3px; }
+
+/* Menú flotante compartido (overflow). */
+.menu { width: 100%; padding: 5px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 10px 28px -12px rgba(0, 0, 0, 0.5); }
+.menu-search { display: flex; align-items: center; gap: 8px; height: 30px; margin-bottom: 4px; padding: 0 9px; border-radius: 8px; background: var(--ground); color: var(--dim-3); font-size: 12px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.menu-title { padding: 4px 8px 4px; color: var(--dim-3); font-size: 11px; }
+.menu-row { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; font-size: 12px; color: var(--ink-2); }
+.menu-row:hover, .menu-row.is-hover { background: var(--raised-2); }
+.menu-row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-row .s { flex: none; display: flex; align-items: center; gap: 6px; color: var(--dim-3); font-size: 11px; }
+
+/* ════════ Variante 1 · A: pestañas de escritorio ════════ */
+.bar-a { position: relative; flex: none; height: 48px; display: flex; align-items: flex-end; gap: 6px; padding: 0 8px 0 12px; background: var(--tab-strip); }
+.bar-a > .head-icons { align-self: center; margin-left: auto; }
+.tabs-a { display: flex; align-items: flex-end; height: 100%; min-width: 0; max-width: calc(50% - 150px); }
+.ta { position: relative; isolation: isolate; flex: 0 1 188px; min-width: 104px; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 7px 0 11px; border-radius: 10px 10px 0 0; color: var(--dim); font-size: 12.5px; cursor: default; }
+.ta .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ta::after { content: ""; position: absolute; right: 0; top: 13px; width: 1px; height: 15px; background: var(--hairline-strong); }
+.ta:last-child::after, .ta:has(+ .ta.on)::after, .ta:has(+ .ta:hover)::after, .ta:has(+ .ta.is-hover)::after, .ta:hover::after, .ta.is-hover::after { opacity: 0; }
+.ta:not(.on):hover, .ta.is-hover { color: var(--ink-2); }
+.ta:not(.on):hover::before, .ta.is-hover::before { content: ""; position: absolute; inset: 4px 2px 4px; z-index: -1; border-radius: 8px; background: var(--hover); }
+.ta.on { z-index: 1; background: var(--ground); color: var(--ink); font-weight: 600; }
+.ta.on::before, .ta.on::after { content: ""; position: absolute; bottom: 0; top: auto; width: 10px; height: 10px; background: transparent; opacity: 1; }
+.ta.on::before { left: -10px; border-bottom-right-radius: 10px; box-shadow: 4px 4px 0 4px var(--ground); }
+.ta.on::after { right: -10px; border-bottom-left-radius: 10px; box-shadow: -4px 4px 0 4px var(--ground); }
+.ta .x { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 99px; color: var(--dim-3); opacity: 0; flex: none; }
+.ta.on .x, .ta:hover .x, .ta.is-hover .x { opacity: 1; }
+.ta .x:hover, .ta .x.is-hover { background: var(--hover-strong); color: var(--ink); }
+/* Estado de la sesión: insignia en la esquina del avatar. */
+.badge { position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; border-radius: 99px; background: var(--c); box-shadow: 0 0 0 2px var(--tab-strip); }
+.ta.on .badge { box-shadow: 0 0 0 2px var(--ground); }
+.badge.is-working { animation: pulse 1.4s ease-in-out infinite; }
+.ta.is-unread .t { color: var(--ink); }
+.ta.is-error .t { color: var(--state-error); }
+.ta.is-loading .t { height: 8px; max-width: 110px; border-radius: 4px; background: var(--raised-2); animation: skeleton 1.2s ease-in-out infinite; }
+.ta.is-draft { color: var(--ink); font-weight: 600; background: var(--ground); }
+.ta-tail { align-self: center; display: flex; align-items: center; gap: 2px; flex: none; padding-left: 4px; }
+.more-a { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 9px; border-radius: 8px; color: var(--dim); font-size: 12px; }
+.more-a:hover, .more-a.is-open { background: var(--hover); color: var(--ink); }
+.more-a .n { font-variant-numeric: tabular-nums; }
+.plus { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; color: var(--dim); flex: none; }
+.plus:hover, .plus.is-hover { background: var(--hover); color: var(--ink); }
+
+.island-a { position: absolute; left: 50%; top: 7px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; height: 34px; padding: 3px 3px 3px 10px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.island-count { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 7px; background: var(--raised-2); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.island-count .dot { position: absolute; right: -3px; top: -3px; width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--raised); }
+
+/* ════════ Variante 2 · B: píldoras compactas ════════ */
+.bar-b { position: relative; flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; background: var(--ground); border-bottom: 1px solid var(--hairline); }
+.bar-b > .head-icons { margin-left: auto; }
+.track { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 3px; border-radius: 10px; background: var(--tab-strip); box-shadow: inset 0 0 0 1px var(--hairline); }
+.bar-b .track { max-width: calc(50% - 160px); }
+.pb { position: relative; display: flex; align-items: center; gap: 6px; height: 26px; max-width: 156px; min-width: 0; padding: 0 9px 0 4px; border-radius: 7px; color: var(--dim); font-size: 12px; white-space: nowrap; cursor: default; }
+.pb .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pb:hover, .pb.is-hover { background: var(--hover); color: var(--ink-2); }
+.pb.on { background: var(--raised-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.pb.icon { padding: 0 4px; }
+.pb.icon .t { display: none; }
+/* El × ocupa el lugar del avatar: no mueve nada al aparecer. */
+.slot { position: relative; width: 18px; height: 18px; flex: none; }
+.slot .av, .slot .xb { position: absolute; inset: 0; }
+.slot .xb { display: grid; place-items: center; border-radius: 5px; background: var(--hover-strong); color: var(--ink); opacity: 0; }
+.pb:hover .slot .xb, .pb.is-hover .slot .xb { opacity: 1; }
+.pb:hover .slot .av, .pb.is-hover .slot .av { opacity: 0; }
+/* Estado: anillo alrededor del avatar. */
+.ring .av { box-shadow: 0 0 0 1.5px var(--tab-strip), 0 0 0 3px var(--c); }
+.pb.on.ring .av { box-shadow: 0 0 0 1.5px var(--raised-2), 0 0 0 3px var(--c); }
+.ring.is-working .av { animation: pulse 1.4s ease-in-out infinite; }
+.pb .nd { position: absolute; top: 2px; right: 3px; width: 6px; height: 6px; border-radius: 99px; background: var(--state-unread); }
+.pb.icon .nd { right: 1px; top: 1px; }
+.pb.is-error .t { color: var(--state-error); }
+.pb.is-loading .t { width: 70px; height: 7px; border-radius: 4px; background: var(--raised-2); animation: skeleton 1.2s ease-in-out infinite; }
+.pb.is-draft { background: var(--raised-2); color: var(--ink); font-weight: 500; padding-left: 8px; }
+.over-b { height: 26px; display: inline-flex; align-items: center; gap: 3px; padding: 0 7px; border-radius: 7px; color: var(--dim); font-size: 11.5px; font-weight: 500; font-variant-numeric: tabular-nums; flex: none; }
+.over-b:hover, .over-b.is-open { background: var(--hover); color: var(--ink); }
+.island-b { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 8px; height: 32px; padding: 2px 12px 2px 2px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; color: var(--dim); }
+.island-b b { color: var(--ink); font-weight: 600; }
+.tip { display: inline-flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 8px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 11.5px; max-width: 240px; }
+.tip b { color: var(--ink); font-weight: 500; }
+.tip span { color: var(--dim-3); }
+
+/* ════════ Variante 3 · C: agrupadas por workspace, con estado ════════ */
+.bar-c { flex: none; height: 54px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; background: var(--tab-strip); }
+.bar-c > .head-icons { margin-left: auto; }
+.tabs-c { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+.sum { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hairline); flex: none; }
+.sum-chip { height: 36px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 7px; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sum-chip:hover { background: var(--hover); }
+.sum-chip.is-attn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-approval) 45%, transparent); color: var(--state-approval); font-weight: 500; }
+.grp { display: flex; align-items: stretch; gap: 2px; padding: 3px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hairline); flex: none; }
+.grp.has-on { box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.grp-head { display: flex; align-items: center; gap: 7px; padding: 0 8px 0 6px; border-radius: 7px; color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.grp-head:hover { background: var(--hover); }
+.grp.collapsed .grp-head { height: 36px; padding-right: 9px; }
+.mini { display: flex; gap: 3px; }
+.mini .dot { width: 6px; height: 6px; }
+.stack { display: flex; }
+.stack .av { box-shadow: 0 0 0 2px var(--tab-strip); }
+.stack .av + .av { margin-left: -5px; }
+.grp-head .n { color: var(--dim-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tc { position: relative; width: 148px; height: 36px; display: flex; flex-direction: column; justify-content: center; gap: 1px; padding: 0 26px 0 10px; border-radius: 7px; cursor: default; flex: none; }
+.tc .t { color: var(--dim); font-size: 12px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc .s { display: flex; align-items: center; gap: 5px; color: var(--dim-3); font-size: 10.5px; line-height: 13px; white-space: nowrap; overflow: hidden; }
+.tc .s .dot { width: 6px; height: 6px; }
+.tc .s span { overflow: hidden; text-overflow: ellipsis; }
+.tc:hover, .tc.is-hover { background: var(--hover); }
+.tc:hover .t, .tc.is-hover .t { color: var(--ink-2); }
+.tc.on { background: var(--raised-2); }
+.tc.on .t { color: var(--ink); font-weight: 500; }
+.tc.is-working .s { color: var(--state-working); }
+.tc.is-approval .s { color: var(--state-approval); }
+.tc.is-unread .t { color: var(--ink); font-weight: 500; }
+.tc.is-unread .s { color: var(--state-unread); }
+.tc.is-error .s { color: var(--state-error); }
+.tc.is-loading .t, .tc.is-loading .s span { color: transparent; border-radius: 4px; background: var(--raised-2); animation: skeleton 1.2s ease-in-out infinite; }
+.tc.is-loading .t { width: 92px; height: 8px; margin-bottom: 4px; }
+.tc.is-loading .s span { width: 56px; height: 6px; }
+.tc .x { position: absolute; right: 4px; top: 8px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 99px; color: var(--dim-3); opacity: 0; }
+.tc.on .x, .tc:hover .x, .tc.is-hover .x { opacity: 1; }
+.tc .x:hover { background: var(--hover-strong); color: var(--ink); }
+.grp-plus { width: 24px; display: grid; place-items: center; border-radius: 7px; color: var(--dim-3); }
+.grp-plus:hover { background: var(--hover); color: var(--ink); }
+.island-c { display: flex; align-items: center; gap: 8px; height: 32px; padding: 2px 12px 2px 2px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; color: var(--dim); white-space: nowrap; flex: none; }
+.island-c b { color: var(--ink); font-weight: 500; }
+.empty-c { display: flex; align-items: center; gap: 10px; color: var(--dim-3); font-size: 12px; }
+
+.reco { padding: 18px 20px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hairline-strong); background: var(--ground); font-size: 13px; color: var(--dim); }
+.reco h2 { margin: 0 0 6px; font-size: 14px; color: var(--ink); font-weight: 600; }
+.reco p { margin: 0; max-width: 900px; }
+.reco p + p { margin-top: 6px; }
+.reco b { color: var(--ink-2); font-weight: 500; }
+.refs { margin-top: 10px; color: var(--dim-3); font-size: 11.5px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6.5 6.5 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-mochi" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="6" fill="currentColor" stroke="none" opacity="0.14"/><rect x="3.5" y="5" width="17" height="14" rx="6"/><path d="M9 10.5v2M15 10.5v2" stroke-width="2.4"/><path d="M10.5 15.5c.9.6 2.1.6 3 0"/></symbol>
+</svg>
+
+<main class="page">
+  <header class="page-head">
+    <h1>Pestañas de workspaces</h1>
+    <span>3 direcciones · tema Grafito · datos de tus sesiones de hoy</span>
+  </header>
+  <p class="page-lead">Las tres reemplazan la barra del hilo (<code>.thread-header</code>) cuando activas las pestañas. Mantienen los íconos de la derecha (Lens, Panel lateral, Guardar lo aprendido, Nueva sesión) y la isla de Mochi, y usan los colores de estado de Ajustes → Estados.</p>
+
+  <!-- ═══════════════════════════ VARIANTE 1 ═══════════════════════════ -->
+  <section class="variant">
+    <div class="variant-head"><h2>Variante 1 · Pestañas de escritorio</h2><span class="variant-tag">A · fiel a la captura</span></div>
+    <p class="variant-decides"><b>Decide:</b> la pestaña activa se funde con el hilo, como en un navegador. El estado va en una insignia sobre el avatar del workspace.</p>
+
+    <div class="frame">
+      <nav class="rail" aria-label="Secciones">
+        <span class="rail-item" aria-current="true"><svg class="i"><use href="#i-grid"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-book"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-users"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-board"/></svg></span>
+        <span class="rail-spacer"></span>
+        <span class="rail-item"><svg class="i"><use href="#i-sliders"/></svg></span>
+      </nav>
+      <div class="main">
+        <header class="bar-a">
+          <nav class="tabs-a" role="tablist" aria-label="Sesiones abiertas">
+            <div class="ta" role="tab" aria-selected="false" title="dev · baja cambios y me creas un woprkpaces con el nombbre porfavor aca en este perfil">
+              <span class="av" style="--ws:#a5b4fc">D<i class="badge" style="--c:var(--state-approval)" aria-label="Esperando tu permiso"></i></span>
+              <span class="t">baja cambios y me creas un woprkpaces con el nombbre porfavor aca en este perfil</span>
+              <button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="ta on" role="tab" aria-selected="true" title="Consultas · de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor">
+              <span class="av" style="--ws:#a3a3a3">C<i class="badge is-working" style="--c:var(--state-working)" aria-label="Trabajando"></i></span>
+              <span class="t">de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor</span>
+              <button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="ta is-unread" role="tab" aria-selected="false" title="repit · COMO QUE NO HAYT GAMBIOS OMG · No leída">
+              <span class="av" style="--ws:#34d399">R<i class="badge" style="--c:var(--state-unread)" aria-label="No leída"></i></span>
+              <span class="t">COMO QUE NO HAYT GAMBIOS OMG</span>
+              <button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button>
+            </div>
+            </nav>
+          <div class="ta-tail">
+            <button class="more-a" aria-label="5 pestañas más"><span class="n">+5</span><svg class="i sm"><use href="#i-chev"/></svg></button>
+            <button class="plus" aria-label="Nueva sesión"><svg class="i md"><use href="#i-plus"/></svg></button>
+          </div>
+          <div class="island-a" title="4 sesiones abiertas · 1 espera tu permiso">
+            <span class="island-count">4<i class="dot" style="--c:var(--state-approval)"></i></span>
+            <span class="mochi"><svg class="i"><use href="#i-mochi"/></svg></span>
+          </div>
+          <div class="head-icons">
+            <button class="hi" aria-label="Abrir el proyecto con Lens"><svg class="i"><use href="#i-eye"/></svg></button>
+            <button class="hi" aria-label="Panel lateral"><svg class="i"><use href="#i-panel"/></svg></button>
+            <button class="hi" aria-label="Guardar lo aprendido"><svg class="i"><use href="#i-bulb"/></svg></button>
+            <button class="hi" aria-label="Nueva sesión"><svg class="i"><use href="#i-pencil"/></svg></button>
+          </div>
+        </header>
+        <div class="thread">
+          <div class="msg-user">de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor</div>
+          <div class="msg-step"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Leyendo styles.css</div>
+          <div class="composer"><div>Pídele algo a Mochi…  ( / para comandos)</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="states">
+      <div class="cell">
+        <div class="cell-label"><b>Activa</b><span>trabajando</span></div>
+        <div class="stage">
+          <div class="ta on" style="flex-basis:188px"><span class="av" style="--ws:#a3a3a3">C<i class="badge is-working" style="--c:var(--state-working)"></i></span><span class="t">yaaaaaaaaaa??? me quiero ir a dormir</span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Inactiva</b><span>en calma</span></div>
+        <div class="stage">
+          <div class="ta" style="flex-basis:188px"><span class="av" style="--ws:#34d399">E</span><span class="t">levanta</span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Hover con ×</b><span>clic medio también cierra</span></div>
+        <div class="stage">
+          <div class="ta is-hover" style="flex-basis:188px"><span class="av" style="--ws:#34d399">R</span><span class="t">suge al repo pls</span><button class="x is-hover" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Título largo</b><span>trunca a 188 px</span></div>
+        <div class="stage">
+          <div class="ta" style="flex-basis:188px"><span class="av" style="--ws:#a5b4fc">D</span><span class="t">baja cambios y me creas un woprkpaces con el nombbre porfavor aca en este perfil</span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Esperando tu permiso</b><span>insignia ámbar</span></div>
+        <div class="stage">
+          <div class="ta" style="flex-basis:188px"><span class="av" style="--ws:#a5b4fc">D<i class="badge" style="--c:var(--state-approval)"></i></span><span class="t">si es solo ese cambio mergea pls</span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>No leída</b><span>título en blanco + insignia</span></div>
+        <div class="stage">
+          <div class="ta is-unread" style="flex-basis:188px"><span class="av" style="--ws:#34d399">R<i class="badge" style="--c:var(--state-unread)"></i></span><span class="t">COMO QUE NO HAYT GAMBIOS OMG</span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Con error</b><span>el pedido falló</span></div>
+        <div class="stage">
+          <div class="ta is-error" style="flex-basis:188px"><span class="av" style="--ws:#c6f432">M<i class="badge" style="--c:var(--state-error)"></i></span><span class="t">podes hacerlo mas bonito y hacer con imagenes marcadas?</span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Cargando</b><span>abriendo la sesión</span></div>
+        <div class="stage">
+          <div class="ta is-loading" style="flex-basis:188px" aria-label="Cargando sesión"><span class="av" style="--ws:#34d399">E</span><span class="t"></span></div>
+        </div>
+      </div>
+      <div class="cell wide">
+        <div class="cell-label"><b>Vacío · botón +</b><span>sin pestañas queda la sesión nueva, sin ×</span></div>
+        <div class="stage">
+          <div class="ta is-draft" style="flex-basis:160px"><span class="av" style="--ws:#a3a3a3">C</span><span class="t">Nueva sesión</span></div>
+          <div class="ta-tail" style="align-self:center"><button class="plus is-hover" aria-label="Nueva sesión"><svg class="i md"><use href="#i-plus"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell wide">
+        <div class="cell-label"><b>Overflow</b><span>las pestañas encogen hasta 104 px; lo que sobra va a «+5»</span></div>
+        <div class="stage tall" style="gap:10px; align-items:flex-start">
+          <button class="more-a is-open" style="margin-top:2px"><span class="n">+5</span><svg class="i sm"><use href="#i-chev"/></svg></button>
+          <div class="menu" style="max-width:360px">
+            <div class="menu-title">5 pestañas más</div>
+            <div class="menu-row is-hover"><span class="av" style="--ws:#c6f432">M</span><span class="t">podes hacerlo mas bonito y hacer con imagenes marcadas?</span><span class="s"><i class="dot" style="--c:var(--state-done)"></i>Listo</span></div>
+            <div class="menu-row"><span class="av" style="--ws:#a5b4fc">D</span><span class="t">bajate cambios porfavor</span><span class="s">En calma</span></div>
+            <div class="menu-row"><span class="av" style="--ws:#34d399">E</span><span class="t">Corre los tests del proyecto y resume lo que falla.</span><span class="s"><i class="dot" style="--c:var(--state-done)"></i>Listo</span></div>
+            <div class="menu-row"><span class="av" style="--ws:#a3a3a3">C</span><span class="t">Quiero hacer transiciones motion traking porfavor</span><span class="s"><i class="dot" style="--c:var(--state-error)"></i>Con error</span></div>
+            <div class="menu-row"><span class="av" style="--ws:#a3a3a3">C</span><span class="t">yaaaaaaaaaa??? me quiero ir a dormir</span><span class="s">En calma</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>A favor</h3><ul><li>Es la captura casi tal cual y ya existe a medias detrás de <code>data-pref-session-tabs</code>: el cambio es corto.</li><li>La pestaña activa unida al hilo se lee al instante, sin aprender nada.</li></ul></div>
+      <div class="note"><h3>En contra</h3><ul><li>Con la isla al centro caben 3 pestañas antes del «+5»: con 10 sesiones abiertas casi todo queda escondido.</li><li>El estado es una insignia de 8 px: «esperando tu permiso» se nota poco si no miras la barra.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ VARIANTE 2 ═══════════════════════════ -->
+  <section class="variant">
+    <div class="variant-head"><h2>Variante 2 · Píldoras compactas</h2><span class="variant-tag">B · pensada para muchas pestañas</span></div>
+    <p class="variant-decides"><b>Decide:</b> la densidad. Solo la activa muestra el título; las demás quedan como avatar con un anillo de estado. El × aparece sobre el avatar para que nada se mueva.</p>
+
+    <div class="frame">
+      <nav class="rail" aria-label="Secciones">
+        <span class="rail-item" aria-current="true"><svg class="i"><use href="#i-grid"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-book"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-users"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-board"/></svg></span>
+        <span class="rail-spacer"></span>
+        <span class="rail-item"><svg class="i"><use href="#i-sliders"/></svg></span>
+      </nav>
+      <div class="main">
+        <header class="bar-b">
+          <nav class="track" role="tablist" aria-label="Sesiones abiertas">
+            <div class="pb icon ring" style="--c:var(--state-approval)" role="tab" aria-selected="false" title="dev · baja cambios y me creas un woprkpaces… · Esperando tu permiso"><span class="slot"><span class="av" style="--ws:#a5b4fc">D</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">baja cambios y me creas un woprkpaces</span></div>
+            <div class="pb on ring is-working" style="--c:var(--state-working)" role="tab" aria-selected="true" title="Consultas · de wokspace quiero esto… · Trabajando"><span class="slot"><span class="av" style="--ws:#a3a3a3">C</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor</span></div>
+            <div class="pb icon" role="tab" aria-selected="false" title="repit · COMO QUE NO HAYT GAMBIOS OMG · No leída"><span class="slot"><span class="av" style="--ws:#34d399">R</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">COMO QUE NO HAYT GAMBIOS OMG</span><i class="nd"></i></div>
+            <div class="pb icon is-hover" role="tab" aria-selected="false" title="Más de Chile · podes hacerlo mas bonito…"><span class="slot"><span class="av" style="--ws:#c6f432">M</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">podes hacerlo mas bonito</span></div>
+            <div class="pb icon" role="tab" aria-selected="false" title="erp · levanta"><span class="slot"><span class="av" style="--ws:#34d399">E</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">levanta</span></div>
+            <div class="pb icon ring" style="--c:var(--state-error)" role="tab" aria-selected="false" title="repit · suge al repo pls · Con error"><span class="slot"><span class="av" style="--ws:#34d399">R</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">suge al repo pls</span></div>
+            <div class="pb icon" role="tab" aria-selected="false" title="Consultas · yaaaaaaaaaa??? me quiero ir a dormir"><span class="slot"><span class="av" style="--ws:#a3a3a3">C</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">yaaaaaaaaaa???</span></div>
+            <button class="over-b" aria-label="3 pestañas más">+3</button>
+          </nav>
+          <button class="plus" aria-label="Nueva sesión"><svg class="i md"><use href="#i-plus"/></svg></button>
+          <div class="island-b"><span class="mochi"><svg class="i"><use href="#i-mochi"/></svg></span><b>Consultas</b>Leyendo styles.css</div>
+          <div class="head-icons">
+            <button class="hi" aria-label="Abrir el proyecto con Lens"><svg class="i"><use href="#i-eye"/></svg></button>
+            <button class="hi" aria-label="Panel lateral"><svg class="i"><use href="#i-panel"/></svg></button>
+            <button class="hi" aria-label="Guardar lo aprendido"><svg class="i"><use href="#i-bulb"/></svg></button>
+            <button class="hi" aria-label="Nueva sesión"><svg class="i"><use href="#i-pencil"/></svg></button>
+          </div>
+        </header>
+        <div class="thread">
+          <div class="msg-user">de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor</div>
+          <div class="msg-step"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Leyendo styles.css</div>
+          <div class="composer"><div>Pídele algo a Mochi…  ( / para comandos)</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="states">
+      <div class="cell">
+        <div class="cell-label"><b>Activa</b><span>trabajando, anillo que late</span></div>
+        <div class="stage center"><div class="track"><div class="pb on ring is-working" style="--c:var(--state-working)"><span class="slot"><span class="av" style="--ws:#a3a3a3">C</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">yaaaaaaaaaa??? me quiero ir a dormir</span></div></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Inactiva</b><span>con título o solo avatar</span></div>
+        <div class="stage center"><div class="track"><div class="pb"><span class="slot"><span class="av" style="--ws:#34d399">E</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">levanta</span></div><div class="pb icon"><span class="slot"><span class="av" style="--ws:#34d399">E</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">levanta</span></div></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Hover con ×</b><span>el × toma el lugar del avatar</span></div>
+        <div class="stage center" style="gap:10px"><div class="track"><div class="pb is-hover"><span class="slot"><span class="av" style="--ws:#34d399">R</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">suge al repo pls</span></div></div><div class="tip"><b>suge al repo pls</b><span>repit · Con error</span></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Título largo</b><span>trunca a 156 px</span></div>
+        <div class="stage center"><div class="track"><div class="pb on"><span class="slot"><span class="av" style="--ws:#a5b4fc">D</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">baja cambios y me creas un woprkpaces con el nombbre porfavor aca en este perfil</span></div></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Esperando tu permiso</b><span>anillo ámbar fijo</span></div>
+        <div class="stage center"><div class="track"><div class="pb ring" style="--c:var(--state-approval)"><span class="slot"><span class="av" style="--ws:#a5b4fc">D</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">si es solo ese cambio mergea pls</span></div></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>No leída</b><span>punto cian arriba</span></div>
+        <div class="stage center"><div class="track"><div class="pb"><span class="slot"><span class="av" style="--ws:#34d399">R</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">COMO QUE NO HAYT GAMBIOS OMG</span><i class="nd"></i></div></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Con error</b><span>anillo rojo + título rojo</span></div>
+        <div class="stage center"><div class="track"><div class="pb ring is-error" style="--c:var(--state-error)"><span class="slot"><span class="av" style="--ws:#c6f432">M</span><span class="xb"><svg class="i sm"><use href="#i-x"/></svg></span></span><span class="t">podes hacerlo mas bonito y hacer con imagenes marcadas?</span></div></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Cargando</b><span>abriendo la sesión</span></div>
+        <div class="stage center"><div class="track"><div class="pb on is-loading" aria-label="Cargando sesión"><span class="slot"><span class="av" style="--ws:#34d399">E</span></span><span class="t"></span></div></div></div>
+      </div>
+      <div class="cell wide">
+        <div class="cell-label"><b>Vacío · botón +</b><span>la pista desaparece y queda la sesión nueva</span></div>
+        <div class="stage center" style="gap:6px"><div class="track"><div class="pb is-draft"><span class="t">Nueva sesión</span></div></div><button class="plus is-hover" aria-label="Nueva sesión"><svg class="i md"><use href="#i-plus"/></svg></button></div>
+      </div>
+      <div class="cell wide">
+        <div class="cell-label"><b>Overflow</b><span>primero todo a avatar, después «+3» con buscador</span></div>
+        <div class="stage tall" style="gap:10px">
+          <div class="track" style="flex:none"><button class="over-b is-open">+3</button></div>
+          <div class="menu" style="max-width:360px">
+            <div class="menu-search"><svg class="i md"><use href="#i-search"/></svg>Buscar en 10 pestañas</div>
+            <div class="menu-row is-hover"><span class="av" style="--ws:#a5b4fc">D</span><span class="t">bajate cambios porfavor</span><span class="s">En calma</span></div>
+            <div class="menu-row"><span class="av" style="--ws:#34d399">E</span><span class="t">Corre los tests del proyecto y resume lo que falla.</span><span class="s"><i class="dot" style="--c:var(--state-done)"></i>Listo</span></div>
+            <div class="menu-row"><span class="av" style="--ws:#a3a3a3">C</span><span class="t">Quiero hacer transiciones motion traking porfavor</span><span class="s"><i class="dot" style="--c:var(--state-error)"></i>Con error</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>A favor</h3><ul><li>Caben las 10 pestañas que guarda la app en menos de 500 px, sin tapar la isla.</li><li>El × encima del avatar no corre las vecinas: puedes cerrar varias seguidas sin mover el mouse.</li></ul></div>
+      <div class="note"><h3>En contra</h3><ul><li>Las pestañas que quedan como avatar se distinguen solo por el workspace: dos sesiones de repit se ven iguales hasta que pasas el mouse.</li><li>Se aleja de la captura: se siente más como un control segmentado que como pestañas.</li></ul></div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ VARIANTE 3 ═══════════════════════════ -->
+  <section class="variant">
+    <div class="variant-head"><h2>Variante 3 · Agrupadas por workspace, con estado</h2><span class="variant-tag">C · propia de workspaces</span></div>
+    <p class="variant-decides"><b>Decide:</b> el estado de cada sesión se lee en texto. Las pestañas se agrupan por repo, los grupos sin la sesión activa se pliegan y la isla pasa a ser un resumen de lo que te espera.</p>
+
+    <div class="frame">
+      <nav class="rail" aria-label="Secciones">
+        <span class="rail-item" aria-current="true"><svg class="i"><use href="#i-grid"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-book"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-users"/></svg></span>
+        <span class="rail-item"><svg class="i"><use href="#i-board"/></svg></span>
+        <span class="rail-spacer"></span>
+        <span class="rail-item"><svg class="i"><use href="#i-sliders"/></svg></span>
+      </nav>
+      <div class="main">
+        <header class="bar-c">
+          <div class="sum" aria-label="Resumen de sesiones">
+            <button class="sum-chip" title="2 sesiones trabajando"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>2</button>
+            <button class="sum-chip is-attn" title="Ir a la sesión que espera tu permiso"><i class="dot" style="--c:var(--state-approval)"></i>1 te espera</button>
+          </div>
+          <nav class="tabs-c" aria-label="Sesiones abiertas">
+            <div class="grp has-on" role="group" aria-label="Consultas">
+              <span class="grp-head"><span class="av" style="--ws:#a3a3a3">C</span>Consultas</span>
+              <div class="tc on is-working" role="tab" aria-selected="true" title="de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor"><span class="t">de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor</span><span class="s"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Leyendo styles.css</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+              <div class="tc is-working" role="tab" aria-selected="false"><span class="t">Quiero hacer transiciones motion traking porfavor</span><span class="s"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Un subagente: leyendo app.js</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+              <button class="grp-plus" aria-label="Nueva sesión en Consultas"><svg class="i sm"><use href="#i-plus"/></svg></button>
+            </div>
+            <div class="grp" role="group" aria-label="dev">
+              <span class="grp-head"><span class="av" style="--ws:#a5b4fc">D</span>dev</span>
+              <div class="tc is-approval" role="tab" aria-selected="false"><span class="t">baja cambios y me creas un woprkpaces con el nombbre porfavor aca en este perfil</span><span class="s"><i class="dot" style="--c:var(--state-approval)"></i><span>Espera tu permiso · Bash</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div>
+            </div>
+            <div class="grp collapsed" role="group" aria-label="repit, 2 sesiones">
+              <button class="grp-head" title="repit · 1 no leída · 1 con error"><span class="av" style="--ws:#34d399">R</span>repit<span class="mini"><i class="dot" style="--c:var(--state-unread)"></i><i class="dot" style="--c:var(--state-error)"></i></span></button>
+            </div>
+            <div class="grp collapsed" role="group" aria-label="2 workspaces más">
+              <button class="grp-head" title="Más de Chile · 1 lista · erp · 2 en calma"><span class="stack"><span class="av" style="--ws:#c6f432">M</span><span class="av" style="--ws:#34d399">E</span></span><span class="n">+2</span><svg class="i sm"><use href="#i-chev"/></svg></button>
+            </div>
+          </nav>
+          <div class="head-icons">
+            <span class="mochi" title="Mochi"><svg class="i"><use href="#i-mochi"/></svg></span>
+            <button class="hi" aria-label="Abrir el proyecto con Lens"><svg class="i"><use href="#i-eye"/></svg></button>
+            <button class="hi" aria-label="Panel lateral"><svg class="i"><use href="#i-panel"/></svg></button>
+            <button class="hi" aria-label="Guardar lo aprendido"><svg class="i"><use href="#i-bulb"/></svg></button>
+            <button class="hi" aria-label="Nueva sesión"><svg class="i"><use href="#i-pencil"/></svg></button>
+          </div>
+        </header>
+        <div class="thread">
+          <div class="msg-user">de wokspace quiero esto osea hagamos el mockup para la opcion de pestañas porfavor</div>
+          <div class="msg-step"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Leyendo styles.css</div>
+          <div class="composer"><div>Pídele algo a Mochi…  ( / para comandos)</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="states">
+      <div class="cell">
+        <div class="cell-label"><b>Activa</b><span>trabajando, con la acción en curso</span></div>
+        <div class="stage center"><div class="tc on is-working"><span class="t">yaaaaaaaaaa??? me quiero ir a dormir</span><span class="s"><span class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Leyendo styles.css</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Inactiva</b><span>en calma, dice hace cuánto</span></div>
+        <div class="stage center"><div class="tc"><span class="t">levanta</span><span class="s"><span>En calma · hace 5 h</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Hover con ×</b><span>clic medio también cierra</span></div>
+        <div class="stage center"><div class="tc is-hover is-done"><span class="t">sube a repo</span><span class="s"><i class="dot" style="--c:var(--state-done)"></i><span>Listo · 4 archivos</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Título largo</b><span>trunca a 148 px</span></div>
+        <div class="stage center"><div class="tc"><span class="t">baja cambios y me creas un woprkpaces con el nombbre porfavor aca en este perfil</span><span class="s"><span>En calma · hace 3 h</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Esperando tu permiso</b><span>también en el resumen</span></div>
+        <div class="stage center"><div class="tc is-approval"><span class="t">si es solo ese cambio mergea pls</span><span class="s"><i class="dot" style="--c:var(--state-approval)"></i><span>Espera tu permiso · Bash</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>No leída</b><span>respuesta nueva</span></div>
+        <div class="stage center"><div class="tc is-unread"><span class="t">COMO QUE NO HAYT GAMBIOS OMG</span><span class="s"><i class="dot" style="--c:var(--state-unread)"></i><span>Respuesta nueva</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Con error</b><span>el pedido falló</span></div>
+        <div class="stage center"><div class="tc is-error"><span class="t">suge al repo pls</span><span class="s"><svg class="i sm" style="width:11px;height:11px"><use href="#i-alert"/></svg><span>Con error · git push rechazado</span></span><button class="x" aria-label="Cerrar pestaña"><svg class="i sm"><use href="#i-x"/></svg></button></div></div>
+      </div>
+      <div class="cell">
+        <div class="cell-label"><b>Cargando</b><span>abriendo la sesión</span></div>
+        <div class="stage center"><div class="tc is-loading" aria-label="Cargando sesión"><span class="t">.</span><span class="s"><span>.</span></span></div></div>
+      </div>
+      <div class="cell wide">
+        <div class="cell-label"><b>Vacío · botón +</b><span>sin sesiones abiertas el resumen dice que todo está en calma</span></div>
+        <div class="stage center" style="gap:8px">
+          <div class="sum"><span class="sum-chip" style="color:var(--dim-3)">Nada corriendo</span></div>
+          <div class="grp has-on"><span class="grp-head"><span class="av" style="--ws:#a3a3a3">C</span>Consultas</span><div class="tc on"><span class="t">Nueva sesión</span><span class="s"><span>Sin mensajes todavía</span></span></div><button class="grp-plus" style="background:var(--hover); color:var(--ink)" aria-label="Nueva sesión en Consultas"><svg class="i sm"><use href="#i-plus"/></svg></button></div>
+        </div>
+      </div>
+      <div class="cell wide">
+        <div class="cell-label"><b>Overflow</b><span>se pliegan los grupos sin la activa; lo que no cabe va a «+2»</span></div>
+        <div class="stage tall" style="gap:10px">
+          <div class="grp collapsed" style="flex:none"><span class="grp-head" style="background:var(--hover)"><span class="av" style="--ws:#34d399">R</span>repit<span class="mini"><i class="dot" style="--c:var(--state-unread)"></i><i class="dot" style="--c:var(--state-error)"></i></span><svg class="i sm"><use href="#i-chev"/></svg></span></div>
+          <div class="menu" style="max-width:360px">
+            <div class="menu-title">repit · 2 sesiones</div>
+            <div class="menu-row is-hover"><span class="t">COMO QUE NO HAYT GAMBIOS OMG</span><span class="s" style="color:var(--state-unread)"><i class="dot" style="--c:var(--state-unread)"></i>Respuesta nueva</span></div>
+            <div class="menu-row"><span class="t">suge al repo pls</span><span class="s" style="color:var(--state-error)"><i class="dot" style="--c:var(--state-error)"></i>Con error</span></div>
+            <div class="menu-row" style="color:var(--dim)"><svg class="i sm"><use href="#i-plus"/></svg><span class="t">Nueva sesión en repit</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <div class="note"><h3>A favor</h3><ul><li>Responde de un vistazo «¿quién me necesita?»: «1 te espera» es un botón que te lleva a la sesión.</li><li>Agrupar por repo calza con cómo trabajas (varias sesiones en Consultas o repit a la vez) y deja un + por workspace.</li></ul></div>
+      <div class="note"><h3>En contra</h3><ul><li>Es la más cara: hay que cambiar el modelo de pestañas (grupos, plegado) y la isla deja de estar al centro.</li><li>Con la pestaña en dos líneas, la barra crece a 54 px y se pierde el aire de navegador de la captura.</li></ul></div>
+    </div>
+  </section>
+
+  <section class="reco">
+    <h2>Recomendación</h2>
+    <p><b>Variante 1 como base</b>, porque es lo que pediste y la app ya tiene la mitad hecha. Le sumaría dos cosas de las otras: de la 2, que las inactivas se encojan hasta quedar solo con el avatar antes de mandar pestañas a «+N»; de la 3, que el contador de la isla diga «1 te espera» y te lleve a esa sesión.</p>
+    <p>Si después sueles tener más de tres repos abiertos a la vez, la 3 es el siguiente paso natural.</p>
+    <p class="refs">Referencias vistas en Mobbin: la tira de pestañas planas con «+» de Replit y el segmentado con overflow en menú de Microsoft Copilot.</p>
+  </section>
+</main>
+</body>
+</html>

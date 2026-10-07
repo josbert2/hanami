@@ -1,5 +1,6 @@
 import type { LiveEvent } from "@/api/types";
 import { LIVE_EVENTS_PATH, LIVE_RECONNECT_MAX_MS, LIVE_RECONNECT_MIN_MS } from "@/constants";
+import { log } from "@/utils/log";
 import { useLiveConnectionStore } from "./live-connection-store";
 
 interface LiveEventListener {
@@ -29,16 +30,22 @@ const connect = () => {
   source = new EventSource(LIVE_EVENTS_PATH);
   source.onopen = () => {
     reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
+    log("info", "live", "conectado");
     setStatus("open");
   };
   source.onmessage = (message) => {
     try {
-      dispatch(JSON.parse(message.data));
-    } catch {}
+      const event: LiveEvent = JSON.parse(message.data);
+      if (event.type === "hello") log("info", "live", "hello", { runs: Array.isArray(event.runs) ? event.runs.length : 0 });
+      dispatch(event);
+    } catch (error) {
+      log("warn", "live", "evento ilegible", { error: error instanceof Error ? error.message : String(error) });
+    }
   };
   source.onerror = () => {
     if (source?.readyState !== EventSource.CLOSED) return setStatus("connecting");
     setStatus("closed");
+    log("warn", "live", "conexión cerrada; reintento", { inMs: reconnectDelayMs });
     source = null;
     setTimeout(connect, reconnectDelayMs);
     reconnectDelayMs = Math.min(LIVE_RECONNECT_MAX_MS, reconnectDelayMs * 2);

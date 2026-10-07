@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { composerConfigQuery } from "@/components/composer/composer-queries";
-import type { ComposerSettingKey } from "@/components/composer/composer-types";
+import type { WorkspaceSettingKey } from "@/components/composer/composer-types";
 import { describePickerOption } from "@/components/composer/picker-details";
 import { PickerSelect } from "@/components/composer/picker-select";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "../appearance/appearance-store";
@@ -16,7 +16,7 @@ interface NewWorkspacesGroupProps {
 }
 
 interface DefaultField {
-  key: ComposerSettingKey;
+  key: WorkspaceSettingKey;
   title: string;
   label: string;
   hint: string;

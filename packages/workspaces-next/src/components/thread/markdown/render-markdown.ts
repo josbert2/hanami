@@ -1,5 +1,7 @@
 import { TABLE_TITLE_MAX_CHARS } from "../thread-constants";
 import { escapeHtml } from "../utils/escape-html";
+import { scanChecklists } from "../checklist/checklist-parse";
+import { checklistHtml, checklistListHtml } from "./checklist-html";
 import { codeBlockHtml } from "./code-block-html";
 import { inlineMarkdown } from "./inline-markdown";
 import { TABLE_SEPARATOR, tableCells, tableHtml } from "./table-html";
@@ -10,9 +12,12 @@ interface OpenList {
 }
 
 // Small Markdown: escaped first, then blocks (code, tables, headings, lists, rules, paragraphs) and inline marks.
-export const renderMarkdown = (source: string) => {
+// In the thread (asCards) a task list or plan is a compact card whose list lives in the plan panel; elsewhere it shows whole.
+export const renderMarkdown = (source: string, asCards = false) => {
   const blocks: string[] = [];
   const lines = escapeHtml(source).split("\n");
+  // Task lists and phases are found on the raw text (escaping keeps the lines) and become checklist frames.
+  const checklistAt = new Map(scanChecklists(source).map((block, blockIndex) => [block.start, { block, blockIndex }]));
   let paragraph: string[] = [];
   const openList: { current: OpenList | null } = { current: null };
   const flushParagraph = () => {
@@ -26,6 +31,14 @@ export const renderMarkdown = (source: string) => {
   };
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? "";
+    const checklist = checklistAt.get(index);
+    if (checklist) {
+      flushParagraph();
+      flushList();
+      blocks.push(asCards ? checklistHtml(checklist.block, checklist.blockIndex) : checklistListHtml(checklist.block));
+      index = checklist.block.end - 1;
+      continue;
+    }
     if (line.startsWith("```")) {
       flushParagraph();
       flushList();

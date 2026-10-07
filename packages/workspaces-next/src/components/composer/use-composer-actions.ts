@@ -1,8 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { log } from "@/utils/log";
+import { checklistNoteFor, markChecklistSent } from "@/components/thread/checklist/checklist-store";
 import { useRunsStore } from "@/live/runs-store";
 import { EMPTY_MESSAGE_TEXT, QUEUE_SEND_DELAY_MS } from "./composer-constants";
-import { postMessage, stopRun } from "./composer-queries";
-import { composerActions } from "./composer-store";
+import { stopRun } from "@/api/stop-run";
+import { postMessage } from "./composer-queries";
+import { composerActions, restoredQueueKeys, useComposerStore } from "./composer-store";
 import type { ComposerSettings, LibraryAgent, MessageRequest, QueueItem, SentRun } from "./composer-types";
 import { rememberPrompt } from "./use-prompt-history";
 import { attachedImages, composeMessageText, isUploadingAttachments } from "./utils/compose-message-text";
@@ -24,6 +28,11 @@ interface SendVariables {
 }
 
 const queueKeyOf = (viewKey: string | null) => viewKey ?? "";
+// What you marked in the session's checklists goes along at the end, so Claude knows (only with a real message).
+const withChecklistNote = (text: string, sessionId: string | null) => {
+  const note = text.trim() ? checklistNoteFor(sessionId) : "";
+  return note ? `${text.trim()}\n\n${note}` : text;
+};
 
 export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunId, settings, agents, onBeforeSend, onSent }: ComposerActionsOptions) => {
   const queryClient = useQueryClient();
@@ -45,13 +54,15 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
   const sendPrompt = async (rawText: string) => {
     if (holdForUploads()) return;
     const { attachments } = composerActions();
-    const text = composeMessageText(rawText, attachments, agents);
+    const composed = composeMessageText(rawText, attachments, agents);
+    const text = withChecklistNote(composed, sessionId);
     const images = attachedImages(attachments);
     if (!text.trim() && !images.length) return;
     onBeforeSend();
     try {
       const run = await sendMutation.mutateAsync({ workspaceId, body: { text: text.trim() || EMPTY_MESSAGE_TEXT, images, sessionId, ...settings } });
       acceptRun(run);
+      if (text !== composed) markChecklistSent(sessionId);
       const imageUrls = attachments.flatMap((attachment) => (attachment.kind === "file" && attachment.isImage && attachment.url ? [attachment.url] : []));
       composerActions().replaceDraft("", []);
       rememberPrompt(rawText);
@@ -65,8 +76,9 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     if (holdForUploads()) return;
     const { text: rawText, attachments, queues, setQueue, replaceDraft } = composerActions();
     rememberPrompt(rawText);
-    const text = composeMessageText(rawText, attachments, agents).trim();
+    const text = withChecklistNote(composeMessageText(rawText, attachments, agents), sessionId).trim();
     if (!text && !attachments.length) return;
+    markChecklistSent(sessionId);
     const key = queueKeyOf(viewKey);
     setQueue(key, [...(queues[key] ?? []), { id: crypto.randomUUID(), workspaceId, text, images: attachedImages(attachments), ...settings }]);
     replaceDraft("", []);
@@ -80,11 +92,13 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     try {
       const run = await sendMutation.mutateAsync({
         workspaceId: next.workspaceId,
-        body: { text: next.text, images: next.images, sessionId: key.startsWith("run:") ? null : key, model: next.model, effort: next.effort, access: next.access },
+        body: { text: next.text, images: next.images, sessionId: key.startsWith("run:") ? null : key, model: next.model, effort: next.effort, access: next.access, mode: next.mode },
       });
       acceptRun(run);
+      log("info", "cola", "enviado desde la cola", { key, pending: rest.length });
       onSent?.(run, next.images.map((image) => `data:${image.mediaType};base64,${image.data}`));
-    } catch {
+    } catch (error) {
+      log("warn", "cola", "no se pudo enviar; vuelve a la cola", { key, error: error instanceof Error ? error.message : String(error) });
       setQueue(key, [next, ...(composerActions().queues[key] ?? [])]);
     }
   };
@@ -103,6 +117,17 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     if (viewedRunId) void stopRun(viewedRunId);
     else void sendNextQueued(key);
   };
+
+  // A queue restored after a reload goes out once the live stream confirms nothing is running in that view.
+  const hasHello = useRunsStore((state) => state.hasHello);
+  const viewQueueLength = useComposerStore((state) => (viewKey ? (state.queues[queueKeyOf(viewKey)]?.length ?? 0) : 0));
+  useEffect(() => {
+    if (!viewKey || !hasHello || viewedRunId || !viewQueueLength) return;
+    const key = queueKeyOf(viewKey);
+    if (!restoredQueueKeys.delete(key)) return;
+    log("info", "cola", "retomando la cola guardada", { key, pending: viewQueueLength });
+    void sendNextQueued(key);
+  }, [viewKey, hasHello, viewedRunId, viewQueueLength]);
 
   const removeQueued = (item: QueueItem) => {
     const key = queueKeyOf(viewKey);

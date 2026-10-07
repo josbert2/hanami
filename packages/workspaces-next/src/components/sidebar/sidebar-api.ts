@@ -1,4 +1,4 @@
-import { ApiError } from "@/api/client";
+import { apiRequest } from "@/api/client";
 import type { Workspace } from "@/api/types";
 
 type WriteMethod = "POST" | "PATCH" | "PUT" | "DELETE";
@@ -25,13 +25,4 @@ export interface EditableWorkspace extends Workspace {
 
 export type WorkspaceChanges = Partial<Omit<EditableWorkspace, "id">>;
 
-export const sendJson = async <Result>(path: string, method: WriteMethod, body?: unknown): Promise<Result> => {
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new ApiError(response.status, data.error ?? `Error ${response.status}`);
-  return data;
-};
+export const sendJson = <Result>(path: string, method: WriteMethod, body?: unknown) => apiRequest<Result>(path, { method, body });

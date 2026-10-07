@@ -33,7 +33,7 @@ export const LiveAnswer = ({ runId, workspaceColor, onGrow }: LiveAnswerProps) =
     if (appearance.streamMotion === "classic") {
       // Classic: the last few characters arrive blurred and fade in as more text lands.
       const cut = Math.max(0, text.length - STREAM_TAIL_CHARS);
-      element.innerHTML = `${renderMarkdown(text.slice(0, cut))}<span class="stream-tail">${escapeHtml(text.slice(cut))}</span>`;
+      element.innerHTML = `${renderMarkdown(text.slice(0, cut), true)}<span class="stream-tail">${escapeHtml(text.slice(cut))}</span>`;
     } else {
       const clock = clockFor(runId);
       if (!patchLiveAnswer(element, text, runId, clock, appearance, workspaceColor)) {

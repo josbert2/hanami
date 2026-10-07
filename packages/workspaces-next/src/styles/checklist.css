@@ -1,0 +1,211 @@
+/* Checklists del hilo (components/thread/checklist): listas de tareas y planes por fases de Claude, su TodoWrite y la
+   lista activa fijada sobre el composer. Solo tokens del tema (--ink, --dim, --hairline, --card…) y los colores de
+   Ajustes → Estados (--state-working en curso, --state-done listo, --state-idle pendiente): siguen a Grafito, sus
+   paletas y el modo claro. */
+
+.md-checklist { margin: 12px 0 14px; }
+.md-checklist:first-child { margin-top: 2px; }
+
+.cl {
+  --cl-radius: 14px;
+  max-width: 640px;
+  border-radius: var(--cl-radius);
+  background: var(--card-flat);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+[data-theme="grafito"] .cl { background: var(--raised, var(--card-flat)); box-shadow: inset 0 0 0 1px #2a2a2a; }
+:root[data-scheme="light"] .cl { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+
+.cl-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px 9px; }
+.cl-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
+.cl-count { flex-shrink: 0; color: var(--dim); font: 500 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.cl-head .cl-bar { width: 88px; }
+
+/* Barra de progreso fina: --state-working mientras avanza, --state-done al completarse. */
+.cl-bar { position: relative; flex-shrink: 0; display: block; width: 100%; height: 3px; overflow: hidden; border-radius: 3px; background: var(--hairline-strong, var(--hairline)); }
+.cl-bar > i { display: block; height: 100%; border-radius: inherit; background: var(--state-working); transition: width 420ms cubic-bezier(0.23, 1, 0.32, 1), background-color 300ms ease; }
+.cl-bar.is-complete > i { background: var(--state-done); }
+.cl-bar.is-mini { width: 44px; height: 2px; }
+
+.cl-scroll { max-height: min(62vh, 560px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 6px; scrollbar-width: thin; }
+.cl.is-dock .cl-scroll { max-height: min(38vh, 340px); padding-top: 4px; }
+.cl-empty { margin: 4px 14px 8px; color: var(--dim); font-size: 12.5px; }
+
+/* Fases */
+.cl-phase { border-top: 1px solid var(--hairline); }
+.cl.is-dock .cl-phase:first-child { border-top: 0; }
+.cl-phase-head {
+  display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 14px; border: 0; background: none;
+  color: var(--ink); font: inherit; font-size: 13px; font-weight: 550; text-align: left; cursor: pointer;
+}
+.cl-phase-head:hover { background: var(--tab-on); }
+.cl-phase-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+div.cl-phase-head { cursor: default; }
+div.cl-phase-head:hover { background: none; }
+.cl-phase-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-phase[data-state="done"] .cl-phase-title { color: var(--dim); }
+.cl-chevron { flex-shrink: 0; fill: none; stroke: var(--dim-3); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+.cl-phase[data-open="true"] .cl-chevron { transform: rotate(90deg); }
+.cl-phase-mark { flex-shrink: 0; display: inline-grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--state-idle, var(--dim-3)); }
+.cl-phase-mark.is-running { box-shadow: inset 0 0 0 1.5px var(--state-working); }
+.cl-phase-mark.is-running::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--state-working); animation: dot-pulse 1.6s ease-in-out infinite; }
+.cl-phase-mark.is-done { background: var(--state-done); box-shadow: none; }
+.cl-phase-mark svg { fill: none; stroke: var(--ground, #111); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; width: 9px; height: 9px; }
+.cl-phase-desc { margin: -2px 14px 4px 46px; color: var(--dim); font-size: 12.5px; }
+.cl-phase-body { animation: fade-up 260ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.cl-phase .cl-items { padding-left: 22px; }
+
+/* Ítems */
+.cl-items { margin: 0; padding: 0 8px; list-style: none; }
+.cl-item { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 5px 6px; border-radius: 8px; }
+.cl-item:hover { background: var(--tab-on); }
+.cl.is-static .cl-item:hover { background: none; }
+.cl-item[data-depth] { margin-left: 24px; }
+.cl-text { flex: 1; min-width: 0; padding-top: 1px; color: var(--ink-2); overflow-wrap: anywhere; cursor: pointer; transition: color 200ms ease; }
+.cl.is-static .cl-text { cursor: default; }
+.cl-item[data-status="done"] .cl-text { color: var(--dim-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--dim-3) 70%, transparent); }
+.cl-item[data-status="running"] .cl-text { color: var(--ink); font-weight: 500; }
+.cl-text code { font-size: 12px; }
+
+/* Checkbox nativo (Espacio lo marca) con el look del tema. */
+.cl-box {
+  appearance: none; flex-shrink: 0; display: inline-grid; place-content: center; width: 16px; height: 16px; margin: 2px 0 0;
+  border-radius: 5px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--hairline-strong, var(--dim-3)); cursor: pointer;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+.cl-box:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--dim); }
+.cl-box:active:not(:disabled) { transform: scale(0.9); }
+.cl-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-box::after { content: ""; width: 8px; height: 4px; margin-top: -2px; border: solid var(--ground, #111); border-width: 0 0 2px 2px; transform: rotate(-45deg) scale(0); transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.cl-box:checked { background: var(--state-done); box-shadow: none; }
+.cl-box:checked::after { transform: rotate(-45deg) scale(1); }
+.cl-box:disabled { cursor: default; }
+.cl-item[data-status="running"] .cl-box { box-shadow: inset 0 0 0 1.5px var(--state-working); }
+.cl-loader { flex-shrink: 0; margin-top: 4px; }
+.cl-loader.pixels i { background: var(--state-working); }
+/* Marcado por ti y todavía sin avisarle a Claude. */
+.cl-unsent { flex-shrink: 0; width: 6px; height: 6px; margin-top: 8px; border-radius: 50%; background: var(--state-approval, var(--amber)); }
+.cl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.cl-done { display: flex; align-items: center; gap: 7px; margin: 2px 14px 0; padding: 9px 0 11px; border-top: 1px solid var(--hairline); color: var(--state-done); font-size: 12.5px; font-weight: 600; }
+
+
+/* Avance de Claude sobre una lista que ya dio */
+.cl-update { max-width: 640px; padding: 9px 12px 8px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hairline); font-size: 13px; }
+.cl-update-head { display: flex; align-items: center; gap: 7px; color: var(--dim); font-size: 12px; font-weight: 550; }
+.cl-update-head svg { fill: none; stroke: var(--state-done); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cl-update-head .cl-count { margin-left: auto; }
+.cl-update ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.cl-update li { display: flex; align-items: baseline; gap: 8px; color: var(--ink-2); }
+.cl-update li[data-status="done"] > span:last-child { color: var(--dim-3); text-decoration: line-through; }
+.cl-update-mark { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-1px); box-shadow: inset 0 0 0 1.5px var(--state-idle, var(--dim-3)); }
+li[data-status="done"] > .cl-update-mark { background: var(--state-done); box-shadow: none; }
+li[data-status="running"] > .cl-update-mark { background: var(--state-working); box-shadow: none; animation: dot-pulse 1.6s ease-in-out infinite; }
+
+/* Lista activa fijada sobre el composer */
+.cl-dock { padding: 0 max(28px, calc((100% - 780px) / 2)) 8px; animation: fade-up 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.main.has-dev .cl-dock { padding-inline: max(22px, calc((100% - 700px) / 2)); }
+.cl-dock-bar {
+  display: flex; align-items: center; gap: 6px; padding: 3px 4px 3px 3px; border-radius: 12px;
+  background: var(--card-flat); box-shadow: inset 0 0 0 1px var(--hairline);
+}
+[data-theme="grafito"] .cl-dock-bar { background: var(--raised, var(--card-flat)); box-shadow: inset 0 0 0 1px #2a2a2a; }
+:root[data-scheme="light"] .cl-dock-bar { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.cl-dock[data-open="true"] .cl-dock-bar { border-radius: 12px 12px 0 0; }
+.cl-dock-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 6px 9px; border: 0; border-radius: 9px;
+  background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.cl-dock-toggle:hover { background: var(--tab-on); }
+.cl-dock-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cl-dock-icon { flex-shrink: 0; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cl-dock-title { flex-shrink: 1; min-width: 40px; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cl-dock-toggle .cl-bar { width: 64px; }
+.cl-dock-unsent { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; color: var(--dim); font-size: 11.5px; white-space: nowrap; }
+.cl-dock-unsent::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--state-approval, var(--amber)); }
+.cl-dock-action {
+  flex-shrink: 0; height: 26px; padding: 0 9px; border: 0; border-radius: 8px; background: none; color: var(--dim);
+  font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer;
+}
+.cl-dock-action:hover { background: var(--tab-on); color: var(--ink); }
+.cl-dock-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cl-dock-action.is-icon { display: inline-grid; place-items: center; width: 26px; padding: 0; }
+.cl-dock-action svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.cl-dock-body .cl { max-width: none; border-radius: 0 0 12px 12px; box-shadow: inset 1px 0 0 var(--hairline), inset -1px 0 0 var(--hairline), inset 0 -1px 0 var(--hairline); }
+[data-theme="grafito"] .cl-dock-body .cl { box-shadow: inset 1px 0 0 #2a2a2a, inset -1px 0 0 #2a2a2a, inset 0 -1px 0 #2a2a2a; }
+.cl-dock-body { animation: fade-up 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+
+.message-assistant.cl-flash { animation: cl-flash 1.3s ease; }
+@keyframes cl-flash { 0%, 100% { background: transparent; } 20% { background: color-mix(in srgb, var(--state-working) 9%, transparent); } }
+
+.message-user-chip.is-checklist svg { fill: none; stroke: var(--state-done); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 720px) {
+  .cl-dock .cl-next, .cl-dock-unsent { display: none; }
+  .cl-dock-title { max-width: none; flex: 1; }
+  .cl-head .cl-bar { width: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cl-bar > i, .cl-box, .cl-box::after, .cl-chevron { transition: none; }
+  .cl-phase-body, .cl-dock, .cl-dock-body, .cl-phase-mark.is-running::after, .message-assistant.cl-flash { animation: none; }
+}
+
+/* «Siguiente / En curso» de una lista (tarjeta, barra y panel) */
+.cl-next { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: hidden; color: var(--dim); font-size: 12.5px; white-space: nowrap; }
+.cl-next > span { overflow: hidden; text-overflow: ellipsis; }
+.cl-next b { flex-shrink: 0; color: var(--dim-3); font-weight: 550; }
+.cl-next.is-done { color: var(--state-done); font-weight: 600; }
+
+/* Tarjeta del plan en el hilo: la lista completa vive en el panel */
+.cl-card { max-width: 520px; padding: 10px 12px 9px; border-radius: 12px; background: var(--card-flat); box-shadow: inset 0 0 0 1px var(--hairline); }
+[data-theme="grafito"] .cl-card { background: var(--raised, var(--card-flat)); box-shadow: inset 0 0 0 1px #2a2a2a; }
+:root[data-scheme="light"] .cl-card { background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.cl-card-top { display: flex; align-items: center; gap: 9px; }
+.cl-card-icon { flex-shrink: 0; fill: none; stroke: var(--dim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cl-card-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 13px; font-weight: 600; }
+.cl-card-top .cl-bar { width: 72px; }
+.cl-card-bottom { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-height: 26px; }
+.cl-card.is-static .cl-card-bottom { margin-top: 6px; }
+.cl-card-unsent { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; color: var(--dim); font-size: 11.5px; }
+.cl-card-unsent::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--state-approval, var(--amber)); }
+.cl-card-open {
+  flex-shrink: 0; height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--tab-on); color: var(--ink);
+  font: 500 12px/1 var(--font); cursor: pointer; transition: background 120ms ease;
+}
+.cl-card-open:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.cl-card-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cl-card-open:disabled { opacity: 0.5; cursor: default; }
+.cl-update { max-width: 520px; }
+
+/* Pastilla del plan en la cabecera, junto a Entorno (misma forma que .env-trigger) */
+.plan-trigger { gap: 7px; }
+.plan-trigger-count { font: 500 11.5px/1 var(--mono); font-variant-numeric: tabular-nums; }
+.plan-trigger .cl-bar.is-mini { width: 26px; }
+
+/* Panel del plan: el look de .env-panel (fondo, borde, sombra, radio) con su propio scroll */
+.plan-panel { gap: 0; padding: 6px 6px 8px; overflow: hidden; }
+.plan-panel-head { display: flex; align-items: center; gap: 4px; padding: 4px 4px 2px 8px; }
+.plan-panel-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.plan-panel-action {
+  flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--dim); font: 500 12px/1 var(--font); cursor: pointer;
+}
+.plan-panel-action:hover { background: var(--env-hover, var(--tab-on)); color: var(--ink); }
+.plan-panel-action.is-on { color: var(--ink); background: var(--env-hover, var(--tab-on)); }
+.plan-panel-action.is-icon { width: 26px; padding: 0; justify-content: center; }
+.plan-panel-action:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.plan-panel-progress { display: flex; align-items: center; gap: 10px; padding: 4px 8px 2px; }
+.plan-panel-next { display: flex; padding: 4px 8px 8px; border-bottom: 1px solid var(--env-rule, var(--hairline)); }
+.plan-panel .cl { flex: 1; min-height: 0; max-width: none; overflow-y: auto; overscroll-behavior: contain; border-radius: 0; background: none; box-shadow: none; scrollbar-width: thin; }
+.plan-panel .cl.is-dock .cl-scroll { max-height: none; overflow: visible; padding-top: 2px; }
+.plan-panel .cl-phase:first-child { border-top: 0; }
+.plan-panel .cl-phase-head { padding-inline: 8px; border-radius: 8px; }
+.plan-panel .cl-items { padding-inline: 2px; }
+.plan-panel .cl-phase .cl-items { padding-left: 18px; }
+.plan-panel .cl-done { margin-inline: 8px; }
+.plan-panel-unsent { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 8px 0; border-top: 1px solid var(--env-rule, var(--hairline)); color: var(--dim); font-size: 11.5px; }
+.plan-panel-unsent::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--state-approval, var(--amber)); }
+.plan-panel-progress .cl-bar { flex: 1; width: auto; min-width: 0; }

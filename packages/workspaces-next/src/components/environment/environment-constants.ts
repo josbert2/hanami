@@ -1,0 +1,13 @@
+export const ENVIRONMENT_STALE_MS = 20_000;
+export const PANEL_WIDTH_PX = 300;
+export const PANEL_GAP_PX = 6;
+export const PANEL_EDGE_PX = 8;
+export const BRANCH_LABEL_MAX_CHARS = 30;
+export const TRIGGER_BRANCH_MAX_CHARS = 18;
+export const BRANCH_FILTER_MIN = 8;
+export const ISLAND_CLEARANCE_PX = 12;
+export const ISLAND_MIN_ROOM_PX = 56;
+export const ENVIRONMENT_PIN_KEY = "lens-ws-env-pinned";
+export const ENVIRONMENT_PINNED_REFRESH_MS = 15_000;
+export const PANEL_PINNED_WIDTH_PX = 264;
+export const PANEL_PINNED_INSET_PX = 12;

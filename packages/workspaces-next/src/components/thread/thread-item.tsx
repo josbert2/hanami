@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { AgentAvatarCanvas } from "./agent-avatar-canvas";
 import { AssistantMessage } from "./assistant-message";
+import type { SessionChecklists } from "./checklist/checklist-model";
 import { KEEPER_AVATAR, KEEPER_AVATAR_PX } from "./thread-constants";
 import type { Checkpoint, NoteItem, PedidoInItem, ThreadItem as ThreadItemData } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
@@ -35,6 +36,9 @@ export interface ThreadItemContext {
   onToggleMessage: (itemId: string, isOpen: boolean) => void;
   onRewind?: (checkpointId: string, itemId: string, text: string) => void;
   onOpenBoard?: () => void;
+  /** The session's checklists (answers' task lists and phases, TodoWrite) with your marks applied. */
+  checklists?: SessionChecklists;
+  sessionId?: string | null;
 }
 
 export const ThreadItem = memo(({ item, context }: { item: ThreadItemData; context: ThreadItemContext }) => {
@@ -52,7 +56,7 @@ export const ThreadItem = memo(({ item, context }: { item: ThreadItemData; conte
       />
     );
   }
-  if (item.kind === "text") return <AssistantMessage item={item} workspaceColor={context.workspaceColor} />;
+  if (item.kind === "text") return <AssistantMessage item={item} workspaceColor={context.workspaceColor} checklists={context.checklists} sessionId={context.sessionId} />;
   if (item.kind === "pedido-in") return <PedidoIn item={item} onOpenBoard={context.onOpenBoard} />;
   if (item.kind === "note") return <ResultNote item={item} />;
   return null;

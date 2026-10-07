@@ -1,0 +1,13 @@
+/* Mochi abajo a la derecha (Ajustes → Mochi → «Dónde vive Mochi»), level with the composer. The legacy anchor floated
+   the bubble above the whole composer; use-island-dock.ts measures the input box and publishes where Mochi goes. Before
+   the first measure (or with Mochi elsewhere) the legacy values stand. */
+.main > .island-dock {
+  right: var(--mochi-dock-right, 22px);
+  bottom: var(--mochi-dock-bottom, calc(var(--composer-h, 120px) + 10px));
+}
+/* No lane to the right of the input box (narrow window, side panel open): the composer gives up a strip for Mochi. */
+.main.has-mochi-lane > .thread .composer { padding-right: var(--mochi-lane); }
+/* The globe rises from Mochi but starts above the input box, so it never covers the send button or the attachments. */
+.main > .island-dock > .island-globe { bottom: calc(var(--mochi-globe-lift, var(--island-bubble)) + 14px); }
+/* The bubble no longer sits over the messages, but an open globe does: the last message can scroll clear of it. */
+.main:has(> .island-dock > .island-globe.is-shown) .messages { padding-bottom: calc(var(--mochi-globe-h, 140px) + 24px); }

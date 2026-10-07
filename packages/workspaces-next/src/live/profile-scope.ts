@@ -60,6 +60,16 @@ export const writeRaw = (key: string, value: string) => {
     nativeSet.call(localStorage, key, value);
   } catch {}
 };
+/** Reads a key exactly as stored (another profile's value, or Principal's plain key), without scoping or inheriting. */
+export const readRaw = (key: string) => {
+  try {
+    return nativeGet.call(localStorage, key);
+  } catch {
+    return null;
+  }
+};
+/** The stored key of `key` for a given profile (Principal keeps the plain keys). */
+export const keyForProfile = (key: string, profileId: string) => (profileId === MAIN_PROFILE_ID || !key.startsWith(PREFIX) ? key : `${PREFIX}@${profileId}/${key.slice(PREFIX.length)}`);
 export const removeRaw = (key: string) => {
   try {
     nativeRemove.call(localStorage, key);

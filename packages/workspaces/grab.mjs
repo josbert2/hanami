@@ -1,4 +1,4 @@
-// Copiar: section-grab (~/root/josbert.dev/section-grab) inside Workspaces. Its own server (API + built UI on :4477)
+// Copiar: section-grab (~/dev/section-grab) inside Workspaces. Its own server (API on :4477, UI built or on Vite :4478)
 // does the grabbing; Workspaces starts it when the view opens and adds what only Workspaces can do: port a copied
 // section to a workspace — its PORT.md, distilled with that project's design tokens, lands on the workspace's board
 // as a pedido (and, if you want, goes straight to Claude).
@@ -25,29 +25,42 @@ const PORTS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "grab-ports
 // Where a project usually keeps its design tokens, in the order they are tried.
 const TOKEN_FILES = ["src/index.css", "src/styles/globals.css", "src/app/globals.css", "app/globals.css", "styles/globals.css", "resources/css/app.css", "frontend/src/index.css", "src/styles.css"];
 
-const isUp = () =>
-  fetch(`${GRAB_URL}/api/categories`, { signal: AbortSignal.timeout(1500) })
+const respondsAt = (url) =>
+  fetch(url, { signal: AbortSignal.timeout(1500) })
     .then((response) => response.ok)
     .catch(() => false);
+const isUp = () => respondsAt(`${GRAB_URL}/api/categories`);
+// Without a built UI (ui/dist) the interface runs from its Vite dev server, which proxies /api to the grab server.
+const GRAB_DEV_PORT = Number(process.env.SECTION_GRAB_DEV_PORT ?? 4478);
+const isDevUiUp = () => respondsAt(`http://127.0.0.1:${GRAB_DEV_PORT}/`);
+
+// Detached, so it outlives a Workspaces restart; waited for until it answers.
+const startDetached = async (args, isReady) => {
+  const child = spawn(process.execPath, args, { cwd: GRAB_DIR, env: { ...process.env, PORT: String(GRAB_PORT) }, detached: true, stdio: "ignore" });
+  child.unref();
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (await isReady()) return true;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  }
+  return false;
+};
 
 let starting = null;
-// Up already, or started now (detached, so it outlives a Workspaces restart) and waited for.
+// The grab server up, plus its dev UI when there is no build; started now if they aren't running.
 export const ensureGrab = async () => {
   if (!existsSync(join(GRAB_DIR, "server", "index.js"))) return { ok: false, reason: `No encuentro section-grab en ${GRAB_DIR}` };
-  if (await isUp()) return { ok: true, url: `http://localhost:${GRAB_PORT}`, dir: GRAB_DIR };
-  if (!existsSync(join(GRAB_DIR, "ui", "dist", "index.html"))) return { ok: false, reason: "section-grab no tiene la interfaz compilada (ui/dist): corre «pnpm build» ahí una vez." };
+  const hasBuiltUi = existsSync(join(GRAB_DIR, "ui", "dist", "index.html"));
+  const uiUrl = `http://localhost:${hasBuiltUi ? GRAB_PORT : GRAB_DEV_PORT}`;
+  if ((await isUp()) && (hasBuiltUi || (await isDevUiUp()))) return { ok: true, url: uiUrl, dir: GRAB_DIR };
+  if (!hasBuiltUi && !existsSync(join(GRAB_DIR, "node_modules", "vite", "bin", "vite.js"))) return { ok: false, reason: `section-grab no tiene sus dependencias: corre «pnpm install» en ${GRAB_DIR}.` };
   starting ??= (async () => {
-    const child = spawn(process.execPath, ["server/index.js"], { cwd: GRAB_DIR, env: { ...process.env, PORT: String(GRAB_PORT) }, detached: true, stdio: "ignore" });
-    child.unref();
-    for (let attempt = 0; attempt < 30; attempt += 1) {
-      if (await isUp()) return true;
-      await new Promise((resolve) => setTimeout(resolve, 300));
-    }
-    return false;
+    const isApiUp = (await isUp()) || (await startDetached(["server/index.js"], isUp));
+    if (!isApiUp) return false;
+    return hasBuiltUi || (await isDevUiUp()) || startDetached(["node_modules/vite/bin/vite.js"], isDevUiUp);
   })().finally(() => {
     starting = null;
   });
-  return (await starting) ? { ok: true, url: `http://localhost:${GRAB_PORT}`, dir: GRAB_DIR, started: true } : { ok: false, reason: "section-grab no respondió al arrancar." };
+  return (await starting) ? { ok: true, url: uiUrl, dir: GRAB_DIR, started: true } : { ok: false, reason: "section-grab no respondió al arrancar." };
 };
 
 export const tokensFileFor = (workspacePath) => TOKEN_FILES.map((file) => join(workspacePath, file)).find((file) => existsSync(file)) ?? null;

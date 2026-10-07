@@ -67,6 +67,33 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
       description: "Solo lee y propone un plan",
     },
   },
+  mode: {
+    fast: {
+      icon: (
+        <PickerSvg>
+          <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"></path>
+        </PickerSvg>
+      ),
+      description: "Opus en esfuerzo medio, más ágil",
+    },
+    normal: {
+      icon: (
+        <PickerSvg>
+          <path d="M4 17l6-6-6-6M12 19h8"></path>
+        </PickerSvg>
+      ),
+      description: "Como la terminal, ahorra tokens",
+      badge: "Recomendado",
+    },
+    full: {
+      icon: (
+        <PickerSvg>
+          <path d="M12 3l2.6 5.6L20 11l-5.4 2.4L12 19l-2.6-5.6L4 11l5.4-2.4z"></path>
+        </PickerSvg>
+      ),
+      description: "Subagentes, pedidos y verificación",
+    },
+  },
 };
 
 export const describePickerOption = (kind: ComposerSettingKey, value: string): PickerDetail => {

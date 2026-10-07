@@ -2,6 +2,9 @@
    UI stays identical. Utilities are unlayered and come last, so a utility wins over a legacy rule of equal weight. */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
+@import "./session-tabs.css";
+@import "./mochi-dock.css";
+@import "./environment-panel.css";
 
 /* The legacy root font is 14px, so Tailwind's rem scale would come out 12% small: spacing, text and radii in px. */
 @theme {

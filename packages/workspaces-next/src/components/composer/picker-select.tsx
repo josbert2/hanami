@@ -12,6 +12,7 @@ interface PickerSelectProps {
   value: string;
   describe: (value: string) => PickerDetail;
   onChange: (value: string) => void;
+  isIconOnly?: boolean;
 }
 
 interface MenuPlacement {
@@ -26,7 +27,7 @@ interface GlideBox {
 }
 
 // The legacy picker: a hidden native <select> (still the value holder) plus a glass popover with icon, text and check.
-export const PickerSelect = ({ id, label, title, options, value, describe, onChange }: PickerSelectProps) => {
+export const PickerSelect = ({ id, label, title, options, value, describe, onChange, isIconOnly }: PickerSelectProps) => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -124,7 +125,10 @@ export const PickerSelect = ({ id, label, title, options, value, describe, onCha
           <button type="button" key={option.id} className="picker-option" role="option" data-value={option.id} aria-selected={isSelected} onClick={() => choose(option.id)}>
             {detail.icon && detail.menuIcon !== false ? <span className="picker-icon">{detail.icon}</span> : null}
             <span className="picker-text">
-              <span className="picker-option-label">{option.label}</span>
+              <span className="picker-option-label">
+                {option.label}
+                {detail.badge ? <span className="ml-[6px] rounded-[5px] bg-[rgba(110,231,160,0.14)] px-[5px] py-[1px] text-[10.5px] font-medium text-[#7ee2a8]">{detail.badge}</span> : null}
+              </span>
               {detail.description ? <span className="picker-description">{detail.description}</span> : null}
             </span>
             {detail.meter ? (
@@ -171,7 +175,7 @@ export const PickerSelect = ({ id, label, title, options, value, describe, onCha
         }}
       >
         {selectedDetail.icon ? <span className="picker-icon">{selectedDetail.icon}</span> : null}
-        <span className="picker-label">{selected?.label ?? ""}</span>
+        {isIconOnly ? null : <span className="picker-label">{selected?.label ?? ""}</span>}
         <ChevronIcon />
       </button>
       {menu ? createPortal(menu, document.body) : null}

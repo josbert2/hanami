@@ -4,7 +4,7 @@ import { renderMarkdown } from "./render-markdown";
 const CACHED_MESSAGES = 400;
 const cache = new Map<string, string>();
 
-export const markdownHtml = (source: string) => chipifySources(renderMarkdown(source));
+export const markdownHtml = (source: string) => chipifySources(renderMarkdown(source, true));
 
 // Finished messages keep their HTML across session switches, so reopening a thread doesn't parse and highlight it all
 // again. The live answer stays on markdownHtml: its every partial text would only push real messages out.

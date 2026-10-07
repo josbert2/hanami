@@ -1,0 +1,1543 @@
+<!doctype html>
+<html lang="es" data-theme="grafito">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Pestañas de sesiones — Lens Workspaces</title>
+<style>
+/* ── Tokens ────────────────────────────────────────────────────────────────────────────────────────────
+   Copiados del tema Grafito (packages/workspaces/ui/theme-grafito.css), los estados de styles.css y las
+   pestañas v2 (styles.css → "Tabs v2"). Nada fuera de esta lista se usa como color. */
+:root {
+  color-scheme: dark;
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+  --ground: #1a1a1a;
+  --raised: #202020;
+  --raised-2: #262626;
+  --ink: #ededed;
+  --ink-2: #d6d6d6;
+  --dim: #a3a3a3;
+  --dim-3: #6b6b6b;
+  --tab-on: #262626;
+  --hairline: #262626;
+  --hairline-strong: #2e2e2e;
+  --edge: #2a2a2a;              /* --glass-edge de Grafito */
+  --edge-focus: #363636;        /* .composer-box:focus-within */
+  --bubble: #292929;            /* .message-user */
+  --permission-edge: #3a3220;   /* .permission */
+  --on-white: #111;             /* texto sobre el botón blanco (.allow / .primary) */
+  --accent: #c6f432;            /* acento "lima", el de fábrica */
+  --green: #3dd68c;
+  --red-text: #ff8d97;
+  /* Estados (Ajustes → Estados, paleta Grafito) */
+  --state-working: var(--accent);
+  --state-approval: #f5a524;
+  --state-question: #22d3ee;
+  --state-done: #34d399;
+  --state-error: #ff8d97;
+  --state-unread: #3ddcff;
+  /* Pestañas v2 */
+  --tab-strip: color-mix(in srgb, var(--ground) 52%, black);
+  --tab-ink-off: color-mix(in srgb, var(--ink-2) 70%, transparent);
+  --tab-ink-on: #fff;
+  --tab-hover: rgba(255, 255, 255, 0.07);
+  --tab-sep: rgba(255, 255, 255, 0.14);
+  --tab-close-hover: rgba(255, 255, 255, 0.12);
+  --row-hover: rgba(255, 255, 255, 0.04);
+  --favicon-tile: #fff;
+  --focus-ring: color-mix(in srgb, var(--accent) 60%, transparent);
+  --shadow-pop: 0 18px 40px rgba(0, 0, 0, 0.45);   /* .minimap-card */
+  --shadow-bubble: 0 14px 34px -12px rgba(0, 0, 0, 0.55); /* .island-dock > .island */
+  /* Anillo de la isla (styles.css → .island) */
+  --island-track: rgba(255, 255, 255, 0.08);
+  --island-working-a: #a78bfa;
+  --island-working-b: #22d3ee;
+  --island-approval-b: #ffd27a;
+  --island-error-a: #ff6b70;
+  --island-error-b: #ffb3b6;
+  --island-rest: #1d1d1d;
+  /* Colores de workspace (server.mjs → WORKSPACE_COLORS) */
+  --ws-cyan: #22d3ee;
+  --ws-amber: #f5a524;
+  --ws-indigo: #a5b4fc;
+  --ws-pink: #f472b6;
+  --ws-green: #34d399;
+  --ws-red: #ff8d97;
+  /* Favicon de ejemplo (react-scan) y Mochi clásico */
+  --fav-react-scan: #6d5cf6;
+  --mochi-body: #f4f4f2;
+  --mochi-ink: #1a1a1a;
+  --mochi-blush: #ffb3c1;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--ground); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mono { font-family: var(--mono); }
+.spacer { flex: 1; }
+kbd { display: inline-block; min-width: 18px; padding: 2px 5px; border-radius: 5px; background: var(--raised-2); box-shadow: inset 0 -1px 0 var(--hairline-strong), inset 0 0 0 1px var(--hairline-strong); color: var(--ink-2); font: 500 10.5px/1.2 var(--font); text-align: center; }
+
+/* ── Barra del mockup (no es parte de la app) ───────────────────────────────────────────────────────── */
+.mock-bar { flex: none; display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 16px; background: var(--raised); border-bottom: 1px solid var(--hairline-strong); color: var(--dim); font-size: 12.5px; overflow-x: auto; scrollbar-width: none; }
+.mock-tag { flex: none; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+.mock-title { flex: none; color: var(--ink); font-weight: 600; font-size: 13px; }
+.mock-sub { flex: none; color: var(--dim-3); }
+.seg { flex: none; display: inline-flex; padding: 2px; border-radius: 9px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.seg button, .mock-toggle { height: 26px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); font-size: 12px; white-space: nowrap; cursor: pointer; }
+.seg button:hover, .mock-toggle:hover { color: var(--ink); }
+.seg button[aria-checked="true"] { background: var(--raised-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.mock-toggle { flex: none; display: inline-flex; align-items: center; gap: 7px; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.mock-toggle i { width: 24px; height: 14px; border-radius: 99px; background: var(--raised-2); position: relative; transition: background 160ms ease; }
+.mock-toggle i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 99px; background: var(--dim); transition: transform 160ms var(--ease-out), background 160ms ease; }
+.mock-toggle[aria-pressed="true"] i { background: color-mix(in srgb, var(--accent) 30%, var(--raised-2)); }
+.mock-toggle[aria-pressed="true"] i::after { transform: translateX(10px); background: var(--accent); }
+.mock-keys { flex: none; display: flex; align-items: center; gap: 4px; color: var(--dim-3); font-size: 11.5px; white-space: nowrap; }
+.mock-keys span { margin: 0 6px 0 2px; }
+
+/* ── Layout de la app ───────────────────────────────────────────────────────────────────────────────── */
+.app { flex: 1; min-height: 0; display: flex; }
+
+.rail { flex: none; width: 60px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 12px; background: color-mix(in srgb, black 22%, var(--ground)); border-right: 1px solid var(--hairline); }
+.rail-logo { width: 42px; height: 42px; margin-bottom: 8px; display: grid; place-items: center; }
+.rail-logo .mochi { width: 30px; height: 30px; }
+.rail-item { width: 42px; height: 42px; border: 0; border-radius: 12px; background: transparent; color: var(--dim); display: grid; place-items: center; cursor: pointer; transition: background 140ms ease-out, color 140ms ease-out; }
+.rail-item svg { width: 19px; height: 19px; }
+.rail-item:hover { background: var(--tab-on); color: var(--ink); }
+.rail-item[aria-current="true"] { background: var(--raised-2); color: var(--ink); }
+.rail-spacer { flex: 1; }
+
+.sidebar { flex: none; width: 256px; display: flex; flex-direction: column; gap: 12px; padding: 12px 10px; border-right: 1px solid var(--hairline); background: var(--ground); overflow-y: auto; scrollbar-width: thin; }
+.new-workspace { flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 11px; border: 1px solid var(--hairline-strong); background: var(--raised); color: var(--ink); font-size: 13px; text-align: left; cursor: pointer; }
+.new-workspace svg { width: 16px; height: 16px; color: var(--dim); }
+.new-workspace:hover { background: var(--tab-on); }
+.ws-list { display: flex; flex-direction: column; gap: 10px; }
+.ws-block { display: flex; flex-direction: column; gap: 1px; }
+.ws-row { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px; border-radius: 9px; color: var(--ink-2); font-size: 13px; font-weight: 500; }
+.ws-row[aria-current="true"] { color: var(--ink); font-weight: 600; }
+.ws-row .count { margin-left: auto; color: var(--dim-3); font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.ws-sessions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.session-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 5px 8px 5px 35px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 12.5px; text-align: left; cursor: pointer; }
+.session-row:hover { background: var(--row-hover); color: var(--ink-2); }
+.session-row[aria-current="true"] { background: var(--raised-2); color: var(--ink); }
+.session-row.is-unread { color: var(--ink); font-weight: 600; }
+.session-row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-row .when { flex: none; color: var(--dim-3); font-size: 11px; font-weight: 400; }
+.session-row .open-mark { flex: none; width: 13px; height: 13px; color: var(--dim-3); }
+.session-row .state-slot { flex: none; width: 14px; display: grid; place-items: center; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--ground); }
+
+/* ── Cabecera con pestañas ──────────────────────────────────────────────────────────────────────────── */
+.thread-header { position: relative; z-index: 4; flex: none; height: 48px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; padding-right: 10px; background: var(--tab-strip); }
+
+.tabs-zone { position: relative; align-self: stretch; min-width: 0; display: flex; align-items: flex-end; padding-right: 10px; }
+.session-tabs {
+  --fade-l: 0px; --fade-r: 0px;
+  position: relative; flex: 0 1 auto; min-width: 0; height: 40px; display: flex; align-items: flex-end;
+  padding: 0 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+}
+.session-tabs::-webkit-scrollbar { display: none; }
+.tabs-empty { align-self: center; margin: 0 4px 0 16px; color: var(--dim-3); font-size: 12.5px; white-space: nowrap; }
+
+.tab {
+  position: relative; isolation: isolate; flex: 0 1 168px; min-width: 88px; height: 40px;
+  display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 10px 10px 0 0;
+  color: var(--tab-ink-off); font-size: 12.5px; cursor: default; user-select: none; -webkit-user-select: none;
+  transition: color 120ms ease;
+}
+.tab:hover { color: var(--ink); }
+.tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.tab-hover { position: absolute; inset: 5px 3px; z-index: -1; border-radius: 8px; transition: background 120ms ease; }
+.tab:not([aria-selected="true"]):hover .tab-hover { background: var(--tab-hover); }
+/* Separador de 1px entre inactivas; desaparece junto a la activa y a la que tiene el cursor. */
+.tab + .tab::before { content: ""; position: absolute; left: 0; top: 12.5px; width: 1px; height: 15px; background: var(--tab-sep); transition: opacity 120ms ease; }
+.tab[aria-selected="true"]::before, .tab[aria-selected="true"] + .tab::before,
+.tab:hover::before, .tab:hover + .tab::before,
+.tab.is-drag-source::before, .tab.is-drag-source + .tab::before { opacity: 0; }
+/* Activa: el color de la conversación, pegada al borde inferior, con las curvas que la funden con el contenido. */
+.tab[aria-selected="true"] { flex: 0 0 188px; z-index: 1; background: var(--ground); color: var(--tab-ink-on); font-weight: 600; }
+.tab-flare { display: none; position: absolute; bottom: 0; width: 10px; height: 10px; pointer-events: none; }
+.tab[aria-selected="true"] .tab-flare { display: block; }
+.tab-flare.is-left { left: -10px; background: radial-gradient(circle at 0 0, transparent 9.5px, var(--ground) 10px); }
+.tab-flare.is-right { right: -10px; background: radial-gradient(circle at 100% 0, transparent 9.5px, var(--ground) 10px); }
+
+.tab-icon { --ws: var(--dim-3); position: relative; flex: none; width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; overflow: hidden; background: color-mix(in srgb, var(--ws) 24%, var(--raised-2)); color: var(--ws); font-size: 10px; font-weight: 600; line-height: 1; }
+.tab-icon svg { width: 12px; height: 12px; stroke-width: 1.8; }
+.tab-icon.is-favicon { background: var(--favicon-tile); color: var(--fav-react-scan); }
+.tab-icon.is-favicon svg { width: 14px; height: 14px; stroke-width: 1.5; }
+.tab-icon.is-consulta { background: var(--raised-2); color: var(--dim); }
+.tab-icon.is-20 { width: 20px; height: 20px; font-size: 11px; }
+
+.tab-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tab.is-unread:not([aria-selected="true"]) .tab-title { color: var(--ink); font-weight: 500; }
+.tab.is-draft .tab-title { color: var(--dim); font-weight: 500; }
+
+.tab-end { flex: none; display: flex; align-items: center; }
+.tab-state { width: 20px; height: 20px; display: grid; place-items: center; }
+.dot { display: block; width: 7px; height: 7px; border-radius: 99px; background: var(--tone, var(--dim-3)); }
+.dot.is-approval { --tone: var(--state-approval); }
+.dot.is-question { --tone: var(--state-question); }
+.dot.is-unread { --tone: var(--state-unread); box-shadow: 0 0 6px var(--state-unread); }
+.dot.is-error { --tone: var(--state-error); }
+.dot.is-done { --tone: var(--state-done); }
+.pixels { display: grid; grid-template-columns: repeat(3, 3px); gap: 1px; }
+.pixels i { width: 3px; height: 3px; border-radius: 0.5px; background: var(--state-working); opacity: 0.15; animation: pixel-on 880ms linear infinite; }
+.pixels i:nth-child(2) { animation-delay: 110ms; }
+.pixels i:nth-child(3) { animation-delay: 220ms; }
+.pixels i:nth-child(6) { animation-delay: 330ms; }
+.pixels i:nth-child(9) { animation-delay: 440ms; }
+.pixels i:nth-child(8) { animation-delay: 550ms; }
+.pixels i:nth-child(7) { animation-delay: 660ms; }
+.pixels i:nth-child(4) { animation-delay: 770ms; }
+.pixels i:nth-child(5) { animation: none; opacity: 0.35; }
+@keyframes pixel-on { 0%, 100% { opacity: 0.15; } 18%, 42% { opacity: 1; } 62% { opacity: 0.15; } }
+
+.tab-close { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: transparent; color: var(--dim-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+.tab-close svg { width: 11px; height: 11px; stroke-width: 2.2; }
+.tab-close:hover { background: var(--tab-close-hover); color: var(--ink); }
+.tab[aria-selected="true"] .tab-close { color: var(--ink-2); }
+/* Inactivas: la "×" aparece con el cursor, en el lugar del estado (como en las filas de la barra lateral). */
+.tab:not([aria-selected="true"]) .tab-close { display: none; }
+.tab:not([aria-selected="true"]):is(:hover, :focus-visible) .tab-close { display: inline-flex; }
+.tab:not([aria-selected="true"]):is(:hover, :focus-visible) .tab-state { display: none; }
+
+/* Números al mantener Ctrl/⌘. */
+.tab-num { position: absolute; left: 7px; top: 8px; z-index: 2; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 4px; background: var(--ink); color: var(--ground); font: 700 10px/14px var(--font); text-align: center; opacity: 0; transform: scale(0.8); transition: opacity 120ms ease, transform 160ms var(--ease-out); pointer-events: none; }
+.session-tabs.show-nums .tab-num:not(:empty) { opacity: 1; transform: none; }
+
+/* Abrir y cerrar. */
+.tab.is-opening { animation: tab-in 220ms var(--ease-out); }
+@keyframes tab-in { from { opacity: 0; transform: translateY(8px); } }
+.tab.is-closing { opacity: 0; overflow: hidden; pointer-events: none; transition: flex-basis 170ms var(--ease-out), padding 170ms var(--ease-out), opacity 110ms ease; }
+
+/* Arrastrar para reordenar: el hueco queda punteado donde va a caer; la pestaña flota sobre él. */
+.session-tabs.is-dragging .tab:hover .tab-hover { background: transparent; }
+.tab.is-drag-source > :not(.tab-hover) { visibility: hidden; }
+.tab.is-drag-source .tab-hover { inset: 6px 3px 4px; border: 1px dashed color-mix(in srgb, var(--ink) 24%, transparent); background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.tab.is-drag-source[aria-selected="true"] { background: transparent; }
+.tab-ghost { position: absolute; z-index: 6; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px; border-radius: 10px; background: var(--raised-2); color: var(--ink); font-size: 12.5px; font-weight: 500; box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-pop); transform: translateY(-3px) rotate(-1.2deg); pointer-events: none; }
+.tab-ghost .tab-title { flex: 1; }
+.drag-hint { position: absolute; z-index: 6; top: 52px; padding: 4px 8px; border-radius: 7px; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font-size: 11.5px; white-space: nowrap; pointer-events: none; }
+
+.tab-new, .tab-more { flex: none; height: 28px; margin-bottom: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+.tab-new { width: 28px; margin-left: 2px; }
+.tab-new svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.tab-more { gap: 4px; margin-left: auto; padding: 0 7px 0 8px; box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tab-more svg { width: 14px; height: 14px; }
+.tab-new:hover, .tab-more:hover, .tab-more[aria-expanded="true"] { background: var(--tab-on); color: var(--ink); }
+
+/* ── Pedidos del tablero: ahora a la derecha, junto a las acciones del workspace ────────────────────── */
+.pedidos { position: relative; margin-right: 6px; height: 26px; min-width: 46px; padding: 0 5px 0 7px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--edge); border-radius: 8px; background: transparent; color: var(--dim); cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+.pedidos:hover { background: var(--tab-on); color: var(--ink); border-color: var(--hairline-strong); }
+.pedidos svg { width: 14px; height: 14px; stroke-width: 1.8; }
+.pedidos-count { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 4px; background: var(--raised-2); color: var(--ink-2); font: 600 11px/16px var(--font); font-variant-numeric: tabular-nums; text-align: center; }
+.pedidos-dot { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; border-radius: 99px; background: var(--state-approval); box-shadow: 0 0 0 2px var(--tab-strip); }
+.actions-sep { width: 1px; height: 16px; margin: 0 6px 0 0; background: var(--tab-sep); }
+
+/* ── Mochi (la isla) ─────────────────────────────────────────────────────────────────────────────────
+   Ajustes → Mochi → «Dónde vive Mochi»: header (al centro de la barra) o corner (burbuja abajo a la derecha del
+   chat, sobre el compositor), y «Tamaño de Mochi»: s | m | l. Mismo anillo que .island en styles.css. */
+@property --island-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+:root { --bubble-dock: 52px; --bubble-head: 38px; }
+:root[data-mochi-size="s"] { --bubble-dock: 44px; --bubble-head: 32px; }
+:root[data-mochi-size="l"] { --bubble-dock: 65px; --bubble-head: 44px; }
+.center { --bubble: var(--bubble-head); display: flex; align-items: center; padding: 0 8px; }
+.thread-header.is-mochi-corner { grid-template-columns: minmax(0, 1fr) auto; }
+.thread-header.is-mochi-corner .center { display: none; }
+.mochi-btn {
+  --island-a: var(--island-working-a); --island-b: var(--island-working-b);
+  position: relative; flex: none; width: var(--bubble); height: var(--bubble); padding: 0; border-radius: 99px;
+  border: 1.5px solid transparent; display: grid; place-items: center; cursor: pointer;
+  background:
+    linear-gradient(var(--raised), var(--raised)) padding-box,
+    conic-gradient(from var(--island-angle), var(--island-track) 0 50%, var(--island-a) 68%, var(--island-b) 84%, var(--island-track) 100%) border-box;
+  animation: island-orbit 3.2s linear infinite;
+  transition: translate 160ms var(--ease-out), opacity 160ms ease;
+}
+.mochi-btn .mochi { width: calc(var(--bubble) * 0.72); height: calc(var(--bubble) * 0.72); }
+.mochi-btn[data-state="approval"] { --island-a: var(--state-approval); --island-b: var(--island-approval-b); }
+.mochi-btn[data-state="error"] { --island-a: var(--island-error-a); --island-b: var(--island-error-b); animation: none; background: linear-gradient(var(--raised), var(--raised)) padding-box, linear-gradient(90deg, var(--island-a), var(--island-b)) border-box; }
+.mochi-btn[data-state="rest"] { animation: none; opacity: 0.78; border: 1px solid var(--hairline-strong); background: var(--island-rest); }
+.mochi-btn[data-state="rest"]:hover { opacity: 1; }
+.mochi-flag { position: absolute; right: 0; top: 0; width: 10px; height: 10px; border-radius: 99px; background: var(--state-approval); box-shadow: 0 0 0 2px var(--ground); }
+.center .mochi-flag { box-shadow: 0 0 0 2px var(--tab-strip); }
+@keyframes island-orbit { to { --island-angle: 360deg; } }
+
+/* Abajo a la derecha: un ancla de tamaño cero sobre el compositor; la burbuja y su globo cuelgan de ella. */
+.mochi-dock { --bubble: var(--bubble-dock); position: absolute; right: 22px; bottom: 12px; z-index: 20; width: 0; height: 0; }
+.mochi-dock .mochi-btn { position: absolute; right: 0; bottom: 0; border-width: 2px; box-shadow: var(--shadow-bubble); }
+.mochi-dock .mochi-btn[data-state="rest"] { border-width: 1px; }
+.mochi-dock .mochi-btn[data-state="rest"]:hover { translate: 0 -2px; }
+.mochi-globe {
+  position: absolute; right: 0; bottom: calc(var(--bubble) + 14px); width: 252px;
+  display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 22px;
+  background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-pop);
+  transform-origin: calc(100% - var(--bubble) / 2) calc(100% + 14px);
+  opacity: 0; transform: translateY(6px) scale(0.92); visibility: hidden; pointer-events: none;
+  transition: opacity 160ms ease-out, transform 180ms ease-out, visibility 0s linear 180ms;
+}
+.mochi-globe.is-shown { opacity: 1; transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.mochi-globe::after { content: ""; position: absolute; right: calc(var(--bubble) / 2 - 7px); bottom: -6px; width: 14px; height: 14px; transform: rotate(45deg); border-bottom-right-radius: 3px; background: inherit; border-right: 1px solid var(--hairline-strong); border-bottom: 1px solid var(--hairline-strong); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.globe-open { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; cursor: pointer; }
+.globe-open:focus-visible { outline-offset: 5px; }
+.globe-title { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.globe-title span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.globe-activity { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-left: 15px; color: var(--dim); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.globe-activity.mono { color: var(--ink-2); font-size: 11px; }
+.globe-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.globe-actions .btn { border-radius: 10px; }
+.mochi { stroke: none; }
+.mochi-body { fill: var(--mochi-body); }
+.mochi-blush { fill: var(--mochi-blush); opacity: 0.55; }
+.mochi-eye { fill: var(--mochi-ink); }
+.mochi-line { fill: none; stroke: var(--mochi-ink); stroke-width: 1.6; stroke-linecap: round; }
+
+/* ── Acciones de la derecha (las mismas .header-icon de la app) ─────────────────────────────────────── */
+.actions { justify-self: end; display: flex; align-items: center; gap: 2px; }
+.header-icon { width: 32px; height: 32px; border: 0; border-radius: 9px; background: transparent; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.header-icon svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.header-icon:hover { background: var(--tab-on); color: var(--ink); }
+.header-icon[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.header-icon[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+.header-icon[aria-disabled="true"]:hover { background: transparent; color: var(--dim); }
+
+/* ── Contenido: hilo ────────────────────────────────────────────────────────────────────────────────── */
+.panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.workarea { flex: 1; min-height: 0; display: flex; }
+/* El hilo y lo que flota sobre él (Mochi abajo y el aviso) comparten caja: nunca bajan al compositor ni al panel. */
+.thread-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.thread-wrap.has-dock .messages { padding-bottom: 76px; }
+.thread-wrap.has-globe .messages { padding-bottom: 220px; }
+.thread { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: thin; }
+.thread:focus-visible { outline-offset: -2px; }
+.messages { max-width: 760px; margin: 0 auto; padding: 28px 28px 20px; display: flex; flex-direction: column; gap: 18px; }
+.msg-user { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radius: 12px; background: var(--bubble); color: var(--ink); line-height: 1.55; white-space: pre-wrap; }
+.msg-attach { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hairline-strong); color: var(--dim); font-size: 12px; white-space: normal; }
+.msg-attach svg { width: 13px; height: 13px; }
+.msg-assistant { color: var(--ink); line-height: 1.65; }
+.msg-assistant p { margin: 0 0 10px; }
+.msg-assistant p:last-child { margin-bottom: 0; }
+.msg-assistant ul { margin: 0 0 10px; padding-left: 20px; }
+.msg-assistant li { margin: 2px 0; }
+.msg-assistant code { padding: 1px 5px; border-radius: 5px; background: var(--raised-2); font: 12.5px var(--mono); }
+.msg-assistant pre { margin: 0 0 10px; padding: 12px 14px; border-radius: 10px; background: var(--raised); border: 1px solid var(--hairline); color: var(--ink-2); font: 12.5px/1.6 var(--mono); white-space: pre-wrap; }
+.msg-assistant pre.is-prose { font-family: var(--font); font-size: 13.5px; }
+.tools { display: flex; flex-direction: column; gap: 6px; }
+.tool { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--raised); border: 1px solid var(--hairline); font-size: 12.5px; }
+.tool svg { flex: none; width: 14px; height: 14px; color: var(--dim-3); stroke-width: 1.9; }
+.tool-name { flex: none; color: var(--ink); font-weight: 500; }
+.tool-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); font: 12px var(--mono); }
+.diff { flex: none; font: 12px var(--mono); }
+.diff-add { color: var(--green); }
+.diff-del { color: var(--red-text); }
+.result-note { margin: 0; color: var(--dim-3); font-size: 12px; }
+.result-note.is-error { color: var(--state-error); }
+.thinking-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; height: 30px; padding: 0 12px; border-radius: 99px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); font-size: 12.5px; }
+.thinking-pill .pixels { grid-template-columns: repeat(3, 4px); gap: 1.5px; }
+.thinking-pill .pixels i { width: 4px; height: 4px; background: var(--ink); }
+.shimmer { background: linear-gradient(90deg, var(--dim-3) 0%, var(--tab-ink-on) 50%, var(--dim-3) 100%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.8s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.thinking-timer { color: var(--dim-3); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.thinking-what { color: var(--dim); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--permission-edge); }
+.card.is-question { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-question) 28%, transparent); }
+.card-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; }
+.card-cmd { padding: 8px 10px; border-radius: 8px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-2); font: 12.5px/1.5 var(--mono); }
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-options { display: flex; flex-direction: column; gap: 6px; }
+.btn { height: 32px; padding: 0 12px; border: 0; border-radius: 9px; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background 120ms ease, color 120ms ease; }
+.btn-allow { background: var(--tab-ink-on); color: var(--on-white); font-weight: 500; }
+.btn-soft { background: var(--raised-2); color: var(--ink); }
+.btn-soft:hover { background: var(--hairline-strong); }
+.btn-ghost { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.btn-ghost:hover { background: var(--tab-on); color: var(--ink); }
+.q-option { padding: 9px 12px; border: 0; border-radius: 9px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); color: var(--ink-2); font-size: 13px; text-align: left; cursor: pointer; }
+.q-option:hover { box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink); }
+
+/* Cargando, vacío y error. */
+.skeleton { display: flex; flex-direction: column; gap: 14px; }
+.ghost-line { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--raised) 0%, var(--raised-2) 50%, var(--raised) 100%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+.ghost-bubble { align-self: flex-end; width: 46%; height: 42px; border-radius: 12px; }
+.ghost-tool { height: 36px; border-radius: 10px; }
+.state { flex: 1; min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 40px 24px; text-align: center; }
+.state h2 { margin: 8px 0 0; color: var(--ink); font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.state p { margin: 0; max-width: 430px; color: var(--dim); font-size: 13.5px; text-wrap: pretty; }
+.state p code { padding: 1px 5px; border-radius: 5px; background: var(--raised-2); font: 12px var(--mono); color: var(--ink-2); }
+.state-who { color: var(--dim-3); font-size: 12px; }
+.state-who b { color: var(--ink-2); font-weight: 600; }
+.state-actions { display: flex; gap: 8px; margin-top: 10px; }
+.state .mochi { width: 72px; height: 72px; }
+.state-icon { width: 44px; height: 44px; border-radius: 99px; display: grid; place-items: center; background: color-mix(in srgb, var(--state-error) 14%, transparent); color: var(--state-error); }
+.state-icon svg { width: 20px; height: 20px; }
+.state-keys { display: flex; align-items: center; gap: 4px; margin-top: 14px; color: var(--dim-3); font-size: 12px; }
+
+/* Panel lateral (solo el contenedor; sus superficies no son parte de este mockup). */
+.side-panel { flex: none; width: 300px; border-left: 1px solid var(--hairline); padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.side-panel h2 { margin: 0 0 6px; color: var(--dim-3); font-size: 12px; font-weight: 500; }
+.side-panel .surface { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 9px; color: var(--ink-2); font-size: 13px; }
+.side-panel .surface svg { width: 15px; height: 15px; color: var(--dim); }
+.side-panel .surface:hover { background: var(--row-hover); }
+
+/* Composer. */
+.composer { flex: none; padding: 0 28px 18px; }
+.composer-box { max-width: 760px; margin: 0 auto; padding: 6px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--edge); }
+.composer-box:focus-within { box-shadow: inset 0 0 0 1px var(--edge-focus); }
+.composer-field { border-radius: 10px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); }
+.composer-box:focus-within .composer-field { box-shadow: inset 0 0 0 1px var(--edge-focus); }
+.composer textarea { display: block; width: 100%; min-height: 48px; padding: 11px 12px; border: 0; background: transparent; color: var(--ink); line-height: 1.5; resize: none; outline: none; }
+.composer textarea::placeholder { color: var(--dim-3); }
+.composer-row { display: flex; align-items: center; gap: 4px; padding: 6px 2px 0; }
+.chip-btn { height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.chip-btn svg { width: 15px; height: 15px; }
+.chip-btn:hover { background: var(--tab-on); color: var(--ink); }
+.branch-chip { height: 24px; padding: 0 9px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font: 11.5px var(--mono); display: inline-flex; align-items: center; gap: 6px; }
+.branch-chip svg { width: 13px; height: 13px; color: var(--dim-3); }
+.send { width: 32px; height: 32px; border: 0; border-radius: 99px; background: var(--tab-ink-on); color: var(--on-white); display: grid; place-items: center; cursor: pointer; }
+.send svg { width: 16px; height: 16px; stroke-width: 2.2; }
+.send .icon-stop { display: none; }
+.send.is-stop .icon-send { display: none; }
+.send.is-stop .icon-stop { display: block; width: 12px; height: 12px; }
+
+/* ── Flotantes: menús, tarjeta de pestaña, tooltip, aviso ───────────────────────────────────────────── */
+.pop { position: fixed; z-index: 50; width: 320px; max-height: min(460px, calc(100vh - 80px)); overflow-y: auto; padding: 6px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-pop); animation: pop-in 160ms var(--ease-out); }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.pop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 6px; color: var(--dim-3); font-size: 12px; }
+.pop-head b { color: var(--ink-2); font-weight: 600; }
+.pop-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; }
+.pop-item:hover, .pop-item:focus-visible { background: var(--tab-on); color: var(--ink); outline: none; }
+.pop-item[aria-checked="true"] { color: var(--ink); }
+.pop-item .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pop-item .meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.pop-item .meta small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim-3); font-size: 11.5px; }
+.pop-item .check { flex: none; width: 14px; height: 14px; color: var(--ink); }
+.pop-item .pop-tag { flex: none; color: var(--dim-3); font-size: 11px; }
+.pop-sep { height: 1px; margin: 4px 6px; background: var(--hairline-strong); }
+.pop-empty { display: flex; align-items: center; gap: 12px; padding: 10px; color: var(--dim); font-size: 13px; }
+.pop-empty .mochi { width: 34px; height: 34px; flex: none; }
+
+.tab-card { position: fixed; z-index: 40; width: 300px; padding: 11px 13px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-pop); pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity 120ms ease, transform 160ms var(--ease-out); }
+.tab-card.is-on { opacity: 1; transform: none; }
+.tc-head { display: flex; align-items: center; gap: 7px; color: var(--dim); font-size: 11.5px; }
+.tc-head .mono { color: var(--dim-3); }
+.tc-title { margin-top: 6px; color: var(--ink); font-size: 13px; font-weight: 500; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tc-status { display: flex; align-items: center; gap: 7px; margin-top: 7px; color: var(--ink-2); font-size: 12px; }
+.tc-status.is-quiet { color: var(--dim-3); }
+.tc-status .pixels { flex: none; }
+.tc-foot { display: flex; align-items: center; gap: 4px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--hairline-strong); color: var(--dim-3); font-size: 11px; }
+
+.tip { position: fixed; z-index: 70; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-pop); color: var(--ink-2); font-size: 12px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 100ms ease; }
+.tip.is-on { opacity: 1; }
+.tip kbd { margin-left: -2px; }
+
+/* Centrado en el hilo y a la altura de Mochi, pero nunca en su franja: deja libre el ancho de la burbuja (o del globo). */
+.toast { position: absolute; left: 50%; bottom: 14px; z-index: 30; display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(560px, calc(100% - 32px)); padding: 7px 7px 7px 14px; border-radius: 12px; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong), var(--shadow-pop); color: var(--ink-2); font-size: 13px; opacity: 0; transform: translate(-50%, 8px); pointer-events: none; transition: opacity 160ms ease, transform 220ms var(--ease-out); }
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast .btn { height: 28px; font-size: 12.5px; }
+.toast-text { min-width: 0; }
+.thread-wrap.has-dock .toast { max-width: min(560px, calc(100% - 2 * (var(--bubble-dock) + 22px + 16px))); }
+.thread-wrap.has-globe .toast { max-width: min(560px, max(240px, calc(100% - 2 * (252px + 22px + 16px)))); }
+/* Hilo muy angosto con el globo abierto: el aviso sube por encima del globo en vez de taparlo. */
+@container thread (max-width: 820px) { .thread-wrap.has-globe .toast { bottom: 250px; } }
+.thread-wrap { container: thread / inline-size; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+  .pixels i { opacity: 0.8; }
+}
+</style>
+</head>
+<body>
+
+<div class="mock-bar" role="region" aria-label="Controles del mockup">
+  <span class="mock-tag">Mockup</span>
+  <strong class="mock-title">Pestañas de sesiones</strong>
+  <div class="seg" role="radiogroup" aria-label="Escenario" id="scenarios">
+    <button type="button" role="radio" data-scenario="normal" aria-checked="true">Normal</button>
+    <button type="button" role="radio" data-scenario="muchas" aria-checked="false">Muchas (10)</button>
+    <button type="button" role="radio" data-scenario="una" aria-checked="false">Una sola</button>
+    <button type="button" role="radio" data-scenario="arrastre" aria-checked="false">Arrastrando</button>
+    <button type="button" role="radio" data-scenario="vacio" aria-checked="false">Sin pestañas</button>
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Dónde vive Mochi" id="mochi-place">
+    <button type="button" role="radio" data-place="corner" aria-checked="true">Mochi abajo</button>
+    <button type="button" role="radio" data-place="header" aria-checked="false">Arriba</button>
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Tamaño de Mochi" id="mochi-size">
+    <button type="button" role="radio" data-size="s" aria-checked="false" aria-label="Pequeño">S</button>
+    <button type="button" role="radio" data-size="m" aria-checked="true" aria-label="Mediano">M</button>
+    <button type="button" role="radio" data-size="l" aria-checked="false" aria-label="Grande">L</button>
+  </div>
+  <button type="button" class="mock-toggle" id="toggle-sidebar" aria-pressed="true"><i aria-hidden="true"></i>Barra lateral</button>
+  <span class="spacer"></span>
+  <span class="mock-keys" id="mock-keys"></span>
+</div>
+
+<div class="app">
+  <nav class="rail" aria-label="Secciones">
+    <span class="rail-logo" id="rail-logo" aria-hidden="true"></span>
+    <button type="button" class="rail-item" aria-current="true" data-tip="Proyectos"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span class="visually-hidden">Proyectos</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Contexto"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M7.5 12H12V5h4.5M12 12v7h4.5"/></svg><span class="visually-hidden">Contexto</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Agentes"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="5"/><path d="M12 7V4M9.5 13v1.5M14.5 13v1.5M2 13v2M22 13v2"/></svg><span class="visually-hidden">Agentes</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Tablero"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg><span class="visually-hidden">Tablero</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Panel de trabajo"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="visually-hidden">Panel</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Oficina"><svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6M8 11h.01M16 11h.01"/></svg><span class="visually-hidden">Oficina</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Notas"><svg viewBox="0 0 24 24"><path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M15 20v-4a1 1 0 0 1 1-1h4M8 9h8M8 13h5"/></svg><span class="visually-hidden">Notas</span></button>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Adjuntos"><svg viewBox="0 0 24 24"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/></svg><span class="visually-hidden">Adjuntos</span></button>
+    <span class="rail-spacer"></span>
+    <button type="button" class="rail-item" aria-current="false" data-tip="Ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span class="visually-hidden">Ajustes</span></button>
+  </nav>
+
+  <aside class="sidebar" id="sidebar" aria-label="Workspaces y sesiones"></aside>
+
+  <main class="main">
+    <header class="thread-header">
+      <div class="tabs-zone" id="tabs-zone">
+        <div class="session-tabs" id="tabs" role="tablist" aria-label="Sesiones abiertas" aria-orientation="horizontal"></div>
+        <span class="tabs-empty" id="tabs-empty" hidden>Sin sesiones abiertas</span>
+        <button type="button" class="tab-new" id="tab-new" aria-label="Nueva sesión"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" class="tab-more" id="tab-more" aria-haspopup="menu" aria-expanded="false" hidden><span id="tab-more-count">0</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      </div>
+
+      <div class="center" id="mochi-home"></div>
+
+      <div class="actions">
+        <button type="button" class="pedidos" id="pedidos">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>
+          <span class="pedidos-count" id="pedidos-count">4</span>
+          <span class="pedidos-dot" id="pedidos-dot" aria-hidden="true"></span>
+        </button>
+        <span class="actions-sep" id="actions-sep" aria-hidden="true"></span>
+        <button type="button" class="header-icon" id="act-lens" aria-label="Abrir el proyecto con Lens" data-tip="Abrir el proyecto con Lens">
+          <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="act-learn" aria-label="Guardar lo aprendido en el CLAUDE.md" data-tip="Guardar lo aprendido en el CLAUDE.md">
+          <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z"/></svg>
+        </button>
+        <button type="button" class="header-icon" id="act-panel" aria-label="Panel lateral" aria-pressed="false" data-tip="Panel lateral">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="panel" id="panel" role="tabpanel">
+      <div class="workarea">
+        <div class="thread-wrap" id="thread-wrap">
+          <div class="thread" id="thread" tabindex="0" aria-label="Conversación"></div>
+          <div class="mochi-dock" id="mochi-dock">
+            <div class="mochi-globe" id="mochi-globe" role="status" aria-live="polite"></div>
+            <button type="button" class="mochi-btn" id="mochi" aria-haspopup="dialog" aria-expanded="false"></button>
+          </div>
+          <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-text" id="toast-text"></span><button type="button" class="btn btn-soft" id="toast-undo" hidden>Deshacer</button></div>
+        </div>
+        <aside class="side-panel" id="side-panel" aria-label="Panel lateral" hidden>
+          <h2>Superficies</h2>
+          <div class="surface"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Navegador</div>
+          <div class="surface"><svg viewBox="0 0 24 24"><path d="m4 17 6-5-6-5M12 19h8"/></svg>Terminal</div>
+          <div class="surface"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>Archivos</div>
+          <div class="surface"><svg viewBox="0 0 24 24"><path d="M12 3v18M5 8h4M7 6v4M15 16h4"/></svg>Diff</div>
+          <div class="surface"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>Mockups</div>
+        </aside>
+      </div>
+      <form class="composer" id="composer" autocomplete="off">
+        <div class="composer-box">
+          <div class="composer-field">
+            <label class="visually-hidden" for="prompt">Mensaje para Claude</label>
+            <textarea id="prompt" rows="2" placeholder="Pídele algo a Mochi…  ( / para comandos)"></textarea>
+          </div>
+          <div class="composer-row">
+            <button type="button" class="chip-btn" aria-label="Adjuntar imagen"><svg viewBox="0 0 24 24"><path d="m16 6-8.4 8.6a2 2 0 0 0 2.8 2.8l8.4-8.6a4 4 0 1 0-5.6-5.6l-8.4 8.5a6 6 0 1 0 8.5 8.5l8.4-8.5"/></svg></button>
+            <button type="button" class="chip-btn">Esfuerzo alto</button>
+            <button type="button" class="chip-btn">Preguntar antes</button>
+            <span class="branch-chip" id="branch-chip"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 4-6 3-11 6"/></svg><span id="branch-name">main</span></span>
+            <span class="spacer"></span>
+            <button type="button" class="chip-btn">Opus</button>
+            <button type="submit" class="send" id="send" aria-label="Enviar">
+              <svg class="icon-send" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M12 19V5"/></svg>
+              <svg class="icon-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/></svg>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div class="pop" id="more-menu" role="menu" aria-label="Todas las pestañas" hidden></div>
+<div class="pop" id="mochi-pop" role="dialog" aria-label="Mochi: actividad de las sesiones" hidden></div>
+<div class="tab-card" id="tab-card" aria-hidden="true"></div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="visually-hidden" id="live" aria-live="polite"></div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+  const MOD = isMac ? "⌘" : "Ctrl";
+  const MAX_TABS = 10; // el mismo tope que MAX_SESSION_TABS en app.js
+
+  const ICON = {
+    chat: '<svg viewBox="0 0 24 24"><path d="M7.5 18.5 4 21V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3Z"/></svg>',
+    x: '<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+    read: '<svg viewBox="0 0 24 24"><path d="M14 3v5h5M6 3h8l5 5v13H6z"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    edit: '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+    term: '<svg viewBox="0 0 24 24"><path d="m4 17 6-5-6-5M12 19h8"/></svg>',
+    image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
+    alert: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+    tab: '<svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V8a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3h2a2 2 0 0 1 2 2v7"/></svg>',
+  };
+  const FAVICON_REACT_SCAN = '<svg viewBox="0 0 16 16"><path d="M3 6V4.2C3 3.5 3.5 3 4.2 3H6M10 3h1.8c.7 0 1.2.5 1.2 1.2V6M13 10v1.8c0 .7-.5 1.2-1.2 1.2H10M6 13H4.2C3.5 13 3 12.5 3 11.8V10"/><circle cx="8" cy="8" r="1.8" fill="currentColor" stroke="none"/></svg>';
+
+  const mochiSvg = (mood = "calm") => {
+    const eyes =
+      mood === "working" ? '<ellipse class="mochi-eye" cx="12.6" cy="17" rx="1.15" ry="1.6"/><ellipse class="mochi-eye" cx="19.4" cy="17" rx="1.15" ry="1.6"/>'
+      : mood === "sleeping" ? '<path class="mochi-line" d="M11 17.4q1.6 1.4 3.2 0M17.8 17.4q1.6 1.4 3.2 0"/>'
+      : '<path class="mochi-line" d="M11 17.9q1.6-2.2 3.2 0M17.8 17.9q1.6-2.2 3.2 0"/>';
+    return `<svg class="mochi" viewBox="0 0 32 32" aria-hidden="true"><path class="mochi-body" d="M16 6c6.6 0 11 4.6 11 11.2 0 5.4-4.2 8.8-11 8.8S5 22.6 5 17.2C5 10.6 9.4 6 16 6z"/><circle class="mochi-blush" cx="10.3" cy="20.4" r="1.5"/><circle class="mochi-blush" cx="21.7" cy="20.4" r="1.5"/>${eyes}</svg>`;
+  };
+
+  // ── Datos de ejemplo: workspaces (carpeta de un proyecto) y sus sesiones de Claude ─────────────────
+  const WS = {
+    rs: { name: "react-scan", color: "var(--ws-indigo)", kind: "favicon", branch: "feat/session-tabs", pedidos: { open: 4, review: 1 } },
+    wa: { name: "wasin", color: "var(--ws-green)", kind: "letter", branch: "main", pedidos: { open: 2, review: 0 } },
+    ek: { name: "entrekids", color: "var(--ws-amber)", kind: "letter", branch: "main", pedidos: { open: 0, review: 0 } },
+    ln: { name: "lens", color: "var(--ws-cyan)", kind: "letter", branch: "next", pedidos: { open: 1, review: 1 } },
+    co: { name: "Consultas", color: "var(--dim)", kind: "consulta", branch: null, pedidos: null },
+  };
+  const WS_ORDER = ["rs", "wa", "ek", "ln", "co"];
+
+  const STATUS_LABEL = {
+    working: "Trabajando",
+    approval: "Esperando tu permiso",
+    question: "Te hizo una pregunta",
+    unread: "Terminó, sin leer",
+    error: "El último turno falló",
+  };
+
+  const H = {
+    user: (text, attach) => `<div class="msg-user">${esc(text)}${attach ? `<span class="msg-attach">${ICON.image}${esc(attach)}</span>` : ""}</div>`,
+    text: (html) => `<div class="msg-assistant">${html}</div>`,
+    tools: (...rows) => `<div class="tools">${rows.join("")}</div>`,
+    tool: (icon, name, summary, stat = "") => `<div class="tool">${ICON[icon]}<span class="tool-name">${name}</span><span class="tool-summary">${esc(summary)}</span>${stat}</div>`,
+    stat: (added, removed) => `<span class="diff"><span class="diff-add">+${added}</span>${removed ? ` <span class="diff-del">−${removed}</span>` : ""}</span>`,
+    note: (text, isError) => `<p class="result-note${isError ? " is-error" : ""}">${text}</p>`,
+  };
+
+  const SEED = {
+    s1: { ws: "rs", title: "Mockup de pestañas de sesiones en el header", status: "working", activity: "Editando pestanas-disenador.html", when: "ahora",
+      body: () => H.user("de workspace quiero esto, o sea hagamos el mockup para la opción de pestañas por favor", "captura-pestañas.png")
+        + H.text("<p>Miré cómo están hoy las <b>pestañas de sesiones</b> (Ajustes → Pestañas de sesiones) y la cabecera del hilo. La captura ya se parece mucho a la v2: tira oscura, pestaña activa que se funde con la conversación y Mochi al centro.</p><p>Falta lo que las hace usables todo el día: el <code>+</code>, el punto de «terminó sin leer», qué pasa cuando no caben y cómo reordenarlas.</p>")
+        + H.tools(H.tool("read", "Read", "ui/styles.css · 3913–3953"), H.tool("search", "Grep", "\"session-tab\" · 41 coincidencias"), H.tool("edit", "Edit", "mockups/pestanas-disenador.html", H.stat(612, 0))) },
+    s2: { ws: "wa", title: "Funnel de agendamiento: la etapa Confirmación no avanza sola", status: "approval", activity: "Bash · pnpm test funnels --run", when: "hace 6 min",
+      body: (s) => H.user("el lead se queda pegado en Confirmación aunque ya dijo que sí, revisa las reglas de avance")
+        + H.text("<p>La regla de avance de <b>Confirmación</b> pide el campo <code>fecha_cita</code>, pero la etapa anterior lo guarda como <code>fechaCita</code>, así que nunca se cumple. Lo dejé con un solo nombre y quiero correr los tests del funnel.</p>")
+        + H.tools(H.tool("edit", "Edit", "funnels/etapas/confirmacion.ts", H.stat(3, 3)))
+        + (s.status === "approval" ? `<div class="card"><div class="card-title"><i class="dot is-approval" aria-hidden="true"></i>Claude quiere ejecutar un comando</div><div class="card-cmd">pnpm test funnels --run</div><div class="card-actions"><button type="button" class="btn btn-allow" data-act="allow">Permitir</button><button type="button" class="btn btn-soft" data-act="allow">Siempre en este workspace</button><button type="button" class="btn btn-ghost" data-act="deny">Rechazar</button></div></div>` : "") },
+    s3: { ws: "ek", title: "COMO QUE NO aparecen las liquidaciones de septiembre", status: "unread", when: "hace 3 min",
+      body: () => H.user("COMO QUE NO aparecen las liquidaciones de septiembre si el proveedor ya tiene ventas")
+        + H.text("<p>Sí están, pero filtradas: <b>Liquidaciones</b> abre con el market por defecto y las ventas de ese proveedor son del market Perú. Con el filtro en <i>Todos los markets</i> aparecen las 14 de septiembre.</p><p>Dejé el filtro recordado por proveedor para que no vuelva a pasar.</p>")
+        + H.tools(H.tool("edit", "Edit", "liquidaciones/filtros.tsx", H.stat(18, 4)))
+        + H.note("Terminó en 2 min 14 s · 1 archivo cambiado") },
+    s4: { ws: "co", title: "necesito un regex para validar RUT chileno con puntos y guion", status: "idle", when: "ayer",
+      body: () => H.user("necesito un regex para validar RUT chileno con puntos y guion")
+        + H.text("<p>Este valida el formato (con puntos y guion, dígito verificador numérico o K):</p><pre>/^\\d{1,2}\\.\\d{3}\\.\\d{3}-[\\dkK]$/</pre><p>El regex no sabe si el dígito verificador es correcto; para eso hay que calcular el módulo 11. ¿Te paso la función?</p>") },
+    s5: { ws: "ln", title: "Atajos editables en Ajustes → Teclado", status: "question", activity: "¿Con qué tecla cambias de perfil?", when: "hace 9 min",
+      body: (s) => H.user("hagamos editables los atajos en Ajustes → Teclado")
+        + H.text("<p>Ya tengo la lista de atajos y dónde se guardan (<code>prefs.json</code>, así los ven las dos UIs). Antes de seguir, una duda:</p>")
+        + (s.status === "question" ? `<div class="card is-question"><div class="card-title"><i class="dot is-question" aria-hidden="true"></i>¿Con qué tecla cambias de perfil?</div><div class="card-options"><button type="button" class="q-option" data-answer>Alt 1–9, como hoy</button><button type="button" class="q-option" data-answer>Ctrl Alt 1–9 (libera Alt para las pestañas)</button><button type="button" class="q-option" data-answer>Sin atajo</button></div></div>` : "") },
+    s6: { ws: "rs", title: "Paridad del composer: adjuntos, pegado largo y citar", status: "idle", when: "hace 1 h",
+      body: () => H.user("revisa qué le falta al composer nuevo para estar a la par con el legacy")
+        + H.text("<p>Faltan tres cosas:</p><ul><li><b>Pegado largo</b>: plegarlo como adjunto sobre 1.200 caracteres.</li><li><b>Citar</b>: el botón aparece al seleccionar texto del hilo.</li><li><b>Adjuntos</b>: comprimir las imágenes antes de subirlas.</li></ul>") },
+    s7: { ws: "wa", title: "Plantilla de WhatsApp para recordatorio de cita 24 h antes", status: "unread", when: "hace 12 min",
+      body: () => H.user("arma la plantilla para recordar la cita un día antes, que no suene a robot")
+        + H.text("<pre class=\"is-prose\">Hola {{nombre}}, te recordamos tu hora de mañana {{fecha}} a las {{hora}} en {{lugar}}. Si necesitas cambiarla, respóndenos por aquí y lo vemos.</pre><p>La dejé como borrador en la etapa <b>Recordatorio</b>; falta aprobarla en Meta.</p>")
+        + H.note("Terminó en 48 s") },
+    s8: { ws: "ek", title: "Exportar ventas del día a CSV para gerencia", status: "error", when: "hace 20 min",
+      body: () => H.user("exporta las ventas de hoy a CSV para mandárselo a gerencia")
+        + H.tools(H.tool("term", "Bash", "node scripts/exportar-ventas.mjs --dia hoy"))
+        + H.note("El comando terminó con error: ENOENT, no existe la carpeta <code>reports/</code>. Pídele que la cree y lo vuelva a correr.", true) },
+    s9: { ws: "co", title: "diferencia entre useLayoutEffect y useEffect en React 19", status: "idle", when: "lunes",
+      body: () => H.user("diferencia entre useLayoutEffect y useEffect en React 19")
+        + H.text("<p><code>useLayoutEffect</code> corre después de mutar el DOM y <b>antes</b> de que el navegador pinte: sirve para medir y corregir sin parpadeo. <code>useEffect</code> corre después de pintar, así que no bloquea.</p><p>En React 19 no cambió esa diferencia; lo nuevo es que el Compiler te evita muchos efectos que solo derivaban estado.</p>") },
+    s10: { ws: "ln", title: "Sync de prefs entre 4360 y 5180", status: "idle", when: "ayer", loadError: true,
+      body: () => H.user("las prefs no se sincronizan entre las dos UIs")
+        + H.text("<p>Las dos leen <code>/api/prefs</code>, pero la nueva guardaba también en su localStorage y pisaba al volver. Ahora solo escribe por la API.</p>") },
+    s11: { ws: "rs", title: "Isla: Mochi en el header en lugar de abajo", status: "idle", when: "hace 2 d" },
+    s12: { ws: "wa", title: "Respuestas rápidas para el handoff", status: "idle", when: "hace 3 d" },
+    s13: { ws: "ek", title: "Reporte de ventas del dashboard", status: "idle", when: "jue" },
+    s14: { ws: "ln", title: "Comparar capturas legacy vs nueva por vista", status: "idle", when: "hace 4 d" },
+  };
+
+  const SCENARIOS = {
+    normal: { tabs: ["s2", "s1", "s3", "s4"], active: "s1" },
+    muchas: { tabs: ["s2", "s1", "s3", "s4", "s5", "s6", "s7", "s8", "s9", "s10"], active: "s1" },
+    una: { tabs: ["s1"], active: "s1" },
+    arrastre: { tabs: ["s2", "s1", "s4", "s3"], active: "s1", staticDrag: "s3" },
+    vacio: { tabs: [], active: null },
+  };
+
+  let S = {};
+  const state = { tabs: [], active: null, staticDrag: null, loading: false, closed: [], sidePanel: false, sidebar: true, justOpened: null, mochiPlace: "corner", mochiSize: "m" };
+  let draftSeq = 0;
+  let loadTimer = 0;
+
+  const resetData = () => {
+    S = {};
+    for (const [id, seed] of Object.entries(SEED)) {
+      S[id] = { ...seed, extra: [], since: seed.status === "working" ? Date.now() - 14000 : 0 };
+    }
+  };
+
+  const loadScenario = (name) => {
+    resetData();
+    const scenario = SCENARIOS[name];
+    state.tabs = [...scenario.tabs];
+    state.active = scenario.active;
+    state.staticDrag = scenario.staticDrag ?? null;
+    state.loading = false;
+    state.closed = [];
+    clearTimeout(loadTimer);
+    closePops();
+    $$("#scenarios [data-scenario]").forEach((button) => button.setAttribute("aria-checked", String(button.dataset.scenario === name)));
+    renderAll();
+    if (state.active) scrollTabIntoView(state.active);
+  };
+
+  // ── Piezas ──────────────────────────────────────────────────────────────────────────────────────────
+  const iconHtml = (workspace, size = "") => {
+    const sizeClass = size ? ` ${size}` : "";
+    if (workspace.kind === "favicon") return `<span class="tab-icon is-favicon${sizeClass}" aria-hidden="true">${FAVICON_REACT_SCAN}</span>`;
+    if (workspace.kind === "consulta") return `<span class="tab-icon is-consulta${sizeClass}" aria-hidden="true">${ICON.chat}</span>`;
+    return `<span class="tab-icon${sizeClass}" style="--ws: ${workspace.color}" aria-hidden="true">${esc(workspace.name[0].toUpperCase())}</span>`;
+  };
+  const pixelsHtml = () => `<span class="pixels" aria-hidden="true">${"<i></i>".repeat(9)}</span>`;
+  const stateHtml = (session) => {
+    if (session.status === "working") return pixelsHtml();
+    if (STATUS_LABEL[session.status]) return `<i class="dot is-${session.status}" aria-hidden="true"></i>`;
+    return "";
+  };
+  const shortTitle = (title, max = 38) => (title.length > max ? `${title.slice(0, max - 1).trimEnd()}…` : title);
+  const numberFor = (index, count) => (index < 8 ? String(index + 1) : index === count - 1 ? "9" : "");
+
+  // ── Pestañas ────────────────────────────────────────────────────────────────────────────────────────
+  const strip = $("#tabs");
+  const zone = $("#tabs-zone");
+
+  const tabHtml = (id, index) => {
+    const session = S[id];
+    const workspace = WS[session.ws];
+    const isActive = id === state.active;
+    const label = [session.title, workspace.name, STATUS_LABEL[session.status]].filter(Boolean).join(", ");
+    const classes = ["tab", session.status === "unread" ? "is-unread" : "", session.draft ? "is-draft" : "", state.justOpened === id ? "is-opening" : ""].filter(Boolean).join(" ");
+    return `<div class="${classes}" role="tab" id="tab-${id}" data-id="${id}" aria-selected="${isActive}" aria-controls="panel" tabindex="${isActive ? 0 : -1}" draggable="true" aria-label="${esc(label)}" aria-keyshortcuts="Delete">
+      <span class="tab-hover" aria-hidden="true"></span>
+      <span class="tab-flare is-left" aria-hidden="true"></span><span class="tab-flare is-right" aria-hidden="true"></span>
+      ${iconHtml(workspace)}
+      <span class="tab-num" aria-hidden="true">${numberFor(index, state.tabs.length)}</span>
+      <span class="tab-title">${esc(session.title)}</span>
+      <span class="tab-end">${stateHtml(session) ? `<span class="tab-state">${stateHtml(session)}</span>` : ""}<button type="button" class="tab-close" tabindex="-1" aria-hidden="true" data-close title="Cerrar pestaña">${ICON.x}</button></span>
+    </div>`;
+  };
+
+  const renderTabs = () => {
+    const focusedId = document.activeElement?.closest?.(".tab")?.dataset.id;
+    const keepNums = strip.classList.contains("show-nums");
+    strip.innerHTML = state.tabs.map(tabHtml).join("");
+    strip.classList.toggle("show-nums", keepNums);
+    state.justOpened = null;
+    $("#tabs-empty").hidden = state.tabs.length > 0;
+    const activeWs = state.active ? WS[S[state.active].ws] : WS.co;
+    const newTip = `Nueva sesión en ${activeWs.name}`;
+    $("#tab-new").dataset.tip = newTip;
+    $("#tab-new").setAttribute("aria-label", newTip);
+    $$(".tab-ghost, .drag-hint", zone).forEach((node) => node.remove());
+    strip.classList.toggle("is-dragging", Boolean(state.staticDrag));
+    if (state.staticDrag && state.tabs.includes(state.staticDrag)) requestAnimationFrame(paintStaticDrag);
+    if (focusedId && state.tabs.includes(focusedId)) $(`#tab-${focusedId}`)?.focus({ preventScroll: true });
+    requestAnimationFrame(updateOverflow);
+  };
+
+  // Estado estático "arrastrando": la pestaña flota sobre el hueco donde va a caer.
+  const paintStaticDrag = () => {
+    const source = $(`#tab-${state.staticDrag}`);
+    if (!source) return;
+    source.classList.add("is-drag-source");
+    const zoneRect = zone.getBoundingClientRect();
+    const rect = source.getBoundingClientRect();
+    const session = S[state.staticDrag];
+    const ghost = document.createElement("div");
+    ghost.className = "tab-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.style.left = `${rect.left - zoneRect.left + 22}px`;
+    ghost.style.top = `${rect.top - zoneRect.top + 2}px`;
+    ghost.style.width = `${Math.max(rect.width, 150)}px`;
+    ghost.innerHTML = `${iconHtml(WS[session.ws])}<span class="tab-title">${esc(session.title)}</span>${stateHtml(session) ? `<span class="tab-state">${stateHtml(session)}</span>` : ""}`;
+    const hint = document.createElement("div");
+    hint.className = "drag-hint";
+    hint.setAttribute("aria-hidden", "true");
+    hint.style.left = `${rect.left - zoneRect.left + 22}px`;
+    hint.textContent = "Suelta para mover · Esc cancela";
+    zone.append(ghost, hint);
+  };
+
+  const updateOverflow = () => {
+    const overflowing = strip.scrollWidth > strip.clientWidth + 1;
+    strip.style.setProperty("--fade-l", strip.scrollLeft > 2 ? "28px" : "0px");
+    strip.style.setProperty("--fade-r", overflowing && strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2 ? "28px" : "0px");
+    const stripRect = strip.getBoundingClientRect();
+    const hidden = $$(".tab", strip).filter((tab) => {
+      const rect = tab.getBoundingClientRect();
+      return rect.left < stripRect.left + 4 || rect.right > stripRect.right - 4;
+    });
+    state.hiddenIds = hidden.map((tab) => tab.dataset.id);
+    const more = $("#tab-more");
+    more.hidden = !overflowing;
+    $("#tab-more-count").textContent = String(hidden.length);
+    const moreLabel = `${hidden.length} ${hidden.length === 1 ? "pestaña fuera de vista" : "pestañas fuera de vista"}. Ver todas`;
+    more.setAttribute("aria-label", moreLabel);
+    more.dataset.tip = "Todas las pestañas";
+  };
+
+  const scrollTabIntoView = (id) => {
+    const tab = $(`#tab-${id}`);
+    if (!tab) return;
+    const left = tab.offsetLeft;
+    const right = left + tab.offsetWidth;
+    if (left < strip.scrollLeft + 10) strip.scrollLeft = left - 28;
+    else if (right > strip.scrollLeft + strip.clientWidth - 10) strip.scrollLeft = right - strip.clientWidth + 28;
+    updateOverflow();
+  };
+
+  // ── Pedidos (derecha) + Mochi (abajo a la derecha o al centro de la barra) ─────────────────────────
+  const NEEDS_YOU = ["approval", "question"];
+  const renderCenter = () => {
+    const workspace = state.active ? WS[S[state.active].ws] : null;
+    const pedidos = workspace?.pedidos;
+    const chip = $("#pedidos");
+    chip.hidden = !pedidos || pedidos.open === 0;
+    $("#actions-sep").hidden = chip.hidden;
+    if (pedidos && pedidos.open) {
+      $("#pedidos-count").textContent = String(pedidos.open);
+      $("#pedidos-dot").hidden = !pedidos.review;
+      const text = `${pedidos.open} ${pedidos.open === 1 ? "pedido" : "pedidos"} en el tablero de ${workspace.name}${pedidos.review ? `, ${pedidos.review} para revisar` : ""}`;
+      chip.setAttribute("aria-label", text);
+      chip.dataset.tip = text;
+    }
+    const ids = Object.keys(S);
+    const working = ids.filter((id) => S[id].status === "working");
+    const waiting = ids.filter((id) => NEEDS_YOU.includes(S[id].status));
+    const failed = ids.filter((id) => S[id].status === "error");
+    // El anillo dice lo más urgente; si algo te espera mientras otra trabaja, el punto ámbar lo avisa igual.
+    const ringState = waiting.length ? "approval" : working.length ? "working" : failed.length ? "error" : "rest";
+    const mochi = $("#mochi");
+    const corner = state.mochiPlace === "corner";
+    const home = corner ? $("#mochi-dock") : $("#mochi-home");
+    if (mochi.parentElement !== home) home.append(mochi);
+    $(".thread-header").classList.toggle("is-mochi-corner", corner);
+    mochi.dataset.state = ringState;
+    mochi.innerHTML = mochiSvg(working.length ? "working" : state.tabs.length || waiting.length ? "calm" : "sleeping") + (working.length && waiting.length ? '<span class="mochi-flag" aria-hidden="true"></span>' : "");
+    const parts = [];
+    if (working.length) parts.push(`${working.length} ${working.length === 1 ? "sesión trabajando" : "sesiones trabajando"}`);
+    if (waiting.length) parts.push(`${waiting.length} ${waiting.length === 1 ? "te necesita" : "te necesitan"}`);
+    if (failed.length) parts.push(`${failed.length} con error`);
+    const mochiText = `Mochi: ${parts.length ? parts.join(", ") : "todo tranquilo"}`;
+    mochi.setAttribute("aria-label", mochiText);
+    mochi.dataset.tip = mochiText;
+    $("#rail-logo").innerHTML = mochiSvg(working.length ? "working" : "calm");
+    renderGlobe(corner ? waiting.find((id) => id !== state.active) : null);
+  };
+
+  // El globo sobre la burbuja (solo abajo): la sesión que te necesita y no estás mirando, con su acción a mano.
+  // Si ya la estás mirando, la tarjeta del hilo basta y el globo no la repite.
+  const renderGlobe = (id) => {
+    const globe = $("#mochi-globe");
+    const wrap = $("#thread-wrap");
+    const shown = Boolean(id) && !openPop;
+    wrap.classList.toggle("has-dock", state.mochiPlace === "corner");
+    wrap.classList.toggle("has-globe", shown);
+    globe.classList.toggle("is-shown", shown);
+    globe.inert = !shown;
+    if (!id) return;
+    const session = S[id];
+    const isQuestion = session.status === "question";
+    const actions = isQuestion
+      ? `<button type="button" class="btn btn-allow" data-globe="open" data-id="${id}">Responder</button>`
+      : `<button type="button" class="btn btn-allow" data-globe="allow" data-id="${id}">Permitir</button><button type="button" class="btn btn-soft" data-globe="deny" data-id="${id}">Rechazar</button>`;
+    globe.innerHTML = `<button type="button" class="globe-open" data-globe="open" data-id="${id}"><strong class="globe-title"><i class="dot is-${session.status}" aria-hidden="true"></i><span>${esc(WS[session.ws].name)} · ${STATUS_LABEL[session.status].toLowerCase()}</span></strong><span class="globe-activity${isQuestion ? "" : " mono"}">${esc(session.activity ?? session.title)}</span><span class="visually-hidden">. Abrir la sesión</span></button><div class="globe-actions">${actions}</div>`;
+  };
+
+  // ── Acciones de la derecha ──────────────────────────────────────────────────────────────────────────
+  const renderActions = () => {
+    const session = state.active ? S[state.active] : null;
+    const lens = $("#act-lens");
+    const learn = $("#act-learn");
+    const lensOff = !session || session.ws === "co";
+    lens.setAttribute("aria-disabled", String(lensOff));
+    lens.dataset.tip = !session ? "Abre una sesión para usar Lens" : lensOff ? "Las consultas no tienen proyecto que abrir" : `Abrir ${WS[session.ws].name} con Lens`;
+    const learnOff = !session || session.draft || session.loadError;
+    learn.setAttribute("aria-disabled", String(learnOff));
+    learn.dataset.tip = learnOff ? "Primero tiene que haber una conversación" : "Guardar lo aprendido en el CLAUDE.md";
+    $("#act-panel").setAttribute("aria-pressed", String(state.sidePanel));
+    $("#side-panel").hidden = !state.sidePanel;
+  };
+
+  // ── Contenido ───────────────────────────────────────────────────────────────────────────────────────
+  const thread = $("#thread");
+  const formatElapsed = (ms) => {
+    const seconds = Math.max(0, Math.round(ms / 1000));
+    return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
+  };
+
+  const renderPanel = () => {
+    const panel = $("#panel");
+    const composer = $("#composer");
+    const session = state.active ? S[state.active] : null;
+    if (session) panel.setAttribute("aria-labelledby", `tab-${state.active}`);
+    else panel.removeAttribute("aria-labelledby");
+    composer.hidden = false;
+    let html = "";
+    if (!session) {
+      html = `<div class="state">${mochiSvg("sleeping")}<span class="state-who"><b>Mochi</b> · durmiendo</span><h2>No tienes sesiones abiertas</h2><p>Abre una desde la barra lateral o empieza una nueva. Cerrar una pestaña no detiene la sesión: sigue en su workspace.</p><div class="state-actions"><button type="button" class="btn btn-allow" data-new>Nueva sesión</button><button type="button" class="btn btn-ghost" data-reopen ${state.closed.length ? "" : "hidden"}>Reabrir la última</button></div></div>`;
+    } else if (state.loading) {
+      html = `<div class="messages skeleton" aria-busy="true" aria-label="Cargando la sesión"><div class="ghost-line ghost-bubble"></div><div class="ghost-line" style="width: 92%"></div><div class="ghost-line" style="width: 76%"></div><div class="ghost-line" style="width: 54%"></div><div class="ghost-line ghost-tool"></div><div class="ghost-line ghost-tool" style="width: 80%"></div></div>`;
+    } else if (session.loadError) {
+      composer.hidden = true;
+      html = `<div class="state" role="alert"><span class="state-icon">${ICON.alert}</span><h2>No pudimos abrir esta sesión</h2><p>El archivo de la sesión no está en <code>~/.claude/projects</code>. Puede que se haya movido la carpeta de ${esc(WS[session.ws].name)} o que se borrara desde otra máquina.</p><div class="state-actions"><button type="button" class="btn btn-soft" data-retry>Reintentar</button><button type="button" class="btn btn-ghost" data-close-current>Cerrar pestaña</button></div></div>`;
+    } else if (session.draft && !session.extra.length) {
+      html = `<div class="state">${mochiSvg("calm")}<span class="state-who"><b>Mochi</b> · listo en ${esc(WS[session.ws].name)}</span><h2>¿Qué hacemos?</h2><p>La pestaña toma el nombre de lo primero que le pidas. Lo que hagas aquí lo retomas con <code>claude --resume</code>.</p><div class="state-keys"><kbd>${MOD}</kbd><kbd>1</kbd>–<kbd>9</kbd><span>&nbsp;para saltar entre pestañas</span></div></div>`;
+    } else {
+      const body = session.body ? session.body(session) : H.user(session.title) + H.text("<p>Quedó hecho. El resumen está arriba y los cambios en el panel lateral.</p>");
+      const thinking = session.status === "working" ? `<div class="thinking-pill">${pixelsHtml()}<span class="shimmer">Pensando</span><span class="thinking-timer" data-since="${session.since}">${formatElapsed(Date.now() - session.since)}</span>${session.activity ? `<span class="thinking-what">${esc(session.activity)}</span>` : ""}</div>` : "";
+      html = `<div class="messages">${body}${session.extra.join("")}${thinking}</div>`;
+    }
+    thread.innerHTML = html;
+    thread.scrollTop = thread.scrollHeight;
+    // Composer
+    const prompt = $("#prompt");
+    prompt.placeholder = !session ? "Pídele algo a Mochi… se abre una sesión nueva en Consultas" : session.draft ? `¿Qué hacemos en ${WS[session.ws].name}?  ( / para comandos)` : "Pídele algo a Mochi…  ( / para comandos)";
+    const branch = session ? WS[session.ws].branch : null;
+    $("#branch-chip").hidden = !branch;
+    $("#branch-name").textContent = branch ?? "";
+    const send = $("#send");
+    const isWorking = session?.status === "working";
+    send.classList.toggle("is-stop", isWorking);
+    send.setAttribute("aria-label", isWorking ? "Detener" : "Enviar");
+  };
+
+  // ── Barra lateral ───────────────────────────────────────────────────────────────────────────────────
+  const renderSidebar = () => {
+    const sidebar = $("#sidebar");
+    sidebar.hidden = !state.sidebar;
+    if (!state.sidebar) return;
+    const activeWs = state.active ? S[state.active].ws : null;
+    sidebar.innerHTML = `<button type="button" class="new-workspace" data-mock="Abriría el diálogo de Nuevo workspace">${ICON.plus}<span>Nuevo workspace</span></button>
+      <nav class="ws-list" aria-label="Workspaces">${WS_ORDER.map((wsId) => {
+        const workspace = WS[wsId];
+        const sessions = Object.entries(S).filter(([, session]) => session.ws === wsId && !session.draft);
+        return `<div class="ws-block"><div class="ws-row"${wsId === activeWs ? ' aria-current="true"' : ""}>${iconHtml(workspace, "is-20")}<span>${esc(workspace.name)}</span><span class="count">${sessions.length}</span></div>
+          <ul class="ws-sessions">${sessions.map(([id, session]) => {
+            const open = state.tabs.includes(id);
+            const marker = stateHtml(session);
+            return `<li><button type="button" class="session-row${session.status === "unread" ? " is-unread" : ""}" data-open="${id}"${id === state.active ? ' aria-current="true"' : ""} aria-label="${esc([session.title, STATUS_LABEL[session.status], open ? "abierta en una pestaña" : ""].filter(Boolean).join(", "))}"><span class="t">${esc(session.title)}</span>${marker ? `<span class="state-slot">${marker}</span>` : `<span class="when">${esc(session.when)}</span>`}${open ? `<span class="open-mark" aria-hidden="true">${ICON.tab}</span>` : ""}</button></li>`;
+          }).join("")}</ul></div>`;
+      }).join("")}</nav>`;
+  };
+
+  const renderAll = () => {
+    renderTabs();
+    renderCenter();
+    renderActions();
+    renderPanel();
+    renderSidebar();
+  };
+
+  // ── Acciones sobre pestañas ─────────────────────────────────────────────────────────────────────────
+  const live = $("#live");
+  const announce = (message) => {
+    live.textContent = "";
+    requestAnimationFrame(() => { live.textContent = message; });
+  };
+
+  const activate = (id, { focus = false } = {}) => {
+    if (!S[id]) return;
+    const changed = id !== state.active;
+    state.active = id;
+    state.staticDrag = null;
+    if (S[id].status === "unread") S[id].status = "idle";
+    if (changed && !S[id].draft) {
+      state.loading = true;
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(() => { state.loading = false; renderPanel(); }, 300);
+    }
+    hideCard();
+    renderAll();
+    scrollTabIntoView(id);
+    if (focus) $(`#tab-${id}`)?.focus({ preventScroll: true });
+  };
+
+  // Al pasar del tope se cierra la inactiva más vieja que esté tranquila; nunca una que trabaja o espera.
+  const enforceCap = (protect = []) => {
+    const keep = new Set([state.active, ...protect]);
+    while (state.tabs.length > MAX_TABS) {
+      const calm = (id) => !keep.has(id) && ["idle", "error"].includes(S[id].status);
+      const busy = (id) => ["working", "approval", "question"].includes(S[id].status);
+      const victim = state.tabs.find(calm) ?? state.tabs.find((id) => !keep.has(id) && !busy(id)) ?? state.tabs.find((id) => id !== state.active);
+      state.tabs.splice(state.tabs.indexOf(victim), 1);
+      toast(`Se cerró «${shortTitle(S[victim].title, 30)}» para dejar espacio (máximo ${MAX_TABS}).`);
+    }
+  };
+
+  const insertAfterActive = (id) => {
+    const index = state.tabs.indexOf(state.active);
+    state.tabs.splice(index < 0 ? state.tabs.length : index + 1, 0, id);
+    state.justOpened = id;
+  };
+
+  const openSession = (id) => {
+    if (!state.tabs.includes(id)) {
+      const previous = state.active;
+      insertAfterActive(id);
+      state.active = id;
+      enforceCap([previous]);
+      state.active = null;
+    }
+    activate(id);
+  };
+
+  const newTab = () => {
+    const previous = state.active;
+    const wsId = previous ? S[previous].ws : "co";
+    const id = `n${++draftSeq}`;
+    S[id] = { ws: wsId, title: "Nueva sesión", status: "idle", draft: true, when: "ahora", extra: [], since: 0 };
+    insertAfterActive(id);
+    state.active = id;
+    enforceCap([previous]);
+    state.active = null;
+    activate(id);
+    announce(`Nueva sesión en ${WS[wsId].name}`);
+    $("#prompt").focus();
+  };
+
+  const closeTab = (id) => {
+    const index = state.tabs.indexOf(id);
+    if (index < 0) return;
+    const element = $(`#tab-${id}`);
+    const hadFocus = Boolean(element?.contains(document.activeElement));
+    hideCard();
+    const finish = () => {
+      const at = state.tabs.indexOf(id);
+      if (at < 0) return;
+      state.tabs.splice(at, 1);
+      state.closed.push({ id, index: at });
+      const session = S[id];
+      if (state.active === id) {
+        const next = state.tabs[at] ?? state.tabs[at - 1] ?? null;
+        state.active = null;
+        if (next) activate(next, { focus: hadFocus });
+        else renderAll();
+      } else {
+        renderAll();
+        if (hadFocus && state.active) $(`#tab-${state.active}`)?.focus({ preventScroll: true });
+      }
+      const busy = ["working", "approval", "question"].includes(session.status);
+      toast(busy ? `«${shortTitle(session.title, 30)}» sigue en marcha; la encuentras en la barra lateral.` : `Cerraste «${shortTitle(session.title, 34)}».`, { undo: reopenLast });
+      announce(`Pestaña cerrada: ${session.title}`);
+    };
+    if (!element || reduceMotion) return finish();
+    const width = element.getBoundingClientRect().width;
+    element.style.flex = `0 0 ${width}px`;
+    element.style.minWidth = "0";
+    void element.offsetWidth;
+    element.classList.add("is-closing");
+    element.style.flexBasis = "0px";
+    element.style.paddingLeft = "0";
+    element.style.paddingRight = "0";
+    setTimeout(finish, 170);
+  };
+
+  const reopenLast = () => {
+    const last = state.closed.pop();
+    if (!last || state.tabs.includes(last.id) || !S[last.id]) return;
+    state.tabs.splice(Math.min(last.index, state.tabs.length), 0, last.id);
+    state.justOpened = last.id;
+    enforceCap();
+    activate(last.id);
+    announce(`Pestaña reabierta: ${S[last.id].title}`);
+  };
+
+  const moveTab = (id, delta) => {
+    const from = state.tabs.indexOf(id);
+    const to = Math.max(0, Math.min(state.tabs.length - 1, from + delta));
+    if (from === to) return;
+    state.tabs.splice(to, 0, ...state.tabs.splice(from, 1));
+    state.staticDrag = null;
+    renderTabs();
+    $(`#tab-${id}`)?.focus();
+    scrollTabIntoView(id);
+    announce(`${S[id].title}: posición ${to + 1} de ${state.tabs.length}`);
+  };
+
+  // Simula una sesión que trabaja y termina: si la estás mirando queda leída; si no, con el punto de no leído.
+  const runFor = (id, ms, activity, resultHtml) => {
+    const session = S[id];
+    session.status = "working";
+    session.activity = activity;
+    session.since = Date.now();
+    renderAll();
+    setTimeout(() => {
+      const current = S[id];
+      if (!current || current.status !== "working") return;
+      current.status = state.active === id && document.hasFocus() ? "idle" : "unread";
+      current.when = "ahora";
+      if (resultHtml) current.extra.push(resultHtml);
+      renderAll();
+      announce(`${current.title}: terminó`);
+    }, ms);
+  };
+
+  // ── Eventos de la tira ──────────────────────────────────────────────────────────────────────────────
+  strip.addEventListener("click", (event) => {
+    const tab = event.target.closest(".tab");
+    if (!tab) return;
+    if (event.target.closest("[data-close]")) return closeTab(tab.dataset.id);
+    activate(tab.dataset.id);
+  });
+  strip.addEventListener("mousedown", (event) => { if (event.button === 1) event.preventDefault(); });
+  strip.addEventListener("auxclick", (event) => {
+    const tab = event.target.closest(".tab");
+    if (event.button !== 1 || !tab) return;
+    event.preventDefault();
+    closeTab(tab.dataset.id);
+  });
+  strip.addEventListener("keydown", (event) => {
+    const tab = event.target.closest(".tab");
+    if (!tab) return;
+    const id = tab.dataset.id;
+    const index = state.tabs.indexOf(id);
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      return moveTab(id, event.key === "ArrowLeft" ? -1 : 1);
+    }
+    const focusAt = (at) => {
+      const target = $(`#tab-${state.tabs[at]}`);
+      if (!target) return;
+      $$(".tab", strip).forEach((node) => node.setAttribute("tabindex", "-1"));
+      target.setAttribute("tabindex", "0");
+      target.focus();
+      scrollTabIntoView(state.tabs[at]);
+    };
+    if (event.key === "ArrowRight") { event.preventDefault(); focusAt((index + 1) % state.tabs.length); }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); focusAt((index - 1 + state.tabs.length) % state.tabs.length); }
+    else if (event.key === "Home") { event.preventDefault(); focusAt(0); }
+    else if (event.key === "End") { event.preventDefault(); focusAt(state.tabs.length - 1); }
+    else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activate(id, { focus: true }); }
+    else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); closeTab(id); }
+  });
+  strip.addEventListener("wheel", (event) => {
+    if (strip.scrollWidth <= strip.clientWidth || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    strip.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }, { passive: false });
+  strip.addEventListener("scroll", () => { hideCard(); requestAnimationFrame(updateOverflow); });
+  new ResizeObserver(() => updateOverflow()).observe(zone);
+
+  // Arrastrar para reordenar (HTML5 DnD; Esc o soltar fuera devuelve el orden original).
+  let drag = null;
+  strip.addEventListener("dragstart", (event) => {
+    const tab = event.target.closest?.(".tab");
+    if (!tab) return;
+    state.staticDrag = null;
+    $$(".tab-ghost, .drag-hint", zone).forEach((node) => node.remove());
+    $$(".is-drag-source", strip).forEach((node) => node.classList.remove("is-drag-source"));
+    drag = { id: tab.dataset.id, origin: [...state.tabs], dropped: false };
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", tab.dataset.id);
+    hideCard();
+    requestAnimationFrame(() => { tab.classList.add("is-drag-source"); strip.classList.add("is-dragging"); });
+  });
+  strip.addEventListener("dragover", (event) => {
+    if (!drag) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const source = $(`#tab-${drag.id}`);
+    const before = $$(".tab", strip).filter((tab) => tab !== source).find((tab) => {
+      const rect = tab.getBoundingClientRect();
+      return event.clientX < rect.left + rect.width / 2;
+    }) ?? null;
+    if (before ? source.nextElementSibling !== before : strip.lastElementChild !== source) strip.insertBefore(source, before);
+    const stripRect = strip.getBoundingClientRect();
+    if (event.clientX < stripRect.left + 32) strip.scrollLeft -= 12;
+    else if (event.clientX > stripRect.right - 32) strip.scrollLeft += 12;
+  });
+  strip.addEventListener("drop", (event) => {
+    if (!drag) return;
+    event.preventDefault();
+    drag.dropped = true;
+  });
+  strip.addEventListener("dragend", () => {
+    if (!drag) return;
+    const order = $$(".tab", strip).map((tab) => tab.dataset.id);
+    const { id, dropped, origin } = drag;
+    drag = null;
+    state.tabs = dropped ? order : origin;
+    strip.classList.remove("is-dragging");
+    renderTabs();
+    renderSidebar();
+    if (dropped) announce(`${S[id].title}: posición ${state.tabs.indexOf(id) + 1} de ${state.tabs.length}`);
+  });
+
+  // ── Tarjeta al pasar sobre una pestaña: el título entero, el workspace y qué está pasando ───────────
+  const card = $("#tab-card");
+  let cardTimer = 0;
+  let cardWarmUntil = 0; // pasando de una pestaña a la vecina, la tarjeta aparece al tiro
+  const hideCard = () => {
+    clearTimeout(cardTimer);
+    if (card.classList.contains("is-on")) cardWarmUntil = Date.now() + 350;
+    card.classList.remove("is-on");
+  };
+  strip.addEventListener("mouseover", (event) => {
+    const tab = event.target.closest(".tab");
+    if (!tab || drag || state.staticDrag || tab.contains(event.relatedTarget)) return;
+    clearTimeout(cardTimer);
+    cardTimer = setTimeout(() => showCard(tab), Date.now() < cardWarmUntil ? 60 : 520);
+  });
+  strip.addEventListener("mouseout", (event) => {
+    const tab = event.target.closest(".tab");
+    if (tab && !tab.contains(event.relatedTarget)) hideCard();
+  });
+  strip.addEventListener("mousedown", hideCard);
+  const showCard = (tab) => {
+    if (!tab.isConnected) return;
+    const id = tab.dataset.id;
+    const session = S[id];
+    const workspace = WS[session.ws];
+    const index = state.tabs.indexOf(id);
+    const number = numberFor(index, state.tabs.length);
+    const status = STATUS_LABEL[session.status];
+    card.innerHTML = `<div class="tc-head">${iconHtml(workspace)}<span>${esc(workspace.name)}</span>${workspace.branch ? `<span>·</span><span class="mono">${esc(workspace.branch)}</span>` : ""}</div>
+      <div class="tc-title">${esc(session.title)}</div>
+      ${status ? `<div class="tc-status">${stateHtml(session)}<span>${status}${session.activity && ["working", "approval", "question"].includes(session.status) ? ` · ${esc(session.activity)}` : ""}</span></div>` : `<div class="tc-status is-quiet">${session.draft ? "Borrador: aún no le pides nada" : `Última actividad ${esc(session.when)}`}</div>`}
+      <div class="tc-foot">${number ? `<kbd>${MOD}</kbd><kbd>${number}</kbd><span>&nbsp;·&nbsp;</span>` : ""}<span>clic con la rueda o Supr para cerrar</span></div>`;
+    const rect = tab.getBoundingClientRect();
+    card.style.left = `${Math.min(Math.max(8, rect.left), innerWidth - 308)}px`;
+    card.style.top = `${rect.bottom + 6}px`;
+    card.classList.add("is-on");
+  };
+
+  // ── Atajos globales ─────────────────────────────────────────────────────────────────────────────────
+  let numsTimer = 0;
+  document.addEventListener("keydown", (event) => {
+    if ((event.key === "Control" || event.key === "Meta") && !event.repeat) {
+      clearTimeout(numsTimer);
+      numsTimer = setTimeout(() => strip.classList.add("show-nums"), 450);
+      return;
+    }
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && !event.altKey && !event.shiftKey && /^Digit[1-9]$/.test(event.code)) {
+      if (!state.tabs.length) return;
+      const n = Number(event.code.slice(5));
+      const index = n === 9 ? state.tabs.length - 1 : n - 1;
+      if (index >= state.tabs.length) return;
+      event.preventDefault();
+      activate(state.tabs[index]);
+      return;
+    }
+    if (event.key === "Escape") { closePops(); hideTip(); }
+  });
+  const hideNums = () => { clearTimeout(numsTimer); strip.classList.remove("show-nums"); };
+  document.addEventListener("keyup", (event) => { if (!event.ctrlKey && !event.metaKey) hideNums(); });
+  window.addEventListener("blur", hideNums);
+
+  // ── Menús: "todas las pestañas" y Mochi ─────────────────────────────────────────────────────────────
+  const moreMenu = $("#more-menu");
+  const mochiPop = $("#mochi-pop");
+  let openPop = null;
+  const closePops = (restoreFocus = false) => {
+    if (!openPop) return;
+    const { pop, anchor } = openPop;
+    pop.hidden = true;
+    anchor.setAttribute("aria-expanded", "false");
+    openPop = null;
+    if (pop === mochiPop) renderCenter();
+    if (restoreFocus) anchor.focus();
+  };
+  // Desde la barra el menú baja; desde la burbuja de abajo sube, alineado a su borde derecho.
+  const placePop = (pop, anchor, align) => {
+    const rect = anchor.getBoundingClientRect();
+    const width = pop.offsetWidth || 320;
+    const left = align === "center" ? rect.left + rect.width / 2 - width / 2 : rect.right - width;
+    pop.style.left = `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`;
+    pop.style.top = align === "up" ? `${Math.max(8, rect.top - pop.offsetHeight - 12)}px` : `${rect.bottom + 8}px`;
+  };
+  const showPop = (pop, anchor, align) => {
+    const wasOpen = openPop?.pop === pop;
+    closePops();
+    if (wasOpen) return;
+    hideCard();
+    hideTip();
+    pop.hidden = false;
+    anchor.setAttribute("aria-expanded", "true");
+    placePop(pop, anchor, align);
+    openPop = { pop, anchor };
+    (pop.querySelector('[aria-checked="true"]') ?? pop.querySelector(".pop-item"))?.focus();
+  };
+  const popItem = (id, role, extra = "") => {
+    const session = S[id];
+    const workspace = WS[session.ws];
+    const status = STATUS_LABEL[session.status];
+    const isActive = id === state.active;
+    return `<button type="button" class="pop-item" role="${role}" data-open="${id}"${role === "menuitemradio" ? ` aria-checked="${isActive}"` : ""}>${iconHtml(workspace, "is-20")}<span class="meta"><b>${esc(session.title)}</b><small>${esc(workspace.name)}${status ? ` · ${status}` : ""}</small></span>${extra}${stateHtml(session) ? `<span class="tab-state">${stateHtml(session)}</span>` : ""}${isActive && role === "menuitemradio" ? `<span class="check" aria-hidden="true">${ICON.check}</span>` : ""}</button>`;
+  };
+  const renderMoreMenu = () => {
+    const hidden = new Set(state.hiddenIds ?? []);
+    moreMenu.innerHTML = `<div class="pop-head"><span><b>${state.tabs.length}</b> pestañas abiertas</span><span>máx. ${MAX_TABS}</span></div>`
+      + state.tabs.map((id) => popItem(id, "menuitemradio", hidden.has(id) ? '<span class="pop-tag">fuera de vista</span>' : "")).join("");
+  };
+  const renderMochiPop = () => {
+    const ids = Object.keys(S).filter((id) => ["approval", "question", "working", "unread", "error"].includes(S[id].status));
+    const rank = { approval: 0, question: 1, working: 2, error: 3, unread: 4 };
+    ids.sort((first, second) => rank[S[first].status] - rank[S[second].status]);
+    mochiPop.innerHTML = ids.length
+      ? `<div class="pop-head"><span><b>Mochi</b> · lo que está pasando</span><span>${ids.length}</span></div>${ids.map((id) => popItem(id, "button")).join("")}`
+      : `<div class="pop-empty">${mochiSvg("sleeping")}<span>Todo tranquilo: ninguna sesión trabajando ni esperando.</span></div>`;
+  };
+  $("#tab-more").addEventListener("click", (event) => { renderMoreMenu(); showPop(moreMenu, event.currentTarget, "right"); });
+  $("#mochi").addEventListener("click", (event) => {
+    renderMochiPop();
+    showPop(mochiPop, event.currentTarget, state.mochiPlace === "corner" ? "up" : "center");
+    if (openPop) renderGlobe(null);
+  });
+  $("#mochi-globe").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-globe]");
+    if (!button) return;
+    const id = button.dataset.id;
+    if (button.dataset.globe === "open") return openSession(id);
+    if (button.dataset.globe === "deny") {
+      S[id].status = "idle";
+      S[id].extra.push(H.note("Rechazaste el comando desde Mochi. Claude espera otra indicación."));
+      return renderAll();
+    }
+    runFor(id, 5200, "Bash · pnpm test funnels --run", H.tools(H.tool("term", "Bash", "pnpm test funnels --run", '<span class="diff"><span class="diff-add">12 pasaron</span></span>')) + H.note("Terminó en 5 s · la etapa ya avanza sola"));
+  });
+  const setMochiPlace = (place) => {
+    state.mochiPlace = place;
+    $$("#mochi-place [data-place]").forEach((button) => button.setAttribute("aria-checked", String(button.dataset.place === place)));
+    closePops();
+    renderCenter();
+    requestAnimationFrame(updateOverflow);
+  };
+  $("#mochi-place").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-place]");
+    if (button) setMochiPlace(button.dataset.place);
+  });
+  $("#mochi-size").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-size]");
+    if (!button) return;
+    state.mochiSize = button.dataset.size;
+    document.documentElement.dataset.mochiSize = state.mochiSize;
+    $$("#mochi-size [data-size]").forEach((option) => option.setAttribute("aria-checked", String(option === button)));
+    closePops();
+  });
+  for (const pop of [moreMenu, mochiPop]) {
+    pop.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-open]");
+      if (!item) return;
+      closePops();
+      openSession(item.dataset.open);
+      $(`#tab-${item.dataset.open}`)?.focus({ preventScroll: true });
+    });
+    pop.addEventListener("keydown", (event) => {
+      const items = $$(".pop-item", pop);
+      const at = items.indexOf(document.activeElement);
+      if (event.key === "ArrowDown") { event.preventDefault(); items[(at + 1) % items.length]?.focus(); }
+      else if (event.key === "ArrowUp") { event.preventDefault(); items[(at - 1 + items.length) % items.length]?.focus(); }
+      else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closePops(true); }
+      else if (event.key === "Tab") closePops();
+    });
+  }
+  document.addEventListener("pointerdown", (event) => {
+    if (openPop && !openPop.pop.contains(event.target) && !openPop.anchor.contains(event.target)) closePops();
+  });
+  window.addEventListener("resize", () => { if (openPop) closePops(); hideCard(); });
+
+  // ── Tooltips ([data-tip]) ───────────────────────────────────────────────────────────────────────────
+  const tip = $("#tip");
+  let tipTimer = 0;
+  const hideTip = () => { clearTimeout(tipTimer); tip.classList.remove("is-on"); };
+  const showTipFor = (element) => {
+    if (openPop) return;
+    if (element.closest(".mochi-dock") && $("#mochi-globe").classList.contains("is-shown")) return; // el globo ya lo dice
+    tip.textContent = element.dataset.tip;
+    const rect = element.getBoundingClientRect();
+    tip.style.left = "0px";
+    tip.classList.add("is-on");
+    const width = tip.offsetWidth;
+    const inRail = Boolean(element.closest(".rail"));
+    const inDock = Boolean(element.closest(".mochi-dock"));
+    tip.style.left = `${inRail ? rect.right + 8 : inDock ? rect.right - width : Math.max(8, Math.min(rect.left + rect.width / 2 - width / 2, innerWidth - width - 8))}px`;
+    tip.style.top = `${inRail ? rect.top + rect.height / 2 - tip.offsetHeight / 2 : inDock ? rect.top - tip.offsetHeight - 8 : rect.bottom + 8}px`;
+  };
+  document.addEventListener("pointerover", (event) => {
+    const element = event.target.closest("[data-tip]");
+    if (!element) return;
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(() => showTipFor(element), 380);
+  });
+  document.addEventListener("pointerout", (event) => {
+    const element = event.target.closest("[data-tip]");
+    if (element && !element.contains(event.relatedTarget)) hideTip();
+  });
+  document.addEventListener("focusin", (event) => {
+    const element = event.target.closest?.("[data-tip]");
+    if (element && element.matches(":focus-visible")) showTipFor(element);
+  });
+  document.addEventListener("focusout", hideTip);
+  document.addEventListener("pointerdown", hideTip);
+
+  // ── Aviso con deshacer ──────────────────────────────────────────────────────────────────────────────
+  const toastEl = $("#toast");
+  let toastTimer = 0;
+  let toastUndo = null;
+  const toast = (message, { undo } = {}) => {
+    $("#toast-text").textContent = message;
+    toastUndo = undo ?? null;
+    $("#toast-undo").hidden = !undo;
+    toastEl.classList.add("is-on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("is-on"), 5000);
+  };
+  $("#toast-undo").addEventListener("click", () => {
+    toastEl.classList.remove("is-on");
+    toastUndo?.();
+    toastUndo = null;
+  });
+
+  // ── Resto de la interfaz ────────────────────────────────────────────────────────────────────────────
+  $("#tab-new").addEventListener("click", newTab);
+  $("#pedidos").addEventListener("click", () => {
+    const workspace = WS[S[state.active].ws];
+    toast(`Abriría el Tablero de ${workspace.name}: ${workspace.pedidos.open} pedidos${workspace.pedidos.review ? `, ${workspace.pedidos.review} para revisar` : ""}.`);
+  });
+  $("#act-lens").addEventListener("click", (event) => {
+    if (event.currentTarget.getAttribute("aria-disabled") === "true") return;
+    toast(`Abriría ${WS[S[state.active].ws].name} con la toolbar de Lens.`);
+  });
+  $("#act-learn").addEventListener("click", (event) => {
+    if (event.currentTarget.getAttribute("aria-disabled") === "true") return;
+    toast("Guardaría lo aprendido de esta sesión en el CLAUDE.md.");
+  });
+  $("#act-panel").addEventListener("click", () => {
+    state.sidePanel = !state.sidePanel;
+    renderActions();
+    requestAnimationFrame(updateOverflow);
+  });
+  $("#toggle-sidebar").addEventListener("click", (event) => {
+    state.sidebar = !state.sidebar;
+    event.currentTarget.setAttribute("aria-pressed", String(state.sidebar));
+    renderSidebar();
+    if (state.staticDrag) renderTabs();
+    requestAnimationFrame(updateOverflow);
+  });
+  $("#scenarios").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-scenario]");
+    if (button) loadScenario(button.dataset.scenario);
+  });
+  $("#sidebar").addEventListener("click", (event) => {
+    const row = event.target.closest("[data-open]");
+    if (row) return openSession(row.dataset.open);
+    const mock = event.target.closest("[data-mock]");
+    if (mock) toast(mock.dataset.mock);
+  });
+  $$(".rail-item").forEach((item) => item.addEventListener("click", () => {
+    if (item.getAttribute("aria-current") !== "true") toast("Las otras secciones no son parte de este mockup.");
+  }));
+
+  thread.addEventListener("click", (event) => {
+    const id = state.active;
+    if (event.target.closest("[data-new]")) return newTab();
+    if (event.target.closest("[data-reopen]")) return reopenLast();
+    if (event.target.closest("[data-close-current]")) return closeTab(id);
+    if (event.target.closest("[data-retry]")) {
+      state.loading = true;
+      renderPanel();
+      setTimeout(() => { S[id].loadError = false; state.loading = false; renderAll(); announce("Sesión cargada"); }, 700);
+      return;
+    }
+    const act = event.target.closest("[data-act]");
+    if (act) {
+      if (act.dataset.act === "deny") {
+        S[id].status = "idle";
+        S[id].extra.push(H.note("Rechazaste el comando. Claude espera otra indicación."));
+        return renderAll();
+      }
+      return runFor(id, 5200, "Bash · pnpm test funnels --run", H.tools(H.tool("term", "Bash", "pnpm test funnels --run", '<span class="diff"><span class="diff-add">12 pasaron</span></span>')) + H.note("Terminó en 5 s · la etapa ya avanza sola"));
+    }
+    const answer = event.target.closest("[data-answer]");
+    if (answer) {
+      S[id].extra.push(H.user(answer.textContent));
+      return runFor(id, 4200, "Guardando el atajo en prefs.json", H.text(`<p>Listo: quedó <b>${esc(answer.textContent)}</b> y se puede cambiar en Ajustes → Teclado.</p>`));
+    }
+  });
+
+  const composer = $("#composer");
+  const prompt = $("#prompt");
+  prompt.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      composer.requestSubmit();
+    }
+  });
+  composer.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = prompt.value.trim();
+    let session = state.active ? S[state.active] : null;
+    if (session?.status === "working" && !text) {
+      session.status = "idle";
+      session.extra.push(H.note("Detenido."));
+      return renderAll();
+    }
+    if (!text) return;
+    if (!session) {
+      newTab();
+      session = S[state.active];
+    }
+    const id = state.active;
+    if (session.draft) {
+      session.draft = false;
+      session.title = text.length > 64 ? `${text.slice(0, 63).trimEnd()}…` : text;
+    }
+    session.extra.push(H.user(text));
+    prompt.value = "";
+    runFor(id, 3800, "Pensando", H.text("<p>(Mockup) Aquí respondería Claude. Mientras tanto, cambia de pestaña: cuando termine, esta queda con el punto de no leído.</p>"));
+  });
+
+  setInterval(() => {
+    for (const timer of $$(".thinking-timer[data-since]")) timer.textContent = formatElapsed(Date.now() - Number(timer.dataset.since));
+  }, 1000);
+
+  $("#mock-keys").innerHTML = `<kbd>${MOD}</kbd><kbd>1–9</kbd><span>ir</span><kbd>${MOD}</kbd><kbd>⇧</kbd><kbd>←→</kbd><span>mover</span><kbd>Supr</kbd><span>cerrar</span><span>· rueda cierra · arrastra para ordenar</span>`;
+
+  state.sidebar = innerWidth >= 1280;
+  $("#toggle-sidebar").setAttribute("aria-pressed", String(state.sidebar));
+  loadScenario("normal");
+})();
+</script>
+</body>
+</html>

@@ -16,5 +16,4 @@ export const recentRunsQuery = (periodDays: number) =>
     staleTime: 0,
   });
 
-export const stopRun = (runId: string) => sendJson<unknown>(`/runs/${runId}/stop`, "POST").catch(() => {});
 export const allowPermission = (permissionId: string) => sendJson<unknown>(`/permissions/${permissionId}`, "POST", { choice: "allow" }).catch(() => {});

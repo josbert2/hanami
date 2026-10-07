@@ -1,3 +1,4 @@
+import { CHECKLIST_NOTE_HEADER } from "../checklist/checklist-parse";
 import type { ParsedUserMessage } from "../thread-types";
 
 const listLines = (block: string) =>
@@ -11,7 +12,7 @@ const listLines = (block: string) =>
 // as cards and chips instead of raw text.
 export const parseUserMessage = (raw: unknown): ParsedUserMessage => {
   let text = String(raw ?? "");
-  const result: ParsedUserMessage = { text: "", quotes: [], files: [], references: [], snippets: [], imageCount: 0, fromBoard: false };
+  const result: ParsedUserMessage = { text: "", quotes: [], files: [], references: [], snippets: [], checklist: [], imageCount: 0, fromBoard: false };
   const boardMatch = text.match(/^Pedido del tablero #[\w-]+: ([\s\S]*?)\n\nYa está anotado:[^\n]*$/);
   if (boardMatch) {
     result.fromBoard = true;
@@ -33,6 +34,13 @@ export const parseUserMessage = (raw: unknown): ParsedUserMessage => {
     if (trimmed.startsWith("De dónde vienen los adjuntos:")) continue;
     if (trimmed.startsWith("Archivos adjuntos (ábrelos con Read):")) {
       result.files.push(...listLines(trimmed));
+      continue;
+    }
+    if (trimmed.startsWith(CHECKLIST_NOTE_HEADER)) {
+      for (const line of trimmed.split("\n").slice(1)) {
+        const match = /^-\s*\[([ xX])\]\s*(.*?)(?:\s+—\s+lo desmarqué)?$/.exec(line.trim());
+        if (match) result.checklist.push({ text: match[2] ?? "", isDone: match[1] !== " " });
+      }
       continue;
     }
     if (trimmed.startsWith("Referencias de diseño elegidas")) {
