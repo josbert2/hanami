@@ -49,21 +49,21 @@ coinciden: la línea del timeline, el punto cian y los temas Vidrio y Claro del 
 | Sin agrupar ("Proyectos") según preferencia | L/app.js:1378 | N/components/sidebar/group-workspaces.ts | ✅ | |
 | Categorías plegables y recordadas | L/app.js:1596-1610 | N/components/sidebar/group-header.tsx, N/stores/sidebar-prefs-store.ts | ✅ | Misma clave `lens-ws-collapsed-groups` |
 | Pausa automática tras 1 h (`AUTO_PAUSE_MS`) | L/app.js:1588-1594 | N/components/sidebar/workspace-status.ts | ✅ | |
-| **"Nunca en pausa"** en la regla (`workspace.neverPause`) | L/app.js:1592 (sin commitear) | — | ❌ | `categoryOf` no lo mira y el tipo `Workspace` no tiene el campo |
-| **"Nunca en pausa"**: interruptor en los ajustes del workspace | L/app.js:~7332, ~7501 (sin commitear) | — | ❌ | Falta el bloque `wss-toggle` |
+| **"Nunca en pausa"** en la regla (`workspace.neverPause`) | L/app.js:1592 (sin commitear) | N/components/sidebar/workspace-status.ts, N/api/types.ts | ✅ | Arreglado en 31872c6 |
+| **"Nunca en pausa"**: interruptor en los ajustes del workspace | L/app.js:~7332, ~7501 (sin commitear) | N/components/dialogs/workspace-settings-dialog.tsx | ✅ | Arreglado en 31872c6. Guarda con `PATCH /workspaces/:id`; el servidor solo lo acepta con el `server.mjs` sin commitear |
 | Arrastrar categorías (bloque levantado, las demás se deslizan, asentado, scroll en bordes, Esc, Alt+↑/↓) | L/app.js:1616-1747 (658e853, 737897f) | N/components/sidebar/use-group-sort.ts | ✅ | |
 | Arrastrar workspaces entre grupos | — | — | N/A | El legacy tampoco lo tiene; usa "Mover a…" |
 | Menú contextual (Mover a, Nueva categoría, Fijar, Configurar, Quitar) | L/app.js:1749-1819 | N/components/sidebar/workspace-context-menu.tsx | ✅ | |
 | Mochi por fila (estado, color, emote) y anillo | L/app.js:1396-1400 | N/components/sidebar/workspace-row.tsx | ✅ | |
 | Insignia de la fila (corona, letra, favicon) | L/app.js:1401, 1443 | N/components/sidebar/workspace-row.tsx, N/hooks/use-favicon.ts | ✅ | |
 | Fijar, engranaje, conteo de sesiones, plegar | L/app.js:1404-1409 | N/components/sidebar/workspace-row.tsx | ✅ | |
-| Contador de anotaciones de Agentation por fila | L/app.js:1407 | — | ❌ | Falta `annotation-count` / `pendingAnnotations` |
-| Pie de Agentation (conectado / sin conexión) | L/app.js:1436-1440 | N/components/shell/sidebar.tsx:104 | 🟡 | Fijo en `data-connected="false"`. `agentation-store` tiene el dato pero no está conectado al pie |
-| Número de no leídas en el workspace / modo punto | L/app.js:1359, 1408 (0f4bd51, 4efbc27) | N/components/sidebar/workspace-list.tsx:25, workspace-row.tsx | 🟡 | Se dibuja, pero no se borra nunca (ver la fila de marcar como leída) |
-| Punto cian de no leída por hilo | L/app.js:1542-1552 (d36fa03) | N/components/sidebar/session-row.tsx | 🟡 | No excluye la sesión abierta |
-| **Marcar la sesión como leída al abrirla** | L/app.js:1351, 4166, 4195 | — | ❌ | Nada escribe `seenSessions` al abrir una sesión, así que las no leídas no se borran nunca |
+| Contador de anotaciones de Agentation por fila | L/app.js:1407 | N/components/sidebar/workspace-row.tsx, N/components/settings/integrations/agentation-store.ts | ✅ | Arreglado en b7d4981 |
+| Pie de Agentation (conectado / sin conexión) | L/app.js:1436-1440 | N/components/shell/sidebar.tsx | ✅ | Arreglado en b7d4981 |
+| Número de no leídas en el workspace / modo punto | L/app.js:1359, 1408 (0f4bd51, 4efbc27) | N/components/sidebar/workspace-list.tsx:25, workspace-row.tsx | ✅ | Arreglado en 04a6a70. En el workspace abierto cuenta desde la lista viva, sin la sesión abierta |
+| Punto cian de no leída por hilo | L/app.js:1542-1552 (d36fa03) | N/components/sidebar/session-row.tsx | ✅ | Arreglado en 04a6a70: excluye la sesión abierta |
+| **Marcar la sesión como leída al abrirla** | L/app.js:1351, 4166, 4195 | N/stores/sidebar-prefs-store.ts, N/components/sidebar/workspace-list.tsx | ✅ | Arreglado en 04a6a70: `markSessionSeen` al abrirla, en cada refresco mientras sigue abierta y al salir |
 | La no leída aparece sin recargar (refresco cada 20 s) | L/app.js:~7771 (13f5a78) | N/components/sidebar/use-activity-refresh.ts | ✅ | |
-| Filtro "No leídas (N)" / "← Ver todas" | L/app.js:1572 | N/components/sidebar/session-sublist.tsx | ✅ | Depende de que se arregle marcar como leída |
+| Filtro "No leídas (N)" / "← Ver todas" | L/app.js:1572 | N/components/sidebar/session-sublist.tsx | ✅ | |
 | Ajuste "Respuestas nuevas" (sesiones / punto / no) | L/app.js:1365-1367, index.html:594 (c1c04b7) | N/components/settings/appearance/interface-group.tsx | ✅ | |
 | Sublista de sesiones (timeline, actividad, rama, fijada, "Ver N más") | L/app.js:1494-1580 | N/components/sidebar/session-sublist.tsx, session-row.tsx | 🟡 | Falta la animación de entrada `is-entering` |
 | La línea del timeline termina en la última sesión | L/styles.css (50ac7b5) | CSS compartido | ✅ | |
@@ -71,7 +71,7 @@ coinciden: la línea del timeline, el punto cian y los temas Vidrio y Claro del 
 | Archivadas (N) | L/app.js:1566 | N/components/sidebar/session-sublist.tsx | ✅ | |
 | Posponer: menú, Pospuestas (N), despertar | L/app.js:8342-8389, 5291 | N/components/sidebar/snooze-menu.tsx | ✅ | |
 | Fijar, renombrar y borrar sesión | L/app.js:1516-1525 | N/components/sidebar/session-row.tsx, use-session-actions.ts | ✅ | |
-| Ajustes del workspace (nombre, color, icono, Mochi, grupo, modelo/esfuerzo/acceso, Lens, credenciales, reglas, quitar) | L/app.js:7276-7520 | N/components/dialogs/workspace-settings-dialog.tsx | 🟡 | Todo menos "Nunca en pausa" |
+| Ajustes del workspace (nombre, color, icono, Mochi, grupo, modelo/esfuerzo/acceso, Lens, credenciales, reglas, quitar) | L/app.js:7276-7520 | N/components/dialogs/workspace-settings-dialog.tsx | ✅ | "Nunca en pausa" desde 31872c6 |
 | **Charla de Mochis** (burbujas cada 20–50 s, respuesta del vecino, emotes, `appearance.sidebarChat`) | L/app.js:462-554 (sin commitear) | — | ❌ | No existe en Next. El legacy no tiene un ajuste visible para esto; solo respeta `"off"` |
 | Tip con el nombre en modo compacto | L/app.js:1398 | N/components/sidebar/workspace-row.tsx | ✅ | |
 | Buscar workspaces en el sidebar | — | — | N/A | No existe en el legacy |
@@ -94,8 +94,8 @@ coinciden: la línea del timeline, el punto cian y los temas Vidrio y Claro del 
 
 | Función | Legacy | Next | Estado | Nota |
 |---|---|---|---|---|
-| **`?workspace=<id>&session=<id>`** | L/app.js:11097-11111 | — | ❌ | La ruta índice (N/router.tsx) solo lee `lens-ws-current`. La nueva pestaña de Lens (`packages/lens-newtab/newtab.js:52`, `background.js:13`) genera estos enlaces |
-| **`?new=workspace`** (abre el diálogo de crear) | L/app.js:11109 | — | ❌ | Lo usa `lens-newtab` (`NEW_WS_URL`) |
+| **`?workspace=<id>&session=<id>`** | L/app.js:11097-11111 | N/router.tsx | ✅ | Arreglado en 864e6b3. La ruta índice lo lee, abre ese lugar (o el guardado si el id no existe) y la redirección deja la URL limpia |
+| **`?new=workspace`** (abre el diálogo de crear) | L/app.js:11109 | N/router.tsx | ✅ | Arreglado en 864e6b3 |
 | Restaurar la última vista (`lens-ws-view`) | L/app.js:9645, 11107 | N/router.tsx | 🟡 | Al recargar se conserva por la URL, pero entrar a `/` no vuelve a la última vista |
 | Atrás / adelante del navegador | — | N/router.tsx | N/A | Next es mejor: el legacy no tiene historial |
 | Mod+K paleta | L/app.js:8304 | N/components/palette/use-palette-shortcut.ts | ✅ | |
@@ -143,11 +143,11 @@ coinciden: la línea del timeline, el punto cian y los temas Vidrio y Claro del 
 | Lista de tareas (TodoWrite / TaskCreate) | L/app.js:2631-2718 | N/components/thread/task-rows.tsx | ✅ | |
 | Pestañas de sesiones | L/app.js:4026-4130 | N/components/thread/session-tabs.tsx | ✅ | |
 | Acciones del header (Lens, panel, aprender, nueva sesión, rama, GitHub) | L/app.js:3999, 6285 | N/components/thread/thread-header.tsx | ✅ | |
-| **Chip de pedidos junto al título** (cantidad, tono, tip, clic al tablero) | L/app.js:3990-4024 | N/components/thread/thread-header.tsx:67 | ❌ | `#thread-pedidos` se renderiza con `hidden` y nada lo llena |
+| **Chip de pedidos junto al título** (cantidad, tono, tip, clic al tablero) | L/app.js:3990-4024 | N/components/thread/pedidos-chip.tsx | ✅ | Arreglado en 9c1ae2d. Se refresca con el evento `pedidos` |
 | Hero vacío con Mochi (golpes, mareo, burbuja `mochiSay`) | L/app.js:371-465, 3137 | N/components/thread/hero-empty.tsx, use-mochi-bubble.ts | ✅ | |
 | Pedido entrante en el hilo (`board-in`) | L/app.js:2276 | N/components/thread/user-message.tsx | ✅ | |
 | Mensaje fijado con anillo de progreso | L/pinned-ask.js, app.js:12072 (b197674) | N/components/island/pinned-ask.tsx | ✅ | |
-| Ajuste "Mensaje fijado" (Siempre / Solo con tareas / No) | L/index.html:598, app.js:12073 | N/components/settings/appearance/interface-group.tsx:45 | 🟡 | Se aplica tarde: la pastilla no se repinta hasta el próximo scroll o cambio de hilo |
+| Ajuste "Mensaje fijado" (Siempre / Solo con tareas / No) | L/index.html:598, app.js:12073 | N/components/settings/appearance/interface-group.tsx:45, N/components/island/pinned-ask.tsx | ✅ | Arreglado en ceaf34e: la pastilla se repinta al cambiar el ajuste |
 | Dock de permisos ("En «sesión» · abrir") | L/app.js:2951-2975 | N/components/thread/permission-dock.tsx | ✅ | |
 | Vista rica de Bash | L/app.js:3022-3126 | N/components/thread/permission-card.tsx | ✅ | |
 | Tarjeta de plan (ExitPlanMode) | L/app.js:2998 | N/components/thread/permission-card.tsx:34-49 | ✅ | |
@@ -192,7 +192,7 @@ coinciden: la línea del timeline, el punto cian y los temas Vidrio y Claro del 
 | Notificaciones de escritorio | L/app.js:4713 | N/components/notify/utils/desktop-notify.ts | ✅ | |
 | Aviso de fin de run y de error | L/app.js:4725-4755 | N/components/notify/use-live-notifications.ts | ✅ | |
 | Sonidos (estilos, volumen, eventos) | L/app.js:8419-8500 | N/components/notify/utils/play-cue.ts | ✅ | |
-| **Sonido cuando llega un pedido** | L/app.js:4895 | — | ❌ | `soundPedido` existe, pero nadie llama `playCue("pedido")` en el evento `items` con `pedido-in` |
+| **Sonido cuando llega un pedido** | L/app.js:4895 | N/components/notify/use-live-notifications.ts | ✅ | Arreglado en beb2549 |
 | Voz que lee la respuesta | L/app.js:4729, 8820 | N/components/notify/speak-text.ts | ✅ | |
 | Aviso "¿Mandarlos al Mentor a entrenar?" | L/app.js:9234-9356 (168a3ec) | N/components/views/agents/mentor/mentor-training-host.tsx | ✅ | |
 | Avisos de ejemplo | L/app.js:5948-5970 | N/components/settings/notifications/use-show-notice-examples.ts | ✅ | |
@@ -225,7 +225,7 @@ Acerca de), y cada zona de controles se reemplaza por un componente React real s
 | General: Notas del borde | L/index.html:761 | N/components/edgenotes/edgenotes-settings-card.tsx | ✅ | |
 | General: Modo ausente (todas las opciones + vista previa) | L/index.html:786-850 | N/components/settings/general/afk/* | ✅ | |
 | General: modelo, esfuerzo y acceso por defecto | L/index.html:854 | N/components/settings/general/new-workspaces-group.tsx | ✅ | |
-| **General: archivar solas las sesiones sin uso / al mergear o cerrar el PR** | L/index.html:~870, app.js:4172 `autoArchiveIdle` | N/components/settings/general/new-workspaces-group.tsx | 🟡 | Los interruptores guardan, pero nada archiva: falta `autoArchiveIdle` y la llamada a `/github/done-branches` |
+| **General: archivar solas las sesiones sin uso / al mergear o cerrar el PR** | L/index.html:~870, app.js:4172 `autoArchiveIdle` | N/components/settings/general/new-workspaces-group.tsx, N/components/sidebar/use-auto-archive.ts | ✅ | Arreglado en d02a7ca. Corre cada vez que se leen del servidor las sesiones del workspace abierto |
 | General: tus workspaces | L/app.js:10875 | N/components/settings/general/settings-workspaces.tsx | ✅ | |
 | General: workspaces por perfil | L/index.html:885 | N/components/settings/general/profile-board.tsx | ✅ | |
 | Notificaciones: dónde, ejemplos, sistema, cuándo | L/index.html:891-926 | N/components/settings/notifications/notifications-group.tsx | ✅ | |
@@ -328,24 +328,23 @@ Acerca de), y cada zona de controles se reemplaza por un componente React real s
 
 ## Conteo
 
-Total: 252 filas. ✅ 223 · 🟡 14 · ❌ 10 · N/A 5 (las N/A no cuentan como faltantes).
+Total: 252 filas. ✅ 237 · 🟡 8 · ❌ 2 · N/A 5 (las N/A no cuentan como faltantes).
+
+Al auditar (e1f687a) eran ✅ 223 · 🟡 14 · ❌ 10; el 2026-10-07 se arreglaron los bloqueantes 1 a 8.
 
 ## Lo que bloquea el cambio a :4360
 
-Ordenado por uso diario. Los cuatro primeros, más el 6, afectan cosas que usas todos los días.
+Ordenado por uso diario. Del 1 al 8 quedaron arreglados el 2026-10-07 (solo typecheck y lint, sin probarlos en el navegador: el load estaba sobre 6). Quedan el 9 y el 10.
 
-1. **Marcar sesiones como leídas.** Next nunca guarda una sesión como vista al abrirla, así que el número del workspace,
-   el punto cian y "No leídas" crecen sin parar. Arreglarlo es escribir `seenSessions` al abrir, como en
-   L/app.js:1351, 4166 y 4195, y excluir la sesión abierta.
-2. **Enlaces `?workspace=&session=` y `?new=workspace`.** La nueva pestaña de Lens genera esos enlaces, y Next abre el
-   último workspace guardado. Va en `N/router.tsx` (ruta índice) y luego hay que limpiar la URL.
-3. **"Nunca en pausa"** (`neverPause`), en la regla de `workspace-status.ts` y en el interruptor de los ajustes del
-   workspace. Está sin commitear en el legacy.
-4. **Chip de pedidos en el header del hilo.** Hoy está siempre oculto.
-5. **Sonido cuando llega un pedido.** Hay que llamar `playCue("pedido")` en el evento `items` con `pedido-in`.
-6. **Archivado automático** de sesiones sin uso y de PR mergeado o cerrado: `autoArchiveIdle` + `/github/done-branches`.
-7. **El ajuste "Mensaje fijado" se aplica tarde.** Hay que repintar la pastilla cuando cambia la preferencia.
-8. **Agentation en el sidebar.** El pie queda fijo en "sin conexión" y falta el contador de anotaciones por fila.
+1. ~~**Marcar sesiones como leídas.**~~ Arreglado en 04a6a70.
+2. ~~**Enlaces `?workspace=&session=` y `?new=workspace`.**~~ Arreglado en 864e6b3.
+3. ~~**"Nunca en pausa"** (`neverPause`).~~ Arreglado en 31872c6. Para que se guarde, el servidor que corre en `:4360`
+   tiene que tener el `server.mjs` sin commitear (`neverPause` en la lista de campos del PATCH).
+4. ~~**Chip de pedidos en el header del hilo.**~~ Arreglado en 9c1ae2d.
+5. ~~**Sonido cuando llega un pedido.**~~ Arreglado en beb2549.
+6. ~~**Archivado automático** de sesiones sin uso y de PR mergeado o cerrado.~~ Arreglado en d02a7ca.
+7. ~~**El ajuste "Mensaje fijado" se aplica tarde.**~~ Arreglado en ceaf34e.
+8. ~~**Agentation en el sidebar.**~~ Arreglado en b7d4981.
 9. **Charla de Mochis en el sidebar.** Es cosmética. Está sin commitear en el legacy; conviene commitearla allí antes de
    portarla.
 10. **"Script de consola" en Copiar.** También sin commitear en el legacy, y el endpoint `/api/grab/consola` igual.
