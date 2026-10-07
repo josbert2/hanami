@@ -748,6 +748,7 @@ const renderPanel = () => {
       <label class="toggle-row">Una sesión pide permiso o pregunta<input class="switch" type="checkbox" data-notify="approval" ${s.notify.approval ? "checked" : ""}></label>
       <label class="toggle-row">Una sesión termina<input class="switch" type="checkbox" data-notify="finished" ${s.notify.finished ? "checked" : ""}></label>
       <label class="toggle-row">Sonidos <span class="muted grow">· solo con la pestaña a la vista</span><input class="switch" type="checkbox" data-set="sounds" ${s.sounds ? "checked" : ""}></label>
+      <button class="btn ghost" type="button" data-test-done>Probar el efecto de «Terminó»</button>
     </div>
     <div class="panel-sec"><span class="panel-label">Secciones</span>
       ${Object.entries(SECTION_NAMES).map(([k, label]) => `<label class="toggle-row">${label}${k === "live" ? ' <span class="muted grow">· en Lo vivo primero</span>' : ""}<input class="switch" type="checkbox" data-section="${k}" ${s.sections[k] ? "checked" : ""}></label>`).join("")}
@@ -806,6 +807,15 @@ const wire = () => {
   });
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-retry]")) refresh();
+    // Plays the finish moment on the first workspace on screen, so you can see it without waiting for a real run.
+    if (e.target.closest("[data-test-done]")) {
+      const ws = sortedWorkspaces()[0];
+      if (ws) {
+        state.woke.set(ws.id, Date.now() + 6000);
+        render();
+        for (const fn of hooks.afterRefresh) fn({ type: "finished", ws });
+      }
+    }
     if (e.target.closest("[data-wake]")) wakeWorkspaces();
     const copy = e.target.closest("[data-copy]");
     if (copy) navigator.clipboard?.writeText(START_CMD).then(() => copy.setAttribute("aria-label", "Copiado"));

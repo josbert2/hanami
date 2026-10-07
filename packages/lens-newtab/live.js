@@ -28,24 +28,57 @@ const playCue = (kind) => {
 };
 hooks.afterRefresh.push((event) => { if (event.type === "finished") playCue("finished"); });
 
-// Splash al terminar: el arcoíris difuminado del composer de la app (rainbow sweep), acá como un estallido redondo
-// detrás del Mochi que terminó, con su color en el centro. Va en el body para sobrevivir a los repintados.
-const splashFor = (ws) => {
+// Al terminar, con el lenguaje de la isla de la app: el borde de gradiente da una vuelta alrededor del Mochi, una
+// cortina de luz de su color sube desde la repisa y las chispas de Mochi (las de «celebrate») salen hacia arriba.
+// Todo va en el body, en la posición del Mochi, para sobrevivir a los repintados.
+const SPARK_COLORS = ["#F7B32B", "#FFFFFF", "#FFD27A", "#A7F3D0"];
+const sparkSvg = (size, color) => {
+  const points = [];
+  for (let index = 0; index < 10; index++) {
+    const radius = index % 2 === 0 ? 11 : 11 * 0.3;
+    const angle = (Math.PI / 5) * index - Math.PI / 2;
+    points.push(`${(12 + Math.cos(angle) * radius).toFixed(2)},${(12 + Math.sin(angle) * radius).toFixed(2)}`);
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><polygon points="${points.join(" ")}" fill="${color}"/></svg>`;
+};
+const celebrateAt = (ws) => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
   const anchor = [...document.querySelectorAll(`a[href*="${ws.id}"]`)].find((el) => el.querySelector("canvas.mochi"));
   const canvas = anchor?.querySelector("canvas.mochi");
   if (!canvas) return;
   const box = canvas.getBoundingClientRect();
-  const splash = document.createElement("span");
-  splash.className = "lens-splash";
-  splash.style.setProperty("--x", `${box.left + box.width / 2}px`);
-  splash.style.setProperty("--y", `${box.top + box.height / 2}px`);
-  splash.style.setProperty("--size", `${Math.max(box.width, box.height) * 2.6}px`);
-  splash.style.setProperty("--ws", ws.color || "#34d399");
-  document.body.append(splash);
-  splash.addEventListener("animationend", () => splash.remove(), { once: true });
+  const color = ws.color || "#34d399";
+  const place = (el, left, top, width, height) => Object.assign(el.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+  const done = (el, ms) => setTimeout(() => el.remove(), ms);
+  // Cortina de luz: sube desde la base del Mochi.
+  const curtain = document.createElement("span");
+  curtain.className = "done-curtain";
+  curtain.style.setProperty("--ws", color);
+  place(curtain, box.left + box.width * 0.08, box.top - box.height * 1.45, box.width * 0.84, box.height * 2);
+  // Borde que orbita una vez alrededor del Mochi.
+  const ring = document.createElement("span");
+  ring.className = "done-ring";
+  ring.style.setProperty("--ws", color);
+  place(ring, box.left + box.width * 0.12, box.top + box.height * 0.24, box.width * 0.76, box.height * 0.64);
+  document.body.append(curtain, ring);
+  done(curtain, 2000);
+  done(ring, 1500);
+  // Chispas hacia arriba.
+  for (let index = 0; index < 14; index++) {
+    const particle = document.createElement("span");
+    particle.className = "done-spark";
+    particle.innerHTML = sparkSvg(10 + Math.random() * 10, SPARK_COLORS[index % SPARK_COLORS.length]);
+    particle.style.left = `${box.left + box.width * (0.2 + Math.random() * 0.6)}px`;
+    particle.style.top = `${box.top + box.height * 0.25}px`;
+    particle.style.setProperty("--dx", `${(Math.random() - 0.5) * 160}px`);
+    particle.style.setProperty("--dy", `${-(70 + Math.random() * 110)}px`);
+    particle.style.setProperty("--rot", `${(Math.random() - 0.5) * 260}deg`);
+    particle.style.animationDelay = `${180 + index * 60}ms`;
+    document.body.append(particle);
+    done(particle, 2400 + index * 60);
+  }
 };
-hooks.afterRefresh.push((event) => { if (event.type === "finished") splashFor(event.ws); });
+hooks.afterRefresh.push((event) => { if (event.type === "finished") celebrateAt(event.ws); });
 
 // ── Permisos: el stream de eventos de Workspaces (/api/events) trae los pendientes en "hello" y luego cada cambio. ──
 state.permissions = new Map();
