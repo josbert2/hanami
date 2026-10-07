@@ -8,6 +8,7 @@ import { SummaryHalfway } from "./summary-halfway";
 import { SummaryHeader } from "./summary-header";
 import { SummaryKpis } from "./summary-kpis";
 import { SummaryNext } from "./summary-next";
+import { SummaryPet } from "./summary-pet";
 import { summaryQuery } from "./summary-queries";
 import { SummarySkeleton } from "./summary-skeleton";
 import { useSummaryStore } from "./summary-store";
@@ -43,6 +44,7 @@ export const SummaryView = () => {
                 <SummaryCode summary={data} period={period} />
               </div>
               <div className="summary-col">
+                <SummaryPet />
                 <SummaryHalfway summary={data} actions={actions} />
                 <SummaryBoard summary={data} actions={actions} />
               </div>

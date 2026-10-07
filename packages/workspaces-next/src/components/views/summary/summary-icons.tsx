@@ -69,3 +69,9 @@ export const CloudOffIcon = ({ sizePx = ICON_SIZE_PX }: SummaryIconProps) => (
     <path d="m10 14 4 4M14 14l-4 4"></path>
   </svg>
 );
+
+export const HeartIcon = ({ sizePx = ICON_SIZE_PX }: SummaryIconProps) => (
+  <svg viewBox="0 0 24 24" width={sizePx} height={sizePx} aria-hidden="true">
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"></path>
+  </svg>
+);

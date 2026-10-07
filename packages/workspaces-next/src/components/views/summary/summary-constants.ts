@@ -29,3 +29,4 @@ export const RUN_STATE_LABELS: Record<string, string> = {
   approval: "Esperando permiso",
   question: "Te pregunta",
 };
+export const SUMMARY_PET_MOCHI_PX = 180;
