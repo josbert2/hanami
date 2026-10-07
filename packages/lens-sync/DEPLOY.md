@@ -29,6 +29,26 @@ rsync -a --exclude node_modules --exclude .env packages/lens-sync/ root@169.58.2
 ssh root@169.58.238.12 'cd /opt/lens-sync && docker compose up -d --build api'
 ```
 
+## Landing
+
+La raíz de `sync.josbert.dev` es una página estática (`public/`) para descargar la extensión de nueva pestaña. nginx
+la sirve desde `/opt/lens-sync/public`; `/v1/` sigue yendo a la API. El `.zip` no se versiona: lo arma
+`deploy/build-landing.sh` (corre `packages/lens-newtab/scripts/pack.sh` con salida `public/downloads/`).
+
+```bash
+# desde la PC, en la raíz del repo
+packages/lens-sync/deploy/build-landing.sh
+rsync -a --delete packages/lens-sync/public/ root@169.58.238.12:/opt/lens-sync/public/
+# solo si cambió deploy/sync.josbert.dev.nginx: el archivo del VPS tiene los bloques SSL que agregó certbot, así que
+# copia los cambios a mano (root, index y las location) o cópialo entero y vuelve a instalar el certificado:
+#   cp deploy/sync.josbert.dev.nginx /etc/nginx/sites-available/sync.josbert.dev
+#   certbot install --nginx --cert-name sync.josbert.dev
+ssh root@169.58.238.12 'nginx -t && systemctl reload nginx'
+```
+
+Si sube la versión en `packages/lens-newtab/manifest.json`, cambia también el enlace `/downloads/lens-newtab-<versión>.zip`
+en `public/index.html`; `build-landing.sh` falla si no coinciden.
+
 ## Respaldo
 
 Los datos viven en dos volúmenes: `lens-sync_mysql` (registros y PCs) y `lens-sync_blobs` (adjuntos).

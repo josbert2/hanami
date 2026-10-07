@@ -4,6 +4,10 @@ server {
     # Attachments go up whole; Lens Sync itself caps them at 2 GB.
     client_max_body_size 2048m;
 
+    # Landing (static, built with deploy/build-landing.sh).
+    root /opt/lens-sync/public;
+    index index.html;
+
     location /v1/ {
         proxy_pass http://127.0.0.1:8097;
         proxy_http_version 1.1;
@@ -14,7 +18,12 @@ server {
         proxy_send_timeout 1800s;
     }
 
+    location /downloads/ {
+        add_header Content-Disposition attachment;
+        try_files $uri =404;
+    }
+
     location / {
-        return 404;
+        try_files $uri $uri/ /index.html;
     }
 }
