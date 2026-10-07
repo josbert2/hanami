@@ -42,6 +42,11 @@ interface ThreadMinimapProps {
   onJump: () => void;
 }
 
+// The rail is measured on every scroll frame (the thread gliding to its end while Claude writes, too): unchanged ticks
+// keep the previous array, so the rail doesn't re-render.
+const sameTicks = (next: MinimapTick[]) => (current: MinimapTick[]) =>
+  current.length === next.length && current.every((tick, index) => tick.label === next[index]?.label && tick.state === next[index]?.state) ? current : next;
+
 const userMessagesOf = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>(".message-user")];
 
 const replyAfter = (message: Element) => {
@@ -79,7 +84,7 @@ export const ThreadMinimap = ({ containerRef, threadRef, renderVersion, isEmpty,
     if (!container) return;
     const messages = userMessagesOf(container);
     const height = container.scrollHeight;
-    if (messages.length < 2 || height <= container.clientHeight + 1 || isEmptyRef.current) return setTicks([]);
+    if (messages.length < 2 || height <= container.clientHeight + 1 || isEmptyRef.current) return setTicks(sameTicks([]));
     const cache = cacheRef.current;
     const top = container.scrollTop;
     // Measured once per thread shape (height and message count), not on every scroll frame.
@@ -95,11 +100,13 @@ export const ThreadMinimap = ({ containerRef, threadRef, renderVersion, isEmpty,
     });
     if (top + container.clientHeight >= container.scrollHeight - MINIMAP_BOTTOM_SLACK_PX) current = messages.length - 1;
     setTicks(
-      messages.map((_, index) => {
-        const offset = cache.offsets[index] ?? 0;
-        const isOnScreen = offset >= top && offset <= top + container.clientHeight;
-        return { label: cache.labels[index] ?? "", state: index === current ? "is-current" : isOnScreen ? "is-visible" : "" };
-      }),
+      sameTicks(
+        messages.map((_, index) => {
+          const offset = cache.offsets[index] ?? 0;
+          const isOnScreen = offset >= top && offset <= top + container.clientHeight;
+          return { label: cache.labels[index] ?? "", state: index === current ? "is-current" : isOnScreen ? "is-visible" : "" };
+        }),
+      ),
     );
   }, [containerRef]);
   const scheduleMeasure = useCallback(() => {
