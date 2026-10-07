@@ -21,6 +21,8 @@ interface WorkspaceRowProps {
   showTip: boolean;
   unread: number;
   unreadAsDot: boolean;
+  /** Agentation annotations waiting for this workspace. */
+  annotations: number;
   sessionCount: number;
   sessionsToggle: { isCollapsed: boolean; onToggle: () => void } | null;
   isPopping: boolean;
@@ -29,7 +31,7 @@ interface WorkspaceRowProps {
   onSettings: (workspaceId: string) => void;
 }
 
-export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, showTip, unread, unreadAsDot, sessionCount, sessionsToggle, isPopping, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
+export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
   const favicon = useFavicon(workspace.id);
   const ring = runState ? WORKSPACE_RING[runState] : undefined;
   const openWorkspaceMenu = useSidebarActionsStore((store) => store.openWorkspaceMenu);
@@ -113,6 +115,11 @@ export const WorkspaceRow = memo(({ workspace, runState, live, now, isCurrent, s
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
         </svg>
       </span>
+      {annotations ? (
+        <span className="annotation-count" title="Anotaciones de Agentation esperando">
+          {annotations}
+        </span>
+      ) : null}
       {unread ? (
         <span className={unreadAsDot ? "workspace-unread is-dot" : "workspace-unread"} title={unread === 1 ? "1 sesión con respuesta nueva" : `${unread} sesiones con respuesta nueva`}>
           {unreadAsDot ? "" : unread}

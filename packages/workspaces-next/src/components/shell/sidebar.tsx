@@ -8,6 +8,7 @@ import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
 import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
 import { notify } from "@/components/notify/notify";
+import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { errorMessage } from "@/components/side-panel/utils/error-message";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { sendJson } from "@/components/sidebar/sidebar-api";
@@ -96,15 +97,22 @@ const NewWorkspaceSplit = () => {
   );
 };
 
+const AgentationStatus = () => {
+  const isConnected = useAgentationStore((state) => state.isConnected);
+  return (
+    <div className="agentation-status" id="agentation-status" data-connected={isConnected}>
+      <i />
+      <span>{isConnected ? "Agentation conectado" : "Agentation sin conexión"}</span>
+    </div>
+  );
+};
+
 export const Sidebar = () => (
   <aside className="sidebar">
     <NewWorkspaceSplit />
     <WorkspaceList />
     <div className="sidebar-footer">
-      <div className="agentation-status" id="agentation-status" data-connected="false">
-        <i />
-        <span>Agentation sin conexión</span>
-      </div>
+      <AgentationStatus />
     </div>
     <WorkspaceDialog />
     <WorkspaceSettingsDialog />

@@ -8,6 +8,7 @@ import { UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
+import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { GroupHeader } from "./group-header";
@@ -49,6 +50,7 @@ export const WorkspaceList = () => {
   const currentSessionId = useCurrentSessionId();
   const sessions = useQuery({ ...sessionsQuery(currentWorkspaceId ?? ""), enabled: Boolean(currentWorkspaceId) });
   const justPinnedId = useSidebarActionsStore((store) => store.justPinnedId);
+  const pendingAnnotations = useAgentationStore((store) => store.pending);
   const openWorkspaceSettings = useDialogsStore((store) => store.openWorkspaceSettings);
   const { mutate: saveField } = useSaveWorkspaceField();
   const groupSort = useGroupSort();
@@ -112,6 +114,7 @@ export const WorkspaceList = () => {
                 showTip={["rail", "both"].includes(appearance.compact)}
                 unread={appearance.unreadMode === "off" ? 0 : unreadCountOf(workspace, seenSessions, isCurrent && sessions.data ? { sessions: sessions.data, sessionId: currentSessionId } : null)}
                 unreadAsDot={appearance.unreadMode === "dot"}
+                annotations={pendingAnnotations[workspace.id] ?? 0}
                 sessionCount={isCurrent ? currentSessionCount(workspace, currentSessions) : (workspace.sessionCount ?? 0)}
                 sessionsToggle={isCurrent && currentSessions.length ? { isCollapsed: sessionsCollapsed, onToggle: toggleSessions } : null}
                 isPopping={justPinnedId === workspace.id}
