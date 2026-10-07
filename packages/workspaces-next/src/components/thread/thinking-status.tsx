@@ -3,19 +3,20 @@ import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "@/api/types";
 import { useNow } from "@/hooks/use-now";
 import { LONG_THINK_MS, THINKING_FADE_MS, THINKING_TICK_MS, THINKING_TRAIL_SHOWN_CHARS } from "./thread-constants";
+import { useThreadStore } from "./thread-store";
 import { formatElapsed } from "./utils/format-elapsed";
 
 interface ThinkingStatusProps {
   run: Run | undefined;
-  streaming: string;
-  thought: string;
 }
 
 const LONG_THINK_ACTIVITIES = ["Razonando", "Pensando"];
 
 const Pixels = () => <PixelLoader />;
 
-const LiveStatus = ({ run, streaming, thought }: { run: Run; streaming: string; thought: string }) => {
+const LiveStatus = ({ run }: { run: Run }) => {
+  const streaming = useThreadStore((state) => state.streamingByRun[run.runId] ?? "");
+  const thought = useThreadStore((state) => state.thinkingByRun[run.runId] ?? "");
   const now = useNow(THINKING_TICK_MS);
   const activity = run.activity || "Pensando";
   const [activitySince, setActivitySince] = useState({ activity, at: now });
@@ -57,12 +58,12 @@ const LiveStatus = ({ run, streaming, thought }: { run: Run; streaming: string; 
 
 // Pixel loader + shimmer label, outside #messages so its animation never restarts. It stays on the whole time Claude
 // works, tools included; while the answer streams it counts the words as they land.
-export const ThinkingStatus = forwardRef<HTMLDivElement, ThinkingStatusProps>(({ run, streaming, thought }, thinkingRef) => {
+export const ThinkingStatus = forwardRef<HTMLDivElement, ThinkingStatusProps>(({ run }, thinkingRef) => {
   const isVisible = Boolean(run) && run?.state !== "approval";
   return (
     <div className="thinking" id="thinking" hidden={!isVisible} ref={thinkingRef}>
       {run && isVisible ? (
-        <LiveStatus run={run} streaming={streaming} thought={thought} />
+        <LiveStatus run={run} />
       ) : (
         <>
           <span className="thinking-pill">

@@ -217,6 +217,16 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
   const keepDistanceFromBottom = useCallback((fromBottom: number) => {
     followRef.current.restoreFromBottom = fromBottom;
   }, []);
+  // The live answer grew without the thread re-rendering: the same step as a render of the same view.
+  const isEmptyRef = useRef(isEmpty);
+  isEmptyRef.current = isEmpty;
+  const onContentGrow = useCallback(() => {
+    const follow = followRef.current;
+    if (isEmptyRef.current || !containerRef.current || follow.restoreFromBottom !== null) return;
+    if (applyAnchor()) hideJumpLatest();
+    else if (follow.isStuck) followThreadEnd();
+    else showJumpLatest();
+  }, [applyAnchor, containerRef, followThreadEnd, hideJumpLatest, showJumpLatest]);
 
-  return { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom };
+  return { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom, onContentGrow };
 };

@@ -27,7 +27,7 @@ interface ThreadMessagesProps {
   viewKey: string | null;
   items: ThreadItem[];
   run: Run | undefined;
-  streaming: string;
+  hasStreaming: boolean;
   planPermissions: ThreadPermission[];
   isEmpty: boolean;
   context: Omit<TurnsContext, "taskCard">;
@@ -92,7 +92,7 @@ const placeThinking = (container: HTMLElement | null, thread: HTMLElement | null
   else thinking.style.removeProperty("--thinking-top");
 };
 
-export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, streaming, planPermissions, isEmpty, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage }: ThreadMessagesProps) => {
+export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage }: ThreadMessagesProps) => {
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
   const isLoadingOlderRef = useRef(false);
@@ -109,10 +109,10 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, stre
   const firstEntry = entries[0];
   const serverHidden = firstEntry?.type === "item" && firstEntry.item.kind === "older" ? firstEntry.item.count : 0;
   const olderCount = allTurns.length - turns.length + serverHidden;
-  const renderVersion = useMemo(() => ({ items, streaming, planPermissions, turnWindow }), [items, streaming, planPermissions, turnWindow]);
+  const renderVersion = useMemo(() => ({ items, hasStreaming, planPermissions, turnWindow }), [items, hasStreaming, planPermissions, turnWindow]);
   const turnsContext = useMemo(() => ({ ...context, taskCard }), [context, taskCard]);
 
-  const { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom } = useThreadFollow({ containerRef, viewKey, renderVersion, isEmpty });
+  const { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom, onContentGrow } = useThreadFollow({ containerRef, viewKey, renderVersion, isEmpty });
 
   const loadOlderTurns = useCallback(async () => {
     const container = containerRef.current;
@@ -161,6 +161,15 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, stre
     return () => container.removeEventListener("scroll", onScroll);
   }, [thinkingRef, threadRef]);
 
+  // Each text frame of the live answer: follow the end and move the status line, without re-rendering the thread.
+  const placeFrameRef = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(placeFrameRef.current), []);
+  const onLiveGrow = useCallback(() => {
+    onContentGrow();
+    cancelAnimationFrame(placeFrameRef.current);
+    placeFrameRef.current = requestAnimationFrame(() => placeThinking(containerRef.current, threadRef.current, thinkingRef.current));
+  }, [onContentGrow, thinkingRef, threadRef]);
+
   const timeOfMessage = useCallback((userItemId: string) => items.find((item) => item.id === userItemId)?.at ?? null, [items]);
 
   return (
@@ -193,7 +202,7 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, stre
             ) : null}
             <ThreadTurns turns={turns} hasLiveRun={Boolean(run)} context={turnsContext} />
             {run ? null : <LastActivityNote items={items} />}
-            {streaming ? <LiveAnswer text={streaming} runId={run?.runId ?? null} workspaceColor={workspace.color} /> : null}
+            {hasStreaming && run ? <LiveAnswer runId={run.runId} workspaceColor={workspace.color} onGrow={onLiveGrow} /> : null}
             {planPermissions.map((permission) => (
               <PermissionCard key={permission.id} permission={permission} onChoose={onChoosePermission} />
             ))}

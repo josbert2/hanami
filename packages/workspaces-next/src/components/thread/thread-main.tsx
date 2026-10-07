@@ -76,8 +76,9 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   if (isSessionLoaded) shownKeyRef.current = viewKey;
   const displayKey = isSessionLoaded ? viewKey : shownKeyRef.current;
   const items = useThreadStore((state) => (displayKey ? (state.itemsByKey[displayKey] ?? NO_ITEMS) : NO_ITEMS));
-  const streaming = useThreadStore((state) => (run ? (state.streamingByRun[run.runId] ?? "") : ""));
-  const thought = useThreadStore((state) => (run ? (state.thinkingByRun[run.runId] ?? "") : ""));
+  // Only whether text is streaming: the text itself is read by the live answer and the status line, so a token never
+  // re-renders the thread.
+  const hasStreaming = useThreadStore((state) => Boolean(run && state.streamingByRun[run.runId]));
   const checkpoints = useThreadStore((state) => (workspaceId ? state.checkpointsByWorkspace[workspaceId] : undefined));
   const sentImages = useThreadStore((state) => state.sentImages);
   const expandedMessages = useThreadUiStore((state) => state.expandedMessages);
@@ -124,7 +125,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const planPermissions = runPermissions.filter((permission) => permission.toolName === "ExitPlanMode");
   const questionPermissions = runPermissions.filter((permission) => permission.toolName === "AskUserQuestion");
   const dockPermissions = threadPermissions.filter((permission) => permission.workspaceId === workspaceId && !DOCK_HIDDEN_TOOLS.includes(permission.toolName));
-  const isEmpty = isSessionLoaded && !items.some((item) => item.kind !== "usage") && !run && !streaming;
+  const isEmpty = isSessionLoaded && !items.some((item) => item.kind !== "usage") && !run && !hasStreaming;
   const session = sessions.data?.find((candidate) => candidate.sessionId === sessionId);
   const title = session?.title ?? run?.title ?? "Nueva sesión";
 
@@ -192,7 +193,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
               viewKey={displayKey}
               items={items}
               run={run}
-              streaming={streaming}
+              hasStreaming={hasStreaming}
               planPermissions={planPermissions}
               isEmpty={isEmpty}
               context={context}
@@ -204,7 +205,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
             />
           </>
         ) : null}
-        <ThinkingStatus ref={thinkingRef} run={run} streaming={streaming} thought={thought} />
+        <ThinkingStatus ref={thinkingRef} run={run} />
         <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
         <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
         {composer ?? <div data-composer-slot="" />}

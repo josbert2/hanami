@@ -12,20 +12,32 @@ import { useThreadStore } from "./thread-store";
 
 const LIVE_STATES = new Set(["working", "approval"]);
 const pendingDeltas = new Map<string, string>();
+const pendingThinking = new Map<string, string>();
 let deltaFrame = 0;
 
+// Text and reasoning chunks land in the store at most once per frame: the server sends one event per token.
 const flushDeltas = () => {
   deltaFrame = 0;
+  if (pendingThinking.size) {
+    const thinking = [...pendingThinking];
+    pendingThinking.clear();
+    const store = useThreadStore.getState();
+    for (const [runId, text] of thinking) store.appendThinking(runId, text, THINKING_TRAIL_CHARS);
+  }
   if (!pendingDeltas.size) return;
   const deltas = Object.fromEntries(pendingDeltas);
   pendingDeltas.clear();
   useThreadStore.getState().appendStreaming(deltas);
+};
+const scheduleFlush = () => {
+  if (!deltaFrame) deltaFrame = requestAnimationFrame(flushDeltas);
 };
 
 const keyOf = (sessionId: unknown, runId: string) => (typeof sessionId === "string" && sessionId ? sessionId : `run:${runId}`);
 
 const finishRunText = (runId: string) => {
   pendingDeltas.delete(runId);
+  pendingThinking.delete(runId);
   useThreadStore.getState().clearRunText(runId, "both");
   forgetRunStream(runId);
 };
@@ -45,16 +57,19 @@ export const useThreadLiveEvents = () => {
     const runId = textOf(event.runId);
     if (!runId) return;
     pendingDeltas.set(runId, (pendingDeltas.get(runId) ?? "") + textOf(event.text));
-    if (!deltaFrame) deltaFrame = requestAnimationFrame(flushDeltas);
+    scheduleFlush();
   });
   useLiveEvent("thinking", (event) => {
     const runId = textOf(event.runId);
-    if (runId) useThreadStore.getState().appendThinking(runId, textOf(event.text), THINKING_TRAIL_CHARS);
+    if (!runId) return;
+    pendingThinking.set(runId, ((pendingThinking.get(runId) ?? "") + textOf(event.text)).slice(-THINKING_TRAIL_CHARS));
+    scheduleFlush();
   });
   useLiveEvent("tool-start", (event) => {
     const runId = textOf(event.runId);
     const toolId = textOf(event.id);
     if (!runId || !toolId) return;
+    pendingThinking.delete(runId);
     const store = useThreadStore.getState();
     store.clearRunText(runId, "thinking");
     store.appendItems(keyOf(event.sessionId, runId), [{ kind: "tool", id: toolId, name: textOf(event.name), summary: "", input: {}, status: "running", pending: true }]);
