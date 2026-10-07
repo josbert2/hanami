@@ -34,15 +34,23 @@ interface PinnedInputs {
   permissions: Record<string, Permission>;
 }
 
-const computeView = ({ items, run, permissions }: PinnedInputs, thread: HTMLElement, container: HTMLElement): PinnedView | null => {
-  const setting = appearanceText("pinnedAsk", "on");
-  if (setting === "off" || thread.hidden || thread.classList.contains("is-empty")) return null;
-  const index = items.map((item) => item.kind === "text" && item.role === "user").lastIndexOf(true);
+type PinnedContent = Omit<PinnedView, "topPx">;
+
+interface ContentCache {
+  items: ThreadItem[] | null;
+  run: Run | undefined;
+  permissions: Record<string, Permission> | null;
+  setting: string;
+  content: PinnedContent | null;
+}
+
+const lastAskIndex = (items: ThreadItem[]) => items.map((item) => item.kind === "text" && item.role === "user").lastIndexOf(true);
+
+// What the pill says depends only on the transcript, the run and the setting: worked out again only when one changed,
+// not on every scroll frame or DOM mutation of the streaming answer.
+const describeAsk = ({ items, run, permissions }: PinnedInputs, index: number, setting: string): PinnedContent | null => {
   const ask = items[index];
   if (!ask || ask.kind !== "text") return null;
-  const message = container.querySelector(`[data-user-id="${CSS.escape(ask.id)}"]`);
-  // Only once the message is above the view: below it (scrolled up past it) the pill would point the wrong way.
-  if (!message || message.getBoundingClientRect().bottom > container.getBoundingClientRect().top + PINNED_ASK_VIEW_SLACK_PX) return null;
 
   // The tasks of this ask: new since the message, or still open from before.
   const before = buildTaskList(items.slice(0, index));
@@ -77,7 +85,6 @@ const computeView = ({ items, run, permissions }: PinnedInputs, thread: HTMLElem
   ) : tasks.length ? (
     <span>{done}</span>
   ) : null;
-  const headerHeight = thread.querySelector<HTMLElement>(".thread-header")?.offsetHeight || PINNED_ASK_FALLBACK_HEADER_PX;
   return {
     askId: ask.id,
     status: isWaiting ? "waiting" : run ? "working" : isFinished ? "done" : "stopped",
@@ -86,8 +93,23 @@ const computeView = ({ items, run, permissions }: PinnedInputs, thread: HTMLElem
     mid,
     isSpinning,
     dash: (isSpinning ? PINNED_ASK_SPIN_SHARE : share) * RING,
-    topPx: headerHeight + PINNED_ASK_TOP_GAP_PX,
   };
+};
+
+const computeView = (inputs: PinnedInputs, thread: HTMLElement, container: HTMLElement, cache: ContentCache): { content: PinnedContent; topPx: number } | null => {
+  const setting = appearanceText("pinnedAsk", "on");
+  if (setting === "off" || thread.hidden || thread.classList.contains("is-empty")) return null;
+  const isFresh = cache.items === inputs.items && cache.run === inputs.run && cache.permissions === inputs.permissions && cache.setting === setting;
+  if (!isFresh) {
+    const index = lastAskIndex(inputs.items);
+    Object.assign(cache, { ...inputs, setting, content: describeAsk(inputs, index, setting) });
+  }
+  if (!cache.content) return null;
+  const message = container.querySelector(`[data-user-id="${CSS.escape(cache.content.askId)}"]`);
+  // Only once the message is above the view: below it (scrolled up past it) the pill would point the wrong way.
+  if (!message || message.getBoundingClientRect().bottom > container.getBoundingClientRect().top + PINNED_ASK_VIEW_SLACK_PX) return null;
+  const headerHeight = thread.querySelector<HTMLElement>(".thread-header")?.offsetHeight || PINNED_ASK_FALLBACK_HEADER_PX;
+  return { content: cache.content, topPx: headerHeight + PINNED_ASK_TOP_GAP_PX };
 };
 
 // Mensaje fijado (Ajustes → Apariencia): once your last message scrolls out of view, a pill floats under the header
@@ -101,7 +123,8 @@ export const PinnedAsk = () => {
   const viewKey = sessionId ?? (run ? `run:${run.runId}` : null);
   const items = useThreadStore((state) => (viewKey ? (state.itemsByKey[viewKey] ?? NO_ITEMS) : NO_ITEMS));
   const [thread, setThread] = useState<HTMLElement | null>(null);
-  const [view, setView] = useState<PinnedView | null>(null);
+  const [view, setView] = useState<(PinnedView & { content: PinnedContent }) | null>(null);
+  const contentCacheRef = useRef<ContentCache>({ items: null, run: undefined, permissions: null, setting: "", content: null });
   const inputsRef = useRef<PinnedInputs>({ items, run, permissions });
   inputsRef.current = { items, run, permissions };
   const scheduleRef = useRef<() => void>(() => {});
@@ -118,7 +141,9 @@ export const PinnedAsk = () => {
       if (frameId) return;
       frameId = requestAnimationFrame(() => {
         frameId = 0;
-        setView(computeView(inputsRef.current, threadElement, container));
+        const next = computeView(inputsRef.current, threadElement, container, contentCacheRef.current);
+        // Same words at the same height keep the same state: no re-render.
+        setView((current) => (next && current?.content === next.content && current.topPx === next.topPx ? current : next ? { ...next.content, topPx: next.topPx, content: next.content } : null));
       });
     };
     scheduleRef.current = schedule;

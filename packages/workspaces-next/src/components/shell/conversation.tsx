@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import { addComposerReference } from "@/components/composer/add-files";
 import { Composer } from "@/components/composer/composer";
@@ -47,15 +48,16 @@ export const Conversation = () => {
   const closeZoom = useCallback(() => setZoomSource(null), []);
   const rewind = useRewind(workspaceId);
   const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
-  const items = useThreadStore((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS));
-
-  // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage.
-  const sessionPrompts = useMemo(() => items.flatMap((item) => (item.kind === "text" && item.role === "user" ? [item.text] : [])), [items]);
-  const sessionUsage = useMemo(() => {
-    const usageItem = items.find((item) => item.kind === "usage");
-    const usage = usageItem && "usage" in usageItem ? usageItem.usage : null;
-    return isContextUsage(usage) ? usage : null;
-  }, [items]);
+  // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage. Selected
+  // (not the whole list), so a tool event doesn't re-render the composer, the island and the side panel.
+  const sessionPrompts = useThreadStore(
+    useShallow((store) => (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS).flatMap((item) => (item.kind === "text" && item.role === "user" ? [item.text] : []))),
+  );
+  const rawUsage = useThreadStore((store) => {
+    const usageItem = (sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS).find((item) => item.kind === "usage");
+    return usageItem && "usage" in usageItem ? usageItem.usage : null;
+  });
+  const sessionUsage = isContextUsage(rawUsage) ? rawUsage : null;
 
   const onSent = useCallback(
     (run: SentRun, imageUrls: string[]) => {
