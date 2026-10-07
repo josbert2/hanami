@@ -20,10 +20,11 @@ export const workspaceRunState = (live: LiveRuns, workspaceId: string): Workspac
 };
 
 // "Trabajo" (the old default) and no group mean "En curso"; one with nothing running for over an hour drifts to
-// "En pausa" until its next activity. The open one stays put so the list doesn't move under you.
+// "En pausa" until its next activity. The open one stays put so the list doesn't move under you. «Nunca en pausa»
+// (workspace.neverPause, in its settings) keeps it in "En curso" no matter how long it sits idle.
 export const categoryOf = (workspace: Workspace, live: LiveRuns, now: number, currentWorkspaceId: string | null) => {
   const group = !workspace.group || workspace.group === "Trabajo" ? "En curso" : workspace.group;
-  if (group !== "En curso" || workspace.id === currentWorkspaceId || runsOfWorkspace(live, workspace.id).length) return group;
+  if (group !== "En curso" || workspace.neverPause || workspace.id === currentWorkspaceId || runsOfWorkspace(live, workspace.id).length) return group;
   return now - (workspace.lastActivity ?? 0) > AUTO_PAUSE_MS ? "En pausa" : group;
 };
 

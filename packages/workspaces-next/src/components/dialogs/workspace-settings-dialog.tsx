@@ -210,6 +210,15 @@ const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: Edita
               </label>
             ))}
           </div>
+          <div className="wss-toggle">
+            <span>
+              <b>Nunca en pausa</b>
+              <small>Se queda en «En curso» aunque pase más de una hora sin actividad.</small>
+            </span>
+            <button type="button" className="switch" role="switch" data-wss-never-pause aria-checked={workspace.neverPause === true} aria-label="Nunca en pausa" onClick={() => saveField({ neverPause: !workspace.neverPause })}>
+              <i></i>
+            </button>
+          </div>
         </section>
         <LensCard workspace={workspace} autoFocus={focusDevUrl} />
         <CredentialsCard workspace={workspace} />

@@ -84,6 +84,7 @@ export interface Workspace {
   archivedSessions?: string[];
   pinnedSessions?: string[];
   snoozedSessions?: Record<string, number>;
+  neverPause?: boolean;
   git?: { branch?: string };
 }
 
