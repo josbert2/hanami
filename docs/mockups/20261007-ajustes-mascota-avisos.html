@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajustes de la nueva pestaña · mascota y avisos · 3 variantes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@500;600&display=swap">
+<style>/* Tokens de lens-newtab/newtab.css (tema Grafito). */
+:root {
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --display: "Sora", var(--font);
+  --ground: #1a1a1a; --raised: #202020; --raised-2: #262626; --raised-3: #2c2c2c;
+  --ink: #ededed; --ink-2: #d6d6d6; --dim: #a3a3a3; --dim-3: #6b6b6b;
+  --hairline: #262626; --hairline-strong: #2e2e2e;
+  --accent: #c6f432; --accent-ink: #111;
+  --done: #34d399; --wait: #f5a524; --error: #ff8d97;
+  --mochi-body: #e3e4e8; --mochi-sleep: #8f97a6; --mochi-eye: #1a1412;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #111; color: var(--ink); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; padding: 36px 16px 80px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+.page { max-width: 1280px; margin: 0 auto; }
+.intro h1 { font: 600 26px var(--display); letter-spacing: -0.02em; }
+.intro p { color: var(--dim); margin-top: 6px; max-width: 760px; }
+.switcher { display: flex; gap: 6px; margin: 22px 0 18px; flex-wrap: wrap; }
+.switcher button { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: var(--raised); color: var(--dim); cursor: pointer; font: 500 13px var(--font); }
+.switcher button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.variant { display: none; }
+.variant.on { display: block; }
+.why { color: var(--dim); margin-bottom: 14px; max-width: 820px; }
+.why b { color: var(--ink); font-weight: 600; }
+
+/* La pestaña de fondo, atenuada, con el panel encima a la derecha */
+.stage { position: relative; border-radius: 22px; overflow: hidden; border: 1px solid var(--hairline-strong); background: var(--ground); min-height: 760px; }
+.bg { position: absolute; inset: 0; padding: 48px 56px; opacity: 0.35; filter: blur(1px); pointer-events: none; }
+.bg .clock { font: 600 120px/1 var(--display); letter-spacing: -0.04em; }
+.bg .shelf { display: flex; gap: 60px; margin-top: 70px; }
+.bg .shelf svg { width: 120px; height: 110px; }
+.gear { position: absolute; top: 18px; right: 18px; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--raised-2); color: var(--ink); }
+.panel { position: absolute; top: 66px; right: 18px; bottom: 18px; width: 400px; max-width: calc(100% - 36px); background: rgba(24, 24, 24, 0.94); backdrop-filter: blur(18px); border-radius: 22px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 0 0 1px var(--hairline-strong); padding: 20px 20px 24px; overflow: auto; scrollbar-width: thin; }
+.panel h2 { font-size: 16px; }
+.sec { padding: 16px 0; border-top: 1px solid var(--hairline); }
+.label { display: block; font-size: 11.5px; color: var(--dim-3); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-bottom: 10px; }
+.row { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-wrap: wrap; }
+.row .grow { flex: 1; min-width: 0; }
+.row small { display: block; color: var(--dim-3); font-size: 12px; }
+.row.off { opacity: 0.4; }
+.switch { position: relative; width: 36px; height: 20px; flex: 0 0 auto; border-radius: 999px; background: var(--raised-3); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); }
+.switch.on { background: var(--accent); box-shadow: none; }
+.switch.on::after { transform: translateX(16px); background: var(--accent-ink); }
+.muted { color: var(--dim); font-size: 12.5px; }
+.btn { height: 30px; padding: 0 11px; border-radius: 10px; border: 1px solid var(--hairline-strong); background: var(--raised-2); color: var(--ink); font: 500 12.5px var(--font); display: inline-flex; align-items: center; gap: 6px; }
+
+/* Mochi mascota en miniatura */
+.pet-mini { display: grid; grid-template-columns: 120px 1fr; gap: 14px; align-items: center; padding: 12px; border-radius: 18px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.pet-box { position: relative; height: 112px; border-radius: 14px; background: radial-gradient(70% 60% at 50% 60%, rgba(52, 211, 153, 0.22), transparent 70%), #121314; display: grid; place-items: center; overflow: hidden; }
+.pet-box svg { width: 62px; height: 57px; position: relative; top: 8px; animation: bob 2.6s ease-in-out infinite; }
+.pet-box::after { content: ""; position: absolute; bottom: 14px; left: 50%; width: 70px; height: 8px; margin-left: -35px; border-radius: 50%; background: rgba(167, 139, 250, 0.35); filter: blur(4px); }
+@keyframes bob { 50% { transform: translateY(-4px) scaleX(1.03); } }
+.mood-top { display: flex; justify-content: space-between; align-items: baseline; }
+.mood-top strong { font-size: 15px; }
+.bar { height: 6px; border-radius: 999px; background: var(--raised-3); margin: 8px 0 10px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 82%; border-radius: inherit; background: var(--done); }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { height: 24px; padding: 0 9px; border-radius: 999px; background: var(--raised-2); color: var(--ink-2); font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; }
+.pill.on { background: var(--accent); color: var(--accent-ink); }
+.cookie { width: 16px; height: 16px; }
+.bubble { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #fff; color: #111; font: 600 11px var(--font); padding: 4px 9px; border-radius: 9px; z-index: 1; }
+
+/* V2: pestañas dentro del panel */
+.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--raised); margin: 14px 0 6px; }
+.tabs span { flex: 1; text-align: center; height: 30px; line-height: 30px; border-radius: 9px; color: var(--dim); font-size: 13px; }
+.tabs span.on { background: var(--raised-3); color: var(--ink); }
+.pet-big .pet-box { height: 190px; }
+.pet-big .pet-box svg { width: 96px; height: 88px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.stat { padding: 9px 11px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.stat span { display: block; font-size: 11px; color: var(--dim); }
+.stat b { font-size: 17px; }
+.input { height: 34px; border-radius: 10px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); padding: 0 12px; display: flex; align-items: center; color: var(--ink); }
+
+/* V3: segmentado de avisos y Mochi que asoma */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg span { padding: 10px 6px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); text-align: center; font-size: 12.5px; color: var(--dim); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.seg span svg { width: 26px; height: 24px; }
+.seg span.on { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--raised)); }
+.panel.has-peek { overflow: visible; }
+.panel.has-peek .scroll { height: 100%; overflow: auto; scrollbar-width: thin; }
+.peek { position: absolute; top: -40px; right: 34px; width: 64px; height: 59px; }
+.say { position: absolute; top: -62px; right: 106px; background: #fff; color: #111; font: 600 12px var(--font); padding: 6px 11px; border-radius: 11px; white-space: nowrap; }
+.say::after { content: ""; position: absolute; right: -4px; bottom: 8px; width: 10px; height: 10px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.note { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--wait) 10%, var(--raised)); color: #f7c873; font-size: 12.5px; }
+
+@media (max-width: 720px) {
+  .bg { padding: 24px; }
+  .bg .clock { font-size: 64px; }
+  .panel { left: 18px; width: auto; }
+  .pet-mini { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .pet-box svg { animation: none; } }
+</style></head>
+<body>
+<div class="page">
+  <header class="intro">
+    <h1>Ajustes de la nueva pestaña: mascota y avisos</h1>
+    <p>Dos pedidos: tener a la Mochi mascota también en los ajustes, y poder apagar del todo las notificaciones de la extensión (hoy solo se apagan por tipo). Tres maneras de meterlo en el panel del engranaje.</p>
+  </header>
+
+  <div class="switcher" role="group" aria-label="Variante">
+    <button type="button" aria-pressed="true" data-v="1">1 · Mascota arriba</button>
+    <button type="button" aria-pressed="false" data-v="2">2 · Pestañas en el panel</button>
+    <button type="button" aria-pressed="false" data-v="3">3 · Mochi te acompaña</button>
+  </div>
+
+  <section class="variant on" data-variant="1">
+    <p class="why"><b>Lo más directo.</b> La mascota en chico, siempre arriba del panel: ánimo, galletitas y dormir sin salir de los ajustes. En «Avisos», un interruptor general apaga las notificaciones de Chrome y deja en gris los de cada tipo.</p>
+    <div class="stage">
+      <div class="bg" aria-hidden="true"><div class="clock">13:19</div><div class="shelf" data-shelf></div></div>
+      <span class="gear" aria-hidden="true">⚙</span>
+      <aside class="panel" aria-label="Ajustes, variante 1">
+        <h2>Ajustes de la nueva pestaña</h2>
+        <div class="sec" style="border-top:0;margin-top:6px">
+          <span class="label">Mochi mascota</span>
+          <div class="pet-mini">
+            <div class="pet-box"><span class="bubble">¡Feliz!</span><i data-mochi="happy"></i></div>
+            <div>
+              <div class="mood-top"><span class="muted">Ánimo</span><strong>Feliz · 82</strong></div>
+              <div class="bar"><i></i></div>
+              <div class="pills"><span class="pill"><i data-cookie></i>4/4</span><span class="pill">1 corrida hoy</span></div>
+              <div class="row" style="margin-top:8px"><span class="btn">Darle galletita</span><span class="btn">Dormir</span></div>
+            </div>
+          </div>
+          <div class="row" style="margin-top:8px"><span class="grow">Mostrar en la pestaña</span><span class="switch on"></span></div>
+        </div>
+        <div class="sec">
+          <span class="label">Avisos</span>
+          <div class="row"><span class="grow">Notificaciones de la extensión<small>Los avisos de Chrome fuera de esta pestaña</small></span><span class="switch"></span></div>
+          <div class="row off"><span class="grow">Una sesión pide permiso o pregunta</span><span class="switch on"></span></div>
+          <div class="row off"><span class="grow">Una sesión termina</span><span class="switch on"></span></div>
+          <div class="row"><span class="grow">Sonidos<small>Solo con la pestaña a la vista</small></span><span class="switch on"></span></div>
+        </div>
+        <div class="sec">
+          <span class="label">Diseño</span>
+          <div class="row"><span class="pill">Bienvenida</span><span class="pill">Lo vivo primero</span><span class="pill on">Escena de Mochis</span></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="variant" data-variant="2">
+    <p class="why"><b>Un lugar propio para cada cosa.</b> El panel se divide en General · Mascota · Avisos. La pestaña Mascota la muestra en grande, con su nombre y sus números; Avisos tiene el interruptor general. Aquí, con las notificaciones apagadas.</p>
+    <div class="stage">
+      <div class="bg" aria-hidden="true"><div class="clock">13:19</div><div class="shelf" data-shelf></div></div>
+      <span class="gear" aria-hidden="true">⚙</span>
+      <aside class="panel" aria-label="Ajustes, variante 2">
+        <h2>Ajustes de la nueva pestaña</h2>
+        <div class="tabs"><span>General</span><span class="on">Mascota</span><span>Avisos</span></div>
+        <div class="sec pet-big" style="border-top:0">
+          <div class="pet-box"><span class="bubble">¿Otra corrida? ¡Vamos!</span><i data-mochi="happy"></i></div>
+          <div class="mood-top" style="margin-top:12px"><span class="muted">Ánimo</span><strong>Feliz · 82</strong></div>
+          <div class="bar"><i></i></div>
+          <div class="stats">
+            <div class="stat"><span>Corridas hoy</span><b>1</b></div>
+            <div class="stat"><span>Paradas</span><b>0</b></div>
+            <div class="stat"><span>Errores</span><b>0</b></div>
+            <div class="stat"><span>Galletitas</span><b>4/4</b></div>
+          </div>
+        </div>
+        <div class="sec">
+          <span class="label">Su nombre</span>
+          <div class="input">Mochi</div>
+          <div class="row" style="margin-top:8px"><span class="grow">Mostrar en la pestaña</span><span class="switch on"></span></div>
+          <div class="row"><span class="grow">Que hable</span><span class="switch on"></span></div>
+          <div class="row"><span class="grow">Dormirse a medianoche</span><span class="switch"></span></div>
+        </div>
+        <div class="sec">
+          <span class="label">En la pestaña Avisos</span>
+          <div class="row"><span class="grow">Notificaciones de la extensión<small>Apagadas: Chrome no te avisa de nada</small></span><span class="switch"></span></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="variant" data-variant="3">
+    <p class="why"><b>Mochi asoma por arriba del panel</b> y reacciona a lo que tocas. Los avisos dejan de ser tres interruptores: eliges <b>Todos</b>, <b>Solo permisos</b> o <b>Ninguno</b>. Con «Ninguno», Mochi se queda calladito.</p>
+    <div class="stage">
+      <div class="bg" aria-hidden="true"><div class="clock">13:19</div><div class="shelf" data-shelf></div></div>
+      <span class="gear" aria-hidden="true">⚙</span>
+      <aside class="panel has-peek" aria-label="Ajustes, variante 3" style="top:120px">
+        <span class="say">Shh… me callo.</span>
+        <svg class="peek" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.4" stroke-linecap="round"/><rect x="22.6" y="26" width="2.8" height="9" rx="1.4" fill="#f2b8a0"/></svg>
+        <div class="scroll">
+          <h2>Ajustes de la nueva pestaña</h2>
+          <div class="sec" style="border-top:0;margin-top:6px">
+            <span class="label">Avisos de la extensión</span>
+            <div class="seg">
+              <span><i data-mochi="alert"></i>Todos</span>
+              <span><i data-mochi="wait"></i>Solo permisos</span>
+              <span class="on"><i data-mochi="shh"></i>Ninguno</span>
+            </div>
+            <p class="note">Chrome no va a mostrar notificaciones. Lo que pase lo ves igual en esta pestaña y en la isla.</p>
+            <div class="row" style="margin-top:6px"><span class="grow">Sonidos<small>Solo con la pestaña a la vista</small></span><span class="switch on"></span></div>
+          </div>
+          <div class="sec">
+            <span class="label">Mochi mascota</span>
+            <div class="pet-mini">
+              <div class="pet-box"><i data-mochi="happy"></i></div>
+              <div>
+                <div class="mood-top"><span class="muted">Ánimo</span><strong>Feliz · 82</strong></div>
+                <div class="bar"><i></i></div>
+                <div class="pills"><span class="pill"><i data-cookie></i>4/4</span><span class="pill">0 errores</span></div>
+              </div>
+            </div>
+            <div class="row" style="margin-top:8px"><span class="grow">Asomarse en los ajustes</span><span class="switch on"></span></div>
+            <div class="row"><span class="grow">Mostrar en la pestaña</span><span class="switch on"></span></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+</div>
+<script>
+  const body = (fill) => `<rect x="4" y="4" width="40" height="36" rx="17" fill="${fill}"/>`;
+  const MOCHI = {
+    happy: body("var(--mochi-body)") + '<path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/>',
+    alert: body("var(--mochi-body)") + '<g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g>',
+    wait: body("#f7d08a") + '<g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g>',
+    shh: body("var(--mochi-sleep)") + '<path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/>',
+  };
+  const svg = (k) => `<svg viewBox="0 0 48 44" aria-hidden="true">${MOCHI[k]}</svg>`;
+  document.querySelectorAll("[data-mochi]").forEach((el) => { el.outerHTML = svg(el.dataset.mochi); });
+  document.querySelectorAll("[data-shelf]").forEach((el) => { el.innerHTML = ["happy", "alert", "shh", "happy"].map(svg).join(""); });
+  const COOKIE = '<svg class="cookie" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#D9A066"/><circle cx="13" cy="14" r="2.6" fill="#5B3A1E"/><circle cx="25" cy="12" r="2.2" fill="#5B3A1E"/><circle cx="27" cy="24" r="2.8" fill="#5B3A1E"/><circle cx="15" cy="26" r="2.2" fill="#5B3A1E"/></svg>';
+  document.querySelectorAll("[data-cookie]").forEach((el) => { el.outerHTML = COOKIE; });
+  const buttons = [...document.querySelectorAll("[data-v]")];
+  buttons.forEach((button) => button.addEventListener("click", () => {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    document.querySelectorAll(".variant").forEach((v) => v.classList.toggle("on", v.dataset.variant === button.dataset.v));
+  }));
+</script>
+</body></html>

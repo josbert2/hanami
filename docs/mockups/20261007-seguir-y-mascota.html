@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguir donde quedaste + Mochi mascota · 3 variantes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@500;600;700&display=swap">
+<style>/* Tokens de lens-newtab/newtab.css (tema Grafito). */
+:root {
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --display: "Sora", var(--font);
+  --ground: #1a1a1a; --raised: #202020; --raised-2: #262626; --raised-3: #2c2c2c;
+  --ink: #ededed; --ink-2: #d6d6d6; --dim: #a3a3a3; --dim-3: #6b6b6b;
+  --hairline: #262626; --hairline-strong: #2e2e2e;
+  --accent: #c6f432; --accent-ink: #111;
+  --done: #34d399; --wait: #f5a524;
+  --mochi-body: #e3e4e8; --mochi-eye: #1a1412;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; padding: 36px 16px 80px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+a { color: inherit; text-decoration: none; cursor: pointer; }
+.page { max-width: 1320px; margin: 0 auto; }
+.intro h1 { font: 600 26px var(--display); letter-spacing: -0.02em; }
+.intro p { color: var(--dim); margin-top: 6px; max-width: 780px; }
+.switcher { display: flex; gap: 6px; margin: 22px 0 18px; flex-wrap: wrap; }
+.switcher button { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: var(--raised); color: var(--dim); cursor: pointer; font: 500 13px var(--font); }
+.switcher button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.variant { display: none; }
+.variant.on { display: block; }
+.why { color: var(--dim); margin-bottom: 18px; max-width: 840px; }
+.why b { color: var(--ink); font-weight: 600; }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.sec-head h3 { font-size: 15px; }
+.m { color: var(--dim); font-size: 12.5px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ws); flex: 0 0 auto; }
+.cookie { width: 30px; height: 30px; flex: 0 0 auto; }
+svg.mochi { display: block; flex: 0 0 auto; }
+.arrow { color: var(--dim-3); transition: transform 200ms, color 200ms; flex: 0 0 auto; }
+
+/* ======== Variante 1 · Cada sesión con su Mochi ======== */
+.v1 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: stretch; }
+.v1-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.v1-card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px; border-radius: 20px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); overflow: hidden; min-width: 0; }
+.v1-card::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--ws) 16%, transparent), transparent 55%); pointer-events: none; }
+.v1-card:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws) 45%, var(--hairline-strong)); }
+.v1-card:hover .arrow { transform: translateX(3px); color: var(--ink); }
+.v1-top { display: flex; align-items: center; gap: 10px; position: relative; }
+.v1-top svg.mochi { width: 34px; height: 31px; }
+.v1-top .when { flex: 1; }
+.v1-t { position: relative; font-size: 15.5px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 40px; }
+.v1-foot { position: relative; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12.5px; }
+.v1-foot .prof { margin-left: auto; padding: 2px 8px; border-radius: 999px; background: var(--raised-2); color: var(--ink-2); font-size: 11.5px; white-space: nowrap; }
+.v1-card.fresh .when::after { content: "Ahora"; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 10.5px; font-weight: 700; }
+.v1-pet { display: grid; grid-template-columns: 1fr 1fr; border-radius: 24px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); overflow: hidden; }
+.v1-room { position: relative; background: radial-gradient(80% 70% at 50% 62%, rgba(52, 211, 153, 0.22), transparent 70%), linear-gradient(#141516, #0f1011); display: grid; place-items: center; min-height: 260px; }
+.v1-room svg.mochi { width: 110px; height: 101px; animation: bob 2.8s ease-in-out infinite; }
+.v1-room .floor { position: absolute; left: 12%; right: 12%; bottom: 38px; height: 12px; border-radius: 50%; background: rgba(167, 139, 250, 0.35); filter: blur(6px); }
+.bubble { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); background: #fff; color: #111; font: 600 12px var(--font); padding: 6px 11px; border-radius: 11px; white-space: nowrap; z-index: 1; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 10px; height: 10px; margin-left: -5px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.v1-side { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.ring { display: flex; align-items: center; gap: 14px; }
+.ring svg { width: 74px; height: 74px; transform: rotate(-90deg); }
+.ring b { font: 700 22px var(--display); display: block; }
+.mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mini-stats div { padding: 8px 4px; border-radius: 12px; background: var(--raised-2); text-align: center; min-width: 0; }
+.mini-stats b { display: block; font-size: 16px; }
+.mini-stats span { font-size: 10.5px; color: var(--dim); }
+.actions { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.btn { height: 34px; padding: 0 13px; border-radius: 11px; border: 1px solid var(--hairline-strong); background: var(--raised-2); color: var(--ink); font: 500 12.5px var(--font); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* ======== Variante 2 · Línea del día + escenario ======== */
+.v2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.v2-list { border-radius: 24px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); padding: 10px 8px; }
+.v2-row { display: grid; grid-template-columns: 64px 18px 1fr auto; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; position: relative; }
+.v2-row:hover { background: var(--raised-2); }
+.v2-row:hover .arrow { transform: translateX(3px); color: var(--ink); }
+.v2-h { font: 500 13px var(--mono); color: var(--ink-2); }
+.v2-h small { display: block; font: 11px var(--font); color: var(--dim-3); }
+.v2-rail { position: relative; height: 100%; display: grid; place-items: center; }
+.v2-rail::before { content: ""; position: absolute; top: -12px; bottom: -12px; width: 2px; background: var(--hairline-strong); }
+.v2-row:first-child .v2-rail::before { top: 50%; }
+.v2-row:last-child .v2-rail::before { bottom: 50%; }
+.v2-rail .dot { position: relative; width: 12px; height: 12px; box-shadow: 0 0 0 4px var(--raised); }
+.v2-row:first-child .dot { box-shadow: 0 0 0 4px var(--raised), 0 0 14px var(--ws); }
+.v2-t { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-sub { color: var(--dim); font-size: 12.5px; }
+.v2-stage { position: relative; border-radius: 24px; overflow: hidden; min-height: 330px; height: 100%; background: radial-gradient(60% 55% at 50% 58%, rgba(52, 211, 153, 0.25), transparent 70%), radial-gradient(40% 40% at 85% 10%, rgba(167, 139, 250, 0.18), transparent 70%), #101112; box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.v2-stage svg.mochi { position: absolute; left: 50%; top: 46%; width: 128px; height: 118px; margin-left: -64px; margin-top: -59px; animation: bob 2.8s ease-in-out infinite; }
+.v2-stage .floor { position: absolute; left: 25%; right: 25%; top: 66%; height: 14px; border-radius: 50%; background: rgba(167, 139, 250, 0.4); filter: blur(7px); }
+.v2-stage .bubble { top: 40px; }
+.v2-hud { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: rgba(20, 20, 22, 0.7); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); flex-wrap: wrap; }
+.v2-mood { flex: 1; min-width: 150px; }
+.v2-mood .top { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--dim); }
+.v2-mood .top b { color: var(--ink); }
+.bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); margin-top: 6px; overflow: hidden; }
+.bar i { display: block; width: 82%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--done), var(--accent)); }
+.chip { height: 28px; padding: 0 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: var(--ink-2); font-size: 12px; display: inline-flex; align-items: center; gap: 6px; }
+.chip b { color: var(--ink); }
+.v2-tools { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; z-index: 2; }
+
+/* ======== Variante 3 · Bento ======== */
+.v3 { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 132px; gap: 12px; }
+.tile { position: relative; border-radius: 22px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); padding: 16px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.tile.pet { grid-column: 3 / span 2; grid-row: span 2; padding: 0; background: radial-gradient(70% 70% at 30% 60%, rgba(52, 211, 153, 0.22), transparent 70%), #101112; flex-direction: row; }
+.tile.big { grid-column: span 2; background: linear-gradient(135deg, color-mix(in srgb, var(--ws) 22%, var(--raised)), var(--raised) 60%); }
+.tile.big .v3-t { font: 600 22px/1.2 var(--display); letter-spacing: -0.01em; }
+.tile.wide { grid-column: span 2; }
+.tile:not(.pet):hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ws) 50%, var(--hairline-strong)); }
+.tile:not(.pet):hover .arrow { transform: translateX(3px); color: var(--ink); }
+.v3-when { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12px; }
+.v3-t { margin-top: 8px; font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v3-ws { margin-top: auto; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 12.5px; }
+.v3-ws svg.mochi { width: 22px; height: 20px; }
+.v3-ws .arrow { margin-left: auto; }
+.pet-half { flex: 1.1; position: relative; display: grid; place-items: center; }
+.pet-half svg.mochi { width: 116px; height: 107px; animation: bob 2.8s ease-in-out infinite; }
+.pet-half .floor { position: absolute; left: 22%; right: 22%; bottom: 46px; height: 12px; border-radius: 50%; background: rgba(167, 139, 250, 0.38); filter: blur(6px); }
+.pet-info { flex: 1; padding: 18px 18px 16px 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pet-info .big-mood { font: 700 30px/1 var(--display); }
+.pet-info .big-mood small { font: 500 13px var(--font); color: var(--dim); display: block; margin-top: 4px; }
+.cookies { display: flex; gap: 4px; }
+.cookies svg { width: 22px; height: 22px; }
+.pet-info dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12.5px; }
+.pet-info dt { color: var(--dim); }
+.pet-info dd { margin: 0; text-align: right; font-weight: 600; }
+
+@keyframes bob { 50% { transform: translateY(-5px) scaleX(1.03); } }
+@media (prefers-reduced-motion: reduce) { svg.mochi { animation: none !important; } }
+@media (max-width: 1100px) {
+  .v1, .v2 { grid-template-columns: 1fr; }
+  .v3 { grid-template-columns: repeat(2, 1fr); }
+  .tile.pet { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .v1-cards, .v1-pet { grid-template-columns: 1fr; }
+  .v3 { grid-template-columns: 1fr; grid-auto-rows: auto; }
+  .tile, .tile.big, .tile.wide { grid-column: auto; min-height: 132px; }
+  .tile.pet { flex-direction: column; grid-row: auto; }
+  .pet-half { min-height: 220px; }
+  .pet-info { padding: 0 18px 18px; }
+  .v2-row { grid-template-columns: 52px 18px 1fr; }
+  .v2-row .arrow { display: none; }
+}
+</style></head>
+<body>
+<div class="page">
+  <header class="intro">
+    <h1>Seguir donde quedaste + Mochi mascota</h1>
+    <p>El bloque de abajo de la Escena de Mochis, a dos columnas. Hoy son cuatro tarjetas grises y la mascota con sus números en cajitas. Tres maneras de hacerlo más lindo con los mismos datos.</p>
+  </header>
+
+  <div class="switcher" role="group" aria-label="Variante">
+    <button type="button" aria-pressed="true" data-v="1">1 · Cada sesión con su Mochi</button>
+    <button type="button" aria-pressed="false" data-v="2">2 · Línea del día + escenario</button>
+    <button type="button" aria-pressed="false" data-v="3">3 · Bento</button>
+  </div>
+
+  <section class="variant on" data-variant="1">
+    <p class="why"><b>Cada tarjeta lleva el Mochi de su workspace</b>, un brillo de su color y el perfil al que pertenece. La más reciente dice «Ahora». La mascota pasa a un anillo de ánimo y cuatro números chicos en una fila; la galletita queda al lado de «Hacerlo dormir».</p>
+    <div class="v1">
+      <div>
+        <div class="sec-head"><h3>Seguir donde quedaste</h3><span class="m">4 sesiones · ver todas</span></div>
+        <div class="v1-cards" data-cards="v1"></div>
+      </div>
+      <div>
+        <div class="sec-head"><h3>Mochi mascota</h3><span class="m">Su ánimo sigue tus corridas de hoy</span></div>
+        <div class="v1-pet">
+          <div class="v1-room"><span class="bubble">¿Otra corrida? ¡Vamos!</span><i data-mochi></i><span class="floor"></span></div>
+          <div class="v1-side">
+            <div class="ring">
+              <svg viewBox="0 0 80 80" aria-hidden="true"><defs><linearGradient id="g1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#c6f432"/></linearGradient></defs><circle cx="40" cy="40" r="34" fill="none" stroke="#2c2c2c" stroke-width="8"/><circle cx="40" cy="40" r="34" fill="none" stroke="url(#g1)" stroke-width="8" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="38.4"/></svg>
+              <div><span class="m">Ánimo</span><b class="tnum">82</b><span class="m">Feliz</span></div>
+            </div>
+            <div class="mini-stats">
+              <div><b>1</b><span>Corridas</span></div>
+              <div><b>0</b><span>Paradas</span></div>
+              <div><b>0</b><span>Errores</span></div>
+              <div><b>4/4</b><span>Galletitas</span></div>
+            </div>
+            <div class="actions"><i data-cookie></i><span class="m" style="flex:1">Arrástrala hasta Mochi</span><span class="btn">Hacerlo dormir</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="variant" data-variant="2">
+    <p class="why"><b>Las sesiones como una línea del día</b>: la hora a la izquierda, el punto del workspace sobre una línea que las une y el título completo en una fila. La mascota tiene su propio escenario, con los números flotando abajo en una barra de vidrio.</p>
+    <div class="v2">
+      <div>
+        <div class="sec-head"><h3>Seguir donde quedaste</h3><span class="m">Hoy y antes</span></div>
+        <div class="v2-list" data-cards="v2"></div>
+      </div>
+      <div style="display:flex;flex-direction:column">
+        <div class="sec-head"><h3>Mochi mascota</h3><span class="m">Feliz · 82</span></div>
+        <div class="v2-stage">
+          <div class="v2-tools"><span class="btn">Hacerlo dormir</span></div>
+          <span class="bubble">¿Otra corrida? ¡Vamos!</span>
+          <i data-mochi></i><span class="floor"></span>
+          <div class="v2-hud">
+            <div class="v2-mood"><div class="top"><span>Ánimo</span><b>Feliz · 82</b></div><div class="bar"><i></i></div></div>
+            <span class="chip"><b>1</b> corrida</span><span class="chip"><b>0</b> errores</span><span class="chip"><i data-cookie class="s"></i><b>4/4</b></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="variant" data-variant="3">
+    <p class="why"><b>Un solo bento en vez de dos columnas.</b> La sesión más reciente va grande con el color de su workspace; las otras, más chicas. La mascota ocupa el bloque de la derecha con el ánimo en grande y las galletitas dibujadas.</p>
+    <div class="sec-head"><h3>Seguir donde quedaste</h3><span class="m">con Mochi mascota</span></div>
+    <div class="v3" data-cards="v3"></div>
+  </section>
+</div>
+<script>
+  const SESSIONS = [
+    { t: "Instructivo para crear y editar contenido", h: "13:19", ago: "recién", ws: "Más de Chile", color: "#a3e635", prof: "Más de Chile" },
+    { t: "MCP", h: "12:54", ago: "hace 25 min", ws: "erp", color: "#34d399", prof: "Opensys" },
+    { t: "yaaaaaaaaa??? me quiero ir a dormir", h: "22:49", ago: "hace 14 h", ws: "Consultas", color: "#a3a3a3", prof: "Principal" },
+    { t: "Hyperframes integration into repit", h: "22:36", ago: "hace 14 h", ws: "dev", color: "#a78bfa", prof: "Principal" },
+  ];
+  const mochi = (fill, happy) => {
+    const eyes = happy
+      ? '<path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/>'
+      : '<g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g>';
+    return `<svg class="mochi" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="${fill}"/>${eyes}</svg>`;
+  };
+  const tint = (hex) => `color-mix(in srgb, ${hex} 35%, #f2f3f5)`;
+  const arrow = '<svg class="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  const COOKIE = '<svg class="cookie" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#D9A066"/><circle cx="20" cy="20" r="17" fill="none" stroke="#B9783F" stroke-width="2"/><circle cx="13" cy="14" r="2.6" fill="#5B3A1E"/><circle cx="25" cy="12" r="2.2" fill="#5B3A1E"/><circle cx="27" cy="24" r="2.8" fill="#5B3A1E"/><circle cx="15" cy="26" r="2.2" fill="#5B3A1E"/><circle cx="20" cy="19" r="1.8" fill="#5B3A1E"/></svg>';
+
+  document.querySelector('[data-cards="v1"]').innerHTML = SESSIONS.map((s, i) => `
+    <a class="v1-card${i === 0 ? " fresh" : ""}" style="--ws:${s.color}">
+      <div class="v1-top">${mochi(tint(s.color), i === 0)}<span class="m tnum when">${s.h} · ${s.ago}</span>${arrow}</div>
+      <span class="v1-t">${s.t}</span>
+      <span class="v1-foot"><i class="dot"></i>${s.ws}<span class="prof">${s.prof}</span></span>
+    </a>`).join("");
+
+  document.querySelector('[data-cards="v2"]').innerHTML = SESSIONS.map((s) => `
+    <a class="v2-row" style="--ws:${s.color}">
+      <span class="v2-h tnum">${s.h}<small>${s.ago}</small></span>
+      <span class="v2-rail"><i class="dot"></i></span>
+      <span style="min-width:0"><span class="v2-t">${s.t}</span><span class="v2-sub">${s.ws} · ${s.prof}</span></span>
+      ${arrow}
+    </a>`).join("");
+
+  const tile = (s, cls = "") => `<a class="tile ${cls}" style="--ws:${s.color}"><span class="v3-when tnum"><i class="dot"></i>${s.h} · ${s.ago}</span><span class="v3-t">${s.t}</span><span class="v3-ws">${mochi(tint(s.color), cls === "big")}${s.ws} · ${s.prof}${arrow}</span></a>`;
+  document.querySelector('[data-cards="v3"]').innerHTML = `
+    ${tile(SESSIONS[0], "big")}
+    <div class="tile pet">
+      <div class="pet-half"><span class="bubble">¡Otra más!</span>${mochi("var(--mochi-body)", true)}<span class="floor"></span></div>
+      <div class="pet-info">
+        <div class="big-mood tnum">82<small>Feliz · Mochi mascota</small></div>
+        <div class="bar"><i></i></div>
+        <div class="cookies">${COOKIE.repeat(4)}</div>
+        <dl><dt>Corridas hoy</dt><dd>1</dd><dt>Paradas</dt><dd>0</dd><dt>Errores</dt><dd>0</dd></dl>
+        <span class="btn" style="margin-top:auto;align-self:flex-start">Hacerlo dormir</span>
+      </div>
+    </div>
+    ${tile(SESSIONS[1])}${tile(SESSIONS[2])}
+    ${tile(SESSIONS[3], "wide")}
+    <a class="tile wide" style="--ws:var(--accent);justify-content:center"><span class="v3-t" style="margin:0">Ver todas las sesiones</span><span class="m">12 esta semana en 4 workspaces</span></a>`;
+
+  document.querySelectorAll("[data-mochi]").forEach((el) => { el.outerHTML = mochi("var(--mochi-body)", true); });
+  document.querySelectorAll("[data-cookie]").forEach((el) => { el.outerHTML = el.classList.contains("s") ? COOKIE.replace('class="cookie"', 'class="cookie" style="width:16px;height:16px"') : COOKIE; });
+
+  const buttons = [...document.querySelectorAll("[data-v]")];
+  buttons.forEach((button) => button.addEventListener("click", () => {
+    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+    document.querySelectorAll(".variant").forEach((v) => v.classList.toggle("on", v.dataset.variant === button.dataset.v));
+  }));
+</script>
+</body></html>
