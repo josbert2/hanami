@@ -4,7 +4,6 @@ export const ACCENT_STORAGE_KEY = "lens-ws-accent";
 export const SESSION_STYLE_STORAGE_KEY = "lens-ws-session-style";
 export const CURRENT_WORKSPACE_STORAGE_KEY = "lens-ws-current";
 
-export const APPEARANCE_PREF_SYNC_DELAY_MS = 1500;
 export const PERCENT = 100;
 export const SECOND_MS = 1000;
 

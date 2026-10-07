@@ -1,12 +1,15 @@
+import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/api/client";
 import { profilesQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
-import type { Profile, ProfilesResponse, SyncStatus } from "@/api/types";
+import type { Profile, SyncStatus } from "@/api/types";
 import { notify } from "@/components/notify/notify";
-import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
-import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useDialogsStore } from "@/components/dialogs/dialogs-store";
+import { useGoToView } from "@/hooks/use-go-to-view";
+import { savePref } from "@/utils/save-pref";
 import { planLabel } from "@/utils/plan-label";
 import { profileInitial } from "@/utils/profile-initial";
+import { useSwitchProfile } from "./use-switch-profile";
 
 interface ProfileMenuProps {
   onClose: () => void;
@@ -19,7 +22,7 @@ const ProfileRow = ({ profile, index, isActive, workspaceTotal, onPick }: { prof
   const who = profile.signedIn ? profile.signedIn.email : profile.account === "own" ? "Sin iniciar sesión" : "La cuenta de Claude Code";
   const plan = planLabel(profile.signedIn);
   return (
-    <button type="button" className="profile-row" role="menuitemradio" aria-checked={isActive} onClick={onPick}>
+    <button type="button" className="profile-row" role="menuitemradio" aria-checked={isActive} data-profile-pick={profile.id} onClick={onPick}>
       <span className="profile-avatar" style={{ "--profile": profile.color }}>
         {profileInitial(profile)}
       </span>
@@ -50,24 +53,10 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
   const profiles = useQuery(profilesQuery);
   const workspaces = useQuery(workspacesQuery);
   const syncStatus = useQuery(syncStatusQuery);
+  const switchProfile = useSwitchProfile();
+  const goToView = useGoToView();
+  const openProfileEditor = useDialogsStore((store) => store.openProfileEditor);
 
-  const workspaceId = useCurrentWorkspaceId();
-  const openWorkspace = useOpenWorkspace();
-
-  const switchProfile = useMutation({
-    mutationFn: (id: string) => apiRequest<ProfilesResponse>("/profiles/active", { method: "POST", body: { id } }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(profilesQuery.queryKey, data);
-      const profile = data.profiles.find((candidate) => candidate.id === data.activeId);
-      if (!profile) return;
-      notify({ kind: "info", title: `Perfil: ${profile.name}`, body: profile.signedIn ? `Las corridas nuevas usan ${profile.signedIn.email}.` : profile.account === "own" ? "Este perfil todavía no inició sesión en Claude." : "Usa la cuenta de Claude Code." });
-      // If the open workspace isn't part of this profile, open its first one.
-      const shown = (workspaces.data ?? []).filter((workspace) => !profile.workspaceIds || profile.workspaceIds.includes(workspace.id));
-      const first = shown[0];
-      if (workspaceId && !shown.some((workspace) => workspace.id === workspaceId) && first) void openWorkspace(first.id);
-    },
-    onError: (error) => notify({ kind: "error", title: "No pude cambiar de perfil", body: error.message }),
-  });
   const logout = useMutation({
     mutationFn: () => apiRequest<SyncStatus>("/sync/logout", { method: "POST" }),
     onSuccess: (status) => queryClient.setQueryData(syncStatusQuery.queryKey, status),
@@ -76,7 +65,21 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
 
   const pick = (id: string) => {
     onClose();
-    if (id !== profiles.data?.activeId) switchProfile.mutate(id);
+    switchProfile(id);
+  };
+  const editProfile = (profileId: string | null) => {
+    onClose();
+    openProfileEditor(profileId);
+  };
+  const showProfileBoard = () => {
+    onClose();
+    savePref(SETTINGS_SECTION_STORAGE_KEY, "general");
+    void goToView("settings").then(() =>
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[data-settings-nav="general"]')?.click();
+        requestAnimationFrame(() => document.getElementById("profile-board-section")?.scrollIntoView({ block: "start", behavior: "smooth" }));
+      }),
+    );
   };
   const signOut = () => {
     onClose();
@@ -90,20 +93,20 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
         <ProfileRow key={profile.id} profile={profile} index={index} isActive={profile.id === profiles.data.activeId} workspaceTotal={workspaces.data?.length ?? 0} onPick={() => pick(profile.id)} />
       ))}
       <div className="profile-menu-sep" />
-      <button type="button" className="profile-action" onClick={onClose}>
+      <button type="button" className="profile-action" data-profile-new="" onClick={() => editProfile(null)}>
         <svg viewBox="0 0 24 24">
           <path d="M12 5v14M5 12h14" />
         </svg>
         Agregar perfil
       </button>
-      <button type="button" className="profile-action" onClick={onClose}>
+      <button type="button" className="profile-action" data-profile-edit={profiles.data?.activeId} onClick={() => editProfile(profiles.data?.activeId ?? null)}>
         <svg viewBox="0 0 24 24">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21a8 8 0 0 1 16 0" />
         </svg>
         Editar este perfil
       </button>
-      <button type="button" className="profile-action" onClick={onClose}>
+      <button type="button" className="profile-action" data-profile-board="" onClick={showProfileBoard}>
         <svg viewBox="0 0 24 24">
           <rect x="3" y="4" width="5" height="16" rx="1.5" />
           <rect x="10" y="4" width="5" height="11" rx="1.5" />

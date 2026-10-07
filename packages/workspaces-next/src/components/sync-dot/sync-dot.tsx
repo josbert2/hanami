@@ -11,6 +11,8 @@ import type { SyncAction } from "./sync-row";
 import { syncDotLabel, syncDotState, syncRepoOf } from "./utils/sync-repos";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
+import { notify } from "@/components/notify/notify";
+import { escapeHtml } from "@/components/thread/utils/escape-html";
 
 interface PanelPlacement {
   left: number;
@@ -103,7 +105,12 @@ export const SyncDot = () => {
         confirmLabel: "Traer cambios",
       });
       if (!isConfirmed) return;
-      await runBusy(workspace.id, `Bajando ${count}…`, () => pullRemote(workspace.id));
+      const result = await runBusy(workspace.id, `Bajando ${count}…`, () => pullRemote(workspace.id));
+      notify(
+        result.ok
+          ? { kind: "finished", title: `${workspace.name} quedó al día`, body: `Tu rama avanzó hasta ${escapeHtml(remote.upstream)}.` }
+          : { kind: "error", title: `Git no pudo traer los cambios a ${workspace.name}`, body: `<code>${escapeHtml(result.output ?? "")}</code>` },
+      );
       return;
     }
     if (action === "push") {
@@ -118,7 +125,12 @@ export const SyncDot = () => {
         confirmLabel: "Push",
       });
       if (!isConfirmed) return;
-      await runBusy(workspace.id, "Subiendo…", () => pushBranch(workspace.id));
+      const result = await runBusy(workspace.id, "Subiendo…", () => pushBranch(workspace.id));
+      notify(
+        result.ok
+          ? { kind: "finished", title: `${workspace.name} subido`, body: `Tus commits ya están en ${escapeHtml(target)}.` }
+          : { kind: "error", title: `Git no pudo subir ${workspace.name}`, body: `<code>${escapeHtml(result.output ?? "")}</code>` },
+      );
     }
   };
 

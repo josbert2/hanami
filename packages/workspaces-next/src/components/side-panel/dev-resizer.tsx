@@ -1,7 +1,7 @@
 import { type PointerEvent as ReactPointerEvent, useEffect } from "react";
 import { readStoredText } from "@/utils/read-stored-text";
 import { DEV_WIDTH_MAX_PX, DEV_WIDTH_MIN_PX, DEV_WIDTH_STORAGE_KEY } from "./side-panel-constants";
-import { writeStored } from "./utils/write-stored";
+import { savePref } from "@/utils/save-pref";
 
 const applyDevWidth = (width: number) => {
   const clamped = Math.round(Math.min(DEV_WIDTH_MAX_PX, Math.max(DEV_WIDTH_MIN_PX, width)));
@@ -29,7 +29,7 @@ export const DevResizer = ({ isHidden }: { isHidden: boolean }) => {
       document.body.classList.remove("is-resizing-dev");
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", release);
-      if (width) writeStored(DEV_WIDTH_STORAGE_KEY, String(width));
+      if (width) savePref(DEV_WIDTH_STORAGE_KEY, String(width));
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", release);

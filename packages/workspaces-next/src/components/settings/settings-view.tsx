@@ -1,3 +1,4 @@
+import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { readStoredText } from "@/utils/read-stored-text";
 import { savePref } from "@/utils/save-pref";
@@ -34,7 +35,7 @@ const applySearch = (container: HTMLElement, query: string) => {
 };
 
 export const SettingsView = () => {
-  const [section, setSection] = useState(() => readStoredText("lens-ws-settings-section") || "general");
+  const [section, setSection] = useState(() => readStoredText(SETTINGS_SECTION_STORAGE_KEY) || "general");
   const [query, setQuery] = useState("");
   const containerRef = useRef<HTMLElement>(null);
 
@@ -60,7 +61,7 @@ export const SettingsView = () => {
     setQuery("");
     const search = containerRef.current?.querySelector<HTMLInputElement>("#settings-search");
     if (search) search.value = "";
-    savePref("lens-ws-settings-section", next);
+    savePref(SETTINGS_SECTION_STORAGE_KEY, next);
   };
 
   return (

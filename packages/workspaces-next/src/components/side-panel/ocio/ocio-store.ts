@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { readStoredJson } from "@/utils/read-stored-json";
-import { writeStored } from "../utils/write-stored";
+import { savePref } from "@/utils/save-pref";
 import {
   DEFAULT_MUSIC,
   DEFAULT_VIDEO,
@@ -69,20 +69,20 @@ export const useOcioStore = create<OcioState>((set, get) => ({
   },
   setMusic: (patch) => {
     const music = { ...get().music, ...patch };
-    writeStored(MUSIC_STORAGE_KEY, music);
+    savePref(MUSIC_STORAGE_KEY, music);
     set({ music });
   },
   setWater: (patch) => {
     const water = { ...get().water, ...patch };
-    writeStored(WATER_STORAGE_KEY, water);
+    savePref(WATER_STORAGE_KEY, water);
     set({ water });
   },
   setVideo: (patch, { isQuiet = false } = {}) => {
     const video = { ...get().video, ...patch };
-    if (!isQuiet) writeStored(VIDEO_STORAGE_KEY, video);
+    if (!isQuiet) savePref(VIDEO_STORAGE_KEY, video);
     set({ video });
   },
 }));
 
-export const saveVideoNow = () => writeStored(VIDEO_STORAGE_KEY, useOcioStore.getState().video);
+export const saveVideoNow = () => savePref(VIDEO_STORAGE_KEY, useOcioStore.getState().video);
 export const todayLabel = today;

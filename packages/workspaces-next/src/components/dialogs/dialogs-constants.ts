@@ -116,3 +116,7 @@ export const AGENT_NAME_MAX_CHARS = 48;
 export const AGENT_LABEL_MAX_CHARS = 60;
 export const AGENT_DESCRIPTION_MAX_CHARS = 500;
 export const FULL_TURN_DEG = 360;
+
+export const PROFILE_SWATCH_COLORS = ["#a78bfa", "#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#c6f432"];
+export const NEW_PROFILE_COLORS = ["#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#a78bfa"];
+export const PROFILE_NAME_MAX_LENGTH = 40;

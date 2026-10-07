@@ -3,8 +3,11 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { queryClient } from "./query-client";
+import { startPrefsMirror } from "./live/prefs-mirror";
 import { router } from "./router";
 import "./styles/app.css";
+
+startPrefsMirror();
 
 const rootElement = document.getElementById("root");
 if (rootElement) {

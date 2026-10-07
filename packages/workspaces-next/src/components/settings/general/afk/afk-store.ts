@@ -1,7 +1,6 @@
 import { MOCHI_3D_DEFAULTS, type Mochi3DOptions } from "@legacy-ui/afk-3d.js";
 import { create } from "zustand";
 import { readStoredJson } from "@/utils/read-stored-json";
-import { schedulePrefSync } from "../../appearance/utils/schedule-pref-sync";
 import { AFK_STORAGE_KEY, MINUTE_MS } from "./afk-constants";
 
 export interface AfkSettings {
@@ -38,7 +37,6 @@ const writeAfkSettings = (settings: AfkSettings) => {
   try {
     localStorage.setItem(AFK_STORAGE_KEY, text);
   } catch {}
-  schedulePrefSync(AFK_STORAGE_KEY, text);
 };
 
 let lastActivityAt = Date.now();

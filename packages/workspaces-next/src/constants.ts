@@ -31,3 +31,9 @@ export const LOADER_PIXELS = 9;
 export const WORKSPACE_MOCHI_TINT = 0.45;
 export const SESSIONS_SHOWN = 6;
 export const SYNC_ARRIVED_NOTICE_GAP_MS = 60_000;
+
+export const PREFS_MIRROR_DELAY_MS = 1500;
+export const PREFS_KEY_PREFIX = "lens-ws-";
+export const PREFS_SENT_FLAG_KEY = "lens-ws-prefs-sent-v2";
+export const PREFS_RESTORED_FLAG_KEY = "lens-ws-prefs-restored";
+export const SETTINGS_SECTION_STORAGE_KEY = "lens-ws-settings-section";

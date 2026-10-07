@@ -126,7 +126,7 @@ export const BranchChip = ({ workspaceId, git }: BranchChipProps) => {
       confirmLabel: "Traer cambios",
     });
     if (!isConfirmed) return;
-    const result: { ok?: boolean; output?: string; remote?: RemoteStatus } = await pullRemote(workspaceId);
+    const result = await pullRemote(workspaceId);
     if (result.remote) queryClient.setQueryData(remoteQuery(workspaceId).queryKey, result.remote);
     void queryClient.invalidateQueries({ queryKey: composerWorkspaceQuery(workspaceId).queryKey });
     void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });

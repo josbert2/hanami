@@ -34,7 +34,7 @@ import type {
 } from "../office-types";
 import { escapeHtml } from "../utils/escape-html";
 import { hashText } from "../utils/hash-text";
-import { writeStored } from "@/components/side-panel/utils/write-stored";
+import { savePref } from "@/utils/save-pref";
 import { type MapArea, type MapPlan, type MapRoom, deskSpots, mapLayout } from "./map-layout";
 import {
   AVATAR_FILES,
@@ -717,7 +717,7 @@ export const createOfficeMap = (
   // Decorar: pick an object, click the map to place it (as many as you like), click one to select it, drag it to move
   // it, Supr to delete it, Esc to stop placing.
   const saveDecor = () => {
-    writeStored(DECOR_KEY, decor);
+    savePref(DECOR_KEY, decor);
     redrawScene();
     notifyDecor();
   };
@@ -842,7 +842,7 @@ export const createOfficeMap = (
     setLayout: (id: string) => {
       if (!isLayoutId(id)) return;
       officeLayout = id;
-      writeStored(MAP_LAYOUT_KEY, id);
+      savePref(MAP_LAYOUT_KEY, id);
       sceneKey = "";
     },
     layout: () => officeLayout,
@@ -850,7 +850,7 @@ export const createOfficeMap = (
     setTheme: (id: string) => {
       if (!MAP_THEMES[id]) return;
       mapTheme = id;
-      writeStored(MAP_THEME_KEY, id);
+      savePref(MAP_THEME_KEY, id);
       sceneKey = "";
     },
     hasChosenLayout: () => Boolean(readStoredText(MAP_LAYOUT_KEY)),

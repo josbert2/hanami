@@ -1,5 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { notify } from "@/components/notify/notify";
+import { errorMessage } from "@/components/side-panel/utils/error-message";
+import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { sendJson, type EditableWorkspace } from "@/components/sidebar/sidebar-api";
 import { workspacesQuery } from "@/api/queries";
 import { LENS_OPEN_DELAY_MS } from "./dialogs-constants";
@@ -24,7 +27,10 @@ export const LensCard = ({ workspace, autoFocus }: LensCardProps) => {
   const saveDevUrl = async () => {
     const value = devUrl.trim();
     if (value === savedDevUrl) return;
-    const saved = await sendJson<EditableWorkspace>(`/workspaces/${workspace.id}`, "PATCH", { devUrl: value }).catch(() => null);
+    const saved = await sendJson<EditableWorkspace>(`/workspaces/${workspace.id}`, "PATCH", { devUrl: value }).catch((error: unknown) => {
+      notify({ kind: "error", title: "No guardé la URL", body: escapeHtml(errorMessage(error)) });
+      return null;
+    });
     if (!saved) return;
     setSavedDevUrl(saved.devUrl ?? value);
     queryClient.setQueryData(workspacesQuery.queryKey, (workspaces) => workspaces?.map((candidate) => (candidate.id === workspace.id ? { ...candidate, devUrl: saved.devUrl ?? value } : candidate)));

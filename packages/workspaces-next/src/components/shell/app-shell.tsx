@@ -12,6 +12,8 @@ import { useNewSessionShortcut } from "./use-new-session-shortcut";
 import { useActivityRefresh } from "@/components/sidebar/use-activity-refresh";
 import { useRemoteCommitsNotice } from "@/components/sync-dot/use-remote-commits-notice";
 import { CurrentView } from "./current-view";
+import { ProfileDialog } from "@/components/dialogs/profile-dialog";
+import { useProfileShortcuts } from "./use-profile-shortcuts";
 
 export const AppShell = () => {
   const currentView = useCurrentView();
@@ -21,6 +23,7 @@ export const AppShell = () => {
   useAwaySummary();
   useTabHiddenClass();
   useActivityRefresh();
+  useProfileShortcuts();
   return (
     <div className="app">
       <Rail currentView={currentView} />
@@ -30,6 +33,7 @@ export const AppShell = () => {
       <EdgeNotes />
       <AfkLayer />
       <CommandPalette />
+      <ProfileDialog />
     </div>
   );
 };

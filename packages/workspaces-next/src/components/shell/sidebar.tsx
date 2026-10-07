@@ -7,6 +7,9 @@ import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
 import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
+import { notify } from "@/components/notify/notify";
+import { errorMessage } from "@/components/side-panel/utils/error-message";
+import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
 import { Tooltip } from "@/components/tooltip/tooltip";
@@ -37,7 +40,10 @@ const NewWorkspaceSplit = () => {
   // Consulta: opens (creating it the first time) the "Consultas" workspace on a fresh session, ready to type.
   const openConsulta = async () => {
     setIsMenuOpen(false);
-    const workspace = await sendJson<Workspace>("/consultas", "POST").catch(() => null);
+    const workspace = await sendJson<Workspace>("/consultas", "POST").catch((error: unknown) => {
+      notify({ kind: "error", title: "No pude abrir la consulta", body: escapeHtml(errorMessage(error)) });
+      return null;
+    });
     if (!workspace) return;
     queryClient.setQueryData(workspacesQuery.queryKey, (current) => (current?.some((candidate) => candidate.id === workspace.id) ? current : [...(current ?? []), workspace]));
     savePref("lens-ws-current", workspace.id);

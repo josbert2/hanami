@@ -3,7 +3,7 @@ import { readStoredText } from "@/utils/read-stored-text";
 import { FEED_LIMIT, OFFICE_MODE_KEY, SALAS_THEME_KEY } from "./office-constants";
 import type { DecorInfo, FeedEntry, OfficeMode, OfficeStatus } from "./office-types";
 import { DEFAULT_SALAS_THEME, SALAS_THEMES } from "./rooms/salas-themes";
-import { writeStored } from "@/components/side-panel/utils/write-stored";
+import { savePref } from "@/utils/save-pref";
 
 interface OfficeState {
   mode: OfficeMode;
@@ -30,11 +30,11 @@ export const useOfficeStore = create<OfficeState>((set) => ({
   lastStatus: {},
   decor: { picked: null, count: 0, hasSelection: false },
   setMode: (mode) => {
-    writeStored(OFFICE_MODE_KEY, mode);
+    savePref(OFFICE_MODE_KEY, mode);
     set({ mode });
   },
   setSalasTheme: (salasTheme) => {
-    writeStored(SALAS_THEME_KEY, salasTheme);
+    savePref(SALAS_THEME_KEY, salasTheme);
     set({ salasTheme });
   },
   pushFeed: (entry) => {

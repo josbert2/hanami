@@ -7,7 +7,6 @@ import { applyAppearanceKey } from "./utils/apply-appearance-key";
 import { applyTheme } from "./utils/apply-theme";
 import { resolveScheme } from "./utils/resolve-scheme";
 import { readStoredAppearance } from "./utils/read-stored-appearance";
-import { schedulePrefSync } from "./utils/schedule-pref-sync";
 import { syncSidebarPrefs } from "./utils/sync-sidebar-prefs";
 
 export type AppearanceKey = keyof typeof APPEARANCE_DEFAULTS;
@@ -42,7 +41,6 @@ export const useAppearanceStore = create<AppearanceState>((set) => ({
     try {
       localStorage.setItem(APPEARANCE_STORAGE_KEY, text);
     } catch {}
-    schedulePrefSync(APPEARANCE_STORAGE_KEY, text);
     set({ values });
     refreshLoaderAppearance();
     syncSidebarPrefs(values);

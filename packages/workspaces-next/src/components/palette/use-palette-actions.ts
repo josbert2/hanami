@@ -1,3 +1,4 @@
+import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
@@ -15,7 +16,6 @@ import { savePref } from "@/utils/save-pref";
 import { PALETTE_SURFACES } from "./palette-constants";
 import type { PaletteAction } from "./palette-types";
 
-const SETTINGS_SECTION_KEY = "lens-ws-settings-section";
 const CURRENT_WORKSPACE_KEY = "lens-ws-current";
 
 // What the palette can do, the same list as the legacy PALETTE_ACTIONS, plus how its rows open sessions and workspaces.
@@ -40,7 +40,7 @@ export const usePaletteActions = () => {
       panel.setSurface(surface);
     };
     const openSettingsSection = (section: string) => {
-      savePref(SETTINGS_SECTION_KEY, section);
+      savePref(SETTINGS_SECTION_STORAGE_KEY, section);
       void goToView("settings").then(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-settings-nav="${section}"]`)?.click()));
     };
 

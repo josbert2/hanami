@@ -11,7 +11,7 @@ import {
 import type { Surface, SurfaceId, Terminal } from "./side-panel-types";
 import { autoPreviewUrl } from "./utils/auto-preview-url";
 import { normalizeUrl } from "./utils/normalize-url";
-import { writeStored } from "./utils/write-stored";
+import { savePref } from "@/utils/save-pref";
 
 interface SidePanelState {
   isOpen: boolean;
@@ -90,8 +90,8 @@ export const useSidePanelStore = create<SidePanelState>((set, get) => ({
       surface !== "menu" && !openSurfaces.includes(surface)
         ? [...openSurfaces, surface]
         : openSurfaces;
-    if (nextOpen !== openSurfaces) writeStored(OPEN_SURFACES_STORAGE_KEY, nextOpen);
-    writeStored(SURFACE_STORAGE_KEY, surface);
+    if (nextOpen !== openSurfaces) savePref(OPEN_SURFACES_STORAGE_KEY, nextOpen);
+    savePref(SURFACE_STORAGE_KEY, surface);
     set({ surface, openSurfaces: nextOpen });
   },
   closeSurface: (surface) => {
@@ -99,7 +99,7 @@ export const useSidePanelStore = create<SidePanelState>((set, get) => ({
     const index = openSurfaces.indexOf(surface);
     if (index < 0) return;
     const nextOpen = openSurfaces.filter((candidate) => candidate !== surface);
-    writeStored(OPEN_SURFACES_STORAGE_KEY, nextOpen);
+    savePref(OPEN_SURFACES_STORAGE_KEY, nextOpen);
     set({ openSurfaces: nextOpen });
     if (surface === current) get().setSurface(nextOpen[index] ?? nextOpen[index - 1] ?? "menu");
   },

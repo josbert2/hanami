@@ -1,3 +1,4 @@
+import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useQuery } from "@tanstack/react-query";
 import { type DragEvent, useState } from "react";
 import { profilesQuery } from "@/api/queries";
@@ -119,7 +120,7 @@ export const ProfileBoard = () => {
         );
       })}
       {list.length === 1 ? (
-        <button type="button" className="pb-col pb-add" data-profile-new="">
+        <button type="button" className="pb-col pb-add" data-profile-new="" onClick={() => useDialogsStore.getState().openProfileEditor(null)}>
           <svg viewBox="0 0 24 24">
             <path d="M12 5v14M5 12h14"></path>
           </svg>

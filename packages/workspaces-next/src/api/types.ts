@@ -58,6 +58,7 @@ export interface Profile {
   workspaceIds: string[] | null;
   description?: string;
   signedIn: SignedInAccount | null;
+  loginCommand: string | null;
 }
 
 export interface ProfilesResponse {
