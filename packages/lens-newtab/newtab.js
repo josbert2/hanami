@@ -184,7 +184,7 @@ const fav = (t) => `<span class="fav">${t.favicon ? `<img src="${esc(t.favicon)}
 const engines = new Map(); // key -> { engine, state, color }
 const mochi = (key, size, mochiState, ws, extra = "") => {
   const scale = 2;
-  return `<canvas class="mochi ${extra}" data-key="${esc(key)}" data-mochi="${mochiState}" data-color="${esc(ws ? mochiBody(ws) : "")}" width="${size * scale}" height="${size * scale}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
+  return `<canvas class="mochi ${extra}" data-key="${esc(key)}" data-mochi="${mochiState}" data-color="${esc(ws && mochiState !== "sleeping" ? mochiBody(ws) : "")}" width="${size * scale}" height="${size * scale}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
 };
 let lastPaint = 0;
 const paint = (time) => {
@@ -396,7 +396,8 @@ const scene = () => {
   if (state.status === "loading") shelf = `${'<div class="mochi-slot"><div class="sk blob" style="width:110px;height:92px;border-radius:40px"></div><span class="slot-shadow"></span><div class="sk line" style="width:90px"></div></div>'.repeat(5)}`;
   else if (state.status === "offline") shelf = `${["a", "b", "c"].map((k) => `<div class="mochi-slot">${mochi(`off-${k}`, 156, "sleeping", null)}<span class="slot-shadow"></span><strong>&nbsp;</strong></div>`).join("")}
       <div class="mochi-slot" style="grid-column: span 3; align-items: stretch; text-align: left; justify-content: center">${offlineBlock(0).replace(/<canvas[^>]*><\/canvas>/, "")}</div>`;
-  else shelf = list.map((ws) => { const st = wsStatus(ws); return `<a class="mochi-slot ${st.key === "approval" ? "is-wait" : ""}" href="${wsUrl(ws.id)}" style="--ws:${esc(ws.color)}">
+  // A sleeping Mochi loses its color (body and glow) so the awake ones stand out.
+  else shelf = list.map((ws) => { const st = wsStatus(ws); return `<a class="mochi-slot ${st.key === "approval" ? "is-wait" : ""}${st.mochi === "sleeping" ? " is-asleep" : ""}" href="${wsUrl(ws.id)}" style="--ws:${st.mochi === "sleeping" ? "#5c6068" : esc(ws.color)}">
       ${st.key === "approval" ? `<p class="bubble">Necesito tu permiso</p>` : ""}
       <div class="slot-glow"></div>${mochi(`scene-${ws.id}`, 156, st.mochi, ws, st.key === "approval" ? "hop" : "")}
       <span class="slot-shadow"></span><strong class="trunc">${esc(ws.name)}</strong>${pill(st)}</a>`; }).join("") +
