@@ -15,7 +15,8 @@ var MochiPet = (() => {
   const STYLE_ID = "mochi-pet-style";
   const CSS = `
 .mochi-pet { --mp-line: var(--hairline-strong, #24262c); --mp-panel: var(--raised, #131418); --mp-dim: var(--dim, #9aa0aa); --mp-dim-2: var(--dim-2, #6c717b); --mp-ink: var(--ink, var(--text, #eceef2));
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; container-type: inline-size; }
+  container-type: inline-size; }
+.mochi-pet .mp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: center; }
 .mochi-pet .mp-stage { position: relative; display: flex; flex-direction: column; align-items: center; border-radius: 24px; border: 1px solid var(--mp-line); background: radial-gradient(70% 60% at 50% 50%, color-mix(in srgb, var(--m, #34d399) 13%, transparent), transparent 70%), #0e0f12; padding: 54px 12px 18px; transition: background-color 300ms; }
 .mochi-pet .mp-stage.drop { border-color: #d9a066; }
 .mochi-pet canvas { max-width: 100%; cursor: grab; position: relative; z-index: 1; }
@@ -39,7 +40,7 @@ var MochiPet = (() => {
 .mochi-pet .mp-hint { color: var(--mp-dim-2); font-size: 12px; margin-right: auto; }
 .mochi-pet .mp-sleep { height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--mp-line); background: var(--mp-panel); color: var(--mp-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
 .mochi-pet .mp-sleep:hover { border-color: var(--mp-dim-2); }
-@container (max-width: 520px) { .mochi-pet { grid-template-columns: 1fr; } }
+@container (max-width: 520px) { .mochi-pet .mp-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .mochi-pet .mp-mood-bar i, .mochi-pet .mp-stage { transition: none; } }
 `;
   const COOKIE_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#D9A066"/><circle cx="20" cy="20" r="17" fill="none" stroke="#B9783F" stroke-width="2"/><circle cx="13" cy="14" r="2.6" fill="#5B3A1E"/><circle cx="25" cy="12" r="2.2" fill="#5B3A1E"/><circle cx="27" cy="24" r="2.8" fill="#5B3A1E"/><circle cx="15" cy="26" r="2.2" fill="#5B3A1E"/><circle cx="20" cy="19" r="1.8" fill="#5B3A1E"/></svg>`;
@@ -94,7 +95,7 @@ var MochiPet = (() => {
     injectStyle();
     const root = document.createElement("div");
     root.className = "mochi-pet";
-    root.innerHTML = `
+    root.innerHTML = `<div class="mp-grid">
       <div class="mp-stage">
         <p class="mp-bubble" aria-live="polite"></p>
         <canvas aria-label="Mochi mascota. Pasa el puntero para acariciarlo."></canvas>
@@ -111,7 +112,7 @@ var MochiPet = (() => {
           <span class="mp-hint">Arrastra la galletita hasta Mochi</span>
           <button type="button" class="mp-sleep">Hacerlo dormir</button>
         </div>
-      </div>`;
+      </div></div>`;
     host.append(root);
     const q = (selector) => root.querySelector(selector);
     const stageEl = q(".mp-stage"), canvas = q("canvas"), bubble = q(".mp-bubble"), cookie = q(".mp-cookie"), sleepButton = q(".mp-sleep");
