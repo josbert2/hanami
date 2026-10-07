@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useLensConnectionsStore } from "@/live/lens-connections-store";
 import { GithubPill } from "./github-pill";
+import { PedidosChip } from "./pedidos-chip";
 import { SessionTabs } from "./session-tabs";
 
 export interface ThreadHeaderActions {
@@ -64,7 +65,7 @@ export const ThreadHeader = ({ workspace, workspaces, sessionId, title, runs, pe
     <h1 id="thread-title" className="sr-only-title" data-tip={title}>
       {title}
     </h1>
-    <button type="button" className="pedidos-chip" id="thread-pedidos" hidden />
+    <PedidosChip workspaceId={workspace.id} />
     <span className="pill" id="thread-workspace">
       {workspace.name}
     </span>
