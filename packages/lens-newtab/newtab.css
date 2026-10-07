@@ -349,3 +349,6 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 :root[data-bg]:not([data-bg="none"]) body { background: transparent; }
 :root[data-bg]:not([data-bg="none"]) body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: color-mix(in srgb, var(--ground) 45%, transparent); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sync-dot[data-sync="pending"] i { animation: none; } }
+
+/* Number Flow inside the clock: the gradient still paints the digits (they live in its shadow tree). */
+.clock number-flow.d { --number-flow-char-height: 0.9em; --number-flow-mask-height: 0.18em; font-variant-numeric: tabular-nums; }

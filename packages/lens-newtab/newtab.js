@@ -279,10 +279,29 @@ const clockFill = () => {
 };
 // Cada carácter en su caja: el reloj sólo cambia el texto de las que cambian, así la entrada y el brillo no se reinician.
 const clockChars = (d) => ({ main: `${pad(d.getHours())}:${pad(d.getMinutes())}`, sec: state.settings.seconds ? pad(d.getSeconds()) : "" });
+// With Number Flow (vendored in number-flow.js) each part is an animated number: digits roll to the next value.
+const hasNumberFlow = () => Boolean(window.NumberFlow && customElements.get("number-flow"));
 const clockDigits = (d) => {
   const { main, sec } = clockChars(d);
+  if (hasNumberFlow()) {
+    const flow = (part, i) => `<number-flow class="d nf" data-part="${part}" style="--i:${i}"></number-flow>`;
+    return `${flow("h", 0)}<span class="d" style="--i:2">:</span>${flow("m", 3)}${sec ? `<span class="sec">${flow("s", 5)}</span>` : ""}`;
+  }
   const box = (ch, i) => `<span class="d" style="--i:${i}">${ch}</span>`;
   return [...main].map(box).join("") + (sec ? `<span class="sec">${[...sec].map((ch, i) => box(ch, main.length + i)).join("")}</span>` : "");
+};
+const syncFlows = (d) => {
+  const values = { h: d.getHours(), m: d.getMinutes(), s: d.getSeconds() };
+  for (const el of document.querySelectorAll("number-flow.nf")) {
+    const value = values[el.dataset.part];
+    if (!el._lensReady) {
+      el.format = { minimumIntegerDigits: 2, useGrouping: false };
+      el.trend = 1;
+      el.animated = !reducedMotion.matches;
+      el._lensReady = true;
+      el.update(value);
+    } else if (el.value !== value) el.update(value);
+  }
 };
 const bigClock = (d) => {
   const fill = clockFill();
@@ -627,6 +646,7 @@ const render = () => {
     if (caret != null) input.setSelectionRange(caret, caret);
     renderResults();
   }
+  syncFlows(new Date());
   // Los motores de Mochis que ya no están en pantalla se sueltan.
   const keys = new Set([...document.querySelectorAll("canvas.mochi")].map((c) => c.dataset.key));
   for (const key of engines.keys()) if (!keys.has(key) && !key.startsWith("res-")) engines.delete(key);
@@ -636,7 +656,12 @@ const tickClock = () => {
   for (const el of document.querySelectorAll(".js-clock")) el.textContent = clockText(d);
   const { main, sec } = clockChars(d);
   const chars = [...main, ...sec];
+  syncFlows(d);
   for (const face of document.querySelectorAll(".js-clock-face")) {
+    if (face.querySelector("number-flow")) {
+      if (Boolean(face.querySelector('[data-part="s"]')) !== Boolean(sec)) face.innerHTML = clockDigits(d), syncFlows(d);
+      continue;
+    }
     const boxes = face.querySelectorAll(".d");
     if (boxes.length !== chars.length) { face.innerHTML = clockDigits(d); continue; }
     boxes.forEach((box, i) => { if (box.textContent !== chars[i]) box.textContent = chars[i]; });
