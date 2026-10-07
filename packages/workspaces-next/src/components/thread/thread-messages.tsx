@@ -9,13 +9,13 @@ import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX,
 import { ResumeIcon } from "./thread-icons";
 import { ThreadMinimap } from "./thread-minimap";
 import { sessionItemsQuery } from "./thread-queries";
-import type { ThreadItem, ThreadPermission } from "./thread-types";
+import type { TaskRowData, ThreadItem, ThreadPermission, TraceEntry } from "./thread-types";
 import { ThreadTurns, type TurnsContext } from "./thread-turns";
 import { useThreadUiStore } from "./thread-ui-store";
 import { useRevealMessage } from "./use-reveal-message";
 import { useThreadFollow } from "./use-thread-follow";
 import { formatGap } from "./utils/format-gap";
-import { groupTraces } from "./utils/group-traces";
+import { groupTracesKeeping } from "./utils/group-traces";
 import { splitTurns } from "./utils/split-turns";
 import { buildTaskList, taskListRows } from "./utils/task-list";
 import { unescapeHtml } from "./utils/unescape-html";
@@ -99,11 +99,21 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
   const turnWindow = useThreadUiStore((state) => (viewKey ? state.turnWindow[viewKey] : undefined)) ?? TURN_WINDOW;
   const setTurnWindow = useThreadUiStore((state) => state.setTurnWindow);
 
-  const entries = useMemo(() => groupTraces(items), [items]);
+  const keptTracesRef = useRef(new Map<string, TraceEntry>());
+  const entries = useMemo(() => {
+    const { entries: grouped, kept } = groupTracesKeeping(items, keptTracesRef.current);
+    keptTracesRef.current = kept;
+    return grouped;
+  }, [items]);
   const allTurns = useMemo(() => splitTurns(entries).filter((turn) => !(turn.key === "turn-0" && turn.rest.every((entry) => entry.type === "item" && entry.item.kind === "older"))), [entries]);
+  // Kept while its rows read the same, so the turns' context (and every memoized row under it) doesn't change per event.
+  const taskCardRef = useRef<{ traceId: string | null; rows: TaskRowData[]; signature: string }>({ traceId: null, rows: [], signature: "" });
   const taskCard = useMemo(() => {
     const lastTaskTrace = entries.filter((entry) => entry.type === "trace" && entry.tools.some((tool) => TASK_TOOLS.has(tool.name))).at(-1);
-    return lastTaskTrace ? { traceId: lastTaskTrace.type === "trace" ? lastTaskTrace.id : null, rows: taskListRows(buildTaskList(items)) } : { traceId: null, rows: [] };
+    const next = lastTaskTrace?.type === "trace" ? { traceId: lastTaskTrace.id, rows: taskListRows(buildTaskList(items)) } : { traceId: null, rows: [] };
+    const signature = JSON.stringify(next);
+    if (signature !== taskCardRef.current.signature) taskCardRef.current = { ...next, signature };
+    return taskCardRef.current;
   }, [entries, items]);
   const turns = allTurns.slice(-turnWindow);
   const firstEntry = entries[0];

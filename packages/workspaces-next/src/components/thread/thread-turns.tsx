@@ -33,6 +33,17 @@ const ResumeDivider = ({ gap, at, label }: { gap: number; at: number; label: str
   </div>
 );
 
+// Traces keep their object while their tools don't change, so their file list is computed once and ChangesBar's memo holds.
+const filesByTrace = new WeakMap<TraceEntry, ReturnType<typeof fileDiffs>>();
+const filesOf = (trace: TraceEntry) => {
+  let files = filesByTrace.get(trace);
+  if (!files) {
+    files = fileDiffs(trace.tools);
+    filesByTrace.set(trace, files);
+  }
+  return files;
+};
+
 const entryKey = (entry: ThreadEntry) => (entry.type === "trace" ? `trace-${entry.id}` : entry.item.id);
 const entryAt = (entry: ThreadEntry) => (entry.type === "item" ? entry.item.at : undefined);
 
@@ -96,7 +107,7 @@ export const ThreadTurns = ({ turns, hasLiveRun, context }: ThreadTurnsProps) =>
       ];
     }
     const changes = traces.map((trace) => {
-      const files = fileDiffs(trace.tools);
+      const files = filesOf(trace);
       return files.length ? <ChangesBar key={`changes-${trace.id}`} trace={trace} files={files} onOpenDiff={context.onOpenDiff} /> : null;
     });
     return [...head, fold, ...changes, ...turn.rest.filter((entry) => entry.type === "item").flatMap(renderEntry)];

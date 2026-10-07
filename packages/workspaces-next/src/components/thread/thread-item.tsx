@@ -37,7 +37,7 @@ export interface ThreadItemContext {
   onOpenBoard?: () => void;
 }
 
-export const ThreadItem = ({ item, context }: { item: ThreadItemData; context: ThreadItemContext }) => {
+export const ThreadItem = memo(({ item, context }: { item: ThreadItemData; context: ThreadItemContext }) => {
   if (item.kind === "text" && item.role === "user") {
     return (
       <UserMessage
@@ -56,4 +56,4 @@ export const ThreadItem = ({ item, context }: { item: ThreadItemData; context: T
   if (item.kind === "pedido-in") return <PedidoIn item={item} onOpenBoard={context.onOpenBoard} />;
   if (item.kind === "note") return <ResultNote item={item} />;
   return null;
-};
+});
