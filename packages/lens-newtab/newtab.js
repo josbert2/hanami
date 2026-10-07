@@ -9,7 +9,7 @@ const SESSIONS_TTL_MS = 60000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, name: "", sections: { resume: true, tabs: true, live: true } };
+const DEFAULTS = { layout: "welcome", seconds: false, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true } };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -20,7 +20,7 @@ const loadSettings = async () => {
   if (!saved) {
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch {}
   }
-  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) } };
+  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) }, clock: { ...DEFAULTS.clock, ...(saved?.clock ?? {}) } };
 };
 const saveSettings = (value) => {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); } catch {}
@@ -231,6 +231,49 @@ const summary = () => {
   if (waiting) parts.push(`${waiting} ${waiting === 1 ? "espera" : "esperan"} tu permiso`);
   return parts.join(" · ");
 };
+// ── Reloj grande: Sora con gradiente elegible y brillo que pasa ──────────────
+// Todos los gradientes van de claro arriba a su color abajo, para leerse bien sobre #1a1a1a.
+const CLOCK_PRESETS = [
+  { key: "grafito", name: "Grafito", fill: "linear-gradient(180deg, #fff 22%, #e2dbcf 58%, color-mix(in srgb, #c6f432 60%, #e2dbcf) 88%)" },
+  { key: "lima", name: "Lima", fill: "linear-gradient(180deg, #f3ffd1 12%, #c6f432 82%)" },
+  { key: "cian", name: "Cian", fill: "linear-gradient(180deg, #e6fbff 12%, #22d3ee 85%)" },
+  { key: "atardecer", name: "Atardecer", fill: "linear-gradient(180deg, #f5a524 15%, #f472b6 88%)" },
+  { key: "aurora", name: "Aurora", fill: "linear-gradient(180deg, #c6f432 10%, #22d3ee 52%, #a78bfa 92%)" },
+  { key: "mono", name: "Mono", fill: null },
+  { key: "mochi", name: "Mochi", fill: null },
+];
+const HEX = /^#[0-9a-f]{6}$/i;
+const safeColor = (c, fallback) => (typeof c === "string" && CSS.supports("color", c) && !/[;"<>]/.test(c) ? c : fallback);
+const mochiFill = () => {
+  const c = safeColor(sortedWorkspaces()[0]?.color, "#c6f432");
+  return `linear-gradient(180deg, color-mix(in srgb, ${c} 30%, #fff) 12%, color-mix(in srgb, ${c} 85%, #fff) 88%)`;
+};
+const customFill = (from, to) => `linear-gradient(180deg, ${HEX.test(from) ? from : "#ffffff"} 15%, ${HEX.test(to) ? to : "#c6f432"} 88%)`;
+const clockFill = () => {
+  const c = state.settings.clock;
+  if (c.preset === "custom") return customFill(c.from, c.to);
+  if (c.preset === "mochi") return mochiFill();
+  return CLOCK_PRESETS.find((p) => p.key === c.preset)?.fill ?? null;
+};
+// Cada carácter en su caja: el reloj sólo cambia el texto de las que cambian, así la entrada y el brillo no se reinician.
+const clockChars = (d) => ({ main: `${pad(d.getHours())}:${pad(d.getMinutes())}`, sec: state.settings.seconds ? pad(d.getSeconds()) : "" });
+const clockDigits = (d) => {
+  const { main, sec } = clockChars(d);
+  const box = (ch, i) => `<span class="d" style="--i:${i}">${ch}</span>`;
+  return [...main].map(box).join("") + (sec ? `<span class="sec">${[...sec].map((ch, i) => box(ch, main.length + i)).join("")}</span>` : "");
+};
+const bigClock = (d) => {
+  const fill = clockFill();
+  const shine = state.settings.clock.shine && fill !== null && !reducedMotion.matches;
+  return `<div class="clock tnum" data-fill="${fill ? "grad" : "mono"}"${fill ? ` style="--clock-fill:${esc(fill)}"` : ""} role="timer" aria-label="${clockChars(d).main}">
+    <span class="clock-face js-clock-face" aria-hidden="true">${clockDigits(d)}</span>${shine ? `<span class="clock-glint" aria-hidden="true"><span class="clock-glint-in js-clock-face">${clockDigits(d)}</span></span>` : ""}</div>`;
+};
+// Entrada sólo al abrir la pestaña. Si se repinta a mitad, --intro-t la deja seguir donde iba.
+const INTRO_MS = 2600;
+let introStart = 0;
+const intro = () => !reducedMotion.matches && performance.now() - introStart < INTRO_MS;
+const words = (text, start, step = 80) => intro() ? text.split(" ").map((w, i) => `<span class="intro-w" style="--d:${start + i * step}ms">${esc(w)}</span>`).join(" ") : esc(text);
+
 const clockText = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}${state.settings.seconds ? `:${pad(d.getSeconds())}` : ""}`;
 const offlineBlock = (size = 72) => `
   <div class="offline">
@@ -279,8 +322,8 @@ const welcome = () => {
         ${ready && lead ? `<p class="bubble">¿Seguimos con ${esc(lead.name)}?</p>` : ""}
         ${mochi("hero", 200, state.status === "offline" ? "sleeping" : "idle", lead ?? null, "float")}
       </div>
-      <h1>${esc(greeting())}</h1>
-      <p class="sub tnum">${sub}</p>
+      <h1>${words(greeting(), 200)}</h1>
+      <p class="sub tnum intro-fade" style="--d:480ms">${sub}</p>
       <label class="launcher">${icon("search", 20)}${launcherInput("Salta a un workspace, una sesión o una pestaña guardada")}<kbd>/</kbd><div class="results" id="results" role="listbox" hidden></div></label>
       <div class="hero-actions">
         <a class="btn primary" href="${NEW_WS_URL}">${icon("add", 16)}Nuevo workspace</a>
@@ -322,7 +365,7 @@ const liveFirst = () => {
     </div>` : ""}`;
   return `<div class="l-live">
     <div class="v2-top">
-      <div><h1>${esc(greeting())}</h1><p class="sub tnum"><span class="js-clock">${clockText()}</span> · ${dateLabel(new Date())}</p></div>
+      <div><h1>${words(greeting(), 120)}</h1><p class="sub tnum intro-fade" style="--d:360ms"><span class="js-clock">${clockText()}</span> · ${dateLabel(new Date())}</p></div>
       <label class="launcher slim">${icon("search")}${launcherInput("Buscar workspace, sesión o pestaña")}<kbd>Ctrl K</kbd><div class="results" id="results" role="listbox" hidden></div></label>
       <a class="btn primary" href="${NEW_WS_URL}">${icon("add", 16)}Nuevo workspace</a>
     </div>
@@ -359,9 +402,9 @@ const scene = () => {
   const d = new Date();
   return `<div class="l-scene ${state.status === "offline" ? "scene-off" : ""}">
     <div class="v3-head">
-      <div class="clock tnum js-clock-big">${pad(d.getHours())}:${pad(d.getMinutes())}${state.settings.seconds ? `<span class="sec">${pad(d.getSeconds())}</span>` : ""}</div>
-      <div class="v3-greet"><p class="date">${cap(dateLabel(d))}</p><h1>${esc(greeting())}.</h1><p class="sub">${esc(line)}</p></div>
-      <a class="btn ghost v3-open" href="${APP}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
+      ${bigClock(d)}
+      <div class="v3-greet"><p class="date intro-fade">${cap(dateLabel(d))}</p><h1>${words(`${greeting()}.`, 340)}</h1><p class="sub">${words(line, 340 + (greeting().split(" ").length + 1) * 80, 80)}</p></div>
+      <a class="btn ghost v3-open intro-fade" style="--d:520ms" href="${APP}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
     </div>
     <div class="shelf">${shelf}${state.status === "ready" ? '<div class="floor"></div>' : ""}</div>
     <div class="v3-bottom">
@@ -452,6 +495,9 @@ const render = () => {
   // Sin cambios no se toca el DOM: así no saltan las animaciones ni el hover en cada refresco.
   if (html === lastHtml) return;
   lastHtml = html;
+  if (!introStart) introStart = performance.now();
+  app.classList.toggle("is-intro", intro());
+  app.style.setProperty("--intro-t", `${-Math.round(performance.now() - introStart)}ms`);
   app.innerHTML = html;
   wireLauncher();
   if (hadFocus) {
@@ -467,8 +513,15 @@ const render = () => {
 const tickClock = () => {
   const d = new Date();
   for (const el of document.querySelectorAll(".js-clock")) el.textContent = clockText(d);
-  const big = $(".js-clock-big");
-  if (big) big.innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}${state.settings.seconds ? `<span class="sec">${pad(d.getSeconds())}</span>` : ""}`;
+  const { main, sec } = clockChars(d);
+  const chars = [...main, ...sec];
+  for (const face of document.querySelectorAll(".js-clock-face")) {
+    const boxes = face.querySelectorAll(".d");
+    if (boxes.length !== chars.length) { face.innerHTML = clockDigits(d); continue; }
+    boxes.forEach((box, i) => { if (box.textContent !== chars[i]) box.textContent = chars[i]; });
+  }
+  const big = $(".clock[role=timer]");
+  if (big && big.getAttribute("aria-label") !== main) big.setAttribute("aria-label", main);
 };
 
 // ── Panel de ajustes ─────────────────────────────────────────────────────────
@@ -488,6 +541,17 @@ const renderPanel = () => {
     </div>
     <div class="panel-sec"><label class="panel-label" for="set-name">Tu nombre en el saludo</label>
       <input class="text-input" id="set-name" type="text" placeholder="Por ejemplo, Jos" value="${esc(s.name)}" autocomplete="off"></div>
+    <div class="panel-sec"><span class="panel-label">Color del reloj <span class="muted">· en Escena de Mochis · ${esc(clockPresetName())}</span></span>
+      <div class="swatches" role="radiogroup" aria-label="Color del reloj">
+        ${CLOCK_PRESETS.map((p) => { const fill = p.key === "mochi" ? mochiFill() : p.fill ?? "var(--ink)"; return `<button type="button" class="swatch" role="radio" aria-checked="${s.clock.preset === p.key}" data-clock="${p.key}" aria-label="${p.name}" title="${p.name}" style="--sw:${esc(fill)}"><i></i></button>`; }).join("")}
+        <button type="button" class="swatch custom" role="radio" aria-checked="${s.clock.preset === "custom"}" data-clock="custom" aria-label="Personalizado" title="Personalizado" style="--sw:${esc(customFill(s.clock.from, s.clock.to))}"><i></i></button>
+      </div>
+      ${s.clock.preset === "custom" ? `<div class="color-row">
+        <label class="color-field">De<input type="color" data-clock-color="from" value="${esc(s.clock.from)}" aria-label="Color de arriba"></label>
+        <label class="color-field">A<input type="color" data-clock-color="to" value="${esc(s.clock.to)}" aria-label="Color de abajo"></label>
+      </div>` : ""}
+      <label class="toggle-row">Brillo que pasa<input class="switch" type="checkbox" data-set="shine" ${s.clock.shine ? "checked" : ""}></label>
+    </div>
     <div class="panel-sec">
       <label class="toggle-row">Mostrar segundos<input class="switch" type="checkbox" data-set="seconds" ${s.seconds ? "checked" : ""}></label>
     </div>
@@ -495,8 +559,9 @@ const renderPanel = () => {
       ${Object.entries(SECTION_NAMES).map(([k, label]) => `<label class="toggle-row">${label}${k === "live" ? ' <span class="muted grow">· en Lo vivo primero</span>' : ""}<input class="switch" type="checkbox" data-section="${k}" ${s.sections[k] ? "checked" : ""}></label>`).join("")}
     </div>`;
 };
+const clockPresetName = () => (state.settings.clock.preset === "custom" ? "Personalizado" : CLOCK_PRESETS.find((p) => p.key === state.settings.clock.preset)?.name ?? "Grafito");
 const updateSettings = (patch) => {
-  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) } };
+  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) }, clock: { ...state.settings.clock, ...(patch.clock ?? {}) } };
   saveSettings(state.settings);
   render();
 };
@@ -515,13 +580,26 @@ const wire = () => {
   $("#panel").addEventListener("click", (e) => {
     const thumb = e.target.closest("[data-layout]");
     if (thumb) { updateSettings({ layout: thumb.dataset.layout }); renderPanel(); }
+    const swatch = e.target.closest("[data-clock]");
+    if (swatch) { updateSettings({ clock: { preset: swatch.dataset.clock } }); renderPanel(); $(`#panel [data-clock="${swatch.dataset.clock}"]`)?.focus(); }
   });
   $("#panel").addEventListener("change", (e) => {
     const el = e.target;
     if (el.dataset.set === "seconds") updateSettings({ seconds: el.checked });
+    if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });
+    if (el.dataset.clockColor) updateSettings({ clock: { [el.dataset.clockColor]: el.value } });
     if (el.dataset.section) updateSettings({ sections: { [el.dataset.section]: el.checked } });
   });
   $("#panel").addEventListener("input", (e) => {
+    // Mientras arrastras el selector de color, el reloj se pinta en vivo; se guarda al soltar (change).
+    const pick = e.target.dataset.clockColor;
+    if (pick) {
+      const c = { ...state.settings.clock, [pick]: e.target.value };
+      const fill = customFill(c.from, c.to);
+      $(".clock[role=timer]")?.style.setProperty("--clock-fill", fill);
+      $("#panel .swatch.custom")?.style.setProperty("--sw", fill);
+      return;
+    }
     if (e.target.id === "set-name") { state.settings.name = e.target.value; saveSettings(state.settings); for (const h of document.querySelectorAll("#app h1")) h.textContent = greeting() + (state.settings.layout === "scene" ? "." : ""); }
   });
   document.addEventListener("click", (e) => {

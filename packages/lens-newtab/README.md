@@ -27,6 +27,7 @@ El botón de la esquina inferior derecha abre los ajustes:
 
 - **Diseño:** Bienvenida, Lo vivo primero o Escena de Mochis.
 - **Tu nombre** en el saludo y **mostrar segundos** en la hora.
+- **Color del reloj** (en la Escena de Mochis): Grafito, Lima, Cian, Atardecer, Aurora, Mono, Mochi (el color de tu workspace más activo) o Personalizado con dos colores, y **Brillo que pasa** para el destello que recorre la hora cada 6 s.
 - **Secciones:** Seguir donde quedaste, Pestañas guardadas y Ahora mismo.
 
 Se guardan en `chrome.storage.local` (con `localStorage` de respaldo).

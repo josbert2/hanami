@@ -2,6 +2,8 @@
 :root {
   --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
   --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --display: "Sora", var(--font);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ground: #1a1a1a; --raised: #202020; --raised-2: #262626;
   --ink: #ededed; --ink-2: #d6d6d6; --dim: #a3a3a3; --dim-3: #6b6b6b;
   --hairline: #262626; --hairline-strong: #2e2e2e;
@@ -127,7 +129,7 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 .hero-stage .mochi { position: relative; margin-top: 30px; }
 .bubble { position: absolute; z-index: 2; left: 50%; top: -4px; transform: translateX(-50%); padding: 8px 14px; border-radius: 16px; background: #f5f6f8; color: #18181b; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .bubble::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #f5f6f8; }
-.w-hero h1 { font-size: 40px; font-weight: 500; letter-spacing: -0.035em; margin-top: 4px; }
+.w-hero h1 { font-family: var(--display); font-size: 40px; font-weight: 600; letter-spacing: -0.04em; margin-top: 4px; }
 .w-hero .sub { color: var(--dim); font-size: 13.5px; margin-top: 8px; }
 .w-hero .launcher { width: min(680px, calc(100vw - 48px)); height: 56px; padding: 0 18px; margin-top: 28px; }
 .hero-actions { display: flex; gap: 10px; margin-top: 16px; }
@@ -151,7 +153,7 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 /* ===== Lo vivo primero ===== */
 .l-live { min-height: 100dvh; padding-bottom: 72px; }
 .v2-top { display: grid; grid-template-columns: 1fr minmax(320px, 560px) 1fr; align-items: center; gap: 24px; padding: 28px 40px; border-bottom: 1px solid var(--hairline); }
-.v2-top h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.v2-top h1 { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: -0.03em; }
 .v2-top .sub { color: var(--dim); font-size: 13px; margin-top: 4px; }
 .v2-top .btn { justify-self: end; }
 .launcher.slim { height: 44px; padding: 0 14px; border-radius: 12px; }
@@ -190,10 +192,21 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 /* ===== Escena de Mochis ===== */
 .l-scene { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: 40px; }
 .v3-head { display: flex; align-items: center; gap: 36px; padding: 44px 56px 0; }
-.clock { font-size: clamp(110px, 12vw, 168px); font-weight: 300; letter-spacing: -0.06em; line-height: 0.8; }
-.clock .sec { font-size: 0.32em; color: var(--dim-3); letter-spacing: -0.02em; margin-left: 0.1em; }
+/* Reloj: Sora 700 con gradiente elegible (cada dígito lleva el suyo, así el degradado vertical se ve igual en todos y la entrada no lo rompe). */
+.clock { position: relative; font-family: var(--display); font-size: clamp(104px, 11vw, 156px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; margin: -0.08em 0; white-space: nowrap; color: var(--ink); }
+.clock .d { display: inline-block; }
+.clock-face .d { background: var(--clock-fill, none); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.clock[data-fill="mono"] .clock-face .d { background: none; -webkit-text-fill-color: currentColor; }
+.clock .sec { font-size: 0.32em; letter-spacing: -0.02em; margin-left: 0.14em; }
+.clock .sec .d { background: none; -webkit-text-fill-color: var(--dim-3); }
+/* Brillo que pasa: una ventana que viaja con transform y, adentro, una copia blanca del reloj que viaja al revés para quedarse quieta. */
+.clock-glint { position: absolute; top: 0; bottom: 0; left: 0; width: 20%; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent); mask-image: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent); transform: translateX(-100%); animation: clock-glint 6s var(--ease-out) 1.6s infinite; }
+.clock-glint-in { position: absolute; top: 0; left: 0; width: 500%; transform: translateX(20%); animation: clock-glint-in 6s var(--ease-out) 1.6s infinite; }
+.clock-glint-in .d { -webkit-text-fill-color: #fff; opacity: 0.9; }
+@keyframes clock-glint { 0% { transform: translateX(-100%); } 30%, 100% { transform: translateX(500%); } }
+@keyframes clock-glint-in { 0% { transform: translateX(20%); } 30%, 100% { transform: translateX(-100%); } }
 .v3-greet .date { color: var(--dim); font-size: 13px; }
-.v3-greet h1 { font-size: 28px; font-weight: 500; letter-spacing: -0.03em; margin-top: 6px; }
+.v3-greet h1 { font-family: var(--display); font-size: 28px; font-weight: 600; letter-spacing: -0.035em; margin-top: 6px; }
 .v3-greet .sub { color: var(--dim); font-size: 14px; margin-top: 6px; }
 .v3-open { margin-left: auto; }
 .shelf { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 110px 56px 40px; }
@@ -228,6 +241,31 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
   .resume { grid-template-columns: repeat(2, 1fr); }
   .tabs-inline { display: none; }
 }
+/* Entrada (sólo la primera vez que se abre la pestaña): dígitos que suben, palabras que suben una a una.
+   --intro-t es negativo si se repinta a mitad de la entrada, así sigue donde iba en vez de reiniciarse. */
+.is-intro .clock-face .d { animation: intro-digit 640ms var(--ease-out) calc(var(--intro-t, 0ms) + 60ms + var(--i, 0) * 55ms) both; }
+.is-intro .intro-w { display: inline-block; animation: intro-rise 560ms var(--ease-out) calc(var(--intro-t, 0ms) + var(--d, 0ms)) both; }
+.is-intro .intro-fade { animation: intro-fade 360ms var(--ease-out) calc(var(--intro-t, 0ms) + var(--d, 180ms)) both; }
+@keyframes intro-digit { from { opacity: 0; transform: translateY(0.35em); } to { opacity: 1; transform: none; } }
+@keyframes intro-rise { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+@keyframes intro-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Ajustes · Color del reloj */
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 32px; height: 32px; padding: 3px; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--hairline-strong); cursor: pointer; transition: transform 150ms var(--ease-out); }
+.swatch i { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--sw); }
+.swatch:hover { transform: scale(1.06); }
+.swatch:active { transform: scale(0.96); }
+.swatch[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); }
+.swatch.custom i { background: var(--sw), var(--raised-2); }
+.panel-label .muted { font-size: 12px; font-weight: 400; }
+.color-row { display: flex; gap: 8px; }
+.color-field { flex: 1; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 12px; border-radius: 10px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12.5px; color: var(--dim); cursor: pointer; }
+.color-field input { margin-left: auto; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.color-field input::-webkit-color-swatch-wrapper { padding: 0; }
+.color-field input::-webkit-color-swatch { border: 0; border-radius: 6px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .clock-glint { display: none; }
 }
