@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumen del día · 3 variantes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Sora:wght@500;600&display=swap">
+<style>/* Tokens del tema Grafito (packages/workspaces/ui/theme-grafito.css + styles.css + lens-newtab/newtab.css). */
+:root {
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --display: "Sora", var(--font);
+  --ground: #1a1a1a; --raised: #202020; --raised-2: #262626;
+  --ink: #ededed; --ink-2: #d6d6d6; --dim: #a3a3a3; --dim-3: #6b6b6b;
+  --hairline: #262626; --hairline-strong: #2e2e2e;
+  --accent: #c6f432; --accent-ink: #111;
+  --state-working: var(--accent); --state-approval: #f5a524; --state-question: #22d3ee;
+  --state-done: #34d399; --state-error: #ff8d97; --state-idle: #6b6b6b;
+  /* Mochi: colores del motor (mochi-engine.js) */
+  --mochi-body: #e3e4e8; --mochi-sleep: #8f97a6; --mochi-eye: #1a1412;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; padding: 40px 40px 80px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { text-wrap: balance; font-weight: 600; }
+p, em { text-wrap: pretty; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+button { font: inherit; color: inherit; }
+a { color: inherit; text-decoration: none; }
+.tnum { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 12px; }
+.dim { color: var(--dim); }
+.grow { flex: 1; min-width: 0; }
+.ic { width: 18px; height: 18px; flex-shrink: 0; display: block; }
+.ic.s16 { width: 16px; height: 16px; } .ic.s14 { width: 14px; height: 14px; }
+.link { color: var(--ink-2); font-size: 12.5px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--hairline-strong); text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); display: inline-block; flex-shrink: 0; }
+.pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; white-space: nowrap; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); flex-shrink: 0; }
+.btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.btn.primary { background: #fff; color: #111; box-shadow: none; }
+.btn.sm { height: 32px; padding: 0 12px; font-size: 12.5px; }
+.sk { display: block; background: var(--raised-2); flex-shrink: 0; }
+.sk-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.mochi { display: block; flex-shrink: 0; }
+
+/* Documento */
+.doc-h { max-width: 1240px; margin: 0 auto 48px; }
+.doc-h h1 { font: 600 28px/1.2 var(--display); }
+.doc-h p { color: var(--dim); margin-top: 8px; max-width: 760px; }
+.jump { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.jump a { height: 32px; display: inline-flex; align-items: center; padding: 0 12px; border-radius: 999px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12.5px; color: var(--ink-2); }
+.variant { max-width: 1240px; margin: 0 auto 88px; }
+.variant-h { margin-bottom: 18px; }
+.vtag { font: 500 12px var(--mono); color: var(--dim); }
+.variant-h h2 { font: 600 22px/1.25 var(--display); margin-top: 4px; }
+.variant-h p { color: var(--dim); margin-top: 4px; max-width: 820px; }
+.frame { margin: 0; }
+.frame figcaption { font-size: 12px; color: var(--dim-3); margin-bottom: 8px; }
+.win { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--hairline-strong); overflow: hidden; background: var(--ground); }
+.states { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
+.row-label { font-size: 12px; color: var(--dim-3); margin: 28px 0 8px; }
+.nts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.nts .frame figcaption { margin-bottom: 6px; }
+
+/* App */
+.app { display: flex; min-height: 640px; }
+.app.small { min-height: 0; zoom: 0.62; }
+.rail { width: 66px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 0 14px; border-right: 1px solid var(--hairline); background: rgba(0, 0, 0, 0.22); }
+.rail-logo { width: 44px; height: 44px; display: grid; place-items: center; margin-bottom: 14px; }
+.rail-item { width: 54px; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 14px; color: var(--dim); }
+.rail-item .ic { width: 19px; height: 19px; }
+.rail-item span { font-size: 10.5px; font-weight: 500; }
+.rail-item.on { background: var(--raised-2); color: var(--ink); }
+.main { flex: 1; min-width: 0; padding: 28px 32px 36px; display: flex; flex-direction: column; gap: 16px; }
+.page-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.page-h h2 { font: 600 22px/1.25 var(--display); }
+.page-h p { margin-top: 2px; font-size: 13px; }
+.hello { display: flex; align-items: center; gap: 14px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; font-size: 12.5px; color: var(--dim); cursor: pointer; }
+.seg button.on { background: var(--raised-2); color: var(--ink); }
+
+.card { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: 24px; padding: 18px 20px; }
+.card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.card-h h3 { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.card-h h3 .ic { color: var(--dim); }
+.sub { font-size: 11.5px; color: var(--dim-3); font-weight: 500; margin: 12px 0 6px; }
+.cost-big { font: 600 30px/1.1 var(--display); margin: 2px 0 12px; }
+
+/* Qué sigue: el único bloque destacado */
+.next { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: 24px; padding: 18px 20px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 18px; }
+.next-k { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.next-k i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.next-t { font-size: 15px; color: var(--ink-2); }
+.next-t b { color: var(--ink); font-weight: 600; }
+.next-a { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* V1 */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; }
+.kpis > div { padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; }
+.kpis > div + div { border-left: 1px solid var(--hairline-strong); }
+.kpis .k { font-size: 12px; color: var(--dim); }
+.kpis b { font: 600 28px/1.15 var(--display); }
+.kpis b.zero { color: var(--dim-3); }
+.kpis .s { font-size: 12px; color: var(--dim-3); }
+.cols2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+.group-h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; margin: 14px 0 2px; }
+.group-h .dim { font-weight: 400; margin-left: auto; }
+.rows li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+.rows li:first-child { border-top: 0; }
+.rows.tight li { padding: 8px 0; gap: 10px; font-size: 13px; }
+.rows .t { width: 40px; color: var(--dim-3); flex-shrink: 0; }
+.rows b { display: block; font-weight: 500; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows em { display: block; font-style: normal; font-size: 12px; color: var(--dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rows .prompt { color: var(--ink-2); }
+.rows .more .grow { font-size: 12.5px; }
+.rows .ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--raised-2); color: var(--dim); flex-shrink: 0; }
+.rows .ico.warn { color: var(--state-approval); }
+.rows .ico.live { color: var(--state-working); }
+.rows .quiet b { color: var(--dim); }
+.rows .ghost-row b { color: var(--dim); }
+.stack-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--raised-2); }
+.stack-bar i { width: var(--w); background: var(--c); }
+.legend { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+.legend .sep { width: 10px; }
+.repo { padding: 10px 0; border-top: 1px solid var(--hairline); }
+.repo:first-of-type { border-top: 0; padding-top: 2px; }
+.repo-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.repo-h b { font-weight: 600; }
+.commits li { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; font-size: 12.5px; color: var(--ink-2); }
+.commits .sha { color: var(--dim); width: 58px; flex-shrink: 0; }
+.commits li > span:first-child { width: 40px; flex-shrink: 0; }
+.dirty { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dim); margin-top: 6px; }
+.tokens { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0 0; }
+.tokens div { background: var(--raised-2); border-radius: 12px; padding: 8px 10px; }
+.tokens dt { font-size: 11px; color: var(--dim-3); }
+.tokens dd { margin: 2px 0 0; font-weight: 600; font-size: 13.5px; }
+.loading-note { font-size: 12.5px; }
+
+/* V2 */
+.ruler-card { padding: 16px 20px 14px; }
+.ruler { position: relative; padding-top: 22px; }
+.axis { position: absolute; top: 0; left: 108px; right: 0; height: 16px; font: 11px var(--mono); color: var(--dim-3); }
+.axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.axis span:first-child { transform: none; }
+.axis span:nth-last-child(1) { transform: translateX(-100%); }
+.axis .brk { transform: none; text-align: center; color: var(--dim); }
+.lane { display: flex; align-items: center; height: 30px; }
+.lane-n { width: 108px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); }
+.track { position: relative; flex: 1; height: 18px; border-radius: 6px; background: var(--raised-2); }
+.blk { position: absolute; top: 3px; bottom: 3px; border-radius: 3px; background: var(--c); min-width: 3px; }
+.blk.live { background: var(--state-working); }
+.tick { position: absolute; top: -4px; width: 2px; height: 26px; margin-left: -1px; background: var(--ink); border-radius: 1px; opacity: 0.9; }
+.gap { position: absolute; top: 0; bottom: 0; background: var(--ground); border-left: 1px dashed var(--dim-3); border-right: 1px dashed var(--dim-3); }
+.now { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--ink); }
+.sk-track { background: var(--raised-2); }
+.lg { width: 14px; height: 8px; border-radius: 2px; display: inline-block; }
+.blk-l { background: #ff8d97; } .tick-l { width: 2px; height: 12px; background: var(--ink); } .live-l { background: var(--state-working); }
+.ruler.small { padding-top: 18px; }
+.ruler.small .axis { left: 18px; font-size: 9.5px; }
+.ruler.small .axis span:nth-child(2), .ruler.small .axis span:nth-child(6) { display: none; }
+.ruler.small .lane { height: 20px; }
+.ruler.small .lane-n { width: 18px; }
+.ruler.small .track { height: 12px; }
+.ruler.small .blk { top: 2px; bottom: 2px; }
+.cols-feed { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+.side { display: flex; flex-direction: column; gap: 16px; }
+.side .next { grid-template-columns: 1fr; padding: 16px 18px; }
+.side .next-t { font-size: 14px; }
+.feed { position: relative; }
+.fh { display: flex; align-items: baseline; gap: 10px; padding: 4px 0 8px; }
+.fh b { font: 600 15px var(--display); }
+.fh .dim { font-size: 12px; }
+.fi { display: flex; align-items: center; gap: 12px; padding: 9px 0; position: relative; }
+.fi .t { width: 40px; color: var(--dim-3); flex-shrink: 0; }
+.fi .node { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--raised-2); color: var(--dim); flex-shrink: 0; position: relative; z-index: 1; }
+.fi::before { content: ""; position: absolute; left: 64px; top: 0; bottom: 0; width: 1px; background: var(--hairline-strong); }
+.fi.live .node { color: var(--state-working); }
+.fi.warn .node { color: var(--state-approval); }
+.fi.commit .node { color: var(--ink); }
+.fi b { display: block; font-weight: 500; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi em { display: block; font-style: normal; font-size: 12px; color: var(--dim); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi .ws { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); width: 92px; flex-shrink: 0; }
+.fi.ghost b { color: var(--dim); }
+.fgap { display: flex; align-items: center; gap: 12px; padding: 14px 0 18px; font-size: 12.5px; }
+.fgap .t { width: 40px; color: var(--dim-3); flex-shrink: 0; }
+.gap-line { width: 26px; height: 34px; flex-shrink: 0; display: flex; justify-content: center; }
+.gap-line::before { content: ""; width: 0; height: 100%; border-left: 1px dashed var(--dim-3); }
+.fmore { padding: 10px 0 0 92px; }
+.mini li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--ink-2); }
+.mini b { width: 22px; font: 600 15px var(--display); text-align: right; }
+.mini .quiet { color: var(--dim-3); }
+.mini .quiet b { color: var(--dim-3); }
+.hours div { display: grid; grid-template-columns: 76px 1fr auto; align-items: center; gap: 10px; font-size: 12.5px; padding: 4px 0; }
+.hours i { height: 8px; border-radius: 999px; background: var(--ink-2); width: var(--w); }
+.small-t { font-size: 12px; margin-top: 8px; }
+
+/* V3 */
+.narr { display: flex; align-items: flex-start; gap: 16px; }
+.narr .mochi { margin-top: 4px; }
+.bubble { flex: 1; background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: 6px 24px 24px 24px; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.bubble p { font-size: 16px; line-height: 1.5; color: var(--ink-2); max-width: 680px; }
+.bubble b { color: var(--ink); font-weight: 600; }
+.narr-k { display: grid; grid-template-columns: repeat(2, auto); gap: 10px 22px; margin: 0; padding: 6px 4px; }
+.narr-k dt { font-size: 11.5px; color: var(--dim-3); }
+.narr-k dd { margin: 0; font: 600 20px/1.2 var(--display); }
+.wgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.wcol { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; }
+.wcol.quiet { background: var(--ground); }
+.wcol-h { display: flex; align-items: center; gap: 12px; }
+.wcol-h b { display: block; font-size: 14px; }
+.wcol-h .dim { display: block; font-size: 12px; }
+.wnum { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 4px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
+.wnum b { font: 600 30px/1 var(--display); }
+.wcol.quiet .wnum b { color: var(--dim-3); }
+.wnum > span { font-size: 12px; color: var(--dim); }
+.wsec .sub { margin: 12px 0 4px; }
+.wl li { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 12.5px; color: var(--ink-2); }
+.wl li .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wl .none { color: var(--dim-3); }
+.wl .mono { font-size: 11px; }
+.bb { display: flex; gap: 10px; font-size: 12px; color: var(--dim); flex-wrap: wrap; }
+.bb b { color: var(--ink); font-weight: 600; }
+
+/* Nueva pestaña */
+.nt-bg { background: var(--ground); padding: 18px 16px 16px; min-height: 300px; display: flex; flex-direction: column; gap: 12px; }
+.nt-clock { font: 600 34px/1 var(--display); color: var(--ink); text-align: center; letter-spacing: 0; }
+.ntc { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.ntc-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ntc-h .dim { font-size: 12px; }
+.ntc-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 10px; font-size: 12px; color: var(--dim); }
+.ntc-stats b { color: var(--ink); font-weight: 600; font-size: 13.5px; }
+.ntc-stats.zero b { color: var(--dim-3); }
+.ntc-list li, .ntc-feed li { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); padding: 3px 0; }
+.ntc-list .grow, .ntc-feed .grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ntc-feed .mono { font-size: 11px; }
+.ntc-next { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); padding-top: 10px; border-top: 1px solid var(--hairline); }
+.ntc-empty { font-size: 13px; color: var(--dim); }
+.ntc-err { display: flex; gap: 10px; font-size: 12.5px; color: var(--ink-2); }
+.ntc-err .ic { color: var(--state-error); margin-top: 1px; }
+.ntc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mms { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.mm { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--dim); }
+.mm b { font: 600 15px/1 var(--display); color: var(--ink); }
+.mm.q b { color: var(--dim-3); }
+.nt-bubble { font-size: 12.5px; color: var(--ink-2); background: var(--raised-2); border-radius: 4px 14px 14px 14px; padding: 9px 11px; }
+
+/* Endpoints */
+.api { max-width: 1240px; margin: 0 auto; }
+.api h2 { font: 600 22px var(--display); margin-bottom: 14px; }
+.api table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: 24px; overflow: hidden; font-size: 13px; }
+.api th { text-align: left; font-weight: 500; color: var(--dim); font-size: 12px; padding: 12px 16px; border-bottom: 1px solid var(--hairline-strong); }
+.api td { padding: 12px 16px; vertical-align: top; border-top: 1px solid var(--hairline); color: var(--ink-2); }
+.api tr:first-child td { border-top: 0; }
+.api td.mono { white-space: nowrap; color: var(--ink); }
+.api td:last-child { color: var(--dim); }
+.cols2 > *, .cols-feed > *, .col > *, .wgrid > * { min-width: 0; }
+.sk-row .sk:last-child { flex: 1; width: auto !important; max-width: 100%; }
+.ruler.small .axis span:nth-child(3), .ruler.small .axis span:nth-child(4) { display: none; }
+.mm span { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 10px; }
+.wnum > span { white-space: nowrap; }
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-ok" viewBox="0 0 24 24"><path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor"/><path d="M10.5799 15.5796C10.3799 15.5796 10.1899 15.4996 10.0499 15.3596L7.21994 12.5296C6.92994 12.2396 6.92994 11.7596 7.21994 11.4696C7.50994 11.1796 7.98994 11.1796 8.27994 11.4696L10.5799 13.7696L15.7199 8.62961C16.0099 8.33961 16.4899 8.33961 16.7799 8.62961C17.0699 8.91961 17.0699 9.39961 16.7799 9.68961L11.1099 15.3596C10.9699 15.4996 10.7799 15.5796 10.5799 15.5796Z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M11.97 22.75C6.04997 22.75 1.21997 17.93 1.21997 12C1.21997 6.07 6.04997 1.25 11.97 1.25C17.89 1.25 22.72 6.07 22.72 12C22.72 17.93 17.9 22.75 11.97 22.75ZM11.97 2.75C6.86997 2.75 2.71997 6.9 2.71997 12C2.71997 17.1 6.86997 21.25 11.97 21.25C17.07 21.25 21.22 17.1 21.22 12C21.22 6.9 17.07 2.75 11.97 2.75Z" fill="currentColor"/><path d="M10.01 15.9498H8.71C7.79 15.9498 7.25 15.4198 7.25 14.5298V9.4698C7.25 8.5798 7.8 8.0498 8.71 8.0498H10C10.92 8.0498 11.46 8.5798 11.46 9.4698V14.5298C11.47 15.4198 10.92 15.9498 10.01 15.9498ZM8.75 14.4498H9.97V9.5498H8.76L8.75 14.4498Z" fill="currentColor"/><path d="M15.29 15.9498H14C13.08 15.9498 12.54 15.4198 12.54 14.5298V9.4698C12.54 8.5798 13.09 8.0498 14 8.0498H15.29C16.21 8.0498 16.75 8.5798 16.75 9.4698V14.5298C16.75 15.4198 16.2 15.9498 15.29 15.9498ZM14.03 14.4498H15.25V9.5498H14.04L14.03 14.4498Z" fill="currentColor"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor"/><path d="M12 12.75C11.59 12.75 11.25 12.41 11.25 12V6.44C11.25 6.03 11.59 5.69 12 5.69C12.41 5.69 12.75 6.03 12.75 6.44V12C12.75 12.41 12.41 12.75 12 12.75Z" fill="currentColor"/><path d="M12.0008 12.75C11.8108 12.75 11.6208 12.68 11.4708 12.53L7.58078 8.64C7.29078 8.35 7.29078 7.87 7.58078 7.58C7.87078 7.29 8.35078 7.29 8.64078 7.58L12.5308 11.47C12.8208 11.76 12.8208 12.24 12.5308 12.53C12.3808 12.68 12.1908 12.75 12.0008 12.75Z" fill="currentColor"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M11.9999 22.7595C10.9099 22.7595 9.8299 22.4395 8.9799 21.8095L4.6799 18.5995C3.5399 17.7495 2.6499 15.9695 2.6499 14.5595V7.11945C2.6499 5.57945 3.7799 3.93945 5.2299 3.39945L10.2199 1.52945C11.2099 1.15945 12.7699 1.15945 13.7599 1.52945L18.7499 3.39945C20.1999 3.93945 21.3299 5.57945 21.3299 7.11945V14.5495C21.3299 15.9695 20.4399 17.7395 19.2999 18.5895L14.9999 21.7995C14.1699 22.4395 13.0899 22.7595 11.9999 22.7595ZM10.7499 2.93945L5.7599 4.80945C4.9099 5.12945 4.1599 6.20945 4.1599 7.12945V14.5595C4.1599 15.5095 4.8299 16.8395 5.5799 17.3995L9.8799 20.6095C11.0299 21.4695 12.9699 21.4695 14.1299 20.6095L18.4299 17.3995C19.1899 16.8295 19.8499 15.5095 19.8499 14.5595V7.11945C19.8499 6.20945 19.0999 5.12945 18.2499 4.79945L13.2599 2.92945C12.5799 2.68945 11.4199 2.68945 10.7499 2.93945Z" fill="currentColor"/><path d="M10.66 14.2291C10.47 14.2291 10.28 14.1591 10.13 14.0091L8.51999 12.3991C8.22999 12.1091 8.22999 11.6291 8.51999 11.3391C8.80999 11.0491 9.28999 11.0491 9.57999 11.3391L10.66 12.4191L14.43 8.64914C14.72 8.35914 15.2 8.35914 15.49 8.64914C15.78 8.93914 15.78 9.41914 15.49 9.70914L11.19 14.0091C11.04 14.1591 10.85 14.2291 10.66 14.2291Z" fill="currentColor"/></symbol>
+<symbol id="i-task" viewBox="0 0 24 24"><path d="M17.6201 9.61914H12.3701C11.9601 9.61914 11.6201 9.27914 11.6201 8.86914C11.6201 8.45914 11.9601 8.11914 12.3701 8.11914H17.6201C18.0301 8.11914 18.3701 8.45914 18.3701 8.86914C18.3701 9.27914 18.0401 9.61914 17.6201 9.61914Z" fill="currentColor"/><path d="M7.12006 10.3803C6.93006 10.3803 6.74006 10.3103 6.59006 10.1603L5.84006 9.41031C5.55006 9.12031 5.55006 8.64031 5.84006 8.35031C6.13006 8.06031 6.61006 8.06031 6.90006 8.35031L7.12006 8.57031L8.84006 6.85031C9.13006 6.56031 9.61006 6.56031 9.90006 6.85031C10.1901 7.14031 10.1901 7.62031 9.90006 7.91031L7.65006 10.1603C7.51006 10.3003 7.32006 10.3803 7.12006 10.3803Z" fill="currentColor"/><path d="M17.6201 16.6191H12.3701C11.9601 16.6191 11.6201 16.2791 11.6201 15.8691C11.6201 15.4591 11.9601 15.1191 12.3701 15.1191H17.6201C18.0301 15.1191 18.3701 15.4591 18.3701 15.8691C18.3701 16.2791 18.0401 16.6191 17.6201 16.6191Z" fill="currentColor"/><path d="M7.12006 17.3803C6.93006 17.3803 6.74006 17.3103 6.59006 17.1603L5.84006 16.4103C5.55006 16.1203 5.55006 15.6403 5.84006 15.3503C6.13006 15.0603 6.61006 15.0603 6.90006 15.3503L7.12006 15.5703L8.84006 13.8503C9.13006 13.5603 9.61006 13.5603 9.90006 13.8503C10.1901 14.1403 10.1901 14.6203 9.90006 14.9103L7.65006 17.1603C7.51006 17.3003 7.32006 17.3803 7.12006 17.3803Z" fill="currentColor"/><path d="M15 22.75H9C3.57 22.75 1.25 20.43 1.25 15V9C1.25 3.57 3.57 1.25 9 1.25H15C20.43 1.25 22.75 3.57 22.75 9V15C22.75 20.43 20.43 22.75 15 22.75ZM9 2.75C4.39 2.75 2.75 4.39 2.75 9V15C2.75 19.61 4.39 21.25 9 21.25H15C19.61 21.25 21.25 19.61 21.25 15V9C21.25 4.39 19.61 2.75 15 2.75H9Z" fill="currentColor"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M14.4301 18.8201C14.2401 18.8201 14.0501 18.7501 13.9001 18.6001C13.6101 18.3101 13.6101 17.8301 13.9001 17.5401L19.4401 12.0001L13.9001 6.46012C13.6101 6.17012 13.6101 5.69012 13.9001 5.40012C14.1901 5.11012 14.6701 5.11012 14.9601 5.40012L21.0301 11.4701C21.3201 11.7601 21.3201 12.2401 21.0301 12.5301L14.9601 18.6001C14.8101 18.7501 14.6201 18.8201 14.4301 18.8201Z" fill="currentColor"/><path d="M20.33 12.75H3.5C3.09 12.75 2.75 12.41 2.75 12C2.75 11.59 3.09 11.25 3.5 11.25H20.33C20.74 11.25 21.08 11.59 21.08 12C21.08 12.41 20.74 12.75 20.33 12.75Z" fill="currentColor"/></symbol>
+<symbol id="i-git" viewBox="0 0 24 24"><path d="M5.96021 8.35988C4.03021 8.35988 2.47021 6.78988 2.47021 4.86988C2.47021 2.94988 4.04021 1.37988 5.96021 1.37988C7.88021 1.37988 9.45021 2.94988 9.45021 4.86988C9.45021 6.78988 7.88021 8.35988 5.96021 8.35988ZM5.96021 2.86988C4.86021 2.86988 3.97021 3.75988 3.97021 4.85988C3.97021 5.95988 4.86021 6.84988 5.96021 6.84988C7.06021 6.84988 7.95021 5.95988 7.95021 4.85988C7.95021 3.75988 7.06021 2.86988 5.96021 2.86988Z" fill="currentColor"/><path d="M5.96021 22.6294C4.03021 22.6294 2.47021 21.0594 2.47021 19.1394C2.47021 17.2194 4.04021 15.6494 5.96021 15.6494C7.88021 15.6494 9.45021 17.2194 9.45021 19.1394C9.45021 21.0594 7.88021 22.6294 5.96021 22.6294ZM5.96021 17.1394C4.86021 17.1394 3.97021 18.0294 3.97021 19.1294C3.97021 20.2294 4.86021 21.1194 5.96021 21.1194C7.06021 21.1194 7.95021 20.2294 7.95021 19.1294C7.95021 18.0294 7.06021 17.1394 5.96021 17.1394Z" fill="currentColor"/><path d="M5.96045 17.1404C5.55045 17.1404 5.21045 16.8004 5.21045 16.3904V7.61035C5.21045 7.20035 5.55045 6.86035 5.96045 6.86035C6.37045 6.86035 6.71045 7.20035 6.71045 7.61035V16.3904C6.71045 16.8004 6.37045 17.1404 5.96045 17.1404Z" fill="currentColor"/><path d="M18.0403 16.5904C16.1103 16.5904 14.5503 15.0204 14.5503 13.1004C14.5503 11.1804 16.1203 9.61035 18.0403 9.61035C19.9603 9.61035 21.5303 11.1804 21.5303 13.1004C21.5303 15.0204 19.9603 16.5904 18.0403 16.5904ZM18.0403 11.1004C16.9403 11.1004 16.0503 11.9904 16.0503 13.0904C16.0503 14.1904 16.9403 15.0804 18.0403 15.0804C19.1403 15.0804 20.0303 14.1904 20.0303 13.0904C20.0303 11.9904 19.1403 11.1004 18.0403 11.1004Z" fill="currentColor"/><path d="M15.2904 13.8504H11.4504C8.01045 13.8504 5.21045 11.0504 5.21045 7.61035C5.21045 7.20035 5.55045 6.86035 5.96045 6.86035C6.37045 6.86035 6.71045 7.20035 6.71045 7.61035C6.71045 10.2204 8.83045 12.3504 11.4504 12.3504H15.2904C15.7004 12.3504 16.0405 12.6904 16.0405 13.1004C16.0405 13.5104 15.7004 13.8504 15.2904 13.8504Z" fill="currentColor"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M16 22.75H8C4.35 22.75 2.25 20.65 2.25 17V7C2.25 3.35 4.35 1.25 8 1.25H16C19.65 1.25 21.75 3.35 21.75 7V17C21.75 20.65 19.65 22.75 16 22.75ZM8 2.75C5.14 2.75 3.75 4.14 3.75 7V17C3.75 19.86 5.14 21.25 8 21.25H16C18.86 21.25 20.25 19.86 20.25 17V7C20.25 4.14 18.86 2.75 16 2.75H8Z" fill="currentColor"/><path d="M18.5 9.25H16.5C14.98 9.25 13.75 8.02 13.75 6.5V4.5C13.75 4.09 14.09 3.75 14.5 3.75C14.91 3.75 15.25 4.09 15.25 4.5V6.5C15.25 7.19 15.81 7.75 16.5 7.75H18.5C18.91 7.75 19.25 8.09 19.25 8.5C19.25 8.91 18.91 9.25 18.5 9.25Z" fill="currentColor"/><path d="M12 13.75H8C7.59 13.75 7.25 13.41 7.25 13C7.25 12.59 7.59 12.25 8 12.25H12C12.41 12.25 12.75 12.59 12.75 13C12.75 13.41 12.41 13.75 12 13.75Z" fill="currentColor"/><path d="M16 17.75H8C7.59 17.75 7.25 17.41 7.25 17C7.25 16.59 7.59 16.25 8 16.25H16C16.41 16.25 16.75 16.59 16.75 17C16.75 17.41 16.41 17.75 16 17.75Z" fill="currentColor"/></symbol>
+<symbol id="i-dollar" viewBox="0 0 24 24"><path d="M13.3999 17.4201H10.8899C9.24991 17.4201 7.91991 16.0401 7.91991 14.3401C7.91991 13.9301 8.25991 13.5901 8.66991 13.5901C9.07991 13.5901 9.41991 13.9301 9.41991 14.3401C9.41991 15.2101 10.0799 15.9201 10.8899 15.9201H13.3999C14.0499 15.9201 14.5899 15.3401 14.5899 14.6401C14.5899 13.7701 14.2799 13.6001 13.7699 13.4201L9.73991 12.0001C8.95991 11.7301 7.90991 11.1501 7.90991 9.36008C7.90991 7.82008 9.11991 6.58008 10.5999 6.58008H13.1099C14.7499 6.58008 16.0799 7.96008 16.0799 9.66008C16.0799 10.0701 15.7399 10.4101 15.3299 10.4101C14.9199 10.4101 14.5799 10.0701 14.5799 9.66008C14.5799 8.79008 13.9199 8.08008 13.1099 8.08008H10.5999C9.94991 8.08008 9.40991 8.66008 9.40991 9.36008C9.40991 10.2301 9.71991 10.4001 10.2299 10.5801L14.2599 12.0001C15.0399 12.2701 16.0899 12.8501 16.0899 14.6401C16.0799 16.1701 14.8799 17.4201 13.3999 17.4201Z" fill="currentColor"/><path d="M12 18.75C11.59 18.75 11.25 18.41 11.25 18V6C11.25 5.59 11.59 5.25 12 5.25C12.41 5.25 12.75 5.59 12.75 6V18C12.75 18.41 12.41 18.75 12 18.75Z" fill="currentColor"/><path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 19.25C8 19.25 4.75 16 4.75 12C4.75 8 8 4.75 12 4.75C16 4.75 19.25 8 19.25 12C19.25 16 16 19.25 12 19.25ZM12 6.25C8.83 6.25 6.25 8.83 6.25 12C6.25 15.17 8.83 17.75 12 17.75C15.17 17.75 17.75 15.17 17.75 12C17.75 8.83 15.17 6.25 12 6.25Z" fill="currentColor"/><path d="M12 22.96C11.45 22.96 11 22.55 11 22V21.92C11 21.37 11.45 20.92 12 20.92C12.55 20.92 13 21.37 13 21.92C13 22.47 12.55 22.96 12 22.96ZM19.14 20.14C18.88 20.14 18.63 20.04 18.43 19.85L18.3 19.72C17.91 19.33 17.91 18.7 18.3 18.31C18.69 17.92 19.32 17.92 19.71 18.31L19.84 18.44C20.23 18.83 20.23 19.46 19.84 19.85C19.65 20.04 19.4 20.14 19.14 20.14ZM4.86 20.14C4.6 20.14 4.35 20.04 4.15 19.85C3.76 19.46 3.76 18.83 4.15 18.44L4.28 18.31C4.67 17.92 5.3 17.92 5.69 18.31C6.08 18.7 6.08 19.33 5.69 19.72L5.56 19.85C5.37 20.04 5.11 20.14 4.86 20.14ZM22 13H21.92C21.37 13 20.92 12.55 20.92 12C20.92 11.45 21.37 11 21.92 11C22.47 11 22.96 11.45 22.96 12C22.96 12.55 22.55 13 22 13ZM2.08 13H2C1.45 13 1 12.55 1 12C1 11.45 1.45 11 2 11C2.55 11 3.04 11.45 3.04 12C3.04 12.55 2.63 13 2.08 13ZM19.01 5.99C18.75 5.99 18.5 5.89 18.3 5.7C17.91 5.31 17.91 4.68 18.3 4.29L18.43 4.16C18.82 3.77 19.45 3.77 19.84 4.16C20.23 4.55 20.23 5.18 19.84 5.57L19.71 5.7C19.52 5.89 19.27 5.99 19.01 5.99ZM4.99 5.99C4.73 5.99 4.48 5.89 4.28 5.7L4.15 5.56C3.76 5.17 3.76 4.54 4.15 4.15C4.54 3.76 5.17 3.76 5.56 4.15L5.69 4.28C6.08 4.67 6.08 5.3 5.69 5.69C5.5 5.89 5.24 5.99 4.99 5.99ZM12 3.04C11.45 3.04 11 2.63 11 2.08V2C11 1.45 11.45 1 12 1C12.55 1 13 1.45 13 2C13 2.55 12.55 3.04 12 3.04Z" fill="currentColor"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><path d="M12 22.75C6.07 22.75 1.25 17.93 1.25 12C1.25 6.07 6.07 1.25 12 1.25C17.93 1.25 22.75 6.07 22.75 12C22.75 17.93 17.93 22.75 12 22.75ZM12 2.75C6.9 2.75 2.75 6.9 2.75 12C2.75 17.1 6.9 21.25 12 21.25C17.1 21.25 21.25 17.1 21.25 12C21.25 6.9 17.1 2.75 12 2.75Z" fill="currentColor"/><path d="M12 13.75C11.59 13.75 11.25 13.41 11.25 13V8C11.25 7.59 11.59 7.25 12 7.25C12.41 7.25 12.75 7.59 12.75 8V13C12.75 13.41 12.41 13.75 12 13.75Z" fill="currentColor"/><path d="M12 17.0009C11.87 17.0009 11.74 16.9709 11.62 16.9209C11.5 16.8709 11.39 16.8009 11.29 16.7109C11.2 16.6109 11.13 16.5109 11.08 16.3809C11.03 16.2609 11 16.1309 11 16.0009C11 15.8709 11.03 15.7409 11.08 15.6209C11.13 15.5009 11.2 15.3909 11.29 15.2909C11.39 15.2009 11.5 15.1309 11.62 15.0809C11.86 14.9809 12.14 14.9809 12.38 15.0809C12.5 15.1309 12.61 15.2009 12.71 15.2909C12.8 15.3909 12.87 15.5009 12.92 15.6209C12.97 15.7409 13 15.8709 13 16.0009C13 16.1309 12.97 16.2609 12.92 16.3809C12.87 16.5109 12.8 16.6109 12.71 16.7109C12.61 16.8009 12.5 16.8709 12.38 16.9209C12.26 16.9709 12.13 17.0009 12 17.0009Z" fill="currentColor"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M17 22.75H7C2.59 22.75 1.25 21.41 1.25 17V7C1.25 2.59 2.59 1.25 7 1.25H8.5C10.25 1.25 10.8 1.82 11.5 2.75L13 4.75C13.33 5.19 13.38 5.25 14 5.25H17C21.41 5.25 22.75 6.59 22.75 11V17C22.75 21.41 21.41 22.75 17 22.75ZM7 2.75C3.43 2.75 2.75 3.43 2.75 7V17C2.75 20.57 3.43 21.25 7 21.25H17C20.57 21.25 21.25 20.57 21.25 17V11C21.25 7.43 20.57 6.75 17 6.75H14C12.72 6.75 12.3 6.31 11.8 5.65L10.3 3.65C9.78 2.96 9.63 2.75 8.5 2.75H7Z" fill="currentColor"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M22 7.25H16C15.59 7.25 15.25 6.91 15.25 6.5C15.25 6.09 15.59 5.75 16 5.75H22C22.41 5.75 22.75 6.09 22.75 6.5C22.75 6.91 22.41 7.25 22 7.25Z" fill="currentColor"/><path d="M6 7.25H2C1.59 7.25 1.25 6.91 1.25 6.5C1.25 6.09 1.59 5.75 2 5.75H6C6.41 5.75 6.75 6.09 6.75 6.5C6.75 6.91 6.41 7.25 6 7.25Z" fill="currentColor"/><path d="M10 10.75C7.66 10.75 5.75 8.84 5.75 6.5C5.75 4.16 7.66 2.25 10 2.25C12.34 2.25 14.25 4.16 14.25 6.5C14.25 8.84 12.34 10.75 10 10.75ZM10 3.75C8.48 3.75 7.25 4.98 7.25 6.5C7.25 8.02 8.48 9.25 10 9.25C11.52 9.25 12.75 8.02 12.75 6.5C12.75 4.98 11.52 3.75 10 3.75Z" fill="currentColor"/><path d="M22 18.25H18C17.59 18.25 17.25 17.91 17.25 17.5C17.25 17.09 17.59 16.75 18 16.75H22C22.41 16.75 22.75 17.09 22.75 17.5C22.75 17.91 22.41 18.25 22 18.25Z" fill="currentColor"/><path d="M8 18.25H2C1.59 18.25 1.25 17.91 1.25 17.5C1.25 17.09 1.59 16.75 2 16.75H8C8.41 16.75 8.75 17.09 8.75 17.5C8.75 17.91 8.41 18.25 8 18.25Z" fill="currentColor"/><path d="M14 21.75C11.66 21.75 9.75 19.84 9.75 17.5C9.75 15.16 11.66 13.25 14 13.25C16.34 13.25 18.25 15.16 18.25 17.5C18.25 19.84 16.34 21.75 14 21.75ZM14 14.75C12.48 14.75 11.25 15.98 11.25 17.5C11.25 19.02 12.48 20.25 14 20.25C15.52 20.25 16.75 19.02 16.75 17.5C16.75 15.98 15.52 14.75 14 14.75Z" fill="currentColor"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><path d="M17.9998 7.90977C17.9698 7.90977 17.9498 7.90977 17.9198 7.90977H17.8698C15.9798 7.84977 14.5698 6.38977 14.5698 4.58977C14.5698 2.74977 16.0698 1.25977 17.8998 1.25977C19.7298 1.25977 21.2298 2.75977 21.2298 4.58977C21.2198 6.39977 19.8098 7.85977 18.0098 7.91977C18.0098 7.90977 18.0098 7.90977 17.9998 7.90977ZM17.8998 2.74977C16.8898 2.74977 16.0698 3.56977 16.0698 4.57977C16.0698 5.56977 16.8398 6.36977 17.8298 6.40977C17.8398 6.39977 17.9198 6.39977 18.0098 6.40977C18.9798 6.35977 19.7298 5.55977 19.7398 4.57977C19.7398 3.56977 18.9198 2.74977 17.8998 2.74977Z" fill="currentColor"/><path d="M18.01 15.2797C17.62 15.2797 17.23 15.2497 16.84 15.1797C16.43 15.1097 16.16 14.7197 16.23 14.3097C16.3 13.8997 16.69 13.6297 17.1 13.6997C18.33 13.9097 19.63 13.6797 20.5 13.0997C20.97 12.7897 21.22 12.3997 21.22 12.0097C21.22 11.6197 20.96 11.2397 20.5 10.9297C19.63 10.3497 18.31 10.1197 17.07 10.3397C16.66 10.4197 16.27 10.1397 16.2 9.72966C16.13 9.31966 16.4 8.92966 16.81 8.85966C18.44 8.56966 20.13 8.87965 21.33 9.67965C22.21 10.2697 22.72 11.1097 22.72 12.0097C22.72 12.8997 22.22 13.7497 21.33 14.3497C20.42 14.9497 19.24 15.2797 18.01 15.2797Z" fill="currentColor"/><path d="M5.96998 7.91C5.95998 7.91 5.94998 7.91 5.94998 7.91C4.14998 7.85 2.73998 6.39 2.72998 4.59C2.72998 2.75 4.22998 1.25 6.05998 1.25C7.88998 1.25 9.38998 2.75 9.38998 4.58C9.38998 6.39 7.97998 7.85 6.17998 7.91L5.96998 7.16L6.03998 7.91C6.01998 7.91 5.98998 7.91 5.96998 7.91ZM6.06998 6.41C6.12998 6.41 6.17998 6.41 6.23998 6.42C7.12998 6.38 7.90998 5.58 7.90998 4.59C7.90998 3.58 7.08998 2.75999 6.07998 2.75999C5.06998 2.75999 4.24998 3.58 4.24998 4.59C4.24998 5.57 5.00998 6.36 5.97998 6.42C5.98998 6.41 6.02998 6.41 6.06998 6.41Z" fill="currentColor"/><path d="M5.96 15.2797C4.73 15.2797 3.55 14.9497 2.64 14.3497C1.76 13.7597 1.25 12.9097 1.25 12.0097C1.25 11.1197 1.76 10.2697 2.64 9.67965C3.84 8.87965 5.53 8.56966 7.16 8.85966C7.57 8.92966 7.84 9.31966 7.77 9.72966C7.7 10.1397 7.31 10.4197 6.9 10.3397C5.66 10.1197 4.35 10.3497 3.47 10.9297C3 11.2397 2.75 11.6197 2.75 12.0097C2.75 12.3997 3.01 12.7897 3.47 13.0997C4.34 13.6797 5.64 13.9097 6.87 13.6997C7.28 13.6297 7.67 13.9097 7.74 14.3097C7.81 14.7197 7.54 15.1097 7.13 15.1797C6.74 15.2497 6.35 15.2797 5.96 15.2797Z" fill="currentColor"/><path d="M11.9998 15.3805C11.9698 15.3805 11.9498 15.3805 11.9198 15.3805H11.8698C9.97982 15.3205 8.56982 13.8605 8.56982 12.0605C8.56982 10.2205 10.0698 8.73047 11.8998 8.73047C13.7298 8.73047 15.2298 10.2305 15.2298 12.0605C15.2198 13.8705 13.8098 15.3305 12.0098 15.3905C12.0098 15.3805 12.0098 15.3805 11.9998 15.3805ZM11.8998 10.2205C10.8898 10.2205 10.0698 11.0405 10.0698 12.0505C10.0698 13.0405 10.8398 13.8405 11.8298 13.8805C11.8398 13.8705 11.9198 13.8705 12.0098 13.8805C12.9798 13.8305 13.7298 13.0305 13.7398 12.0505C13.7398 11.0505 12.9198 10.2205 11.8998 10.2205Z" fill="currentColor"/><path d="M11.9998 22.7597C10.7998 22.7597 9.59978 22.4497 8.66978 21.8197C7.78978 21.2297 7.27979 20.3897 7.27979 19.4897C7.27979 18.5997 7.77978 17.7397 8.66978 17.1497C10.5398 15.9097 13.4698 15.9097 15.3298 17.1497C16.2098 17.7397 16.7198 18.5797 16.7198 19.4797C16.7198 20.3697 16.2198 21.2297 15.3298 21.8197C14.3998 22.4397 13.1998 22.7597 11.9998 22.7597ZM9.49979 18.4097C9.02979 18.7197 8.77979 19.1097 8.77979 19.4997C8.77979 19.8897 9.03979 20.2697 9.49979 20.5797C10.8498 21.4897 13.1398 21.4897 14.4898 20.5797C14.9598 20.2697 15.2098 19.8797 15.2098 19.4897C15.2098 19.0997 14.9498 18.7197 14.4898 18.4097C13.1498 17.4997 10.8598 17.5097 9.49979 18.4097Z" fill="currentColor"/></symbol>
+<symbol id="i-note" viewBox="0 0 24 24"><path d="M16 22.75H8C4.98 22.75 3.25 21.02 3.25 18V8.25C3.25 5.1 4.85 3.5 8 3.5C8.41 3.5 8.75 3.84 8.75 4.25C8.75 4.65 8.91 5.03 9.19 5.31C9.47 5.59 9.85 5.75 10.25 5.75H13.75C14.58 5.75 15.25 5.08 15.25 4.25C15.25 3.84 15.59 3.5 16 3.5C19.15 3.5 20.75 5.1 20.75 8.25V18C20.75 21.02 19.02 22.75 16 22.75ZM7.34998 5.02C5.76998 5.15 4.75 5.86 4.75 8.25V18C4.75 20.22 5.78 21.25 8 21.25H16C18.22 21.25 19.25 20.22 19.25 18V8.25C19.25 5.86 18.23 5.16 16.65 5.02C16.31 6.3 15.14 7.25 13.75 7.25H10.25C9.45 7.25 8.70001 6.94 8.13 6.37C7.75 5.99 7.48998 5.53 7.34998 5.02Z" fill="currentColor"/><path d="M13.75 7.25H10.25C9.45 7.25 8.7 6.94 8.13 6.37C7.56 5.79999 7.25 5.05 7.25 4.25C7.25 2.6 8.6 1.25 10.25 1.25H13.75C14.55 1.25 15.3 1.56 15.87 2.13C16.44 2.7 16.75 3.45 16.75 4.25C16.75 5.9 15.4 7.25 13.75 7.25ZM10.25 2.75C9.42 2.75 8.75 3.42 8.75 4.25C8.75 4.65 8.91 5.03 9.19 5.31C9.47 5.59 9.85 5.75 10.25 5.75H13.75C14.58 5.75 15.25 5.08 15.25 4.25C15.25 3.85 15.09 3.47 14.81 3.19C14.53 2.91 14.15 2.75 13.75 2.75H10.25Z" fill="currentColor"/><path d="M12 13.75H8C7.59 13.75 7.25 13.41 7.25 13C7.25 12.59 7.59 12.25 8 12.25H12C12.41 12.25 12.75 12.59 12.75 13C12.75 13.41 12.41 13.75 12 13.75Z" fill="currentColor"/><path d="M16 17.75H8C7.59 17.75 7.25 17.41 7.25 17C7.25 16.59 7.59 16.25 8 16.25H16C16.41 16.25 16.75 16.59 16.75 17C16.75 17.41 16.41 17.75 16 17.75Z" fill="currentColor"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><path d="M8 5.75C7.59 5.75 7.25 5.41 7.25 5V2C7.25 1.59 7.59 1.25 8 1.25C8.41 1.25 8.75 1.59 8.75 2V5C8.75 5.41 8.41 5.75 8 5.75Z" fill="currentColor"/><path d="M16 5.75C15.59 5.75 15.25 5.41 15.25 5V2C15.25 1.59 15.59 1.25 16 1.25C16.41 1.25 16.75 1.59 16.75 2V5C16.75 5.41 16.41 5.75 16 5.75Z" fill="currentColor"/><path d="M20.5 9.83984H3.5C3.09 9.83984 2.75 9.49984 2.75 9.08984C2.75 8.67984 3.09 8.33984 3.5 8.33984H20.5C20.91 8.33984 21.25 8.67984 21.25 9.08984C21.25 9.49984 20.91 9.83984 20.5 9.83984Z" fill="currentColor"/><path d="M16 22.75H8C4.35 22.75 2.25 20.65 2.25 17V8.5C2.25 4.85 4.35 2.75 8 2.75H16C19.65 2.75 21.75 4.85 21.75 8.5V17C21.75 20.65 19.65 22.75 16 22.75ZM8 4.25C5.14 4.25 3.75 5.64 3.75 8.5V17C3.75 19.86 5.14 21.25 8 21.25H16C18.86 21.25 20.25 19.86 20.25 17V8.5C20.25 5.64 18.86 4.25 16 4.25H8Z" fill="currentColor"/><path d="M8.5 14.5C8.37 14.5 8.24 14.47 8.12 14.42C8 14.37 7.89001 14.3 7.79001 14.21C7.70001 14.11 7.62999 14 7.57999 13.88C7.52999 13.76 7.5 13.63 7.5 13.5C7.5 13.24 7.61001 12.98 7.79001 12.79C7.89001 12.7 8 12.63 8.12 12.58C8.3 12.5 8.50001 12.48 8.70001 12.52C8.76001 12.53 8.82 12.55 8.88 12.58C8.94 12.6 9 12.63 9.06 12.67C9.11 12.71 9.15999 12.75 9.20999 12.79C9.24999 12.84 9.29999 12.89 9.32999 12.94C9.36999 13 9.40001 13.06 9.42001 13.12C9.45001 13.18 9.47001 13.24 9.48001 13.3C9.49001 13.37 9.5 13.43 9.5 13.5C9.5 13.76 9.38999 14.02 9.20999 14.21C9.01999 14.39 8.76 14.5 8.5 14.5Z" fill="currentColor"/><path d="M12 14.5008C11.74 14.5008 11.48 14.3908 11.29 14.2108C11.25 14.1608 11.21 14.1108 11.17 14.0608C11.13 14.0008 11.1 13.9409 11.08 13.8809C11.05 13.8209 11.03 13.7609 11.02 13.7009C11.01 13.6309 11 13.5708 11 13.5008C11 13.3708 11.03 13.2408 11.08 13.1208C11.13 13.0008 11.2 12.8909 11.29 12.7909C11.57 12.5109 12.02 12.4208 12.38 12.5808C12.51 12.6308 12.61 12.7009 12.71 12.7909C12.89 12.9809 13 13.2408 13 13.5008C13 13.5708 12.99 13.6309 12.98 13.7009C12.97 13.7609 12.95 13.8209 12.92 13.8809C12.9 13.9409 12.87 14.0008 12.83 14.0608C12.79 14.1108 12.75 14.1608 12.71 14.2108C12.61 14.3008 12.51 14.3709 12.38 14.4209C12.26 14.4709 12.13 14.5008 12 14.5008Z" fill="currentColor"/><path d="M8.5 18.0008C8.37 18.0008 8.24 17.9709 8.12 17.9209C8 17.8709 7.89001 17.8008 7.79001 17.7108C7.70001 17.6108 7.62999 17.5109 7.57999 17.3809C7.52999 17.2609 7.5 17.1308 7.5 17.0008C7.5 16.7408 7.61001 16.4809 7.79001 16.2909C7.89001 16.2009 8 16.1308 8.12 16.0808C8.49 15.9208 8.92999 16.0109 9.20999 16.2909C9.24999 16.3409 9.29999 16.3909 9.32999 16.4409C9.36999 16.5009 9.40001 16.5608 9.42001 16.6208C9.45001 16.6808 9.47001 16.7408 9.48001 16.8108C9.49001 16.8708 9.5 16.9408 9.5 17.0008C9.5 17.2608 9.38999 17.5208 9.20999 17.7108C9.01999 17.8908 8.76 18.0008 8.5 18.0008Z" fill="currentColor"/></symbol>
+<symbol id="i-cpu" viewBox="0 0 24 24"><path d="M14.4 20.75H9.6C5.21 20.75 3.25 18.79 3.25 14.4V9.6C3.25 5.21 5.21 3.25 9.6 3.25H14.4C18.79 3.25 20.75 5.21 20.75 9.6V14.4C20.75 18.79 18.79 20.75 14.4 20.75ZM9.6 4.75C6.02 4.75 4.75 6.02 4.75 9.6V14.4C4.75 17.98 6.02 19.25 9.6 19.25H14.4C17.98 19.25 19.25 17.98 19.25 14.4V9.6C19.25 6.02 17.98 4.75 14.4 4.75H9.6Z" fill="currentColor"/><path d="M13.5 17.75H10.5C7.6 17.75 6.25 16.4 6.25 13.5V10.5C6.25 7.6 7.6 6.25 10.5 6.25H13.5C16.4 6.25 17.75 7.6 17.75 10.5V13.5C17.75 16.4 16.4 17.75 13.5 17.75ZM10.5 7.75C8.42 7.75 7.75 8.42 7.75 10.5V13.5C7.75 15.58 8.42 16.25 10.5 16.25H13.5C15.58 16.25 16.25 15.58 16.25 13.5V10.5C16.25 8.42 15.58 7.75 13.5 7.75H10.5Z" fill="currentColor"/><path d="M8.01001 4.75C7.59001 4.75 7.26001 4.41 7.26001 4V2C7.26001 1.59 7.60001 1.25 8.01001 1.25C8.42001 1.25 8.76001 1.59 8.76001 2V4C8.76001 4.41 8.42001 4.75 8.01001 4.75Z" fill="currentColor"/><path d="M12 4.75C11.59 4.75 11.25 4.41 11.25 4V2C11.25 1.59 11.59 1.25 12 1.25C12.41 1.25 12.75 1.59 12.75 2V4C12.75 4.41 12.41 4.75 12 4.75Z" fill="currentColor"/><path d="M16 4.75C15.59 4.75 15.25 4.41 15.25 4V2C15.25 1.59 15.59 1.25 16 1.25C16.41 1.25 16.75 1.59 16.75 2V4C16.75 4.41 16.41 4.75 16 4.75Z" fill="currentColor"/><path d="M22 8.75H20C19.59 8.75 19.25 8.41 19.25 8C19.25 7.59 19.59 7.25 20 7.25H22C22.41 7.25 22.75 7.59 22.75 8C22.75 8.41 22.42 8.75 22 8.75Z" fill="currentColor"/><path d="M22 12.75H20C19.59 12.75 19.25 12.41 19.25 12C19.25 11.59 19.59 11.25 20 11.25H22C22.41 11.25 22.75 11.59 22.75 12C22.75 12.41 22.42 12.75 22 12.75Z" fill="currentColor"/><path d="M22 16.75H20C19.59 16.75 19.25 16.41 19.25 16C19.25 15.59 19.59 15.25 20 15.25H22C22.41 15.25 22.75 15.59 22.75 16C22.75 16.41 22.42 16.75 22 16.75Z" fill="currentColor"/><path d="M16 22.75C15.59 22.75 15.25 22.41 15.25 22V20C15.25 19.59 15.59 19.25 16 19.25C16.41 19.25 16.75 19.59 16.75 20V22C16.75 22.41 16.41 22.75 16 22.75Z" fill="currentColor"/><path d="M12.01 22.75C11.6 22.75 11.26 22.41 11.26 22V20C11.26 19.59 11.6 19.25 12.01 19.25C12.42 19.25 12.76 19.59 12.76 20V22C12.76 22.41 12.42 22.75 12.01 22.75Z" fill="currentColor"/><path d="M8.01001 22.75C7.60001 22.75 7.26001 22.41 7.26001 22V20C7.26001 19.59 7.60001 19.25 8.01001 19.25C8.42001 19.25 8.76001 19.59 8.76001 20V22C8.76001 22.41 8.42001 22.75 8.01001 22.75Z" fill="currentColor"/><path d="M4 8.75H2C1.59 8.75 1.25 8.42 1.25 8C1.25 7.58 1.59 7.25 2 7.25H4C4.41 7.25 4.75 7.59 4.75 8C4.75 8.41 4.42 8.75 4 8.75Z" fill="currentColor"/><path d="M4 12.75H2C1.59 12.75 1.25 12.41 1.25 12C1.25 11.59 1.59 11.25 2 11.25H4C4.41 11.25 4.75 11.59 4.75 12C4.75 12.41 4.42 12.75 4 12.75Z" fill="currentColor"/><path d="M4 16.75H2C1.59 16.75 1.25 16.41 1.25 16C1.25 15.59 1.59 15.25 2 15.25H4C4.41 15.25 4.75 15.59 4.75 16C4.75 16.41 4.42 16.75 4 16.75Z" fill="currentColor"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M12.4599 22.7501C12.2899 22.7501 12.1199 22.7501 11.9499 22.7401C6.34995 22.4901 1.66995 17.9801 1.27995 12.4801C0.939948 7.76011 3.66995 3.35011 8.06995 1.50011C9.31995 0.980114 9.97995 1.38011 10.2599 1.67011C10.5399 1.95011 10.9299 2.60011 10.4099 3.79011C9.94995 4.85011 9.71995 5.98011 9.72995 7.14011C9.74995 11.5701 13.4299 15.3301 17.9199 15.5101C18.5699 15.5401 19.2099 15.4901 19.8299 15.3801C21.1499 15.1401 21.6999 15.6701 21.9099 16.0101C22.1199 16.3501 22.3599 17.0801 21.5599 18.1601C19.4399 21.0601 16.0699 22.7501 12.4599 22.7501ZM2.76995 12.3701C3.10995 17.1301 7.16995 21.0301 12.0099 21.2401C15.2999 21.4001 18.4199 19.9001 20.3399 17.2801C20.4899 17.0701 20.5599 16.9201 20.5899 16.8401C20.4999 16.8301 20.3399 16.8201 20.0899 16.8701C19.3599 17.0001 18.5999 17.0501 17.8499 17.0201C12.5699 16.8101 8.24995 12.3801 8.21995 7.16011C8.21995 5.78011 8.48995 4.45011 9.03995 3.20011C9.13995 2.98011 9.15995 2.83011 9.16995 2.75011C9.07995 2.75011 8.91995 2.77011 8.65995 2.88011C4.84995 4.48011 2.48995 8.30011 2.76995 12.3701Z" fill="currentColor"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M19.0698 19.8201C18.8798 19.8201 18.6898 19.7501 18.5398 19.6001C18.2498 19.3101 18.2498 18.8301 18.5398 18.5401C22.1498 14.9301 22.1498 9.06011 18.5398 5.46011C18.2498 5.17011 18.2498 4.69012 18.5398 4.40012C18.8298 4.11012 19.3098 4.11012 19.5998 4.40012C23.7898 8.59012 23.7898 15.4101 19.5998 19.6001C19.4498 19.7501 19.2598 19.8201 19.0698 19.8201Z" fill="currentColor"/><path d="M4.92982 19.8201C4.73982 19.8201 4.54982 19.7501 4.39982 19.6001C0.209824 15.4101 0.209824 8.59012 4.39982 4.40012C4.68982 4.11012 5.16982 4.11012 5.45982 4.40012C5.74982 4.69012 5.74982 5.17011 5.45982 5.46011C1.84982 9.07011 1.84982 14.9401 5.45982 18.5401C5.74982 18.8301 5.74982 19.3101 5.45982 19.6001C5.30982 19.7501 5.11982 19.8201 4.92982 19.8201Z" fill="currentColor"/><path d="M11.9998 22.71C10.7498 22.7 9.55978 22.4999 8.44978 22.1099C8.05978 21.9699 7.84976 21.54 7.98976 21.15C8.12976 20.76 8.54978 20.55 8.94978 20.69C9.90978 21.02 10.9298 21.2 12.0098 21.2C13.0798 21.2 14.1098 21.02 15.0598 20.69C15.4498 20.56 15.8798 20.76 16.0198 21.15C16.1598 21.54 15.9498 21.9699 15.5598 22.1099C14.4398 22.4999 13.2498 22.71 11.9998 22.71Z" fill="currentColor"/><path d="M15.3 3.34009C15.22 3.34009 15.13 3.33005 15.05 3.30005C14.09 2.97005 13.06 2.79004 11.99 2.79004C10.92 2.79004 9.89999 2.97005 8.93999 3.30005C8.54999 3.43005 8.11999 3.23009 7.97999 2.84009C7.83999 2.45009 8.04999 2.02007 8.43999 1.88007C9.54999 1.49007 10.75 1.29004 11.99 1.29004C13.23 1.29004 14.43 1.49007 15.54 1.88007C15.93 2.02007 16.14 2.45009 16 2.84009C15.9 3.15009 15.61 3.34009 15.3 3.34009Z" fill="currentColor"/><path d="M10.5602 16.76C10.1202 16.76 9.70023 16.65 9.33023 16.44C8.47023 15.94 7.99023 14.96 7.99023 13.68V10.33C7.99023 9.05003 8.46023 8.07002 9.33023 7.57002C10.1902 7.07002 11.2803 7.15 12.3903 7.79L15.2903 9.46004C16.4003 10.1 17.0103 11 17.0103 12C17.0103 13 16.4003 13.9 15.2903 14.54L12.3903 16.21C11.7603 16.58 11.1302 16.76 10.5602 16.76ZM10.5602 8.74001C10.3802 8.74001 10.2102 8.78 10.0802 8.86C9.71023 9.08 9.49023 9.61002 9.49023 10.32V13.67C9.49023 14.38 9.70023 14.92 10.0802 15.13C10.4502 15.34 11.0203 15.26 11.6403 14.91L14.5403 13.24C15.1603 12.88 15.5103 12.43 15.5103 12C15.5103 11.57 15.1603 11.12 14.5403 10.76L11.6403 9.09004C11.2403 8.86004 10.8702 8.74001 10.5602 8.74001Z" fill="currentColor"/></symbol>
+<symbol id="i-cloudx" viewBox="0 0 24 24"><path d="M16.65 20.7498C16.64 20.7498 16.62 20.7498 16.61 20.7498C16.2 20.7498 15.86 20.4098 15.87 19.9898C15.87 19.5798 16.21 19.2498 16.62 19.2498C16.63 19.2498 16.65 19.2498 16.66 19.2498C17.8 19.2498 18.89 18.8298 19.73 18.0498C21.28 16.6898 21.39 14.7498 20.97 13.3798C20.55 12.0098 19.39 10.4598 17.36 10.1998C17.03 10.1598 16.77 9.90977 16.71 9.57977C16.31 7.18977 15.02 5.53977 13.08 4.93977C11.06 4.31977 8.72997 4.92977 7.26997 6.45977C5.84997 7.94977 5.51997 10.0198 6.33997 12.3098C6.47997 12.6998 6.27997 13.1298 5.88997 13.2698C5.49997 13.4098 5.06997 13.2098 4.92997 12.8198C3.91997 10.0098 4.37997 7.31977 6.18997 5.42977C8.02997 3.49977 10.98 2.72977 13.53 3.51977C15.86 4.23977 17.51 6.15977 18.1 8.81977C20.14 9.27977 21.77 10.8198 22.42 12.9498C23.13 15.2698 22.48 17.6498 20.75 19.1698C19.61 20.1898 18.16 20.7498 16.65 20.7498Z" fill="currentColor"/><path d="M5.57008 20.75C5.55008 20.75 5.53008 20.75 5.52008 20.75C2.64008 20.55 1.33008 18.29 1.33008 16.28C1.33008 14.27 2.64008 12.02 5.52008 11.81C6.27008 11.8 6.99008 11.97 7.63008 12.29C8.00008 12.48 8.14008 12.93 7.96008 13.3C7.77008 13.67 7.32008 13.81 6.95008 13.63C6.53008 13.41 6.04008 13.32 5.59008 13.31C3.70008 13.45 2.84008 14.9 2.84008 16.28C2.84008 17.66 3.70008 19.11 5.64008 19.25C6.05008 19.28 6.36008 19.64 6.33008 20.05C6.29008 20.45 5.96008 20.75 5.57008 20.75Z" fill="currentColor"/><path d="M15.8201 10.6397C15.5501 10.6397 15.2801 10.4897 15.1501 10.2197C14.9601 9.84973 15.1101 9.39973 15.4901 9.20973C16.1001 8.89973 16.7901 8.72973 17.4701 8.71973C17.8601 8.73973 18.2301 9.03973 18.2301 9.45973C18.2401 9.86973 17.9101 10.2197 17.4901 10.2197C17.0301 10.2297 16.5701 10.3397 16.1501 10.5497C16.0501 10.6197 15.9301 10.6397 15.8201 10.6397Z" fill="currentColor"/><path d="M9.56 22.1595C9.37 22.1595 9.18 22.0895 9.03 21.9395C8.74 21.6495 8.74 21.1695 9.03 20.8795L11.86 18.0495C12.15 17.7595 12.63 17.7595 12.92 18.0495C13.21 18.3395 13.21 18.8195 12.92 19.1095L10.09 21.9395C9.94 22.0895 9.75 22.1595 9.56 22.1595Z" fill="currentColor"/><path d="M12.39 22.1595C12.2 22.1595 12.01 22.0895 11.86 21.9395L9.03 19.1095C8.74 18.8195 8.74 18.3395 9.03 18.0495C9.32 17.7595 9.8 17.7595 10.09 18.0495L12.92 20.8795C13.21 21.1695 13.21 21.6495 12.92 21.9395C12.77 22.0895 12.58 22.1595 12.39 22.1595Z" fill="currentColor"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M15 22.75H9C3.57 22.75 1.25 20.43 1.25 15V9C1.25 3.57 3.57 1.25 9 1.25H15C20.43 1.25 22.75 3.57 22.75 9V15C22.75 20.43 20.43 22.75 15 22.75ZM9 2.75C4.39 2.75 2.75 4.39 2.75 9V15C2.75 19.61 4.39 21.25 9 21.25H15C19.61 21.25 21.25 19.61 21.25 15V9C21.25 4.39 19.61 2.75 15 2.75H9Z" fill="currentColor"/><path d="M15.5 19.25C13.98 19.25 12.75 18.02 12.75 16.5V7.5C12.75 5.98 13.98 4.75 15.5 4.75C17.02 4.75 18.25 5.98 18.25 7.5V16.5C18.25 18.02 17.02 19.25 15.5 19.25ZM15.5 6.25C14.81 6.25 14.25 6.81 14.25 7.5V16.5C14.25 17.19 14.81 17.75 15.5 17.75C16.19 17.75 16.75 17.19 16.75 16.5V7.5C16.75 6.81 16.19 6.25 15.5 6.25Z" fill="currentColor"/><path d="M8.5 19.25C6.98 19.25 5.75 18.02 5.75 16.5V13C5.75 11.48 6.98 10.25 8.5 10.25C10.02 10.25 11.25 11.48 11.25 13V16.5C11.25 18.02 10.02 19.25 8.5 19.25ZM8.5 11.75C7.81 11.75 7.25 12.31 7.25 13V16.5C7.25 17.19 7.81 17.75 8.5 17.75C9.19 17.75 9.75 17.19 9.75 16.5V13C9.75 12.31 9.19 11.75 8.5 11.75Z" fill="currentColor"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><path d="M11.1 22.75H6.9C2.99 22.75 1.25 21.01 1.25 17.1V12.9C1.25 8.99 2.99 7.25 6.9 7.25H11.1C15.01 7.25 16.75 8.99 16.75 12.9V17.1C16.75 21.01 15.01 22.75 11.1 22.75ZM6.9 8.75C3.8 8.75 2.75 9.8 2.75 12.9V17.1C2.75 20.2 3.8 21.25 6.9 21.25H11.1C14.2 21.25 15.25 20.2 15.25 17.1V12.9C15.25 9.8 14.2 8.75 11.1 8.75H6.9Z" fill="currentColor"/><path d="M17.1 16.75H16C15.59 16.75 15.25 16.41 15.25 16V12.9C15.25 9.8 14.2 8.75 11.1 8.75H8C7.59 8.75 7.25 8.41 7.25 8V6.9C7.25 2.99 8.99 1.25 12.9 1.25H17.1C21.01 1.25 22.75 2.99 22.75 6.9V11.1C22.75 15.01 21.01 16.75 17.1 16.75ZM16.75 15.25H17.1C20.2 15.25 21.25 14.2 21.25 11.1V6.9C21.25 3.8 20.2 2.75 17.1 2.75H12.9C9.8 2.75 8.75 3.8 8.75 6.9V7.25H11.1C15.01 7.25 16.75 8.99 16.75 12.9V15.25Z" fill="currentColor"/></symbol>
+<symbol id="i-flash" viewBox="0 0 24 24"><path d="M9.99008 22.7506C9.79008 22.7506 9.63008 22.7106 9.51008 22.6606C9.11008 22.5106 8.43008 22.0206 8.43008 20.4706V14.0206H6.09008C4.75008 14.0206 4.27008 13.3906 4.10008 13.0206C3.93008 12.6406 3.78008 11.8706 4.66008 10.8606L12.2301 2.26062C13.2501 1.10062 14.0801 1.18062 14.4801 1.33062C14.8801 1.48062 15.5601 1.97062 15.5601 3.52062V9.97062H17.9001C19.2401 9.97062 19.7201 10.6006 19.8901 10.9706C20.0601 11.3506 20.2101 12.1206 19.3301 13.1306L11.7601 21.7306C11.0501 22.5406 10.4301 22.7506 9.99008 22.7506ZM13.9301 2.74062C13.9001 2.78062 13.6901 2.88062 13.3601 3.26062L5.79008 11.8606C5.51008 12.1806 5.47008 12.3806 5.47008 12.4206C5.49008 12.4306 5.67008 12.5306 6.09008 12.5306H9.18008C9.59008 12.5306 9.93008 12.8706 9.93008 13.2806V20.4806C9.93008 20.9806 10.0201 21.2006 10.0601 21.2606C10.0901 21.2206 10.3001 21.1206 10.6301 20.7406L18.2001 12.1406C18.4801 11.8206 18.5201 11.6206 18.5201 11.5806C18.5001 11.5706 18.3201 11.4706 17.9001 11.4706H14.8101C14.4001 11.4706 14.0601 11.1306 14.0601 10.7206V3.52062C14.0701 3.02062 13.9701 2.81062 13.9301 2.74062Z" fill="currentColor"/></symbol>
+</svg>
+<header class="doc-h">
+  <h1>Resumen del día · Lens Workspaces</h1>
+  <p>Tres variantes de la pantalla de la app, cada una con su versión compacta para la nueva pestaña. Datos reales de :4360 del miércoles 7 de octubre de 2026 a las 08:15: 27 corridas, 14 commits, US$ 51,38.</p>
+  <nav class="jump"><a href="#v1">Variante 1 · Informe</a><a href="#v2">Variante 2 · Timeline</a><a href="#v3">Variante 3 · Tablero por workspace</a><a href="#api">Endpoints</a></nav>
+</header>
+
+<section class="variant" id="v1">
+  <header class="variant-h"><span class="vtag">Variante 1</span><h2>Informe</h2><p>Decide leer el día de arriba abajo: primero qué sigue, después cuatro números y las secciones fijas (terminado, a medias, tablero, código, costo).</p></header>
+  <figure class="frame big"><figcaption>App · pantalla Resumen, abierta desde el riel o al primer arranque del día</figcaption><div class="win">
+<div class="app">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v1">
+  
+<header class="page-h">
+  <div class="hello"><svg class="mochi" width="44" height="40" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg><div><h2>Buen día. Esto pasó desde las 00:00</h2><p class="dim">Miércoles 7 de octubre · 3 workspaces con actividad · 1 corrida en curso</p></div></div>
+  <div class="seg" role="tablist"><button class="on">Hoy</button><button>Desde la última vez</button><button>Ayer</button></div>
+</header>
+  
+<section class="next">
+  <span class="next-k"><i></i>Qué sigue</span>
+  <p class="next-t">Cierra los <b>6 pedidos de la nueva pestaña (#85 a #90)</b>: siguen en Trabajando desde las 00:21, pero el commit 48b4250 ya los cubre.</p>
+  <div class="next-a"><button class="btn primary">Revisar los 6 pedidos</button><button class="btn">Después: #95</button></div>
+</section>
+  
+<section class="kpis card">
+  <div><span class="k">Corridas terminadas</span><b class="tnum">27</b><span class="s">Lens-Mochi 23 · Consultas 3 · Wasin 1</span></div>
+  <div><span class="k">Commits</span><b class="tnum">14</b><span class="s">react-scan-lens, de 00:09 a 00:53</span></div>
+  <div><span class="k">Archivos sin commit</span><b class="tnum">11</b><span class="s">en react-scan-lens, relay y erp</span></div>
+  <div><span class="k">Costo de hoy</span><b class="tnum">US$ 51,38</b><span class="s">141,7 k tokens de salida</span></div>
+</section>
+  <div class="cols2">
+    <div class="col">
+<section class="card">
+  <header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-ok"/></svg>Terminado</h3><span class="dim tnum">27 corridas</span></header>
+  <div class="group-h"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi <span class="dim tnum">23 corridas · US$ 39,86</span></div>
+  <ul class="rows">
+    <li><span class="t mono tnum">08:13</span><span class="grow"><b>#92 Modo «Preparar para editar»: cortar, transcribir y subtitular</b><em>«podemos tener una opción donde te pase un video y tú lo cortas…»</em></span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+    <li><span class="t mono tnum">00:39</span><span class="grow"><b>#91 Botón «Levantar Workspaces» en la nueva pestaña</b><em>«dale arma el script»</em></span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+    <li><span class="t mono tnum">00:16</span><span class="grow"><b>#83 Landing de Lens en sync.josbert.dev</b><em>pasó a Revisar · commit 457a003</em></span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+    <li><span class="t mono tnum">00:15</span><span class="grow"><b>#84 Reloj y saludo de la nueva pestaña</b><em>«hacemos algo cool? como el streaming text…»</em></span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+    <li class="more"><span class="t"></span><span class="grow dim">19 corridas más en Lens-Mochi</span><a class="link">Ver todas</a></li>
+  </ul>
+  <div class="group-h"><i class="dot" style="--c:#a3a3a3"></i>Consultas <span class="dim tnum">3 corridas · US$ 6,81</span></div>
+  <ul class="rows">
+    <li><span class="t mono tnum">00:58</span><span class="grow"><b class="prompt">«agreguemos interacciones cuando estén dormidos, como que vean al del lado»</b><em>2 min 51 s · sin cambios en archivos</em></span></li>
+  </ul>
+  <div class="group-h"><i class="dot" style="--c:#f5a524"></i>Wasin <span class="dim tnum">1 corrida · US$ 4,70</span></div>
+  <ul class="rows">
+    <li><span class="t mono tnum">00:42</span><span class="grow"><b class="prompt">«hola»</b><em>23 s · sin cambios en archivos</em></span></li>
+  </ul>
+</section>
+<section class="card">
+  <header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-git"/></svg>Código</h3><span class="dim tnum">14 commits · 11 sin commit</span></header>
+  <div class="repo"><div class="repo-h"><b>react-scan-lens</b><span class="mono dim">main</span><span class="grow"></span><span class="tnum">14 commits</span></div>
+  <ul class="commits">
+    <li><span class="mono dim tnum">00:53</span><span class="mono sha">31d58a0</span><span class="grow">Mochis que hablan (globito con frases según su estado)</span></li><li><span class="mono dim tnum">00:52</span><span class="mono sha">d7ce1b0</span><span class="grow">«Terminó» con borde que orbita, cortina de luz y chispas (y botón para…</span></li><li><span class="mono dim tnum">00:47</span><span class="mono sha">d45b761</span><span class="grow">estallido de arcoíris detrás del Mochi que termina</span></li><li><span class="mono dim tnum">00:40</span><span class="mono sha">69d58df</span><span class="grow">brillo dentro del gradiente (sin la caja oscura) y segundos que ruedan…</span></li>
+    <li class="dim"><span class="mono tnum">00:09</span><span></span><span class="grow">y 10 commits más, hasta «script para empaquetar la extensión en .zip»</span></li>
+  </ul>
+  <p class="dirty"><svg class="ic s14" aria-hidden="true"><use href="#i-doc"/></svg>6 sin commit: server.mjs, app.js, styles.css, grab.mjs, copy-view.js, theme-claro.css</p></div>
+  <div class="repo"><div class="repo-h"><b>relay</b><span class="mono dim">master</span><span class="grow"></span><span class="dim tnum">sin commits hoy</span></div>
+  <p class="dirty"><svg class="ic s14" aria-hidden="true"><use href="#i-doc"/></svg>2 sin commit: frontend/bun.lock, mockups/landing-noche/</p></div>
+  <div class="repo"><div class="repo-h"><b>erp</b><span class="mono dim">rediseno</span><span class="grow"></span><span class="dim tnum">sin commits hoy</span></div>
+  <p class="dirty"><svg class="ic s14" aria-hidden="true"><use href="#i-doc"/></svg>3 sin commit: vite.config.js, .astro/, wa-baileys/package-lock.json</p></div>
+</section></div>
+    <div class="col">
+<section class="card">
+  <header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-pause"/></svg>Quedó a medias</h3><span class="dim tnum">7</span></header>
+  <ul class="rows">
+    <li><span class="ico warn"><svg class="ic s16" aria-hidden="true"><use href="#i-task"/></svg></span><span class="grow"><b>6 pedidos siguen en Trabajando sin corrida activa</b><em>#85 a #90 · Nueva pestaña: permisos, lanzador, avisos, sincronización, fondos y sonidos · desde las 00:21</em></span><span class="pill" style="--c:var(--state-approval)">Sin corrida</span></li>
+    <li><span class="ico live"><svg class="ic s16" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="grow"><b class="prompt">«1 2 4 1 y 2 así vamos»</b><em>Lens-Mochi · en curso desde las 08:14 · un subagente trabajando</em></span><span class="pill" style="--c:var(--state-working)">En curso</span></li>
+    <li class="quiet"><span class="ico"><svg class="ic s16" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="grow"><b>Permisos sin responder</b><em>Ninguno</em></span><span class="dim tnum">0</span></li>
+    <li class="quiet"><span class="ico"><svg class="ic s16" aria-hidden="true"><use href="#i-pause"/></svg></span><span class="grow"><b>Corridas paradas hoy</b><em>Ninguna. La última fue «aaa se me apagó la pc» en Consultas, el lunes a las 21:51</em></span><span class="dim tnum">0</span></li>
+  </ul>
+</section>
+<section class="card">
+  <header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-task"/></svg>Tablero</h3><a class="link">Abrir Tablero</a></header>
+  <p class="sub">Pendiente</p>
+  <ul class="rows tight">
+    <li><span class="t mono tnum">#95</span><span class="grow"><b>Revisar los cambios de una corrida antes del commit</b></span><i class="dot" style="--c:#ff8d97"></i><span class="dim">Lens-Mochi</span></li>
+    <li><span class="t mono tnum">#17</span><span class="grow"><b>Arreglar el error «socket connection was closed» del server local</b></span><i class="dot" style="--c:#f5a524"></i><span class="dim">Wasin</span></li>
+    <li><span class="t mono tnum">#60</span><span class="grow"><b>Verificar zonas seguras de anuncios con la documentación oficial</b></span><i class="dot" style="--c:#ff8d97"></i><span class="dim">Lens-Mochi</span></li>
+    <li><span class="t mono tnum">#34</span><span class="grow"><b>Probar y ajustar repit con un video de 1 hora</b></span><i class="dot" style="--c:#ff8d97"></i><span class="dim">Lens-Mochi</span></li>
+  </ul>
+  <p class="sub">En Revisar</p>
+  <div class="stack-bar" role="img" aria-label="109 pedidos en Revisar: 84 en Lens-Mochi y 25 en Wasin">
+    <i style="--w:77%;--c:#ff8d97"></i><i style="--w:23%;--c:#f5a524"></i>
+  </div>
+  <div class="legend tnum"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi 84 <span class="sep"></span><i class="dot" style="--c:#f5a524"></i>Wasin 25 <span class="sep"></span><span class="dim">4 pasaron a Revisar hoy</span></div>
+</section>
+<section class="card">
+  <header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-dollar"/></svg>Costo y tokens</h3><a class="link">Ver uso</a></header>
+  <p class="cost-big tnum">US$ 51,38</p>
+  <div class="stack-bar" role="img" aria-label="Costo por workspace"><i style="--w:77.6%;--c:#ff8d97"></i><i style="--w:13.3%;--c:#a3a3a3"></i><i style="--w:9.1%;--c:#f5a524"></i></div>
+  <div class="legend tnum"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi US$ 39,86<span class="sep"></span><i class="dot" style="--c:#a3a3a3"></i>Consultas US$ 6,81<span class="sep"></span><i class="dot" style="--c:#f5a524"></i>Wasin US$ 4,70</div>
+  <dl class="tokens tnum"><div><dt>Salida</dt><dd>141,7 k</dd></div><div><dt>Entrada</dt><dd>486</dd></div><div><dt>Caché leída</dt><dd>111,6 M</dd></div><div><dt>Caché escrita</dt><dd>3,3 M</dd></div></dl>
+</section></div>
+  </div>
+</main></div></div></figure>
+  <div class="states">
+    <figure class="frame half"><figcaption>App · vacío</figcaption><div class="win">
+<div class="app small">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v1">
+  
+<header class="page-h">
+  <div class="hello"><svg class="mochi" width="44" height="40" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><div><h2>Buen día. Hoy todavía no pasó nada</h2><p class="dim">Miércoles 7 de octubre · 0 corridas · nada en curso</p></div></div>
+  <div class="seg" role="tablist"><button class="on">Hoy</button><button>Desde la última vez</button><button>Ayer</button></div>
+</header>
+  
+<section class="next">
+  <span class="next-k"><i></i>Qué sigue</span>
+  <p class="next-t">Retoma <b>#95 Revisar los cambios de una corrida antes del commit</b>: quedó pendiente ayer en Lens-Mochi.</p>
+  <div class="next-a"><button class="btn primary">Abrir #95</button><button class="btn">Ver el resumen de ayer</button></div>
+</section>
+  
+<section class="kpis card">
+  <div><span class="k">Corridas terminadas</span><b class="tnum zero">0</b><span class="s">Ninguna desde las 00:00</span></div>
+  <div><span class="k">Commits</span><b class="tnum zero">0</b><span class="s">Ningún repo con commits</span></div>
+  <div><span class="k">Archivos sin commit</span><b class="tnum">11</b><span class="s">en react-scan-lens, relay y erp</span></div>
+  <div><span class="k">Costo de hoy</span><b class="tnum zero">US$ 0,00</b><span class="s">0 tokens</span></div>
+</section>
+  <div class="cols2">
+    <section class="card"><header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-ok"/></svg>Terminado</h3><span class="dim tnum">0 corridas</span></header>
+      <ul class="rows"><li class="ghost-row"><span class="t mono tnum">--:--</span><span class="grow"><b>Hoy todavía no pasó nada</b><em>Las corridas que terminen aparecen acá con su título y su pedido.</em></span></li></ul></section>
+    <section class="card"><header class="card-h"><h3><svg class="ic s16" aria-hidden="true"><use href="#i-pause"/></svg>Quedó a medias</h3><span class="dim tnum">0</span></header>
+      <ul class="rows"><li class="quiet"><span class="ico"><svg class="ic s16" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="grow"><b>Permisos sin responder</b><em>Ninguno</em></span><span class="dim">0</span></li><li class="quiet"><span class="ico"><svg class="ic s16" aria-hidden="true"><use href="#i-pause"/></svg></span><span class="grow"><b>Corridas paradas</b><em>Ninguna</em></span><span class="dim">0</span></li></ul></section>
+  </div>
+</main></div></div></figure>
+    <figure class="frame half"><figcaption>App · cargando</figcaption><div class="win">
+<div class="app small" aria-busy="true">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v1">
+  <header class="page-h"><div class="hello"><svg class="mochi" width="44" height="40" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g></svg><div><i class="sk" style="width:300px;height:20px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:220px;height:12px;border-radius:6px"></i></div></div></header>
+  <section class="next"><i class="sk" style="width:90px;height:12px;border-radius:6px"></i><div style="height:10px"></div><i class="sk" style="width:85%;height:16px;border-radius:6px"></i><div style="height:6px"></div><i class="sk" style="width:60%;height:16px;border-radius:6px"></i></section>
+  <section class="kpis card"><div><i class="sk" style="width:60%;height:10px;border-radius:6px"></i><div style="height:10px"></div><i class="sk" style="width:40%;height:26px;border-radius:8px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></div><div><i class="sk" style="width:60%;height:10px;border-radius:6px"></i><div style="height:10px"></div><i class="sk" style="width:40%;height:26px;border-radius:8px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></div><div><i class="sk" style="width:60%;height:10px;border-radius:6px"></i><div style="height:10px"></div><i class="sk" style="width:40%;height:26px;border-radius:8px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></div><div><i class="sk" style="width:60%;height:10px;border-radius:6px"></i><div style="height:10px"></div><i class="sk" style="width:40%;height:26px;border-radius:8px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></div></section>
+  <div class="cols2"><section class="card"><i class="sk" style="width:40%;height:14px;border-radius:6px"></i><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div></section><section class="card"><i class="sk" style="width:40%;height:14px;border-radius:6px"></i><div class="sk-row"><i class="sk" style="width:18px;height:18px;border-radius:6px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:18px;height:18px;border-radius:6px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div></section></div>
+  <p class="loading-note dim">Leyendo el registro de corridas y el git de 5 workspaces…</p>
+</main></div></div></figure>
+  </div>
+  <p class="row-label">En la nueva pestaña de la extensión</p>
+  <div class="nts"><figure class="frame nt"><figcaption>Nueva pestaña · con actividad</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><svg class="mochi" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg><b>Hoy</b><span class="dim">desde las 00:00</span><span class="grow"></span><a class="link">Ver resumen</a></header>
+  <div class="ntc-stats tnum"><span><b>27</b> corridas</span><span><b>14</b> commits</span><span><b>11</b> sin commit</span><span><b>US$ 51,38</b></span></div>
+  <ul class="ntc-list">
+    <li><span class="pill" style="--c:var(--state-approval)">Sin corrida</span><span class="grow">6 pedidos siguen en Trabajando</span></li>
+    <li><span class="pill" style="--c:var(--dim)">Pendiente</span><span class="grow">#17 «socket connection was closed» en Wasin</span></li>
+  </ul>
+  <p class="ntc-next"><span class="next-k"><i></i>Qué sigue</span>Cierra los pedidos #85 a #90 de la nueva pestaña.</p>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · vacío</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><svg class="mochi" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><b>Hoy</b><span class="dim">desde las 00:00</span></header>
+  <div class="ntc-stats tnum zero"><span><b>0</b> corridas</span><span><b>0</b> commits</span><span><b>11</b> sin commit</span><span><b>US$ 0,00</b></span></div>
+  <p class="ntc-empty">Hoy todavía no pasó nada.</p>
+  <p class="ntc-next"><span class="next-k"><i></i>Qué sigue</span>Retoma #95 en Lens-Mochi.</p>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · cargando</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc" aria-busy="true">
+  <header class="ntc-h"><svg class="mochi" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g></svg><b>Hoy</b><span class="grow"></span></header>
+  <div class="ntc-stats"><i class="sk" style="width:60px;height:12px;border-radius:6px"></i><i class="sk" style="width:60px;height:12px;border-radius:6px"></i><i class="sk" style="width:60px;height:12px;border-radius:6px"></i><i class="sk" style="width:60px;height:12px;border-radius:6px"></i></div>
+  <div class="sk-row"><i class="sk" style="width:70px;height:18px;border-radius:9px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:70px;height:18px;border-radius:9px"></i><i class="sk" style="width:80%;height:12px;border-radius:6px"></i></div>
+  <p class="ntc-next"><i class="sk" style="width:70%;height:12px;border-radius:6px"></i></p>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · error</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><svg class="mochi" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="14" y="20" width="7.2" height="2.6" rx="1.3"/><rect x="26.8" y="20" width="7.2" height="2.6" rx="1.3"/></g></svg><b>Hoy</b><span class="grow"></span></header>
+  <p class="ntc-err"><svg class="ic s16" aria-hidden="true"><use href="#i-cloudx"/></svg><span><b>Workspaces no está levantado</b><br><span class="dim">No pude leer el resumen de :4360.</span></span></p>
+  <div class="ntc-actions"><button class="btn primary sm">Levantar Workspaces</button><button class="btn sm">Reintentar</button></div>
+</section></div></figure></div>
+</section>
+
+<section class="variant" id="v2">
+  <header class="variant-h"><span class="vtag">Variante 2</span><h2>Timeline del día</h2><p>Decide ordenar todo por hora: un eje comprimido muestra cuándo trabajó Claude y los huecos, y el feed cuenta qué pasó en cada tramo.</p></header>
+  <figure class="frame big"><figcaption>App · pantalla Resumen, abierta desde el riel o al primer arranque del día</figcaption><div class="win">
+<div class="app">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v2">
+  <header class="page-h">
+    <div><h2>Miércoles 7 de octubre</h2><p class="dim">Lo que hizo Claude hoy, en orden. Ahora son las 08:15.</p></div>
+    <div class="seg"><button class="on">Todo</button><button>Corridas</button><button>Commits</button><button>Pedidos</button></div>
+  </header>
+  <section class="card ruler-card">
+<div class="ruler">
+  <div class="axis tnum"><span style="left:0">00:00</span><span style="left:31%">00:30</span><span style="left:62%">01:00</span><span class="brk" style="left:62%;width:8%">7 h</span><span style="left:70%">08:00</span><span style="left:85%">08:10</span><span style="left:100%">08:20</span></div>
+  <div class="lane"><span class="lane-n"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><div class="track"><i class="blk" style="left:0.00%;width:3.13%;--c:#ff8d97" title="hacemos algo cool? como el streaming text metamos aca? como…"></i><i class="blk" style="left:3.13%;width:7.42%;--c:#ff8d97" title="La variante 3 amigo para la aladnign"></i><i class="blk" style="left:10.57%;width:5.70%;--c:#ff8d97" title="Sobre el relog me gusta la 2 pero agrega al menos colores p…"></i><i class="blk" style="left:16.29%;width:0.90%;--c:#ff8d97" title="puedes subirla"></i><i class="blk" style="left:17.34%;width:0.84%;--c:#ff8d97" title="opcion de que si no estan trabajando que esten mimidos"></i><i class="blk" style="left:18.45%;width:0.55%;--c:#ff8d97" title="ok pero no tengan colores amigos"></i><i class="blk" style="left:20.89%;width:0.50%;--c:#ff8d97" title="que mas ppodriamos añadir?"></i><i class="blk" style="left:21.55%;width:11.85%;--c:#ff8d97" title="1 2 4 5 6 7"></i><i class="blk" style="left:33.41%;width:1.91%;--c:#ff8d97" title="no tengo el number flow https://number-flow.barvian.me/"></i><i class="blk" style="left:35.32%;width:0.50%;--c:#ff8d97" title="y que pasa si el servidor no esta levantado? lo puedo levan…"></i><i class="blk" style="left:36.41%;width:2.45%;--c:#ff8d97" title="no se veeeeeeeeeeeeeeeeee"></i><i class="blk" style="left:38.85%;width:1.65%;--c:#ff8d97" title="dale arma el script"></i><i class="blk" style="left:40.52%;width:1.55%;--c:#ff8d97" title="ey bro esta horrible el cosito de gradient que pasa animado…"></i><i class="blk" style="left:45.04%;width:4.00%;--c:#ff8d97" title="hay un efecto bonito  que cuando temrina algo hace como un…"></i><i class="blk" style="left:49.38%;width:0.50%;--c:#ff8d97" title="esta en la extension ahora?"></i><i class="blk" style="left:50.20%;width:4.29%;--c:#ff8d97" title="esta muy cutre xd mejoralo no se no que ssea radial amigo o…"></i><i class="blk" style="left:54.49%;width:1.33%;--c:#ff8d97" title="y añadamos mensajes tolltip como teniamos ramdon cuando ter…"></i><i class="blk" style="left:56.02%;width:0.50%;--c:#ff8d97" title="hola"></i><i class="blk" style="left:79.65%;width:0.55%;--c:#ff8d97" title="tenemos nuestro copilot?"></i><i class="blk" style="left:82.12%;width:8.35%;--c:#ff8d97" title="podemos tener una opcion donde te pase un video y tu lo cor…"></i><i class="blk" style="left:84.50%;width:1.42%;--c:#ff8d97" title="amigo los mensajes solo en la extension wtf"></i><i class="blk" style="left:90.45%;width:0.50%;--c:#ff8d97" title="Hrmos avanzado muchisimo que mas de pro podemos hacer"></i><i class="blk" style="left:90.80%;width:0.50%;--c:#ff8d97" title="dame url"></i><i class="blk live" style="left:91.80%;width:1.60%"></i><i class="tick" style="left:54.77%"></i><i class="tick" style="left:53.73%"></i><i class="tick" style="left:48.57%"></i><i class="tick" style="left:41.33%"></i><i class="tick" style="left:39.27%"></i><i class="tick" style="left:38.23%"></i><i class="tick" style="left:35.13%"></i><i class="tick" style="left:32.03%"></i><i class="tick" style="left:32.03%"></i><i class="tick" style="left:18.60%"></i><i class="tick" style="left:17.57%"></i><i class="tick" style="left:15.50%"></i><i class="tick" style="left:9.30%"></i><i class="tick" style="left:9.30%"></i><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#a3a3a3"></i>Consultas</span><div class="track"><i class="blk" style="left:56.47%;width:0.50%;--c:#a3a3a3" title="hola"></i><i class="blk" style="left:57.94%;width:2.94%;--c:#a3a3a3" title="agreguemos interacciones cuando esten dormidoz como que vea…"></i><i class="blk" style="left:61.02%;width:0.50%;--c:#a3a3a3" title="hola"></i><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#f5a524"></i>Wasin</span><div class="track"><i class="blk" style="left:43.76%;width:0.50%;--c:#f5a524" title="hola"></i><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div>
+</div>
+    <div class="legend tnum"><i class="lg blk-l"></i>corrida <span class="sep"></span><i class="lg tick-l"></i>commit <span class="sep"></span><i class="lg live-l"></i>en curso <span class="sep"></span><span class="dim">ERP y Prueba mensaje fijado no tuvieron actividad</span></div>
+  </section>
+  <div class="cols-feed"><section class="card">
+<ol class="feed">
+  <li class="fh"><b>Mañana</b><span class="dim tnum">08:06 a ahora · 5 corridas y 1 en curso · US$ 11,66</span></li>
+  <li class="fi live"><span class="t mono tnum">08:14</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="grow"><b>«1 2 4 1 y 2 así vamos»</b><em>En curso · un subagente trabajando</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><span class="pill" style="--c:var(--state-working)">En curso</span></li>
+  <li class="fi pedido"><span class="t mono tnum">08:14</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-task"/></svg></span><span class="grow"><b>3 pedidos nuevos en Pendiente</b><em>#93 Workspaces Next como app principal · #94 Resumen del día · #95 Revisar los cambios de una corrida antes del commit</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span></li>
+  <li class="fi run"><span class="t mono tnum">08:13</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>#92 Modo «Preparar para editar»: cortar, transcribir y subtitular</b><em>5 min · pasó a Revisar</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+  <li class="fi run"><span class="t mono tnum">08:10</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>«amigo los mensajes solo en la extensión»</b><em>1 min · sin cambios en archivos</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span></li>
+  <li class="fi run"><span class="t mono tnum">08:06</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>«tenemos nuestro copilot?»</b><em>22 s</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span></li>
+  <li class="fgap"><span class="t mono tnum">00:59</span><span class="gap-line"></span><span class="dim">7 h sin actividad</span></li>
+  <li class="fh"><b>Madrugada</b><span class="dim tnum">00:03 a 00:59 · 22 corridas · 14 commits · US$ 39,72</span></li>
+  <li class="fi run"><span class="t mono tnum">00:58</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>«agreguemos interacciones cuando estén dormidos»</b><em>2 min 51 s</em></span><span class="ws"><i class="dot" style="--c:#a3a3a3"></i>Consultas</span></li>
+  <li class="fi commit"><span class="t mono tnum">00:53</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-git"/></svg></span><span class="grow"><b>Mochis que hablan (globito con frases según su estado)</b><em>31d58a0 · y 2 commits más entre 00:47 y 00:52</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span></li>
+  <li class="fi run"><span class="t mono tnum">00:42</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>«hola»</b><em>23 s</em></span><span class="ws"><i class="dot" style="--c:#f5a524"></i>Wasin</span></li>
+  <li class="fi run"><span class="t mono tnum">00:39</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>#91 Botón «Levantar Workspaces» en la nueva pestaña</b><em>2 min · commit ad4b86a</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+  <li class="fi warn"><span class="t mono tnum">00:32</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-pause"/></svg></span><span class="grow"><b>6 pedidos quedaron en Trabajando</b><em>#85 a #90 · la corrida «1 2 4 5 6 7» terminó y el commit 48b4250 los cubre, pero nadie los movió</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><span class="pill" style="--c:var(--state-approval)">Sin corrida</span></li>
+  <li class="fi commit"><span class="t mono tnum">00:31</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-git"/></svg></span><span class="grow"><b>0.2.0: manifest con notificaciones, alarmas y service worker</b><em>84f4488 · y 6 commits más entre 00:09 y 00:18</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span></li>
+  <li class="fi pedido"><span class="t mono tnum">00:16</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-task"/></svg></span><span class="grow"><b>#83 Landing de Lens en sync.josbert.dev</b><em>pasó a Revisar · commit 457a003</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+  <li class="fi run"><span class="t mono tnum">00:03</span><span class="node"><svg class="ic s14" aria-hidden="true"><use href="#i-ok"/></svg></span><span class="grow"><b>#84 Reloj y saludo de la nueva pestaña</b><em>Empezó ayer 23:55 · 8 min</em></span><span class="ws"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+  <li class="fmore"><a class="link">Ver las 19 corridas que no se muestran</a></li>
+</ol></section>
+<aside class="side">
+  <section class="next">
+    <span class="next-k"><i></i>Qué sigue</span>
+    <p class="next-t">Cierra <b>#85 a #90</b>. Después sigue con <b>#94 Resumen del día</b>, que es lo que está corriendo ahora.</p>
+    <div class="next-a"><button class="btn primary">Revisar los 6 pedidos</button></div>
+  </section>
+  <section class="card">
+    <header class="card-h"><h3>Quedó a medias</h3></header>
+    <ul class="mini">
+      <li><b class="tnum">6</b><span>pedidos en Trabajando sin corrida</span></li>
+      <li class="quiet"><b class="tnum">0</b><span>permisos sin responder</span></li>
+      <li class="quiet"><b class="tnum">0</b><span>corridas paradas</span></li>
+      <li><b class="tnum">4</b><span>pedidos en Pendiente</span></li>
+    </ul>
+  </section>
+  <section class="card">
+    <header class="card-h"><h3>Sin commit</h3><span class="dim tnum">11</span></header>
+    <ul class="mini">
+      <li><b class="tnum">6</b><span>react-scan-lens · main</span></li>
+      <li><b class="tnum">3</b><span>erp · rediseno</span></li>
+      <li><b class="tnum">2</b><span>relay · master</span></li>
+    </ul>
+  </section>
+  <section class="card">
+    <header class="card-h"><h3>Costo</h3><span class="tnum">US$ 51,38</span></header>
+    <div class="hours" role="img" aria-label="Costo por tramo">
+      <div><span class="dim">Madrugada</span><i style="--w:77%"></i><span class="tnum">US$ 39,72</span></div>
+      <div><span class="dim">Mañana</span><i style="--w:23%"></i><span class="tnum">US$ 11,66</span></div>
+    </div>
+    <p class="dim small-t tnum">141,7 k salida · 111,6 M caché leída</p>
+  </section>
+</aside></div>
+</main></div></div></figure>
+  <div class="states">
+    <figure class="frame half"><figcaption>App · vacío</figcaption><div class="win">
+<div class="app small">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v2">
+  <header class="page-h"><div><h2>Miércoles 7 de octubre</h2><p class="dim">Hoy todavía no pasó nada. Ahora son las 08:15.</p></div></header>
+  <section class="card ruler-card">
+<div class="ruler">
+  <div class="axis tnum"><span style="left:0">00:00</span><span style="left:31%">00:30</span><span style="left:62%">01:00</span><span class="brk" style="left:62%;width:8%">7 h</span><span style="left:70%">08:00</span><span style="left:85%">08:10</span><span style="left:100%">08:20</span></div>
+  <div class="lane"><span class="lane-n"><i class="dot" style="--c:#ff8d97"></i>Lens-Mochi</span><div class="track"><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#a3a3a3"></i>Consultas</span><div class="track"><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#f5a524"></i>Wasin</span><div class="track"><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div>
+</div></section>
+  <div class="cols-feed">
+    <section class="card"><ol class="feed">
+      <li class="fh"><b>Hoy</b><span class="dim">0 corridas</span></li>
+      <li class="fi ghost"><span class="t mono tnum">--:--</span><span class="node"></span><span class="grow"><b>Hoy todavía no pasó nada</b><em>Cuando una corrida termine aparece acá, con su hora.</em></span></li>
+      <li class="fgap"><span class="t mono tnum">23:55</span><span class="gap-line"></span><span class="dim">Lo último fue ayer: «en sync.josbert.dev podemos poner la landing…» en Lens-Mochi</span></li>
+    </ol></section>
+    
+<aside class="side">
+  <section class="next">
+    <span class="next-k"><i></i>Qué sigue</span>
+    <p class="next-t">Retoma <b>#95</b> en Lens-Mochi: quedó pendiente ayer.</p>
+    <div class="next-a"><button class="btn primary">Abrir #95</button></div>
+  </section>
+  <section class="card">
+    <header class="card-h"><h3>Quedó a medias</h3></header>
+    <ul class="mini">
+      <li><b class="tnum">0</b><span>pedidos en Trabajando sin corrida</span></li>
+      <li class="quiet"><b class="tnum">0</b><span>permisos sin responder</span></li>
+      <li class="quiet"><b class="tnum">0</b><span>corridas paradas</span></li>
+      <li><b class="tnum">4</b><span>pedidos en Pendiente</span></li>
+    </ul>
+  </section>
+  <section class="card">
+    <header class="card-h"><h3>Sin commit</h3><span class="dim tnum">11</span></header>
+    <ul class="mini">
+      <li><b class="tnum">6</b><span>react-scan-lens · main</span></li>
+      <li><b class="tnum">3</b><span>erp · rediseno</span></li>
+      <li><b class="tnum">2</b><span>relay · master</span></li>
+    </ul>
+  </section>
+  <section class="card">
+    <header class="card-h"><h3>Costo</h3><span class="tnum">US$ 0,00</span></header>
+    <div class="hours" role="img" aria-label="Costo por tramo">
+      <div><span class="dim">Madrugada</span><i style="--w:0%"></i><span class="tnum">US$ 0,00</span></div>
+      <div><span class="dim">Mañana</span><i style="--w:0%"></i><span class="tnum">US$ 0,00</span></div>
+    </div>
+    <p class="dim small-t tnum">0 tokens</p>
+  </section>
+</aside>
+  </div>
+</main></div></div></figure>
+    <figure class="frame half"><figcaption>App · cargando</figcaption><div class="win">
+<div class="app small" aria-busy="true">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v2">
+  <header class="page-h"><div><i class="sk" style="width:260px;height:20px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:200px;height:12px;border-radius:6px"></i></div></header>
+  <section class="card ruler-card"><div class="ruler"><div class="lane"><span class="lane-n"><i class="sk" style="width:70px;height:10px;border-radius:6px"></i></span><div class="track sk-track"></div></div><div class="lane"><span class="lane-n"><i class="sk" style="width:70px;height:10px;border-radius:6px"></i></span><div class="track sk-track"></div></div><div class="lane"><span class="lane-n"><i class="sk" style="width:70px;height:10px;border-radius:6px"></i></span><div class="track sk-track"></div></div></div></section>
+  <div class="cols-feed"><section class="card"><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:14px;height:14px;border-radius:7px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:14px;height:14px;border-radius:7px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:14px;height:14px;border-radius:7px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:38px;height:10px;border-radius:6px"></i><i class="sk" style="width:14px;height:14px;border-radius:7px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div></section><aside class="side"><section class="next"><i class="sk" style="width:80px;height:10px;border-radius:6px"></i><div style="height:10px"></div><i class="sk" style="width:100%;height:14px;border-radius:6px"></i></section></aside></div>
+</main></div></div></figure>
+  </div>
+  <p class="row-label">En la nueva pestaña de la extensión</p>
+  <div class="nts"><figure class="frame nt"><figcaption>Nueva pestaña · con actividad</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><b>Hoy</b><span class="dim tnum">27 corridas · US$ 51,38</span><span class="grow"></span><a class="link">Ver el día</a></header>
+  
+<div class="ruler small">
+  <div class="axis tnum"><span style="left:0">00:00</span><span style="left:31%">00:30</span><span style="left:62%">01:00</span><span class="brk" style="left:62%;width:8%">7 h</span><span style="left:70%">08:00</span><span style="left:85%">08:10</span><span style="left:100%">08:20</span></div>
+  <div class="lane"><span class="lane-n"><i class="dot" style="--c:#ff8d97"></i></span><div class="track"><i class="blk" style="left:0.00%;width:3.13%;--c:#ff8d97" title="hacemos algo cool? como el streaming text metamos aca? como…"></i><i class="blk" style="left:3.13%;width:7.42%;--c:#ff8d97" title="La variante 3 amigo para la aladnign"></i><i class="blk" style="left:10.57%;width:5.70%;--c:#ff8d97" title="Sobre el relog me gusta la 2 pero agrega al menos colores p…"></i><i class="blk" style="left:16.29%;width:0.90%;--c:#ff8d97" title="puedes subirla"></i><i class="blk" style="left:17.34%;width:0.84%;--c:#ff8d97" title="opcion de que si no estan trabajando que esten mimidos"></i><i class="blk" style="left:18.45%;width:0.55%;--c:#ff8d97" title="ok pero no tengan colores amigos"></i><i class="blk" style="left:20.89%;width:0.50%;--c:#ff8d97" title="que mas ppodriamos añadir?"></i><i class="blk" style="left:21.55%;width:11.85%;--c:#ff8d97" title="1 2 4 5 6 7"></i><i class="blk" style="left:33.41%;width:1.91%;--c:#ff8d97" title="no tengo el number flow https://number-flow.barvian.me/"></i><i class="blk" style="left:35.32%;width:0.50%;--c:#ff8d97" title="y que pasa si el servidor no esta levantado? lo puedo levan…"></i><i class="blk" style="left:36.41%;width:2.45%;--c:#ff8d97" title="no se veeeeeeeeeeeeeeeeee"></i><i class="blk" style="left:38.85%;width:1.65%;--c:#ff8d97" title="dale arma el script"></i><i class="blk" style="left:40.52%;width:1.55%;--c:#ff8d97" title="ey bro esta horrible el cosito de gradient que pasa animado…"></i><i class="blk" style="left:45.04%;width:4.00%;--c:#ff8d97" title="hay un efecto bonito  que cuando temrina algo hace como un…"></i><i class="blk" style="left:49.38%;width:0.50%;--c:#ff8d97" title="esta en la extension ahora?"></i><i class="blk" style="left:50.20%;width:4.29%;--c:#ff8d97" title="esta muy cutre xd mejoralo no se no que ssea radial amigo o…"></i><i class="blk" style="left:54.49%;width:1.33%;--c:#ff8d97" title="y añadamos mensajes tolltip como teniamos ramdon cuando ter…"></i><i class="blk" style="left:56.02%;width:0.50%;--c:#ff8d97" title="hola"></i><i class="blk" style="left:79.65%;width:0.55%;--c:#ff8d97" title="tenemos nuestro copilot?"></i><i class="blk" style="left:82.12%;width:8.35%;--c:#ff8d97" title="podemos tener una opcion donde te pase un video y tu lo cor…"></i><i class="blk" style="left:84.50%;width:1.42%;--c:#ff8d97" title="amigo los mensajes solo en la extension wtf"></i><i class="blk" style="left:90.45%;width:0.50%;--c:#ff8d97" title="Hrmos avanzado muchisimo que mas de pro podemos hacer"></i><i class="blk" style="left:90.80%;width:0.50%;--c:#ff8d97" title="dame url"></i><i class="blk live" style="left:91.80%;width:1.60%"></i><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#a3a3a3"></i></span><div class="track"><i class="blk" style="left:56.47%;width:0.50%;--c:#a3a3a3" title="hola"></i><i class="blk" style="left:57.94%;width:2.94%;--c:#a3a3a3" title="agreguemos interacciones cuando esten dormidoz como que vea…"></i><i class="blk" style="left:61.02%;width:0.50%;--c:#a3a3a3" title="hola"></i><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#f5a524"></i></span><div class="track"><i class="blk" style="left:43.76%;width:0.50%;--c:#f5a524" title="hola"></i><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div>
+</div>
+  <ol class="ntc-feed">
+    <li><span class="mono tnum dim">08:14</span><i class="dot" style="--c:#ff8d97"></i><span class="grow">«1 2 4 1 y 2 así vamos»</span><span class="pill" style="--c:var(--state-working)">En curso</span></li>
+    <li><span class="mono tnum dim">08:13</span><i class="dot" style="--c:#ff8d97"></i><span class="grow">#92 Modo «Preparar para editar»</span><span class="pill" style="--c:var(--state-question)">Revisar</span></li>
+    <li><span class="mono tnum dim">00:32</span><i class="dot" style="--c:#ff8d97"></i><span class="grow">6 pedidos quedaron en Trabajando</span><span class="pill" style="--c:var(--state-approval)">Sin corrida</span></li>
+  </ol>
+  <p class="ntc-next"><span class="next-k"><i></i>Qué sigue</span>Cierra #85 a #90.</p>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · vacío</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><b>Hoy</b><span class="dim tnum">0 corridas · US$ 0,00</span></header>
+  
+<div class="ruler small">
+  <div class="axis tnum"><span style="left:0">00:00</span><span style="left:31%">00:30</span><span style="left:62%">01:00</span><span class="brk" style="left:62%;width:8%">7 h</span><span style="left:70%">08:00</span><span style="left:85%">08:10</span><span style="left:100%">08:20</span></div>
+  <div class="lane"><span class="lane-n"><i class="dot" style="--c:#ff8d97"></i></span><div class="track"><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#a3a3a3"></i></span><div class="track"><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div><div class="lane"><span class="lane-n"><i class="dot" style="--c:#f5a524"></i></span><div class="track"><i class="gap" style="left:62%;width:8%"></i><i class="now" style="left:93.40%"></i></div></div>
+</div>
+  <p class="ntc-empty">Hoy todavía no pasó nada. Lo último fue ayer a las 23:55.</p>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · cargando</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc" aria-busy="true">
+  <header class="ntc-h"><b>Hoy</b><i class="sk" style="width:110px;height:12px;border-radius:6px"></i></header>
+  <div class="ruler small"><div class="lane"><span class="lane-n"><i class="sk" style="width:8px;height:8px;border-radius:4px"></i></span><div class="track sk-track"></div></div><div class="lane"><span class="lane-n"><i class="sk" style="width:8px;height:8px;border-radius:4px"></i></span><div class="track sk-track"></div></div><div class="lane"><span class="lane-n"><i class="sk" style="width:8px;height:8px;border-radius:4px"></i></span><div class="track sk-track"></div></div></div>
+  <div class="sk-row"><i class="sk" style="width:36px;height:10px;border-radius:6px"></i><i class="sk" style="width:100%;height:12px;border-radius:6px"></i></div><div class="sk-row"><i class="sk" style="width:36px;height:10px;border-radius:6px"></i><i class="sk" style="width:75%;height:12px;border-radius:6px"></i></div>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · error</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><svg class="mochi" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="14" y="20" width="7.2" height="2.6" rx="1.3"/><rect x="26.8" y="20" width="7.2" height="2.6" rx="1.3"/></g></svg><b>Hoy</b><span class="grow"></span></header>
+  <p class="ntc-err"><svg class="ic s16" aria-hidden="true"><use href="#i-cloudx"/></svg><span><b>Workspaces no está levantado</b><br><span class="dim">No pude leer el resumen de :4360.</span></span></p>
+  <div class="ntc-actions"><button class="btn primary sm">Levantar Workspaces</button><button class="btn sm">Reintentar</button></div>
+</section></div></figure></div>
+</section>
+
+<section class="variant" id="v3">
+  <header class="variant-h"><span class="vtag">Variante 3</span><h2>Tablero por workspace</h2><p>Decide repartir el día por workspace, un Mochi por columna, y que Mochi te proponga en primera persona por dónde seguir.</p></header>
+  <figure class="frame big"><figcaption>App · pantalla Resumen, abierta desde el riel o al primer arranque del día</figcaption><div class="win">
+<div class="app">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v3">
+  <header class="page-h"><div><h2>Resumen del día</h2><p class="dim">Miércoles 7 de octubre · un Mochi por workspace</p></div><div class="seg"><button class="on">Hoy</button><button>Desde la última vez</button></div></header>
+  
+<section class="narr">
+  <svg class="mochi" width="64" height="59" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg>
+  <div class="bubble">
+    <p>Buen día. Anoche terminé la nueva pestaña 0.2.0 en <b>Lens-Mochi</b> (14 commits), pero dejé <b>6 pedidos en Trabajando</b> que ya están hechos. ¿Los paso a Revisar y sigo con el Resumen del día?</p>
+    <div class="next-a"><button class="btn primary">Pásalos a Revisar</button><button class="btn">Muéstrame primero</button></div>
+  </div>
+  <dl class="narr-k tnum">
+    <div><dt>Corridas</dt><dd>27</dd></div><div><dt>Commits</dt><dd>14</dd></div><div><dt>Sin commit</dt><dd>11</dd></div><div><dt>Costo</dt><dd>US$ 51,38</dd></div>
+  </dl>
+</section>
+  <div class="wgrid">
+<section class="wcol">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g><circle cx="9" cy="9" r="5.2" fill="var(--ground)"/><circle cx="9" cy="9" r="3.6" fill="var(--state-working)"/></svg><div class="grow"><b>Lens-Mochi</b><span class="dim">1 corrida en curso</span></div></header>
+  <div class="wnum"><b class="tnum">23</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 39,86</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li><span class="grow">#92 Modo «Preparar para editar»</span><span class="mono dim">08:13</span></li><li><span class="grow">#91 Botón «Levantar Workspaces»</span><span class="mono dim">00:39</span></li><li><span class="grow">#83 Landing de Lens en sync.josbert.dev</span><span class="mono dim">00:16</span></li><li class="more"><a class="link">y 20 corridas más</a></li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li><span class="grow">6 pedidos en Trabajando sin corrida (#85 a #90)</span><span class="pill" style="--c:var(--state-approval)">Sin corrida</span></li><li><span class="grow">«1 2 4 1 y 2 así vamos»</span><span class="pill" style="--c:var(--state-working)">En curso</span></li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>3</b> pendiente</span><span><b>8</b> trabajando</span><span><b>84</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li><span class="grow">14 commits en react-scan-lens</span><span class="mono dim">00:09–00:53</span></li><li><span class="grow">6 archivos sin commit</span></li></ul></div>
+</section>
+<section class="wcol">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g><circle cx="9" cy="9" r="5.2" fill="var(--ground)"/><circle cx="9" cy="9" r="3.6" fill="var(--state-done)"/></svg><div class="grow"><b>Consultas</b><span class="dim">Terminó a las 00:59</span></div></header>
+  <div class="wnum"><b class="tnum">3</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 6,81</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li><span class="grow">«agreguemos interacciones cuando estén dormidos»</span><span class="mono dim">00:58</span></li><li><span class="grow">2 saludos cortos</span><span class="mono dim">00:54</span></li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li class="none">Nada</li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>0</b> pendiente</span><span><b>0</b> trabajando</span><span><b>0</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">No es un repo</li></ul></div>
+</section>
+<section class="wcol">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g></svg><div class="grow"><b>Wasin</b><span class="dim">Quieto desde las 00:42</span></div></header>
+  <div class="wnum"><b class="tnum">1</b><span>corrida hoy</span><span class="grow"></span><span class="tnum dim">US$ 4,70</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li><span class="grow">«hola»</span><span class="mono dim">00:42</span></li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li><span class="grow">#17 «socket connection was closed»: falta REDIS_URL</span><span class="pill" style="--c:var(--dim)">Pendiente</span></li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>1</b> pendiente</span><span><b>0</b> trabajando</span><span><b>25</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">Sin commits hoy</li><li><span class="grow">2 sin commit en master</span></li></ul></div>
+</section>
+<section class="wcol quiet">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><div class="grow"><b>ERP</b><span class="dim">Sin actividad desde ayer</span></div></header>
+  <div class="wnum"><b class="tnum">0</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 0,00</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li class="none">Sin corridas hoy</li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li class="none">Nada</li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>0</b> pendiente</span><span><b>0</b> trabajando</span><span><b>0</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">Sin commits hoy</li><li><span class="grow">3 sin commit en rediseno</span></li></ul></div>
+</section></div>
+</main></div></div></figure>
+  <div class="states">
+    <figure class="frame half"><figcaption>App · vacío</figcaption><div class="win">
+<div class="app small">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v3">
+  <header class="page-h"><div><h2>Resumen del día</h2><p class="dim">Miércoles 7 de octubre</p></div></header>
+  
+<section class="narr">
+  <svg class="mochi" width="64" height="59" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg>
+  <div class="bubble">
+    <p>Buen día. Hoy todavía no pasó nada. Ayer dejé <b>#95 Revisar los cambios de una corrida antes del commit</b> en Pendiente: ¿empezamos por ahí?</p>
+    <div class="next-a"><button class="btn primary">Empezar #95</button><button class="btn">Ver ayer</button></div>
+  </div>
+  <dl class="narr-k tnum">
+    <div><dt>Corridas</dt><dd>0</dd></div><div><dt>Commits</dt><dd>0</dd></div><div><dt>Sin commit</dt><dd>11</dd></div><div><dt>Costo</dt><dd>US$ 0,00</dd></div>
+  </dl>
+</section>
+  <div class="wgrid">
+<section class="wcol">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><div class="grow"><b>Lens-Mochi</b><span class="dim">Sin actividad</span></div></header>
+  <div class="wnum"><b class="tnum">0</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 0,00</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li class="none">Hoy todavía no pasó nada</li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li class="none">Nada</li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>3</b> pendiente</span><span><b>0</b> trabajando</span><span><b>84</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">Sin commits hoy</li><li><span class="grow">6 archivos sin commit</span></li></ul></div>
+</section>
+<section class="wcol">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><div class="grow"><b>Consultas</b><span class="dim">Sin actividad</span></div></header>
+  <div class="wnum"><b class="tnum">0</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 0,00</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li class="none">Hoy todavía no pasó nada</li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li class="none">Nada</li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>0</b> pendiente</span><span><b>0</b> trabajando</span><span><b>0</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">No es un repo</li></ul></div>
+</section>
+<section class="wcol">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><div class="grow"><b>Wasin</b><span class="dim">Sin actividad</span></div></header>
+  <div class="wnum"><b class="tnum">0</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 0,00</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li class="none">Hoy todavía no pasó nada</li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li><span class="grow">#17 «socket connection was closed»: falta REDIS_URL</span><span class="pill" style="--c:var(--dim)">Pendiente</span></li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>1</b> pendiente</span><span><b>0</b> trabajando</span><span><b>25</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">Sin commits hoy</li><li><span class="grow">2 sin commit en master</span></li></ul></div>
+</section>
+<section class="wcol quiet">
+  <header class="wcol-h"><svg class="mochi" width="40" height="37" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><div class="grow"><b>ERP</b><span class="dim">Sin actividad desde ayer</span></div></header>
+  <div class="wnum"><b class="tnum">0</b><span>corridas hoy</span><span class="grow"></span><span class="tnum dim">US$ 0,00</span></div>
+  <div class="wsec"><p class="sub">Terminado</p><ul class="wl"><li class="none">Sin corridas hoy</li></ul></div>
+  <div class="wsec"><p class="sub">A medias</p><ul class="wl"><li class="none">Nada</li></ul></div>
+  <div class="wsec"><p class="sub">Tablero</p><div class="bb tnum"><span><b>0</b> pendiente</span><span><b>0</b> trabajando</span><span><b>0</b> revisar</span></div></div>
+  <div class="wsec"><p class="sub">Código</p><ul class="wl"><li class="none">Sin commits hoy</li><li><span class="grow">3 sin commit en rediseno</span></li></ul></div>
+</section></div>
+</main></div></div></figure>
+    <figure class="frame half"><figcaption>App · cargando</figcaption><div class="win">
+<div class="app small" aria-busy="true">
+<nav class="rail" aria-label="Riel">
+  <span class="rail-logo"><svg class="mochi" width="28" height="26" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g></svg></span>
+  <a class="rail-item on"><svg class="ic " aria-hidden="true"><use href="#i-sun"/></svg><span>Resumen</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-folder"/></svg><span>Proyectos</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-people"/></svg><span>Agentes</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-task"/></svg><span>Tablero</span></a>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-note"/></svg><span>Notas</span></a>
+  <span class="grow"></span>
+  <a class="rail-item"><svg class="ic " aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<main class="main v3">
+  <header class="page-h"><div><i class="sk" style="width:200px;height:20px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:160px;height:12px;border-radius:6px"></i></div></header>
+  <section class="narr"><svg class="mochi" width="64" height="59" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g></svg><div class="bubble"><i class="sk" style="width:90%;height:14px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:65%;height:14px;border-radius:6px"></i></div></section>
+  <div class="wgrid"><section class="wcol"><header class="wcol-h"><i class="sk" style="width:40px;height:37px;border-radius:16px"></i><div class="grow"><i class="sk" style="width:70%;height:12px;border-radius:6px"></i><div style="height:6px"></div><i class="sk" style="width:50%;height:10px;border-radius:6px"></i></div></header><i class="sk" style="width:40%;height:28px;border-radius:8px"></i><div style="height:16px"></div><i class="sk" style="width:100%;height:10px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></section><section class="wcol"><header class="wcol-h"><i class="sk" style="width:40px;height:37px;border-radius:16px"></i><div class="grow"><i class="sk" style="width:70%;height:12px;border-radius:6px"></i><div style="height:6px"></div><i class="sk" style="width:50%;height:10px;border-radius:6px"></i></div></header><i class="sk" style="width:40%;height:28px;border-radius:8px"></i><div style="height:16px"></div><i class="sk" style="width:100%;height:10px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></section><section class="wcol"><header class="wcol-h"><i class="sk" style="width:40px;height:37px;border-radius:16px"></i><div class="grow"><i class="sk" style="width:70%;height:12px;border-radius:6px"></i><div style="height:6px"></div><i class="sk" style="width:50%;height:10px;border-radius:6px"></i></div></header><i class="sk" style="width:40%;height:28px;border-radius:8px"></i><div style="height:16px"></div><i class="sk" style="width:100%;height:10px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></section><section class="wcol"><header class="wcol-h"><i class="sk" style="width:40px;height:37px;border-radius:16px"></i><div class="grow"><i class="sk" style="width:70%;height:12px;border-radius:6px"></i><div style="height:6px"></div><i class="sk" style="width:50%;height:10px;border-radius:6px"></i></div></header><i class="sk" style="width:40%;height:28px;border-radius:8px"></i><div style="height:16px"></div><i class="sk" style="width:100%;height:10px;border-radius:6px"></i><div style="height:8px"></div><i class="sk" style="width:80%;height:10px;border-radius:6px"></i></section></div>
+</main></div></div></figure>
+  </div>
+  <p class="row-label">En la nueva pestaña de la extensión</p>
+  <div class="nts"><figure class="frame nt"><figcaption>Nueva pestaña · con actividad</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <div class="mms"><div class="mm"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g><circle cx="9" cy="9" r="5.2" fill="var(--ground)"/><circle cx="9" cy="9" r="3.6" fill="var(--state-working)"/></svg><b class="tnum">23</b><span>Lens-Mochi</span></div><div class="mm"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><path d="M14.2 22.6q3.3-4.6 6.6 0M27.2 22.6q3.3-4.6 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.6" stroke-linecap="round"/></g><circle cx="9" cy="9" r="5.2" fill="var(--ground)"/><circle cx="9" cy="9" r="3.6" fill="var(--state-done)"/></svg><b class="tnum">3</b><span>Consultas</span></div><div class="mm"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="15" y="17" width="5.4" height="9" rx="2.7"/><rect x="27.6" y="17" width="5.4" height="9" rx="2.7"/></g></svg><b class="tnum">1</b><span>Wasin</span></div><div class="mm q"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><b class="tnum">0</b><span>ERP</span></div></div>
+  <p class="nt-bubble">Anoche dejé 6 pedidos en Trabajando en Lens-Mochi. ¿Los paso a Revisar?</p>
+  <div class="ntc-actions"><button class="btn primary sm">Pásalos a Revisar</button><button class="btn sm">Ver resumen</button></div>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · vacío</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <div class="mms"><div class="mm q"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><b class="tnum">0</b><span>Lens-Mochi</span></div><div class="mm q"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><b class="tnum">0</b><span>Consultas</span></div><div class="mm q"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><b class="tnum">0</b><span>Wasin</span></div><div class="mm q"><svg class="mochi" width="34" height="31" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-sleep)"/><g fill="var(--mochi-eye)"><path d="M14.2 20.4q3.3 3.8 6.6 0M27.2 20.4q3.3 3.8 6.6 0" fill="none" stroke="var(--mochi-eye)" stroke-width="2.2" stroke-linecap="round"/></g></svg><b class="tnum">0</b><span>ERP</span></div></div>
+  <p class="nt-bubble">Hoy todavía no pasó nada. ¿Retomamos #95?</p>
+  <div class="ntc-actions"><button class="btn sm">Abrir #95</button></div>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · cargando</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc" aria-busy="true">
+  <div class="mms"><div class="mm q"><i class="sk" style="width:34px;height:31px;border-radius:14px"></i><i class="sk" style="width:16px;height:12px;border-radius:6px"></i><i class="sk" style="width:44px;height:9px;border-radius:6px"></i></div><div class="mm q"><i class="sk" style="width:34px;height:31px;border-radius:14px"></i><i class="sk" style="width:16px;height:12px;border-radius:6px"></i><i class="sk" style="width:44px;height:9px;border-radius:6px"></i></div><div class="mm q"><i class="sk" style="width:34px;height:31px;border-radius:14px"></i><i class="sk" style="width:16px;height:12px;border-radius:6px"></i><i class="sk" style="width:44px;height:9px;border-radius:6px"></i></div><div class="mm q"><i class="sk" style="width:34px;height:31px;border-radius:14px"></i><i class="sk" style="width:16px;height:12px;border-radius:6px"></i><i class="sk" style="width:44px;height:9px;border-radius:6px"></i></div></div>
+  <p class="nt-bubble"><i class="sk" style="width:90%;height:12px;border-radius:6px"></i></p>
+</section></div></figure><figure class="frame nt"><figcaption>Nueva pestaña · error</figcaption><div class="nt-bg"><div class="nt-clock tnum">08:15</div>
+<section class="ntc">
+  <header class="ntc-h"><svg class="mochi" width="26" height="24" viewBox="0 0 48 44" aria-hidden="true"><rect x="4" y="4" width="40" height="36" rx="17" fill="var(--mochi-body)"/><g fill="var(--mochi-eye)"><rect x="14" y="20" width="7.2" height="2.6" rx="1.3"/><rect x="26.8" y="20" width="7.2" height="2.6" rx="1.3"/></g></svg><b>Hoy</b><span class="grow"></span></header>
+  <p class="ntc-err"><svg class="ic s16" aria-hidden="true"><use href="#i-cloudx"/></svg><span><b>Workspaces no está levantado</b><br><span class="dim">No pude leer el resumen de :4360.</span></span></p>
+  <div class="ntc-actions"><button class="btn primary sm">Levantar Workspaces</button><button class="btn sm">Reintentar</button></div>
+</section></div></figure></div>
+</section>
+<section class="api" id="api">
+  <h2>Qué tendría que exponer el servidor</h2>
+  <table>
+    <thead><tr><th>Endpoint</th><th>Para qué</th><th>Hoy</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">GET /api/summary?since=today|last-seen|&lt;ms&gt;</td><td>Todo el resumen agregado por workspace: corridas terminadas, paradas y en curso, permisos pendientes, pedidos por estado y los que cambiaron, commits, archivos sin commit, costo, tokens y la línea «qué sigue».</td><td>No existe. Hoy hay que juntar /api/runs, /pedidos, /board, /history y /usage por separado.</td></tr>
+      <tr><td class="mono">POST /api/summary/seen</td><td>Guarda cuándo viste el resumen, para «Desde la última vez».</td><td>No existe.</td></tr>
+      <tr><td class="mono">GET /api/lens/summary</td><td>Versión corta para la nueva pestaña (4 números, 2 avisos, qué sigue), con el mismo CORS que /api/lens/state.</td><td>No existe.</td></tr>
+      <tr><td class="mono">GET /api/usage?since=</td><td>Costo del período. Tiene que restar: el costUsd de cada corrida es el acumulado de su sesión.</td><td>readUsage suma ese acumulado y da US$ 27956,74 en total. Hay que calcular la diferencia con la corrida anterior de la misma sesión.</td></tr>
+      <tr><td class="mono">GET /api/workspaces/:id/history?since=</td><td>Commits del período y la lista de archivos sin commit, no solo el número.</td><td>Devuelve los últimos 60 commits sin filtro; gitInfo solo cuenta los archivos sucios.</td></tr>
+      <tr><td class="mono">repo del workspace</td><td>Saber en qué repo commitea cada workspace.</td><td>Lens-Mochi apunta a ~ y su git sale null: sus 14 commits de hoy en react-scan-lens no aparecen.</td></tr>
+      <tr><td class="mono">título de la corrida</td><td>Título corto para el resumen: el del pedido que entregó, o uno generado.</td><td>El run log guarda el prompt crudo («1 2 4 5 6 7», «hola»).</td></tr>
+    </tbody>
+  </table>
+</section>
+</body></html>

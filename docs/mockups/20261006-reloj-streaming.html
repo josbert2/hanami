@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloj de nueva pestaña con streaming</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600&family=Sora:wght@500..800&family=Unbounded:wght@400..800&display=swap" rel="stylesheet">
+<style>
+/* Tokens de Lens · nueva pestaña (packages/lens-newtab/newtab.css, tema Grafito) */
+:root {
+  --font: "Inter", -apple-system, system-ui, sans-serif;
+  --ground: #1a1a1a; --raised: #202020; --raised-2: #262626;
+  --ink: #ededed; --ink-2: #d6d6d6; --dim: #a3a3a3; --dim-3: #6b6b6b;
+  --hairline: #262626; --hairline-strong: #2e2e2e;
+  --accent: #c6f432; --accent-ink: #111;
+  --state-working: var(--accent);
+  --cyan: #22d3ee;                         /* --cyan de packages/workspaces/ui/styles.css */
+  --floor: #383838;                        /* .floor de la Escena de Mochis */
+  /* Motion (las curvas del streaming de Workspaces) */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);  /* .live-word */
+  --spring: cubic-bezier(0.32, 0.72, 0, 1);/* spring suave, sin rebote */
+  --word: 560ms; --state: 300ms;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100dvh; }
+body { background: var(--raised); color: var(--ink); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; }
+h1, h2, p { margin: 0; }
+h1 { text-wrap: balance; } p { text-wrap: pretty; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ic { width: 16px; height: 16px; flex-shrink: 0; display: block; }
+
+/* ── Cabecera del playground ── */
+.top { display: flex; align-items: flex-end; gap: 24px; padding: 32px 40px 20px; }
+.top h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.top p { color: var(--dim); font-size: 13px; margin-top: 4px; }
+.jump { margin-left: auto; display: flex; gap: 6px; }
+.chip { height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--raised-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: transform 150ms var(--ease); }
+.chip:hover { transform: translateY(-1px); }
+.chip:active { transform: scale(0.97); }
+
+/* ── Pista horizontal: tres escenas de 1200 px lado a lado ── */
+.track { display: flex; gap: 32px; overflow-x: auto; padding: 0 40px 140px; scroll-snap-type: x mandatory; scroll-padding: 0 40px; }
+.variant { flex: none; width: 1200px; scroll-snap-align: start; }
+.tag { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
+.tag b { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; }
+.tag span { color: var(--dim); font-weight: 400; }
+.notes { margin-top: 12px; color: var(--dim); font-size: 12.5px; max-width: 900px; }
+
+.stage { position: relative; height: 296px; border-radius: 24px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong); overflow: hidden; }
+.stage .floor { position: absolute; left: 56px; right: 56px; bottom: 44px; height: 1px; background: var(--floor); }
+.head { display: flex; align-items: center; gap: 40px; padding: 64px 56px 0; }
+
+/* Reloj */
+.clockwrap { position: relative; isolation: isolate; background: var(--ground); padding: 0 0.06em; font-size: var(--cs); line-height: 1; }
+.clock { display: flex; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cell { position: relative; display: inline-block; height: 1em; margin-right: var(--trk); clip-path: inset(0 -0.2em); }
+.dg { display: block; }
+.dg.nu { position: absolute; inset: 0; }
+.colon { display: inline-block; margin-right: var(--trk); transform: translateY(-0.05em); }
+
+/* Saludo */
+.greet .date { color: var(--dim); font-size: 13px; }
+.greet h1 { margin-top: 6px; }
+.greet .sub { color: var(--dim); font-size: 14px; margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+.w { display: inline-block; }
+.live-dot { position: relative; width: 7px; height: 7px; border-radius: 50%; background: var(--state-working); flex-shrink: 0; }
+.live-dot::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: ping 1.8s var(--ease) infinite; }
+
+/* Botón real de la escena */
+.open { margin-left: auto; align-self: center; height: 36px; padding: 0 14px; border-radius: 10px; border: 0; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13px; cursor: pointer; white-space: nowrap; background: var(--raised-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); text-decoration: none; transition: transform 120ms var(--ease), filter 150ms ease-out; }
+.open .ic { transition: transform 180ms var(--ease); }
+.open:hover { filter: brightness(1.08); }
+.open:hover .ic { transform: translateX(3px); }
+.open:active { transform: scale(0.97); }
+
+/* ── Entrada ── */
+.dg.enter { animation: digit-in 640ms var(--ease) calc(60ms + var(--i) * 55ms) both; }
+.colon.enter { animation: fade 320ms ease-out 180ms both; }
+.fade { animation: fade-up 360ms var(--ease) 180ms both; }
+.fade-late { animation: fade-up 360ms var(--ease) 520ms both; }
+.w { animation: word-in var(--word) var(--ease) var(--d, 0ms) both; }
+.dot-in { animation: pop 300ms var(--spring) var(--d, 0ms) both; }
+
+@keyframes digit-in { from { opacity: 0; transform: translateY(0.7em); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+/* El blur→nítido del streaming (stream-move-ola de Workspaces). Blur sólo en palabras sueltas, nunca en superficies grandes. */
+@keyframes word-in {
+  0% { opacity: 0; transform: translateY(0.28em); filter: blur(8px); }
+  55% { filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes word-rise { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes ping { 0% { opacity: 0.55; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.6); } }
+
+/* ── Salida (al repetir) ── */
+.stage.is-out .head > * { opacity: 0; transform: translateY(-6px); transition: opacity 180ms ease-in, transform 180ms ease-in; }
+
+/* ── 1 · Bricolage Grotesque 800, sin gradiente ── */
+.v1 { --cs: 152px; --trk: -0.03em; }
+.v1 .clockwrap { font-family: "Bricolage Grotesque", var(--font); font-weight: 800; font-optical-sizing: auto; }
+.v1 .colon { color: var(--dim-3); }
+.v1 .colon.enter { animation: fade 320ms ease-out 180ms both, breathe 2s ease-in-out 1.2s infinite; }
+.v1 h1 { font-family: "Bricolage Grotesque", var(--font); font-weight: 700; font-size: 32px; letter-spacing: -0.03em; }
+@keyframes breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* ── 2 · Sora 700, gradiente cálido + shimmer ── */
+.v2 { --cs: 140px; --trk: -0.05em; --warm: #e2dbcf; }
+.v2 .clockwrap { font-family: "Sora", var(--font); font-weight: 700; }
+.v2 .clock { color: #fff; }
+/* Capa en modo darken: sobre el texto blanco pinta el gradiente, sobre el fondo deja el fondo. Cero background animado. */
+.v2 .tint { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: darken;
+  background: linear-gradient(180deg, #fff 22%, var(--warm) 58%, color-mix(in srgb, var(--accent) 60%, var(--warm)) 86%); }
+/* Shimmer con sólo transform: una ventana que viaja y, adentro, una copia del reloj que viaja al revés para quedarse quieta. */
+.v2 .glint { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--cw, 600px) * 0.2); z-index: 2; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent); mask-image: linear-gradient(90deg, transparent, #000 45%, #000 55%, transparent);
+  transform: translateX(calc(var(--cw, 600px) * 1.1)); }
+.v2 .glint-in { position: absolute; top: 0; left: 0; width: var(--cw, 600px); padding: 0 0.06em; transform: translateX(calc(var(--cw, 600px) * -1.1)); }
+.v2 .glint-in .clock { color: #fff; }
+.v2 .glint.run { animation: glint-win 6s var(--ease) 1.6s infinite; }
+.v2 .glint.run .glint-in { animation: glint-txt 6s var(--ease) 1.6s infinite; }
+@keyframes glint-win { 0% { transform: translateX(calc(var(--cw) * -0.25)); } 30%, 100% { transform: translateX(calc(var(--cw) * 1.1)); } }
+@keyframes glint-txt { 0% { transform: translateX(calc(var(--cw) * 0.25)); } 30%, 100% { transform: translateX(calc(var(--cw) * -1.1)); } }
+.v2 h1 { font-family: "Sora", var(--font); font-weight: 600; font-size: 28px; letter-spacing: -0.035em; }
+.v2 .w { animation-name: word-rise; }
+
+/* ── 3 · Unbounded 700, lima→cian + cursor + roll ── */
+.v3 { --cs: 124px; --trk: -0.02em; }
+.v3 .clockwrap { font-family: "Unbounded", var(--font); font-weight: 700; overflow: hidden; }
+.v3 .clock { color: #fff; }
+.v3 .drift { position: absolute; top: 0; bottom: 0; left: 0; width: 200%; z-index: 1; pointer-events: none; mix-blend-mode: darken;
+  background: linear-gradient(90deg, var(--accent) 0%, var(--cyan) 25%, var(--accent) 50%, var(--cyan) 75%, var(--accent) 100%);
+  animation: drift 16s linear infinite; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.v3 h1 { font-family: "Unbounded", var(--font); font-weight: 500; font-size: 24px; letter-spacing: -0.02em; }
+.v3 .w { animation-duration: calc(var(--word) * 0.75); }
+.caret { display: inline-block; width: 0.14em; height: 0.92em; margin-left: 0.12em; border-radius: 2px; background: var(--accent); vertical-align: -0.12em; animation: blink 1.05s steps(1) infinite; }
+.sub .caret { width: 2px; height: 15px; margin-left: 3px; vertical-align: -2px; }
+.caret.typing { animation: none; opacity: 1; }
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+/* Fuera de pantalla, los bucles se pausan */
+.stage.paused *, .stage.paused *::after { animation-play-state: paused !important; }
+
+/* ── Panel de motion ── */
+.panel { position: fixed; right: 20px; bottom: 20px; z-index: 10; width: 312px; padding: 16px; border-radius: 24px; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 12px 32px rgba(0,0,0,0.35); }
+.panel h2 { font-size: 13px; font-weight: 600; }
+.panel .hint { color: var(--dim); font-size: 12px; margin-top: 2px; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+.pbtn { height: 36px; border-radius: 10px; border: 0; background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: transform 120ms var(--ease), filter 150ms ease-out; }
+.pbtn:hover { filter: brightness(1.12); }
+.pbtn:active { transform: scale(0.97); }
+.pbtn .ic { width: 14px; height: 14px; color: var(--dim); }
+.pbtn.primary { width: 100%; margin-top: 6px; background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.knob { margin-top: 12px; }
+.knob label { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); }
+.knob output { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.knob input[type=range] { width: 100%; margin: 6px 0 0; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+.check input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+
+/* ── Movimiento reducido: todo aparece en su sitio, sin blur ni desplazamientos; los gradientes quedan quietos ── */
+@media (prefers-reduced-motion: reduce) {
+  .dg.enter, .colon.enter, .fade, .fade-late, .w, .dot-in, .live-dot::after, .v2 .glint.run, .v2 .glint.run .glint-in, .v3 .drift, .caret { animation: none !important; }
+  .stage.is-out .head > * { transform: none; transition: opacity 120ms linear; }
+  .chip, .open, .open .ic, .pbtn { transition: none; }
+}
+html.rm .dg.enter, html.rm .colon.enter, html.rm .fade, html.rm .fade-late, html.rm .w, html.rm .dot-in, html.rm .live-dot::after, html.rm .v2 .glint.run, html.rm .v2 .glint.run .glint-in, html.rm .v3 .drift, html.rm .caret { animation: none !important; }
+html.rm .stage.is-out .head > * { transform: none; transition: opacity 120ms linear; }
+html.rm .chip, html.rm .open, html.rm .open .ic, html.rm .pbtn { transition: none; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>Reloj de nueva pestaña con streaming</h1>
+    <p>Escena de Mochis · Lens. Tres direcciones a 1200 px; desliza de lado o salta con los botones.</p>
+  </div>
+  <nav class="jump" aria-label="Ir a una variante">
+    <button class="chip" data-go="1">1 · Bricolage</button>
+    <button class="chip" data-go="2">2 · Sora</button>
+    <button class="chip" data-go="3">3 · Unbounded</button>
+  </nav>
+</header>
+
+<main class="track" id="track">
+  <!-- 1 -->
+  <section class="variant v1" id="v1" data-v="1">
+    <p class="tag"><b>1</b> Bricolage Grotesque 800 <span>· sin gradiente, saludo en streaming blur → nítido</span></p>
+    <div class="stage">
+      <div class="head">
+        <div class="clockwrap"><div class="clock" role="timer"></div></div>
+        <div class="greet"><p class="date"></p><h1></h1><p class="sub"><i class="live-dot dot-in"></i><span class="sub-t"></span></p></div>
+        <a class="open" href="#v1">Abrir Workspaces <svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.4301 18.8201C14.2401 18.8201 14.0501 18.7501 13.9001 18.6001C13.6101 18.3101 13.6101 17.8301 13.9001 17.5401L19.4401 12.0001L13.9001 6.46012C13.6101 6.17012 13.6101 5.69012 13.9001 5.40012C14.1901 5.11012 14.6701 5.11012 14.9601 5.40012L21.0301 11.4701C21.3201 11.7601 21.3201 12.2401 21.0301 12.5301L14.9601 18.6001C14.8101 18.7501 14.6201 18.8201 14.4301 18.8201Z" fill="currentColor"/><path d="M20.33 12.75H3.5C3.09 12.75 2.75 12.41 2.75 12C2.75 11.59 3.09 11.25 3.5 11.25H20.33C20.74 11.25 21.08 11.59 21.08 12C21.08 12.41 20.74 12.75 20.33 12.75Z" fill="currentColor"/></svg></a>
+      </div>
+      <div class="floor"></div>
+    </div>
+    <p class="notes">Dígitos suben desde su celda con 55 ms de separación; los dos puntos respiran cada 2 s. Las palabras del saludo entran una a una con blur → nítido (la curva de .live-word). Al cambiar el minuto, el dígito sale hacia arriba y el nuevo entra desvaneciendo.</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="variant v2" id="v2" data-v="2">
+    <p class="tag"><b>2</b> Sora 700 <span>· gradiente blanco → gris cálido con borde lima, shimmer cada 6 s</span></p>
+    <div class="stage">
+      <div class="head">
+        <div class="clockwrap"><div class="clock" role="timer"></div><div class="tint" aria-hidden="true"></div><div class="glint" aria-hidden="true"><div class="glint-in"></div></div></div>
+        <div class="greet"><p class="date"></p><h1></h1><p class="sub"><i class="live-dot dot-in"></i><span class="sub-t"></span></p></div>
+        <a class="open" href="#v2">Abrir Workspaces <svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.4301 18.8201C14.2401 18.8201 14.0501 18.7501 13.9001 18.6001C13.6101 18.3101 13.6101 17.8301 13.9001 17.5401L19.4401 12.0001L13.9001 6.46012C13.6101 6.17012 13.6101 5.69012 13.9001 5.40012C14.1901 5.11012 14.6701 5.11012 14.9601 5.40012L21.0301 11.4701C21.3201 11.7601 21.3201 12.2401 21.0301 12.5301L14.9601 18.6001C14.8101 18.7501 14.6201 18.8201 14.4301 18.8201Z" fill="currentColor"/><path d="M20.33 12.75H3.5C3.09 12.75 2.75 12.41 2.75 12C2.75 11.59 3.09 11.25 3.5 11.25H20.33C20.74 11.25 21.08 11.59 21.08 12C21.08 12.41 20.74 12.75 20.33 12.75Z" fill="currentColor"/></svg></a>
+      </div>
+      <div class="floor"></div>
+    </div>
+    <p class="notes">El gradiente es una capa en modo darken sobre el texto blanco: sobre el fondo no se ve, sobre los dígitos pinta. El brillo es una ventana que viaja con transform y adentro lleva una copia del reloj que se mueve al revés, así nada anima background. Las palabras suben sin blur, más sobrio.</p>
+  </section>
+
+  <!-- 3 -->
+  <section class="variant v3" id="v3" data-v="3">
+    <p class="tag"><b>3</b> Unbounded 700 <span>· lima → cian en movimiento lento, saludo con cursor, roll de dígitos</span></p>
+    <div class="stage">
+      <div class="head">
+        <div class="clockwrap"><div class="clock" role="timer"></div><div class="drift" aria-hidden="true"></div></div>
+        <div class="greet"><p class="date"></p><h1></h1><p class="sub"><span class="sub-t"></span></p></div>
+        <a class="open" href="#v3">Abrir Workspaces <svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.4301 18.8201C14.2401 18.8201 14.0501 18.7501 13.9001 18.6001C13.6101 18.3101 13.6101 17.8301 13.9001 17.5401L19.4401 12.0001L13.9001 6.46012C13.6101 6.17012 13.6101 5.69012 13.9001 5.40012C14.1901 5.11012 14.6701 5.11012 14.9601 5.40012L21.0301 11.4701C21.3201 11.7601 21.3201 12.2401 21.0301 12.5301L14.9601 18.6001C14.8101 18.7501 14.6201 18.8201 14.4301 18.8201Z" fill="currentColor"/><path d="M20.33 12.75H3.5C3.09 12.75 2.75 12.41 2.75 12C2.75 11.59 3.09 11.25 3.5 11.25H20.33C20.74 11.25 21.08 11.59 21.08 12C21.08 12.41 20.74 12.75 20.33 12.75Z" fill="currentColor"/></svg></a>
+      </div>
+      <div class="floor"></div>
+    </div>
+    <p class="notes">El gradiente lima → cian es una banda el doble de ancha que se desliza con transform en 16 s. El saludo se escribe palabra por palabra con el cursor lima delante; al terminar, el cursor parpadea. Cada minuto los dígitos que cambian ruedan en vertical, de derecha a izquierda, con spring sin rebote. Pasa un minuto solo cada 9 s.</p>
+  </section>
+</main>
+
+<aside class="panel" aria-label="Controles de motion">
+  <h2>Motion</h2>
+  <p class="hint">Repite cada entrada y ajusta los tiempos.</p>
+  <div class="row">
+    <button class="pbtn" data-replay="1"><svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.4201 12.2203C20.0101 12.2203 19.6701 11.8803 19.6701 11.4703V8.15039C19.6701 6.91039 18.6601 5.90039 17.4201 5.90039H3.58008C3.17008 5.90039 2.83008 5.56039 2.83008 5.15039C2.83008 4.74039 3.17008 4.40039 3.58008 4.40039H17.4201C19.4901 4.40039 21.1701 6.08039 21.1701 8.15039V11.4703C21.1701 11.8903 20.8301 12.2203 20.4201 12.2203Z" fill="currentColor"/><path d="M6.74008 9.06949C6.55008 9.06949 6.36008 8.99946 6.21008 8.84946L3.05008 5.68949C2.91008 5.54949 2.83008 5.35946 2.83008 5.15946C2.83008 4.95946 2.91008 4.76949 3.05008 4.62949L6.21008 1.46945C6.50008 1.17945 6.98008 1.17945 7.27008 1.46945C7.56008 1.75945 7.56008 2.23951 7.27008 2.52951L4.64011 5.15946L7.27008 7.78946C7.56008 8.07946 7.56008 8.55946 7.27008 8.84946C7.12008 8.98946 6.93008 9.06949 6.74008 9.06949Z" fill="currentColor"/><path d="M20.4201 19.5895H6.58008C4.51008 19.5895 2.83008 17.9095 2.83008 15.8395V12.5195C2.83008 12.1095 3.17008 11.7695 3.58008 11.7695C3.99008 11.7695 4.33008 12.1095 4.33008 12.5195V15.8395C4.33008 17.0795 5.34008 18.0895 6.58008 18.0895H20.4201C20.8301 18.0895 21.1701 18.4295 21.1701 18.8395C21.1701 19.2495 20.8301 19.5895 20.4201 19.5895Z" fill="currentColor"/><path d="M17.2602 22.7501C17.0702 22.7501 16.8802 22.6801 16.7302 22.5301C16.4402 22.2401 16.4402 21.7601 16.7302 21.4701L19.3602 18.8401L16.7302 16.2101C16.4402 15.9201 16.4402 15.4401 16.7302 15.1501C17.0202 14.8601 17.5002 14.8601 17.7902 15.1501L20.9502 18.3101C21.0902 18.4501 21.1702 18.6401 21.1702 18.8401C21.1702 19.0401 21.0902 19.2301 20.9502 19.3701L17.7902 22.5301C17.6502 22.6801 17.4602 22.7501 17.2602 22.7501Z" fill="currentColor"/></svg>1</button>
+    <button class="pbtn" data-replay="2"><svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"></svg>2</button>
+    <button class="pbtn" data-replay="3"><svg class="ic" viewBox="0 0 24 24" fill="none" aria-hidden="true"></svg>3</button>
+  </div>
+  <button class="pbtn primary" id="tick">Pasar un minuto</button>
+  <div class="knob"><label for="k-word">Entrada por palabra <output id="o-word">560 ms</output></label><input id="k-word" type="range" min="200" max="900" step="20" value="560"></div>
+  <div class="knob"><label for="k-stag">Separación entre palabras <output id="o-stag">80 ms</output></label><input id="k-stag" type="range" min="30" max="180" step="10" value="80"></div>
+  <div class="knob"><label for="k-state">Cambio de minuto <output id="o-state">300 ms</output></label><input id="k-state" type="range" min="150" max="600" step="10" value="300"></div>
+  <label class="check"><input type="checkbox" id="k-rm"> Simular movimiento reducido</label>
+</aside>
+
+<script>
+// JS mínimo: arma las palabras, reinicia entradas, pasa el minuto y pausa lo que no está en pantalla.
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const root = document.documentElement;
+const mq = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced = () => mq.matches || root.classList.contains('rm');
+const P = { word: 560, stag: 80, state: 300 };
+
+// Mismos textos y reglas que newtab.js
+const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const pad = (n) => String(n).padStart(2, '0');
+let mins = 23 * 60 + 46;
+let day = new Date(2026, 9, 6);
+const hhmm = () => `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`;
+const dateLabel = (d) => { const s = `${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()]}`; return s[0].toUpperCase() + s.slice(1); };
+const greeting = () => { const h = Math.floor(mins / 60); return h >= 5 && h < 12 ? 'Buenos días' : h >= 12 && h < 20 ? 'Buenas tardes' : 'Buenas noches'; };
+const LINE = 'Tienes 1 Mochi trabajando.';
+
+// El ícono de repetir se pega una vez y se reutiliza en los tres botones
+const rep = $('[data-replay="1"] svg').innerHTML;
+$$('[data-replay] svg').forEach((s) => (s.innerHTML = rep));
+
+const restart = (el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; };
+const clockHTML = (t, enter) => [...t].map((c, i) => c === ':'
+  ? `<span class="colon${enter ? ' enter' : ''}">:</span>`
+  : `<span class="cell" data-k="${i}"><span class="dg${enter ? ' enter' : ''}" style="--i:${i}">${c}</span></span>`).join('');
+
+function words(el, text, start) {
+  el.textContent = '';
+  const ws = text.split(' ');
+  ws.forEach((w, i) => {
+    const s = document.createElement('span');
+    s.className = 'w'; s.textContent = w; s.style.setProperty('--d', `${start + i * P.stag}ms`);
+    el.append(s); if (i < ws.length - 1) el.append(' ');
+  });
+  return start + ws.length * P.stag;
+}
+
+const timers = { 1: [], 2: [], 3: [] };
+function typeIn(st, h1, sub, a, b) {
+  const caret = Object.assign(document.createElement('span'), { className: 'caret typing' });
+  caret.setAttribute('aria-hidden', 'true');
+  h1.textContent = ''; sub.textContent = ''; h1.append(caret);
+  if (reduced()) { h1.prepend(a); sub.append(b, caret); caret.classList.remove('typing'); return; }
+  let t = 420;
+  const push = (el, w, first) => {
+    timers[3].push(setTimeout(() => {
+      if (!first) el.insertBefore(document.createTextNode(' '), caret);
+      const s = Object.assign(document.createElement('span'), { className: 'w', textContent: w });
+      el.insertBefore(s, caret);
+    }, t));
+    t += P.stag * 1.8 + w.length * 10;
+  };
+  a.split(' ').forEach((w, i) => push(h1, w, i === 0));
+  t += 160;
+  timers[3].push(setTimeout(() => sub.append(caret), t));
+  b.split(' ').forEach((w, i) => push(sub, w, i === 0));
+  timers[3].push(setTimeout(() => caret.classList.remove('typing'), t + P.word * 0.75));
+}
+
+function syncGlint(st) {
+  const g = $('.glint', st); if (!g) return;
+  const wrap = $('.clockwrap', st);
+  wrap.style.setProperty('--cw', `${wrap.offsetWidth}px`);
+  $('.glint-in', st).innerHTML = `<div class="clock">${clockHTML(hhmm(), false)}</div>`;
+}
+
+function enter(v) {
+  const st = $(`#v${v} .stage`);
+  timers[v].forEach(clearTimeout); timers[v] = [];
+  const clock = $('.clock', st);
+  clock.innerHTML = clockHTML(hhmm(), true); clock.setAttribute('aria-label', hhmm());
+  const date = $('.date', st); date.textContent = dateLabel(day); date.className = 'date fade'; restart(date);
+  const h1 = $('h1', st), sub = $('.sub-t', st);
+  if (v === 3) typeIn(st, h1, sub, `${greeting()}.`, LINE);
+  else {
+    const end = words(h1, `${greeting()}.`, 340);
+    const subStart = end + 140;
+    const dot = $('.live-dot', st); dot.style.setProperty('--d', `${subStart}ms`); restart(dot);
+    words(sub, LINE, subStart + 60);
+  }
+  const open = $('.open', st); open.classList.add('fade-late'); restart(open);
+  const g = $('.glint', st);
+  if (g) { g.classList.remove('run'); syncGlint(st); void g.offsetWidth; g.classList.add('run'); }
+}
+
+function replay(v) {
+  const st = $(`#v${v} .stage`);
+  st.classList.add('is-out');
+  setTimeout(() => { enter(v); st.classList.remove('is-out'); }, reduced() ? 120 : 180);
+}
+
+// Cambio de estado: pasa el minuto. 1 y 2 hacen relevo suave; 3 hace roll completo.
+function change(v, mode) {
+  const st = $(`#v${v} .stage`), t = hhmm(), cells = $$('.clock .cell', st);
+  $('.clock', st).setAttribute('aria-label', t);
+  let n = 0;
+  [...cells].reverse().forEach((cell) => {
+    const k = +cell.dataset.k;
+    [...cell.children].slice(0, -1).forEach((x) => x.remove());
+    const old = cell.lastElementChild;
+    old.classList.remove('nu', 'enter'); old.getAnimations().forEach((a) => a.cancel());
+    if (old.textContent === t[k]) return;
+    const nu = Object.assign(document.createElement('span'), { className: 'dg nu', textContent: t[k] });
+    cell.append(nu);
+    if (reduced()) { old.remove(); nu.classList.remove('nu'); return; }
+    const d = mode === 'roll' ? '100%' : '0.24em', o = mode === 'roll' ? 1 : 0;
+    const opt = { duration: P.state, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', delay: n++ * 45, fill: 'both' };
+    old.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: `translateY(-${d})`, opacity: o }], opt);
+    nu.animate([{ transform: `translateY(${d})`, opacity: o }, { transform: 'translateY(0)', opacity: 1 }], opt)
+      .finished.then(() => { old.remove(); nu.classList.remove('nu'); nu.getAnimations().forEach((a) => a.cancel()); syncGlint(st); }).catch(() => {});
+  });
+  if (reduced()) syncGlint(st);
+}
+
+function tick() {
+  mins = (mins + 1) % 1440;
+  if (mins === 0) {
+    day = new Date(day.getTime() + 864e5);
+    $$('.stage .date').forEach((d) => { d.textContent = dateLabel(day); restart(d); });
+  }
+  change(1, 'fade'); change(2, 'fade'); change(3, 'roll');
+}
+
+// Panel
+$$('[data-replay]').forEach((b) => b.addEventListener('click', () => replay(+b.dataset.replay)));
+$('#tick').addEventListener('click', tick);
+const knob = (id, key, cssVar) => {
+  const i = $(`#k-${id}`), o = $(`#o-${id}`);
+  i.addEventListener('input', () => {
+    P[key] = +i.value; o.textContent = `${i.value} ms`;
+    if (cssVar) root.style.setProperty(cssVar, `${i.value}ms`);
+  });
+  i.addEventListener('change', () => { if (key !== 'state') [1, 2, 3].forEach(replay); });
+};
+knob('word', 'word', '--word'); knob('stag', 'stag'); knob('state', 'state', '--state');
+$('#k-rm').addEventListener('change', (e) => { root.classList.toggle('rm', e.target.checked); [1, 2, 3].forEach(replay); });
+$$('[data-go]').forEach((b) => b.addEventListener('click', () => $(`#v${b.dataset.go}`).scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' })));
+$$('.open').forEach((a) => a.addEventListener('click', (e) => e.preventDefault()));
+
+// Pausa lo que no se ve, y el minuto avanza solo cada 9 s mientras la página está visible
+const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('paused', !e.isIntersecting)), { threshold: 0.1 });
+$$('.stage').forEach((s) => io.observe(s));
+setInterval(() => { if (!document.hidden) tick(); }, 9000);
+
+document.fonts.ready.then(() => [1, 2, 3].forEach(enter));
+</script>
+</body>
+</html>

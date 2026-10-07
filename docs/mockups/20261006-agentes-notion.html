@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Agentes · vista documento + Entrenador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font: "Inter", -apple-system, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --ground: #1a1a1a;
+    --raised: #202020;
+    --card: #202020;
+    --tab-on: #262626;
+    --ink: #ededed;
+    --dim: #a3a3a3;
+    --hairline: #262626;
+    --hairline-strong: #2e2e2e;
+    --accent: #c6f432;
+    --accent-ink: #111;
+    --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+    --success: #3dd68c;
+    --warning: #f5a524;
+    --danger: #e5484d;
+    --gem-blue: rgb(67 126 247);
+    --gem-teal: rgb(39 181 162);
+    --gem-violet: rgb(133 84 246);
+    --gem-pink: rgb(227 71 152);
+    --gem-red: rgb(231 66 65);
+    --gem-orange: rgb(244 115 39);
+    --gem-cyan: rgb(27 180 206);
+    --gem-lime: rgb(136 200 28);
+    --gem-green: rgb(54 193 92);
+    --radius-card: 24px;
+    --radius-control: 10px;
+    --control-h: 36px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  body { min-width: 1440px; }
+  h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+  p { margin: 0; text-wrap: pretty; }
+  code, .mono { font-family: var(--mono); font-size: 12px; }
+  .num { font-variant-numeric: tabular-nums; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i.sm { width: 14px; height: 14px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Mockup title */
+  .mock-title { width: 1440px; margin: 0 auto; padding: 28px 32px 20px; display: flex; align-items: baseline; gap: 14px; }
+  .mock-title h1 { font-size: 20px; font-weight: 600; }
+  .mock-title span { color: var(--dim); font-size: 13px; }
+
+  /* Buttons (36 px) */
+  .btn { height: var(--control-h); padding: 0 14px; display: inline-flex; align-items: center; gap: 8px; border-radius: var(--radius-control); border: 1px solid var(--hairline-strong); background: transparent; color: var(--ink); font: 500 13px var(--font); cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--tab-on); }
+  .btn.is-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .btn.is-quiet { border-color: transparent; color: var(--dim); }
+  .btn.is-quiet:hover { color: var(--ink); }
+  .icon-btn { width: var(--control-h); height: var(--control-h); display: inline-grid; place-items: center; border-radius: var(--radius-control); border: 0; background: transparent; color: var(--dim); cursor: pointer; }
+  .icon-btn:hover { background: var(--tab-on); color: var(--ink); }
+  .icon-btn.is-danger:hover { color: var(--danger); }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--tab-on); color: var(--dim); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.is-success { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+  .pill.is-warning { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+  .pill.is-accent { color: var(--accent); background: var(--accent-soft); }
+  .chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 7px; background: var(--tab-on); color: var(--ink); font: 12px var(--mono); }
+
+  .avatar { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex: none; color: #fff; }
+  .avatar svg { width: 13px; height: 13px; }
+  .avatar.lg { width: 56px; height: 56px; border-radius: 18px; }
+  .avatar.lg svg { width: 28px; height: 28px; }
+  .av-pink { background: var(--gem-pink); } .av-violet { background: var(--gem-violet); } .av-teal { background: var(--gem-teal); }
+  .av-cyan { background: var(--gem-cyan); } .av-orange { background: var(--gem-orange); } .av-blue { background: var(--gem-blue); }
+  .av-lime { background: var(--gem-lime); } .av-green { background: var(--gem-green); } .av-red { background: var(--gem-red); }
+  .av-coach { background: var(--accent); color: var(--accent-ink); }
+
+  /* App frame */
+  .app { width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 272px minmax(0, 1fr) 360px; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline); min-height: 1600px; }
+
+  /* Left tree */
+  .tree { border-right: 1px solid var(--hairline); padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; background: var(--ground); }
+  .tree-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 8px 8px; }
+  .tree-head h2 { font-size: 13px; font-weight: 600; }
+  .tree-search { display: flex; align-items: center; gap: 8px; height: var(--control-h); margin: 0 4px 10px; padding: 0 10px; border-radius: var(--radius-control); background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font-size: 13px; }
+  .tree-search kbd { margin-left: auto; font: 11px var(--mono); color: var(--dim); }
+  .tree-group { margin-top: 10px; }
+  .tree-group-title { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; color: var(--dim); font-size: 12px; font-weight: 500; }
+  .tree-group-title .num { margin-left: auto; }
+  .tree-item { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px 0 22px; border-radius: 8px; color: var(--ink); font-size: 13px; text-decoration: none; }
+  .tree-item:hover { background: var(--raised); }
+  .tree-item[aria-current="page"] { background: var(--tab-on); }
+  .tree-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tree-item .state { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .state.is-active { background: var(--success); }
+  .state.is-idle { background: var(--hairline-strong); box-shadow: inset 0 0 0 1px #3a3a3a; }
+  .tree-item .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .tree-pinned { margin: 0 0 4px; padding: 10px; border-radius: 16px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .tree-pinned b { font-size: 13px; font-weight: 600; display: block; }
+  .tree-pinned small { font-size: 12px; color: var(--dim); }
+  .tree-legend { margin-top: auto; padding: 14px 8px 0; border-top: 1px solid var(--hairline); display: grid; gap: 6px; color: var(--dim); font-size: 12px; }
+  .tree-legend span { display: flex; align-items: center; gap: 8px; }
+
+  /* Document */
+  .doc { padding: 20px 56px 80px; min-width: 0; }
+  .doc-bar { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; margin-bottom: 28px; }
+  .doc-bar a { color: var(--dim); text-decoration: none; }
+  .doc-bar .sep { opacity: .5; }
+  .doc-bar .cur { color: var(--ink); }
+  .doc-bar .right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .doc-inner { max-width: 720px; margin: 0 auto; }
+
+  .doc-title { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 6px; }
+  .doc-title h1 { font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: 0; padding: 2px 6px; margin-left: -6px; border-radius: 10px; }
+  .doc-title h1:hover { box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+  .doc-sub { color: var(--dim); font-size: 14px; margin-bottom: 24px; }
+
+  .coach-summary { display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 18px; border-radius: var(--radius-card); background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); margin-bottom: 28px; }
+  .coach-summary .txt { flex: 1; min-width: 0; }
+  .coach-summary b { display: block; font-size: 15px; font-weight: 600; }
+  .coach-summary small { color: var(--dim); font-size: 13px; }
+
+  .props { display: grid; grid-template-columns: 168px 1fr; row-gap: 2px; margin-bottom: 36px; }
+  .prop-k { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px; color: var(--dim); font-size: 13px; }
+  .prop-v { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 34px; padding: 4px 8px; border-radius: 8px; font-size: 13px; }
+  .prop-v:hover { background: var(--raised); }
+  .prop-v .add { color: var(--dim); }
+  .spark { display: inline-flex; align-items: flex-end; gap: 3px; height: 22px; margin-right: 8px; }
+  .spark i { width: 6px; border-radius: 2px; background: var(--hairline-strong); }
+  .spark i.on { background: var(--ink); }
+
+  .section { margin-top: 40px; }
+  .section-head { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+  .section-head h2 { font-size: 20px; font-weight: 600; }
+  .section-head .meta { color: var(--dim); font-size: 13px; }
+  .section-head .right { margin-left: auto; display: flex; gap: 4px; }
+
+  /* Editable blocks */
+  .block { position: relative; display: flex; gap: 4px; padding: 3px 0; }
+  .block .gutter { width: 44px; margin-left: -48px; display: flex; align-items: flex-start; justify-content: flex-end; gap: 0; padding-top: 3px; opacity: 0; }
+  .block:hover .gutter, .block.is-hover .gutter { opacity: 1; }
+  .gutter button { width: 22px; height: 24px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--dim); cursor: grab; }
+  .gutter button:hover { background: var(--tab-on); color: var(--ink); }
+  .block .content { flex: 1; min-width: 0; padding: 3px 6px; border-radius: 6px; font-size: 15px; line-height: 1.65; }
+  .block.is-hover .content { background: var(--raised); }
+  .block .content.placeholder { color: var(--dim); }
+  .block .content.placeholder .caret { display: inline-block; width: 1.5px; height: 18px; background: var(--ink); vertical-align: -3px; margin-right: 1px; }
+  .block ul { margin: 0; padding-left: 20px; }
+
+  .slash { position: absolute; left: 0; top: 36px; z-index: 20; width: 300px; padding: 6px; border-radius: 16px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong), 0 16px 40px rgb(0 0 0 / .45); }
+  .slash-label { padding: 6px 10px 4px; color: var(--dim); font-size: 12px; }
+  .slash-item { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px; font-size: 13px; }
+  .slash-item[aria-selected="true"] { background: var(--tab-on); }
+  .slash-item .ico { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); }
+  .slash-item small { color: var(--dim); font-size: 12px; margin-left: auto; }
+
+  /* Track changes */
+  ins.tc { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; background: var(--accent-soft); color: var(--ink); border-radius: 3px; padding: 0 2px; }
+  del.tc { text-decoration: line-through; text-decoration-color: var(--danger); color: var(--dim); }
+  .suggest { margin: 6px 0 14px 0; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--hairline-strong); background: var(--card); }
+  .suggest-body { padding: 10px 12px 12px; }
+  .suggest-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; font-size: 12px; color: var(--dim); }
+  .suggest-head b { color: var(--ink); font-weight: 600; }
+  .suggest-head .num { margin-left: auto; }
+  .suggest .content { font-size: 15px; line-height: 1.65; }
+  .suggest .why { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--hairline); color: var(--dim); font-size: 13px; }
+  .suggest .why q { color: var(--ink); quotes: "«" "»"; }
+  .suggest .why .src { font: 11px var(--mono); color: var(--dim); }
+  .suggest-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 12px 12px; }
+
+  /* Memory list */
+  .mem-list { list-style: none; margin: 0; padding: 0; border-radius: var(--radius-card); box-shadow: inset 0 0 0 1px var(--hairline-strong); background: var(--card); overflow: hidden; }
+  .mem-row { display: grid; grid-template-columns: 1fr 150px 92px 112px; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; border-bottom: 1px solid var(--hairline); }
+  .mem-row:last-child { border-bottom: 0; }
+  .mem-row.is-head { padding-top: 10px; padding-bottom: 10px; color: var(--dim); font-size: 12px; font-weight: 500; }
+  .mem-row .fact { font-size: 14px; }
+  .mem-row .src { display: flex; flex-direction: column; font-size: 12px; color: var(--dim); min-width: 0; }
+  .mem-row .src code { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mem-row .date { font-size: 12px; color: var(--dim); }
+  .mem-row .acts { display: flex; justify-content: flex-end; }
+  .mem-row.is-pending .fact ins.tc { background: var(--accent-soft); }
+  .mem-foot { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 12px; color: var(--dim); font-size: 13px; }
+  .mem-foot .num { margin-left: auto; padding-right: 8px; }
+
+  /* Skills */
+  .skill-row { display: flex; align-items: center; gap: 14px; padding: 12px 6px; border-bottom: 1px solid var(--hairline); }
+  .skill-row:last-child { border-bottom: 0; }
+  .skill-row .txt { flex: 1; min-width: 0; }
+  .skill-row b { font: 500 13px var(--mono); }
+  .skill-row p { color: var(--dim); font-size: 13px; }
+  .skill-row a { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font: 11px var(--mono); text-decoration: none; }
+  .skill-row a:hover { color: var(--ink); }
+  .skill-row.is-off b, .skill-row.is-off p { color: var(--dim); }
+  .switch { position: relative; width: 36px; height: 22px; flex: none; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--hairline-strong); pointer-events: none; }
+  .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim); transition: transform 150ms ease-out; }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(14px); background: var(--accent-ink); }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Examples */
+  .examples { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .example { padding: 16px; border-radius: var(--radius-card); background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); display: flex; flex-direction: column; gap: 10px; }
+  .example .ask { font-size: 13px; color: var(--dim); }
+  .example .ask q { color: var(--ink); quotes: "«" "»"; }
+  .example .ans { font-size: 14px; }
+  .example .note { font-size: 12px; color: var(--dim); border-top: 1px solid var(--hairline); padding-top: 10px; }
+
+  /* History */
+  .ver { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: start; padding: 12px 6px; border-bottom: 1px solid var(--hairline); }
+  .ver:last-child { border-bottom: 0; }
+  .ver .tag { font: 500 12px var(--mono); color: var(--dim); padding-top: 2px; }
+  .ver .tag.is-current { color: var(--ink); }
+  .ver b { font-size: 14px; font-weight: 500; }
+  .ver small { display: block; color: var(--dim); font-size: 12px; }
+  .diff { margin-top: 10px; border-radius: 14px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); padding: 8px 0; font: 12px/1.7 var(--mono); }
+  .diff div { padding: 0 14px; white-space: pre-wrap; }
+  .diff .rm { color: var(--dim); } .diff .rm::first-letter { color: var(--danger); }
+  .diff .rm span { text-decoration: line-through; text-decoration-color: var(--danger); }
+  .diff .ad { color: var(--ink); background: var(--accent-soft); }
+  .diff .ad::first-letter { color: var(--accent); }
+
+  /* Right panel */
+  .side { border-left: 1px solid var(--hairline); padding: 16px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
+  .side-head { display: flex; align-items: center; gap: 4px; }
+  .tabs { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+  .tabs span { height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 9px; font-size: 13px; color: var(--dim); }
+  .tabs span[aria-selected="true"] { background: var(--tab-on); color: var(--ink); }
+  .tabs .num { font-size: 12px; }
+  .side-head .icon-btn { margin-left: auto; }
+
+  .panel { border-radius: var(--radius-card); background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+  .panel-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+  .panel-head b { font-size: 15px; font-weight: 600; display: block; }
+  .panel-head small { font-size: 12px; color: var(--dim); }
+  .panel-sec { padding: 12px 16px; border-top: 1px solid var(--hairline); }
+  .panel-sec h3 { font-size: 12px; font-weight: 500; color: var(--dim); margin-bottom: 8px; display: flex; align-items: center; }
+  .panel-sec h3 a { margin-left: auto; color: var(--dim); font-weight: 500; text-decoration: none; }
+  .panel-sec h3 a:hover { color: var(--ink); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 12px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline); }
+  .seg label { position: relative; height: 30px; display: grid; place-items: center; border-radius: 9px; font-size: 12px; color: var(--dim); cursor: pointer; text-align: center; line-height: 1.2; }
+  .seg input { position: absolute; opacity: 0; }
+  .seg input:checked + span { color: var(--ink); }
+  .seg label:has(input:checked) { background: var(--tab-on); }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+  .seg-note { margin-top: 8px; font-size: 12px; color: var(--dim); }
+  .watch { display: flex; flex-wrap: wrap; gap: 6px; }
+  .watch .pill { background: var(--tab-on); color: var(--ink); }
+  .radio { display: flex; gap: 10px; padding: 8px 0; cursor: pointer; }
+  .radio input { accent-color: var(--accent); margin: 3px 0 0; width: 16px; height: 16px; flex: none; }
+  .radio b { font-size: 13px; font-weight: 500; display: block; }
+  .radio small { font-size: 12px; color: var(--dim); }
+  .report { list-style: none; margin: 0; padding: 0; }
+  .report li { display: flex; align-items: center; gap: 10px; height: 34px; font-size: 13px; }
+  .report li .num { margin-left: auto; color: var(--dim); font-size: 12px; }
+  .report li.is-quiet { color: var(--dim); }
+  .panel-foot { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--hairline); }
+  .panel-foot .btn { flex: 1; justify-content: center; }
+
+  .comment { padding: 14px 16px; border-top: 1px solid var(--hairline); }
+  .comment:first-of-type { border-top: 0; }
+  .comment .who { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .comment .who b { font-weight: 600; }
+  .comment .who small { color: var(--dim); font-size: 12px; margin-left: auto; }
+  .comment .anchor { margin: 8px 0 6px; padding-left: 10px; box-shadow: inset 2px 0 0 var(--hairline-strong); color: var(--dim); font-size: 12px; }
+  .comment p { font-size: 13px; }
+  .comment .acts { display: flex; gap: 8px; margin-top: 10px; }
+  .me { width: 22px; height: 22px; border-radius: 50%; background: var(--tab-on); display: grid; place-items: center; font-size: 11px; font-weight: 600; }
+  .reply { margin: 0 16px 16px; height: var(--control-h); display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius-control); background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font-size: 13px; }
+
+  /* States box */
+  .states { width: 1440px; margin: 0 auto; padding: 48px 32px 80px; }
+  .states-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+  .states-head h2 { font-size: 16px; font-weight: 600; }
+  .states-head span { color: var(--dim); font-size: 13px; }
+  .state-box { max-width: 800px; padding: 28px 40px 32px; border-radius: var(--radius-card); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+  .state-box .label { font: 11px var(--mono); color: var(--dim); margin-bottom: 18px; }
+  .ghost { height: 10px; border-radius: 5px; background: var(--hairline); }
+  .mem-row.is-ghost .fact { display: flex; flex-direction: column; gap: 7px; }
+  .empty-lead { padding: 18px 18px 6px; border-bottom: 1px solid var(--hairline); }
+  .empty-lead b { font-size: 14px; font-weight: 600; display: block; }
+  .empty-lead p { color: var(--dim); font-size: 13px; margin-top: 2px; }
+  .empty-lead .btn { margin: 14px 0 12px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11.5" cy="11.5" r="8.5"/><path d="M22 22l-3.5-3.5"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-drag" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></g></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></g></symbol>
+  <symbol id="i-magic" viewBox="0 0 24 24"><path d="M3.5 20.5l11-11M12.5 7.5l2-2 4 4-2 2"/><path d="M9 2.5l.6 1.6 1.6.6-1.6.6L9 6.9l-.6-1.6-1.6-.6 1.6-.6zM19 13.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6zM20 3l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M9.5 15.5c-2 0-3.5 1.5-3.5 3.5 0 1-.8 2-2 2 3.5 1 7-.5 7-3.5"/><path d="M21 3c-4 1-8.5 5-11.5 9.5l2 2C16 11.5 20 7 21 3z"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5" width="13" height="14" rx="3"/><path d="M15.5 10l5-3v10l-5-3"/></symbol>
+  <symbol id="i-task" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8 12l2.5 2.5L16 9"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12c2-4.5 5.5-7 9.5-7s7.5 2.5 9.5 7c-2 4.5-5.5 7-9.5 7s-7.5-2.5-9.5-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 005 5l-8.5 8.5a2.1 2.1 0 01-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/></symbol>
+  <symbol id="i-color" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/><path d="M12 21c-1.5 0-2-1-2-2s1-2 2-2h1.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.5V5a1.5 1.5 0 011.5-1.5h7.5l8 8a2 2 0 010 2.8l-6.2 6.2a2 2 0 01-2.8 0z"/><circle cx="8.5" cy="8.5" r="1.5"/></symbol>
+  <symbol id="i-global" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.5 2.6 3.8 5.8 3.8 9.5S14.5 18.9 12 21.5c-2.5-2.6-3.8-5.8-3.8-9.5S9.5 5.1 12 2.5z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 21h18M6.5 17v-5M11.5 17V7M16.5 17v-8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M13.5 5.5l5 5M4 20l1-5L15.5 4.5a2.1 2.1 0 013 0l1 1a2.1 2.1 0 010 3L9 19z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6 6.5l1 13a1.5 1.5 0 001.5 1.4h7a1.5 1.5 0 001.5-1.4l1-13"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.5 4.5H19.5V10.5M19.5 4.5L11 13M17 14v4.5a1.5 1.5 0 01-1.5 1.5h-10A1.5 1.5 0 014 18.5v-10A1.5 1.5 0 015.5 7H10"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 102.5-6L3.5 8.5M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="2.5" y="3.5" width="19" height="17" rx="4"/><path d="M15 3.5v17"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 18.5V5.5A2 2 0 016 3.5h13v14H6a2 2 0 00-2 2 2 2 0 002 2h13"/><path d="M8.5 8h6"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M7.5 18.5H7c-3 0-4.5-1.5-4.5-4.5V8c0-3 1.5-4.5 4.5-4.5h10c3 0 4.5 1.5 4.5 4.5v6c0 3-1.5 4.5-4.5 4.5h-.5L12 21z"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6V4.5h16V6M12 4.5v15M9 19.5h6"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2.5H7A2.5 2.5 0 004.5 5v14A2.5 2.5 0 007 21.5h10a2.5 2.5 0 002.5-2.5V8z"/><path d="M14 2.5V8h5.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5l8 3v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10v-6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-flower" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M12 9.5C10 6 10 3.5 12 2.5c2 1 2 3.5 0 7zM14.5 12c3.5-2 6-2 7 0-1 2-3.5 2-7 0zM12 14.5c2 3.5 2 6 0 7-2-1-2-3.5 0-7zM9.5 12c-3.5 2-6 2-7 0 1-2 3.5-2 7 0z"/></symbol>
+</svg>
+
+<header class="mock-title">
+  <h1>Agentes · vista documento + Entrenador</h1>
+  <span>Lens Workspaces · página de «Diseñador UI» con 3 mejoras propuestas</span>
+</header>
+
+<div class="app">
+
+  <!-- ===== Árbol de agentes ===== -->
+  <nav class="tree" aria-label="Agentes">
+    <div class="tree-head">
+      <h2>Agentes <span class="num" style="color:var(--dim);font-weight:500">24</span></h2>
+      <button class="icon-btn" aria-label="Nuevo agente"><svg class="i"><use href="#i-add"/></svg></button>
+    </div>
+    <div class="tree-search"><svg class="i"><use href="#i-search"/></svg>Buscar agente<kbd>Ctrl K</kbd></div>
+
+    <a class="tree-pinned" href="#entrenador">
+      <span class="avatar av-coach" style="width:32px;height:32px;border-radius:10px"><svg class="i"><use href="#i-magic"/></svg></span>
+      <span style="flex:1;min-width:0"><b>Entrenador</b><small>Corrió hoy a las 03:00</small></span>
+      <span class="badge" style="min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:color-mix(in srgb,var(--warning) 16%,transparent);color:var(--warning);font-size:11px;font-weight:600;display:grid;place-items:center">6</span>
+    </a>
+
+    <div class="tree-group">
+      <div class="tree-group-title"><svg class="i sm"><use href="#i-chev-d"/></svg><svg class="i sm"><use href="#i-brush"/></svg>Diseño<span class="num">9</span></div>
+      <a class="tree-item" href="#" aria-current="page"><span class="avatar av-pink"><svg class="i"><use href="#i-flower"/></svg></span><span class="name">Diseñador UI</span><span class="badge" aria-label="3 sugerencias">3</span></a>
+      <a class="tree-item" href="#"><span class="avatar av-violet"><svg class="i"><use href="#i-flower"/></svg></span><span class="name">Mockups en variantes</span><span class="badge" aria-label="1 sugerencia">1</span></a>
+      <a class="tree-item" href="#"><span class="avatar av-teal"><svg class="i"><use href="#i-brush"/></svg></span><span class="name">Estados de pantalla</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-cyan"><svg class="i"><use href="#i-brush"/></svg></span><span class="name">Responsive</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-pink"><svg class="i"><use href="#i-play"/></svg></span><span class="name">Motion</span><span class="state is-idle" aria-label="Sin uso esta semana"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-blue"><svg class="i"><use href="#i-eye"/></svg></span><span class="name">De captura a mockup</span><span class="state is-idle" aria-label="Sin uso esta semana"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-orange"><svg class="i"><use href="#i-shield"/></svg></span><span class="name">Crítico de diseño</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-lime"><svg class="i"><use href="#i-search"/></svg></span><span class="name">Cazador de referencias</span><span class="state is-idle" aria-label="Sin uso esta semana"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-pink"><svg class="i"><use href="#i-text"/></svg></span><span class="name">Copy en español</span><span class="state is-active" aria-label="Activo"></span></a>
+    </div>
+
+    <div class="tree-group">
+      <div class="tree-group-title"><svg class="i sm"><use href="#i-chev-d"/></svg><svg class="i sm"><use href="#i-code"/></svg>Código<span class="num">7</span></div>
+      <a class="tree-item" href="#"><span class="avatar av-blue"><svg class="i"><use href="#i-shield"/></svg></span><span class="name">Revisor de código</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-green"><svg class="i"><use href="#i-shield"/></svg></span><span class="name">Seguridad</span><span class="state is-idle" aria-label="Sin uso esta semana"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-lime"><svg class="i"><use href="#i-check"/></svg></span><span class="name">Tester</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-teal"><svg class="i"><use href="#i-search"/></svg></span><span class="name">Explorador del repo</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-orange"><svg class="i"><use href="#i-code"/></svg></span><span class="name">Depurador</span><span class="state is-active" aria-label="Activo"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-violet"><svg class="i"><use href="#i-global"/></svg></span><span class="name">Investigador</span><span class="state is-idle" aria-label="Sin uso esta semana"></span></a>
+      <a class="tree-item" href="#"><span class="avatar av-red"><svg class="i"><use href="#i-history"/></svg></span><span class="name">Commits y PR</span><span class="state is-active" aria-label="Activo"></span></a>
+    </div>
+
+    <div class="tree-group">
+      <div class="tree-group-title"><svg class="i sm"><use href="#i-chev-r"/></svg><svg class="i sm"><use href="#i-video"/></svg>Video<span class="num">6</span></div>
+    </div>
+
+    <div class="tree-group">
+      <div class="tree-group-title"><svg class="i sm"><use href="#i-chev-d"/></svg><svg class="i sm"><use href="#i-task"/></svg>Pedidos<span class="num">1</span></div>
+      <a class="tree-item" href="#"><span class="avatar av-orange"><svg class="i"><use href="#i-task"/></svg></span><span class="name">Gestor de pedidos</span><span class="badge" aria-label="2 sugerencias">2</span></a>
+    </div>
+
+    <div class="tree-group">
+      <div class="tree-group-title"><svg class="i sm"><use href="#i-chev-d"/></svg><svg class="i sm"><use href="#i-eye"/></svg>Apoyo<span class="num">1</span></div>
+      <a class="tree-item" href="#"><span class="avatar av-cyan"><svg class="i"><use href="#i-eye"/></svg></span><span class="name">Lector de imágenes</span><span class="state is-active" aria-label="Activo"></span></a>
+    </div>
+
+    <div class="tree-legend">
+      <span><span class="state is-active" style="width:6px;height:6px;border-radius:50%"></span>Usado en los últimos 7 días</span>
+      <span><span class="state is-idle" style="width:6px;height:6px;border-radius:50%"></span>Sin uso esta semana</span>
+      <span><span style="width:6px;height:6px;border-radius:50%;background:var(--warning)"></span>Tiene mejoras por revisar</span>
+    </div>
+  </nav>
+
+  <!-- ===== Página del agente ===== -->
+  <main class="doc">
+    <div class="doc-bar">
+      <a href="#">Agentes</a><span class="sep">/</span><a href="#">Diseño</a><span class="sep">/</span><span class="cur">Diseñador UI</span>
+      <span class="right">
+        <span style="margin-right:8px">Guardado hace 2 min</span>
+        <button class="btn is-quiet"><svg class="i"><use href="#i-file"/></svg>Ver como .md</button>
+        <button class="icon-btn" aria-label="Más opciones"><svg class="i"><use href="#i-more"/></svg></button>
+      </span>
+    </div>
+
+    <div class="doc-inner">
+      <span class="avatar av-pink lg" style="margin-bottom:16px"><svg class="i"><use href="#i-flower"/></svg></span>
+      <div class="doc-title"><h1 contenteditable="true" aria-label="Nombre del agente">Diseñador UI</h1></div>
+      <p class="doc-sub">Interfaz · de fábrica, editado por ti</p>
+
+      <section class="coach-summary" aria-label="Resumen del Entrenador">
+        <span class="avatar av-coach" style="width:40px;height:40px;border-radius:12px"><svg class="i" style="width:20px;height:20px"><use href="#i-magic"/></svg></span>
+        <div class="txt">
+          <b>3 mejoras propuestas a partir de 12 sesiones</b>
+          <small>El Entrenador revisó del 29 sep al 6 oct · 2 en las instrucciones, 1 en la memoria</small>
+        </div>
+        <button class="btn">Revisar una por una</button>
+        <button class="btn is-primary"><svg class="i"><use href="#i-check"/></svg>Aceptar las 3</button>
+      </section>
+
+      <div class="props" role="list" aria-label="Propiedades">
+        <div class="prop-k"><svg class="i"><use href="#i-cpu"/></svg>Modelo</div>
+        <div class="prop-v"><span class="pill">Heredado del chat</span></div>
+
+        <div class="prop-k"><svg class="i"><use href="#i-tool"/></svg>Herramientas</div>
+        <div class="prop-v"><span class="chip">Read</span><span class="chip">Grep</span><span class="chip">Glob</span><span class="chip">Edit</span><span class="chip">Write</span><svg class="i sm add"><use href="#i-add"/></svg></div>
+
+        <div class="prop-k"><svg class="i"><use href="#i-color"/></svg>Color</div>
+        <div class="prop-v"><span class="avatar av-pink" style="width:16px;height:16px;border-radius:5px"></span>Rosa · flor · feliz</div>
+
+        <div class="prop-k"><svg class="i"><use href="#i-info"/></svg>Cuándo usarlo</div>
+        <div class="prop-v">Para diseñar o pulir pantallas y componentes: layout, jerarquía, estados vacíos, tokens y detalle visual.</div>
+
+        <div class="prop-k"><svg class="i"><use href="#i-tag"/></svg>Se activa con</div>
+        <div class="prop-v"><span class="chip">diseño</span><span class="chip">mockup</span><span class="chip">interfaz</span><span class="chip">ui</span><span class="chip">estilo</span></div>
+
+        <div class="prop-k"><svg class="i"><use href="#i-global"/></svg>Alcance</div>
+        <div class="prop-v">Global · todos los workspaces</div>
+
+        <div class="prop-k"><svg class="i"><use href="#i-chart"/></svg>Uso, 7 días</div>
+        <div class="prop-v">
+          <span class="spark" aria-hidden="true"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i><i style="height:90%"></i><i style="height:70%"></i><i style="height:20%"></i><i class="on" style="height:100%"></i></span>
+          <span class="num">41 llamadas</span><span style="color:var(--dim)">· 3 correcciones tuyas</span>
+        </div>
+      </div>
+
+      <!-- Instrucciones -->
+      <section class="section" aria-labelledby="h-instr">
+        <div class="section-head">
+          <h2 id="h-instr">Instrucciones</h2>
+          <span class="meta">v4 · 2 sugerencias</span>
+          <span class="right"><button class="btn is-quiet"><svg class="i"><use href="#i-history"/></svg>Comparar versiones</button></span>
+        </div>
+
+        <div class="block"><div class="gutter"><button aria-label="Agregar bloque"><svg class="i sm"><use href="#i-add"/></svg></button><button aria-label="Mover bloque"><svg class="i sm"><use href="#i-drag"/></svg></button></div>
+          <div class="content">Eres un diseñador de interfaces que también escribe el código.</div></div>
+
+        <div class="block is-hover"><div class="gutter"><button aria-label="Agregar bloque"><svg class="i sm"><use href="#i-add"/></svg></button><button aria-label="Mover bloque"><svg class="i sm"><use href="#i-drag"/></svg></button></div>
+          <div class="content">Usa los tokens y componentes del proyecto, cuida jerarquía, espaciado, estados (vacío, cargando, error) y accesibilidad.</div></div>
+
+        <div class="block"><div class="gutter"><button aria-label="Agregar bloque"><svg class="i sm"><use href="#i-add"/></svg></button><button aria-label="Mover bloque"><svg class="i sm"><use href="#i-drag"/></svg></button></div>
+          <div class="content">Nada de colores sueltos ni estilos genéricos.</div></div>
+
+        <!-- Sugerencia 1: bloque nuevo -->
+        <article class="suggest" aria-label="Sugerencia 1 de 3">
+          <div class="suggest-head"><svg class="i sm" style="color:var(--accent)"><use href="#i-magic"/></svg><b>Entrenador</b> sugiere agregar un bloque<span class="num">1 de 3</span></div>
+          <div class="suggest-body">
+            <div class="content"><ins class="tc">Copy de la interfaz en español neutro con «tú». Nunca voseo: nada de «tenés», «fijate» ni «acá».</ins></div>
+            <div class="why">Te corregí 3 veces por voseo: <q>no uses voseo, es español neutro</q><br><span class="src">sesión 4a484c58 · relay · 2 oct</span> <span class="src">· sesión 9c1e07ab · erp · 3 oct</span> <span class="src">· sesión e2f5d310 · lens · 5 oct</span></div>
+          </div>
+          <div class="suggest-actions"><button class="btn"><svg class="i"><use href="#i-close"/></svg>Rechazar</button><button class="btn"><svg class="i"><use href="#i-check"/></svg>Aceptar</button></div>
+        </article>
+
+        <!-- Sugerencia 2: reescribir bloque -->
+        <article class="suggest" aria-label="Sugerencia 2 de 3">
+          <div class="suggest-head"><svg class="i sm" style="color:var(--accent)"><use href="#i-magic"/></svg><b>Entrenador</b> sugiere cambiar este bloque<span class="num">2 de 3</span></div>
+          <div class="suggest-body">
+            <div class="content">Explica en 2-3 líneas las decisiones<del class="tc">.</del><ins class="tc">, sin secciones ni títulos tipo «Cómo funciona» o «Qué probé».</ins></div>
+            <div class="why">En 4 de 12 sesiones respondió con secciones y pediste acortar.<br><span class="src">sesión 71d0b9e4 · lens · 30 sep</span> <span class="src">· sesión b38a2c55 · erp · 4 oct</span></div>
+          </div>
+          <div class="suggest-actions"><button class="btn"><svg class="i"><use href="#i-close"/></svg>Rechazar</button><button class="btn"><svg class="i"><use href="#i-check"/></svg>Aceptar</button></div>
+        </article>
+
+        <div class="block is-hover" style="margin-bottom:260px"><div class="gutter"><button aria-label="Agregar bloque"><svg class="i sm"><use href="#i-add"/></svg></button><button aria-label="Mover bloque"><svg class="i sm"><use href="#i-drag"/></svg></button></div>
+          <div class="content placeholder"><span style="color:var(--ink)">/</span><span class="caret"></span> Escribe o usa «/» para insertar</div>
+          <div class="slash" role="listbox" aria-label="Insertar bloque">
+            <div class="slash-label">Insertar</div>
+            <div class="slash-item" role="option" aria-selected="true"><span class="ico"><svg class="i sm"><use href="#i-text"/></svg></span>Texto</div>
+            <div class="slash-item" role="option"><span class="ico"><svg class="i sm"><use href="#i-shield"/></svg></span>Regla que no se negocia<small>!</small></div>
+            <div class="slash-item" role="option"><span class="ico"><svg class="i sm"><use href="#i-list"/></svg></span>Lista</div>
+            <div class="slash-item" role="option"><span class="ico"><svg class="i sm"><use href="#i-file"/></svg></span>Leer un archivo antes<small>@</small></div>
+            <div class="slash-item" role="option"><span class="ico"><svg class="i sm"><use href="#i-book"/></svg></span>Usar una skill</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Memoria -->
+      <section class="section" aria-labelledby="h-mem">
+        <div class="section-head">
+          <h2 id="h-mem">Memoria</h2>
+          <span class="meta">Lo que aprendió de tus sesiones</span>
+          <span class="right"><span class="pill is-warning"><span class="dot"></span>1 por aprobar</span></span>
+        </div>
+        <ul class="mem-list">
+          <li class="mem-row is-head"><span>Hecho</span><span>Fuente</span><span>Fecha</span><span></span></li>
+          <li class="mem-row is-pending">
+            <span class="fact"><ins class="tc">Al actualizar un mockup, cambia solo lo pedido: no muevas, renumeres ni reescribas el resto.</ins></span>
+            <span class="src">Entrenador<code>de 3 sesiones · lens</code></span>
+            <span class="date num">6 oct</span>
+            <span class="acts">
+              <button class="icon-btn" aria-label="Aprobar hecho" style="color:var(--accent)"><svg class="i"><use href="#i-check"/></svg></button>
+              <button class="icon-btn" aria-label="Editar hecho"><svg class="i"><use href="#i-edit"/></svg></button>
+              <button class="icon-btn is-danger" aria-label="Rechazar hecho"><svg class="i"><use href="#i-close"/></svg></button>
+            </span>
+          </li>
+          <li class="mem-row">
+            <span class="fact">Cada vacío tiene la forma de su pantalla: una tabla vacía es una tabla con filas fantasma.</span>
+            <span class="src">Tú<code>sesión 5b7f2e10 · erp</code></span>
+            <span class="date num">14 sep</span>
+            <span class="acts"><button class="icon-btn" aria-label="Editar hecho"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn is-danger" aria-label="Borrar hecho"><svg class="i"><use href="#i-trash"/></svg></button></span>
+          </li>
+          <li class="mem-row">
+            <span class="fact">Botones de 36 px tomados de <code>lib/botones.ts</code>, nunca armados a mano.</span>
+            <span class="src">Tú<code>sesión 5b7f2e10 · erp</code></span>
+            <span class="date num">14 sep</span>
+            <span class="acts"><button class="icon-btn" aria-label="Editar hecho"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn is-danger" aria-label="Borrar hecho"><svg class="i"><use href="#i-trash"/></svg></button></span>
+          </li>
+          <li class="mem-row">
+            <span class="fact">Nada de fondos pastel: la tarjeta es lisa y el color va solo en la pastilla de estado.</span>
+            <span class="src">Entrenador<code>sesión 0d93c4a7 · erp</code></span>
+            <span class="date num">19 sep</span>
+            <span class="acts"><button class="icon-btn" aria-label="Editar hecho"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn is-danger" aria-label="Borrar hecho"><svg class="i"><use href="#i-trash"/></svg></button></span>
+          </li>
+          <li class="mem-row">
+            <span class="fact">Sin barras de color a la izquierda de las tarjetas.</span>
+            <span class="src">Entrenador<code>sesión 3a6e81f2 · erp</code></span>
+            <span class="date num">22 sep</span>
+            <span class="acts"><button class="icon-btn" aria-label="Editar hecho"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn is-danger" aria-label="Borrar hecho"><svg class="i"><use href="#i-trash"/></svg></button></span>
+          </li>
+          <li class="mem-row">
+            <span class="fact">Los iconos salen de Iconsax (<code>diseno.json</code>), en trazo y con <code>currentColor</code>.</span>
+            <span class="src">Tú<code>sesión c47a5d08 · lens</code></span>
+            <span class="date num">1 oct</span>
+            <span class="acts"><button class="icon-btn" aria-label="Editar hecho"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn is-danger" aria-label="Borrar hecho"><svg class="i"><use href="#i-trash"/></svg></button></span>
+          </li>
+          <li class="mem-foot"><button class="btn is-quiet"><svg class="i"><use href="#i-add"/></svg>Agregar un hecho</button><span class="num">6 hechos · 1 por aprobar</span></li>
+        </ul>
+      </section>
+
+      <!-- Skills -->
+      <section class="section" aria-labelledby="h-skills">
+        <div class="section-head"><h2 id="h-skills">Skills</h2><span class="meta">2 de 3 activas</span><span class="right"><button class="btn is-quiet"><svg class="i"><use href="#i-add"/></svg>Agregar skill</button></span></div>
+        <div class="skill-row">
+          <label class="switch"><input type="checkbox" role="switch" checked aria-label="Usar frontend-design"><span></span></label>
+          <div class="txt"><b>frontend-design</b><p>Interfaces con dirección estética clara y detalle de producción.</p></div>
+          <a href="#"><svg class="i sm"><use href="#i-link"/></svg>~/.claude/skills/frontend-design/SKILL.md</a>
+        </div>
+        <div class="skill-row">
+          <label class="switch"><input type="checkbox" role="switch" checked aria-label="Usar baseline-ui"><span></span></label>
+          <div class="txt"><b>baseline-ui</b><p>Base contra el diseño genérico: tipografía, layout, estados, animación.</p></div>
+          <a href="#"><svg class="i sm"><use href="#i-link"/></svg>~/.claude/skills/baseline-ui/SKILL.md</a>
+        </div>
+        <div class="skill-row is-off">
+          <label class="switch"><input type="checkbox" role="switch" aria-label="Usar mobile"><span></span></label>
+          <div class="txt"><b>mobile</b><p>Patrones táctiles y tamaños de 44 px. Apagada: la usa Responsive.</p></div>
+          <a href="#"><svg class="i sm"><use href="#i-link"/></svg>~/.claude/skills/mobile/SKILL.md</a>
+        </div>
+      </section>
+
+      <!-- Ejemplos -->
+      <section class="section" aria-labelledby="h-ej">
+        <div class="section-head"><h2 id="h-ej">Ejemplos</h2><span class="meta">Le muestran qué esperas</span><span class="right"><button class="btn is-quiet"><svg class="i"><use href="#i-add"/></svg>Agregar ejemplo</button></span></div>
+        <div class="examples">
+          <article class="example">
+            <span class="pill is-success" style="align-self:flex-start"><span class="dot"></span>Buen uso</span>
+            <p class="ask">Pedido: <q>pule el vacío de la tabla de facturas</q></p>
+            <p class="ans">Tabla con su encabezado y tres filas fantasma, un botón «Emitir factura» de 36 px y dos líneas con el porqué.</p>
+            <p class="note">De la sesión 5b7f2e10 · erp · lo marcaste como bueno</p>
+          </article>
+          <article class="example">
+            <span class="pill" style="align-self:flex-start;color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent)"><span class="dot"></span>Mal uso</span>
+            <p class="ask">Pedido: <q>arma el vacío de pagos</q></p>
+            <p class="ans">Tarjeta con un ícono de caja al centro, «No hay datos» y fondo <code>bg-emerald-50</code>.</p>
+            <p class="note">Rompe dos reglas: vacío genérico y fondo pastel</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Historial -->
+      <section class="section" aria-labelledby="h-hist">
+        <div class="section-head"><h2 id="h-hist">Historial de cambios</h2><span class="meta">4 versiones</span></div>
+        <div class="ver">
+          <span class="tag is-current">v4</span>
+          <div><b>Versión actual</b><small>Tú · 28 sep · agregaste un bloque</small>
+            <div class="diff" aria-label="Diferencias entre v3 y v4">
+              <div class="ad">+ Nada de colores sueltos ni estilos genéricos.</div>
+              <div class="rm">- <span>No inventes colores.</span></div>
+            </div>
+          </div>
+          <span></span>
+        </div>
+        <div class="ver">
+          <span class="tag">v3</span>
+          <div><b>Aceptaste una mejora del Entrenador</b><small>Entrenador · 19 sep · estados vacío, cargando y error</small></div>
+          <button class="btn is-quiet">Restaurar</button>
+        </div>
+        <div class="ver">
+          <span class="tag">v2</span>
+          <div><b>Agregaste las skills frontend-design y baseline-ui</b><small>Tú · 12 sep</small></div>
+          <button class="btn is-quiet">Restaurar</button>
+        </div>
+        <div class="ver">
+          <span class="tag">v1</span>
+          <div><b>Versión de fábrica</b><small>Lens Workspaces · 2 sep</small></div>
+          <button class="btn is-quiet">Restaurar</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===== Panel derecho ===== -->
+  <aside class="side" aria-label="Entrenador y comentarios">
+    <div class="side-head">
+      <div class="tabs" role="tablist">
+        <span role="tab" aria-selected="true">Entrenador</span>
+        <span role="tab" aria-selected="false">Comentarios <span class="num">2</span></span>
+      </div>
+      <button class="icon-btn" aria-label="Ocultar panel"><svg class="i"><use href="#i-side"/></svg></button>
+    </div>
+
+    <section class="panel" id="entrenador" aria-labelledby="h-coach">
+      <div class="panel-head">
+        <span class="avatar av-coach" style="width:36px;height:36px;border-radius:11px"><svg class="i" style="width:18px;height:18px"><use href="#i-magic"/></svg></span>
+        <div style="flex:1"><b id="h-coach">Entrenador</b><small>Revisa sesiones y propone mejoras</small></div>
+        <span class="pill is-success"><span class="dot"></span>Al día</span>
+      </div>
+
+      <div class="panel-sec">
+        <h3>Cuándo corre</h3>
+        <div class="seg" role="radiogroup" aria-label="Cuándo corre">
+          <label><input type="radio" name="when"><span>Manual</span></label>
+          <label><input type="radio" name="when"><span>Al cerrar sesión</span></label>
+          <label><input type="radio" name="when" checked><span>Cada noche</span></label>
+        </div>
+        <p class="seg-note">A las 03:00, solo con sesiones nuevas. Próxima: mañana.</p>
+      </div>
+
+      <div class="panel-sec">
+        <h3>Agentes que vigila<a href="#">Editar</a></h3>
+        <div class="watch">
+          <span class="pill">Diseño · 9</span><span class="pill">Pedidos · 1</span><span class="pill">Lector de imágenes</span>
+        </div>
+        <p class="seg-note">11 de 24. Video y Código quedan fuera.</p>
+      </div>
+
+      <div class="panel-sec">
+        <h3>Cómo aplica los cambios</h3>
+        <label class="radio"><input type="radio" name="apply" checked><span><b>Pide tu aprobación</b><small>Todo llega como sugerencia. Recomendado.</small></span></label>
+        <label class="radio"><input type="radio" name="apply"><span><b>Aplica solo la memoria</b><small>Las instrucciones siguen pidiendo aprobación.</small></span></label>
+        <label class="radio"><input type="radio" name="apply"><span><b>Aplica todo solo</b><small>Puedes deshacer desde el historial.</small></span></label>
+      </div>
+
+      <div class="panel-sec">
+        <h3>Último informe · hoy 03:00<a href="#">Ver completo</a></h3>
+        <ul class="report">
+          <li><span class="avatar av-pink"><svg class="i"><use href="#i-flower"/></svg></span>Diseñador UI<span class="num">3 mejoras</span></li>
+          <li><span class="avatar av-orange"><svg class="i"><use href="#i-task"/></svg></span>Gestor de pedidos<span class="num">2 mejoras</span></li>
+          <li><span class="avatar av-violet"><svg class="i"><use href="#i-flower"/></svg></span>Mockups en variantes<span class="num">1 mejora</span></li>
+          <li class="is-quiet"><span class="avatar" style="background:var(--tab-on);color:var(--dim)"><svg class="i"><use href="#i-check"/></svg></span>8 agentes sin cambios<span class="num">12 sesiones</span></li>
+        </ul>
+      </div>
+
+      <div class="panel-foot">
+        <button class="btn"><svg class="i"><use href="#i-play"/></svg>Correr ahora</button>
+        <button class="btn is-quiet">Ver sus instrucciones</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h-com">
+      <div class="panel-head"><div style="flex:1"><b id="h-com">Comentarios</b><small>2 abiertos en esta página</small></div></div>
+      <div class="comment" style="border-top:1px solid var(--hairline)">
+        <div class="who"><span class="me">JB</span><b>Josbert</b><small>hace 1 h</small></div>
+        <p class="anchor">Sugerencia 1 · español neutro</p>
+        <p>Esta regla también debería ir en «Copy en español» y en «Mockups en variantes».</p>
+        <div class="acts"><button class="btn is-quiet">Responder</button><button class="btn is-quiet">Resolver</button></div>
+      </div>
+      <div class="comment">
+        <div class="who"><span class="avatar av-coach"><svg class="i"><use href="#i-magic"/></svg></span><b>Entrenador</b><small>hoy 03:00</small></div>
+        <p class="anchor">Herramientas</p>
+        <p>En 2 sesiones abrió capturas con Read y gastó contexto. Podría delegarlas al Lector de imágenes. Aún no lo propongo: necesito una sesión más para confirmarlo.</p>
+        <div class="acts"><button class="btn">Proponerlo ya</button><button class="btn is-quiet">Ignorar</button></div>
+      </div>
+      <div class="reply">Escribe un comentario…</div>
+    </section>
+  </aside>
+</div>
+
+<!-- ===== Estado vacío ===== -->
+<section class="states" aria-labelledby="h-states">
+  <div class="states-head"><h2 id="h-states">Estado vacío · Memoria</h2><span>Así se ve la sección en «Investigador», que aún no tiene hechos</span></div>
+  <div class="state-box">
+    <p class="label">VACÍO</p>
+    <div class="section-head" style="margin-bottom:8px">
+      <h2 style="font-size:20px;font-weight:600">Memoria</h2>
+      <span class="meta">Lo que aprendió de tus sesiones</span>
+    </div>
+    <ul class="mem-list">
+      <li class="mem-row is-head"><span>Hecho</span><span>Fuente</span><span>Fecha</span><span></span></li>
+      <li class="empty-lead" style="list-style:none">
+        <b>Este agente todavía no aprendió nada</b>
+        <p>Aquí aparecerán los hechos que le enseñes o que el Entrenador saque de tus sesiones. Anoche revisó 2 sesiones del Investigador y no encontró correcciones.</p>
+        <button class="btn"><svg class="i"><use href="#i-add"/></svg>Agregar el primer hecho</button>
+      </li>
+      <li class="mem-row is-ghost" aria-hidden="true"><span class="fact"><span class="ghost" style="width:78%"></span></span><span class="ghost" style="width:70%"></span><span class="ghost" style="width:44px"></span><span></span></li>
+      <li class="mem-row is-ghost" aria-hidden="true" style="opacity:.6"><span class="fact"><span class="ghost" style="width:62%"></span></span><span class="ghost" style="width:56%"></span><span class="ghost" style="width:38px"></span><span></span></li>
+      <li class="mem-row is-ghost" aria-hidden="true" style="opacity:.3"><span class="fact"><span class="ghost" style="width:70%"></span></span><span class="ghost" style="width:64%"></span><span class="ghost" style="width:42px"></span><span></span></li>
+    </ul>
+  </div>
+</section>
+
+</body>
+</html>

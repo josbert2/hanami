@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="es" data-theme="grafito">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Revisar cambios · propuesta</title>
+<style>
+:root {
+  --font: "Inter", -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --ground: #1a1a1a;
+  --raised: #202020;
+  --raised-2: #262626;
+  --code: #141414;
+  --rail: #161616;
+  --ink: #ededed;
+  --ink-2: #d6d6d6;
+  --dim: #a3a3a3;
+  --dim-3: #6b6b6b;
+  --hairline: #262626;
+  --hairline-strong: #2e2e2e;
+  --success: #3dd68c;
+  --danger: #ff6b70;
+  --warning: #f5a524;
+  --accent: #c6f432;
+  --accent-ink: #111;
+  --radius-card: 20px;
+  --radius-control: 10px;
+  --control-h: 36px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--code); color: var(--ink); font: 13px/1.45 var(--font); -webkit-font-smoothing: antialiased; padding: 48px 0 96px; }
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+p { text-wrap: pretty; margin: 0; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+button { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.add { color: var(--success); font-variant-numeric: tabular-nums; }
+.del { color: var(--danger); font-variant-numeric: tabular-nums; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+svg.i.sm { width: 14px; height: 14px; }
+
+/* Page chrome around the frames (not part of the product). */
+.page-head { width: 1440px; margin: 0 auto 28px; display: flex; align-items: baseline; justify-content: space-between; }
+.page-head h1 { font-size: 20px; font-weight: 600; }
+.page-head p { color: var(--dim); max-width: 720px; }
+.frame-label { width: 1440px; margin: 56px auto 14px; display: flex; gap: 12px; align-items: baseline; color: var(--dim); }
+.frame-label b { color: var(--ink); font-weight: 600; font-size: 14px; }
+.frame-label .num { color: var(--dim-3); }
+
+/* ── Frame ─────────────────────────────────────────────────────────────── */
+.frame { width: 1440px; margin: 0 auto; background: var(--ground); border: 1px solid #2a2a2a; border-radius: 16px; overflow: hidden; display: grid; grid-template-columns: 56px 1fr; }
+.rail { background: var(--rail); border-right: 1px solid #242424; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; }
+.rail-logo { width: 28px; height: 28px; border-radius: 8px; background: var(--raised-2); display: grid; place-items: center; margin-bottom: 10px; color: var(--ink); font-weight: 700; font-size: 12px; }
+.rail-item { width: 36px; height: 36px; border-radius: var(--radius-control); display: grid; place-items: center; color: var(--dim-3); background: none; border: 0; }
+.rail-item[aria-current="true"] { background: var(--raised-2); color: var(--ink); }
+.rail-spacer { flex: 1; }
+.app { min-width: 0; display: flex; flex-direction: column; }
+
+/* Header */
+.top { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 20px 0 14px; border-bottom: 1px solid var(--hairline); }
+.icon-btn { width: var(--control-h); height: var(--control-h); border-radius: var(--radius-control); border: 0; background: none; color: var(--dim); display: grid; place-items: center; }
+.crumbs { display: flex; align-items: center; gap: 8px; color: var(--dim); min-width: 0; }
+.crumbs b { color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+.crumbs .sep { color: var(--dim-3); }
+.tabs { margin-left: 18px; display: inline-flex; padding: 3px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.tab { height: 30px; padding: 0 12px; border-radius: 9px; border: 0; background: none; color: var(--dim); display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
+.tab[aria-selected="true"] { background: var(--raised-2); color: var(--ink); box-shadow: inset 0 0 0 1px #343434; }
+.tab .count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: rgba(255,255,255,.08); font-size: 11px; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums; }
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.branch { height: 28px; padding: 0 10px; border-radius: 8px; background: var(--raised-2); color: var(--dim); display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; }
+.branch b { color: var(--ink-2); font-weight: 500; }
+
+/* Buttons: one height, three weights. */
+.btn { height: var(--control-h); padding: 0 14px; border-radius: var(--radius-control); border: 0; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.btn-ghost { background: none; color: var(--dim); }
+.btn-ghost:hover { background: var(--raised-2); color: var(--ink); }
+.btn-quiet { background: var(--raised-2); color: var(--ink-2); box-shadow: inset 0 0 0 1px #333; }
+.btn-ink { background: var(--ink); color: #111; }
+.btn-accent { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn[disabled] { background: var(--raised-2); color: var(--dim-3); box-shadow: none; cursor: not-allowed; }
+.btn .kbd { margin-left: 2px; }
+.kbd { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--dim); font: 500 11px/20px var(--mono); text-align: center; display: inline-block; }
+.btn-accent .kbd { background: rgba(0,0,0,.14); color: #111; }
+:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; }
+
+/* Pills: the only place where status color lives. */
+.pill { height: 22px; padding: 0 8px; border-radius: 99px; display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 500; white-space: nowrap; background: rgba(255,255,255,.06); color: var(--dim); }
+.pill.is-ok { background: color-mix(in srgb, var(--success) 13%, transparent); color: var(--success); }
+.pill.is-warn { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+.pill.is-off { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
+.pill.is-mine { background: rgba(255,255,255,.07); color: var(--ink-2); }
+
+/* Summary */
+.summary { display: grid; grid-template-columns: 1fr 400px; gap: 40px; padding: 26px 28px 24px; border-bottom: 1px solid var(--hairline); }
+.eyebrow { color: var(--dim); font-size: 12px; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.eyebrow .dot { width: 3px; height: 3px; border-radius: 9px; background: var(--dim-3); }
+.summary h1 { font-size: 22px; line-height: 1.25; font-weight: 600; letter-spacing: 0; margin-bottom: 10px; }
+.sum-text { color: var(--ink-2); font-size: 14px; line-height: 1.6; max-width: 760px; }
+.sum-text code { background: var(--raised-2); padding: 1px 5px; border-radius: 5px; color: var(--ink); }
+.sum-by { margin-top: 12px; display: flex; align-items: center; gap: 8px; color: var(--dim-3); font-size: 12px; }
+.progress-card { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); padding: 18px 20px; align-self: start; }
+.progress-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.progress-top b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.progress-top span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.segments { display: grid; grid-auto-flow: column; gap: 4px; margin-bottom: 16px; }
+.segments i { height: 6px; border-radius: 9px; background: var(--raised-2); }
+.segments i.is-done { background: var(--ink); }
+.segments i.is-warn { background: var(--warning); }
+.tally { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tally div { display: flex; flex-direction: column; gap: 2px; }
+.tally dt { color: var(--dim); font-size: 11.5px; }
+.tally dd { margin: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tally .is-ok { color: var(--success); }
+.tally .is-off { color: var(--danger); }
+.tally .is-warn { color: var(--warning); }
+
+/* Body */
+.body { display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+.files { border-right: 1px solid var(--hairline); padding: 18px 12px 18px 14px; display: flex; flex-direction: column; gap: 4px; }
+.files-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 10px; }
+.files-head h2 { font-size: 13px; font-weight: 600; }
+.files-head span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.group-label { padding: 12px 8px 6px; font-size: 11.5px; color: #7a7a7a; font-weight: 500; }
+.file-row { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; width: 100%; min-height: 50px; padding: 8px; border-radius: 12px; border: 0; background: none; text-align: left; cursor: pointer; }
+.file-row:hover { background: rgba(255,255,255,.035); }
+.file-row[aria-current="true"] { background: rgba(255,255,255,.06); }
+.file-row .name { display: block; color: var(--ink); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-row .dir { display: block; color: var(--dim-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+.file-row .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 12px; font-family: var(--mono); }
+.file-row .meta small { font-family: var(--font); color: var(--dim); font-size: 11px; }
+.file-row.is-outside .name { color: var(--dim); }
+.state-ico { width: 18px; height: 18px; display: grid; place-items: center; }
+.state-ico.is-ok { color: var(--success); }
+.state-ico.is-warn { color: var(--warning); }
+.state-ico.is-mine { color: var(--dim); }
+.ring { width: 16px; height: 16px; }
+.ring circle { fill: none; stroke-width: 2.4; }
+.ring .track { stroke: #333; }
+.ring .fill { stroke: var(--ink); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; }
+.files-foot { margin-top: auto; padding: 16px 8px 0; border-top: 1px solid var(--hairline); display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; color: var(--dim); font-size: 12px; }
+.outside-note { padding: 2px 8px 10px 36px; color: var(--dim-3); font-size: 11.5px; }
+
+.diffs { padding: 22px 28px 28px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+
+/* File card */
+.fcard { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); overflow: hidden; }
+.fhead { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--hairline-strong); }
+.fhead .path { min-width: 0; display: flex; align-items: baseline; gap: 2px; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; overflow: hidden; }
+.fhead .path span { color: var(--dim-3); }
+.fhead .path b { color: var(--ink); font-weight: 600; }
+.fhead .stat { font-family: var(--mono); font-size: 12px; display: flex; gap: 8px; }
+.fhead .actions { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.fsub { padding: 10px 18px; display: flex; align-items: center; gap: 10px; color: var(--dim); border-bottom: 1px solid var(--hairline-strong); font-size: 12.5px; }
+.fsub b { color: var(--ink-2); font-weight: 500; }
+.check { height: var(--control-h); padding: 0 12px 0 10px; border-radius: var(--radius-control); display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-weight: 500; box-shadow: inset 0 0 0 1px #333; cursor: pointer; }
+.check input { appearance: none; margin: 0; width: 16px; height: 16px; border-radius: 5px; box-shadow: inset 0 0 0 1.5px #555; display: grid; place-items: center; }
+.check input:checked { background: var(--ink); box-shadow: none; }
+.check input:checked::after { content: ""; width: 8px; height: 4px; border-left: 2px solid #111; border-bottom: 2px solid #111; transform: translateY(-1px) rotate(-45deg); }
+.check.is-on { color: var(--ink); background: var(--raised-2); }
+.collapsed .fhead { border-bottom: 0; }
+
+/* Hunks */
+.hunk + .hunk { border-top: 1px solid var(--hairline-strong); }
+.hhead { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 18px; background: #1c1c1c; }
+.hhead .range { font-family: var(--mono); font-size: 12px; color: var(--dim-3); }
+.hhead .ctx { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hhead .actions { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.code { background: var(--code); font: 12.5px/22px var(--mono); }
+.row { display: grid; grid-template-columns: 52px 52px 22px 1fr; align-items: stretch; }
+.row > span { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.row .no { color: #555; text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; user-select: none; }
+.row .sg { color: #555; text-align: center; }
+.row .tx { color: var(--ink-2); padding-right: 18px; }
+.row.is-add { background: color-mix(in srgb, var(--success) 9%, transparent); }
+.row.is-add .sg, .row.is-add .no { color: color-mix(in srgb, var(--success) 75%, #000); }
+.row.is-del { background: color-mix(in srgb, var(--danger) 9%, transparent); }
+.row.is-del .sg, .row.is-del .no { color: color-mix(in srgb, var(--danger) 70%, #000); }
+.row.is-commented { box-shadow: inset 2px 0 0 var(--ink); }
+.row .no.has-bubble { position: relative; }
+.row .no .bubble { position: absolute; left: 6px; top: 3px; width: 16px; height: 16px; border-radius: 5px; background: var(--ink); color: #111; display: grid; place-items: center; }
+.tk { color: var(--ink); font-weight: 500; }
+.ts { color: #bdbdbd; }
+.tc { color: var(--dim-3); font-style: italic; }
+.tn { color: var(--ink); }
+.accepted .code { opacity: .62; }
+.hunk-line { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 18px; background: #1c1c1c; color: var(--dim); font-size: 12.5px; }
+.hunk-line .range { font-family: var(--mono); font-size: 12px; color: var(--dim-3); }
+.hunk-line .actions { margin-left: auto; }
+
+/* Inline comment */
+.comment { margin: 4px 18px 14px 126px; background: var(--raised); border: 1px solid #383838; border-radius: 16px; overflow: hidden; font-family: var(--font); }
+.comment-field { padding: 12px 14px 4px; }
+.comment-field label { display: block; color: var(--dim); font-size: 11.5px; margin-bottom: 6px; }
+.comment-field textarea { width: 100%; min-height: 48px; resize: none; border: 0; background: none; color: var(--ink); font: 13.5px/1.5 var(--font); padding: 0; }
+.comment-field textarea:focus { outline: none; }
+.comment-foot { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-top: 1px solid var(--hairline-strong); color: var(--dim-3); font-size: 12px; }
+.comment-foot .actions { margin-left: auto; display: flex; gap: 6px; }
+
+/* Conflict */
+.conflict-note { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--hairline-strong); }
+.conflict-note p { color: var(--ink-2); }
+.conflict-note p span { color: var(--dim); }
+.split { display: grid; grid-template-columns: 1fr 1fr; background: var(--code); border-top: 1px solid var(--hairline-strong); }
+.split > div + div { border-left: 1px solid var(--hairline-strong); }
+.split-head { display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-size: 12px; color: var(--dim); border-bottom: 1px solid #222; font-family: var(--font); }
+.split-head b { color: var(--ink-2); font-weight: 500; }
+.split .row { grid-template-columns: 52px 22px 1fr; }
+.conflict-actions { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 18px; border-top: 1px solid var(--hairline-strong); }
+.conflict-actions p { color: var(--dim); font-size: 12.5px; margin-right: auto; }
+
+/* Commit bar */
+.commit { border-top: 1px solid var(--hairline); background: var(--raised); padding: 16px 28px 18px; display: grid; grid-template-columns: 1fr 360px auto; gap: 28px; align-items: center; }
+.commit-msg { background: var(--ground); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hairline-strong); padding: 10px 12px 10px 14px; }
+.commit-msg-top { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--dim); font-size: 11.5px; }
+.commit-msg-top .btn { height: 26px; padding: 0 8px; margin-left: auto; font-size: 12px; }
+.commit-msg input { width: 100%; border: 0; background: none; color: var(--ink); font: 500 13.5px/1.4 var(--mono); padding: 0; }
+.commit-msg input:focus { outline: none; }
+.commit-msg p { color: var(--dim); font: 12px/1.5 var(--mono); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.commit-scope { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.commit-scope .in { color: var(--ink); }
+.commit-scope .in b { font-weight: 600; }
+.commit-scope .out { color: var(--dim); }
+.commit-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.commit-cta small { color: var(--dim-3); font-size: 11.5px; }
+
+/* Entry points */
+.entries { width: 1440px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.entry { background: var(--ground); border: 1px solid #2a2a2a; border-radius: 16px; padding: 22px 24px 26px; }
+.entry h3 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.entry > p { color: var(--dim); margin-bottom: 18px; }
+.changes-bar { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 14px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px #2a2a2a; }
+.changes-bar .count { color: var(--ink-2); font-weight: 500; }
+.changes-bar .show { color: var(--dim); }
+.changes-bar .right { margin-left: auto; display: flex; gap: 6px; }
+.notice { display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 16px; border-radius: 16px; background: #1f1f1f; box-shadow: inset 0 0 0 1px #2a2a2a; }
+.notice-dot { width: 32px; height: 32px; border-radius: 99px; display: grid; place-items: center; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); flex: none; }
+.notice-text { min-width: 0; }
+.notice-text b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice-text span { color: var(--dim); font-size: 12px; }
+.notice .right { margin-left: auto; display: flex; gap: 6px; }
+
+/* State frames */
+.done-banner { display: flex; align-items: center; gap: 14px; padding: 18px 20px; background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); }
+.done-banner .big { width: 36px; height: 36px; border-radius: 99px; display: grid; place-items: center; background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); flex: none; }
+.done-banner b { display: block; font-size: 14px; font-weight: 600; }
+.done-banner span { color: var(--dim); }
+.mini-list .fhead { padding-top: 8px; padding-bottom: 8px; }
+.mini-list .fcard + .fcard { margin-top: -8px; }
+.ghost-row { height: 50px; border-radius: 12px; border: 1px dashed #2c2c2c; margin: 0 0 6px; display: grid; grid-template-columns: 18px 1fr 40px; gap: 10px; align-items: center; padding: 0 10px; }
+.ghost-row i { display: block; height: 8px; border-radius: 9px; background: #222; }
+.ghost-row i.dot { width: 14px; height: 14px; border-radius: 99px; }
+.empty-card { background: var(--raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); overflow: hidden; }
+.empty-card .fhead .path span { color: #444; }
+.empty-code { position: relative; background: var(--code); padding: 10px 0; }
+.empty-code .row .tx i { display: inline-block; height: 7px; border-radius: 9px; background: #1e1e1e; vertical-align: middle; }
+.empty-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; background: color-mix(in srgb, var(--code) 55%, transparent); }
+.empty-msg b { font-size: 15px; font-weight: 600; }
+.empty-msg p { color: var(--dim); max-width: 460px; }
+.empty-msg .btn { margin-top: 10px; }
+.read-list { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.read-list span { height: 24px; padding: 0 8px; border-radius: 7px; background: var(--raised-2); color: var(--ink-2); font: 11.5px/24px var(--mono); }
+.notes { width: 1440px; margin: 40px auto 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; color: var(--dim); font-size: 12.5px; }
+.notes b { color: var(--ink); display: block; margin-bottom: 4px; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7z"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15.5a1.5 1.5 0 0 1 2.5-1.7L8 16"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></symbol>
+  <symbol id="i-git" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v4a6 6 0 0 0 6 6h4"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 17h7"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+</svg>
+
+<header class="page-head">
+  <h1>Revisar cambios de una corrida · propuesta</h1>
+  <p>Tema Grafito a 1440 px. Se abre como pestaña de la corrida («Conversación / Revisar cambios»), desde el aviso «terminó» o desde la barra de cambios del hilo.</p>
+</header>
+
+<!-- ═══════════════════════ 01 · Pantalla principal ═══════════════════════ -->
+<div class="frame-label"><span class="num">01</span><b>Revisión en curso</b><span>con un conflicto, un comentario a punto de enviarse y un archivo tuyo fuera de la corrida</span></div>
+
+<div class="frame">
+  <nav class="rail" aria-label="Secciones">
+    <div class="rail-logo">L</div>
+    <button class="rail-item" aria-current="true" aria-label="Sesiones"><svg class="i"><use href="#i-chat"/></svg></button>
+    <button class="rail-item" aria-label="Archivos"><svg class="i"><use href="#i-folder"/></svg></button>
+    <button class="rail-item" aria-label="GitHub"><svg class="i"><use href="#i-git"/></svg></button>
+    <button class="rail-item" aria-label="Terminal"><svg class="i"><use href="#i-term"/></svg></button>
+    <span class="rail-spacer"></span>
+    <button class="rail-item" aria-label="Ajustes"><svg class="i"><use href="#i-gear"/></svg></button>
+  </nav>
+
+  <div class="app">
+    <header class="top">
+      <button class="icon-btn" aria-label="Volver a la conversación"><svg class="i"><use href="#i-back"/></svg></button>
+      <div class="crumbs"><span>react-scan-lens</span><span class="sep">/</span><b>Mensaje fijado legacy</b></div>
+      <div class="tabs" role="tablist" aria-label="Vista de la corrida">
+        <button class="tab" role="tab" aria-selected="false">Conversación</button>
+        <button class="tab" role="tab" aria-selected="true"><svg class="i sm"><use href="#i-review"/></svg>Revisar cambios<span class="count">4</span></button>
+      </div>
+      <div class="top-right">
+        <span class="branch"><svg class="i sm"><use href="#i-branch"/></svg><b>main</b>· 5 sin commit</span>
+        <button class="btn btn-ghost">Siguiente sin revisar<span class="kbd">J</span></button>
+      </div>
+    </header>
+
+    <section class="summary" aria-labelledby="run-title">
+      <div>
+        <p class="eyebrow"><span>Corrida de hoy, 14:32</span><span class="dot"></span><span>duró 2 min 41 s</span><span class="dot"></span><span>4 archivos</span><span class="add">+16</span><span class="del">−10</span></p>
+        <h1 id="run-title">Pasa los números mágicos del mensaje fijado a constantes</h1>
+        <p class="sum-text">Claude movió el radio del anillo, la holgura de la vista y la separación del header a <code>pinned-ask-constants.js</code>, reemplazó <code>elapsed</code> por <code>formatTook</code> como en workspaces-next y pasó el color del estado «esperando» a <code>--warning</code> en styles.css.</p>
+        <p class="sum-by"><svg class="i sm"><use href="#i-spark"/></svg>Resumen escrito por Claude al terminar</p>
+      </div>
+      <div class="progress-card" aria-label="Progreso de la revisión">
+        <div class="progress-top"><b>2 de 4 archivos revisados</b><span>8 bloques</span></div>
+        <div class="segments" aria-hidden="true"><i class="is-warn"></i><i></i><i class="is-done"></i><i class="is-done"></i></div>
+        <dl class="tally">
+          <div><dt>Aceptados</dt><dd class="is-ok">3</dd></div>
+          <div><dt>Por revisar</dt><dd>3</dd></div>
+          <div><dt>Descartados</dt><dd class="is-off">1</dd></div>
+          <div><dt>Conflicto</dt><dd class="is-warn">1</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="body">
+      <aside class="files" aria-label="Archivos de la corrida">
+        <div class="files-head"><h2>Archivos de la corrida</h2><span>4</span></div>
+
+        <div class="group-label">Necesitan tu decisión</div>
+        <button class="file-row">
+          <span class="state-ico is-warn" aria-label="Conflicto"><svg class="i"><use href="#i-warn"/></svg></span>
+          <span><span class="name">styles.css</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+1</span> <span class="del">−1</span></span><small>Conflicto</small></span>
+        </button>
+
+        <div class="group-label">Por revisar</div>
+        <button class="file-row" aria-current="true">
+          <span class="state-ico" aria-label="1 de 5 bloques decididos">
+            <svg class="ring" viewBox="0 0 16 16"><circle class="track" cx="8" cy="8" r="6"/><circle class="fill" cx="8" cy="8" r="6" stroke-dasharray="15 38"/></svg>
+          </span>
+          <span><span class="name">pinned-ask.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+7</span> <span class="del">−9</span></span><small>2 de 5 · 1 comentario</small></span>
+        </button>
+
+        <div class="group-label">Revisados</div>
+        <button class="file-row">
+          <span class="state-ico is-ok" aria-label="Revisado"><svg class="i"><use href="#i-check"/></svg></span>
+          <span><span class="name">pinned-ask-constants.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span class="add">+3</span><small>Nuevo</small></span>
+        </button>
+        <button class="file-row">
+          <span class="state-ico is-ok" aria-label="Revisado"><svg class="i"><use href="#i-check"/></svg></span>
+          <span><span class="name">format-took.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span class="add">+5</span><small>Nuevo</small></span>
+        </button>
+
+        <div class="group-label">Fuera de esta corrida</div>
+        <button class="file-row is-outside">
+          <span class="state-ico is-mine" aria-label="Editado por ti"><svg class="i"><use href="#i-hand"/></svg></span>
+          <span><span class="name">app.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+4</span> <span class="del">−2</span></span><small>Tuyo</small></span>
+        </button>
+        <p class="outside-note">Lo editaste tú. No entra en este commit; publícalo desde GitHub → Publicar.</p>
+
+        <div class="files-foot" aria-label="Atajos">
+          <span><span class="kbd">J</span> <span class="kbd">K</span></span><span>Bloque siguiente / anterior</span>
+          <span><span class="kbd">A</span> <span class="kbd">D</span></span><span>Aceptar / descartar bloque</span>
+          <span><span class="kbd">C</span></span><span>Comentar la línea</span>
+        </div>
+      </aside>
+
+      <main class="diffs">
+
+        <!-- styles.css: conflict with a hand edit -->
+        <article class="fcard" aria-label="styles.css, conflicto">
+          <header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-d"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>styles.css</b></div>
+            <span class="stat"><span class="add">+1</span><span class="del">−1</span></span>
+            <span class="pill is-warn"><svg class="i sm"><use href="#i-warn"/></svg>Conflicto</span>
+            <div class="actions">
+              <label class="check"><input type="checkbox" disabled>Revisado</label>
+            </div>
+          </header>
+          <div class="conflict-note">
+            <span class="pill is-mine"><svg class="i sm"><use href="#i-hand"/></svg>Editado por ti, 14:41</span>
+            <p>Cambiaste la línea 5735 a mano después de la corrida. <span>No se puede aceptar ni descartar el bloque de Claude sin pisar tu edición: elige qué versión se queda.</span></p>
+          </div>
+          <div class="hhead"><span class="range">@@ -5733,5 +5733,5 @@</span><span class="ctx">.pinned-ask-track</span></div>
+          <div class="code">
+            <div class="row"><span class="no">5733</span><span class="no">5733</span><span class="sg"></span><span class="tx">.pinned-ask-track { fill: none; stroke: var(--raised-2, #262626); stroke-width: 3; }</span></div>
+            <div class="row"><span class="no">5734</span><span class="no">5734</span><span class="sg"></span><span class="tx">.pinned-ask-fill { fill: none; stroke: var(--accent, #c6f432); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 300ms ease-out; }</span></div>
+          </div>
+          <div class="split">
+            <div>
+              <div class="split-head"><svg class="i sm"><use href="#i-spark"/></svg><b>Lo que dejó Claude</b></div>
+              <div class="code">
+                <div class="row is-add"><span class="no">5735</span><span class="sg">+</span><span class="tx">.pinned-ask[data-status="waiting"] .pinned-ask-fill { stroke: var(--warning, #f5a524); }</span></div>
+              </div>
+            </div>
+            <div>
+              <div class="split-head"><svg class="i sm"><use href="#i-hand"/></svg><b>Lo que hay ahora en tu disco</b></div>
+              <div class="code">
+                <div class="row is-add"><span class="no">5735</span><span class="sg">+</span><span class="tx">.pinned-ask[data-status="waiting"] .pinned-ask-fill { stroke: #ffb224; stroke-width: 3.5; }</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="code" style="border-top:1px solid var(--hairline-strong)">
+            <div class="row"><span class="no">5736</span><span class="no">5736</span><span class="sg"></span><span class="tx">.pinned-ask[data-status="stopped"] .pinned-ask-fill { stroke: var(--dim, #a3a3a3); }</span></div>
+          </div>
+          <div class="conflict-actions">
+            <p>Hasta que elijas, styles.css queda fuera del commit.</p>
+            <button class="btn btn-ghost"><svg class="i sm"><use href="#i-spark"/></svg>Pedirle a Claude que los junte</button>
+            <button class="btn btn-quiet">Usar lo de Claude</button>
+            <button class="btn btn-ink">Quedarme con lo mío</button>
+          </div>
+        </article>
+
+        <!-- pinned-ask.js: the file in focus -->
+        <article class="fcard" aria-label="pinned-ask.js">
+          <header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-d"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>pinned-ask.js</b></div>
+            <span class="stat"><span class="add">+7</span><span class="del">−9</span></span>
+            <div class="actions">
+              <button class="btn btn-ghost">Descartar archivo</button>
+              <button class="btn btn-quiet">Aceptar archivo</button>
+              <label class="check"><input type="checkbox">Revisado</label>
+            </div>
+          </header>
+          <div class="fsub"><b>5 bloques</b><span>·</span><span>1 aceptado, 1 descartado, 3 por revisar</span><span>·</span><span>1 comentario sin enviar</span></div>
+
+          <!-- Hunk 1: pending, with a comment open -->
+          <section class="hunk" aria-label="Bloque 1 de 5, por revisar">
+            <div class="hhead">
+              <span class="range">@@ -1,4 +1,7 @@</span><span class="ctx">// Mensaje fijado (variante 3, isla con anillo)</span>
+              <div class="actions">
+                <button class="btn btn-ghost">Descartar<span class="kbd">D</span></button>
+                <button class="btn btn-quiet">Aceptar<span class="kbd">A</span></button>
+              </div>
+            </div>
+            <div class="code">
+              <div class="row"><span class="no">1</span><span class="no">1</span><span class="sg"></span><span class="tx"><span class="tc">// Mensaje fijado (variante 3, isla con anillo): once your last message scrolls out of view, a pill floats under the</span></span></div>
+              <div class="row"><span class="no">2</span><span class="no">2</span><span class="sg"></span><span class="tx"><span class="tc">// header with what you asked in a few words and how far Claude got through its task list. A click takes you back to</span></span></div>
+              <div class="row"><span class="no">3</span><span class="no">3</span><span class="sg"></span><span class="tx"><span class="tc">// the message; when it is on screen again the pill goes away. Ajustes → Apariencia → «Mensaje fijado».</span></span></div>
+              <div class="row is-del"><span class="no">4</span><span class="no"></span><span class="sg">−</span><span class="tx"><span class="tk">const</span> RING = <span class="tn">2</span> * Math.PI * <span class="tn">13</span>;</span></div>
+              <div class="row is-add"><span class="no"></span><span class="no">4</span><span class="sg">+</span><span class="tx"><span class="tk">import</span> { formatTook } <span class="tk">from</span> <span class="ts">"./format-took.js"</span>;</span></div>
+              <div class="row is-add is-commented"><span class="no"></span><span class="no has-bubble"><span class="bubble" aria-hidden="true"><svg class="i" style="width:10px;height:10px;stroke-width:2.6"><use href="#i-comment"/></svg></span>5</span><span class="sg">+</span><span class="tx"><span class="tk">import</span> { PINNED_ASK_RING_RADIUS, PINNED_ASK_VIEW_SLACK_PX, PINNED_ASK_TOP_GAP_PX } <span class="tk">from</span> <span class="ts">"./pinned-ask-constants.js"</span>;</span></div>
+              <div class="comment" role="group" aria-label="Comentario en la línea 5">
+                <div class="comment-field">
+                  <label for="c1">Comentario para Claude · línea 5</label>
+                  <textarea id="c1" rows="2">Tres números no merecen un archivo aparte. Déjalos arriba de pinned-ask.js, junto a RING y FILLERS, y borra pinned-ask-constants.js.</textarea>
+                </div>
+                <div class="comment-foot">
+                  <span>Claude lo cambia en una corrida nueva de esta sesión; el bloque queda por revisar.</span>
+                  <div class="actions">
+                    <button class="btn btn-ghost">Cancelar</button>
+                    <button class="btn btn-ink">Mandar a Claude<span class="kbd" style="background:rgba(0,0,0,.1);color:#333">⌘↵</span></button>
+                  </div>
+                </div>
+              </div>
+              <div class="row is-add"><span class="no"></span><span class="no">6</span><span class="sg">+</span><span class="tx"> </span></div>
+              <div class="row is-add"><span class="no"></span><span class="no">7</span><span class="sg">+</span><span class="tx"><span class="tk">const</span> RING = <span class="tn">2</span> * Math.PI * PINNED_ASK_RING_RADIUS;</span></div>
+            </div>
+          </section>
+
+          <!-- Hunk 2: accepted -->
+          <section class="hunk accepted" aria-label="Bloque 2 de 5, aceptado">
+            <div class="hhead">
+              <span class="range">@@ -14,9 +17,4 @@</span><span class="ctx">const shortAsk = (text) =&gt; {</span>
+              <div class="actions">
+                <span class="pill is-ok"><svg class="i sm"><use href="#i-check"/></svg>Aceptado</span>
+                <button class="btn btn-ghost"><svg class="i sm"><use href="#i-undo"/></svg>Deshacer</button>
+              </div>
+            </div>
+            <div class="code">
+              <div class="row"><span class="no">14</span><span class="no">17</span><span class="sg"></span><span class="tx">  <span class="tk">return</span> clipped ? clipped[<span class="tn">0</span>].toUpperCase() + clipped.slice(<span class="tn">1</span>) : <span class="ts">"Tu último mensaje"</span>;</span></div>
+              <div class="row"><span class="no">15</span><span class="no">18</span><span class="sg"></span><span class="tx">};</span></div>
+              <div class="row is-del"><span class="no">16</span><span class="no"></span><span class="sg">−</span><span class="tx"><span class="tk">const</span> elapsed = (ms) =&gt; {</span></div>
+              <div class="row is-del"><span class="no">17</span><span class="no"></span><span class="sg">−</span><span class="tx">  <span class="tk">const</span> minutes = Math.floor(ms / <span class="tn">60000</span>);</span></div>
+              <div class="row is-del"><span class="no">18</span><span class="no"></span><span class="sg">−</span><span class="tx">  <span class="tk">const</span> seconds = Math.round((ms % <span class="tn">60000</span>) / <span class="tn">1000</span>);</span></div>
+              <div class="row is-del"><span class="no">19</span><span class="no"></span><span class="sg">−</span><span class="tx">  <span class="tk">return</span> minutes ? <span class="ts">`${minutes} min${seconds ? ` ${seconds} s` : ""}`</span> : <span class="ts">`${seconds} s`</span>;</span></div>
+              <div class="row is-del"><span class="no">20</span><span class="no"></span><span class="sg">−</span><span class="tx">};</span></div>
+              <div class="row"><span class="no">21</span><span class="no">19</span><span class="sg"></span><span class="tx"> </span></div>
+              <div class="row"><span class="no">22</span><span class="no">20</span><span class="sg"></span><span class="tx"><span class="tk">export const</span> initPinnedAsk = ({ state, byId, buildTaskList, parseUserMessage, runForView, mode, escapeHtml }) =&gt; {</span></div>
+            </div>
+          </section>
+
+          <!-- Hunk 3: discarded, folded -->
+          <section class="hunk" aria-label="Bloque 3 de 5, descartado">
+            <div class="hunk-line">
+              <span class="range">@@ -46,1 +44,1 @@</span>
+              <span class="pill is-off"><svg class="i sm"><use href="#i-x"/></svg>Descartado</span>
+              <span>Volvió a <code>top + 8</code> con <code>git restore -p</code>. El cambio queda guardado hasta que cierres la revisión.</span>
+              <span class="actions"><button class="btn btn-ghost"><svg class="i sm"><use href="#i-undo"/></svg>Recuperar bloque</button></span>
+            </div>
+          </section>
+
+          <!-- Hunk 4: pending -->
+          <section class="hunk" aria-label="Bloque 4 de 5, por revisar">
+            <div class="hhead">
+              <span class="range">@@ -66,1 +64,1 @@</span><span class="ctx">const took = …</span>
+              <div class="actions">
+                <button class="btn btn-ghost">Descartar<span class="kbd">D</span></button>
+                <button class="btn btn-quiet">Aceptar<span class="kbd">A</span></button>
+              </div>
+            </div>
+            <div class="code">
+              <div class="row is-del"><span class="no">66</span><span class="no"></span><span class="sg">−</span><span class="tx">    <span class="tk">const</span> took = ask.at &amp;&amp; lastAt &amp;&amp; lastAt &gt; ask.at ? <span class="ts">` en ${elapsed(lastAt - ask.at)}`</span> : <span class="ts">""</span>;</span></div>
+              <div class="row is-add"><span class="no"></span><span class="no">64</span><span class="sg">+</span><span class="tx">    <span class="tk">const</span> took = ask.at &amp;&amp; lastAt &amp;&amp; lastAt &gt; ask.at ? <span class="ts">` en ${formatTook(lastAt - ask.at)}`</span> : <span class="ts">""</span>;</span></div>
+            </div>
+          </section>
+
+          <!-- Hunk 5: pending -->
+          <section class="hunk" aria-label="Bloque 5 de 5, por revisar">
+            <div class="hhead">
+              <span class="range">@@ -87,1 +85,1 @@</span><span class="ctx">wrap.style.top</span>
+              <div class="actions">
+                <button class="btn btn-ghost">Descartar<span class="kbd">D</span></button>
+                <button class="btn btn-quiet">Aceptar<span class="kbd">A</span></button>
+              </div>
+            </div>
+            <div class="code">
+              <div class="row is-del"><span class="no">87</span><span class="no"></span><span class="sg">−</span><span class="tx">    wrap.style.top = <span class="ts">`${(byId("thread")?.querySelector(".thread-header")?.offsetHeight ?? 52) + 10}px`</span>;</span></div>
+              <div class="row is-add"><span class="no"></span><span class="no">85</span><span class="sg">+</span><span class="tx">    wrap.style.top = <span class="ts">`${(byId("thread")?.querySelector(".thread-header")?.offsetHeight ?? 52) + PINNED_ASK_TOP_GAP_PX}px`</span>;</span></div>
+            </div>
+          </section>
+        </article>
+
+        <!-- Reviewed files stay folded -->
+        <article class="fcard collapsed" aria-label="pinned-ask-constants.js, revisado">
+          <header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-r"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>pinned-ask-constants.js</b></div>
+            <span class="stat"><span class="add">+3</span></span>
+            <span class="pill">Nuevo</span>
+            <div class="actions">
+              <span class="pill is-ok"><svg class="i sm"><use href="#i-check"/></svg>Aceptado</span>
+              <label class="check is-on"><input type="checkbox" checked>Revisado</label>
+            </div>
+          </header>
+        </article>
+        <article class="fcard collapsed" aria-label="format-took.js, revisado">
+          <header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-r"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>format-took.js</b></div>
+            <span class="stat"><span class="add">+5</span></span>
+            <span class="pill">Nuevo</span>
+            <div class="actions">
+              <span class="pill is-ok"><svg class="i sm"><use href="#i-check"/></svg>Aceptado</span>
+              <label class="check is-on"><input type="checkbox" checked>Revisado</label>
+            </div>
+          </header>
+        </article>
+      </main>
+    </div>
+
+    <footer class="commit" aria-label="Commit">
+      <div class="commit-msg">
+        <div class="commit-msg-top"><svg class="i sm"><use href="#i-spark"/></svg><span>Mensaje sugerido por Claude según lo aceptado</span><button class="btn btn-ghost"><svg class="i sm"><use href="#i-refresh"/></svg>Regenerar</button></div>
+        <input aria-label="Mensaje del commit" value="refactor(pinned-ask): constantes y formatTook en el legacy">
+        <p>Mueve radio, holgura y separación a pinned-ask-constants.js; elapsed pasa a format-took.js.</p>
+      </div>
+      <div class="commit-scope">
+        <span class="in"><b>Entra:</b> 3 bloques aceptados de 3 archivos</span>
+        <span class="out">Queda sin commit: 3 por revisar · styles.css en conflicto · app.js (tuyo)</span>
+      </div>
+      <div class="commit-cta">
+        <button class="btn btn-accent">Commit de lo aceptado<span class="kbd">⌘⏎</span></button>
+        <small>En main, sin push. Lo demás sigue en tu carpeta.</small>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- ═══════════════════════ Entradas ═══════════════════════ -->
+<div class="frame-label"><span class="num">02</span><b>Cómo se llega</b><span>los dos accesos que ya existen, con la acción nueva</span></div>
+<div class="entries">
+  <section class="entry">
+    <h3>Barra de cambios en el hilo</h3>
+    <p>«Abrir diff» pasa a «Revisar», que abre la pestaña de la corrida. Si ya está revisada, muestra el avance.</p>
+    <div class="changes-bar">
+      <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-r"/></svg>
+      <span class="count">4 archivos cambiados</span><span class="add">+16</span><span class="del">−10</span>
+      <span class="show">Ver archivos</span>
+      <span class="right">
+        <span class="pill is-warn" style="align-self:center"><svg class="i sm"><use href="#i-warn"/></svg>1 conflicto</span>
+        <button class="btn btn-quiet"><svg class="i sm"><use href="#i-review"/></svg>Revisar · 2 de 4</button>
+      </span>
+    </div>
+  </section>
+  <section class="entry">
+    <h3>Aviso «terminó»</h3>
+    <p>Cuando la corrida tocó archivos, la acción principal del aviso es revisar, no ir a la conversación.</p>
+    <div class="notice">
+      <span class="notice-dot"><svg class="i"><use href="#i-check"/></svg></span>
+      <div class="notice-text"><b>Pasa los números mágicos del mensaje fijado a constantes</b><span>Terminó en 2 min 41 s · 4 archivos <span class="add">+16</span> <span class="del">−10</span></span></div>
+      <span class="right">
+        <button class="btn btn-ghost">Ver</button>
+        <button class="btn btn-ink">Revisar cambios</button>
+      </span>
+    </div>
+  </section>
+</div>
+
+<!-- ═══════════════════════ 03 · Todo revisado ═══════════════════════ -->
+<div class="frame-label"><span class="num">03</span><b>Todo revisado</b><span>el conflicto se resolvió con tu versión y el comentario ya volvió de Claude</span></div>
+
+<div class="frame">
+  <nav class="rail" aria-label="Secciones">
+    <div class="rail-logo">L</div>
+    <button class="rail-item" aria-current="true" aria-label="Sesiones"><svg class="i"><use href="#i-chat"/></svg></button>
+    <button class="rail-item" aria-label="Archivos"><svg class="i"><use href="#i-folder"/></svg></button>
+    <button class="rail-item" aria-label="GitHub"><svg class="i"><use href="#i-git"/></svg></button>
+    <button class="rail-item" aria-label="Terminal"><svg class="i"><use href="#i-term"/></svg></button>
+    <span class="rail-spacer"></span>
+    <button class="rail-item" aria-label="Ajustes"><svg class="i"><use href="#i-gear"/></svg></button>
+  </nav>
+  <div class="app">
+    <header class="top">
+      <button class="icon-btn" aria-label="Volver a la conversación"><svg class="i"><use href="#i-back"/></svg></button>
+      <div class="crumbs"><span>react-scan-lens</span><span class="sep">/</span><b>Mensaje fijado legacy</b></div>
+      <div class="tabs" role="tablist" aria-label="Vista de la corrida">
+        <button class="tab" role="tab" aria-selected="false">Conversación</button>
+        <button class="tab" role="tab" aria-selected="true"><svg class="i sm"><use href="#i-review"/></svg>Revisar cambios<span class="count">3</span></button>
+      </div>
+      <div class="top-right"><span class="branch"><svg class="i sm"><use href="#i-branch"/></svg><b>main</b>· 4 sin commit</span></div>
+    </header>
+
+    <section class="summary">
+      <div>
+        <p class="eyebrow"><span>Corrida de hoy, 14:32</span><span class="dot"></span><span>más 1 corrida por tu comentario</span><span class="dot"></span><span>3 archivos</span><span class="add">+12</span><span class="del">−9</span></p>
+        <h1>Pasa los números mágicos del mensaje fijado a constantes</h1>
+        <p class="sum-text">Las constantes quedaron arriba de <code>pinned-ask.js</code>, junto a <code>RING</code> y <code>FILLERS</code>; <code>elapsed</code> pasó a <code>format-took.js</code>. En styles.css se quedó tu versión.</p>
+      </div>
+      <div class="progress-card">
+        <div class="progress-top"><b>3 de 3 archivos revisados</b><span>7 bloques</span></div>
+        <div class="segments" aria-hidden="true"><i class="is-done"></i><i class="is-done"></i><i class="is-done"></i></div>
+        <dl class="tally">
+          <div><dt>Aceptados</dt><dd class="is-ok">5</dd></div>
+          <div><dt>Por revisar</dt><dd>0</dd></div>
+          <div><dt>Descartados</dt><dd class="is-off">1</dd></div>
+          <div><dt>Tuyos</dt><dd>1</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="body">
+      <aside class="files" aria-label="Archivos de la corrida">
+        <div class="files-head"><h2>Archivos de la corrida</h2><span>3</span></div>
+        <div class="group-label">Revisados</div>
+        <button class="file-row">
+          <span class="state-ico is-ok" aria-label="Revisado"><svg class="i"><use href="#i-check"/></svg></span>
+          <span><span class="name">pinned-ask.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+6</span> <span class="del">−8</span></span><small>4 de 5</small></span>
+        </button>
+        <button class="file-row">
+          <span class="state-ico is-ok" aria-label="Revisado"><svg class="i"><use href="#i-check"/></svg></span>
+          <span><span class="name">format-took.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span class="add">+5</span><small>Nuevo</small></span>
+        </button>
+        <button class="file-row">
+          <span class="state-ico is-ok" aria-label="Revisado, versión tuya"><svg class="i"><use href="#i-check"/></svg></span>
+          <span><span class="name">styles.css</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+1</span> <span class="del">−1</span></span><small>Tu versión</small></span>
+        </button>
+        <div class="group-label">Fuera de esta corrida</div>
+        <button class="file-row is-outside">
+          <span class="state-ico is-mine" aria-label="Editado por ti"><svg class="i"><use href="#i-hand"/></svg></span>
+          <span><span class="name">app.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+4</span> <span class="del">−2</span></span><small>Tuyo</small></span>
+        </button>
+      </aside>
+
+      <main class="diffs">
+        <div class="done-banner" role="status">
+          <span class="big"><svg class="i"><use href="#i-check"/></svg></span>
+          <div><b>Todo revisado</b><span>5 bloques entran en el commit. El descartado ya no está en tu carpeta.</span></div>
+        </div>
+        <div class="mini-list">
+          <article class="fcard collapsed"><header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-r"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>pinned-ask.js</b></div>
+            <span class="stat"><span class="add">+6</span><span class="del">−8</span></span>
+            <div class="actions"><span class="pill is-ok">4 aceptados</span><span class="pill is-off">1 descartado</span><label class="check is-on"><input type="checkbox" checked>Revisado</label></div>
+          </header></article>
+        </div>
+        <div class="mini-list">
+          <article class="fcard collapsed"><header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-r"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>format-took.js</b></div>
+            <span class="stat"><span class="add">+5</span></span><span class="pill">Nuevo</span>
+            <div class="actions"><span class="pill is-ok">Aceptado</span><label class="check is-on"><input type="checkbox" checked>Revisado</label></div>
+          </header></article>
+        </div>
+        <div class="mini-list">
+          <article class="fcard collapsed"><header class="fhead">
+            <svg class="i sm" style="color:var(--dim)"><use href="#i-chev-r"/></svg>
+            <div class="path"><span>packages/workspaces/ui/</span><b>styles.css</b></div>
+            <span class="stat"><span class="add">+1</span><span class="del">−1</span></span>
+            <div class="actions"><span class="pill is-mine"><svg class="i sm"><use href="#i-hand"/></svg>Tu versión</span><label class="check is-on"><input type="checkbox" checked>Revisado</label></div>
+          </header></article>
+        </div>
+      </main>
+    </div>
+
+    <footer class="commit" aria-label="Commit">
+      <div class="commit-msg">
+        <div class="commit-msg-top"><svg class="i sm"><use href="#i-spark"/></svg><span>Mensaje sugerido por Claude según lo aceptado</span><button class="btn btn-ghost"><svg class="i sm"><use href="#i-refresh"/></svg>Regenerar</button></div>
+        <input aria-label="Mensaje del commit" value="refactor(pinned-ask): constantes en el archivo y formatTook compartido">
+        <p>Radio, holgura y separación quedan junto a RING; elapsed pasa a format-took.js. styles.css: color de «esperando».</p>
+      </div>
+      <div class="commit-scope">
+        <span class="in"><b>Entra:</b> 5 bloques de 3 archivos</span>
+        <span class="out">Queda sin commit: app.js (tuyo)</span>
+      </div>
+      <div class="commit-cta">
+        <button class="btn btn-accent">Commit de lo aceptado<span class="kbd">⌘⏎</span></button>
+        <small>Después puedes hacer push desde GitHub → Publicar.</small>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- ═══════════════════════ 04 · Vacío ═══════════════════════ -->
+<div class="frame-label"><span class="num">04</span><b>Vacío</b><span>la corrida solo leyó y respondió; la pantalla conserva su forma</span></div>
+
+<div class="frame">
+  <nav class="rail" aria-label="Secciones">
+    <div class="rail-logo">L</div>
+    <button class="rail-item" aria-current="true" aria-label="Sesiones"><svg class="i"><use href="#i-chat"/></svg></button>
+    <button class="rail-item" aria-label="Archivos"><svg class="i"><use href="#i-folder"/></svg></button>
+    <button class="rail-item" aria-label="GitHub"><svg class="i"><use href="#i-git"/></svg></button>
+    <button class="rail-item" aria-label="Terminal"><svg class="i"><use href="#i-term"/></svg></button>
+    <span class="rail-spacer"></span>
+    <button class="rail-item" aria-label="Ajustes"><svg class="i"><use href="#i-gear"/></svg></button>
+  </nav>
+  <div class="app">
+    <header class="top">
+      <button class="icon-btn" aria-label="Volver a la conversación"><svg class="i"><use href="#i-back"/></svg></button>
+      <div class="crumbs"><span>react-scan-lens</span><span class="sep">/</span><b>Cómo decide shortAsk</b></div>
+      <div class="tabs" role="tablist" aria-label="Vista de la corrida">
+        <button class="tab" role="tab" aria-selected="false">Conversación</button>
+        <button class="tab" role="tab" aria-selected="true"><svg class="i sm"><use href="#i-review"/></svg>Revisar cambios<span class="count">0</span></button>
+      </div>
+      <div class="top-right"><span class="branch"><svg class="i sm"><use href="#i-branch"/></svg><b>main</b>· 1 sin commit</span></div>
+    </header>
+
+    <section class="summary">
+      <div>
+        <p class="eyebrow"><span>Corrida de hoy, 15:08</span><span class="dot"></span><span>duró 38 s</span><span class="dot"></span><span>0 archivos</span></p>
+        <h1>Explícame cómo decide shortAsk qué palabras quitar</h1>
+        <p class="sum-text">Claude respondió sin editar nada: explicó la lista <code>FILLERS</code> y el corte a 64 caracteres.</p>
+      </div>
+      <div class="progress-card">
+        <div class="progress-top"><b>Nada que revisar</b><span>0 bloques</span></div>
+        <div class="segments" aria-hidden="true"><i></i></div>
+        <dl class="tally">
+          <div><dt>Aceptados</dt><dd style="color:var(--dim-3)">0</dd></div>
+          <div><dt>Por revisar</dt><dd style="color:var(--dim-3)">0</dd></div>
+          <div><dt>Descartados</dt><dd style="color:var(--dim-3)">0</dd></div>
+          <div><dt>Conflicto</dt><dd style="color:var(--dim-3)">0</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <div class="body">
+      <aside class="files" aria-label="Archivos de la corrida">
+        <div class="files-head"><h2>Archivos de la corrida</h2><span>0</span></div>
+        <div class="ghost-row" aria-hidden="true"><i class="dot"></i><i style="width:70%"></i><i></i></div>
+        <div class="ghost-row" aria-hidden="true"><i class="dot"></i><i style="width:52%"></i><i></i></div>
+        <div class="ghost-row" aria-hidden="true"><i class="dot"></i><i style="width:62%"></i><i></i></div>
+        <div class="group-label">Fuera de esta corrida</div>
+        <button class="file-row is-outside">
+          <span class="state-ico is-mine" aria-label="Editado por ti"><svg class="i"><use href="#i-hand"/></svg></span>
+          <span><span class="name">app.js</span><span class="dir">packages/workspaces/ui</span></span>
+          <span class="meta"><span><span class="add">+4</span> <span class="del">−2</span></span><small>Tuyo</small></span>
+        </button>
+      </aside>
+
+      <main class="diffs">
+        <article class="empty-card">
+          <header class="fhead">
+            <svg class="i sm" style="color:#444"><use href="#i-chev-d"/></svg>
+            <div class="path"><span>Sin archivos cambiados</span></div>
+          </header>
+          <div class="empty-code">
+            <div class="row"><span class="no">1</span><span class="no">1</span><span class="sg"></span><span class="tx"><i style="width:46%"></i></span></div>
+            <div class="row"><span class="no">2</span><span class="no">2</span><span class="sg"></span><span class="tx"><i style="width:62%"></i></span></div>
+            <div class="row"><span class="no">3</span><span class="no">3</span><span class="sg"></span><span class="tx"><i style="width:38%"></i></span></div>
+            <div class="row"><span class="no">4</span><span class="no">4</span><span class="sg"></span><span class="tx"><i style="width:55%"></i></span></div>
+            <div class="row"><span class="no">5</span><span class="no">5</span><span class="sg"></span><span class="tx"><i style="width:30%"></i></span></div>
+            <div class="row"><span class="no">6</span><span class="no">6</span><span class="sg"></span><span class="tx"><i style="width:58%"></i></span></div>
+            <div class="row"><span class="no">7</span><span class="no">7</span><span class="sg"></span><span class="tx"><i style="width:44%"></i></span></div>
+            <div class="row"><span class="no">8</span><span class="no">8</span><span class="sg"></span><span class="tx"><i style="width:26%"></i></span></div>
+            <div class="row"><span class="no">9</span><span class="no">9</span><span class="sg"></span><span class="tx"><i style="width:50%"></i></span></div>
+            <div class="empty-msg" role="status">
+              <b>Esta corrida no cambió archivos</b>
+              <p>Claude solo leyó estos archivos para responder:</p>
+              <div class="read-list"><span>pinned-ask.js</span><span>short-ask.ts</span><span>island-constants.ts</span></div>
+              <button class="btn btn-quiet"><svg class="i sm"><use href="#i-back"/></svg>Volver a la conversación</button>
+            </div>
+          </div>
+        </article>
+      </main>
+    </div>
+
+    <footer class="commit" aria-label="Commit">
+      <div class="commit-msg" style="opacity:.55">
+        <div class="commit-msg-top"><span>Mensaje del commit</span></div>
+        <input aria-label="Mensaje del commit" placeholder="Sin cambios de esta corrida" disabled>
+        <p>&nbsp;</p>
+      </div>
+      <div class="commit-scope">
+        <span class="out">app.js tiene cambios tuyos; publícalos desde GitHub → Publicar.</span>
+      </div>
+      <div class="commit-cta">
+        <button class="btn" disabled>Commit de lo aceptado</button>
+        <small>Nada que commitear de esta corrida.</small>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<section class="notes" aria-label="Notas de implementación">
+  <p><b>Datos</b>Los +/− salen de <code>gitChanges</code> (<code>git diff --numstat HEAD</code>) filtrado por los archivos que tocaron las herramientas Edit/Write de la corrida.</p>
+  <p><b>Descartar</b><code>git restore -p</code> del bloque; el parche se guarda en memoria para «Recuperar bloque» hasta cerrar la revisión.</p>
+  <p><b>Commit</b>Hoy <code>commitAll</code> hace <code>git add -A</code>. Aquí sería <code>git apply --cached</code> solo de los bloques aceptados.</p>
+  <p><b>Conflicto</b>Se detecta comparando el disco con lo que dejó la última herramienta de la corrida en ese rango de líneas.</p>
+</section>
+
+</body>
+</html>
