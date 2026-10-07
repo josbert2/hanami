@@ -9,7 +9,7 @@ const SESSIONS_TTL_MS = 60000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true } };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true } };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -145,8 +145,10 @@ const wsStatus = (ws) => {
   const dirty = ws.git?.dirtyFiles ?? 0;
   if (waiting) return { key: "approval", mochi: "approval", label: "Esperando permiso", dot: "wait" };
   if (working) return { key: "working", mochi: "working", label: `Trabajando${working > 1 ? ` · ${working}` : ""}`, dot: "work" };
-  if (dirty) return { key: "dirty", mochi: "idle", label: `${dirty} sin commit`, git: true };
-  return { key: "idle", mochi: "idle", label: "Al día" };
+  // Not working: the Mochi naps (closed eyes, a slow breath and «z») unless you turn it off in the settings.
+  const rest = state.settings.sleepIdle ? "sleeping" : "idle";
+  if (dirty) return { key: "dirty", mochi: rest, label: `${dirty} sin commit`, git: true };
+  return { key: "idle", mochi: rest, label: "Al día" };
 };
 const sortedWorkspaces = () => {
   const rank = { approval: 0, working: 1, dirty: 2, idle: 3 };
@@ -554,6 +556,7 @@ const renderPanel = () => {
     </div>
     <div class="panel-sec">
       <label class="toggle-row">Mostrar segundos<input class="switch" type="checkbox" data-set="seconds" ${s.seconds ? "checked" : ""}></label>
+      <label class="toggle-row">Mochis dormidos si no trabajan<input class="switch" type="checkbox" data-set="sleepIdle" ${s.sleepIdle ? "checked" : ""}></label>
     </div>
     <div class="panel-sec"><span class="panel-label">Secciones</span>
       ${Object.entries(SECTION_NAMES).map(([k, label]) => `<label class="toggle-row">${label}${k === "live" ? ' <span class="muted grow">· en Lo vivo primero</span>' : ""}<input class="switch" type="checkbox" data-section="${k}" ${s.sections[k] ? "checked" : ""}></label>`).join("")}
@@ -586,6 +589,7 @@ const wire = () => {
   $("#panel").addEventListener("change", (e) => {
     const el = e.target;
     if (el.dataset.set === "seconds") updateSettings({ seconds: el.checked });
+    if (el.dataset.set === "sleepIdle") updateSettings({ sleepIdle: el.checked });
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });
     if (el.dataset.clockColor) updateSettings({ clock: { [el.dataset.clockColor]: el.value } });
     if (el.dataset.section) updateSettings({ sections: { [el.dataset.section]: el.checked } });
