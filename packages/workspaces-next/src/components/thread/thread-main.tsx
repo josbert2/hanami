@@ -73,11 +73,14 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   useQuery({ ...sessionItemsQuery(workspaceId ?? "", sessionId ?? ""), enabled: Boolean(workspace && sessionId && !isSessionLoaded) });
   // Opening a session whose run is still going: its transcript is read again in full, so whatever happened while the
   // live stream couldn't reach this tab (a dropped connection, the tab asleep) shows up instead of a frozen turn.
-  const liveRunId = run?.runId;
+  // Only on opening: a run you start here is already followed live, and re-reading the whole session right then made
+  // the thread stutter while it glided to your message.
+  const liveRunIdRef = useRef(run?.runId);
+  liveRunIdRef.current = run?.runId;
   useEffect(() => {
-    if (!workspace || !sessionId || !liveRunId || !isSessionLoaded) return;
+    if (!workspace || !sessionId || !liveRunIdRef.current || !isSessionLoaded) return;
     void queryClient.fetchQuery({ ...sessionItemsQuery(workspace.id, sessionId, true), staleTime: 0 });
-  }, [workspace?.id, sessionId, liveRunId]);
+  }, [workspace?.id, sessionId, isSessionLoaded]);
 
   // While a session loads, the thread keeps showing what it showed: no flash of the welcome before the real conversation.
   const shownKeyRef = useRef<string | null>(null);
