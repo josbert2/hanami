@@ -939,6 +939,48 @@ const normalizeMessage = (message, at) => {
   return [];
 };
 
+// While Claude writes a tool's input, the activity says what is being written instead of a generic "Preparando".
+const WRITING_INPUT_ACTIVITIES = {
+  Bash: "Escribiendo el comando",
+  Write: "Escribiendo el archivo",
+  Edit: "Escribiendo la edición",
+  MultiEdit: "Escribiendo la edición",
+};
+const TOOL_INPUT_EVERY_MS = 250;
+const TOOL_INPUT_PREVIEW_CHARS = 300;
+// The main field of each tool, looked for first in the half-written JSON.
+const TOOL_INPUT_FIELDS = { Bash: "command", Write: "file_path", Edit: "file_path", MultiEdit: "file_path", Read: "file_path" };
+
+// Tolerant read of one string field from partial JSON: no JSON.parse, the value may still be open.
+const partialJsonField = (json, field) => {
+  const match = new RegExp(`"${field}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)(?:\\\\)?`).exec(json);
+  if (!match) return "";
+  return match[1].replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_, code) =>
+    code[0] === "u" ? String.fromCharCode(parseInt(code.slice(1), 16)) : ({ n: "\n", t: "\t", r: "", b: "", f: "" })[code] ?? code,
+  );
+};
+
+const toolInputPreview = (name, json) => {
+  const field = TOOL_INPUT_FIELDS[name];
+  const value = (field && partialJsonField(json, field)) || partialJsonField(json, "description");
+  // The tail is what is being written right now, so a long script keeps moving past the cut.
+  return value.length > TOOL_INPUT_PREVIEW_CHARS ? `…${value.slice(-TOOL_INPUT_PREVIEW_CHARS)}` : value;
+};
+
+const sendToolInput = (liveRun, input) => {
+  input.sentAt = Date.now();
+  input.dirty = false;
+  broadcast({
+    type: "tool-input",
+    runId: liveRun.id,
+    sessionId: liveRun.sessionId,
+    id: input.id,
+    name: input.name,
+    chars: input.json.length,
+    preview: toolInputPreview(input.name, input.json),
+  });
+};
+
 const handleRunMessage = (liveRun, message) => {
   // The agents this run delegated to: when it ends, the Mentor may offer to train them with it.
   if (message.type === "assistant") {
@@ -963,7 +1005,7 @@ const handleRunMessage = (liveRun, message) => {
           : block.type === "text"
             ? "Escribiendo la respuesta"
             : block.type === "tool_use"
-              ? `Preparando: ${(ACTIVITY_VERBS[block.name] ?? block.name).toLowerCase()}`
+              ? (WRITING_INPUT_ACTIVITIES[block.name] ?? `Preparando: ${(ACTIVITY_VERBS[block.name] ?? block.name).toLowerCase()}`)
               : null;
       if (nextActivity && liveRun.state === "working" && nextActivity !== liveRun.activity) {
         setRunState(liveRun, "working", nextActivity);
@@ -979,7 +1021,23 @@ const handleRunMessage = (liveRun, message) => {
     // A tool shows up as soon as Claude starts writing it, not when the whole message lands.
     if (event?.type === "content_block_start" && event.content_block?.type === "tool_use" && !message.parent_tool_use_id) {
       broadcast({ type: "tool-start", runId: liveRun.id, sessionId: liveRun.sessionId, id: event.content_block.id, name: event.content_block.name });
+      (liveRun.toolInputs ??= new Map()).set(event.index, { id: event.content_block.id, name: event.content_block.name, json: "", sentAt: 0, dirty: false });
     }
+    // A long input (a 60-line script, a whole file) takes seconds to write: the row shows it growing instead of a frozen spinner.
+    if (event?.type === "content_block_delta" && event.delta?.type === "input_json_delta" && !message.parent_tool_use_id) {
+      const input = liveRun.toolInputs?.get(event.index);
+      if (input) {
+        input.json += event.delta.partial_json ?? "";
+        input.dirty = true;
+        if (Date.now() - input.sentAt >= TOOL_INPUT_EVERY_MS) sendToolInput(liveRun, input);
+      }
+    }
+    if (event?.type === "content_block_stop" && !message.parent_tool_use_id) {
+      const input = liveRun.toolInputs?.get(event.index);
+      if (input?.dirty) sendToolInput(liveRun, input);
+      liveRun.toolInputs?.delete(event.index);
+    }
+    if (event?.type === "message_start" && !message.parent_tool_use_id) liveRun.toolInputs?.clear();
     return;
   }
   // Context gauge: the last main-thread turn's prompt size is how full the context window is.
