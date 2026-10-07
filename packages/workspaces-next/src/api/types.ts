@@ -69,6 +69,7 @@ export interface Workspace {
   id: string;
   name: string;
   path: string;
+  displayPath?: string;
   color: string;
   group?: string;
   icon?: string;

@@ -118,3 +118,6 @@ export const MOCHI_LINES: Record<string, string[]> = {
   slap: ["¡Ay!", "¡Oye, para!", "Eso dolió…"],
   dizzy: ["Todo da vueltas…", "¿Quién apagó la gravedad?"],
 };
+export const REVEAL_MAX_OLDER_LOADS = 40;
+export const REVEAL_SETTLE_MS = 2000;
+export const REVEAL_SMOOTH_GRACE_MS = 700;

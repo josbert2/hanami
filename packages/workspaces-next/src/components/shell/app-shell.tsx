@@ -1,15 +1,26 @@
+import { CommandPalette } from "@/components/palette/command-palette";
 import { EdgeNotes } from "@/components/edgenotes/edgenotes";
 import { AfkLayer } from "@/components/settings/general/afk/afk-layer";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
+import { useTabHiddenClass } from "@/hooks/use-tab-hidden-class";
 import { Conversation } from "./conversation";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
+import { useAwaySummary } from "./use-away-summary";
+import { useNewSessionShortcut } from "./use-new-session-shortcut";
+import { useActivityRefresh } from "@/components/sidebar/use-activity-refresh";
+import { useRemoteCommitsNotice } from "@/components/sync-dot/use-remote-commits-notice";
 import { CurrentView } from "./current-view";
 
 export const AppShell = () => {
   const currentView = useCurrentView();
   useBodyView(currentView);
+  useNewSessionShortcut();
+  useRemoteCommitsNotice();
+  useAwaySummary();
+  useTabHiddenClass();
+  useActivityRefresh();
   return (
     <div className="app">
       <Rail currentView={currentView} />
@@ -18,6 +29,7 @@ export const AppShell = () => {
       <CurrentView view={currentView} />
       <EdgeNotes />
       <AfkLayer />
+      <CommandPalette />
     </div>
   );
 };

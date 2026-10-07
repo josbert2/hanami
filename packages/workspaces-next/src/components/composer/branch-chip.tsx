@@ -7,6 +7,7 @@ import { notify } from "@/components/notify/notify";
 import { markRemoteFresh, pullRemote, remoteQuery } from "@/components/sync-dot/sync-dot-queries";
 import type { RemoteStatus } from "@/components/sync-dot/sync-dot-types";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
+import { useAppCommand } from "@/stores/app-commands-store";
 import { BranchChipIcon } from "./composer-icons";
 import { REMOTE_MENU_EDGE_PX, REMOTE_MENU_GAP_PX } from "./composer-constants";
 import { composerWorkspaceQuery } from "./composer-queries";
@@ -104,6 +105,12 @@ export const BranchChip = ({ workspaceId, git }: BranchChipProps) => {
     setPlacement({ left: Math.max(REMOTE_MENU_EDGE_PX, box.left), bottom: window.innerHeight - box.top + REMOTE_MENU_GAP_PX });
     void loadFresh();
   };
+
+  // "Ver" on the new-commits notice: on the next tick, so that click doesn't count as one outside the menu.
+  useAppCommand("remoteMenu", () => {
+    const chip = document.getElementById("branch-chip");
+    if (git && chip) window.setTimeout(() => openMenu(chip));
+  });
 
   const pull = async () => {
     const upstream = menuRemote?.upstream;

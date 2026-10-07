@@ -1,3 +1,4 @@
+import { notify } from "@/components/notify/notify";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Mochi } from "@/components/mochi/mochi";
@@ -42,7 +43,7 @@ const CredentialRow = ({ workspaceId, entry, now, onDeleted }: { workspaceId: st
         <button type="button" data-cred-reveal="" title="Ver" aria-label="Ver contraseña" onClick={() => (shownPassword === null ? void reveal().then(setShownPassword, () => setShownPassword("?")) : setShownPassword(null))}>
           <EyeIcon />
         </button>
-        <button type="button" data-cred-copy="" title="Copiar contraseña" aria-label="Copiar contraseña" onClick={() => void reveal().then((password) => navigator.clipboard.writeText(password)).catch(() => {})}>
+        <button type="button" data-cred-copy="" title="Copiar contraseña" aria-label="Copiar contraseña" onClick={() => void reveal().then((password) => navigator.clipboard.writeText(password).catch(() => {})).then(() => notify({ kind: "info", title: "Contraseña copiada" })).catch(() => {})}>
           <CopyIcon />
         </button>
         <button type="button" data-cred-delete="" title="Borrar" aria-label="Borrar login" onClick={() => void sendJson(`/workspaces/${workspaceId}/credentials/${entry.id}`, "DELETE").catch(() => {}).then(onDeleted)}>

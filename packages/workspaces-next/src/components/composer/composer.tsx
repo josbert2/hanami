@@ -35,6 +35,7 @@ import { compactTokens } from "./utils/compact-tokens";
 import { PROMPT_ELEMENT_ID } from "./utils/prompt-element";
 import { ComposerDropzone } from "./composer-dropzone";
 import { useComposerDropTarget } from "./use-file-drop";
+import { useAppCommand } from "@/stores/app-commands-store";
 
 export interface ComposerProps {
   workspaceId: string;
@@ -106,6 +107,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const history = usePromptHistory(sessionPrompts);
   const stash = useStash(workspaceId);
   useStashShortcut(stash.stashDraft);
+  useAppCommand("stashMenu", stash.openMenu);
   const composerMenu = useComposerMenu(workspaceId);
   const fileDrop = useComposerDropTarget();
 

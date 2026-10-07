@@ -59,7 +59,8 @@ export const DROPZONE_HIDE_MS = 180;
 
 export const AGENT_AVATAR_RESOLUTION_PX = 40;
 export const AGENT_AVATAR_SIZE_PX = 20;
-export const STASH_SHORTCUT_KEY = "s";
+export const STASH_ACTION_ID = "stash";
+export const STASH_DEFAULT_BINDING = "Mod+S";
 export const COST_DECIMALS = 3;
 export const MAX_KEYWORD_AGENTS = 3;
 export const TOKENS_PER_MILLION = 1_000_000;

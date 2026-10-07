@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { workspacesQuery } from "@/api/queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { notify } from "@/components/notify/notify";
 import { formatWhen } from "@/utils/format-when";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
@@ -28,7 +29,9 @@ export const SnoozeMenu = () => {
   const choose = (sessionId: string, at: number) => {
     closeMenu();
     const workspace = queryClient.getQueryData(workspacesQuery.queryKey)?.find((candidate) => candidate.id === workspaceId);
-    if (workspace) saveField({ workspaceId: workspace.id, changes: { snoozedSessions: { ...(workspace.snoozedSessions ?? {}), [sessionId]: at } } });
+    if (!workspace) return;
+    saveField({ workspaceId: workspace.id, changes: { snoozedSessions: { ...(workspace.snoozedSessions ?? {}), [sessionId]: at } } });
+    notify({ kind: "info", title: "Sesión pospuesta", body: `Vuelve a la lista ${formatWhen(at)}.` });
   };
 
   return createPortal(

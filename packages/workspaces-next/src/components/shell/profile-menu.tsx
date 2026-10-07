@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/api/client";
 import { profilesQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
 import type { Profile, ProfilesResponse, SyncStatus } from "@/api/types";
+import { notify } from "@/components/notify/notify";
+import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
+import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { planLabel } from "@/utils/plan-label";
 import { profileInitial } from "@/utils/profile-initial";
 
@@ -48,13 +51,27 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
   const workspaces = useQuery(workspacesQuery);
   const syncStatus = useQuery(syncStatusQuery);
 
+  const workspaceId = useCurrentWorkspaceId();
+  const openWorkspace = useOpenWorkspace();
+
   const switchProfile = useMutation({
     mutationFn: (id: string) => apiRequest<ProfilesResponse>("/profiles/active", { method: "POST", body: { id } }),
-    onSuccess: (data) => queryClient.setQueryData(profilesQuery.queryKey, data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(profilesQuery.queryKey, data);
+      const profile = data.profiles.find((candidate) => candidate.id === data.activeId);
+      if (!profile) return;
+      notify({ kind: "info", title: `Perfil: ${profile.name}`, body: profile.signedIn ? `Las corridas nuevas usan ${profile.signedIn.email}.` : profile.account === "own" ? "Este perfil todavía no inició sesión en Claude." : "Usa la cuenta de Claude Code." });
+      // If the open workspace isn't part of this profile, open its first one.
+      const shown = (workspaces.data ?? []).filter((workspace) => !profile.workspaceIds || profile.workspaceIds.includes(workspace.id));
+      const first = shown[0];
+      if (workspaceId && !shown.some((workspace) => workspace.id === workspaceId) && first) void openWorkspace(first.id);
+    },
+    onError: (error) => notify({ kind: "error", title: "No pude cambiar de perfil", body: error.message }),
   });
   const logout = useMutation({
     mutationFn: () => apiRequest<SyncStatus>("/sync/logout", { method: "POST" }),
     onSuccess: (status) => queryClient.setQueryData(syncStatusQuery.queryKey, status),
+    onError: (error) => notify({ id: "sync-logout", kind: "error", title: "No se pudo cerrar la sesión", body: error.message }),
   });
 
   const pick = (id: string) => {

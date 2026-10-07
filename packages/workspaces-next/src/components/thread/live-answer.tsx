@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { markdownHtml } from "./markdown/markdown-html";
 import { renderMarkdown } from "./markdown/render-markdown";
 import { animateStreaming, patchLiveAnswer } from "./stream/animate-streaming";
@@ -39,5 +39,15 @@ export const LiveAnswer = ({ text, runId, workspaceColor }: LiveAnswerProps) => 
     element.innerHTML = markdownHtml(text);
     animateStreaming(element, clock, appearance, workspaceColor);
   }, [text, runId, workspaceColor]);
+  // Its word animations stop while it's scrolled out of view.
+  useEffect(() => {
+    const element = elementRef.current;
+    if (!element) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) entry.target.classList.toggle("is-offscreen", !entry.isIntersecting);
+    }, { root: element.closest("#messages") });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return <div ref={elementRef} className={isClassic ? "message-assistant streaming" : "message-assistant streaming is-live"} />;
 };

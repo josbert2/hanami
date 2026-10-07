@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
-import { STASH_SHORTCUT_KEY } from "./composer-constants";
+import { bindingFor } from "@/components/side-panel/utils/binding-for";
+import { bindingOfEvent } from "@/components/side-panel/utils/binding-of-event";
+import { STASH_ACTION_ID, STASH_DEFAULT_BINDING } from "./composer-constants";
 
-// Ctrl+S (Cmd+S on a Mac) anywhere but settings and dialogs: stash or bring back a draft.
+// Ctrl+S (or what Ajustes → Atajos says) anywhere but settings and dialogs: stash or bring back a draft.
 export const useStashShortcut = (stashDraft: () => void) => {
   const latestStash = useRef(stashDraft);
   useEffect(() => {
@@ -9,7 +11,8 @@ export const useStashShortcut = (stashDraft: () => void) => {
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== STASH_SHORTCUT_KEY) return;
+      const binding = bindingOfEvent(event);
+      if (!binding || binding !== bindingFor(STASH_ACTION_ID, STASH_DEFAULT_BINDING)) return;
       if (document.body.dataset.view === "settings" || (event.target instanceof Element && event.target.closest("dialog, .settings"))) return;
       event.preventDefault();
       latestStash.current();

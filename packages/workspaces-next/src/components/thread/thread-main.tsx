@@ -9,6 +9,7 @@ import { useComposerDropTarget } from "@/components/composer/use-file-drop";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { isRun } from "@/live/event-guards";
 import { useRunsStore } from "@/live/runs-store";
+import { useAppCommand } from "@/stores/app-commands-store";
 import { useLiveEvent } from "@/live/use-live-event";
 import { DiffDialog, type OpenDiff } from "./diff-dialog";
 import { EmptyState } from "./empty-state";
@@ -148,6 +149,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
     if (workspaceId) void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
     document.getElementById("prompt")?.focus();
   }, [navigate, onNewSession, workspaceId, run]);
+  useAppCommand("newSession", startNewSession);
 
   const context = useMemo(
     () => ({

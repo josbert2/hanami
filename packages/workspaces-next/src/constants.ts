@@ -30,3 +30,4 @@ export const UNGROUPED_GROUP = "Proyectos";
 export const LOADER_PIXELS = 9;
 export const WORKSPACE_MOCHI_TINT = 0.45;
 export const SESSIONS_SHOWN = 6;
+export const SYNC_ARRIVED_NOTICE_GAP_MS = 60_000;

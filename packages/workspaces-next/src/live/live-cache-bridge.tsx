@@ -1,19 +1,26 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { syncStatusQuery, workspacesQuery } from "@/api/queries";
 import { FINISHED_VISIBLE_MS } from "@/constants";
-import { isPermission, isRun, isSyncStatus, listOf } from "./event-guards";
+import { isLensConnection, isPermission, isRun, isSyncStatus, listOf } from "./event-guards";
+import { useLensConnectionsStore } from "./lens-connections-store";
 import { useRunsStore } from "./runs-store";
 import { useLiveEvent } from "./use-live-event";
+import { useSyncArrivedNotice } from "./use-sync-arrived-notice";
 
 // Live events that update data the app already holds, so nothing has to refetch.
 export const LiveCacheBridge = () => {
   const queryClient = useQueryClient();
   const runsStore = useRunsStore.getState();
+  useSyncArrivedNotice();
 
   useLiveEvent("sync", (event) => {
     if (isSyncStatus(event.status)) queryClient.setQueryData(syncStatusQuery.queryKey, event.status);
   });
-  useLiveEvent("hello", (event) => runsStore.receiveHello(listOf(event.runs, isRun), Array.isArray(event.permissions) ? listOf(event.permissions, isPermission) : null));
+  useLiveEvent("hello", (event) => {
+    runsStore.receiveHello(listOf(event.runs, isRun), Array.isArray(event.permissions) ? listOf(event.permissions, isPermission) : null);
+    if (Array.isArray(event.lens)) useLensConnectionsStore.getState().setConnections(listOf(event.lens, isLensConnection));
+  });
+  useLiveEvent("lens", (event) => useLensConnectionsStore.getState().setConnections(listOf(event.connections, isLensConnection)));
   useLiveEvent("run", (event) => {
     const run = event.run;
     if (!isRun(run)) return;

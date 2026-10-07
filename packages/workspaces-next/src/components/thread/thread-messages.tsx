@@ -12,6 +12,7 @@ import { sessionItemsQuery } from "./thread-queries";
 import type { ThreadItem, ThreadPermission } from "./thread-types";
 import { ThreadTurns, type TurnsContext } from "./thread-turns";
 import { useThreadUiStore } from "./thread-ui-store";
+import { useRevealMessage } from "./use-reveal-message";
 import { useThreadFollow } from "./use-thread-follow";
 import { formatGap } from "./utils/format-gap";
 import { groupTraces } from "./utils/group-traces";
@@ -128,6 +129,8 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, stre
       isLoadingOlderRef.current = false;
     }
   }, [allTurns.length, firstEntry, keepDistanceFromBottom, queryClient, sessionId, setTurnWindow, turnWindow, viewKey, workspace.id]);
+
+  useRevealMessage({ containerRef, sessionId, hasItems: !isEmpty && items.length > 0, olderCount, renderVersion, loadOlderTurns, releaseFollow });
 
   // Reaching the top adds the previous batch (and, for long sessions the server cut, first fetches the rest).
   useEffect(() => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Permission, Run, Workspace } from "@/api/types";
+import { useLensConnectionsStore } from "@/live/lens-connections-store";
 import { GithubPill } from "./github-pill";
 import { SessionTabs } from "./session-tabs";
 
@@ -37,6 +38,26 @@ const IslandPlaceholder = () => (
   </div>
 );
 
+// The eye gets a green dot while the project's page has the Lens toolbar open.
+const LensButton = ({ workspaceId, onOpenLens }: { workspaceId: string; onOpenLens?: () => void }) => {
+  const connection = useLensConnectionsStore((state) => state.connections.find((candidate) => candidate.workspaceId === workspaceId));
+  return (
+    <button
+      type="button"
+      className={`header-icon${connection ? " is-connected" : ""}`}
+      id="open-lens"
+      aria-label="Abrir el proyecto con Lens"
+      title={connection ? `Lens conectado en ${connection.origin.replace(/^https?:\/\//, "")}` : "Abrir el proyecto con Lens (la toolbar manda a este workspace)"}
+      onClick={onOpenLens}
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16">
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
+  );
+};
+
 export const ThreadHeader = ({ workspace, workspaces, sessionId, title, runs, permissions, hasViewRun, island, onOpenLens, onToggleDev, isDevOpen = false, onLearnSession, onNewSession }: ThreadHeaderProps) => (
   <header className="thread-header">
     <SessionTabs workspaces={workspaces} workspaceId={workspace.id} sessionId={sessionId} title={title} runs={runs} permissions={permissions} hasViewRun={hasViewRun} />
@@ -52,12 +73,7 @@ export const ThreadHeader = ({ workspace, workspaces, sessionId, title, runs, pe
     </span>
     <GithubPill workspaceId={workspace.id} />
     <span className="spacer" />
-    <button type="button" className="header-icon" id="open-lens" aria-label="Abrir el proyecto con Lens" title="Abrir el proyecto con Lens (la toolbar manda a este workspace)" onClick={onOpenLens}>
-      <svg viewBox="0 0 24 24" width="16" height="16">
-        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-        <circle cx="12" cy="12" r="3" />
-      </svg>
-    </button>
+    <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} />
     <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
       <svg viewBox="0 0 24 24" width="16" height="16">
         <rect x="3" y="4" width="18" height="16" rx="3" />
