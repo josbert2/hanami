@@ -121,6 +121,9 @@ var MochiPet = (() => {
     canvas.style.width = canvas.style.height = `${size}px`;
     const ctx = canvas.getContext("2d");
     const engine = new BotEngine();
+    // Accessories (mochi-extras.js), one per slot: options.outfits at mount, setOutfits() later.
+    const setOutfits = (ids) => { if (X?.setOutfits) X.setOutfits(engine, Array.isArray(ids) ? ids : [], { animated: !reduced() }); };
+    setOutfits(options.outfits);
 
     const loadStore = () => { try { return { care: 8, careAt: Date.now(), asleep: false, day: todayKey(), cookies: 0, pets: 0, ...JSON.parse(localStorage.getItem(storageKey) || "{}") }; } catch { return { care: 8, careAt: Date.now(), asleep: false, day: todayKey(), cookies: 0, pets: 0 }; } };
     const store = loadStore();
@@ -345,6 +348,7 @@ var MochiPet = (() => {
     return {
       element: root,
       refresh,
+      setOutfits,
       destroy() {
         cancelAnimationFrame(frame);
         clearInterval(poll);

@@ -558,7 +558,9 @@
   const notch = makeStage($("notch-mochi"), { size: 60, box: 0.8, cy: 0.55 });
   const bar = makeStage($("bar-mochi"), { size: 60, box: 0.8, cy: 0.55 });
   bar.engine.setState("approval", true);
-  const notchHost = $("notch-host"), barHost = $("bar-host");
+  const lens = makeStage($("lens-mochi"), { size: 60, box: 0.8, cy: 0.55 });
+  lens.engine.setState("working", true);
+  const notchHost = $("notch-host"), barHost = $("bar-host"), lensHost = $("lens-host");
   const open = (stage, host, state, sound) => () => {
     host.classList.add("open");
     stage.engine.setState(state, true);
@@ -567,7 +569,7 @@
     Sound.play(sound);
   };
   const close = (stage, host, state) => () => { host.classList.remove("open"); stage.engine.setState(state, true); activate(stage, 2); };
-  for (const [stage, host, onState, offState, sound] of [[notch, notchHost, "finished", "idle", "finish"], [bar, barHost, "approval", "approval", "approval"]]) {
+  for (const [stage, host, onState, offState, sound] of [[notch, notchHost, "finished", "idle", "finish"], [bar, barHost, "approval", "approval", "approval"], [lens, lensHost, "finished", "working", "finish"]]) {
     host.addEventListener("pointerenter", open(stage, host, onState, sound));
     host.addEventListener("focus", open(stage, host, onState, sound));
     host.addEventListener("pointerleave", close(stage, host, offState));
@@ -646,6 +648,25 @@
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   }
+
+  // ================================================================ 05 implementation: wallpaper
+  const WALL_KEY = "mochi-showcase-fondo";
+  const WALLS = [
+    { id: "aurora", label: "Aurora", color: "linear-gradient(160deg, #1b2440, #2a1838 60%, #12131a)" },
+    { id: "atardecer", label: "Atardecer", color: "linear-gradient(160deg, #ff9a6b, #c2477d 55%, #3a1a4a)" },
+    { id: "oceano", label: "Océano", color: "linear-gradient(160deg, #0f4c75, #1b8a9a 55%, #0b1d33)" },
+    { id: "bosque", label: "Bosque", color: "linear-gradient(160deg, #1f4d3a, #2f6b4f 50%, #0e1f17)" },
+    { id: "lavanda", label: "Lavanda", color: "linear-gradient(160deg, #d9c8ff, #a78bfa 55%, #4c3a7a)" },
+    { id: "claro", label: "Claro", color: "linear-gradient(160deg, #f4f5f8, #dfe3ea)" },
+    { id: "grafito", label: "Grafito", color: "#16171b" },
+  ];
+  const wallState = loadStore(WALL_KEY, { wall: "aurora" });
+  const applyWall = () => {
+    const wall = WALLS.find((w) => w.id === wallState.wall) ?? WALLS[0];
+    document.querySelector(".impl").style.setProperty("--wall", wall.color);
+  };
+  radioGroup($("impl-wall"), WALLS, () => wallState.wall, (id) => { wallState.wall = id; saveStore(WALL_KEY, wallState); applyWall(); });
+  applyWall();
 
   // ================================================================ 06 probador
   const TRY_KEY = "mochi-showcase-probador";
@@ -1130,6 +1151,92 @@
   setInterval(pollVisible, 10000);
   setInterval(() => { if (document.visibilityState === "visible") refreshPet(); }, 30000);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshLive(); refreshPet(); } });
+
+  // ================================================================ 10 efectos de la isla
+  const LENS_URL = "http://localhost:4330/";
+  const FX_KEY = "mochi-showcase-efectos";
+  const FX_GROUPS = [
+    { id: "isla", label: "Simular", param: "lens-isla", items: [["offer", "Anotación nueva"], ["water", "Tomar agua"], ["overview", "Trabajando"], ["question", "Te pregunta"], ["finished", "Terminó"], ["mockup", "Mockup listo"], ["error", "Error"], ["empty", "Nada corriendo"], ["searching", "Pedido enviado"], ["confused", "Mareado"]] },
+    { id: "estado", label: "Estados", param: "lens-estado", items: Object.keys(STATES).map((id) => [id, STATES[id][0]]) },
+    { id: "emote", label: "Emotes", param: "lens-emote", items: [["love", "Cariño"], ["happy", "Feliz"], ["proud", "Orgullo"], ["wink", "Guiño"], ["surprised", "Sorpresa"], ["yawn", "Bostezo"], ["annoyed", "Molesto"]] },
+  ];
+  const fxState = loadStore(FX_KEY, { group: "isla" });
+  if (!FX_GROUPS.some((g) => g.id === fxState.group)) fxState.group = "isla";
+  const renderFx = () => {
+    const group = FX_GROUPS.find((g) => g.id === fxState.group);
+    $("fx-grid").innerHTML = group.items.map(([key, label]) => {
+      const url = `${LENS_URL}?${group.param}=${encodeURIComponent(key)}`;
+      return `<figure class="fx"><div class="fx-frame"><iframe src="${url}" loading="lazy" title="${esc(label)}"></iframe></div><figcaption><strong>${esc(label)}</strong><a href="${url}" target="_blank" rel="noopener">abrir</a></figcaption></figure>`;
+    }).join("");
+  };
+  // The lens renders at 1000px wide (the open island is 760px), so each tile scales it to its own width.
+  const FX_FRAME_WIDTH = 1000;
+  new ResizeObserver(() => {
+    const tile = $("fx-grid").querySelector(".fx-frame");
+    if (tile) $("fx-grid").style.setProperty("--fx-scale", String(tile.clientWidth / FX_FRAME_WIDTH));
+  }).observe($("fx-grid"));
+  radioGroup($("fx-tabs"), FX_GROUPS.map((g) => ({ id: g.id, label: `${g.label} · ${g.items.length}` })), () => fxState.group, (id) => { fxState.group = id; saveStore(FX_KEY, fxState); renderFx(); });
+  renderFx();
+
+  // ================================================================ 11 mochi premium
+  const PREMIUM_KEY = "mochi-showcase-premium";
+  const PREMIUM_KINDS = [{ id: "gradiente", label: "Gradiente vivo" }, { id: "iridiscente", label: "Iridiscente" }];
+  const PREMIUM_PALETTES = [
+    { id: "petopia", label: "Original", colors: ["#00001a", "#2962ff", "#40bcff", "#ff7773", "#43ed00"] },
+    { id: "atardecer", label: "Atardecer", colors: ["#1a0610", "#7a1f5c", "#ff5e62", "#ff9966", "#ffd36e"] },
+    { id: "menta", label: "Menta", colors: ["#03140f", "#0b6e4f", "#34d399", "#c6f432", "#e8fff4"] },
+    { id: "lavanda", label: "Lavanda", colors: ["#0b0820", "#3b2a8c", "#a78bfa", "#f0abfc", "#fde2ff"] },
+    { id: "noche", label: "Noche", colors: ["#000000", "#0f172a", "#1e3a8a", "#6366f1", "#e0e7ff"] },
+  ];
+  const PREMIUM_TUNING = { iridiscente: { u_exposure: 4.5, u_saturation: 6, u_bandSpread: 3, u_fringeFreq: 0.08 } };
+  const PREMIUM_SPEEDS = [{ id: 0.4, label: "Calma" }, { id: 1, label: "Normal" }, { id: 1.8, label: "Viva" }];
+  const PREMIUM_STYLES = [{ id: "suave", label: "Suave (velo oscuro)" }, { id: "intenso", label: "Intenso" }];
+  const premiumState = loadStore(PREMIUM_KEY, { kind: "iridiscente", palette: "petopia", speed: 1, style: "suave" });
+  const applyPremiumStyle = () => { document.querySelector(".premium-stage").dataset.style = premiumState.style; };
+  const premiumMochi = makeStage($("premium-mochi"), { box: 0.74, cy: 0.56 });
+  followPointer(premiumMochi);
+  premiumMochi.engine.setState("idle", true);
+  const premiumIslandMochi = makeStage($("premium-island-mochi"), { size: 52, box: 0.8, cy: 0.55 });
+  premiumIslandMochi.engine.setState("finished", true);
+  let premiumBackgrounds = [];
+  const mountPremium = () => {
+    premiumBackgrounds.forEach((background) => background?.destroy());
+    premiumBackgrounds = [];
+    if (!window.MochiPremium) { $("premium-note").textContent = "No cargó vendor/mochi-premium.js."; return; }
+    for (const id of ["premium-bg", "premium-island-bg"]) {
+      const old = $(id); const fresh = old.cloneNode(false); old.replaceWith(fresh);
+      const background = window.MochiPremium.mount(fresh, premiumState.kind);
+      if (!background) { $("premium-note").textContent = "Tu navegador no tiene WebGL2: el fondo premium no se puede mostrar."; continue; }
+      if (premiumState.kind === "gradiente") background.setPalette(PREMIUM_PALETTES.find((p) => p.id === premiumState.palette)?.colors ?? PREMIUM_PALETTES[0].colors);
+      // Petopia's values are made to sit under the white veil; on their own (Intenso) they look washed out.
+      if (premiumState.style === "intenso") for (const [name, value] of Object.entries(PREMIUM_TUNING[premiumState.kind] ?? {})) background.set(name, value);
+      if (premiumState.style === "suave" && premiumState.kind === "iridiscente") background.set("u_saturation", 1.8);
+      background.setSpeed(premiumState.speed);
+      premiumBackgrounds.push(background);
+    }
+    $("premium-palette-field").hidden = premiumState.kind !== "gradiente";
+    document.querySelector(".premium-stage").dataset.kind = premiumState.kind;
+    $("premium-note").textContent = "Shaders copiados con section-grab (consola) de petopia.framer.photos. Revisa su licencia antes de usarlos en producción.";
+    saveStore(PREMIUM_KEY, premiumState);
+  };
+  radioGroup($("premium-kind"), PREMIUM_KINDS, () => premiumState.kind, (id) => { premiumState.kind = id; mountPremium(); activate(premiumMochi, 2); });
+  radioGroup($("premium-palette"), PREMIUM_PALETTES.map((p) => ({ id: p.id, label: p.label })), () => premiumState.palette, (id) => {
+    premiumState.palette = id;
+    const colors = PREMIUM_PALETTES.find((p) => p.id === id).colors;
+    premiumBackgrounds.forEach((background) => background.setPalette(colors));
+    saveStore(PREMIUM_KEY, premiumState);
+    premiumMochi.engine.setState("finished", true); activate(premiumMochi, 2);
+    setTimeout(() => premiumMochi.engine.setState("idle", true), 1600);
+  });
+  document.querySelectorAll("#premium-palette button").forEach((button, i) => {
+    const swatches = document.createElement("span"); swatches.className = "sw";
+    swatches.innerHTML = PREMIUM_PALETTES[i].colors.slice(1).map((c) => `<b style="background:${c}"></b>`).join("");
+    button.prepend(swatches);
+  });
+  radioGroup($("premium-speed"), PREMIUM_SPEEDS, () => premiumState.speed, (id) => { premiumState.speed = id; premiumBackgrounds.forEach((background) => background.setSpeed(id)); saveStore(PREMIUM_KEY, premiumState); });
+  radioGroup($("premium-style"), PREMIUM_STYLES, () => premiumState.style, (id) => { premiumState.style = id; applyPremiumStyle(); mountPremium(); activate(premiumMochi, 2); });
+  applyPremiumStyle();
+  mountPremium();
 
   // ---------------------------------------------------------------- halftone section numbers
   const PALETTE = ["working", "thinking", "dizzy", "approval", "finished", "question"].map((n) => BOT_STATES[n].color);

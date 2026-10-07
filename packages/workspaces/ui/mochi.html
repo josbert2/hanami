@@ -25,6 +25,7 @@
 <script src="/vendor/mochi-engine.js"></script>
 <script src="/vendor/mochi-outfits.js"></script>
 <script src="/mochi-extras.js"></script>
+<script src="/vendor/mochi-premium.js"></script>
 </head>
 <body>
 <a class="back" href="/">← Volver a Workspaces</a>
@@ -103,8 +104,9 @@
   </section>
 
   <section class="slide" id="implementacion" data-title="Implementación">
-    <header class="sec-head"><canvas class="halftone" data-n="05"></canvas><div><h2>Implementación</h2><p>Mochi vive en el notch o, si tu pantalla no tiene, en una isla arriba al centro. Pasa el puntero para abrirla.</p></div></header>
+    <header class="sec-head"><canvas class="halftone" data-n="05"></canvas><div><h2>Implementación</h2><p>Mochi vive en el notch, en una isla arriba al centro si tu pantalla no tiene notch, o pegado arriba de la página con React Lens. Pasa el puntero para abrirla.</p></div></header>
     <div class="impl">
+      <fieldset class="opt impl-walls"><legend>Fondo</legend><div class="opts" id="impl-wall"></div></fieldset>
       <figure class="screen">
         <div class="menubar"><span></span><div class="notch" id="notch-host" tabindex="0" aria-label="Notch con Mochi"><canvas id="notch-mochi" data-size="40"></canvas><div class="notch-open"><strong>Listo</strong><span>El pedido terminó sin errores</span></div><i class="notch-dot"></i></div><span></span></div>
         <figcaption>Con notch: Mochi asoma por la oreja izquierda.</figcaption>
@@ -112,6 +114,24 @@
       <figure class="screen">
         <div class="menubar"><span></span><div class="bar-island" id="bar-host" tabindex="0" aria-label="Isla con Mochi"><canvas id="bar-mochi" data-size="40"></canvas><div class="notch-open"><strong>Pide permiso</strong><span>Bash · npm test</span></div></div><span></span></div>
         <figcaption>Sin notch: una isla pequeña arriba al centro.</figcaption>
+      </figure>
+      <figure class="screen browser">
+        <div class="browser-bar"><span class="browser-dots"><i></i><i></i><i></i></span><span class="browser-url">localhost:5173/pedidos</span></div>
+        <div class="browser-page" tabindex="0" aria-label="Página de ejemplo, desplázala">
+          <div class="lens-island" id="lens-host" tabindex="0" aria-label="Isla de React Lens con Mochi">
+            <canvas id="lens-mochi" data-size="40"></canvas>
+            <span class="lens-status"><i></i>trabajando <em>— header sticky en mobile</em></span>
+            <div class="notch-open"><strong>Agentation · listo</strong><span>2 anotaciones resueltas · ver cambios</span></div>
+          </div>
+          <div class="page-mock" aria-hidden="true">
+            <b class="w40"></b><b class="w90"></b><b class="w75"></b>
+            <div class="cards"><b></b><b></b><b></b></div>
+            <b class="w85"></b><b class="w60"></b><b class="w90"></b><b class="w50"></b>
+            <div class="cards"><b></b><b></b><b></b></div>
+            <b class="w70"></b><b class="w90"></b><b class="w40"></b>
+          </div>
+        </div>
+        <figcaption>En tu app con React Lens: la isla de Agentation queda pegada arriba aunque bajes la página.</figcaption>
       </figure>
       <pre class="snippet" id="impl-code"></pre>
     </div>
@@ -174,6 +194,36 @@
           <span class="cookie-hint">Arrastra la galletita hasta Mochi</span>
           <button type="button" class="pill" id="pet-sleep">Hacerlo dormir</button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="efectos-isla" data-title="Efectos de la isla">
+    <header class="sec-head"><canvas class="halftone" data-n="10"></canvas><div><h2>Efectos de la isla</h2><p>Todo el panel de la isla de React Lens a la vez: cada cuadro es la isla real del playground fijada en un efecto. Necesita el lens corriendo en el puerto 4330.</p></div></header>
+    <div class="fx-tabs opts" id="fx-tabs"></div>
+    <div class="fx-grid" id="fx-grid"></div>
+  </section>
+
+  <section class="slide" id="premium" data-title="Mochi Premium">
+    <header class="sec-head"><canvas class="halftone" data-n="11"></canvas><div><h2>Mochi Premium</h2><p>Fondos vivos para Mochi: shaders WebGL que se dibujan en tiempo real. Elige el fondo, su paleta y su velocidad; así se vería en el escenario y en la isla.</p></div></header>
+    <div class="premium">
+      <div class="premium-stage">
+        <canvas class="premium-bg" id="premium-bg" aria-hidden="true"></canvas>
+        <div class="premium-veil" aria-hidden="true"></div>
+        <span class="premium-badge">Premium</span>
+        <canvas id="premium-mochi" data-size="420" aria-label="Mochi sobre el fondo premium"></canvas>
+        <div class="premium-floor"></div>
+      </div>
+      <div class="premium-panel">
+        <fieldset class="opt"><legend>Fondo</legend><div class="opts" id="premium-kind"></div></fieldset>
+        <fieldset class="opt" id="premium-palette-field"><legend>Paleta</legend><div class="opts premium-palettes" id="premium-palette"></div></fieldset>
+        <fieldset class="opt"><legend>Velocidad</legend><div class="opts" id="premium-speed"></div></fieldset>
+        <fieldset class="opt"><legend>Estilo</legend><div class="opts" id="premium-style"></div></fieldset>
+        <div class="premium-island-wrap">
+          <span class="premium-island-label">En la isla</span>
+          <div class="premium-island"><canvas class="premium-bg" id="premium-island-bg" aria-hidden="true"></canvas><canvas id="premium-island-mochi" data-size="56"></canvas><div class="premium-island-text"><strong>Listo</strong><span>El pedido terminó sin errores</span></div></div>
+        </div>
+        <p class="premium-note" id="premium-note"></p>
       </div>
     </div>
   </section>
