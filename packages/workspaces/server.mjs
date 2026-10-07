@@ -352,6 +352,11 @@ const updateWorkspace = (workspaceId, changes) => {
     next.devUrl = devUrl;
   }
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
+  // Mochi's accessories, in the order they were put on (one per slot in mochi-extras.js): a list of ids, or one id.
+  if (changes.mochiOutfit !== undefined) {
+    const ids = Array.isArray(changes.mochiOutfit) ? changes.mochiOutfit : changes.mochiOutfit ? [changes.mochiOutfit] : [];
+    next.mochiOutfit = [...new Set(ids.map(String).filter((id) => /^[a-zA-Z]{1,24}$/.test(id)))].slice(0, 4);
+  }
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
   // Pinned design references: the screen's few fields, never anything else the client sends.
   if (Array.isArray(changes.references)) {
