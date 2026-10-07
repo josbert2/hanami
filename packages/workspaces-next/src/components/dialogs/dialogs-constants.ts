@@ -7,6 +7,7 @@ export const SUGGESTIONS_SHOWN = 6;
 export const FOLDER_TAGS_SHOWN = 3;
 export const MOCHI_PREVIEW_PX = 120;
 export const MOCHI_PREVIEW_RESOLUTION_PX = 220;
+export const MOCHI_OUTFIT_THUMB_PX = 44;
 export const MOCHI_GUARD_PX = 52;
 export const MOCHI_GUARD_RESOLUTION_PX = 96;
 export const PASSWORD_MASK = "••••••••";

@@ -14,12 +14,14 @@ import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useFavicon } from "@/hooks/use-favicon";
 import { mixWithWhite } from "@/utils/mix-with-white";
 import { mochiColorFor } from "@/utils/mochi-color-for";
+import { mochiOutfitFor, mochiOutfitsOf } from "@/utils/mochi-outfit-for";
 import { CredentialsCard } from "./credentials-card";
 import { DialogPicker } from "./dialog-picker";
 import { CloseIcon } from "./dialog-icons";
 import { EFFORT_LABELS, MOCHI_COLORS, MOCHI_MOODS, MOCHI_PREVIEW_PX, MOCHI_PREVIEW_RESOLUTION_PX, SAVED_FLASH_MS, WORKSPACE_PALETTE } from "./dialogs-constants";
 import { useDialogsStore } from "./dialogs-store";
 import { LensCard } from "./lens-card";
+import { MochiOutfitPicker } from "./mochi-outfit-picker";
 import { RulesEditor } from "./rules-editor";
 import { useModal } from "./use-modal";
 
@@ -107,7 +109,7 @@ const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: Edita
   return (
     <>
       <div className="wss-hero" style={{ "--ws": workspace.color }}>
-        <Mochi className="wss-mochi-preview" sizePx={MOCHI_PREVIEW_PX} resolutionPx={MOCHI_PREVIEW_RESOLUTION_PX} state="idle" color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} />
+        <Mochi className="wss-mochi-preview" sizePx={MOCHI_PREVIEW_PX} resolutionPx={MOCHI_PREVIEW_RESOLUTION_PX} state="idle" color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} outfit={mochiOutfitFor(workspace)} />
         <div className="wss-hero-text">
           <div className="wss-hero-title">
             <span className="wss-badge" id="wss-badge" style={{ "--ws": workspace.color }}>
@@ -154,6 +156,7 @@ const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: Edita
               Editar agente
             </button>
           </div>
+          <MochiOutfitPicker outfits={mochiOutfitsOf(workspace)} color={mochiColorFor(workspace)} onChange={(mochiOutfit) => saveField({ mochiOutfit })} />
         </div>
         <button type="button" className="wss-close" id="wss-close" aria-label="Cerrar" onClick={onClose}>
           <CloseIcon />

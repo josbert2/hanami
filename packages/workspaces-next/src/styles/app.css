@@ -188,3 +188,10 @@ body[data-view="mochi"] .sidebar, body[data-view="mochi"] .main, body[data-view=
 .mochi-view { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .mochi-view-frame { flex: 1; width: 100%; height: 100%; border: 0; background: #0b0d12; }
 button.rail-logo { border: 0; padding: 0; background: none; color: inherit; cursor: pointer; }
+
+/* Ajustes del workspace: accesorios de Mochi (mochi-extras.js), con miniaturas como el Ropero de mochi.html. */
+.wss-mochi-outfits { display: flex; flex-wrap: wrap; gap: 4px; }
+.wss-outfit { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 66px; padding: 2px 3px 6px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, 0.05); color: var(--ink-2); font-size: 10.5px; cursor: pointer; }
+.wss-outfit:hover { color: var(--ink); }
+.wss-outfit[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.wss-outfit span { max-width: 100%; min-height: 2.3em; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
