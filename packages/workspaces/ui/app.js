@@ -2319,10 +2319,12 @@ const iconKind = (toolName) => {
   if (["Grep", "Glob", "WebSearch", "WebFetch"].includes(toolName)) return "search";
   return "think";
 };
+// What the pending row says while Claude writes a long input, instead of a bare verb.
+const WRITING_LABELS = { Bash: "Escribiendo el comando…", Write: "Escribiendo el archivo…", Edit: "Escribiendo la edición…", MultiEdit: "Escribiendo la edición…" };
 const chipLabel = (tool) => {
   const input = tool.input ?? {};
-  // Still being written: just the verb, until its input lands ("Escribir 0 líneas" would be wrong).
-  if (tool.pending) return TOOL_VERBS[tool.name] ?? tool.name.replace(/^mcp__/, "").replaceAll("__", " · ");
+  // Still being written: what is being written, until its input lands ("Escribir 0 líneas" would be wrong).
+  if (tool.pending) return WRITING_LABELS[tool.name] ?? TOOL_VERBS[tool.name] ?? tool.name.replace(/^mcp__/, "").replaceAll("__", " · ");
   if (tool.name === "Bash" && input.description) return input.description;
   if (tool.name === "Write") return `Escribir ${countLines(input.content)} líneas`;
   // The board keeper's tools read as what happened to the pedido.
@@ -2332,6 +2334,8 @@ const chipLabel = (tool) => {
   return TOOL_VERBS[tool.name] ?? tool.name.replace(/^mcp__/, "").replaceAll("__", " · ");
 };
 const chipText = (tool) => {
+  // The pending row shows its preview growing below, not in the chip.
+  if (tool.pending) return "";
   if (tool.name === "Bash") return String(tool.input?.command ?? "").split("\n")[0];
   if (tool.name.startsWith("mcp__pedidos__")) return tool.input?.title ?? tool.input?.note ?? (tool.input?.id ? `#${String(tool.input.id).replace(/^#/, "")}` : "");
   return shortSummary(tool);
@@ -2523,6 +2527,7 @@ const renderTraceRow = (tool) => {
       ${chipText(tool) ? `<span class="chip${MONO_TOOLS.has(tool.name) ? " mono" : ""}" title="${escapeHtml(tool.summary ?? "")}">${escapeHtml(chipText(tool))}</span>` : ""}
       ${softExit(tool) ? `<span class="chip-exit">código ${softExit(tool)}</span>` : tool.status === "error" ? '<span class="chip-failed">falló</span>' : ""}
     </button>
+    ${tool.pending && tool.writing?.preview ? `<div class="chip-writing mono">${escapeHtml(tool.writing.preview)}</div>` : ""}
     <div class="chip-detail"><div class="chip-detail-clip">${
       editLines.length
         ? renderDiffCard(tool)
@@ -4589,6 +4594,7 @@ const appendItems = (key, items) => {
     if (existing?.pending && item.kind === "tool") {
       Object.assign(existing, item);
       delete existing.pending;
+      delete existing.writing;
     } else if (!existing) list.push(item);
   }
   state.itemsByKey.set(key, list);
@@ -4712,7 +4718,7 @@ const scheduleRender = () => {
   });
 };
 // Events that only touch one session's thread; the rest (permissions, pedidos, workspaces…) redraw everything.
-const THREAD_EVENTS = new Set(["items", "usage", "checkpoint", "result", "run", "tool-start"]);
+const THREAD_EVENTS = new Set(["items", "usage", "checkpoint", "result", "run", "tool-start", "tool-input"]);
 const isEventInView = (event) => {
   const runId = event.runId ?? event.run?.runId;
   const sessionId = event.sessionId ?? event.run?.sessionId;
@@ -4794,6 +4800,10 @@ const handleEvent = (event) => {
   } else if (event.type === "tool-start") {
     thinkingByRun.delete(event.runId);
     appendItems(event.sessionId ?? `run:${event.runId}`, [{ kind: "tool", id: event.id, name: event.name, summary: "", input: {}, status: "running", pending: true }]);
+  } else if (event.type === "tool-input") {
+    // A long input growing: only the provisional row gets it; once the real tool landed, a late chunk is ignored.
+    const tool = (state.itemsByKey.get(event.sessionId ?? `run:${event.runId}`) ?? []).find((item) => item.kind === "tool" && item.id === event.id);
+    if (tool?.pending) tool.writing = { chars: event.chars, preview: event.preview ?? "" };
   } else if (event.type === "checkpoint") {
     const list = checkpointsByWorkspace.get(event.checkpoint.workspaceId) ?? [];
     checkpointsByWorkspace.set(event.checkpoint.workspaceId, [...list, event.checkpoint]);
@@ -4851,6 +4861,15 @@ const handleEvent = (event) => {
   }
   // Text chunks arriving together are drawn once per frame; everything else draws right away.
   if (event.type === "delta") scheduleRender();
+  else if (event.type === "tool-input") {
+    // Four times a second: the preview is patched in place, the thread isn't rebuilt.
+    const row = isEventInView(event) && document.querySelector(`[data-trace-row="${CSS.escape(event.id)}"]`);
+    const isPending = (state.itemsByKey.get(event.sessionId ?? `run:${event.runId}`) ?? []).some((item) => item.id === event.id && item.pending);
+    if (row && isPending && event.preview) {
+      const preview = row.parentElement.querySelector(":scope > .chip-writing") ?? row.insertAdjacentElement("afterend", Object.assign(document.createElement("div"), { className: "chip-writing mono" }));
+      preview.textContent = event.preview;
+    }
+  }
   else if (event.type === "thinking") {
     // Only the status line changes: no need to touch the thread.
     const run = runForView();
