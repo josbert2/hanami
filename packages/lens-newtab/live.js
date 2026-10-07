@@ -28,6 +28,25 @@ const playCue = (kind) => {
 };
 hooks.afterRefresh.push((event) => { if (event.type === "finished") playCue("finished"); });
 
+// Splash al terminar: el arcoíris difuminado del composer de la app (rainbow sweep), acá como un estallido redondo
+// detrás del Mochi que terminó, con su color en el centro. Va en el body para sobrevivir a los repintados.
+const splashFor = (ws) => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
+  const anchor = [...document.querySelectorAll(`a[href*="${ws.id}"]`)].find((el) => el.querySelector("canvas.mochi"));
+  const canvas = anchor?.querySelector("canvas.mochi");
+  if (!canvas) return;
+  const box = canvas.getBoundingClientRect();
+  const splash = document.createElement("span");
+  splash.className = "lens-splash";
+  splash.style.setProperty("--x", `${box.left + box.width / 2}px`);
+  splash.style.setProperty("--y", `${box.top + box.height / 2}px`);
+  splash.style.setProperty("--size", `${Math.max(box.width, box.height) * 2.6}px`);
+  splash.style.setProperty("--ws", ws.color || "#34d399");
+  document.body.append(splash);
+  splash.addEventListener("animationend", () => splash.remove(), { once: true });
+};
+hooks.afterRefresh.push((event) => { if (event.type === "finished") splashFor(event.ws); });
+
 // ── Permisos: el stream de eventos de Workspaces (/api/events) trae los pendientes en "hello" y luego cada cambio. ──
 state.permissions = new Map();
 const seenAt = new Map(); // permissionId -> cuándo llegó
