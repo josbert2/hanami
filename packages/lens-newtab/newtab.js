@@ -300,6 +300,8 @@ const syncFlows = (d) => {
       el.format = { minimumIntegerDigits: 2, useGrouping: false };
       el.trend = 1;
       el.animated = !reducedMotion.matches;
+      // Seconds change every second: a short roll, so they're readable instead of always mid-spin.
+      if (el.dataset.part === "s") el.spinTiming = el.transformTiming = { duration: 380, easing: "cubic-bezier(0.32, 0.72, 0, 1)" };
       el._lensReady = true;
       el.update(value);
     } else if (el.value !== value) el.update(value);
@@ -308,8 +310,9 @@ const syncFlows = (d) => {
 const bigClock = (d) => {
   const fill = clockFill();
   const shine = state.settings.clock.shine && fill !== null && !reducedMotion.matches;
-  return `<div class="clock tnum" data-fill="${fill ? "grad" : "mono"}"${fill ? ` style="--clock-fill:${esc(fill)}"` : ""} role="timer" aria-label="${clockChars(d).main}">
-    <span class="clock-face js-clock-face" aria-hidden="true">${clockDigits(d)}</span>${shine ? `<span class="clock-glint" aria-hidden="true"><span class="clock-glint-in js-clock-face">${clockDigits(d)}</span></span>` : ""}</div>`;
+  // With Number Flow the shine runs inside the gradient layer (a white band that sweeps across), not as a copy on top.
+  return `<div class="clock tnum${shine && hasNumberFlow() ? " is-shine" : ""}" data-fill="${fill ? "grad" : "mono"}"${fill ? ` style="--clock-fill:${esc(fill)}"` : ""} role="timer" aria-label="${clockChars(d).main}">
+    <span class="clock-face js-clock-face" aria-hidden="true">${clockDigits(d)}</span>${shine && !hasNumberFlow() ? `<span class="clock-glint" aria-hidden="true"><span class="clock-glint-in js-clock-face">${clockDigits(d)}</span></span>` : ""}</div>`;
 };
 // Entrada sólo al abrir la pestaña. Si se repinta a mitad, --intro-t la deja seguir donde iba.
 const INTRO_MS = 2600;
