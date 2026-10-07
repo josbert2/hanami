@@ -6,10 +6,11 @@ const API = `${APP}api`;
 const START_CMD = "cd ~/root/personal/react-scan-lens/packages/workspaces && node server.mjs";
 const REFRESH_MS = 15000;
 const SESSIONS_TTL_MS = 60000;
+const WAKE_MS = 6000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true } };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, sounds: true, background: "none", bgPalette: "aurora" };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -20,7 +21,7 @@ const loadSettings = async () => {
   if (!saved) {
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch {}
   }
-  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) }, clock: { ...DEFAULTS.clock, ...(saved?.clock ?? {}) } };
+  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) }, clock: { ...DEFAULTS.clock, ...(saved?.clock ?? {}) }, notify: { ...DEFAULTS.notify, ...(saved?.notify ?? {}) } };
 };
 const saveSettings = (value) => {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); } catch {}
@@ -38,7 +39,11 @@ const state = {
   sessionsByWs: new Map(), // id -> { at, list }
   query: "",
   selected: 0,
+  confirm: null, // { kind: "board" | "claude", ws, text } mientras pides confirmación de un pedido
+  woke: new Map(), // workspaceId -> hasta cuándo su Mochi muestra "finished" tras terminar
 };
+// Ganchos para live.js (permisos, sonidos, sincronización, fondo): se llaman después de cada refresco y render.
+const hooks = { afterRefresh: [], afterRender: [], afterSettings: [] };
 
 // ── Utilidades ───────────────────────────────────────────────────────────────
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -111,8 +116,20 @@ const refresh = async () => {
       getJson("/runs").catch(() => ({ live: [], recent: [] })),
       getJson("/tabs").catch(() => ({ tabs: [] })),
     ]);
+    const before = state.status === "ready" ? new Map(state.workspaces.map((ws) => [ws.id, wsStatus(ws).key])) : null;
     state.workspaces = Array.isArray(workspaces) ? workspaces : [];
     state.live = runs.live ?? [];
+    if (before) {
+      for (const ws of state.workspaces) {
+        const was = before.get(ws.id);
+        const now = liveOf(ws.id).length ? "busy" : "rest";
+        if ((was === "working" || was === "approval") && now === "rest") {
+          state.woke.set(ws.id, Date.now() + WAKE_MS);
+          setTimeout(render, WAKE_MS + 50);
+          for (const fn of hooks.afterRefresh) fn({ type: "finished", ws });
+        }
+      }
+    }
     state.recentRuns = runs.recent ?? [];
     state.tabs = tabs.tabs ?? [];
     state.status = "ready";
@@ -121,6 +138,7 @@ const refresh = async () => {
     state.status = "offline";
   }
   render();
+  for (const fn of hooks.afterRefresh) fn({ type: "refresh" });
 };
 // Títulos de sesión: /workspaces/:id/sessions, solo de los workspaces con actividad reciente y con caché de un minuto.
 const loadSessionTitles = async () => {
@@ -145,6 +163,8 @@ const wsStatus = (ws) => {
   const dirty = ws.git?.dirtyFiles ?? 0;
   if (waiting) return { key: "approval", mochi: "approval", label: "Esperando permiso", dot: "wait" };
   if (working) return { key: "working", mochi: "working", label: `Trabajando${working > 1 ? ` · ${working}` : ""}`, dot: "work" };
+  // Recién terminó: se despierta un rato con "finished" antes de volver a dormir.
+  if ((state.woke.get(ws.id) ?? 0) > Date.now()) return { key: dirty ? "dirty" : "idle", mochi: "finished", label: "Terminó", dot: "ok" };
   // Not working: the Mochi naps (closed eyes, a slow breath and «z») unless you turn it off in the settings.
   const rest = state.settings.sleepIdle ? "sleeping" : "idle";
   if (dirty) return { key: "dirty", mochi: rest, label: `${dirty} sin commit`, git: true };
@@ -427,11 +447,32 @@ const mark = (text, q) => {
   if (i < 0 || !q) return esc(text);
   return `${esc(text.slice(0, i))}<b>${esc(text.slice(i, i + q.length))}</b>${esc(text.slice(i + q.length))}`;
 };
+// "workspace: texto" manda un pedido a ese workspace (nombre exacto, o el único que empieza así).
+const pedidoTarget = () => {
+  const m = state.query.match(/^\s*([^:]{1,60}):\s*([\s\S]*)$/);
+  if (!m) return null;
+  const name = norm(m[1].trim());
+  if (!name) return null;
+  const exact = state.workspaces.find((w) => norm(w.name) === name);
+  const starts = state.workspaces.filter((w) => norm(w.name).startsWith(name));
+  const ws = exact ?? (starts.length === 1 ? starts[0] : null);
+  return ws ? { ws, text: m[2].trim() } : null;
+};
 const search = () => {
   const q = norm(state.query.trim());
   if (!q) return [];
+  const target = pedidoTarget();
+  if (target) {
+    const { ws, text } = target;
+    const busy = liveOf(ws.id).length > 0;
+    if (!text) return [{ group: `Pedido para ${ws.name}`, hint: true, html: `${icon("note-2", 16)}<span class="grow"><span class="t">Escribe el pedido después de los dos puntos</span><span class="m">Enter lo anota en el tablero; también puedes mandárselo a Claude</span></span>` }];
+    return [
+      { group: `Pedido para ${ws.name}`, act: "board", ws, text, html: `${icon("note-2", 16)}<span class="grow"><span class="t">Al tablero</span><span class="m trunc">Anota «${esc(text)}» como pedido pendiente</span></span>` },
+      { group: `Pedido para ${ws.name}`, act: "claude", ws, text, html: `${mochi(`res-${ws.id}`, 34, "working", ws)}<span class="grow"><span class="t">Mandar a Claude</span><span class="m trunc">${busy ? "Está trabajando: entra cuando termine lo actual" : "Arranca una corrida con este pedido"}</span></span>` },
+    ];
+  }
   const out = [];
-  for (const ws of sortedWorkspaces()) if (norm(ws.name).includes(q) || norm(ws.displayPath).includes(q)) out.push({ group: "Workspaces", url: wsUrl(ws.id), html: `${mochi(`res-${ws.id}`, 34, wsStatus(ws).mochi, ws)}<span class="grow"><span class="t">${mark(ws.name, q)}</span><span class="m trunc">${esc(wsStatus(ws).label)} · ${esc(ws.displayPath)}</span></span>` });
+  for (const ws of sortedWorkspaces()) if (norm(ws.name).includes(q) || norm(ws.displayPath).includes(q)) out.push({ group: "Workspaces", ws, url: wsUrl(ws.id), html: `${mochi(`res-${ws.id}`, 34, wsStatus(ws).mochi, ws)}<span class="grow"><span class="t">${mark(ws.name, q)}</span><span class="m trunc">${esc(wsStatus(ws).label)} · ${esc(ws.displayPath)}</span></span>` });
   const seen = new Set();
   const sessions = [];
   for (const ws of state.workspaces) for (const s of state.sessionsByWs.get(ws.id)?.list ?? []) {
@@ -461,16 +502,36 @@ const renderResults = () => {
   if (!state.query.trim()) { box.hidden = true; return; }
   state.selected = Math.min(state.selected, Math.max(0, results.length - 1));
   let group = "";
+  const c = state.confirm;
+  const tabHint = results[state.selected]?.ws ? `<p class="res-foot"><kbd>Tab</kbd> para escribirle un pedido a ${esc(results[state.selected].ws.name)}</p>` : "";
   box.innerHTML = state.status !== "ready"
     ? `<p class="res-empty">Workspaces está apagado, no hay nada que buscar todavía.</p>`
-    : results.map((r, i) => `${r.group !== group ? `<span class="rg">${(group = r.group)}</span>` : ""}<a class="res ${i === state.selected ? "on" : ""}" role="option" aria-selected="${i === state.selected}" href="${esc(r.url)}" data-i="${i}">${r.html}<kbd>↵</kbd></a>`).join("");
+    : c ? `<div class="confirm" role="alertdialog" aria-label="Confirmar pedido">
+        <p class="confirm-q">${c.kind === "claude" ? `¿Mandar a Claude en <b>${esc(c.ws.name)}</b>?` : `¿Anotar en el tablero de <b>${esc(c.ws.name)}</b>?`}</p>
+        <p class="confirm-text">${esc(c.text)}</p>
+        <div class="confirm-actions"><button type="button" class="btn ghost" data-confirm="no">Cancelar <kbd>Esc</kbd></button><button type="button" class="btn primary" data-confirm="yes">${c.kind === "claude" ? "Mandar" : "Anotar"} <kbd>↵</kbd></button></div>
+      </div>`
+    : results.map((r, i) => `${r.group !== group ? `<span class="rg">${esc((group = r.group))}</span>` : ""}${r.hint ? `<div class="res is-hint">${r.html}</div>` : `<a class="res ${i === state.selected ? "on" : ""}" role="option" aria-selected="${i === state.selected}" ${r.act ? `href="#" data-act="${r.act}"` : `href="${esc(r.url)}"`} data-i="${i}">${r.html}<kbd>↵</kbd></a>`}`).join("") + tabHint;
   box.hidden = false;
 };
 const wireLauncher = () => {
   const input = $("#q");
   if (!input) return;
-  input.addEventListener("input", () => { state.query = input.value; state.selected = 0; renderResults(); });
+  input.addEventListener("input", () => { state.query = input.value; state.selected = 0; state.confirm = null; renderResults(); });
   input.addEventListener("keydown", (e) => {
+    if (state.confirm) {
+      if (e.key === "Enter") { e.preventDefault(); confirmPedido(); }
+      else if (e.key === "Escape") { e.preventDefault(); state.confirm = null; renderResults(); }
+      else if (e.key.length === 1 || e.key === "Backspace") { state.confirm = null; }
+      return;
+    }
+    if (e.key === "Tab" && results[state.selected]?.ws) {
+      e.preventDefault();
+      input.value = state.query = `${results[state.selected].ws.name}: `;
+      state.selected = 0;
+      renderResults();
+      return;
+    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (!results.length) return;
@@ -478,7 +539,8 @@ const wireLauncher = () => {
       renderResults();
     } else if (e.key === "Enter") {
       const hit = results[state.selected] ?? results[0];
-      if (hit) location.href = hit.url;
+      if (hit?.act) { e.preventDefault(); askPedido(hit); }
+      else if (hit?.url) location.href = hit.url;
     } else if (e.key === "Escape") {
       state.query = ""; input.value = ""; renderResults(); input.blur();
     }
@@ -486,6 +548,61 @@ const wireLauncher = () => {
   input.addEventListener("blur", () => setTimeout(() => { const box = $("#results"); if (box && document.activeElement !== input) box.hidden = true; }, 150));
   input.addEventListener("focus", renderResults);
 };
+
+// ── Pedidos desde el lanzador ────────────────────────────────────────────────
+const postJson = async (path, body) => {
+  const res = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
+  return data;
+};
+let toastTimer = 0;
+const toast = (text, tone = "") => {
+  let el = $("#toast");
+  if (!el) { el = Object.assign(document.createElement("div"), { id: "toast", className: "toast" }); el.setAttribute("role", "status"); document.body.append(el); }
+  el.className = `toast ${tone}`;
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 4200);
+};
+const askPedido = (hit) => {
+  state.confirm = { kind: hit.act, ws: hit.ws, text: hit.text };
+  renderResults();
+};
+const confirmPedido = async () => {
+  const c = state.confirm;
+  if (!c || c.sending) return;
+  c.sending = true;
+  const title = c.text.length > 200 ? `${c.text.slice(0, 197)}…` : c.text;
+  const detail = c.text.length > 200 ? c.text : "";
+  try {
+    // "Al tablero" queda en espera ("hold") hasta que lo mandes; "Mandar a Claude" lo crea y lo envía.
+    const pedido = await postJson(`/workspaces/${c.ws.id}/pedidos`, { title, detail, delivery: c.kind === "board" ? "hold" : null });
+    if (c.kind === "claude") {
+      const sent = await postJson(`/workspaces/${c.ws.id}/pedidos/${pedido.id}/send`, { delivery: "queue" });
+      toast(sent.queued ? `${c.ws.name} está trabajando: el pedido #${pedido.number} entra cuando termine.` : `Claude empezó con el pedido #${pedido.number} en ${c.ws.name}.`);
+    } else {
+      toast(`Pedido #${pedido.number} anotado en el tablero de ${c.ws.name}.`);
+    }
+    state.query = "";
+    state.confirm = null;
+    const input = $("#q");
+    if (input) { input.value = ""; input.blur(); }
+    renderResults();
+    refresh();
+  } catch (error) {
+    c.sending = false;
+    toast(`No se pudo mandar el pedido: ${error.message}`, "is-error");
+  }
+};
+document.addEventListener("mousedown", (e) => {
+  // mousedown y no click: el blur del input cierra los resultados antes del click.
+  const act = e.target.closest(".res[data-act]");
+  if (act) { e.preventDefault(); const hit = results[Number(act.dataset.i)]; if (hit) askPedido(hit); return; }
+  const ok = e.target.closest("[data-confirm]");
+  if (ok) { e.preventDefault(); if (ok.dataset.confirm === "yes") confirmPedido(); else { state.confirm = null; renderResults(); } }
+});
 
 // ── Render ───────────────────────────────────────────────────────────────────
 const LAYOUTS = { welcome, live: liveFirst, scene };
@@ -503,6 +620,7 @@ const render = () => {
   app.style.setProperty("--intro-t", `${-Math.round(performance.now() - introStart)}ms`);
   app.innerHTML = html;
   wireLauncher();
+  for (const fn of hooks.afterRender) fn();
   if (hadFocus) {
     const input = $("#q");
     input.focus();
@@ -534,6 +652,7 @@ const THUMBS = {
   scene: `<i style="left:8%;top:9px;width:28%;height:14px"></i><i class="mo" style="left:8%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:29%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:50%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:71%;top:34px;width:15%;height:12px"></i><i style="left:8%;top:58px;width:84%;height:6px"></i>`,
 };
 const LAYOUT_NAMES = { welcome: "Bienvenida", live: "Lo vivo primero", scene: "Escena de Mochis" };
+const BACKGROUNDS = [["none", "Ninguno"], ["liquid", "Líquido"], ["blur", "Blur"], ["mesh", "Malla"], ["aurora", "Aurora boreal"], ["waves", "Ondas"], ["bokeh", "Bokeh"]];
 const SECTION_NAMES = { resume: "Seguir donde quedaste", tabs: "Pestañas guardadas", live: "Ahora mismo" };
 const renderPanel = () => {
   const s = state.settings;
@@ -559,15 +678,25 @@ const renderPanel = () => {
       <label class="toggle-row">Mostrar segundos<input class="switch" type="checkbox" data-set="seconds" ${s.seconds ? "checked" : ""}></label>
       <label class="toggle-row">Mochis dormidos si no trabajan<input class="switch" type="checkbox" data-set="sleepIdle" ${s.sleepIdle ? "checked" : ""}></label>
     </div>
+    <div class="panel-sec"><span class="panel-label">Fondo</span>
+      <div class="chips" role="radiogroup" aria-label="Fondo">${BACKGROUNDS.map(([k, label]) => `<button type="button" class="chip-opt" role="radio" aria-checked="${s.background === k}" data-bg="${k}">${label}</button>`).join("")}</div>
+      ${s.background !== "none" ? `<div class="swatches" role="radiogroup" aria-label="Paleta del fondo">${Object.entries(window.LensBackground?.palettes ?? {}).map(([k, p]) => `<button type="button" class="swatch" role="radio" aria-checked="${s.bgPalette === k}" data-bg-palette="${k}" aria-label="${esc(p.label)}" title="${esc(p.label)}" style="--sw:linear-gradient(135deg, ${p.c[1]}, ${p.c[2]} 50%, ${p.c[3]})"><i></i></button>`).join("")}</div>` : ""}
+    </div>
+    <div class="panel-sec"><span class="panel-label">Avisarme cuando…</span>
+      <label class="toggle-row">Una sesión pide permiso o pregunta<input class="switch" type="checkbox" data-notify="approval" ${s.notify.approval ? "checked" : ""}></label>
+      <label class="toggle-row">Una sesión termina<input class="switch" type="checkbox" data-notify="finished" ${s.notify.finished ? "checked" : ""}></label>
+      <label class="toggle-row">Sonidos <span class="muted grow">· solo con la pestaña a la vista</span><input class="switch" type="checkbox" data-set="sounds" ${s.sounds ? "checked" : ""}></label>
+    </div>
     <div class="panel-sec"><span class="panel-label">Secciones</span>
       ${Object.entries(SECTION_NAMES).map(([k, label]) => `<label class="toggle-row">${label}${k === "live" ? ' <span class="muted grow">· en Lo vivo primero</span>' : ""}<input class="switch" type="checkbox" data-section="${k}" ${s.sections[k] ? "checked" : ""}></label>`).join("")}
     </div>`;
 };
 const clockPresetName = () => (state.settings.clock.preset === "custom" ? "Personalizado" : CLOCK_PRESETS.find((p) => p.key === state.settings.clock.preset)?.name ?? "Grafito");
 const updateSettings = (patch) => {
-  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) }, clock: { ...state.settings.clock, ...(patch.clock ?? {}) } };
+  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) }, clock: { ...state.settings.clock, ...(patch.clock ?? {}) }, notify: { ...state.settings.notify, ...(patch.notify ?? {}) } };
   saveSettings(state.settings);
   render();
+  for (const fn of hooks.afterSettings) fn();
 };
 const togglePanel = (open) => {
   const panel = $("#panel");
@@ -584,6 +713,10 @@ const wire = () => {
   $("#panel").addEventListener("click", (e) => {
     const thumb = e.target.closest("[data-layout]");
     if (thumb) { updateSettings({ layout: thumb.dataset.layout }); renderPanel(); }
+    const bg = e.target.closest("[data-bg]");
+    if (bg) { updateSettings({ background: bg.dataset.bg }); renderPanel(); $(`#panel [data-bg="${bg.dataset.bg}"]`)?.focus(); }
+    const pal = e.target.closest("[data-bg-palette]");
+    if (pal) { updateSettings({ bgPalette: pal.dataset.bgPalette }); renderPanel(); $(`#panel [data-bg-palette="${pal.dataset.bgPalette}"]`)?.focus(); }
     const swatch = e.target.closest("[data-clock]");
     if (swatch) { updateSettings({ clock: { preset: swatch.dataset.clock } }); renderPanel(); $(`#panel [data-clock="${swatch.dataset.clock}"]`)?.focus(); }
   });
@@ -591,6 +724,8 @@ const wire = () => {
     const el = e.target;
     if (el.dataset.set === "seconds") updateSettings({ seconds: el.checked });
     if (el.dataset.set === "sleepIdle") updateSettings({ sleepIdle: el.checked });
+    if (el.dataset.set === "sounds") updateSettings({ sounds: el.checked });
+    if (el.dataset.notify) updateSettings({ notify: { [el.dataset.notify]: el.checked } });
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });
     if (el.dataset.clockColor) updateSettings({ clock: { [el.dataset.clockColor]: el.value } });
     if (el.dataset.section) updateSettings({ sections: { [el.dataset.section]: el.checked } });
@@ -635,10 +770,14 @@ const wire = () => {
   setInterval(tickClock, 1000);
 };
 
-(async () => {
+// Arranca cuando ya cargaron los demás scripts (live.js engancha sus hooks antes del primer render).
+const start = async () => {
   state.settings = await loadSettings();
   render();
+  for (const fn of hooks.afterSettings) fn();
   wire();
   requestAnimationFrame(paint);
   refresh();
-})();
+};
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+else start();
