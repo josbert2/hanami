@@ -285,7 +285,9 @@ const clockDigits = (d) => {
   const { main, sec } = clockChars(d);
   if (hasNumberFlow()) {
     const flow = (part, i) => `<number-flow class="d nf" data-part="${part}" style="--i:${i}"></number-flow>`;
-    return `${flow("h", 0)}<span class="d" style="--i:2">:</span>${flow("m", 3)}${sec ? `<span class="sec">${flow("s", 5)}</span>` : ""}`;
+    // The gradient can't reach Number Flow's digits (they live in its shadow tree), so they're drawn white on black and
+    // a gradient layer multiplies over them; the block then screens onto the page, where its black disappears.
+    return `<span class="nf-main">${flow("h", 0)}<span class="d" style="--i:2">:</span>${flow("m", 3)}<i class="nf-tint" aria-hidden="true"></i></span>${sec ? `<span class="sec">${flow("s", 5)}</span>` : ""}`;
   }
   const box = (ch, i) => `<span class="d" style="--i:${i}">${ch}</span>`;
   return [...main].map(box).join("") + (sec ? `<span class="sec">${[...sec].map((ch, i) => box(ch, main.length + i)).join("")}</span>` : "");

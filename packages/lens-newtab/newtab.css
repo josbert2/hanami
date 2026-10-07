@@ -352,3 +352,10 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 
 /* Number Flow inside the clock: the gradient still paints the digits (they live in its shadow tree). */
 .clock number-flow.d { --number-flow-char-height: 0.9em; --number-flow-mask-height: 0.18em; font-variant-numeric: tabular-nums; }
+.clock .nf-main { position: relative; display: inline-flex; align-items: baseline; isolation: isolate; background: #000; mix-blend-mode: screen; }
+.clock .nf-main .d { background: none; -webkit-text-fill-color: #fff; color: #fff; }
+.clock .nf-tint { position: absolute; inset: 0; background: var(--clock-fill, none); mix-blend-mode: multiply; pointer-events: none; }
+.clock[data-fill="mono"] .nf-tint, .clock-glint-in .nf-tint { display: none; }
+.clock[data-fill="mono"] .nf-main { background: none; mix-blend-mode: normal; }
+.clock[data-fill="mono"] .nf-main .d { -webkit-text-fill-color: currentColor; color: inherit; }
+.clock .sec number-flow.d { -webkit-text-fill-color: var(--dim-3); color: var(--dim-3); }
