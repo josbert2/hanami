@@ -101,7 +101,7 @@ export const buildSummary = async ({ since, workspaces, runLog, liveRuns, pendin
       };
     }),
   );
-  const active = rows.filter((row) => row.runs.length || row.stopped.length || row.live.length || row.waiting.length || row.git?.commits.length || row.pedidos.pendiente.length || row.pedidos.revisar.length || row.pedidos.trabajando.length);
+  const active = rows.filter((row) => row.runs.length || row.stopped.length || row.live.length || row.waiting.length || row.git?.commits.length || row.pedidos.pendiente.length || row.pedidos.revisar.length || row.pedidos.trabajando.length || row.git?.dirty?.length);
   const sum = (pick) => rows.reduce((total, row) => total + pick(row), 0);
   return {
     since,

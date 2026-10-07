@@ -10,6 +10,12 @@ export interface RailItem {
 
 export const RAIL_ITEMS: RailItem[] = [
   {
+    view: "summary",
+    title: "Resumen del día",
+    label: "Resumen",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="4"></circle><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"></path></svg>,
+  },
+  {
     view: "workspaces",
     title: "Workspaces",
     label: "Proyectos",
