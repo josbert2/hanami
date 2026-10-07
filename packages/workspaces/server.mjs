@@ -23,6 +23,7 @@ import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCrede
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } from "./tabs.mjs";
+import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
@@ -2088,6 +2089,28 @@ const route = async (request, response) => {
 
   if (parts[1] === "suggestions" && method === "GET") return sendJson(response, 200, readSuggestions());
   if (parts[1] === "usage" && method === "GET") return sendJson(response, 200, await readUsage());
+  // Resumen del día (summary.mjs): ?since=today | last-seen | <ms>; POST /summary/seen marks it as read.
+  if (parts[1] === "summary") {
+    const seenFile = join(CONFIG_DIRECTORY, "summary-seen.json");
+    let lastSeen = 0;
+    try {
+      lastSeen = JSON.parse(readFileSync(seenFile, "utf8")).at ?? 0;
+    } catch {}
+    if (parts[2] === "seen" && method === "POST") {
+      mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+      writeFileSync(seenFile, `${JSON.stringify({ at: Date.now() })}\n`);
+      return sendJson(response, 200, { ok: true });
+    }
+    if (!parts[2] && method === "GET") {
+      const liveRuns = [...runs.values()].map((liveRun) => ({ runId: liveRun.id, workspaceId: liveRun.workspaceId, sessionId: liveRun.sessionId, title: liveRun.title, state: liveRun.state }));
+      const pendingPermissions = [...permissions.entries()].map(([id, pending]) => {
+        const owner = runs.get(pending.runId);
+        return { id, runId: pending.runId, workspaceId: owner?.workspaceId, sessionId: owner?.sessionId, toolName: pending.toolName ?? null };
+      });
+      const summary = await buildSummary({ since: summarySince(url.searchParams.get("since"), lastSeen), workspaces: readWorkspaces(), runLog: readRunLog(), liveRuns, pendingPermissions, listPedidos });
+      return sendJson(response, 200, { ...summary, lastSeen });
+    }
+  }
   // Agents library.
   // An image you sent, read back from the session's transcript (for the thumbnails in your messages).
   if (parts[1] === "workspaces" && parts[3] === "sessions" && parts[5] === "image" && method === "GET") {
