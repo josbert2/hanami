@@ -10,7 +10,7 @@ const WAKE_MS = 6000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, sounds: true, background: "none", bgPalette: "aurora" };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, name: "", sections: { resume: true, tabs: true, live: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, sounds: true, background: "none", bgPalette: "aurora" };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -739,6 +739,7 @@ const renderPanel = () => {
     <div class="panel-sec">
       <label class="toggle-row">Mostrar segundos<input class="switch" type="checkbox" data-set="seconds" ${s.seconds ? "checked" : ""}></label>
       <label class="toggle-row">Mochis dormidos si no trabajan<input class="switch" type="checkbox" data-set="sleepIdle" ${s.sleepIdle ? "checked" : ""}></label>
+      <label class="toggle-row">Mochis que hablan<input class="switch" type="checkbox" data-set="talk" ${s.talk ? "checked" : ""}></label>
     </div>
     <div class="panel-sec"><span class="panel-label">Fondo</span>
       <div class="chips" role="radiogroup" aria-label="Fondo">${BACKGROUNDS.map(([k, label]) => `<button type="button" class="chip-opt" role="radio" aria-checked="${s.background === k}" data-bg="${k}">${label}</button>`).join("")}</div>
@@ -787,6 +788,7 @@ const wire = () => {
     const el = e.target;
     if (el.dataset.set === "seconds") updateSettings({ seconds: el.checked });
     if (el.dataset.set === "sleepIdle") updateSettings({ sleepIdle: el.checked });
+    if (el.dataset.set === "talk") updateSettings({ talk: el.checked });
     if (el.dataset.set === "sounds") updateSettings({ sounds: el.checked });
     if (el.dataset.notify) updateSettings({ notify: { [el.dataset.notify]: el.checked } });
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });
