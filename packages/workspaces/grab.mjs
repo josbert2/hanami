@@ -3,13 +3,22 @@
 // section to a workspace — its PORT.md, distilled with that project's design tokens, lands on the workspace's board
 // as a pedido (and, if you want, goes straight to Claude).
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
-export const GRAB_DIR = process.env.SECTION_GRAB_DIR ?? join(homedir(), "root", "josbert.dev", "section-grab");
+// Where section-grab lives: SECTION_GRAB_DIR, or the first of the usual places that exists on this machine.
+const GRAB_DIR_CANDIDATES = [join(homedir(), "root", "josbert.dev", "section-grab"), join(homedir(), "dev", "section-grab")];
+export const GRAB_DIR = process.env.SECTION_GRAB_DIR ?? GRAB_DIR_CANDIDATES.find((dir) => existsSync(dir)) ?? GRAB_DIR_CANDIDATES[0];
+// The console version of section-grab (pasted in DevTools where the normal grab can't reach), served to «Script de consola».
+const CONSOLE_SCRIPT_FILE = join(GRAB_DIR, "grab-consola.js");
+export const readConsoleScript = () => {
+  if (!existsSync(CONSOLE_SCRIPT_FILE)) return { ok: false, reason: `No encuentro el script en ${CONSOLE_SCRIPT_FILE}` };
+  const code = readFileSync(CONSOLE_SCRIPT_FILE, "utf8");
+  return { ok: true, code, lines: code.split("\n").length, bytes: Buffer.byteLength(code), updated: statSync(CONSOLE_SCRIPT_FILE).mtimeMs };
+};
 export const GRAB_PORT = Number(process.env.SECTION_GRAB_PORT ?? 4477);
 const GRAB_URL = `http://127.0.0.1:${GRAB_PORT}`;
 const PORTS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "grab-ports");

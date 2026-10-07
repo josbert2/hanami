@@ -16,8 +16,9 @@ import { deleteSession, getSessionMessages, listSessions, query, renameSession }
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
-import { ensureGrab, portSection } from "./grab.mjs";
+import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
 import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, readSyncedPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
+import { summarizeText } from "./summarize.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
@@ -2538,6 +2539,8 @@ const route = async (request, response) => {
   // Pestañas guardadas: list, paste URLs (one or many), edit category/tags, delete.
   // Copiar (section-grab): start its server when the view opens; port a copied section to a workspace as a pedido.
   if (parts[1] === "grab" && !parts[2] && method === "GET") return sendJson(response, 200, await ensureGrab());
+  if (parts[1] === "grab" && parts[2] === "consola" && method === "GET") return sendJson(response, 200, readConsoleScript());
+  if (parts[1] === "summarize" && !parts[2] && method === "POST") return sendJson(response, 200, await summarizeText((await readBody(request)).text));
   if (parts[1] === "grab" && parts[2] === "port" && method === "POST") {
     const body = await readBody(request);
     const workspace = findWorkspace(String(body.workspaceId ?? ""));

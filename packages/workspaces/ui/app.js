@@ -746,10 +746,13 @@ const currentWorkspace = () => state.workspaces.find((workspace) => workspace.id
 // Profiles (see the Profiles section at the end): which one is active and which workspaces it shows.
 const profiles = { activeId: "principal", list: [] };
 const activeProfileOf = () => profiles.list.find((profile) => profile.id === profiles.activeId) ?? profiles.list[0];
-// The sidebar shows the active profile's workspaces ("Principal", with no list, shows them all).
+// The sidebar shows the active profile's workspaces ("Principal", with no list, shows the ones no other profile claims).
 const profileWorkspaces = () => {
-  const ids = activeProfileOf()?.workspaceIds;
-  return Array.isArray(ids) ? state.workspaces.filter((workspace) => ids.includes(workspace.id)) : state.workspaces;
+  const active = activeProfileOf();
+  const ids = active?.workspaceIds;
+  if (Array.isArray(ids)) return state.workspaces.filter((workspace) => ids.includes(workspace.id));
+  const claimed = new Set(profiles.list.flatMap((other) => (other.id !== active?.id && Array.isArray(other.workspaceIds) ? other.workspaceIds : [])));
+  return state.workspaces.filter((workspace) => !claimed.has(workspace.id));
 };
 const runsOfWorkspace = (workspaceId) => [...state.runs.values()].filter((run) => run.workspaceId === workspaceId);
 const runForView = () =>
@@ -11184,11 +11187,12 @@ function renderProfileBoard() {
     `<div class="pb-card" draggable="true" data-pb-ws="${workspace.id}" data-pb-from="${profileId}">${dragDots()}<i style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</i><span>${escapeHtml(workspace.name)}</span>${profileId === "principal" ? "" : `<button type="button" class="pb-remove" data-pb-remove="${workspace.id}" data-pb-from="${profileId}" aria-label="Quitar ${escapeHtml(workspace.name)} de este perfil" title="Quitar de este perfil"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>`}</div>`;
   const columns = profiles.list.map((profile) => {
     const isPrincipal = profile.id === "principal";
-    const members = isPrincipal ? state.workspaces : state.workspaces.filter((workspace) => profile.workspaceIds?.includes(workspace.id));
-    const who = profile.signedIn ? escapeHtml(profile.signedIn.email) : profile.account === "own" ? "sin sesión" : isPrincipal ? "ve todos" : "misma cuenta";
+    const claimed = new Set(profiles.list.flatMap((other) => (other.id !== profile.id && Array.isArray(other.workspaceIds) ? other.workspaceIds : [])));
+    const members = isPrincipal ? state.workspaces.filter((workspace) => !claimed.has(workspace.id)) : state.workspaces.filter((workspace) => profile.workspaceIds?.includes(workspace.id));
+    const who = profile.signedIn ? escapeHtml(profile.signedIn.email) : profile.account === "own" ? "sin sesión" : isPrincipal ? "los sin perfil" : "misma cuenta";
     return `<div class="pb-col" data-pb-col="${profile.id}">
       <div class="pb-head"><span class="profile-avatar" style="--profile: ${profile.color}">${profileInitial(profile)}</span><b>${escapeHtml(profile.name)}</b><small>${who}${isPrincipal ? "" : ` · ${members.length}`}</small></div>
-      ${isPrincipal ? '<p class="pb-note">Principal ve todos los workspaces. Arrastra desde acá a un perfil para dárselo.</p>' : ""}
+      ${isPrincipal ? '<p class="pb-note">Principal ve los workspaces que no son de otro perfil. Arrastra uno a un perfil para dárselo.</p>' : ""}
       ${members.map((workspace) => card(workspace, profile.id)).join("") || '<p class="pb-note">Arrastra un workspace acá.</p>'}
     </div>`;
   });
@@ -11358,7 +11362,7 @@ const openProfileDialog = (id) => {
       ${isPrincipal ? "" : `<div class="profile-field"><span>Cuenta de Claude</span>${editing
         ? `<div class="profile-account">${draft.account === "own" ? (current?.signedIn ? `<b>${escapeHtml(current.signedIn.email)}</b><small>${escapeHtml(current.signedIn.organization || "")}</small>` : `<b>Todavía sin iniciar sesión</b><small>Corre esto en tu terminal y entra con la otra cuenta (/login):</small><code>${escapeHtml(current?.loginCommand ?? "")}</code><div class="profile-account-actions"><button type="button" class="profile-mini" data-profile-copy>Copiar comando</button><button type="button" class="profile-mini" data-profile-recheck>Ya inicié sesión</button></div>`) : "<b>La misma de Principal</b><small>Comparten límites de uso.</small>"}</div>`
         : `<div class="profile-options"><button type="button" class="profile-option" data-profile-account="main" aria-pressed="${draft.account === "main"}"><b>La misma de Principal</b><small>Comparten límites de uso</small></button><button type="button" class="profile-option" data-profile-account="new" aria-pressed="${draft.account === "new"}"><b>Otra cuenta</b><small>Su propio login y su propio plan</small></button></div>`}</div>`}
-      ${isPrincipal ? '<p class="profile-hint">Principal ve todos los workspaces y usa la cuenta de Claude Code.</p>' : `<div class="profile-field"><span>Workspaces de este perfil</span><div class="profile-workspaces">${state.workspaces.map((workspace) => `<button type="button" class="profile-ws" data-profile-ws="${workspace.id}" aria-pressed="${draft.workspaceIds?.includes(workspace.id) ?? false}"><i style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</i>${escapeHtml(workspace.name)}</button>`).join("") || '<small class="profile-hint">Todavía no tienes workspaces.</small>'}</div></div>`}
+      ${isPrincipal ? '<p class="profile-hint">Principal ve los workspaces que no son de otro perfil y usa la cuenta de Claude Code.</p>' : `<div class="profile-field"><span>Workspaces de este perfil</span><div class="profile-workspaces">${state.workspaces.map((workspace) => `<button type="button" class="profile-ws" data-profile-ws="${workspace.id}" aria-pressed="${draft.workspaceIds?.includes(workspace.id) ?? false}"><i style="background: color-mix(in srgb, ${workspace.color} 22%, #262626); color: ${workspace.color}">${escapeHtml(workspace.name[0]?.toUpperCase() ?? "?")}</i>${escapeHtml(workspace.name)}</button>`).join("") || '<small class="profile-hint">Todavía no tienes workspaces.</small>'}</div></div>`}
       <footer class="profile-form-foot">${editing && !isPrincipal ? '<button type="button" class="profile-delete" data-profile-delete>Borrar perfil</button>' : ""}<span class="spacer"></span><button type="button" class="profile-cancel" data-profile-cancel>Cancelar</button><button type="submit" class="profile-save">${editing ? "Guardar" : "Crear perfil"}</button></footer>
     </form>`;
   };
