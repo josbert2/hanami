@@ -58,6 +58,11 @@ export const APPEARANCE_DEFAULTS = {
   mochiUpload: "on",
   mochiGreeting: "on",
   mochiPet: "on",
+  // The pet's accessories (mochi-extras ids, comma separated, one per slot), picked in Ajustes → Mochi.
+  mochiPetOutfits: "",
+  // Mochi's transition when switching profile (Ajustes → Mochi): salto, portal, mudanza or off, over a solid color or a Fondos background.
+  profileTransition: "portal",
+  profileTransitionFill: "solid",
   unreadMode: "sessions",
   pinnedAsk: "on",
   sessionTabs: "off",

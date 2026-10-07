@@ -8,6 +8,8 @@ export interface SavedTab {
   title: string;
   description?: string;
   favicon?: string;
+  image?: string;
+  siteName?: string;
   purpose?: string;
   category?: string;
   tags?: string[];

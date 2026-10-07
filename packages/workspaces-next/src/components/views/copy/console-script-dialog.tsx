@@ -86,7 +86,12 @@ export const ConsoleScriptDialog = ({ open, onClose }: { open: boolean; onClose:
           Pasa el mouse por la página: <kbd>↑</kbd> <kbd>↓</kbd> sube o baja de bloque, click suma a la selección, <kbd>Enter</kbd> copia. Se baja un ZIP con <code>index.html</code>, el CSS que aplica, los assets y un <code>estilo.md</code>.
         </li>
       </ol>
-      <pre className="cv-code">{codeText}</pre>
+      <div className="cv-code-wrap">
+        <button type="button" className="cv-code-copy" disabled={!ready} onClick={() => void copy()}>
+          {copied ? "Copiado" : "Copiar"}
+        </button>
+        <pre className="cv-code">{codeText}</pre>
+      </div>
       <footer className="cv-dialog-actions">
         <span className="cv-hint">{copied ? "Copiado. Pégalo en la consola de la página." : ""}</span>
         <button type="button" className="cv-btn" disabled={!ready} onClick={download}>

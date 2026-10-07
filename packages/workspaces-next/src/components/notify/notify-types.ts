@@ -16,6 +16,8 @@ export interface NotifyOptions {
   actions?: NotifyAction[];
   onOpen?: () => void;
   keys?: boolean;
+  /** The workspace it is about: the toast wears its Mochi (color, accessories) and its color. */
+  workspaceId?: string;
 }
 
 export interface ShownNotice {
@@ -27,6 +29,7 @@ export interface ShownNotice {
   actions: NotifyAction[];
   keys: boolean;
   isLeaving: boolean;
+  workspaceId?: string;
 }
 
 export interface NotificationPreferences {

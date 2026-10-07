@@ -64,6 +64,12 @@ export const RAIL_ITEMS: RailItem[] = [
     icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><rect x="7" y="12" width="10" height="5" rx="1" strokeDasharray="2 2"></rect></svg>,
   },
   {
+    view: "backgrounds",
+    title: "Fondos: shaders en vivo para crear fondos",
+    label: "Fondos",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M3 15c4-4 8 2 12-2 2.4-2.4 4-2 6-1"></path><circle cx="8.5" cy="8.5" r="1.5"></circle></svg>,
+  },
+  {
     view: "notes",
     title: "Notas",
     label: "Notas",

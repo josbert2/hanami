@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { profilesQuery, sessionsQuery, workspacesQuery } from "@/api/queries";
+import { profileWorkspaces } from "@/utils/profile-workspaces";
 import type { Session, Workspace } from "@/api/types";
 import { UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -99,9 +100,8 @@ export const WorkspaceList = () => {
   );
 
   const shown = useMemo(() => {
-    const ids = profiles.data?.profiles.find((profile) => profile.id === profiles.data.activeId)?.workspaceIds;
-    const all = workspaces.data ?? [];
-    return Array.isArray(ids) ? all.filter((workspace) => ids.includes(workspace.id)) : all;
+    const list = profiles.data?.profiles ?? [];
+    return profileWorkspaces(list.find((profile) => profile.id === profiles.data?.activeId), list, workspaces.data ?? []);
   }, [workspaces.data, profiles.data]);
 
   const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: shown, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [shown, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);

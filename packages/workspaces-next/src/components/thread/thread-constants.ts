@@ -121,3 +121,6 @@ export const MOCHI_LINES: Record<string, string[]> = {
 export const REVEAL_MAX_OLDER_LOADS = 40;
 export const REVEAL_SETTLE_MS = 2000;
 export const REVEAL_SMOOTH_GRACE_MS = 700;
+
+// Answers longer than this get «Resumir» (a short summary from /api/summarize).
+export const SUMMARY_MIN_CHARS = 700;

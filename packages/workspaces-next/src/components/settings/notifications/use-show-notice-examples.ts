@@ -19,8 +19,11 @@ export const useShowNoticeExamples = () => {
     void goToView("workspaces");
     const currentId = readStoredText(CURRENT_WORKSPACE_STORAGE_KEY);
     const workspaces = queryClient.getQueryData<Workspace[]>(workspacesQuery.queryKey) ?? [];
-    const name = workspaces.find((workspace) => workspace.id === currentId)?.name ?? FALLBACK_EXAMPLE_WORKSPACE;
+    const example = workspaces.find((workspace) => workspace.id === currentId);
+    const name = example?.name ?? FALLBACK_EXAMPLE_WORKSPACE;
+    const workspaceId = example?.id;
     notify({
+      workspaceId,
       id: "demo-finished",
       kind: "finished",
       title: `${name} terminó`,
@@ -33,6 +36,7 @@ export const useShowNoticeExamples = () => {
     window.setTimeout(
       () =>
         notify({
+      workspaceId,
           id: "demo-approval",
           kind: "approval",
           title: `${name} necesita permiso`,
@@ -47,6 +51,7 @@ export const useShowNoticeExamples = () => {
     window.setTimeout(
       () =>
         notify({
+      workspaceId,
           id: "demo-question",
           kind: "question",
           title: `${name} te hizo una pregunta`,

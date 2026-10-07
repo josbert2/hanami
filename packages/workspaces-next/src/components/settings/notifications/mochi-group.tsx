@@ -3,6 +3,8 @@ import type { AppearanceGroupProps } from "@/components/settings/appearance/appe
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
+import { MochiPetCard } from "./mochi-pet-card";
+import { ProfileTransitionRows } from "./profile-transition-rows";
 import { ISLAND_PLACES, ISLAND_SIZES, MOCHI_EXTRA_SWITCHES } from "./notifications-constants";
 
 export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
@@ -21,7 +23,9 @@ export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   };
 
   return (
-    <section className="settings-group" data-settings-section="notifications" hidden={!isSectionShown("notifications")}>
+    <>
+    <MochiPetCard isSectionShown={isSectionShown} />
+    <section className="settings-group" data-settings-section="mochi" hidden={!isSectionShown("mochi")}>
       <h2>Mochi</h2>
       <div className="settings-card">
         <div className="settings-row">
@@ -54,8 +58,10 @@ export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <SettingsRowText label="La isla muestra los otros workspaces" hint="Debajo del que te necesita, lo que está corriendo en los demás. Apagado, solo el que te necesita y el workspace abierto." />
           <SwitchButton id="pref-islandOthers" label="La isla muestra los otros workspaces" isOn={isShowingOthers} onToggle={() => setAppearance({ islandOthers: isShowingOthers ? "off" : "on" })} />
         </div>
-        {MOCHI_EXTRA_SWITCHES.map((item) => switchRow(item.key, item.label, item.hint))}
+        <ProfileTransitionRows />
+        {MOCHI_EXTRA_SWITCHES.filter((item) => item.key !== "mochiPet").map((item) => switchRow(item.key, item.label, item.hint))}
       </div>
     </section>
+    </>
   );
 };

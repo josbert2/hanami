@@ -7,6 +7,7 @@ import { profileInitial } from "@/utils/profile-initial";
 import { PRINCIPAL_PROFILE_ID } from "./general-constants";
 import { settingsWorkspacesQuery } from "./general-queries";
 import type { SettingsWorkspace } from "./general-types";
+import { profileWorkspaces } from "@/utils/profile-workspaces";
 import { useTransferWorkspace } from "./use-transfer-workspace";
 
 interface DraggedCard {
@@ -101,7 +102,7 @@ export const ProfileBoard = () => {
     <div className="profile-board" id="profile-board">
       {list.map((profile) => {
         const isPrincipal = profile.id === PRINCIPAL_PROFILE_ID;
-        const members = isPrincipal ? allWorkspaces : allWorkspaces.filter((workspace) => profile.workspaceIds?.includes(workspace.id));
+        const members = profileWorkspaces(profile, list, allWorkspaces);
         return (
           <div key={profile.id} className={`pb-col${overColumn === profile.id ? " is-over" : ""}`} data-pb-col={profile.id} onDragOver={(event) => onDragOver(event, profile.id)} onDrop={(event) => onDrop(event, profile.id)}>
             <div className="pb-head">
@@ -114,7 +115,7 @@ export const ProfileBoard = () => {
                 {isPrincipal ? "" : ` · ${members.length}`}
               </small>
             </div>
-            {isPrincipal ? <p className="pb-note">Principal ve todos los workspaces. Arrastra desde acá a un perfil para dárselo.</p> : null}
+            {isPrincipal ? <p className="pb-note">Principal ve los workspaces que no son de otro perfil. Arrastra uno a un perfil para dárselo.</p> : null}
             {members.length ? members.map((workspace) => card(workspace, profile.id)) : <p className="pb-note">Arrastra un workspace acá.</p>}
           </div>
         );

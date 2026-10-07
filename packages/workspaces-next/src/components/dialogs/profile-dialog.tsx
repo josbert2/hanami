@@ -160,7 +160,7 @@ const ProfileForm = ({ profileId, onClose }: ProfileFormProps) => {
         </div>
       )}
       {isPrincipal ? (
-        <p className="profile-hint">Principal ve todos los workspaces y usa la cuenta de Claude Code.</p>
+        <p className="profile-hint">Principal ve los workspaces que no son de otro perfil y usa la cuenta de Claude Code.</p>
       ) : (
         <div className="profile-field">
           <span>Workspaces de este perfil</span>

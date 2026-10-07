@@ -2,6 +2,7 @@ import { SettingsView } from "@/components/settings/settings-view";
 import { AgentsView } from "@/components/views/agents/agents-view";
 import { AttachmentsView } from "@/components/views/attachments/attachments-view";
 import { BoardView } from "@/components/views/board/board-view";
+import { BackgroundsView } from "@/components/views/backgrounds/backgrounds-view";
 import { CopyView } from "@/components/views/copy/copy-view";
 import { KnowledgeView } from "@/components/views/knowledge/knowledge-view";
 import { NotesView } from "@/components/views/notes/notes-view";
@@ -23,6 +24,7 @@ const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, () => React.ReactNode
   office: OfficeView,
   tabs: TabsView,
   copy: CopyView,
+  backgrounds: BackgroundsView,
   notes: NotesView,
   transfer: TransferView,
   attachments: AttachmentsView,

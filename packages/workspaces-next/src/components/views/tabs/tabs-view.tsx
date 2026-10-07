@@ -251,31 +251,7 @@ export const TabsView = () => {
           <p>Cierra pestañas de Chrome sin perderlas: pega su link y Claude te dice para qué la guardaste.</p>
         </div>
       </header>
-      <div className="tabs-cols">
-        <nav className="tabs-side" aria-label="Categorías">
-          <span className="tabs-side-head">Pestañas</span>
-          <button type="button" className="tabs-side-item" data-tabs-category="" aria-current={!filter.category && !filter.tag} onClick={() => setFilter((current) => ({ ...current, category: null, tag: null }))}>
-            Todas<em>{tabs.length}</em>
-          </button>
-          {categoryRows.map(([category, count]) => (
-            <button key={category} type="button" className="tabs-side-item" data-tabs-category={category} aria-current={filter.category === category} onClick={() => setFilter((current) => ({ ...current, category, tag: null }))}>
-              <i style={{ background: colorOf(category) }} />
-              {category}
-              <em>{count}</em>
-            </button>
-          ))}
-          {tagRows.length ? (
-            <>
-              <span className="tabs-side-head">Etiquetas</span>
-              {tagRows.map(([tag, count]) => (
-                <button key={tag} type="button" className="tabs-side-item" data-tabs-tag={tag} aria-current={filter.tag === tag} onClick={() => pickTag(tag)}>
-                  {tag}
-                  <em>{count}</em>
-                </button>
-              ))}
-            </>
-          ) : null}
-        </nav>
+      <div className="tabs-cols is-gallery">
         <div className="tabs-main">
           <div className="tabs-input-row">
             <label className="tabs-input">
@@ -297,6 +273,24 @@ export const TabsView = () => {
               Pegar varias
             </button>
           </div>
+          <nav className="tabs-pills" aria-label="Categorías">
+            <button type="button" className="tabs-pill" data-tabs-category="" aria-current={!filter.category && !filter.tag} onClick={() => setFilter((current) => ({ ...current, category: null, tag: null }))}>
+              Todas<em>{tabs.length}</em>
+            </button>
+            {categoryRows.map(([category, count]) => (
+              <button key={category} type="button" className="tabs-pill" data-tabs-category={category} aria-current={filter.category === category} style={{ "--cat": colorOf(category) }} onClick={() => setFilter((current) => ({ ...current, category, tag: null }))}>
+                <i />
+                {category}
+                <em>{count}</em>
+              </button>
+            ))}
+            {tagRows.map(([tag, count]) => (
+              <button key={tag} type="button" className="tabs-pill is-tag" data-tabs-tag={tag} aria-current={filter.tag === tag} onClick={() => pickTag(tag)}>
+                #{tag}
+                <em>{count}</em>
+              </button>
+            ))}
+          </nav>
           <p className="tabs-check" id="tabs-check" data-tabs-check="" aria-live="polite" hidden={isCheckHidden} data-tone={check?.tone}>
             {isCheckHidden ? null : (
               <>
@@ -326,7 +320,7 @@ export const TabsView = () => {
               </button>
             </div>
           </div>
-          <div className="tabs-list">
+          <div className="tabs-list tabs-gallery">
             {visible.length ? (
               visible.map((tab) => (
                 <TabCard

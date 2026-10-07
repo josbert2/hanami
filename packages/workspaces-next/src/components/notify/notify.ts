@@ -69,7 +69,7 @@ const openSystemNotification = (id: string, title: string, body: string, onOpen?
   } catch {}
 };
 
-export const notify = ({ id = DEFAULT_NOTICE_ID, kind, title, body = "", persistent = false, actions = [], onOpen, keys = false }: NotifyOptions) => {
+export const notify = ({ id = DEFAULT_NOTICE_ID, kind, title, body = "", persistent = false, actions = [], onOpen, keys = false, workspaceId }: NotifyOptions) => {
   const preferenceKey: NotifyKind = kind === "error" ? "finished" : kind;
   // Kinds without their own switch (info, mentor…) always show; only the ones you can turn off are filtered.
   if (isSwitchable(preferenceKey) && !preferences[preferenceKey]) return;
@@ -84,7 +84,7 @@ export const notify = ({ id = DEFAULT_NOTICE_ID, kind, title, body = "", persist
     useNotifyStore.setState({ keyedIds: [...keyedActions.keys()] });
   }
   nextRenderKey += 1;
-  const shown: ShownNotice = { id, renderKey: nextRenderKey, kind, title, body, actions, keys, isLeaving: false };
+  const shown: ShownNotice = { id, renderKey: nextRenderKey, kind, title, body, actions, keys, isLeaving: false, workspaceId };
   const store = useNotifyStore.getState();
   if (noticeStyle() === "composer" && store.composerSinks > 0) {
     useNotifyStore.setState((current) => ({ composerNotices: [...current.composerNotices.filter((notice) => notice.id !== id), shown] }));

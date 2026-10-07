@@ -1,6 +1,6 @@
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 
-// Ajustes → Notificaciones → Mochi: what the Mochi loop reads every frame, cached from the appearance store.
+// Ajustes → Mochi: what the Mochi loop reads every frame, cached from the appearance store.
 export interface MochiPrefs {
   outfits: boolean;
   dance: boolean;

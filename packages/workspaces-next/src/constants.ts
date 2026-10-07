@@ -10,7 +10,7 @@ export const LIVE_RECONNECT_MAX_MS = 15_000;
 export const MOCHI_CALM_FRAME_MS = 50;
 export const MOCHI_MAX_STEP_SECONDS = 0.05;
 export const MOCHI_CALM_STATES = ["sleeping", "idle"];
-// When a run finishes its Mochi dances this long instead of the engine's roll (Ajustes → Notificaciones → Mochi).
+// When a run finishes its Mochi dances this long instead of the engine's roll (Ajustes → Mochi).
 export const MOCHI_DANCE_MS = 4500;
 
 export const QUERY_STALE_MS = 30_000;

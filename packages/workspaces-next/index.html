@@ -64,10 +64,29 @@
     document.documentElement.dataset.accent = "lima";
   }
 </script>
+<script>
+  // Cambio de perfil con Mochi: mientras carga la página nueva, la pantalla queda cubierta con el color del perfil
+  // hasta que la transición (components/profile-transition) toma el relevo y la descubre.
+  try {
+    const transition = JSON.parse(sessionStorage.getItem("lens-ws-profile-transition") || "null");
+    if (transition && transition.target) {
+      const cover = document.createElement("div");
+      cover.id = "pt-precover";
+      cover.style.cssText = "position:fixed;inset:0;z-index:2147483001;pointer-events:none;background:" + transition.target.color;
+      const name = document.createElement("b");
+      name.textContent = transition.target.name;
+      name.style.cssText = "position:absolute;left:50%;top:calc(50% + 86px);transform:translateX(-50%);color:#fff;font:700 28px/1.2 Sora,Inter,system-ui,sans-serif;letter-spacing:-0.02em;text-shadow:0 2px 12px rgba(0,0,0,.35)";
+      cover.appendChild(name);
+      document.documentElement.appendChild(cover);
+      setTimeout(() => cover.remove(), 4000);
+    }
+  } catch {}
+</script>
 <script src="/vendor/mochi-engine.js"></script>
 <script src="/vendor/mochi-outfits.js"></script>
 <script src="/mochi-extras.js"></script>
 <script src="/mochi-pet.js"></script>
+<script src="/vendor/mochi-premium.js"></script>
 </head>
 <body>
 <div id="root"></div>

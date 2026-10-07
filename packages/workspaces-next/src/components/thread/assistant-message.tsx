@@ -4,7 +4,8 @@ import { markdownHtml } from "./markdown/markdown-html";
 import { animateStreaming, isClockDone } from "./stream/animate-streaming";
 import { streamAppearance } from "./stream/stream-appearance";
 import { finishingClocks } from "./stream/stream-registry";
-import { MESSAGE_COPIED_MS } from "./thread-constants";
+import { MessageSummary } from "./message-summary";
+import { MESSAGE_COPIED_MS, SUMMARY_MIN_CHARS } from "./thread-constants";
 import { MessageCopyIcon } from "./thread-icons";
 import type { TextItem } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
@@ -19,6 +20,8 @@ export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessage
   const { enterClass, onAnimationEnd } = useEnterClass(item.id);
   const elementRef = useRef<HTMLDivElement>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const isLong = item.text.length >= SUMMARY_MIN_CHARS && !finishingClocks.has(item.id);
   const html = useMemo(() => markdownHtml(item.text), [item.text]);
   useMarkdownPrefix(elementRef, html, (element) => {
     // The words still queued from the live answer keep their turn instead of all appearing at once.
@@ -36,7 +39,9 @@ export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessage
     } catch {}
   };
   return (
-    <div ref={elementRef} className={`message-assistant${enterClass}`} onAnimationEnd={onAnimationEnd} data-text-id={item.id}>
+    <>
+    {isLong ? <MessageSummary text={item.text} isCollapsed={isCollapsed} onToggleCollapsed={() => setIsCollapsed((current) => !current)} /> : null}
+    <div ref={elementRef} className={`message-assistant${enterClass}${isCollapsed ? " is-collapsed" : ""}`} onAnimationEnd={onAnimationEnd} data-text-id={item.id}>
       <div className="message-meta">
         {item.at ? <time title={new Date(item.at).toLocaleString("es")}>{formatWhen(item.at)}</time> : null}
         <button type="button" className={`message-copy${isCopied ? " is-copied" : ""}`} data-copy-message={item.id} aria-label="Copiar respuesta" title="Copiar" onClick={copy}>
@@ -44,5 +49,6 @@ export const AssistantMessage = memo(({ item, workspaceColor }: AssistantMessage
         </button>
       </div>
     </div>
+    </>
   );
 });

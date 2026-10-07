@@ -9,6 +9,7 @@ import { useGoToView } from "@/hooks/use-go-to-view";
 import { savePref } from "@/utils/save-pref";
 import { planLabel } from "@/utils/plan-label";
 import { profileInitial } from "@/utils/profile-initial";
+import { profileWorkspaces } from "@/utils/profile-workspaces";
 import { useSwitchProfile } from "./use-switch-profile";
 
 interface ProfileMenuProps {
@@ -17,8 +18,7 @@ interface ProfileMenuProps {
 
 const MAX_SHORTCUT_PROFILES = 9;
 
-const ProfileRow = ({ profile, index, isActive, workspaceTotal, onPick }: { profile: Profile; index: number; isActive: boolean; workspaceTotal: number; onPick: () => void }) => {
-  const count = Array.isArray(profile.workspaceIds) ? profile.workspaceIds.length : workspaceTotal;
+const ProfileRow = ({ profile, index, isActive, count, onPick }: { profile: Profile; index: number; isActive: boolean; count: number; onPick: () => void }) => {
   const who = profile.signedIn ? profile.signedIn.email : profile.account === "own" ? "Sin iniciar sesión" : "La cuenta de Claude Code";
   const plan = planLabel(profile.signedIn);
   return (
@@ -90,7 +90,7 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
     <div className="profile-menu" id="profile-menu" role="menu">
       <p className="profile-menu-head">Perfiles</p>
       {profiles.data?.profiles.map((profile, index) => (
-        <ProfileRow key={profile.id} profile={profile} index={index} isActive={profile.id === profiles.data.activeId} workspaceTotal={workspaces.data?.length ?? 0} onPick={() => pick(profile.id)} />
+        <ProfileRow key={profile.id} profile={profile} index={index} isActive={profile.id === profiles.data.activeId} count={profileWorkspaces(profile, profiles.data.profiles, workspaces.data ?? []).length} onPick={() => pick(profile.id)} />
       ))}
       <div className="profile-menu-sep" />
       <button type="button" className="profile-action" data-profile-new="" onClick={() => editProfile(null)}>

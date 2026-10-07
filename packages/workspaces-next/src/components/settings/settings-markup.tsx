@@ -87,6 +87,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Notificaciones
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="mochi" aria-current={isNavCurrent("mochi")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <rect x="3" y="4" width="18" height="16" rx="8" />
+          <path d="M9.5 11v2M14.5 11v2" />
+        </svg>
+        <span>
+          Mochi
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="keys" aria-current={isNavCurrent("keys")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="2" y="6" width="20" height="12" rx="2" />
