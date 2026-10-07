@@ -324,8 +324,40 @@ const offlineBlock = (size = 72) => `
     <h4>Workspaces está apagado</h4>
     <p>No hay respuesta en localhost:4360. Levántalo en una terminal y esta pestaña se actualiza sola.</p>
     <div class="code mono"><span>${esc(START_CMD)}</span><button class="icon-btn" type="button" data-copy aria-label="Copiar comando">${icon("copy", 16)}</button></div>
-    <div class="row-actions"><button class="btn ghost" type="button" data-retry>${icon("refresh-2", 16)}Reintentar</button><span class="muted">Se reintenta cada 15 s</span></div>
+    <div class="row-actions"><button class="btn" type="button" data-wake ${wake.busy ? "disabled" : ""}>${icon("terminal", 16)}${wake.busy ? "Levantando…" : "Levantar Workspaces"}</button><button class="btn ghost" type="button" data-retry>${icon("refresh-2", 16)}Reintentar</button></div>
+    ${wake.note ? `<p class="muted wake-note">${wake.note}</p>` : ""}
   </div>`;
+// «Levantar Workspaces»: asks the native helper (native/install.sh, once per PC) to start the service, then waits for it.
+const NATIVE_HOST = "dev.josbert.lens";
+const wake = { busy: false, note: "" };
+const wakeWorkspaces = () => {
+  if (wake.busy) return;
+  if (!globalThis.chrome?.runtime?.sendNativeMessage) {
+    wake.note = "Esto funciona solo con la extensión instalada.";
+    return render();
+  }
+  wake.busy = true;
+  wake.note = "";
+  render();
+  chrome.runtime.sendNativeMessage(NATIVE_HOST, { cmd: "start" }, async (reply) => {
+    const error = chrome.runtime.lastError;
+    if (error || !reply?.ok) {
+      wake.busy = false;
+      wake.note = error
+        ? `Falta el ayudante de Lens en esta PC. Instálalo una vez con <code class="mono">packages/lens-newtab/native/install.sh</code> y recarga la extensión.`
+        : `No pude levantarlo: ${esc(reply?.error || "sin detalle")}`;
+      return render();
+    }
+    // The server takes a few seconds: try every second for up to 30 s.
+    for (let attempt = 0; attempt < 30 && state.status === "offline"; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await refresh();
+    }
+    wake.busy = false;
+    if (state.status === "offline") wake.note = "Arrancó, pero todavía no responde. Revisa el log del servicio.";
+    render();
+  });
+};
 const launcherInput = (placeholder) => `<input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" aria-label="Buscar" aria-controls="results" value="${esc(state.query)}">`;
 const sec = (name) => state.settings.sections[name];
 
@@ -771,6 +803,7 @@ const wire = () => {
   });
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-retry]")) refresh();
+    if (e.target.closest("[data-wake]")) wakeWorkspaces();
     const copy = e.target.closest("[data-copy]");
     if (copy) navigator.clipboard?.writeText(START_CMD).then(() => copy.setAttribute("aria-label", "Copiado"));
     const panel = $("#panel");

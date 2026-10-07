@@ -9,7 +9,8 @@
   "permissions": [
     "storage",
     "notifications",
-    "alarms"
+    "alarms",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "http://localhost:4360/*"
@@ -22,5 +23,6 @@
   },
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuKq3y57zegShUHEtfkIiROQCIR/S9GkyAHMUU0RL24TuTKUwYCb4AQDOo64vsIZ1GNGUzTmxXWUGSZrEifuhj/cKet7tyePZO6LLe2RHZPqRQpGb8cbAUadLPZe1vqc3JW2LfXXO47OM573TP5g6+Rky7As62B7C2lxEQUE/o6CV+33S3rpmO2eYGut70TlJ4qyufeuNq0WlgWvidW0IKeO+xByWjMnhAkTIXY4AIYh+wF3pPPheOZxAbOlz81njw6mrUfv/PukHOeTWkXwd6/b4kxAz/XP8UPm4zdFyMEF6+bKfAuIEu2MBDpBJOEzRnY5gB3tmQy4v94MLLQtb4wIDAQAB"
 }

@@ -6,5 +6,5 @@ version=$(node -p 'require("./manifest.json").version')
 out="${1:-dist}/lens-newtab-$version.zip"
 mkdir -p "$(dirname "$out")"
 rm -f "$out"
-zip -qr "$out" manifest.json newtab.html newtab.css newtab.js live.js bg.js background.js mochi-engine.js number-flow.js icons README.md
+zip -qr "$out" manifest.json newtab.html newtab.css newtab.js live.js bg.js background.js mochi-engine.js number-flow.js icons native README.md
 echo "$out"

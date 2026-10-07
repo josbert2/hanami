@@ -58,3 +58,13 @@ Se guardan en `chrome.storage.local` (con `localStorage` de respaldo).
 - `GET /api/events` (stream): los permisos pendientes y los cambios de corrida. `POST /api/permissions/:id` con `{ choice: "allow" | "always" | "deny" | "answer", answers }` los responde.
 - `POST /api/workspaces/:id/pedidos` crea un pedido; `POST /api/workspaces/:id/pedidos/:pedido/send` se lo manda a Claude.
 - `GET /api/workspaces/:id/remote`: commits por bajar y por subir.
+
+## Levantar Workspaces desde la pestaña
+
+Si Workspaces está apagado, la pestaña muestra **Levantar Workspaces**. Para que ese botón funcione, instala una vez el ayudante en tu PC:
+
+```bash
+packages/lens-newtab/native/install.sh   # o, desde el .zip: ./native/install.sh
+```
+
+Registra un programa chico (`native/lens_host.py`) que Chrome, Brave, Chromium o Edge pueden llamar solo desde esta extensión. Únicamente sabe arrancar o reiniciar Workspaces: usa el servicio `lens-workspaces` si existe y, si no, corre `node server.mjs` en la carpeta de Workspaces (cámbiala con la variable `LENS_WORKSPACES_DIR`). Después de instalarlo, recarga la extensión.

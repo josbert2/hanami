@@ -359,3 +359,5 @@ kbd { font: 500 11.5px var(--mono); color: var(--dim); background: var(--raised-
 .clock[data-fill="mono"] .nf-main { background: none; mix-blend-mode: normal; }
 .clock[data-fill="mono"] .nf-main .d { -webkit-text-fill-color: currentColor; color: inherit; }
 .clock .sec number-flow.d { -webkit-text-fill-color: var(--dim-3); color: var(--dim-3); }
+.wake-note { margin-top: 10px; font-size: 12.5px; line-height: 1.5; }
+.wake-note code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.06); font-size: 12px; }
