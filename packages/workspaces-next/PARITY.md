@@ -72,7 +72,7 @@ coinciden: la línea del timeline, el punto cian y los temas Vidrio y Claro del 
 | Posponer: menú, Pospuestas (N), despertar | L/app.js:8342-8389, 5291 | N/components/sidebar/snooze-menu.tsx | ✅ | |
 | Fijar, renombrar y borrar sesión | L/app.js:1516-1525 | N/components/sidebar/session-row.tsx, use-session-actions.ts | ✅ | |
 | Ajustes del workspace (nombre, color, icono, Mochi, grupo, modelo/esfuerzo/acceso, Lens, credenciales, reglas, quitar) | L/app.js:7276-7520 | N/components/dialogs/workspace-settings-dialog.tsx | ✅ | "Nunca en pausa" desde 31872c6 |
-| **Charla de Mochis** (burbujas cada 20–50 s, respuesta del vecino, emotes, `appearance.sidebarChat`) | L/app.js:462-554 (sin commitear) | — | ❌ | No existe en Next. El legacy no tiene un ajuste visible para esto; solo respeta `"off"` |
+| **Charla de Mochis** (burbujas cada 20–50 s, respuesta del vecino, emotes, `appearance.sidebarChat`) | L/app.js:462-554 (sin commitear) | — | N/A | Decidido el 2026-10-07: no se porta a Next |
 | Tip con el nombre en modo compacto | L/app.js:1398 | N/components/sidebar/workspace-row.tsx | ✅ | |
 | Buscar workspaces en el sidebar | — | — | N/A | No existe en el legacy |
 
@@ -287,7 +287,7 @@ Acerca de), y cada zona de controles se reemplaza por un componente React real s
 | Pestañas: validar URL | L/tab-url.js | N/components/views/tabs/legacy-tab-url.d.ts | ✅ | Reusa el módulo legacy |
 | Copiar: iframe de section-grab + Recargar | L/copy-view.js:7-75 (a0cbd72) | N/components/views/copy/copy-view.tsx | ✅ | |
 | Copiar: portar a un workspace | L/copy-view.js:76-100 | N/components/views/copy/copy-view.tsx | ✅ | |
-| **Copiar: "Script de consola"** (diálogo, pasos, código, Copiar, Descargar .js) | L/copy-view.js:11, 30-47, 104-145 (sin commitear) | — | ❌ | Next nunca llama `GET /api/grab/consola`. El endpoint del servidor también está sin commitear |
+| **Copiar: "Script de consola"** (diálogo, pasos, código, Copiar, Descargar .js) | L/copy-view.js:11, 30-47, 104-145 (sin commitear) | views/copy/console-script-dialog.tsx | ✅ | Portado en b7141ed; usa `GET /api/grab/consola` (el endpoint sigue sin commitear en el legacy) |
 | Oficina: modo Mapa | L/office-map.js:235-640 | N/components/views/office/map/office-map-engine.ts | ✅ | |
 | Oficina: modo Salas | L/office.js:7-450 | N/components/views/office/rooms/* | ✅ | |
 | Oficina: temas, distribución, onboarding | L/office-map.js:43-165, office.js:457-535 | N/components/views/office/office-layout-card.tsx | ✅ | |
