@@ -3,13 +3,22 @@ import type { AppearanceGroupProps } from "@/components/settings/appearance/appe
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
-import { ISLAND_PLACES, ISLAND_SIZES } from "./notifications-constants";
+import { ISLAND_PLACES, ISLAND_SIZES, MOCHI_EXTRA_SWITCHES } from "./notifications-constants";
 
 export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const place = appearanceText(values, "islandPlace") === "corner" ? "corner" : "header";
   const size = appearanceText(values, "islandSize") || "m";
   const isShowingOthers = appearanceText(values, "islandOthers") !== "off";
+  const switchRow = (key: (typeof MOCHI_EXTRA_SWITCHES)[number]["key"], label: string, hint: string) => {
+    const isOn = appearanceText(values, key) !== "off";
+    return (
+      <div className="settings-row" key={key}>
+        <SettingsRowText label={label} hint={hint} />
+        <SwitchButton id={`pref-${key}`} label={label} isOn={isOn} onToggle={() => setAppearance({ [key]: isOn ? "off" : "on" })} />
+      </div>
+    );
+  };
 
   return (
     <section className="settings-group" data-settings-section="notifications" hidden={!isSectionShown("notifications")}>
@@ -45,6 +54,7 @@ export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <SettingsRowText label="La isla muestra los otros workspaces" hint="Debajo del que te necesita, lo que está corriendo en los demás. Apagado, solo el que te necesita y el workspace abierto." />
           <SwitchButton id="pref-islandOthers" label="La isla muestra los otros workspaces" isOn={isShowingOthers} onToggle={() => setAppearance({ islandOthers: isShowingOthers ? "off" : "on" })} />
         </div>
+        {MOCHI_EXTRA_SWITCHES.map((item) => switchRow(item.key, item.label, item.hint))}
       </div>
     </section>
   );

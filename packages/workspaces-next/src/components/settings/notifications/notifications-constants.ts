@@ -47,3 +47,12 @@ export const NOTICE_EXAMPLE_STEP_MS = 500;
 export const FALLBACK_EXAMPLE_WORKSPACE = "erp";
 export const CURRENT_WORKSPACE_STORAGE_KEY = "lens-ws-current";
 export const NOTICE_EXAMPLES_MS = 12_000;
+
+// Mochi's extras (mochi-extras.js and mochi-pet.js), all on by default. Nothing moves with reduced motion.
+export const MOCHI_EXTRA_SWITCHES = [
+  { key: "mochiOutfits", label: "Accesorios", hint: "Cada Mochi lleva los accesorios que elegiste en los ajustes de su workspace." },
+  { key: "mochiDance", label: "Bailar al terminar", hint: "Cuando una corrida termina, el Mochi de ese workspace baila unos segundos." },
+  { key: "mochiUpload", label: "Animación al subir archivos", hint: "Al adjuntar un archivo, el Mochi de la isla y el del hilo se lo tragan." },
+  { key: "mochiGreeting", label: "Saludo al abrir", hint: "Mochi saluda una vez al abrir la app y en la pantalla de una sesión nueva." },
+  { key: "mochiPet", label: "Mochi mascota en el Resumen", hint: "Su ánimo sube con las corridas del día. Acarícialo, dale una galletita o mándalo a dormir." },
+] as const;
