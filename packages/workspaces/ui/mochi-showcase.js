@@ -592,6 +592,545 @@
     `MochiExtras.${span("p", "drawOutfit")}(ctx, engine, ${span("s", '"crown"')}, w, h, ${span("s", '"front"')}); ${span("c", "// después")}`,
   ].join("\n");
 
+  // ================================================================ 06-09 helpers
+  function removeStage(stage) {
+    io.unobserve(stage.canvas);
+    byCanvas.delete(stage.canvas);
+    const index = stages.indexOf(stage);
+    if (index >= 0) stages.splice(index, 1);
+  }
+  const loadStore = (key, fallback) => { try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || "{}") }; } catch { return { ...fallback }; } };
+  const saveStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const easeBack = (t) => 1 + 2.7 * Math.pow(t - 1, 3) + 1.7 * Math.pow(t - 1, 2);
+  const outfitName = (id) => X.OUTFITS.find((o) => o.id === id)?.name ?? id;
+  const SLOT_LABEL = { head: "cabeza", face: "cara", neck: "cuello", body: "cuerpo" };
+  // setPermanentEmote("wink") returns early in the engine, so clear the previous eye first.
+  const setMood = (engine, emote) => { engine.setPermanentEmote(null); if (emote) engine.setPermanentEmote(emote); };
+
+  // A radio group of pill buttons. items: [{ id, label, color, className }]
+  function radioGroup(host, items, getCurrent, onPick, { swatch = false } = {}) {
+    host.setAttribute("role", "radiogroup");
+    const buttons = items.map((item) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "radio");
+      if (item.color) button.style.setProperty("--c", item.color);
+      if (item.className) button.className = item.className;
+      if (swatch) { button.setAttribute("aria-label", item.label); button.title = item.label; }
+      else button.innerHTML = `${item.color ? "<i></i>" : ""}${esc(item.label)}`;
+      button.addEventListener("click", () => { onPick(item.id); sync(); });
+      host.insertBefore(button, host.querySelector(".custom"));
+      return button;
+    });
+    const sync = () => buttons.forEach((button, i) => button.setAttribute("aria-checked", String(items[i].id === getCurrent())));
+    sync();
+    return sync;
+  }
+
+  // A still Mochi wearing `ids`, drawn once into `canvas` (css px `size`).
+  function drawStill(canvas, ids, size, { box = 0.6, cy = 0.62, lookX = 0.35 } = {}) {
+    canvas.width = canvas.height = Math.round(size * DPR);
+    const engine = new BotEngine();
+    X.setOutfits(engine, ids, { animated: false });
+    engine.lookX = lookX;
+    X.update(engine, 0.3);
+    const ctx = canvas.getContext("2d"), b = canvas.width * box;
+    ctx.translate((canvas.width - b) / 2, canvas.height * cy - b / 2);
+    X.draw(ctx, engine, b, b);
+  }
+
+  async function fetchJson(url) {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  // ================================================================ 06 probador
+  const TRY_KEY = "mochi-showcase-probador";
+  const tryState = loadStore(TRY_KEY, { state: "idle", emote: null, outfit: null, color: null });
+  const TRY_STATES = [
+    ...Object.keys(STATES).map((id) => ({ id, label: STATES[id][0], color: stateHex(id) })),
+    { id: "upload", label: "Subir archivo", color: "#34D399" },
+    { id: "dance", label: "Baile", color: "#A78BFA" },
+  ];
+  const TRY_EMOTES = [{ id: null, label: "Ninguna" }, ...EMOTES.map(([id, label, color]) => ({ id, label, color }))];
+  const TRY_OUTFITS = [{ id: null, label: "Ninguno" }, ...X.OUTFITS.map((o) => ({ id: o.id, label: o.name, color: o.color }))];
+  const SWATCHES = [
+    { id: null, label: "Original", className: "original" },
+    ...["#FFC9DE", "#BDE3FF", "#C6F4D6", "#FFF1B8", "#D9C8FF", "#FFB38A", "#8FD3FF", "#F87171"].map((hex) => ({ id: hex, label: hex, color: hex })),
+  ];
+  if (!TRY_STATES.some((s) => s.id === tryState.state)) tryState.state = "idle";
+  const tryer = makeStage($("try-mochi"), { box: 0.58, cy: 0.6 });
+  followPointer(tryer);
+  const baseState = () => (tryState.state === "upload" || tryState.state === "dance" ? "idle" : tryState.state);
+  tryer.engine.onDizzy = () => getDizzy();
+  let tryDanceUntil = 0;
+
+  function applyTry() {
+    const engine = tryer.engine;
+    X.setDancing(engine, tryState.state === "dance");
+    engine.setState(baseState(), true);
+    setMood(engine, tryState.emote);
+    X.setOutfit(engine, tryState.outfit);
+    engine.bodyColor = tryState.color ? toRgb(tryState.color) : null;
+    if (tryState.state === "upload") X.playUpload(engine);
+    document.querySelector(".try-stage").style.setProperty("--c", TRY_STATES.find((s) => s.id === tryState.state).color);
+    const custom = document.querySelector("#try-color .custom");
+    custom.classList.toggle("on", Boolean(tryState.color) && !SWATCHES.some((s) => s.id === tryState.color));
+    if (tryState.color) $("try-color-input").value = tryState.color.toLowerCase();
+    renderTryCode();
+    saveStore(TRY_KEY, tryState);
+    activate(tryer, 3);
+  }
+  function getDizzy() {
+    const engine = tryer.engine;
+    engine.setState("dizzy", true);
+    byUser(tryer, 3);
+    Sound.play("dizzy");
+    setTimeout(() => { engine.setState(baseState(), true); activate(tryer, 2); }, 2600);
+  }
+
+  const tryCodeLines = () => {
+    const lines = [
+      ["// Carga antes: mochi-engine.js, mochi-outfits.js y mochi-extras.js", "c"],
+      ['const engine = new MochiEngine.BotEngine();'],
+      [`engine.setState("${baseState()}");`],
+    ];
+    if (tryState.emote) lines.push([`engine.setPermanentEmote("${tryState.emote}");`]);
+    if (tryState.color) lines.push([`engine.bodyColor = [${toRgb(tryState.color).map((v) => Number(v.toFixed(3))).join(", ")}]; // ${tryState.color}`]);
+    if (tryState.outfit) lines.push([`MochiExtras.setOutfit(engine, "${tryState.outfit}");`]);
+    if (tryState.state === "dance") lines.push(["MochiExtras.setDancing(engine, true);"]);
+    if (tryState.state === "upload") lines.push(["MochiExtras.playUpload(engine); // repítelo cada ~5 s"]);
+    lines.push([""], ["const ctx = canvas.getContext(\"2d\");"], ["let last = performance.now();"],
+      ["requestAnimationFrame(function frame(now) {"],
+      ["  MochiExtras.update(engine, Math.min(0.05, (now - last) / 1000));"],
+      ["  last = now;"],
+      ["  ctx.clearRect(0, 0, canvas.width, canvas.height);"],
+      ["  MochiExtras.draw(ctx, engine, canvas.width, canvas.height);"],
+      ["  requestAnimationFrame(frame);"],
+      ["});"]);
+    return lines;
+  };
+  const highlight = (text) => esc(text)
+    .replace(/(&quot;[^&]*&quot;)/g, '<span class="s">$1</span>')
+    .replace(/\b(const|new|let|function)\b/g, '<span class="k">$1</span>')
+    .replace(/(\/\/.*)$/, '<span class="c">$1</span>');
+  function renderTryCode() {
+    $("try-code").innerHTML = tryCodeLines().map(([text, kind]) => (kind === "c" ? span("c", text) : highlight(text))).join("\n");
+  }
+
+  const syncTryState = radioGroup($("try-state"), TRY_STATES, () => tryState.state, (id) => { tryState.state = id; byUser(tryer, 3); applyTry(); Sound.play(STATE_SOUND[id] ?? (id === "upload" ? null : "pop")); });
+  radioGroup($("try-emote"), TRY_EMOTES, () => tryState.emote, (id) => { tryState.emote = id; applyTry(); if (id) { tryer.engine.triggerEmote(id, 2); byUser(tryer, 3); Sound.play(EMOTES.find((e) => e[0] === id)[4]); } });
+  radioGroup($("try-outfit"), TRY_OUTFITS, () => tryState.outfit, (id) => { tryState.outfit = id; applyTry(); byUser(tryer, 2); Sound.play("pop"); });
+  const syncSwatch = radioGroup($("try-color"), SWATCHES, () => tryState.color, (id) => { tryState.color = id; applyTry(); }, { swatch: true });
+  $("try-color-input").addEventListener("input", (event) => { tryState.color = event.target.value.toUpperCase(); applyTry(); syncSwatch(); });
+
+  const TRY_ACTIONS = [
+    ["Tocar", () => { tryer.engine.slap(); Sound.play("slap"); setTimeout(() => Sound.play("annoyed"), 60); }],
+    ["Saludar", () => X.playGreeting(tryer.engine)],
+    ["Bailar", () => { if (tryState.state === "dance") return; tryDanceUntil = nowS() + 4.5; X.setDancing(tryer.engine, true); activate(tryer, 5); }],
+    ["Subir archivo", () => X.playUpload(tryer.engine)],
+    ["Marearse", () => getDizzy()],
+  ];
+  for (const [label, run] of TRY_ACTIONS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pill ghost";
+    button.textContent = label;
+    button.addEventListener("click", () => { byUser(tryer, 5); run(); });
+    $("try-actions").append(button);
+  }
+  tryer.tick = (stage, dt, t) => {
+    if (tryDanceUntil && t > tryDanceUntil) { tryDanceUntil = 0; X.setDancing(stage.engine, tryState.state === "dance"); }
+    if (reduced()) return;
+    if (tryState.state === "upload") { stage.nextUpload ??= t + 5; if (t > stage.nextUpload) { stage.nextUpload = t + 5; X.playUpload(stage.engine); } }
+    if (tryState.emote) { stage.nextEmote ??= t + 4; if (t > stage.nextEmote) { stage.nextEmote = t + 4.5; stage.engine.triggerEmote(tryState.emote, 2); } }
+  };
+
+  const toast = (text) => { const el = $("try-toast"); el.textContent = text; clearTimeout(toast.timer); toast.timer = setTimeout(() => { el.textContent = ""; }, 1800); };
+  $("try-copy").addEventListener("click", async () => {
+    const text = tryCodeLines().map(([line]) => line).join("\n");
+    try { await navigator.clipboard.writeText(text); toast("Copiado"); }
+    catch {
+      const area = Object.assign(document.createElement("textarea"), { value: text });
+      area.style.cssText = "position:fixed;opacity:0";
+      document.body.append(area); area.select();
+      toast(document.execCommand("copy") ? "Copiado" : "No se pudo copiar");
+      area.remove();
+    }
+  });
+  applyTry();
+  syncTryState();
+
+  // ================================================================ 07 ropero
+  const CLOSET_KEY = "mochi-showcase-ropero";
+  const closetState = loadStore(CLOSET_KEY, { outfits: ["beanie", "roundGlasses"] });
+  const closet = makeStage($("closet-mochi"), { box: 0.54, cy: 0.62 });
+  followPointer(closet);
+  X.setOutfits(closet.engine, closetState.outfits, { animated: false });
+  const wearButtons = new Map();
+  function syncCloset() {
+    const worn = X.outfitsOf(closet.engine);
+    closetState.outfits = worn;
+    saveStore(CLOSET_KEY, closetState);
+    for (const [id, button] of wearButtons) button.setAttribute("aria-pressed", String(worn.includes(id)));
+    $("closet-wearing").innerHTML = worn.length ? `Lleva <strong>${worn.map((id) => esc(outfitName(id))).join(" + ")}</strong>` : "Sin accesorios";
+  }
+  for (const outfit of X.OUTFITS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "wear";
+    button.style.setProperty("--c", outfit.color);
+    button.innerHTML = `<span class="on-tag">Puesto</span><canvas></canvas><strong>${esc(outfit.name)}</strong><span>${SLOT_LABEL[X.SLOT[outfit.id]]}</span>`;
+    // the bow is small and sits on the side of the head: zoom in and turn the head towards it
+    drawStill(button.querySelector("canvas"), [outfit.id], 104, outfit.id === "bow" ? { box: 0.86, cy: 0.66, lookX: -0.55 } : undefined);
+    button.addEventListener("click", () => {
+      X.toggleOutfit(closet.engine, outfit.id);
+      // a little hop so the pompom and the hat tips swing on their spring
+      closet.engine.anim("oy", [[-0.16, 140, easeOut], [0, 320, easeBack]]);
+      byUser(closet, 3);
+      Sound.play("pop");
+      syncCloset();
+    });
+    wearButtons.set(outfit.id, button);
+    $("closet-grid").append(button);
+  }
+  $("closet-clear").addEventListener("click", () => { X.setOutfits(closet.engine, []); activate(closet, 2); syncCloset(); });
+  closet.tick = (stage, dt, t) => {
+    if (reduced() || stage.hover) return;
+    stage.engine.lookX = Math.sin(t * 0.9) * 0.6;
+    stage.engine.lookY = Math.sin(t * 0.55) * 0.15;
+    // every few seconds a quick head turn, so the spring of floppy parts shows
+    stage.nextShake ??= t + 3;
+    if (t > stage.nextShake) {
+      stage.nextShake = t + 5 + Math.random() * 2;
+      stage.engine.anim("yaw", [[-0.7, 140, easeOut], [0.6, 220, easeInOut], [0, 260, easeOut]]);
+    }
+  };
+  syncCloset();
+
+  // ================================================================ 08 tus workspaces en vivo
+  const liveRow = $("live-row");
+  const liveCards = new Map();
+  const LIVE_PRIORITY = { approval: 3, question: 2, working: 1 };
+  const LIVE_LABEL = { working: "Trabajando", approval: "Pide permiso", question: "Pregunta", sleeping: "Durmiendo" };
+  let liveEmpty = null;
+  const openWorkspace = (id) => {
+    const url = `/?workspace=${encodeURIComponent(id)}`;
+    try { window.top.location.href = url; } catch { window.location.href = url; }
+  };
+  function clearLiveEmpty() {
+    if (!liveEmpty) return;
+    removeStage(liveEmpty.stage);
+    liveEmpty = null;
+  }
+  function renderLiveEmpty(kind) {
+    for (const card of liveCards.values()) removeStage(card.stage);
+    liveCards.clear();
+    clearLiveEmpty();
+    const offline = kind === "offline";
+    liveRow.innerHTML = `<div class="live-empty"><canvas width="1" height="1"></canvas><div><strong>${offline ? "No pude hablar con el servidor de Workspaces" : "Aún no tienes workspaces"}</strong>${offline ? "Cuando vuelva a responder, aquí aparecerán tus Mochis." : "Crea uno en Workspaces y su Mochi aparecerá aquí."}</div>${offline ? '<button type="button" class="pill ghost">Reintentar</button>' : ""}</div>`
+      + '<div class="ws ghost" aria-hidden="true"></div>'.repeat(3);
+    const canvas = liveRow.querySelector("canvas");
+    canvas.style.cssText = "width:64px;height:64px";
+    const stage = makeStage(canvas, { size: 64, box: 0.8, cy: 0.55 });
+    stage.engine.setState(offline ? "sleeping" : "idle", true);
+    liveEmpty = { stage };
+    liveRow.querySelector("button")?.addEventListener("click", refreshLive);
+    $("live-meta").textContent = offline ? "Reintento solo cada 10 s mientras miras esta pestaña." : "";
+  }
+  function renderLive(workspaces, live) {
+    if (!workspaces.length) { renderLiveEmpty("none"); return; }
+    if (liveEmpty) { clearLiveEmpty(); liveRow.innerHTML = ""; }
+    const seen = new Set();
+    for (const workspace of workspaces) {
+      seen.add(workspace.id);
+      const runsHere = live.filter((run) => run.workspaceId === workspace.id);
+      const top = runsHere.sort((a, b) => (LIVE_PRIORITY[b.state] ?? 1) - (LIVE_PRIORITY[a.state] ?? 1))[0];
+      const state = top ? (LIVE_PRIORITY[top.state] ? top.state : "working") : "sleeping";
+      let card = liveCards.get(workspace.id);
+      if (!card) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.className = "ws";
+        element.innerHTML = '<canvas></canvas><strong><i></i><b></b></strong><span class="what"></span>';
+        element.addEventListener("click", () => openWorkspace(workspace.id));
+        liveRow.append(element);
+        const stage = makeStage(element.querySelector("canvas"), { size: 104, box: 0.74, cy: 0.56 });
+        followPointer(stage, element);
+        card = { element, stage, key: "" };
+        liveCards.set(workspace.id, card);
+      }
+      const { element, stage } = card;
+      const key = [state, workspace.mochiColor, workspace.mochiEmote].join("|");
+      if (key !== card.key) {
+        card.key = key;
+        stage.engine.setState(state);
+        stage.engine.bodyColor = /^#[0-9a-f]{6}$/i.test(workspace.mochiColor || "") ? toRgb(workspace.mochiColor) : null;
+        setMood(stage.engine, workspace.mochiEmote && workspace.mochiEmote !== "none" ? workspace.mochiEmote : null);
+        activate(stage, 3);
+      }
+      element.style.setProperty("--c", workspace.color || "#8ab4ff");
+      element.style.setProperty("--s", state === "sleeping" ? "#94a2b8" : stateHex(state));
+      element.querySelector("b").textContent = workspace.name;
+      element.querySelector(".what").innerHTML = `<em>${LIVE_LABEL[state]}</em>${top ? ` · ${esc(top.activity || top.title || "")}` : ""}`;
+      element.setAttribute("aria-label", `${workspace.name}: ${LIVE_LABEL[state]}. Abrir en Workspaces`);
+    }
+    for (const [id, card] of liveCards) {
+      if (seen.has(id)) continue;
+      removeStage(card.stage);
+      card.element.remove();
+      liveCards.delete(id);
+    }
+    const time = new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const busy = live.length;
+    $("live-meta").textContent = `${busy ? `${busy} ${busy === 1 ? "corrida activa" : "corridas activas"}` : "Nada corriendo ahora"} · actualizado a las ${time}. Se refresca cada 10 s mientras miras esta pestaña.`;
+  }
+  let liveLoading = false;
+  async function refreshLive() {
+    if (liveLoading) return;
+    liveLoading = true;
+    try {
+      const [workspaces, runs] = await Promise.all([fetchJson("/api/workspaces"), fetchJson("/api/runs")]);
+      renderLive(Array.isArray(workspaces) ? workspaces : [], runs?.live ?? []);
+    } catch {
+      renderLiveEmpty("offline");
+    } finally {
+      liveLoading = false;
+    }
+  }
+
+  // ================================================================ 09 mochi mascota
+  const PET_KEY = "mochi-showcase-mascota";
+  const todayKey = () => new Date().toISOString().slice(0, 10);
+  const petStore = loadStore(PET_KEY, { care: 8, careAt: Date.now(), asleep: false, day: todayKey(), cookies: 0, pets: 0 });
+  const petStage = makeStage($("pet-mochi"), { box: 0.66, cy: 0.5 });
+  const petEngine = petStage.engine;
+  let petData = null; // { runs, stopped, errors, live } or null when the server does not answer
+  const MAX_COOKIES = 4;
+  const MAX_PET_CARE = 15;
+
+  function rollDay() {
+    if (petStore.day === todayKey()) return;
+    petStore.day = todayKey(); petStore.cookies = 0; petStore.pets = 0;
+  }
+  // Care fades with a 6 h half-life, so the pet needs a bit of attention every day.
+  function decayCare() {
+    const hours = (Date.now() - petStore.careAt) / 3.6e6;
+    petStore.care *= Math.pow(0.5, hours / 6);
+    petStore.careAt = Date.now();
+  }
+  const addCare = (amount) => { decayCare(); petStore.care = clamp(petStore.care + amount, 0, 40); saveStore(PET_KEY, petStore); renderMood(); };
+  function moodValue() {
+    decayCare();
+    const care = petStore.care;
+    if (!petData) return clamp(Math.round(50 + care), 0, 100);
+    return clamp(Math.round(40 + Math.min(petData.runs, 20) * 2.2 - petData.stopped * 6 - petData.errors * 5 + care), 0, 100);
+  }
+  const MOODS = [
+    [80, "Feliz", stateHex("finished")],
+    [60, "Contento", stateHex("question")],
+    [40, "Tranquilo", stateHex("idle")],
+    [20, "Desanimado", stateHex("ratelimit")],
+    [0, "Triste", stateHex("error")],
+  ];
+  const moodBand = (mood) => MOODS.find(([min]) => mood >= min);
+  const PHRASES = {
+    asleep: ["Zzz… haz clic para despertarme.", "Zzz… soñando con galletitas."],
+    offline: ["No veo tus corridas, pero aquí sigo.", "El servidor no contesta. ¿Me das una galletita mientras?"],
+    Feliz: ["¡Qué buen día! Llevas {runs} corridas.", "Me encanta cuando todo sale bien.", "¿Otra corrida? ¡Vamos!"],
+    Contento: ["Vamos bien hoy.", "{runs} corridas y contando.", "Una galletita me vendría perfecto."],
+    Tranquilo: ["Todo tranquilo por aquí.", "Cuando quieras, empezamos algo.", "Acaríciame un rato."],
+    Desanimado: ["Hoy cuesta un poco…", "Hubo {errors} errores. Ánimo, se arregla.", "Una galletita me levantaría el ánimo."],
+    Triste: ["Hoy no fue nuestro día.", "Muchas paradas… ¿lo intentamos de nuevo?", "Necesito mimos."],
+  };
+  function say(text, hold = 6) {
+    $("pet-bubble").textContent = text;
+    petStage.sayUntil = nowS() + hold;
+  }
+  function chatter() {
+    const mood = moodValue();
+    const list = petStore.asleep ? PHRASES.asleep : !petData ? PHRASES.offline : PHRASES[moodBand(mood)[1]];
+    const line = list[Math.floor(Math.random() * list.length)];
+    say(line.replace("{runs}", petData?.runs ?? 0).replace("{errors}", petData?.errors ?? 0), 8);
+  }
+  let petLook = "";
+  function renderMood() {
+    const mood = moodValue();
+    const [, label, color] = moodBand(mood);
+    $("pet-mood-label").textContent = `${label} · ${mood}`;
+    $("pet-mood-bar").style.width = `${Math.max(4, mood)}%`;
+    $("pet-stage").style.setProperty("--m", color);
+    document.querySelector(".mood-bar").style.setProperty("--m", color);
+    const stats = [
+      ["Corridas hoy", petData ? petData.runs : "—"],
+      ["Paradas", petData ? petData.stopped : "—"],
+      ["Errores", petData ? petData.errors : "—"],
+      ["Galletitas", `${petStore.cookies}/${MAX_COOKIES}`],
+    ];
+    $("pet-stats").innerHTML = stats.map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd>${esc(dd)}</dd></div>`).join("");
+    $("pet-sleep").textContent = petStore.asleep ? "Despertar" : "Hacerlo dormir";
+    // the look follows the mood (only when it changes, so gestures are not cut)
+    const look = petStore.asleep ? "asleep" : label;
+    if (look !== petLook) {
+      petLook = look;
+      if (petStore.asleep) { petEngine.setPermanentEmote(null); petEngine.setState("sleeping", true); }
+      else {
+        petEngine.setState(label === "Triste" ? "ratelimit" : "idle", true);
+        setMood(petEngine, label === "Feliz" ? "happy" : label === "Desanimado" ? "annoyed" : null);
+      }
+      activate(petStage, 3);
+    }
+  }
+  async function refreshPet() {
+    try {
+      const [summary, runs] = await Promise.all([fetchJson("/api/summary?since=today"), fetchJson("/api/runs")]);
+      const since = summary.since ?? new Date().setHours(0, 0, 0, 0);
+      const errors = (runs?.recent ?? []).filter((run) => run.state === "error" && (run.endedAt ?? 0) >= since).length;
+      petData = { runs: summary.totals?.runs ?? 0, stopped: summary.totals?.stopped ?? 0, errors, live: summary.totals?.live ?? 0 };
+    } catch {
+      petData = null;
+    }
+    rollDay();
+    renderMood();
+  }
+
+  function wake() {
+    if (!petStore.asleep) return;
+    petStore.asleep = false;
+    saveStore(PET_KEY, petStore);
+    renderMood();
+    petEngine.triggerEmote("surprised", 1.2);
+    say("¡Ya desperté!", 3);
+  }
+  $("pet-sleep").addEventListener("click", () => {
+    byUser(petStage, 3);
+    if (petStore.asleep) { wake(); return; }
+    petStore.asleep = true;
+    saveStore(PET_KEY, petStore);
+    renderMood();
+    Sound.play("sleep");
+    say("Buenas noches…", 4);
+  });
+  petStage.canvas.addEventListener("click", () => { if (petStore.asleep) { byUser(petStage, 3); wake(); } });
+
+  // petting: moving the pointer over Mochi
+  let strokeDistance = 0, lastPointer = null, lastStroke = 0;
+  petStage.canvas.addEventListener("pointermove", (event) => {
+    const rect = petStage.canvas.getBoundingClientRect();
+    petEngine.lookX = clamp((event.clientX - rect.left - rect.width / 2) / (rect.width / 2), -1, 1);
+    petEngine.lookY = clamp((event.clientY - rect.top - rect.height / 2) / (rect.height / 2), -1, 1);
+    activate(petStage, 1.5);
+    if (lastPointer) strokeDistance += Math.hypot(event.clientX - lastPointer[0], event.clientY - lastPointer[1]);
+    lastPointer = [event.clientX, event.clientY];
+    const t = nowS();
+    if (strokeDistance > 260 && t - lastStroke > 1.4) {
+      strokeDistance = 0;
+      lastStroke = t;
+      byUser(petStage, 2);
+      if (petStore.asleep) { petEngine.anim("blush", [[0.7, 300, easeOut], [0, 900, easeInOut]]); return; }
+      petEngine.triggerEmote(moodValue() >= 60 ? "love" : "happy", 1.6);
+      if (petStore.pets < MAX_PET_CARE) { petStore.pets += 1; addCare(1.5); }
+      if (Math.random() < 0.35) say(["Mmm, qué rico.", "¡Otra vez!", "Ahí, justo ahí."][Math.floor(Math.random() * 3)], 3);
+      Sound.play("love");
+    }
+  });
+  petStage.canvas.addEventListener("pointerleave", () => { lastPointer = null; strokeDistance = 0; petEngine.lookX = 0; petEngine.lookY = 0; });
+
+  // feeding: drag the cookie onto Mochi (or press it with the keyboard)
+  function feed() {
+    rollDay();
+    byUser(petStage, 4);
+    if (petStore.asleep) wake();
+    if (petStore.cookies >= MAX_COOKIES) {
+      petEngine.triggerEmote("annoyed", 1);
+      say("Ya comí suficiente hoy. ¡Mañana más!", 4);
+      return;
+    }
+    petEngine.animateMorph(1, 300);
+    petEngine.gulp();
+    Sound.play("gulp");
+    setTimeout(() => { petEngine.animateMorph(0); petEngine.triggerEmote("love", 1.8); }, 1400);
+    petStore.cookies += 1;
+    addCare(10);
+    say(["¡Ñam! Gracias.", "¡Qué rica!", "Crujiente, como me gusta."][Math.floor(Math.random() * 3)], 4);
+  }
+  const cookie = $("pet-cookie");
+  const stageEl = $("pet-stage");
+  let drag = null;
+  cookie.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    cookie.setPointerCapture(event.pointerId);
+    const ghost = cookie.cloneNode(true);
+    ghost.removeAttribute("id");
+    ghost.classList.add("dragging");
+    ghost.setAttribute("aria-hidden", "true");
+    document.body.append(ghost);
+    drag = { ghost, moved: false, over: false, x: event.clientX, y: event.clientY };
+    moveGhost(event);
+  });
+  function moveGhost(event) {
+    if (!drag) return;
+    drag.ghost.style.left = `${event.clientX - 26}px`;
+    drag.ghost.style.top = `${event.clientY - 26}px`;
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 6) drag.moved = true;
+    const rect = stageEl.getBoundingClientRect();
+    const over = event.clientX > rect.left && event.clientX < rect.right && event.clientY > rect.top && event.clientY < rect.bottom;
+    if (over !== drag.over) {
+      drag.over = over;
+      stageEl.classList.toggle("drop", over);
+      // anticipation: Mochi turns into a box and opens its mouth
+      if (over) { petEngine.animateMorph(1, 300); petEngine.slotHTarget = 0.2; } else { petEngine.slotHTarget = 0; petEngine.animateMorph(0); }
+      activate(petStage, 3);
+    }
+    if (over) {
+      const c = petStage.canvas.getBoundingClientRect();
+      petEngine.lookX = clamp((event.clientX - c.left - c.width / 2) / (c.width / 2), -1, 1);
+      petEngine.lookY = clamp((event.clientY - c.top - c.height / 2) / (c.height / 2), -1, 1);
+    }
+  }
+  cookie.addEventListener("pointermove", moveGhost);
+  const endDrag = (event) => {
+    if (!drag) return;
+    const { ghost, moved, over } = drag;
+    drag = null;
+    ghost.remove();
+    stageEl.classList.remove("drop");
+    if (over) { petEngine.slotHTarget = 0; feed(); }
+    else if (!moved && event.type === "pointerup") feed();
+  };
+  cookie.addEventListener("pointerup", endDrag);
+  cookie.addEventListener("pointercancel", endDrag);
+  cookie.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); feed(); } });
+
+  petStage.tick = (stage, dt, t) => {
+    if (stage.sayUntil && t > stage.sayUntil) { stage.sayUntil = 0; $("pet-bubble").textContent = ""; }
+    if (reduced()) return;
+    stage.nextChat ??= t + 1.5;
+    if (t > stage.nextChat) { stage.nextChat = t + 14 + Math.random() * 6; if (!stage.sayUntil) chatter(); }
+    if (!petStore.asleep && moodValue() >= 80) {
+      stage.nextProud ??= t + 6;
+      if (t > stage.nextProud) { stage.nextProud = t + 8 + Math.random() * 4; stage.engine.triggerEmote("proud", 1.6); }
+    }
+    if (!petStore.asleep && petLook === "Tranquilo") {
+      stage.nextYawn ??= t + 10;
+      if (t > stage.nextYawn) { stage.nextYawn = t + 16 + Math.random() * 8; stage.engine.triggerEmote("yawn", 2); }
+    }
+  };
+  rollDay();
+  renderMood();
+  if (reduced()) chatter();
+
+  // live data: only while the tab is visible
+  const pollVisible = () => { if (document.visibilityState === "visible") refreshLive(); };
+  refreshLive();
+  refreshPet();
+  setInterval(pollVisible, 10000);
+  setInterval(() => { if (document.visibilityState === "visible") refreshPet(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { refreshLive(); refreshPet(); } });
+
   // ---------------------------------------------------------------- halftone section numbers
   const PALETTE = ["working", "thinking", "dizzy", "approval", "finished", "question"].map((n) => BOT_STATES[n].color);
   function drawHalftone(canvas) {

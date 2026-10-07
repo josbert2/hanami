@@ -18,6 +18,7 @@
  * Use:
  *   const engine = new MochiEngine.BotEngine();
  *   MochiExtras.setOutfit(engine, "beanie");
+ *   MochiExtras.setOutfits(engine, ["crown", "scarf"]); // one per slot: head, face, neck, body
  *   // every frame
  *   MochiExtras.update(engine, dt);           // instead of engine.update(dt)
  *   MochiExtras.draw(ctx, engine, w, h);      // instead of engine.draw(ctx, w, h)
@@ -54,13 +55,17 @@ var MochiExtras = (() => {
   ];
   // Accessories that sit on the face follow the roll; hats drop in from above.
   const HATS = new Set(["beanie", "santaHat", "partyHat", "crown", "witchHat"]);
+  // One accessory per slot. Slots also give the draw order: body, neck, face, head (on top).
+  const SLOT = { pumpkin: "body", scarf: "neck", sunglasses: "face", roundGlasses: "face", beanie: "head", santaHat: "head", partyHat: "head", crown: "head", witchHat: "head", bow: "head" };
+  const SLOT_ORDER = { body: 0, neck: 1, face: 2, head: 3 };
+  const byDrawOrder = (a, b) => SLOT_ORDER[SLOT[a]] - SLOT_ORDER[SLOT[b]];
 
   const states = new WeakMap();
   function extra(engine) {
     let st = states.get(engine);
     if (!st) {
       st = {
-        outfit: null, target: null, presence: 0, presenceTween: null,
+        layers: new Map(), targets: [],
         dancing: false, danceLevel: 0, notes: [], nextNote: 0,
         physDx: 0, physDy: 0, physVx: 0, physVy: 0, prevYaw: engine.yaw, prevOy: engine.oy, prevRoll: engine.roll,
         timeline: null, upload: null, onEvent: null,
@@ -72,19 +77,38 @@ var MochiExtras = (() => {
   const emitEvent = (engine, name) => extra(engine).onEvent?.(name);
 
   // ---------- outfit ----------
-  function tweenPresence(st, to, ms, done) { st.presenceTween = { from: st.presence, to, t0: now(), dur: ms / 1000, done }; }
-  function setOutfit(engine, id, { animated = true } = {}) {
+  // Each worn accessory is a layer with its own presence (0..1), so a hat can enter while
+  // glasses stay on. setOutfit(engine, id) keeps the single-accessory API on top of it.
+  function tweenLayer(layer, to, ms, done) { layer.tween = { from: layer.presence, to, t0: now(), dur: ms / 1000, done }; }
+  function setOutfits(engine, ids, { animated = true } = {}) {
     const st = extra(engine);
-    const next = id && Outfits.OUTFITS[id] ? id : null;
-    if (next === st.target) return;
-    st.target = next;
-    if (!animated) { st.outfit = next; st.presence = next ? 1 : 0; st.presenceTween = null; return; }
-    const enter = () => { st.outfit = next; st.presence = 0; tweenPresence(st, 1, 350, () => engine.squash()); };
-    if (!next) tweenPresence(st, 0, 180, () => { st.outfit = null; });
-    else if (!st.outfit) enter();
-    else tweenPresence(st, 0, 180, enter);
+    const next = [...new Set((ids || []).filter((id) => id && Outfits.OUTFITS[id]))].sort(byDrawOrder);
+    st.targets = next;
+    for (const [id, layer] of st.layers) {
+      if (next.includes(id)) continue;
+      if (!animated) st.layers.delete(id);
+      else if (layer.tween?.to !== 0) tweenLayer(layer, 0, 180, () => st.layers.delete(id));
+    }
+    for (const id of next) {
+      const layer = st.layers.get(id);
+      if (!animated) { st.layers.set(id, { presence: 1, tween: null }); continue; }
+      if (!layer) {
+        const fresh = { presence: 0, tween: null };
+        st.layers.set(id, fresh);
+        tweenLayer(fresh, 1, 350, () => engine.squash());
+      } else if (layer.tween?.to === 0) tweenLayer(layer, 1, 300);
+    }
   }
-  const outfitOf = (engine) => extra(engine).target;
+  function setOutfit(engine, id, options) { setOutfits(engine, id ? [id] : [], options); }
+  // Puts an accessory on (replacing the one in the same slot) or takes it off.
+  function toggleOutfit(engine, id, options) {
+    const current = extra(engine).targets;
+    if (current.includes(id)) setOutfits(engine, current.filter((x) => x !== id), options);
+    else setOutfits(engine, [...current.filter((x) => SLOT[x] !== SLOT[id]), id], options);
+  }
+  const outfitOf = (engine) => extra(engine).targets[0] ?? null;
+  const outfitsOf = (engine) => [...extra(engine).targets];
+  const wornLayers = (st) => [...st.layers.entries()].sort((a, b) => byDrawOrder(a[0], b[0])).filter(([, l]) => l.presence > 0.005);
 
   // ---------- dancing ----------
   function setDancing(engine, on) { extra(engine).dancing = Boolean(on); }
@@ -136,11 +160,12 @@ var MochiExtras = (() => {
     engine.update(dt);
     const t = now();
 
-    if (st.presenceTween) {
-      const tw = st.presenceTween;
+    for (const layer of [...st.layers.values()]) {
+      const tw = layer.tween;
+      if (!tw) continue;
       const k = clamp((t - tw.t0) / tw.dur, 0, 1);
-      st.presence = lerp(tw.from, tw.to, ease.inOut(k));
-      if (k >= 1) { st.presenceTween = null; tw.done?.(); }
+      layer.presence = lerp(tw.from, tw.to, ease.inOut(k));
+      if (k >= 1) { layer.tween = null; tw.done?.(); }
     }
 
     const target = st.dancing ? 1 : 0;
@@ -160,7 +185,7 @@ var MochiExtras = (() => {
     if (dt > 0) {
       const yawVel = (engine.yaw - st.prevYaw) / dt, oyVel = (engine.oy - st.prevOy) / dt, rollVel = (engine.roll - st.prevRoll) / dt;
       st.prevYaw = engine.yaw; st.prevOy = engine.oy; st.prevRoll = engine.roll;
-      const centrifugal = st.outfit && st.presence > 0.05 ? rollVel * 0.18 : 0;
+      const centrifugal = wornLayers(st).some(([, l]) => l.presence > 0.05) ? rollVel * 0.18 : 0;
       const tDx = clamp(-yawVel * 0.35 - engine.tilt * 2 + centrifugal, -1, 1);
       const tDy = clamp(oyVel * 0.5, -1, 1);
       const step = Math.min(dt, 1 / 30);
@@ -191,7 +216,7 @@ var MochiExtras = (() => {
   function pumpkinBody(t, path, R, rx, ry) {
     const st = extra(this);
     proto.drawBody.call(this, t, path, R, rx, ry);
-    const alpha = clamp(st.presence * 2.5, 0, 1) * (1 - this.morph);
+    const alpha = clamp((st.layers.get("pumpkin")?.presence ?? 0) * 2.5, 0, 1) * (1 - this.morph);
     if (alpha < 0.01) return;
     const [top, bottom] = Outfits.OUTFITS.pumpkin.bodyColors;
     t.save();
@@ -325,21 +350,21 @@ var MochiExtras = (() => {
       ctx.scale(1 + 0.045 * land * lv, 1 - 0.06 * land * lv);
       ctx.translate(-px, -py);
     }
-    const outfit = st.outfit;
-    const wearing = outfit && st.presence > 0.005 && !engine.isMini;
+    const worn = engine.isMini ? [] : wornLayers(st);
+    const wearing = worn.length > 0;
     if (!wearing) {
       if (engine.drawBody !== proto.drawBody) delete engine.drawBody;
       engine.draw(ctx, w, h);
     } else {
-      if (outfit === "pumpkin") engine.drawBody = pumpkinBody; else delete engine.drawBody;
+      if (st.layers.has("pumpkin")) engine.drawBody = pumpkinBody; else delete engine.drawBody;
       const roll = engine.roll;
-      const rigid = st.presence > 0.05 && Math.abs(roll) > 0.001;
+      const rigid = worn.some(([, l]) => l.presence > 0.05) && Math.abs(roll) > 0.001;
       ctx.save();
       if (rigid) { ctx.translate(d, l); ctx.rotate(roll); ctx.translate(-d, -l); engine.roll = 0; }
-      drawOutfit(ctx, engine, outfit, w, h, "back", st.presence);
+      for (const [id, layer] of worn) drawOutfit(ctx, engine, id, w, h, "back", layer.presence);
       engine.drawBadge = noop; engine.drawParticles = noop;
       try { engine.draw(ctx, w, h); } finally { delete engine.drawBadge; delete engine.drawParticles; }
-      drawOutfit(ctx, engine, outfit, w, h, "front", st.presence);
+      for (const [id, layer] of worn) drawOutfit(ctx, engine, id, w, h, "front", layer.presence);
       ctx.restore();
       engine.roll = roll;
       if (engine.badge && engine.badgeS > 0.01 && engine.morph < 0.25) proto.drawBadge.call(engine, ctx, engine.badge, s, d, l);
@@ -352,9 +377,9 @@ var MochiExtras = (() => {
 
   const isBusy = (engine) => {
     const st = states.get(engine);
-    return Boolean(st && (st.timeline || st.upload || st.presenceTween || st.danceLevel > 0 || st.notes.length));
+    return Boolean(st && (st.timeline || st.upload || [...st.layers.values()].some((l) => l.tween) || st.danceLevel > 0 || st.notes.length));
   };
   const on = (engine, fn) => { extra(engine).onEvent = fn; };
 
-  return { OUTFITS, setOutfit, outfitOf, setDancing, playUpload, playGreeting, update, draw, drawOutfit, isBusy, on };
+  return { OUTFITS, SLOT, setOutfit, setOutfits, toggleOutfit, outfitOf, outfitsOf, setDancing, playUpload, playGreeting, update, draw, drawOutfit, isBusy, on };
 })();

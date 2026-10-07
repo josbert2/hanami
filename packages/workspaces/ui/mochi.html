@@ -116,6 +116,67 @@
       <pre class="snippet" id="impl-code"></pre>
     </div>
   </section>
+
+  <section class="slide" id="probador" data-title="Probador">
+    <header class="sec-head"><canvas class="halftone" data-n="06"></canvas><div><h2>Probador</h2><p>Arma tu propio Mochi: estado, emoción, accesorio y color. Se guarda en este navegador y puedes copiar el código para recrearlo.</p></div></header>
+    <div class="try">
+      <div class="try-stage">
+        <canvas id="try-mochi" data-size="380" aria-label="Mochi del probador"></canvas>
+        <div class="try-actions" id="try-actions"></div>
+      </div>
+      <div class="try-panel">
+        <fieldset class="opt"><legend>Estado</legend><div class="opts" id="try-state"></div></fieldset>
+        <fieldset class="opt"><legend>Emoción</legend><div class="opts" id="try-emote"></div></fieldset>
+        <fieldset class="opt"><legend>Accesorio</legend><div class="opts" id="try-outfit"></div></fieldset>
+        <fieldset class="opt"><legend>Color del cuerpo</legend><div class="opts swatches" id="try-color"><label class="custom" title="Otro color"><input type="color" id="try-color-input" value="#ffc9de" aria-label="Elegir otro color"></label></div></fieldset>
+        <div class="try-code">
+          <div class="try-code-head"><span>mi-mochi.js</span><span class="toast" id="try-toast" role="status" aria-live="polite"></span><button type="button" class="pill" id="try-copy">Copiar código</button></div>
+          <pre class="snippet" id="try-code"></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="ropero" data-title="Ropero">
+    <header class="sec-head"><canvas class="halftone" data-n="07"></canvas><div><h2>Ropero</h2><p>Haz clic en un accesorio para ponérselo o sacárselo. Puedes combinar uno de cabeza con uno de cara o de cuello: gorro y lentes, corona y bufanda.</p></div></header>
+    <div class="closet">
+      <div class="closet-stage">
+        <canvas id="closet-mochi" data-size="340" aria-label="Mochi con los accesorios elegidos"></canvas>
+        <p class="closet-wearing" id="closet-wearing" aria-live="polite"></p>
+        <button type="button" class="pill ghost" id="closet-clear">Quitar todo</button>
+      </div>
+      <div class="closet-grid" id="closet-grid"></div>
+    </div>
+  </section>
+
+  <section class="slide" id="en-vivo" data-title="Tus workspaces">
+    <header class="sec-head"><canvas class="halftone" data-n="08"></canvas><div><h2>Tus workspaces en vivo</h2><p>El Mochi de cada workspace, con su color y su ánimo. Trabaja o pide permiso según tus corridas y duerme si no pasa nada. Haz clic para abrirlo.</p></div></header>
+    <div class="live" id="live-row" aria-live="polite"></div>
+    <p class="live-meta" id="live-meta"></p>
+  </section>
+
+  <section class="slide" id="mascota" data-title="Mochi mascota">
+    <header class="sec-head"><canvas class="halftone" data-n="09"></canvas><div><h2>Mochi mascota</h2><p>Su ánimo sube con las corridas que terminas hoy y baja con errores y paradas. Acarícialo con el puntero, dale una galletita o mándalo a dormir.</p></div></header>
+    <div class="pet">
+      <div class="pet-stage" id="pet-stage">
+        <p class="bubble" id="pet-bubble" aria-live="polite"></p>
+        <canvas id="pet-mochi" data-size="320" aria-label="Mochi mascota. Pasa el puntero para acariciarlo."></canvas>
+        <div class="cushion"></div>
+      </div>
+      <div class="pet-panel">
+        <div class="mood">
+          <div class="mood-top"><span>Ánimo</span><strong id="pet-mood-label"></strong></div>
+          <div class="mood-bar"><i id="pet-mood-bar"></i></div>
+        </div>
+        <dl class="pet-stats" id="pet-stats"></dl>
+        <div class="pet-actions">
+          <button type="button" class="cookie" id="pet-cookie" aria-label="Galletita. Arrástrala hasta Mochi o pulsa Enter para dársela"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#D9A066"/><circle cx="20" cy="20" r="17" fill="none" stroke="#B9783F" stroke-width="2"/><circle cx="13" cy="14" r="2.6" fill="#5B3A1E"/><circle cx="25" cy="12" r="2.2" fill="#5B3A1E"/><circle cx="27" cy="24" r="2.8" fill="#5B3A1E"/><circle cx="15" cy="26" r="2.2" fill="#5B3A1E"/><circle cx="20" cy="19" r="1.8" fill="#5B3A1E"/></svg></button>
+          <span class="cookie-hint">Arrastra la galletita hasta Mochi</span>
+          <button type="button" class="pill" id="pet-sleep">Hacerlo dormir</button>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <nav class="pager" aria-label="Secciones">
