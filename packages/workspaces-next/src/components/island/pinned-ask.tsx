@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run } from "@/api/types";
 import { appearanceText } from "@/components/notify/utils/read-appearance";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { ThreadItem } from "@/components/thread/thread-types";
 import { parseUserMessage } from "@/components/thread/utils/parse-user-message";
@@ -104,6 +105,8 @@ export const PinnedAsk = () => {
   const inputsRef = useRef<PinnedInputs>({ items, run, permissions });
   inputsRef.current = { items, run, permissions };
   const scheduleRef = useRef<() => void>(() => {});
+  // The setting is read on each paint; watching it here repaints the pill the moment Ajustes changes it.
+  const setting = useAppearanceStore((state) => state.values.pinnedAsk);
 
   useEffect(() => {
     const threadElement = document.getElementById("thread");
@@ -133,7 +136,7 @@ export const PinnedAsk = () => {
     };
   }, [workspaceId, sessionId]);
 
-  useEffect(() => scheduleRef.current(), [items, run, permissions]);
+  useEffect(() => scheduleRef.current(), [items, run, permissions, setting]);
 
   if (!thread) return null;
   const goToMessage = () => {
