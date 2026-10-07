@@ -18,6 +18,7 @@ interface SidebarPrefsState {
   toggleSessions: () => void;
   setGroupOrder: (groupOrder: string[]) => void;
   noteSessionsBaseline: (sessions: { sessionId: string; lastModified: number }[]) => void;
+  markSessionSeen: (session: { sessionId: string; lastModified?: number }) => void;
 }
 
 const APPEARANCE_DEFAULTS: Appearance = { grouping: "on", compact: "off", unreadMode: "sessions" };
@@ -49,6 +50,12 @@ export const useSidebarPrefsStore = create<SidebarPrefsState>((set, get) => ({
     const unseen = sessions.filter((session) => seen[session.sessionId] === undefined);
     if (!unseen.length) return;
     const seenSessions = { ...seen, ...Object.fromEntries(unseen.map((session) => [session.sessionId, session.lastModified ?? Date.now()])) };
+    set({ seenSessions });
+    savePref("lens-ws-seen-sessions", seenSessions);
+  },
+  // Opening a session (or having it open while it changes) marks it read up to now.
+  markSessionSeen: (session) => {
+    const seenSessions = { ...get().seenSessions, [session.sessionId]: Math.max(Date.now(), session.lastModified ?? 0) };
     set({ seenSessions });
     savePref("lens-ws-seen-sessions", seenSessions);
   },

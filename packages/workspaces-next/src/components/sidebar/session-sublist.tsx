@@ -36,7 +36,7 @@ export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onO
   const createdAt = Date.parse(workspace.createdAt ?? "") || 0;
   const isSnoozed = (session: Session) => (snoozed[session.sessionId] ?? 0) > now;
   const isOlder = (session: Session) => !showOlder && Boolean(createdAt) && session.lastModified < createdAt && !pinnedIds.has(session.sessionId) && session.sessionId !== currentSessionId;
-  const isUnread = (session: Session) => unreadMode !== "off" && seenSessions[session.sessionId] !== undefined && session.lastModified > (seenSessions[session.sessionId] ?? 0) + UNREAD_GRACE_MS;
+  const isUnread = (session: Session) => unreadMode !== "off" && session.sessionId !== currentSessionId && seenSessions[session.sessionId] !== undefined && session.lastModified > (seenSessions[session.sessionId] ?? 0) + UNREAD_GRACE_MS;
 
   const active = sessions.filter((session) => !archivedIds.has(session.sessionId) && !isSnoozed(session) && !isOlder(session));
   const archived = sessions.filter((session) => archivedIds.has(session.sessionId));

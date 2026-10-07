@@ -22,9 +22,13 @@ import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
 import { WorkspaceRow } from "./workspace-row";
 import { workspaceRunState } from "./workspace-status";
 
-const unreadCountOf = (workspace: Workspace, seenSessions: Record<string, number>) => {
+// Unread sessions from the summary's newest ones; the open workspace counts from its live list and never counts the
+// open session.
+const unreadCountOf = (workspace: Workspace, seenSessions: Record<string, number>, current: { sessions: Session[]; sessionId: string | null } | null) => {
   const archived = new Set(workspace.archivedSessions ?? []);
-  return (workspace.recentSessions ?? []).filter((session) => !archived.has(session.id) && seenSessions[session.id] !== undefined && session.mtime > (seenSessions[session.id] ?? 0) + UNREAD_GRACE_MS).length;
+  const isNewer = (sessionId: string, mtime: number) => seenSessions[sessionId] !== undefined && mtime > (seenSessions[sessionId] ?? 0) + UNREAD_GRACE_MS;
+  if (current) return current.sessions.filter((session) => session.sessionId !== current.sessionId && !archived.has(session.sessionId) && isNewer(session.sessionId, session.lastModified)).length;
+  return (workspace.recentSessions ?? []).filter((session) => !archived.has(session.id) && isNewer(session.id, session.mtime)).length;
 };
 
 // The open workspace's count leaves out the sessions from before it existed (they wait under "Anteriores").
@@ -37,7 +41,7 @@ export const WorkspaceList = () => {
   const workspaces = useQuery(workspacesQuery);
   const profiles = useQuery(profilesQuery);
   const live = useRunsStore(useShallow((store) => ({ runs: store.runs, finishedRuns: store.finishedRuns, permissions: store.permissions })));
-  const { appearance, collapsedGroups, groupOrder, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline } = useSidebarPrefsStore();
+  const { appearance, collapsedGroups, groupOrder, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline, markSessionSeen } = useSidebarPrefsStore();
   const now = useNow();
   const navigate = useNavigate();
   const currentWorkspaceId = useCurrentWorkspaceId();
@@ -51,6 +55,14 @@ export const WorkspaceList = () => {
   useEffect(() => {
     if (sessions.data) noteSessionsBaseline(sessions.data);
   }, [sessions.data, noteSessionsBaseline]);
+
+  // The open session is read: on opening it, on every refresh of the list while it stays open, and on leaving it.
+  const openSessionData = sessions.data?.find((session) => session.sessionId === currentSessionId);
+  useEffect(() => {
+    if (!currentSessionId) return;
+    markSessionSeen({ sessionId: currentSessionId, lastModified: openSessionData?.lastModified });
+    return () => markSessionSeen({ sessionId: currentSessionId });
+  }, [currentSessionId, openSessionData?.lastModified, markSessionSeen]);
 
   const openWorkspaceAsync = useOpenWorkspace();
   const openWorkspace = useCallback((workspaceId: string) => void openWorkspaceAsync(workspaceId), [openWorkspaceAsync]);
@@ -95,7 +107,7 @@ export const WorkspaceList = () => {
                 now={now}
                 isCurrent={isCurrent}
                 showTip={["rail", "both"].includes(appearance.compact)}
-                unread={appearance.unreadMode === "off" ? 0 : unreadCountOf(workspace, seenSessions)}
+                unread={appearance.unreadMode === "off" ? 0 : unreadCountOf(workspace, seenSessions, isCurrent && sessions.data ? { sessions: sessions.data, sessionId: currentSessionId } : null)}
                 unreadAsDot={appearance.unreadMode === "dot"}
                 sessionCount={isCurrent ? currentSessionCount(workspace, currentSessions) : (workspace.sessionCount ?? 0)}
                 sessionsToggle={isCurrent && currentSessions.length ? { isCollapsed: sessionsCollapsed, onToggle: toggleSessions } : null}
