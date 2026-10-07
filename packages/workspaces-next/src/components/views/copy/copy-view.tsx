@@ -7,6 +7,7 @@ import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { readStoredText } from "@/utils/read-stored-text";
 import { GRAB_QUERY_KEY, TOKENS_PATH_PARTS } from "./copy-constants";
+import { ConsoleScriptDialog } from "./console-script-dialog";
 import type { GrabProject, GrabStatus, PortableSection, PortDestination, PortRequest, PortResult, StatusTone } from "./copy-types";
 
 const grabQuery = queryOptions({
@@ -34,6 +35,7 @@ export const CopyView = () => {
   const { data: workspaces = [] } = useQuery(workspacesQuery);
   const currentWorkspaceId = useCurrentWorkspaceId() ?? readStoredText("lens-ws-current");
   const [frameKey, setFrameKey] = useState(0);
+  const [isConsoleOpen, setConsoleOpen] = useState(false);
   const [isPanelOpen, setPanelOpen] = useState(false);
   const [hasOpenedPanel, setHasOpenedPanel] = useState(false);
   const [projects, setProjects] = useState<GrabProject[] | null>(null);
@@ -93,6 +95,9 @@ export const CopyView = () => {
           </span>
         </div>
         <div className="cv-actions">
+          <button type="button" className="cv-btn" data-cv-console="" title="Copiar desde la consola del navegador, en cualquier página" onClick={() => setConsoleOpen(true)}>
+            Script de consola
+          </button>
           <button type="button" className="cv-btn" data-cv-reload="" title="Recargar section-grab" onClick={reload}>
             Recargar
           </button>
@@ -158,6 +163,7 @@ export const CopyView = () => {
           </div>
         </aside>
       </div>
+      <ConsoleScriptDialog open={isConsoleOpen} onClose={() => setConsoleOpen(false)} />
     </section>
   );
 };
