@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -23,7 +23,6 @@ import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } fr
 import { useThreadStore } from "./thread-store";
 import type { ThreadItem, TraceEntry } from "./thread-types";
 import { useThreadUiStore } from "./thread-ui-store";
-import { useThreadLiveEvents } from "./use-thread-live-events";
 import { useViewRun } from "./use-view-run";
 import { checkpointForText } from "./utils/checkpoint-for-text";
 import { diffStat } from "./utils/diff-stat";
@@ -45,7 +44,7 @@ const DOCK_HIDDEN_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
 // The open session's thread inside <main>: the empty screen without a workspace, the header, the conversation with its
 // live answer, the status line and the permission and question docks. The composer goes in its slot below the docks.
 export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpenBoard, onOpenFile, onZoomImage, onRewind, onNewSession, ...headerActions }: ThreadMainProps) => {
-  useThreadLiveEvents();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const workspaceId = useCurrentWorkspaceId();
   const sessionId = useCurrentSessionId();
@@ -70,6 +69,13 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const viewKey = sessionId ?? runKeyRef.current?.key ?? null;
   const isSessionLoaded = useThreadStore((state) => (sessionId ? Boolean(state.loadedKeys[sessionId]) : true));
   useQuery({ ...sessionItemsQuery(workspaceId ?? "", sessionId ?? ""), enabled: Boolean(workspace && sessionId && !isSessionLoaded) });
+  // Opening a session whose run is still going: its transcript is read again in full, so whatever happened while the
+  // live stream couldn't reach this tab (a dropped connection, the tab asleep) shows up instead of a frozen turn.
+  const liveRunId = run?.runId;
+  useEffect(() => {
+    if (!workspace || !sessionId || !liveRunId || !isSessionLoaded) return;
+    void queryClient.fetchQuery({ ...sessionItemsQuery(workspace.id, sessionId, true), staleTime: 0 });
+  }, [workspace?.id, sessionId, liveRunId]);
 
   // While a session loads, the thread keeps showing what it showed: no flash of the welcome before the real conversation.
   const shownKeyRef = useRef<string | null>(null);

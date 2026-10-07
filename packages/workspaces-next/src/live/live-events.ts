@@ -10,8 +10,14 @@ const ANY_EVENT = "*";
 const listenersByType = new Map<string, Set<LiveEventListener>>();
 let source: EventSource | null = null;
 let reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
+// The server sends "hello" (the runs going on, pending permissions) once per connection. Whoever subscribes after it
+// arrived (LiveCacheBridge mounts only once the sync status loads) still gets it: otherwise a run in progress looks
+// like nothing is running until its next state change.
+const REPLAYED_TYPES = new Set(["hello"]);
+const lastByType = new Map<string, LiveEvent>();
 
 const dispatch = (event: LiveEvent) => {
+  if (REPLAYED_TYPES.has(event.type)) lastByType.set(event.type, event);
   for (const listener of listenersByType.get(event.type) ?? []) listener(event);
   for (const listener of listenersByType.get(ANY_EVENT) ?? []) listener(event);
 };
@@ -44,6 +50,10 @@ export const subscribeLiveEvent = (type: string, listener: LiveEventListener) =>
   listeners.add(listener);
   listenersByType.set(type, listeners);
   if (!source) connect();
+  const last = lastByType.get(type);
+  if (last) queueMicrotask(() => {
+    if (listeners.has(listener)) listener(last);
+  });
   return () => {
     listeners.delete(listener);
   };
