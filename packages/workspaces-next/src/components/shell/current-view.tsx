@@ -7,6 +7,7 @@ import { KnowledgeView } from "@/components/views/knowledge/knowledge-view";
 import { NotesView } from "@/components/views/notes/notes-view";
 import { OfficeView } from "@/components/views/office/office-view";
 import { WorkPanelView } from "@/components/views/panel/work-panel-view";
+import { MochiView } from "@/components/views/mochi/mochi-view";
 import { SummaryView } from "@/components/views/summary/summary-view";
 import { TabsView } from "@/components/views/tabs/tabs-view";
 import { TransferView } from "@/components/views/transfer/transfer-view";
@@ -14,6 +15,7 @@ import type { View } from "@/views";
 
 const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, () => React.ReactNode> = {
   summary: SummaryView,
+  mochi: MochiView,
   knowledge: KnowledgeView,
   agents: AgentsView,
   board: BoardView,

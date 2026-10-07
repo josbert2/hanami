@@ -62,9 +62,9 @@ export const Rail = ({ currentView }: { currentView: View }) => {
   const goToView = useGoToView();
   return (
     <nav className="rail" aria-label="Secciones">
-      <a className="rail-logo" href="/mochi.html" title="Efectos de Mochi">
+      <button type="button" className="rail-logo" title="Efectos de Mochi" onClick={() => goToView("mochi")}>
         <Mochi sizePx={32} resolutionPx={64} state="idle" />
-      </a>
+      </button>
       {RAIL_ITEMS.map((item) => (
         <RailButton key={item.view} item={item} isCurrent={item.view === currentView} onSelect={goToView} />
       ))}
@@ -72,10 +72,10 @@ export const Rail = ({ currentView }: { currentView: View }) => {
       <span className="rail-divider" aria-hidden="true" />
       <ProfileButton />
       <RailButton item={RAIL_SETTINGS_ITEM} isCurrent={currentView === "settings"} onSelect={goToView} />
-      <a className="rail-item is-quiet" href="/mochi.html" title="Efectos de Mochi">
+      <button type="button" className="rail-item is-quiet" title="Efectos de Mochi" aria-current={currentView === "mochi" ? "page" : undefined} onClick={() => goToView("mochi")}>
         {MOCHI_LINK_ICON}
         <span>Mochi</span>
-      </a>
+      </button>
       <SyncDot />
     </nav>
   );
