@@ -10990,15 +10990,21 @@ const boot = async () => {
   state.isBooting = true;
   state.workspaces = await api("/workspaces");
   connectEvents();
+  // Deep link (the Lens new tab uses it): ?workspace=<id>&session=<id> opens that place, ?new=workspace the create dialog.
+  const deepLink = new URLSearchParams(location.search);
+  const linkWorkspace = deepLink.get("workspace");
+  if (linkWorkspace && state.workspaces.some((workspace) => workspace.id === linkWorkspace)) state.workspaceId = linkWorkspace;
   const hasSavedWorkspace = state.workspaces.some((workspace) => workspace.id === state.workspaceId);
   state.isBooting = false;
-  if (hasSavedWorkspace) await openWorkspace(state.workspaceId);
+  if (hasSavedWorkspace) await openWorkspace(state.workspaceId, linkWorkspace ? deepLink.get("session") : null);
   else renderAll();
   let savedView = "workspaces";
   try {
     savedView = localStorage.getItem("lens-ws-view") || "workspaces";
   } catch {}
-  setView(savedView);
+  setView(linkWorkspace || deepLink.has("new") ? "workspaces" : savedView);
+  if (deepLink.get("new") === "workspace") openWorkspaceDialog();
+  if (linkWorkspace || deepLink.has("new")) history.replaceState(null, "", location.pathname + location.hash);
 };
 
 boot();

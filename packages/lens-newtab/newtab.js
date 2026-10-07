@@ -1,0 +1,561 @@
+// Lens · nueva pestaña. Lee Workspaces en localhost:4360 y lo pinta en uno de tres diseños.
+"use strict";
+
+const APP = "http://localhost:4360/";
+const API = `${APP}api`;
+const START_CMD = "cd ~/root/personal/react-scan-lens/packages/workspaces && node server.mjs";
+const REFRESH_MS = 15000;
+const SESSIONS_TTL_MS = 60000;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+// ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
+const DEFAULTS = { layout: "welcome", seconds: false, name: "", sections: { resume: true, tabs: true, live: true } };
+const STORE_KEY = "lens-newtab";
+const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
+const loadSettings = async () => {
+  let saved = null;
+  try {
+    if (hasChromeStorage) saved = (await chrome.storage.local.get(STORE_KEY))[STORE_KEY];
+  } catch {}
+  if (!saved) {
+    try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch {}
+  }
+  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) } };
+};
+const saveSettings = (value) => {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); } catch {}
+  try { if (hasChromeStorage) chrome.storage.local.set({ [STORE_KEY]: value }); } catch {}
+};
+
+// ── Estado ───────────────────────────────────────────────────────────────────
+const state = {
+  settings: { ...DEFAULTS },
+  status: "loading", // loading | ready | offline
+  workspaces: [],
+  live: [],
+  recentRuns: [],
+  tabs: [],
+  sessionsByWs: new Map(), // id -> { at, list }
+  query: "",
+  selected: 0,
+};
+
+// ── Utilidades ───────────────────────────────────────────────────────────────
+const $ = (selector, root = document) => root.querySelector(selector);
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const icon = (name, size = 18) => `<svg class="ic s${size}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const wsUrl = (workspaceId, sessionId) => `${APP}?workspace=${encodeURIComponent(workspaceId)}${sessionId ? `&session=${encodeURIComponent(sessionId)}` : ""}`;
+const NEW_WS_URL = `${APP}?new=workspace`;
+const pad = (n) => String(n).padStart(2, "0");
+const DAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const dateLabel = (d) => `${DAYS[d.getDay()]} ${d.getDate()} de ${MONTHS[d.getMonth()]}`;
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const hhmm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const greeting = () => {
+  const h = new Date().getHours();
+  const base = h >= 5 && h < 12 ? "Buenos días" : h >= 12 && h < 20 ? "Buenas tardes" : "Buenas noches";
+  const name = state.settings.name.trim();
+  return name ? `${base}, ${name}` : base;
+};
+const ago = (t) => {
+  if (!t) return "";
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return "recién";
+  if (s < 3600) return `hace ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `hace ${Math.floor(s / 3600)} h`;
+  if (s < 172800) return "ayer";
+  return `hace ${Math.floor(s / 86400)} días`;
+};
+const since = (t) => { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const hexToRgb = (hex) => {
+  const v = String(hex || "").replace("#", "");
+  if (!/^[0-9a-f]{6}$/i.test(v)) return null;
+  return [0, 2, 4].map((o) => parseInt(v.slice(o, o + 2), 16) / 255);
+};
+const mixWhite = (hex, amount) => {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return "";
+  return `#${rgb.map((c) => Math.round((c + (1 - c) * amount) * 255).toString(16).padStart(2, "0")).join("")}`;
+};
+// El Mochi de cada workspace: su color propio si lo eligió en la app, si no un tinte suave del color del workspace.
+const mochiBody = (ws) => {
+  const choice = ws?.mochiColor;
+  if (choice && choice !== "classic" && choice !== "workspace" && hexToRgb(choice)) return choice;
+  return ws?.color ? mixWhite(ws.color, 0.5) : "";
+};
+
+// ── Datos ────────────────────────────────────────────────────────────────────
+const getJson = async (path, timeout = 4000) => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const res = await fetch(`${API}${path}`, { signal: ctrl.signal, cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+const cleanTitle = (title) => {
+  const t = String(title || "").trim();
+  if (!t || t.startsWith("[")) return "";
+  return t;
+};
+
+const refresh = async () => {
+  try {
+    const [workspaces, runs, tabs] = await Promise.all([
+      getJson("/workspaces"),
+      getJson("/runs").catch(() => ({ live: [], recent: [] })),
+      getJson("/tabs").catch(() => ({ tabs: [] })),
+    ]);
+    state.workspaces = Array.isArray(workspaces) ? workspaces : [];
+    state.live = runs.live ?? [];
+    state.recentRuns = runs.recent ?? [];
+    state.tabs = tabs.tabs ?? [];
+    state.status = "ready";
+    await loadSessionTitles();
+  } catch {
+    state.status = "offline";
+  }
+  render();
+};
+// Títulos de sesión: /workspaces/:id/sessions, solo de los workspaces con actividad reciente y con caché de un minuto.
+const loadSessionTitles = async () => {
+  const now = Date.now();
+  const targets = [...state.workspaces].sort((a, b) => (b.lastActivity ?? 0) - (a.lastActivity ?? 0)).slice(0, 6);
+  await Promise.all(targets.map(async (ws) => {
+    const cached = state.sessionsByWs.get(ws.id);
+    const newest = ws.recentSessions?.[0]?.mtime ?? 0;
+    if (cached && now - cached.at < SESSIONS_TTL_MS && cached.newest === newest) return;
+    const list = await getJson(`/workspaces/${ws.id}/sessions`).catch(() => null);
+    if (list) state.sessionsByWs.set(ws.id, { at: now, newest, list });
+  }));
+};
+
+// ── Derivados ────────────────────────────────────────────────────────────────
+const wsById = (id) => state.workspaces.find((w) => w.id === id);
+const liveOf = (id) => state.live.filter((r) => r.workspaceId === id);
+const wsStatus = (ws) => {
+  const runs = liveOf(ws.id);
+  const waiting = runs.filter((r) => r.state === "approval" || r.state === "question").length;
+  const working = runs.filter((r) => r.state === "working").length;
+  const dirty = ws.git?.dirtyFiles ?? 0;
+  if (waiting) return { key: "approval", mochi: "approval", label: "Esperando permiso", dot: "wait" };
+  if (working) return { key: "working", mochi: "working", label: `Trabajando${working > 1 ? ` · ${working}` : ""}`, dot: "work" };
+  if (dirty) return { key: "dirty", mochi: "idle", label: `${dirty} sin commit`, git: true };
+  return { key: "idle", mochi: "idle", label: "Al día" };
+};
+const sortedWorkspaces = () => {
+  const rank = { approval: 0, working: 1, dirty: 2, idle: 3 };
+  return [...state.workspaces].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    const r = rank[wsStatus(a).key] - rank[wsStatus(b).key];
+    return r || (b.lastActivity ?? 0) - (a.lastActivity ?? 0);
+  });
+};
+const recentSessions = (limit = 6) => {
+  const runTitle = new Map();
+  for (const run of [...state.recentRuns, ...state.live]) if (run.sessionId && run.title && !runTitle.has(run.sessionId)) runTitle.set(run.sessionId, run.title);
+  const all = [];
+  for (const ws of state.workspaces) {
+    const archived = new Set(ws.archivedSessions ?? []);
+    const titles = new Map((state.sessionsByWs.get(ws.id)?.list ?? []).map((s) => [s.sessionId, s]));
+    const pool = titles.size
+      ? [...titles.values()].map((s) => ({ id: s.sessionId, mtime: s.lastModified, title: s.title }))
+      : (ws.recentSessions ?? []).map((s) => ({ id: s.id, mtime: s.mtime }));
+    for (const s of pool.slice(0, 8)) {
+      if (archived.has(s.id)) continue;
+      const title = cleanTitle(s.title) || cleanTitle(runTitle.get(s.id)) || "Sesión sin título";
+      all.push({ ws, id: s.id, mtime: s.mtime, title });
+    }
+  }
+  return all.sort((a, b) => b.mtime - a.mtime).slice(0, limit);
+};
+const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } };
+const tabName = (t) => t.siteName || t.title || hostOf(t.url);
+const fav = (t) => `<span class="fav">${t.favicon ? `<img src="${esc(t.favicon)}" alt="" loading="lazy">` : esc(tabName(t).charAt(0).toUpperCase())}</span>`;
+
+// ── Mochi (motor real de la app, con respaldo) ───────────────────────────────
+const engines = new Map(); // key -> { engine, state, color }
+const mochi = (key, size, mochiState, ws, extra = "") => {
+  const scale = 2;
+  return `<canvas class="mochi ${extra}" data-key="${esc(key)}" data-mochi="${mochiState}" data-color="${esc(ws ? mochiBody(ws) : "")}" width="${size * scale}" height="${size * scale}" style="width:${size}px;height:${size}px" aria-hidden="true"></canvas>`;
+};
+let lastPaint = 0;
+const paint = (time) => {
+  const lib = window.MochiEngine;
+  const calmStep = reducedMotion.matches ? 1000 : 33;
+  if (lib && time - lastPaint >= calmStep) {
+    const step = Math.min(0.1, (time - (lastPaint || time)) / 1000);
+    lastPaint = time;
+    for (const canvas of document.querySelectorAll("canvas.mochi")) {
+      const key = canvas.dataset.key;
+      let entry = engines.get(key);
+      if (!entry) {
+        entry = { engine: new lib.BotEngine(), state: null, color: null };
+        engines.set(key, entry);
+      }
+      const wanted = canvas.dataset.mochi || "idle";
+      if (entry.state !== wanted) {
+        entry.engine.setState(wanted, entry.state === null);
+        entry.state = wanted;
+      }
+      const color = canvas.dataset.color || "";
+      if (entry.color !== color) {
+        entry.color = color;
+        entry.engine.bodyColor = color ? hexToRgb(color) : null;
+      }
+      entry.engine.update(reducedMotion.matches ? 0.016 : step);
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      entry.engine.draw(ctx, canvas.width, canvas.height);
+    }
+  }
+  requestAnimationFrame(paint);
+};
+
+// ── Piezas compartidas ───────────────────────────────────────────────────────
+const pill = (st) => {
+  if (st.dot) return `<span class="pill"><i class="dot dot-${st.dot}"></i>${esc(st.label)}</span>`;
+  if (st.git) return `<span class="pill">${icon("git", 14)}${esc(st.label)}</span>`;
+  return `<span class="pill pill-quiet">${esc(st.label)}</span>`;
+};
+const summary = () => {
+  const working = state.live.filter((r) => r.state === "working").length;
+  const waiting = state.live.filter((r) => r.state === "approval" || r.state === "question").length;
+  const parts = [];
+  if (working) parts.push(`${plural(working, "sesión trabajando", "sesiones trabajando")}`);
+  if (waiting) parts.push(`${waiting} ${waiting === 1 ? "espera" : "esperan"} tu permiso`);
+  return parts.join(" · ");
+};
+const clockText = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}${state.settings.seconds ? `:${pad(d.getSeconds())}` : ""}`;
+const offlineBlock = (size = 72) => `
+  <div class="offline">
+    ${mochi("offline", size, "sleeping", null)}
+    <h4>Workspaces está apagado</h4>
+    <p>No hay respuesta en localhost:4360. Levántalo en una terminal y esta pestaña se actualiza sola.</p>
+    <div class="code mono"><span>${esc(START_CMD)}</span><button class="icon-btn" type="button" data-copy aria-label="Copiar comando">${icon("copy", 16)}</button></div>
+    <div class="row-actions"><button class="btn ghost" type="button" data-retry>${icon("refresh-2", 16)}Reintentar</button><span class="muted">Se reintenta cada 15 s</span></div>
+  </div>`;
+const launcherInput = (placeholder) => `<input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" aria-label="Buscar" aria-controls="results" value="${esc(state.query)}">`;
+const sec = (name) => state.settings.sections[name];
+
+// ── Diseño 1 · Bienvenida ────────────────────────────────────────────────────
+const welcome = () => {
+  const ready = state.status === "ready";
+  const list = sortedWorkspaces();
+  const lead = list[0];
+  const sessions = recentSessions(5);
+  const sub = `<span class="js-clock">${clockText()}</span> · ${dateLabel(new Date())}${ready && summary() ? ` · ${summary()}` : ""}`;
+  const body = state.status === "loading"
+    ? `<div class="w-ws">${'<div class="sk-card"><div class="sk blob"></div><div class="sk line"></div><div class="sk line s"></div></div>'.repeat(5)}</div>`
+    : state.status === "offline" ? `<div class="card">${offlineBlock(110)}</div>`
+    : `<div class="w-ws">
+        ${list.map((ws) => { const st = wsStatus(ws); return `<a class="ws-card" href="${wsUrl(ws.id)}">
+          <div class="ws-top">${mochi(`ws-${ws.id}`, 72, st.mochi, ws)}<span class="when tnum">${ago(ws.lastActivity)}</span></div>
+          <strong class="trunc">${esc(ws.name)}</strong><span class="path mono trunc">${esc(ws.git?.branch ? `${ws.displayPath} · ${ws.git.branch}` : ws.displayPath)}</span>
+          <div class="ws-foot">${pill(st)}</div></a>`; }).join("")}
+      </div>
+      ${sec("resume") || sec("tabs") ? `<div class="w-bottom">
+        ${sec("resume") ? `<div class="card list"><div class="card-head"><h3>Seguir donde quedaste</h3><span class="muted">Últimas sesiones</span></div>
+          ${sessions.length ? sessions.map((s) => `<a class="row" href="${wsUrl(s.ws.id, s.id)}">${mochi(`row-${s.ws.id}`, 38, "idle", s.ws)}<span class="grow"><span class="t trunc">${esc(s.title)}</span><span class="m">${esc(s.ws.name)} · ${ago(s.mtime)}</span></span>${icon("arrow-right", 16)}</a>`).join("") : `<p class="row m">Todavía no hay sesiones. Abre un workspace y empieza una.</p>`}
+        </div>` : ""}
+        ${sec("tabs") ? `<div class="card list"><div class="card-head"><h3>Pestañas guardadas</h3><span class="muted">${icon("bookmark", 14)} ${plural(state.tabs.length, "guardada", "guardadas")}</span></div>
+          ${state.tabs.length ? state.tabs.slice(0, 5).map((t) => `<a class="row" href="${esc(t.url)}">${fav(t)}<span class="grow"><span class="t trunc">${esc(tabName(t))}</span><span class="m trunc">${esc(hostOf(t.url))}</span></span>${t.category ? `<span class="pill pill-quiet">${esc(t.category)}</span>` : ""}</a>`).join("") : `<p class="row m">Las pestañas que guardes desde Lens aparecen aquí.</p>`}
+        </div>` : ""}
+      </div>` : ""}`;
+  return `<div class="l-welcome">
+    <div class="topbar">
+      <span class="brand">${mochi("brand", 32, "idle", { color: "#c6f432" })}Lens Workspaces</span>
+      <span class="spacer"></span>
+      <span class="live"><i class="dot ${ready ? "dot-ok" : "dot-off"}"></i>${ready ? "En línea" : state.status === "offline" ? "Apagado" : "Conectando"} · localhost:4360</span>
+      <a class="btn ghost" href="${APP}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
+    </div>
+    <div class="w-hero">
+      <div class="hero-stage" style="--ws:${esc(lead?.color ?? "#c6f432")}"><div class="hero-glow"></div>
+        ${ready && lead ? `<p class="bubble">¿Seguimos con ${esc(lead.name)}?</p>` : ""}
+        ${mochi("hero", 200, state.status === "offline" ? "sleeping" : "idle", lead ?? null, "float")}
+      </div>
+      <h1>${esc(greeting())}</h1>
+      <p class="sub tnum">${sub}</p>
+      <label class="launcher">${icon("search", 20)}${launcherInput("Salta a un workspace, una sesión o una pestaña guardada")}<kbd>/</kbd><div class="results" id="results" role="listbox" hidden></div></label>
+      <div class="hero-actions">
+        <a class="btn primary" href="${NEW_WS_URL}">${icon("add", 16)}Nuevo workspace</a>
+      </div>
+    </div>
+    <div class="w-body">${body}</div>
+  </div>`;
+};
+
+// ── Diseño 2 · Lo vivo primero ───────────────────────────────────────────────
+const liveFirst = () => {
+  const list = sortedWorkspaces();
+  const runs = [...state.live].sort((a, b) => (a.state === "approval" ? -1 : 0) - (b.state === "approval" ? -1 : 0) || b.startedAt - a.startedAt);
+  const waiting = runs.filter((r) => r.state === "approval" || r.state === "question").length;
+  const working = runs.filter((r) => r.state === "working").length;
+  const sessions = recentSessions(6);
+  let main;
+  if (state.status === "loading") main = `<section><div class="sec-head"><h3>Ahora mismo</h3></div>${'<div class="live-card ghost"><div class="sk blob"></div><div class="grow"><div class="sk line"></div><div class="sk line s"></div></div></div>'.repeat(3)}</section>`;
+  else if (state.status === "offline") main = `<section><div class="sec-head"><h3>Ahora mismo</h3><span class="muted">Sin conexión</span></div><div class="card">${offlineBlock(80)}</div></section>`;
+  else main = `
+    ${sec("live") ? `<section><div class="sec-head"><h3>Ahora mismo</h3><span class="muted">${runs.length ? [waiting && `${waiting} ${waiting === 1 ? "espera" : "esperan"} tu permiso`, working && `${working} trabajando`].filter(Boolean).join(" · ") : "Todo tranquilo"}</span></div>
+      ${runs.length ? runs.map((run) => { const ws = wsById(run.workspaceId); const wait = run.state === "approval" || run.state === "question"; return `<div class="live-card ${wait ? "is-wait" : ""}">
+        ${mochi(`run-${run.runId}`, 72, wait ? "approval" : "working", ws)}
+        <div class="grow"><div class="lc-top">${wait ? `<span class="pill"><i class="dot dot-wait"></i>${run.state === "question" ? "Tiene una pregunta" : "Esperando permiso"}</span>` : `<span class="pill"><i class="dot dot-work"></i>Trabajando · ${since(run.startedAt)}</span>`}<span class="m">${esc(ws?.name ?? "")}${ws?.git?.branch ? ` · ${esc(ws.git.branch)}` : ""}</span></div>
+          <p class="lc-title trunc">${esc(run.title || "Sesión nueva")}</p>${run.activity ? `<p class="lc-act mono trunc">${esc(run.activity)}</p>` : ""}</div>
+        <a class="btn ${wait ? "light" : "ghost"}" href="${wsUrl(run.workspaceId, run.sessionId)}">${wait ? "Revisar" : "Abrir"} ${icon("arrow-right", 16)}</a>
+      </div>`; }).join("") : `<div class="live-card ghost">${mochi("calm", 56, "idle", null)}<div class="grow"><p class="lc-title">Ninguna sesión está trabajando</p><p class="m">Las corridas y los permisos aparecen aquí apenas empiezan.</p></div></div>`}
+    </section>` : ""}
+    ${sec("resume") ? `<section><div class="sec-head"><h3>Seguir donde quedaste</h3></div>
+      <div class="card timeline">${sessions.length ? sessions.map((s) => `<a class="tl-row" href="${wsUrl(s.ws.id, s.id)}"><span class="tl-h tnum">${Date.now() - s.mtime < 86400000 ? hhmm(s.mtime) : ago(s.mtime)}</span><span class="tl-dot" style="--ws:${esc(s.ws.color)}"></span><span class="grow t trunc">${esc(s.title)}</span><span class="m">${esc(s.ws.name)}</span>${icon("arrow-right", 16)}</a>`).join("") : `<p class="tl-row m">Todavía no hay sesiones.</p>`}</div>
+    </section>` : ""}`;
+  const rail = state.status !== "ready" ? "" : `
+    <div class="card rail"><div class="card-head"><h3>Workspaces</h3><span class="muted">${list.length}</span></div>
+      ${list.map((ws) => { const st = wsStatus(ws); return `<a class="rw" href="${wsUrl(ws.id)}">${mochi(`rail-${ws.id}`, 42, st.mochi, ws)}<span class="grow"><span class="t trunc">${esc(ws.name)}</span><span class="m mono trunc">${esc(ws.git ? `${ws.git.branch}${ws.git.dirtyFiles ? ` · ${ws.git.dirtyFiles} sin commit` : ""}` : ws.displayPath)}</span></span>${st.dot ? `<i class="dot dot-${st.dot}" title="${esc(st.label)}"></i>` : ""}</a>`; }).join("")}
+      <a class="rw add" href="${NEW_WS_URL}">${icon("add")}<span class="grow t">Nuevo workspace</span></a>
+    </div>
+    ${sec("tabs") && state.tabs.length ? `<div class="card rail"><div class="card-head"><h3>Pestañas guardadas</h3><span class="muted">${state.tabs.length}</span></div>
+      <div class="tab-grid">${state.tabs.slice(0, 6).map((t) => `<a class="tab-tile" href="${esc(t.url)}">${fav(t)}<span class="t trunc">${esc(tabName(t))}</span><span class="m trunc">${esc(t.category || hostOf(t.url))}</span></a>`).join("")}</div>
+    </div>` : ""}`;
+  return `<div class="l-live">
+    <div class="v2-top">
+      <div><h1>${esc(greeting())}</h1><p class="sub tnum"><span class="js-clock">${clockText()}</span> · ${dateLabel(new Date())}</p></div>
+      <label class="launcher slim">${icon("search")}${launcherInput("Buscar workspace, sesión o pestaña")}<kbd>Ctrl K</kbd><div class="results" id="results" role="listbox" hidden></div></label>
+      <a class="btn primary" href="${NEW_WS_URL}">${icon("add", 16)}Nuevo workspace</a>
+    </div>
+    <div class="v2-grid"><div class="v2-main">${main}</div><aside class="v2-rail">${rail}</aside></div>
+  </div>`;
+};
+
+// ── Diseño 3 · Escena de Mochis ──────────────────────────────────────────────
+const scene = () => {
+  const list = sortedWorkspaces().slice(0, 6);
+  const sessions = recentSessions(4);
+  const working = state.live.filter((r) => r.state === "working").length;
+  const waitingRuns = state.live.filter((r) => r.state === "approval" || r.state === "question");
+  const waitWs = waitingRuns[0] ? wsById(waitingRuns[0].workspaceId) : null;
+  let line = "Todos tus Mochis están tranquilos.";
+  if (state.status === "offline") line = "Workspaces está apagado. Tus Mochis duermen.";
+  else if (state.status === "loading") line = "Despertando a tus Mochis…";
+  else if (working || waitingRuns.length) {
+    const bits = [];
+    if (working) bits.push(`${plural(working, "Mochi trabajando", "Mochis trabajando")}`);
+    if (waitingRuns.length) bits.push(`${waitingRuns.length} esperando tu permiso${waitWs ? ` en ${waitWs.name}` : ""}`);
+    line = `Tienes ${bits.join(" y ")}.`;
+  }
+  const outline = `<svg class="outline" viewBox="0 0 120 120" aria-hidden="true"><path d="M60 22 C100 22 110 30 110 62 C110 94 100 102 60 102 C20 102 10 94 10 62 C10 30 20 22 60 22 Z" fill="#202020" stroke="#3a3a3a" stroke-width="1.2" stroke-dasharray="4 4"/></svg>`;
+  let shelf;
+  if (state.status === "loading") shelf = `${'<div class="mochi-slot"><div class="sk blob" style="width:110px;height:92px;border-radius:40px"></div><span class="slot-shadow"></span><div class="sk line" style="width:90px"></div></div>'.repeat(5)}`;
+  else if (state.status === "offline") shelf = `${["a", "b", "c"].map((k) => `<div class="mochi-slot">${mochi(`off-${k}`, 156, "sleeping", null)}<span class="slot-shadow"></span><strong>&nbsp;</strong></div>`).join("")}
+      <div class="mochi-slot" style="grid-column: span 3; align-items: stretch; text-align: left; justify-content: center">${offlineBlock(0).replace(/<canvas[^>]*><\/canvas>/, "")}</div>`;
+  else shelf = list.map((ws) => { const st = wsStatus(ws); return `<a class="mochi-slot ${st.key === "approval" ? "is-wait" : ""}" href="${wsUrl(ws.id)}" style="--ws:${esc(ws.color)}">
+      ${st.key === "approval" ? `<p class="bubble">Necesito tu permiso</p>` : ""}
+      <div class="slot-glow"></div>${mochi(`scene-${ws.id}`, 156, st.mochi, ws, st.key === "approval" ? "hop" : "")}
+      <span class="slot-shadow"></span><strong class="trunc">${esc(ws.name)}</strong>${pill(st)}</a>`; }).join("") +
+    `<a class="mochi-slot new" href="${NEW_WS_URL}"><div class="ghost-mochi">${outline}${icon("add", 28)}</div><span class="slot-shadow"></span><strong>Nuevo workspace</strong><span class="m">Una carpeta, sus sesiones</span></a>`;
+  const d = new Date();
+  return `<div class="l-scene ${state.status === "offline" ? "scene-off" : ""}">
+    <div class="v3-head">
+      <div class="clock tnum js-clock-big">${pad(d.getHours())}:${pad(d.getMinutes())}${state.settings.seconds ? `<span class="sec">${pad(d.getSeconds())}</span>` : ""}</div>
+      <div class="v3-greet"><p class="date">${cap(dateLabel(d))}</p><h1>${esc(greeting())}.</h1><p class="sub">${esc(line)}</p></div>
+      <a class="btn ghost v3-open" href="${APP}">Abrir Workspaces ${icon("arrow-right", 16)}</a>
+    </div>
+    <div class="shelf">${shelf}${state.status === "ready" ? '<div class="floor"></div>' : ""}</div>
+    <div class="v3-bottom">
+      ${sec("resume") && state.status === "ready" && sessions.length ? `<div class="sec-head"><h3>Seguir donde quedaste</h3></div>
+        <div class="resume">${sessions.map((s) => `<a class="rs-card" href="${wsUrl(s.ws.id, s.id)}"><span class="m tnum">${hhmm(s.mtime)} · ${ago(s.mtime)}</span><span class="rs-t">${esc(s.title)}</span><span class="rs-ws"><i class="tl-dot" style="--ws:${esc(s.ws.color)}"></i>${esc(s.ws.name)}</span></a>`).join("")}</div>` : ""}
+      <label class="launcher cmdline"><span class="prompt" aria-hidden="true">›</span>${launcherInput("Escribe para saltar a un workspace o una sesión")}
+        ${sec("tabs") && state.tabs.length ? `<span class="tabs-inline">${icon("bookmark", 14)}${state.tabs.slice(0, 4).map((t) => `<a class="chip" href="${esc(t.url)}">${esc(tabName(t))}</a>`).join("")}</span>` : ""}
+        <kbd>↵ abrir</kbd><div class="results up" id="results" role="listbox" hidden></div></label>
+    </div>
+  </div>`;
+};
+
+// ── Lanzador ─────────────────────────────────────────────────────────────────
+const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const mark = (text, q) => {
+  const i = norm(text).indexOf(q);
+  if (i < 0 || !q) return esc(text);
+  return `${esc(text.slice(0, i))}<b>${esc(text.slice(i, i + q.length))}</b>${esc(text.slice(i + q.length))}`;
+};
+const search = () => {
+  const q = norm(state.query.trim());
+  if (!q) return [];
+  const out = [];
+  for (const ws of sortedWorkspaces()) if (norm(ws.name).includes(q) || norm(ws.displayPath).includes(q)) out.push({ group: "Workspaces", url: wsUrl(ws.id), html: `${mochi(`res-${ws.id}`, 34, wsStatus(ws).mochi, ws)}<span class="grow"><span class="t">${mark(ws.name, q)}</span><span class="m trunc">${esc(wsStatus(ws).label)} · ${esc(ws.displayPath)}</span></span>` });
+  const seen = new Set();
+  const sessions = [];
+  for (const ws of state.workspaces) for (const s of state.sessionsByWs.get(ws.id)?.list ?? []) {
+    const title = cleanTitle(s.title);
+    if (!title || seen.has(s.sessionId) || (ws.archivedSessions ?? []).includes(s.sessionId)) continue;
+    seen.add(s.sessionId);
+    if (norm(title).includes(q)) sessions.push({ ws, s, title });
+  }
+  for (const run of [...state.live, ...state.recentRuns]) {
+    if (!run.sessionId || seen.has(run.sessionId) || !norm(run.title).includes(q)) continue;
+    const ws = wsById(run.workspaceId);
+    if (!ws) continue;
+    seen.add(run.sessionId);
+    sessions.push({ ws, s: { sessionId: run.sessionId, lastModified: run.endedAt || run.startedAt }, title: run.title });
+  }
+  sessions.sort((a, b) => (b.s.lastModified ?? 0) - (a.s.lastModified ?? 0));
+  for (const { ws, s, title } of sessions.slice(0, 6)) out.push({ group: "Sesiones", url: wsUrl(ws.id, s.sessionId), html: `${icon("clock", 16)}<span class="grow"><span class="t">${mark(title, q)}</span><span class="m">${esc(ws.name)} · ${ago(s.lastModified)}</span></span>` });
+  for (const t of state.tabs) if ([tabName(t), t.title, t.url, t.category, ...(t.tags ?? [])].some((v) => norm(v).includes(q))) out.push({ group: "Pestañas guardadas", url: t.url, html: `${fav(t)}<span class="grow"><span class="t">${mark(tabName(t), q)}</span><span class="m trunc">${esc(t.purpose || hostOf(t.url))}</span></span>` });
+  out.push({ group: "Acciones", url: NEW_WS_URL, html: `${icon("add", 16)}<span class="grow"><span class="t">Nuevo workspace</span></span>` });
+  return out.slice(0, 14);
+};
+let results = [];
+const renderResults = () => {
+  const box = $("#results");
+  if (!box) return;
+  results = state.status === "ready" ? search() : [];
+  if (!state.query.trim()) { box.hidden = true; return; }
+  state.selected = Math.min(state.selected, Math.max(0, results.length - 1));
+  let group = "";
+  box.innerHTML = state.status !== "ready"
+    ? `<p class="res-empty">Workspaces está apagado, no hay nada que buscar todavía.</p>`
+    : results.map((r, i) => `${r.group !== group ? `<span class="rg">${(group = r.group)}</span>` : ""}<a class="res ${i === state.selected ? "on" : ""}" role="option" aria-selected="${i === state.selected}" href="${esc(r.url)}" data-i="${i}">${r.html}<kbd>↵</kbd></a>`).join("");
+  box.hidden = false;
+};
+const wireLauncher = () => {
+  const input = $("#q");
+  if (!input) return;
+  input.addEventListener("input", () => { state.query = input.value; state.selected = 0; renderResults(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!results.length) return;
+      state.selected = (state.selected + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+      renderResults();
+    } else if (e.key === "Enter") {
+      const hit = results[state.selected] ?? results[0];
+      if (hit) location.href = hit.url;
+    } else if (e.key === "Escape") {
+      state.query = ""; input.value = ""; renderResults(); input.blur();
+    }
+  });
+  input.addEventListener("blur", () => setTimeout(() => { const box = $("#results"); if (box && document.activeElement !== input) box.hidden = true; }, 150));
+  input.addEventListener("focus", renderResults);
+};
+
+// ── Render ───────────────────────────────────────────────────────────────────
+const LAYOUTS = { welcome, live: liveFirst, scene };
+let lastHtml = "";
+const render = () => {
+  const app = $("#app");
+  const hadFocus = document.activeElement?.id === "q";
+  const caret = hadFocus ? document.activeElement.selectionStart : null;
+  const html = (LAYOUTS[state.settings.layout] ?? welcome)();
+  // Sin cambios no se toca el DOM: así no saltan las animaciones ni el hover en cada refresco.
+  if (html === lastHtml) return;
+  lastHtml = html;
+  app.innerHTML = html;
+  wireLauncher();
+  if (hadFocus) {
+    const input = $("#q");
+    input.focus();
+    if (caret != null) input.setSelectionRange(caret, caret);
+    renderResults();
+  }
+  // Los motores de Mochis que ya no están en pantalla se sueltan.
+  const keys = new Set([...document.querySelectorAll("canvas.mochi")].map((c) => c.dataset.key));
+  for (const key of engines.keys()) if (!keys.has(key) && !key.startsWith("res-")) engines.delete(key);
+};
+const tickClock = () => {
+  const d = new Date();
+  for (const el of document.querySelectorAll(".js-clock")) el.textContent = clockText(d);
+  const big = $(".js-clock-big");
+  if (big) big.innerHTML = `${pad(d.getHours())}:${pad(d.getMinutes())}${state.settings.seconds ? `<span class="sec">${pad(d.getSeconds())}</span>` : ""}`;
+};
+
+// ── Panel de ajustes ─────────────────────────────────────────────────────────
+const THUMBS = {
+  welcome: `<i class="mo" style="left:41%;top:12px;width:18%;height:14px"></i><i style="left:22%;top:32px;width:56%;height:8px"></i><i class="ac" style="left:40%;top:44px;width:20%;height:5px"></i><i style="left:12%;top:55px;width:16%;height:9px"></i><i style="left:31%;top:55px;width:16%;height:9px"></i><i style="left:50%;top:55px;width:16%;height:9px"></i><i style="left:69%;top:55px;width:16%;height:9px"></i>`,
+  live: `<i style="left:8%;top:8px;width:26%;height:6px"></i><i style="left:38%;top:8px;width:30%;height:6px"></i><i class="ac" style="left:76%;top:8px;width:16%;height:6px"></i><i style="left:8%;top:22px;width:58%;height:11px"></i><i style="left:8%;top:37px;width:58%;height:11px"></i><i style="left:8%;top:52px;width:58%;height:11px"></i><i style="left:70%;top:22px;width:22%;height:41px"></i>`,
+  scene: `<i style="left:8%;top:9px;width:28%;height:14px"></i><i class="mo" style="left:8%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:29%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:50%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:71%;top:34px;width:15%;height:12px"></i><i style="left:8%;top:58px;width:84%;height:6px"></i>`,
+};
+const LAYOUT_NAMES = { welcome: "Bienvenida", live: "Lo vivo primero", scene: "Escena de Mochis" };
+const SECTION_NAMES = { resume: "Seguir donde quedaste", tabs: "Pestañas guardadas", live: "Ahora mismo" };
+const renderPanel = () => {
+  const s = state.settings;
+  $("#panel").innerHTML = `
+    <h2>Ajustes de la nueva pestaña</h2>
+    <div class="panel-sec"><span class="panel-label">Diseño</span>
+      <div class="thumbs" role="radiogroup" aria-label="Diseño">${Object.keys(LAYOUTS).map((k) => `<button type="button" class="thumb" role="radio" aria-checked="${s.layout === k}" data-layout="${k}"><span class="art">${THUMBS[k]}</span>${LAYOUT_NAMES[k]}</button>`).join("")}</div>
+    </div>
+    <div class="panel-sec"><label class="panel-label" for="set-name">Tu nombre en el saludo</label>
+      <input class="text-input" id="set-name" type="text" placeholder="Por ejemplo, Jos" value="${esc(s.name)}" autocomplete="off"></div>
+    <div class="panel-sec">
+      <label class="toggle-row">Mostrar segundos<input class="switch" type="checkbox" data-set="seconds" ${s.seconds ? "checked" : ""}></label>
+    </div>
+    <div class="panel-sec"><span class="panel-label">Secciones</span>
+      ${Object.entries(SECTION_NAMES).map(([k, label]) => `<label class="toggle-row">${label}${k === "live" ? ' <span class="muted grow">· en Lo vivo primero</span>' : ""}<input class="switch" type="checkbox" data-section="${k}" ${s.sections[k] ? "checked" : ""}></label>`).join("")}
+    </div>`;
+};
+const updateSettings = (patch) => {
+  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) } };
+  saveSettings(state.settings);
+  render();
+};
+const togglePanel = (open) => {
+  const panel = $("#panel");
+  const gear = $("#gear");
+  const next = open ?? panel.hidden;
+  if (next) renderPanel();
+  panel.hidden = !next;
+  gear.setAttribute("aria-expanded", String(next));
+};
+
+// ── Eventos globales ─────────────────────────────────────────────────────────
+const wire = () => {
+  $("#gear").addEventListener("click", () => togglePanel());
+  $("#panel").addEventListener("click", (e) => {
+    const thumb = e.target.closest("[data-layout]");
+    if (thumb) { updateSettings({ layout: thumb.dataset.layout }); renderPanel(); }
+  });
+  $("#panel").addEventListener("change", (e) => {
+    const el = e.target;
+    if (el.dataset.set === "seconds") updateSettings({ seconds: el.checked });
+    if (el.dataset.section) updateSettings({ sections: { [el.dataset.section]: el.checked } });
+  });
+  $("#panel").addEventListener("input", (e) => {
+    if (e.target.id === "set-name") { state.settings.name = e.target.value; saveSettings(state.settings); for (const h of document.querySelectorAll("#app h1")) h.textContent = greeting() + (state.settings.layout === "scene" ? "." : ""); }
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-retry]")) refresh();
+    const copy = e.target.closest("[data-copy]");
+    if (copy) navigator.clipboard?.writeText(START_CMD).then(() => copy.setAttribute("aria-label", "Copiado"));
+    const panel = $("#panel");
+    if (!panel.hidden && !e.target.closest("#panel") && !e.target.closest("#gear")) togglePanel(false);
+  });
+  // Favicon roto: queda la inicial.
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (img.tagName === "IMG" && img.parentElement?.classList.contains("fav")) img.replaceWith(document.createTextNode(img.closest("a")?.textContent.trim().charAt(0).toUpperCase() || "·"));
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    const input = $("#q");
+    if (!input) return;
+    const typing = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName);
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); input.focus(); return; }
+    if (e.key === "Escape" && !$("#panel").hidden) { togglePanel(false); return; }
+    if (typing) return;
+    if (e.key === "/") { e.preventDefault(); input.focus(); return; }
+    // En la Escena, escribir en cualquier parte va directo a la línea de comandos.
+    if (state.settings.layout === "scene" && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) input.focus();
+  });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
+  setInterval(() => { if (document.visibilityState === "visible") refresh(); }, REFRESH_MS);
+  setInterval(tickClock, 1000);
+};
+
+(async () => {
+  state.settings = await loadSettings();
+  render();
+  wire();
+  requestAnimationFrame(paint);
+  refresh();
+})();
