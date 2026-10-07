@@ -1,166 +1,130 @@
 <!doctype html>
+<!--
+  Mochi · showcase local de Lens Workspaces.
+
+  Crédito: Mochi y Coucou son de Louis Raillé (https://github.com/Louis-CFM/coucou).
+  El código del motor (vendor/mochi-engine.js), de los accesorios (vendor/mochi-outfits.js)
+  y lo portado en mochi-extras.js viene de Coucou bajo licencia MIT.
+
+  Licencia de los assets (LICENSE-ASSETS.md de Coucou): el nombre "Mochi", el personaje,
+  su diseño, expresiones, animaciones, sonidos y media son propiedad de Louis Raillé.
+  Se permite construirlo y usarlo para uno mismo, pero NO publicarlo ni distribuirlo.
+  Por eso esta página es solo para uso local: no se publica, no copia media del repo
+  original (todo se dibuja en vivo con el motor) y los sonidos se cargan en tiempo de
+  ejecución desde la carpeta local del usuario (/sounds/*.wav, servida por server.mjs
+  desde ~/.config/react-scan-lens/companion-sounds), solo si existen y solo si activas el sonido.
+-->
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Mochi · efectos</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
+<link rel="stylesheet" href="/mochi-showcase.css">
 <script src="/vendor/mochi-engine.js"></script>
-<style>
-  :root { color-scheme: dark; --ground: #1a1a1a; --raised: #202020; --line: #2a2a2a; --ink: #ededed; --dim: #a3a3a3; --dim-3: #6b6b6b; --accent: #c6f432; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--ground); color: var(--ink); font: 13px/1.5 "Inter", -apple-system, system-ui, sans-serif; }
-  main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
-  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
-  h1 { margin: 0; font-size: 22px; font-weight: 600; }
-  header p { margin: 0; color: var(--dim); }
-  header a { margin-left: auto; color: var(--dim); text-decoration: none; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); }
-  header a:hover { color: var(--ink); background: var(--raised); }
-  h2 { margin: 36px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
-  h2 + p { margin: 0 0 14px; color: var(--dim-3); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-  .card {
-    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 12px 14px;
-    border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line);
-    text-align: center; transition: background 150ms ease;
-  }
-  .card:hover { background: #242424; }
-  .card canvas { width: 120px; height: 120px; }
-  .card .name { font-weight: 600; font-size: 13px; }
-  .card code { font: 11px "SF Mono", "JetBrains Mono", monospace; color: var(--accent); background: rgba(198, 244, 50, 0.08); padding: 1px 6px; border-radius: 5px; }
-  .card .what { color: var(--dim); font-size: 12px; }
-  .card .where { color: var(--dim-3); font-size: 11.5px; }
-  .card button { margin-top: auto !important;
-  }
-  .card .what { flex: 0 0 auto; }
-  .card button {
-    margin-top: 4px; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; cursor: pointer;
-    background: #2a2a2a; color: var(--ink); font: inherit; font-size: 12px; font-weight: 500;
-  }
-  .card button:hover { background: #333; }
-  .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
-  .note { margin-top: 36px; padding: 14px 16px; border-radius: 12px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); color: var(--dim); }
-  .note code { font: 11.5px "SF Mono", "JetBrains Mono", monospace; color: var(--ink); }
-</style>
+<script src="/vendor/mochi-outfits.js"></script>
+<script src="/mochi-extras.js"></script>
 </head>
 <body>
-<main>
-  <header>
-    <h1>Mochi · todos los efectos</h1>
-    <p>El motor de Coucou (MIT). Cada tarjeta corre su propio Mochi en vivo.</p>
-    <a href="/">← Volver a Workspaces</a>
-  </header>
+<a class="back" href="/">← Volver a Workspaces</a>
 
-  <h2>Estados</h2>
-  <p>Lo que Mochi muestra según lo que hace Claude. <code>engine.setState(nombre)</code></p>
-  <div class="grid" id="states"></div>
+<main id="slides">
+  <section class="slide hero" id="inicio" data-title="Inicio">
+    <div class="hero-copy">
+      <p class="kicker">Lens Workspaces · personaje</p>
+      <h1>Mochi</h1>
+      <p class="lead">Un amigo diminuto que vive en tu notch. Mira a tus agentes, te avisa cuando necesitan permiso y celebra cuando terminan.</p>
+      <div class="hero-states" id="hero-states" aria-label="Estados de Mochi"></div>
+      <p class="credit">Personaje, expresiones y animaciones de <a href="https://github.com/Louis-CFM/coucou" rel="noreferrer">Louis Raillé (Coucou)</a>. Solo para uso local.</p>
+    </div>
+    <div class="hero-stage">
+      <canvas id="hero-mochi" class="stage" data-size="440" aria-label="Mochi en vivo. Haz clic para darle un toque."></canvas>
+      <p class="hint">Haz clic para darle un toque. Tres seguidos y se marea.</p>
+    </div>
+  </section>
 
-  <h2>Emociones</h2>
-  <p>Reacciones de un par de segundos sobre cualquier estado. <code>engine.triggerEmote(nombre)</code></p>
-  <div class="grid" id="emotes"></div>
+  <section class="slide" id="expresiones" data-title="Expresiones">
+    <header class="sec-head"><canvas class="halftone" data-n="01"></canvas><div><h2>Expresiones</h2><p>30 Mochis en vivo: 11 estados y el saludo, 6 emociones, subir un archivo, bailar y los 10 accesorios. Pasa el puntero para repetir; haz clic para oírlo.</p></div></header>
+    <div class="grid" id="expressions"></div>
+  </section>
 
-  <h2>Acciones</h2>
-  <p>Gestos sueltos del cuerpo.</p>
-  <div class="grid" id="actions"></div>
+  <section class="slide" id="diseno" data-title="Diseño">
+    <header class="sec-head"><canvas class="halftone" data-n="02"></canvas><div><h2>Diseño</h2><p>Mochi en la isla del notch mientras tus agentes trabajan, sus mini versiones con el color de cada servicio y el ropero.</p></div></header>
+    <div class="design">
+      <div class="design-left">
+        <div class="island" id="island">
+          <div class="island-bar">
+            <canvas class="island-mochi" id="island-mochi" data-size="56"></canvas>
+            <div class="island-title"><strong>3 corriendo</strong><span>Claude Code · Codex · Gemini CLI</span></div>
+            <span class="island-pill">en vivo</span>
+          </div>
+          <div class="runs" id="runs"></div>
+        </div>
+        <div class="brands" id="brands" aria-label="Servicios"></div>
+      </div>
+      <div class="wardrobe" id="wardrobe">
+        <div class="wardrobe-stage">
+          <button type="button" class="round prev" id="outfit-prev" aria-label="Accesorio anterior">‹</button>
+          <canvas id="wardrobe-mochi" data-size="300"></canvas>
+          <button type="button" class="round next" id="outfit-next" aria-label="Accesorio siguiente">›</button>
+        </div>
+        <div class="wardrobe-name"><strong id="outfit-name"></strong><code id="outfit-code"></code></div>
+        <div class="thumbs" id="outfit-thumbs" role="tablist" aria-label="Accesorios"></div>
+      </div>
+    </div>
+  </section>
 
-  <div class="note">
-    Partículas que usa el motor: <code>heart</code> (amor), <code>star</code> (orgullo), <code>spark</code> (al terminar),
-    <code>sweat</code> (límite de uso) y <code>z</code> (dormido). Fuera del canvas, la isla de Workspaces suelta sus propias
-    chispas al terminar un pedido (<code>island-motion.js → celebrate()</code>).
-  </div>
+  <section class="slide" id="maquina" data-title="Máquina de estados">
+    <header class="sec-head"><canvas class="halftone" data-n="03"></canvas><div><h2>Máquina de estados</h2><p>Prende un estado: cambian el preview, el nodo del grafo y la línea del motor que lo define.</p></div></header>
+    <div class="ide">
+      <div class="ide-top"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="ide-tab">mochi-engine.js</span><span class="ide-tab dim">BOT_STATES</span></div>
+      <div class="ide-body">
+        <ul class="ide-states" id="sm-list"></ul>
+        <pre class="ide-code" id="sm-code"></pre>
+        <div class="ide-side">
+          <canvas id="sm-mochi" data-size="200"></canvas>
+          <div class="sm-caption" id="sm-caption"></div>
+          <svg class="graph" id="sm-graph" viewBox="0 0 320 300" role="img" aria-label="Grafo de los 11 estados"></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="animacion" data-title="Animación">
+    <header class="sec-head"><canvas class="halftone" data-n="04"></canvas><div><h2>Animación</h2><p>Cada gesto, a tamaño grande. Elige uno para reproducirlo.</p></div></header>
+    <div class="anim">
+      <div class="chips" id="anim-chips" role="tablist" aria-label="Animaciones"></div>
+      <div class="anim-stage">
+        <canvas id="anim-mochi" data-size="460"></canvas>
+        <div class="anim-caption"><strong id="anim-title"></strong><span id="anim-desc"></span><code id="anim-code"></code></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="slide" id="implementacion" data-title="Implementación">
+    <header class="sec-head"><canvas class="halftone" data-n="05"></canvas><div><h2>Implementación</h2><p>Mochi vive en el notch o, si tu pantalla no tiene, en una isla arriba al centro. Pasa el puntero para abrirla.</p></div></header>
+    <div class="impl">
+      <figure class="screen">
+        <div class="menubar"><span></span><div class="notch" id="notch-host" tabindex="0" aria-label="Notch con Mochi"><canvas id="notch-mochi" data-size="40"></canvas><div class="notch-open"><strong>Listo</strong><span>El pedido terminó sin errores</span></div><i class="notch-dot"></i></div><span></span></div>
+        <figcaption>Con notch: Mochi asoma por la oreja izquierda.</figcaption>
+      </figure>
+      <figure class="screen">
+        <div class="menubar"><span></span><div class="bar-island" id="bar-host" tabindex="0" aria-label="Isla con Mochi"><canvas id="bar-mochi" data-size="40"></canvas><div class="notch-open"><strong>Pide permiso</strong><span>Bash · npm test</span></div></div><span></span></div>
+        <figcaption>Sin notch: una isla pequeña arriba al centro.</figcaption>
+      </figure>
+      <pre class="snippet" id="impl-code"></pre>
+    </div>
+  </section>
 </main>
 
-<script>
-  const { BotEngine, BOT_STATES } = window.MochiEngine;
-  const rgb = (color) => `rgb(${color.map((value) => Math.round(value * 255)).join(",")})`;
+<nav class="pager" aria-label="Secciones">
+  <button type="button" class="round" id="nav-prev" aria-label="Sección anterior">‹</button>
+  <div class="dots" id="nav-dots"></div>
+  <button type="button" class="round" id="nav-next" aria-label="Sección siguiente">›</button>
+  <button type="button" class="round sound" id="sound" aria-pressed="false" aria-label="Activar sonido" title="Activar sonido"></button>
+</nav>
 
-  const STATES = [
-    ["idle", "En reposo", "Sin nada que hacer", "Barra lateral, workspaces quietos"],
-    ["working", "Trabajando", "Usa herramientas: edita, corre comandos", "Barra lateral e isla mientras corre un pedido"],
-    ["thinking", "Pensando", "Razona antes de actuar; mira hacia un lado", "—"],
-    ["searching", "Buscando", "Escanea de lado a lado", "—"],
-    ["approval", "Pide permiso", "Salta con un “!” y espera tu respuesta", "Isla y tarjeta de permiso"],
-    ["question", "Pregunta", "Inclina la cabeza con un “?”", "—"],
-    ["error", "Error", "Se sacude, ojos planos", "Isla cuando un pedido falla"],
-    ["finished", "Listo", "Da una vuelta y suelta chispas", "Isla y barra lateral al terminar"],
-    ["ratelimit", "Límite de uso", "Cansado y sudando", "—"],
-    ["sleeping", "Durmiendo", "Respira lento y suelta “z”", "Pantalla vacía y workspaces sin actividad"],
-    ["dizzy", "Mareado", "Ojos en espiral, da vueltas", "Le pegas 3 veces seguidas"],
-  ];
-  const EMOTES = [
-    ["love", "Amor", "Ojos de corazón, se sonroja y suelta corazones"],
-    ["surprised", "Sorpresa", "Salta y abre los ojos"],
-    ["proud", "Orgullo", "Ojos de estrella, inclina la cabeza, suelta estrellas"],
-    ["wink", "Guiño", "Guiña un ojo y se inclina"],
-    ["yawn", "Bostezo", "Se estira, cierra los ojos y suelta una “z”"],
-    ["happy", "Feliz", "Ojos sonrientes y un poco de rubor"],
-    ["annoyed", "Molesto", "Ojos en línea"],
-  ];
-  const ACTIONS = [
-    ["greet", "Saludar", "Levanta la mano y saluda", (engine) => engine.greet()],
-    ["slap", "Golpe", "Se aplasta molesto (3 seguidos = mareado)", (engine) => engine.slap()],
-    ["gulp", "Tragar", "Abre la boca y se traga algo (al adjuntar)", (engine) => { engine.animateMorph(1, 300); engine.gulp(); setTimeout(() => engine.animateMorph(0), 1400); }],
-    ["squash", "Aplastar", "Se aplasta y rebota", (engine) => engine.squash()],
-  ];
-
-  const engines = [];
-  const makeCard = (host, { title, code, what, where, color, button, onPlay, setup }) => {
-    const card = document.createElement("div");
-    card.className = "card";
-    card.innerHTML = `<canvas width="240" height="240"></canvas>
-      <div class="name">${color ? `<span class="swatch" style="background:${color}"></span>` : ""}${title}</div>
-      <code>${code}</code>
-      <div class="what">${what}</div>
-      ${where ? `<div class="where">En Workspaces: ${where}</div>` : ""}
-      ${button ? `<button type="button">${button}</button>` : ""}`;
-    host.append(card);
-    const engine = new BotEngine();
-    setup?.(engine);
-    const canvas = card.querySelector("canvas");
-    engines.push({ engine, canvas, context: canvas.getContext("2d") });
-    card.querySelector("button")?.addEventListener("click", () => onPlay(engine));
-    // Mochi follows the pointer inside its card.
-    card.addEventListener("pointermove", (event) => {
-      const rect = canvas.getBoundingClientRect();
-      engine.lookX = Math.max(-1, Math.min(1, (event.clientX - rect.left - rect.width / 2) / (rect.width / 2)));
-      engine.lookY = Math.max(-1, Math.min(1, (event.clientY - rect.top - rect.height / 2) / (rect.height / 2)));
-    });
-    card.addEventListener("pointerleave", () => { engine.lookX = 0; engine.lookY = 0; });
-    return engine;
-  };
-
-  for (const [name, title, what, where] of STATES) {
-    makeCard(document.getElementById("states"), {
-      title, code: `"${name}"`, what, where, color: rgb(BOT_STATES[name].color),
-      button: "Repetir", onPlay: (engine) => engine.setState(name, true),
-      setup: (engine) => engine.setState(name, true),
-    });
-  }
-  for (const [name, title, what] of EMOTES) {
-    const engine = makeCard(document.getElementById("emotes"), {
-      title, code: `"${name}"`, what, button: "Reproducir", onPlay: (target) => target.triggerEmote(name, 2.2),
-    });
-    // Replay on a loop so every card shows its effect without clicking.
-    setInterval(() => engine.triggerEmote(name, 2.2), 3600 + Math.random() * 800);
-    setTimeout(() => engine.triggerEmote(name, 2.2), 400 + Math.random() * 600);
-  }
-  for (const [name, title, what, play] of ACTIONS) {
-    const engine = makeCard(document.getElementById("actions"), { title, code: `${name}()`, what, button: "Reproducir", onPlay: play });
-    setInterval(() => play(engine), 4200 + Math.random() * 800);
-  }
-
-  let last = performance.now();
-  const frame = (now) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    for (const { engine, canvas, context } of engines) {
-      engine.update(dt);
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      engine.draw(context, canvas.width, canvas.height);
-    }
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-</script>
+<script src="/mochi-showcase.js"></script>
 </body>
 </html>
