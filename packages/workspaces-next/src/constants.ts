@@ -1,4 +1,5 @@
-export const DEV_PORT = 5180;
+export const APP_PORT = 5180;
+export const DEV_PORT = 5181;
 export const LEGACY_SERVER_URL = "http://127.0.0.1:4360";
 export const LEGACY_STYLESHEETS = ["/styles.css", "/theme-grafito.css", "/theme-palettes.css", "/theme-claro.css", "/edgenotes.css", "/agent-doc.css"];
 export const LEGACY_PROXIED_PATHS = ["/api", "/vendor", "/sounds", "/ocio", "/features", "/mochi.html", "/mochi-showcase.js", "/mochi-showcase.css", "/mochi-extras.js", "/mochi-pet.js", ...LEGACY_STYLESHEETS];

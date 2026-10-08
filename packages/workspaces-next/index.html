@@ -8,7 +8,8 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400..600&family=Literata:opsz,wght@7..72,400..600&family=Caveat:wght@400;600&display=swap">
+<!-- Google Fonts must not block the first paint: the stylesheet loads as "print" and switches on arrival (display=swap). -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Manrope:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400..600&family=Literata:opsz,wght@7..72,400..600&family=Caveat:wght@400;600&display=swap">
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/theme-grafito.css">
 <link rel="stylesheet" href="/theme-palettes.css">
@@ -16,53 +17,58 @@
 <link rel="stylesheet" href="/edgenotes.css">
 <link rel="stylesheet" href="/agent-doc.css">
 <script>
-  // Preferences backed up in MySQL: a new browser (or cleared storage) gets yours back before anything reads them.
-  try {
-    if (!localStorage.getItem("lens-ws-prefs-restored")) {
-      const request = new XMLHttpRequest();
-      request.open("GET", "/api/prefs", false);
-      request.send();
-      if (request.status === 200) {
-        const saved = JSON.parse(request.responseText || "{}");
-        for (const [key, value] of Object.entries(saved)) if (localStorage.getItem(key) === null) localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
-      }
-      localStorage.setItem("lens-ws-prefs-restored", "1");
+  // Theme before first paint, so there is no flash of the other one. Run again if synced prefs change it.
+  window.lensApplyTheme = function () {
+    try {
+      var savedTheme = localStorage.getItem("lens-ws-theme") || "grafito";
+      var palettes = ["medianoche", "tinta", "bosque", "ciruela", "oled"];
+      document.documentElement.dataset.theme = palettes.indexOf(savedTheme) >= 0 ? "grafito" : savedTheme;
+      if (palettes.indexOf(savedTheme) >= 0) document.documentElement.dataset.palette = savedTheme;
+      document.documentElement.dataset.accent = localStorage.getItem("lens-ws-accent") || "lima";
+      var prefs = JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}");
+      for (var key in prefs) document.documentElement.dataset["pref" + key.charAt(0).toUpperCase() + key.slice(1)] = prefs[key];
+      var scheme = prefs.scheme || "dark";
+      if (scheme === "system") scheme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.dataset.scheme = scheme;
+      if (prefs.panel != null) document.documentElement.style.setProperty("--panel-ms", prefs.panel + "ms");
+      if (prefs.contrast) document.documentElement.style.setProperty("--pref-contrast", prefs.contrast / 100);
+      if (prefs.glass) document.documentElement.style.setProperty("--glass-pct", prefs.glass + "%");
+      // Ajustes → Estados: single state colors you picked by hand (the palettes themselves live in styles.css).
+      var stateColors = prefs.stateColors ? JSON.parse(prefs.stateColors) : {};
+      for (var state in stateColors) if (/^#[0-9a-f]{6}$/i.test(stateColors[state])) document.documentElement.style.setProperty("--state-" + state, stateColors[state]);
+    } catch {
+      document.documentElement.dataset.theme = "grafito";
+      document.documentElement.dataset.accent = "lima";
     }
-    // Notes and settings synced from other PCs land in prefs.json; they win over what this browser had, every load.
-    const synced = new XMLHttpRequest();
-    synced.open("GET", "/api/prefs?synced", false);
-    synced.send();
-    if (synced.status === 200) {
-      for (const [key, value] of Object.entries(JSON.parse(synced.responseText || "{}"))) {
-        const text = typeof value === "string" ? value : JSON.stringify(value);
-        if (localStorage.getItem(key) !== text) localStorage.setItem(key, text);
-      }
-    }
-  } catch {}
+  };
+  window.lensApplyTheme();
 </script>
 <script>
-  // Theme before first paint, so there is no flash of the other one.
-  try {
-    var savedTheme = localStorage.getItem("lens-ws-theme") || "grafito";
-    var palettes = ["medianoche", "tinta", "bosque", "ciruela", "oled"];
-    document.documentElement.dataset.theme = palettes.indexOf(savedTheme) >= 0 ? "grafito" : savedTheme;
-    if (palettes.indexOf(savedTheme) >= 0) document.documentElement.dataset.palette = savedTheme;
-    document.documentElement.dataset.accent = localStorage.getItem("lens-ws-accent") || "lima";
-    var prefs = JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}");
-    for (var key in prefs) document.documentElement.dataset["pref" + key.charAt(0).toUpperCase() + key.slice(1)] = prefs[key];
-    var scheme = prefs.scheme || "dark";
-    if (scheme === "system") scheme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-    document.documentElement.dataset.scheme = scheme;
-    if (prefs.panel != null) document.documentElement.style.setProperty("--panel-ms", prefs.panel + "ms");
-    if (prefs.contrast) document.documentElement.style.setProperty("--pref-contrast", prefs.contrast / 100);
-    if (prefs.glass) document.documentElement.style.setProperty("--glass-pct", prefs.glass + "%");
-    // Ajustes → Estados: single state colors you picked by hand (the palettes themselves live in styles.css).
-    var stateColors = prefs.stateColors ? JSON.parse(prefs.stateColors) : {};
-    for (var state in stateColors) if (/^#[0-9a-f]{6}$/i.test(stateColors[state])) document.documentElement.style.setProperty("--state-" + state, stateColors[state]);
-  } catch {
-    document.documentElement.dataset.theme = "grafito";
-    document.documentElement.dataset.accent = "lima";
-  }
+  // Preferences backed up in MySQL (a new browser gets yours back) and the ones synced from other PCs, which win
+  // every load. Fetched without blocking: they download alongside the app, and main.tsx waits for them before any
+  // store reads localStorage.
+  window.lensPrefsReady = (async function () {
+    var readJson = function (path) {
+      return fetch(path).then(function (response) { return response.ok ? response.json() : {}; }).catch(function () { return {}; });
+    };
+    var asText = function (value) { return typeof value === "string" ? value : JSON.stringify(value); };
+    try {
+      var needsRestore = !localStorage.getItem("lens-ws-prefs-restored");
+      var results = await Promise.all([needsRestore ? readJson("/api/prefs") : null, readJson("/api/prefs?synced")]);
+      var changed = false;
+      if (needsRestore) {
+        for (var [savedKey, savedValue] of Object.entries(results[0] || {})) {
+          if (localStorage.getItem(savedKey) === null) { localStorage.setItem(savedKey, asText(savedValue)); changed = true; }
+        }
+        localStorage.setItem("lens-ws-prefs-restored", "1");
+      }
+      for (var [syncedKey, syncedValue] of Object.entries(results[1] || {})) {
+        var text = asText(syncedValue);
+        if (localStorage.getItem(syncedKey) !== text) { localStorage.setItem(syncedKey, text); changed = true; }
+      }
+      if (changed) window.lensApplyTheme();
+    } catch {}
+  })();
 </script>
 <script>
   // Cambio de perfil con Mochi: mientras carga la página nueva, la pantalla queda cubierta con el color del perfil
@@ -82,11 +88,11 @@
     }
   } catch {}
 </script>
-<script src="/vendor/mochi-engine.js"></script>
-<script src="/vendor/mochi-outfits.js"></script>
-<script src="/mochi-extras.js"></script>
-<script src="/mochi-pet.js"></script>
-<script src="/vendor/mochi-premium.js"></script>
+<script defer src="/vendor/mochi-engine.js"></script>
+<script defer src="/vendor/mochi-outfits.js"></script>
+<script defer src="/mochi-extras.js"></script>
+<script defer src="/mochi-pet.js"></script>
+<script defer src="/vendor/mochi-premium.js"></script>
 </head>
 <body>
 <div id="root"></div>

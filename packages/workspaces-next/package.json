@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Lens Workspaces en Vite + React + TypeScript: la misma UI que el legacy, sobre el mismo servidor.",
   "scripts": {
-    "dev": "vp dev",
+    "dev": "node scripts/serve-app.mjs",
+    "dev:hmr": "vp dev",
     "typecheck": "tsc --noEmit",
     "compare": "node scripts/compare-screens.mjs"
   },

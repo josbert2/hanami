@@ -460,7 +460,18 @@ const readHistory = async (workspace) => {
   return { runs, commits };
 };
 
-const gitInfo = async (path) => {
+// The sidebar lists every workspace with its branch and dirty files: two git calls each, so a short cache keeps
+// /api/workspaces fast when several views ask for it at once.
+const GIT_INFO_TTL_MS = 4000;
+const gitInfoCache = new Map();
+const gitInfo = (path) => {
+  const cached = gitInfoCache.get(path);
+  if (cached && Date.now() - cached.at < GIT_INFO_TTL_MS) return cached.promise;
+  const promise = readGitInfo(path);
+  gitInfoCache.set(path, { at: Date.now(), promise });
+  return promise;
+};
+const readGitInfo = async (path) => {
   try {
     const { stdout: branch } = await run("git", ["-C", path, "rev-parse", "--abbrev-ref", "HEAD"], {
       timeout: GIT_TIMEOUT_MS,
@@ -1323,10 +1334,16 @@ const RUN_LOG_FILE = join(CONFIG_DIRECTORY, "run-log.json");
 const RUN_LOG_LIMIT = 500;
 const countLines = (text) => (text ? String(text).split("\n").length : 0);
 
+// Parsed once per change of the file (sync.mjs also writes it): the panel and the toolbar ask for it all the time.
+let runLogCache = { mtimeMs: -1, entries: [] };
 const readRunLog = () => {
   try {
-    const parsed = JSON.parse(readFileSync(RUN_LOG_FILE, "utf8"));
-    return Array.isArray(parsed) ? parsed : [];
+    const { mtimeMs } = statSync(RUN_LOG_FILE);
+    if (mtimeMs !== runLogCache.mtimeMs) {
+      const parsed = JSON.parse(readFileSync(RUN_LOG_FILE, "utf8"));
+      runLogCache = { mtimeMs, entries: Array.isArray(parsed) ? parsed : [] };
+    }
+    return runLogCache.entries;
   } catch {
     return [];
   }
@@ -1941,7 +1958,7 @@ const sendJson = (response, status, body) => {
 // Mochi's sounds live with the Coucou companion assets (~/.config/react-scan-lens/companion-sounds).
 const SOUNDS_DIRECTORY = join(CONFIG_DIRECTORY, "companion-sounds");
 
-const serveStatic = (response, urlPath) => {
+const serveStatic = (request, response, urlPath) => {
   const soundMatch = /^\/sounds\/([a-z-]+)\.wav$/.exec(urlPath);
   if (soundMatch) {
     const soundPath = join(SOUNDS_DIRECTORY, `${soundMatch[1]}.wav`);
@@ -1963,10 +1980,17 @@ const serveStatic = (response, urlPath) => {
     response.end();
     return;
   }
-  response.writeHead(200, {
-    "Content-Type": CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream",
-    "Cache-Control": "no-store",
-  });
+  // Revalidated on every load (no-cache) but answered with a 304 while the file is unchanged: styles.css alone
+  // is over half a megabyte and Workspaces Next pulls it through its proxy on each reload.
+  const { mtimeMs, size } = statSync(filePath);
+  const etag = `"${size.toString(36)}-${Math.trunc(mtimeMs).toString(36)}"`;
+  const headers = { "Content-Type": CONTENT_TYPES[extname(filePath)] ?? "application/octet-stream", "Cache-Control": "no-cache", ETag: etag };
+  if (request.headers["if-none-match"] === etag) {
+    response.writeHead(304, headers);
+    response.end();
+    return;
+  }
+  response.writeHead(200, headers);
   response.end(readFileSync(filePath));
 };
 
@@ -2112,7 +2136,7 @@ const route = async (request, response) => {
   const parts = url.pathname.split("/").filter(Boolean);
   const method = request.method ?? "GET";
 
-  if (parts[0] !== "api") return serveStatic(response, url.pathname);
+  if (parts[0] !== "api") return serveStatic(request, response, url.pathname);
 
   // Local files Claude points to (a mockup it wrote, a screenshot): /api/local/<absolute path> opens them in the
   // browser, which can't follow file:// from a web page; relative assets of an HTML page resolve the same way.
