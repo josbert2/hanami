@@ -13,7 +13,7 @@ const DANCE_MS = 4500;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, tabsDetect: true, sounds: true, background: "none", bgPalette: "aurora" };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, tabsDetect: true, corner: { enabled: true, side: "right", pops: true }, sounds: true, background: "none", bgPalette: "aurora" };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -24,7 +24,7 @@ const loadSettings = async () => {
   if (!saved) {
     try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch {}
   }
-  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) }, clock: { ...DEFAULTS.clock, ...(saved?.clock ?? {}) }, notify: { ...DEFAULTS.notify, ...(saved?.notify ?? {}) } };
+  return { ...DEFAULTS, ...(saved ?? {}), sections: { ...DEFAULTS.sections, ...(saved?.sections ?? {}) }, clock: { ...DEFAULTS.clock, ...(saved?.clock ?? {}) }, notify: { ...DEFAULTS.notify, ...(saved?.notify ?? {}) }, corner: { ...DEFAULTS.corner, ...(saved?.corner ?? {}) } };
 };
 const saveSettings = (value) => {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); } catch {}
@@ -838,13 +838,18 @@ const renderPanel = () => {
       <label class="toggle-row">Detectar si la página ya está en Pestañas <span class="muted grow">· ✓ en el icono; si no está, «+»: un clic, Alt+Shift+S o clic derecho la manda</span><input class="switch" type="checkbox" data-set="tabsDetect" ${s.tabsDetect ? "checked" : ""}></label>
       <button class="btn ghost" type="button" data-test-done>Probar el efecto de «Terminó»</button>
     </div>
+    <div class="panel-sec"><span class="panel-label">Mochi en las webs</span>
+      <label class="toggle-row">Mochi asomado del borde <span class="muted grow">· en cada web, según tus sesiones</span><input class="switch" type="checkbox" data-corner="enabled" ${s.corner.enabled ? "checked" : ""}></label>
+      ${s.corner.enabled ? `<label class="toggle-row">Salir cuando pide permiso, pregunta o termina<input class="switch" type="checkbox" data-corner="pops" ${s.corner.pops ? "checked" : ""}></label>
+      <div class="chips" role="radiogroup" aria-label="Borde">${[["left", "Borde izquierdo"], ["right", "Borde derecho"]].map(([k, label]) => `<button type="button" class="chip-opt" role="radio" aria-checked="${s.corner.side === k}" data-corner-side="${k}">${label}</button>`).join("")}</div>` : ""}
+    </div>
     <div class="panel-sec"><span class="panel-label">Secciones</span>
       ${Object.entries(SECTION_NAMES).map(([k, label]) => `<label class="toggle-row">${label}${k === "live" ? ' <span class="muted grow">· en Lo vivo primero</span>' : ""}<input class="switch" type="checkbox" data-section="${k}" ${s.sections[k] ? "checked" : ""}></label>`).join("")}
     </div>`;
 };
 const clockPresetName = () => (state.settings.clock.preset === "custom" ? "Personalizado" : CLOCK_PRESETS.find((p) => p.key === state.settings.clock.preset)?.name ?? "Grafito");
 const updateSettings = (patch) => {
-  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) }, clock: { ...state.settings.clock, ...(patch.clock ?? {}) }, notify: { ...state.settings.notify, ...(patch.notify ?? {}) } };
+  state.settings = { ...state.settings, ...patch, sections: { ...state.settings.sections, ...(patch.sections ?? {}) }, clock: { ...state.settings.clock, ...(patch.clock ?? {}) }, notify: { ...state.settings.notify, ...(patch.notify ?? {}) }, corner: { ...state.settings.corner, ...(patch.corner ?? {}) } };
   saveSettings(state.settings);
   render();
   for (const fn of hooks.afterSettings) fn();
@@ -870,6 +875,8 @@ const wire = () => {
     if (pal) { updateSettings({ bgPalette: pal.dataset.bgPalette }); renderPanel(); $(`#panel [data-bg-palette="${pal.dataset.bgPalette}"]`)?.focus(); }
     const swatch = e.target.closest("[data-clock]");
     if (swatch) { updateSettings({ clock: { preset: swatch.dataset.clock } }); renderPanel(); $(`#panel [data-clock="${swatch.dataset.clock}"]`)?.focus(); }
+    const side = e.target.closest("[data-corner-side]");
+    if (side) { updateSettings({ corner: { side: side.dataset.cornerSide } }); renderPanel(); $(`#panel [data-corner-side="${side.dataset.cornerSide}"]`)?.focus(); }
   });
   $("#panel").addEventListener("change", (e) => {
     const el = e.target;
@@ -881,6 +888,7 @@ const wire = () => {
     if (el.dataset.set === "sounds") updateSettings({ sounds: el.checked });
     if (el.dataset.set === "tabsDetect") updateSettings({ tabsDetect: el.checked });
     if (el.dataset.notify) updateSettings({ notify: { [el.dataset.notify]: el.checked } });
+    if (el.dataset.corner) { updateSettings({ corner: { [el.dataset.corner]: el.checked } }); if (el.dataset.corner === "enabled") renderPanel(); }
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });
     if (el.dataset.clockColor) updateSettings({ clock: { [el.dataset.clockColor]: el.value } });
     if (el.dataset.section) updateSettings({ sections: { [el.dataset.section]: el.checked } });

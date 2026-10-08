@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lens · Nueva pestaña",
   "description": "Tus workspaces de Lens en cada pestaña nueva: qué está trabajando, qué espera tu permiso y dónde quedaste.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
@@ -12,19 +12,32 @@
     "alarms",
     "nativeMessaging",
     "tabs",
-    "contextMenus"
+    "contextMenus",
+    "declarativeNetRequest"
   ],
   "host_permissions": [
-    "http://localhost:4360/*"
+    "http://localhost:4360/*",
+    "<all_urls>"
   ],
   "action": {
     "default_title": "Lens · Nueva pestaña",
-    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
   },
   "commands": {
     "send-to-tabs": {
-      "suggested_key": { "default": "Alt+Shift+S" },
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
       "description": "Mandar la página abierta a Pestañas"
+    },
+    "focus-toggle": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Empezar o terminar el modo foco"
     }
   },
   "icons": {
@@ -36,5 +49,33 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "mochi-engine.js",
+        "corner.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "focus.html",
+        "focus.js",
+        "focus.css",
+        "newtab.css",
+        "mochi-engine.js",
+        "icons/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuKq3y57zegShUHEtfkIiROQCIR/S9GkyAHMUU0RL24TuTKUwYCb4AQDOo64vsIZ1GNGUzTmxXWUGSZrEifuhj/cKet7tyePZO6LLe2RHZPqRQpGb8cbAUadLPZe1vqc3JW2LfXXO47OM573TP5g6+Rky7As62B7C2lxEQUE/o6CV+33S3rpmO2eYGut70TlJ4qyufeuNq0WlgWvidW0IKeO+xByWjMnhAkTIXY4AIYh+wF3pPPheOZxAbOlz81njw6mrUfv/PukHOeTWkXwd6/b4kxAz/XP8UPm4zdFyMEF6+bKfAuIEu2MBDpBJOEzRnY5gB3tmQy4v94MLLQtb4wIDAQAB"
 }

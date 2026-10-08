@@ -1,0 +1,25 @@
+/* Sitio en pausa durante el foco (focus.js). Usa los tokens y botones de newtab.css. */
+body.focus-page { min-height: 100dvh; display: grid; }
+.fx { min-height: 100dvh; display: grid; grid-template-rows: 1fr auto; padding: 48px clamp(24px, 6vw, 96px) 32px; max-width: 1280px; width: 100%; margin: 0 auto; }
+.fx-main { display: grid; align-content: center; gap: 18px; }
+.fx-kicker { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 15px; }
+.fx-pill { height: 26px; padding: 0 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.fx-count { font: 700 clamp(120px, 22vw, 240px) / 0.9 var(--display); letter-spacing: -0.05em; color: var(--ink); }
+.fx-count span { color: var(--dim-3); }
+.fx-main p { color: var(--dim); font-size: 17px; max-width: 560px; }
+.fx-main p b { color: var(--ink); font-weight: 500; }
+.fx-dots { display: flex; gap: 8px; align-items: center; color: var(--dim-3); font-size: 12.5px; }
+.fx-dots i { width: 32px; height: 6px; border-radius: 3px; background: var(--raised-2); }
+.fx-dots i.done { background: var(--accent); }
+.fx-dots i.now { background: linear-gradient(90deg, var(--accent) var(--p, 0%), var(--raised-2) var(--p, 0%)); }
+.fx-dots span { margin-left: 4px; }
+.fx-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 20px; border-top: 1px solid var(--hairline); }
+.fx-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.fx-chip { height: 26px; padding: 0 10px; border-radius: 999px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font: 500 11.5px var(--mono); display: inline-flex; align-items: center; }
+.fx-chip.is-here { color: var(--ink); box-shadow: inset 0 0 0 1px var(--dim-3); }
+.fx-until { color: var(--dim-3); font-size: 12.5px; }
+.fx-hold { position: relative; overflow: hidden; user-select: none; touch-action: none; }
+.fx-hold i { position: absolute; inset: 0; width: var(--hold, 0%); background: color-mix(in srgb, var(--state-approval) 32%, transparent); }
+.fx-hold span { position: relative; }
+.fx-mochi { position: fixed; right: clamp(24px, 6vw, 96px); top: 72px; width: 110px; height: 110px; pointer-events: none; }
+@media (max-width: 720px) { .fx-mochi { display: none; } }

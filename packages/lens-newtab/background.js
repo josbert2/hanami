@@ -1,6 +1,7 @@
 // Lens · nueva pestaña, en segundo plano: cada 30 s mira /api/runs y avisa con una notificación del navegador cuando
 // una corrida pide permiso o pregunta, y cuando termina. Lo ya avisado queda en chrome.storage.session para no repetir.
 "use strict";
+importScripts("focus-bg.js", "corner-bg.js");
 
 const APP = "http://localhost:4360/";
 const API = `${APP}api`;
@@ -37,6 +38,9 @@ const check = async () => {
     return; // Workspaces apagado: nada que avisar.
   }
   const prefs = await notifySettings();
+  // Modo foco: los «terminó» se silencian mientras dura (los permisos y preguntas siguen avisando).
+  const focusNow = await readFocus();
+  const isQuiet = focusNow.status === "focus" && focusNow.quietDone !== false;
   const store = await chrome.storage.session.get([SEEN_KEY, "lens-since", "lens-links", "lens-answers"]);
   const seen = new Set(store[SEEN_KEY] ?? []);
   const links = store["lens-links"] ?? {};
@@ -74,7 +78,7 @@ const check = async () => {
     const key = `done:${run.runId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    if (!prefs.finished) continue;
+    if (!prefs.finished || isQuiet) continue;
     notes.push({ key, run, title: `${nameOf(run.workspaceId)} terminó`, message: run.title || "Una sesión terminó." });
   }
 
