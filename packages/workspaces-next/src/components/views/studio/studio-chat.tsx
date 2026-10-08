@@ -12,10 +12,11 @@ import { apiRequest } from "@/api/client";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { TextItem, ThreadItem, ToolItem } from "@/components/thread/thread-types";
 import { StudioRunStatus } from "./studio-run-status";
+import { readFileBase64 } from "@/components/composer/utils/read-file-base64";
 import { escapeHtml } from "@/components/views/agents/utils/escape-html";
 import { useRunsStore } from "@/live/runs-store";
 import { ChevronIcon } from "@/components/composer/composer-icons";
-import { AgentIcon, MobbinIcon, PlusIcon, SendIcon, SkillIcon, StopIcon } from "./studio-icons";
+import { AgentIcon, ImageIcon, MobbinIcon, PlusIcon, SendIcon, SkillIcon, StopIcon } from "./studio-icons";
 import { StudioPicker, type StudioPickerOption } from "./studio-picker";
 import { sendStudioChanges } from "./studio-queries";
 import { usePins, useStudioStore } from "./studio-store";
@@ -38,6 +39,8 @@ const MOBBIN_ASKS: (StudioPickerOption & { ask: string })[] = [
   { id: "variante", label: "Variante nueva", description: "Un archivo aparte, distinto a los que hay", ask: "Haz una variante nueva en un archivo aparte, distinta a las que hay, apoyada en una referencia de Mobbin." },
 ];
 const AGENT_PREFIX = "agent:";
+const ATTACH_IMAGE_ID = "attach:image";
+const IMAGES_MAX = 6;
 const SKILL_PREFIX = "skill:";
 const COMPOSER_MAX_HEIGHT_PX = 160;
 
@@ -69,12 +72,32 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
   const permissions = useRunsStore(useShallow((state) => Object.values(state.permissions).filter((permission) => permission.runId === run?.runId)));
   const listRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [images, setImages] = useState<{ id: string; file: File; url: string }[]>([]);
+  const [isDropping, setIsDropping] = useState(false);
+  const addImages = (files: File[]) => {
+    const picked = files.filter((file) => file.type.startsWith("image/"));
+    if (!picked.length) return false;
+    setImages((current) => [...current, ...picked.map((file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))].slice(0, IMAGES_MAX));
+    return true;
+  };
+  const removeImage = (imageId: string) =>
+    setImages((current) => {
+      const gone = current.find((image) => image.id === imageId);
+      if (gone) URL.revokeObjectURL(gone.url);
+      return current.filter((image) => image.id !== imageId);
+    });
   // "+" holds both: the agent (one, picking it again clears it) and the skills (several, the menu stays open).
   const toolOptions: StudioPickerOption[] = [
+    { id: ATTACH_IMAGE_ID, label: "Adjuntar imagen", description: "También puedes pegarla (Ctrl+V) o arrastrarla a la barra", icon: <ImageIcon />, group: "Adjuntar" },
     ...agentOptions.map((option) => ({ ...option, id: `${AGENT_PREFIX}${option.id}`, icon: <AgentIcon />, group: "Agente" })),
     ...skillOptions.map((option) => ({ ...option, id: `${SKILL_PREFIX}${option.id}`, icon: <SkillIcon />, group: option.group === "De diseño" ? "Skills de diseño" : "Otras skills" })),
   ];
   const pickTool = (optionId: string) => {
+    if (optionId === ATTACH_IMAGE_ID) {
+      fileInputRef.current?.click();
+      return;
+    }
     if (optionId.startsWith(AGENT_PREFIX)) {
       const agent = optionId.slice(AGENT_PREFIX.length);
       setRoundAgent(roundAgent === agent ? "" : agent);
@@ -105,13 +128,16 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
 
   const readyPins = pins.filter((pin) => pin.note.trim());
   const send = async () => {
-    if (isSending || isWorking || (!text.trim() && !readyPins.length)) return;
+    if (isSending || isWorking || (!text.trim() && !readyPins.length && !images.length)) return;
     setIsSending(true);
     try {
-      const sent = await sendStudioChanges(workspace.id, studio.id, { text, pins: readyPins, skills: roundSkills, agent: roundAgent });
+      const sentImages = await Promise.all(images.map(async (image) => ({ mediaType: image.file.type, data: await readFileBase64(image.file) })));
+      const sent = await sendStudioChanges(workspace.id, studio.id, { text: text.trim() || (sentImages.length ? "Mira la imagen" : ""), pins: readyPins, skills: roundSkills, agent: roundAgent, images: sentImages });
       useRunsStore.getState().receiveRun({ ...sent, sessionId: sent.sessionId ?? null });
       if (!studio.sessionId) useStudioStore.getState().rememberCreatingRun(studio.id, sent.runId);
       setText("");
+      for (const image of images) URL.revokeObjectURL(image.url);
+      setImages([]);
       for (const pin of readyPins) useStudioStore.getState().removePin(studio.id, pin.id);
     } catch (error) {
       notify({ kind: "error", title: "No se pudo enviar", body: error instanceof Error ? escapeHtml(error.message) : "" });
@@ -136,6 +162,7 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
           item.role === "user" ? (
             <div key={item.id} className="sx-msg-user">
               {item.id === firstUserId && !studio.importedFrom && item.text.startsWith("Eres el diseñador del Estudio") && !ROUND_TAIL.test(item.text) ? <span className="sx-msg-muted">Encargo enviado: {studio.config.request}</span> : ownWords(item.text)}
+              {item.images ? <span className="sx-msg-images">Con {item.images} imagen{item.images === 1 ? "" : "es"}</span> : null}
             </div>
           ) : (
             <AssistantMessage key={item.id} item={item} workspaceColor={workspace.color} sessionId={studio.sessionId} />
@@ -198,11 +225,45 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
           ))}
         </div>
       )}
+      {images.length > 0 && (
+        <div className="sx-attachments">
+          {images.map((image) => (
+            <span key={image.id} className="sx-attachment">
+              <img src={image.url} alt={image.file.name} />
+              <button type="button" aria-label="Quitar la imagen" onClick={() => removeImage(image.id)}>
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        onChange={(event) => {
+          addImages([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
       <form
-        className="sx-composer"
+        className={`sx-composer${isDropping ? " is-dropping" : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void send();
+        }}
+        onDragOver={(event) => {
+          if ([...event.dataTransfer.items].some((item) => item.type.startsWith("image/"))) {
+            event.preventDefault();
+            setIsDropping(true);
+          }
+        }}
+        onDragLeave={() => setIsDropping(false)}
+        onDrop={(event) => {
+          setIsDropping(false);
+          if (addImages([...event.dataTransfer.files])) event.preventDefault();
         }}
       >
         <StudioPicker
@@ -225,6 +286,9 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
           placeholder={readyPins.length ? `${readyPins.length} marca${readyPins.length === 1 ? "" : "s"} lista${readyPins.length === 1 ? "" : "s"}: agrega algo o envía` : "Pide un cambio…"}
           value={text}
           onChange={(event) => setText(event.target.value)}
+          onPaste={(event) => {
+            if (addImages([...event.clipboardData.files])) event.preventDefault();
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
@@ -252,7 +316,7 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
             <StopIcon />
           </button>
         ) : (
-          <button type="submit" className="sx-composer-send" aria-label="Enviar" title="Enviar (Enter)" disabled={isSending || (!studio.sessionId && !studio.importedFrom && !studio.sessions.length) || (!text.trim() && !readyPins.length)}>
+          <button type="submit" className="sx-composer-send" aria-label="Enviar" title="Enviar (Enter)" disabled={isSending || (!studio.sessionId && !studio.importedFrom && !studio.sessions.length) || (!text.trim() && !readyPins.length && !images.length)}>
             <SendIcon />
           </button>
         )}

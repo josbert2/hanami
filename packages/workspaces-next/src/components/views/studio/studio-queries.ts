@@ -45,7 +45,7 @@ export const updateStudio = (workspaceId: string, studioId: string, changes: { t
 
 export const deleteStudio = (workspaceId: string, studioId: string) => apiRequest<{ ok: true }>(`/workspaces/${workspaceId}/studio/${studioId}`, { method: "DELETE" });
 
-export const sendStudioChanges = (workspaceId: string, studioId: string, body: { text: string; pins: StudioPin[]; skills: string[]; agent: string }) =>
+export const sendStudioChanges = (workspaceId: string, studioId: string, body: { text: string; pins: StudioPin[]; skills: string[]; agent: string; images?: { mediaType: string; data: string }[] }) =>
   apiRequest<Run>(`/workspaces/${workspaceId}/studio/${studioId}/message`, { method: "POST", body });
 
 export const implementFrame = (workspaceId: string, studioId: string, file: string) =>

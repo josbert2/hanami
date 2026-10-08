@@ -18,7 +18,7 @@ import { StudioVersions } from "./studio-versions";
 import { relativeTime } from "@/utils/relative-time";
 import { EMPTY_DRAFT, StudioForm } from "./studio-form";
 import { MadeMockups } from "./made-mockups";
-import { createStudio, deleteStudio, implementFrame, importMockup, projectTokensQuery, studiosQuery, updateStudio } from "./studio-queries";
+import { createStudio, deleteStudio, implementFrame, importMockup, sendStudioChanges, projectTokensQuery, studiosQuery, updateStudio } from "./studio-queries";
 import { useStudioStore } from "./studio-store";
 import type { StudioDraft } from "./studio-types";
 
@@ -101,6 +101,24 @@ export const StudioView = () => {
     }
   };
 
+  // A mockup brought from Hechos keeps its variants in one file (switched with JavaScript): this round splits them
+  // into one frame each, so the canvas can show, compare and pin them side by side.
+  const splitIntoFrames = async () => {
+    if (!studio) return;
+    try {
+      const run = await sendStudioChanges(workspace.id, studio.id, {
+        text: "Este mockup tiene sus variantes dentro de un solo archivo (mockup.html), cambiando con JavaScript. Sepáralas: escribe cada variante en su propio archivo autocontenido (variante-1.html, variante-2.html…), sin JavaScript, con el mismo diseño y datos, y un <title> con el nombre de la variante. Cuando estén todas, borra mockup.html.",
+        pins: [],
+        skills: [],
+        agent: "",
+      });
+      useRunsStore.getState().receiveRun({ ...run, sessionId: run.sessionId ?? null });
+      if (!studio.sessionId) useStudioStore.getState().rememberCreatingRun(studio.id, run.runId);
+    } catch (error) {
+      notify({ kind: "error", title: "No se pudo separar", body: error instanceof Error ? escapeHtml(error.message) : "" });
+    }
+  };
+
   const remove = async () => {
     if (!studio) return;
     await deleteStudio(workspace.id, studio.id).catch(() => {});
@@ -162,6 +180,14 @@ export const StudioView = () => {
                 {studio.config.agent && <span className="sx-fact">{studio.config.agent}</span>}
                 {studio.config.references.length > 0 && <span className="sx-fact" title={studio.config.references.map((reference) => reference.app).join(", ")}>{studio.config.references.length} referencia{studio.config.references.length === 1 ? "" : "s"}</span>}
               </div>
+              {studio.importedFrom && studio.frames.length === 1 && (
+                <div className="sx-split">
+                  <span className="sx-hint">Las variantes de este mockup están en un solo archivo.</span>
+                  <button type="button" className="sx-button is-quiet" disabled={isAnyStudioWorking} onClick={() => void splitIntoFrames()}>
+                    Separar en marcos
+                  </button>
+                </div>
+              )}
             </section>
             <StudioSessions workspaceId={workspace.id} studio={studio} onChanged={() => void refresh()} />
             <StudioVersions workspaceId={workspace.id} studio={studio} onChanged={() => void refresh()} isWorking={isAnyStudioWorking} />

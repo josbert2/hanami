@@ -71,7 +71,7 @@ import {
 } from "./publish.mjs";
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
-import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
+import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 // A second instance to try server changes while the real one keeps its runs: no Agentation wake-ups, MySQL, sync,
@@ -1489,6 +1489,23 @@ const roundNote = (body) => {
   const pins = Array.isArray(body.pins) ? body.pins.filter((pin) => String(pin?.note ?? "").trim()) : [];
   const text = String(body.text ?? "").trim().split("\n")[0];
   return [text, pins.length ? `${pins.length} marca${pins.length === 1 ? "" : "s"}: ${pins.map((pin) => String(pin.note).trim()).join(" · ")}` : ""].filter(Boolean).join(" — ");
+};
+
+// When a round ends, its staged copy becomes a version only if the frames changed (studio.mjs → settleSnapshot).
+const STUDIO_IMAGES_MAX = 6;
+const STUDIO_SETTLE_POLL_MS = 1000;
+const STUDIO_SETTLE_TIMEOUT_MS = 3 * 60 * 60_000;
+const settleStudioWhenDone = (studioId, liveRun, staged, note) => {
+  const startedAt = Date.now();
+  const timer = setInterval(() => {
+    const isLive = runs.has(liveRun.id) && (liveRun.state === "working" || liveRun.state === "approval");
+    if (isLive && Date.now() - startedAt < STUDIO_SETTLE_TIMEOUT_MS) return;
+    clearInterval(timer);
+    try {
+      settleSnapshot(studioId, staged, note);
+      broadcast({ type: "studio", workspaceId: liveRun.workspaceId, studioId });
+    } catch {}
+  }, STUDIO_SETTLE_POLL_MS);
 };
 
 // A new estudio's child session gets its id once Claude starts; it's written to the estudio as soon as it's known.
@@ -3289,8 +3306,16 @@ const route = async (request, response) => {
         if (isFresh && !studio.importedFrom && !studio.sessions.length) throw new HttpError(409, "La sesión del estudio todavía está arrancando");
         const changes = changesPrompt(studio.id, { text: body.text, pins: body.pins, skills: body.skills, agent: body.agent });
         const text = isFresh ? `${resumeIntro(studio.id)}\n${changes}` : changes;
-        snapshotStudio(studio.id, roundNote(body));
-        const liveRun = startRun({ workspace, sessionId: studio.sessionId, text, images: [], model: body.model, effort: body.effort, access: body.access, source: "studio", studioDirectory: studioDirectoryOf(studio.id) });
+        const images = Array.isArray(body.images) ? body.images.filter((image) => typeof image?.data === "string" && /^image\//.test(String(image?.mediaType))).slice(0, STUDIO_IMAGES_MAX) : [];
+        const staged = stageSnapshot(studio.id);
+        let liveRun;
+        try {
+          liveRun = startRun({ workspace, sessionId: studio.sessionId, text, images, model: body.model, effort: body.effort, access: body.access, source: "studio", studioDirectory: studioDirectoryOf(studio.id) });
+        } catch (error) {
+          settleSnapshot(studio.id, staged);
+          throw error;
+        }
+        settleStudioWhenDone(studio.id, liveRun, staged, roundNote(body));
         if (isFresh) linkStudioWhenKnown(studio.id, liveRun);
         return sendJson(response, 202, runSnapshot(liveRun));
       }

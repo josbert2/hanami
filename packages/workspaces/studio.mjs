@@ -3,7 +3,7 @@
 // rules, palette, icons, skills and references, and later receives the changes pinned on the frames. Before every
 // change the frames are copied to versions/vN, so any earlier round can be compared on the canvas.
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, normalize, relative } from "node:path";
@@ -175,11 +175,32 @@ const versionsOf = (directory) => {
     .sort((first, second) => first - second);
 };
 
+const FRAME_TITLE_MAX = 40;
+const hashOf = (path) => createHash("sha1").update(readFileSync(path)).digest("hex");
+const titleOf = (path) => {
+  const title = readFileSync(path, "utf8").match(/<title>([^<]*)<\/title>/i)?.[1]?.trim() ?? "";
+  return title.slice(0, FRAME_TITLE_MAX);
+};
+
+// The frames are whatever HTML the estudio's folder holds: a file Claude adds (a new variant, a split mockup) shows
+// up on the canvas, and one it deletes leaves it once the estudio has had a round.
+const framesOnDisk = (studio, directory) => {
+  const files = existsSync(directory) ? readdirSync(directory).filter((name) => FRAME_FILE_PATTERN.test(name) && !name.includes("/")) : [];
+  const baseWidth = studio.frames[0]?.width ?? WIDTHS[studio.config?.platform] ?? WIDTHS.web;
+  const canDrop = Boolean(studio.rounds?.length || studio.importedFrom) && files.length > 0;
+  const kept = studio.frames.filter((frame) => files.includes(frame.file) || !canDrop);
+  const added = files
+    .filter((file) => !kept.some((frame) => frame.file === file))
+    .sort((first, second) => first.localeCompare(second, "es", { numeric: true }))
+    .map((file) => ({ file, label: titleOf(join(directory, file)) || file.replace(/\.html$/, ""), width: file === "mockup.html" ? IMPORTED_WIDTH : baseWidth }));
+  return [...kept, ...added];
+};
+
 const withFiles = (studio) => {
   const directory = join(STUDIO_DIRECTORY, studio.id);
   return {
     ...studio,
-    frames: studio.frames.map((frame) => {
+    frames: framesOnDisk(studio, directory).map((frame) => {
       const path = join(directory, frame.file);
       return { ...frame, ready: existsSync(path), updatedAt: existsSync(path) ? statSync(path).mtimeMs : null };
     }),
@@ -275,6 +296,39 @@ export const snapshotStudio = (studioId, note = "") => {
   studio.rounds = [...(studio.rounds ?? []), { version: number, savedAt: Date.now(), note: cleanText(note, 300) }];
   writeStudio(studio);
   return number;
+};
+
+// A round's version is only kept if the round changed something: the frames are copied aside before it starts and
+// become versions/vN once it ends, only when a frame differs (or appeared, or went away). A "hola" leaves no version.
+export const stageSnapshot = (studioId) => {
+  const directory = studioDirectory(studioId);
+  const studio = readStudio(studioId);
+  const ready = framesOnDisk(studio, directory).filter((frame) => existsSync(join(directory, frame.file)));
+  const pending = join(directory, "versions", `.pending-${randomUUID().slice(0, 8)}`);
+  mkdirSync(pending, { recursive: true });
+  const hashes = {};
+  for (const frame of ready) {
+    copyFileSync(join(directory, frame.file), join(pending, frame.file));
+    hashes[frame.file] = hashOf(join(directory, frame.file));
+  }
+  return { pending, hashes };
+};
+
+export const settleSnapshot = (studioId, { pending, hashes }, note = "") => {
+  const directory = studioDirectory(studioId);
+  const studio = readStudio(studioId);
+  const frames = framesOnDisk(studio, directory);
+  const now = Object.fromEntries(frames.filter((frame) => existsSync(join(directory, frame.file))).map((frame) => [frame.file, hashOf(join(directory, frame.file))]));
+  const files = new Set([...Object.keys(hashes), ...Object.keys(now)]);
+  const didChange = [...files].some((file) => hashes[file] !== now[file]);
+  studio.frames = frames.map(({ file, label, width }) => ({ file, label, width }));
+  if (didChange && Object.keys(hashes).length) {
+    const number = (versionsOf(directory).at(-1) ?? 0) + 1;
+    renameSync(pending, join(directory, "versions", `v${number}`));
+    studio.rounds = [...(studio.rounds ?? []), { version: number, savedAt: Date.now(), note: cleanText(note, 300) }];
+  } else rmSync(pending, { recursive: true, force: true });
+  writeStudio(studio);
+  return didChange;
 };
 
 // Brings a version back as the current frames; what was current is saved first, so nothing is lost.
