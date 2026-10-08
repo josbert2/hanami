@@ -1,7 +1,7 @@
 import { SECOND_MS, STREAM_BACKLOG_MS, STREAM_BLOCK_GAP_MS, STREAM_CATCH_UP_DIVISOR, STREAM_CLOCK_DONE_MARGIN_MS, STREAM_DEFAULT_BLUR_PX, STREAM_FREEZE_MARGIN_MS, STREAM_SHIMMER_SPAN_VW, STREAM_SWEEP_MS } from "../thread-constants";
 import type { StreamAppearance, StreamClock } from "../thread-types";
 import { markdownHtml } from "../markdown/markdown-html";
-import { liveFreeze } from "./stream-registry";
+import { freezeCandidates, liveFreeze } from "./stream-registry";
 import { streamStops } from "./stream-stops";
 
 const SKIPPED_WORD_HOSTS = ".source-chip, .url-pill, .source-icon, .file-chip, .local-file";
@@ -178,11 +178,15 @@ export const patchLiveAnswer = (live: HTMLElement, text: string, runId: string, 
   if (frozen && !text.startsWith(frozen.source)) frozen = null;
   const candidate = freezablePrefix(text);
   if (candidate.length > (frozen?.source.length ?? 0)) {
-    const html = markdownHtml(candidate);
-    const words = countLiveWords(html, appearance);
-    const lastBorn = clock.born[words - 1];
-    if (words && lastBorn !== undefined && performance.now() - lastBorn > appearance.streamSettle + STREAM_FREEZE_MARGIN_MS) {
-      frozen = { source: candidate, words, html };
+    let pending = freezeCandidates.get(runId);
+    if (pending?.source !== candidate) {
+      const html = markdownHtml(candidate);
+      pending = { source: candidate, words: countLiveWords(html, appearance), html };
+      freezeCandidates.set(runId, pending);
+    }
+    const lastBorn = clock.born[pending.words - 1];
+    if (pending.words && lastBorn !== undefined && performance.now() - lastBorn > appearance.streamSettle + STREAM_FREEZE_MARGIN_MS) {
+      frozen = pending;
       liveFreeze.set(runId, frozen);
     }
   }
