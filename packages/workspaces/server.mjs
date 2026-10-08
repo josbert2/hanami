@@ -2100,8 +2100,8 @@ const lensState = (agent, origin) => {
   return {
     connected: true,
     workspace: { id: workspace.id, name: workspace.name, agentName: agentNameFor(workspace), color: workspace.color, mochiColor: workspace.mochiColor ?? null, mochiEmote: workspace.mochiEmote ?? null },
-    run: live ? { runId: live.id, state: live.state, activity: live.activity, title: live.title, startedAt: live.startedAt } : null,
-    lastRun: !live && recent ? { runId: recent.runId, state: recent.state, title: recent.title, endedAt: recent.endedAt, files: recent.files, add: recent.add, del: recent.del, errorText: recent.errorText ?? null } : null,
+    run: live ? { runId: live.id, sessionId: live.sessionId ?? null, state: live.state, activity: live.activity, title: live.title, startedAt: live.startedAt } : null,
+    lastRun: !live && recent ? { runId: recent.runId, sessionId: recent.sessionId ?? null, state: recent.state, title: recent.title, endedAt: recent.endedAt, files: recent.files, add: recent.add, del: recent.del, errorText: recent.errorText ?? null } : null,
     permissions: pending.map((permission) => ({ id: permission.id, toolName: permission.toolName, summary: permission.summary, questions: permission.toolName === "AskUserQuestion" ? permission.input?.questions ?? [] : undefined, canAlwaysAllow: permission.canAlwaysAllow })),
     pedidos: { pending: pedidos.filter((pedido) => pedido.state === "pendiente").length, working: pedidos.filter((pedido) => pedido.state === "trabajando").length },
   };

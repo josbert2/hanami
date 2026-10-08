@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { WORKSPACES_POLL_MS, WORKSPACES_REQUEST_TIMEOUT_MS, WORKSPACES_URL } from "~web/constants";
+import { WORKSPACES_POLL_MS, WORKSPACES_REQUEST_TIMEOUT_MS, WORKSPACES_UI_URL, WORKSPACES_URL } from "~web/constants";
 import { readSavedDestination } from "~web/views/toolbar/agentation-send-bar";
 
 export interface WorkspaceLensQuestion {
@@ -18,6 +18,7 @@ export interface WorkspaceLensPermission {
 
 export interface WorkspaceLensRun {
   runId: string;
+  sessionId?: string | null;
   state: "working" | "approval" | "finished" | "error" | "idle";
   activity: string;
   title: string;
@@ -26,6 +27,7 @@ export interface WorkspaceLensRun {
 
 export interface WorkspaceLensLastRun {
   runId: string;
+  sessionId?: string | null;
   state: "finished" | "error" | "idle";
   title: string;
   endedAt: number;
@@ -87,9 +89,15 @@ export const answerWorkspacePermission = async (
   await refreshWorkspaceLens();
 };
 
-export const openInWorkspaces = (sessionHint?: string) => {
-  const target = sessionHint ? `${WORKSPACES_URL}/#${encodeURIComponent(sessionHint)}` : WORKSPACES_URL;
-  window.open(target, "lens-workspaces");
+// Opens Workspaces Next on this page's workspace and, when there is one, on the session that is (or was) running.
+export const openInWorkspaces = () => {
+  const lens = signalWorkspaceLens.value;
+  const params = new URLSearchParams();
+  if (lens?.workspace?.id) params.set("workspace", lens.workspace.id);
+  const sessionId = lens?.run?.sessionId ?? lens?.lastRun?.sessionId;
+  if (lens?.workspace?.id && sessionId) params.set("session", sessionId);
+  const query = params.toString();
+  window.open(query ? `${WORKSPACES_UI_URL}/?${query}` : WORKSPACES_UI_URL, "lens-workspaces");
 };
 
 export const startWorkspacesPolling = () => {
