@@ -19,7 +19,7 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const pad = (n) => String(n).padStart(2, "0");
   const hhmm = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const send = (message) => new Promise((resolve) => { try { chrome.runtime.sendMessage(message, resolve); } catch { resolve(null); } });
+  const send = (message) => new Promise((resolve) => { try { chrome.runtime.sendMessage(message, (value) => resolve(chrome.runtime.lastError ? null : value)); } catch { resolve(null); } });
 
   let focus = null;
   let holdStart = 0;

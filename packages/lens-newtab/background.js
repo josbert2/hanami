@@ -263,6 +263,7 @@ chrome.runtime.onInstalled.addListener(buildMenus);
 // La pestaña de «Añadir» avisa al guardar: el icono pasa a ✓ sin esperar la próxima vuelta.
 chrome.runtime.onMessage.addListener((message) => {
   if (message?.type === "tabs-saved") refreshSaved().then(paintActive);
+  return false;
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {

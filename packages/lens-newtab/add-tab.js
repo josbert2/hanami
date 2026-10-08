@@ -32,7 +32,7 @@
     }
   };
   const tellBackground = () => {
-    try { chrome.runtime.sendMessage({ type: "tabs-saved" }); } catch {}
+    try { chrome.runtime.sendMessage({ type: "tabs-saved" }, () => void chrome.runtime.lastError); } catch {}
   };
 
   const pixelLoader = `<span class="addtab-px" aria-hidden="true">${"<i></i>".repeat(9)}</span>`;

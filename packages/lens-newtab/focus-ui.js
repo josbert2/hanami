@@ -4,7 +4,7 @@
 "use strict";
 (() => {
   if (new URLSearchParams(location.search).has("add")) return;
-  const send = (message) => new Promise((resolve) => { try { chrome.runtime.sendMessage(message, resolve); } catch { resolve(null); } });
+  const send = (message) => new Promise((resolve) => { try { chrome.runtime.sendMessage(message, (value) => resolve(chrome.runtime.lastError ? null : value)); } catch { resolve(null); } });
   const pad = (n) => String(n).padStart(2, "0");
   const LENGTHS = [15, 25, 50];
 
