@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useProfileOwnership } from "@/hooks/use-profile-ownership";
 import { SessionTabCard } from "./session-tab-card";
+import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
 import { SessionTabIcon, SessionTabState, shortTitle, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
@@ -70,7 +71,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const moreRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
   const { tabs, lastActiveSessionId } = useSessionTabsStore(useShallow((state) => ({ tabs: state.tabs, lastActiveSessionId: state.lastActiveSessionId })));
-  const { rememberTab, closeTab, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs } = useSessionTabsStore.getState();
+  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs } = useSessionTabsStore.getState();
+  const hasClosed = useSessionTabsStore((state) => state.closed.length > 0);
   const ownership = useProfileOwnership();
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
@@ -83,6 +85,9 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [card, setCard] = useState<{ key: string; left: number; top: number } | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+  // How many tabs the last close took off: the undo in the notice brings them all back.
+  const undoCountRef = useRef(1);
   const cardTimerRef = useRef(0);
   const cardWarmUntilRef = useRef(0);
   const [announcement, setAnnouncement] = useState("");
@@ -235,6 +240,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     }
     if (hadFocus) refocusRef.current = tab.isActive ? (next?.sessionId ?? DRAFT_KEY) : activeKey;
     const name = shortTitle(tab.title, SESSION_TAB_TITLE_CHARS);
+    undoCountRef.current = 1;
     showNotice(isBusyStatus(status) ? `«${name}» sigue en marcha; la encuentras en la barra lateral.` : `Quitaste «${name}» de las pestañas; la sesión sigue en la barra lateral.`, true);
   };
 
@@ -256,8 +262,58 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   };
 
   const undoClose = () => {
-    const tab = reopenLast();
+    let tab: SessionTab | null = null;
+    for (let count = undoCountRef.current; count > 0; count -= 1) tab = reopenLast() ?? tab;
+    undoCountRef.current = 1;
     if (tab) openTab(tab);
+  };
+
+  // Cerrar otras / Cerrar las de la derecha: the tab you clicked stays and opens if the active one went with the rest.
+  const closeMany = (keep: ShownTab, closing: ShownTab[]) => {
+    const ids = closing.filter((tab) => !tab.isDraft).map((tab) => tab.sessionId);
+    if (!ids.length) return;
+    closeTabs(ids);
+    if (closing.some((tab) => tab.isActive)) openTab(keep);
+    undoCountRef.current = ids.length;
+    showNotice(`Quitaste ${ids.length === 1 ? "1 pestaña" : `${ids.length} pestañas`}; las sesiones siguen en la barra lateral.`, true);
+  };
+
+  const copyText = (text: string, done: string) => {
+    void navigator.clipboard.writeText(text).then(
+      () => showNotice(done),
+      () => showNotice("No se pudo copiar."),
+    );
+  };
+
+  const menuGroupsFor = (tab: ShownTab): SessionTabMenuItem[][] => {
+    const index = shown.indexOf(tab);
+    const savedAt = known.findIndex((candidate) => candidate.sessionId === tab.sessionId);
+    const others = shown.filter((candidate) => candidate !== tab && !candidate.isDraft);
+    const toTheRight = shown.slice(index + 1).filter((candidate) => !candidate.isDraft);
+    const link = tab.sessionId ? `${window.location.origin}/w/${tab.workspaceId}/s/${tab.sessionId}` : "";
+    const move = (delta: number) => {
+      moveTab(tab.sessionId, delta);
+      refocusRef.current = tab.key;
+    };
+    return [
+      [
+        { label: tab.isActive ? "Es la pestaña abierta" : "Abrir", isDisabled: tab.isActive, onSelect: () => openTab(tab) },
+        { label: "Copiar enlace", isDisabled: !link, onSelect: () => copyText(link, "Enlace copiado.") },
+        { label: "Copiar título", onSelect: () => copyText(tab.title, "Título copiado.") },
+      ],
+      tab.isDraft
+        ? []
+        : [
+            { label: "Mover a la izquierda", hint: "Ctrl ⇧ ←", isDisabled: savedAt <= 0, onSelect: () => move(-1) },
+            { label: "Mover a la derecha", hint: "Ctrl ⇧ →", isDisabled: savedAt < 0 || savedAt >= known.length - 1, onSelect: () => move(1) },
+          ],
+      [{ label: "Reabrir pestaña cerrada", isDisabled: !hasClosed, onSelect: undoClose }],
+      [
+        { label: "Cerrar", hint: "Supr", isDisabled: tab.isDraft && shown.length < 2, onSelect: () => close(tab) },
+        { label: "Cerrar otras", isDisabled: !others.length, onSelect: () => closeMany(tab, others) },
+        { label: "Cerrar las de la derecha", isDisabled: !toTheRight.length, onSelect: () => closeMany(tab, toTheRight) },
+      ],
+    ];
   };
 
   const focusAt = (index: number) => {
@@ -345,7 +401,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   };
 
   const onTabPointerEnter = (tab: ShownTab) => {
-    if (draggingRef.current || isMenuOpen) return;
+    if (draggingRef.current || isMenuOpen || tabMenu) return;
     window.clearTimeout(cardTimerRef.current);
     cardTimerRef.current = window.setTimeout(
       () => {
@@ -364,6 +420,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   }, []);
 
   const cardTab = card ? shown.find((tab) => tab.key === card.key) : undefined;
+  const menuTab = tabMenu ? shown.find((tab) => tab.key === tabMenu.key) : undefined;
+  const closeTabMenu = useCallback(() => setTabMenu(null), []);
   const hiddenCount = overflow.hiddenKeys.length;
   // "+" opens a new session in the active tab's workspace; on another profile's session, in this profile's last tab's.
   const ownHome = isForeignView ? (known.find((tab) => tab.sessionId === lastActiveSessionId) ?? known.at(-1)) : undefined;
@@ -431,6 +489,14 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                 event.preventDefault();
                 close(tab);
               }}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                hideCard();
+                // From the keyboard (menu key, Shift+F10) there is no pointer: the menu opens under the tab.
+                const rect = event.currentTarget.getBoundingClientRect();
+                const fromKeyboard = event.clientX === 0 && event.clientY === 0;
+                setTabMenu({ key: tab.key, x: fromKeyboard ? rect.left : event.clientX, y: fromKeyboard ? rect.bottom + CARD_GAP_PX : event.clientY });
+              }}
               onKeyDown={(event) => onTabKeyDown(event, tab)}
               onFocus={() => setFocusKey(tab.key)}
               onPointerEnter={() => onTabPointerEnter(tab)}
@@ -493,6 +559,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           onClose={closeMenu}
         />
       ) : null}
+      {tabMenu && menuTab ? <SessionTabContextMenu x={tabMenu.x} y={tabMenu.y} title={shortTitle(menuTab.title, SESSION_TAB_TITLE_CHARS)} groups={menuGroupsFor(menuTab)} onClose={closeTabMenu} /> : null}
       <SessionTabCard
         card={
           card && cardTab

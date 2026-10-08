@@ -177,3 +177,8 @@
 
 /* A session of another profile, open from a link or a notice: shown while you look at it, never saved in this strip. */
 .tabbar-tab.is-foreign .tabbar-title { font-style: italic; }
+
+/* Right click on a tab: shortcut hints on the right of the items, dimmed like the rest of the menu's secondary text. */
+.tabbar-ctx .ctx-item { display: flex; align-items: center; gap: 16px; }
+.tabbar-ctx .ctx-item:disabled { opacity: 0.4; cursor: default; }
+.tabbar-ctx-kbd { margin-left: auto; font: inherit; font-size: 11px; color: var(--dim-3, #8a8a8a); }

@@ -27,6 +27,7 @@ interface SessionTabsState {
   notice: SessionTabsNotice | null;
   rememberTab: (tab: SessionTab, evictRank?: EvictRank) => SessionTab | null;
   closeTab: (sessionId: string) => SessionTab | null;
+  closeTabs: (sessionIds: string[]) => void;
   reopenLast: () => SessionTab | null;
   moveTab: (sessionId: string, delta: number) => void;
   setOrder: (sessionIds: string[]) => void;
@@ -119,6 +120,16 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     saveTabs(next);
     set({ tabs: next, closed: [...closed, { tab: closing, index }].slice(-MAX_SESSION_TABS) });
     return next[index] ?? next[index - 1] ?? null;
+  },
+  // Several at once (Cerrar otras / a la derecha): each goes to the closed list, so the undo brings them back one by one.
+  closeTabs: (sessionIds) => {
+    const { tabs, closed } = get();
+    const closing = tabs.flatMap((tab, index) => (sessionIds.includes(tab.sessionId) ? [{ tab, index }] : []));
+    if (!closing.length) return;
+    const next = tabs.filter((tab) => !sessionIds.includes(tab.sessionId));
+    saveTabs(next);
+    // Right to left, so undoing puts back the leftmost first and each one lands in its old place.
+    set({ tabs: next, closed: [...closed, ...closing.reverse()].slice(-MAX_SESSION_TABS) });
   },
   reopenLast: () => {
     const { tabs, closed } = get();
