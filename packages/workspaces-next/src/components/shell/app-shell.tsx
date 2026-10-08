@@ -14,6 +14,7 @@ import { useRemoteCommitsNotice } from "@/components/sync-dot/use-remote-commits
 import { CurrentView } from "./current-view";
 import { ProfileDialog } from "@/components/dialogs/profile-dialog";
 import { useProfileShortcuts } from "./use-profile-shortcuts";
+import { useSidebarToggleShortcut } from "./use-sidebar-toggle";
 
 export const AppShell = () => {
   const currentView = useCurrentView();
@@ -24,6 +25,7 @@ export const AppShell = () => {
   useTabHiddenClass();
   useActivityRefresh();
   useProfileShortcuts();
+  useSidebarToggleShortcut();
   return (
     <div className="app">
       <Rail currentView={currentView} />

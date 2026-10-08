@@ -48,6 +48,16 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <SettingsRowText label="Pestañas de sesiones" hint="Las sesiones que abres quedan como pestañas arriba, estilo Chrome, aunque sean de otro workspace." />
           <SwitchButton id="pref-sessionTabs" label="Pestañas de sesiones" isOn={values.sessionTabs === "on"} onToggle={() => setAppearance({ sessionTabs: values.sessionTabs === "on" ? "off" : "on" })} />
         </div>
+        {values.sessionTabs === "on" ? (
+          <div className="settings-row">
+            <SettingsRowText label="Barra lateral angosta con pestañas" hint="Con las pestañas activas, la barra de workspaces se achica y muestra solo sus Mochis; el nombre sale al pasar el mouse." />
+            <SwitchButton id="pref-sidebarMini" label="Barra lateral angosta con pestañas" isOn={values.sidebarMini !== "off"} onToggle={() => setAppearance({ sidebarMini: values.sidebarMini === "off" ? "on" : "off" })} />
+          </div>
+        ) : null}
+        <div className="settings-row">
+          <SettingsRowText label="Ocultar la barra lateral" hint="También con Ctrl+B o el botón de la barra en el encabezado de la conversación." />
+          <SwitchButton id="pref-sidebarHidden" label="Ocultar la barra lateral" isOn={values.sidebarHidden === "on"} onToggle={() => setAppearance({ sidebarHidden: values.sidebarHidden === "on" ? "off" : "on" })} />
+        </div>
         <div className="settings-row">
           <SettingsRowText label="Línea de tiempo de la conversación" hint="Marcas de tus mensajes a la izquierda; aparece al pasar el mouse por la conversación." />
           <SwitchButton id="pref-minimap" label="Línea de tiempo de la conversación" isOn={values.minimap !== "off"} onToggle={() => setAppearance({ minimap: values.minimap === "off" ? "on" : "off" })} />

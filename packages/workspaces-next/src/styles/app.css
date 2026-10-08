@@ -414,3 +414,17 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 .ctree-row.is-folder .ctree-name { color: var(--dim); font-size: 11.5px; }
 .ctree-counts { display: inline-flex; gap: 10px; font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
 .ctree-counts .add, .ctree-counts .del { min-width: 30px; text-align: right; }
+
+/* Barra lateral: oculta con Ctrl+B (o el botón del encabezado) y angosta, solo con los Mochis, cuando hay pestañas. */
+:root[data-pref-sidebar-hidden="on"] .sidebar { display: none; }
+.sidebar-toggle svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.thread-header.has-tabbar > .sidebar-toggle { flex-shrink: 0; align-self: center; margin-right: 4px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar { width: 64px; min-width: 64px; padding: 14px 8px; overflow-x: hidden; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar :is(.workspace-text, .workspace-pin, .workspace-gear, .workspace-collapse, .workspace-count, .group-header, .session-sublist, .sidebar-footer, .ws-split-more, .workspace-badge) { display: none !important; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .ws-split { justify-content: center; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .new-workspace { width: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; border-radius: 12px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .new-workspace span { display: none; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-row { position: relative; justify-content: center; padding: 6px 0; min-height: 44px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-avatar canvas { width: 32px !important; height: 32px !important; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar :is(.workspace-unread, .annotation-count) { position: absolute; top: 2px; right: 4px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .sidebar-bottom-groups { border-top: 1px solid var(--hairline); margin-top: 8px; padding-top: 8px; }

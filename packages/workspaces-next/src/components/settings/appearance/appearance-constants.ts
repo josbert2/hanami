@@ -66,6 +66,10 @@ export const APPEARANCE_DEFAULTS = {
   unreadMode: "sessions",
   pinnedAsk: "on",
   sessionTabs: "off",
+  // With session tabs on, the sidebar narrows to the Mochis (the tabs already say where you are).
+  sidebarMini: "on",
+  // Ctrl+B or the header button: the sidebar hidden altogether.
+  sidebarHidden: "off",
   desktopNotify: "off",
   autoArchiveDays: 0,
   archiveOnMerge: "on",

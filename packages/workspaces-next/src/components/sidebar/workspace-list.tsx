@@ -12,6 +12,7 @@ import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { GroupHeader } from "./group-header";
 import { SessionSublist } from "./session-sublist";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
@@ -67,6 +68,8 @@ export const WorkspaceList = () => {
   const openWorkspaceSettings = useDialogsStore((store) => store.openWorkspaceSettings);
   const { mutate: saveField } = useSaveWorkspaceField();
   const groupSort = useGroupSort();
+  // Narrow sidebar (session tabs on): only the Mochis show, so the name goes in the tooltip.
+  const isMini = useAppearanceStore((state) => state.values.sessionTabs === "on" && state.values.sidebarMini !== "off");
 
   useEffect(() => {
     if (sessions.data) noteSessionsBaseline(sessions.data);
@@ -124,7 +127,7 @@ export const WorkspaceList = () => {
                 {...workspaceLiveInfo(live, workspace.id)}
                 now={now}
                 isCurrent={isCurrent}
-                showTip={["rail", "both"].includes(appearance.compact)}
+                showTip={isMini || ["rail", "both"].includes(appearance.compact)}
                 unread={appearance.unreadMode === "off" ? 0 : unreadCountOf(workspace, seenSessions, isCurrent && sessions.data ? { sessions: sessions.data, sessionId: currentSessionId } : null)}
                 unreadAsDot={appearance.unreadMode === "dot"}
                 annotations={pendingAnnotations[workspace.id] ?? 0}
