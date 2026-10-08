@@ -87,6 +87,8 @@ const WORKSPACES_FILE = join(CONFIG_DIRECTORY, "workspaces.json");
 const TOOL_OUTPUT_MAX_CHARS = 4000;
 const SESSION_LIST_LIMIT = 40;
 const HISTORY_LIMIT = 400;
+// ?limit= (Modo lite asks for 200): how many of the last messages a session opens with.
+const HISTORY_LIMIT_RANGE = [50, 2000];
 const GIT_TIMEOUT_MS = 3000;
 const SSE_HEARTBEAT_MS = 20_000;
 const MAX_BODY_BYTES = 25 * 1024 * 1024;
@@ -227,6 +229,8 @@ const DEFAULT_SETTINGS = {
   defaults: { model: MODELS[0].id, effort: "high", access: "ask" },
   agentationWake: true,
   warmSessions: false,
+  // Ajustes → Conectores: MCP servers (yours, the project's, claude.ai's) that Workspaces runs start without.
+  disabledConnectors: [],
   notifications: DEFAULT_NOTIFICATIONS,
 };
 
@@ -252,6 +256,7 @@ const updateSettings = (changes) => {
   if (ACCESS_MODES[defaults.access]) next.defaults.access = defaults.access;
   if (typeof changes.agentationWake === "boolean") next.agentationWake = changes.agentationWake;
   if (typeof changes.warmSessions === "boolean") next.warmSessions = changes.warmSessions;
+  if (Array.isArray(changes.disabledConnectors)) next.disabledConnectors = [...new Set(changes.disabledConnectors.filter((name) => typeof name === "string" && name))];
   for (const [key, value] of Object.entries(changes.notifications ?? {})) {
     if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
   }
@@ -1023,7 +1028,40 @@ const sendToolInput = (liveRun, input) => {
   });
 };
 
+// ── Connectors (Ajustes → Conectores) ───────────────────────────────────────────────────────────────
+// The MCP servers a session starts with, as Claude reports them when it starts (that is the only place the claude.ai
+// connectors show up), plus the ones in ~/.claude.json even if no run has started with them yet. Turning one off
+// keeps every Workspaces run from loading it (managedSettings.deniedMcpServers); terminal sessions are untouched.
+const CONNECTORS_SEEN_FILE = join(CONFIG_DIRECTORY, "connectors-seen.json");
+const BUILT_IN_CONNECTORS = new Set(["pedidos", "credenciales"]);
+
+const rememberConnectors = (servers) => {
+  const seen = readJson(CONNECTORS_SEEN_FILE);
+  let didChange = false;
+  for (const server of servers) {
+    if (!server?.name || BUILT_IN_CONNECTORS.has(server.name)) continue;
+    if (seen[server.name]?.status === server.status) continue;
+    seen[server.name] = { status: server.status, seenAt: Date.now() };
+    didChange = true;
+  }
+  if (!didChange) return;
+  try {
+    writeFileAtomic(CONNECTORS_SEEN_FILE, `${JSON.stringify(seen, null, 2)}\n`);
+  } catch {}
+};
+
+const listConnectors = () => {
+  const seen = readJson(CONNECTORS_SEEN_FILE);
+  const configured = Object.keys(readJson(join(homedir(), ".claude.json")).mcpServers ?? {});
+  const disabled = new Set(readSettings().disabledConnectors);
+  const names = [...new Set([...Object.keys(seen), ...configured])].filter((name) => !BUILT_IN_CONNECTORS.has(name));
+  return names
+    .map((name) => ({ name, status: seen[name]?.status ?? null, source: name.startsWith("claude.ai ") ? "claude.ai" : configured.includes(name) ? "Tuyo" : "Proyecto", enabled: !disabled.has(name) }))
+    .sort((first, second) => first.source.localeCompare(second.source) || first.name.localeCompare(second.name));
+};
+
 const handleRunMessage = (liveRun, message) => {
+  if (message.type === "system" && message.subtype === "init" && Array.isArray(message.mcp_servers)) rememberConnectors(message.mcp_servers);
   // The agents this run delegated to: when it ends, the Mentor may offer to train them with it.
   if (message.type === "assistant") {
     for (const block of message.message?.content ?? []) {
@@ -1504,6 +1542,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     },
     }),
     settingSources: ["user", "project", "local"],
+    ...(readSettings().disabledConnectors.length ? { managedSettings: { deniedMcpServers: readSettings().disabledConnectors.map((serverName) => ({ serverName })) } } : {}),
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
     agents: isLean ? {} : toSdkAgents(agentsForWorkspace(workspace.id)),
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
@@ -1534,7 +1573,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     });
 
   if (readSettings().warmSessions) {
-    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, agents: options.agents, append: options.systemPrompt.append, env: profileEnv() });
+    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, agents: options.agents, append: options.systemPrompt.append, env: profileEnv(), denied: options.managedSettings?.deniedMcpServers ?? [] });
     const warm = sessionId ? warmBySession.get(sessionId) : null;
     if (warm && warm.key === warmKey && warm.runRef.current?.ended !== false) {
       clearTimeout(warm.idleTimer);
@@ -2018,8 +2057,8 @@ const transcriptStamp = (workspacePath, sessionId) => {
     return "";
   }
 };
-const recentMessages = async (workspace, sessionId) => {
-  const key = `${workspace.path}:${sessionId}`;
+const recentMessages = async (workspace, sessionId, limit = HISTORY_LIMIT) => {
+  const key = `${workspace.path}:${sessionId}:${limit}`;
   const stamp = transcriptStamp(workspace.path, sessionId);
   const cached = historyCache.get(key);
   if (cached && stamp && cached.stamp === stamp) {
@@ -2028,7 +2067,7 @@ const recentMessages = async (workspace, sessionId) => {
     return cached;
   }
   const everything = await getSessionMessages(sessionId, { dir: workspace.path });
-  const hidden = Math.max(0, everything.length - HISTORY_LIMIT);
+  const hidden = Math.max(0, everything.length - limit);
   const entry = {
     stamp,
     messages: hidden ? everything.slice(hidden) : everything,
@@ -2042,9 +2081,9 @@ const recentMessages = async (workspace, sessionId) => {
   return entry;
 };
 
-const loadSessionItems = async (workspace, sessionId, { all = false } = {}) => {
+const loadSessionItems = async (workspace, sessionId, { all = false, limit = HISTORY_LIMIT } = {}) => {
   // "Cargar anteriores" needs the whole history: that one still parses everything.
-  const recent = all ? null : await recentMessages(workspace, sessionId);
+  const recent = all ? null : await recentMessages(workspace, sessionId, limit);
   const everything = all ? await getSessionMessages(sessionId, { dir: workspace.path }) : null;
   const hidden = all ? 0 : recent.hidden;
   const messages = all ? everything : recent.messages;
@@ -2769,6 +2808,7 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ok: true, position: list.findIndex((entry) => entry.email === email) + 1 });
   }
 
+  if (parts[1] === "connectors" && method === "GET") return sendJson(response, 200, listConnectors());
   if (parts[1] === "settings") {
     if (method === "GET") return sendJson(response, 200, readSettings());
     if (method === "PATCH") return sendJson(response, 200, updateSettings(await readBody(request)));
@@ -3069,7 +3109,7 @@ const route = async (request, response) => {
   }
 
   if (parts[3] === "sessions" && method === "GET") {
-    if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4], { all: url.searchParams.get("all") === "1" }));
+    if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4], { all: url.searchParams.get("all") === "1", limit: Math.min(HISTORY_LIMIT_RANGE[1], Math.max(HISTORY_LIMIT_RANGE[0], Number(url.searchParams.get("limit")) || HISTORY_LIMIT)) }));
     return sendJson(response, 200, await listWorkspaceSessions(workspace));
   }
 

@@ -2,6 +2,7 @@
 import { AccentGroup } from "./appearance/accent-group";
 import { AfkSettingsCard } from "./general/afk/afk-settings-card";
 import { AgentationGroup } from "./integrations/agentation-group";
+import { ConnectorsGroup } from "./integrations/connectors-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
@@ -139,6 +140,14 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Integraciones
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="connectors" aria-current={isNavCurrent("connectors")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5" />
+        </svg>
+        <span>
+          Conectores
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="git" aria-current={isNavCurrent("git")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <circle cx="6" cy="6" r="2.5" />
@@ -213,6 +222,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <SoundsGroup isSectionShown={isSectionShown} />
       <MochiGroup isSectionShown={isSectionShown} />
       <AgentationGroup isSectionShown={isSectionShown} />
+      <ConnectorsGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="keys" hidden={!isSectionShown("keys")}>
         <h2>
           Atajos

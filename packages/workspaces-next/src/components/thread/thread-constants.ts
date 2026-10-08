@@ -3,6 +3,8 @@ export const LONG_MESSAGE_LINES = 6;
 export const USER_IMAGES_SHOWN = 4;
 export const RESUME_GAP_MS = 45 * 60 * 1000;
 export const TURN_WINDOW = 30;
+// Modo lite: a session opens with its last 200 messages; the rest only with «Cargar anteriores».
+export const LITE_HISTORY_LIMIT = 200;
 export const DIFF_MAX_ROWS = 40;
 export const DIFF_LCS_MAX_CELLS = 40_000;
 export const TRACE_ROW_DETAIL_LINES = 8;

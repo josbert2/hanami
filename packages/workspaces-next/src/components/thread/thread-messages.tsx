@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { Run, Workspace } from "@/api/types";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { formatWhen } from "@/utils/format-when";
 import { HeroEmpty } from "./hero-empty";
 import { LiveAnswer } from "./live-answer";
@@ -98,6 +99,9 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
   const isLoadingOlderRef = useRef(false);
+  const isLite = useAppearanceStore((state) => state.values.lite === "on");
+  // Off, it isn't mounted at all (the CSS used to only hide it, while it kept measuring the thread).
+  const isMinimapOn = useAppearanceStore((state) => state.values.minimap !== "off");
   const turnWindow = useThreadUiStore((state) => (viewKey ? state.turnWindow[viewKey] : undefined)) ?? TURN_WINDOW;
   const setTurnWindow = useThreadUiStore((state) => state.setTurnWindow);
 
@@ -144,11 +148,12 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
 
   useRevealMessage({ containerRef, sessionId, hasItems: !isEmpty && items.length > 0, olderCount, renderVersion, loadOlderTurns, releaseFollow });
 
-  // Reaching the top adds the previous batch (and, for long sessions the server cut, first fetches the rest).
+  // Reaching the top adds the previous batch (and, for long sessions the server cut, first fetches the rest). In Modo
+  // lite only the button does.
   useEffect(() => {
     const container = containerRef.current;
     const sentinel = container?.querySelector("[data-load-older]");
-    if (!container || !sentinel) return;
+    if (!container || !sentinel || isLite) return;
     const observer = new IntersectionObserver(
       (records) => {
         if (!records.some((record) => record.isIntersecting)) return;
@@ -159,7 +164,7 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [loadOlderTurns, olderCount]);
+  }, [isLite, loadOlderTurns, olderCount]);
 
   useLayoutEffect(() => {
     const frame = requestAnimationFrame(() => placeThinking(containerRef.current, threadRef.current, thinkingRef.current));
@@ -231,7 +236,7 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
           </>
         )}
       </div>
-      <ThreadMinimap containerRef={containerRef} threadRef={threadRef} renderVersion={renderVersion} isEmpty={isEmpty} workspaceColor={workspace.color} olderCount={olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} />
+      {isMinimapOn ? <ThreadMinimap containerRef={containerRef} threadRef={threadRef} renderVersion={renderVersion} isEmpty={isEmpty} workspaceColor={workspace.color} olderCount={olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} /> : null}
       <button type="button" id="jump-latest" className="jump-latest" hidden={!isJumpVisible} onClick={jumpToLatest}>
         <svg viewBox="0 0 24 24" width="13" height="13">
           <path d="M12 5v14M6 13l6 6 6-6" />

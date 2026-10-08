@@ -1,14 +1,17 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "@/api/client";
+import { isLiteMode } from "@/utils/lite-mode";
 import type { Checkpoint, EmptySuggestion, GithubSummary, LibraryAgent, ThreadItem } from "./thread-types";
 import { saveCachedSession } from "./session-cache";
+import { LITE_HISTORY_LIMIT } from "./thread-constants";
 import { useThreadStore } from "./thread-store";
 
 export const sessionItemsQuery = (workspaceId: string, sessionId: string, isFull = false) =>
   queryOptions({
-    queryKey: ["workspaces", workspaceId, "sessions", sessionId, "items", isFull ? "all" : "recent"],
+    queryKey: ["workspaces", workspaceId, "sessions", sessionId, "items", isFull ? "all" : isLiteMode() ? "lite" : "recent"],
     queryFn: async ({ signal }) => {
-      const items = await apiRequest<ThreadItem[]>(`/workspaces/${workspaceId}/sessions/${sessionId}${isFull ? "?all=1" : ""}`, { signal }).catch(() => []);
+      const range = isFull ? "?all=1" : isLiteMode() ? `?limit=${LITE_HISTORY_LIMIT}` : "";
+      const items = await apiRequest<ThreadItem[]>(`/workspaces/${workspaceId}/sessions/${sessionId}${range}`, { signal }).catch(() => []);
       useThreadStore.getState().receiveSession(sessionId, items, { replace: isFull });
       void saveCachedSession(workspaceId, sessionId, items);
       return items;
