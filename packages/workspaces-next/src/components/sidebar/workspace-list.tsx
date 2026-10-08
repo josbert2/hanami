@@ -5,7 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import { profilesQuery, sessionsQuery, workspacesQuery } from "@/api/queries";
 import { profileWorkspaces } from "@/utils/profile-workspaces";
 import type { Session, Workspace } from "@/api/types";
-import { UNREAD_GRACE_MS } from "@/constants";
+import { ARCHIVED_GROUP, ARCHIVED_OPEN_KEY, UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
@@ -107,10 +107,11 @@ export const WorkspaceList = () => {
   const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: shown, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [shown, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);
 
   const renderGroup = (group: WorkspaceGroup) => {
-    const isExpanded = !collapsedGroups.includes(group.name);
+    const isArchive = group.name === ARCHIVED_GROUP;
+    const isExpanded = isArchive ? collapsedGroups.includes(ARCHIVED_OPEN_KEY) : !collapsedGroups.includes(group.name);
     return (
       <Fragment key={group.name}>
-        <GroupHeader group={group.name} count={group.workspaces.length} isExpanded={isExpanded} onToggle={() => !groupSort.isClickAfterDrag() && toggleGroup(group.name)} />
+        <GroupHeader group={group.name} count={group.workspaces.length} isExpanded={isExpanded} onToggle={() => !groupSort.isClickAfterDrag() && toggleGroup(isArchive ? ARCHIVED_OPEN_KEY : group.name)} />
         {isExpanded
           ? group.workspaces.map((workspace) => {
               const isCurrent = workspace.id === currentWorkspaceId;
@@ -146,7 +147,7 @@ export const WorkspaceList = () => {
   return (
     <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces" onPointerDown={groupSort.onPointerDown} onKeyDown={groupSort.onKeyDown}>
       {top.map(renderGroup)}
-      {bottom.length ? <div className="sidebar-bottom-groups">{bottom.map(renderGroup)}</div> : null}
+      {bottom.length ? <div className="sidebar-bottom-groups">{bottom.map((group) => (group.name === ARCHIVED_GROUP ? <div key={group.name} className="sidebar-archived">{renderGroup(group)}</div> : renderGroup(group)))}</div> : null}
       <SnoozeMenu />
       <WorkspaceContextMenu />
     </nav>

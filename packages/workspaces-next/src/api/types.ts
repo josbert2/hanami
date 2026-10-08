@@ -87,6 +87,8 @@ export interface Workspace {
   pinnedSessions?: string[];
   snoozedSessions?: Record<string, number>;
   neverPause?: boolean;
+  // Archived whole: it leaves its group and waits in «Archivados» at the end of the sidebar.
+  archived?: boolean;
   // The "Consultas" workspace (loose sessions, no project): the server marks it when it creates it.
   scratch?: boolean;
   git?: { branch?: string };

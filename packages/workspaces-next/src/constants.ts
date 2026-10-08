@@ -28,6 +28,9 @@ export const UNREAD_GRACE_MS = 1500;
 export const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
 export const BOTTOM_CATEGORIES = ["En pausa", "Terminados"];
 export const PINNED_GROUP = "Fijados";
+export const ARCHIVED_GROUP = "Archivados";
+// «Archivados» starts closed; this key in collapsedGroups means it was opened.
+export const ARCHIVED_OPEN_KEY = "Archivados:abierto";
 export const UNGROUPED_GROUP = "Proyectos";
 export const LOADER_PIXELS = 9;
 export const WORKSPACE_MOCHI_TINT = 0.45;

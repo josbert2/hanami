@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
-import { workspacesQuery } from "@/api/queries";
+import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
 import { DEFAULT_CATEGORIES } from "@/constants";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
@@ -74,6 +74,19 @@ export const WorkspaceContextMenu = () => {
     closeMenu();
     openWorkspaceSettings(target.id);
   };
+  // Archiving the whole workspace takes it to «Archivados» (unpinned); its sessions and folder stay as they are.
+  const toggleArchived = (target: Workspace) => {
+    closeMenu();
+    saveField({ workspaceId: target.id, changes: target.archived ? { archived: false } : { archived: true, pinned: false } });
+  };
+  // Every session of the workspace to its archived list at once (the open one included: you can still open it).
+  const archiveAllSessions = async (target: Workspace) => {
+    closeMenu();
+    const sessions = await queryClient.fetchQuery(sessionsQuery(target.id)).catch(() => null);
+    if (!sessions?.length) return;
+    if (!window.confirm(`¿Archivar las ${sessions.length} sesiones de "${target.name}"? Siguen en la carpeta y puedes verlas en «Archivadas».`)) return;
+    saveField({ workspaceId: target.id, changes: { archivedSessions: [...new Set([...(target.archivedSessions ?? []), ...sessions.map((session) => session.sessionId)])], pinnedSessions: [] } });
+  };
   const remove = async (target: Workspace) => {
     closeMenu();
     if (!window.confirm(`¿Quitar "${target.name}" de Lens? La carpeta y sus sesiones no se borran.`)) return;
@@ -115,6 +128,13 @@ export const WorkspaceContextMenu = () => {
           </button>
           <button type="button" role="menuitem" className="ctx-item" data-ctx-settings="" onClick={() => configure(workspace)}>
             Configurar…
+          </button>
+          <i className="ctx-sep" />
+          <button type="button" role="menuitem" className="ctx-item" data-ctx-archive-sessions="" onClick={() => void archiveAllSessions(workspace)}>
+            Archivar todas sus sesiones…
+          </button>
+          <button type="button" role="menuitem" className="ctx-item" data-ctx-archive="" onClick={() => toggleArchived(workspace)}>
+            {workspace.archived ? "Sacar de Archivados" : "Archivar workspace"}
           </button>
           <i className="ctx-sep" />
           <button type="button" role="menuitem" className="ctx-item is-danger" data-ctx-remove="" onClick={() => void remove(workspace)}>
