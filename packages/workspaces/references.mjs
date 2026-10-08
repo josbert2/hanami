@@ -12,7 +12,7 @@ const PLATFORMS = new Set(["web", "ios", "sites"]);
 
 let nextRequestId = 1;
 // Stateless streamable HTTP: one POST per call, the answer comes back as a single SSE message.
-const callTool = async (name, toolArguments) => {
+export const callTool = async (name, toolArguments) => {
   const response = await fetch(MOBBIN_MCP_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },

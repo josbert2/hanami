@@ -28,7 +28,7 @@ import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { CHECKLIST_RULES } from "./checklists.mjs";
-import { listMockups, mockupFile, mockupPrompt } from "./mockups.mjs";
+import { listMockups, mockupAssetBase, organizeMockups, mockupFile, mockupPrompt, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
@@ -70,6 +70,8 @@ import {
   suggestPullRequest,
 } from "./publish.mjs";
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
+import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
+import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 // A second instance to try server changes while the real one keeps its runs: no Agentation wake-ups, MySQL, sync,
@@ -1178,9 +1180,27 @@ const handleRunMessage = (liveRun, message) => {
   }
 };
 
+// The Estudio always has its design library (mobbin-pro / mobbin-clone), even when Ajustes → Conectores turned it off
+// for the rest of the runs.
+const STUDIO_CONNECTORS = ["mobbin-pro", "mobbin-clone"];
+const deniedConnectorsFor = (studioDirectory) => readSettings().disabledConnectors.filter((name) => !studioDirectory || !STUDIO_CONNECTORS.includes(name));
+
+// An Estudio run designs, it doesn't touch the project: reading, skills, subagents and the design library go through,
+// and writing only inside its own folder. Anything else (Bash, edits elsewhere) still asks.
+const STUDIO_FREE_TOOLS = new Set(["Read", "Glob", "Grep", "Skill", "Task", "Agent", "TodoWrite", "WebFetch", "WebSearch", "ToolSearch", "LS"]);
+const STUDIO_WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit"]);
+const isStudioSafe = (liveRun, toolName, input) => {
+  if (!liveRun.studioDirectory) return false;
+  if (STUDIO_FREE_TOOLS.has(toolName) || STUDIO_CONNECTORS.some((name) => toolName.startsWith(`mcp__${name}__`))) return true;
+  if (!STUDIO_WRITE_TOOLS.has(toolName)) return false;
+  const target = resolve(String(input?.file_path ?? ""));
+  return target.startsWith(`${liveRun.studioDirectory}/`);
+};
+
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
   // The board tools only touch the pedidos list, never the project: no need to ask.
   if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__")) return { behavior: "allow", updatedInput: input };
+  if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
   const isQuestion = toolName === "AskUserQuestion";
   const waitingActivity = isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`;
@@ -1295,6 +1315,7 @@ process.on("unhandledRejection", (error) => console.error("[workspaces] promesa 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
     for (const warm of warmPool) closeWarm(warm);
+    closeAllPx0();
     for (const terminal of terminals.values()) {
       try {
         process.kill(-terminal.child.pid, "SIGTERM");
@@ -1463,7 +1484,30 @@ const resumeInterruptedRuns = () => {
   }
 };
 
-const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode }) => {
+// What a round asked for, in one line, to label the version saved right before it.
+const roundNote = (body) => {
+  const pins = Array.isArray(body.pins) ? body.pins.filter((pin) => String(pin?.note ?? "").trim()) : [];
+  const text = String(body.text ?? "").trim().split("\n")[0];
+  return [text, pins.length ? `${pins.length} marca${pins.length === 1 ? "" : "s"}: ${pins.map((pin) => String(pin.note).trim()).join(" · ")}` : ""].filter(Boolean).join(" — ");
+};
+
+// A new estudio's child session gets its id once Claude starts; it's written to the estudio as soon as it's known.
+const STUDIO_LINK_POLL_MS = 400;
+const STUDIO_LINK_TIMEOUT_MS = 5 * 60_000;
+const linkStudioWhenKnown = (studioId, liveRun) => {
+  const startedAt = Date.now();
+  const timer = setInterval(() => {
+    if (liveRun.sessionId) {
+      clearInterval(timer);
+      try {
+        linkStudioSession(studioId, liveRun.sessionId);
+        broadcast({ type: "studio", workspaceId: liveRun.workspaceId, studioId });
+      } catch {}
+    } else if (Date.now() - startedAt > STUDIO_LINK_TIMEOUT_MS) clearInterval(timer);
+  }, STUDIO_LINK_POLL_MS);
+};
+
+const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode, studioDirectory }) => {
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
   const isLean = mode === "normal" || mode === "fast";
   const busyRun = [...runs.values()].find(
@@ -1476,6 +1520,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
   const abortController = new AbortController();
   const liveRun = {
     id: randomUUID(),
+    studioDirectory: studioDirectory ?? null,
     workspaceId: workspace.id,
     sessionId: sessionId ?? null,
     state: "working",
@@ -1542,7 +1587,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     },
     }),
     settingSources: ["user", "project", "local"],
-    ...(readSettings().disabledConnectors.length ? { managedSettings: { deniedMcpServers: readSettings().disabledConnectors.map((serverName) => ({ serverName })) } } : {}),
+    ...(deniedConnectorsFor(studioDirectory).length ? { managedSettings: { deniedMcpServers: deniedConnectorsFor(studioDirectory).map((serverName) => ({ serverName })) } } : {}),
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
     agents: isLean ? {} : toSdkAgents(agentsForWorkspace(workspace.id)),
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
@@ -2023,7 +2068,9 @@ const removeKnowledgeFile = (workspace, requestedPath) => {
 
 const listWorkspaceSessions = async (workspace) => {
   const sessions = await listSessions({ dir: workspace.path, limit: SESSION_LIST_LIMIT }).catch(() => []);
-  return sessions.map((session) => ({
+  // The Estudio's sessions live inside the Estudio only, never in the workspace's list or tabs.
+  const studioSessions = studioSessionIds();
+  return sessions.filter((session) => !studioSessions.has(session.sessionId)).map((session) => ({
     sessionId: session.sessionId,
     title: session.customTitle || session.summary || "Sesión sin título",
     lastModified: session.lastModified,
@@ -2695,6 +2742,34 @@ const route = async (request, response) => {
     }
   }
 
+  // Estudio (studio.mjs): palettes, icon sets and the frames' HTML (same origin, so the canvas can pin on them).
+  if (parts[1] === "studio") {
+    try {
+      if (parts[2] === "palettes" && !parts[3] && method === "GET") return sendJson(response, 200, listPalettes());
+      if (parts[2] === "palettes" && !parts[3] && method === "POST") return sendJson(response, 200, savePalette(await readBody(request)));
+      if (parts[2] === "palettes" && parts[3] && method === "DELETE") {
+        deletePalette(parts[3]);
+        return sendJson(response, 200, { ok: true });
+      }
+      if (parts[2] === "icon-sets" && method === "GET") return sendJson(response, 200, await listIconSets());
+      if (parts[2] === "files" && parts[3] && parts[4] && method === "GET") {
+        const filePath = studioFile(parts[3], parts.slice(4).map(decodeURIComponent).join("/"));
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        return response.end(withBaseHref(readFileSync(filePath, "utf8"), studioAssetBase(parts[3])));
+      }
+    } catch (error) {
+      if (error instanceof StudioError) throw new HttpError(error.status, error.message);
+      throw new HttpError(502, error.message);
+    }
+  }
+
+  // Sorting the made mockups (Estudio → Hechos): which workspace they belong to and their category.
+  if (parts[1] === "mockups" && !parts[2] && method === "PATCH") {
+    const body = await readBody(request);
+    if (body.workspaceId && !readWorkspaces().some((candidate) => candidate.id === body.workspaceId)) throw new HttpError(404, "No existe ese workspace");
+    return sendJson(response, 200, organizeMockups({ ids: body.ids, workspaceId: body.workspaceId, category: body.category }));
+  }
+
   // A mockup's page or capture, served from the lens's folder (the mockup is a self-contained HTML).
   if (parts[1] === "mockups" && parts[2] && method === "GET") {
     const fileName = parts[3] === "captura" ? "captura.webp" : "mockup.html";
@@ -2705,7 +2780,7 @@ const route = async (request, response) => {
       throw new HttpError(404, error.message);
     }
     response.writeHead(200, { "content-type": fileName.endsWith(".webp") ? "image/webp" : "text/html; charset=utf-8", "cache-control": "no-store" });
-    return response.end(readFileSync(filePath));
+    return response.end(fileName.endsWith(".webp") ? readFileSync(filePath) : withBaseHref(readFileSync(filePath, "utf8"), mockupAssetBase(parts[2])));
   }
 
   // ── Adjuntos view: every file sent from the composer, to look through and clear out. ──
@@ -3135,6 +3210,15 @@ const route = async (request, response) => {
       throw error;
     }
   }
+  // px0 over the workspace's folder, framed full screen by the UI (px0.mjs).
+  if (parts[3] === "px0" && method === "POST") {
+    try {
+      return sendJson(response, 200, await openPx0(workspace.path));
+    } catch (error) {
+      if (error instanceof Px0Error) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+  }
   if (parts[3] === "history" && method === "GET") return sendJson(response, 200, await readHistory(workspace));
   if (parts[3] === "github" && parts[4] === "done-branches" && method === "GET") {
     return sendJson(response, 200, { branches: await readDoneBranches(workspace.path) });
@@ -3170,6 +3254,61 @@ const route = async (request, response) => {
       }
       if (!text.replace("/mockup", "").trim()) throw new HttpError(400, "Escribe qué mockup quieres");
       return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text, images: [] })));
+    }
+  }
+
+  // Estudio: the workspace's estudios, a new one (brief of the parent session + first run of its child session),
+  // changes for the child session, and passing a frame to code in a new session of the workspace.
+  if (parts[3] === "studio") {
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, listStudios(workspace.id));
+      if (parts[4] === "tokens" && method === "GET") return sendJson(response, 200, projectPalette(workspace.path));
+      if (parts[4] === "import" && method === "POST") return sendJson(response, 200, importMockup({ workspace, mockupId: String((await readBody(request)).mockupId ?? "") }));
+      if (!parts[4] && method === "POST") {
+        const body = await readBody(request);
+        const parentSessionId = typeof body.parentSessionId === "string" && /^[\w-]+$/.test(body.parentSessionId) ? body.parentSessionId : null;
+        const parentItems = parentSessionId ? await loadSessionItems(workspace, parentSessionId, { limit: HISTORY_LIMIT_RANGE[1] }).catch(() => []) : [];
+        const { studio, prompt } = await createStudio({ workspace, config: body.config, parentSessionId, parentItems });
+        const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], model: body.model, effort: body.effort, access: body.access, source: "studio", studioDirectory: studioDirectoryOf(studio.id) });
+        linkStudioWhenKnown(studio.id, liveRun);
+        return sendJson(response, 202, { studio, run: runSnapshot(liveRun) });
+      }
+      if (parts[4] && !parts[5] && method === "GET") return sendJson(response, 200, getStudio(parts[4]));
+      if (parts[4] && parts[5] === "session" && method === "POST") return sendJson(response, 200, switchStudioSession(parts[4], (await readBody(request)).sessionId ?? null));
+      if (parts[4] && !parts[5] && method === "PATCH") return sendJson(response, 200, updateStudio(parts[4], await readBody(request)));
+      if (parts[4] && !parts[5] && method === "DELETE") {
+        deleteStudio(parts[4]);
+        return sendJson(response, 200, { ok: true });
+      }
+      if (parts[4] && parts[5] === "message" && method === "POST") {
+        const body = await readBody(request);
+        const studio = getStudio(parts[4]);
+        // No session yet (brought from Hechos, or "Nueva sesión"): this message starts one that knows the estudio.
+        // While the estudio's first run is still starting there's nothing to resume either way.
+        const isFresh = !studio.sessionId;
+        if (isFresh && !studio.importedFrom && !studio.sessions.length) throw new HttpError(409, "La sesión del estudio todavía está arrancando");
+        const changes = changesPrompt(studio.id, { text: body.text, pins: body.pins, skills: body.skills, agent: body.agent });
+        const text = isFresh ? `${resumeIntro(studio.id)}\n${changes}` : changes;
+        snapshotStudio(studio.id, roundNote(body));
+        const liveRun = startRun({ workspace, sessionId: studio.sessionId, text, images: [], model: body.model, effort: body.effort, access: body.access, source: "studio", studioDirectory: studioDirectoryOf(studio.id) });
+        if (isFresh) linkStudioWhenKnown(studio.id, liveRun);
+        return sendJson(response, 202, runSnapshot(liveRun));
+      }
+      if (parts[4] && parts[5] === "versions" && !parts[6] && method === "POST") {
+        const body = await readBody(request);
+        const number = snapshotStudio(parts[4], String(body.note ?? "").trim() || "Punto guardado a mano");
+        if (!number) throw new HttpError(409, "Todavía no hay marcos para guardar");
+        return sendJson(response, 201, getStudio(parts[4]));
+      }
+      if (parts[4] && parts[5] === "restore" && method === "POST") return sendJson(response, 200, restoreStudioVersion(parts[4], (await readBody(request)).version));
+      if (parts[4] && parts[5] === "implement" && method === "POST") {
+        const body = await readBody(request);
+        const liveRun = startRun({ workspace, sessionId: null, text: implementPrompt(parts[4], String(body.file ?? "")), images: [] });
+        return sendJson(response, 202, runSnapshot(liveRun));
+      }
+    } catch (error) {
+      if (error instanceof StudioError) throw new HttpError(error.status, error.message);
+      throw error;
     }
   }
 

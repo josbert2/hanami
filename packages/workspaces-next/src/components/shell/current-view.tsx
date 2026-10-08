@@ -24,6 +24,7 @@ const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, ComponentType> = {
   copy: lazyView(() => import("@/components/views/copy/copy-view").then((module) => module.CopyView)),
   backgrounds: lazyView(() => import("@/components/views/backgrounds/backgrounds-view").then((module) => module.BackgroundsView)),
   fluent: lazyView(() => import("@/components/views/fluent/fluent-view").then((module) => module.FluentView)),
+  studio: lazyView(() => import("@/components/views/studio/studio-view").then((module) => module.StudioView)),
   notes: lazyView(() => import("@/components/views/notes/notes-view").then((module) => module.NotesView)),
   transfer: lazyView(() => import("@/components/views/transfer/transfer-view").then((module) => module.TransferView)),
   attachments: lazyView(() => import("@/components/views/attachments/attachments-view").then((module) => module.AttachmentsView)),

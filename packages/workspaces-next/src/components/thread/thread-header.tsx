@@ -7,6 +7,7 @@ import { PlanButton } from "./checklist/plan-panel";
 import { useLensConnectionsStore } from "@/live/lens-connections-store";
 import { GithubPill } from "./github-pill";
 import { PedidosChip } from "./pedidos-chip";
+import { Px0Button } from "@/components/px0/px0-button";
 import { SessionTabs } from "./session-tabs";
 
 export interface ThreadHeaderActions {
@@ -118,6 +119,7 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
         <PlanButton />
         <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
+        <Px0Button workspace={workspace} />
         <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} isScratch={workspace.scratch} />
         <button
           type="button"
@@ -159,6 +161,7 @@ export const ThreadHeader = (props: ThreadHeaderProps) => {
       <span className="spacer" />
       <PlanButton />
       <EnvironmentButton workspace={workspace} runs={runs} />
+      <Px0Button workspace={workspace} />
       <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} />
       <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
         <PanelIcon />

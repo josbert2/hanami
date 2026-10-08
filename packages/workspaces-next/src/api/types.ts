@@ -109,6 +109,10 @@ export interface Run {
   title?: string;
   activity?: string;
   startedAt?: number;
+  /** "studio" for the Estudio's runs, kept apart from the workspace's (runs-store). */
+  source?: string;
+  /** Set here when a run reaches a final state, for "Listo en 32 s". */
+  endedAt?: number;
 }
 
 export interface Permission {

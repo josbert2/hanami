@@ -1,13 +1,38 @@
 // The lens's mockups (~/.cache/agentation/mockups) inside Workspaces: listed per project, served from here so the
 // lens server doesn't need to be up, and turned into requests (pass to code, a new version, a new mockup).
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, normalize } from "node:path";
 
 const MOCKUPS_DIRECTORY = join(homedir(), ".cache", "agentation", "mockups");
 const PROJECTS_FILE = join(homedir(), ".config", "agentation", "proyectos.json");
 const MOCKUP_ID_PATTERN = /^[\w-]+$/;
-const LIST_LIMIT = 150;
+const LIST_LIMIT = 300;
+const CATEGORY_MAX = 40;
+const NO_CATEGORY = "Sin categoría";
+const ROUTE_NOISE = new Set(["dashboard", "admin", "app", "panel", "es", "en", "index", "home", "new", "edit", "create"]);
+const capitalize = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
+
+// Its category: the one you gave it, or a guess from the page's route (/dashboard/channels → Channels) or the id.
+const categoryOf = (meta, mockupId) => {
+  if (meta.categoria) return String(meta.categoria);
+  const fromPage = (() => {
+    try {
+      return meta.pagina ? new URL(meta.pagina).pathname : "";
+    } catch {
+      return "";
+    }
+  })();
+  // meta.ruta is sometimes the element's CSS path, not the page's: only a real route counts.
+  const route = fromPage || (/^\/[^\s>]*$/.test(String(meta.ruta ?? "")) ? meta.ruta : "");
+  const segment = String(route).split("/").filter((part) => part && !ROUTE_NOISE.has(part.toLowerCase()) && !/^\d+$/.test(part) && !/^[0-9a-f-]{16,}$/i.test(part))[0];
+  // "Canales: la lista…" → Canales.
+  const lead = String(meta.pedido ?? "").match(/^\s*([^:\n]{2,24}):/)?.[1]?.trim();
+  if (lead) return capitalize(lead);
+  if (segment) return capitalize(decodeURIComponent(segment).replace(/[-_]+/g, " "));
+  const slug = mockupId.match(/^manual-\d{8}-\d{4}-([a-z0-9]+)/i)?.[1];
+  return slug ? capitalize(slug) : NO_CATEGORY;
+};
 
 const readJson = (filePath, fallback) => {
   try {
@@ -54,7 +79,9 @@ export const listMockups = ({ workspaces, currentId }) => {
       const meta = readJson(join(directory, "meta.json"), {});
       const pageOrigin = meta.pagina ? originOf(meta.pagina) : null;
       const folder = meta.carpeta ? expandHome(meta.carpeta) : "";
+      const assigned = meta.workspaceId ? owners.find((workspace) => workspace.id === meta.workspaceId) : null;
       const owner =
+        assigned ??
         owners.find((workspace) => folder && (folder === workspace.path || folder.startsWith(`${workspace.path}/`))) ??
         owners.find((workspace) => (workspace.origin && pageOrigin === workspace.origin) || (workspace.agentName && meta.generadoPor === workspace.agentName));
       return {
@@ -66,6 +93,7 @@ export const listMockups = ({ workspaces, currentId }) => {
         madeBy: meta.generadoPor || "",
         createdAt: Date.parse(meta.creado ?? "") || statSync(join(directory, "mockup.html")).mtimeMs,
         hasCapture: existsSync(join(directory, "captura.webp")),
+        category: categoryOf(meta, mockupId),
         workspaceId: owner?.id ?? null,
         workspaceName: owner?.name ?? null,
         isThisProject: owner?.id === currentId,
@@ -73,6 +101,48 @@ export const listMockups = ({ workspaces, currentId }) => {
     })
     .sort((first, second) => second.createdAt - first.createdAt)
     .slice(0, LIST_LIMIT);
+};
+
+// Mockups written next to a project (meta.carpeta) point to its images with relative paths (../frontend/public/…):
+// served from here they resolve through /api/local against that folder.
+export const mockupAssetBase = (mockupId) => {
+  const meta = readJson(join(mockupDirectory(mockupId), "meta.json"), {});
+  return meta.carpeta ? `/api/local${expandHome(meta.carpeta)}/` : null;
+};
+
+export const withBaseHref = (html, baseHref) => {
+  if (!baseHref || /<base\s/i.test(html)) return html;
+  const tag = `<base href="${baseHref.replace(/"/g, "%22")}">`;
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (head) => `${head}${tag}`) : `${tag}${html}`;
+};
+
+// Sorting the made mockups: assign them to a workspace (null goes back to the automatic guess) and/or a category.
+export const organizeMockups = ({ ids, workspaceId, category }) => {
+  const changed = [];
+  for (const mockupId of (Array.isArray(ids) ? ids : []).map(String)) {
+    let directory;
+    try {
+      directory = mockupDirectory(mockupId);
+    } catch {
+      continue;
+    }
+    const metaPath = join(directory, "meta.json");
+    const meta = readJson(metaPath, {});
+    if (workspaceId !== undefined) {
+      if (workspaceId) meta.workspaceId = String(workspaceId);
+      else delete meta.workspaceId;
+    }
+    if (category !== undefined) {
+      const clean = String(category ?? "").trim().slice(0, CATEGORY_MAX);
+      if (clean) meta.categoria = clean;
+      else delete meta.categoria;
+    }
+    const temporary = `${metaPath}.${process.pid}.tmp`;
+    writeFileSync(temporary, JSON.stringify(meta, null, 2));
+    renameSync(temporary, metaPath);
+    changed.push(mockupId);
+  }
+  return { changed };
 };
 
 export const mockupFile = (mockupId, fileName) => {

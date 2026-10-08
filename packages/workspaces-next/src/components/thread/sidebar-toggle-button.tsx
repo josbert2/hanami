@@ -1,16 +1,24 @@
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
-import { toggleSidebar } from "@/components/shell/use-sidebar-toggle";
+import { sidebarStateOf, toggleSidebar } from "@/components/shell/use-sidebar-toggle";
 
-// First thing in the conversation header: shows or hides the workspaces sidebar (Ctrl+B).
+const LABELS = {
+  hidden: "Mostrar la barra lateral (Ctrl+B)",
+  mini: "Expandir la barra lateral (Ctrl+B)",
+  wide: "Achicar la barra lateral (Ctrl+B)",
+  shown: "Ocultar la barra lateral (Ctrl+B)",
+};
+
+// First thing in the conversation header: opens or closes the workspaces sidebar (Ctrl+B).
 export const SidebarToggleButton = () => {
-  const isHidden = useAppearanceStore((state) => state.values.sidebarHidden === "on");
-  const label = isHidden ? "Mostrar la barra lateral (Ctrl+B)" : "Ocultar la barra lateral (Ctrl+B)";
+  const sidebarState = useAppearanceStore((state) => sidebarStateOf(state.values));
+  const isClosed = sidebarState === "hidden" || sidebarState === "mini";
+  const label = LABELS[sidebarState];
   return (
-    <button type="button" className="header-icon sidebar-toggle" id="toggle-sidebar" aria-pressed={!isHidden} aria-label={label} title={label} onClick={toggleSidebar}>
+    <button type="button" className="header-icon sidebar-toggle" id="toggle-sidebar" aria-pressed={!isClosed} aria-label={label} title={label} onClick={toggleSidebar}>
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
         <rect x="3" y="4" width="18" height="16" rx="3" />
         <path d="M9 4v16" />
-        {isHidden ? <path d="m13 10 2 2-2 2" /> : <path d="m15 10-2 2 2 2" />}
+        {isClosed ? <path d="m13 10 2 2-2 2" /> : <path d="m15 10-2 2 2 2" />}
       </svg>
     </button>
   );

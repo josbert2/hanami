@@ -1,0 +1,19 @@
+/* px0 (thread header → "px0"): the workspace's folder in px0, full screen above the app. */
+.header-icon.px0-trigger { width: auto; padding: 0 7px; font: 600 11.5px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.02em; }
+.header-icon.px0-trigger.is-opening { opacity: 0.55; cursor: progress; }
+
+.px0-panel { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--env-bg); }
+.px0-bar {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 8px 0 14px;
+  box-shadow: inset 0 -1px 0 var(--hairline-strong); color: var(--env-text); font: 500 12.5px/1 var(--font);
+}
+.px0-mark { font: 700 12px/1 var(--mono, ui-monospace, monospace); color: var(--ink); }
+.px0-name { color: var(--ink); }
+.px0-path { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--env-off); font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; }
+.px0-action {
+  flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 7px;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--env-text); font: inherit;
+  text-decoration: none; cursor: pointer;
+}
+.px0-action:hover { background: var(--env-hover); color: var(--ink); }
+.px0-frame { flex: 1; width: 100%; border: 0; background: var(--env-bg); }
