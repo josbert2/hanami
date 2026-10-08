@@ -163,14 +163,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 const notify = (title, message) => chrome.notifications.create(`lens:tabs:${Date.now()}`, { type: "basic", iconUrl: ICON, title, message });
 
-// Manda una URL a Pestañas. Si ya estaba, abre Pestañas en vez de duplicarla.
-const sendToTabs = async (url, tab) => {
+// Manda una URL a Pestañas. Si ya estaba, abre Pestañas en vez de duplicarla. Con review (lo normal), primero abre la
+// pestaña para revisarla; sin review, la guarda directo y Workspaces la clasifica sola.
+const sendToTabs = async (url, tab, review = true) => {
   const key = url ? urlKey(url) : null;
   if (!key) return notify("No se puede guardar", "Solo se guardan páginas http o https.");
   await refreshSaved();
   const { ok, saved = {} } = (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY] ?? {};
   if (saved[key]) return chrome.tabs.create({ url: `${UI}tabs` });
   if (!ok) return notify("Workspaces está apagado", "Levántalo para guardar esta página en Pestañas.");
+  // «Estás por añadir esta web»: una pestaña nueva para revisar título, descripción, categoría y etiquetas antes.
+  if (review) {
+    const title = tab && urlKey(tab.url ?? "") === key ? tab.title ?? "" : "";
+    return chrome.tabs.create({ url: chrome.runtime.getURL(`newtab.html?add=${encodeURIComponent(url)}${title ? `&title=${encodeURIComponent(title)}` : ""}`), index: tab?.index !== undefined ? tab.index + 1 : undefined });
+  }
   try {
     const res = await fetch(`${API}/tabs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: [url] }) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -207,6 +213,10 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   if (target?.url) sendToTabs(target.url, target);
 });
 chrome.runtime.onInstalled.addListener(buildMenus);
+// La pestaña de «Añadir» avisa al guardar: el icono pasa a ✓ sin esperar la próxima vuelta.
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "tabs-saved") refreshSaved().then(paintActive);
+});
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) refreshSaved().then(paintActive);

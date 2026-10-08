@@ -23,7 +23,7 @@ import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, 
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
-import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs } from "./tabs.mjs";
+import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
@@ -2610,9 +2610,11 @@ const route = async (request, response) => {
   if (parts[1] === "tabs") {
     const changed = () => broadcast({ type: "tabs" });
     if (!parts[2] && method === "GET") return sendJson(response, 200, { tabs: listTabs(), categories: TAB_CATEGORIES });
+    if (parts[2] === "preview" && method === "POST") return sendJson(response, 200, await previewTab(String((await readBody(request)).url ?? ""), { ask: askClaudeOnce }));
     if (!parts[2] && method === "POST") {
       const body = await readBody(request);
-      const urls = Array.isArray(body.urls) ? body.urls : String(body.text ?? "").split(/\s+/);
+      // urls: links, or { url, title, description, category, tags } already reviewed (the extension's «Añadir»).
+      const urls = Array.isArray(body.items) ? body.items : Array.isArray(body.urls) ? body.urls : String(body.text ?? "").split(/\s+/);
       const result = addTabs(urls, { ask: askClaudeOnce, onChange: changed });
       changed();
       return sendJson(response, 201, result);

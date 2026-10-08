@@ -127,6 +127,16 @@ export const editTab = (id, input) => {
   return updateTab(id, changes);
 };
 
+// What you checked yourself before saving (title, description, category, tags), plus the page's own image and icon.
+const reviewedFields = (item) => {
+  const text = (value, max) => String(value ?? "").trim().slice(0, max);
+  const fields = {};
+  for (const [key, max] of [["title", 300], ["description", 400], ["purpose", 300], ["image", 2048], ["favicon", 2048], ["siteName", 120]]) if (item[key] !== undefined) fields[key] = text(item[key], max);
+  fields.category = text(item.category, 40) || "Otros";
+  if (Array.isArray(item.tags)) fields.tags = item.tags.map((tag) => String(tag).trim().toLowerCase()).filter(Boolean).slice(0, 6);
+  return fields;
+};
+
 // Saves each new URL at once (as "leyendo"), then fills it in the background; onChange fires after each step.
 // Every link is checked first: the bad ones come back with why, and the ones already saved are not added twice.
 export const addTabs = (rawUrls, { ask, onChange }) => {
@@ -135,7 +145,11 @@ export const addTabs = (rawUrls, { ask, onChange }) => {
   const urls = [];
   const invalid = [];
   const duplicates = [];
-  for (const raw of rawUrls.map((value) => String(value ?? "").trim()).filter(Boolean)) {
+  const reviewed = new Map();
+  for (const item of rawUrls) {
+    if (item && typeof item === "object" && item.url) reviewed.set(String(item.url).trim(), item);
+  }
+  for (const raw of rawUrls.map((value) => String((value && typeof value === "object" ? value.url : value) ?? "").trim()).filter(Boolean)) {
     const check = checkTabUrl(raw);
     if (!check.ok) {
       invalid.push({ text: raw.slice(0, 200), reason: check.reason });
@@ -148,30 +162,53 @@ export const addTabs = (rawUrls, { ask, onChange }) => {
     }
     known.set(tabUrlKey(check.url), { id: "", url: check.url, title: "" });
     urls.push(check.url);
+    if (reviewed.has(raw)) reviewed.set(check.url, reviewed.get(raw));
   }
   const now = Date.now();
-  const created = urls.map((url, index) => ({ id: randomUUID().slice(0, 8), url, title: new URL(url).hostname.replace(/^www\./, ""), description: "", image: "", favicon: "", siteName: "", purpose: "", category: "", tags: [], state: "leyendo", createdAt: now + index, updatedAt: now }));
+  const created = urls.map((url, index) => {
+    const base = { id: randomUUID().slice(0, 8), url, title: new URL(url).hostname.replace(/^www\./, ""), description: "", image: "", favicon: "", siteName: "", purpose: "", category: "", tags: [], state: "leyendo", createdAt: now + index, updatedAt: now };
+    const item = reviewed.get(url);
+    return item ? { ...base, ...reviewedFields(item), state: "listo" } : base;
+  });
   if (created.length) writeTabs([...existing, ...created]);
-  for (const tab of created) void enrichTab(tab, { ask, onChange });
+  for (const tab of created) if (tab.state === "leyendo") void enrichTab(tab, { ask, onChange });
   return { created, duplicates, invalid };
+};
+
+// What Haiku says the page is for, with its category and tags; null when it can't answer.
+const suggestFor = async (url, page, ask) => {
+  const categories = [...new Set([...TAB_CATEGORIES, ...readTabs().map((candidate) => candidate.category).filter(Boolean)])];
+  const reply = await ask(
+    `Guardé esta pestaña del navegador para no tenerla abierta. Dime para qué la guardé y clasifícala.\n\nURL: ${url}\nTítulo: ${page.title}\nSitio: ${page.siteName}\nDescripción: ${page.description || "(sin descripción)"}\n\nResponde SOLO un JSON: {"purpose": "una frase en español neutro, máx. 120 caracteres, qué es y para qué sirve", "category": "una de: ${categories.join(", ")} (o una nueva corta si ninguna encaja)", "tags": ["2 o 3 etiquetas cortas en minúscula"]}`,
+  ).catch(() => "");
+  const parsed = parseJsonReply(reply);
+  if (!parsed) return null;
+  return {
+    purpose: String(parsed.purpose ?? "").slice(0, 300),
+    category: String(parsed.category ?? "").trim().slice(0, 40) || "Otros",
+    tags: Array.isArray(parsed.tags) ? parsed.tags.map((tag) => String(tag).toLowerCase().trim()).filter(Boolean).slice(0, 4) : [],
+  };
 };
 
 const enrichTab = async (tab, { ask, onChange }) => {
   const page = await readPage(tab.url);
   updateTab(tab.id, { ...page, state: "pensando" });
   onChange?.();
-  const categories = [...new Set([...TAB_CATEGORIES, ...readTabs().map((candidate) => candidate.category).filter(Boolean)])];
-  const reply = await ask(
-    `Guardé esta pestaña del navegador para no tenerla abierta. Dime para qué la guardé y clasifícala.\n\nURL: ${tab.url}\nTítulo: ${page.title}\nSitio: ${page.siteName}\nDescripción: ${page.description || "(sin descripción)"}\n\nResponde SOLO un JSON: {"purpose": "una frase en español neutro, máx. 120 caracteres, qué es y para qué sirve", "category": "una de: ${categories.join(", ")} (o una nueva corta si ninguna encaja)", "tags": ["2 o 3 etiquetas cortas en minúscula"]}`,
-  ).catch(() => "");
-  const parsed = parseJsonReply(reply);
-  updateTab(tab.id, {
-    purpose: String(parsed?.purpose ?? "").slice(0, 300),
-    category: String(parsed?.category ?? "").trim().slice(0, 40) || "Otros",
-    tags: Array.isArray(parsed?.tags) ? parsed.tags.map((tag) => String(tag).toLowerCase().trim()).filter(Boolean).slice(0, 4) : [],
-    state: parsed ? "listo" : "sin-ia",
-  });
+  const suggestion = await suggestFor(tab.url, page, ask);
+  updateTab(tab.id, suggestion ? { ...suggestion, state: "listo" } : { purpose: "", category: "Otros", tags: [], state: "sin-ia" });
   onChange?.();
+};
+
+// Before saving (the extension's «Estás por añadir esta web»): what the page says, what Haiku suggests and whether
+// it is already saved. Nothing is written.
+export const previewTab = async (raw, { ask }) => {
+  const check = checkTabUrl(raw);
+  if (!check.ok) return { ok: false, reason: check.reason };
+  const duplicate = readTabs().find((tab) => tabUrlKey(tab.url) === tabUrlKey(check.url));
+  const page = await readPage(check.url);
+  const suggestion = duplicate ? null : await suggestFor(check.url, page, ask);
+  const categories = [...new Set([...TAB_CATEGORIES, ...readTabs().map((candidate) => candidate.category).filter(Boolean)])];
+  return { ok: true, url: check.url, page, suggestion, categories, duplicate: duplicate ? { id: duplicate.id, title: duplicate.title, category: duplicate.category } : null };
 };
 
 // Ocio videos: what kind of video it is, from its title and channel (YouTube/Vimeo oEmbed when there is one).
