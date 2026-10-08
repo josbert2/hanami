@@ -448,3 +448,8 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-avatar { position: relative; }
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-badge:not(:has(.workspace-favicon), .is-crown) { display: none; }
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-badge { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; border-radius: 5px; font-size: 0; box-shadow: 0 0 0 2px var(--sidebar, var(--ground, #1a1a1a)); }
+
+/* The user rows and resume dividers Next adds also skip layout and paint off screen, like the legacy messages
+   (styles.css), except in the last screens so a chat still opens exactly on its end. */
+#messages > .message-user-row:not(:nth-last-child(-n+40)),
+#messages > .resume-divider:not(:nth-last-child(-n+40)) { content-visibility: auto; contain-intrinsic-size: auto 72px; }

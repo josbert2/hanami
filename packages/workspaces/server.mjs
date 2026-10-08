@@ -2395,6 +2395,9 @@ const route = async (request, response) => {
       const pending = permissions.get(parts[3]);
       if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");
       const body = await readBody(request);
+      // A page answers only the permissions of its own workspace (the one it shows in the island), never another's.
+      const pageWorkspace = lensWorkspaceFor(String(body.agent ?? ""), origin);
+      if (!pageWorkspace || pending.permission?.workspaceId !== pageWorkspace.id) throw new HttpError(403, "Ese permiso es de otro workspace");
       const choice = ["allow", "always", "deny", "answer"].includes(body.choice) ? body.choice : "deny";
       const answers = choice === "answer" && body.answers && typeof body.answers === "object" ? Object.fromEntries(Object.entries(body.answers).map(([question, answer]) => [String(question), String(answer)])) : undefined;
       pending.resolvePermission({ choice, message: body.message, answers });

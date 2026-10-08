@@ -83,7 +83,7 @@ export const answerWorkspacePermission = async (
   await fetch(`${WORKSPACES_URL}/api/lens/permissions/${encodeURIComponent(permissionId)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ choice, answers }),
+    body: JSON.stringify({ choice, answers, agent: readSavedDestination() }),
     signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS),
   });
   await refreshWorkspaceLens();

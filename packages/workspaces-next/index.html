@@ -13,7 +13,9 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/theme-grafito.css">
 <link rel="stylesheet" href="/theme-palettes.css">
-<link rel="stylesheet" href="/theme-claro.css">
+<!-- Every rule here hangs on data-scheme="light": in dark it stays disabled (not even downloaded); lensApplyTheme and
+     the observer below switch it with the scheme. -->
+<link rel="stylesheet" href="/theme-claro.css" id="theme-claro" disabled>
 <link rel="stylesheet" href="/edgenotes.css">
 <link rel="stylesheet" href="/agent-doc.css">
 <script>
@@ -30,6 +32,7 @@
       var scheme = prefs.scheme || "dark";
       if (scheme === "system") scheme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
       document.documentElement.dataset.scheme = scheme;
+      document.getElementById("theme-claro").disabled = scheme !== "light";
       if (prefs.panel != null) document.documentElement.style.setProperty("--panel-ms", prefs.panel + "ms");
       if (prefs.contrast) document.documentElement.style.setProperty("--pref-contrast", prefs.contrast / 100);
       if (prefs.glass) document.documentElement.style.setProperty("--glass-pct", prefs.glass + "%");
@@ -42,6 +45,9 @@
     }
   };
   window.lensApplyTheme();
+  new MutationObserver(function () {
+    document.getElementById("theme-claro").disabled = document.documentElement.dataset.scheme !== "light";
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-scheme"] });
 </script>
 <script>
   // Preferences backed up in MySQL (a new browser gets yours back) and the ones synced from other PCs, which win
