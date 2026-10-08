@@ -6,6 +6,7 @@ import { AfkScreen } from "./afk-screen";
 import { afkAfterMs, idleForMs, useAfkStore } from "./afk-store";
 import { useAfkActivity } from "./use-afk-activity";
 import { useMochi3D } from "./use-mochi-3d";
+import { isLiteMode } from "@/utils/lite-mode";
 
 interface PointerStart {
   x: number;
@@ -28,7 +29,7 @@ export const AfkLayer = () => {
   useEffect(() => {
     const timer = window.setInterval(() => {
       const { isActive: isAway, settings: current } = useAfkStore.getState();
-      if (!isAway && current.enabled && idleForMs() > afkAfterMs(current)) useAfkStore.getState().enter();
+      if (!isAway && current.enabled && !isLiteMode() && idleForMs() > afkAfterMs(current)) useAfkStore.getState().enter();
     }, AFK_CHECK_MS);
     return () => window.clearInterval(timer);
   }, []);

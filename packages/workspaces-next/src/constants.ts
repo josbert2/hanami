@@ -10,6 +10,8 @@ export const LIVE_RECONNECT_MIN_MS = 1000;
 export const LIVE_RECONNECT_MAX_MS = 15_000;
 
 export const MOCHI_CALM_FRAME_MS = 50;
+// Modo lite: every Mochi, calm or not, is drawn about once a second.
+export const MOCHI_LITE_FRAME_MS = 1000;
 export const MOCHI_MAX_STEP_SECONDS = 0.05;
 export const MOCHI_CALM_STATES = ["sleeping", "idle"];
 // When a run finishes its Mochi dances this long instead of the engine's roll (Ajustes → Mochi).

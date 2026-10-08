@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { FLAGSHIP_SWEEP_MS, FLUID_SWEEP_BLUR_PX, FLUID_SWEEP_GLOW_PX, FLUID_SWEEP_RING_PX } from "./composer-constants";
+import { isLiteMode } from "@/utils/lite-mode";
 
 // The exported "Iridescent cloud" gradient (canvas): heavy, so it only loads the first time the sweep plays.
 const FeralGradient = lazy(() => import("./feral-gradient"));
@@ -14,7 +15,7 @@ export const FluidSweep = ({ playKey }: FluidSweepProps) => {
   const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
-    if (!playKey || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!playKey || isLiteMode() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     setIsPlaying(true);
     const timer = window.setTimeout(() => setIsPlaying(false), FLAGSHIP_SWEEP_MS);
     return () => window.clearTimeout(timer);

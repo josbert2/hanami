@@ -78,6 +78,9 @@ export const APPEARANCE_DEFAULTS = {
   stateUnify: "on",
   statePalette: "grafito",
   stateColors: "",
+  // Modo lite (Ajustes → Apariencia → Movimiento): the overrides below, with what they replaced kept in liteBackup.
+  lite: "off",
+  liteBackup: "",
   stateLoaders: "",
   stateMochi: "",
   stateTemplate: "",
@@ -303,4 +306,19 @@ export const KOBRA_STREAM = {
   streamUnit: "word",
   streamDot: "off",
   streamIntensity: 1,
+} as const;
+
+// What Modo lite switches off: everything that keeps drawing or animating while you only read. Turning it off puts
+// back the values these replaced. The rest of lite (blur, the composer gradient, AFK, Mochi's frame rate, the live
+// answer without word animation) reads isLiteMode() directly.
+export const LITE_OVERRIDES = {
+  motion: "off",
+  minimap: "off",
+  sounds: "off",
+  mochiDance: "off",
+  mochiGreeting: "off",
+  mochiUpload: "off",
+  mochiPet: "off",
+  profileTransition: "off",
+  glass: 100,
 } as const;

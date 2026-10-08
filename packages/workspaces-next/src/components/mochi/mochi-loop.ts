@@ -1,4 +1,5 @@
-import { MOCHI_CALM_FRAME_MS, MOCHI_CALM_STATES, MOCHI_DANCE_MS, MOCHI_MAX_STEP_SECONDS } from "@/constants";
+import { MOCHI_CALM_FRAME_MS, MOCHI_CALM_STATES, MOCHI_DANCE_MS, MOCHI_LITE_FRAME_MS, MOCHI_MAX_STEP_SECONDS } from "@/constants";
+import { isLiteMode } from "@/utils/lite-mode";
 import { hexToUnitRgb } from "@/utils/hex-to-unit-rgb";
 import { mochiPrefs, prefersReducedMotion } from "./mochi-prefs";
 
@@ -106,6 +107,7 @@ const paint = (time: number) => {
       const isCalm = MOCHI_CALM_STATES.includes(baseStateOf(library, entry.state)) && entry.appliedState === entry.state && !entry.danceUntil && !(extras?.isBusy(engine) ?? false);
       // Sleeping or idle Mochis are drawn at ~20 fps; active ones (and any accessory, dance or greeting moving) every frame.
       if (isCalm && time - entry.drawnAt < MOCHI_CALM_FRAME_MS) continue;
+      if (isLiteMode() && entry.drawnAt && time - entry.drawnAt < MOCHI_LITE_FRAME_MS) continue;
       applyChanges(library, entry, engine, time);
       if (isNew) greetOnStart(entry, engine);
       const stepSeconds = entry.drawnAt ? Math.min(MOCHI_MAX_STEP_SECONDS, (time - entry.drawnAt) / 1000) : 0;

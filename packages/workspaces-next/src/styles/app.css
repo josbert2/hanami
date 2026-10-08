@@ -453,3 +453,8 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
    (styles.css), except in the last screens so a chat still opens exactly on its end. */
 #messages > .message-user-row:not(:nth-last-child(-n+40)),
 #messages > .resume-divider:not(:nth-last-child(-n+40)) { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+
+/* Modo lite: no blur anywhere; surfaces keep their color (the glass is made opaque by the preset). */
+:root[data-pref-lite="on"] *,
+:root[data-pref-lite="on"] *::before,
+:root[data-pref-lite="on"] *::after { backdrop-filter: none !important; }

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { isLiteMode } from "@/utils/lite-mode";
 import { markdownHtml } from "./markdown/markdown-html";
 import { renderMarkdown } from "./markdown/render-markdown";
 import { animateStreaming, patchLiveAnswer } from "./stream/animate-streaming";
@@ -30,7 +31,10 @@ export const LiveAnswer = ({ runId, workspaceColor, onGrow }: LiveAnswerProps) =
     const element = elementRef.current;
     if (!element) return;
     const appearance = streamAppearance();
-    if (appearance.streamMotion === "classic") {
+    if (isLiteMode()) {
+      // Modo lite: the text as it lands, without wrapping and timing every word.
+      element.innerHTML = markdownHtml(text);
+    } else if (appearance.streamMotion === "classic") {
       // Classic: the last few characters arrive blurred and fade in as more text lands.
       const cut = Math.max(0, text.length - STREAM_TAIL_CHARS);
       element.innerHTML = `${renderMarkdown(text.slice(0, cut), true)}<span class="stream-tail">${escapeHtml(text.slice(cut))}</span>`;
