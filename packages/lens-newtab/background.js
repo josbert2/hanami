@@ -168,6 +168,25 @@ const refreshSaved = async () => {
   }
 };
 
+// The saved tab for this page: the page itself, or else one of the same site (reui.io/components counts while you
+// browse reui.io/components/button or reui.io/blocks), the one whose path is closest to where you are.
+const siteOf = (key) => key.split(/[/?]/)[0];
+const pathOf = (key) => key.slice(siteOf(key).length).split("?")[0];
+const findSaved = (saved, key) => {
+  if (saved[key]) return { hit: saved[key], isExact: true };
+  const site = siteOf(key);
+  const path = pathOf(key);
+  const sameSite = Object.keys(saved).filter((candidate) => siteOf(candidate) === site);
+  if (!sameSite.length) return null;
+  const score = (candidate) => {
+    const savedPath = pathOf(candidate);
+    const isInside = !savedPath || path === savedPath || path.startsWith(`${savedPath}/`);
+    return (isInside ? 1000 : 0) + (isInside ? savedPath.length : -savedPath.length);
+  };
+  const best = sameSite.sort((first, second) => score(second) - score(first))[0];
+  return { hit: { ...saved[best], url: best }, isExact: false };
+};
+
 const paintTab = async (tab) => {
   if (!tab?.id || tab.id < 0) return;
   const clear = (title) => Promise.all([chrome.action.setBadgeText({ tabId: tab.id, text: "" }), chrome.action.setTitle({ tabId: tab.id, title })]).catch(() => {});
@@ -175,13 +194,19 @@ const paintTab = async (tab) => {
   const key = tab.url ? urlKey(tab.url) : null;
   if (!key || tab.url.startsWith(UI) || tab.url.startsWith(APP)) return clear("Lens · Nueva pestaña");
   const { ok, saved = {} } = (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY] ?? {};
-  const hit = saved[key];
-  if (hit) {
+  const found = findSaved(saved, key);
+  if (found) {
+    const { hit, isExact } = found;
     await Promise.all([
       chrome.action.setBadgeText({ tabId: tab.id, text: "✓" }),
       chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: BADGE_ON }),
       chrome.action.setBadgeTextColor?.({ tabId: tab.id, color: BADGE_TEXT }),
-      chrome.action.setTitle({ tabId: tab.id, title: `Ya está en tus Pestañas: ${hit.title}\nClic para abrir Pestañas` }),
+      chrome.action.setTitle({
+        tabId: tab.id,
+        title: isExact
+          ? `Ya está en tus Pestañas: ${hit.title}\nClic para abrir Pestañas`
+          : `Ya tienes este sitio en Pestañas: ${hit.title} (${hit.url})\nClic para abrir Pestañas · clic derecho para guardar también esta página`,
+      }),
     ]).catch(() => {});
     return;
   }
@@ -238,6 +263,9 @@ const sendToTabs = async (url, tab, review = true) => {
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (!(await detectOn()) || !tab.url || !urlKey(tab.url)) return chrome.tabs.create({ url: UI });
+  // A page of a site you already saved: the icon shows ✓ and opens Pestañas (the context menu still saves this page).
+  const { saved = {} } = (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY] ?? {};
+  if (findSaved(saved, urlKey(tab.url))) return chrome.tabs.create({ url: `${UI}tabs` });
   sendToTabs(tab.url, tab);
 });
 
