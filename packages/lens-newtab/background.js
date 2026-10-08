@@ -37,7 +37,7 @@ const check = async () => {
     return; // Workspaces apagado: nada que avisar.
   }
   const prefs = await notifySettings();
-  const store = await chrome.storage.session.get([SEEN_KEY, "lens-since", "lens-links"]);
+  const store = await chrome.storage.session.get([SEEN_KEY, "lens-since", "lens-links", "lens-answers"]);
   const seen = new Set(store[SEEN_KEY] ?? []);
   const links = store["lens-links"] ?? {};
   const now = Date.now();
@@ -46,14 +46,28 @@ const check = async () => {
   const nameOf = (id) => workspaces.find?.((ws) => ws.id === id)?.name ?? "Workspaces";
   const notes = [];
 
-  for (const run of runs.live ?? []) {
-    if (run.state !== "approval") continue;
-    const isQuestion = /pregunta/i.test(run.activity ?? "");
-    const key = `wait:${run.runId}:${run.activity ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (!prefs.approval) continue;
-    notes.push({ key, run, title: `${nameOf(run.workspaceId)} ${isQuestion ? "te hizo una pregunta" : "necesita tu permiso"}`, message: run.activity || run.title || "Una sesión espera por ti." });
+  // Each pending permission gets its own notification; a tool permission comes with Permitir / Rechazar buttons.
+  const waiting = (runs.live ?? []).filter((run) => run.state === "approval");
+  const pending = waiting.length ? ((await getJson("/permissions").catch(() => null))?.permissions ?? []) : [];
+  for (const run of waiting) {
+    const asks = pending.filter((permission) => permission.runId === run.runId);
+    const isQuestion = asks.length ? asks.every((permission) => permission.toolName === "AskUserQuestion") : /pregunta/i.test(run.activity ?? "");
+    for (const permission of asks.length ? asks : [null]) {
+      const key = permission ? `perm:${permission.id}` : `wait:${run.runId}:${run.activity ?? ""}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!prefs.approval) continue;
+      const canAnswer = permission && permission.toolName !== "AskUserQuestion";
+      const isPlan = permission?.toolName === "ExitPlanMode";
+      notes.push({
+        key,
+        run,
+        permissionId: canAnswer ? permission.id : null,
+        buttons: canAnswer ? [{ title: isPlan ? "Implementar" : "Permitir" }, { title: isPlan ? "Seguir planeando" : "Rechazar" }] : undefined,
+        title: `${nameOf(run.workspaceId)} ${isQuestion ? "te hizo una pregunta" : isPlan ? "propone un plan" : `quiere usar ${permission?.toolName ?? "una herramienta"}`}`,
+        message: permissionDetail(permission) || run.activity || run.title || "Una sesión espera por ti.",
+      });
+    }
   }
   for (const run of runs.recent ?? []) {
     if (!run.endedAt || run.endedAt < since || run.state !== "finished") continue;
@@ -64,14 +78,43 @@ const check = async () => {
     notes.push({ key, run, title: `${nameOf(run.workspaceId)} terminó`, message: run.title || "Una sesión terminó." });
   }
 
+  const answers = store["lens-answers"] ?? {};
   for (const note of notes) {
     const id = `lens:${note.key}`.slice(0, 500);
     links[id] = wsUrl(note.run.workspaceId, note.run.sessionId);
-    chrome.notifications.create(id, { type: "basic", iconUrl: ICON, title: note.title, message: String(note.message).slice(0, 200), priority: note.key.startsWith("wait:") ? 2 : 0 });
+    if (note.permissionId) answers[id] = note.permissionId;
+    const isWait = note.key.startsWith("wait:") || note.key.startsWith("perm:");
+    chrome.notifications.create(id, { type: "basic", iconUrl: ICON, title: note.title, message: String(note.message).slice(0, 200), priority: isWait ? 2 : 0, requireInteraction: Boolean(note.permissionId), ...(note.buttons ? { buttons: note.buttons } : {}) });
   }
+  await chrome.storage.session.set({ "lens-answers": Object.fromEntries(Object.entries(answers).slice(-50)) });
   const trimmedLinks = Object.fromEntries(Object.entries(links).slice(-50));
   await chrome.storage.session.set({ [SEEN_KEY]: [...seen].slice(-MAX_SEEN), "lens-since": store["lens-since"] ?? now, "lens-links": trimmedLinks });
 };
+
+// The command, path or plan behind a permission, in one line for the notification.
+const permissionDetail = (permission) => {
+  const input = permission?.input ?? {};
+  const text = input.command ?? input.file_path ?? input.path ?? input.url ?? input.pattern ?? input.plan ?? input.description ?? "";
+  return String(text).replace(/\s+/g, " ").trim().slice(0, 180);
+};
+
+// Permitir / Rechazar right on the notification: the answer goes to Workspaces and the notification says how it went.
+chrome.notifications.onButtonClicked.addListener(async (id, index) => {
+  const answers = (await chrome.storage.session.get("lens-answers"))["lens-answers"] ?? {};
+  const permissionId = answers[id];
+  if (!permissionId) return;
+  const choice = index === 0 ? "allow" : "deny";
+  chrome.notifications.clear(id);
+  try {
+    const res = await fetch(`${API}/permissions/${encodeURIComponent(permissionId)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choice }) });
+    if (res.status === 404) throw new Error("Ya no estaba pendiente: lo respondiste en otro lado.");
+    if (!res.ok) throw new Error(`Workspaces respondió ${res.status}.`);
+    chrome.notifications.create(`${id}:ok`, { type: "basic", iconUrl: ICON, title: choice === "allow" ? "Permitido" : "Rechazado", message: "Claude sigue con la sesión.", priority: 0 });
+    setTimeout(() => chrome.notifications.clear(`${id}:ok`), 4000);
+  } catch (error) {
+    chrome.notifications.create(`${id}:fail`, { type: "basic", iconUrl: ICON, title: "No se pudo responder", message: error.message || "Workspaces no responde.", priority: 1 });
+  }
+});
 
 chrome.notifications.onClicked.addListener(async (id) => {
   const links = (await chrome.storage.session.get("lens-links"))["lens-links"] ?? {};

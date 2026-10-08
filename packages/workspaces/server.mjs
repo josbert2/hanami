@@ -2664,6 +2664,8 @@ const route = async (request, response) => {
     });
   }
 
+  // What is waiting on you right now (the extension's notifications answer from here without the live stream).
+  if (parts[1] === "permissions" && !parts[2] && method === "GET") return sendJson(response, 200, { permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean) });
   if (parts[1] === "permissions" && parts[2] && method === "POST") {
     const pending = permissions.get(parts[2]);
     if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");
