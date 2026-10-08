@@ -64,6 +64,12 @@ export const RAIL_ITEMS: RailItem[] = [
     icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path><rect x="7" y="12" width="10" height="5" rx="1" strokeDasharray="2 2"></rect></svg>,
   },
   {
+    view: "fluent",
+    title: "Fluent: gradientes animados para exportar",
+    label: "Fluent",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 15c3-5 6-5 9 0s6 5 9 0"></path><path d="M3 9c3-5 6-5 9 0s6 5 9 0"></path></svg>,
+  },
+  {
     view: "backgrounds",
     title: "Fondos: shaders en vivo para crear fondos",
     label: "Fondos",
