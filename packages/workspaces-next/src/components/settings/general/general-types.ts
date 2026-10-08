@@ -3,11 +3,13 @@ import type { Workspace } from "@/api/types";
 export interface ServerSettings {
   defaults: { model?: string; effort?: string; access?: string };
   agentationWake?: boolean;
+  warmSessions?: boolean;
 }
 
 export interface ServerSettingsChanges {
   defaults?: Partial<ServerSettings["defaults"]>;
   agentationWake?: boolean;
+  warmSessions?: boolean;
 }
 
 export interface SettingsWorkspace extends Workspace {

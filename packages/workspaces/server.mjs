@@ -72,6 +72,9 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
+// A second instance to try server changes while the real one keeps its runs: no Agentation wake-ups, MySQL, sync,
+// transfers or mentor, so it never acts on its own.
+const IS_TEST_INSTANCE = process.env.LENS_WORKSPACES_TEST === "1";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_DIRECTORY = join(HERE, "ui");
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
@@ -223,6 +226,7 @@ const DEFAULT_NOTIFICATIONS = { finished: true, approval: true, question: true, 
 const DEFAULT_SETTINGS = {
   defaults: { model: MODELS[0].id, effort: "high", access: "ask" },
   agentationWake: true,
+  warmSessions: false,
   notifications: DEFAULT_NOTIFICATIONS,
 };
 
@@ -247,6 +251,7 @@ const updateSettings = (changes) => {
   if (EFFORTS.includes(defaults.effort)) next.defaults.effort = defaults.effort;
   if (ACCESS_MODES[defaults.access]) next.defaults.access = defaults.access;
   if (typeof changes.agentationWake === "boolean") next.agentationWake = changes.agentationWake;
+  if (typeof changes.warmSessions === "boolean") next.warmSessions = changes.warmSessions;
   for (const [key, value] of Object.entries(changes.notifications ?? {})) {
     if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
   }
@@ -1164,28 +1169,6 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
 
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
-// Plain text goes as a string; with images the SDK takes a single streamed user message with image blocks first.
-const buildPrompt = (text, images) => {
-  const validImages = (images ?? []).filter((image) => IMAGE_TYPES.has(image.mediaType) && typeof image.data === "string");
-  if (!validImages.length) return text;
-  return (async function* () {
-    yield {
-      type: "user",
-      parent_tool_use_id: null,
-      message: {
-        role: "user",
-        content: [
-          ...validImages.map((image) => ({
-            type: "image",
-            source: { type: "base64", media_type: image.mediaType, data: image.data },
-          })),
-          { type: "text", text },
-        ],
-      },
-    };
-  })();
-};
-
 // ── Terminals: dev commands per workspace, streamed live ──────────────────────────────────────────
 
 const TERMINAL_BUFFER_CHARS = 120_000;
@@ -1249,8 +1232,12 @@ const stopTerminal = (terminal) =>
     }, 3000);
   });
 
+// A promise nobody awaited that fails (a run closing, a sync) is logged instead of taking every session down.
+process.on("unhandledRejection", (error) => console.error("[workspaces] promesa sin manejar:", error));
+
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
+    for (const warm of warmPool) closeWarm(warm);
     for (const terminal of terminals.values()) {
       try {
         process.kill(-terminal.child.pid, "SIGTERM");
@@ -1403,6 +1390,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     model: model || workspace.model,
     changes: new Map(),
     abortController,
+    ended: false,
   };
   runs.set(liveRun.id, liveRun);
   broadcast({ type: "run", run: runSnapshot(liveRun) });
@@ -1422,25 +1410,28 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     ],
   });
 
+  // The run in progress for every callback below: a warm session hands them to the next run of the same process.
+  const runRef = { current: liveRun };
   const options = {
     cwd: workspace.path,
     model: model || workspace.model,
     effort: EFFORTS.includes(effort) ? effort : workspace.effort,
     permissionMode: accessMode.permissionMode,
     ...(accessMode.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
-    canUseTool: askPermission(liveRun),
+    canUseTool: (...args) => askPermission(runRef.current)(...args),
     includePartialMessages: true,
     // The board's pedidos: Claude keeps them with these tools, and the ones you add mid-run reach it after its next tool.
     // Off in the board's switch ("Claude toma los pedidos"), none of this is attached: the board stays manual.
     // Always attached, so a pedido you send "now" or "to the queue" reaches the run even with the board manual.
     ...({
     mcpServers: {
-      pedidos: pedidosServer(workspace.id, liveRun.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })),
+      pedidos: pedidosServer(workspace.id, () => runRef.current.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })),
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
     },
     hooks: {
       PostToolUse: [{
         hooks: [async () => {
+          const liveRun = runRef.current;
           const current = readWorkspaces().find((candidate) => candidate.id === workspace.id);
           const handed = takeNewPedidos(workspace.id, liveRun.id, { auto: current?.boardAuto !== false, queue: current?.boardQueue === true });
           if (!handed.now.length && !handed.next) return { continue: true };
@@ -1473,58 +1464,189 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     stderr: (data) => process.stderr.write(`[${workspace.name}] ${data}`),
   };
 
+  // The point to come back to, taken while Claude starts; the prompt only goes in once it is there, so nothing is
+  // touched before it. A failure here never blocks the request.
+  const checkpointTaken = createCheckpoint(workspace.path, { workspaceId: workspace.id, runId: liveRun.id, sessionId: liveRun.sessionId, text })
+    .catch(() => null)
+    .then((checkpoint) => {
+      liveRun.checkpoint = checkpoint;
+      if (checkpoint) broadcast({ type: "checkpoint", runId: liveRun.id, checkpoint });
+    });
+
+  if (readSettings().warmSessions) {
+    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, agents: options.agents, append: options.systemPrompt.append, env: profileEnv() });
+    const warm = sessionId ? warmBySession.get(sessionId) : null;
+    if (warm && warm.key === warmKey && warm.runRef.current?.ended !== false) {
+      clearTimeout(warm.idleTimer);
+      warm.runRef.current = liveRun;
+      liveRun.abortController = warm.abortController;
+      void checkpointTaken.then(() => warm.input.push(userMessage(text, images)));
+      return liveRun;
+    }
+    if (warm) closeWarm(warm);
+    openWarm({ key: warmKey, runRef, options, firstMessage: checkpointTaken.then(() => userMessage(text, images)) });
+    return liveRun;
+  }
+
   (async () => {
-    let finalState = "finished";
     try {
-      // The point to come back to, taken before Claude touches anything; a failure here never blocks the request.
-      liveRun.checkpoint = await createCheckpoint(workspace.path, { workspaceId: workspace.id, runId: liveRun.id, sessionId: liveRun.sessionId, text }).catch(() => null);
-      if (liveRun.checkpoint) broadcast({ type: "checkpoint", runId: liveRun.id, checkpoint: liveRun.checkpoint });
-      for await (const message of query({ prompt: buildPrompt(text, images), options })) handleRunMessage(liveRun, message);
+      const prompt = (async function* () {
+        await checkpointTaken;
+        yield userMessage(text, images);
+      })();
+      for await (const message of query({ prompt, options })) handleRunMessage(liveRun, message);
+      endRun(liveRun, "finished");
     } catch (error) {
-      finalState = abortController.signal.aborted ? "idle" : "error";
-      if (!abortController.signal.aborted) liveRun.errorText = error instanceof Error ? error.message : String(error);
-      if (!abortController.signal.aborted) {
-        broadcast({
-          type: "result",
-          runId: liveRun.id,
-          sessionId: liveRun.sessionId,
-          isError: true,
-          text: error instanceof Error ? error.message : String(error),
-        });
-      }
-    } finally {
-      for (const [permissionId, pending] of permissions) {
-        if (pending.runId !== liveRun.id) continue;
-        pending.resolvePermission({ choice: "deny", message: "Terminó" });
-        permissions.delete(permissionId);
-      }
-      runs.delete(liveRun.id);
-      setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
-      const changes = [...liveRun.changes.values()];
-      appendRunLog({
-        runId: liveRun.id,
-        workspaceId: liveRun.workspaceId,
-        sessionId: liveRun.sessionId,
-        title: liveRun.title,
-        state: finalState,
-        model: liveRun.model,
-        source: liveRun.source,
-        startedAt: liveRun.startedAt,
-        endedAt: Date.now(),
-        files: changes.length,
-        add: changes.reduce((total, change) => total + change.add, 0),
-        del: changes.reduce((total, change) => total + change.del, 0),
-        costUsd: liveRun.usage?.costUsd ?? null,
-        usageModel: liveRun.usage?.model ?? null,
-        errorText: liveRun.errorText ?? null,
-      });
-      mentorOnRunEnd();
-      void flushSync();
-      const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
-      if (offer) broadcast({ type: "mentor-offer", offer });
+      failRun(liveRun, error);
     }
   })();
   return liveRun;
+};
+
+const failRun = (liveRun, error) => {
+  const aborted = liveRun.abortController.signal.aborted;
+  if (!aborted) {
+    liveRun.errorText = error instanceof Error ? error.message : String(error);
+    broadcast({ type: "result", runId: liveRun.id, sessionId: liveRun.sessionId, isError: true, text: liveRun.errorText });
+  }
+  endRun(liveRun, aborted ? "idle" : "error");
+};
+
+const endRun = (liveRun, finalState) => {
+  if (liveRun.ended) return;
+  liveRun.ended = true;
+  try {
+    for (const [permissionId, pending] of permissions) {
+      if (pending.runId !== liveRun.id) continue;
+      pending.resolvePermission({ choice: "deny", message: "Terminó" });
+      permissions.delete(permissionId);
+    }
+    runs.delete(liveRun.id);
+    setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
+    const changes = [...liveRun.changes.values()];
+    appendRunLog({
+      runId: liveRun.id,
+      workspaceId: liveRun.workspaceId,
+      sessionId: liveRun.sessionId,
+      title: liveRun.title,
+      state: finalState,
+      model: liveRun.model,
+      source: liveRun.source,
+      startedAt: liveRun.startedAt,
+      endedAt: Date.now(),
+      files: changes.length,
+      add: changes.reduce((total, change) => total + change.add, 0),
+      del: changes.reduce((total, change) => total + change.del, 0),
+      costUsd: liveRun.usage?.costUsd ?? null,
+      usageModel: liveRun.usage?.model ?? null,
+      errorText: liveRun.errorText ?? null,
+    });
+    mentorOnRunEnd();
+    void flushSync();
+    const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
+    if (offer) broadcast({ type: "mentor-offer", offer });
+  } catch (error) {
+    // A failure while closing the books (run log, mentor) must never take the server down with it.
+    console.error("[workspaces] al cerrar la corrida:", error);
+  }
+};
+
+// ── Warm sessions (Ajustes → Sesiones calientes) ─────────────────────────────────────────────────────
+// One claude process per session that stays alive between messages, fed through a queue: a follow-up skips the
+// 6-10 s it takes to start Claude Code. Reused only while model, effort, access, agents, rules and profile match;
+// otherwise it is closed and the next one resumes the session. Each process holds ~300 MB, hence the cap and the
+// idle timeout. Stopping a run kills its process: the next message starts a fresh one with resume.
+
+const WARM_IDLE_MS = 10 * 60 * 1000;
+const WARM_MAX_PROCESSES = 3;
+const warmPool = new Set();
+const warmBySession = new Map();
+
+const userMessage = (text, images) => {
+  const validImages = (images ?? []).filter((image) => IMAGE_TYPES.has(image.mediaType) && typeof image.data === "string");
+  const content = validImages.length
+    ? [...validImages.map((image) => ({ type: "image", source: { type: "base64", media_type: image.mediaType, data: image.data } })), { type: "text", text }]
+    : text;
+  return { type: "user", parent_tool_use_id: null, message: { role: "user", content } };
+};
+
+const createInputQueue = () => {
+  const pending = [];
+  let wake = null;
+  let isClosed = false;
+  return {
+    push: (message) => {
+      pending.push(message);
+      wake?.();
+    },
+    close: () => {
+      isClosed = true;
+      wake?.();
+    },
+    async *[Symbol.asyncIterator]() {
+      while (true) {
+        if (pending.length) {
+          yield pending.shift();
+          continue;
+        }
+        if (isClosed) return;
+        await new Promise((resolve) => {
+          wake = resolve;
+        });
+        wake = null;
+      }
+    },
+  };
+};
+
+const closeWarm = (warm) => {
+  clearTimeout(warm.idleTimer);
+  warmPool.delete(warm);
+  if (warm.sessionId && warmBySession.get(warm.sessionId) === warm) warmBySession.delete(warm.sessionId);
+  warm.input.close();
+  warm.abortController.abort();
+};
+
+const parkWarm = (warm) => {
+  clearTimeout(warm.idleTimer);
+  warm.idleTimer = setTimeout(() => closeWarm(warm), WARM_IDLE_MS);
+};
+
+const openWarm = ({ key, runRef, options, firstMessage }) => {
+  // Over the cap, the idle process unused the longest goes first; busy ones are never closed for this.
+  const idle = [...warmPool].filter((candidate) => candidate.runRef.current?.ended !== false).sort((first, second) => first.lastUsedAt - second.lastUsedAt);
+  while (warmPool.size >= WARM_MAX_PROCESSES && idle.length) closeWarm(idle.shift());
+  const liveRun = runRef.current;
+  const warm = { key, runRef, input: createInputQueue(), abortController: liveRun.abortController, sessionId: null, idleTimer: null, lastUsedAt: Date.now() };
+  warmPool.add(warm);
+  void firstMessage.then((message) => warm.input.push(message));
+  const warmQuery = query({ prompt: warm.input, options });
+  (async () => {
+    try {
+      for await (const message of warmQuery) {
+        const current = warm.runRef.current;
+        if (!current || current.ended) continue;
+        warm.lastUsedAt = Date.now();
+        handleRunMessage(current, message);
+        if (current.sessionId && !warm.sessionId) {
+          warm.sessionId = current.sessionId;
+          warmBySession.set(warm.sessionId, warm);
+        }
+        if (message.type === "result") {
+          endRun(current, "finished");
+          parkWarm(warm);
+        }
+      }
+      const current = warm.runRef.current;
+      if (current && !current.ended) failRun(current, new Error("La sesión de Claude se cerró antes de terminar"));
+    } catch (error) {
+      const current = warm.runRef.current;
+      if (current && !current.ended) failRun(current, error);
+    } finally {
+      closeWarm(warm);
+    }
+  })();
+  return warm;
 };
 
 // ── Slash commands ───────────────────────────────────────────────────────────────────────────────
@@ -3140,7 +3262,7 @@ const agentation = startAgentationBridge({
   readWorkspaces,
   isBusy: (workspaceId) => [...runs.values()].some((liveRun) => liveRun.workspaceId === workspaceId),
   wake: async (workspace) => {
-    if (!readSettings().agentationWake) return;
+    if (IS_TEST_INSTANCE || !readSettings().agentationWake) return;
     try {
       const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
       startRun({ workspace, sessionId, text: WAKE_PROMPT, images: [], source: "agentation" });
@@ -3152,10 +3274,12 @@ const agentation = startAgentationBridge({
 });
 
 // MySQL first: it may restore files that are missing or older before anything reads them.
-await initDatabase();
-startTransferServer({ onEvent: broadcast });
-startSync({ onEvent: broadcast });
-startMentorScheduler();
+if (!IS_TEST_INSTANCE) {
+  await initDatabase();
+  startTransferServer({ onEvent: broadcast });
+  startSync({ onEvent: broadcast });
+  startMentorScheduler();
+}
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

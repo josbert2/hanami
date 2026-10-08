@@ -152,9 +152,11 @@ export const PEDIDOS_RULES = `Gestor de pedidos: este workspace tiene un tablero
 - Al terminar cada uno, márcalo "revisar" con actualizar_pedido y una nota de una línea con lo que hiciste. Si quedó algo pendiente, déjalo en "pendiente" con la nota de qué falta.
 - Si en medio del trabajo te llega un aviso de pedido nuevo del tablero, dilo en una línea y aplícalo.`;
 
-// The in-process MCP server Claude uses for this run.
-export const pedidosServer = (workspaceId, runId, onChange = () => {}) =>
-  createSdkMcpServer({
+// The in-process MCP server Claude uses for this run. A warm session keeps one server for many runs, so it passes a
+// function that answers the run in progress.
+export const pedidosServer = (workspaceId, runIdOrGetter, onChange = () => {}) => {
+  const currentRunId = typeof runIdOrGetter === "function" ? runIdOrGetter : () => runIdOrGetter;
+  return createSdkMcpServer({
     name: "pedidos",
     version: "1.0.0",
     tools: [
@@ -163,7 +165,7 @@ export const pedidosServer = (workspaceId, runId, onChange = () => {}) =>
         "Anota un pedido del usuario en el tablero del workspace. Devuelve su id.",
         { title: z.string().describe("Título corto del pedido, en imperativo"), detail: z.string().optional().describe("Detalle o criterio de listo"), state: z.enum(["pendiente", "trabajando", "revisar"]).optional() },
         async ({ title, detail, state }) => {
-          const pedido = createPedido(workspaceId, { title, detail, source: "claude", state: state ?? "trabajando", runId });
+          const pedido = createPedido(workspaceId, { title, detail, source: "claude", state: state ?? "trabajando", runId: currentRunId() });
           onChange();
           return { content: [{ type: "text", text: `Anotado ${describe(pedido)}` }] };
         },
@@ -175,7 +177,7 @@ export const pedidosServer = (workspaceId, runId, onChange = () => {}) =>
         async ({ id, state, note, title }) => {
           const current = findPedido(listPedidos(workspaceId), id);
           // The titles you wrote are yours: Claude can only retitle its own pedidos.
-          const pedido = updatePedido(workspaceId, id, { state, note, ...(current?.source === "claude" ? { title } : {}), ...(state === "trabajando" ? { runId } : {}) });
+          const pedido = updatePedido(workspaceId, id, { state, note, ...(current?.source === "claude" ? { title } : {}), ...(state === "trabajando" ? { runId: currentRunId() } : {}) });
           onChange();
           return { content: [{ type: "text", text: `Actualizado ${describe(pedido)}` }] };
         },
@@ -186,6 +188,7 @@ export const pedidosServer = (workspaceId, runId, onChange = () => {}) =>
       }),
     ],
   });
+};
 
 // The "Llegó del tablero" items of the given runs, for a session's thread.
 export const pedidoArrivals = (workspaceId, runIds) => {

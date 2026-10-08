@@ -35,6 +35,7 @@ export const NewWorkspacesGroup = ({ isSectionShown }: NewWorkspacesGroupProps) 
   const optionsFor = useSettingOptions(config.data);
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const isArchiveOnMerge = appearanceText(values, "archiveOnMerge") !== "off";
+  const isWarmOn = settings.data?.warmSessions === true;
 
   return (
     <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
@@ -84,6 +85,13 @@ export const NewWorkspacesGroup = ({ isSectionShown }: NewWorkspacesGroupProps) 
             <div className="settings-hint">Las sesiones de esa rama pasan a Archivadas. Nunca las de main ni las fijadas.</div>
           </div>
           <SwitchButton id="pref-archiveOnMerge" label="Archivar al mergear o cerrar su PR" isOn={isArchiveOnMerge} onToggle={() => setAppearance({ archiveOnMerge: isArchiveOnMerge ? "off" : "on" })} />
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-label">Sesiones calientes</div>
+            <div className="settings-hint">Claude queda abierto entre mensajes y responde sin los segundos de arranque. Se cierra a los 10 minutos sin uso; como mucho 3 a la vez.</div>
+          </div>
+          <SwitchButton id="setting-warmSessions" label="Sesiones calientes" isOn={isWarmOn} onToggle={() => saveSettings.mutate({ warmSessions: !isWarmOn })} />
         </div>
       </div>
     </section>
