@@ -6,4 +6,6 @@ export const noteLabel = (note: EdgeNote) => note.title.trim() || firstLine(note
 
 export const isWorkingNote = (note: EdgeNote) => note.status === "working";
 
-export const noteMessage = (note: EdgeNote) => [`Nota: ${noteLabel(note)}`, note.body.trim()].filter(Boolean).join("\n\n");
+// The images go as their paths on disk: Claude opens them with Read.
+export const noteMessage = (note: EdgeNote) =>
+  [`Nota: ${noteLabel(note)}`, note.body.trim(), note.images?.length ? `Imágenes adjuntas:\n${note.images.map((image) => `- ${image.path}`).join("\n")}` : ""].filter(Boolean).join("\n\n");

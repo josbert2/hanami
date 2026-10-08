@@ -10,6 +10,12 @@ export interface NoteSentTo {
   at: number;
 }
 
+// An image attached to a note: uploaded to Workspaces (like a composer attachment), shown from /api/attachments.
+export interface NoteImage {
+  name: string;
+  path: string;
+}
+
 export interface EdgeNote {
   id: string;
   title: string;
@@ -22,6 +28,7 @@ export interface EdgeNote {
   status?: "working" | null;
   workingAt?: number | null;
   sentTo?: NoteSentTo | null;
+  images?: NoteImage[];
 }
 
 export interface DoneNote extends EdgeNote {

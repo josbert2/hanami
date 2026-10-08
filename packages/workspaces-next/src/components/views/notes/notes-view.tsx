@@ -333,6 +333,10 @@ export const NotesView = () => {
             onAction={runAction}
             onSwatch={(colorIndex) => selected && updateNote(selected.id, { color: colorIndex })}
             onEdit={editSelected}
+            onImages={(noteId, images) => {
+              updateNote(noteId, { images });
+              flushNotes();
+            }}
             onEditEnd={flushNotes}
           />
         </section>

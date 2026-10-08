@@ -1,6 +1,8 @@
 import { EDGE_COLOR_NAMES } from "@/components/edgenotes/edgenotes-constants";
 import { edgeColorOf, edgePalette, useEdgeNotesStore, useSortedNotes } from "@/components/edgenotes/edgenotes-store";
-import type { DoneNote, EdgeNote } from "@/components/edgenotes/edgenotes-types";
+import type { DoneNote, EdgeNote, NoteImage } from "@/components/edgenotes/edgenotes-types";
+import { notify } from "@/components/notify/notify";
+import { NoteImages, uploadNoteImage } from "./note-images";
 import { EDGE_PREVIEW_BODY_CHARS, EDGE_PREVIEW_NEIGHBORS, EDGE_PREVIEW_STEP_PX, EDGE_PREVIEW_TAB_CHARS, EDGE_PREVIEW_TOP_PX, EDITED_AFTER_MS } from "./notes-constants";
 import { CalendarIcon, CheckIcon, ClockIcon, PinIcon, RestoreIcon, SendIcon, TrashIcon, WorkingIcon } from "./notes-icons";
 import type { NoteAction } from "./notes-types";
@@ -15,6 +17,7 @@ interface NoteDetailProps {
   onAction: (action: NoteAction, id: string) => void;
   onSwatch: (color: number) => void;
   onEdit: (field: "title" | "body", value: string) => void;
+  onImages: (noteId: string, images: NoteImage[]) => void;
   onEditEnd: () => void;
 }
 
@@ -47,7 +50,19 @@ const EdgePreview = ({ note }: EdgePreviewProps) => {
 
 const completedAtOf = (note: EdgeNote | DoneNote) => ("completedAt" in note ? note.completedAt : undefined);
 
-export const NoteDetail = ({ note, isDone, hasVisible, isSavedHintShown, onAction, onSwatch, onEdit, onEditEnd }: NoteDetailProps) => {
+// Pasted or dropped images go up and are added to what the note has by then (another upload may have finished first).
+const addImageFiles = async (noteId: string, files: File[], onImages: NoteDetailProps["onImages"]) => {
+  const picked = files.filter((file) => file.type.startsWith("image/"));
+  if (!picked.length) return false;
+  const done = await Promise.allSettled(picked.map(uploadNoteImage));
+  const added = done.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  if (added.length < picked.length) notify({ kind: "error", title: "No pude subir una imagen", body: "Revisa que Workspaces esté levantado y prueba otra vez." });
+  const current = [...useEdgeNotesStore.getState().notes].find((candidate) => candidate.id === noteId)?.images ?? [];
+  if (added.length) onImages(noteId, [...current, ...added]);
+  return true;
+};
+
+export const NoteDetail = ({ note, isDone, hasVisible, isSavedHintShown, onAction, onSwatch, onEdit, onImages, onEditEnd }: NoteDetailProps) => {
   const settings = useEdgeNotesStore((state) => state.settings);
   if (!note) {
     return (
@@ -94,9 +109,30 @@ export const NoteDetail = ({ note, isDone, hasVisible, isSavedHintShown, onActio
         </span>
       </div>
       <div className="nv-sheet-main">
-        <div className="nv-editor">
+        <div
+          className="nv-editor"
+          onPaste={(event) => {
+            if (isDone) return;
+            const files = [...event.clipboardData.files];
+            if (files.some((file) => file.type.startsWith("image/"))) {
+              event.preventDefault();
+              void addImageFiles(note.id, files, onImages);
+            }
+          }}
+          onDragOver={(event) => {
+            if (!isDone && [...event.dataTransfer.items].some((item) => item.type.startsWith("image/"))) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            if (isDone) return;
+            const files = [...event.dataTransfer.files];
+            if (!files.some((file) => file.type.startsWith("image/"))) return;
+            event.preventDefault();
+            void addImageFiles(note.id, files, onImages);
+          }}
+        >
           <input className="nv-edit-title" data-nv-title="" placeholder="Título" value={note.title} readOnly={isDone} onChange={(event) => onEdit("title", event.target.value)} onBlur={onEditEnd} />
           <textarea className="nv-edit-body" data-nv-text="" placeholder="Escribe…" spellCheck={false} readOnly={isDone} value={note.body} onChange={(event) => onEdit("body", event.target.value)} onBlur={onEditEnd} />
+          <NoteImages note={note} isDone={isDone} onChange={(images) => onImages(note.id, images)} />
           <div className="nv-meta">
             <span>
               <CalendarIcon />
