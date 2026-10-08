@@ -530,9 +530,27 @@ const eventClients = new Set();
 const runs = new Map();
 const permissions = new Map();
 
+// Every event carries an id (this boot + a sequence) and the last ones are kept: a page that loses the connection for a
+// moment comes back with Last-Event-ID (or ?after=) and gets what it missed, instead of a live answer with a hole.
+const EVENTS_BOOT_ID = Date.now().toString(36);
+const EVENTS_REPLAY_LIMIT = 2000;
+const recentEvents = [];
+let eventSequence = 0;
 const broadcast = (event) => {
-  const payload = `data: ${JSON.stringify(event)}\n\n`;
+  eventSequence += 1;
+  const payload = `id: ${EVENTS_BOOT_ID}.${eventSequence}\ndata: ${JSON.stringify(event)}\n\n`;
+  recentEvents.push({ sequence: eventSequence, payload });
+  if (recentEvents.length > EVENTS_REPLAY_LIMIT) recentEvents.shift();
   for (const client of eventClients) client.write(payload);
+};
+// What a reconnecting page missed, or null when it can't be told (another boot, or older than what is kept): then the
+// "hello" alone brings it up to date, as on a first connection.
+const missedEvents = (lastEventId) => {
+  const [bootId, sequenceText] = String(lastEventId ?? "").split(".");
+  const sequence = Number(sequenceText);
+  if (bootId !== EVENTS_BOOT_ID || !Number.isInteger(sequence) || sequence > eventSequence) return null;
+  if (sequence < (recentEvents[0]?.sequence ?? 1) - 1) return null;
+  return recentEvents.filter((entry) => entry.sequence > sequence).map((entry) => entry.payload);
 };
 
 const runSnapshot = (liveRun) => ({
@@ -1015,6 +1033,7 @@ const handleRunMessage = (liveRun, message) => {
   if (message.session_id && !liveRun.sessionId) {
     liveRun.sessionId = message.session_id;
     rememberLastSession(liveRun.workspaceId, liveRun.sessionId);
+    saveLiveRuns();
     attachSession(liveRun.id, liveRun.sessionId);
     broadcast({ type: "run", run: runSnapshot(liveRun) });
   }
@@ -1367,6 +1386,45 @@ const trackChanges = (liveRun, items) => {
 
 const LEAN_RULES = "Trabaja directo, como en una sesión de terminal: resuelve el pedido tú mismo, sin lanzar subagentes ni pruebas de punta a punta salvo que te lo pidan. Ve al paso accionable y responde corto.";
 
+// ── Runs that survive a restart ─────────────────────────────────────────────────────────────────────
+// The runs in progress are mirrored to a file; when the server comes back (a restart, a crash) each one that already
+// had a session is resumed with a note, instead of being lost while you wait. A run that was itself such a resume
+// is not resumed again, so a server that keeps crashing never loops.
+const LIVE_RUNS_FILE = join(CONFIG_DIRECTORY, IS_TEST_INSTANCE ? "live-runs.test.json" : "live-runs.json");
+const RESUME_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const RESUME_PROMPT = "El servidor de Workspaces se reinició mientras trabajabas. Continúa donde quedaste; si ya habías terminado, dilo en una línea.";
+
+const saveLiveRuns = () => {
+  try {
+    const entries = [...runs.values()].map((liveRun) => ({ runId: liveRun.id, workspaceId: liveRun.workspaceId, sessionId: liveRun.sessionId, title: liveRun.title, startedAt: liveRun.startedAt, source: liveRun.source, ...liveRun.resumeWith }));
+    mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+    writeFileAtomic(LIVE_RUNS_FILE, `${JSON.stringify(entries)}\n`);
+  } catch (error) {
+    console.error("[workspaces] no se pudieron guardar las corridas en curso:", error.message);
+  }
+};
+
+const resumeInterruptedRuns = () => {
+  let entries = [];
+  try {
+    entries = JSON.parse(readFileSync(LIVE_RUNS_FILE, "utf8"));
+  } catch {
+    return;
+  }
+  writeFileAtomic(LIVE_RUNS_FILE, "[]\n");
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (!entry.sessionId || entry.source === "restart" || Date.now() - entry.startedAt > RESUME_MAX_AGE_MS) continue;
+    const workspace = readWorkspaces().find((candidate) => candidate.id === entry.workspaceId);
+    if (!workspace) continue;
+    try {
+      startRun({ workspace, sessionId: entry.sessionId, text: RESUME_PROMPT, images: [], model: entry.model, effort: entry.effort, access: entry.access, mode: entry.mode, source: "restart" });
+      console.log(`[${workspace.name}] retomando «${entry.title}» tras el reinicio`);
+    } catch (error) {
+      console.error(`[${workspace.name}] no se pudo retomar «${entry.title}»:`, error.message);
+    }
+  }
+};
+
 const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode }) => {
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
   const isLean = mode === "normal" || mode === "fast";
@@ -1393,6 +1451,8 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     ended: false,
   };
   runs.set(liveRun.id, liveRun);
+  liveRun.resumeWith = { model, effort, access, mode };
+  saveLiveRuns();
   broadcast({ type: "run", run: runSnapshot(liveRun) });
   broadcast({
     type: "items",
@@ -1522,6 +1582,7 @@ const endRun = (liveRun, finalState) => {
       permissions.delete(permissionId);
     }
     runs.delete(liveRun.id);
+    saveLiveRuns();
     setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
     const changes = [...liveRun.changes.values()];
     appendRunLog({
@@ -2253,12 +2314,36 @@ const lensState = (agent, origin) => {
   };
 };
 
+// The API runs commands and Claude sessions on this machine, so only pages served from this machine reach it: any web
+// page could otherwise POST here (a "simple" request needs no preflight), and a rebound DNS name could read it.
+// LENS_ALLOWED_ORIGINS (comma-separated) adds others.
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]", "tauri.localhost"]);
+const EXTRA_ALLOWED_ORIGINS = new Set((process.env.LENS_ALLOWED_ORIGINS ?? "").split(",").map((origin) => origin.trim()).filter(Boolean));
+const isLocalHostname = (hostname) => LOCAL_HOSTNAMES.has(hostname) || hostname.endsWith(".localhost");
+const isTrustedRequest = (request) => {
+  const host = request.headers.host;
+  if (host && !isLocalHostname(host.replace(/:\d+$/, ""))) return false;
+  const origin = request.headers.origin;
+  if (!origin || EXTRA_ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    if (["chrome-extension:", "moz-extension:", "tauri:"].includes(parsed.protocol)) return true;
+    return ["http:", "https:"].includes(parsed.protocol) && isLocalHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+};
+
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
   const parts = url.pathname.split("/").filter(Boolean);
   const method = request.method ?? "GET";
 
   if (parts[0] !== "api") return serveStatic(request, response, url.pathname);
+  if (!isTrustedRequest(request)) {
+    console.warn(`[workspaces] bloqueado: ${method} ${url.pathname} desde Origin=${request.headers.origin ?? "-"} Host=${request.headers.host ?? "-"}`);
+    return sendJson(response, 403, { error: "Origen no permitido" });
+  }
 
   // Local files Claude points to (a mockup it wrote, a screenshot): /api/local/<absolute path> opens them in the
   // browser, which can't follow file:// from a web page; relative assets of an HTML page resolve the same way.
@@ -2324,9 +2409,13 @@ const route = async (request, response) => {
       "Cache-Control": "no-store",
       Connection: "keep-alive",
     });
-    response.write(
-      `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), lens: lensConnections(), agentation: agentation.status() })}\n\n`,
-    );
+    const missed = missedEvents(request.headers["last-event-id"] ?? url.searchParams.get("after"));
+    if (missed) response.write(missed.join(""));
+    else {
+      response.write(
+        `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), lens: lensConnections(), agentation: agentation.status() })}\n\n`,
+      );
+    }
     eventClients.add(response);
     const heartbeat = setInterval(() => response.write(": ping\n\n"), SSE_HEARTBEAT_MS);
     request.on("close", () => {
@@ -3280,6 +3369,7 @@ if (!IS_TEST_INSTANCE) {
   startSync({ onEvent: broadcast });
   startMentorScheduler();
 }
+resumeInterruptedRuns();
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

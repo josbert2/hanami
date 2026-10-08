@@ -11,6 +11,8 @@ const ANY_EVENT = "*";
 const listenersByType = new Map<string, Set<LiveEventListener>>();
 let source: EventSource | null = null;
 let reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
+// The last event id seen: a new connection asks for what came after it (the server replays it instead of "hello").
+let lastEventId = "";
 // The server sends "hello" (the runs going on, pending permissions) once per connection. Whoever subscribes after it
 // arrived (LiveCacheBridge mounts only once the sync status loads) still gets it: otherwise a run in progress looks
 // like nothing is running until its next state change.
@@ -27,13 +29,14 @@ const dispatch = (event: LiveEvent) => {
 const connect = () => {
   const { setStatus } = useLiveConnectionStore.getState();
   setStatus("connecting");
-  source = new EventSource(LIVE_EVENTS_PATH);
+  source = new EventSource(lastEventId ? `${LIVE_EVENTS_PATH}?after=${encodeURIComponent(lastEventId)}` : LIVE_EVENTS_PATH);
   source.onopen = () => {
     reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
     log("info", "live", "conectado");
     setStatus("open");
   };
   source.onmessage = (message) => {
+    if (message.lastEventId) lastEventId = message.lastEventId;
     try {
       const event: LiveEvent = JSON.parse(message.data);
       if (event.type === "hello") log("info", "live", "hello", { runs: Array.isArray(event.runs) ? event.runs.length : 0 });
