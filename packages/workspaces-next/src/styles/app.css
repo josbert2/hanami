@@ -401,3 +401,16 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 /* «Archivados»: workspaces archived whole close the sidebar, dimmed until you hover or open one. */
 .sidebar-archived .workspace-row { opacity: 0.55; transition: opacity 150ms ease-out; }
 .sidebar-archived .workspace-row:hover, .sidebar-archived .workspace-row[aria-current="true"] { opacity: 1; }
+
+/* Archivos cambiados como árbol (changes-tree.tsx), con los iconos de Material Icon Theme de VS Code. */
+.ctree { display: grid; padding: 2px 0; }
+.ctree-row { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 calc(8px + var(--depth, 0) * 14px); border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; width: 100%; }
+.ctree-row:hover { background: rgba(255, 255, 255, 0.05); }
+.ctree-row:focus-visible { outline: 2px solid var(--accent, #c6f432); outline-offset: -2px; }
+.ctree-twisty { width: 12px; height: 12px; flex-shrink: 0; fill: none; stroke: var(--dim-3); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 150ms ease-out; }
+.ctree-row.is-folder[aria-expanded="true"] .ctree-twisty { transform: rotate(90deg); }
+.ctree-icon { width: 16px; height: 16px; flex-shrink: 0; display: block; }
+.ctree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.ctree-row.is-folder .ctree-name { color: var(--dim); font-size: 11.5px; }
+.ctree-counts { display: inline-flex; gap: 10px; font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ctree-counts .add, .ctree-counts .del { min-width: 30px; text-align: right; }
