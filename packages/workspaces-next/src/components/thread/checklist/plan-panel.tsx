@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { PLAN_DONE_LINGER_MS } from "@/constants";
 import { Checklist, NextLine, ProgressBar } from "./checklist";
 import type { ChecklistView } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
@@ -157,7 +158,17 @@ export const PlanButton = () => {
     };
   }, [isOpen, isPinned, closePanel]);
 
-  if (!sessionId || !list) return null;
+  // A finished plan stays a moment in the header (to see it land on N/N), then steps aside; its card stays in the thread.
+  const isComplete = Boolean(list && list.total > 0 && list.done === list.total);
+  const [isRetired, setIsRetired] = useState(false);
+  useEffect(() => {
+    setIsRetired(false);
+    if (!isComplete) return;
+    const timer = window.setTimeout(() => setIsRetired(true), PLAN_DONE_LINGER_MS);
+    return () => window.clearTimeout(timer);
+  }, [isComplete, list?.id]);
+
+  if (!sessionId || !list || (isRetired && !isOpen && !isPinned)) return null;
   const tip = `Plan: ${list.title} · ${list.done}/${list.total}`;
   return (
     <>

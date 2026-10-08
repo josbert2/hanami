@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { COMPANION_MODULE_ENDPOINT } from "~web/constants";
+import { COMPANION_MODULE_ENDPOINT, WORKSPACES_COMPANION_URL } from "~web/constants";
 import { buildLensApiUrl } from "./build-lens-api-url";
 
 // A character kept on this machine (served by the lens dev server from ~/.config/react-scan-lens/companion.mjs)
@@ -54,18 +54,21 @@ let hasRequested = false;
 export const loadLocalCompanion = () => {
   if (hasRequested) return;
   hasRequested = true;
-  const moduleUrl = buildLensApiUrl(COMPANION_MODULE_ENDPOINT);
-  import(/* @vite-ignore */ moduleUrl).then(
-    (companionModule: CompanionModule) => {
-      if (typeof companionModule.BotEngine !== "function") return;
-      signalLocalCompanion.value = {
-        Engine: companionModule.BotEngine,
-        stateNames: Object.keys(companionModule.BOT_STATES ?? {}),
-        sound: companionModule.Sound ?? null,
-      };
-    },
-    () => {
-      // No local character: the island keeps Iris.
-    },
-  );
+  const lensModuleUrl = buildLensApiUrl(COMPANION_MODULE_ENDPOINT);
+  // The lens server first; when it isn't running, Workspaces serves the same file, so Mochi doesn't turn into Iris.
+  import(/* @vite-ignore */ lensModuleUrl)
+    .catch(() => import(/* @vite-ignore */ WORKSPACES_COMPANION_URL))
+    .then(
+      (companionModule: CompanionModule) => {
+        if (typeof companionModule.BotEngine !== "function") return;
+        signalLocalCompanion.value = {
+          Engine: companionModule.BotEngine,
+          stateNames: Object.keys(companionModule.BOT_STATES ?? {}),
+          sound: companionModule.Sound ?? null,
+        };
+      },
+      () => {
+        // No local character anywhere: the island keeps Iris.
+      },
+    );
 };

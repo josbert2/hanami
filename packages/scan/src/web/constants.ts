@@ -125,6 +125,7 @@ export const MINI_STATUS_HEIGHT_PX = 40;
 export const AGENTATION_STATUS_POLL_MS = 3000;
 export const MOBILE_LAB_URL = "http://localhost:4340";
 export const WORKSPACES_URL = "http://localhost:4360";
+export const WORKSPACES_COMPANION_URL = `${WORKSPACES_URL}/api/lens/companion.mjs`;
 export const WORKSPACES_POLL_MS = 2000;
 export const WORKSPACES_REQUEST_TIMEOUT_MS = 1500;
 export const AGENTATION_POLL_MS = 1500;

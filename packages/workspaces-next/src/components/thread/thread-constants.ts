@@ -35,6 +35,7 @@ export const THINKING_TICK_MS = 100;
 export const LONG_THINK_MS = 20_000;
 export const THINKING_GAP_PX = 18;
 export const THINKING_ROOM_PX = 12;
+export const THINKING_PLACE_INTERVAL_MS = 250;
 export const THINKING_FADE_MS = 220;
 
 export const ANCHOR_OFFSET_PX = 24;

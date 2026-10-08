@@ -5,7 +5,7 @@ import { formatWhen } from "@/utils/format-when";
 import { HeroEmpty } from "./hero-empty";
 import { LiveAnswer } from "./live-answer";
 import { PermissionCard } from "./permission-card";
-import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX, THINKING_ROOM_PX, TURN_WINDOW } from "./thread-constants";
+import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX, THINKING_PLACE_INTERVAL_MS, THINKING_ROOM_PX, TURN_WINDOW } from "./thread-constants";
 import { ResumeIcon } from "./thread-icons";
 import { ThreadMinimap } from "./thread-minimap";
 import { ThreadSkeleton } from "./thread-skeleton";
@@ -172,6 +172,14 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
     container.addEventListener("scroll", onScroll, { passive: true });
     return () => container.removeEventListener("scroll", onScroll);
   }, [thinkingRef, threadRef]);
+  // Things move the thread without a render or a scroll (a smooth scroll cut short, entrance animations, rows that
+  // size themselves late), so while Claude works the status line re-checks its place on its own.
+  const hasRun = Boolean(run);
+  useEffect(() => {
+    if (!hasRun) return;
+    const timer = window.setInterval(() => placeThinking(containerRef.current, threadRef.current, thinkingRef.current), THINKING_PLACE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [hasRun, thinkingRef, threadRef]);
 
   // Each text frame of the live answer: follow the end and move the status line, without re-rendering the thread.
   const placeFrameRef = useRef(0);

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { notify } from "@/components/notify/notify";
 import { errorMessage } from "@/components/side-panel/utils/error-message";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
@@ -22,6 +22,11 @@ export const LensCard = ({ workspace, autoFocus }: LensCardProps) => {
   const [devUrl, setDevUrl] = useState(workspace.devUrl ?? "");
   const [savedDevUrl, setSavedDevUrl] = useState(workspace.devUrl ?? "");
   const effectiveUrl = savedDevUrl.trim() || lens.data?.url || "";
+  // A URL found for the project (its .env, Vite config or dev script) goes straight into the field, ready to keep.
+  const detectedUrl = lens.data?.url ?? "";
+  useEffect(() => {
+    if (detectedUrl) setDevUrl((current) => current.trim() || detectedUrl);
+  }, [detectedUrl]);
   const status = useLensStatus(effectiveUrl, lens.isPending ? undefined : lens.data);
 
   const saveDevUrl = async () => {
@@ -66,7 +71,7 @@ export const LensCard = ({ workspace, autoFocus }: LensCardProps) => {
           <input
             id="wss-devurl"
             value={devUrl}
-            placeholder={lens.data?.url && !devUrl.trim() ? lens.data.url : "http://localhost:3000"}
+            placeholder="http://localhost:3000"
             autoComplete="off"
             spellCheck={false}
             autoFocus={autoFocus}

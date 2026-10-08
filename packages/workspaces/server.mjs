@@ -2023,6 +2023,32 @@ const lensWorkspaceFor = (agent, origin) => {
   const listedUrl = (workspace) => (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && resolve(expandHome(project.ruta)) === workspace.path)?.url ?? "";
   return workspaces.find((workspace) => origin && [workspace.devUrl, listedUrl(workspace)].some((value) => value && originOf(value) === origin)) ?? null;
 };
+// Where a project runs in dev when nobody said so: a local APP_URL in its .env (Laravel and friends), the port its
+// Vite config pins, a --port in its dev script, or the default port of the dev server that script starts.
+const DEV_SERVER_DEFAULT_PORTS = [["next dev", 3000], ["astro dev", 4321], ["nuxt", 3000], ["remix", 3000], ["vite", 5173], ["react-scripts start", 3000]];
+const detectDevUrl = (projectPath) => {
+  const readText = (name) => {
+    try {
+      return readFileSync(join(projectPath, name), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const appUrl = readText(".env").match(/^APP_URL=["']?(https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)\/?["']?\s*$/m)?.[1];
+  if (appUrl) return { url: appUrl, source: ".env" };
+  const viteConfig = ["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts"].map(readText).find(Boolean) ?? "";
+  const vitePort = viteConfig.match(/server\s*:\s*\{[^}]*?\bport\s*:\s*(\d{2,5})/s)?.[1];
+  if (vitePort) return { url: `http://localhost:${vitePort}`, source: "vite.config" };
+  let devScript = "";
+  try {
+    devScript = String(JSON.parse(readText("package.json") || "{}")?.scripts?.dev ?? "");
+  } catch {}
+  if (!devScript) return null;
+  const scriptPort = devScript.match(/(?:--port[ =]|-p\s+)(\d{2,5})/)?.[1];
+  if (scriptPort) return { url: `http://localhost:${scriptPort}`, source: "package.json" };
+  const defaultPort = DEV_SERVER_DEFAULT_PORTS.find(([command]) => devScript.includes(command))?.[1];
+  return defaultPort ? { url: `http://localhost:${defaultPort}`, source: "package.json" } : null;
+};
 // Which workspaces have a project page with the Lens toolbar open right now (it asks every 2 s): the "Abrir con
 // Lens" button shows a dot while it's there. A sweep drops pages that stopped asking.
 const LENS_SEEN_MS = 7000;
@@ -2119,6 +2145,13 @@ const route = async (request, response) => {
     if (method === "OPTIONS") {
       response.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
       return response.end();
+    }
+    // Mochi (the character kept in ~/.config/react-scan-lens), so the island has it even when the lens server is down.
+    if (parts[2] === "companion.mjs" && method === "GET") {
+      const companionFile = join(CONFIG_DIRECTORY, "companion.mjs");
+      if (!existsSync(companionFile)) throw new HttpError(404, "No hay personaje local");
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" });
+      return response.end(readFileSync(companionFile));
     }
     if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
     if (parts[2] === "pedidos" && method === "POST") return sendJson(response, 201, await createLensPedido(await readBody(request)));
@@ -2679,8 +2712,10 @@ const route = async (request, response) => {
   if (parts[3] === "lens" && method === "GET") {
     const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
     const listed = (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && project.url && resolve(expandHome(project.ruta)) === workspace.path);
-    const url = workspace.devUrl || listed?.url || "";
-    return sendJson(response, 200, { url, source: workspace.devUrl ? "workspace" : listed ? "proyectos" : null, agentName: agentNameFor(workspace) });
+    const detected = workspace.devUrl || listed?.url ? null : detectDevUrl(workspace.path);
+    const url = workspace.devUrl || listed?.url || detected?.url || "";
+    const source = workspace.devUrl ? "workspace" : listed ? "proyectos" : detected ? detected.source : null;
+    return sendJson(response, 200, { url, source, agentName: agentNameFor(workspace) });
   }
 
   if (parts[3] === "credentials") {

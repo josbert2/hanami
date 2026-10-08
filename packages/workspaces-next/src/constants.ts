@@ -39,3 +39,4 @@ export const PREFS_KEY_PREFIX = "lens-ws-";
 export const PREFS_SENT_FLAG_KEY = "lens-ws-prefs-sent-v2";
 export const PREFS_RESTORED_FLAG_KEY = "lens-ws-prefs-restored";
 export const SETTINGS_SECTION_STORAGE_KEY = "lens-ws-settings-section";
+export const PLAN_DONE_LINGER_MS = 4000;
