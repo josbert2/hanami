@@ -93,6 +93,7 @@ const SAVED_KEY = "lens-saved-tabs";
 const TRACKING = /^(utm_\w+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref_src)$/i;
 const BADGE_ON = "#c6f432";
 const BADGE_TEXT = "#141414";
+const BADGE_OFF = "#3a3a3e";
 const urlKey = (value) => {
   try {
     const url = new URL(value);
@@ -137,7 +138,14 @@ const paintTab = async (tab) => {
     ]).catch(() => {});
     return;
   }
-  return clear(ok === false ? "Workspaces está apagado: no se puede saber si ya guardaste esta página" : "No está en tus Pestañas · clic para guardarla");
+  if (ok === false) return clear("Workspaces está apagado: no se puede saber si ya guardaste esta página");
+  // No está: un «+» gris en el icono, que es el botón para mandarla.
+  await Promise.all([
+    chrome.action.setBadgeText({ tabId: tab.id, text: "+" }),
+    chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: BADGE_OFF }),
+    chrome.action.setBadgeTextColor?.({ tabId: tab.id, color: "#ededed" }),
+    chrome.action.setTitle({ tabId: tab.id, title: "No está en tus Pestañas · clic para mandarla (Alt+Shift+S)" }),
+  ]).catch(() => {});
 };
 const paintActive = async () => {
   const tabs = await chrome.tabs.query({ active: true }).catch(() => []);
@@ -153,26 +161,52 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes[SETTINGS_KEY]) paintActive();
 });
 
-chrome.action.onClicked.addListener(async (tab) => {
-  const key = tab.url ? urlKey(tab.url) : null;
-  if (!(await detectOn()) || !key) return chrome.tabs.create({ url: UI });
+const notify = (title, message) => chrome.notifications.create(`lens:tabs:${Date.now()}`, { type: "basic", iconUrl: ICON, title, message });
+
+// Manda una URL a Pestañas. Si ya estaba, abre Pestañas en vez de duplicarla.
+const sendToTabs = async (url, tab) => {
+  const key = url ? urlKey(url) : null;
+  if (!key) return notify("No se puede guardar", "Solo se guardan páginas http o https.");
   await refreshSaved();
   const { ok, saved = {} } = (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY] ?? {};
   if (saved[key]) return chrome.tabs.create({ url: `${UI}tabs` });
-  if (!ok) {
-    chrome.notifications.create(`lens:tabs-off:${Date.now()}`, { type: "basic", iconUrl: ICON, title: "Workspaces está apagado", message: "Levántalo para guardar esta página en Pestañas." });
-    return;
-  }
+  if (!ok) return notify("Workspaces está apagado", "Levántalo para guardar esta página en Pestañas.");
   try {
-    const res = await fetch(`${API}/tabs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: [tab.url] }) });
+    const res = await fetch(`${API}/tabs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: [url] }) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     await refreshSaved();
-    await paintTab(tab);
-    chrome.action.setTitle({ tabId: tab.id, title: "Guardada en Pestañas · Workspaces la está leyendo" }).catch(() => {});
+    if (tab) await paintTab(tab);
+    if (tab?.id) chrome.action.setTitle({ tabId: tab.id, title: "Guardada en Pestañas · Workspaces la está leyendo" }).catch(() => {});
+    if (!tab || urlKey(tab.url ?? "") !== key) notify("Guardada en Pestañas", url.slice(0, 200));
   } catch {
-    chrome.notifications.create(`lens:tabs-fail:${Date.now()}`, { type: "basic", iconUrl: ICON, title: "No se pudo guardar", message: "Workspaces no aceptó la página. Prueba otra vez." });
+    notify("No se pudo guardar", "Workspaces no aceptó la página. Prueba otra vez.");
   }
+};
+
+chrome.action.onClicked.addListener(async (tab) => {
+  if (!(await detectOn()) || !tab.url || !urlKey(tab.url)) return chrome.tabs.create({ url: UI });
+  sendToTabs(tab.url, tab);
 });
+
+// Clic derecho en la página o en un link: «Mandar a Pestañas». Y el atajo Alt+Shift+S para la página abierta.
+const MENU_PAGE = "lens-tabs-page";
+const MENU_LINK = "lens-tabs-link";
+const buildMenus = () => {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({ id: MENU_PAGE, title: "Mandar esta página a Pestañas", contexts: ["page"], documentUrlPatterns: ["http://*/*", "https://*/*"] });
+    chrome.contextMenus.create({ id: MENU_LINK, title: "Mandar este link a Pestañas", contexts: ["link"], targetUrlPatterns: ["http://*/*", "https://*/*"] });
+  });
+};
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === MENU_PAGE) sendToTabs(info.pageUrl ?? tab?.url, tab);
+  if (info.menuItemId === MENU_LINK) sendToTabs(info.linkUrl, tab);
+});
+chrome.commands.onCommand.addListener(async (command, tab) => {
+  if (command !== "send-to-tabs") return;
+  const target = tab ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+  if (target?.url) sendToTabs(target.url, target);
+});
+chrome.runtime.onInstalled.addListener(buildMenus);
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) refreshSaved().then(paintActive);

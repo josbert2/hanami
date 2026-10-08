@@ -835,7 +835,7 @@ const renderPanel = () => {
       <label class="toggle-row">Una sesión pide permiso o pregunta<input class="switch" type="checkbox" data-notify="approval" ${s.notify.approval ? "checked" : ""}></label>
       <label class="toggle-row">Una sesión termina<input class="switch" type="checkbox" data-notify="finished" ${s.notify.finished ? "checked" : ""}></label>
       <label class="toggle-row">Sonidos <span class="muted grow">· solo con la pestaña a la vista</span><input class="switch" type="checkbox" data-set="sounds" ${s.sounds ? "checked" : ""}></label>
-      <label class="toggle-row">Detectar si la página ya está en Pestañas <span class="muted grow">· ✓ en el icono; si no está, un clic la guarda</span><input class="switch" type="checkbox" data-set="tabsDetect" ${s.tabsDetect ? "checked" : ""}></label>
+      <label class="toggle-row">Detectar si la página ya está en Pestañas <span class="muted grow">· ✓ en el icono; si no está, «+»: un clic, Alt+Shift+S o clic derecho la manda</span><input class="switch" type="checkbox" data-set="tabsDetect" ${s.tabsDetect ? "checked" : ""}></label>
       <button class="btn ghost" type="button" data-test-done>Probar el efecto de «Terminó»</button>
     </div>
     <div class="panel-sec"><span class="panel-label">Secciones</span>
