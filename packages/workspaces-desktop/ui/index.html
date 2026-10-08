@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspaces</title>
+<style>
+  :root { color-scheme: dark; --ground: #141414; --ink: #ededed; --dim: #8a8a8a; }
+  html, body { height: 100%; margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 system-ui, "Segoe UI", sans-serif; }
+  body { display: grid; place-items: center; }
+  main { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 0 24px; }
+  .pixels { display: grid; grid-template-columns: repeat(3, 6px); gap: 3px; }
+  .pixels i { width: 6px; height: 6px; border-radius: 1.5px; background: #8e61e3; opacity: 0.15; animation: on 900ms ease-in-out infinite; }
+  .pixels i:nth-child(2), .pixels i:nth-child(4) { animation-delay: 110ms; }
+  .pixels i:nth-child(3), .pixels i:nth-child(5), .pixels i:nth-child(7) { animation-delay: 220ms; }
+  .pixels i:nth-child(6), .pixels i:nth-child(8) { animation-delay: 330ms; }
+  .pixels i:nth-child(9) { animation-delay: 440ms; }
+  @keyframes on { 50% { opacity: 1; } }
+  p { margin: 0; color: var(--dim); max-width: 420px; }
+  code { font: 12px ui-monospace, Consolas, monospace; color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { .pixels i { animation: none; opacity: 0.6; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="pixels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <strong>Levantando Workspaces…</strong>
+  <p id="detail">Arranco el backend y la interfaz dentro de WSL si no estaban corriendo.</p>
+</main>
+<script>
+  // Rust navigates this window to Workspaces as soon as both servers answer; this only explains a long wait.
+  setTimeout(() => {
+    document.getElementById("detail").innerHTML =
+      "Está tardando más de lo normal. Los logs quedan en WSL en <code>/tmp/workspaces-desktop-*.log</code>.";
+  }, 45000);
+</script>
+</body>
+</html>

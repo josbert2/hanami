@@ -1,0 +1,10 @@
+{
+  "name": "@react-scan/workspaces-desktop",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Workspaces Next como app de Windows (Tauri): ventana nativa, bandeja, atajo global; el backend y la UI siguen en WSL.",
+  "scripts": {
+    "build:win": "bash scripts/build-windows.sh",
+    "dev:win": "bash scripts/build-windows.sh --run"
+  }
+}

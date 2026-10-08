@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Builds the Windows app from WSL: copies the sources to a Windows folder (cargo on a \\wsl$ path is slow and
+# breaks build scripts) and runs the Tauri CLI there with Windows' own Rust and Node.
+#   bash scripts/build-windows.sh          → installer (NSIS) + exe
+#   bash scripts/build-windows.sh --exe    → only the exe (faster, no installer)
+#   bash scripts/build-windows.sh --run    → only the exe, then opens it
+set -euo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+win_user="$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')"
+win_dir="/mnt/c/Users/${win_user}/dev/workspaces-desktop"
+mkdir -p "$win_dir"
+rsync -a --delete --exclude target --exclude gen "$here/src-tauri" "$here/ui" "$win_dir/"
+win_path="$(wslpath -w "$win_dir")"
+cd /mnt/c
+case "${1:-}" in
+  --exe | --run)
+    cmd.exe /c "cd /d ${win_path}\\src-tauri && cargo build --release"
+    exe="${win_path}\\src-tauri\\target\\release\\workspaces-desktop.exe"
+    echo "exe: ${exe}"
+    [ "${1:-}" = "--run" ] && cmd.exe /c start "" "${exe}"
+    ;;
+  *)
+    cmd.exe /c "cd /d ${win_path} && npx --yes @tauri-apps/cli@2 build"
+    echo "instalador: ${win_path}\\src-tauri\\target\\release\\bundle\\nsis\\"
+    ;;
+esac
