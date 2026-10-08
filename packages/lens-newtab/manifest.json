@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lens · Nueva pestaña",
   "description": "Tus workspaces de Lens en cada pestaña nueva: qué está trabajando, qué espera tu permiso y dónde quedaste.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
@@ -10,11 +10,16 @@
     "storage",
     "notifications",
     "alarms",
-    "nativeMessaging"
+    "nativeMessaging",
+    "tabs"
   ],
   "host_permissions": [
     "http://localhost:4360/*"
   ],
+  "action": {
+    "default_title": "Lens · Nueva pestaña",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",

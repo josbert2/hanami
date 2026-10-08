@@ -85,3 +85,98 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === ALARM) check()
 chrome.runtime.onInstalled.addListener(() => { ensureAlarm(); check(); });
 chrome.runtime.onStartup.addListener(() => { ensureAlarm(); check(); });
 ensureAlarm();
+
+// ¿Ya la tengo? El icono de la extensión marca con ✓ la página que ya está en tus Pestañas de Workspaces; si no está,
+// un clic la guarda (Workspaces lee el título y la clasifica). Con ✓, el clic abre Pestañas. Ajustes → «Detectar si
+// la página ya está en Pestañas». Las URL se comparan igual que el servidor: sin www., barra final, #ancla ni utm_*.
+const SAVED_KEY = "lens-saved-tabs";
+const TRACKING = /^(utm_\w+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|igshid|ref_src)$/i;
+const BADGE_ON = "#c6f432";
+const BADGE_TEXT = "#141414";
+const urlKey = (value) => {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key);
+    return `${url.hostname.replace(/^www\./, "").toLowerCase()}${url.port ? `:${url.port}` : ""}${url.pathname.replace(/\/+$/, "")}${url.search}`;
+  } catch {
+    return null;
+  }
+};
+const detectOn = async () => (await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY]?.tabsDetect !== false;
+
+// { ok, saved: { [key]: { id, title } } }, guardado en la sesión para no preguntarle al servidor en cada cambio de pestaña.
+const refreshSaved = async () => {
+  try {
+    const { tabs } = await getJson("/tabs");
+    const saved = {};
+    for (const tab of tabs ?? []) {
+      const key = urlKey(tab.url);
+      if (key) saved[key] = { id: tab.id, title: tab.title || tab.url };
+    }
+    await chrome.storage.session.set({ [SAVED_KEY]: { ok: true, saved } });
+  } catch {
+    await chrome.storage.session.set({ [SAVED_KEY]: { ok: false, saved: (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY]?.saved ?? {} } });
+  }
+};
+
+const paintTab = async (tab) => {
+  if (!tab?.id || tab.id < 0) return;
+  const clear = (title) => Promise.all([chrome.action.setBadgeText({ tabId: tab.id, text: "" }), chrome.action.setTitle({ tabId: tab.id, title })]).catch(() => {});
+  if (!(await detectOn())) return clear("Lens · Nueva pestaña");
+  const key = tab.url ? urlKey(tab.url) : null;
+  if (!key || tab.url.startsWith(UI) || tab.url.startsWith(APP)) return clear("Lens · Nueva pestaña");
+  const { ok, saved = {} } = (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY] ?? {};
+  const hit = saved[key];
+  if (hit) {
+    await Promise.all([
+      chrome.action.setBadgeText({ tabId: tab.id, text: "✓" }),
+      chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: BADGE_ON }),
+      chrome.action.setBadgeTextColor?.({ tabId: tab.id, color: BADGE_TEXT }),
+      chrome.action.setTitle({ tabId: tab.id, title: `Ya está en tus Pestañas: ${hit.title}\nClic para abrir Pestañas` }),
+    ]).catch(() => {});
+    return;
+  }
+  return clear(ok === false ? "Workspaces está apagado: no se puede saber si ya guardaste esta página" : "No está en tus Pestañas · clic para guardarla");
+};
+const paintActive = async () => {
+  const tabs = await chrome.tabs.query({ active: true }).catch(() => []);
+  await Promise.all(tabs.map(paintTab));
+};
+
+chrome.tabs.onActivated.addListener(({ tabId }) => chrome.tabs.get(tabId).then(paintTab, () => {}));
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  if (change.url || change.status === "complete") paintTab(tab);
+});
+chrome.windows.onFocusChanged.addListener(() => paintActive());
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes[SETTINGS_KEY]) paintActive();
+});
+
+chrome.action.onClicked.addListener(async (tab) => {
+  const key = tab.url ? urlKey(tab.url) : null;
+  if (!(await detectOn()) || !key) return chrome.tabs.create({ url: UI });
+  await refreshSaved();
+  const { ok, saved = {} } = (await chrome.storage.session.get(SAVED_KEY))[SAVED_KEY] ?? {};
+  if (saved[key]) return chrome.tabs.create({ url: `${UI}tabs` });
+  if (!ok) {
+    chrome.notifications.create(`lens:tabs-off:${Date.now()}`, { type: "basic", iconUrl: ICON, title: "Workspaces está apagado", message: "Levántalo para guardar esta página en Pestañas." });
+    return;
+  }
+  try {
+    const res = await fetch(`${API}/tabs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls: [tab.url] }) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    await refreshSaved();
+    await paintTab(tab);
+    chrome.action.setTitle({ tabId: tab.id, title: "Guardada en Pestañas · Workspaces la está leyendo" }).catch(() => {});
+  } catch {
+    chrome.notifications.create(`lens:tabs-fail:${Date.now()}`, { type: "basic", iconUrl: ICON, title: "No se pudo guardar", message: "Workspaces no aceptó la página. Prueba otra vez." });
+  }
+});
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM) refreshSaved().then(paintActive);
+});
+chrome.runtime.onInstalled.addListener(() => refreshSaved().then(paintActive));
+chrome.runtime.onStartup.addListener(() => refreshSaved().then(paintActive));
+refreshSaved().then(paintActive);

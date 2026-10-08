@@ -13,7 +13,7 @@ const DANCE_MS = 4500;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, sounds: true, background: "none", bgPalette: "aurora" };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, tabsDetect: true, sounds: true, background: "none", bgPalette: "aurora" };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -835,6 +835,7 @@ const renderPanel = () => {
       <label class="toggle-row">Una sesión pide permiso o pregunta<input class="switch" type="checkbox" data-notify="approval" ${s.notify.approval ? "checked" : ""}></label>
       <label class="toggle-row">Una sesión termina<input class="switch" type="checkbox" data-notify="finished" ${s.notify.finished ? "checked" : ""}></label>
       <label class="toggle-row">Sonidos <span class="muted grow">· solo con la pestaña a la vista</span><input class="switch" type="checkbox" data-set="sounds" ${s.sounds ? "checked" : ""}></label>
+      <label class="toggle-row">Detectar si la página ya está en Pestañas <span class="muted grow">· ✓ en el icono; si no está, un clic la guarda</span><input class="switch" type="checkbox" data-set="tabsDetect" ${s.tabsDetect ? "checked" : ""}></label>
       <button class="btn ghost" type="button" data-test-done>Probar el efecto de «Terminó»</button>
     </div>
     <div class="panel-sec"><span class="panel-label">Secciones</span>
@@ -878,6 +879,7 @@ const wire = () => {
     if (el.dataset.set === "outfits") updateSettings({ outfits: el.checked });
     if (el.dataset.set === "dance") updateSettings({ dance: el.checked });
     if (el.dataset.set === "sounds") updateSettings({ sounds: el.checked });
+    if (el.dataset.set === "tabsDetect") updateSettings({ tabsDetect: el.checked });
     if (el.dataset.notify) updateSettings({ notify: { [el.dataset.notify]: el.checked } });
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });
     if (el.dataset.clockColor) updateSettings({ clock: { [el.dataset.clockColor]: el.value } });
