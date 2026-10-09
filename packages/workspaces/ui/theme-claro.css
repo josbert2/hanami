@@ -1405,3 +1405,5 @@ html[data-scheme="light"], :root[data-scheme="light"] body { background: var(--g
 :root[data-scheme="light"] .range-field input[type="range"]::-webkit-slider-thumb { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.06); }
 /* Mochi is drawn light; on white it needs an outline to read. */
 :root[data-scheme="light"] canvas.mochi { filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.55)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12)); }
+:root[data-scheme="light"] .cv-steps code, :root[data-scheme="light"] .cv-steps kbd { background: rgba(0, 0, 0, 0.06); }
+:root[data-scheme="light"] .cv-dialog::backdrop { background: rgba(255, 255, 255, 0.5); }

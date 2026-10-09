@@ -358,7 +358,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "archived"];
+  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived"];
   const next = { ...workspaces[index] };
   // The project's page in dev (where the Lens toolbar runs): only http(s), or empty to forget it.
   if (changes.devUrl !== undefined) {

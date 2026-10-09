@@ -459,6 +459,99 @@ setInterval(() => {
   // About half the time it says something to go with it.
   if (Math.random() < 0.55) mochiSay(pickLine(Math.random() < 0.5 ? move : "idle"));
 }, 5200);
+// ── Charla de la barra lateral ──────────────────────────────────────────────────────────────────
+// Cada tanto (al azar, entre 20 y 50 s) un Mochi dormido se despierta un ratito, mira al de al lado y le dice algo
+// según lo que está haciendo el otro: al que trabaja lo alienta, al que espera permiso lo apura, al que se equivocó
+// lo consuela. A veces el otro contesta. Uno por vez, nunca con la pestaña oculta ni con «reducir movimiento».
+const SIDEBAR_CHAT = {
+  working: ["¡Vamos, tú puedes!", "Sácalo, sácalo…", "Te veo con todo.", "Yo te cuido la espalda… desde acá.", "Eso compila seguro.", "Uf, cuánto teclea este.", "No te olvides de hacer commit.", "¿Necesitas una mano? Mañana, eh.", "Esa función se ve linda.", "Dale que ya casi."],
+  approval: ["Te está esperando, eh.", "Dile que sí, dile que sí.", "Alguien tiene que darle permiso…", "Está mirando fijo, no lo dejes así."],
+  question: ["Te hizo una pregunta, ¿viste?", "Contéstale, que se aburre.", "Está con la duda…"],
+  error: ["Tranqui, a todos nos pasa.", "Respira y prueba de nuevo.", "Ese error no es tuyo, es del universo.", "Un café y sale."],
+  finished: ["¡Bien ahí!", "Eso merece una siesta.", "Terminaste antes que yo… y yo duermo.", "¡Choca esos cinco!"],
+  sleeping: ["Zzz… ¿estás despierto?", "Cinco minutitos más…", "Soñé con un merge sin conflictos.", "Psst… ¿tú también duermes?", "Shh, que nadie nos vea."],
+};
+const SIDEBAR_REPLY = {
+  working: ["¡Gracias!", "Shh, estoy concentrado.", "Ya casi…", "Tú sigue durmiendo.", "Ok, ok, ya voy.", "Gracias, crack."],
+  approval: ["¡Eso le digo yo!", "Sigo esperando…"],
+  question: ["Es que no sé qué hacer…"],
+  error: ["Gracias… lo intento de nuevo.", "Snif."],
+  finished: ["¡Gracias! Me voy a dormir también.", "Hecho y derecho."],
+  sleeping: ["Zzz…", "Mmm… cinco minutos…", "¿Eh? ¿Qué?"],
+};
+const sidebarChatKind = (state) => {
+  if (!state || ["sleeping", "idle"].includes(state)) return "sleeping";
+  if (/approval/.test(state)) return "approval";
+  if (/question/.test(state)) return "question";
+  if (/error|ratelimit/.test(state)) return "error";
+  if (/finished|done/.test(state)) return "finished";
+  return "working";
+};
+const randomOf = (list) => list[Math.floor(Math.random() * list.length)];
+let sidebarChatBusy = false;
+const sidebarBubble = (canvas, text, duration) =>
+  new Promise((resolve) => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return resolve();
+    const bubble = document.createElement("div");
+    bubble.className = "sidebar-chat-bubble";
+    bubble.style.left = `${rect.right + 6}px`;
+    bubble.style.top = `${rect.top + rect.height / 2}px`;
+    document.body.append(bubble);
+    let index = 0;
+    const typing = setInterval(() => {
+      bubble.textContent = text.slice(0, ++index);
+      if (index >= text.length) clearInterval(typing);
+    }, 26);
+    setTimeout(() => {
+      bubble.classList.add("is-leaving");
+      setTimeout(() => (bubble.remove(), resolve()), 220);
+    }, duration + text.length * 26);
+  });
+const sidebarChat = async () => {
+  if (sidebarChatBusy || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches || appearance.sidebarChat === "off") return;
+  const rows = [...document.querySelectorAll("#workspace-list .workspace-row")].filter((row) => row.offsetParent && row.querySelector("canvas.mochi"));
+  const pairs = [];
+  rows.forEach((row, index) => {
+    const canvas = row.querySelector("canvas.mochi");
+    if (canvas.dataset.mochi !== "sleeping") return;
+    for (const neighbor of [rows[index - 1], rows[index + 1]]) {
+      const other = neighbor?.querySelector("canvas.mochi");
+      if (!other) continue;
+      // Los que trabajan tienen el doble de chances: es lo más gracioso.
+      const weight = sidebarChatKind(other.dataset.mochi) === "sleeping" ? 1 : 3;
+      for (let i = 0; i < weight; i++) pairs.push([canvas, other, Math.sign(neighbor.getBoundingClientRect().top - row.getBoundingClientRect().top)]);
+    }
+  });
+  if (!pairs.length) return;
+  const [sleeper, other, direction] = randomOf(pairs);
+  const kind = sidebarChatKind(other.dataset.mochi);
+  sidebarChatBusy = true;
+  // Se despierta, mira al vecino (arriba o abajo) y habla; después vuelve a dormir si nadie cambió su estado.
+  sleeper.dataset.mochi = "idle";
+  const engine = () => mochiEngines.get(sleeper)?.engine;
+  setTimeout(() => {
+    const e = engine();
+    if (e) { e.lookX = 0.15; e.lookY = direction * 0.9; e.triggerEmote?.(kind === "error" ? "surprised" : kind === "finished" ? "happy" : "wink", 1.6); }
+  }, 120);
+  try {
+    await sidebarBubble(sleeper, randomOf(SIDEBAR_CHAT[kind]), 1700);
+    if (Math.random() < 0.6 && other.isConnected) {
+      const otherEngine = mochiEngines.get(other)?.engine;
+      if (otherEngine) { otherEngine.lookY = -direction * 0.9; otherEngine.triggerEmote?.(kind === "sleeping" ? "surprised" : "happy", 1.4); }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await sidebarBubble(other, randomOf(SIDEBAR_REPLY[kind]), 1300);
+    }
+  } finally {
+    if (sleeper.isConnected && sleeper.dataset.mochi === "idle") sleeper.dataset.mochi = "sleeping";
+    const e = engine();
+    if (e) { e.lookX = 0; e.lookY = 0; }
+    sidebarChatBusy = false;
+  }
+};
+const scheduleSidebarChat = () => setTimeout(() => void sidebarChat().finally(scheduleSidebarChat), 20000 + Math.random() * 30000);
+scheduleSidebarChat();
+window.__sidebarChat = sidebarChat; // para probarla desde la consola
 document.addEventListener("pointermove", (event) => {
   const canvas = document.querySelector(".hero-mochi");
   const engine = heroEngine();
@@ -1493,12 +1586,13 @@ const renderSessionSublist = () => {
 const DEFAULT_CATEGORIES = ["En curso", "En pausa", "Terminados"];
 // "Trabajo" (the old default) and no group both mean "En curso".
 // A workspace "En curso" with nothing running for over an hour moves to "En pausa" by itself, and comes back
-// with its next activity. The one you have open stays put so the list doesn't move under you.
+// with its next activity. The one you have open stays put so the list doesn't move under you. «Nunca en pausa»
+// (workspace.neverPause, in its settings) keeps it in "En curso" no matter how long it sits idle.
 const AUTO_PAUSE_MS = 60 * 60 * 1000;
 const lastActivityOf = (workspace) => (workspace.id === state.workspaceId ? Math.max(workspace.lastActivity ?? 0, ...state.sessions.map((session) => session.lastModified ?? 0)) : workspace.lastActivity ?? 0);
 const categoryOf = (workspace) => {
   const group = !workspace.group || workspace.group === "Trabajo" ? "En curso" : workspace.group;
-  if (group !== "En curso" || workspace.id === state.workspaceId || runsOfWorkspace(workspace.id).length) return group;
+  if (group !== "En curso" || workspace.neverPause || workspace.id === state.workspaceId || runsOfWorkspace(workspace.id).length) return group;
   return Date.now() - lastActivityOf(workspace) > AUTO_PAUSE_MS ? "En pausa" : group;
 };
 // Categories: collapsible sections ("Trabajo (3)") remembered per name.
@@ -7257,6 +7351,10 @@ const openWorkspaceSettings = (workspaceId) => {
           <label class="wss-section select"><span class="wss-label">Esfuerzo</span><select data-wss-field="effort"></select></label>
           <label class="wss-section select"><span class="wss-label">Acceso</span><select data-wss-field="access"></select></label>
         </div>
+        <div class="wss-toggle">
+          <span><b>Nunca en pausa</b><small>Se queda en «En curso» aunque pase más de una hora sin actividad.</small></span>
+          <button type="button" class="switch" role="switch" data-wss-never-pause aria-checked="${workspace.neverPause === true}" aria-label="Nunca en pausa"><i></i></button>
+        </div>
       </section>
       <section class="wss-card wss-span">
         <span class="wss-card-title">Lens</span>
@@ -7422,6 +7520,12 @@ const openWorkspaceSettings = (workspaceId) => {
   byId("wss-color").addEventListener("change", () => saveWorkspaceField(workspace, { color: byId("wss-color").value }));
   dialog.onclick = async (event) => {
     if (event.target === dialog || event.target.closest("#wss-close")) return dialog.close();
+    const neverPause = event.target.closest("[data-wss-never-pause]");
+    if (neverPause) {
+      const on = neverPause.getAttribute("aria-checked") !== "true";
+      neverPause.setAttribute("aria-checked", String(on));
+      return void saveWorkspaceField(workspace, { neverPause: on });
+    }
     const swatch = event.target.closest("[data-wss-color]");
     if (swatch) {
       for (const other of dialog.querySelectorAll("[data-wss-color]")) other.setAttribute("aria-pressed", String(other === swatch));

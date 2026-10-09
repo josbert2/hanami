@@ -77,3 +77,12 @@ export const portSection = async ({ project, section, workspacePath }) => {
   writeFileSync(file, stdout);
   return { file, tokens, sectionDir: join(GRAB_DIR, "projects", project, section), size: Buffer.byteLength(stdout) };
 };
+
+// The console version of section-grab (consola/grab-consola.js): pasted in DevTools on any page, it lets you pick a
+// section and downloads it as a ZIP. Served as text so the Copiar view can show it and copy it to the clipboard.
+export const consoleScript = () => {
+  const file = join(GRAB_DIR, "consola", "grab-consola.js");
+  if (!existsSync(file)) return { ok: false, reason: `No encuentro ${file}` };
+  const code = readFileSync(file, "utf8");
+  return { ok: true, file, code, bytes: Buffer.byteLength(code), lines: code.split("\n").length, updated: statSync(file).mtime.toISOString() };
+};
