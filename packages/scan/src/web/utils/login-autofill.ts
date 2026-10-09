@@ -1,7 +1,7 @@
 import { WORKSPACES_REQUEST_TIMEOUT_MS, WORKSPACES_URL } from "~web/constants";
 import { readSavedDestination } from "~web/views/toolbar/agentation-send-bar";
 
-interface SavedLogin {
+export interface SavedLogin {
   id: string;
   label: string;
   username: string;
@@ -12,11 +12,15 @@ interface SavedLogin {
 const LOGINS_CACHE_MS = 30_000;
 const USER_FIELD = /user|email|e-mail|login|correo|usuario|account|cuenta/i;
 const POPUP_HOST_ID = "react-scan-login-autofill";
-const GUARD_SVG = `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><ellipse cx="13" cy="17" rx="10" ry="8" fill="#ececec"/><rect x="9" y="15" width="2" height="3" rx="1" fill="#222"/><rect x="15" y="15" width="2" height="3" rx="1" fill="#222"/><path d="M5 10a8 5 0 0 1 16 0z" fill="#1f2a44"/><rect x="3.5" y="9.5" width="19" height="2.5" rx="1.2" fill="#121a2e"/><rect x="11.6" y="5.5" width="2.8" height="2.8" rx=".6" transform="rotate(45 13 6.9)" fill="#c6f432"/></svg>`;
+export const GUARD_SVG = `<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><ellipse cx="13" cy="17" rx="10" ry="8" fill="#ececec"/><rect x="9" y="15" width="2" height="3" rx="1" fill="#222"/><rect x="15" y="15" width="2" height="3" rx="1" fill="#222"/><path d="M5 10a8 5 0 0 1 16 0z" fill="#1f2a44"/><rect x="3.5" y="9.5" width="19" height="2.5" rx="1.2" fill="#121a2e"/><rect x="11.6" y="5.5" width="2.8" height="2.8" rx=".6" transform="rotate(45 13 6.9)" fill="#c6f432"/></svg>`;
 
 let cachedLogins: { at: number; logins: Array<SavedLogin> } | null = null;
 
-const fetchLogins = async (): Promise<Array<SavedLogin>> => {
+export const forgetSavedLogins = () => {
+  cachedLogins = null;
+};
+
+export const fetchLogins = async (): Promise<Array<SavedLogin>> => {
   if (cachedLogins && Date.now() - cachedLogins.at < LOGINS_CACHE_MS) return cachedLogins.logins;
   const query = new URLSearchParams({ agent: readSavedDestination() });
   const response = await fetch(`${WORKSPACES_URL}/api/lens/credentials?${query}`, {
@@ -27,9 +31,9 @@ const fetchLogins = async (): Promise<Array<SavedLogin>> => {
   return cachedLogins.logins;
 };
 
-const isPasswordField = (input: HTMLInputElement) => input.type === "password";
+export const isPasswordField = (input: HTMLInputElement) => input.type === "password";
 // An email field is a user field by itself (two-step logins often have nothing else on the first screen).
-const isUserField = (input: HTMLInputElement) =>
+export const isUserField = (input: HTMLInputElement) =>
   input.type === "email" ||
   (["text", "tel", ""].includes(input.type) &&
     USER_FIELD.test(`${input.name} ${input.id} ${input.autocomplete} ${input.placeholder} ${input.getAttribute("aria-label") ?? ""}`));
@@ -52,7 +56,7 @@ const fillLogin = (anchor: HTMLInputElement, login: SavedLogin) => {
   (passwordField ?? userField)?.focus();
 };
 
-const escapeText = (text: string) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
+export const escapeText = (text: string) => text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
 const POPUP_CSS = `
   .popup { position: fixed; z-index: 2147483646; width: 280px; padding: 6px; border-radius: 14px; background: #161618; color: #ededed; font: 13px/1.35 Inter, ui-sans-serif, system-ui, sans-serif; box-shadow: 0 18px 40px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.08); }

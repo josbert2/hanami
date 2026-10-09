@@ -120,6 +120,7 @@ import { DotMatrixLoader } from "./dot-matrix-loader";
 import { WorkspaceIslandPanel, type WorkspaceIslandMode, readWorkspaceIslandMode } from "./companion-island-workspace";
 import { signalWorkspaceLens, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
 import { startLoginAutofill } from "~web/utils/login-autofill";
+import { startLoginSavePrompt } from "~web/utils/login-save-prompt";
 import { BOARD_ATTRIBUTE } from "~web/utils/board-delivery";
 import { AgentationControlsRow, useAgentationControls } from "./agentation-menu";
 import {
@@ -425,6 +426,7 @@ export const CompanionIsland = () => {
   useEffect(() => pinIslandFromUrl(triggerCompanionEmote), []);
   useEffect(() => startWorkspacesPolling(), []);
   useEffect(() => startLoginAutofill(), []);
+  useEffect(() => startLoginSavePrompt(), []);
   useEffect(() => {
     void loadAgentAvatars();
   }, []);

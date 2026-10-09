@@ -2494,6 +2494,20 @@ const route = async (request, response) => {
       const workspace = lensWorkspaceFor(url.searchParams.get("agent") ?? "", origin);
       return sendJson(response, 200, { workspace: workspace?.name ?? null, credentials: workspace ? credentialsForOrigin(workspace.id, origin) : [] });
     }
+    // Saving a login from the page, like a password manager: the toolbar offers it after you sign in with one that
+    // isn't saved (or whose password changed). Stored for this page's exact origin, in its workspace.
+    if (parts[2] === "credentials" && method === "POST") {
+      const body = await readBody(request);
+      const workspace = lensWorkspaceFor(String(body.agent ?? ""), origin);
+      if (!workspace) throw new HttpError(404, "Esta página no tiene un workspace en Lens");
+      try {
+        const saved = saveCredential(workspace.id, { label: body.label, url: origin, username: body.username, password: body.password, source: "tu" });
+        broadcast({ type: "credentials", workspaceId: workspace.id });
+        return sendJson(response, 201, { workspace: workspace.name, credential: saved });
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+    }
     if (parts[2] === "permissions" && parts[3] && method === "POST") {
       const pending = permissions.get(parts[3]);
       if (!pending) throw new HttpError(404, "Ese permiso ya no está pendiente");

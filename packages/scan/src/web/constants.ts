@@ -130,6 +130,11 @@ export const WORKSPACES_UI_URL = "http://localhost:5180";
 export const WORKSPACES_COMPANION_URL = `${WORKSPACES_URL}/api/lens/companion.mjs`;
 export const WORKSPACES_POLL_MS = 2000;
 export const WORKSPACES_REQUEST_TIMEOUT_MS = 1500;
+// Saving logins like a password manager (utils/login-save-prompt): how long a sign-in waits across the page change
+// that usually follows it, and how long "Guardado" stays before the prompt leaves.
+export const LOGIN_CAPTURE_TTL_MS = 2 * 60_000;
+export const LOGIN_SAVED_NOTICE_MS = 2200;
+export const LOGIN_PROMPT_DELAY_MS = 350;
 export const AGENTATION_POLL_MS = 1500;
 export const AGENTATION_DETAIL_LEVEL_KEY = "react-scan-agentation-detail-v1";
 export const AGENTATION_HISTORY_MAX_HEIGHT_PX = 360;
