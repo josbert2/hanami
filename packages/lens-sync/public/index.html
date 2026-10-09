@@ -44,7 +44,7 @@
     <div class="grid-bg"></div>
     <nav class="nav" aria-label="Principal">
       <a class="brand" href="/"><canvas class="mochi" data-mochi="idle" data-size="26" aria-hidden="true"></canvas>Lens</a>
-      <span class="nav-links"><a href="#instalar">Instalar</a><a href="#que-trae">Qué trae</a><a href="#lens-sync">Lens Sync</a></span>
+      <span class="nav-links"><a href="#instalar">Instalar</a><a href="#escritorio">Escritorio</a><a href="#que-trae">Qué trae</a><a href="#lens-sync">Lens Sync</a></span>
     </nav>
     <div class="headline">
       <h1>Tus Mochis te esperan <span>en cada pestaña nueva.</span></h1>
@@ -97,6 +97,24 @@
       <p class="grow"><b>Necesita Workspaces corriendo en tu PC (:4360).</b> <span class="muted">Sin la app, los Mochis duermen: la pestaña te muestra el comando y reintenta cada 15 s.</span></p>
       <span class="cmd"><code class="kbd">cd packages/workspaces &amp;&amp; node server.mjs</code><button class="btn btn-ghost" type="button" data-copy="cd packages/workspaces && node server.mjs"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button></span>
     </div>
+
+    <section class="card desktop" id="escritorio" aria-labelledby="escritorio-titulo">
+      <div class="side">
+        <span class="pill"><svg class="ic" style="width:13px;height:13px" aria-hidden="true"><use href="#i-monitor"/></svg>Linux · 0.0.1</span>
+        <h2 id="escritorio-titulo">Workspaces, en su propia ventana.</h2>
+        <p>La app de escritorio abre Workspaces sin el navegador: ventana propia, bandeja, contador en el dock cuando Claude te espera y <span class="kbd">Ctrl+Alt+W</span> para traerla al frente.</p>
+        <div class="desktop-actions">
+          <a class="btn btn-accent" href="/downloads/workspaces-lens_0.0.1_amd64.deb" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Descargar .deb</a>
+          <a class="btn btn-ghost" href="/downloads/workspaces-lens-0.0.1-x86_64.AppImage" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>AppImage</a>
+        </div>
+        <span class="file mono">.deb 87 MB · Ubuntu y Debian · AppImage 111 MB, cualquier distro</span>
+      </div>
+      <ol class="desktop-steps">
+        <li><span class="n">01</span><div><b>Instala el .deb</b><span class="cmd"><code class="kbd">sudo apt install ./workspaces-lens_0.0.1_amd64.deb</code><button class="btn btn-ghost" type="button" data-copy="sudo apt install ./workspaces-lens_0.0.1_amd64.deb"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button></span></div></li>
+        <li><span class="n">02</span><div><b>O usa el AppImage</b><span class="muted">Dale permiso de ejecución y ábrelo; no se instala nada.</span><span class="cmd"><code class="kbd">chmod +x workspaces-lens-0.0.1-x86_64.AppImage</code><button class="btn btn-ghost" type="button" data-copy="chmod +x workspaces-lens-0.0.1-x86_64.AppImage"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button></span></div></li>
+        <li><span class="n">03</span><div><b>Ábrela desde tus aplicaciones</b><span class="muted">Busca «Workspaces». Necesita Workspaces corriendo en tu PC: el servidor en :4360 y la interfaz en :5180.</span></div></li>
+      </ol>
+    </section>
 
     <section class="bento" id="que-trae" aria-label="Qué trae la app">
       <article class="card big">
