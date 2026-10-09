@@ -20,5 +20,25 @@ pnpm --filter @react-scan/workspaces-linux install:desktop   # lanzador en el me
 pnpm --filter @react-scan/workspaces-linux start     # abrirla desde la terminal
 ```
 
-Corre con `--no-sandbox`: Ubuntu bloquea el sandbox SUID de Chromium para binarios fuera de `/opt`, y la ventana solo
-carga localhost. `WORKSPACES_SHOT=/ruta.png` guarda una captura de la UI a los 5 s de cargar.
+## Paquetes
+
+```sh
+pnpm --filter @react-scan/workspaces-linux dist   # dist/workspaces-lens_<v>_amd64.deb y dist/workspaces-lens-<v>-x86_64.AppImage
+sudo apt install ./dist/workspaces-lens_0.0.1_amd64.deb
+```
+
+El `.deb` se instala en `/opt/Workspaces` con el sandbox de Chromium configurado (no usa `--no-sandbox`). Solo
+empaqueta la ventana: la UI sigue saliendo de `:5180`, así que los cambios de Workspaces Next se ven sin reinstalar;
+hay que rearmarlo solo si cambia `src/`. Si estaba el lanzador de `install:desktop`, bórralo
+(`~/.local/share/applications/workspaces-lens.desktop`) para que GNOME abra el instalado. El AppImage es portable y
+corre con `--no-sandbox`.
+
+## Sandbox desde el repo
+
+Ubuntu bloquea los user namespaces que usa el sandbox de Chromium, así que desde el repo la app corre con
+`--no-sandbox` (solo carga localhost; los links externos van al navegador). `bash scripts/enable-sandbox.sh` instala
+un perfil de AppArmor (pide sudo una vez) y rehace el lanzador sin esa opción.
+
+- Si la página se cae, se recarga sola (hasta 3 veces por minuto); si se cuelga 20 s, también.
+- `WORKSPACES_SHOT=/ruta.png` guarda una captura de la UI a los 5 s de cargar; `WORKSPACES_DEBUG_PORT=9333` abre el
+  protocolo de DevTools en localhost para perfilarla.

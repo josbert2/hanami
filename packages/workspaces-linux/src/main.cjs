@@ -27,6 +27,8 @@ const STATE_FILE = path.join(app.getPath("userData"), "window-state.json");
 const DEFAULT_BOUNDS = { width: 1440, height: 920 };
 
 app.setName("Workspaces");
+// Before ready, so the window's WM class / app_id matches the launcher (StartupWMClass) and the dock groups it.
+app.commandLine.appendSwitch("class", "workspaces-lens");
 // Native Wayland (sharp text, fractional scaling) and the portal for global shortcuts under Wayland.
 app.commandLine.appendSwitch("ozone-platform-hint", "auto");
 app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");

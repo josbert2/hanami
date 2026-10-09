@@ -6,10 +6,58 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron --no-sandbox .",
-    "install:desktop": "bash scripts/install-desktop.sh"
+    "install:desktop": "bash scripts/install-desktop.sh",
+    "dist": "electron-builder --linux deb AppImage"
   },
   "devDependencies": {
-    "electron": "^38.2.0"
+    "electron": "^38.2.0",
+    "electron-builder": "^26.15.3"
   },
-  "desktopName": "workspaces-lens.desktop"
+  "desktopName": "workspaces-lens.desktop",
+  "author": {
+    "name": "Josbert",
+    "email": "ti@wasin.ai"
+  },
+  "homepage": "https://github.com/josbert2/react-scan-lens",
+  "build": {
+    "appId": "dev.josbert.workspaces",
+    "productName": "Workspaces",
+    "executableName": "workspaces-lens",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "icons/**/*",
+      "package.json"
+    ],
+    "npmRebuild": false,
+    "linux": {
+      "category": "Development",
+      "icon": "icons/icon.png",
+      "synopsis": "Sesiones de Claude por proyecto",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "workspaces-lens",
+          "Name": "Workspaces",
+          "Comment": "Sesiones de Claude por proyecto"
+        }
+      },
+      "artifactName": "workspaces-lens-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "depends": [
+        "libnotify4",
+        "libxtst6",
+        "libnss3"
+      ],
+      "packageName": "workspaces-lens",
+      "artifactName": "workspaces-lens_${version}_${arch}.${ext}"
+    },
+    "appImage": {
+      "executableArgs": [
+        "--no-sandbox"
+      ]
+    }
+  }
 }
