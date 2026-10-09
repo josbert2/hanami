@@ -3,6 +3,8 @@ import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, us
 import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useProfileOwnership } from "@/hooks/use-profile-ownership";
+import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components/shell/use-new-session-shortcut";
+import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
 import { SessionTabIcon, SessionTabState, shortTitle, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
@@ -430,7 +432,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     if (!isForeignView) return onNewSession?.();
     if (activeWorkspace) void navigate({ to: "/w/$workspaceId", params: { workspaceId: activeWorkspace.id } });
   };
-  const newTip = `Nueva sesión en ${activeWorkspace?.name ?? "este workspace"}`;
+  const newLabel = `Nueva sesión en ${activeWorkspace?.name ?? "este workspace"}`;
+  const newTip = `${newLabel} · ${bindingLabel(NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING)}`;
   const stripStyle = { "--fade-l": overflow.fadeLeft ? `${SESSION_TAB_FADE_PX}px` : "0px", "--fade-r": overflow.fadeRight ? `${SESSION_TAB_FADE_PX}px` : "0px" } as CSSProperties;
 
   return (
@@ -525,7 +528,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           );
         })}
       </div>
-      <button type="button" className="tabbar-new" id="tab-new" aria-label={newTip} data-tip={newTip} disabled={isForeignView && !activeWorkspace} onClick={newSession}>
+      <button type="button" className="tabbar-new" id="tab-new" aria-label={newLabel} data-tip={newTip} disabled={isForeignView && !activeWorkspace} onClick={newSession}>
         <TabPlusIcon />
       </button>
       <button

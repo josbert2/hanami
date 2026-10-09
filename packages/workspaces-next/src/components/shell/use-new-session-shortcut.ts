@@ -3,8 +3,8 @@ import { bindingFor } from "@/components/side-panel/utils/binding-for";
 import { bindingOfEvent } from "@/components/side-panel/utils/binding-of-event";
 import { useOpenNewSession } from "./use-open-new-session";
 
-const NEW_SESSION_ACTION_ID = "newSession";
-const NEW_SESSION_DEFAULT_BINDING = "Mod+Shift+O";
+export const NEW_SESSION_ACTION_ID = "newSession";
+export const NEW_SESSION_DEFAULT_BINDING = "Mod+Shift+O";
 
 // Ctrl+Shift+O (or what Ajustes → Atajos says): back to the thread on a new session of the open workspace.
 export const useNewSessionShortcut = () => {

@@ -107,13 +107,19 @@
 .tabbar-tab.is-drag-source[aria-selected="true"] { background: transparent; }
 
 .tabbar-new, .tabbar-more { flex: none; height: 28px; margin-bottom: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
-.tabbar-new { width: 28px; margin-left: 2px; }
-.tabbar-new svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+/* "+": a ghost the size of a tab's hover pill (30px, radius 8, 5px off the bottom), so it lines up with the tabs. */
+.tabbar-new { width: 30px; height: 30px; margin: 0 0 5px 2px; padding: 0; transition: background 120ms ease, color 120ms ease, transform 120ms ease; }
+.tabbar-new svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; }
+.tabbar-new:active:not(:disabled) { background: var(--tabbar-close-hover); transform: scale(0.94); }
+.tabbar-new:disabled { opacity: 0.35; cursor: default; }
 .tabbar-more { gap: 4px; margin-left: auto; padding: 0 7px 0 8px; box-shadow: inset 0 0 0 1px var(--hairline-strong); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .tabbar-more[hidden] { display: none; }
 .tabbar-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.tabbar-new:hover, .tabbar-more:hover, .tabbar-more[aria-expanded="true"] { background: var(--tab-on); color: var(--ink); }
-.tabbar-new:focus-visible, .tabbar-more:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }
+.tabbar-more:hover, .tabbar-more[aria-expanded="true"] { background: var(--tab-on); color: var(--ink); }
+.tabbar-new:hover:not(:disabled) { background: var(--tabbar-hover); color: var(--ink); }
+.tabbar-new:focus, .tabbar-more:focus { outline: none; }
+.tabbar-new:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tabbar-more:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }
 
 /* ── Right: the board's pedidos (only when there are some), a separator, Lens, Guardar lo aprendido, Panel lateral ── */
 .tabbar-actions { flex: none; margin-left: auto; display: flex; align-items: center; gap: 2px; }

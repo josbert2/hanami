@@ -3,8 +3,8 @@ import { useAppearanceStore } from "@/components/settings/appearance/appearance-
 import { bindingFor } from "@/components/side-panel/utils/binding-for";
 import { bindingOfEvent } from "@/components/side-panel/utils/binding-of-event";
 
-const TOGGLE_SIDEBAR_ACTION_ID = "toggleSidebar";
-const TOGGLE_SIDEBAR_DEFAULT_BINDING = "Mod+B";
+export const TOGGLE_SIDEBAR_ACTION_ID = "toggleSidebar";
+export const TOGGLE_SIDEBAR_DEFAULT_BINDING = "Mod+B";
 
 export type SidebarState = "hidden" | "mini" | "wide" | "shown";
 
