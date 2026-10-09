@@ -1,5 +1,7 @@
 import type { NotificationPreferences, NotifyKind } from "./notify-types";
 
+// The desktop app lives in the tray, so its system notifications start on; in the browser you opt in.
+export const DESKTOP_NOTIFY_DEFAULT = window.workspacesDesktop ? "on" : "off";
 export const TOAST_LIFETIME_MS = 7000;
 export const TOAST_LEAVE_MS = 260;
 export const TOAST_MOCHI_PX = 44;

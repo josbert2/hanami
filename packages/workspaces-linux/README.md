@@ -9,7 +9,10 @@ abajo al abrir, la app los arranca, y nunca los apaga.
   del hilo y la parte de arriba del sidebar como barra de título (`src/components/shell/window-controls.tsx` y
   `src/styles/desktop.css` en workspaces-next). En el navegador no cambia nada.
 - Cerrar la deja en la bandeja (las corridas siguen); "Salir" en la bandeja la cierra de verdad.
-- `Ctrl+Alt+W` la trae al frente o la esconde (bajo Wayland pasa por el portal de atajos de GNOME).
+- `Ctrl+Alt+W` la trae al frente o la esconde. GNOME bajo Wayland no les da atajos globales a las apps, así que
+  `install:desktop` lo crea como atajo de GNOME que corre la app con `--toggle`; con el `.deb` instalado:
+  `bash scripts/bind-shortcut.sh`.
+- Los avisos del sistema vienen encendidos y al tocarlos traen la ventana, aunque esté en la bandeja.
 - `F11` pantalla completa, `Ctrl +/-/0` zoom, `Ctrl+R`/`F5` recargar, `F12` devtools.
 - Recuerda tamaño, posición y si estaba maximizada. Una sola instancia: abrirla de nuevo enfoca la que ya estaba.
 - Los links que no son de Workspaces se abren en el navegador.
@@ -32,6 +35,10 @@ empaqueta la ventana: la UI sigue saliendo de `:5180`, así que los cambios de W
 hay que rearmarlo solo si cambia `src/`. Si estaba el lanzador de `install:desktop`, bórralo
 (`~/.local/share/applications/workspaces-lens.desktop`) para que GNOME abra el instalado. El AppImage es portable y
 corre con `--no-sandbox`.
+
+Instalada desde el `.deb` o el AppImage, se actualiza sola: busca `latest-linux.yml` en
+`https://sync.josbert.dev/downloads/` al abrir y cada 6 h, baja la versión nueva y la instala al salir. Para publicar
+una, sube `version` en `package.json`, corre el `dist` y despliega la landing (`packages/lens-sync/DEPLOY.md`).
 
 ## Sandbox desde el repo
 

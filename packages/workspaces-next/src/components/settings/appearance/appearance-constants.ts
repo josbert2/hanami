@@ -1,3 +1,5 @@
+import { DESKTOP_NOTIFY_DEFAULT } from "@/components/notify/notify-constants";
+
 export const APPEARANCE_STORAGE_KEY = "lens-ws-appearance";
 export const THEME_STORAGE_KEY = "lens-ws-theme";
 export const ACCENT_STORAGE_KEY = "lens-ws-accent";
@@ -72,7 +74,7 @@ export const APPEARANCE_DEFAULTS = {
   sidebarMini: "on",
   // Ctrl+B or the header button: the sidebar hidden altogether.
   sidebarHidden: "off",
-  desktopNotify: "off",
+  desktopNotify: DESKTOP_NOTIFY_DEFAULT,
   autoArchiveDays: 0,
   archiveOnMerge: "on",
   readingFont: "inter",

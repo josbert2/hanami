@@ -92,7 +92,6 @@ export const URL_PILL_PATH_CHARS = 44;
 export const SOURCE_URL_CHARS = 70;
 export const SNIPPET_TIP_CHARS = 300;
 export const FOLLOW_GLIDE_DIVISOR = 3;
-export const ANCHOR_SNAP_PX = 2;
 export const REWIND_FILES_SHOWN = 40;
 
 export const MOCHI_BUBBLE_MS = 2600;

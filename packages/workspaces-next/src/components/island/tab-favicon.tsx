@@ -33,8 +33,7 @@ const BASE_TITLE = document.title;
 
 // The Linux desktop app (packages/workspaces-linux) mirrors this on its dock icon and tray: the count of things waiting
 // for you, an urgent hint while Claude asks, and Mochi in the same mood.
-type DesktopAttention = { count: number; isUrgent: boolean; title: string; icon: string };
-const desktopBridge = (window as unknown as { workspacesDesktop?: { setAttention?: (attention: DesktopAttention) => void } }).workspacesDesktop;
+const desktopBridge = window.workspacesDesktop;
 
 const endedAtOf = (run: object) => ("endedAt" in run && typeof run.endedAt === "number" ? run.endedAt : 0);
 

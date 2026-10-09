@@ -8,6 +8,7 @@ import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
 import { useLiveEvent } from "@/live/use-live-event";
+import { focusApp } from "@/utils/focus-app";
 import { answerPermission } from "@/components/thread/thread-queries";
 import { DESKTOP_COMMAND_CHARS, MS_PER_SECOND, OPEN_DIFF_DELAY_MS } from "./notify-constants";
 import { dismissNotification, notify } from "./notify";
@@ -96,7 +97,7 @@ export const useLiveNotifications = () => {
     // In the open workspace the full card shows (in the thread or above the composer): no one-line notice too.
     if (permission.workspaceId === currentWorkspaceIdRef.current && document.body.dataset.view === "workspaces" && !IN_THREAD_TOOLS.includes(permission.toolName)) {
       playCue("attention");
-      desktopNotify(`${name} necesita permiso`, permission.toolName === "Bash" ? permission.command.slice(0, DESKTOP_COMMAND_CHARS) : permission.toolName, () => window.focus());
+      desktopNotify(`${name} necesita permiso`, permission.toolName === "Bash" ? permission.command.slice(0, DESKTOP_COMMAND_CHARS) : permission.toolName, focusApp);
       return;
     }
     if (!isAgentNotifying(workspaceOf(permission.workspaceId))) return;

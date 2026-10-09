@@ -15,6 +15,10 @@ const SERVICES = [
   { unit: "workspaces-next", port: 5180 },
 ];
 const TOGGLE_SHORTCUT = "Control+Alt+W";
+// GNOME on Wayland doesn't hand global shortcuts to apps (no GlobalShortcuts portal before GNOME 48), so
+// scripts/install-desktop.sh binds the same keys in GNOME to `workspaces-lens --toggle`, which lands in second-instance.
+const TOGGLE_ARG = "--toggle";
+const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const STARTUP_TIMEOUT_MS = 90_000;
 const PORT_POLL_MS = 400;
 const BACKGROUND = "#1a1a1a";
@@ -275,6 +279,7 @@ ipcMain.on("window:toggle-maximize", (event) => {
   else window.maximize();
 });
 ipcMain.on("window:close", (event) => fromSender(event)?.close());
+ipcMain.on("window:show", showMain);
 ipcMain.on("window:quit", () => {
   isQuitting = true;
   app.quit();
@@ -326,12 +331,28 @@ ipcMain.handle("window:get-state", (event) => {
   return { isMaximized: Boolean(window?.isMaximized()), isFullScreen: Boolean(window?.isFullScreen()), isFocused: Boolean(window?.isFocused()) };
 });
 
-app.on("second-instance", showMain);
+app.on("second-instance", (_event, argv) => (argv.includes(TOGGLE_ARG) ? toggleMain() : showMain()));
 app.on("before-quit", () => {
   isQuitting = true;
   saveState();
 });
 app.on("will-quit", () => globalShortcut.unregisterAll());
+
+// Installed from the .deb or the AppImage, new versions come from the landing (latest-linux.yml next to the packages):
+// downloaded in the background and installed on quit. Run from the repo (`pnpm start`, the dev launcher) it never checks.
+const watchForUpdates = () => {
+  if (!app.isPackaged) return;
+  let autoUpdater;
+  try {
+    ({ autoUpdater } = require("electron-updater"));
+  } catch {
+    return;
+  }
+  autoUpdater.on("error", () => {});
+  const check = () => void autoUpdater.checkForUpdatesAndNotify().catch(() => {});
+  check();
+  setInterval(check, UPDATE_CHECK_MS);
+};
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
@@ -341,6 +362,7 @@ app.whenReady().then(() => {
   try {
     globalShortcut.register(TOGGLE_SHORTCUT, toggleMain);
   } catch {}
+  watchForUpdates();
 });
 
 app.on("window-all-closed", () => {

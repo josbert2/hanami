@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ANCHOR_OFFSET_PX, ANCHOR_SNAP_PX, ARRIVING_MS, FOLLOW_GLIDE_DIVISOR, JUMP_SHOW_DELAY_MS, KEY_SCROLL_LINE_PX, KEY_SCROLL_PAGE_SHARE, THREAD_END_PX } from "./thread-constants";
+import { ARRIVING_MS, FOLLOW_GLIDE_DIVISOR, JUMP_SHOW_DELAY_MS, KEY_SCROLL_LINE_PX, KEY_SCROLL_PAGE_SHARE, THREAD_END_PX } from "./thread-constants";
 import { useThreadStore } from "./thread-store";
 
 interface ThreadFollowOptions {
@@ -11,7 +11,6 @@ interface ThreadFollowOptions {
 
 interface FollowState {
   isStuck: boolean;
-  anchorBasePad: number | null;
   followFrame: number;
   jumpTimer: number;
   lastViewKey: string | null | undefined;
@@ -23,12 +22,11 @@ const KEY_STEPS: Record<string, number> = { PageUp: -KEY_SCROLL_PAGE_SHARE, Page
 const prefersReducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isAtEnd = (container: HTMLElement) => container.scrollHeight - container.scrollTop - container.clientHeight <= THREAD_END_PX;
 const canScroll = (container: HTMLElement) => container.scrollHeight > container.clientHeight + 1;
-const offsetInThread = (container: HTMLElement, element: Element) => element.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop;
 
 // Following the thread: it sticks to the end while you're there. Only your intent lets go (wheel up, PageUp/Home/ArrowUp,
 // grabbing the scrollbar, a touch drag away from the end) and coming back within 40 px of the end picks it up again.
-// Scroll events never let go, so the app's own jumps can't be mistaken for you scrolling away. After sending, your
-// message rises to the top and the answer is written below it until it fills the screen.
+// Scroll events never let go, so the app's own jumps can't be mistaken for you scrolling away. Sending picks it up
+// again even if you had scrolled up: your message and the answer stay in view under the rest of the conversation.
 export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty }: ThreadFollowOptions) => {
   const [isJumpVisible, setIsJumpVisible] = useState(false);
   const anchorRunId = useThreadStore((state) => state.anchorRunId);
@@ -36,7 +34,7 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
   useLayoutEffect(() => {
     anchorRunIdRef.current = anchorRunId;
   });
-  const followRef = useRef<FollowState>({ isStuck: true, anchorBasePad: null, followFrame: 0, jumpTimer: 0, lastViewKey: undefined, wasEmpty: false, restoreFromBottom: null });
+  const followRef = useRef<FollowState>({ isStuck: true, followFrame: 0, jumpTimer: 0, lastViewKey: undefined, wasEmpty: false, restoreFromBottom: null });
 
   const hideJumpLatest = useCallback(() => {
     window.clearTimeout(followRef.current.jumpTimer);
@@ -52,22 +50,14 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
       if (!follow.isStuck && !follow.wasEmpty) setIsJumpVisible(true);
     }, JUMP_SHOW_DELAY_MS);
   }, []);
-  const clearAnchorPad = useCallback(() => {
-    const container = containerRef.current;
-    if (container && followRef.current.anchorBasePad !== null) container.style.paddingBottom = "";
-    followRef.current.anchorBasePad = null;
-  }, [containerRef]);
   const dropAnchor = useCallback(() => {
     anchorRunIdRef.current = null;
     if (useThreadStore.getState().anchorRunId) useThreadStore.getState().setAnchorRunId(null);
   }, []);
   const releaseFollow = useCallback(() => {
-    if (anchorRunIdRef.current) {
-      dropAnchor();
-      clearAnchorPad();
-    }
+    if (anchorRunIdRef.current) dropAnchor();
     followRef.current.isStuck = false;
-  }, [clearAnchorPad, dropAnchor]);
+  }, [dropAnchor]);
   const scrollThreadToEnd = useCallback(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -96,35 +86,14 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
     };
     follow.followFrame = requestAnimationFrame(step);
   }, [containerRef, hideJumpLatest, scrollThreadToEnd]);
-  // The room below your message is bottom padding on the thread itself, so the scroll position is never clamped while
-  // the answer grows. The view glides to your message once, then stays put.
-  const applyAnchor = useCallback(() => {
+  // Your message landed: from here the thread follows the end again.
+  const takeAnchor = useCallback(() => {
     const container = containerRef.current;
     const runId = anchorRunIdRef.current;
-    const message = container && runId ? container.querySelector(`[data-user-id="${CSS.escape(`${runId}-prompt`)}"]`) : null;
-    if (!container || !message) return false;
-    const follow = followRef.current;
-    const isFirst = follow.anchorBasePad === null;
-    if (follow.anchorBasePad === null) follow.anchorBasePad = parseFloat(getComputedStyle(container).paddingBottom) || 0;
-    const basePad = follow.anchorBasePad;
-    const currentPad = parseFloat(container.style.paddingBottom) || basePad;
-    const top = offsetInThread(container, message);
-    const below = container.scrollHeight - (currentPad - basePad) - top;
-    const room = container.clientHeight - ANCHOR_OFFSET_PX;
-    if (below >= room) {
-      dropAnchor();
-      follow.isStuck = true;
-      clearAnchorPad();
-      return false;
-    }
-    container.style.paddingBottom = `${basePad + Math.ceil(room - below)}px`;
-    const target = top - ANCHOR_OFFSET_PX;
-    if (Math.abs(container.scrollTop - target) > ANCHOR_SNAP_PX) {
-      container.style.scrollBehavior = isFirst ? "smooth" : "auto";
-      container.scrollTop = target;
-    }
-    return true;
-  }, [clearAnchorPad, containerRef, dropAnchor]);
+    if (!container || !runId || !container.querySelector(`[data-user-id="${CSS.escape(`${runId}-prompt`)}"]`)) return;
+    dropAnchor();
+    followRef.current.isStuck = true;
+  }, [containerRef, dropAnchor]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -140,7 +109,6 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
     if (isNewView) {
       follow.isStuck = true;
       dropAnchor();
-      clearAnchorPad();
     }
     const wasEmpty = follow.wasEmpty;
     follow.wasEmpty = false;
@@ -153,11 +121,11 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
       follow.restoreFromBottom = null;
       return;
     }
-    if (applyAnchor()) hideJumpLatest();
-    else if (isNewView || wasEmpty) scrollThreadToEnd();
+    takeAnchor();
+    if (isNewView || wasEmpty) scrollThreadToEnd();
     else if (follow.isStuck) followThreadEnd();
     else showJumpLatest();
-  }, [applyAnchor, clearAnchorPad, containerRef, dropAnchor, followThreadEnd, hideJumpLatest, isEmpty, renderVersion, scrollThreadToEnd, showJumpLatest, viewKey]);
+  }, [containerRef, dropAnchor, followThreadEnd, hideJumpLatest, isEmpty, renderVersion, scrollThreadToEnd, showJumpLatest, takeAnchor, viewKey]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -223,10 +191,10 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty 
   const onContentGrow = useCallback(() => {
     const follow = followRef.current;
     if (isEmptyRef.current || !containerRef.current || follow.restoreFromBottom !== null) return;
-    if (applyAnchor()) hideJumpLatest();
-    else if (follow.isStuck) followThreadEnd();
+    takeAnchor();
+    if (follow.isStuck) followThreadEnd();
     else showJumpLatest();
-  }, [applyAnchor, containerRef, followThreadEnd, hideJumpLatest, showJumpLatest]);
+  }, [containerRef, followThreadEnd, showJumpLatest, takeAnchor]);
 
   return { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom, onContentGrow };
 };

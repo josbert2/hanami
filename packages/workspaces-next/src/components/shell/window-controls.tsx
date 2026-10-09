@@ -3,19 +3,10 @@ import { useEffect, useState } from "react";
 // The Linux desktop app (packages/workspaces-linux) opens Workspaces in a window without a native frame and exposes
 // this bridge from its preload. With it, Workspaces draws its own minimize / maximize / close and marks the headers
 // as drag regions (styles/desktop.css); in the browser nothing changes.
-type WindowState = { isMaximized: boolean; isFullScreen: boolean; isFocused: boolean };
-type DesktopBridge = {
-  minimize: () => void;
-  toggleMaximize: () => void;
-  close: () => void;
-  getState: () => Promise<WindowState>;
-  onState: (listener: (state: WindowState) => void) => () => void;
-};
-
-const desktop = (window as unknown as { workspacesDesktop?: DesktopBridge }).workspacesDesktop;
+const desktop = window.workspacesDesktop;
 if (desktop) document.documentElement.classList.add("is-desktop");
 
-const INITIAL_STATE: WindowState = { isMaximized: false, isFullScreen: false, isFocused: true };
+const INITIAL_STATE: DesktopWindowState = { isMaximized: false, isFullScreen: false, isFocused: true };
 
 const MinimizeIcon = () => (
   <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true">

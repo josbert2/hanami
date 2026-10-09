@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fills public/downloads/ for the landing's download buttons: the new-tab extension .zip and, if they are built
-# (pnpm --filter @react-scan/workspaces-linux dist), the Linux desktop app's .deb and AppImage.
+# (pnpm --filter @react-scan/workspaces-linux dist), the Linux desktop app's .deb, AppImage and
+# latest-linux.yml.
 set -euo pipefail
 lens_sync_dir="$(cd "$(dirname "$0")/.." && pwd)"
 downloads_dir="$lens_sync_dir/public/downloads"
@@ -23,4 +24,7 @@ for package in "$desktop_dist"/workspaces-lens_*_amd64.deb "$desktop_dist"/works
   fi
   cp "$package" "$downloads_dir/"
 done
+# The installed app (electron-updater) reads it to find a newer version next to the packages.
+[ -f "$desktop_dist/latest-linux.yml" ] || { echo "Falta $desktop_dist/latest-linux.yml: vuelve a correr el dist" >&2; exit 1; }
+cp "$desktop_dist/latest-linux.yml" "$downloads_dir/"
 echo "Listo: $(ls "$downloads_dir" | tr '\n' ' ')"

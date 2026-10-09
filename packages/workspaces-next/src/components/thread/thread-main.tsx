@@ -81,7 +81,11 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const liveRunIdRef = useRef(run?.runId);
   liveRunIdRef.current = run?.runId;
   useEffect(() => {
-    if (!workspace || !sessionId || !liveRunIdRef.current || !isSessionLoaded) return;
+    const liveRunId = liveRunIdRef.current;
+    if (!workspace || !sessionId || !liveRunId || !isSessionLoaded) return;
+    // A brand-new session you just started opens while its transcript is still unwritten: re-reading it then wiped your
+    // first message. Holding that run's prompt means this tab followed it from the start.
+    if ((useThreadStore.getState().itemsByKey[sessionId] ?? []).some((item) => item.id === `${liveRunId}-prompt`)) return;
     void queryClient.fetchQuery({ ...sessionItemsQuery(workspace.id, sessionId, true), staleTime: 0 });
   }, [workspace?.id, sessionId, isSessionLoaded]);
 

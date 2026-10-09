@@ -1,12 +1,13 @@
-import { DEFAULT_NOTICE_ID, DEFAULT_PREFERENCES, NOTICE_STYLE_KEY, SWITCHABLE_KINDS, TOAST_LEAVE_MS, TOAST_LIFETIME_MS } from "./notify-constants";
+import { DEFAULT_NOTICE_ID, DEFAULT_PREFERENCES, DESKTOP_NOTIFY_DEFAULT, NOTICE_STYLE_KEY, SWITCHABLE_KINDS, TOAST_LEAVE_MS, TOAST_LIFETIME_MS } from "./notify-constants";
 import { useNotifyStore } from "./notify-store";
 import type { NotificationPreferences, NotifyAction, NotifyKind, NotifyOptions, ShownNotice } from "./notify-types";
 import { playNoticeSound } from "./utils/play-notice-sound";
+import { focusApp } from "@/utils/focus-app";
 import { appearanceText } from "./utils/read-appearance";
 
 // Notifications: an in-app notice (above the composer, or a toast in the corner), a system notification when Lens
 // isn't in front, and Mochi's sound for the moment. What fires is decided by settings.notifications on the server.
-let preferences: NotificationPreferences = { ...DEFAULT_PREFERENCES, desktop: appearanceText("desktopNotify", "off") === "on" };
+let preferences: NotificationPreferences = { ...DEFAULT_PREFERENCES, desktop: appearanceText("desktopNotify", DESKTOP_NOTIFY_DEFAULT) === "on" };
 const lifetimeTimers = new Map<string, number>();
 const systemNotifications = new Map<string, Notification>();
 const keyedActions = new Map<string, NotifyAction[]>();
@@ -61,7 +62,7 @@ const openSystemNotification = (id: string, title: string, body: string, onOpen?
   try {
     const system = new Notification(title, { body: body.replace(/<[^>]+>/g, ""), tag: id, silent: true });
     system.onclick = () => {
-      window.focus();
+      focusApp();
       onOpen?.();
       dismissNotification(id);
     };

@@ -58,6 +58,15 @@
       "executableArgs": [
         "--no-sandbox"
       ]
-    }
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://sync.josbert.dev/downloads/"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
   }
 }

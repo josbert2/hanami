@@ -8,6 +8,7 @@ import { useNotifyStore } from "./notify-store";
 import { Toast } from "./toast";
 import { useLiveNotifications } from "./use-live-notifications";
 import { isTyping } from "./utils/is-typing";
+import { DESKTOP_NOTIFY_DEFAULT } from "./notify-constants";
 import { appearanceText } from "./utils/read-appearance";
 
 const NUMBER_KEY = /^[1-9]$/;
@@ -38,7 +39,7 @@ const useNumberKeys = () => {
 const useNotificationSettings = () => {
   const settings = useQuery(notifySettingsQuery);
   useEffect(() => {
-    if (settings.data) setNotificationPreferences({ ...settings.data.notifications, desktop: appearanceText("desktopNotify", "off") === "on" });
+    if (settings.data) setNotificationPreferences({ ...settings.data.notifications, desktop: appearanceText("desktopNotify", DESKTOP_NOTIFY_DEFAULT) === "on" });
   }, [settings.data]);
 };
 
