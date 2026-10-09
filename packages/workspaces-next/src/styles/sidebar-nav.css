@@ -65,17 +65,30 @@
 .settings-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .settings-back svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Brand row: Mochi + «Workspaces», then Archivados and «+» (the same menu as «Nuevo workspace»: Consulta or Workspace). */
-.nav-head-row { display: flex; align-items: center; gap: 2px; }
-.nav-head-row .nav-brand { flex: 1; min-width: 0; }
+/* Brand row: Mochi + «Workspaces», then one small group with Archivados and «+» (the same menu as «Nuevo workspace»:
+   Consulta or Workspace). */
+.nav-head-row { height: 36px; display: flex; align-items: center; gap: 8px; }
+.nav-head-row .nav-brand { flex: 1; min-width: 0; height: 32px; font-size: 13.5px; letter-spacing: -0.01em; }
+.nav-head-actions {
+  flex: none; height: 32px; display: flex; align-items: center; gap: 0; padding: 2px; border-radius: 10px;
+  background: var(--ground, var(--card)); box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+.nav-head-actions-sep { width: 1px; height: 14px; margin: 0 1px; background: var(--hairline-strong); }
 .nav-head-action {
-  width: 30px; height: 30px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px;
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
   background: none; color: var(--dim); cursor: pointer; transition: background-color 120ms ease, color 120ms ease;
 }
-.nav-head-action svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-head-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .nav-head-action:hover, .nav-head-action[aria-expanded="true"] { background: var(--tab-on); color: var(--ink); }
 .nav-head-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ws-split.is-compact { height: auto; }
-.ws-split.is-compact .ws-split-menu { left: auto; right: 0; width: 248px; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-head-row { flex-direction: column; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .ws-split.is-compact .ws-split-menu { left: 0; right: auto; }
+.ws-split.is-compact { height: auto; position: static; }
+.nav-head-row { position: relative; }
+.ws-split.is-compact .ws-split-menu { top: calc(100% + 6px); left: 0; right: 0; width: auto; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-head-row { height: auto; flex-direction: column; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-head-actions { flex-direction: column; height: auto; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-head-actions-sep { width: 14px; height: 1px; margin: 1px 0; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .ws-split.is-compact .ws-split-menu { right: auto; width: 248px; }
+/* The compact «+» lives inside .ws-split: drop the split bar's own box so it matches Archivados. */
+.ws-split.is-compact > .nav-head-action { height: 28px; padding: 0; gap: 0; color: var(--dim); }
+.ws-split.is-compact > .nav-head-action::before { content: none; }
+.ws-split.is-compact > .nav-head-action:hover, .ws-split.is-compact > .nav-head-action[aria-expanded="true"] { color: var(--ink); }

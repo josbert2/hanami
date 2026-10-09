@@ -42,13 +42,18 @@ export const SidebarNavHead = () => {
           <Mochi sizePx={24} resolutionPx={48} state="idle" />
           <span>Workspaces</span>
         </button>
-        <button type="button" className="nav-head-action" aria-label="Archivados" data-tip="Sesiones archivadas" onClick={openArchive}>
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="5" rx="1.5" />
-            <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
-          </svg>
-        </button>
-        <NewWorkspaceSplit isCompact />
+        <div className="nav-head-actions">
+          <button type="button" className="nav-head-action" aria-label="Archivados" data-tip="Sesiones archivadas" onClick={openArchive}>
+            {/* Iconsax "box", linear */}
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M3.17 7.44 12 12.55l8.77-5.08M12 21.61v-9.07" />
+              <path d="M9.93 2.48 4.59 5.45C3.38 6.12 2.39 7.8 2.39 9.18v5.65c0 1.38.99 3.06 2.2 3.73l5.34 2.97c1.14.63 3.01.63 4.15 0l5.34-2.97c1.21-.67 2.2-2.35 2.2-3.73V9.18c0-1.38-.99-3.06-2.2-3.73l-5.34-2.97c-1.15-.64-3.01-.64-4.15 0Z" />
+              <path d="M17 13.24V9.58L7.51 4.1" />
+            </svg>
+          </button>
+          <span className="nav-head-actions-sep" aria-hidden="true" />
+          <NewWorkspaceSplit isCompact />
+        </div>
       </div>
       <button type="button" className="nav-search" aria-label="Buscar o ir a una sección" data-tip="Buscar o ir a… (Ctrl K)" onClick={openPalette}>
         <SearchIcon />

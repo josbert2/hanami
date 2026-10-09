@@ -50,8 +50,9 @@ export const NewWorkspaceSplit = ({ isCompact = false }: { isCompact?: boolean }
     <div className={isCompact ? "ws-split is-compact" : "ws-split"} id="ws-split" ref={splitRef}>
       {isCompact ? (
         <button type="button" className="nav-head-action" id="ws-split-more" aria-haspopup="menu" aria-expanded={isMenuOpen} aria-label="Nuevo workspace o consulta" data-tip="Nuevo workspace o consulta" onClick={() => setIsMenuOpen((isOpen) => !isOpen)}>
+          {/* Iconsax "add", linear */}
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
+            <path d="M6 12h12M12 18V6" />
           </svg>
         </button>
       ) : (
