@@ -36,7 +36,8 @@ la sirve desde `/opt/lens-sync/public`; `/v1/` sigue yendo a la API. El `.zip` n
 `deploy/build-landing.sh` (corre `packages/lens-newtab/scripts/pack.sh` con salida `public/downloads/`).
 
 ```bash
-# desde la PC, en la raíz del repo
+# desde la PC, en la raíz del repo (los paquetes de la app de escritorio salen de workspaces-linux)
+pnpm --filter @react-scan/workspaces-linux dist
 packages/lens-sync/deploy/build-landing.sh
 rsync -a --delete packages/lens-sync/public/ root@169.58.238.12:/opt/lens-sync/public/
 # solo si cambió deploy/sync.josbert.dev.nginx: el archivo del VPS tiene los bloques SSL que agregó certbot, así que
