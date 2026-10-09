@@ -66,6 +66,8 @@ export const APPEARANCE_DEFAULTS = {
   unreadMode: "sessions",
   pinnedAsk: "on",
   sessionTabs: "off",
+  // Navigation: "sidebar" (no rail, sections at the sidebar's foot and in Ctrl K, like T3 Code) or "rail".
+  navStyle: "sidebar",
   // With session tabs on, the sidebar narrows to the Mochis (the tabs already say where you are).
   sidebarMini: "on",
   // Ctrl+B or the header button: the sidebar hidden altogether.
@@ -132,6 +134,11 @@ export const SCHEME_CARDS = [
 export const DIFF_OPTIONS = [
   { id: "classic", label: "Rojo y verde" },
   { id: "colorblind", label: "Azul y naranja" },
+];
+
+export const NAV_STYLES = [
+  { id: "sidebar", label: "Barra lateral" },
+  { id: "rail", label: "Rail de iconos" },
 ];
 
 export const UNREAD_MODES = [

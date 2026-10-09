@@ -7,6 +7,7 @@ import { useTabHiddenClass } from "@/hooks/use-tab-hidden-class";
 import { Conversation } from "./conversation";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
+import { useIsSidebarNav } from "./sidebar-nav";
 import { useAwaySummary } from "./use-away-summary";
 import { useNewSessionShortcut } from "./use-new-session-shortcut";
 import { useActivityRefresh } from "@/components/sidebar/use-activity-refresh";
@@ -26,9 +27,10 @@ export const AppShell = () => {
   useActivityRefresh();
   useProfileShortcuts();
   useSidebarToggleShortcut();
+  const isSidebarNav = useIsSidebarNav();
   return (
     <div className="app">
-      <Rail currentView={currentView} />
+      {isSidebarNav ? null : <Rail currentView={currentView} />}
       <Sidebar />
       <Conversation />
       <CurrentView view={currentView} />

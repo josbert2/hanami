@@ -7,18 +7,23 @@ import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import type { SurfaceId } from "@/components/side-panel/side-panel-types";
 import { useRevealStore } from "@/components/thread/reveal-store";
 import { useCreateAgent } from "@/components/views/agents/use-agent-library-actions";
+import { RAIL_ITEMS as SECTION_ITEMS } from "@/components/shell/rail-items";
 import { useOpenNewSession } from "@/components/shell/use-open-new-session";
 import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { requestAppCommand } from "@/stores/app-commands-store";
 import { savePref } from "@/utils/save-pref";
+import type { View } from "@/views";
 import { PALETTE_SURFACES } from "./palette-constants";
 import type { PaletteAction } from "./palette-types";
 
 const CURRENT_WORKSPACE_KEY = "lens-ws-current";
 
 // What the palette can do, the same list as the legacy PALETTE_ACTIONS, plus how its rows open sessions and workspaces.
+// Sections the list above already opens by name.
+const SECTIONS_WITH_OWN_ACTION = new Set<View>(["board", "panel", "agents"]);
+
 export const usePaletteActions = () => {
   const navigate = useNavigate();
   const goToView = useGoToView();
@@ -71,6 +76,9 @@ export const usePaletteActions = () => {
           createAgent();
         },
       },
+      // Every section of the app, so none depends on the rail or the sidebar's foot to be reached.
+      ...SECTION_ITEMS.filter((item) => !SECTIONS_WITH_OWN_ACTION.has(item.view)).map((item) => ({ label: item.label, hint: item.title, isSection: true, run: () => void goToView(item.view) })),
+      { label: "Mochi", hint: "Efectos de Mochi", isSection: true, run: () => void goToView("mochi") },
       ...PALETTE_SURFACES.map(([surface, label]) => ({ label: `Abrir ${label}`, hint: "panel lateral", run: () => openSurface(surface) })),
     ];
 

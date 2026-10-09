@@ -24,8 +24,6 @@
 .tabbar-tabs {
   position: relative; flex: 0 1 auto; min-width: 0; height: 40px; display: flex; align-items: flex-end;
   padding: 0 10px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent 100%);
 }
 .tabbar-tabs::-webkit-scrollbar { display: none; }
 

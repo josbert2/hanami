@@ -6,6 +6,8 @@ export interface PaletteAction {
   label: string;
   hint?: string;
   run: () => void;
+  // A section of the app ("Ir a"): listed apart, first when the search names it.
+  isSection?: boolean;
 }
 
 export interface PaletteGroupRow {

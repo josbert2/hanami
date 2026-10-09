@@ -21,6 +21,14 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
   const words = foldText(query).split(/\s+/).filter(Boolean);
   const workspaceName = (workspaceId: string) => workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? "";
   const rows: PaletteRow[] = [];
+  const shownSections = actions.filter((action) => action.isSection && (!words.length || matchesWords(action.label, words)));
+  const pushSections = () => {
+    if (!shownSections.length) return;
+    rows.push({ kind: "group", label: "Ir a" });
+    for (const section of shownSections) rows.push({ kind: "option", key: `section-${section.label}`, icon: "bolt", ...section });
+  };
+  // Searching, the sections it names come first; with an empty search they wait under the recent sessions.
+  if (words.length) pushSections();
 
   const shownSessions = sessions.filter((session) => !words.length || matchesWords(`${session.title} ${workspaceName(session.workspaceId)}`, words)).slice(0, words.length ? PALETTE_SESSION_MATCH_LIMIT : PALETTE_RECENT_LIMIT);
   if (shownSessions.length) {
@@ -38,11 +46,12 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
     }
   }
 
-  const shownActions = actions.filter((action) => !words.length || matchesWords(action.label, words));
+  const shownActions = actions.filter((action) => !action.isSection && (!words.length || matchesWords(action.label, words)));
   if (shownActions.length) {
     rows.push({ kind: "group", label: "Acciones" });
     for (const action of shownActions) rows.push({ kind: "option", key: `action-${action.label}`, icon: "bolt", ...action });
   }
+  if (!words.length) pushSections();
 
   if (matches?.length) {
     rows.push({ kind: "group", label: "En las conversaciones" });

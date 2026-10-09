@@ -16,7 +16,7 @@ const RailButton = ({ item, isCurrent, onSelect }: { item: RailItem; isCurrent: 
   </button>
 );
 
-const ProfileButton = () => {
+export const ProfileButton = () => {
   const profiles = useQuery(profilesQuery);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

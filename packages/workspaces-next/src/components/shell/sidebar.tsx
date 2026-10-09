@@ -15,6 +15,7 @@ import { sendJson } from "@/components/sidebar/sidebar-api";
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
 import { Tooltip } from "@/components/tooltip/tooltip";
 import { savePref } from "@/utils/save-pref";
+import { SidebarNavFoot, SidebarNavHead, useIsSidebarNav } from "./sidebar-nav";
 
 // The split button: the big part creates a workspace; the arrow opens the other ways to start.
 const NewWorkspaceSplit = () => {
@@ -107,16 +108,21 @@ const AgentationStatus = () => {
   );
 };
 
-export const Sidebar = () => (
-  <aside className="sidebar">
-    <NewWorkspaceSplit />
-    <WorkspaceList />
-    <div className="sidebar-footer">
-      <AgentationStatus />
-    </div>
-    <WorkspaceDialog />
-    <WorkspaceSettingsDialog />
-    <ConfirmDialog />
-    <Tooltip />
-  </aside>
-);
+export const Sidebar = () => {
+  const isSidebarNav = useIsSidebarNav();
+  return (
+    <aside className={isSidebarNav ? "sidebar has-nav" : "sidebar"}>
+      {isSidebarNav ? <SidebarNavHead /> : null}
+      <NewWorkspaceSplit />
+      <WorkspaceList />
+      <div className="sidebar-footer">
+        <AgentationStatus />
+      </div>
+      {isSidebarNav ? <SidebarNavFoot /> : null}
+      <WorkspaceDialog />
+      <WorkspaceSettingsDialog />
+      <ConfirmDialog />
+      <Tooltip />
+    </aside>
+  );
+};

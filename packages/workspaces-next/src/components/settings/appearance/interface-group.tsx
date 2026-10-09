@@ -1,5 +1,5 @@
 import { useShallow } from "zustand/react/shallow";
-import { DIFF_OPTIONS, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
+import { DIFF_OPTIONS, NAV_STYLES, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearance-store";
@@ -43,6 +43,10 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
         <div className="settings-row">
           <SettingsRowText label="Mensaje fijado" hint="Cuando tu último mensaje queda fuera de vista, arriba aparece lo que pediste en pocas palabras y cómo va Claude con sus tareas. Un clic te lleva al mensaje." />
           <PressedOptions label="Mensaje fijado" dataKey="data-pinned-ask" options={PINNED_ASK_MODES} value={appearanceText(values, "pinnedAsk")} onPick={(value) => setAppearance({ pinnedAsk: value })} />
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Navegación" hint="Barra lateral: los workspaces son la navegación, cuatro secciones abajo y todas en Ctrl K. Rail de iconos: todas las secciones en la columna de la izquierda." />
+          <PressedOptions label="Navegación" dataKey="data-nav-style" options={NAV_STYLES} value={appearanceText(values, "navStyle")} onPick={(value) => setAppearance({ navStyle: value })} />
         </div>
         <div className="settings-row">
           <SettingsRowText label="Pestañas de sesiones" hint="Las sesiones que abres quedan como pestañas arriba, estilo Chrome, aunque sean de otro workspace." />

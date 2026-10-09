@@ -1,0 +1,54 @@
+/* Ajustes → Interfaz → Navegación → Barra lateral (components/shell/sidebar-nav.tsx): no rail; the sidebar carries Mochi
+   and the search on top, the workspaces in the middle (the only part that scrolls) and four sections, Ajustes, sync and
+   the profile at its foot. Theme tokens only, so every palette and the light theme apply. */
+.sidebar.has-nav { overflow: hidden; padding-bottom: 0; }
+.sidebar.has-nav > .workspace-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+.nav-head { display: flex; flex-direction: column; gap: 10px; }
+.nav-brand {
+  height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border: 0; border-radius: 10px;
+  background: none; color: var(--ink); font: 600 14px/1 var(--font, inherit); cursor: pointer;
+}
+.nav-brand:hover { background: var(--tab-on); }
+.nav-search {
+  height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border: 0; border-radius: 12px;
+  background: var(--ground, var(--card)); color: var(--dim); font: 400 13px/1 var(--font, inherit); cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--hairline-strong); transition: color 120ms ease, box-shadow 120ms ease;
+}
+.nav-search:hover { color: var(--ink-2, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent); }
+.nav-search svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.nav-search span { flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nav-search kbd {
+  flex: none; height: 20px; padding: 0 6px; display: inline-flex; align-items: center; border-radius: 6px;
+  background: var(--tab-on); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font: 500 10.5px/1 var(--font, inherit);
+}
+
+.nav-foot {
+  flex: none; margin: 0 -12px; padding: 10px 12px 12px; display: flex; align-items: center; gap: 2px;
+  border-top: 1px solid var(--hairline);
+}
+.nav-foot > * { flex: none; }
+.nav-foot-item {
+  width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 11px;
+  background: none; color: var(--dim); cursor: pointer; transition: background-color 120ms ease, color 120ms ease;
+}
+.nav-foot-item svg { width: 18px; height: 18px; stroke-width: 1.8; }
+.nav-foot-item:hover { background: var(--tab-on); color: var(--ink); }
+.nav-foot-item[aria-current="true"] { background: var(--tab-on); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.nav-foot-item:focus-visible, .nav-brand:focus-visible, .nav-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nav-foot-item circle { fill: currentColor; stroke: none; }
+.nav-foot-sep { width: 1px; height: 18px; margin: 0 4px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.nav-foot > .nav-foot-spacer { flex: 1 1 auto; }
+.nav-foot .rail-status { width: 20px; margin: 0 2px 0 0; }
+.nav-foot .rail-profile { width: 30px; height: 30px; margin: 0 2px 0 4px; border-radius: 10px; font-size: 12px; }
+/* The profile menu opens over the sidebar's foot instead of beside the rail. */
+.nav-foot .profile-menu { left: 12px; bottom: 64px; }
+
+/* Narrow sidebar (session tabs + "Barra lateral angosta"): the same pieces stacked in the 64px column. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-head { align-items: center; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav :is(.nav-brand span, .nav-search span, .nav-search kbd) { display: none; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-search { width: 44px; padding: 0; justify-content: center; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-foot { flex-direction: column; margin: 0 -8px; padding: 10px 8px 12px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav :is(.nav-foot-sep, .nav-foot-spacer) { width: 18px; height: 1px; margin: 4px 0; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-foot-spacer { height: 0; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-foot .profile-menu { left: 72px; bottom: 16px; }
