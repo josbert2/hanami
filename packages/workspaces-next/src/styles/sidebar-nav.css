@@ -52,3 +52,30 @@
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav :is(.nav-foot-sep, .nav-foot-spacer) { width: 18px; height: 1px; margin: 4px 0; }
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-foot-spacer { height: 0; }
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-foot .profile-menu { left: 72px; bottom: 16px; }
+
+/* Without a rail the sidebar is the way around, so it stays in the views that used to hide it (Resumen, Panel,
+   Contexto, Mochi, Fluent, Fondos). Ctrl+B still hides it; in Ajustes its own menu takes the place, with «Volver». */
+:root:not([data-pref-sidebar-hidden="on"]) body:not([data-view="settings"]) .sidebar.has-nav { display: flex !important; }
+.settings-back {
+  height: 34px; width: 100%; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0;
+  border-radius: 9px; background: none; color: var(--dim); font: 500 13px/1 var(--font, inherit); cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.settings-back:hover { background: var(--tab-on); color: var(--ink); }
+.settings-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings-back svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Brand row: Mochi + «Workspaces», then Archivados and «+» (the same menu as «Nuevo workspace»: Consulta or Workspace). */
+.nav-head-row { display: flex; align-items: center; gap: 2px; }
+.nav-head-row .nav-brand { flex: 1; min-width: 0; }
+.nav-head-action {
+  width: 30px; height: 30px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 9px;
+  background: none; color: var(--dim); cursor: pointer; transition: background-color 120ms ease, color 120ms ease;
+}
+.nav-head-action svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-head-action:hover, .nav-head-action[aria-expanded="true"] { background: var(--tab-on); color: var(--ink); }
+.nav-head-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ws-split.is-compact { height: auto; }
+.ws-split.is-compact .ws-split-menu { left: auto; right: 0; width: 248px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-head-row { flex-direction: column; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .ws-split.is-compact .ws-split-menu { left: 0; right: auto; }

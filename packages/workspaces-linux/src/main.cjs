@@ -18,6 +18,9 @@ const TOGGLE_SHORTCUT = "Control+Alt+W";
 const STARTUP_TIMEOUT_MS = 90_000;
 const PORT_POLL_MS = 400;
 const BACKGROUND = "#1a1a1a";
+const CRASH_RELOADS = 3;
+const CRASH_WINDOW_MS = 60_000;
+const UNRESPONSIVE_RELOAD_MS = 20_000;
 const ICON = path.join(__dirname, "..", "icons", "icon.png");
 const TRAY_ICON = path.join(__dirname, "..", "icons", "tray.png");
 const STATE_FILE = path.join(app.getPath("userData"), "window-state.json");
@@ -187,6 +190,26 @@ const createWindow = () => {
     mainWindow.saveTimer = setTimeout(saveState, 400);
   });
   mainWindow.webContents.on("did-finish-load", sendWindowState);
+  // If the page crashes or runs out of memory it reloads by itself; a page that keeps crashing stops after a few tries
+  // and says so, instead of looping.
+  const crashTimes = [];
+  mainWindow.webContents.on("render-process-gone", (_event, details) => {
+    if (details.reason === "clean-exit" || !mainWindow) return;
+    const now = Date.now();
+    while (crashTimes.length && now - crashTimes[0] > CRASH_WINDOW_MS) crashTimes.shift();
+    crashTimes.push(now);
+    const message = crashTimes.length > CRASH_RELOADS ? `Workspaces se cerró ${crashTimes.length} veces seguidas (${details.reason}). Recarga con Ctrl+R.` : null;
+    void mainWindow.loadURL(message ? loadingPage(message) : UI_URL);
+  });
+  // A page stuck for a while (a frozen loop) gets reloaded once it has been unresponsive for UNRESPONSIVE_RELOAD_MS.
+  let unresponsiveTimer = null;
+  mainWindow.on("unresponsive", () => {
+    unresponsiveTimer ??= setTimeout(() => mainWindow?.webContents.reload(), UNRESPONSIVE_RELOAD_MS);
+  });
+  mainWindow.on("responsive", () => {
+    clearTimeout(unresponsiveTimer);
+    unresponsiveTimer = null;
+  });
   // WORKSPACES_SHOT=<file.png>: saves a capture of the loaded UI (to check the title bar without a browser).
   if (process.env.WORKSPACES_SHOT) {
     mainWindow.webContents.on("did-finish-load", () => {

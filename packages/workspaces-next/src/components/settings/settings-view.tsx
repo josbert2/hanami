@@ -1,5 +1,6 @@
 import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
 import { type MouseEvent, useEffect, useRef, useState } from "react";
+import { SettingsBack } from "@/components/shell/settings-back";
 import { readStoredText } from "@/utils/read-stored-text";
 import { savePref } from "@/utils/save-pref";
 import { SettingsMarkup } from "./settings-markup";
@@ -73,6 +74,7 @@ export const SettingsView = () => {
       onInput={(event) => event.target instanceof HTMLInputElement && event.target.id === "settings-search" && setQuery(event.target.value.trim().toLowerCase())}
     >
       <SettingsMarkup isSectionShown={(key) => Boolean(query) || key === section} isNavCurrent={(key) => !query && key === section} />
+      <SettingsBack settingsRef={containerRef} />
     </section>
   );
 };

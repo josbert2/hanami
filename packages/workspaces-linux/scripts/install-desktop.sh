@@ -9,13 +9,16 @@ ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 mkdir -p "$ICON_DIR" "$HOME/.local/share/applications"
 cp "$DIR/icons/icon.png" "$ICON_DIR/workspaces-lens.png"
 
-# --no-sandbox: Ubuntu blocks Chromium's SUID sandbox for binaries outside /opt; the window only loads localhost.
+# Ubuntu blocks the user namespaces Chromium's sandbox needs: without the AppArmor profile from enable-sandbox.sh the
+# app runs --no-sandbox (it only loads localhost; other links open in the browser).
+SANDBOX_FLAG="--no-sandbox"
+[ -f /etc/apparmor.d/workspaces-lens-electron ] && SANDBOX_FLAG=""
 cat > "$HOME/.local/share/applications/workspaces-lens.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Workspaces
 Comment=Sesiones de Claude por proyecto
-Exec="$ELECTRON" --no-sandbox --class=workspaces-lens "$DIR" %U
+Exec="$ELECTRON" $SANDBOX_FLAG --class=workspaces-lens "$DIR" %U
 Icon=workspaces-lens
 Terminal=false
 Categories=Development;
