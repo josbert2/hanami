@@ -1,0 +1,37 @@
+/* Linux desktop app (packages/workspaces-linux): the window has no native frame, so the headers are its title bar.
+   Only applies with html.is-desktop, which window-controls.tsx sets when the app's bridge is there. */
+html.is-desktop {
+  --wc-size: 32px;
+  --wc-gap: 2px;
+  --wc-pad: 9px;
+  --wc-width: calc(var(--wc-size) * 3 + var(--wc-gap) * 2 + var(--wc-pad) * 2);
+}
+
+/* Drag regions: the rail, the thread's header and the top of the sidebar; whatever is clickable inside stays a click. */
+html.is-desktop .rail,
+html.is-desktop #thread .thread-header,
+html.is-desktop .sidebar > :is(.ws-split, .nav-head) { -webkit-app-region: drag; app-region: drag; }
+html.is-desktop :is(.rail, #thread .thread-header, .sidebar > .ws-split, .sidebar > .nav-head)
+  :is(button, a, input, textarea, select, label, [role="tab"], [role="button"], [role="menu"], [role="dialog"], [contenteditable], .tabbar-tabs, .island, .pill, .tabbar-actions > *) {
+  -webkit-app-region: no-drag; app-region: no-drag;
+}
+
+.window-controls { display: flex; align-items: center; gap: var(--wc-gap); -webkit-app-region: no-drag; app-region: no-drag; }
+/* Inline: right after the header's actions, behind a separator like the one between its groups. */
+.window-controls.is-header { flex: 0 0 auto; align-self: center; margin-left: 2px; }
+.window-controls-sep { width: 1px; height: 16px; margin: 0 6px 0 4px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
+/* Floating: top-right corner, only while no thread header carries its own. */
+.window-controls.is-floating { position: fixed; top: 0; right: 0; z-index: 2147483000; height: 48px; padding: 0 var(--wc-pad); }
+html:has(#thread .thread-header .window-controls) .window-controls.is-floating { display: none; }
+.window-control {
+  width: var(--wc-size); height: var(--wc-size); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--dim); cursor: default;
+  transition: background-color 120ms ease, color 120ms ease, opacity 160ms ease;
+}
+.window-control svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.window-control:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); color: var(--ink); }
+.window-control:active { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+.window-control.is-close:hover { background: var(--red, #e5484d); color: #fff; }
+.window-control.is-close:active { background: color-mix(in srgb, var(--red, #e5484d) 82%, #000); color: #fff; }
+.window-control:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+html.is-window-blurred .window-control:not(:hover) { opacity: 0.55; }

@@ -1,0 +1,323 @@
+// Workspaces Next as a Linux desktop app. Chromium (not WebKitGTK like the Tauri app) so the UI runs as fast as in
+// the browser. The window has no native frame: Workspaces Next draws its own controls and drag regions when it sees
+// `window.workspacesDesktop` (src/preload.cjs). The backend (:4360) and the UI (:5180) are the systemd user services;
+// if they're down the app starts them, and it never stops them.
+const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen, shell } = require("electron");
+const { execFile } = require("node:child_process");
+const fs = require("node:fs");
+const net = require("node:net");
+const path = require("node:path");
+
+const UI_URL = "http://localhost:5180/";
+const UI_ORIGINS = new Set(["http://localhost:5180", "http://127.0.0.1:5180"]);
+const SERVICES = [
+  { unit: "lens-workspaces", port: 4360 },
+  { unit: "workspaces-next", port: 5180 },
+];
+const TOGGLE_SHORTCUT = "Control+Alt+W";
+const STARTUP_TIMEOUT_MS = 90_000;
+const PORT_POLL_MS = 400;
+const BACKGROUND = "#1a1a1a";
+const ICON = path.join(__dirname, "..", "icons", "icon.png");
+const TRAY_ICON = path.join(__dirname, "..", "icons", "tray.png");
+const STATE_FILE = path.join(app.getPath("userData"), "window-state.json");
+const DEFAULT_BOUNDS = { width: 1440, height: 920 };
+
+app.setName("Workspaces");
+// Native Wayland (sharp text, fractional scaling) and the portal for global shortcuts under Wayland.
+app.commandLine.appendSwitch("ozone-platform-hint", "auto");
+app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
+app.commandLine.appendSwitch("enable-gpu-rasterization");
+app.commandLine.appendSwitch("enable-zero-copy");
+// WORKSPACES_DEBUG_PORT=9333: DevTools protocol on localhost, to profile the UI from a script.
+if (process.env.WORKSPACES_DEBUG_PORT) app.commandLine.appendSwitch("remote-debugging-port", process.env.WORKSPACES_DEBUG_PORT);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  return;
+}
+
+let mainWindow = null;
+let tray = null;
+let isQuitting = false;
+
+// ── Window state ───────────────────────────────────────────────────────────────────────────────────────────────────
+const readState = () => {
+  try {
+    return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+};
+
+// A saved position only counts if it still lands on a connected display (an external monitor may be gone).
+const isOnSomeDisplay = (bounds) =>
+  screen.getAllDisplays().some(({ workArea }) => bounds.x < workArea.x + workArea.width && bounds.x + bounds.width > workArea.x && bounds.y < workArea.y + workArea.height && bounds.y + bounds.height > workArea.y);
+
+const saveState = () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const state = { bounds: mainWindow.isMaximized() ? (readState().bounds ?? mainWindow.getBounds()) : mainWindow.getBounds(), isMaximized: mainWindow.isMaximized() };
+  try {
+    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+    fs.writeFileSync(STATE_FILE, JSON.stringify(state));
+  } catch {}
+};
+
+// ── Services ───────────────────────────────────────────────────────────────────────────────────────────────────────
+const isUp = (port) =>
+  new Promise((resolve) => {
+    const socket = net.connect({ host: "127.0.0.1", port });
+    const done = (result) => {
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(400, () => done(false));
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+
+const ensureServices = async () => {
+  const down = [];
+  for (const service of SERVICES) if (!(await isUp(service.port))) down.push(service.unit);
+  if (down.length) execFile("systemctl", ["--user", "start", ...down], () => {});
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < STARTUP_TIMEOUT_MS) {
+    const states = await Promise.all(SERVICES.map((service) => isUp(service.port)));
+    if (states.every(Boolean)) return true;
+    await new Promise((resolve) => setTimeout(resolve, PORT_POLL_MS));
+  }
+  return false;
+};
+
+// ── Window ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+const isWorkspacesUrl = (url) => {
+  try {
+    return UI_ORIGINS.has(new URL(url).origin);
+  } catch {
+    return false;
+  }
+};
+
+const loadingPage = (message) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%;background:${BACKGROUND};color:#a3a3a3;font:500 13px Inter,system-ui,sans-serif}
+  body{display:grid;place-items:center;-webkit-app-region:drag;user-select:none}
+  .box{display:grid;justify-items:center;gap:14px}
+  .ring{width:22px;height:22px;border-radius:50%;border:2px solid #2e2e2e;border-top-color:#ededed;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style><div class="box"><div class="ring"></div><div>${message}</div></div>`)}`;
+
+const sendWindowState = () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send("window-state", { isMaximized: mainWindow.isMaximized(), isFullScreen: mainWindow.isFullScreen(), isFocused: mainWindow.isFocused() });
+};
+
+const showMain = () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+};
+
+const toggleMain = () => {
+  if (!mainWindow) return;
+  if (mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isMinimized()) mainWindow.hide();
+  else showMain();
+};
+
+const createWindow = () => {
+  const saved = readState();
+  const bounds = saved.bounds && isOnSomeDisplay(saved.bounds) ? saved.bounds : DEFAULT_BOUNDS;
+  mainWindow = new BrowserWindow({
+    ...bounds,
+    minWidth: 900,
+    minHeight: 600,
+    frame: false,
+    show: false,
+    title: "Workspaces",
+    icon: ICON,
+    backgroundColor: BACKGROUND,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      spellcheck: true,
+      // Hidden in the tray, timers and frames slow down; live events still arrive and the dock badge still updates.
+      backgroundThrottling: true,
+    },
+  });
+  if (saved.isMaximized) mainWindow.maximize();
+  mainWindow.once("ready-to-show", showMain);
+
+  // Inside the window only Workspaces navigates; any other link opens in the default browser.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (!isWorkspacesUrl(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    if (isWorkspacesUrl(url) || url.startsWith("data:")) return;
+    event.preventDefault();
+    void shell.openExternal(url);
+  });
+  // The UI asks for notifications and the mic (dictation); it's our own local app.
+  mainWindow.webContents.session.setPermissionRequestHandler((webContents, _permission, callback) => callback(isWorkspacesUrl(webContents.getURL())));
+
+  // Zoom (Ctrl +/-/0), reload (Ctrl+R / F5) and devtools (F12 / Ctrl+Shift+I), since there's no menu bar.
+  mainWindow.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return;
+    const contents = mainWindow.webContents;
+    const isCtrl = input.control || input.meta;
+    if (input.key === "F12" || (isCtrl && input.shift && input.key.toLowerCase() === "i")) contents.toggleDevTools();
+    else if (input.key === "F5" || (isCtrl && !input.shift && input.key.toLowerCase() === "r")) contents.reload();
+    else if (isCtrl && (input.key === "=" || input.key === "+")) contents.setZoomLevel(contents.getZoomLevel() + 0.5);
+    else if (isCtrl && input.key === "-") contents.setZoomLevel(contents.getZoomLevel() - 0.5);
+    else if (isCtrl && input.key === "0") contents.setZoomLevel(0);
+    else if (input.key === "F11") mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    else return;
+    event.preventDefault();
+  });
+
+  // Back in the window: the dock stops asking for attention (the count stays until the UI clears it).
+  mainWindow.on("focus", () => mainWindow.flashFrame(false));
+  for (const event of ["maximize", "unmaximize", "enter-full-screen", "leave-full-screen", "focus", "blur"]) mainWindow.on(event, sendWindowState);
+  for (const event of ["resize", "move"]) mainWindow.on(event, () => {
+    clearTimeout(mainWindow.saveTimer);
+    mainWindow.saveTimer = setTimeout(saveState, 400);
+  });
+  mainWindow.webContents.on("did-finish-load", sendWindowState);
+  // WORKSPACES_SHOT=<file.png>: saves a capture of the loaded UI (to check the title bar without a browser).
+  if (process.env.WORKSPACES_SHOT) {
+    mainWindow.webContents.on("did-finish-load", () => {
+      if (!isWorkspacesUrl(mainWindow.webContents.getURL())) return;
+      setTimeout(() => void mainWindow.webContents.executeJavaScript("[typeof window.workspacesDesktop, document.documentElement.className, !!document.querySelector('.window-controls')].join(' | ')").then((info) => console.log('[shot]', info)).then(() => mainWindow.webContents.capturePage()).then((image) => fs.writeFileSync(process.env.WORKSPACES_SHOT, image.toPNG())), 5000);
+    });
+  }
+
+  // Closing keeps Workspaces in the tray (runs keep going); "Salir" quits for real. Without a tray it just closes.
+  mainWindow.on("close", (event) => {
+    saveState();
+    if (isQuitting || !tray) return;
+    event.preventDefault();
+    mainWindow.hide();
+  });
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+  });
+
+  void mainWindow.loadURL(loadingPage("Abriendo Workspaces…"));
+  void ensureServices().then((isReady) => {
+    if (!mainWindow) return;
+    void mainWindow.loadURL(isReady ? UI_URL : loadingPage("No respondieron los servicios lens-workspaces / workspaces-next."));
+    if (!isReady) setTimeout(() => mainWindow && void ensureServices().then((ok) => ok && mainWindow?.loadURL(UI_URL)), 2000);
+  });
+};
+
+const buildTray = () => {
+  try {
+    tray = new Tray(nativeImage.createFromPath(TRAY_ICON));
+  } catch {
+    tray = null;
+    return;
+  }
+  tray.setToolTip("Workspaces");
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: "Mostrar Workspaces", click: showMain },
+      { label: "Recargar", click: () => mainWindow?.webContents.reload() },
+      { type: "separator" },
+      {
+        label: "Salir",
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  tray.on("click", showMain);
+};
+
+// ── IPC from the custom title bar ──────────────────────────────────────────────────────────────────────────────────
+const fromSender = (event) => BrowserWindow.fromWebContents(event.sender);
+ipcMain.on("window:minimize", (event) => fromSender(event)?.minimize());
+ipcMain.on("window:toggle-maximize", (event) => {
+  const window = fromSender(event);
+  if (!window) return;
+  if (window.isFullScreen()) window.setFullScreen(false);
+  else if (window.isMaximized()) window.unmaximize();
+  else window.maximize();
+});
+ipcMain.on("window:close", (event) => fromSender(event)?.close());
+ipcMain.on("window:quit", () => {
+  isQuitting = true;
+  app.quit();
+});
+// Mochi is drawn with room around it for the tab; on the panel it would look tiny, so it's cut to what's drawn
+// (alpha > 0) and scaled up to fill the tray slot.
+const TRAY_PX = 64;
+const trayImageOf = (image) => {
+  const { width, height } = image.getSize();
+  const pixels = image.toBitmap();
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++)
+      if (pixels[(y * width + x) * 4 + 3] > 16) {
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+  if (right < 0) return image.resize({ width: TRAY_PX, height: TRAY_PX, quality: "best" });
+  const side = Math.max(right - left + 1, bottom - top + 1);
+  const x = Math.max(0, Math.min(width - side, Math.round((left + right + 1 - side) / 2)));
+  const y = Math.max(0, Math.min(height - side, Math.round((top + bottom + 1 - side) / 2)));
+  return image.crop({ x, y, width: Math.min(side, width), height: Math.min(side, height) }).resize({ width: TRAY_PX, height: TRAY_PX, quality: "best" });
+};
+
+// What's waiting for you, from the UI: a count on the dock icon (Unity LauncherEntry, which Ubuntu Dock and Dash to
+// Dock read through the launcher named in package.json's desktopName), the urgent hint while Claude asks for permission
+// or a reply and you're elsewhere, and Mochi in that mood on the tray.
+ipcMain.on("window:attention", (event, attention) => {
+  const window = fromSender(event);
+  if (!window || typeof attention !== "object" || attention === null) return;
+  const count = Math.max(0, Math.floor(Number(attention.count) || 0));
+  const isUrgent = Boolean(attention.isUrgent);
+  app.setBadgeCount(count);
+  if (isUrgent && !window.isFocused()) window.flashFrame(true);
+  if (!isUrgent) window.flashFrame(false);
+  if (tray) {
+    if (typeof attention.icon === "string" && attention.icon.startsWith("data:image/")) {
+      const image = nativeImage.createFromDataURL(attention.icon);
+      if (!image.isEmpty()) tray.setImage(trayImageOf(image));
+    }
+    tray.setToolTip(typeof attention.title === "string" && attention.title ? attention.title : "Workspaces");
+  }
+});
+
+ipcMain.handle("window:get-state", (event) => {
+  const window = fromSender(event);
+  return { isMaximized: Boolean(window?.isMaximized()), isFullScreen: Boolean(window?.isFullScreen()), isFocused: Boolean(window?.isFocused()) };
+});
+
+app.on("second-instance", showMain);
+app.on("before-quit", () => {
+  isQuitting = true;
+  saveState();
+});
+app.on("will-quit", () => globalShortcut.unregisterAll());
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  buildTray();
+  createWindow();
+  // Another app may own the shortcut (or the portal may say no); Workspaces works without it.
+  try {
+    globalShortcut.register(TOGGLE_SHORTCUT, toggleMain);
+  } catch {}
+});
+
+app.on("window-all-closed", () => {
+  if (isQuitting || !tray) app.quit();
+});

@@ -9,6 +9,7 @@ import { GithubPill } from "./github-pill";
 import { PedidosChip } from "./pedidos-chip";
 import { Px0Button } from "@/components/px0/px0-button";
 import { SessionTabs } from "./session-tabs";
+import { WindowControls } from "@/components/shell/window-controls";
 
 export interface ThreadHeaderActions {
   onOpenLens?: () => void;
@@ -135,6 +136,7 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
         <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
           <PanelIcon />
         </button>
+        <WindowControls placement="header" />
       </div>
       {island ?? <IslandPlaceholder />}
     </header>
@@ -175,6 +177,7 @@ export const ThreadHeader = (props: ThreadHeaderProps) => {
           <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
         </svg>
       </button>
+      <WindowControls placement="header" />
       {island ?? <IslandPlaceholder />}
     </header>
   );

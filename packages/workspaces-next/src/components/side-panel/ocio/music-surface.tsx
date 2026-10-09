@@ -46,6 +46,28 @@ const Scene = ({
     videoRef.current?.setAttribute("muted", "");
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) videoRef.current?.pause();
   }, [source]);
+  // The scene is a 1440p loop: it only plays while you can see it. With the side panel closed or the window hidden it
+  // stays mounted (the music keeps going) but decoding it would cost most of a CPU core.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    let isInView = false;
+    const sync = () => {
+      const shouldPlay = isInView && document.visibilityState === "visible" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (shouldPlay && video.paused) void video.play().catch(() => {});
+      else if (!shouldPlay && !video.paused) video.pause();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      isInView = Boolean(entry?.isIntersecting);
+      sync();
+    });
+    observer.observe(video);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [source]);
   const stepScene = (step: number) => {
     const index = ALL_SCENES.findIndex((candidate) => candidate.id === scene?.id);
     setMusic({
@@ -54,7 +76,7 @@ const Scene = ({
   };
   return (
     <div className="ocio-scene">
-      <video src={source} muted loop autoPlay playsInline preload="metadata" ref={videoRef}></video>
+      <video src={source} muted loop playsInline preload="metadata" ref={videoRef}></video>
       <div className="ocio-scene-chips">
         <span className="ocio-chip">
           {scene?.set.name} · {scene?.name}

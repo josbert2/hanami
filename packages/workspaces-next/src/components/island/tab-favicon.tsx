@@ -31,6 +31,11 @@ const FAVICON_LOOKS: Record<FaviconLookName, FaviconLook> = {
 const ACTIVITY_EVENTS = ["pointerdown", "keydown", "wheel", "pointermove"] as const;
 const BASE_TITLE = document.title;
 
+// The Linux desktop app (packages/workspaces-linux) mirrors this on its dock icon and tray: the count of things waiting
+// for you, an urgent hint while Claude asks, and Mochi in the same mood.
+type DesktopAttention = { count: number; isUrgent: boolean; title: string; icon: string };
+const desktopBridge = (window as unknown as { workspacesDesktop?: { setAttention?: (attention: DesktopAttention) => void } }).workspacesDesktop;
+
 const endedAtOf = (run: object) => ("endedAt" in run && typeof run.endedAt === "number" ? run.endedAt : 0);
 
 const afkAfterMs = () => {
@@ -70,6 +75,7 @@ export const TabFavicon = () => {
     let engineMochi = "";
     let lookKey = "";
     let frameAt = 0;
+    let attentionKey = "";
 
     const currentLook = (): FaviconLookName => {
       const { runs, finishedRuns, permissions } = useRunsStore.getState();
@@ -112,6 +118,18 @@ export const TabFavicon = () => {
       const where = queryClient.getQueryData(workspacesQuery.queryKey)?.find((workspace) => workspace.id === whereId)?.name ?? "Workspace";
       const title = lookName === "music" ? useIslandExtrasStore.getState().music.label : look.title;
       document.title = title ? `${title}${where && lookName !== "water" && lookName !== "music" ? ` · ${where}` : ""} — ${BASE_TITLE}` : BASE_TITLE;
+      if (desktopBridge?.setAttention) {
+        const { finishedRuns, permissions } = useRunsStore.getState();
+        const recentEnded = Object.values(finishedRuns).filter((run) => Date.now() - endedAtOf(run) < RECENT_RUN_MS && (run.state === "finished" || run.state === "error")).length;
+        const count = Object.keys(permissions).length + recentEnded;
+        const isUrgent = lookName === "approval" || lookName === "question";
+        const key = `${lookName}|${count}`;
+        // Only on a change of mood or count: the animated frames stay in the tab.
+        if (key !== attentionKey) {
+          attentionKey = key;
+          desktopBridge.setAttention({ count, isUrgent, title: document.title, icon: link.href });
+        }
+      }
     };
     paint();
     const timer = window.setInterval(paint, FAVICON_TICK_MS);
