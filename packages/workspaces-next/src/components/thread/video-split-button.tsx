@@ -4,9 +4,10 @@ import { sidebarStateOf } from "@/components/shell/use-sidebar-toggle";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useVideoSplitStore } from "./video-split-store";
 
-// Next to the sidebar toggle while the sidebar is hidden: splits the screen in two, the chat and a video.
+// Next to the sidebar toggle while the sidebar is collapsed (the narrow strip or hidden): splits the screen in two, the
+// chat and a video.
 export const VideoSplitButton = () => {
-  const isSidebarHidden = useAppearanceStore((state) => sidebarStateOf(state.values) === "hidden");
+  const isSidebarCollapsed = useAppearanceStore((state) => ["hidden", "mini"].includes(sidebarStateOf(state.values)));
   const isOn = useVideoSplitStore((state) => state.isOn);
   const toggle = useVideoSplitStore((state) => state.toggle);
   // Closing the pane or switching it to another surface ends the split too.
@@ -20,7 +21,7 @@ export const VideoSplitButton = () => {
     document.documentElement.classList.toggle("is-video-split", isSplit);
   }, [isSplit]);
 
-  if (!isSidebarHidden && !isSplit) return null;
+  if (!isSidebarCollapsed && !isSplit) return null;
   const label = isSplit ? "Cerrar el video" : "Dividir: chat y video";
   return (
     <button type="button" className="header-icon video-split-toggle" aria-pressed={isSplit} aria-label={label} data-tip={label} onClick={toggle}>
