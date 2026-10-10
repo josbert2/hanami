@@ -1,8 +1,7 @@
 import { LiveNoticeRow } from "@/components/notify/live-notice-row";
 import { useNotifyStore } from "@/components/notify/notify-store";
 import { useLiveNotices } from "@/components/notify/use-live-notices";
-import { useState } from "react";
-import { DEMO_NOTICES, MAX_VISIBLE_NOTICES } from "./composer-constants";
+import { DEMO_NOTICES } from "./composer-constants";
 import { NOTICE_ICONS } from "./composer-icons";
 import type { ComposerNotice } from "./composer-types";
 
@@ -12,13 +11,13 @@ interface ComposerNoticesProps {
   onDismiss: (noticeId: string) => void;
 }
 
-// Heads-ups docked on top of the composer: up to three, the rest fold into "+N avisos más".
+// Heads-ups docked on top of the composer. Two or more make a stack (styles/composer-notices.css): the first one docked,
+// the rest peeking behind it, and hovering or focusing the stack lays them all out.
 export const ComposerNotices = ({ notices, onAction, onDismiss }: ComposerNoticesProps) => {
-  const [isExpanded, setIsExpanded] = useState(false);
   const { notices: liveNotices, keyedId } = useLiveNotices();
   const demoNotices = useNotifyStore((store) => store.demoNotices);
   // Live notices (permissions, questions, finished runs) come first, then the "Ver ejemplos" samples while they
-  // show; all share the "+N avisos más" fold.
+  // show.
   const entries = [
     ...liveNotices.map((notice) => ({ key: `live-${notice.renderKey}`, node: <LiveNoticeRow key={`live-${notice.renderKey}`} notice={notice} isKeyed={notice.id === keyedId} /> })),
     ...[...(demoNotices ? DEMO_NOTICES : []), ...notices].map((notice) => ({
@@ -43,20 +42,10 @@ export const ComposerNotices = ({ notices, onAction, onDismiss }: ComposerNotice
       ),
     })),
   ];
-  const overflow = !isExpanded && entries.length > MAX_VISIBLE_NOTICES ? entries.length - (MAX_VISIBLE_NOTICES - 1) : 0;
-  const shown = overflow ? entries.slice(0, MAX_VISIBLE_NOTICES - 1) : entries;
+  const isStack = entries.length > 1;
   return (
-    <div className="composer-notices" id="composer-notices">
-      {shown.map((entry) => entry.node)}
-      {overflow ? (
-        <button type="button" className="notice notice-more" data-notices-more onClick={() => setIsExpanded(true)}>
-          +{overflow} aviso{overflow === 1 ? "" : "s"} más
-        </button>
-      ) : isExpanded && entries.length > MAX_VISIBLE_NOTICES ? (
-        <button type="button" className="notice notice-more" data-notices-more onClick={() => setIsExpanded(false)}>
-          Mostrar menos
-        </button>
-      ) : null}
+    <div className={isStack ? "composer-notices is-stack" : "composer-notices"} id="composer-notices">
+      {entries.map((entry) => entry.node)}
     </div>
   );
 };

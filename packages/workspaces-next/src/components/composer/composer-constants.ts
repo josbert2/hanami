@@ -49,7 +49,6 @@ export const CONTEXT_HIGH_PERCENT = 85;
 export const CONTEXT_MID_PERCENT = 60;
 export const COMPACT_SUGGEST_PERCENT = 50;
 export const COMPACT_SUGGEST_TOKENS = 150_000;
-export const MAX_VISIBLE_NOTICES = 3;
 
 export const CITE_BUTTON_WIDTH_PX = 90;
 export const CITE_BUTTON_EDGE_PX = 8;
