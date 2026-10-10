@@ -42,7 +42,8 @@
   }
   & .workspace-unread.is-dot { min-width: 7px; width: 7px; height: 7px; padding: 0; top: 6px; right: 6px; }
 
-  & .nav-foot { margin: 0 auto 12px; padding: 4px; gap: 2px; border-top: 0; border-radius: 18px; }
+  /* The list only takes what it needs, so the foot card is pushed to the bottom of the bar. */
+  & .nav-foot { margin: auto auto 12px; padding: 4px; gap: 2px; border-top: 0; border-radius: 18px; }
   & .nav-foot > :is(.nav-foot-item[data-view="summary"], .nav-foot-item[data-view="board"], .nav-foot-item[data-view="agents"], .nav-foot-sep, .nav-foot-spacer) { display: none; }
   & .nav-foot-item { width: 40px; height: 36px; border-radius: 12px; }
   & .nav-foot { padding-bottom: 6px; }
