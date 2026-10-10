@@ -12,7 +12,9 @@ abajo al abrir, la app los arranca, y nunca los apaga.
 - `Ctrl+Alt+W` la trae al frente o la esconde. GNOME bajo Wayland no les da atajos globales a las apps, así que
   `install:desktop` lo crea como atajo de GNOME que corre la app con `--toggle`; con el `.deb` instalado:
   `bash scripts/bind-shortcut.sh`.
-- Capturas: cada captura de Impr Pant (la herramienta de GNOME) se abre en un editor: flecha, línea, rectángulo,
+- Capturas: cada captura de la herramienta del sistema se abre en un editor (Impr Pant en GNOME, Spectacle en KDE
+  —usa la carpeta configurada en sus opciones— y Win+Impr Pant o Recortes en Windows, que guardan en
+  `Imágenes\Screenshots`, también si OneDrive la movió). El editor trae: flecha, línea, rectángulo,
   elipse, pluma, resaltador, texto, números de paso y tapar datos (mosaico), con colores, grosor y deshacer. `Ctrl C`
   copia, `Enter` copia y cierra, `Ctrl S` guarda el PNG en `~/Imágenes/Capturas`. En la bandeja: «Editar la última
   captura» y «Editar cada captura» para apagarlo.
@@ -33,6 +35,9 @@ pnpm --filter @react-scan/workspaces-linux start     # abrirla desde la terminal
 pnpm --filter @react-scan/workspaces-linux dist   # dist/workspaces-lens_<v>_amd64.deb y dist/workspaces-lens-<v>-x86_64.AppImage
 sudo apt install ./dist/workspaces-lens_0.2.0_amd64.deb
 ```
+
+En Windows (`pnpm --filter @react-scan/workspaces-linux dist:win`, desde Windows o con wine) sale un instalador
+NSIS; ahí no hay systemd, así que el backend (:4360) y la UI (:5180) tienen que estar corriendo aparte.
 
 El `.deb` se instala en `/opt/Workspaces` con el sandbox de Chromium configurado (no usa `--no-sandbox`). Solo
 empaqueta la ventana: la UI sigue saliendo de `:5180`, así que los cambios de Workspaces Next se ven sin reinstalar;

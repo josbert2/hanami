@@ -3,7 +3,7 @@
 // `window.workspacesDesktop` (src/preload.cjs). The backend (:4360) and the UI (:5180) are the systemd user services;
 // if they're down the app starts them, and it never stops them.
 const { app, BrowserWindow, Menu, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, shell } = require("electron");
-const { execFile } = require("node:child_process");
+const { execFile, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
@@ -18,8 +18,16 @@ const TOGGLE_SHORTCUT = "Control+Alt+W";
 // GNOME on Wayland doesn't hand global shortcuts to apps (no GlobalShortcuts portal before GNOME 48), so
 // scripts/install-desktop.sh binds the same keys in GNOME to `workspaces-lens --toggle`, which lands in second-instance.
 const TOGGLE_ARG = "--toggle";
-// GNOME saves Impr Pant captures here (the folder's name follows the system language).
+// GNOME saves Impr Pant captures here (the folder's name follows the system language); KDE's Spectacle and Windows
+// (Win+Impr Pant, Recortes) use "Screenshots" unless they were told otherwise, which screenshotFolders() reads.
 const SCREENSHOT_FOLDER_NAMES = ["Capturas de pantalla", "Screenshots"];
+const SCREENSHOT_EXTENSIONS = [".png", ".jpg", ".jpeg"];
+const SPECTACLE_CONFIG = path.join(app.getPath("home"), ".config", "spectaclerc");
+// Windows' known folder for screenshots (it moves with OneDrive or by hand).
+const WINDOWS_SCREENSHOTS_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
+const WINDOWS_SCREENSHOTS_VALUE = "{B7BEDE81-DF94-4682-A7D8-57A52620B86F}";
+// A screenshots folder that doesn't exist yet (Windows makes it with the first capture) is looked for again this often.
+const SCREENSHOT_FOLDER_RETRY_MS = 30_000;
 const SCREENSHOT_SETTLE_MS = 400;
 const SETTINGS_FILE = path.join(app.getPath("userData"), "settings.json");
 const CAPTURE_FOLDER = path.join(app.getPath("pictures"), "Capturas");
@@ -295,7 +303,7 @@ const buildTray = () => {
           if (latest) openEditor(latest);
         },
       },
-      { label: "Editar cada captura (Impr Pant)", type: "checkbox", checked: isEditingCaptures(), click: (item) => writeSettings({ editCaptures: item.checked }) },
+      { label: "Editar cada captura", type: "checkbox", checked: isEditingCaptures(), click: (item) => writeSettings({ editCaptures: item.checked }) },
       { label: "Recargar", click: () => mainWindow?.webContents.reload() },
       { type: "separator" },
       {
@@ -388,9 +396,10 @@ app.on("before-quit", () => {
 app.on("will-quit", () => globalShortcut.unregisterAll());
 
 // ── Capture ───────────────────────────────────────────────────────────────────────────────────────────────────────
-// Impr Pant (GNOME's own screenshot tool) saves the capture in Pictures; the app watches that folder and opens every
-// new one in the editor, to draw on, copy and save. GNOME on Wayland lets no app look at the screen by itself, and its
-// portal proved unreliable, so the native tool takes the picture and Workspaces only edits it.
+// The system's own screenshot tool (GNOME's Impr Pant, KDE's Spectacle, Windows' Win+Impr Pant or Recortes) saves the
+// capture in Pictures; the app watches that folder and opens every new one in the editor, to draw on, copy and save.
+// GNOME on Wayland lets no app look at the screen by itself, and its portal proved unreliable, so the native tool takes
+// the picture and Workspaces only edits it.
 const editors = new Map();
 
 const readSettings = () => {
@@ -407,17 +416,49 @@ const writeSettings = (changes) => {
 };
 const isEditingCaptures = () => readSettings().editCaptures !== false;
 
-const screenshotFolder = () => SCREENSHOT_FOLDER_NAMES.map((name) => path.join(app.getPath("pictures"), name)).find((folder) => fs.existsSync(folder)) ?? null;
-const latestScreenshot = () => {
-  const folder = screenshotFolder();
-  if (!folder) return null;
-  const newest = fs
-    .readdirSync(folder)
-    .filter((name) => name.toLowerCase().endsWith(".png"))
-    .map((name) => ({ file: path.join(folder, name), at: fs.statSync(path.join(folder, name)).mtimeMs }))
-    .sort((first, second) => second.at - first.at)[0];
-  return newest?.file ?? null;
+const isScreenshotFile = (name) => SCREENSHOT_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
+
+// Where Spectacle saves, when it was set in its options (Plasma 5 saved straight into Pictures by default).
+const spectacleFolder = () => {
+  try {
+    const match = fs.readFileSync(SPECTACLE_CONFIG, "utf8").match(/^(?:imageSaveLocation|defaultSaveLocation)=(.+)$/m);
+    return match ? decodeURIComponent(match[1].trim().replace(/^file:\/\//, "")).replace(/\/$/, "") : null;
+  } catch {
+    return null;
+  }
 };
+
+const windowsFolder = () => {
+  try {
+    const output = execFileSync("reg", ["query", WINDOWS_SCREENSHOTS_KEY, "/v", WINDOWS_SCREENSHOTS_VALUE], { encoding: "utf8", windowsHide: true });
+    const value = output.match(/REG_(?:EXPAND_)?SZ\s+(.+)/)?.[1]?.trim();
+    return value ? value.replace(/%([^%]+)%/g, (whole, name) => process.env[name] ?? whole) : null;
+  } catch {
+    return null;
+  }
+};
+
+const isKde = () => /kde/i.test(process.env.XDG_CURRENT_DESKTOP ?? "");
+
+// Every folder the system's own screenshot tool may save into, most specific first; only the existing ones count.
+const screenshotFolders = () => {
+  const pictures = app.getPath("pictures");
+  const candidates = [
+    process.platform === "win32" ? windowsFolder() : null,
+    isKde() ? spectacleFolder() : null,
+    ...SCREENSHOT_FOLDER_NAMES.map((name) => path.join(pictures, name)),
+    isKde() ? pictures : null,
+  ].filter(Boolean);
+  const existing = [...new Set(candidates.map((folder) => path.resolve(folder)))].filter((folder) => fs.existsSync(folder));
+  // Plasma 5 without settings saves into Pictures itself: watched only when no Screenshots folder is there.
+  return existing.length > 1 && existing.at(-1) === path.resolve(pictures) ? existing.slice(0, -1) : existing;
+};
+
+const latestScreenshot = () =>
+  screenshotFolders()
+    .flatMap((folder) => fs.readdirSync(folder).filter(isScreenshotFile).map((name) => path.join(folder, name)))
+    .map((file) => ({ file, at: fs.statSync(file).mtimeMs }))
+    .sort((first, second) => second.at - first.at)[0]?.file ?? null;
 
 const openEditor = (imagePath) => {
   // One editor per capture, however many times the folder reports it.
@@ -460,13 +501,13 @@ const openEditor = (imagePath) => {
   void editor.loadFile(path.join(__dirname, "editor", "editor.html"));
 };
 
-// A new file in the folder becomes an editor once it has stopped growing.
-const watchScreenshots = () => {
-  const folder = screenshotFolder();
-  if (!folder) return;
+// A new file in a screenshots folder becomes an editor once it has stopped growing.
+const watchedFolders = new Set();
+const watchFolder = (folder) => {
+  watchedFolders.add(folder);
   const seen = new Set(fs.readdirSync(folder));
   fs.watch(folder, (_event, name) => {
-    if (!name || seen.has(name) || !name.toLowerCase().endsWith(".png")) return;
+    if (!name || seen.has(name) || !isScreenshotFile(name)) return;
     seen.add(name);
     if (!isEditingCaptures()) return;
     const file = path.join(folder, name);
@@ -479,6 +520,13 @@ const watchScreenshots = () => {
     };
     setTimeout(settle, SCREENSHOT_SETTLE_MS);
   });
+};
+
+// Folders that show up later (the first Win+Impr Pant, Spectacle set to another folder) are picked up on the next look.
+const watchScreenshots = () => {
+  const look = () => screenshotFolders().filter((folder) => !watchedFolders.has(folder)).forEach(watchFolder);
+  look();
+  setInterval(look, SCREENSHOT_FOLDER_RETRY_MS);
 };
 
 const editorOf = (event) => editors.get(event.sender.id);

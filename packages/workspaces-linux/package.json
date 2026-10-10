@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron --no-sandbox .",
     "install:desktop": "bash scripts/install-desktop.sh",
-    "dist": "electron-builder --linux deb AppImage"
+    "dist": "electron-builder --linux deb AppImage",
+    "dist:win": "electron-builder --win nsis"
   },
   "devDependencies": {
     "electron": "^38.2.0",
@@ -58,6 +59,14 @@
       "executableArgs": [
         "--no-sandbox"
       ]
+    },
+    "win": {
+      "icon": "icons/icon.png",
+      "artifactName": "workspaces-lens-setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
     },
     "publish": [
       {
