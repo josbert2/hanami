@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import { useLiveConnectionStore } from "@/live/live-connection-store";
@@ -108,6 +108,12 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
 
   const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents: settings.mode === "full" ? agents : [], onBeforeSend: () => void unarchiveCurrent(), onSent });
   useComposerLiveEvents(workspaceId, actions.onRunEnded);
+  const taskRequest = useComposerStore((state) => state.taskRequest);
+  useEffect(() => {
+    if (!taskRequest) return;
+    composerActions().clearTaskRequest();
+    actions.sendTask(taskRequest.text);
+  }, [taskRequest]);
   const history = usePromptHistory(sessionPrompts);
   const stash = useStash(workspaceId);
   useStashShortcut(stash.stashDraft);

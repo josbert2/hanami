@@ -6,6 +6,7 @@ import { escapeHtml } from "../utils/escape-html";
 import type { ChecklistChange, ChecklistItemView, ChecklistPhaseView, ChecklistView } from "./checklist-model";
 import type { ChecklistStatus } from "./checklist-parse";
 import { useChecklistStore } from "./checklist-store";
+import { composerActions } from "@/components/composer/composer-store";
 
 const percent = (done: number, total: number) => `${total ? Math.round((done / total) * 100) : 0}%`;
 const itemHtml = (text: string) => inlineMarkdown(escapeHtml(text));
@@ -33,6 +34,14 @@ const PhaseMark = ({ state }: { state: ChecklistPhaseView["state"] }) => (
     {state === "done" ? <CheckGlyph /> : null}
   </span>
 );
+
+const SendGlyph = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+    <path d="M12 19V5M5 12l7-7 7 7" />
+  </svg>
+);
+
+const taskPrompt = (text: string) => `Haz solo esta tarea del plan: «${text}»`;
 
 const STATUS_LABEL: Record<ChecklistStatus, string> = { done: "listo", running: "en curso", pending: "pendiente" };
 
@@ -73,6 +82,11 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
       </span>
       {item.status === "running" ? <PixelLoader className="cl-loader" ariaLabel="En curso" /> : null}
       {item.isUnsent ? <span className="cl-unsent" title="Se le avisa a Claude con tu próximo mensaje" aria-hidden="true" /> : null}
+      {sessionId && !isDone ? (
+        <button type="button" className="cl-send" title="Enviar esta tarea a Claude" aria-label="Enviar esta tarea a Claude" onClick={() => composerActions().requestTaskSend(taskPrompt(item.text))}>
+          <SendGlyph />
+        </button>
+      ) : null}
     </li>
   );
 });

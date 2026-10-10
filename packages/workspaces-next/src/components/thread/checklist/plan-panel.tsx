@@ -5,7 +5,7 @@ import { Checklist, NextLine, ProgressBar } from "./checklist";
 import type { ChecklistView } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
 
-const PANEL_WIDTH_PX = 340;
+const PANEL_WIDTH_PX = 440;
 const PANEL_GAP_PX = 8;
 const PANEL_EDGE_PX = 8;
 const PANEL_INSET_PX = 12;

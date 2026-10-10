@@ -64,6 +64,11 @@ div.cl-phase-head:hover { background: none; }
 .cl-item:hover { background: var(--tab-on); }
 .cl.is-static .cl-item:hover { background: none; }
 .cl-item[data-depth] { margin-left: 24px; }
+.cl-send { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -1px 0 -1px auto; padding: 0; border: 1px solid var(--hairline-strong); border-radius: 7px; background: var(--raised); color: var(--ink-2); cursor: pointer; opacity: 0; transition: opacity 150ms ease-out; }
+.cl-send svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cl-item:hover .cl-send, .cl-send:focus-visible { opacity: 1; }
+.cl-send:hover { color: var(--ink); border-color: var(--dim); }
+.cl.is-static .cl-send { display: none; }
 .cl-text { flex: 1; min-width: 0; padding-top: 1px; color: var(--ink-2); overflow-wrap: anywhere; cursor: pointer; transition: color 200ms ease; }
 .cl.is-static .cl-text { cursor: default; }
 .cl-item[data-status="done"] .cl-text { color: var(--dim-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--dim-3) 70%, transparent); }

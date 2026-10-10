@@ -137,10 +137,19 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     void sendNextQueued(key);
   }, [viewKey, hasHello, viewedRunId, viewQueueLength]);
 
+  // A single plan task sent from its checklist row: it rides the queue so the draft stays untouched and busy-send applies.
+  const sendTask = (text: string) => {
+    const key = queueKeyOf(viewKey);
+    const item: QueueItem = { id: crypto.randomUUID(), workspaceId, text, images: [], ...settings };
+    composerActions().setQueue(key, [...(composerActions().queues[key] ?? []), item]);
+    if (!viewedRunId) void sendNextQueued(key);
+    else if (composerActions().busySend === "now") sendQueuedNow(item);
+  };
+
   const removeQueued = (item: QueueItem) => {
     const key = queueKeyOf(viewKey);
     composerActions().setQueue(key, (composerActions().queues[key] ?? []).filter((candidate) => candidate.id !== item.id));
   };
 
-  return { sendPrompt, enqueuePrompt, interruptWithPrompt, onRunEnded, sendQueuedNow, removeQueued, isSending: sendMutation.isPending };
+  return { sendPrompt, sendTask, enqueuePrompt, interruptWithPrompt, onRunEnded, sendQueuedNow, removeQueued, isSending: sendMutation.isPending };
 };

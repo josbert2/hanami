@@ -17,6 +17,7 @@ interface ComposerState {
   agentationPending: Record<string, number>;
   dismissedCompact: Record<string, boolean>;
   runIdByWorkspace: Record<string, string>;
+  taskRequest: { text: string; nonce: number } | null;
   setText: (text: string) => void;
   addAttachments: (attachments: ComposerAttachment[]) => void;
   updateFileAttachment: (attachmentId: string, patch: Partial<FileAttachment>) => void;
@@ -30,6 +31,8 @@ interface ComposerState {
   setAgentationPending: (pending: Record<string, number>) => void;
   dismissCompact: (key: string) => void;
   rememberViewedRun: (workspaceId: string, runId: string) => void;
+  requestTaskSend: (text: string) => void;
+  clearTaskRequest: () => void;
 }
 
 const storedQueues = readStoredJson<Record<string, QueueItem[]>>(QUEUES_STORAGE_KEY, {});
@@ -49,6 +52,7 @@ export const useComposerStore = create<ComposerState>((set) => ({
   agentationPending: {},
   dismissedCompact: {},
   runIdByWorkspace: {},
+  taskRequest: null,
   setText: (text) => set({ text }),
   addAttachments: (attachments) => set((current) => ({ attachments: [...current.attachments, ...attachments] })),
   updateFileAttachment: (attachmentId, patch) =>
@@ -79,6 +83,8 @@ export const useComposerStore = create<ComposerState>((set) => ({
   setAgentationPending: (pending) => set({ agentationPending: pending }),
   dismissCompact: (key) => set((current) => ({ dismissedCompact: { ...current.dismissedCompact, [key]: true } })),
   rememberViewedRun: (workspaceId, runId) => set((current) => ({ runIdByWorkspace: { ...current.runIdByWorkspace, [workspaceId]: runId } })),
+  requestTaskSend: (text) => set({ taskRequest: { text, nonce: Date.now() } }),
+  clearTaskRequest: () => set({ taskRequest: null }),
 }));
 
 export const composerActions = () => useComposerStore.getState();
