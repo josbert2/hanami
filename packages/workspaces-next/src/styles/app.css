@@ -469,3 +469,8 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 :root[data-pref-lite="on"] *,
 :root[data-pref-lite="on"] *::before,
 :root[data-pref-lite="on"] *::after { backdrop-filter: none !important; }
+
+/* The sessions chevron sits last on the row, so the pin and gear appearing on hover don't move it out from under the
+   pointer; once the sessions are folded it stays visible, to say there's something hidden. */
+.workspace-row .workspace-collapse { order: 100; margin-left: 2px; }
+.workspace-row .workspace-collapse[aria-expanded="false"] { opacity: 1; }
