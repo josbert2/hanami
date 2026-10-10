@@ -91,3 +91,16 @@ textarea::placeholder { color: var(--dim-3); }
 @media (prefers-reduced-motion: reduce) { .bar i { animation: none !important; } }
 /* When the chips wrap, the capture, mic and send stay together on the right. */
 .tools [data-act="shot"] { margin-left: auto; }
+/* The live line: the activity of the run in progress, with a light sweeping over the text. */
+.act.is-live { margin: 0 14px 8px; color: var(--ink-2); }
+.act.is-live i { animation: live-dot 1.2s ease-in-out infinite; }
+.act.is-live small { margin-left: auto; color: var(--dim-3); font-variant-numeric: tabular-nums; }
+.shimmer {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: linear-gradient(90deg, var(--dim) 35%, #fff 50%, var(--dim) 65%) 0 0 / 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: shimmer 1.6s linear infinite;
+}
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@keyframes live-dot { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .shimmer, .act.is-live i { animation: none; } .shimmer { color: var(--ink-2); background: none; } }

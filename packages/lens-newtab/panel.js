@@ -355,8 +355,27 @@ const render = () => {
   $("busy-send").hidden = !isWorking;
   $("prompt").placeholder = state.queue.length ? `${state.queue.length} en cola · escribe otro` : isWorking ? "Claude está trabajando · escribe igual" : "Escríbele a Mochi…";
   $("asks").innerHTML = asksHtml();
-  if (state.mode === "chat") $("msgs").innerHTML = messagesHtml();
+  renderLive();
+  // The conversation is only redrawn when it changed, so a selection or the scroll isn't lost every second.
+  if (state.mode === "chat") {
+    const html = messagesHtml();
+    if (html !== lastMessagesHtml) {
+      lastMessagesHtml = html;
+      $("msgs").innerHTML = html;
+    }
+  }
   reportSize();
+};
+let lastMessagesHtml = "";
+
+// What it's doing right now, with the light passing over it, above the composer while this session's run is live.
+const renderLive = () => {
+  const live = liveRunOf(state.target.workspaceId);
+  const isOurs = Boolean(live) && (!state.target.sessionId || live.sessionId === state.target.sessionId);
+  $("live").hidden = !isOurs || state.mode !== "chat";
+  if (!isOurs) return;
+  $("live-text").textContent = `${live.state === "approval" ? "Espera tu permiso" : live.activity || "Pensando"}…`;
+  $("live-time").textContent = elapsed(live.startedAt ?? Date.now());
 };
 
 const scrollToEnd = () => requestAnimationFrame(() => ($("msgs").scrollTop = $("msgs").scrollHeight));
@@ -467,6 +486,6 @@ const start = async () => {
   // Writing is the first thing: the composer has the focus as soon as the panel opens, under the conversation.
   setMode(state.mode);
   $("prompt").focus();
-  setInterval(() => state.mode === "compact" && render(), TICK_MS);
+  setInterval(() => (state.mode === "compact" ? render() : renderLive()), TICK_MS);
 };
 void start();
