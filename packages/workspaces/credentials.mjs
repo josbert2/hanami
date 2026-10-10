@@ -108,6 +108,124 @@ export const credentialsForOrigin = (workspaceId, origin) =>
     .map((entry) => ({ ...publicEntry(entry), password: decrypt(entry.secret) }))
     .filter((entry) => entry.password !== null);
 
+// ── The vault (Ajustes → Contraseñas): every login, the workspaces' and your personal ones (workspaceId null). ──────
+export const listVault = () => readStore().map((entry) => ({ ...publicEntry(entry), workspaceId: entry.workspaceId ?? null, notes: entry.notes ?? "" }));
+
+// Creates, or edits the one with this id. Editing without a password keeps the one it had.
+export const saveVaultEntry = ({ id, workspaceId = null, label, url, username, password, env, notes }) => {
+  const entries = readStore();
+  const existing = id ? entries.find((entry) => entry.id === id) : null;
+  if (id && !existing) throw new Error("Ese login ya no existe");
+  const cleanUser = String(username ?? "").trim().slice(0, 200);
+  const cleanPassword = String(password ?? "");
+  if (!cleanUser) throw new Error("Falta el usuario");
+  if (!cleanPassword && !existing) throw new Error("Falta la contraseña");
+  const cleanUrl = String(url ?? "").trim();
+  if (cleanUrl && !/^https?:\/\/\S+$/i.test(cleanUrl)) throw new Error("La URL tiene que empezar con http:// o https://");
+  const now = Date.now();
+  const next = {
+    ...(existing ?? {}),
+    id: existing?.id ?? randomUUID().slice(0, 8),
+    workspaceId: workspaceId || null,
+    label: String(label ?? "").trim().slice(0, 60) || cleanUser,
+    url: cleanUrl,
+    username: cleanUser,
+    secret: cleanPassword ? encrypt(cleanPassword) : existing.secret,
+    env: env === "prod" || env === "local" ? env : LOCAL_URL.test(cleanUrl) || !cleanUrl ? "local" : "prod",
+    notes: String(notes ?? existing?.notes ?? "").slice(0, 2000),
+    source: existing?.source ?? "tu",
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  writeStore([...entries.filter((entry) => entry.id !== next.id), next]);
+  return { ...publicEntry(next), workspaceId: next.workspaceId, notes: next.notes };
+};
+
+export const deleteVaultEntry = (id) => writeStore(readStore().filter((entry) => entry.id !== id));
+
+export const revealVaultEntry = (id) => {
+  const entry = readStore().find((candidate) => candidate.id === id);
+  return entry ? decrypt(entry.secret) : null;
+};
+
+// One CSV line into its fields: quotes, doubled quotes and commas inside quotes.
+const csvRows = (text) => {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let isQuoted = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (isQuoted) {
+      if (char === '"' && text[index + 1] === '"') {
+        field += '"';
+        index++;
+      } else if (char === '"') isQuoted = false;
+      else field += char;
+    } else if (char === '"') isQuoted = true;
+    else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[index + 1] === "\n") index++;
+      row.push(field);
+      if (row.some((cell) => cell !== "")) rows.push(row);
+      row = [];
+      field = "";
+    } else field += char;
+  }
+  row.push(field);
+  if (row.some((cell) => cell !== "")) rows.push(row);
+  return rows;
+};
+
+// Bitwarden's export (login_uri, login_username, login_password, name, notes) or Chrome's / Firefox's (url, username,
+// password, name, note). Everything lands in the personal vault; a login already there (same site and user) updates.
+export const importVaultCsv = (text) => {
+  const [header = [], ...rows] = csvRows(String(text ?? ""));
+  const column = (...names) => header.findIndex((cell) => names.includes(cell.trim().toLowerCase()));
+  const at = { url: column("login_uri", "url"), username: column("login_username", "username"), password: column("login_password", "password"), label: column("name", "title"), notes: column("notes", "note") };
+  if (at.username < 0 || at.password < 0) throw new Error("No reconozco el CSV: falta la columna del usuario o de la contraseña");
+  const entries = readStore();
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+  for (const cells of rows) {
+    const username = (cells[at.username] ?? "").trim();
+    const password = cells[at.password] ?? "";
+    const rawUrl = (cells[at.url] ?? "").trim().split(/\s+/)[0] ?? "";
+    const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+    if (!username || !password) {
+      skipped++;
+      continue;
+    }
+    const existing = entries.find((entry) => (entry.workspaceId ?? null) === null && entry.username === username && originOf(entry.url) === originOf(url));
+    const now = Date.now();
+    const next = {
+      id: existing?.id ?? randomUUID().slice(0, 8),
+      workspaceId: null,
+      label: (cells[at.label] ?? "").trim().slice(0, 60) || originOf(url).replace(/^https?:\/\//, "") || username,
+      url,
+      username,
+      secret: encrypt(password),
+      env: LOCAL_URL.test(url) || !url ? "local" : "prod",
+      notes: ((at.notes >= 0 ? cells[at.notes] ?? "" : "") || existing?.notes || "").slice(0, 2000),
+      source: "tu",
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    if (existing) {
+      entries.splice(entries.indexOf(existing), 1, next);
+      updated++;
+    } else {
+      entries.push(next);
+      added++;
+    }
+  }
+  writeStore(entries);
+  return { added, updated, skipped };
+};
+
 export const CREDENTIALS_RULES = `Credenciales: este workspace guarda sus logins (los de prueba del entorno local y los de producción) con las herramientas del servidor "credenciales".
 - Cuando crees, encuentres o le pases al usuario un login, guárdalo con guardar_credencial (para qué es, URL, usuario, contraseña) y dile en una línea que quedó guardado. No repitas la contraseña en el chat.
 - Si necesitas entrar al entorno local, mira primero ver_credenciales.

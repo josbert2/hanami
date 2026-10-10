@@ -20,7 +20,7 @@ import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
 import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, readSyncedPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { summarizeText } from "./summarize.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
-import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, listCredentials, revealCredential, saveCredential } from "./credentials.mjs";
+import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveVaultEntry } from "./credentials.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -2624,6 +2624,45 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ...exported, changed: true, stat, commit, pushed: true, branch });
   }
   if (parts[1] === "db" && parts[2] === "seeds" && method === "POST") return sendJson(response, 200, await exportSeeds());
+  // Ajustes → Contraseñas, every saved login. Only Workspaces' own pages get in: a request from any other site (another
+  // local page, an extension) is turned away, so nothing else can read a password from here.
+  if (parts[1] === "vault") {
+    const fetchSite = request.headers["sec-fetch-site"];
+    if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") throw new HttpError(403, "La bóveda solo responde a Workspaces");
+    const changed = (workspaceId) => broadcast(workspaceId ? { type: "credentials", workspaceId } : { type: "vault" });
+    if (!parts[2] && method === "GET") return sendJson(response, 200, listVault());
+    if (!parts[2] && method === "POST") {
+      const body = await readBody(request);
+      if (body.workspaceId && !readWorkspaces().some((workspace) => workspace.id === body.workspaceId)) throw new HttpError(404, "Ese workspace no existe");
+      try {
+        const saved = saveVaultEntry(body);
+        changed(saved.workspaceId);
+        return sendJson(response, 201, saved);
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+    }
+    if (parts[2] === "import" && method === "POST") {
+      try {
+        const result = importVaultCsv((await readBody(request)).csv);
+        changed(null);
+        return sendJson(response, 200, result);
+      } catch (error) {
+        throw new HttpError(400, error.message);
+      }
+    }
+    if (parts[2] && parts[3] === "reveal" && method === "GET") {
+      const password = revealVaultEntry(parts[2]);
+      if (password === null) throw new HttpError(404, "Ese login ya no existe");
+      return sendJson(response, 200, { password });
+    }
+    if (parts[2] && !parts[3] && method === "DELETE") {
+      const entry = listVault().find((candidate) => candidate.id === parts[2]);
+      deleteVaultEntry(parts[2]);
+      changed(entry?.workspaceId ?? null);
+      return sendJson(response, 200, { ok: true });
+    }
+  }
   if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, url.searchParams.has("synced") ? readSyncedPrefs() : await readPrefs().catch(() => ({})));
   if (parts[1] === "prefs" && method === "PUT") {
     await writePrefs(await readBody(request)).catch((error) => {

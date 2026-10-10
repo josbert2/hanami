@@ -4,6 +4,7 @@ import { AfkSettingsCard } from "./general/afk/afk-settings-card";
 import { AgentationGroup } from "./integrations/agentation-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
+import { VaultSection } from "./vault/vault-section";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
 import { FeatureLog } from "./features/feature-log";
@@ -159,6 +160,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Control de versiones
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="vault" aria-current={isNavCurrent("vault")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <rect x="4" y="10" width="16" height="11" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+        </svg>
+        <span>
+          Contraseñas
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="archive" aria-current={isNavCurrent("archive")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="3" y="4" width="18" height="4" rx="1" />
@@ -257,6 +267,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Control de versiones
         </h2>
         <GitList />
+      </section>
+      <section className="settings-group" data-settings-section="vault" hidden={!isSectionShown("vault")}>
+        <h2>
+          Contraseñas
+        </h2>
+        {isSectionShown("vault") ? <VaultSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="archive" hidden={!isSectionShown("archive")}>
         <h2>
