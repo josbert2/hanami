@@ -12,10 +12,10 @@ abajo al abrir, la app los arranca, y nunca los apaga.
 - `Ctrl+Alt+W` la trae al frente o la esconde. GNOME bajo Wayland no les da atajos globales a las apps, así que
   `install:desktop` lo crea como atajo de GNOME que corre la app con `--toggle`; con el `.deb` instalado:
   `bash scripts/bind-shortcut.sh`.
-- `Super+Shift+S` (o «Capturar pantalla» en la bandeja) saca una captura con el selector de GNOME (zona, ventana o
-  pantalla) y la abre en un editor: flecha, línea, rectángulo, elipse, pluma, resaltador, texto, números de paso y
-  tapar datos (mosaico), con colores, grosor y deshacer. `Ctrl C` copia, `Enter` copia y cierra, `Ctrl S` guarda el PNG
-  en `~/Imágenes/Capturas`. El atajo lo crea `install:desktop` (o `bash scripts/bind-shortcut.sh`).
+- Capturas: cada captura de Impr Pant (la herramienta de GNOME) se abre en un editor: flecha, línea, rectángulo,
+  elipse, pluma, resaltador, texto, números de paso y tapar datos (mosaico), con colores, grosor y deshacer. `Ctrl C`
+  copia, `Enter` copia y cierra, `Ctrl S` guarda el PNG en `~/Imágenes/Capturas`. En la bandeja: «Editar la última
+  captura» y «Editar cada captura» para apagarlo.
 - Los avisos del sistema vienen encendidos y al tocarlos traen la ventana, aunque esté en la bandeja.
 - `F11` pantalla completa, `Ctrl +/-/0` zoom, `Ctrl+R`/`F5` recargar, `F12` devtools.
 - Recuerda tamaño, posición y si estaba maximizada. Una sola instancia: abrirla de nuevo enfoca la que ya estaba.

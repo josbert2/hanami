@@ -18,9 +18,10 @@ const TOGGLE_SHORTCUT = "Control+Alt+W";
 // GNOME on Wayland doesn't hand global shortcuts to apps (no GlobalShortcuts portal before GNOME 48), so
 // scripts/install-desktop.sh binds the same keys in GNOME to `workspaces-lens --toggle`, which lands in second-instance.
 const TOGGLE_ARG = "--toggle";
-const CAPTURE_ARG = "--capture";
-const CAPTURE_SHORTCUT = "Super+Shift+S";
-const CAPTURE_PORTAL = path.join(__dirname, "capture-portal.py");
+// GNOME saves Impr Pant captures here (the folder's name follows the system language).
+const SCREENSHOT_FOLDER_NAMES = ["Capturas de pantalla", "Screenshots"];
+const SCREENSHOT_SETTLE_MS = 400;
+const SETTINGS_FILE = path.join(app.getPath("userData"), "settings.json");
 const CAPTURE_FOLDER = path.join(app.getPath("pictures"), "Capturas");
 const EDITOR_SCREEN_SHARE = 0.86;
 const EDITOR_BAR_PX = 52;
@@ -285,7 +286,14 @@ const buildTray = () => {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Mostrar Workspaces", click: showMain },
-      { label: "Capturar pantalla", accelerator: CAPTURE_SHORTCUT, registerAccelerator: false, click: startCapture },
+      {
+        label: "Editar la última captura",
+        click: () => {
+          const latest = latestScreenshot();
+          if (latest) openEditor(latest);
+        },
+      },
+      { label: "Editar cada captura (Impr Pant)", type: "checkbox", checked: isEditingCaptures(), click: (item) => writeSettings({ editCaptures: item.checked }) },
       { label: "Recargar", click: () => mainWindow?.webContents.reload() },
       { type: "separator" },
       {
@@ -370,11 +378,7 @@ ipcMain.handle("window:get-state", (event) => {
   return { isMaximized: Boolean(window && isEffectivelyMaximized(window)), isFullScreen: Boolean(window?.isFullScreen()), isFocused: Boolean(window?.isFocused()) };
 });
 
-app.on("second-instance", (_event, argv) => {
-  if (argv.includes(CAPTURE_ARG)) return void startCapture();
-  if (argv.includes(TOGGLE_ARG)) return toggleMain();
-  showMain();
-});
+app.on("second-instance", (_event, argv) => (argv.includes(TOGGLE_ARG) ? toggleMain() : showMain()));
 app.on("before-quit", () => {
   isQuitting = true;
   saveState();
@@ -382,10 +386,36 @@ app.on("before-quit", () => {
 app.on("will-quit", () => globalShortcut.unregisterAll());
 
 // ── Capture ───────────────────────────────────────────────────────────────────────────────────────────────────────
-// Super+Shift+S (or the tray): GNOME's own picker takes the screenshot through the portal (on Wayland nothing else may
-// look at the screen), then the editor opens it to draw on, copy and save.
+// Impr Pant (GNOME's own screenshot tool) saves the capture in Pictures; the app watches that folder and opens every
+// new one in the editor, to draw on, copy and save. GNOME on Wayland lets no app look at the screen by itself, and its
+// portal proved unreliable, so the native tool takes the picture and Workspaces only edits it.
 const editors = new Map();
-let isCapturing = false;
+
+const readSettings = () => {
+  try {
+    return JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+};
+const writeSettings = (changes) => {
+  try {
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...readSettings(), ...changes }));
+  } catch {}
+};
+const isEditingCaptures = () => readSettings().editCaptures !== false;
+
+const screenshotFolder = () => SCREENSHOT_FOLDER_NAMES.map((name) => path.join(app.getPath("pictures"), name)).find((folder) => fs.existsSync(folder)) ?? null;
+const latestScreenshot = () => {
+  const folder = screenshotFolder();
+  if (!folder) return null;
+  const newest = fs
+    .readdirSync(folder)
+    .filter((name) => name.toLowerCase().endsWith(".png"))
+    .map((name) => ({ file: path.join(folder, name), at: fs.statSync(path.join(folder, name)).mtimeMs }))
+    .sort((first, second) => second.at - first.at)[0];
+  return newest?.file ?? null;
+};
 
 const openEditor = (imagePath) => {
   const image = nativeImage.createFromPath(imagePath);
@@ -416,13 +446,24 @@ const openEditor = (imagePath) => {
   void editor.loadFile(path.join(__dirname, "editor", "editor.html"));
 };
 
-const startCapture = () => {
-  if (isCapturing) return;
-  isCapturing = true;
-  execFile("python3", [CAPTURE_PORTAL], { timeout: 5 * 60 * 1000 }, (error, stdout) => {
-    isCapturing = false;
-    const imagePath = String(stdout ?? "").trim();
-    if (!error && imagePath) openEditor(imagePath);
+// A new file in the folder becomes an editor once it has stopped growing.
+const watchScreenshots = () => {
+  const folder = screenshotFolder();
+  if (!folder) return;
+  const seen = new Set(fs.readdirSync(folder));
+  fs.watch(folder, (_event, name) => {
+    if (!name || seen.has(name) || !name.toLowerCase().endsWith(".png")) return;
+    seen.add(name);
+    if (!isEditingCaptures()) return;
+    const file = path.join(folder, name);
+    let lastSize = -1;
+    const settle = () => {
+      const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+      if (size && size === lastSize) return openEditor(file);
+      lastSize = size;
+      setTimeout(settle, SCREENSHOT_SETTLE_MS);
+    };
+    setTimeout(settle, SCREENSHOT_SETTLE_MS);
   });
 };
 
@@ -475,7 +516,7 @@ app.whenReady().then(() => {
     globalShortcut.register(TOGGLE_SHORTCUT, toggleMain);
   } catch {}
   watchForUpdates();
-  if (process.argv.includes(CAPTURE_ARG)) startCapture();
+  watchScreenshots();
 });
 
 app.on("window-all-closed", () => {

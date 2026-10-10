@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
-# GNOME custom keybindings for the app: GNOME on Wayland doesn't let apps grab global keys, so each shortcut runs the
+# A GNOME custom keybinding for the app: GNOME on Wayland doesn't let apps grab global keys, so each shortcut runs the
 # app with an argument and the running window gets it.
 #   Ctrl+Alt+W      --toggle   shows or hides Workspaces
-#   Super+Shift+S   --capture  takes a screenshot (GNOME's picker) and opens it in the editor
 # Usage: bind-shortcut.sh [command]   (default: the installed package's `workspaces-lens`)
 set -euo pipefail
 COMMAND="${1:-workspaces-lens}"
 SCHEMA="org.gnome.settings-daemon.plugins.media-keys"
-command -v gsettings >/dev/null || { echo "Sin gsettings: asigna los atajos a mano a «$COMMAND --toggle» y «$COMMAND --capture»." >&2; exit 0; }
+command -v gsettings >/dev/null || { echo "Sin gsettings: asigna el atajo a mano a «$COMMAND --toggle»." >&2; exit 0; }
 
 bind() {
   local slug="$1" name="$2" binding="$3" argument="$4"
@@ -29,5 +28,4 @@ print(str(paths))
 }
 
 bind workspaces-lens "Workspaces" "<Control><Alt>w" "--toggle"
-bind workspaces-lens-capture "Workspaces · Capturar pantalla" "<Super><Shift>s" "--capture"
-echo "Listo: Ctrl+Alt+W muestra u oculta Workspaces y Super+Shift+S captura la pantalla."
+echo "Listo: Ctrl+Alt+W muestra u oculta Workspaces."
