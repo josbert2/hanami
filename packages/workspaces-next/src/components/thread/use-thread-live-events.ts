@@ -117,6 +117,7 @@ export const useThreadLiveEvents = () => {
     if (run.sessionId) useThreadStore.getState().moveRunItems(run.runId, run.sessionId);
     if (LIVE_STATES.has(run.state)) return;
     finishRunText(run.runId);
+    useThreadStore.getState().settleRunningTools(keyOf(run.sessionId, run.runId));
     void queryClient.invalidateQueries({ queryKey: sessionsQuery(run.workspaceId).queryKey });
   });
 };

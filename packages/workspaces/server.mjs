@@ -2155,6 +2155,7 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
   const items = [];
   const lastUsage = [...messages].reverse().find((message) => message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage);
   const toolsById = new Map();
+  const toolStartedAt = new Map();
   const times = transcriptTimes(workspace.path, sessionId);
   for (const message of messages) {
     const imageCount = times.images?.get(message.uuid);
@@ -2181,6 +2182,7 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
       if (item.kind === "tool") {
         item.status = "done";
         toolsById.set(item.id, item);
+        toolStartedAt.set(item.id, times.get(message.uuid) ?? 0);
         // A subagent's own tool calls ride on its Task/Agent call, shown as that task's steps.
         if (item.parent) {
           const parent = toolsById.get(item.parent);
@@ -2191,11 +2193,12 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
       items.push(item);
     }
   }
-  // A background agent stays "running" only while its session runs and it hasn't reported back; otherwise a
-  // stale one would keep the thread looking busy forever and hide the status line.
-  const sessionIsLive = [...runs.values()].some((liveRun) => liveRun.sessionId === sessionId && ["working", "approval"].includes(liveRun.state));
+  // A background agent stays "running" only while the run that launched it is still going and it hasn't reported
+  // back; one from an earlier run died with that run, and would otherwise keep the thread looking busy forever.
+  const liveStarts = [...runs.values()].filter((liveRun) => liveRun.sessionId === sessionId && ["working", "approval"].includes(liveRun.state)).map((liveRun) => liveRun.startedAt ?? 0);
+  const liveSince = liveStarts.length ? Math.min(...liveStarts) : Infinity;
   for (const tool of toolsById.values()) {
-    if (tool.status === "running" && (!sessionIsLive || times.notified?.has(tool.id))) tool.status = "done";
+    if (tool.status === "running" && ((toolStartedAt.get(tool.id) ?? 0) < liveSince || times.notified?.has(tool.id))) tool.status = "done";
   }
   if (lastUsage) {
     items.push({ kind: "usage", id: "usage", usage: { ...usageFrom(lastUsage.message.usage), model: lastUsage.message.model, contextWindow: windowFor(lastUsage.message.model) } });
