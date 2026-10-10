@@ -97,9 +97,11 @@ export const TabFavicon = () => {
       if (!library || !context) return;
       const lookName = currentLook();
       const look = FAVICON_LOOKS[lookName];
-      // Animated looks redraw a few times a second; still ones only when they change.
+      // Animated looks redraw a few times a second; still ones only when they change. The desktop app has no tab to
+      // show the animation in (the tray only takes a change of mood), so there every look is still.
+      const isAnimated = look.isAnimated && !desktopBridge;
       const now = performance.now();
-      if (lookName === lookKey && (!look.isAnimated || now - frameAt < FAVICON_FRAME_MS)) return;
+      if (lookName === lookKey && (!isAnimated || now - frameAt < FAVICON_FRAME_MS)) return;
       engine ??= new library.BotEngine();
       if (engineMochi !== look.mochi) {
         engine.setState(look.mochi, true);

@@ -97,16 +97,16 @@ const greetOnStart = (entry: MochiEntry, engine: MochiBotEngine) => {
   hasGreetedThisLoad = true;
 };
 
-// While nobody needs every frame (calm, hidden or Workspaces not in front), the next pass waits on a timer instead of
-// asking for frames: an idle requestAnimationFrame keeps the compositor producing 60 frames a second.
-const scheduleNext = (needsEveryFrame: boolean) => {
+// While nobody needs every frame (calm, hidden, Workspaces not in front or Modo lite), the next pass waits on a timer
+// instead of asking for frames: an idle requestAnimationFrame keeps the whole page producing 60 frames a second.
+const scheduleNext = (needsEveryFrame: boolean, waitMs: number) => {
   if (!entries.size) return;
   if (needsEveryFrame) frameId = requestAnimationFrame(paint);
   else
     timerId = window.setTimeout(() => {
       timerId = 0;
       frameId = requestAnimationFrame(paint);
-    }, MOCHI_CALM_FRAME_MS);
+    }, waitMs);
 };
 
 const paint = (time: number) => {
@@ -115,6 +115,8 @@ const paint = (time: number) => {
   const extras = window.MochiExtras;
   // Away: another window in front, or hidden.
   const isAway = document.visibilityState !== "visible" || !document.hasFocus();
+  // Lite or away, Mochi is drawn about once a second, so nothing asks for the frames in between.
+  const isSlow = isAway || isLiteMode();
   let needsEveryFrame = false;
   if (library) {
     for (const entry of entries) {
@@ -122,11 +124,11 @@ const paint = (time: number) => {
       const isNew = !entry.engine;
       const engine = (entry.engine ??= new library.BotEngine());
       const isCalm = isAway || (MOCHI_CALM_STATES.includes(baseStateOf(library, entry.state)) && entry.appliedState === entry.state && !entry.danceUntil && !(extras?.isBusy(engine) ?? false));
-      if (!isCalm) needsEveryFrame = true;
+      if (!isCalm && !isSlow) needsEveryFrame = true;
       // Sleeping or idle Mochis are drawn at ~20 fps; active ones (and any accessory, dance or greeting moving) every frame.
       if (isCalm && time - entry.drawnAt < MOCHI_CALM_FRAME_MS) continue;
       // Lite mode, or Workspaces away: about once a second, enough for the state to read right.
-      if ((isLiteMode() || isAway) && entry.drawnAt && time - entry.drawnAt < MOCHI_LITE_FRAME_MS) continue;
+      if (isSlow && entry.drawnAt && time - entry.drawnAt < MOCHI_LITE_FRAME_MS) continue;
       applyChanges(library, entry, engine, time);
       if (isNew) greetOnStart(entry, engine);
       const stepSeconds = entry.drawnAt ? Math.min(MOCHI_MAX_STEP_SECONDS, (time - entry.drawnAt) / 1000) : 0;
@@ -140,7 +142,7 @@ const paint = (time: number) => {
       else engine.draw(context, entry.canvas.width, entry.canvas.height);
     }
   }
-  scheduleNext(needsEveryFrame);
+  scheduleNext(needsEveryFrame, isSlow ? MOCHI_LITE_FRAME_MS : MOCHI_CALM_FRAME_MS);
 };
 
 export const registerMochi = (entry: MochiEntry) => {
