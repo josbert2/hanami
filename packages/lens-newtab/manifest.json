@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lens · Nueva pestaña",
   "description": "Tus workspaces de Lens en cada pestaña nueva: qué está trabajando, qué espera tu permiso y dónde quedaste.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
@@ -86,7 +86,10 @@
         "focus.css",
         "newtab.css",
         "mochi-engine.js",
-        "icons/*"
+        "icons/*",
+        "panel.html",
+        "panel.js",
+        "panel.css"
       ],
       "matches": [
         "<all_urls>"

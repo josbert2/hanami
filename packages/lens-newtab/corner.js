@@ -73,6 +73,7 @@
     .quiet { color: #a3a3a3; font-size: 12.5px; }
     .x { margin-left: auto; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: #6b6b6b; cursor: pointer; font: 16px/1 system-ui; }
     .x:hover { color: #ededed; background: #262626; }
+    .card.pframe { width: 340px; height: 260px; padding: 0; border: 0; border-radius: 22px; background: transparent; color-scheme: normal; transition: height 200ms cubic-bezier(0.22, 1, 0.36, 1); }
   `;
 
   // ── Mochi ──────────────────────────────────────────────────────────────────
@@ -110,7 +111,7 @@
     shadow.addEventListener("click", onClick);
     const wrap = shadow.querySelector(".wrap");
     wrap.addEventListener("pointerenter", () => { hovering = true; });
-    wrap.addEventListener("pointerleave", () => { hovering = false; if (card && card.kind !== "summary") schedulePop(); });
+    wrap.addEventListener("pointerleave", () => { hovering = false; if (card && !["summary", "panel"].includes(card.kind)) schedulePop(); });
     if (window.MochiEngine) engine = new window.MochiEngine.BotEngine();
   };
   const unmount = () => {
@@ -124,8 +125,11 @@
     return s < 60 ? "recién" : s < 3600 ? `hace ${Math.floor(s / 60)} min` : `hace ${Math.floor(s / 3600)} h`;
   };
 
+  // The panel (panel.html, an extension page): Workspaces' run, permissions and chat, right here.
+  const PANEL_URL = chrome.runtime.getURL("panel.html");
   const cardHtml = () => {
     if (!card) return "";
+    if (card.kind === "panel") return `<iframe class="card pframe" src="${PANEL_URL}" allow="microphone" title="Workspaces"></iframe>`;
     if (card.kind === "permission") {
       const p = card.item;
       const isQuestion = p.toolName === "AskUserQuestion";
@@ -187,7 +191,7 @@
         if (!current) {
           oldTab.insertAdjacentHTML("beforebegin", cardMarkup);
           wrap.querySelector(".card").dataset.key = key;
-        } else if (!current.contains(shadow.activeElement)) {
+        } else if (card.kind !== "panel" && !current.contains(shadow.activeElement)) {
           const holder = document.createElement("div");
           holder.innerHTML = cardMarkup;
           current.innerHTML = holder.firstElementChild.innerHTML;
@@ -202,6 +206,17 @@
       requestAnimationFrame(paint);
     }
   };
+
+  // The panel says how tall it is (it grows with what waits on you) and when to close.
+  window.addEventListener("message", (event) => {
+    const frame = shadow?.querySelector(".pframe");
+    if (!frame || event.source !== frame.contentWindow || event.data?.type !== "lens-panel") return;
+    if (event.data.close) {
+      card = null;
+      return render();
+    }
+    if (event.data.height) frame.style.height = `${Math.min(innerHeight - 140, Math.max(120, event.data.height))}px`;
+  });
 
   const schedulePop = () => {
     clearTimeout(popTimer);
@@ -225,7 +240,7 @@
     if (act === "tab") {
       clearTimeout(popTimer);
       dot = null;
-      card = card ? null : { kind: "summary" };
+      card = card ? null : { kind: "panel" };
       return render();
     }
     if (act === "close") { card = null; clearTimeout(popTimer); return render(); }

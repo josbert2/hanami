@@ -1,0 +1,422 @@
+// The panel Mochi opens on any web (corner.js frames this page): the run of the chosen workspace live, its permissions,
+// and a chat to write or dictate to it, without going to Workspaces. Compact by default (status, asks, mic); «Escribir»
+// or the transcript opens the chat. It's an extension page, so it reads Workspaces (localhost:4360) directly.
+"use strict";
+
+const API = "http://localhost:4360/api";
+const UI = "http://localhost:5180/";
+const TARGET_KEY = "lens-panel-target";
+const SPEAK_KEY = "lens-panel-speak";
+const HISTORY_LIMIT = 40;
+const LIVE_STATES = new Set(["working", "approval"]);
+const CHAT_HEIGHT_PX = 560;
+const RECONNECT_MS = 3000;
+const TICK_MS = 1000;
+
+const $ = (id) => document.getElementById(id);
+const panel = $("panel");
+const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+const state = {
+  workspaces: [],
+  live: [],
+  recent: [],
+  permissions: [],
+  target: { workspaceId: null, sessionId: null, runId: null },
+  items: [],
+  streaming: "",
+  queue: [],
+  mode: "compact",
+  isSpeaking: false,
+  isOffline: false,
+};
+
+// ── Data ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const api = async (path, { method = "GET", body } = {}) => {
+  const response = await fetch(`${API}${path}`, { method, cache: "no-store", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(data.error ?? `HTTP ${response.status}`), { status: response.status });
+  return data;
+};
+
+const workspaceOf = (id) => state.workspaces.find((workspace) => workspace.id === id);
+const liveRunOf = (workspaceId) => state.live.find((run) => run.workspaceId === workspaceId);
+const targetRun = () => state.live.find((run) => run.runId === state.target.runId) ?? (state.target.sessionId ? state.live.find((run) => run.sessionId === state.target.sessionId) : null) ?? null;
+const modelLabel = (model) => String(model ?? "").replace(/^claude-/, "").replace(/-(\d+)-(\d+).*$/, " $1.$2").replace(/^\w/, (c) => c.toUpperCase()) || "—";
+const ago = (time) => {
+  const seconds = Math.max(0, (Date.now() - time) / 1000);
+  return seconds < 60 ? "recién" : seconds < 3600 ? `hace ${Math.floor(seconds / 60)} min` : `hace ${Math.floor(seconds / 3600)} h`;
+};
+const elapsed = (time) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min`;
+};
+
+// The workspace to show: the one you picked last, else whatever is running, else what ran last.
+const chooseTarget = async () => {
+  const saved = (await chrome.storage.local.get(TARGET_KEY))[TARGET_KEY];
+  const live = state.live[0];
+  const recent = state.recent[0];
+  if (saved?.workspaceId && workspaceOf(saved.workspaceId)) {
+    const running = liveRunOf(saved.workspaceId);
+    return { workspaceId: saved.workspaceId, sessionId: running?.sessionId ?? saved.sessionId ?? null, runId: running?.runId ?? null };
+  }
+  if (live) return { workspaceId: live.workspaceId, sessionId: live.sessionId ?? null, runId: live.runId };
+  if (recent) return { workspaceId: recent.workspaceId, sessionId: recent.sessionId ?? null, runId: null };
+  const first = state.workspaces[0];
+  return { workspaceId: first?.id ?? null, sessionId: first?.lastSessionId ?? null, runId: null };
+};
+
+const loadSession = async () => {
+  const { workspaceId, sessionId } = state.target;
+  state.items = [];
+  state.streaming = "";
+  if (workspaceId && sessionId) state.items = await api(`/workspaces/${workspaceId}/sessions/${sessionId}?limit=${HISTORY_LIMIT}`).catch(() => []);
+  render();
+  scrollToEnd();
+};
+
+const setTarget = async (target) => {
+  state.target = target;
+  await chrome.storage.local.set({ [TARGET_KEY]: { workspaceId: target.workspaceId, sessionId: target.sessionId } });
+  await loadSession();
+};
+
+// ── Live stream ─────────────────────────────────────────────────────────────────────────────────────────────────────
+const appendItems = (items) => {
+  const known = new Set(state.items.map((item) => item.id));
+  for (const item of items) {
+    if (known.has(item.id)) state.items = state.items.map((existing) => (existing.id === item.id ? item : existing));
+    else state.items.push(item);
+  }
+};
+
+const isTargetEvent = (event) => (event.sessionId && event.sessionId === state.target.sessionId) || (event.runId && event.runId === state.target.runId);
+
+const onEvent = (event) => {
+  switch (event.type) {
+    case "hello":
+      state.live = event.runs ?? [];
+      state.permissions = event.permissions ?? [];
+      break;
+    case "run": {
+      const run = event.run;
+      state.live = state.live.filter((candidate) => candidate.runId !== run.runId);
+      if (LIVE_STATES.has(run.state)) state.live.push(run);
+      else state.recent.unshift({ ...run, endedAt: Date.now() });
+      const isOurs = run.runId === state.target.runId || (run.workspaceId === state.target.workspaceId && (!state.target.sessionId || run.sessionId === state.target.sessionId));
+      if (isOurs && run.sessionId && !state.target.sessionId) void setTarget({ ...state.target, sessionId: run.sessionId });
+      if (isOurs && LIVE_STATES.has(run.state)) state.target.runId = run.runId;
+      if (isOurs && !LIVE_STATES.has(run.state)) {
+        state.streaming = "";
+        if (state.isSpeaking && run.state === "finished") speakLastAnswer();
+        void sendNextQueued();
+      }
+      break;
+    }
+    case "items":
+      if (isTargetEvent(event)) {
+        appendItems(event.items ?? []);
+        if ((event.items ?? []).some((item) => item.kind === "text" && item.role === "assistant")) state.streaming = "";
+      }
+      break;
+    case "delta":
+      if (event.runId === state.target.runId) state.streaming += event.text ?? "";
+      break;
+    case "result":
+      if (isTargetEvent(event)) state.items.push({ kind: "note", id: `result-${event.runId}`, text: event.isError ? "Se detuvo" : `Listo en ${((event.durationMs ?? 0) / 1000).toFixed(1)} s` });
+      break;
+    case "permission":
+      if (event.permission) state.permissions = [...state.permissions.filter((candidate) => candidate.id !== event.permission.id), event.permission];
+      break;
+    case "permission-resolved":
+      state.permissions = state.permissions.filter((candidate) => candidate.id !== event.permissionId);
+      break;
+    default:
+      return;
+  }
+  render();
+  if (["items", "delta", "result"].includes(event.type)) scrollToEnd();
+};
+
+const connect = () => {
+  const source = new EventSource(`${API}/events`);
+  source.onopen = () => {
+    state.isOffline = false;
+    render();
+  };
+  source.onmessage = (message) => {
+    try {
+      onEvent(JSON.parse(message.data));
+    } catch {}
+  };
+  source.onerror = () => {
+    source.close();
+    state.isOffline = true;
+    render();
+    setTimeout(connect, RECONNECT_MS);
+  };
+};
+
+// ── Sending ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+const send = async (text) => {
+  const { workspaceId, sessionId } = state.target;
+  if (!workspaceId || !text.trim()) return;
+  if (liveRunOf(workspaceId) && (!sessionId || liveRunOf(workspaceId).sessionId === sessionId)) {
+    state.queue.push(text);
+    return render();
+  }
+  try {
+    const run = await api(`/workspaces/${workspaceId}/messages`, { method: "POST", body: { text, sessionId } });
+    state.target.runId = run.runId;
+    if (run.sessionId && run.sessionId !== sessionId) await setTarget({ workspaceId, sessionId: run.sessionId, runId: run.runId });
+  } catch (error) {
+    if (error.status === 409) state.queue.push(text);
+    else state.items.push({ kind: "note", id: `error-${Date.now()}`, text: `No se envió: ${error.message}` });
+  }
+  render();
+  scrollToEnd();
+};
+
+const sendNextQueued = async () => {
+  const next = state.queue.shift();
+  if (next) await send(next);
+};
+
+// ── Voice ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+let recognition = null;
+const stopListening = () => recognition?.stop();
+const listen = () => {
+  if (recognition) return stopListening();
+  if (!Recognition) return void ($("voice-text").textContent = "Este navegador no dicta");
+  recognition = new Recognition();
+  recognition.lang = navigator.language || "es-ES";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  let transcript = "";
+  panel.classList.add("is-listening");
+  $("voice-text").textContent = "Escuchando…";
+  recognition.onresult = (event) => {
+    transcript = [...event.results].map((result) => result[0].transcript).join(" ");
+    $("voice-text").textContent = transcript;
+    $("prompt").value = transcript;
+  };
+  recognition.onerror = (event) => {
+    $("voice-text").textContent = event.error === "not-allowed" ? "Permite el micrófono para la extensión" : "No te escuché, prueba otra vez";
+  };
+  recognition.onend = () => {
+    recognition = null;
+    panel.classList.remove("is-listening");
+    if (!transcript.trim()) return;
+    // The transcript lands in the composer to review it before sending.
+    setMode("chat");
+    $("prompt").value = transcript.trim();
+    $("prompt").focus();
+    autosize();
+  };
+  recognition.start();
+};
+
+const speakLastAnswer = () => {
+  const answer = [...state.items].reverse().find((item) => item.kind === "text" && item.role === "assistant");
+  if (!answer || !window.speechSynthesis) return;
+  const utterance = new SpeechSynthesisUtterance(answer.text.replace(/```[\s\S]*?```/g, "").replace(/[`*_#>]/g, "").slice(0, 1200));
+  utterance.lang = navigator.language || "es-ES";
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
+};
+
+// ── Rendering ───────────────────────────────────────────────────────────────────────────────────────────────────────
+const markdown = (text) =>
+  esc(text)
+    .split(/```/)
+    .map((part, index) => (index % 2 ? `<pre>${part.replace(/^\w*\n/, "")}</pre>` : part.split(/\n{2,}/).map((block) => `<p>${block.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>")}</p>`).join("")))
+    .join("");
+
+// Tools between two messages fold into one line, like the app's trace.
+const messagesHtml = () => {
+  const html = [];
+  let tools = [];
+  const flushTools = () => {
+    if (!tools.length) return;
+    const last = tools.at(-1);
+    html.push(`<div class="act"><i></i>${tools.length} herramienta${tools.length === 1 ? "" : "s"}${last.summary ? ` · ${esc(String(last.summary).slice(0, 60))}` : last.name ? ` · ${esc(last.name)}` : ""}</div>`);
+    tools = [];
+  };
+  for (const item of state.items) {
+    if (item.kind === "tool") {
+      tools.push(item);
+      continue;
+    }
+    flushTools();
+    if (item.kind === "text" && item.role === "user" && item.text) html.push(`<div class="me">${esc(item.text)}</div>`);
+    else if (item.kind === "text" && item.role === "assistant") html.push(`<div class="bot">${markdown(item.text)}</div>`);
+    else if (item.kind === "note") html.push(`<div class="act">${esc(item.text)}</div>`);
+  }
+  flushTools();
+  if (state.streaming) html.push(`<div class="bot">${markdown(state.streaming)}</div>`);
+  for (const text of state.queue) html.push(`<div class="me is-queued">${esc(text)}</div>`);
+  return html.length ? html.join("") : `<p class="empty">${state.target.workspaceId ? "Escríbele para empezar una conversación" : "Elige un workspace"}</p>`;
+};
+
+const asksHtml = () =>
+  state.permissions
+    .map((permission, index) => {
+      const name = workspaceOf(permission.workspaceId)?.name ?? "Workspace";
+      const isQuestion = permission.toolName === "AskUserQuestion";
+      const detail = permission.toolName === "Bash" ? permission.command ?? permission.input?.command ?? "" : permission.summary ?? permission.toolName;
+      const keys = index === 0;
+      return `<div class="ask"><b>${esc(name)} ${isQuestion ? "te pregunta" : "necesita permiso"}</b>${detail ? `<code>${esc(String(detail).slice(0, 400))}</code>` : ""}<div class="row">${
+        isQuestion
+          ? `<button type="button" class="btn ghost" data-act="open-permission" data-id="${esc(permission.id)}">Responder en Workspaces</button>`
+          : `<button type="button" class="btn warn" data-act="allow" data-id="${esc(permission.id)}">Permitir${keys ? " <kbd>1</kbd>" : ""}</button><button type="button" class="btn ghost" data-act="deny" data-id="${esc(permission.id)}">Rechazar${keys ? " <kbd>2</kbd>" : ""}</button>`
+      }</div></div>`;
+    })
+    .join("");
+
+const statusLine = () => {
+  const workspace = workspaceOf(state.target.workspaceId);
+  if (state.isOffline) return { title: "Workspaces no responde", sub: "Reintentando…" };
+  if (!workspace) return { title: "Workspaces", sub: "Elige un workspace" };
+  const run = liveRunOf(workspace.id);
+  if (run) return { title: `${workspace.name} · ${run.state === "approval" ? "espera tu permiso" : "trabajando"}`, sub: `${run.activity || run.title || "Trabajando"} · ${elapsed(run.startedAt ?? Date.now())}` };
+  const last = state.recent.find((candidate) => candidate.workspaceId === workspace.id);
+  return { title: `${workspace.name} · ${last?.state === "error" ? "se detuvo" : "listo"}`, sub: last ? `${last.title || "Terminó"} · ${ago(last.endedAt ?? Date.now())}` : "Sin corridas recientes" };
+};
+
+const render = () => {
+  const workspace = workspaceOf(state.target.workspaceId);
+  const isWorking = Boolean(workspace && liveRunOf(workspace.id));
+  panel.classList.toggle("is-working", isWorking);
+  for (const mochi of [$("status-mochi"), $("head-mochi")]) mochi.style.setProperty("--mochi", workspace?.mochiColor || "#e8e8e8");
+  const { title, sub } = statusLine();
+  $("status-title").textContent = title;
+  $("status-sub").textContent = sub;
+  $("head-title").textContent = workspace?.name ?? "Workspaces";
+  $("model-chip").textContent = modelLabel(workspace?.model);
+  $("queue-note").textContent = state.queue.length ? `${state.queue.length} en cola` : isWorking ? "Trabajando · Enter encola" : "";
+  $("asks").innerHTML = asksHtml();
+  if (state.mode === "chat") $("msgs").innerHTML = messagesHtml();
+  reportSize();
+};
+
+const scrollToEnd = () => requestAnimationFrame(() => ($("msgs").scrollTop = $("msgs").scrollHeight));
+
+const renderPicker = () => {
+  const ordered = [...state.workspaces].sort((first, second) => Number(Boolean(liveRunOf(second.id))) - Number(Boolean(liveRunOf(first.id))) || (second.lastActivity ?? 0) - (first.lastActivity ?? 0));
+  $("picker").innerHTML = ordered
+    .map((workspace) => `<button type="button" class="pick" data-act="choose" data-id="${esc(workspace.id)}" aria-current="${workspace.id === state.target.workspaceId}"><span class="mochi sm" style="--mochi:${esc(workspace.mochiColor || "#e8e8e8")}"></span><span>${esc(workspace.name)}</span><small>${liveRunOf(workspace.id) ? "trabajando" : ""}</small></button>`)
+    .join("");
+};
+
+// The frame grows with the compact panel and takes a fixed height for the chat.
+const reportSize = () => {
+  const height = state.mode === "chat" ? CHAT_HEIGHT_PX : Math.ceil(panel.getBoundingClientRect().height);
+  window.parent.postMessage({ type: "lens-panel", height }, "*");
+};
+
+const setMode = (mode) => {
+  state.mode = mode;
+  panel.dataset.mode = mode;
+  render();
+  if (mode === "chat") scrollToEnd();
+};
+
+const autosize = () => {
+  const prompt = $("prompt");
+  prompt.style.height = "auto";
+  prompt.style.height = `${Math.min(140, prompt.scrollHeight)}px`;
+};
+
+// ── Actions ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+const openUrl = (url) => chrome.tabs.create({ url });
+const sessionUrl = () => {
+  const { workspaceId, sessionId } = state.target;
+  return workspaceId ? `${UI}w/${workspaceId}${sessionId ? `/s/${sessionId}` : ""}` : UI;
+};
+
+const answer = async (id, choice, button) => {
+  for (const other of button.closest(".ask").querySelectorAll("button")) other.disabled = true;
+  await api(`/permissions/${encodeURIComponent(id)}`, { method: "POST", body: { choice } }).catch(() => {});
+};
+
+document.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-act]");
+  if (!button) return;
+  const act = button.dataset.act;
+  if (act === "close") window.parent.postMessage({ type: "lens-panel", close: true }, "*");
+  else if (act === "compact") setMode("compact");
+  else if (act === "write") {
+    setMode("chat");
+    $("prompt").focus();
+  } else if (act === "open") openUrl(sessionUrl());
+  else if (act === "mic") listen();
+  else if (act === "allow" || act === "deny") void answer(button.dataset.id, act, button);
+  else if (act === "open-permission") {
+    const permission = state.permissions.find((candidate) => candidate.id === button.dataset.id);
+    if (permission) openUrl(`${UI}w/${permission.workspaceId}${permission.sessionId ? `/s/${permission.sessionId}` : ""}`);
+  } else if (act === "pick") {
+    const picker = $("picker");
+    picker.hidden = !picker.hidden;
+    if (!picker.hidden) {
+      renderPicker();
+      if (state.mode === "compact") setMode("chat");
+    }
+    reportSize();
+  } else if (act === "choose") {
+    const workspace = workspaceOf(button.dataset.id);
+    $("picker").hidden = true;
+    if (workspace) {
+      const running = liveRunOf(workspace.id);
+      void setTarget({ workspaceId: workspace.id, sessionId: running?.sessionId ?? workspace.lastSessionId ?? null, runId: running?.runId ?? null });
+    }
+  } else if (act === "speak") {
+    state.isSpeaking = !state.isSpeaking;
+    button.setAttribute("aria-pressed", String(state.isSpeaking));
+    void chrome.storage.local.set({ [SPEAK_KEY]: state.isSpeaking });
+    if (!state.isSpeaking) window.speechSynthesis?.cancel();
+  }
+});
+
+$("composer").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("prompt").value;
+  $("prompt").value = "";
+  autosize();
+  void send(text);
+});
+$("prompt").addEventListener("input", autosize);
+$("prompt").addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    $("composer").requestSubmit();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.target.closest?.("textarea")) return;
+  const first = state.permissions.find((permission) => permission.toolName !== "AskUserQuestion");
+  const button = first && document.querySelector(`[data-id="${CSS.escape(first.id)}"][data-act="${event.key === "1" ? "allow" : event.key === "2" ? "deny" : ""}"]`);
+  if (button) button.click();
+  if (event.key === "Escape") window.parent.postMessage({ type: "lens-panel", close: true }, "*");
+});
+
+// ── Start ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+const start = async () => {
+  state.isSpeaking = Boolean((await chrome.storage.local.get(SPEAK_KEY))[SPEAK_KEY]);
+  document.querySelector('[data-act="speak"]').setAttribute("aria-pressed", String(state.isSpeaking));
+  try {
+    const [workspaces, runs, waiting] = await Promise.all([api("/workspaces"), api("/runs"), api("/permissions").catch(() => ({ permissions: [] }))]);
+    state.workspaces = Array.isArray(workspaces) ? workspaces : (workspaces.workspaces ?? []);
+    state.live = runs.live ?? [];
+    state.recent = runs.recent ?? [];
+    state.permissions = waiting.permissions ?? [];
+  } catch {
+    state.isOffline = true;
+  }
+  state.target = await chooseTarget();
+  await loadSession();
+  connect();
+  setInterval(() => state.mode === "compact" && render(), TICK_MS);
+};
+void start();
