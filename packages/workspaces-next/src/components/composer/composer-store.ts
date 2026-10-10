@@ -17,7 +17,7 @@ interface ComposerState {
   agentationPending: Record<string, number>;
   dismissedCompact: Record<string, boolean>;
   runIdByWorkspace: Record<string, string>;
-  taskRequest: { text: string; nonce: number } | null;
+  taskRequest: { texts: string[]; nonce: number } | null;
   setText: (text: string) => void;
   addAttachments: (attachments: ComposerAttachment[]) => void;
   updateFileAttachment: (attachmentId: string, patch: Partial<FileAttachment>) => void;
@@ -31,7 +31,7 @@ interface ComposerState {
   setAgentationPending: (pending: Record<string, number>) => void;
   dismissCompact: (key: string) => void;
   rememberViewedRun: (workspaceId: string, runId: string) => void;
-  requestTaskSend: (text: string) => void;
+  requestTaskSend: (texts: string[]) => void;
   clearTaskRequest: () => void;
 }
 
@@ -83,7 +83,7 @@ export const useComposerStore = create<ComposerState>((set) => ({
   setAgentationPending: (pending) => set({ agentationPending: pending }),
   dismissCompact: (key) => set((current) => ({ dismissedCompact: { ...current.dismissedCompact, [key]: true } })),
   rememberViewedRun: (workspaceId, runId) => set((current) => ({ runIdByWorkspace: { ...current.runIdByWorkspace, [workspaceId]: runId } })),
-  requestTaskSend: (text) => set({ taskRequest: { text, nonce: Date.now() } }),
+  requestTaskSend: (texts) => set({ taskRequest: { texts, nonce: Date.now() } }),
   clearTaskRequest: () => set({ taskRequest: null }),
 }));
 

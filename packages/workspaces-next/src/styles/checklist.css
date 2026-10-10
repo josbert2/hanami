@@ -69,6 +69,14 @@ div.cl-phase-head:hover { background: none; }
 .cl-item:hover .cl-send, .cl-send:focus-visible { opacity: 1; }
 .cl-send:hover { color: var(--ink); border-color: var(--dim); }
 .cl.is-static .cl-send { display: none; }
+.cl-pick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -1px 0 -1px auto; padding: 0; border: 1px dashed var(--hairline-strong); border-radius: 7px; background: none; color: var(--dim); cursor: pointer; opacity: 0; transition: opacity 150ms ease-out; }
+.cl-pick + .cl-send { margin-left: 0; }
+.cl-pick svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cl-item:hover .cl-pick, .cl-pick:focus-visible, .cl-pick[aria-pressed="true"] { opacity: 1; }
+.cl-pick:hover { color: var(--ink); border-color: var(--dim); }
+.cl-pick[aria-pressed="true"] { border-style: solid; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.cl-item[data-picked] { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.cl:not(.is-dock) .cl-pick { display: none; }
 .cl-text { flex: 1; min-width: 0; padding-top: 1px; color: var(--ink-2); overflow-wrap: anywhere; cursor: pointer; transition: color 200ms ease; }
 .cl.is-static .cl-text { cursor: default; }
 .cl-item[data-status="done"] .cl-text { color: var(--dim-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--dim-3) 70%, transparent); }
@@ -213,4 +221,12 @@ li[data-status="running"] > .cl-update-mark { background: var(--state-working); 
 .plan-panel .cl-done { margin-inline: 8px; }
 .plan-panel-unsent { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 8px 0; border-top: 1px solid var(--env-rule, var(--hairline)); color: var(--dim); font-size: 11.5px; }
 .plan-panel-unsent::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--state-approval, var(--amber)); }
+.plan-pick { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; }
+.plan-pick-count { flex: 1; min-width: 0; color: var(--ink); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.plan-pick-btn { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; }
+.plan-pick-btn:hover { color: var(--ink); background: var(--env-hover, var(--tab-on)); }
+.plan-pick-btn.is-main { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.plan-pick-btn.is-main:hover { background: color-mix(in srgb, var(--accent) 88%, black); }
+.plan-pick-btn.is-icon { width: 26px; padding: 0; }
+.plan-pick-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .plan-panel-progress .cl-bar { flex: 1; width: auto; min-width: 0; }

@@ -7,6 +7,7 @@ import type { ChecklistChange, ChecklistItemView, ChecklistPhaseView, ChecklistV
 import type { ChecklistStatus } from "./checklist-parse";
 import { useChecklistStore } from "./checklist-store";
 import { composerActions } from "@/components/composer/composer-store";
+import { useTaskPickStore } from "./task-pick-store";
 
 const percent = (done: number, total: number) => `${total ? Math.round((done / total) * 100) : 0}%`;
 const itemHtml = (text: string) => inlineMarkdown(escapeHtml(text));
@@ -41,7 +42,14 @@ const SendGlyph = () => (
   </svg>
 );
 
-const taskPrompt = (text: string) => `Haz solo esta tarea del plan: «${text}»`;
+export const taskPrompt = (text: string) => `Haz solo esta tarea del plan: «${text}»`;
+export const tasksPrompt = (texts: string[]) => `Haz estas tareas del plan, en orden:\n${texts.map((text) => `- ${text}`).join("\n")}`;
+
+const PickGlyph = ({ isOn }: { isOn: boolean }) => (
+  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+    {isOn ? <path d="M5 12.5 10 17 19 7.5" /> : <path d="M12 5v14M5 12h14" />}
+  </svg>
+);
 
 const STATUS_LABEL: Record<ChecklistStatus, string> = { done: "listo", running: "en curso", pending: "pendiente" };
 
@@ -54,6 +62,7 @@ interface ItemProps {
 const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   const id = useId();
   const toggle = useChecklistStore((state) => state.toggle);
+  const isPicked = useTaskPickStore((state) => state.listId === listId && Boolean(state.picked[item.key]));
   const isDone = item.status === "done";
   const setDone = (done: boolean) => {
     if (sessionId) toggle(sessionId, listId, item.key, item.text, done, item.claudeStatus === "done");
@@ -65,7 +74,7 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   };
   const who = item.by === "user" ? "Lo marcaste tú" : "Según Claude";
   return (
-    <li className="cl-item" data-status={item.status} data-depth={item.depth || undefined} data-by={item.by}>
+    <li className="cl-item" data-picked={isPicked || undefined} data-status={item.status} data-depth={item.depth || undefined} data-by={item.by}>
       <input
         id={id}
         type="checkbox"
@@ -83,7 +92,12 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
       {item.status === "running" ? <PixelLoader className="cl-loader" ariaLabel="En curso" /> : null}
       {item.isUnsent ? <span className="cl-unsent" title="Se le avisa a Claude con tu próximo mensaje" aria-hidden="true" /> : null}
       {sessionId && !isDone ? (
-        <button type="button" className="cl-send" title="Enviar esta tarea a Claude" aria-label="Enviar esta tarea a Claude" onClick={() => composerActions().requestTaskSend(taskPrompt(item.text))}>
+        <button type="button" className="cl-pick" aria-pressed={isPicked} title={isPicked ? "Quitar de la selección" : "Seleccionar para enviar junto con otras"} aria-label={isPicked ? "Quitar de la selección" : "Seleccionar esta tarea"} onClick={() => useTaskPickStore.getState().toggle(listId, item.key, item.text)}>
+          <PickGlyph isOn={isPicked} />
+        </button>
+      ) : null}
+      {sessionId && !isDone ? (
+        <button type="button" className="cl-send" title="Enviar esta tarea a Claude" aria-label="Enviar esta tarea a Claude" onClick={() => composerActions().requestTaskSend([taskPrompt(item.text)])}>
           <SendGlyph />
         </button>
       ) : null}

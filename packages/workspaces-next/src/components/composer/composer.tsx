@@ -112,7 +112,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   useEffect(() => {
     if (!taskRequest) return;
     composerActions().clearTaskRequest();
-    actions.sendTask(taskRequest.text);
+    actions.sendTasks(taskRequest.texts);
   }, [taskRequest]);
   const history = usePromptHistory(sessionPrompts);
   const stash = useStash(workspaceId);

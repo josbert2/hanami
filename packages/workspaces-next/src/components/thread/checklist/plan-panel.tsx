@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PLAN_DONE_LINGER_MS } from "@/constants";
-import { Checklist, NextLine, ProgressBar } from "./checklist";
+import { Checklist, NextLine, ProgressBar, taskPrompt, tasksPrompt } from "./checklist";
+import { composerActions } from "@/components/composer/composer-store";
+import { useTaskPickStore } from "./task-pick-store";
 import type { ChecklistView } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
 
@@ -54,6 +56,38 @@ const placeUnder = (header: Element): Placement => {
   return { top, left, width, maxHeight: Math.max(160, window.innerHeight - top - PANEL_BOTTOM_ROOM_PX) };
 };
 
+// Picked tasks: the bar takes the "next" line's place, to send them in one message or one after another.
+const PickBar = ({ list }: { list: ChecklistView }) => {
+  const picked = useTaskPickStore((state) => (state.listId === list.id ? state.picked : null));
+  const order = list.phases.flatMap((phase) => phase.items).filter((item) => picked?.[item.key]);
+  if (!order.length) return <NextLine list={list} />;
+  const texts = order.map((item) => item.text);
+  const send = (prompts: string[]) => {
+    composerActions().requestTaskSend(prompts);
+    useTaskPickStore.getState().clear();
+  };
+  return (
+    <div className="plan-pick">
+      <span className="plan-pick-count">
+        {order.length} {order.length === 1 ? "seleccionada" : "seleccionadas"}
+      </span>
+      <button type="button" className="plan-pick-btn is-main" onClick={() => send([texts.length === 1 ? taskPrompt(texts.join("")) : tasksPrompt(texts)])}>
+        Enviar juntas
+      </button>
+      {order.length > 1 ? (
+        <button type="button" className="plan-pick-btn" title="Un mensaje por tarea: la siguiente sale cuando termina la anterior" onClick={() => send(texts.map(taskPrompt))}>
+          Una por una
+        </button>
+      ) : null}
+      <button type="button" className="plan-pick-btn is-icon" aria-label="Limpiar la selección" title="Limpiar la selección" onClick={() => useTaskPickStore.getState().clear()}>
+        <svg className="env-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  );
+};
+
 const PlanPanelBody = ({ list, sessionId, isPinned, onTogglePin, onClose }: { list: ChecklistView; sessionId: string; isPinned: boolean; onTogglePin: () => void; onClose: () => void }) => (
   <>
     <div className="plan-panel-head">
@@ -76,7 +110,7 @@ const PlanPanelBody = ({ list, sessionId, isPinned, onTogglePin, onClose }: { li
       <ProgressBar done={list.done} total={list.total} />
     </div>
     <div className="plan-panel-next">
-      <NextLine list={list} />
+      <PickBar list={list} />
     </div>
     <Checklist list={list} sessionId={sessionId} variant="dock" />
     {list.unsent ? (
