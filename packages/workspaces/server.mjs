@@ -3,9 +3,9 @@
 // chat, pick models, approve tools and resume sessions without a terminal. Sessions live in Claude Code's own
 // store, so anything started here can also be resumed from the CLI (`claude --resume`) and vice versa.
 
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import * as fsPromises from "node:fs/promises";
@@ -2337,15 +2337,49 @@ const lensWorkspaceFor = (agent, origin) => {
 // Where a project runs in dev when nobody said so: a local APP_URL in its .env (Laravel and friends), the port its
 // Vite config pins, a --port in its dev script, or the default port of the dev server that script starts.
 const DEV_SERVER_DEFAULT_PORTS = [["next dev", 3000], ["astro dev", 4321], ["nuxt", 3000], ["remix", 3000], ["vite", 5173], ["react-scripts start", 3000]];
-const detectDevUrl = (projectPath) => {
+// The project's dev URL, for "Abrir con Lens": first a dev server running right now from inside the project (the most
+// reliable answer), then what its files say: APP_URL in .env, the Vite port, the dev script's port or its tool's default.
+// Monorepos are looked into too (apps/*, packages/*, frontend, web…), front ends first.
+const FRONTEND_FOLDER = /(^|\/)(frontend|web|client|ui|app|site|admin|dashboard)$/i;
+const MONOREPO_PARENTS = ["apps", "packages"];
+const MONOREPO_FOLDERS = ["frontend", "web", "client", "ui", "app", "site"];
+const DEV_PORT_RANGE = [1024, 65535];
+const COMPOSE_FILES = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"];
+const COMPOSE_FRONTEND_SERVICE = /^(frontend|web|app|client|ui|site|nginx)$/i;
+// A front end published by Docker Compose: "127.0.0.1:3010:3000" under the frontend / web / app service.
+const composeUrl = (folder) => {
+  const text = COMPOSE_FILES.map((name) => {
+    try {
+      return readFileSync(join(folder, name), "utf8");
+    } catch {
+      return "";
+    }
+  }).find(Boolean);
+  if (!text) return null;
+  for (const block of text.split(/\n(?=  [\w-]+:\s*\n)/)) {
+    const service = block.match(/^\s{2}([\w-]+):/)?.[1] ?? "";
+    if (!COMPOSE_FRONTEND_SERVICE.test(service)) continue;
+    const hostPort = block.match(/ports:\s*\n\s*-\s*["']?(?:[\d.]+:)?(\d{2,5}):\d{2,5}/)?.[1];
+    if (hostPort) return { url: `http://localhost:${hostPort}`, source: `docker compose (${service})` };
+  }
+  return null;
+};
+const envAppUrl = (folder) => {
+  try {
+    return readFileSync(join(folder, ".env"), "utf8").match(/^APP_URL=["']?(https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)\/?["']?\s*$/m)?.[1] ?? "";
+  } catch {
+    return "";
+  }
+};
+const detectInFolder = (folder) => {
   const readText = (name) => {
     try {
-      return readFileSync(join(projectPath, name), "utf8");
+      return readFileSync(join(folder, name), "utf8");
     } catch {
       return "";
     }
   };
-  const appUrl = readText(".env").match(/^APP_URL=["']?(https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)\/?["']?\s*$/m)?.[1];
+  const appUrl = envAppUrl(folder);
   if (appUrl) return { url: appUrl, source: ".env" };
   const viteConfig = ["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts"].map(readText).find(Boolean) ?? "";
   const vitePort = viteConfig.match(/server\s*:\s*\{[^}]*?\bport\s*:\s*(\d{2,5})/s)?.[1];
@@ -2354,11 +2388,63 @@ const detectDevUrl = (projectPath) => {
   try {
     devScript = String(JSON.parse(readText("package.json") || "{}")?.scripts?.dev ?? "");
   } catch {}
-  if (!devScript) return null;
+  if (!devScript) return viteConfig ? { url: "http://localhost:5173", source: "vite.config" } : null;
   const scriptPort = devScript.match(/(?:--port[ =]|-p\s+)(\d{2,5})/)?.[1];
   if (scriptPort) return { url: `http://localhost:${scriptPort}`, source: "package.json" };
   const defaultPort = DEV_SERVER_DEFAULT_PORTS.find(([command]) => devScript.includes(command))?.[1];
   return defaultPort ? { url: `http://localhost:${defaultPort}`, source: "package.json" } : null;
+};
+// Listening ports whose process works inside the project (its cwd), read from `ss` and /proc; not those of a workspace
+// nested inside it. The port in APP_URL wins (a Laravel page, not its Vite assets), then front-end folders.
+const runningDevUrl = (projectPath, nestedPaths) => {
+  let listing = "";
+  try {
+    listing = execFileSync("ss", ["-ltnpH"], { encoding: "utf8", timeout: 2000 });
+  } catch {
+    return null;
+  }
+  const found = [];
+  for (const line of listing.split("\n")) {
+    const port = Number(line.match(/(?:127\.0\.0\.1|0\.0\.0\.0|\[::1?\]|\*):(\d+)\s/)?.[1]);
+    const pid = line.match(/pid=(\d+)/)?.[1];
+    if (!pid || port < DEV_PORT_RANGE[0] || port > DEV_PORT_RANGE[1]) continue;
+    let cwd = "";
+    try {
+      cwd = readlinkSync(`/proc/${pid}/cwd`);
+    } catch {
+      continue;
+    }
+    const isInside = cwd === projectPath || cwd.startsWith(`${projectPath}/`);
+    const isNested = nestedPaths.some((nested) => cwd === nested || cwd.startsWith(`${nested}/`));
+    if (isInside && !isNested) found.push({ port, cwd: cwd.slice(projectPath.length + 1) });
+  }
+  if (!found.length) return null;
+  const appPort = Number(envAppUrl(projectPath).match(/:(\d+)$/)?.[1]) || 0;
+  found.sort((first, second) => Number(second.port === appPort) - Number(first.port === appPort) || Number(FRONTEND_FOLDER.test(second.cwd)) - Number(FRONTEND_FOLDER.test(first.cwd)) || first.port - second.port);
+  return { url: `http://localhost:${found[0].port}`, source: found[0].cwd ? `corriendo en ${found[0].cwd}` : "corriendo" };
+};
+const detectDevUrl = (projectPath, otherProjectPaths = []) => {
+  const nestedPaths = otherProjectPaths.filter((path) => path !== projectPath && path.startsWith(`${projectPath}/`));
+  // A workspace over the whole home folder would claim every server you run.
+  const running = projectPath === homedir() ? null : runningDevUrl(projectPath, nestedPaths);
+  if (running) return running;
+  const composed = composeUrl(projectPath);
+  if (composed) return composed;
+  const atRoot = detectInFolder(projectPath);
+  if (atRoot) return atRoot;
+  const children = (parent) => {
+    try {
+      return readdirSync(join(projectPath, parent), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${parent}/${entry.name}`);
+    } catch {
+      return [];
+    }
+  };
+  const folders = [...MONOREPO_PARENTS.flatMap(children), ...MONOREPO_FOLDERS].sort((first, second) => Number(FRONTEND_FOLDER.test(second)) - Number(FRONTEND_FOLDER.test(first)));
+  for (const folder of folders) {
+    const found = detectInFolder(join(projectPath, folder));
+    if (found) return { ...found, source: `${folder}/${found.source}` };
+  }
+  return null;
 };
 // Which workspaces have a project page with the Lens toolbar open right now (it asks every 2 s): the "Abrir con
 // Lens" button shows a dot while it's there. A sweep drops pages that stopped asking.
@@ -3224,7 +3310,7 @@ const route = async (request, response) => {
   if (parts[3] === "lens" && method === "GET") {
     const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
     const listed = (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && project.url && resolve(expandHome(project.ruta)) === workspace.path);
-    const detected = workspace.devUrl || listed?.url ? null : detectDevUrl(workspace.path);
+    const detected = workspace.devUrl || listed?.url ? null : detectDevUrl(workspace.path, readWorkspaces().map((candidate) => candidate.path));
     const url = workspace.devUrl || listed?.url || detected?.url || "";
     const source = workspace.devUrl ? "workspace" : listed ? "proyectos" : detected ? detected.source : null;
     return sendJson(response, 200, { url, source, agentName: agentNameFor(workspace) });

@@ -60,6 +60,8 @@ export const LensCard = ({ workspace, autoFocus }: LensCardProps) => {
         : status.state === "up"
           ? `Respondiendo · lo que anotes llega a «${lens.data?.agentName ?? workspace.name}»`
           : "No responde: ¿está levantado el servidor de dev?";
+  // Where a URL nobody typed came from: a server running in the project, its Docker Compose, .env or Vite config.
+  const detectedFrom = !savedDevUrl.trim() && lens.data?.source && !["workspace", "proyectos"].includes(lens.data.source) ? ` · detectada: ${lens.data.source}` : "";
 
   return (
     <section className="wss-card wss-span">
@@ -87,6 +89,7 @@ export const LensCard = ({ workspace, autoFocus }: LensCardProps) => {
       </div>
       <span className="wss-lens-status" id="wss-lens-status" data-state={status.state}>
         {statusText}
+        {detectedFrom}
       </span>
     </section>
   );
