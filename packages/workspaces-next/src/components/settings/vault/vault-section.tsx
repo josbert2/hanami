@@ -22,7 +22,7 @@ const copyText = (text: string, what: string) =>
   );
 
 const matches = (entry: VaultEntry, query: string, workspaceName: string) =>
-  [entry.label, entry.origin, entry.username, entry.notes, workspaceName].some((field) => field.toLowerCase().includes(query));
+  [entry.label, entry.siteName ?? "", entry.origin, entry.username, entry.notes, workspaceName].some((field) => field.toLowerCase().includes(query));
 
 interface VaultRowProps {
   entry: VaultEntry;
@@ -48,9 +48,7 @@ const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted, onLocked }: Va
   };
   return (
     <div className="creds-row vault-row" data-vault={entry.id}>
-      <span className="creds-key">
-        <KeyIcon />
-      </span>
+      <span className={entry.icon ? "creds-key has-icon" : "creds-key"}>{entry.icon ? <img src={entry.icon} alt="" /> : <KeyIcon />}</span>
       <button type="button" className="creds-text vault-row-open" onClick={onEdit}>
         <b>
           {entry.label}

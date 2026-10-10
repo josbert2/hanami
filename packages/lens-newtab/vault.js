@@ -7,7 +7,9 @@
   window.__lensVault = true;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /^(4360|5180|5181)$/.test(location.port)) return;
   const OFFER_CHECK_MS = 1500;
-  const CHIP_PX = 22;
+  const STATE_FRESH_MS = 5000;
+  const CHIP_HEIGHT_PX = 26;
+  const KEY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.79 4.22c-2.96-2.95-7.76-2.95-10.7 0-2.07 2.05-2.69 5-1.89 7.6L2.5 16.52c-.33.34-.56 1.01-.49 1.49l.3 2.18c.11.72.78 1.4 1.5 1.5l2.18.3c.48.07 1.15-.15 1.49-.5l.82-.82a.5.5 0 0 0 0-.71l-1.94-1.94a.75.75 0 1 1 1.06-1.06l1.95 1.95c.19.19.51.19.7 0l2.12-2.11c2.59.81 5.54.18 7.6-1.87 2.95-2.95 2.95-7.76 0-10.71ZM14.5 12a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z"/></svg>';
 
   const send = (message) =>
     new Promise((resolve) => {
@@ -55,13 +57,21 @@
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     .chip, .menu, .card { position: fixed; z-index: 2147483647; font: 13px/1.4 Inter, system-ui, -apple-system, sans-serif; color: #ededed; -webkit-font-smoothing: antialiased; }
-    .chip { width: ${CHIP_PX}px; height: ${CHIP_PX}px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: #202020; color: #f472b6; box-shadow: inset 0 0 0 1px #2e2e2e, 0 4px 12px -6px rgba(0,0,0,.6); cursor: pointer; }
-    .chip:hover { background: #262626; }
-    .chip svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .chip { height: ${CHIP_HEIGHT_PX}px; min-width: ${CHIP_HEIGHT_PX}px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 7px; border: 0; border-radius: 99px; background: #1d1d1f; color: #ededed; font: 600 11.5px/1 Inter, system-ui, sans-serif; box-shadow: 0 4px 12px -6px rgba(0,0,0,.5); cursor: pointer; }
+    .chip:has(.count:not([hidden])) { padding: 0 9px 0 7px; }
+    .chip:hover { background: #262628; }
+    .chip svg { width: 14px; height: 14px; fill: #f472b6; }
     .menu { width: 290px; padding: 6px; border-radius: 14px; background: #1d1d1f; box-shadow: inset 0 0 0 1px #2e2e2e, 0 18px 40px -16px rgba(0,0,0,.75); }
     .head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; color: #a3a3a3; font-size: 11.5px; font-weight: 500; }
     .head i { width: 6px; height: 6px; border-radius: 50%; background: #f472b6; }
-    .row { width: 100%; display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+    .row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+    .who { flex: 1; min-width: 0; display: grid; gap: 1px; }
+    .fav { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: #fce7f3; color: #be185d; font: 700 13px/1 Inter, sans-serif; overflow: hidden; }
+    .fav img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; }
+    .sep { height: 1px; margin: 4px 8px; background: #2e2e2e; }
+    .foot { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: #a3a3a3; font: 500 12px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
+    .foot:hover { background: rgba(255,255,255,.07); color: #ededed; }
+    .foot svg { width: 14px; height: 14px; fill: #f472b6; }
     .row:hover, .row:focus-visible { background: rgba(255,255,255,.07); outline: none; }
     .row b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .row span { color: #a3a3a3; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -80,11 +90,19 @@
     .card { right: 20px; top: 20px; width: 320px; padding: 14px; border-radius: 16px; background: #1d1d1f; box-shadow: inset 0 0 0 1px #2e2e2e, 0 18px 40px -16px rgba(0,0,0,.75); display: grid; gap: 10px; animation: in 220ms cubic-bezier(.22,1,.36,1) both; }
     .card b { font-weight: 600; }
     .card p { margin: 0; color: #a3a3a3; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .card-top > div { min-width: 0; }
     .card .acts { display: flex; gap: 6px; justify-content: flex-end; }
     @keyframes in { from { opacity: 0; transform: translateY(-6px); } }
     @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
-  </style><button class="chip" type="button" aria-label="Contraseñas de Workspaces" hidden><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2"/></svg></button><div class="menu" role="menu" hidden></div><div class="card" role="dialog" hidden></div>`;
+  </style><button class="chip" type="button" aria-label="Contraseñas de Workspaces" hidden>${KEY_ICON}<span class="count" hidden></span></button><div class="menu" role="menu" hidden></div><div class="card" role="dialog" hidden></div>`;
   const chip = shadow.querySelector(".chip");
+  // A favicon that doesn't load gives way to the site's initial.
+  shadow.addEventListener("error", (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement) || !image.parentElement?.classList.contains("fav")) return;
+    image.parentElement.textContent = image.parentElement.dataset.initial ?? "?";
+  }, true);
   const menu = shadow.querySelector(".menu");
   const card = shadow.querySelector(".card");
   const mount = () => {
@@ -97,8 +115,8 @@
   const placeChip = () => {
     if (!anchor || !anchor.isConnected) return hideChip();
     const box = anchor.getBoundingClientRect();
-    chip.style.left = `${box.right - CHIP_PX - 6}px`;
-    chip.style.top = `${box.top + (box.height - CHIP_PX) / 2}px`;
+    chip.style.left = `${box.right - chip.offsetWidth - 7}px`;
+    chip.style.top = `${box.top + (box.height - CHIP_HEIGHT_PX) / 2}px`;
     if (!menu.hidden) {
       menu.style.left = `${Math.min(box.left, innerWidth - 300)}px`;
       menu.style.top = `${box.bottom + 6}px`;
@@ -109,11 +127,27 @@
     menu.hidden = true;
     anchor = null;
   };
+  // The site's state, read once every few seconds: the chip's count and the menu share it.
+  let siteState = { at: 0, value: null };
+  const readState = async (isFresh = false) => {
+    if (!isFresh && siteState.value && Date.now() - siteState.at < STATE_FRESH_MS) return siteState.value;
+    siteState = { at: Date.now(), value: await send({ type: "vault-state" }) };
+    return siteState.value;
+  };
+  const showCount = (state) => {
+    const count = shadow.querySelector(".count");
+    const total = state?.state === "ready" ? state.logins.length : 0;
+    count.textContent = String(total);
+    count.hidden = !total;
+    chip.setAttribute("aria-label", total ? `Contraseñas de Workspaces: ${total} para este sitio` : "Contraseñas de Workspaces");
+    placeChip();
+  };
   const showChip = (field) => {
     mount();
     anchor = field;
     chip.hidden = false;
     placeChip();
+    void readState().then(showCount);
   };
 
   const closeMenu = () => {
@@ -134,36 +168,46 @@
     closeMenu();
   };
 
+  const initialOf = (name) => esc(String(name ?? "?").trim()[0]?.toUpperCase() ?? "?");
+  const faviconOf = (entry) => {
+    const initial = initialOf(entry.siteName || entry.label);
+    return entry.icon ? `<span class="fav" data-initial="${initial}"><img src="${esc(entry.icon)}" alt=""></span>` : `<span class="fav">${initial}</span>`;
+  };
+  const openFoot = `<div class="sep"></div><button class="foot" data-open="1">${KEY_ICON}Abrir Contraseñas en Workspaces</button>`;
   const renderMenu = (state) => {
     const login = anchor ? loginFor(anchor) : null;
     const head = `<div class="head"><i></i>Contraseñas de Workspaces</div>`;
     if (!state || state.state === "offline") return `${head}<div class="note">Workspaces no está abierto en esta PC.</div>`;
     if (state.state === "unlinked") return `${head}<div class="note">Vincula la extensión: en Workspaces, <b>Ajustes → Contraseñas → Vincular extensión</b>, y escribe el código.</div><form data-act="pair"><input name="code" inputmode="numeric" maxlength="6" placeholder="Código" autocomplete="off"><button class="button">Vincular</button></form><div class="error" hidden></div>`;
     if (state.state === "locked") return `${head}<div class="note">La bóveda está bloqueada.</div><form data-act="unlock"><input name="pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="button">Desbloquear</button></form><div class="error" hidden></div>`;
-    if (!state.logins.length) return `${head}<div class="note">No hay logins guardados para <b>${esc(location.hostname)}</b>. Inicia sesión y te ofrezco guardarlo.</div>`;
+    if (!state.logins.length) return `${head}<div class="note">No hay logins guardados para <b>${esc(location.hostname)}</b>. Inicia sesión y te ofrezco guardarlo.</div>${openFoot}`;
     const rows = state.logins
       .map((entry) =>
         entry.id === confirmId
-          ? `<button class="row is-confirm" data-fill="${esc(entry.id)}" data-confirmed="1"><b>${esc(entry.label)}</b><span>Es de producción: toca otra vez para llenarlo</span></button>`
-          : `<button class="row" data-fill="${esc(entry.id)}"><b>${esc(entry.label)}${entry.needsConfirm ? '<span class="tag">Producción</span>' : ""}</b><span>${esc(entry.username)}</span></button>`,
+          ? `<button class="row is-confirm" data-fill="${esc(entry.id)}" data-confirmed="1">${faviconOf(entry)}<span class="who"><b>${esc(entry.label || entry.siteName)}</b><span>Es de producción: toca otra vez para llenarlo</span></span></button>`
+          : `<button class="row" data-fill="${esc(entry.id)}">${faviconOf(entry)}<span class="who"><b>${esc(entry.label || entry.siteName)}</b><span>${esc(entry.username)}</span></span>${entry.needsConfirm ? '<span class="tag">Producción</span>' : ""}</button>`,
       )
       .join("");
-    return `${head}${rows}${login ? "" : '<div class="note">No encontré el campo de contraseña.</div>'}`;
+    return `${rows}${login ? "" : '<div class="note">No encontré el campo de contraseña.</div>'}${openFoot}`;
   };
 
-  let lastState = null;
   const openMenu = async () => {
     if (!anchor) return;
     menu.innerHTML = `<div class="head"><i></i>Contraseñas de Workspaces</div><div class="note">Buscando…</div>`;
     menu.hidden = false;
     placeChip();
-    lastState = await send({ type: "vault-state" });
-    menu.innerHTML = renderMenu(lastState);
+    const state = await readState(true);
+    showCount(state);
+    menu.innerHTML = renderMenu(state);
     placeChip();
     menu.querySelector("input")?.focus();
   };
 
   menu.addEventListener("click", (event) => {
+    if (event.target.closest?.("[data-open]")) {
+      void send({ type: "vault-open" });
+      return closeMenu();
+    }
     const row = event.target.closest?.("[data-fill]");
     if (!row || !anchor) return;
     const login = loginFor(anchor);
@@ -213,13 +257,30 @@
   });
 
   // ── Offering to save ──────────────────────────────────────────────────────────────────────────────────────────
+  // The site as people know it: its declared name, else the title before " | " or " · ", else the host.
+  const siteName = () =>
+    document.querySelector('meta[property="og:site_name"]')?.content?.trim() ||
+    document.querySelector('meta[name="application-name"]')?.content?.trim() ||
+    document.title.split(/\s[|·—–-]\s/).at(-1)?.trim() ||
+    location.hostname;
+  // The biggest declared icon up to 64px, else /favicon.ico.
+  const iconUrl = () => {
+    const links = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')];
+    const sizeOf = (link) => Number((link.getAttribute("sizes") ?? "").split("x")[0]) || 16;
+    const best = links.filter((link) => sizeOf(link) <= 64).sort((first, second) => sizeOf(second) - sizeOf(first))[0] ?? links[0];
+    try {
+      return new URL(best?.getAttribute("href") ?? "/favicon.ico", location.href).href;
+    } catch {
+      return `${location.origin}/favicon.ico`;
+    }
+  };
   let lastOffer = "";
   const offerFromPage = () => {
     const password = passwordFields().find((input) => input.value);
     const username = password ? usernameFor(password)?.value?.trim() : "";
     if (!password || !username || lastOffer === `${username}\n${password.value}`) return;
     lastOffer = `${username}\n${password.value}`;
-    void send({ type: "vault-offer", username, password: password.value });
+    void send({ type: "vault-offer", username, password: password.value, siteName: siteName(), iconUrl: iconUrl() });
     // A login that doesn't leave the page (a single-page app) gets the card here, once its form is gone: a wrong
     // password leaves the form on screen, and that one isn't worth saving.
     window.setTimeout(() => {
@@ -241,7 +302,9 @@
     const offer = result?.offer;
     if (!offer) return;
     mount();
-    card.innerHTML = `<div><b>¿Guardar este login en Workspaces?</b><p>${esc(offer.username)} · ${esc(new URL(offer.origin).hostname)}</p></div><div class="acts"><button class="button is-ghost" data-save="0">Ahora no</button><button class="button" data-save="1">Guardar</button></div>`;
+    const where = offer.siteName || new URL(offer.origin).hostname;
+    const icon = /^https?:/.test(offer.iconUrl ?? "") ? `<span class="fav" data-initial="${initialOf(where)}"><img src="${esc(offer.iconUrl)}" alt=""></span>` : `<span class="fav">${initialOf(where)}</span>`;
+    card.innerHTML = `<div class="card-top">${icon}<div><b>¿Guardar este login?</b><p>${esc(where)} · ${esc(offer.username)}</p></div></div><div class="acts"><button class="button is-ghost" data-save="0">Ahora no</button><button class="button" data-save="1">Guardar</button></div>`;
     card.hidden = false;
   };
   card.addEventListener("click", async (event) => {

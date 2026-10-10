@@ -2670,7 +2670,7 @@ const route = async (request, response) => {
       if (parts[3] === "check" && method === "POST") return sendJson(response, 200, { isSaved: isSavedOnPage(pageOrigin, String(body.username ?? "").trim(), String(body.password ?? "")) });
       if (parts[3] === "save" && method === "POST") {
         try {
-          const result = saveFromPage({ pageOrigin, username: body.username, password: String(body.password ?? "") });
+          const result = saveFromPage({ pageOrigin, username: body.username, password: String(body.password ?? ""), siteName: body.siteName, icon: body.icon });
           if (!result.isSame) changed(result.entry.workspaceId);
           return sendJson(response, 200, { isUpdate: result.isUpdate, label: result.entry.label });
         } catch (error) {

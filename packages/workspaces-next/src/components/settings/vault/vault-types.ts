@@ -8,6 +8,8 @@ export interface VaultEntry {
   env: "local" | "prod";
   notes: string;
   source: "tu" | "claude";
+  siteName: string | null;
+  icon: string | null;
   updatedAt: number;
 }
 

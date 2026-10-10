@@ -7,6 +7,7 @@
 const VAULT_TOKEN_KEY = "lens-vault-token";
 const VAULT_PENDING_KEY = "lens-vault-pending";
 const VAULT_PENDING_MS = 2 * 60 * 1000;
+const VAULT_ICON_MAX_BYTES = 32 * 1024;
 
 const vaultToken = async () => (await chrome.storage.local.get(VAULT_TOKEN_KEY))[VAULT_TOKEN_KEY] ?? "";
 const pageOriginOf = (sender) => {
@@ -56,6 +57,25 @@ const vaultState = async (origin) => {
   return { state: "ready", logins: Array.isArray(match.data) ? match.data : [] };
 };
 
+// The site's favicon as a data: image, so Workspaces shows it without asking the site again. Anything that isn't a
+// small image is skipped (the login is saved without it).
+const iconAsDataUrl = async (iconUrl) => {
+  try {
+    const url = new URL(String(iconUrl ?? ""));
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    const res = await fetch(url.href, { credentials: "omit", cache: "force-cache" });
+    const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
+    if (!res.ok || !type.startsWith("image/")) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!bytes.length || bytes.length > VAULT_ICON_MAX_BYTES) return null;
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return `data:${type === "image/vnd.microsoft.icon" ? "image/x-icon" : type};base64,${btoa(binary)}`;
+  } catch {
+    return null;
+  }
+};
+
 const pendingByTab = async () => (await chrome.storage.session.get(VAULT_PENDING_KEY))[VAULT_PENDING_KEY] ?? {};
 
 const handleVault = async (message, sender) => {
@@ -81,7 +101,7 @@ const handleVault = async (message, sender) => {
     case "vault-offer": {
       if (!origin || !message.username || !message.password) return { ok: false };
       const pending = await pendingByTab();
-      pending[tabId] = { origin, username: String(message.username), password: String(message.password), at: Date.now() };
+      pending[tabId] = { origin, username: String(message.username), password: String(message.password), siteName: String(message.siteName ?? "").slice(0, 80), iconUrl: String(message.iconUrl ?? ""), at: Date.now() };
       await chrome.storage.session.set({ [VAULT_PENDING_KEY]: pending });
       return { ok: true };
     }
@@ -96,7 +116,7 @@ const handleVault = async (message, sender) => {
       // The password stays here: the page only needs to know who and where.
       pending[`offer:${tabId}`] = offer;
       await chrome.storage.session.set({ [VAULT_PENDING_KEY]: pending });
-      return { offer: { origin: offer.origin, username: offer.username } };
+      return { offer: { origin: offer.origin, username: offer.username, siteName: offer.siteName, iconUrl: offer.iconUrl } };
     }
     case "vault-save": {
       const pending = await pendingByTab();
@@ -104,9 +124,13 @@ const handleVault = async (message, sender) => {
       delete pending[`offer:${tabId}`];
       await chrome.storage.session.set({ [VAULT_PENDING_KEY]: pending });
       if (!offer || !message.accept) return { ok: true };
-      const result = await vaultCall("/save", { method: "POST", body: { origin: offer.origin, username: offer.username, password: offer.password } });
+      const icon = await iconAsDataUrl(offer.iconUrl);
+      const result = await vaultCall("/save", { method: "POST", body: { origin: offer.origin, username: offer.username, password: offer.password, siteName: offer.siteName, icon } });
       return { ok: result.ok, isUpdate: Boolean(result.data.isUpdate), error: result.data.error ?? "" };
     }
+    case "vault-open":
+      chrome.tabs.create({ url: UI });
+      return { ok: true };
     default:
       return null;
   }

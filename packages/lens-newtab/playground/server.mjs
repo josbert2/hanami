@@ -9,7 +9,7 @@ const DIRECTORY = new URL(".", import.meta.url).pathname;
 // The only accounts this fake site accepts; any other password fails like a real site would.
 const ACCOUNTS = { "ana@prueba.com": "clave-ana-123", "beto@prueba.com": "clave-beto-456", admin: "admin-789" };
 
-const page = (title, body) => `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><link rel="stylesheet" href="/estilo.css"><body><main>${body}<p class="volver"><a href="/">← Todos los casos</a></p></main></body></html>`;
+const page = (title, body) => `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><link rel="stylesheet" href="/estilo.css"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta property="og:site_name" content="Playground de Contraseñas"><body><main>${body}<p class="volver"><a href="/">← Todos los casos</a></p></main></body></html>`;
 
 const readForm = (request) =>
   new Promise((resolve) => {
@@ -36,14 +36,14 @@ createServer(async (request, response) => {
     return response.end(page("Cuenta creada", `<h1>Cuenta creada para ${form.usuario}</h1><p>La extensión debería ofrecer guardar la contraseña nueva.</p>`));
   }
   const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
-  if (!/^[\w-]+\.(html|css|js)$/.test(file)) {
+  if (!/^[\w-]+\.(html|css|js|svg)$/.test(file)) {
     response.writeHead(404);
     return response.end("No existe");
   }
   try {
     const body = readFileSync(join(DIRECTORY, file));
-    const type = file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript" : "text/html";
-    response.writeHead(200, { "Content-Type": `${type}; charset=utf-8` });
+    const type = file.endsWith(".css") ? "text/css; charset=utf-8" : file.endsWith(".js") ? "text/javascript; charset=utf-8" : file.endsWith(".svg") ? "image/svg+xml" : "text/html; charset=utf-8";
+    response.writeHead(200, { "Content-Type": type });
     response.end(body);
   } catch {
     response.writeHead(404);

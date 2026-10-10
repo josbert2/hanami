@@ -64,7 +64,12 @@ const originOf = (value) => {
 // What the UI sees: everything but the password.
 const LOCAL_URL = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|[\w.-]+\.local|[\w.-]+\.test|[\w.-]+\.localhost)(:\d+)?(\/|$)/i;
 const envOf = (entry) => (entry.env === "prod" || entry.env === "local" ? entry.env : LOCAL_URL.test(entry.url ?? "") || !entry.url ? "local" : "prod");
-const publicEntry = (entry) => ({ id: entry.id, label: entry.label, url: entry.url, origin: originOf(entry.url), username: entry.username, env: envOf(entry), source: entry.source, createdAt: entry.createdAt, updatedAt: entry.updatedAt });
+// What the extension captured with a login: the site's name and its favicon as a small data: image (shown as an <img>,
+// so even an SVG can't run anything), kept with the login so nothing is fetched from the site to show it.
+const MAX_ICON_CHARS = 48_000;
+const cleanIcon = (value) => (typeof value === "string" && value.length <= MAX_ICON_CHARS && /^data:image\/(png|x-icon|vnd\.microsoft\.icon|svg\+xml|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : null);
+const cleanSiteName = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 80) : null);
+const publicEntry = (entry) => ({ id: entry.id, label: entry.label, url: entry.url, origin: originOf(entry.url), username: entry.username, env: envOf(entry), source: entry.source, siteName: entry.siteName ?? null, icon: entry.icon ?? null, createdAt: entry.createdAt, updatedAt: entry.updatedAt });
 
 export const listCredentials = (workspaceId) => readStore().filter((entry) => entry.workspaceId === workspaceId).map(publicEntry);
 
@@ -112,7 +117,7 @@ export const credentialsForOrigin = (workspaceId, origin) =>
 export const listVault = () => readStore().map((entry) => ({ ...publicEntry(entry), workspaceId: entry.workspaceId ?? null, notes: entry.notes ?? "" }));
 
 // Creates, or edits the one with this id. Editing without a password keeps the one it had.
-export const saveVaultEntry = ({ id, workspaceId = null, label, url, username, password, env, notes }) => {
+export const saveVaultEntry = ({ id, workspaceId = null, label, url, username, password, env, notes, siteName, icon }) => {
   const entries = readStore();
   const existing = id ? entries.find((entry) => entry.id === id) : null;
   if (id && !existing) throw new Error("Ese login ya no existe");
@@ -133,6 +138,8 @@ export const saveVaultEntry = ({ id, workspaceId = null, label, url, username, p
     secret: cleanPassword ? encrypt(cleanPassword) : existing.secret,
     env: env === "prod" || env === "local" ? env : LOCAL_URL.test(cleanUrl) || !cleanUrl ? "local" : "prod",
     notes: String(notes ?? existing?.notes ?? "").slice(0, 2000),
+    siteName: cleanSiteName(siteName) ?? existing?.siteName ?? null,
+    icon: cleanIcon(icon) ?? existing?.icon ?? null,
     source: existing?.source ?? "tu",
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
@@ -164,7 +171,7 @@ const isForPage = (entry, pageOrigin) => Boolean(entry.url) && hostKey(entry.url
 export const vaultMatchesFor = (pageOrigin) =>
   readStore()
     .filter((entry) => isForPage(entry, pageOrigin))
-    .map((entry) => ({ id: entry.id, label: entry.label, username: entry.username, workspaceId: entry.workspaceId ?? null, needsConfirm: Boolean(entry.workspaceId) && envOf(entry) === "prod" }));
+    .map((entry) => ({ id: entry.id, label: entry.label, username: entry.username, siteName: entry.siteName ?? null, icon: entry.icon ?? null, workspaceId: entry.workspaceId ?? null, needsConfirm: Boolean(entry.workspaceId) && envOf(entry) === "prod" }));
 
 // The password for one chosen login, only on its own page.
 export const vaultFillFor = (id, pageOrigin) => {
@@ -175,13 +182,14 @@ export const vaultFillFor = (id, pageOrigin) => {
 };
 
 // A login typed on a page: the one already saved for that site and user gets the new password, else a personal one.
-export const saveFromPage = ({ pageOrigin, username, password }) => {
+export const saveFromPage = ({ pageOrigin, username, password, siteName, icon }) => {
   const existing = readStore().find((entry) => isForPage(entry, pageOrigin) && entry.username === String(username ?? "").trim());
   if (existing) {
     if (decrypt(existing.secret) === password) return { entry: { ...publicEntry(existing), workspaceId: existing.workspaceId ?? null }, isUpdate: false, isSame: true };
-    return { entry: saveVaultEntry({ ...existing, workspaceId: existing.workspaceId ?? null, password }), isUpdate: true, isSame: false };
+    return { entry: saveVaultEntry({ ...existing, workspaceId: existing.workspaceId ?? null, password, siteName, icon }), isUpdate: true, isSame: false };
   }
-  return { entry: saveVaultEntry({ workspaceId: null, label: hostKey(pageOrigin).replace(/:$/, ""), url: pageOrigin, username, password }), isUpdate: false, isSame: false };
+  const label = cleanSiteName(siteName) ?? hostKey(pageOrigin).replace(/:$/, "");
+  return { entry: saveVaultEntry({ workspaceId: null, label, url: pageOrigin, username, password, siteName, icon }), isUpdate: false, isSame: false };
 };
 
 // Whether a page already has this exact login, so the extension doesn't offer to save it again.
