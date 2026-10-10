@@ -1,0 +1,50 @@
+/* The narrow sidebar (session tabs + "Barra lateral angosta", 64px) in blocks: "+" and search in one card, the
+   workspaces in another, Notas / Ajustes / sync / profile in a third. One mark per workspace: a neutral count for
+   what's new and a short bar under Mochi in the state's color instead of the ring. Archivados, Resumen, Tablero and
+   Agentes leave the bar; they stay in Ctrl K and Ajustes. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+  --mini-card-width: 52px;
+  gap: 10px;
+
+  & .nav-head { gap: 0; }
+  & .nav-head-row { gap: 10px; }
+  & .nav-head-actions > .nav-head-action:first-child, & .nav-head-actions-sep { display: none; }
+  & .nav-head-actions, & .nav-search, & .workspace-list, & .nav-foot {
+    width: var(--mini-card-width); margin: 0 auto; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline);
+  }
+  & .nav-head-actions { height: auto; align-items: center; padding: 4px 4px 0; border-radius: 18px 18px 0 0; box-shadow: inset 1px 1px 0 0 var(--hairline), inset -1px 0 0 0 var(--hairline); }
+  & .nav-search { height: 40px; padding: 0 4px 4px; border-radius: 0 0 18px 18px; box-shadow: inset 1px -1px 0 0 var(--hairline), inset -1px 0 0 0 var(--hairline); background-clip: padding-box; }
+  & .nav-search:hover { color: var(--ink); }
+  & .ws-split.is-compact { width: 40px; margin: 0 auto; }
+  & .ws-split.is-compact > .nav-head-action, & .nav-search > svg { width: 40px; height: 36px; border-radius: 12px; }
+  & .ws-split.is-compact > .nav-head-action { justify-content: center; }
+  & .nav-search > svg { padding: 9px; box-sizing: border-box; width: 40px; height: 36px; }
+  & .nav-search:hover > svg { background: var(--tab-on); }
+
+  & .workspace-list { flex: 0 1 auto; padding: 4px; border-radius: 18px; }
+  & .sidebar-bottom-groups { border-top: 0; margin-top: 0; padding-top: 0; }
+  & .workspace-row { width: 42px; min-height: 42px; height: 42px; margin: 0 auto; padding: 0; border-radius: 14px; }
+  & .workspace-row[aria-current="true"], & .workspace-row:hover { background: var(--tab-on); }
+  & #workspace-list .workspace-avatar canvas.mochi { width: 30px !important; height: 30px !important; }
+  & .workspace-avatar, & .workspace-avatar:is(.is-ok, .is-wait, .is-error, .is-working) { box-shadow: none; }
+  & .workspace-avatar.is-working::before { content: none; }
+  & #workspace-list .workspace-avatar .workspace-badge { display: none; }
+  & .workspace-avatar:is(.is-ok, .is-wait, .is-error, .is-working)::after {
+    content: ""; position: absolute; left: 50%; bottom: 2px; width: 14px; height: 2px; margin-left: -7px; border-radius: 2px; background: var(--mini-state);
+  }
+  & .workspace-avatar.is-working { --mini-state: var(--state-working); }
+  & .workspace-avatar.is-wait { --mini-state: var(--state-approval); }
+  & .workspace-avatar.is-error { --mini-state: var(--state-error); }
+  & .workspace-avatar.is-ok { --mini-state: var(--state-done); }
+  & :is(.workspace-unread, .annotation-count) {
+    top: 1px; right: 1px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 99px;
+    background: var(--ink); color: var(--ground, #1a1a1a); box-shadow: none; font-size: 9.5px; font-weight: 600;
+  }
+  & .workspace-unread.is-dot { min-width: 7px; width: 7px; height: 7px; padding: 0; top: 6px; right: 6px; }
+
+  & .nav-foot { margin: 0 auto 12px; padding: 4px; gap: 2px; border-top: 0; border-radius: 18px; }
+  & .nav-foot > :is(.nav-foot-item[data-view="summary"], .nav-foot-item[data-view="board"], .nav-foot-item[data-view="agents"], .nav-foot-sep, .nav-foot-spacer) { display: none; }
+  & .nav-foot-item { width: 40px; height: 36px; border-radius: 12px; }
+  & .nav-foot .rail-status { width: 40px; height: 14px; margin: 0; }
+  & .nav-foot .rail-profile { margin: 2px 0 2px; }
+}

@@ -10,6 +10,7 @@ import { router } from "./router";
 import "./styles/app.css";
 import "./styles/sidebar-nav.css";
 import "./styles/composer-notices.css";
+import "./styles/sidebar-mini.css";
 import "./styles/desktop.css";
 
 startPrefsMirror();
