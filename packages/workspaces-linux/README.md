@@ -44,7 +44,7 @@ una, sube `version` en `package.json`, corre el `dist` y despliega la landing (`
 
 Ubuntu bloquea los user namespaces que usa el sandbox de Chromium, así que desde el repo la app corre con
 `--no-sandbox` (solo carga localhost; los links externos van al navegador). `bash scripts/enable-sandbox.sh` instala
-un perfil de AppArmor (pide sudo una vez) y rehace el lanzador sin esa opción.
+un perfil de AppArmor (pide la contraseña una vez: sudo en la terminal, la ventana de GNOME si no hay terminal) y rehace el lanzador sin esa opción.
 
 - Si la página se cae, se recarga sola (hasta 3 veces por minuto); si se cuelga 20 s, también.
 - `WORKSPACES_SHOT=/ruta.png` guarda una captura de la UI a los 5 s de cargar; `WORKSPACES_DEBUG_PORT=9333` abre el
