@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'self'; script-src 'self'">
+<title>Captura · Workspaces</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header class="bar">
+  <div class="tools" role="toolbar" aria-label="Herramientas">
+    <button type="button" data-tool="arrow" aria-label="Flecha (A)" data-tip="Flecha · A"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M9 5h10v10"/></svg></button>
+    <button type="button" data-tool="line" aria-label="Línea (L)" data-tip="Línea · L"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
+    <button type="button" data-tool="rect" aria-label="Rectángulo (R)" data-tip="Rectángulo · R"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/></svg></button>
+    <button type="button" data-tool="ellipse" aria-label="Elipse (E)" data-tip="Elipse · E"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg></button>
+    <button type="button" data-tool="pen" aria-label="Pluma (P)" data-tip="Pluma · P"><svg viewBox="0 0 24 24"><path d="M4 20c4-1 5-6 8-9s6-4 8-6"/></svg></button>
+    <button type="button" data-tool="highlighter" aria-label="Resaltador (H)" data-tip="Resaltador · H"><svg viewBox="0 0 24 24"><path d="m9 15 6-6 3 3-6 6H9v-3zM4 20h8"/></svg></button>
+    <button type="button" data-tool="text" aria-label="Texto (T)" data-tip="Texto · T"><svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6"/></svg></button>
+    <button type="button" data-tool="number" aria-label="Número de paso (N)" data-tip="Número de paso · N"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M11 9.5 12.5 8.5v7"/></svg></button>
+    <button type="button" data-tool="blur" aria-label="Tapar (B)" data-tip="Tapar datos · B"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h2v2H8zM12 11h2v2h-2zM10 13h2v2h-2zM14 9h2v2h-2z"/></svg></button>
+  </div>
+  <span class="sep"></span>
+  <div class="colors" role="radiogroup" aria-label="Color"></div>
+  <span class="sep"></span>
+  <div class="widths" role="radiogroup" aria-label="Grosor">
+    <button type="button" data-width="0" aria-label="Fino"><i class="dot-0"></i></button>
+    <button type="button" data-width="1" aria-label="Medio"><i class="dot-1"></i></button>
+    <button type="button" data-width="2" aria-label="Grueso"><i class="dot-2"></i></button>
+  </div>
+  <span class="sep"></span>
+  <button type="button" class="icon" id="undo" aria-label="Deshacer (Ctrl+Z)" data-tip="Deshacer · Ctrl Z"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+  <button type="button" class="icon" id="redo" aria-label="Rehacer (Ctrl+Shift+Z)" data-tip="Rehacer · Ctrl Shift Z"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+  <span class="spacer"></span>
+  <span class="status" id="status" role="status"></span>
+  <button type="button" class="action" id="save" data-tip="Guardar PNG · Ctrl S">Guardar</button>
+  <button type="button" class="action is-primary" id="copy" data-tip="Copiar · Ctrl C (Enter copia y cierra)">Copiar</button>
+  <button type="button" class="icon close" id="close" aria-label="Cerrar (Esc)" data-tip="Cerrar · Esc"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</header>
+<main class="stage" id="stage">
+  <canvas id="canvas" aria-label="Captura"></canvas>
+  <textarea id="text-input" class="text-input" hidden spellcheck="false"></textarea>
+</main>
+<script src="editor.js"></script>
+</body>
+</html>

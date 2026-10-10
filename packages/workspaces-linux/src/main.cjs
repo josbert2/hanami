@@ -2,7 +2,7 @@
 // the browser. The window has no native frame: Workspaces Next draws its own controls and drag regions when it sees
 // `window.workspacesDesktop` (src/preload.cjs). The backend (:4360) and the UI (:5180) are the systemd user services;
 // if they're down the app starts them, and it never stops them.
-const { app, BrowserWindow, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, shell } = require("electron");
 const { execFile } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -18,6 +18,13 @@ const TOGGLE_SHORTCUT = "Control+Alt+W";
 // GNOME on Wayland doesn't hand global shortcuts to apps (no GlobalShortcuts portal before GNOME 48), so
 // scripts/install-desktop.sh binds the same keys in GNOME to `workspaces-lens --toggle`, which lands in second-instance.
 const TOGGLE_ARG = "--toggle";
+const CAPTURE_ARG = "--capture";
+const CAPTURE_SHORTCUT = "Super+Shift+S";
+const CAPTURE_PORTAL = path.join(__dirname, "capture-portal.py");
+const CAPTURE_FOLDER = path.join(app.getPath("pictures"), "Capturas");
+const EDITOR_SCREEN_SHARE = 0.86;
+const EDITOR_BAR_PX = 52;
+const EDITOR_PADDING_PX = 48;
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const STARTUP_TIMEOUT_MS = 90_000;
 const PORT_POLL_MS = 400;
@@ -278,6 +285,7 @@ const buildTray = () => {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Mostrar Workspaces", click: showMain },
+      { label: "Capturar pantalla", accelerator: CAPTURE_SHORTCUT, registerAccelerator: false, click: startCapture },
       { label: "Recargar", click: () => mainWindow?.webContents.reload() },
       { type: "separator" },
       {
@@ -362,12 +370,85 @@ ipcMain.handle("window:get-state", (event) => {
   return { isMaximized: Boolean(window && isEffectivelyMaximized(window)), isFullScreen: Boolean(window?.isFullScreen()), isFocused: Boolean(window?.isFocused()) };
 });
 
-app.on("second-instance", (_event, argv) => (argv.includes(TOGGLE_ARG) ? toggleMain() : showMain()));
+app.on("second-instance", (_event, argv) => {
+  if (argv.includes(CAPTURE_ARG)) return void startCapture();
+  if (argv.includes(TOGGLE_ARG)) return toggleMain();
+  showMain();
+});
 app.on("before-quit", () => {
   isQuitting = true;
   saveState();
 });
 app.on("will-quit", () => globalShortcut.unregisterAll());
+
+// ── Capture ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// Super+Shift+S (or the tray): GNOME's own picker takes the screenshot through the portal (on Wayland nothing else may
+// look at the screen), then the editor opens it to draw on, copy and save.
+const editors = new Map();
+let isCapturing = false;
+
+const openEditor = (imagePath) => {
+  const image = nativeImage.createFromPath(imagePath);
+  if (image.isEmpty()) return;
+  const { width: imageWidth, height: imageHeight } = image.getSize();
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const maxWidth = Math.round(workArea.width * EDITOR_SCREEN_SHARE);
+  const maxHeight = Math.round(workArea.height * EDITOR_SCREEN_SHARE);
+  const fit = Math.min(1, (maxWidth - EDITOR_PADDING_PX) / imageWidth, (maxHeight - EDITOR_BAR_PX - EDITOR_PADDING_PX) / imageHeight);
+  const editor = new BrowserWindow({
+    width: Math.max(720, Math.round(imageWidth * fit + EDITOR_PADDING_PX)),
+    height: Math.max(420, Math.round(imageHeight * fit + EDITOR_BAR_PX + EDITOR_PADDING_PX)),
+    frame: false,
+    title: "Captura · Workspaces",
+    icon: ICON,
+    backgroundColor: "#141414",
+    show: false,
+    webPreferences: { preload: path.join(__dirname, "editor", "editor-preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  editors.set(editor.webContents.id, { imagePath, dataUrl: image.toDataURL() });
+  editor.once("ready-to-show", () => {
+    editor.show();
+    editor.focus();
+  });
+  editor.on("closed", () => editors.delete(editor.webContents.id));
+  editor.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  editor.webContents.on("will-navigate", (event) => event.preventDefault());
+  void editor.loadFile(path.join(__dirname, "editor", "editor.html"));
+};
+
+const startCapture = () => {
+  if (isCapturing) return;
+  isCapturing = true;
+  execFile("python3", [CAPTURE_PORTAL], { timeout: 5 * 60 * 1000 }, (error, stdout) => {
+    isCapturing = false;
+    const imagePath = String(stdout ?? "").trim();
+    if (!error && imagePath) openEditor(imagePath);
+  });
+};
+
+const editorOf = (event) => editors.get(event.sender.id);
+ipcMain.handle("capture:image", (event) => editorOf(event)?.dataUrl ?? "");
+ipcMain.handle("capture:copy", (event, dataUrl) => {
+  if (!editorOf(event)) return { ok: false };
+  const image = nativeImage.createFromDataURL(String(dataUrl));
+  if (image.isEmpty()) return { ok: false };
+  clipboard.writeImage(image);
+  return { ok: true };
+});
+ipcMain.handle("capture:save", async (event, dataUrl) => {
+  const editor = BrowserWindow.fromWebContents(event.sender);
+  if (!editor || !editorOf(event)) return { ok: false };
+  fs.mkdirSync(CAPTURE_FOLDER, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, ".");
+  const { canceled, filePath } = await dialog.showSaveDialog(editor, { defaultPath: path.join(CAPTURE_FOLDER, `Captura ${stamp}.png`), filters: [{ name: "PNG", extensions: ["png"] }] });
+  if (canceled || !filePath) return { ok: false };
+  const image = nativeImage.createFromDataURL(String(dataUrl));
+  fs.writeFileSync(filePath, image.toPNG());
+  return { ok: true, path: filePath.replace(app.getPath("home"), "~") };
+});
+ipcMain.on("capture:close", (event) => {
+  if (editorOf(event)) BrowserWindow.fromWebContents(event.sender)?.close();
+});
 
 // Installed from the .deb or the AppImage, new versions come from the landing (latest-linux.yml next to the packages):
 // downloaded in the background and installed on quit. Run from the repo (`pnpm start`, the dev launcher) it never checks.
@@ -394,6 +475,7 @@ app.whenReady().then(() => {
     globalShortcut.register(TOGGLE_SHORTCUT, toggleMain);
   } catch {}
   watchForUpdates();
+  if (process.argv.includes(CAPTURE_ARG)) startCapture();
 });
 
 app.on("window-all-closed", () => {

@@ -28,5 +28,5 @@ DESKTOP
 
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
-"$DIR/scripts/bind-shortcut.sh" "\"$ELECTRON\" $SANDBOX_FLAG --class=workspaces-lens \"$DIR\" --toggle"
+"$DIR/scripts/bind-shortcut.sh" "\"$ELECTRON\" $SANDBOX_FLAG --class=workspaces-lens \"$DIR\""
 echo "Listo: Workspaces aparece en las aplicaciones."
