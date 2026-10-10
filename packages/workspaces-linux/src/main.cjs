@@ -418,6 +418,12 @@ const latestScreenshot = () => {
 };
 
 const openEditor = (imagePath) => {
+  // One editor per capture, however many times the folder reports it.
+  for (const [contentsId, opened] of editors) {
+    if (opened.imagePath !== imagePath) continue;
+    const window = BrowserWindow.getAllWindows().find((candidate) => !candidate.isDestroyed() && candidate.webContents.id === contentsId);
+    if (window) return window.focus();
+  }
   const image = nativeImage.createFromPath(imagePath);
   if (image.isEmpty()) return;
   const { width: imageWidth, height: imageHeight } = image.getSize();
@@ -425,9 +431,13 @@ const openEditor = (imagePath) => {
   const maxWidth = Math.round(workArea.width * EDITOR_SCREEN_SHARE);
   const maxHeight = Math.round(workArea.height * EDITOR_SCREEN_SHARE);
   const fit = Math.min(1, (maxWidth - EDITOR_PADDING_PX) / imageWidth, (maxHeight - EDITOR_BAR_PX - EDITOR_PADDING_PX) / imageHeight);
+  const width = Math.min(maxWidth, Math.max(720, Math.round(imageWidth * fit + EDITOR_PADDING_PX)));
+  const height = Math.min(maxHeight, Math.max(420, Math.round(imageHeight * fit + EDITOR_BAR_PX + EDITOR_PADDING_PX)));
   const editor = new BrowserWindow({
-    width: Math.max(720, Math.round(imageWidth * fit + EDITOR_PADDING_PX)),
-    height: Math.max(420, Math.round(imageHeight * fit + EDITOR_BAR_PX + EDITOR_PADDING_PX)),
+    width,
+    height,
+    x: workArea.x + Math.round((workArea.width - width) / 2),
+    y: workArea.y + Math.round((workArea.height - height) / 2),
     frame: false,
     title: "Captura · Workspaces",
     icon: ICON,
@@ -435,12 +445,14 @@ const openEditor = (imagePath) => {
     show: false,
     webPreferences: { preload: path.join(__dirname, "editor", "editor-preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  editors.set(editor.webContents.id, { imagePath, dataUrl: image.toDataURL() });
+  // Kept apart: once the window is closed its webContents can't be read any more.
+  const contentsId = editor.webContents.id;
+  editors.set(contentsId, { imagePath, dataUrl: image.toDataURL() });
   editor.once("ready-to-show", () => {
     editor.show();
     editor.focus();
   });
-  editor.on("closed", () => editors.delete(editor.webContents.id));
+  editor.on("closed", () => editors.delete(contentsId));
   editor.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   editor.webContents.on("will-navigate", (event) => event.preventDefault());
   void editor.loadFile(path.join(__dirname, "editor", "editor.html"));
