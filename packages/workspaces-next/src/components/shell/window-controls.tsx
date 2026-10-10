@@ -51,17 +51,19 @@ export const WindowControls = ({ placement = "floating" }: { placement?: "header
   }, [state]);
 
   if (!desktop) return null;
+  // The bridge's functions are called with no arguments: handing them the click event makes contextBridge try to clone
+  // it, which throws, and the button silently does nothing.
   const isExpanded = state.isMaximized || state.isFullScreen;
   return (
     <div className={`window-controls is-${placement}`} role="group" aria-label="Ventana">
       {placement === "header" ? <span className="window-controls-sep" aria-hidden="true" /> : null}
-      <button type="button" className="window-control" aria-label="Minimizar" data-tip="Minimizar" onClick={desktop.minimize}>
+      <button type="button" className="window-control" aria-label="Minimizar" data-tip="Minimizar" onClick={() => desktop.minimize()}>
         <MinimizeIcon />
       </button>
-      <button type="button" className="window-control" aria-label={isExpanded ? "Restaurar" : "Maximizar"} data-tip={isExpanded ? "Restaurar" : "Maximizar"} onClick={desktop.toggleMaximize}>
+      <button type="button" className="window-control" aria-label={isExpanded ? "Restaurar" : "Maximizar"} data-tip={isExpanded ? "Restaurar" : "Maximizar"} onClick={() => desktop.toggleMaximize()}>
         {isExpanded ? <RestoreIcon /> : <MaximizeIcon />}
       </button>
-      <button type="button" className="window-control is-close" aria-label="Cerrar" data-tip="Cerrar (sigue en la bandeja)" onClick={desktop.close}>
+      <button type="button" className="window-control is-close" aria-label="Cerrar" data-tip="Cerrar (sigue en la bandeja)" onClick={() => desktop.close()}>
         <CloseIcon />
       </button>
     </div>
