@@ -13,6 +13,7 @@
       <span class="mochi" id="status-mochi"></span>
       <span class="who"><b id="status-title">Workspaces</b><small id="status-sub">Conectando…</small></span>
       <button type="button" class="icon" data-act="pick" aria-label="Cambiar de workspace" data-tip="Cambiar de workspace"><svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>
+      <button type="button" class="icon" data-act="open" aria-label="Abrir en Workspaces" data-tip="Abrir en Workspaces"><svg viewBox="0 0 24 24"><path d="M21 9V3h-6M3 15v6h6M21 3l-7.5 7.5M10.5 13.5 3 21"/></svg></button>
       <button type="button" class="icon" data-act="close" aria-label="Cerrar" data-tip="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
     </div>
     <div class="bar" id="status-bar"><i></i></div>
@@ -30,16 +31,6 @@
   <div class="picker" id="picker" hidden></div>
   <main class="msgs" id="msgs" aria-live="polite"></main>
   <div class="asks" id="asks"></div>
-  <!-- Compact foot: dictate, open, write. -->
-  <section class="voice" aria-label="Dictar">
-    <button type="button" class="mic" data-act="mic" aria-label="Dictar un pedido"><svg viewBox="0 0 24 24"><path d="M12 19a6 6 0 0 0 6-6V8a6 6 0 1 0-12 0v5a6 6 0 0 0 6 6Z"/><path d="M3 11v2a9 9 0 0 0 18 0v-2"/></svg></button>
-    <span class="wave" id="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-    <span class="voice-text" id="voice-text">Toca el micrófono y dicta</span>
-  </section>
-  <div class="links">
-    <button type="button" class="btn ghost" data-act="open">Abrir en Workspaces</button>
-    <button type="button" class="btn ghost" data-act="write">Escribir</button>
-  </div>
   <form class="composer" id="composer">
     <textarea id="prompt" rows="1" placeholder="Escríbele a Mochi…" aria-label="Mensaje"></textarea>
     <div class="tools">

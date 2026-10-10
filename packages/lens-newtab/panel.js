@@ -210,29 +210,28 @@ let recognition = null;
 const stopListening = () => recognition?.stop();
 const listen = () => {
   if (recognition) return stopListening();
-  if (!Recognition) return void ($("voice-text").textContent = "Este navegador no dicta");
+  if (!Recognition) return void ($("prompt").placeholder = "Este navegador no dicta");
   recognition = new Recognition();
   recognition.lang = navigator.language || "es-ES";
   recognition.interimResults = true;
   recognition.continuous = false;
   let transcript = "";
   panel.classList.add("is-listening");
-  $("voice-text").textContent = "Escuchando…";
+  const placeholder = $("prompt").placeholder;
+  $("prompt").placeholder = "Escuchando…";
   recognition.onresult = (event) => {
     transcript = [...event.results].map((result) => result[0].transcript).join(" ");
-    $("voice-text").textContent = transcript;
     $("prompt").value = transcript;
+    autosize();
   };
   recognition.onerror = (event) => {
-    $("voice-text").textContent = event.error === "not-allowed" ? "Permite el micrófono para la extensión" : "No te escuché, prueba otra vez";
+    $("prompt").placeholder = event.error === "not-allowed" ? "Permite el micrófono para la extensión" : "No te escuché, prueba otra vez";
   };
   recognition.onend = () => {
     recognition = null;
     panel.classList.remove("is-listening");
-    if (!transcript.trim()) return;
-    // The transcript lands in the composer to review it before sending.
-    setMode("chat");
-    $("prompt").value = transcript.trim();
+    if ($("prompt").placeholder === "Escuchando…") $("prompt").placeholder = placeholder;
+    // The transcript stays in the composer to review it before sending.
     $("prompt").focus();
     autosize();
   };
@@ -371,10 +370,7 @@ document.addEventListener("click", (event) => {
   const act = button.dataset.act;
   if (act === "close") window.parent.postMessage({ type: "lens-panel", close: true }, "*");
   else if (act === "compact") setMode("compact");
-  else if (act === "write") {
-    setMode("chat");
-    $("prompt").focus();
-  } else if (act === "open") openUrl(sessionUrl());
+  else if (act === "open") openUrl(sessionUrl());
   else if (act === "mic") listen();
   else if (act === "allow" || act === "deny") void answer(button.dataset.id, act, button);
   else if (act === "open-permission") {
@@ -406,8 +402,11 @@ document.addEventListener("click", (event) => {
 $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = $("prompt").value;
+  if (!text.trim()) return;
   $("prompt").value = "";
   autosize();
+  // After sending, the chat opens to show the answer coming in.
+  if (state.mode === "compact") setMode("chat");
   void send(text);
 });
 $("prompt").addEventListener("input", autosize);
@@ -441,6 +440,8 @@ const start = async () => {
   state.target = await chooseTarget();
   await loadSession();
   connect();
+  // Writing is the first thing: the composer has the focus as soon as the panel opens.
+  $("prompt").focus();
   setInterval(() => state.mode === "compact" && render(), TICK_MS);
 };
 void start();
