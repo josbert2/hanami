@@ -68,6 +68,7 @@
     .who { flex: 1; min-width: 0; display: grid; gap: 1px; }
     .fav { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px; background: #fce7f3; color: #be185d; font: 700 13px/1 Inter, sans-serif; overflow: hidden; }
     .fav img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; }
+    .fav.plus { background: rgba(244,114,182,.14); color: #f472b6; font-size: 17px; font-weight: 500; }
     .sep { height: 1px; margin: 4px 8px; background: #2e2e2e; }
     .foot { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px; border: 0; border-radius: 10px; background: transparent; color: #a3a3a3; font: 500 12px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
     .foot:hover { background: rgba(255,255,255,.07); color: #ededed; }
@@ -174,13 +175,34 @@
     return entry.icon ? `<span class="fav" data-initial="${initial}"><img src="${esc(entry.icon)}" alt=""></span>` : `<span class="fav">${initial}</span>`;
   };
   const openFoot = `<div class="sep"></div><button class="foot" data-open="1">${KEY_ICON}Abrir Contraseñas en Workspaces</button>`;
+  // What's typed in this login right now, if it's complete and not one of the saved ones.
+  const typedLogin = (state) => {
+    const login = anchor ? loginFor(anchor) : null;
+    const username = login?.username?.value?.trim() ?? "";
+    const password = login?.password?.value ?? "";
+    if (!username || !password) return null;
+    return { username, password, isKnown: (state?.logins ?? []).some((entry) => entry.username === username) };
+  };
+  const saveRow = (state) => {
+    const typed = typedLogin(state);
+    if (!typed) return "";
+    return `<button class="row" data-save-now="1"><span class="fav plus">+</span><span class="who"><b>${typed.isKnown ? "Actualizar la contraseña" : "Guardar en Workspaces"}</b><span>${esc(typed.username)}</span></span></button>`;
+  };
+  const saveTyped = async (typed) => {
+    const result = await send({ type: "vault-save-now", username: typed.username, password: typed.password, siteName: siteName(), iconUrl: iconUrl() });
+    if (result?.status === 423) return openMenu();
+    lastOffer = `${typed.username}\n${typed.password}`;
+    menu.innerHTML = `<div class="head"><i></i>Contraseñas de Workspaces</div><div class="note">${result?.ok ? `<b>${result.isUpdate ? "Contraseña actualizada" : "Guardado"}</b> · ${esc(typed.username)}` : esc(result?.error || "No lo pude guardar")}</div>`;
+    showCount(await readState(true));
+    window.setTimeout(closeMenu, 1600);
+  };
   const renderMenu = (state) => {
     const login = anchor ? loginFor(anchor) : null;
     const head = `<div class="head"><i></i>Contraseñas de Workspaces</div>`;
     if (!state || state.state === "offline") return `${head}<div class="note">Workspaces no está abierto en esta PC.</div>`;
     if (state.state === "unlinked") return `${head}<div class="note">Vincula la extensión: en Workspaces, <b>Ajustes → Contraseñas → Vincular extensión</b>, y escribe el código.</div><form data-act="pair"><input name="code" inputmode="numeric" maxlength="6" placeholder="Código" autocomplete="off"><button class="button">Vincular</button></form><div class="error" hidden></div>`;
     if (state.state === "locked") return `${head}<div class="note">La bóveda está bloqueada.</div><form data-act="unlock"><input name="pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off"><button class="button">Desbloquear</button></form><div class="error" hidden></div>`;
-    if (!state.logins.length) return `${head}<div class="note">No hay logins guardados para <b>${esc(location.hostname)}</b>. Inicia sesión y te ofrezco guardarlo.</div>${openFoot}`;
+    if (!state.logins.length) return `${head}<div class="note">No hay logins guardados para <b>${esc(location.hostname)}</b>.</div>${typedLogin(state) ? saveRow(state) : ""}${openFoot}`;
     const rows = state.logins
       .map((entry) =>
         entry.id === confirmId
@@ -188,7 +210,7 @@
           : `<button class="row" data-fill="${esc(entry.id)}">${faviconOf(entry)}<span class="who"><b>${esc(entry.label || entry.siteName)}</b><span>${esc(entry.username)}</span></span>${entry.needsConfirm ? '<span class="tag">Producción</span>' : ""}</button>`,
       )
       .join("");
-    return `${rows}${login ? "" : '<div class="note">No encontré el campo de contraseña.</div>'}${openFoot}`;
+    return `${rows}${login ? "" : '<div class="note">No encontré el campo de contraseña.</div>'}${typedLogin(state) ? `<div class="sep"></div>${saveRow(state)}` : ""}${openFoot}`;
   };
 
   const openMenu = async () => {
@@ -204,6 +226,11 @@
   };
 
   menu.addEventListener("click", (event) => {
+    if (event.target.closest?.("[data-save-now]")) {
+      const typed = typedLogin(siteState.value);
+      if (typed) void saveTyped(typed);
+      return;
+    }
     if (event.target.closest?.("[data-open]")) {
       void send({ type: "vault-open" });
       return closeMenu();
@@ -281,11 +308,8 @@
     if (!password || !username || lastOffer === `${username}\n${password.value}`) return;
     lastOffer = `${username}\n${password.value}`;
     void send({ type: "vault-offer", username, password: password.value, siteName: siteName(), iconUrl: iconUrl() });
-    // A login that doesn't leave the page (a single-page app) gets the card here, once its form is gone: a wrong
-    // password leaves the form on screen, and that one isn't worth saving.
-    window.setTimeout(() => {
-      if (!passwordFields().length) void showOffer();
-    }, OFFER_CHECK_MS);
+    // A login that doesn't leave the page (a single-page app) gets the card here; if the password was wrong, "Ahora no".
+    window.setTimeout(() => void showOffer(), OFFER_CHECK_MS);
   };
   document.addEventListener("submit", (event) => {
     if (event.target instanceof HTMLFormElement && event.target.querySelector('input[type="password"]')) offerFromPage();

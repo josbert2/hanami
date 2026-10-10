@@ -48,7 +48,7 @@ La extensión llena tus logins guardados en Workspaces (Ajustes → Contraseñas
 
 - **Vincularla, una vez:** en Workspaces, Ajustes → Contraseñas → Vincular extensión muestra un código de 6 dígitos (vale 2 minutos). Toca la llave que aparece en cualquier campo de login y escríbelo. La extensión recibe un token que guarda en `chrome.storage.local`; Workspaces solo guarda su hash.
 - **Llenar:** la llave del campo lista las cuentas de ese sitio (mismo host, con o sin `www.`; nunca otro dominio) y llena usuario y contraseña con un clic. `Alt+Shift+L` llena sin mouse si hay una sola. Los logins de producción de un proyecto piden un segundo toque.
-- **Guardar:** al iniciar sesión con una cuenta que no está, la página siguiente ofrece guardarla (o actualizar la contraseña si cambió). Si el sitio no cambia de página, lo ofrece cuando el formulario desaparece.
+- **Guardar:** al enviar un login con una cuenta que no está, ofrece guardarla (o actualizar la contraseña si cambió): en la página siguiente o, si el sitio no cambia de página, ahí mismo. También se guarda a mano: con usuario y contraseña escritos, la llave muestra «Guardar en Workspaces».
 - **PIN:** si pusiste uno en Ajustes, la bóveda se bloquea a los 15 minutos sin uso y la llave pide el PIN.
 
 **Playground:** `node packages/lens-newtab/playground/server.mjs` levanta en `http://localhost:4341` un sitio de mentira con seis logins (clásico, sin cambiar de página, estado tipo React, en dos pasos, crear cuenta y el mismo login en otro host) y las cuentas que acepta.

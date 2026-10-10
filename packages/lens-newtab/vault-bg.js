@@ -128,6 +128,13 @@ const handleVault = async (message, sender) => {
       const result = await vaultCall("/save", { method: "POST", body: { origin: offer.origin, username: offer.username, password: offer.password, siteName: offer.siteName, icon } });
       return { ok: result.ok, isUpdate: Boolean(result.data.isUpdate), error: result.data.error ?? "" };
     }
+    // "Guardar … en Workspaces" from the menu: what's typed on this page, saved right away.
+    case "vault-save-now": {
+      if (!origin || !message.username || !message.password) return { ok: false, error: "Escribe el usuario y la contraseña" };
+      const icon = await iconAsDataUrl(message.iconUrl);
+      const result = await vaultCall("/save", { method: "POST", body: { origin, username: String(message.username), password: String(message.password), siteName: String(message.siteName ?? "").slice(0, 80), icon } });
+      return { ok: result.ok, isUpdate: Boolean(result.data.isUpdate), status: result.status, error: result.data.error ?? "" };
+    }
     case "vault-open":
       chrome.tabs.create({ url: UI });
       return { ok: true };
