@@ -8,6 +8,7 @@
 </head>
 <body>
 <header class="bar">
+  <div class="bar-scroll">
   <div class="tools" role="toolbar" aria-label="Herramientas">
     <button type="button" data-tool="arrow" aria-label="Flecha (A)" data-tip="Flecha · A"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M9 5h10v10"/></svg></button>
     <button type="button" data-tool="line" aria-label="Línea (L)" data-tip="Línea · L"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/></svg></button>
@@ -30,7 +31,7 @@
   <span class="sep"></span>
   <button type="button" class="icon" id="undo" aria-label="Deshacer (Ctrl+Z)" data-tip="Deshacer · Ctrl Z"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button type="button" class="icon" id="redo" aria-label="Rehacer (Ctrl+Shift+Z)" data-tip="Rehacer · Ctrl Shift Z"><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-  <span class="spacer"></span>
+  </div>
   <span class="status" id="status" role="status"></span>
   <button type="button" class="action" id="save" data-tip="Guardar PNG · Ctrl S">Guardar</button>
   <button type="button" class="action is-primary" id="copy" data-tip="Copiar · Ctrl C (Enter copia y cierra)">Copiar</button>

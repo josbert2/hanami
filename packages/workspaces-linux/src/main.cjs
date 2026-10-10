@@ -26,6 +26,8 @@ const CAPTURE_FOLDER = path.join(app.getPath("pictures"), "Capturas");
 const EDITOR_SCREEN_SHARE = 0.86;
 const EDITOR_BAR_PX = 52;
 const EDITOR_PADDING_PX = 48;
+// Wide enough for the whole toolbar (tools, colors, widths, undo, Guardar and Copiar).
+const EDITOR_MIN_WIDTH_PX = 980;
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 const STARTUP_TIMEOUT_MS = 90_000;
 const PORT_POLL_MS = 400;
@@ -431,7 +433,7 @@ const openEditor = (imagePath) => {
   const maxWidth = Math.round(workArea.width * EDITOR_SCREEN_SHARE);
   const maxHeight = Math.round(workArea.height * EDITOR_SCREEN_SHARE);
   const fit = Math.min(1, (maxWidth - EDITOR_PADDING_PX) / imageWidth, (maxHeight - EDITOR_BAR_PX - EDITOR_PADDING_PX) / imageHeight);
-  const width = Math.min(maxWidth, Math.max(720, Math.round(imageWidth * fit + EDITOR_PADDING_PX)));
+  const width = Math.min(maxWidth, Math.max(EDITOR_MIN_WIDTH_PX, Math.round(imageWidth * fit + EDITOR_PADDING_PX)));
   const height = Math.min(maxHeight, Math.max(420, Math.round(imageHeight * fit + EDITOR_BAR_PX + EDITOR_PADDING_PX)));
   const editor = new BrowserWindow({
     width,
