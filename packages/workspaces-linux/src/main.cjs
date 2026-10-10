@@ -29,6 +29,10 @@ const ICON = path.join(__dirname, "..", "icons", "icon.png");
 const TRAY_ICON = path.join(__dirname, "..", "icons", "tray.png");
 const STATE_FILE = path.join(app.getPath("userData"), "window-state.json");
 const DEFAULT_BOUNDS = { width: 1440, height: 920 };
+// A window this close to the work area counts as maximized, and restoring one that big steps down to this share of it.
+const FILL_TOLERANCE_PX = 16;
+const RESTORED_SHARE = 0.8;
+const UNMAXIMIZE_SETTLE_MS = 150;
 
 app.setName("Workspaces");
 // Before ready, so the window's WM class / app_id matches the launcher (StartupWMClass) and the dock groups it.
@@ -63,9 +67,26 @@ const readState = () => {
 const isOnSomeDisplay = (bounds) =>
   screen.getAllDisplays().some(({ workArea }) => bounds.x < workArea.x + workArea.width && bounds.x + bounds.width > workArea.x && bounds.y < workArea.y + workArea.height && bounds.y + bounds.height > workArea.y);
 
+// GNOME on Wayland doesn't always flag a frameless window as maximized, and a window saved at full size restores to
+// full size: either way the maximize button looked dead. Filling the work area is treated as maximized.
+const fillsWorkArea = (bounds) => {
+  const { workArea } = screen.getDisplayMatching(bounds);
+  return bounds.width >= workArea.width - FILL_TOLERANCE_PX && bounds.height >= workArea.height - FILL_TOLERANCE_PX;
+};
+const isEffectivelyMaximized = (window) => window.isMaximized() || fillsWorkArea(window.getBounds());
+const roomyBoundsNear = (bounds) => {
+  const { workArea } = screen.getDisplayMatching(bounds);
+  const width = Math.round(workArea.width * RESTORED_SHARE);
+  const height = Math.round(workArea.height * RESTORED_SHARE);
+  return { x: workArea.x + Math.round((workArea.width - width) / 2), y: workArea.y + Math.round((workArea.height - height) / 2), width, height };
+};
+
 const saveState = () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  const state = { bounds: mainWindow.isMaximized() ? (readState().bounds ?? mainWindow.getBounds()) : mainWindow.getBounds(), isMaximized: mainWindow.isMaximized() };
+  const isMaximized = isEffectivelyMaximized(mainWindow);
+  const previous = readState().bounds;
+  const normalBounds = isMaximized ? (previous && !fillsWorkArea(previous) ? previous : roomyBoundsNear(mainWindow.getBounds())) : mainWindow.getBounds();
+  const state = { bounds: normalBounds, isMaximized };
   try {
     fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
     fs.writeFileSync(STATE_FILE, JSON.stringify(state));
@@ -118,7 +139,7 @@ const loadingPage = (message) => `data:text/html;charset=utf-8,${encodeURICompon
 
 const sendWindowState = () => {
   if (!mainWindow || mainWindow.isDestroyed()) return;
-  mainWindow.webContents.send("window-state", { isMaximized: mainWindow.isMaximized(), isFullScreen: mainWindow.isFullScreen(), isFocused: mainWindow.isFocused() });
+  mainWindow.webContents.send("window-state", { isMaximized: isEffectivelyMaximized(mainWindow), isFullScreen: mainWindow.isFullScreen(), isFocused: mainWindow.isFocused() });
 };
 
 const showMain = () => {
@@ -136,7 +157,10 @@ const toggleMain = () => {
 
 const createWindow = () => {
   const saved = readState();
-  const bounds = saved.bounds && isOnSomeDisplay(saved.bounds) ? saved.bounds : DEFAULT_BOUNDS;
+  const savedBounds = saved.bounds && isOnSomeDisplay(saved.bounds) ? saved.bounds : null;
+  // Saved at full size but not flagged maximized: open maximized over a smaller normal size, so restore does something.
+  const opensMaximized = Boolean(saved.isMaximized || (savedBounds && fillsWorkArea(savedBounds)));
+  const bounds = savedBounds && !fillsWorkArea(savedBounds) ? savedBounds : savedBounds ? roomyBoundsNear(savedBounds) : DEFAULT_BOUNDS;
   mainWindow = new BrowserWindow({
     ...bounds,
     minWidth: 900,
@@ -157,7 +181,7 @@ const createWindow = () => {
       backgroundThrottling: true,
     },
   });
-  if (saved.isMaximized) mainWindow.maximize();
+  if (opensMaximized) mainWindow.maximize();
   mainWindow.once("ready-to-show", showMain);
 
   // Inside the window only Workspaces navigates; any other link opens in the default browser.
@@ -275,8 +299,15 @@ ipcMain.on("window:toggle-maximize", (event) => {
   const window = fromSender(event);
   if (!window) return;
   if (window.isFullScreen()) window.setFullScreen(false);
-  else if (window.isMaximized()) window.unmaximize();
-  else window.maximize();
+  else if (isEffectivelyMaximized(window)) {
+    window.unmaximize();
+    // Not flagged maximized (or its normal size is the whole screen): unmaximize alone changes nothing. The compositor
+    // answers asynchronously, so the size is checked once it has settled.
+    setTimeout(() => {
+      if (!window.isDestroyed() && fillsWorkArea(window.getBounds())) window.setBounds(roomyBoundsNear(window.getBounds()));
+      sendWindowState();
+    }, UNMAXIMIZE_SETTLE_MS);
+  } else window.maximize();
 });
 ipcMain.on("window:close", (event) => fromSender(event)?.close());
 ipcMain.on("window:show", showMain);
@@ -328,7 +359,7 @@ ipcMain.on("window:attention", (event, attention) => {
 
 ipcMain.handle("window:get-state", (event) => {
   const window = fromSender(event);
-  return { isMaximized: Boolean(window?.isMaximized()), isFullScreen: Boolean(window?.isFullScreen()), isFocused: Boolean(window?.isFocused()) };
+  return { isMaximized: Boolean(window && isEffectivelyMaximized(window)), isFullScreen: Boolean(window?.isFullScreen()), isFocused: Boolean(window?.isFocused()) };
 });
 
 app.on("second-instance", (_event, argv) => (argv.includes(TOGGLE_ARG) ? toggleMain() : showMain()));
