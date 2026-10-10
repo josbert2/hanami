@@ -73,7 +73,7 @@
     .quiet { color: #a3a3a3; font-size: 12.5px; }
     .x { margin-left: auto; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: #6b6b6b; cursor: pointer; font: 16px/1 system-ui; }
     .x:hover { color: #ededed; background: #262626; }
-    .card.pframe { width: 340px; height: 260px; padding: 0; border: 0; border-radius: 22px; background: transparent; color-scheme: normal; transition: height 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .card.pframe { width: 340px; height: 560px; padding: 0; border: 0; border-radius: 22px; background: transparent; color-scheme: normal; transition: height 200ms cubic-bezier(0.22, 1, 0.36, 1); }
   `;
 
   // ── Mochi ──────────────────────────────────────────────────────────────────

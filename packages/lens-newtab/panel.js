@@ -1,4 +1,4 @@
-// The panel Mochi opens on a project page (corner.js frames this page): it talks only to the session that page was
+// Mochi's panel on a project page (corner.js frames this page): it talks only to the session that page was
 // opened for with Lens (Workspaces' eye), never to another one. The run live, the permissions waiting and a composer
 // with model, effort, access, a capture of the page and the mic. It's an extension page, so it reads Workspaces
 // (localhost:4360) directly.
@@ -36,7 +36,8 @@ const state = {
   queue: [],
   shots: [],
   config: { models: [], efforts: [], access: [] },
-  mode: "compact",
+  // The chat opens first: the session's conversation with the composer ready; "Achicar" leaves just the status.
+  mode: "chat",
   isSpeaking: false,
   isOffline: false,
 };
@@ -463,7 +464,8 @@ const start = async () => {
   for (const id of ["model", "effort", "access", "busy-send"]) $(id).addEventListener("change", () => void saveSettings());
   await loadSession();
   connect();
-  // Writing is the first thing: the composer has the focus as soon as the panel opens.
+  // Writing is the first thing: the composer has the focus as soon as the panel opens, under the conversation.
+  setMode(state.mode);
   $("prompt").focus();
   setInterval(() => state.mode === "compact" && render(), TICK_MS);
 };
