@@ -474,3 +474,13 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
    pointer; once the sessions are folded it stays visible, to say there's something hidden. */
 .workspace-row .workspace-collapse { order: 100; margin-left: 2px; }
 .workspace-row .workspace-collapse[aria-expanded="false"] { opacity: 1; }
+
+/* Workspace settings in two columns under the header (components/dialogs/workspace-settings-dialog.tsx). */
+.ws-settings:has(.wss-cards.is-columns) { width: min(1120px, 96vw); }
+.wss-cards.is-columns { align-items: start; }
+.wss-cards.is-columns > .wss-col { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.wss-cards.is-columns .wss-span { grid-column: auto; }
+@media (max-width: 900px) { .wss-cards.is-columns { grid-template-columns: minmax(0, 1fr); } }
+/* In the narrower column the logins keep their names: who saved it and when gives way. */
+.wss-cards.is-columns .creds-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.wss-cards.is-columns .creds-who { display: none; }

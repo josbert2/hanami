@@ -162,75 +162,81 @@ const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: Edita
           <CloseIcon />
         </button>
       </div>
-      <div className="wss-cards">
-        <section className="wss-card">
-          <span className="wss-card-title">Apariencia</span>
-          <div className="wss-colors">
-            {WORKSPACE_PALETTE.map((color) => (
-              <button key={color} type="button" className="wss-swatch" data-wss-color={color} style={{ background: color }} aria-pressed={color === workspace.color} aria-label={`Color ${color}`} onClick={() => saveField({ color })}></button>
-            ))}
-            <label className="wss-custom" title="Otro color">
-              <input type="color" id="wss-color" ref={colorInputRef} value={workspace.color} onChange={(event) => previewInCache({ color: event.target.value })} />
-              <span>+</span>
-            </label>
-          </div>
-          <div className="wss-segment" role="radiogroup" aria-label="Ícono">
-            <button type="button" role="radio" data-wss-icon="favicon" aria-checked={workspace.icon !== "letter" && workspace.icon !== "crown"} disabled={!favicon} onClick={() => saveField({ icon: "favicon" })}>
-              {favicon ? <img src={favicon} alt="" /> : null}Favicon
-            </button>
-            <button type="button" role="radio" data-wss-icon="letter" aria-checked={workspace.icon === "letter" || (!favicon && workspace.icon !== "crown")} onClick={() => saveField({ icon: "letter" })}>
-              <span className="wss-letter" style={{ "--ws": workspace.color }}>
-                {letter}
-              </span>
-              Letra
-            </button>
-            <button type="button" role="radio" data-wss-icon="crown" aria-checked={workspace.icon === "crown"} onClick={() => saveField({ icon: "crown" })}>
-              <span className="wss-crown">
-                <CrownIcon />
-              </span>
-              Corona
-            </button>
-          </div>
-          <div className="wss-section">
-            <label className="wss-label" htmlFor="wss-group">
-              Grupo
-            </label>
-            <input id="wss-group" className="wss-input" value={groupDraft} list="wss-groups" autoComplete="off" onChange={(event) => setGroupDraft(event.target.value)} onBlur={commitGroup} onKeyDown={blurOnEnter} />
-            <datalist id="wss-groups">
-              {groups.map((group) => (
-                <option key={group} value={group}></option>
+      {/* Two columns under the header: how it looks and how Claude works on the left, the project's page and its logins
+          on the right. */}
+      <div className="wss-cards is-columns">
+        <div className="wss-col">
+          <section className="wss-card">
+            <span className="wss-card-title">Apariencia</span>
+            <div className="wss-colors">
+              {WORKSPACE_PALETTE.map((color) => (
+                <button key={color} type="button" className="wss-swatch" data-wss-color={color} style={{ background: color }} aria-pressed={color === workspace.color} aria-label={`Color ${color}`} onClick={() => saveField({ color })}></button>
               ))}
-            </datalist>
-          </div>
-        </section>
-        <section className="wss-card">
-          <span className="wss-card-title">Claude</span>
-          <div className="wss-grid">
-            {MODEL_FIELDS.map(({ field, label, className }) => (
-              <label key={field} className={className}>
-                <span className="wss-label">{label}</span>
-                <DialogPicker field={field} title={label} options={modelOptions[field]} value={workspace[field] ?? ""} describe={(value) => describePickerOption(field, value)} onChange={(value) => saveField({ [field]: value })} />
+              <label className="wss-custom" title="Otro color">
+                <input type="color" id="wss-color" ref={colorInputRef} value={workspace.color} onChange={(event) => previewInCache({ color: event.target.value })} />
+                <span>+</span>
               </label>
-            ))}
-          </div>
-          <div className="wss-toggle">
-            <span>
-              <b>Nunca en pausa</b>
-              <small>Se queda en «En curso» aunque pase más de una hora sin actividad.</small>
+            </div>
+            <div className="wss-segment" role="radiogroup" aria-label="Ícono">
+              <button type="button" role="radio" data-wss-icon="favicon" aria-checked={workspace.icon !== "letter" && workspace.icon !== "crown"} disabled={!favicon} onClick={() => saveField({ icon: "favicon" })}>
+                {favicon ? <img src={favicon} alt="" /> : null}Favicon
+              </button>
+              <button type="button" role="radio" data-wss-icon="letter" aria-checked={workspace.icon === "letter" || (!favicon && workspace.icon !== "crown")} onClick={() => saveField({ icon: "letter" })}>
+                <span className="wss-letter" style={{ "--ws": workspace.color }}>
+                  {letter}
+                </span>
+                Letra
+              </button>
+              <button type="button" role="radio" data-wss-icon="crown" aria-checked={workspace.icon === "crown"} onClick={() => saveField({ icon: "crown" })}>
+                <span className="wss-crown">
+                  <CrownIcon />
+                </span>
+                Corona
+              </button>
+            </div>
+            <div className="wss-section">
+              <label className="wss-label" htmlFor="wss-group">
+                Grupo
+              </label>
+              <input id="wss-group" className="wss-input" value={groupDraft} list="wss-groups" autoComplete="off" onChange={(event) => setGroupDraft(event.target.value)} onBlur={commitGroup} onKeyDown={blurOnEnter} />
+              <datalist id="wss-groups">
+                {groups.map((group) => (
+                  <option key={group} value={group}></option>
+                ))}
+              </datalist>
+            </div>
+          </section>
+          <section className="wss-card">
+            <span className="wss-card-title">Claude</span>
+            <div className="wss-grid">
+              {MODEL_FIELDS.map(({ field, label, className }) => (
+                <label key={field} className={className}>
+                  <span className="wss-label">{label}</span>
+                  <DialogPicker field={field} title={label} options={modelOptions[field]} value={workspace[field] ?? ""} describe={(value) => describePickerOption(field, value)} onChange={(value) => saveField({ [field]: value })} />
+                </label>
+              ))}
+            </div>
+            <div className="wss-toggle">
+              <span>
+                <b>Nunca en pausa</b>
+                <small>Se queda en «En curso» aunque pase más de una hora sin actividad.</small>
+              </span>
+              <button type="button" className="switch" role="switch" data-wss-never-pause aria-checked={workspace.neverPause === true} aria-label="Nunca en pausa" onClick={() => saveField({ neverPause: !workspace.neverPause })}>
+                <i></i>
+              </button>
+            </div>
+          </section>
+          <section className="wss-card">
+            <span className="wss-card-title">
+              Reglas <span className="label-hint">Claude las cumple en cada sesión de este workspace</span>
             </span>
-            <button type="button" className="switch" role="switch" data-wss-never-pause aria-checked={workspace.neverPause === true} aria-label="Nunca en pausa" onClick={() => saveField({ neverPause: !workspace.neverPause })}>
-              <i></i>
-            </button>
-          </div>
-        </section>
-        <LensCard workspace={workspace} autoFocus={focusDevUrl} />
-        <CredentialsCard workspace={workspace} />
-        <section className="wss-card wss-span">
-          <span className="wss-card-title">
-            Reglas <span className="label-hint">Claude las cumple en cada sesión de este workspace</span>
-          </span>
-          <RulesEditor id="wss-rules" initialRules={workspace.rules ?? []} onCommit={(rules) => saveField({ rules })} />
-        </section>
+            <RulesEditor id="wss-rules" initialRules={workspace.rules ?? []} onCommit={(rules) => saveField({ rules })} />
+          </section>
+        </div>
+        <div className="wss-col">
+          <LensCard workspace={workspace} autoFocus={focusDevUrl} />
+          <CredentialsCard workspace={workspace} />
+        </div>
       </div>
       <div className="wss-foot">
         <button type="button" className="wss-remove" id="wss-remove" onClick={() => void removeWorkspace()}>
