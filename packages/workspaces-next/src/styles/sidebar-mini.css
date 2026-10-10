@@ -1,6 +1,6 @@
 /* The narrow sidebar (session tabs + "Barra lateral angosta", 64px) in blocks: "+" and search in one card, the
-   workspaces in another, Notas / Ajustes / sync / profile in a third. One mark per workspace: a neutral count for
-   what's new and a short bar under Mochi in the state's color instead of the ring. Archivados, Resumen, Tablero and
+   workspaces in another, Notas / Ajustes / sync / profile in a third. A neutral count for what's new, a short bar under
+   Mochi in the state's color instead of the ring, and the project's icon in its corner. Archivados, Resumen, Tablero and
    Agentes leave the bar; they stay in Ctrl K and Ajustes. */
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
   --mini-card-width: 52px;
@@ -28,7 +28,10 @@
   & #workspace-list .workspace-avatar canvas.mochi { width: 30px !important; height: 30px !important; }
   & .workspace-avatar, & .workspace-avatar:is(.is-ok, .is-wait, .is-error, .is-working) { box-shadow: none; }
   & .workspace-avatar.is-working::before { content: none; }
-  & #workspace-list .workspace-avatar .workspace-badge { display: none; }
+  /* The project's favicon (or the main workspace's crown) stays in Mochi's corner, ringed in the card's color; bare
+     letters stay hidden (app.css). */
+  & #workspace-list .workspace-avatar .workspace-badge { right: -3px; bottom: -2px; width: 16px; height: 16px; border-radius: 5px; box-shadow: 0 0 0 2px var(--raised, #202020); }
+  & #workspace-list .workspace-row:is([aria-current="true"], :hover) .workspace-avatar .workspace-badge { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ink) 7%, var(--raised, #202020)); }
   & .workspace-avatar:is(.is-ok, .is-wait, .is-error, .is-working)::after {
     content: ""; position: absolute; left: 50%; bottom: 2px; width: 14px; height: 2px; margin-left: -7px; border-radius: 2px; background: var(--mini-state);
   }
