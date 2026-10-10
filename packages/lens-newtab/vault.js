@@ -23,21 +23,46 @@
 
   // ── Login fields ──────────────────────────────────────────────────────────────────────────────────────────────
   const isVisible = (input) => input.offsetParent !== null && !input.disabled && !input.readOnly && input.getBoundingClientRect().width > 30;
-  const passwordFields = () => [...document.querySelectorAll('input[type="password"]')].filter(isVisible);
   const USER_TYPES = new Set(["text", "email", "tel", ""]);
-  // The username is the last visible text-like field before the password, in its form (or the page).
-  const usernameFor = (password) => {
-    const scope = password.form ?? document;
-    const candidates = [...scope.querySelectorAll("input")].filter((input) => USER_TYPES.has((input.getAttribute("type") ?? "").toLowerCase()) && isVisible(input));
-    const before = candidates.filter((input) => input.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return before.at(-1) ?? null;
+  const typeOf = (input) => (input.getAttribute("type") ?? "").toLowerCase();
+  const isTextLike = (input) => USER_TYPES.has(typeOf(input)) && isVisible(input);
+  // A login is small: more text fields than this around a password means a bigger form (a product with a PIN, a
+  // profile with "change password"), where only fields that say they're the username count.
+  const LOGIN_MAX_TEXT_FIELDS = 3;
+  const USERNAME_HINT = /user|usuario|e-?mail|correo|login|account|cuenta|rut|dni|identif|nombre.?de.?usuario/i;
+
+  // The login's box: its form, or the nearest ancestor holding the password and a few fields.
+  const scopeOf = (password) => {
+    if (password.form) return password.form;
+    let scope = password.parentElement;
+    while (scope && scope !== document.body && [...scope.querySelectorAll("input")].filter(isTextLike).length < 1) scope = scope.parentElement;
+    return scope ?? document.body;
   };
+  const labelOf = (input) => [input.name, input.id, input.placeholder, input.getAttribute("aria-label"), input.getAttribute("autocomplete"), input.labels?.[0]?.textContent].filter(Boolean).join(" ");
+  const looksLikeUsername = (input) => typeOf(input) === "email" || /username|email/.test(input.getAttribute("autocomplete") ?? "") || USERNAME_HINT.test(labelOf(input));
+
+  // The username: in the password's own login box, the last text-like field before it that looks like a username (or
+  // the only text field of a small login form).
+  const usernameFor = (password) => {
+    const fields = [...scopeOf(password).querySelectorAll("input")].filter(isTextLike);
+    const before = fields.filter((input) => input.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const hinted = before.filter(looksLikeUsername).at(-1);
+    if (hinted) return hinted;
+    return fields.length <= LOGIN_MAX_TEXT_FIELDS && before.length === 1 ? before[0] : null;
+  };
+  // A password field belongs to a login unless it sits in a big form without a username (a PIN in a product form).
+  const isLoginPassword = (password) => {
+    if (!isVisible(password)) return false;
+    const fields = [...scopeOf(password).querySelectorAll("input")].filter(isTextLike);
+    return fields.length <= LOGIN_MAX_TEXT_FIELDS || Boolean(usernameFor(password));
+  };
+  const passwordFields = () => [...document.querySelectorAll('input[type="password"]')].filter(isLoginPassword);
   const loginFor = (field) => {
-    if (field.type === "password") return { password: field, username: usernameFor(field) };
+    if (field.type === "password") return isLoginPassword(field) ? { password: field, username: usernameFor(field) } : null;
     const password = passwordFields().find((candidate) => usernameFor(candidate) === field);
     return password ? { password, username: field } : null;
   };
-  const isLoginField = (target) => target instanceof HTMLInputElement && (target.type === "password" || Boolean(loginFor(target)));
+  const isLoginField = (target) => target instanceof HTMLInputElement && Boolean(loginFor(target));
 
   // A value typed "for real": frameworks (React, Vue) listen to input events, not to the property.
   const setValue = (input, value) => {
@@ -258,6 +283,7 @@
   document.addEventListener("focusin", (event) => {
     if (host.contains(event.target)) return;
     if (isLoginField(event.target)) showChip(event.target);
+    else if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select, [contenteditable]")) hideChip();
   }, true);
   document.addEventListener("pointerdown", (event) => {
     if (event.composedPath().includes(host) || event.target === anchor) return;
