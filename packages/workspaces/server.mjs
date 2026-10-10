@@ -3148,6 +3148,10 @@ const route = async (request, response) => {
     });
   }
 
+  // Which workspace a web page belongs to (its dev URL), for Mochi's panel in the extension: read only, unlike
+  // /api/lens/state, which also marks the page as connected.
+  if (parts[1] === "page-workspace" && method === "GET") return sendJson(response, 200, { workspaceId: lensWorkspaceFor("", url.searchParams.get("origin") ?? "")?.id ?? null });
+
   if (parts[1] === "status" && method === "GET") {
     return sendJson(response, 200, { runs: [...runs.values()].map(runSnapshot), pendingPermissions: permissions.size });
   }

@@ -17,12 +17,19 @@ const $ = (id) => document.getElementById(id);
 const panel = $("panel");
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+// The page the panel was opened on (corner.js passes it): a project page belongs to its workspace, and one opened with
+// Workspaces' eye also names the session.
+const params = new URLSearchParams(location.search);
+const PAGE_ORIGIN = params.get("origin") ?? "";
+const PAGE_SESSION = params.get("session") ?? "";
+
 const state = {
   workspaces: [],
   live: [],
   recent: [],
   permissions: [],
   target: { workspaceId: null, sessionId: null, runId: null },
+  isPageBound: false,
   items: [],
   streaming: "",
   queue: [],
@@ -52,8 +59,20 @@ const elapsed = (time) => {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min`;
 };
 
-// The workspace to show: the one you picked last, else whatever is running, else what ran last.
+// The workspace to show: the page's own (with its session), else the one you picked last, else whatever is running,
+// else what ran last.
+const pageWorkspace = async () => {
+  if (!PAGE_ORIGIN) return null;
+  const page = await api(`/page-workspace?origin=${encodeURIComponent(PAGE_ORIGIN)}`).catch(() => null);
+  return page?.workspaceId ? workspaceOf(page.workspaceId) : null;
+};
 const chooseTarget = async () => {
+  const fromPage = await pageWorkspace();
+  if (fromPage) {
+    state.isPageBound = true;
+    const running = liveRunOf(fromPage.id);
+    return { workspaceId: fromPage.id, sessionId: PAGE_SESSION || running?.sessionId || fromPage.lastSessionId || null, runId: running?.runId ?? null };
+  }
   const saved = (await chrome.storage.local.get(TARGET_KEY))[TARGET_KEY];
   const live = state.live[0];
   const recent = state.recent[0];
@@ -76,9 +95,11 @@ const loadSession = async () => {
   scrollToEnd();
 };
 
-const setTarget = async (target) => {
+const setTarget = async (target, { isPick = false } = {}) => {
   state.target = target;
-  await chrome.storage.local.set({ [TARGET_KEY]: { workspaceId: target.workspaceId, sessionId: target.sessionId } });
+  if (isPick) state.isPageBound = false;
+  // The page's own workspace isn't remembered as your pick: other pages keep showing what you chose.
+  if (!state.isPageBound) await chrome.storage.local.set({ [TARGET_KEY]: { workspaceId: target.workspaceId, sessionId: target.sessionId } });
   await loadSession();
 };
 
@@ -282,7 +303,8 @@ const statusLine = () => {
   const run = liveRunOf(workspace.id);
   if (run) return { title: `${workspace.name} · ${run.state === "approval" ? "espera tu permiso" : "trabajando"}`, sub: `${run.activity || run.title || "Trabajando"} · ${elapsed(run.startedAt ?? Date.now())}` };
   const last = state.recent.find((candidate) => candidate.workspaceId === workspace.id);
-  return { title: `${workspace.name} · ${last?.state === "error" ? "se detuvo" : "listo"}`, sub: last ? `${last.title || "Terminó"} · ${ago(last.endedAt ?? Date.now())}` : "Sin corridas recientes" };
+  const where = state.isPageBound ? "Sesión de esta página · " : "";
+  return { title: `${workspace.name} · ${last?.state === "error" ? "se detuvo" : "listo"}`, sub: `${where}${last ? `${last.title || "Terminó"} · ${ago(last.endedAt ?? Date.now())}` : "Sin corridas recientes"}` };
 };
 
 const render = () => {
@@ -294,6 +316,8 @@ const render = () => {
   $("status-title").textContent = title;
   $("status-sub").textContent = sub;
   $("head-title").textContent = workspace?.name ?? "Workspaces";
+  $("head-title").title = state.isPageBound ? "Conectado a la sesión de esta página" : "";
+  panel.classList.toggle("is-page-bound", state.isPageBound);
   $("model-chip").textContent = modelLabel(workspace?.model);
   $("queue-note").textContent = state.queue.length ? `${state.queue.length} en cola` : isWorking ? "Trabajando · Enter encola" : "";
   $("asks").innerHTML = asksHtml();
@@ -369,7 +393,7 @@ document.addEventListener("click", (event) => {
     $("picker").hidden = true;
     if (workspace) {
       const running = liveRunOf(workspace.id);
-      void setTarget({ workspaceId: workspace.id, sessionId: running?.sessionId ?? workspace.lastSessionId ?? null, runId: running?.runId ?? null });
+      void setTarget({ workspaceId: workspace.id, sessionId: running?.sessionId ?? workspace.lastSessionId ?? null, runId: running?.runId ?? null }, { isPick: true });
     }
   } else if (act === "speak") {
     state.isSpeaking = !state.isSpeaking;

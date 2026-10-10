@@ -125,11 +125,32 @@
     return s < 60 ? "recién" : s < 3600 ? `hace ${Math.floor(s / 60)} min` : `hace ${Math.floor(s / 3600)} h`;
   };
 
-  // The panel (panel.html, an extension page): Workspaces' run, permissions and chat, right here.
-  const PANEL_URL = chrome.runtime.getURL("panel.html");
+  // The panel (panel.html, an extension page): Workspaces' run, permissions and chat, right here. A project page opened
+  // with Workspaces' eye carries ?lens-sesion=<id>: kept for this tab (and taken out of the address) so the panel
+  // talks to that session; the workspace comes from the page's address.
+  const SESSION_PARAM = "lens-sesion";
+  const SESSION_STORE_KEY = "lens-panel-session";
+  const adoptSession = () => {
+    const url = new URL(location.href);
+    const fromUrl = url.searchParams.get(SESSION_PARAM);
+    if (!fromUrl) return;
+    try {
+      sessionStorage.setItem(SESSION_STORE_KEY, fromUrl);
+    } catch {}
+    url.searchParams.delete(SESSION_PARAM);
+    history.replaceState(history.state, "", url.toString());
+  };
+  adoptSession();
+  const panelUrl = () => {
+    let session = "";
+    try {
+      session = sessionStorage.getItem(SESSION_STORE_KEY) ?? "";
+    } catch {}
+    return `${chrome.runtime.getURL("panel.html")}?origin=${encodeURIComponent(location.origin)}${session ? `&session=${encodeURIComponent(session)}` : ""}`;
+  };
   const cardHtml = () => {
     if (!card) return "";
-    if (card.kind === "panel") return `<iframe class="card pframe" src="${PANEL_URL}" allow="microphone" title="Workspaces"></iframe>`;
+    if (card.kind === "panel") return `<iframe class="card pframe" src="${esc(panelUrl())}" allow="microphone" title="Workspaces"></iframe>`;
     if (card.kind === "permission") {
       const p = card.item;
       const isQuestion = p.toolName === "AskUserQuestion";

@@ -82,8 +82,8 @@ export const Conversation = () => {
 
   const openLens = useCallback(() => {
     const workspace = workspaces.data?.find((candidate) => candidate.id === workspaceId);
-    if (workspace) void openWithLens(workspace);
-  }, [workspaces.data, workspaceId]);
+    if (workspace) void openWithLens(workspace, sessionId);
+  }, [workspaces.data, workspaceId, sessionId]);
   const learnSession = useCallback(() => openMemoryDialog(workspaceId, sessionId), [workspaceId, sessionId]);
   const openBoard = useCallback(() => void goToView("board"), [goToView]);
   const rewindTo = useCallback((checkpointId: string, userItemId: string, text: string) => void rewind(checkpointId, userItemId, text), [rewind]);
