@@ -1,0 +1,15 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>2 · Sin cambiar de página</title><link rel="stylesheet" href="/estilo.css">
+<body><main><h1>2 · Sin cambiar de página</h1><p>El login se resuelve con JavaScript. Con la contraseña equivocada el formulario queda y la extensión no ofrece guardar; con la correcta desaparece y lo ofrece.</p>
+<div id="zona"><form class="card" id="form"><label>Usuario<input id="usuario" autocomplete="username"></label><label>Contraseña<input id="clave" type="password" autocomplete="current-password"></label><p class="error" id="error"></p><button>Entrar</button></form></div>
+<p class="volver"><a href="/">← Todos los casos</a></p>
+<script>
+const CUENTAS = { "ana@prueba.com": "clave-ana-123", "beto@prueba.com": "clave-beto-456", admin: "admin-789" };
+document.getElementById("form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const usuario = document.getElementById("usuario").value, clave = document.getElementById("clave").value;
+  setTimeout(() => {
+    if (CUENTAS[usuario] === clave) document.getElementById("zona").innerHTML = `<div class="ok"><h2>Adentro como ${usuario}</h2><p>En 1,5 s la extensión debería ofrecer guardar.</p></div>`;
+    else document.getElementById("error").textContent = "Usuario o contraseña incorrectos";
+  }, 400);
+});
+</script></main></body></html>

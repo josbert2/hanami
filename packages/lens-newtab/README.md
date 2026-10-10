@@ -51,6 +51,8 @@ La extensión llena tus logins guardados en Workspaces (Ajustes → Contraseñas
 - **Guardar:** al iniciar sesión con una cuenta que no está, la página siguiente ofrece guardarla (o actualizar la contraseña si cambió). Si el sitio no cambia de página, lo ofrece cuando el formulario desaparece.
 - **PIN:** si pusiste uno en Ajustes, la bóveda se bloquea a los 15 minutos sin uso y la llave pide el PIN.
 
+**Playground:** `node packages/lens-newtab/playground/server.mjs` levanta en `http://localhost:4341` un sitio de mentira con seis logins (clásico, sin cambiar de página, estado tipo React, en dos pasos, crear cuenta y el mismo login en otro host) y las cuentas que acepta.
+
 `vault.js` corre en cada web y nunca recibe la lista de contraseñas: le pide a `vault-bg.js` la que eligió, y el sitio de cada pedido sale de la pestaña, no del mensaje.
 
 ## Atajos
