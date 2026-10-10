@@ -1,14 +1,17 @@
 import { create } from "zustand";
 import { log } from "@/utils/log";
 import { readStoredJson } from "@/utils/read-stored-json";
-import { QUEUES_STORAGE_KEY } from "./composer-constants";
-import type { ComposerAttachment, ContextUsage, FileAttachment, QueueItem } from "./composer-types";
+import { readStoredText } from "@/utils/read-stored-text";
+import { savePref } from "@/utils/save-pref";
+import { BUSY_SEND_STORAGE_KEY, QUEUES_STORAGE_KEY } from "./composer-constants";
+import type { BusySendMode, ComposerAttachment, ContextUsage, FileAttachment, QueueItem } from "./composer-types";
 
 interface ComposerState {
   text: string;
   attachments: ComposerAttachment[];
   uploadWaitPulse: number;
   queues: Record<string, QueueItem[]>;
+  busySend: BusySendMode;
   usageByKey: Record<string, ContextUsage>;
   windowByModel: Record<string, number>;
   agentationPending: Record<string, number>;
@@ -21,6 +24,7 @@ interface ComposerState {
   replaceDraft: (text: string, attachments: ComposerAttachment[]) => void;
   pulseUploadWait: () => void;
   setQueue: (key: string, queue: QueueItem[]) => void;
+  setBusySend: (mode: BusySendMode) => void;
   moveQueue: (fromKey: string, toKey: string) => void;
   receiveUsage: (key: string, usage: Partial<ContextUsage>) => void;
   setAgentationPending: (pending: Record<string, number>) => void;
@@ -39,6 +43,7 @@ export const useComposerStore = create<ComposerState>((set) => ({
   attachments: [],
   uploadWaitPulse: 0,
   queues: initialQueues,
+  busySend: readStoredText(BUSY_SEND_STORAGE_KEY) === "now" ? "now" : "queue",
   usageByKey: {},
   windowByModel: {},
   agentationPending: {},
@@ -54,6 +59,10 @@ export const useComposerStore = create<ComposerState>((set) => ({
   replaceDraft: (text, attachments) => set({ text, attachments }),
   pulseUploadWait: () => set((current) => ({ uploadWaitPulse: current.uploadWaitPulse + 1 })),
   setQueue: (key, queue) => set((current) => ({ queues: { ...current.queues, [key]: queue } })),
+  setBusySend: (busySend) => {
+    set({ busySend });
+    savePref(BUSY_SEND_STORAGE_KEY, busySend);
+  },
   moveQueue: (fromKey, toKey) =>
     set((current) => {
       const moved = current.queues[fromKey];

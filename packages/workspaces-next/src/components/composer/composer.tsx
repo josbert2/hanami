@@ -75,6 +75,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const workspaceName = workspace?.name ?? workspaces?.find((candidate) => candidate.id === workspaceId)?.name ?? "";
 
   const rememberedRunId = useComposerStore((state) => state.runIdByWorkspace[workspaceId] ?? null);
+  const busySend = useComposerStore((state) => state.busySend);
   const candidateRunId = sessionId ? null : runId === undefined ? rememberedRunId : runId;
   const viewKey = sessionId ?? (candidateRunId ? `run:${candidateRunId}` : null);
   const run = useRunsStore((state) =>
@@ -179,7 +180,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     if (history.handleKey(event, setPromptText)) return;
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      if (run) actions.enqueuePrompt();
+      if (run && busySend === "now") actions.interruptWithPrompt();
+      else if (run) actions.enqueuePrompt();
       else void actions.sendPrompt(event.currentTarget.value);
     }
   };
@@ -203,7 +205,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   };
 
   const placeholder = run
-    ? "Claude está trabajando · Enter encola tu mensaje"
+    ? `Claude está trabajando · Enter ${busySend === "now" ? "corta y envía" : "encola"} tu mensaje`
     : isSidePanelOpen
       ? `Pídele algo en ${workspaceName}…`
       : `Pídele algo a Mochi en ${workspaceName}…  ( / comandos · @ archivos y apps )`;
@@ -220,6 +222,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     >
       <ComposerQueue
         queue={queue}
+        isRunning={Boolean(run)}
         onSendNow={actions.sendQueuedNow}
         onEdit={(item) => {
           actions.removeQueued(item);

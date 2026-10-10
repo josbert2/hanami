@@ -39,6 +39,7 @@ export const STASH_PREVIEW_CHARS = 80;
 
 export const QUEUE_SEND_DELAY_MS = 350;
 export const QUEUES_STORAGE_KEY = "lens-ws-next-composer-queues";
+export const BUSY_SEND_STORAGE_KEY = "lens-ws-busy-send";
 export const QUEUE_STAGGER_MS = 60;
 export const FLAGSHIP_MODEL = "claude-opus-5-5";
 export const FLAGSHIP_SWEEP_MS = 2200;

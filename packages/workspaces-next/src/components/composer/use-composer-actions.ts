@@ -73,15 +73,17 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
   };
 
   const enqueuePrompt = () => {
-    if (holdForUploads()) return;
+    if (holdForUploads()) return null;
     const { text: rawText, attachments, queues, setQueue, replaceDraft } = composerActions();
     rememberPrompt(rawText);
     const text = withChecklistNote(composeMessageText(rawText, attachments, agents), sessionId).trim();
-    if (!text && !attachments.length) return;
+    if (!text && !attachments.length) return null;
     markChecklistSent(sessionId);
     const key = queueKeyOf(viewKey);
-    setQueue(key, [...(queues[key] ?? []), { id: crypto.randomUUID(), workspaceId, text, images: attachedImages(attachments), ...settings }]);
+    const item: QueueItem = { id: crypto.randomUUID(), workspaceId, text, images: attachedImages(attachments), ...settings };
+    setQueue(key, [...(queues[key] ?? []), item]);
     replaceDraft("", []);
+    return item;
   };
 
   const sendNextQueued = async (key: string) => {
@@ -118,6 +120,12 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     else void sendNextQueued(key);
   };
 
+  // Enter while Claude works, in "Enviar ya" mode: the message jumps the queue and the run stops so it goes out now.
+  const interruptWithPrompt = () => {
+    const item = enqueuePrompt();
+    if (item) sendQueuedNow(item);
+  };
+
   // A queue restored after a reload goes out once the live stream confirms nothing is running in that view.
   const hasHello = useRunsStore((state) => state.hasHello);
   const viewQueueLength = useComposerStore((state) => (viewKey ? (state.queues[queueKeyOf(viewKey)]?.length ?? 0) : 0));
@@ -134,5 +142,5 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     composerActions().setQueue(key, (composerActions().queues[key] ?? []).filter((candidate) => candidate.id !== item.id));
   };
 
-  return { sendPrompt, enqueuePrompt, onRunEnded, sendQueuedNow, removeQueued, isSending: sendMutation.isPending };
+  return { sendPrompt, enqueuePrompt, interruptWithPrompt, onRunEnded, sendQueuedNow, removeQueued, isSending: sendMutation.isPending };
 };

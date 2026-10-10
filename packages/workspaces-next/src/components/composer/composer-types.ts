@@ -144,6 +144,9 @@ export interface SentImage {
   data: string;
 }
 
+// What Enter does while Claude works: queue the message for when the run ends, or stop the run and send it now.
+export type BusySendMode = "queue" | "now";
+
 export interface QueueItem {
   id: string;
   workspaceId: string;
