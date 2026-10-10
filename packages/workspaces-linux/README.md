@@ -31,7 +31,7 @@ pnpm --filter @react-scan/workspaces-linux start     # abrirla desde la terminal
 
 ```sh
 pnpm --filter @react-scan/workspaces-linux dist   # dist/workspaces-lens_<v>_amd64.deb y dist/workspaces-lens-<v>-x86_64.AppImage
-sudo apt install ./dist/workspaces-lens_0.1.0_amd64.deb
+sudo apt install ./dist/workspaces-lens_0.2.0_amd64.deb
 ```
 
 El `.deb` se instala en `/opt/Workspaces` con el sandbox de Chromium configurado (no usa `--no-sandbox`). Solo
