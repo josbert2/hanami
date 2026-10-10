@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/api/client";
 import { type ChangeEvent, useMemo, useRef, useState } from "react";
 import { BinIcon, CopyIcon, EyeIcon, KeyIcon } from "@/components/dialogs/dialog-icons";
 import { PASSWORD_MASK } from "@/components/dialogs/dialogs-constants";
@@ -9,7 +10,9 @@ import { relativeTime } from "@/utils/relative-time";
 import { settingsWorkspacesQuery } from "../general/general-queries";
 import { ALL_FILTER, DELETE_CONFIRM_MS, PERSONAL_FILTER } from "./vault-constants";
 import { VaultForm } from "./vault-form";
-import { deleteVaultEntry, importVaultCsv, revealVaultPassword, saveVaultDraft, vaultQuery } from "./vault-queries";
+import { deleteVaultEntry, importVaultCsv, revealVaultPassword, saveVaultDraft, vaultQuery, vaultSecurityQuery } from "./vault-queries";
+import { VaultSecurityCard } from "./vault-security";
+import { VaultUnlock } from "./vault-unlock";
 import type { VaultDraft, VaultEntry } from "./vault-types";
 
 const copyText = (text: string, what: string) =>
@@ -27,9 +30,10 @@ interface VaultRowProps {
   now: number;
   onEdit: () => void;
   onDeleted: () => void;
+  onLocked: (failure: unknown) => void;
 }
 
-const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted }: VaultRowProps) => {
+const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted, onLocked }: VaultRowProps) => {
   const [shownPassword, setShownPassword] = useState<string | null>(null);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const confirmTimer = useRef(0);
@@ -70,14 +74,17 @@ const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted }: VaultRowProp
             <path d="M4 21a8 8 0 0 1 16 0" />
           </svg>
         </button>
-        <button type="button" title="Copiar contraseña" aria-label="Copiar contraseña" onClick={() => void revealVaultPassword(entry.id).then((password) => copyText(password, "Contraseña"))}>
+        <button type="button" title="Copiar contraseña" aria-label="Copiar contraseña" onClick={() => void revealVaultPassword(entry.id).then((password) => copyText(password, "Contraseña"), onLocked)}>
           <CopyIcon />
         </button>
         <button
           type="button"
           title={shownPassword === null ? "Ver" : "Ocultar"}
           aria-label={shownPassword === null ? "Ver contraseña" : "Ocultar contraseña"}
-          onClick={() => (shownPassword === null ? void revealVaultPassword(entry.id).then(setShownPassword, () => setShownPassword("?")) : setShownPassword(null))}
+          onClick={() => (shownPassword === null ? void revealVaultPassword(entry.id).then(setShownPassword, (failure: unknown) => {
+                onLocked(failure);
+                setShownPassword(null);
+              }) : setShownPassword(null))}
         >
           <EyeIcon />
         </button>
@@ -93,14 +100,20 @@ const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted }: VaultRowProp
 // copy, reveal, edit, generate and import what Bitwarden or Chrome export.
 export const VaultSection = () => {
   const queryClient = useQueryClient();
-  const vault = useQuery(vaultQuery);
+  const security = useQuery(vaultSecurityQuery);
+  const isLocked = security.data?.isLocked ?? false;
+  const vault = useQuery({ ...vaultQuery, enabled: Boolean(security.data) && !isLocked });
   const workspaces = useQuery(settingsWorkspacesQuery);
   const now = useNow();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(ALL_FILTER);
   const [editing, setEditing] = useState<VaultEntry | "new" | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const reload = () => void queryClient.invalidateQueries({ queryKey: vaultQuery.queryKey });
+  const reload = () => void queryClient.invalidateQueries({ queryKey: ["vault"] });
+  // A request that finds the vault locked (the PIN timed out meanwhile) re-reads the lock, which shows the PIN form.
+  const onLocked = (failure: unknown) => {
+    if (failure instanceof ApiError && failure.status === 423) void queryClient.invalidateQueries({ queryKey: vaultSecurityQuery.queryKey });
+  };
   useLiveEvent("vault", reload);
   useLiveEvent("credentials", reload);
 
@@ -162,12 +175,14 @@ export const VaultSection = () => {
       </div>
       {editing ? <VaultForm key={editing === "new" ? "new" : editing.id} entry={editing === "new" ? null : editing} workspaces={workspaceList} onSave={save} onCancel={() => setEditing(null)} /> : null}
       <div className="creds-list vault-list">
-        {vault.isPending ? (
+        {isLocked ? (
+          <VaultUnlock onUnlocked={() => void queryClient.invalidateQueries({ queryKey: ["vault"] })} />
+        ) : vault.isPending ? (
           <p className="creds-empty">Cargando…</p>
-        ) : vault.isError ? (
+        ) : vault.isError && !(vault.error instanceof ApiError && vault.error.status === 423) ? (
           <p className="creds-empty">No pude leer la bóveda: {vault.error.message}</p>
         ) : shown.length ? (
-          shown.map((entry) => <VaultRow key={entry.id} entry={entry} workspaceName={nameOf(entry.workspaceId)} now={now} onEdit={() => setEditing(entry)} onDeleted={reload} />)
+          shown.map((entry) => <VaultRow key={entry.id} entry={entry} workspaceName={nameOf(entry.workspaceId)} now={now} onEdit={() => setEditing(entry)} onDeleted={reload} onLocked={onLocked} />)
         ) : (
           <div className="creds-row vault-row is-empty">
             <span className="creds-key">
@@ -180,6 +195,7 @@ export const VaultSection = () => {
           </div>
         )}
       </div>
+      <VaultSecurityCard />
       <p className="creds-note">Cifradas en esta PC con una clave que nunca sale de ella. Solo Workspaces puede leerlas; Claude no ve las de producción.</p>
     </div>
   );

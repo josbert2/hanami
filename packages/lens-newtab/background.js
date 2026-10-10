@@ -1,7 +1,7 @@
 // Lens · nueva pestaña, en segundo plano: cada 30 s mira /api/runs y avisa con una notificación del navegador cuando
 // una corrida pide permiso o pregunta, y cuando termina. Lo ya avisado queda en chrome.storage.session para no repetir.
 "use strict";
-importScripts("focus-bg.js", "corner-bg.js");
+importScripts("focus-bg.js", "corner-bg.js", "vault-bg.js");
 
 const APP = "http://localhost:4360/";
 const API = `${APP}api`;

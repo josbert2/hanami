@@ -148,6 +148,45 @@ export const revealVaultEntry = (id) => {
   return entry ? decrypt(entry.secret) : null;
 };
 
+// The extension's view of a page: a saved login belongs to it when the host is the same (www. or not) on the same
+// port. Never a parent or sibling domain, so a login for one site can't be offered to another.
+const hostKey = (value) => {
+  try {
+    const parsed = new URL(value);
+    return `${parsed.hostname.replace(/^www\./, "")}:${parsed.port}`;
+  } catch {
+    return "";
+  }
+};
+const isForPage = (entry, pageOrigin) => Boolean(entry.url) && hostKey(entry.url) === hostKey(pageOrigin);
+
+// What the extension may list for a page: who and what, never the password.
+export const vaultMatchesFor = (pageOrigin) =>
+  readStore()
+    .filter((entry) => isForPage(entry, pageOrigin))
+    .map((entry) => ({ id: entry.id, label: entry.label, username: entry.username, workspaceId: entry.workspaceId ?? null, needsConfirm: Boolean(entry.workspaceId) && envOf(entry) === "prod" }));
+
+// The password for one chosen login, only on its own page.
+export const vaultFillFor = (id, pageOrigin) => {
+  const entry = readStore().find((candidate) => candidate.id === id);
+  if (!entry || !isForPage(entry, pageOrigin)) return null;
+  const password = decrypt(entry.secret);
+  return password === null ? null : { username: entry.username, password, needsConfirm: Boolean(entry.workspaceId) && envOf(entry) === "prod" };
+};
+
+// A login typed on a page: the one already saved for that site and user gets the new password, else a personal one.
+export const saveFromPage = ({ pageOrigin, username, password }) => {
+  const existing = readStore().find((entry) => isForPage(entry, pageOrigin) && entry.username === String(username ?? "").trim());
+  if (existing) {
+    if (decrypt(existing.secret) === password) return { entry: { ...publicEntry(existing), workspaceId: existing.workspaceId ?? null }, isUpdate: false, isSame: true };
+    return { entry: saveVaultEntry({ ...existing, workspaceId: existing.workspaceId ?? null, password }), isUpdate: true, isSame: false };
+  }
+  return { entry: saveVaultEntry({ workspaceId: null, label: hostKey(pageOrigin).replace(/:$/, ""), url: pageOrigin, username, password }), isUpdate: false, isSame: false };
+};
+
+// Whether a page already has this exact login, so the extension doesn't offer to save it again.
+export const isSavedOnPage = (pageOrigin, username, password) => readStore().some((entry) => isForPage(entry, pageOrigin) && entry.username === username && decrypt(entry.secret) === password);
+
 // One CSV line into its fields: quotes, doubled quotes and commas inside quotes.
 const csvRows = (text) => {
   const rows = [];

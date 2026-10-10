@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lens · Nueva pestaña",
   "description": "Tus workspaces de Lens en cada pestaña nueva: qué está trabajando, qué espera tu permiso y dónde quedaste.",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
@@ -38,6 +38,12 @@
         "default": "Alt+Shift+F"
       },
       "description": "Empezar o terminar el modo foco"
+    },
+    "vault-fill": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Llenar el login con Contraseñas de Workspaces"
     }
   },
   "icons": {
@@ -58,6 +64,16 @@
       "js": [
         "mochi-engine.js",
         "corner.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "vault.js"
       ],
       "run_at": "document_idle"
     }

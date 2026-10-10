@@ -20,7 +20,8 @@ import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
 import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, readSyncedPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { summarizeText } from "./summarize.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
-import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveVaultEntry } from "./credentials.mjs";
+import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
+import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -2492,7 +2493,8 @@ const route = async (request, response) => {
     // Logins for the page asking: only those saved for its exact origin, in its workspace.
     if (parts[2] === "credentials" && method === "GET") {
       const workspace = lensWorkspaceFor(url.searchParams.get("agent") ?? "", origin);
-      return sendJson(response, 200, { workspace: workspace?.name ?? null, credentials: workspace ? credentialsForOrigin(workspace.id, origin) : [] });
+      // A locked vault fills nothing, here either.
+      return sendJson(response, 200, { workspace: workspace?.name ?? null, credentials: workspace && !isLocked() ? credentialsForOrigin(workspace.id, origin) : [] });
     }
     // Saving a login from the page, like a password manager: the toolbar offers it after you sign in with one that
     // isn't saved (or whose password changed). Stored for this page's exact origin, in its workspace.
@@ -2624,12 +2626,91 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ...exported, changed: true, stat, commit, pushed: true, branch });
   }
   if (parts[1] === "db" && parts[2] === "seeds" && method === "POST") return sendJson(response, 200, await exportSeeds());
-  // Ajustes → Contraseñas, every saved login. Only Workspaces' own pages get in: a request from any other site (another
-  // local page, an extension) is turned away, so nothing else can read a password from here.
+  // The vault. The extension comes in through /api/vault/ext with the token it got when you linked it; everything else
+  // is Ajustes → Contraseñas and only answers Workspaces' own pages, so no other site or extension reads a password.
+  // With a PIN set, both stay locked after a while without use.
   if (parts[1] === "vault") {
-    const fetchSite = request.headers["sec-fetch-site"];
-    if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") throw new HttpError(403, "La bóveda solo responde a Workspaces");
     const changed = (workspaceId) => broadcast(workspaceId ? { type: "credentials", workspaceId } : { type: "vault" });
+    const pageOriginOf = (value) => {
+      try {
+        const parsed = new URL(String(value ?? ""));
+        return ["http:", "https:"].includes(parsed.protocol) ? parsed.origin : "";
+      } catch {
+        return "";
+      }
+    };
+    if (parts[2] === "ext") {
+      if (parts[3] === "pair" && method === "POST") {
+        const body = await readBody(request);
+        const result = pairExtension(body.code, request.headers.origin, body.name);
+        if (!result.ok) throw new HttpError(400, result.error);
+        broadcast({ type: "vault" });
+        return sendJson(response, 200, { token: result.token });
+      }
+      if (!extensionFor(request)) throw new HttpError(401, "La extensión no está vinculada");
+      if (parts[3] === "status" && method === "GET") return sendJson(response, 200, { linked: true, ...lockStatus() });
+      if (parts[3] === "unlock" && method === "POST") {
+        const result = unlockVault((await readBody(request)).pin);
+        if (!result.ok) throw new HttpError(403, result.error);
+        broadcast({ type: "vault" });
+        return sendJson(response, 200, lockStatus());
+      }
+      if (isLocked()) throw new HttpError(423, "La bóveda está bloqueada");
+      touchUnlock();
+      if (parts[3] === "match" && method === "GET") return sendJson(response, 200, vaultMatchesFor(pageOriginOf(url.searchParams.get("origin"))));
+      const body = method === "POST" ? await readBody(request) : {};
+      const pageOrigin = pageOriginOf(body.origin);
+      if (!pageOrigin) throw new HttpError(400, "Falta el sitio");
+      if (parts[3] === "fill" && method === "POST") {
+        const fill = vaultFillFor(String(body.id ?? ""), pageOrigin);
+        if (!fill) throw new HttpError(404, "Ese login no es de este sitio");
+        if (fill.needsConfirm && !body.confirmed) throw new HttpError(409, "Es un login de producción: confírmalo");
+        return sendJson(response, 200, { username: fill.username, password: fill.password });
+      }
+      if (parts[3] === "check" && method === "POST") return sendJson(response, 200, { isSaved: isSavedOnPage(pageOrigin, String(body.username ?? "").trim(), String(body.password ?? "")) });
+      if (parts[3] === "save" && method === "POST") {
+        try {
+          const result = saveFromPage({ pageOrigin, username: body.username, password: String(body.password ?? "") });
+          if (!result.isSame) changed(result.entry.workspaceId);
+          return sendJson(response, 200, { isUpdate: result.isUpdate, label: result.entry.label });
+        } catch (error) {
+          throw new HttpError(400, error.message);
+        }
+      }
+      throw new HttpError(404, "No existe");
+    }
+
+    const fetchSite = request.headers["sec-fetch-site"];
+    if ((fetchSite && fetchSite !== "same-origin") || (request.headers.origin ?? "").includes("-extension://")) throw new HttpError(403, "La bóveda solo responde a Workspaces");
+    if (parts[2] === "security") {
+      if (!parts[3] && method === "GET") return sendJson(response, 200, { ...lockStatus(), extensions: listExtensions() });
+      if (parts[3] === "unlock" && method === "POST") {
+        const result = unlockVault((await readBody(request)).pin);
+        if (!result.ok) throw new HttpError(403, result.error);
+        broadcast({ type: "vault" });
+        return sendJson(response, 200, lockStatus());
+      }
+      if (parts[3] === "lock" && method === "POST") {
+        lockVault();
+        broadcast({ type: "vault" });
+        return sendJson(response, 200, lockStatus());
+      }
+      if (parts[3] === "pin" && method === "POST") {
+        const result = setPin(await readBody(request));
+        if (!result.ok) throw new HttpError(400, result.error);
+        broadcast({ type: "vault" });
+        return sendJson(response, 200, lockStatus());
+      }
+      if (parts[3] === "pair-code" && method === "POST") return sendJson(response, 200, newPairCode());
+      if (parts[3] === "extensions" && parts[4] && method === "DELETE") {
+        unlinkExtension(parts[4]);
+        broadcast({ type: "vault" });
+        return sendJson(response, 200, { ok: true });
+      }
+      throw new HttpError(404, "No existe");
+    }
+    if (isLocked()) throw new HttpError(423, "La bóveda está bloqueada");
+    touchUnlock();
     if (!parts[2] && method === "GET") return sendJson(response, 200, listVault());
     if (!parts[2] && method === "POST") {
       const body = await readBody(request);
@@ -3158,6 +3239,8 @@ const route = async (request, response) => {
       }
     }
     if (parts[4] && parts[5] === "reveal" && method === "GET") {
+      if (isLocked()) throw new HttpError(423, "La bóveda está bloqueada: desbloquéala en Ajustes → Contraseñas");
+      touchUnlock();
       const password = revealCredential(workspace.id, parts[4]);
       if (password === null) throw new HttpError(404, "Ese login ya no existe");
       return sendJson(response, 200, { password });

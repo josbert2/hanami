@@ -27,3 +27,23 @@ export interface VaultImportResult {
   updated: number;
   skipped: number;
 }
+
+export interface LinkedExtension {
+  id: string;
+  origin: string;
+  name: string;
+  createdAt: number;
+  lastUsedAt: number;
+}
+
+export interface VaultSecurity {
+  hasPin: boolean;
+  isLocked: boolean;
+  unlockedUntil: number;
+  extensions: LinkedExtension[];
+}
+
+export interface PairCode {
+  code: string;
+  expiresAt: number;
+}

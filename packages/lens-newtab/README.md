@@ -42,6 +42,17 @@ Se guardan en `chrome.storage.local` (con `localStorage` de respaldo).
 - **Mochi que despierta:** cuando un workspace termina, su Mochi se despierta un rato y suena el aviso de "terminado".
 - **Punto de sincronización** (abajo a la derecha): verde si todos los repos están al día, ámbar si alguno tiene cambios sin commit o commits por bajar o subir. Al pasar el mouse muestra el detalle; clic en un repo abre su workspace.
 
+## Contraseñas
+
+La extensión llena tus logins guardados en Workspaces (Ajustes → Contraseñas) en cualquier sitio, como Bitwarden.
+
+- **Vincularla, una vez:** en Workspaces, Ajustes → Contraseñas → Vincular extensión muestra un código de 6 dígitos (vale 2 minutos). Toca la llave que aparece en cualquier campo de login y escríbelo. La extensión recibe un token que guarda en `chrome.storage.local`; Workspaces solo guarda su hash.
+- **Llenar:** la llave del campo lista las cuentas de ese sitio (mismo host, con o sin `www.`; nunca otro dominio) y llena usuario y contraseña con un clic. `Alt+Shift+L` llena sin mouse si hay una sola. Los logins de producción de un proyecto piden un segundo toque.
+- **Guardar:** al iniciar sesión con una cuenta que no está, la página siguiente ofrece guardarla (o actualizar la contraseña si cambió). Si el sitio no cambia de página, lo ofrece cuando el formulario desaparece.
+- **PIN:** si pusiste uno en Ajustes, la bóveda se bloquea a los 15 minutos sin uso y la llave pide el PIN.
+
+`vault.js` corre en cada web y nunca recibe la lista de contraseñas: le pide a `vault-bg.js` la que eligió, y el sitio de cada pedido sale de la pestaña, no del mensaje.
+
 ## Atajos
 
 - `/` o `Ctrl K`: enfoca el buscador. En la Escena de Mochis basta con empezar a escribir.
