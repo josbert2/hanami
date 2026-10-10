@@ -1,0 +1,5 @@
+/* "Dividir: chat y video" (components/thread/video-split-button.tsx): the side pane takes half of the main area, the
+   chat keeps the other half. While split the edge does not drag; turning it off brings back the width you had. */
+html.is-video-split .main.has-dev > .dev-pane { flex-basis: 50%; max-width: 50%; }
+html.is-video-split #dev-resizer { display: none; }
+.header-icon.video-split-toggle[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); }
