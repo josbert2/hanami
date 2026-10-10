@@ -236,6 +236,8 @@
       card = null;
       return render();
     }
+    // A capture of the page: Mochi and its panel step out of the picture for a moment.
+    if ("hide" in event.data) shadow.querySelector(".wrap").style.visibility = event.data.hide ? "hidden" : "";
     if (event.data.height) frame.style.height = `${Math.min(innerHeight - 140, Math.max(120, event.data.height))}px`;
   });
 

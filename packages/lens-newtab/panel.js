@@ -1,11 +1,12 @@
-// The panel Mochi opens on any web (corner.js frames this page): the run of the chosen workspace live, its permissions,
-// and a chat to write or dictate to it, without going to Workspaces. Compact by default (status, asks, mic); «Escribir»
-// or the transcript opens the chat. It's an extension page, so it reads Workspaces (localhost:4360) directly.
+// The panel Mochi opens on a project page (corner.js frames this page): it talks only to the session that page was
+// opened for with Lens (Workspaces' eye), never to another one. The run live, the permissions waiting and a composer
+// with model, effort, access, a capture of the page and the mic. It's an extension page, so it reads Workspaces
+// (localhost:4360) directly.
 "use strict";
 
 const API = "http://localhost:4360/api";
 const UI = "http://localhost:5180/";
-const TARGET_KEY = "lens-panel-target";
+const SETTINGS_KEY = "lens-panel-settings";
 const SPEAK_KEY = "lens-panel-speak";
 const HISTORY_LIMIT = 40;
 const LIVE_STATES = new Set(["working", "approval"]);
@@ -33,6 +34,8 @@ const state = {
   items: [],
   streaming: "",
   queue: [],
+  shots: [],
+  config: { models: [], efforts: [], access: [] },
   mode: "compact",
   isSpeaking: false,
   isOffline: false,
@@ -49,7 +52,6 @@ const api = async (path, { method = "GET", body } = {}) => {
 const workspaceOf = (id) => state.workspaces.find((workspace) => workspace.id === id);
 const liveRunOf = (workspaceId) => state.live.find((run) => run.workspaceId === workspaceId);
 const targetRun = () => state.live.find((run) => run.runId === state.target.runId) ?? (state.target.sessionId ? state.live.find((run) => run.sessionId === state.target.sessionId) : null) ?? null;
-const modelLabel = (model) => String(model ?? "").replace(/^claude-/, "").replace(/-(\d+)-(\d+).*$/, " $1.$2").replace(/^\w/, (c) => c.toUpperCase()) || "—";
 const ago = (time) => {
   const seconds = Math.max(0, (Date.now() - time) / 1000);
   return seconds < 60 ? "recién" : seconds < 3600 ? `hace ${Math.floor(seconds / 60)} min` : `hace ${Math.floor(seconds / 3600)} h`;
@@ -66,24 +68,13 @@ const pageWorkspace = async () => {
   const page = await api(`/page-workspace?origin=${encodeURIComponent(PAGE_ORIGIN)}`).catch(() => null);
   return page?.workspaceId ? workspaceOf(page.workspaceId) : null;
 };
+// Only the page's own session: a project page opened with the eye carries it; any other page gets no target.
 const chooseTarget = async () => {
   const fromPage = await pageWorkspace();
-  if (fromPage) {
-    state.isPageBound = true;
-    const running = liveRunOf(fromPage.id);
-    return { workspaceId: fromPage.id, sessionId: PAGE_SESSION || running?.sessionId || fromPage.lastSessionId || null, runId: running?.runId ?? null };
-  }
-  const saved = (await chrome.storage.local.get(TARGET_KEY))[TARGET_KEY];
-  const live = state.live[0];
-  const recent = state.recent[0];
-  if (saved?.workspaceId && workspaceOf(saved.workspaceId)) {
-    const running = liveRunOf(saved.workspaceId);
-    return { workspaceId: saved.workspaceId, sessionId: running?.sessionId ?? saved.sessionId ?? null, runId: running?.runId ?? null };
-  }
-  if (live) return { workspaceId: live.workspaceId, sessionId: live.sessionId ?? null, runId: live.runId };
-  if (recent) return { workspaceId: recent.workspaceId, sessionId: recent.sessionId ?? null, runId: null };
-  const first = state.workspaces[0];
-  return { workspaceId: first?.id ?? null, sessionId: first?.lastSessionId ?? null, runId: null };
+  state.isPageBound = Boolean(fromPage);
+  if (!fromPage) return { workspaceId: null, sessionId: null, runId: null };
+  const running = liveRunOf(fromPage.id);
+  return { workspaceId: fromPage.id, sessionId: PAGE_SESSION || running?.sessionId || fromPage.lastSessionId || null, runId: running?.runId ?? null };
 };
 
 const loadSession = async () => {
@@ -95,11 +86,8 @@ const loadSession = async () => {
   scrollToEnd();
 };
 
-const setTarget = async (target, { isPick = false } = {}) => {
+const setTarget = async (target) => {
   state.target = target;
-  if (isPick) state.isPageBound = false;
-  // The page's own workspace isn't remembered as your pick: other pages keep showing what you chose.
-  if (!state.isPageBound) await chrome.storage.local.set({ [TARGET_KEY]: { workspaceId: target.workspaceId, sessionId: target.sessionId } });
   await loadSession();
 };
 
@@ -180,19 +168,45 @@ const connect = () => {
 };
 
 // ── Sending ─────────────────────────────────────────────────────────────────────────────────────────────────────────
-const send = async (text) => {
+// What goes with each message: the model, effort and access picked in the composer (per workspace) and the captures.
+const composerSettings = () => ({ model: $("model").value || undefined, effort: $("effort").value || undefined, access: $("access").value || undefined });
+const saveSettings = async () => {
+  const saved = (await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] ?? {};
+  saved[state.target.workspaceId] = { ...composerSettings(), busySend: $("busy-send").value };
+  await chrome.storage.local.set({ [SETTINGS_KEY]: saved });
+};
+const fillSettings = async () => {
+  const workspace = workspaceOf(state.target.workspaceId);
+  const saved = ((await chrome.storage.local.get(SETTINGS_KEY))[SETTINGS_KEY] ?? {})[state.target.workspaceId] ?? {};
+  const options = (select, items, chosen) => {
+    select.innerHTML = items.map((item) => `<option value="${esc(item.id)}"${item.id === chosen ? " selected" : ""}>${esc(item.label)}</option>`).join("");
+  };
+  const effortLabels = { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" };
+  options($("model"), state.config.models.map((model) => ({ id: model.id, label: model.label })), saved.model ?? workspace?.model);
+  options($("effort"), state.config.efforts.map((effort) => ({ id: effort, label: effortLabels[effort] ?? effort })), saved.effort ?? workspace?.effort ?? "medium");
+  options($("access"), state.config.access.map((access) => ({ id: access.id, label: access.label })), saved.access ?? workspace?.access ?? "ask");
+  $("busy-send").value = saved.busySend === "now" ? "now" : "queue";
+};
+
+const send = async (text, { images = [] } = {}) => {
   const { workspaceId, sessionId } = state.target;
-  if (!workspaceId || !text.trim()) return;
-  if (liveRunOf(workspaceId) && (!sessionId || liveRunOf(workspaceId).sessionId === sessionId)) {
-    state.queue.push(text);
+  if (!workspaceId || (!text.trim() && !images.length)) return;
+  const running = liveRunOf(workspaceId);
+  if (running && (!sessionId || running.sessionId === sessionId)) {
+    // While it works: queued for when the run ends, or "Enviar ya" stops the run so it goes out now.
+    const queued = { text, images };
+    if ($("busy-send").value === "now") {
+      state.queue.unshift(queued);
+      await api(`/runs/${encodeURIComponent(running.runId)}/stop`, { method: "POST" }).catch(() => {});
+    } else state.queue.push(queued);
     return render();
   }
   try {
-    const run = await api(`/workspaces/${workspaceId}/messages`, { method: "POST", body: { text, sessionId } });
+    const run = await api(`/workspaces/${workspaceId}/messages`, { method: "POST", body: { text: text.trim() || "(captura)", sessionId, images, ...composerSettings() } });
     state.target.runId = run.runId;
     if (run.sessionId && run.sessionId !== sessionId) await setTarget({ workspaceId, sessionId: run.sessionId, runId: run.runId });
   } catch (error) {
-    if (error.status === 409) state.queue.push(text);
+    if (error.status === 409) state.queue.push({ text, images });
     else state.items.push({ kind: "note", id: `error-${Date.now()}`, text: `No se envió: ${error.message}` });
   }
   render();
@@ -201,7 +215,24 @@ const send = async (text) => {
 
 const sendNextQueued = async () => {
   const next = state.queue.shift();
-  if (next) await send(next);
+  if (next) await send(next.text, { images: next.images });
+};
+
+// A capture of the page under the panel: the panel steps aside for the shot, then the image waits in the composer.
+const capturePage = async () => {
+  window.parent.postMessage({ type: "lens-panel", hide: true }, "*");
+  await new Promise((resolve) => setTimeout(resolve, 160));
+  try {
+    const dataUrl = await chrome.tabs.captureVisibleTab({ format: "png" });
+    state.shots.push(dataUrl);
+  } catch {}
+  window.parent.postMessage({ type: "lens-panel", hide: false }, "*");
+  renderShots();
+  $("prompt").focus();
+};
+const renderShots = () => {
+  $("shots").innerHTML = state.shots.map((shot, index) => `<span class="shot"><img src="${shot}" alt="Captura ${index + 1}"><button type="button" data-act="unshot" data-index="${index}" aria-label="Quitar la captura">×</button></span>`).join("");
+  reportSize();
 };
 
 // ── Voice ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -276,12 +307,14 @@ const messagesHtml = () => {
   }
   flushTools();
   if (state.streaming) html.push(`<div class="bot">${markdown(state.streaming)}</div>`);
-  for (const text of state.queue) html.push(`<div class="me is-queued">${esc(text)}</div>`);
-  return html.length ? html.join("") : `<p class="empty">${state.target.workspaceId ? "Escríbele para empezar una conversación" : "Elige un workspace"}</p>`;
+  for (const queued of state.queue) html.push(`<div class="me is-queued">${esc(queued.text || "(captura)")}</div>`);
+  return html.length ? html.join("") : `<p class="empty">Escríbele para empezar una conversación</p>`;
 };
 
+// Only what this page's session asks.
+const ownPermissions = () => state.permissions.filter((permission) => permission.workspaceId === state.target.workspaceId);
 const asksHtml = () =>
-  state.permissions
+  ownPermissions()
     .map((permission, index) => {
       const name = workspaceOf(permission.workspaceId)?.name ?? "Workspace";
       const isQuestion = permission.toolName === "AskUserQuestion";
@@ -298,7 +331,7 @@ const asksHtml = () =>
 const statusLine = () => {
   const workspace = workspaceOf(state.target.workspaceId);
   if (state.isOffline) return { title: "Workspaces no responde", sub: "Reintentando…" };
-  if (!workspace) return { title: "Workspaces", sub: "Elige un workspace" };
+  if (!workspace) return { title: "Mochi", sub: "Sin sesión en esta página" };
   const run = liveRunOf(workspace.id);
   if (run) return { title: `${workspace.name} · ${run.state === "approval" ? "espera tu permiso" : "trabajando"}`, sub: `${run.activity || run.title || "Trabajando"} · ${elapsed(run.startedAt ?? Date.now())}` };
   const last = state.recent.find((candidate) => candidate.workspaceId === workspace.id);
@@ -315,23 +348,17 @@ const render = () => {
   $("status-title").textContent = title;
   $("status-sub").textContent = sub;
   $("head-title").textContent = workspace?.name ?? "Workspaces";
-  $("head-title").title = state.isPageBound ? "Conectado a la sesión de esta página" : "";
-  panel.classList.toggle("is-page-bound", state.isPageBound);
-  $("model-chip").textContent = modelLabel(workspace?.model);
-  $("queue-note").textContent = state.queue.length ? `${state.queue.length} en cola` : isWorking ? "Trabajando · Enter encola" : "";
+  $("head-title").title = "La sesión de esta página";
+  panel.classList.toggle("is-unbound", !state.isPageBound);
+  $("unbound").hidden = state.isPageBound;
+  $("busy-send").hidden = !isWorking;
+  $("prompt").placeholder = state.queue.length ? `${state.queue.length} en cola · escribe otro` : isWorking ? "Claude está trabajando · escribe igual" : "Escríbele a Mochi…";
   $("asks").innerHTML = asksHtml();
   if (state.mode === "chat") $("msgs").innerHTML = messagesHtml();
   reportSize();
 };
 
 const scrollToEnd = () => requestAnimationFrame(() => ($("msgs").scrollTop = $("msgs").scrollHeight));
-
-const renderPicker = () => {
-  const ordered = [...state.workspaces].sort((first, second) => Number(Boolean(liveRunOf(second.id))) - Number(Boolean(liveRunOf(first.id))) || (second.lastActivity ?? 0) - (first.lastActivity ?? 0));
-  $("picker").innerHTML = ordered
-    .map((workspace) => `<button type="button" class="pick" data-act="choose" data-id="${esc(workspace.id)}" aria-current="${workspace.id === state.target.workspaceId}"><span class="mochi sm" style="--mochi:${esc(workspace.mochiColor || "#e8e8e8")}"></span><span>${esc(workspace.name)}</span><small>${liveRunOf(workspace.id) ? "trabajando" : ""}</small></button>`)
-    .join("");
-};
 
 // The frame grows with the compact panel and takes a fixed height for the chat.
 const reportSize = () => {
@@ -372,25 +399,15 @@ document.addEventListener("click", (event) => {
   else if (act === "compact") setMode("compact");
   else if (act === "open") openUrl(sessionUrl());
   else if (act === "mic") listen();
+  else if (act === "shot") void capturePage();
+  else if (act === "unshot") {
+    state.shots.splice(Number(button.dataset.index), 1);
+    renderShots();
+  }
   else if (act === "allow" || act === "deny") void answer(button.dataset.id, act, button);
   else if (act === "open-permission") {
     const permission = state.permissions.find((candidate) => candidate.id === button.dataset.id);
     if (permission) openUrl(`${UI}w/${permission.workspaceId}${permission.sessionId ? `/s/${permission.sessionId}` : ""}`);
-  } else if (act === "pick") {
-    const picker = $("picker");
-    picker.hidden = !picker.hidden;
-    if (!picker.hidden) {
-      renderPicker();
-      if (state.mode === "compact") setMode("chat");
-    }
-    reportSize();
-  } else if (act === "choose") {
-    const workspace = workspaceOf(button.dataset.id);
-    $("picker").hidden = true;
-    if (workspace) {
-      const running = liveRunOf(workspace.id);
-      void setTarget({ workspaceId: workspace.id, sessionId: running?.sessionId ?? workspace.lastSessionId ?? null, runId: running?.runId ?? null }, { isPick: true });
-    }
   } else if (act === "speak") {
     state.isSpeaking = !state.isSpeaking;
     button.setAttribute("aria-pressed", String(state.isSpeaking));
@@ -402,12 +419,15 @@ document.addEventListener("click", (event) => {
 $("composer").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = $("prompt").value;
-  if (!text.trim()) return;
+  const images = state.shots.map((shot) => ({ mediaType: "image/png", data: shot.split(",")[1] }));
+  if (!text.trim() && !images.length) return;
   $("prompt").value = "";
+  state.shots = [];
+  renderShots();
   autosize();
   // After sending, the chat opens to show the answer coming in.
   if (state.mode === "compact") setMode("chat");
-  void send(text);
+  void send(text, { images });
 });
 $("prompt").addEventListener("input", autosize);
 $("prompt").addEventListener("keydown", (event) => {
@@ -418,7 +438,7 @@ $("prompt").addEventListener("keydown", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.target.closest?.("textarea")) return;
-  const first = state.permissions.find((permission) => permission.toolName !== "AskUserQuestion");
+  const first = ownPermissions().find((permission) => permission.toolName !== "AskUserQuestion");
   const button = first && document.querySelector(`[data-id="${CSS.escape(first.id)}"][data-act="${event.key === "1" ? "allow" : event.key === "2" ? "deny" : ""}"]`);
   if (button) button.click();
   if (event.key === "Escape") window.parent.postMessage({ type: "lens-panel", close: true }, "*");
@@ -429,7 +449,8 @@ const start = async () => {
   state.isSpeaking = Boolean((await chrome.storage.local.get(SPEAK_KEY))[SPEAK_KEY]);
   document.querySelector('[data-act="speak"]').setAttribute("aria-pressed", String(state.isSpeaking));
   try {
-    const [workspaces, runs, waiting] = await Promise.all([api("/workspaces"), api("/runs"), api("/permissions").catch(() => ({ permissions: [] }))]);
+    const [workspaces, runs, waiting, config] = await Promise.all([api("/workspaces"), api("/runs"), api("/permissions").catch(() => ({ permissions: [] })), api("/config").catch(() => ({}))]);
+    state.config = { models: config.models ?? [], efforts: config.efforts ?? [], access: config.access ?? [] };
     state.workspaces = Array.isArray(workspaces) ? workspaces : (workspaces.workspaces ?? []);
     state.live = runs.live ?? [];
     state.recent = runs.recent ?? [];
@@ -438,6 +459,8 @@ const start = async () => {
     state.isOffline = true;
   }
   state.target = await chooseTarget();
+  await fillSettings();
+  for (const id of ["model", "effort", "access", "busy-send"]) $(id).addEventListener("change", () => void saveSettings());
   await loadSession();
   connect();
   // Writing is the first thing: the composer has the focus as soon as the panel opens.
