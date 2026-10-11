@@ -40,8 +40,6 @@
 .notice .notice-action:focus-visible, .toast-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .notice .notice-dismiss { flex: none; margin-left: 2px; }
 
-/* Above the composer box during a run: "Enter: Encolar". */
-.composer-top { display: flex; align-items: center; min-height: 26px; margin-bottom: 6px; }
 /* The run mode in the box's top-right corner; the prompt leaves it room on its first line. */
 .composer-field { position: relative; }
 .composer-mode { position: absolute; top: 6px; right: 8px; z-index: 2; }
