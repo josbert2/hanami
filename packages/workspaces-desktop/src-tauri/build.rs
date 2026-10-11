@@ -1,3 +1,22 @@
+// The app's commands are declared so the capabilities can allow them: Tauri only lets a page call the commands a
+// capability names (capabilities/workspaces.json for Workspaces, default.json for the capture editor).
+const COMMANDS: &[&str] = &[
+    "window_minimize",
+    "window_toggle_maximize",
+    "window_start_dragging",
+    "window_close",
+    "window_quit",
+    "window_show",
+    "window_get_state",
+    "window_attention",
+    "open_external",
+    "capture_image",
+    "capture_copy",
+    "capture_save",
+    "capture_close",
+];
+
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)))
+        .expect("failed to run tauri-build");
 }

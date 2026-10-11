@@ -1,6 +1,8 @@
 // No console window behind the app in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod capture;
+
 use std::net::{SocketAddr, TcpStream};
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command, Stdio};
@@ -8,10 +10,11 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 // Workspaces lives in WSL: its backend (Claude Agent SDK, the repos) and its Vite UI. The window only shows the UI;
@@ -99,6 +102,88 @@ fn toggle_main(app: &AppHandle) {
     }
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowState {
+    is_maximized: bool,
+    is_full_screen: bool,
+    is_focused: bool,
+}
+
+fn window_state(window: &Window) -> WindowState {
+    WindowState {
+        is_maximized: window.is_maximized().unwrap_or(false),
+        is_full_screen: window.is_fullscreen().unwrap_or(false),
+        is_focused: window.is_focused().unwrap_or(false),
+    }
+}
+
+// What Workspaces reports when Claude is waiting on you (components/island/tab-favicon.tsx in workspaces-next).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Attention {
+    count: u32,
+    is_urgent: bool,
+}
+
+// The commands behind window.workspacesDesktop (src/bridge.js), the bridge that lets Workspaces be its own title bar.
+#[tauri::command]
+fn window_minimize(window: WebviewWindow) {
+    let _ = window.minimize();
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: WebviewWindow) {
+    let _ = if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() };
+}
+
+#[tauri::command]
+fn window_start_dragging(window: WebviewWindow) {
+    let _ = window.start_dragging();
+}
+
+// Like the native close: the window goes to the tray and the runs keep going.
+#[tauri::command]
+fn window_close(window: WebviewWindow) {
+    let _ = window.hide();
+}
+
+#[tauri::command]
+fn window_quit(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+fn window_show(app: AppHandle) {
+    show_main(&app);
+}
+
+#[tauri::command]
+fn open_external(url: String) {
+    if let Ok(url) = url.parse::<Url>() {
+        if matches!(url.scheme(), "http" | "https") {
+            open_outside(&url);
+        }
+    }
+}
+
+#[tauri::command]
+fn window_get_state(window: WebviewWindow) -> WindowState {
+    window_state(&window.as_ref().window())
+}
+
+// The tray's tooltip carries the count, and the taskbar button flashes while Claude waits and the window isn't in front.
+#[tauri::command]
+fn window_attention(app: AppHandle, window: WebviewWindow, attention: Attention) {
+    if let Some(tray) = app.tray_by_id("main") {
+        let tooltip = if attention.count > 0 { format!("Workspaces · {} esperando", attention.count) } else { "Workspaces".into() };
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
+    let is_in_front = window.is_focused().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
+    let request = (attention.is_urgent && !is_in_front).then_some(UserAttentionType::Informational);
+    let _ = window.request_user_attention(request);
+}
+
 fn is_workspaces(url: &Url) -> bool {
     matches!(url.host_str(), Some("localhost") | Some("127.0.0.1")) && url.port() == Some(5180)
 }
@@ -113,15 +198,24 @@ fn open_outside(url: &Url) {
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Mostrar Workspaces", true, None::<&str>)?;
+    let edit_latest = MenuItem::with_id(app, "edit-latest", "Editar la última captura", true, None::<&str>)?;
+    let edit_each = CheckMenuItem::with_id(app, "edit-each", "Editar cada captura", true, capture::is_editing_captures(app), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&show, &separator, &edit_latest, &edit_each, &PredefinedMenuItem::separator(app)?, &quit])?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("app icon"))
         .tooltip("Workspaces")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
+        .on_menu_event(move |app, event| match event.id.as_ref() {
             "show" => show_main(app),
+            "edit-latest" => {
+                if let Some(latest) = capture::latest_screenshot() {
+                    capture::open_editor(app, latest);
+                }
+            }
+            "edit-each" => capture::set_editing_captures(app, edit_each.is_checked().unwrap_or(true)),
             "quit" => app.exit(0),
             _ => {}
         })
@@ -138,6 +232,8 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| show_main(app)))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -147,10 +243,27 @@ fn main() {
                 })
                 .build(),
         )
+        .invoke_handler(tauri::generate_handler![
+            window_minimize,
+            window_toggle_maximize,
+            window_start_dragging,
+            window_close,
+            window_quit,
+            window_show,
+            window_get_state,
+            window_attention,
+            open_external,
+            capture::capture_image,
+            capture::capture_copy,
+            capture::capture_save,
+            capture::capture_close,
+        ])
+        .manage(capture::Editors::default())
         .manage(StartedServices(Mutex::new(Vec::new())))
         .setup(|app| {
             let handle = app.handle().clone();
             build_tray(&handle)?;
+            capture::watch_screenshots(handle.clone());
             // Another app may own the shortcut; Workspaces still works without it.
             let _ = handle.global_shortcut().register(TOGGLE_SHORTCUT);
 
@@ -160,6 +273,10 @@ fn main() {
                 .title("Workspaces")
                 .inner_size(1440.0, 920.0)
                 .min_inner_size(900.0, 600.0)
+                // No native frame: Workspaces draws the window controls and drag regions (src/bridge.js).
+                .decorations(false)
+                .shadow(true)
+                .initialization_script(include_str!("bridge.js"))
                 .on_navigation(|url| {
                     if is_app_page(url) || is_workspaces(url) {
                         return true;
@@ -189,12 +306,18 @@ fn main() {
             });
             Ok(())
         })
-        // Closing the window keeps Workspaces in the tray (runs keep going); "Salir" in the tray quits.
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        // Closing the window keeps Workspaces in the tray (runs keep going); "Salir" in the tray quits. Capture editors
+        // close for real.
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
                 let _ = window.hide();
                 api.prevent_close();
             }
+            // Workspaces swaps maximize for restore and dims the controls while the window is in the background.
+            WindowEvent::Resized(_) | WindowEvent::Focused(_) if window.label() == "main" => {
+                let _ = window.emit("window-state", window_state(window));
+            }
+            _ => {}
         })
         .build(tauri::generate_context!())
         .expect("error while building Workspaces");

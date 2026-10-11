@@ -1,0 +1,79 @@
+// Runs before the page's own scripts in every window of the app. Workspaces (localhost:5180) gets window.workspacesDesktop,
+// the bridge Workspaces Next looks for (workspaces-next/src/types/desktop-bridge.d.ts) and the same one the Linux app
+// exposes from its preload: with it, the UI draws its own minimize / maximize / close and the window has no native
+// frame. The capture editor (ui/editor) gets window.captureEditor, like the Linux app's editor-preload.cjs.
+(() => {
+  const isWorkspaces = location.port === "5180";
+  const isEditor = location.hostname === "tauri.localhost" && location.pathname.startsWith("/editor/");
+  if (!isWorkspaces && !isEditor) return;
+  const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
+
+  if (isWorkspaces) {
+    window.workspacesDesktop = {
+      platform: "win32",
+      minimize: () => void invoke("window_minimize"),
+      toggleMaximize: () => void invoke("window_toggle_maximize"),
+      close: () => void invoke("window_close"),
+      quit: () => void invoke("window_quit"),
+      show: () => void invoke("window_show"),
+      setAttention: (attention) => void invoke("window_attention", { attention }),
+      getState: () => invoke("window_get_state"),
+      onState: (listener) => {
+        let unlisten;
+        let isOff = false;
+        void window.__TAURI__.event.listen("window-state", (event) => listener(event.payload)).then((off) => {
+          if (isOff) off();
+          else unlisten = off;
+        });
+        return () => {
+          isOff = true;
+          unlisten?.();
+        };
+      },
+    };
+
+    // Links out of Workspaces (a local server, docs) open in the default browser, with or without Ctrl: WebView2
+    // doesn't always ask for a new window on a Ctrl+click, so it would do nothing.
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.button !== 0 || !(event.target instanceof Element)) return;
+        const link = event.target.closest("a[href]");
+        if (!link || link.hasAttribute("download")) return;
+        const url = new URL(link.href, location.href);
+        if (!/^https?:$/.test(url.protocol) || url.origin === location.origin) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void invoke("open_external", { url: url.href });
+      },
+      true,
+    );
+  }
+
+  if (isEditor) {
+    window.captureEditor = {
+      image: () => invoke("capture_image"),
+      copy: (dataUrl) => invoke("capture_copy", { dataUrl: String(dataUrl) }),
+      save: (dataUrl) => invoke("capture_save", { dataUrl: String(dataUrl) }),
+      close: () => void invoke("capture_close"),
+    };
+  }
+
+  // WebView2 ignores CSS app-region, so the drag regions the page marks (Workspaces' styles/desktop.css, the editor's
+  // bar) are dragged from here: the nearest ancestor with app-region decides, and a double click maximizes like a
+  // native title bar.
+  const regionOf = (element) => {
+    for (let node = element; node instanceof Element; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      const region = style.getPropertyValue("app-region") || style.getPropertyValue("-webkit-app-region");
+      if (region === "drag" || region === "no-drag") return region;
+    }
+    return null;
+  };
+
+  document.addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || regionOf(event.target) !== "drag") return;
+    event.preventDefault();
+    void invoke(event.detail === 2 ? "window_toggle_maximize" : "window_start_dragging");
+  });
+})();

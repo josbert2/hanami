@@ -10,6 +10,10 @@ win_user="$(cmd.exe /c 'echo %USERNAME%' 2>/dev/null | tr -d '\r')"
 win_dir="/mnt/c/Users/${win_user}/dev/workspaces-desktop"
 mkdir -p "$win_dir"
 rsync -a --delete --exclude target --exclude gen "$here/src-tauri" "$here/ui" "$win_dir/"
+# The capture editor is the Linux app's; its CSP also lets it reach Tauri's IPC.
+mkdir -p "$win_dir/ui/editor"
+cp "$here/../workspaces-linux/src/editor/"editor.{html,css,js} "$win_dir/ui/editor/"
+sed -i "s|default-src 'none';|default-src 'none'; connect-src ipc: http://ipc.localhost;|" "$win_dir/ui/editor/editor.html"
 win_path="$(wslpath -w "$win_dir")"
 cd /mnt/c
 case "${1:-}" in

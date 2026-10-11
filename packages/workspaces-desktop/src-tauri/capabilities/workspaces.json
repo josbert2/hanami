@@ -1,0 +1,26 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "workspaces",
+  "description": "Workspaces itself (localhost:5180) calls the window commands of src/bridge.js and listens to window-state.",
+  "windows": [
+    "main"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:5180",
+      "http://localhost:5180/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "allow-window-minimize",
+    "allow-window-toggle-maximize",
+    "allow-window-start-dragging",
+    "allow-window-close",
+    "allow-window-quit",
+    "allow-window-show",
+    "allow-window-get-state",
+    "allow-window-attention",
+    "allow-open-external"
+  ]
+}
