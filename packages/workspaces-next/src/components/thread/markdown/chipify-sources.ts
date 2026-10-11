@@ -16,13 +16,17 @@ const urlPill = (href: string) => {
     return null;
   }
   const isLocal = LOCAL_HOST.test(url.hostname);
-  const name = isLocal ? url.host : siteName(url.hostname);
   const segments = url.pathname.split("/").filter(Boolean);
   if (segments.length > 1 && /^(index|mockup)\.html?$/i.test(segments.at(-1) ?? "")) segments.pop();
-  const tail = segments.length > 2 ? `…/${segments.at(-1)}` : segments.length ? `/${segments.join("/")}` : "";
-  const path = `${tail}${segments.length > 2 ? "" : url.search}`.slice(0, URL_PILL_PATH_CHARS);
+  // Local: the file is what tells two links apart, the port only which server ("pedidos.html :8000"). Elsewhere: the
+  // site, then the end of the path.
+  const fileName = segments.at(-1);
+  const name = isLocal ? (fileName ?? url.host) : siteName(url.hostname);
+  const remoteTail = segments.length > 2 ? `…/${fileName}` : segments.length ? `/${segments.join("/")}` : "";
+  const localTail = fileName ? (url.port ? `:${url.port}` : url.hostname) : "";
+  const path = (isLocal ? localTail : `${remoteTail}${segments.length > 2 ? "" : url.search}`).slice(0, URL_PILL_PATH_CHARS);
   const icon = isLocal ? '<span class="url-pill-dot" aria-hidden="true"></span>' : sourceIcon(url.hostname);
-  return `<a class="url-pill${isLocal ? " is-local" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(href)}">${icon}<b>${escapeHtml(name)}</b>${path ? `<span>${escapeHtml(path)}</span>` : ""}<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg></a>`;
+  return `<a class="url-pill${isLocal ? " is-local" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(href)}">${icon}<b>${escapeHtml(name)}</b>${path ? `<span>${escapeHtml(path)}</span>` : ""}</a>`;
 };
 
 const isBareLink = (anchor: HTMLAnchorElement) => {

@@ -50,7 +50,6 @@ export const ModePicker = ({ workspaceId, settings, fallback, onChange, onEnable
       value={settings.mode}
       describe={(value) => describePickerOption("mode", value)}
       onChange={choose}
-      isIconOnly
     />
   );
 };

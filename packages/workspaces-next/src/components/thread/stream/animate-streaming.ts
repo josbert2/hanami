@@ -88,6 +88,18 @@ const wrapLiveWords = (element: HTMLElement, appearance: StreamAppearance, bornA
     }
     node.replaceWith(fragment);
   }
+  holdListMarkers(element);
+};
+
+// A list item's bullet or number waits for its first word (styles.css, li.live-li), so the markers of items whose text
+// hasn't arrived yet don't show up as an empty list ahead of the answer.
+const holdListMarkers = (element: HTMLElement) => {
+  for (const item of element.querySelectorAll<HTMLLIElement>("li:not([data-frozen] li)")) {
+    const firstWord = item.querySelector<HTMLElement>(".live-word");
+    item.classList.toggle("live-li-empty", !firstWord && !item.textContent?.trim());
+    item.classList.toggle("live-li", Boolean(firstWord));
+    if (firstWord) item.style.setProperty("--marker-delay", firstWord.style.animationDelay.split(",")[0] ?? "0ms");
+  }
 };
 
 // "Bloques": no word animation; each new paragraph, list or code block fades in once, on its turn.

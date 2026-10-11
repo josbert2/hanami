@@ -3259,6 +3259,12 @@ body[data-view="board"] .main { display: none !important; }
   100% { opacity: 1; -webkit-text-fill-color: currentColor; }
 }
 @keyframes stream-sweep { from { background-position: var(--stream-phase, 0) 0; } to { background-position: calc(var(--stream-phase, 0) + 50vw) 0; } }
+/* A list item's bullet or number appears with its first word (holdListMarkers in workspaces-next's animate-streaming.ts). */
+li.live-li::marker { animation: live-marker-in var(--stream-settle) linear both; animation-delay: var(--marker-delay, 0ms); }
+li.live-li-empty::marker { color: transparent; }
+@keyframes live-marker-in { from { color: transparent; } 20% { color: transparent; } }
+:root[data-pref-motion="off"] li.live-li::marker { animation: none; }
+@media (prefers-reduced-motion: reduce) { li.live-li::marker { animation: none; } }
 :root[data-pref-motion="off"] .live-word { animation: none; opacity: 1; background: none; -webkit-text-fill-color: currentColor; }
 @media (prefers-reduced-motion: reduce) { .live-word { animation: none; opacity: 1; background: none; -webkit-text-fill-color: currentColor; } }
 
@@ -5716,19 +5722,15 @@ body[data-view="copy"] .main { display: none !important; }
 /* «Solo un punto»: the workspace gets a dot instead of the count of unread sessions. */
 .workspace-unread.is-dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }
 /* Links handed over on their own: a soft pastel pill, one click opens it (local servers in green, sites in blue). */
-.url-pill { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 24px; padding: 0 10px 0 9px; margin: 0 1px; border-radius: 99px; vertical-align: -0.15em; font: 500 0.88em/1 var(--font); text-decoration: none; white-space: nowrap; overflow: hidden; transition: background 120ms ease-out; }
-/* a.url-pill twice: beats «.message-assistant a» (the theme's link color), which turned the text red on green. */
-a.url-pill.url-pill { background: color-mix(in srgb, #8ec5ff 12%, transparent); color: #c4e1ff; box-shadow: inset 0 0 0 1px color-mix(in srgb, #8ec5ff 22%, transparent); }
-a.url-pill.url-pill:hover { background: color-mix(in srgb, #8ec5ff 20%, transparent); color: #e2f0ff; }
-.url-pill b { font-weight: 600; color: inherit; }
-.url-pill span:not(.source-icon) { color: inherit; opacity: 0.68; overflow: hidden; text-overflow: ellipsis; font-weight: 450; }
+.url-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 22px; padding: 0 8px; margin: 0 1px; border-radius: 6px; vertical-align: -0.2em; font: 500 0.88em/1 var(--font); text-decoration: none; white-space: nowrap; overflow: hidden; transition: background 120ms ease-out; }
+/* a.url-pill twice: beats «.message-assistant a» (the theme's link color). Neutral chip: only the dot or favicon has color. */
+a.url-pill.url-pill { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); box-shadow: none; }
+a.url-pill.url-pill:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+.url-pill b { font-weight: 550; color: inherit; overflow: hidden; text-overflow: ellipsis; }
+.url-pill span:not(.source-icon) { color: inherit; opacity: 0.5; overflow: hidden; text-overflow: ellipsis; font-weight: 450; }
 .url-pill svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; }
 .url-pill .source-icon { width: 14px; height: 14px; font-size: 8px; }
-a.url-pill.url-pill.is-local { background: color-mix(in srgb, #9be3b6 11%, transparent); color: #bdf0cf; box-shadow: inset 0 0 0 1px color-mix(in srgb, #9be3b6 20%, transparent); }
-a.url-pill.url-pill.is-local:hover { background: color-mix(in srgb, #9be3b6 18%, transparent); color: #dcf8e6; }
-.url-pill-dot { width: 6px; height: 6px; border-radius: 99px; flex: none; background: #9be3b6; }
-:root[data-scheme="light"] a.url-pill.url-pill { color: #1f5f99; }
-:root[data-scheme="light"] a.url-pill.url-pill.is-local { color: #1d7a45; }
+.url-pill-dot { width: 6px; height: 6px; border-radius: 99px; flex: none; background: #3ecf7a; box-shadow: 0 0 0 3px color-mix(in srgb, #3ecf7a 22%, transparent); }
 
 /* Mensaje fijado (pinned-ask.js): a pill under the header with your last ask and Claude's progress through its tasks. */
 .pinned-ask-wrap { position: absolute; z-index: 3; left: 0; right: 0; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
