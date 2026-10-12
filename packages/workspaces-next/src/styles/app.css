@@ -5,7 +5,6 @@
 @import "./session-tabs.css";
 @import "./mochi-dock.css";
 @import "./environment-panel.css";
-@import "./fluent.css";
 @import "./px0.css";
 
 /* The legacy root font is 14px, so Tailwind's rem scale would come out 12% small: spacing, text and radii in px. */
@@ -484,3 +483,9 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 /* In the narrower column the logins keep their names: who saved it and when gives way. */
 .wss-cards.is-columns .creds-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
 .wss-cards.is-columns .creds-who { display: none; }
+
+/* Fluent: el estudio de gradientes ocupa toda la vista (sus estilos van dentro de un Shadow DOM). */
+.fluent-host { flex: 1; width: 100%; height: 100%; min-height: 0; min-width: 0; }
+/* Fluent y Backgrounds ocupan la ventana entera: se ocultan la lista, la conversación y el panel lateral. */
+body[data-view="fluent"] .sidebar, body[data-view="fluent"] .main, body[data-view="fluent"] .side-panel,
+body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, body[data-view="backgrounds"] .side-panel { display: none !important; }

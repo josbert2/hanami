@@ -1,0 +1,16 @@
+import type { View } from "@/views";
+
+export interface MicroApp {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  iconUrl: string;
+  cover: string;
+  version: string;
+  platforms: string;
+  repoUrl: string;
+  downloadUrl: string | null;
+  /** Si la app vive dentro de Workspaces, la vista que abre el botón "Abrir". */
+  view?: View;
+}

@@ -2,6 +2,7 @@
 import { AccentGroup } from "./appearance/accent-group";
 import { AfkSettingsCard } from "./general/afk/afk-settings-card";
 import { AgentationGroup } from "./integrations/agentation-group";
+import { MicroAppsGroup } from "./micro-apps/micro-apps-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
@@ -96,6 +97,17 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
         </svg>
         <span>
           Mochi
+        </span>
+      </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="micro-apps" aria-current={isNavCurrent("micro-apps")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <rect x="3" y="3" width="7" height="7" rx="2" />
+          <rect x="14" y="3" width="7" height="7" rx="2" />
+          <rect x="3" y="14" width="7" height="7" rx="2" />
+          <rect x="14" y="14" width="7" height="7" rx="2" />
+        </svg>
+        <span>
+          Micro apps
         </span>
       </button>
       <button type="button" className="settings-nav-item" data-settings-nav="keys" aria-current={isNavCurrent("keys")}>
@@ -231,6 +243,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <NotificationsGroup isSectionShown={isSectionShown} />
       <SoundsGroup isSectionShown={isSectionShown} />
       <MochiGroup isSectionShown={isSectionShown} />
+      <MicroAppsGroup isSectionShown={isSectionShown} />
       <AgentationGroup isSectionShown={isSectionShown} />
       <ConnectorsGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="keys" hidden={!isSectionShown("keys")}>
