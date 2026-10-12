@@ -1764,20 +1764,90 @@ const createInputQueue = () => {
 
 const closeWarm = (warm) => {
   clearTimeout(warm.idleTimer);
+  if (warm.backgroundTasks?.length) setBackground(warm.runRef.current?.workspaceId, warm.sessionId, []);
   warmPool.delete(warm);
   if (warm.sessionId && warmBySession.get(warm.sessionId) === warm) warmBySession.delete(warm.sessionId);
   warm.input.close();
   warm.abortController.abort();
 };
 
+// Idle processes close after a while, except one whose background agents are still working: closing it would kill them.
 const parkWarm = (warm) => {
   clearTimeout(warm.idleTimer);
+  if (warm.backgroundTasks?.length) return;
   warm.idleTimer = setTimeout(() => closeWarm(warm), WARM_IDLE_MS);
+};
+
+// ── Background agents ────────────────────────────────────────────────────────────────────────────
+// A run can end ("Listo") while agents it launched in the background keep working in its (warm) process. The thread
+// shows them as working until they finish; then Claude picks up their results by itself, in a run of its own
+// (startFollowUpRun), which the thread streams and notifies like any other.
+const backgroundBySession = new Map();
+// A task's report this close before a run started may still be getting its own turn when the run's message goes in.
+const NOTIFIED_TURN_WINDOW_MS = 15_000;
+
+const backgroundSnapshot = () => [...backgroundBySession.entries()].map(([sessionId, entry]) => ({ sessionId, ...entry }));
+
+const setBackground = (workspaceId, sessionId, tasks) => {
+  if (!sessionId) return;
+  const previous = backgroundBySession.get(sessionId);
+  if (!tasks.length && !previous) return;
+  if (tasks.length) backgroundBySession.set(sessionId, { workspaceId, tasks, since: previous?.since ?? Date.now() });
+  else backgroundBySession.delete(sessionId);
+  broadcast({ type: "background", workspaceId, sessionId, tasks, since: backgroundBySession.get(sessionId)?.since ?? null });
+};
+
+// Every live, non-housekeeping task of the process, with the Agent call that launched it when task_started said so.
+const trackBackgroundTasks = (warm, message, workspaceId) => {
+  if (message.type !== "system") return false;
+  if (message.subtype === "task_started" && message.tool_use_id) {
+    (warm.taskTools ??= new Map()).set(message.task_id, { toolUseId: message.tool_use_id, agentType: message.subagent_type ?? null });
+    return false;
+  }
+  // The process answers a task's report in a turn of its own (see the warm loop).
+  if (message.subtype === "task_notification") {
+    warm.notifiedAt = Date.now();
+    return false;
+  }
+  if (message.subtype !== "background_tasks_changed" || !Array.isArray(message.tasks)) return false;
+  warm.backgroundTasks = message.tasks
+    .filter((task) => !task.ambient)
+    .map((task) => ({ id: task.task_id, type: task.task_type, description: task.description, toolUseId: warm.taskTools?.get(task.task_id)?.toolUseId ?? null, agentType: warm.taskTools?.get(task.task_id)?.agentType ?? null }));
+  setBackground(workspaceId, warm.sessionId, warm.backgroundTasks);
+  if (!warm.backgroundTasks.length && warm.runRef.current?.ended !== false) parkWarm(warm);
+  if (warm.backgroundTasks.length) clearTimeout(warm.idleTimer);
+  return true;
+};
+
+// The turn Claude starts by itself after its run already ended: a background agent reported back, or the answer to a
+// message whose run a background task's own turn ended too early.
+const startFollowUpRun = (previous, warm) => {
+  const liveRun = {
+    id: randomUUID(),
+    studioDirectory: previous.studioDirectory ?? null,
+    workspaceId: previous.workspaceId,
+    sessionId: previous.sessionId,
+    state: "working",
+    title: "Claude siguió por su cuenta",
+    activity: "Retomando",
+    startedAt: Date.now(),
+    source: previous.source === "studio" ? "studio" : "user",
+    model: previous.model,
+    changes: new Map(),
+    abortController: warm.abortController,
+    ended: false,
+    resumeWith: previous.resumeWith,
+  };
+  clearTimeout(warm.idleTimer);
+  runs.set(liveRun.id, liveRun);
+  saveLiveRuns();
+  broadcast({ type: "run", run: runSnapshot(liveRun) });
+  return liveRun;
 };
 
 const openWarm = ({ key, runRef, options, firstMessage }) => {
   // Over the cap, the idle process unused the longest goes first; busy ones are never closed for this.
-  const idle = [...warmPool].filter((candidate) => candidate.runRef.current?.ended !== false).sort((first, second) => first.lastUsedAt - second.lastUsedAt);
+  const idle = [...warmPool].filter((candidate) => candidate.runRef.current?.ended !== false && !candidate.backgroundTasks?.length).sort((first, second) => first.lastUsedAt - second.lastUsedAt);
   while (warmPool.size >= WARM_MAX_PROCESSES && idle.length) closeWarm(idle.shift());
   const liveRun = runRef.current;
   const warm = { key, runRef, input: createInputQueue(), abortController: liveRun.abortController, sessionId: null, idleTimer: null, lastUsedAt: Date.now() };
@@ -1787,8 +1857,23 @@ const openWarm = ({ key, runRef, options, firstMessage }) => {
   (async () => {
     try {
       for await (const message of warmQuery) {
-        const current = warm.runRef.current;
+        let current = warm.runRef.current;
+        if (trackBackgroundTasks(warm, message, current?.workspaceId)) continue;
+        // A main-thread turn after the run ended: a background agent reported back and Claude picks it up by itself.
+        const isMainTurn = (message.type === "assistant" || message.type === "stream_event") && !message.parent_tool_use_id;
+        if (current?.ended && isMainTurn && current.sessionId) {
+          current = startFollowUpRun(current, warm);
+          warm.runRef.current = current;
+        }
         if (!current || current.ended) continue;
+        if (isMainTurn) current.hasAnswered = true;
+        // A turn the process ran on its own (a background task reporting back) can end just as a new message goes in;
+        // its result isn't this run's, which would otherwise end at once ("Listo en 0.6 s") and lose its answer.
+        const isOwnTurnResult = warm.notifiedAt && warm.notifiedAt > (current.startedAt ?? 0) - NOTIFIED_TURN_WINDOW_MS;
+        if (message.type === "result" && !current.hasAnswered && isOwnTurnResult && message.subtype === "success" && !message.is_error) {
+          warm.notifiedAt = 0;
+          continue;
+        }
         warm.lastUsedAt = Date.now();
         handleRunMessage(current, message);
         if (current.sessionId && !warm.sessionId) {
@@ -2198,7 +2283,8 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
   const liveStarts = [...runs.values()].filter((liveRun) => liveRun.sessionId === sessionId && ["working", "approval"].includes(liveRun.state)).map((liveRun) => liveRun.startedAt ?? 0);
   const liveSince = liveStarts.length ? Math.min(...liveStarts) : Infinity;
   for (const tool of toolsById.values()) {
-    if (tool.status === "running" && ((toolStartedAt.get(tool.id) ?? 0) < liveSince || times.notified?.has(tool.id))) tool.status = "done";
+    const isStillWorking = backgroundBySession.get(sessionId)?.tasks.some((task) => task.toolUseId === tool.id);
+    if (tool.status === "running" && !isStillWorking && ((toolStartedAt.get(tool.id) ?? 0) < liveSince || times.notified?.has(tool.id))) tool.status = "done";
   }
   if (lastUsage) {
     items.push({ kind: "usage", id: "usage", usage: { ...usageFrom(lastUsage.message.usage), model: lastUsage.message.model, contextWindow: windowFor(lastUsage.message.model) } });
@@ -2624,7 +2710,7 @@ const route = async (request, response) => {
     if (missed) response.write(missed.join(""));
     else {
       response.write(
-        `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), lens: lensConnections(), agentation: agentation.status() })}\n\n`,
+        `data: ${JSON.stringify({ type: "hello", runs: [...runs.values()].map(runSnapshot), background: backgroundSnapshot(), permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean), lens: lensConnections(), agentation: agentation.status() })}\n\n`,
       );
     }
     eventClients.add(response);

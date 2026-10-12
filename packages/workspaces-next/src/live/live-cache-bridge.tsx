@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { syncStatusQuery, workspacesQuery } from "@/api/queries";
 import { FINISHED_VISIBLE_MS } from "@/constants";
-import { isLensConnection, isPermission, isRun, isSyncStatus, listOf } from "./event-guards";
+import { useBackgroundStore } from "./background-store";
+import { isBackgroundTask, isLensConnection, isPermission, isRun, isSyncStatus, listOf } from "./event-guards";
 import { useLensConnectionsStore } from "./lens-connections-store";
 import { useRunsStore } from "./runs-store";
 import { useLiveEvent } from "./use-live-event";
@@ -19,6 +20,19 @@ export const LiveCacheBridge = () => {
   useLiveEvent("hello", (event) => {
     runsStore.receiveHello(listOf(event.runs, isRun), Array.isArray(event.permissions) ? listOf(event.permissions, isPermission) : null);
     if (Array.isArray(event.lens)) useLensConnectionsStore.getState().setConnections(listOf(event.lens, isLensConnection));
+    if (Array.isArray(event.background)) {
+      useBackgroundStore.getState().receiveAll(
+        event.background.flatMap((entry: unknown) =>
+          typeof entry === "object" && entry !== null && "sessionId" in entry && typeof entry.sessionId === "string" && "workspaceId" in entry && typeof entry.workspaceId === "string"
+            ? [{ sessionId: entry.sessionId, workspaceId: entry.workspaceId, tasks: listOf("tasks" in entry ? entry.tasks : [], isBackgroundTask), since: "since" in entry ? Number(entry.since) || Date.now() : Date.now() }]
+            : [],
+        ),
+      );
+    }
+  });
+  useLiveEvent("background", (event) => {
+    if (typeof event.sessionId !== "string" || typeof event.workspaceId !== "string") return;
+    useBackgroundStore.getState().receive(event.sessionId, { workspaceId: event.workspaceId, tasks: listOf(event.tasks, isBackgroundTask), since: Number(event.since) || Date.now() });
   });
   useLiveEvent("lens", (event) => useLensConnectionsStore.getState().setConnections(listOf(event.connections, isLensConnection)));
   useLiveEvent("run", (event) => {

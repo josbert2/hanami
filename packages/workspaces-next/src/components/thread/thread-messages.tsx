@@ -3,6 +3,7 @@ import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import type { Run, Workspace } from "@/api/types";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { formatWhen } from "@/utils/format-when";
+import { BackgroundAgentsNote } from "./background-agents-note";
 import { HeroEmpty } from "./hero-empty";
 import { LiveAnswer } from "./live-answer";
 import { PermissionCard } from "./permission-card";
@@ -229,6 +230,7 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
             ) : null}
             <ThreadTurns turns={turns} hasLiveRun={Boolean(run)} context={turnsContext} />
             {run ? null : <LastActivityNote items={items} />}
+            {run ? null : <BackgroundAgentsNote sessionId={sessionId} />}
             {hasStreaming && run ? <LiveAnswer runId={run.runId} workspaceColor={workspace.color} onGrow={onLiveGrow} /> : null}
             {planPermissions.map((permission) => (
               <PermissionCard key={permission.id} permission={permission} onChoose={onChoosePermission} />

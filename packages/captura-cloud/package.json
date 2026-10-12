@@ -1,0 +1,14 @@
+{
+  "name": "@react-scan/captura-cloud",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Backend de Captura: cuentas y enlaces para compartir capturas y grabaciones (Node + MySQL, en Docker).",
+  "scripts": {
+    "start": "node server.mjs",
+    "add-user": "node server.mjs add-user"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.5"
+  }
+}

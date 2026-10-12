@@ -1,0 +1,31 @@
+{
+  "name": "@react-scan/captura",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Captura: app de captura, grabación y edición de la suite Lens, igual a Shotbase. Tauri 2 en Windows, UI en Vite + React.",
+  "scripts": {
+    "dev": "vp dev",
+    "typecheck": "tsc --noEmit",
+    "dev:win": "bash scripts/build-windows.sh --run",
+    "check:win": "bash scripts/build-windows.sh --check"
+  },
+  "dependencies": {
+    "@crabnebula/tauri-plugin-drag": "^2.1.0",
+    "@tauri-apps/api": "^2.12.3",
+    "gifenc": "1.0.3",
+    "lucide-react": "^1.55.0",
+    "mediabunny": "1.59.1",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "tailwindcss": "^4.2.4",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5"
+  }
+}

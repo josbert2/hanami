@@ -19,7 +19,7 @@ interface ThreadState {
   appendThinking: (runId: string, text: string, maxChars: number) => void;
   clearRunText: (runId: string, which: "streaming" | "thinking" | "both") => void;
   moveRunItems: (runId: string, sessionId: string) => void;
-  settleRunningTools: (key: string) => void;
+  settleRunningTools: (key: string, keepIds?: Set<string>) => void;
   receiveCheckpoints: (workspaceId: string, checkpoints: Checkpoint[]) => void;
   addCheckpoint: (checkpoint: Checkpoint) => void;
   rememberSentImages: (itemId: string, urls: string[]) => void;
@@ -59,9 +59,10 @@ const applyItem = (list: ThreadItem[], item: IncomingItem): ThreadItem[] => {
   return existing ? list : [...list, item];
 };
 
-// Tools still "running" when their run ends (background agents die with it) are over too.
-const settleTool = (tool: ToolItem): ToolItem => {
-  const children = tool.children?.some((child) => child.status === "running") ? tool.children.map(settleTool) : tool.children;
+// Tools still "running" when their run ends are over too, except background agents that keep working (keepIds).
+const settleTool = (tool: ToolItem, keepIds?: Set<string>): ToolItem => {
+  if (keepIds?.has(tool.id)) return tool;
+  const children = tool.children?.some((child) => child.status === "running") ? tool.children.map((child) => settleTool(child, keepIds)) : tool.children;
   return tool.status === "running" || children !== tool.children ? { ...tool, status: tool.status === "running" ? "done" : tool.status, children } : tool;
 };
 
@@ -106,11 +107,11 @@ export const useThreadStore = create<ThreadState>((set) => ({
       streamingByRun: which === "thinking" ? current.streamingByRun : withoutKey(current.streamingByRun, runId),
       thinkingByRun: which === "streaming" ? current.thinkingByRun : withoutKey(current.thinkingByRun, runId),
     })),
-  settleRunningTools: (key) =>
+  settleRunningTools: (key, keepIds) =>
     set((current) => {
       const list = current.itemsByKey[key];
       if (!list) return current;
-      const settled = list.map((item) => (item.kind === "tool" ? settleTool(item) : item));
+      const settled = list.map((item) => (item.kind === "tool" ? settleTool(item, keepIds) : item));
       return settled.some((item, index) => item !== list[index]) ? { itemsByKey: { ...current.itemsByKey, [key]: settled } } : current;
     }),
   moveRunItems: (runId, sessionId) =>

@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { sessionsQuery } from "@/api/queries";
-import { isRun } from "@/live/event-guards";
+import { backgroundToolIds } from "@/live/background-store";
+import { isBackgroundTask, isRun, listOf } from "@/live/event-guards";
+import { useRunsStore } from "@/live/runs-store";
 import { useLiveEvent } from "@/live/use-live-event";
 import { isClockDone } from "./stream/animate-streaming";
 import { streamAppearance } from "./stream/stream-appearance";
@@ -111,13 +113,20 @@ export const useThreadLiveEvents = () => {
       { kind: "note", id: `result-${runId}`, isError, text: isError ? `Se detuvo: ${textOf(event.text) || "error"}` : `Listo en ${seconds}${cost}` },
     ]);
   });
+  // An agent that finished in the background stops spinning (its run ended long ago).
+  useLiveEvent("background", (event) => {
+    const sessionId = event.sessionId;
+    if (typeof sessionId !== "string" || Object.values(useRunsStore.getState().runs).some((run) => run.sessionId === sessionId && LIVE_STATES.has(run.state))) return;
+    const stillWorking = new Set(listOf(event.tasks, isBackgroundTask).flatMap((task) => (task.toolUseId ? [task.toolUseId] : [])));
+    useThreadStore.getState().settleRunningTools(sessionId, stillWorking);
+  });
   useLiveEvent("run", (event) => {
     const run = event.run;
     if (!isRun(run)) return;
     if (run.sessionId) useThreadStore.getState().moveRunItems(run.runId, run.sessionId);
     if (LIVE_STATES.has(run.state)) return;
     finishRunText(run.runId);
-    useThreadStore.getState().settleRunningTools(keyOf(run.sessionId, run.runId));
+    useThreadStore.getState().settleRunningTools(keyOf(run.sessionId, run.runId), backgroundToolIds(run.sessionId));
     void queryClient.invalidateQueries({ queryKey: sessionsQuery(run.workspaceId).queryKey });
   });
 };
