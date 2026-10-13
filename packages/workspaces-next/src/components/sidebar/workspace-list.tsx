@@ -24,7 +24,7 @@ import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
 import { WorkspaceRow } from "./workspace-row";
-import { workspaceLiveInfo, workspaceRunState } from "./workspace-status";
+import { isIdleWorkspace, workspaceLiveInfo, workspaceRunState } from "./workspace-status";
 
 // Unread sessions from the summary's newest ones; the open workspace counts from its live list and never counts the
 // open session.
@@ -109,43 +109,69 @@ export const WorkspaceList = () => {
 
   const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: shown, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [shown, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);
 
+  const renderRow = (workspace: Workspace) => {
+    const isCurrent = workspace.id === currentWorkspaceId;
+    const currentSessions = isCurrent ? (sessions.data ?? []) : [];
+    return (
+      <Fragment key={workspace.id}>
+        <WorkspaceRow
+          workspace={workspace}
+          runState={workspaceRunState(live, workspace.id)}
+          {...workspaceLiveInfo(live, workspace.id)}
+          now={now}
+          isCurrent={isCurrent}
+          showTip={isMini || ["rail", "both"].includes(appearance.compact)}
+          unread={appearance.unreadMode === "off" ? 0 : unreadCountOf(workspace, seenSessions, isCurrent && sessions.data ? { sessions: sessions.data, sessionId: currentSessionId } : null)}
+          unreadAsDot={appearance.unreadMode === "dot"}
+          annotations={pendingAnnotations[workspace.id] ?? 0}
+          sessionCount={isCurrent ? currentSessionCount(workspace, currentSessions) : (workspace.sessionCount ?? 0)}
+          sessionsToggle={isCurrent && currentSessions.length ? { isCollapsed: sessionsCollapsed, onToggle: toggleSessions } : null}
+          isPopping={justPinnedId === workspace.id}
+          onOpen={openWorkspace}
+          onTogglePin={onTogglePin}
+          onSettings={openWorkspaceSettings}
+        />
+        {isCurrent && currentSessions.length && !sessionsCollapsed ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
+      </Fragment>
+    );
+  };
+
   const renderGroup = (group: WorkspaceGroup) => {
     const isArchive = group.name === ARCHIVED_GROUP;
     const isExpanded = isArchive ? collapsedGroups.includes(ARCHIVED_OPEN_KEY) : !collapsedGroups.includes(group.name);
     return (
       <Fragment key={group.name}>
         <GroupHeader group={group.name} count={group.workspaces.length} isExpanded={isExpanded} onToggle={() => !groupSort.isClickAfterDrag() && toggleGroup(isArchive ? ARCHIVED_OPEN_KEY : group.name)} />
-        {isExpanded
-          ? group.workspaces.map((workspace) => {
-              const isCurrent = workspace.id === currentWorkspaceId;
-              const currentSessions = isCurrent ? (sessions.data ?? []) : [];
-              return (
-                <Fragment key={workspace.id}>
-              <WorkspaceRow
-                workspace={workspace}
-                runState={workspaceRunState(live, workspace.id)}
-                {...workspaceLiveInfo(live, workspace.id)}
-                now={now}
-                isCurrent={isCurrent}
-                showTip={isMini || ["rail", "both"].includes(appearance.compact)}
-                unread={appearance.unreadMode === "off" ? 0 : unreadCountOf(workspace, seenSessions, isCurrent && sessions.data ? { sessions: sessions.data, sessionId: currentSessionId } : null)}
-                unreadAsDot={appearance.unreadMode === "dot"}
-                annotations={pendingAnnotations[workspace.id] ?? 0}
-                sessionCount={isCurrent ? currentSessionCount(workspace, currentSessions) : (workspace.sessionCount ?? 0)}
-                sessionsToggle={isCurrent && currentSessions.length ? { isCollapsed: sessionsCollapsed, onToggle: toggleSessions } : null}
-                isPopping={justPinnedId === workspace.id}
-                onOpen={openWorkspace}
-                onTogglePin={onTogglePin}
-                onSettings={openWorkspaceSettings}
-              />
-              {isCurrent && currentSessions.length && !sessionsCollapsed ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
-                </Fragment>
-              );
-            })
-          : null}
+        {isExpanded ? group.workspaces.map(renderRow) : null}
       </Fragment>
     );
   };
+
+  // The narrow bar has no group headers: what moved in the last hour on top, the rest under a line with a clock, grey
+  // until hovered. Archived ones stay out, like their group's header.
+  if (isMini) {
+    const ordered = [...top, ...bottom].filter((group) => group.name !== ARCHIVED_GROUP).flatMap((group) => group.workspaces);
+    const idle = ordered.filter((workspace) => isIdleWorkspace(workspace, live, now, currentWorkspaceId));
+    const active = ordered.filter((workspace) => !idle.includes(workspace));
+    return (
+      <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces">
+        {active.map(renderRow)}
+        {idle.length ? (
+          <>
+            <div className="ws-idle-line" role="separator" aria-label="Sin actividad en la última hora" data-tip="Sin actividad en la última hora">
+              <svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </div>
+            <div className="ws-idle">{idle.map(renderRow)}</div>
+          </>
+        ) : null}
+        <SnoozeMenu />
+        <WorkspaceContextMenu />
+      </nav>
+    );
+  }
 
   return (
     <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces" onPointerDown={groupSort.onPointerDown} onKeyDown={groupSort.onKeyDown}>

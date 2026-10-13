@@ -28,6 +28,11 @@ export const categoryOf = (workspace: Workspace, live: LiveRuns, now: number, cu
   return now - (workspace.lastActivity ?? 0) > AUTO_PAUSE_MS ? "En pausa" : group;
 };
 
+// Over an hour with nothing running: the narrow bar drops it under the clock line. The open one and «Nunca en pausa»
+// stay up.
+export const isIdleWorkspace = (workspace: Workspace, live: LiveRuns, now: number, currentWorkspaceId: string | null) =>
+  !workspace.neverPause && workspace.id !== currentWorkspaceId && !runsOfWorkspace(live, workspace.id).length && now - (workspace.lastActivity ?? 0) > AUTO_PAUSE_MS;
+
 export const isSubagentRun = (run: Run) => run.state === "working" && /^(?:preparando: )?delegando/i.test(run.activity ?? "");
 
 // What a row's subline shows about its live runs, as plain values: rows stay memoized while another workspace's run
