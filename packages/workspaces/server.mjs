@@ -133,6 +133,21 @@ const syncAfkWallpapers = () => {
   })();
   return afkWallpaperSync.running;
 };
+// The wallpapers in the Sincronizar check: what this PC has against fondos.json on the VPS. The ones missing here
+// download by themselves; the ones only here go up with tools/subir-fondos.sh.
+const afkWallpapersCheck = async () => {
+  mkdirSync(AFK_WALLPAPERS_DIRECTORY, { recursive: true });
+  const here = new Set(listAfkWallpapers().map((video) => video.id));
+  const manifest = await fetch(`${AFK_WALLPAPERS_REMOTE}/fondos.json`, { signal: AbortSignal.timeout(5000) })
+    .then((answer) => (answer.ok ? answer.json() : null))
+    .catch(() => null);
+  if (!manifest && !here.size) return null;
+  const there = new Set((manifest?.videos ?? []).map((video) => String(video.id)));
+  const onlyHere = [...here].filter((id) => !there.has(id)).length;
+  const onlyThere = [...there].filter((id) => !here.has(id)).length;
+  if (onlyThere) void syncAfkWallpapers();
+  return { group: "fondos", label: "Fondos animados", local: here.size, server: there.size, pending: onlyHere, ok: !onlyHere && !onlyThere };
+};
 const AFK_POSTERS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "afk-miniaturas");
 const AFK_UNCATEGORIZED = "General";
 // The poster comes from this far into the video (the first frame is often black or a fade-in).
@@ -3385,7 +3400,12 @@ const route = async (request, response) => {
     if (parts[2] === "logout" && method === "POST") return sendJson(response, 200, await logoutSync());
     if (parts[2] === "password" && method === "POST") return sendJson(response, 200, await changeSyncPassword(await readBody(request)));
     if (parts[2] === "now" && method === "POST") return sendJson(response, 200, await syncNow());
-    if (parts[2] === "check" && method === "GET") return sendJson(response, 200, await checkSync());
+    if (parts[2] === "check" && method === "GET") {
+      const check = await checkSync();
+      const wallpapers = await afkWallpapersCheck();
+      if (!wallpapers) return sendJson(response, 200, check);
+      return sendJson(response, 200, { ...check, ok: check.ok && wallpapers.ok, rows: [...check.rows, wallpapers] });
+    }
     if (parts[2] === "devices" && parts.length === 3 && method === "GET") return sendJson(response, 200, { devices: await syncDevices() });
     if (parts[2] === "devices" && parts[3] && method === "DELETE") return sendJson(response, 200, await revokeDevice(parts[3]));
     if (parts[2] === "workspaces" && parts[3] && method === "PUT") return sendJson(response, 200, await setWorkspaceFolder(parts[3], (await readBody(request)).path));
