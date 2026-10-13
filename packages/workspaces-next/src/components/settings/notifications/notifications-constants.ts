@@ -34,6 +34,11 @@ export const ISLAND_PLACES = [
   { id: "corner", label: "Abajo a la derecha" },
 ];
 
+export const ISLAND_NOTICE_OPTIONS = [
+  { id: "off", label: "Completo" },
+  { id: "on", label: "Compacto" },
+];
+
 export const ISLAND_SIZES = [
   { id: "s", label: "Pequeño", dotPx: "10px" },
   { id: "m", label: "Mediano", dotPx: "13px" },

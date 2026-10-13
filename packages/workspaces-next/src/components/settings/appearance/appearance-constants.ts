@@ -53,6 +53,7 @@ export const APPEARANCE_DEFAULTS = {
   soundHidden: "off",
   minimap: "on",
   islandOthers: "on",
+  islandCompact: "off",
   islandPlace: "header",
   islandSize: "m",
   mochiOutfits: "on",

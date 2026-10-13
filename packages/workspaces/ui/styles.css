@@ -354,6 +354,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
   z-index: 10;
 }
 .island-text { flex: 1; min-width: 0; line-height: 1.35; }
+/* Avisos compactos: cerrada, la isla es solo Mochi; su cara dice el estado y el texto queda en el tooltip. */
+:root[data-pref-island-compact="on"] .island:not(.is-expanded) :is(.island-text, .island-dots) { display: none; }
 .island-title { font-weight: 500; font-size: 13.5px; }
 .island-activity { font-family: var(--mono); font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .island-dots { display: flex; gap: 5px; }

@@ -5,13 +5,14 @@ import { SettingsRowText } from "@/components/settings/appearance/settings-row-t
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
 import { MochiPetCard } from "./mochi-pet-card";
 import { ProfileTransitionRows } from "./profile-transition-rows";
-import { ISLAND_PLACES, ISLAND_SIZES, MOCHI_EXTRA_SWITCHES } from "./notifications-constants";
+import { ISLAND_NOTICE_OPTIONS, ISLAND_PLACES, ISLAND_SIZES, MOCHI_EXTRA_SWITCHES } from "./notifications-constants";
 
 export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const place = appearanceText(values, "islandPlace") === "corner" ? "corner" : "header";
   const size = appearanceText(values, "islandSize") || "m";
   const isShowingOthers = appearanceText(values, "islandOthers") !== "off";
+  const isCompact = appearanceText(values, "islandCompact") === "on";
   const switchRow = (key: (typeof MOCHI_EXTRA_SWITCHES)[number]["key"], label: string, hint: string) => {
     const isOn = appearanceText(values, key) !== "off";
     return (
@@ -49,6 +50,16 @@ export const MochiGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             {ISLAND_SIZES.map((option) => (
               <button key={option.id} type="button" data-island-size={option.id} aria-pressed={size === option.id} onClick={() => setAppearance({ islandSize: option.id })}>
                 <i style={{ "--d": option.dotPx }}></i>
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Avisos de la isla" hint="Completo: Mochi con el texto de lo que pasa. Compacto: solo Mochi, que lo dice con la cara (destellos al terminar, ! al pedir permiso, ? al preguntar); al pasar el mouse ves el texto y con un clic el detalle." />
+          <div className="island-size" role="radiogroup" aria-label="Avisos de la isla">
+            {ISLAND_NOTICE_OPTIONS.map((option) => (
+              <button key={option.id} type="button" role="radio" aria-checked={isCompact === (option.id === "on")} aria-pressed={isCompact === (option.id === "on")} onClick={() => setAppearance({ islandCompact: option.id })}>
                 {option.label}
               </button>
             ))}
