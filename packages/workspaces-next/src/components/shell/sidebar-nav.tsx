@@ -12,11 +12,11 @@ import { RAIL_ITEMS, RAIL_SETTINGS_ITEM } from "./rail-items";
 import { NewWorkspaceSplit } from "./new-workspace-split";
 
 // Ajustes → Interfaz → Navegación. "sidebar" (the default, like T3 Code): no rail; the workspaces are the navigation,
-// four sections sit at the foot of the sidebar and every other one opens from Ctrl K ("Ir a …"). "rail": the icon rail.
+// five sections sit at the foot of the sidebar and every other one opens from Ctrl K ("Ir a …"). "rail": the icon rail.
 export const useIsSidebarNav = () => useAppearanceStore((state) => state.values.navStyle !== "rail");
 
 const ARCHIVE_SECTION = "archive";
-const FOOT_VIEWS: View[] = ["summary", "board", "notes", "agents"];
+const FOOT_VIEWS: View[] = ["summary", "board", "notes", "copy", "agents"];
 const FOOT_ITEMS = FOOT_VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 const SearchIcon = () => (
