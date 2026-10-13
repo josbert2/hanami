@@ -56,6 +56,7 @@ import {
   signalCompanionPreview,
   signalIsCompanionShown,
   signalIslandMode,
+  signalIslandNotice,
   pinIslandFromUrl,
   signalIslandSimulation,
   signalWaterReminder,
@@ -487,8 +488,10 @@ export const CompanionIsland = () => {
   useEffect(() => {
     if (!autoOpenKey || refAutoOpenedFor.current === autoOpenKey) return;
     refAutoOpenedFor.current = autoOpenKey;
-    signalIsExpanded.value = true;
+    const isCompact = signalIslandNotice.peek() === "compact";
     if (!autoOpenKey.startsWith("done")) {
+      if (isCompact) return;
+      signalIsExpanded.value = true;
       signalChosenView.value = null;
       return;
     }
@@ -498,12 +501,16 @@ export const CompanionIsland = () => {
       .find((annotation) => annotation.id === doneAnnotationId);
     // A finished mockup goes straight to its preview; it does not close by itself.
     if (doneAnnotationId && doneAnnotation?.attributes?.enlaceMockup) {
+      signalIsExpanded.value = true;
       markMockupOpened(doneAnnotationId);
       signalMockupAnnotationId.value = doneAnnotationId;
       signalChosenView.value = "mockup";
       return;
     }
     signalFinishedAnnotationId.value = doneAnnotationId;
+    // Compact notices: the island stays closed and the character's face says it; a click opens the detail.
+    if (isCompact) return;
+    signalIsExpanded.value = true;
     signalChosenView.value = "finished";
     signalAutoClose.value = {
       deadline: Date.now() + COMPANION_FINISHED_AUTO_CLOSE_MS,
@@ -515,6 +522,8 @@ export const CompanionIsland = () => {
   useEffect(() => {
     if (!workspaceAttentionKey || refWorkspaceOpenedFor.current === workspaceAttentionKey) return;
     refWorkspaceOpenedFor.current = workspaceAttentionKey;
+    // Compact notices: the island stays closed and the character's face says it; a click opens the detail.
+    if (signalIslandNotice.peek() === "compact") return;
     signalChosenView.value = "workspace";
     signalIsExpanded.value = true;
   }, [workspaceAttentionKey]);

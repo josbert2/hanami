@@ -8,11 +8,13 @@ import {
   COMPANION_SIMULATION_MS,
   COMPANION_SOUND_STORAGE_KEY,
   COMPANION_WATER_STORAGE_KEY,
+  COMPANION_ISLAND_NOTICE_STORAGE_KEY,
 } from "~web/constants";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 import { isEmbeddedInMobileLab } from "./is-embedded-in-mobile-lab";
 
 export type IslandMode = "always" | "requests" | "never";
+export type IslandNotice = "full" | "compact";
 export type CompanionCharacter = "local" | "iris";
 // Minutes between water reminders; 0 turns them off.
 export type WaterReminderMinutes = 0 | 30 | 60;
@@ -80,6 +82,15 @@ export const setWaterReminder = (minutes: WaterReminderMinutes) => {
 
 // A state shown for a few seconds from the settings, over whatever Claude is doing.
 export const signalCompanionPreview = /* @__PURE__ */ signal<CompanionPreview | null>(null);
+
+export const signalIslandNotice = /* @__PURE__ */ signal<IslandNotice>(
+  readLocalStorage<IslandNotice>(COMPANION_ISLAND_NOTICE_STORAGE_KEY) ?? "full",
+);
+
+export const setIslandNotice = (notice: IslandNotice) => {
+  signalIslandNotice.value = notice;
+  saveLocalStorage(COMPANION_ISLAND_NOTICE_STORAGE_KEY, notice);
+};
 
 export const setIslandMode = (mode: IslandMode) => {
   signalIslandMode.value = mode;

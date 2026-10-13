@@ -8,6 +8,8 @@ import {
   setBottomBarShown,
   setCompanionShown,
   setIslandMode,
+  setIslandNotice,
+  type IslandNotice,
   setWaterReminder,
   signalWaterReminder,
   type WaterReminderMinutes,
@@ -17,6 +19,7 @@ import {
   signalIsBottomBarShown,
   signalIsCompanionShown,
   signalIslandMode,
+  signalIslandNotice,
 } from "~web/utils/companion-settings";
 import { cn } from "~web/utils/helpers";
 import { signalLocalCompanion, triggerCompanionEmote } from "~web/utils/local-companion";
@@ -59,6 +62,11 @@ const SIMULATIONS: Array<{ view: string; label: string }> = [
   { view: "empty", label: "Nada corriendo" },
   { view: "searching", label: "Pedido enviado" },
   { view: "confused", label: "Mareado" },
+];
+
+const ISLAND_NOTICES: Array<{ id: IslandNotice; label: string }> = [
+  { id: "full", label: "Completo" },
+  { id: "compact", label: "Compacto" },
 ];
 
 const WATER_OPTIONS: Array<{ minutes: WaterReminderMinutes; label: string }> = [
@@ -170,6 +178,20 @@ export const CompanionSettingsPanel = () => {
             label={islandMode.label}
             isSelected={signalIslandMode.value === islandMode.id}
             onSelect={() => setIslandMode(islandMode.id)}
+          />
+        ))}
+      </Section>
+
+      <Section
+        title="Avisos"
+        hint="Cuando Claude termina, pregunta o falla. Completo abre la isla con el detalle; compacto la deja cerrada y te lo dice la cara del personaje (tócalo para ver el detalle)."
+      >
+        {ISLAND_NOTICES.map((notice) => (
+          <ChoiceButton
+            key={notice.id}
+            label={notice.label}
+            isSelected={signalIslandNotice.value === notice.id}
+            onSelect={() => setIslandNotice(notice.id)}
           />
         ))}
       </Section>

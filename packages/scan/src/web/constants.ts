@@ -216,6 +216,8 @@ export const COMPANION_CHARACTER_RESOLUTION_PX = 120;
 export const COMPANION_SEARCHING_MAX_MS = 15000;
 export const COMPANION_SOUND_MAX_VOLUME = 0.2;
 export const COMPANION_ISLAND_MODE_STORAGE_KEY = "react-scan-companion-island-mode-v1";
+// How the island tells you Claude finished, asks or failed: "full" opens it, "compact" only changes the character's face.
+export const COMPANION_ISLAND_NOTICE_STORAGE_KEY = "react-scan-companion-island-notice";
 export const COMPANION_SHOWN_STORAGE_KEY = "react-scan-companion-shown-v1";
 export const BOTTOM_BAR_SHOWN_STORAGE_KEY = "react-scan-bottom-bar-shown-v1";
 export const COMPANION_CHARACTER_STORAGE_KEY = "react-scan-companion-character-v1";
