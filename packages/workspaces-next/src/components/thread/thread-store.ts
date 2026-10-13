@@ -119,8 +119,12 @@ export const useThreadStore = create<ThreadState>((set) => ({
       const oldKey = `run:${runId}`;
       const moving = current.itemsByKey[oldKey];
       if (!moving) return current;
-      // A brand-new session's transcript is what already arrived live: like the legacy, it isn't fetched again.
-      return { itemsByKey: { ...withoutKey(current.itemsByKey, oldKey), [sessionId]: [...(current.itemsByKey[sessionId] ?? []), ...moving] }, loadedKeys: { ...current.loadedKeys, [sessionId]: true } };
+      // A brand-new session you started here (its first message is this run's prompt) is what already arrived live:
+      // like the legacy, it isn't fetched again. A run that only learned its session later (Claude carrying on by
+      // itself in an existing one) leaves it unloaded, so its history is read and these items stay at the end.
+      const isNewHere = !current.itemsByKey[sessionId]?.length && moving.some((item) => item.id === `${runId}-prompt`);
+      const loadedKeys = isNewHere || current.loadedKeys[sessionId] ? { ...current.loadedKeys, [sessionId]: true } : current.loadedKeys;
+      return { itemsByKey: { ...withoutKey(current.itemsByKey, oldKey), [sessionId]: [...(current.itemsByKey[sessionId] ?? []), ...moving] }, loadedKeys };
     }),
   receiveCheckpoints: (workspaceId, checkpoints) => set((current) => ({ checkpointsByWorkspace: { ...current.checkpointsByWorkspace, [workspaceId]: checkpoints } })),
   addCheckpoint: (checkpoint) =>
