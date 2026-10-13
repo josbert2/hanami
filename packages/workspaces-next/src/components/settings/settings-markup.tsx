@@ -6,6 +6,7 @@ import { MicroAppsGroup } from "./micro-apps/micro-apps-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
+import { WorkspacesOverview } from "./workspaces/workspaces-overview";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
 import { FeatureLog } from "./features/feature-log";
@@ -172,6 +173,17 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Control de versiones
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="workspaces" aria-current={isNavCurrent("workspaces")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        </svg>
+        <span>
+          Workspaces
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="vault" aria-current={isNavCurrent("vault")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="4" y="10" width="16" height="11" rx="2" />
@@ -280,6 +292,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Control de versiones
         </h2>
         <GitList />
+      </section>
+      <section className="settings-group" data-settings-section="workspaces" hidden={!isSectionShown("workspaces")}>
+        <h2>
+          Workspaces
+        </h2>
+        {isSectionShown("workspaces") ? <WorkspacesOverview /> : null}
       </section>
       <section className="settings-group" data-settings-section="vault" hidden={!isSectionShown("vault")}>
         <h2>

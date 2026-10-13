@@ -2427,6 +2427,44 @@ const sessionActivity = (workspacePath) => {
     return { sessionCount: 0, lastActivity: 0 };
   }
 };
+// The dev URL of a workspace: set in its settings, listed for its folder in ~/.config/agentation/proyectos.json, or
+// detected from what runs there.
+const devUrlFor = (workspace) => {
+  const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
+  const listed = (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && project.url && resolve(expandHome(project.ruta)) === workspace.path);
+  const detected = workspace.devUrl || listed?.url ? null : detectDevUrl(workspace.path, readWorkspaces().map((candidate) => candidate.path));
+  const url = workspace.devUrl || listed?.url || detected?.url || "";
+  const source = workspace.devUrl ? "workspace" : listed ? "proyectos" : detected ? detected.source : null;
+  return { url, source };
+};
+
+const OVERVIEW_DAYS = 14;
+const OVERVIEW_COMMITS = 3;
+const DEV_URL_PROBE_MS = 1500;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const workspaceOverview = async (workspace) => {
+  const git = (args) => run("git", ["-C", workspace.path, ...args], { timeout: GIT_TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }).then((result) => result.stdout).catch(() => null);
+  const [log, times] = await Promise.all([
+    git(["log", `-${OVERVIEW_COMMITS}`, "--format=%h%x1f%an%x1f%at%x1f%s"]),
+    git(["log", `--since=${OVERVIEW_DAYS}.days`, "--format=%at"]),
+  ]);
+  const commits = (log ?? "").split("\n").filter(Boolean).map((line) => {
+    const [sha, author, time, subject] = line.split("\x1f");
+    return { sha, author, at: Number(time) * 1000, subject };
+  });
+  // Commits per day, oldest first, the last one being today.
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const activity = Array.from({ length: OVERVIEW_DAYS }, () => 0);
+  for (const time of (times ?? "").split("\n").filter(Boolean)) {
+    const daysAgo = Math.floor((today.getTime() + DAY_MS - Number(time) * 1000) / DAY_MS);
+    if (daysAgo >= 0 && daysAgo < OVERVIEW_DAYS) activity[OVERVIEW_DAYS - 1 - daysAgo] += 1;
+  }
+  const dev = devUrlFor(workspace);
+  const devUp = dev.url ? await fetch(dev.url, { method: "HEAD", signal: AbortSignal.timeout(DEV_URL_PROBE_MS) }).then(() => true).catch(() => false) : null;
+  return { isRepo: log !== null, commits, activity, devUrl: dev.url, devUp };
+};
+
 const workspaceSummary = async (workspace) => ({
   ...workspace,
   displayPath: tildePath(workspace.path),
@@ -3493,14 +3531,10 @@ const route = async (request, response) => {
 
   // Open the project with the Lens toolbar, already sending to this workspace: its dev URL (set in its settings,
   // or the one ~/.config/agentation/proyectos.json lists for its folder) plus the Agentation name it answers to.
-  if (parts[3] === "lens" && method === "GET") {
-    const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
-    const listed = (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && project.url && resolve(expandHome(project.ruta)) === workspace.path);
-    const detected = workspace.devUrl || listed?.url ? null : detectDevUrl(workspace.path, readWorkspaces().map((candidate) => candidate.path));
-    const url = workspace.devUrl || listed?.url || detected?.url || "";
-    const source = workspace.devUrl ? "workspace" : listed ? "proyectos" : detected ? detected.source : null;
-    return sendJson(response, 200, { url, source, agentName: agentNameFor(workspace) });
-  }
+  if (parts[3] === "lens" && method === "GET") return sendJson(response, 200, { ...devUrlFor(workspace), agentName: agentNameFor(workspace) });
+
+  // Ajustes → Workspaces: the last commits, commits per day for two weeks and whether the dev URL answers.
+  if (parts[3] === "overview" && method === "GET") return sendJson(response, 200, await workspaceOverview(workspace));
 
   if (parts[3] === "credentials") {
     const changed = () => broadcast({ type: "credentials", workspaceId: workspace.id });
