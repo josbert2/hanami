@@ -11,7 +11,7 @@ html.is-desktop {
 html.is-desktop .rail,
 html.is-desktop #thread .thread-header,
 html.is-desktop :is(.sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot) { -webkit-app-region: drag; app-region: drag; }
-html.is-desktop :is(.rail, #thread .thread-header, .sidebar > .ws-split, .sidebar > .nav-head)
+html.is-desktop :is(.rail, #thread .thread-header, .sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot)
   :is(button, a, input, textarea, select, label, [role="tab"], [role="button"], [role="menu"], [role="dialog"], [contenteditable], .tabbar-tabs, .island, .pill, .tabbar-actions > *) {
   -webkit-app-region: no-drag; app-region: no-drag;
 }
