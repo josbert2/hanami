@@ -30,7 +30,6 @@ const WallpaperTile = ({ wallpaper, isChosen, onChoose }: { wallpaper: Wallpaper
     <button type="button" role="radio" aria-checked={isChosen} className="afk-wall-tile" onClick={onChoose} onPointerEnter={() => setIsHovered(true)} onPointerLeave={() => setIsHovered(false)}>
       <span className="afk-wall-thumb" style={{ backgroundImage: `url("${afkWallpaperPosterUrl(wallpaper.id)}")` }}>
         {isHovered ? <video src={afkWallpaperUrl(wallpaper.id)} autoPlay muted loop playsInline aria-hidden="true"></video> : null}
-        {/60\s*fps/i.test(wallpaper.name) ? <i className="afk-wall-badge">60 fps</i> : null}
       </span>
       {wallpaperLabel(wallpaper.name)}
     </button>
