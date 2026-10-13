@@ -85,6 +85,18 @@ const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
 const AFK_WALLPAPERS_DIRECTORY = join(homedir(), ".local", "share", "lens-workspaces", "fondos");
 const AFK_WALLPAPER_TYPES = { mp4: "video/mp4", webm: "video/webm" };
+const DESKTOP_WALLPAPER_TYPES = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+// The desktop wallpaper GNOME shows in dark mode (or the light one): a file:// URI in its settings.
+const desktopWallpaper = () => {
+  for (const key of ["picture-uri-dark", "picture-uri"]) {
+    try {
+      const value = execFileSync("gsettings", ["get", "org.gnome.desktop.background", key], { encoding: "utf8", timeout: 2000 }).trim().replace(/^'|'$/g, "");
+      const file = value.startsWith("file://") ? decodeURIComponent(value.slice("file://".length)) : "";
+      if (file && existsSync(file) && statSync(file).isFile()) return file;
+    } catch {}
+  }
+  return null;
+};
 const AFK_POSTERS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "afk-miniaturas");
 const AFK_UNCATEGORIZED = "General";
 // The poster comes from this far into the video (the first frame is often black or a fade-in).
@@ -3452,6 +3464,15 @@ const route = async (request, response) => {
         : undefined;
     pending.resolvePermission({ choice, message: body.message, answers });
     return sendJson(response, 200, { ok: true });
+  }
+
+  // Modo vidrio: la imagen del fondo de escritorio de GNOME, para desenfocarla detrás de la app.
+  if (parts[1] === "vidrio" && parts[2] === "escritorio" && method === "GET") {
+    const file = desktopWallpaper();
+    if (!file) throw new HttpError(404, "No encontré el fondo de escritorio");
+    const type = DESKTOP_WALLPAPER_TYPES[extname(file).slice(1).toLowerCase()] ?? "image/jpeg";
+    response.writeHead(200, { "content-type": type, "cache-control": "private, max-age=300" });
+    return createReadStream(file).pipe(response);
   }
 
   // Fondos animados del modo ausente: los videos de AFK_WALLPAPERS_DIRECTORY (cada subcarpeta es una categoria),

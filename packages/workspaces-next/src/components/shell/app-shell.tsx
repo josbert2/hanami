@@ -1,6 +1,7 @@
 import { CommandPalette } from "@/components/palette/command-palette";
 import { EdgeNotes } from "@/components/edgenotes/edgenotes";
 import { AfkLayer } from "@/components/settings/general/afk/afk-layer";
+import { GlassBackdrop } from "./glass-backdrop";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useTabHiddenClass } from "@/hooks/use-tab-hidden-class";
@@ -35,6 +36,7 @@ export const AppShell = () => {
       <Conversation />
       <CurrentView view={currentView} />
       <EdgeNotes />
+      <GlassBackdrop />
       <AfkLayer />
       <CommandPalette />
       <ProfileDialog />

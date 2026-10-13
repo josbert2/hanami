@@ -1,0 +1,12 @@
+/* Modo vidrio: the blurred wallpaper sits behind everything and the app's ground turns into a tint over it. */
+.glass-backdrop { position: fixed; inset: -60px; z-index: -1; background: #111 center / cover no-repeat; filter: blur(36px) saturate(125%); pointer-events: none; }
+.glass-backdrop.is-video { overflow: hidden; filter: none; }
+/* Drawn at a quarter and scaled up: the blur hides the pixels and costs a fraction. */
+.glass-backdrop.is-video video { position: absolute; top: 50%; left: 50%; width: 25%; height: 25%; object-fit: cover; transform: translate(-50%, -50%) scale(4.6); filter: blur(9px) saturate(125%); }
+:root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) {
+  --ground: color-mix(in srgb, #15161a var(--glass-tint, 62%), transparent);
+  --glass-strong: color-mix(in srgb, #1e1f24 calc(var(--glass-tint, 62%) + 14%), transparent);
+}
+:root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) :is(html, body) { background: transparent; }
+:root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) body { background: var(--ground); }
+@media (prefers-reduced-motion: reduce) { .glass-backdrop.is-video video { display: none; } }

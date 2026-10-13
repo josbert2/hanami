@@ -20,6 +20,9 @@ export const APPEARANCE_DEFAULTS = {
   compact: "off",
   contrast: 100,
   glass: 80,
+  glassMode: "off",
+  glassVideo: "",
+  glassTint: 62,
   diff: "classic",
   motion: "on",
   grouping: "on",
@@ -332,3 +335,9 @@ export const LITE_OVERRIDES = {
   profileTransition: "off",
   glass: 100,
 } as const;
+
+export const GLASS_MODES = [
+  { id: "off", label: "Apagado" },
+  { id: "desktop", label: "Fondo de escritorio" },
+  { id: "video", label: "Fondo animado" },
+];

@@ -8,6 +8,7 @@ export const applyAppearanceKey = (key: string, value: string | number) => {
   root.dataset[`pref${key.charAt(0).toUpperCase()}${key.slice(1)}`] = String(value);
   if (key === "contrast") root.style.setProperty("--pref-contrast", String(Number(value) / PERCENT));
   if (key === "glass") root.style.setProperty("--glass-pct", `${value}%`);
+  if (key === "glassTint") root.style.setProperty("--glass-tint", `${value}%`);
   if (key === "panel") root.style.setProperty("--panel-ms", `${value}ms`);
   if (key === "scheme") root.dataset.scheme = resolveScheme(String(value));
 };
