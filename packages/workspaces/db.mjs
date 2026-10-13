@@ -54,15 +54,17 @@ const SCHEMA = [
 ];
 
 // Replaces a table's rows with a list, in one transaction (rows that disappeared from the file are removed).
-const replaceRows = async (table, key, rows, columns) => {
+// `saved` is what goes to the trash for each removed row: the row's own `data` JSON, or (for a table without one)
+// an expression that builds it from the columns.
+const replaceRows = async (table, key, rows, { saved = "data" } = {}) => {
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
     const ids = rows.map((row) => row[key]);
     // Nothing leaves a table for good: what disappears from the file goes to ws_trash first, recoverable.
     const [gone] = ids.length
-      ? await connection.query(`SELECT ${key} AS item_id, data FROM ${table} WHERE ${key} NOT IN (?)`, [ids])
-      : await connection.query(`SELECT ${key} AS item_id, data FROM ${table}`);
+      ? await connection.query(`SELECT ${key} AS item_id, ${saved} AS data FROM ${table} WHERE ${key} NOT IN (?)`, [ids])
+      : await connection.query(`SELECT ${key} AS item_id, ${saved} AS data FROM ${table}`);
     for (const row of gone) await connection.query("INSERT INTO ws_trash (source, item_id, data) VALUES (?, ?, ?)", [table, String(row.item_id), JSON.stringify(row.data ?? null)]);
     if (gone.length > 1) console.warn(`[db] ${table}: ${gone.length} filas salieron del archivo; quedaron en ws_trash`);
     if (ids.length) await connection.query(`DELETE FROM ${table} WHERE ${key} NOT IN (?)`, [ids]);
@@ -161,7 +163,13 @@ STORES["tabs.json"] = {
   },
 };
 STORES["waitlist.json"] = {
-  save: (list) => replaceRows("ws_waitlist", "email", (list ?? []).map((entry, index) => ({ email: entry.email, position: index + 1, created_at: entry.at ?? null }))),
+  save: (list) =>
+    replaceRows(
+      "ws_waitlist",
+      "email",
+      (list ?? []).map((entry, index) => ({ email: entry.email, position: index + 1, created_at: entry.at ?? null })),
+      { saved: "JSON_OBJECT('email', email, 'position', position, 'created_at', created_at)" },
+    ),
   load: async () => {
     const [rows] = await pool.query("SELECT email, created_at FROM ws_waitlist ORDER BY position");
     return rows.length ? rows.map((row) => ({ email: row.email, at: row.created_at })) : undefined;
