@@ -51,6 +51,8 @@ export interface WorkspaceLensState {
   lastRun?: WorkspaceLensLastRun | null;
   permissions?: Array<WorkspaceLensPermission>;
   pedidos?: { pending: number; working: number };
+  // Workspaces → Ajustes → Mochi → Avisos de la isla en compacto.
+  islandCompact?: boolean;
 }
 
 export const signalWorkspaceLens = /* @__PURE__ */ signal<WorkspaceLensState | null>(null);

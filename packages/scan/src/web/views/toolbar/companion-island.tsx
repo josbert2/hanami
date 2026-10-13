@@ -488,7 +488,7 @@ export const CompanionIsland = () => {
   useEffect(() => {
     if (!autoOpenKey || refAutoOpenedFor.current === autoOpenKey) return;
     refAutoOpenedFor.current = autoOpenKey;
-    const isCompact = signalIslandNotice.peek() === "compact";
+    const isCompact = signalIslandNotice.peek() === "compact" || Boolean(signalWorkspaceLens.peek()?.islandCompact);
     if (!autoOpenKey.startsWith("done")) {
       if (isCompact) return;
       signalIsExpanded.value = true;
@@ -522,8 +522,9 @@ export const CompanionIsland = () => {
   useEffect(() => {
     if (!workspaceAttentionKey || refWorkspaceOpenedFor.current === workspaceAttentionKey) return;
     refWorkspaceOpenedFor.current = workspaceAttentionKey;
-    // Compact notices: the island stays closed and the character's face says it; a click opens the detail.
-    if (signalIslandNotice.peek() === "compact") return;
+    // Compact notices (here or in Workspaces' settings): the island stays closed and the character's face says it;
+    // a click opens the detail.
+    if (signalIslandNotice.peek() === "compact" || signalWorkspaceLens.peek()?.islandCompact) return;
     signalChosenView.value = "workspace";
     signalIsExpanded.value = true;
   }, [workspaceAttentionKey]);

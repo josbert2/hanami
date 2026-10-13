@@ -2634,7 +2634,17 @@ const lensState = (agent, origin) => {
     lastRun: !live && recent ? { runId: recent.runId, sessionId: recent.sessionId ?? null, state: recent.state, title: recent.title, endedAt: recent.endedAt, files: recent.files, add: recent.add, del: recent.del, errorText: recent.errorText ?? null } : null,
     permissions: pending.map((permission) => ({ id: permission.id, toolName: permission.toolName, summary: permission.summary, questions: permission.toolName === "AskUserQuestion" ? permission.input?.questions ?? [] : undefined, canAlwaysAllow: permission.canAlwaysAllow })),
     pedidos: { pending: pedidos.filter((pedido) => pedido.state === "pendiente").length, working: pedidos.filter((pedido) => pedido.state === "trabajando").length },
+    // Ajustes → Mochi → Avisos de la isla: compacto también vale para la isla de las páginas.
+    islandCompact: appearancePref("islandCompact") === "on",
   };
+};
+const appearancePref = (key) => {
+  try {
+    const appearance = readSyncedPrefs()["lens-ws-appearance"];
+    return (typeof appearance === "string" ? JSON.parse(appearance) : appearance)?.[key];
+  } catch {
+    return undefined;
+  }
 };
 
 // The API runs commands and Claude sessions on this machine, so only pages served from this machine reach it: any web
