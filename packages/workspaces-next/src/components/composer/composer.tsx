@@ -187,6 +187,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (run && busySend === "now") actions.interruptWithPrompt();
+      else if (run && busySend === "steer") void actions.steerWithPrompt();
       else if (run) actions.enqueuePrompt();
       else void actions.sendPrompt(event.currentTarget.value);
     }
@@ -211,7 +212,9 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   };
 
   const placeholder = run
-    ? `Claude está trabajando · Enter ${busySend === "now" ? "corta y envía" : "encola"} tu mensaje`
+    ? busySend === "steer"
+      ? "Claude está trabajando · Enter le pasa tu corrección sin cortarlo"
+      : `Claude está trabajando · Enter ${busySend === "now" ? "corta y envía" : "encola"} tu mensaje`
     : isSidePanelOpen
       ? `Pídele algo en ${workspaceName}…`
       : `Pídele algo a Mochi en ${workspaceName}…  ( / comandos · @ archivos y apps )`;

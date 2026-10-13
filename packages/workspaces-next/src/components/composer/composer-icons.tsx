@@ -40,6 +40,10 @@ export const SendNowIcon = () => (
   <svg viewBox="0 0 24 24" width="13" height="13" className="queue-icon"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"></path></svg>
 );
 
+export const SteerIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" className="queue-icon"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
+);
+
 export const QueueRemoveIcon = () => (
   <svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg>
 );

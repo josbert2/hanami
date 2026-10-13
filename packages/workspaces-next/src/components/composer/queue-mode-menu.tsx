@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronIcon, QueueIcon, SendNowIcon } from "./composer-icons";
+import { ChevronIcon, QueueIcon, SendNowIcon, SteerIcon } from "./composer-icons";
 import { useComposerStore } from "./composer-store";
 import type { BusySendMode } from "./composer-types";
 
 const MODES: { mode: BusySendMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { mode: "queue", label: "Encolar", hint: "Espera a que termine y lo envía después", icon: <QueueIcon /> },
+  { mode: "steer", label: "Corregir rumbo", hint: "Se lo pasa a Claude sin cortar lo que está haciendo", icon: <SteerIcon /> },
   { mode: "now", label: "Enviar ya", hint: "Corta la corrida y lo envía al instante", icon: <SendNowIcon /> },
 ];
 

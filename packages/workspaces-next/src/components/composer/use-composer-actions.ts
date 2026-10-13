@@ -5,6 +5,7 @@ import { checklistNoteFor, markChecklistSent } from "@/components/thread/checkli
 import { useRunsStore } from "@/live/runs-store";
 import { EMPTY_MESSAGE_TEXT, QUEUE_SEND_DELAY_MS } from "./composer-constants";
 import { stopRun } from "@/api/stop-run";
+import { steerRun } from "@/api/steer-run";
 import { postMessage } from "./composer-queries";
 import { composerActions, restoredQueueKeys, useComposerStore } from "./composer-store";
 import type { ComposerSettings, LibraryAgent, MessageRequest, QueueItem, SentRun } from "./composer-types";
@@ -145,6 +146,27 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     composerActions().setQueue(key, [...(composerActions().queues[key] ?? []), ...items]);
     if (!viewedRunId) void sendNextQueued(key);
     else if (composerActions().busySend === "now" && items[0]) sendQueuedNow(items[0]);
+    else if (composerActions().busySend === "steer" && items[0]) {
+      const steered = items[0];
+      void steerRun(viewedRunId, steered.text).then((isSent) => {
+        if (isSent) removeQueued(steered);
+      });
+    }
+  };
+
+  // Enter while Claude works, in "Corregir rumbo" mode: the draft reaches the running conversation without stopping it.
+  // If the run no longer takes it (it just ended), the draft goes to the queue instead, so nothing is lost.
+  const steerWithPrompt = async () => {
+    if (holdForUploads() || !viewedRunId) return;
+    const { text: rawText, attachments, replaceDraft } = composerActions();
+    const text = composeMessageText(rawText, attachments, agents).trim();
+    const images = attachedImages(attachments);
+    if (!text) return;
+    rememberPrompt(rawText);
+    replaceDraft("", []);
+    if (await steerRun(viewedRunId, text, images)) return;
+    replaceDraft(rawText, attachments);
+    enqueuePrompt();
   };
 
   const removeQueued = (item: QueueItem) => {
@@ -152,5 +174,5 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     composerActions().setQueue(key, (composerActions().queues[key] ?? []).filter((candidate) => candidate.id !== item.id));
   };
 
-  return { sendPrompt, sendTasks, enqueuePrompt, interruptWithPrompt, onRunEnded, sendQueuedNow, removeQueued, isSending: sendMutation.isPending };
+  return { sendPrompt, sendTasks, enqueuePrompt, interruptWithPrompt, steerWithPrompt, onRunEnded, sendQueuedNow, removeQueued, isSending: sendMutation.isPending };
 };

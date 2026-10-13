@@ -1643,20 +1643,31 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       warm.runRef.current = liveRun;
       liveRun.abortController = warm.abortController;
       void checkpointTaken.then(() => warm.input.push(userMessage(text, images)));
+      liveRun.steerInput = warm.input;
       return liveRun;
     }
     if (warm) closeWarm(warm);
-    openWarm({ key: warmKey, runRef, options, firstMessage: checkpointTaken.then(() => userMessage(text, images)) });
+    liveRun.steerInput = openWarm({ key: warmKey, runRef, options, firstMessage: checkpointTaken.then(() => userMessage(text, images)) }).input;
     return liveRun;
   }
 
   (async () => {
     try {
-      const prompt = (async function* () {
-        await checkpointTaken;
-        yield userMessage(text, images);
-      })();
-      for await (const message of query({ prompt, options })) handleRunMessage(liveRun, message);
+      // Fed through a queue so a correction can reach Claude mid-run (POST /api/runs/:id/steer). The queue closes at the
+      // turn's result, unless a correction came in: then Claude may take one more turn for it, given a moment to start.
+      const input = createInputQueue();
+      liveRun.steerInput = input;
+      void checkpointTaken.then(() => input.push(userMessage(text, images)));
+      let settleTimer = null;
+      for await (const message of query({ prompt: input, options })) {
+        handleRunMessage(liveRun, message);
+        if (message.type === "assistant" && !message.parent_tool_use_id) clearTimeout(settleTimer);
+        if (message.type !== "result") continue;
+        if (!liveRun.steeredSinceResult) input.close();
+        else settleTimer = setTimeout(() => input.close(), STEER_SETTLE_MS);
+        liveRun.steeredSinceResult = false;
+      }
+      clearTimeout(settleTimer);
       endRun(liveRun, "finished");
     } catch (error) {
       failRun(liveRun, error);
@@ -1721,6 +1732,8 @@ const endRun = (liveRun, finalState) => {
 // idle timeout. Stopping a run kills its process: the next message starts a fresh one with resume.
 
 const WARM_IDLE_MS = 10 * 60 * 1000;
+// After a turn's result with a correction sent during it, how long Claude gets to start the turn that answers it.
+const STEER_SETTLE_MS = 5000;
 const WARM_MAX_PROCESSES = 3;
 const warmPool = new Set();
 const warmBySession = new Map();
@@ -3359,6 +3372,20 @@ const route = async (request, response) => {
         ? Object.fromEntries(Object.entries(body.answers).map(([question, answer]) => [String(question), String(answer)]))
         : undefined;
     pending.resolvePermission({ choice, message: body.message, answers });
+    return sendJson(response, 200, { ok: true });
+  }
+
+  // A correction while Claude works: it goes into the running conversation, no stop, no new run.
+  if (parts[1] === "runs" && parts[2] && parts[3] === "steer" && method === "POST") {
+    const liveRun = runs.get(parts[2]);
+    if (!liveRun || liveRun.ended) throw new HttpError(404, "Ese pedido ya terminó");
+    if (!liveRun.steerInput) throw new HttpError(409, "Esta corrida no acepta correcciones");
+    const body = await readBody(request);
+    const text = typeof body.text === "string" ? body.text.trim() : "";
+    if (!text) throw new HttpError(400, "Falta el texto");
+    liveRun.steeredSinceResult = true;
+    liveRun.steerInput.push(userMessage(text, body.images));
+    broadcast({ type: "items", runId: liveRun.id, sessionId: liveRun.sessionId, items: [{ kind: "text", role: "user", id: `${liveRun.id}-steer-${Date.now()}`, text, at: Date.now() }] });
     return sendJson(response, 200, { ok: true });
   }
 

@@ -35,6 +35,11 @@ interface ComposerState {
   clearTaskRequest: () => void;
 }
 
+const storedBusySend = (): BusySendMode => {
+  const stored = readStoredText(BUSY_SEND_STORAGE_KEY);
+  return stored === "now" || stored === "steer" ? stored : "queue";
+};
+
 const storedQueues = readStoredJson<Record<string, QueueItem[]>>(QUEUES_STORAGE_KEY, {});
 const initialQueues = Object.fromEntries(Object.entries(storedQueues).filter(([, queue]) => Array.isArray(queue) && queue.length));
 
@@ -46,7 +51,7 @@ export const useComposerStore = create<ComposerState>((set) => ({
   attachments: [],
   uploadWaitPulse: 0,
   queues: initialQueues,
-  busySend: readStoredText(BUSY_SEND_STORAGE_KEY) === "now" ? "now" : "queue",
+  busySend: storedBusySend(),
   usageByKey: {},
   windowByModel: {},
   agentationPending: {},
