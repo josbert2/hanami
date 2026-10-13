@@ -1,11 +1,20 @@
 import { MOCHI_3D_MATERIALS, MOCHI_3D_MODES, MOCHI_3D_PALETTES } from "@legacy-ui/afk-3d.js";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { apiRequest } from "@/api/client";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "../../appearance/appearance-picker";
 import { SwitchButton } from "../../appearance/switch-button";
-import { AFK_3D_TEMPLATE, AFK_MESSAGE_MAX_LENGTH, AFK_MINUTE_OPTIONS, AFK_MOCHI_COLORS, AFK_PALETTES, AFK_TEMPLATES } from "./afk-constants";
+import { AFK_3D_TEMPLATE, AFK_WALLPAPER_TEMPLATE, AFK_WALLPAPERS_QUERY_KEY, AFK_MESSAGE_MAX_LENGTH, AFK_MINUTE_OPTIONS, AFK_MOCHI_COLORS, AFK_PALETTES, AFK_TEMPLATES } from "./afk-constants";
 import { AfkPreview } from "./afk-preview";
 import { useAfkStore } from "./afk-store";
+
+interface WallpaperList {
+  folder: string;
+  videos: string[];
+}
+
+const wallpaperLabel = (name: string) => name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
 
 const MINUTE_OPTIONS = AFK_MINUTE_OPTIONS.map((minutes) => ({ id: String(minutes), label: `${minutes} min` }));
 
@@ -22,7 +31,14 @@ export const AfkSettingsCard = () => {
   const { settings, save, saveThree, enter } = useAfkStore(useShallow((state) => ({ settings: state.settings, save: state.save, saveThree: state.saveThree, enter: state.enter })));
   const [didPreviewFail3d, setDidPreviewFail3d] = useState(false);
   const is3d = settings.template === AFK_3D_TEMPLATE;
+  const isWallpaper = settings.template === AFK_WALLPAPER_TEMPLATE;
   const three = settings.three;
+  const wallpapers = useQuery({ queryKey: AFK_WALLPAPERS_QUERY_KEY, queryFn: () => apiRequest<WallpaperList>("/afk/fondos"), enabled: isWallpaper });
+  const videos = wallpapers.data?.videos ?? [];
+  // The wallpaper template with none chosen (or one that was deleted) takes the first in the folder.
+  useEffect(() => {
+    if (isWallpaper && videos.length && !videos.includes(settings.wallpaper)) save({ wallpaper: videos[0] });
+  }, [isWallpaper, videos, settings.wallpaper, save]);
 
   return (
     <div className="settings-card afk-settings" id="afk-settings">
@@ -60,7 +76,15 @@ export const AfkSettingsCard = () => {
               </button>
             ))}
           </div>
-          <div className="settings-row" id="afk-palette-row" hidden={is3d}>
+          <div className="settings-row" id="afk-wallpaper-row" hidden={!isWallpaper}>
+            <SettingsText label="Fondo" hint={wallpapers.data ? `Videos .mp4 o .webm de ${wallpapers.data.folder}` : "Videos de la carpeta de fondos."} />
+            {videos.length ? (
+              <AppearancePicker id="afk-wallpaper" title="Fondo" srLabel="Fondo" options={videos.map((name) => ({ id: name, label: wallpaperLabel(name) }))} value={settings.wallpaper} onChange={(value) => save({ wallpaper: value })} />
+            ) : (
+              <span className="settings-hint">{wallpapers.isLoading ? "Buscando…" : "La carpeta está vacía"}</span>
+            )}
+          </div>
+          <div className="settings-row" id="afk-palette-row" hidden={is3d || isWallpaper}>
             <SettingsText label="Paleta" hint="Los colores del fondo." />
             <div className="afk-palettes" id="afk-palettes" role="radiogroup" aria-label="Paleta">
               {Object.entries(AFK_PALETTES).map(([id, label]) => (

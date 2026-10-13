@@ -4705,6 +4705,16 @@ span.ocio-chip { cursor: default; }
 .afk-glass-clock { font: 600 54px/1 var(--font); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-top: 2px; }
 .afk-glass h2 { font-size: 20px; margin-top: 6px; }
 .afk[data-template="aurora"] .afk-hint { color: rgba(255, 255, 255, 0.45); }
+/* Fondo animado: un video de la carpeta de fondos a pantalla completa y el panel de vidrio chico en una esquina. */
+.afk[data-template="fondo"] { background: #000; }
+.afk-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.afk-video.is-empty { display: grid; place-items: center; color: rgba(255, 255, 255, 0.5); font-size: 14px; background: radial-gradient(ellipse at 50% 30%, #2a1a26, #0b0b0b 70%); }
+.afk-wall-panel { position: absolute; left: 40px; bottom: 40px; align-items: flex-start; gap: 4px; padding: 18px 24px 20px; text-align: left; border-radius: 26px; background: rgba(15, 15, 15, 0.32); }
+.afk-wall-top { display: flex; align-items: center; gap: 14px; }
+.afk-wall-panel .afk-glass-clock { font-size: 44px; }
+.afk-wall-panel h2 { margin-top: 4px; font-size: 18px; }
+.afk-wall-panel p { margin: 0; color: rgba(255, 255, 255, 0.7); }
+.afk[data-template="fondo"] .afk-hint { color: rgba(255, 255, 255, 0.6); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
 
 /* Pecera: under water, light rays, rising bubbles, swaying weeds and a floating Mochi. */
 .afk[data-template="pecera"] { display: grid; place-items: center; background: linear-gradient(180deg, color-mix(in srgb, var(--afk-low) 70%, #0a3a5a) 0%, color-mix(in srgb, var(--afk-mid) 60%, #072238) 50%, var(--afk-top) 100%); }
@@ -4752,6 +4762,7 @@ span.ocio-chip { cursor: default; }
 .afk-thumb-art[data-art="pecera"] { background: linear-gradient(180deg, #0f4a6a, #071a2a); }
 .afk-thumb-art[data-art="pecera"]::before { content: ""; position: absolute; left: 20%; top: 20%; width: 5px; height: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 30px 12px 0 -1px rgba(255, 255, 255, 0.4); }
 .afk-thumb-art[data-art="minimal"] { background: radial-gradient(ellipse at 50% 40%, #151515, #0a0a0a); }
+.afk-thumb-art[data-art="fondo"] { background: linear-gradient(180deg, #f6b8cf 0%, #f3d2c1 45%, #6aa7c9 46%, #2f5f7a 100%); }
 .afk-thumb-art[data-art="minimal"]::before { content: "23:48"; position: absolute; inset: 0; display: grid; place-items: center; font: 200 18px/1 var(--font); color: #ededed; }
 .afk-thumb-art[data-art="minimal"] i { left: auto; right: 6px; top: auto; bottom: 4px; width: 9px; height: 7px; translate: 0 0; }
 .afk-palettes, .afk-mochi-colors { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }

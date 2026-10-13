@@ -83,6 +83,8 @@ const UI_DIRECTORY = join(HERE, "ui");
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 // Files attached in the composer land here; the message names their paths so Claude reads them.
 const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
+const AFK_WALLPAPERS_DIRECTORY = join(homedir(), ".local", "share", "lens-workspaces", "fondos");
+const AFK_WALLPAPER_TYPES = { mp4: "video/mp4", webm: "video/webm" };
 const ATTACHMENT_IMAGE = /^(png|jpe?g|gif|webp|avif|svg)$/;
 const ATTACHMENT_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", pdf: "application/pdf", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json", csv: "text/csv; charset=utf-8" };
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -3373,6 +3375,31 @@ const route = async (request, response) => {
         : undefined;
     pending.resolvePermission({ choice, message: body.message, answers });
     return sendJson(response, 200, { ok: true });
+  }
+
+  // Fondos animados del modo ausente: los videos de AFK_WALLPAPERS_DIRECTORY, servidos por partes (Range)
+  // para que el <video> pueda dar la vuelta sin bajarlos enteros cada vez.
+  if (parts[1] === "afk" && parts[2] === "fondos" && method === "GET") {
+    mkdirSync(AFK_WALLPAPERS_DIRECTORY, { recursive: true });
+    if (!parts[3]) {
+      const videos = readdirSync(AFK_WALLPAPERS_DIRECTORY).filter((name) => AFK_WALLPAPER_TYPES[name.split(".").pop()?.toLowerCase() ?? ""]);
+      return sendJson(response, 200, { folder: AFK_WALLPAPERS_DIRECTORY, videos: videos.sort() });
+    }
+    const name = basename(decodeURIComponent(parts[3]));
+    if (name.startsWith(".")) throw new HttpError(400, "Nombre inválido");
+    const type = AFK_WALLPAPER_TYPES[name.split(".").pop()?.toLowerCase() ?? ""];
+    const file = join(AFK_WALLPAPERS_DIRECTORY, name);
+    if (!type || !existsSync(file)) throw new HttpError(404, "No existe ese fondo");
+    const size = statSync(file).size;
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
+    if (!range) {
+      response.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", "cache-control": "private, max-age=86400" });
+      return createReadStream(file).pipe(response);
+    }
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+    response.writeHead(206, { "content-type": type, "content-length": end - start + 1, "content-range": `bytes ${start}-${end}/${size}`, "accept-ranges": "bytes", "cache-control": "private, max-age=86400" });
+    return createReadStream(file, { start, end }).pipe(response);
   }
 
   // A correction while Claude works: it goes into the running conversation, no stop, no new run.

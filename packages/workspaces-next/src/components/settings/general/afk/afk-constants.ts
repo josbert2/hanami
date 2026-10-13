@@ -1,6 +1,6 @@
 export const AFK_STORAGE_KEY = "lens-ws-afk";
 
-export const AFK_TEMPLATES: Record<string, string> = { mochi3d: "Mochi 3D", noche: "Noche", aurora: "Aurora", tarjeta: "Tarjeta", paseo: "Paseo", pecera: "Pecera", minimal: "Mínimo" };
+export const AFK_TEMPLATES: Record<string, string> = { mochi3d: "Mochi 3D", noche: "Noche", aurora: "Aurora", tarjeta: "Tarjeta", paseo: "Paseo", pecera: "Pecera", minimal: "Mínimo", fondo: "Fondo animado" };
 export const AFK_PALETTES: Record<string, string> = { bosque: "Bosque", medianoche: "Medianoche", atardecer: "Atardecer", grafito: "Grafito" };
 export const AFK_MOCHI_COLORS: [string, string][] = [
   ["", "Original"],
@@ -50,8 +50,11 @@ export const SCATTER_INDEX_SHIFT_Y = 7;
 export const AFK_STARS = { count: 46, seed: 3, skyPercent: 62, delaySeconds: 5, bigEvery: 7, mediumEvery: 3, bigPx: 3, mediumPx: 2, smallPx: 1 };
 export const AFK_FLIES = { count: 12, seed: 11, leftStartPercent: 10, leftSpanPercent: 80, topStartPercent: 58, topSpanPercent: 30, delaySpanSeconds: 9, durationBaseSeconds: 6, durationSpanSeconds: 6 };
 export const AFK_BUBBLES = { count: 18, seed: 7, sizeBasePx: 4, sizeSpanPx: 12, durationBaseSeconds: 7, durationSpanSeconds: 8, delaySpanSeconds: 12 };
-export const AFK_MOCHI_SIZES_PX = { tarjeta: 140, paseo: 160, aurora: 150, pecera: 170, minimal: 96, noche: 180 };
+export const AFK_MOCHI_SIZES_PX = { tarjeta: 140, paseo: 160, aurora: 150, pecera: 170, minimal: 96, noche: 180, fondo: 72 };
 
 export const PERCENT = 100;
 export const ONE_DECIMAL = 1;
 export const TWO_DECIMALS = 2;
+
+export const AFK_WALLPAPER_TEMPLATE = "fondo";
+export const AFK_WALLPAPERS_QUERY_KEY = ["afk", "fondos"];

@@ -1,5 +1,5 @@
 import { Mochi } from "@/components/mochi/mochi";
-import { AFK_3D_TEMPLATE, AFK_BUBBLES, AFK_FLIES, AFK_MOCHI_SIZES_PX, AFK_STARS, AFK_WALK_LINES, AFK_WORKING_COLOR, MINUTE_MS, ONE_DECIMAL, PERCENT, TWO_DECIMALS } from "./afk-constants";
+import { AFK_3D_TEMPLATE, AFK_WALLPAPER_TEMPLATE, AFK_BUBBLES, AFK_FLIES, AFK_MOCHI_SIZES_PX, AFK_STARS, AFK_WALK_LINES, AFK_WORKING_COLOR, MINUTE_MS, ONE_DECIMAL, PERCENT, TWO_DECIMALS } from "./afk-constants";
 import type { AfkSettings } from "./afk-store";
 import { afkClock } from "./utils/afk-clock";
 import { afkScatter } from "./utils/afk-scatter";
@@ -132,6 +132,33 @@ export const AfkScreen = ({ settings, since, now, activity, walkLine = AFK_WALK_
             Volver
           </button>
         </div>
+      </>
+    );
+  }
+  // A live wallpaper (a video from the fondos folder) under a small glass panel in the corner.
+  if (settings.template === AFK_WALLPAPER_TEMPLATE) {
+    return (
+      <>
+        {settings.wallpaper ? (
+          <video className="afk-video" src={`/api/afk/fondos/${encodeURIComponent(settings.wallpaper)}`} autoPlay muted loop playsInline aria-hidden="true"></video>
+        ) : (
+          <div className="afk-video is-empty">Elige un fondo en Ajustes → Modo ausente</div>
+        )}
+        <div className="afk-glass afk-wall-panel">
+          <div className="afk-wall-top">
+            <div className="afk-mochi-wrap">
+              <AfkMochi settings={settings} sizePx={AFK_MOCHI_SIZES_PX.fondo} />
+              <AfkZs />
+            </div>
+            <b className="afk-glass-clock" data-afk-clock="">
+              {clock}
+            </b>
+          </div>
+          <h2>{message}</h2>
+          <p>{`Ausente ${sinceText}`}</p>
+          <AfkPills activity={activity} />
+        </div>
+        <div className="afk-hint">Toca cualquier tecla para volver</div>
       </>
     );
   }

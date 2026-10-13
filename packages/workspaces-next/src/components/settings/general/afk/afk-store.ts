@@ -11,6 +11,7 @@ export interface AfkSettings {
   showRuns: boolean;
   palette: string;
   mochiColor: string;
+  wallpaper: string;
   three: Mochi3DOptions;
 }
 
@@ -25,7 +26,7 @@ interface AfkState {
   reload: () => void;
 }
 
-const AFK_DEFAULTS: AfkSettings = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true, palette: "bosque", mochiColor: "", three: { ...MOCHI_3D_DEFAULTS } };
+const AFK_DEFAULTS: AfkSettings = { enabled: true, minutes: 5, template: "noche", message: "Fui por un café", showRuns: true, palette: "bosque", mochiColor: "", wallpaper: "", three: { ...MOCHI_3D_DEFAULTS } };
 
 const readAfkSettings = (): AfkSettings => {
   const saved = readStoredJson<Partial<AfkSettings>>(AFK_STORAGE_KEY, {});
