@@ -8,13 +8,34 @@ import { SwitchButton } from "../../appearance/switch-button";
 import { AFK_3D_TEMPLATE, AFK_WALLPAPER_TEMPLATE, AFK_WALLPAPERS_QUERY_KEY, AFK_MESSAGE_MAX_LENGTH, AFK_MINUTE_OPTIONS, AFK_MOCHI_COLORS, AFK_PALETTES, AFK_TEMPLATES } from "./afk-constants";
 import { AfkPreview } from "./afk-preview";
 import { useAfkStore } from "./afk-store";
+import { afkWallpaperPosterUrl, afkWallpaperUrl } from "./utils/afk-wallpaper-url";
+
+interface Wallpaper {
+  id: string;
+  name: string;
+  category: string;
+}
 
 interface WallpaperList {
   folder: string;
-  videos: string[];
+  videos: Wallpaper[];
 }
 
 const wallpaperLabel = (name: string) => name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
+
+// A wallpaper in the picker: its poster, and the video itself playing while the pointer is over it.
+const WallpaperTile = ({ wallpaper, isChosen, onChoose }: { wallpaper: Wallpaper; isChosen: boolean; onChoose: () => void }) => {
+  const [isHovered, setIsHovered] = useState(false);
+  return (
+    <button type="button" role="radio" aria-checked={isChosen} className="afk-wall-tile" onClick={onChoose} onPointerEnter={() => setIsHovered(true)} onPointerLeave={() => setIsHovered(false)}>
+      <span className="afk-wall-thumb" style={{ backgroundImage: `url("${afkWallpaperPosterUrl(wallpaper.id)}")` }}>
+        {isHovered ? <video src={afkWallpaperUrl(wallpaper.id)} autoPlay muted loop playsInline aria-hidden="true"></video> : null}
+        {/60\s*fps/i.test(wallpaper.name) ? <i className="afk-wall-badge">60 fps</i> : null}
+      </span>
+      {wallpaperLabel(wallpaper.name)}
+    </button>
+  );
+};
 
 const MINUTE_OPTIONS = AFK_MINUTE_OPTIONS.map((minutes) => ({ id: String(minutes), label: `${minutes} min` }));
 
@@ -35,9 +56,11 @@ export const AfkSettingsCard = () => {
   const three = settings.three;
   const wallpapers = useQuery({ queryKey: AFK_WALLPAPERS_QUERY_KEY, queryFn: () => apiRequest<WallpaperList>("/afk/fondos"), enabled: isWallpaper });
   const videos = wallpapers.data?.videos ?? [];
+  const categories = [...new Set(videos.map((video) => video.category))];
   // The wallpaper template with none chosen (or one that was deleted) takes the first in the folder.
   useEffect(() => {
-    if (isWallpaper && videos.length && !videos.includes(settings.wallpaper)) save({ wallpaper: videos[0] });
+    const [first] = videos;
+    if (isWallpaper && first && !videos.some((video) => video.id === settings.wallpaper)) save({ wallpaper: first.id });
   }, [isWallpaper, videos, settings.wallpaper, save]);
 
   return (
@@ -69,20 +92,28 @@ export const AfkSettingsCard = () => {
                   save({ template: id });
                 }}
               >
-                <span className="afk-thumb-art" data-art={id}>
+                <span className="afk-thumb-art" data-art={id} style={id === AFK_WALLPAPER_TEMPLATE && settings.wallpaper ? { backgroundImage: `url("${afkWallpaperPosterUrl(settings.wallpaper)}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
                   <i></i>
                 </span>
                 {label}
               </button>
             ))}
           </div>
-          <div className="settings-row" id="afk-wallpaper-row" hidden={!isWallpaper}>
-            <SettingsText label="Fondo" hint={wallpapers.data ? `Videos .mp4 o .webm de ${wallpapers.data.folder}` : "Videos de la carpeta de fondos."} />
-            {videos.length ? (
-              <AppearancePicker id="afk-wallpaper" title="Fondo" srLabel="Fondo" options={videos.map((name) => ({ id: name, label: wallpaperLabel(name) }))} value={settings.wallpaper} onChange={(value) => save({ wallpaper: value })} />
-            ) : (
-              <span className="settings-hint">{wallpapers.isLoading ? "Buscando…" : "La carpeta está vacía"}</span>
-            )}
+          <div className="afk-wall-picker" id="afk-wallpaper-row" hidden={!isWallpaper}>
+            <SettingsText label="Fondo" hint={wallpapers.data ? `Cada carpeta en ${wallpapers.data.folder} es una categoría.` : "Videos de la carpeta de fondos."} />
+            {categories.map((category) => (
+              <div className="afk-wall-category" key={category}>
+                <span className="afk-wall-category-name">{category}</span>
+                <div className="afk-wall-grid" role="radiogroup" aria-label={`Fondos de ${category}`}>
+                  {videos
+                    .filter((video) => video.category === category)
+                    .map((video) => (
+                      <WallpaperTile key={video.id} wallpaper={video} isChosen={video.id === settings.wallpaper} onChoose={() => save({ wallpaper: video.id })} />
+                    ))}
+                </div>
+              </div>
+            ))}
+            {!videos.length ? <span className="settings-hint">{wallpapers.isLoading ? "Buscando…" : "La carpeta está vacía: suelta ahí un .mp4 o .webm."}</span> : null}
           </div>
           <div className="settings-row" id="afk-palette-row" hidden={is3d || isWallpaper}>
             <SettingsText label="Paleta" hint="Los colores del fondo." />

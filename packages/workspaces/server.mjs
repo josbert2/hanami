@@ -4,7 +4,7 @@
 // store, so anything started here can also be resumed from the CLI (`claude --resume`) and vice versa.
 
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
@@ -85,6 +85,35 @@ const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
 const AFK_WALLPAPERS_DIRECTORY = join(homedir(), ".local", "share", "lens-workspaces", "fondos");
 const AFK_WALLPAPER_TYPES = { mp4: "video/mp4", webm: "video/webm" };
+const AFK_POSTERS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "afk-miniaturas");
+const AFK_UNCATEGORIZED = "General";
+// The poster comes from this far into the video (the first frame is often black or a fade-in).
+const AFK_POSTER_SECONDS = 2;
+const AFK_POSTER_WIDTH_PX = 480;
+
+// Videos straight in the folder go to "General"; each subfolder is its own category.
+const listAfkWallpapers = () => {
+  const isVideo = (name) => Boolean(AFK_WALLPAPER_TYPES[extname(name).slice(1).toLowerCase()]);
+  const videos = [];
+  for (const entry of readdirSync(AFK_WALLPAPERS_DIRECTORY, { withFileTypes: true })) {
+    if (entry.name.startsWith(".")) continue;
+    if (entry.isFile() && isVideo(entry.name)) videos.push({ id: entry.name, name: entry.name, category: AFK_UNCATEGORIZED });
+    if (!entry.isDirectory()) continue;
+    for (const name of readdirSync(join(AFK_WALLPAPERS_DIRECTORY, entry.name))) {
+      if (!name.startsWith(".") && isVideo(name)) videos.push({ id: `${entry.name}/${name}`, name, category: entry.name });
+    }
+  }
+  return videos.sort((first, second) => first.category.localeCompare(second.category) || first.name.localeCompare(second.name));
+};
+
+const afkWallpaperPoster = async (file) => {
+  const info = statSync(file);
+  const poster = join(AFK_POSTERS_DIRECTORY, `${createHash("sha1").update(`${file}:${info.size}:${info.mtimeMs}`).digest("hex")}.jpg`);
+  if (existsSync(poster)) return poster;
+  mkdirSync(AFK_POSTERS_DIRECTORY, { recursive: true });
+  const ok = await new Promise((done) => execFile("ffmpeg", ["-v", "error", "-y", "-ss", String(AFK_POSTER_SECONDS), "-i", file, "-frames:v", "1", "-vf", `scale=${AFK_POSTER_WIDTH_PX}:-2`, "-q:v", "4", poster], (error) => done(!error)));
+  return ok && existsSync(poster) ? poster : null;
+};
 const ATTACHMENT_IMAGE = /^(png|jpe?g|gif|webp|avif|svg)$/;
 const ATTACHMENT_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", pdf: "application/pdf", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json", csv: "text/csv; charset=utf-8" };
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
@@ -3377,19 +3406,23 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ok: true });
   }
 
-  // Fondos animados del modo ausente: los videos de AFK_WALLPAPERS_DIRECTORY, servidos por partes (Range)
-  // para que el <video> pueda dar la vuelta sin bajarlos enteros cada vez.
+  // Fondos animados del modo ausente: los videos de AFK_WALLPAPERS_DIRECTORY (cada subcarpeta es una categoria),
+  // servidos por partes (Range) para que el <video> pueda dar la vuelta sin bajarlos enteros cada vez, y una
+  // miniatura de cada uno sacada con ffmpeg la primera vez que se pide.
   if (parts[1] === "afk" && parts[2] === "fondos" && method === "GET") {
     mkdirSync(AFK_WALLPAPERS_DIRECTORY, { recursive: true });
-    if (!parts[3]) {
-      const videos = readdirSync(AFK_WALLPAPERS_DIRECTORY).filter((name) => AFK_WALLPAPER_TYPES[name.split(".").pop()?.toLowerCase() ?? ""]);
-      return sendJson(response, 200, { folder: AFK_WALLPAPERS_DIRECTORY, videos: videos.sort() });
+    if (!parts[3]) return sendJson(response, 200, { folder: AFK_WALLPAPERS_DIRECTORY, videos: listAfkWallpapers() });
+    const isPoster = parts[3] === "miniatura";
+    const relativePath = decodeURIComponent(parts.slice(isPoster ? 4 : 3).join("/"));
+    const file = resolve(AFK_WALLPAPERS_DIRECTORY, relativePath);
+    const type = AFK_WALLPAPER_TYPES[extname(file).slice(1).toLowerCase()];
+    if (!file.startsWith(AFK_WALLPAPERS_DIRECTORY + "/") || !type || !existsSync(file)) throw new HttpError(404, "No existe ese fondo");
+    if (isPoster) {
+      const poster = await afkWallpaperPoster(file);
+      if (!poster) throw new HttpError(404, "No pude sacar la miniatura");
+      response.writeHead(200, { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" });
+      return createReadStream(poster).pipe(response);
     }
-    const name = basename(decodeURIComponent(parts[3]));
-    if (name.startsWith(".")) throw new HttpError(400, "Nombre inválido");
-    const type = AFK_WALLPAPER_TYPES[name.split(".").pop()?.toLowerCase() ?? ""];
-    const file = join(AFK_WALLPAPERS_DIRECTORY, name);
-    if (!type || !existsSync(file)) throw new HttpError(404, "No existe ese fondo");
     const size = statSync(file).size;
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
     if (!range) {

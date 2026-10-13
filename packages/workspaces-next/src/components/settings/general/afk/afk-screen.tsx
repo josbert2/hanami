@@ -2,6 +2,7 @@ import { Mochi } from "@/components/mochi/mochi";
 import { AFK_3D_TEMPLATE, AFK_WALLPAPER_TEMPLATE, AFK_BUBBLES, AFK_FLIES, AFK_MOCHI_SIZES_PX, AFK_STARS, AFK_WALK_LINES, AFK_WORKING_COLOR, MINUTE_MS, ONE_DECIMAL, PERCENT, TWO_DECIMALS } from "./afk-constants";
 import type { AfkSettings } from "./afk-store";
 import { afkClock } from "./utils/afk-clock";
+import { afkWallpaperUrl } from "./utils/afk-wallpaper-url";
 import { afkScatter } from "./utils/afk-scatter";
 
 export interface AfkActivityItem {
@@ -140,7 +141,7 @@ export const AfkScreen = ({ settings, since, now, activity, walkLine = AFK_WALK_
     return (
       <>
         {settings.wallpaper ? (
-          <video className="afk-video" src={`/api/afk/fondos/${encodeURIComponent(settings.wallpaper)}`} autoPlay muted loop playsInline aria-hidden="true"></video>
+          <video className="afk-video" src={afkWallpaperUrl(settings.wallpaper)} autoPlay muted loop playsInline aria-hidden="true"></video>
         ) : (
           <div className="afk-video is-empty">Elige un fondo en Ajustes → Modo ausente</div>
         )}

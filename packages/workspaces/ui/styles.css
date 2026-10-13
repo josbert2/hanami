@@ -4715,6 +4715,17 @@ span.ocio-chip { cursor: default; }
 .afk-wall-panel h2 { margin-top: 4px; font-size: 18px; }
 .afk-wall-panel p { margin: 0; color: rgba(255, 255, 255, 0.7); }
 .afk[data-template="fondo"] .afk-hint { color: rgba(255, 255, 255, 0.6); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
+.afk-wall-picker { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--hairline); }
+.afk-wall-picker[hidden] { display: none; }
+.afk-wall-category { display: grid; gap: 6px; }
+.afk-wall-category-name { color: var(--dim); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.afk-wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.afk-wall-tile { display: grid; gap: 6px; padding: 5px 5px 8px; border: 1px solid var(--hairline); border-radius: 14px; background: none; color: var(--ink-2); font: inherit; font-size: 12px; text-align: left; text-transform: capitalize; cursor: pointer; }
+.afk-wall-tile:hover { color: var(--ink); border-color: var(--hairline-strong, var(--hairline)); }
+.afk-wall-tile[aria-checked="true"] { color: var(--ink); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.afk-wall-thumb { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; background: #111 center / cover no-repeat; }
+.afk-wall-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.afk-wall-badge { position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; font: 600 10px/1.5 var(--font); font-style: normal; }
 
 /* Pecera: under water, light rays, rising bubbles, swaying weeds and a floating Mochi. */
 .afk[data-template="pecera"] { display: grid; place-items: center; background: linear-gradient(180deg, color-mix(in srgb, var(--afk-low) 70%, #0a3a5a) 0%, color-mix(in srgb, var(--afk-mid) 60%, #072238) 50%, var(--afk-top) 100%); }
