@@ -6,6 +6,7 @@ import { useRunsStore } from "@/live/runs-store";
 import { EMPTY_MESSAGE_TEXT, QUEUE_SEND_DELAY_MS } from "./composer-constants";
 import { stopRun } from "@/api/stop-run";
 import { steerRun } from "@/api/steer-run";
+import { apiRequest } from "@/api/client";
 import { postMessage } from "./composer-queries";
 import { composerActions, restoredQueueKeys, useComposerStore } from "./composer-store";
 import type { ComposerSettings, LibraryAgent, MessageRequest, QueueItem, SentRun } from "./composer-types";
@@ -119,7 +120,19 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     const queue = composerActions().queues[key] ?? [];
     composerActions().setQueue(key, [item, ...queue.filter((candidate) => candidate.id !== item.id)]);
     if (viewedRunId) void stopRun(viewedRunId);
-    else void sendNextQueued(key);
+    else void sendNowOrSteer(key, item);
+  };
+
+  // "Enviar ya" with no run on screen: the server may still be running one this view doesn't show (Claude carrying on by
+  // itself after a background agent reported back). It refuses a new message then, so the item goes into that run.
+  const sendNowOrSteer = async (key: string, item: QueueItem) => {
+    const sessionId = key.startsWith("run:") ? null : key;
+    const live = sessionId ? await apiRequest<{ live: { runId: string; sessionId: string | null }[] }>("/runs").catch(() => null) : null;
+    const hidden = live?.live.find((run) => run.sessionId === sessionId);
+    if (!hidden) return sendNextQueued(key);
+    if (!(await steerRun(hidden.runId, item.text.trim() || EMPTY_MESSAGE_TEXT, item.images))) return;
+    removeQueued(item);
+    log("info", "cola", "enviado a la corrida que seguía sola", { key, runId: hidden.runId });
   };
 
   // Enter while Claude works, in "Enviar ya" mode: the message jumps the queue and the run stops so it goes out now.
