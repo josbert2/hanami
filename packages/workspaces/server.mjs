@@ -97,6 +97,42 @@ const desktopWallpaper = () => {
   }
   return null;
 };
+// The wallpapers also live on the VPS (fondos.json lists them): a PC that lacks some downloads them in the background,
+// at most once every AFK_WALLPAPER_SYNC_MS. Nothing local is ever deleted or overwritten.
+const AFK_WALLPAPERS_REMOTE = process.env.LENS_FONDOS_URL ?? "https://sync.josbert.dev/fondos";
+const AFK_WALLPAPER_SYNC_MS = 10 * 60 * 1000;
+const afkWallpaperSync = { at: 0, pending: 0, running: null };
+const syncAfkWallpapers = () => {
+  if (afkWallpaperSync.running || Date.now() - afkWallpaperSync.at < AFK_WALLPAPER_SYNC_MS) return afkWallpaperSync.running;
+  afkWallpaperSync.at = Date.now();
+  afkWallpaperSync.running = (async () => {
+    try {
+      const manifest = await fetch(`${AFK_WALLPAPERS_REMOTE}/fondos.json`, { signal: AbortSignal.timeout(10_000) }).then((answer) => (answer.ok ? answer.json() : null));
+      const missing = (manifest?.videos ?? []).filter((video) => {
+        const file = resolve(AFK_WALLPAPERS_DIRECTORY, String(video.id ?? ""));
+        return file.startsWith(AFK_WALLPAPERS_DIRECTORY + "/") && AFK_WALLPAPER_TYPES[extname(file).slice(1).toLowerCase()] && !existsSync(file);
+      });
+      afkWallpaperSync.pending = missing.length;
+      for (const video of missing) {
+        const file = resolve(AFK_WALLPAPERS_DIRECTORY, video.id);
+        const answer = await fetch(`${AFK_WALLPAPERS_REMOTE}/${video.id.split("/").map(encodeURIComponent).join("/")}`).catch(() => null);
+        if (!answer?.ok) continue;
+        mkdirSync(dirname(file), { recursive: true });
+        const partial = `${file}.parcial`;
+        writeFileSync(partial, Buffer.from(await answer.arrayBuffer()));
+        renameSync(partial, file);
+        afkWallpaperSync.pending -= 1;
+        console.log(`[fondos] bajado ${video.id}`);
+      }
+    } catch (error) {
+      console.warn("[fondos] no pude sincronizar:", error instanceof Error ? error.message : error);
+    } finally {
+      afkWallpaperSync.pending = 0;
+      afkWallpaperSync.running = null;
+    }
+  })();
+  return afkWallpaperSync.running;
+};
 const AFK_POSTERS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "afk-miniaturas");
 const AFK_UNCATEGORIZED = "General";
 // The poster comes from this far into the video (the first frame is often black or a fade-in).
@@ -3480,7 +3516,10 @@ const route = async (request, response) => {
   // miniatura de cada uno sacada con ffmpeg la primera vez que se pide.
   if (parts[1] === "afk" && parts[2] === "fondos" && method === "GET") {
     mkdirSync(AFK_WALLPAPERS_DIRECTORY, { recursive: true });
-    if (!parts[3]) return sendJson(response, 200, { folder: AFK_WALLPAPERS_DIRECTORY, videos: listAfkWallpapers() });
+    if (!parts[3]) {
+      void syncAfkWallpapers();
+      return sendJson(response, 200, { folder: AFK_WALLPAPERS_DIRECTORY, videos: listAfkWallpapers(), downloading: afkWallpaperSync.pending });
+    }
     const isPoster = parts[3] === "miniatura";
     const relativePath = decodeURIComponent(parts.slice(isPoster ? 4 : 3).join("/"));
     const file = resolve(AFK_WALLPAPERS_DIRECTORY, relativePath);
