@@ -41,6 +41,7 @@ export const TabStripEmber = () => {
   const isStill = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberStill") === "on");
   const opacity = useAppearanceStore((state) => Number(state.values.tabsEmberOpacity ?? 60));
   const savedOptions = useAppearanceStore((state) => String(state.values.tabsEmberOptions ?? ""));
+  const blur = useAppearanceStore((state) => Number(state.values.tabsEmberBlur ?? 0));
   const cover = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberCover") || "none");
   const coverStrength = useAppearanceStore((state) => Number(state.values.tabsEmberCoverStrength ?? 55));
   const gradient = useAppearanceStore(useShallow((state) => ({
@@ -70,7 +71,7 @@ export const TabStripEmber = () => {
   if (preset === "off") return null;
   return (
     <>
-      <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100 }} />
+      <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
       {gradient.name !== "none" ? (
         <span
           className="tab-strip-gradient"

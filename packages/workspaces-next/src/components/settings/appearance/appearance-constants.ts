@@ -33,6 +33,7 @@ export const APPEARANCE_DEFAULTS = {
   tabsEmberGradientAngle: 90,
   tabsEmberGradientBlend: "color",
   tabsEmberGradientStrength: 80,
+  tabsEmberBlur: 0,
   glassVideo: "",
   glassTint: 62,
   diff: "classic",

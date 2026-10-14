@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
+import { APPEARANCE_DEFAULTS } from "@/components/settings/appearance/appearance-constants";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
@@ -38,6 +39,9 @@ const COVER_OPTIONS = [
   { id: "glass-fade", label: "Vidrio con degradado" },
 ];
 
+const UNDO_MERGE_MS = 700;
+const UNDO_LIMIT = 60;
+
 const formatRange = (field: EmberField, value: number) => (field.unit ? `${value}${field.unit}` : value.toFixed(2));
 
 // A preset's thumbnail: one still frame, drawn once.
@@ -55,7 +59,7 @@ const PresetPreview = ({ preset }: { preset: string }) => {
 
 // A strip of sample tabs like the real one: the active tab draws with the same component the app uses, so the style,
 // cover and visibility show exactly as they will.
-const TabStripPreview = () => (
+const TabStripPreview = ({ children }: { children?: React.ReactNode }) => (
   <div className="tabs-ember-strip" aria-label="Vista previa en las pestañas">
     <div className="tabbar-tabs">
       {[
@@ -77,6 +81,7 @@ const TabStripPreview = () => (
         </div>
       ))}
     </div>
+    {children}
   </div>
 );
 
@@ -93,12 +98,32 @@ const LivePreview = ({ options }: { options: Record<string, EmberValue> }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => instanceRef.current?.set(options), [options]);
-  return <canvas ref={canvasRef} className="tabs-ember-live" aria-label="Vista previa del fondo" />;
+  const blur = useAppearanceStore((state) => Number(state.values.tabsEmberBlur ?? 0));
+  return <canvas ref={canvasRef} className="tabs-ember-live" aria-label="Vista previa del fondo" style={{ filter: blur ? `blur(${blur}px)` : undefined }} />;
 };
 
 // Ajustes → Pestañas: Glyph Ember inside the active session tab, with every option the original has.
 export const TabsEmberSection = () => {
-  const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
+  const { values, setAppearance: applyAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
+  // Undo: before each change the previous values of what it touches are kept (a drag on one slider is one step).
+  const historyRef = useRef<{ snapshot: Record<string, string | number>; tag: string; at: number }[]>([]);
+  const [historySize, setHistorySize] = useState(0);
+  const setAppearance = (changes: Record<string, string | number>, tag = Object.keys(changes).sort().join(",")) => {
+    const last = historyRef.current.at(-1);
+    const now = Date.now();
+    if (last && last.tag === tag && now - last.at < UNDO_MERGE_MS) last.at = now;
+    else {
+      const snapshot = Object.fromEntries(Object.keys(changes).map((key) => [key, values[key] ?? APPEARANCE_DEFAULTS[key as keyof typeof APPEARANCE_DEFAULTS] ?? ""]));
+      historyRef.current = [...historyRef.current, { snapshot, tag, at: now }].slice(-UNDO_LIMIT);
+      setHistorySize(historyRef.current.length);
+    }
+    applyAppearance(changes);
+  };
+  const undo = () => {
+    const step = historyRef.current.pop();
+    setHistorySize(historyRef.current.length);
+    if (step) applyAppearance(step.snapshot);
+  };
   const preset = appearanceText(values, "tabsEmber") || "off";
   const opacity = appearanceNumber(values, "tabsEmberOpacity");
   const options = readEmberOptions(values);
@@ -107,12 +132,15 @@ export const TabsEmberSection = () => {
   const gradientB = appearanceText(values, "tabsEmberGradientB") || "#3B9EFF";
   const [copied, setCopied] = useState(false);
 
-  const save = (next: Record<string, EmberValue>) => setAppearance({ tabsEmberOptions: JSON.stringify(next) });
-  const change = (key: string, value: EmberValue) => save({ ...options, [key]: value });
+  const save = (next: Record<string, EmberValue>, tag?: string) => setAppearance({ tabsEmberOptions: JSON.stringify(next) }, tag);
+  const change = (key: string, value: EmberValue) => save({ ...options, [key]: value }, `field:${key}`);
+  const presetBase = (): Record<string, EmberValue> => {
+    const api = window.GlyphEmber;
+    return api ? { ...api.BASE, ...(api.PRESETS[preset] ?? {}) } : {};
+  };
   const pickPreset = (id: string) => {
     const api = window.GlyphEmber;
-    setAppearance({ tabsEmber: id });
-    if (id !== "off" && api) save({ ...api.BASE, ...(api.PRESETS[id] ?? {}) });
+    setAppearance(id !== "off" && api ? { tabsEmber: id, tabsEmberOptions: JSON.stringify({ ...api.BASE, ...(api.PRESETS[id] ?? {}) }) } : { tabsEmber: id });
   };
   const reset = () => {
     const api = window.GlyphEmber;
@@ -162,7 +190,11 @@ export const TabsEmberSection = () => {
       {preset !== "off" ? (
         <>
           <div className="tabs-ember-sticky">
-            <TabStripPreview />
+            <TabStripPreview>
+              <button type="button" className="tabs-ember-undo" disabled={!historySize} title="Deshacer el último cambio" onClick={undo}>
+                ↶ Deshacer{historySize ? ` (${historySize})` : ""}
+              </button>
+            </TabStripPreview>
           </div>
           <div className="settings-card tabs-ember-card">
             <div className="settings-row is-stacked">
@@ -189,6 +221,13 @@ export const TabsEmberSection = () => {
                 </div>
               </div>
             ) : null}
+            <div className="settings-row">
+              <SettingsRowText label="Desenfoque de los glifos" hint="Difumina toda la capa del efecto: más suave detrás del título." />
+              <div className="range-field">
+                <output>{`${appearanceNumber(values, "tabsEmberBlur")}px`}</output>
+                <RangeInput id="pref-tabs-ember-blur" min={0} max={8} step={0.5} value={appearanceNumber(values, "tabsEmberBlur")} onValue={(value) => setAppearance({ tabsEmberBlur: value })} />
+              </div>
+            </div>
             <div className="settings-row">
               <SettingsRowText label="Visibilidad en la pestaña" hint="Cuánto se ve sobre la pestaña activa." />
               <div className="range-field">
@@ -259,7 +298,14 @@ export const TabsEmberSection = () => {
               {group.fields.map((field) => (
                 <div className="settings-row" key={field.key}>
                   <SettingsRowText label={field.label} hint="" />
-                  {fieldControl(field)}
+                  <span className="tabs-ember-field">
+                    {options[field.key] !== presetBase()[field.key] && presetBase()[field.key] !== undefined ? (
+                      <button type="button" className="tabs-ember-revert" title="Volver al valor del estilo" aria-label={`Volver ${field.label} al valor del estilo`} onClick={() => change(field.key, presetBase()[field.key] as EmberValue)}>
+                        ↺
+                      </button>
+                    ) : null}
+                    {fieldControl(field)}
+                  </span>
                 </div>
               ))}
             </div>
