@@ -39,8 +39,7 @@
     position: relative; inset: auto; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
     font-size: 13px; font-weight: 600; box-shadow: none;
   }
-  /* The favicon straight on the card: no white tile behind it (it read as a white border). */
-  & #workspace-list .workspace-avatar .workspace-favicon { padding: 0; background: none; border-radius: 8px; }
+  & #workspace-list .workspace-avatar .workspace-favicon { padding: 3px; }
   & .workspace-avatar:is(.is-ok, .is-wait, .is-error, .is-working)::after {
     content: ""; position: absolute; left: 50%; bottom: 2px; width: 14px; height: 2px; margin-left: -7px; border-radius: 2px; background: var(--mini-state);
   }
