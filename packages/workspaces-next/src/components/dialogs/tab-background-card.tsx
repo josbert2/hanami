@@ -1,5 +1,7 @@
 import type { TabBackground, Workspace } from "@/api/types";
+import { TAB_SOLID_SWATCHES } from "@/components/settings/appearance/appearance-constants";
 import { EMBER_PRESETS } from "@/components/settings/tabs-ember/tabs-ember-fields";
+import "@/styles/tabs-ember-section.css";
 import { PRESETS } from "@/vendor/gradientes/lib/presets";
 import { TYPES, type GradientType } from "@/vendor/gradientes/lib/types";
 
@@ -7,6 +9,7 @@ const SOURCES = [
   { id: "general", label: "Como en Ajustes → Pestañas" },
   { id: "ember", label: "Glyph Ember" },
   { id: "gradient", label: "Gradientes" },
+  { id: "solid", label: "Color sólido" },
 ];
 const GRADIENT_TYPES = (Object.keys(TYPES) as GradientType[]).filter((type) => (PRESETS[type] ?? []).length).map((type) => ({ id: type, label: TYPES[type].label }));
 
@@ -41,6 +44,14 @@ export const TabBackgroundCard = ({ workspace, onSave }: { workspace: Workspace;
         <Select label="Fondo de su pestaña" options={SOURCES} value={source} onChange={(value) => (value === "general" ? onSave(null) : save({ source: value as TabBackground["source"] }))} />
         {source === "ember" ? (
           <Select label="Estilo" options={EMBER_PRESETS.map(([id, label]) => ({ id, label }))} value={current?.preset || "spirit"} onChange={(value) => save({ preset: value })} />
+        ) : null}
+        {source === "solid" ? (
+          <span className="tabs-ember-swatches">
+            {TAB_SOLID_SWATCHES.map((color) => (
+              <button key={color} type="button" className="tabs-ember-swatch" aria-label={`Color ${color}`} aria-pressed={color === (current?.color || "#7B3DFF")} style={{ background: color }} onClick={() => save({ color })} />
+            ))}
+            <input type="color" className="wss-color-input" aria-label="Otro color" value={(current?.color || "#7B3DFF").toLowerCase()} onChange={(event) => save({ color: event.target.value.toUpperCase() })} />
+          </span>
         ) : null}
         {source === "gradient" ? (
           <>

@@ -507,3 +507,4 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .wss-select { height: 34px; max-width: 100%; padding: 0 30px 0 12px; border: 1px solid var(--hairline-strong); border-radius: 10px; background: var(--tab-on) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239398a1' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 10px center / 14px no-repeat; color: var(--ink); font: inherit; font-size: 13px; appearance: none; cursor: pointer; }
 .wss-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wss-select option { background: #1e1f24; color: #f5f6f8; }
+.wss-color-input { width: 30px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }

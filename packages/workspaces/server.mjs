@@ -472,12 +472,13 @@ const updateWorkspace = (workspaceId, changes) => {
   if (changes.tabBackground !== undefined) {
     const value = changes.tabBackground;
     next.tabBackground =
-      value && (value.source === "ember" || value.source === "gradient")
+      value && (value.source === "ember" || value.source === "gradient" || value.source === "solid")
         ? {
             source: value.source,
             preset: String(value.preset ?? "").slice(0, 40),
             gradientType: /^[A-Z]{2,16}$/.test(String(value.gradientType ?? "")) ? String(value.gradientType) : "",
             gradientPreset: String(value.gradientPreset ?? "").slice(0, 80),
+            color: /^#[0-9a-f]{6}$/i.test(String(value.color ?? "")) ? String(value.color) : "#7B3DFF",
           }
         : null;
   }

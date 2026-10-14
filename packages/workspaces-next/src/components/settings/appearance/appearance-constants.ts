@@ -34,6 +34,7 @@ export const APPEARANCE_DEFAULTS = {
   tabsEmberGradientStrength: 80,
   tabsEmberBlur: 0,
   tabsBgSource: "ember",
+  tabsSolidColor: "#7B3DFF",
   tabsGradientType: "AURORA",
   tabsGradientPreset: "",
   tabsGradientSpeed: 40,
@@ -370,3 +371,6 @@ export const TABS_EMBER_OPTIONS = [
   { id: "inferno", label: "Infierno" },
   { id: "mono", label: "Mono" },
 ];
+
+// Solid colors for the active tab (Ajustes → Pestañas and each workspace's own background).
+export const TAB_SOLID_SWATCHES = ["#7B3DFF", "#F472B6", "#3B9EFF", "#22C55E", "#F59E0B", "#EF4444", "#14B8A6", "#A3A3A3", "#1E293B"];

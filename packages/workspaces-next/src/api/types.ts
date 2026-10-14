@@ -97,10 +97,12 @@ export interface Workspace {
 }
 
 export interface TabBackground {
-  source: "ember" | "gradient";
+  source: "ember" | "gradient" | "solid";
   preset: string;
   gradientType: string;
   gradientPreset: string;
+  // The color for "solid".
+  color?: string;
 }
 
 export interface Session {

@@ -33,3 +33,8 @@
 
 /* A gradient (Fluent) is a full picture, not glyphs on black: it paints normally. */
 .tab-strip-ember.is-gradient { mix-blend-mode: normal; }
+
+/* A solid color: plain paint, no blending. */
+.tab-strip-ember.is-solid { mix-blend-mode: normal; }
+.tabbar-tab.is-light-solid { color: #15161a; }
+.tabbar-tab.is-light-solid :is(.tabbar-title, .tabbar-close) { color: #15161a; }

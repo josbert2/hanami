@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
-import { APPEARANCE_DEFAULTS } from "@/components/settings/appearance/appearance-constants";
+import { APPEARANCE_DEFAULTS, TAB_SOLID_SWATCHES } from "@/components/settings/appearance/appearance-constants";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
@@ -135,7 +135,8 @@ export const TabsEmberSection = () => {
   const gradientType = appearanceText(values, "tabsGradientType") || "AURORA";
   const gradientPresetName = appearanceText(values, "tabsGradientPreset");
   const gradientPresets = PRESETS[gradientType as GradientType] ?? [];
-  const hasBackground = source === "gradient" || preset !== "off";
+  const hasBackground = source === "gradient" || source === "solid" || preset !== "off";
+  const solidColor = appearanceText(values, "tabsSolidColor") || "#7B3DFF";
   const gradientName = appearanceText(values, "tabsEmberGradient") || "none";
   const gradientA = appearanceText(values, "tabsEmberGradientA") || "#FF4F9A";
   const gradientB = appearanceText(values, "tabsEmberGradientB") || "#3B9EFF";
@@ -191,6 +192,7 @@ export const TabsEmberSection = () => {
               [
                 ["ember", "Glyph Ember"],
                 ["gradient", "Gradientes"],
+                ["solid", "Color sólido"],
               ] as [string, string][]
             ).map(([id, label]) => (
               <button key={id} type="button" role="radio" aria-checked={source === id} aria-pressed={source === id} onClick={() => setAppearance({ tabsBgSource: id })}>
@@ -199,7 +201,19 @@ export const TabsEmberSection = () => {
             ))}
           </div>
         </div>
-        {source === "gradient" ? (
+        {source === "solid" ? (
+          <div className="settings-row">
+            <SettingsRowText label="Color" hint="La pestaña activa pintada de este color." />
+            <span className="tabs-ember-swatches">
+              {TAB_SOLID_SWATCHES.map((color) => (
+                <button key={color} type="button" className="tabs-ember-swatch" aria-label={`Color ${color}`} aria-pressed={color === solidColor} style={{ background: color }} onClick={() => setAppearance({ tabsSolidColor: color })} />
+              ))}
+              <label className="tabs-ember-color">
+                <input type="color" value={solidColor.toLowerCase()} onChange={(event) => setAppearance({ tabsSolidColor: event.target.value.toUpperCase() }, "solid-color")} />
+              </label>
+            </span>
+          </div>
+        ) : source === "gradient" ? (
           <>
             <div className="settings-row">
               <SettingsRowText label="Tipo" hint="Los tipos del estudio Gradientes." />
