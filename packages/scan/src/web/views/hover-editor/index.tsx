@@ -623,7 +623,8 @@ export const HoverEditor = () => {
           left: box.left,
           width: box.width,
           height: box.height,
-          border: `2px solid ${HOVER_EDITOR_OUTLINE_COLOR}`,
+          // Blue only while picking: once chosen the element shows clean (the guides still mark it).
+          border: isPinned.value ? "none" : `2px solid ${HOVER_EDITOR_OUTLINE_COLOR}`,
           transition,
         }}
       />
