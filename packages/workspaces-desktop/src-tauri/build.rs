@@ -1,5 +1,5 @@
 // The app's commands are declared so the capabilities can allow them: Tauri only lets a page call the commands a
-// capability names (capabilities/workspaces.json for Workspaces, default.json for the capture editor).
+// capability names (capabilities/workspaces.json for Workspaces, default.json for the capture editor and cards).
 const COMMANDS: &[&str] = &[
     "window_minimize",
     "window_toggle_maximize",
@@ -14,6 +14,12 @@ const COMMANDS: &[&str] = &[
     "capture_copy",
     "capture_save",
     "capture_close",
+    "quick_take",
+    "quick_layout",
+    "quick_copy",
+    "quick_save",
+    "quick_edit",
+    "quick_dismiss",
 ];
 
 fn main() {

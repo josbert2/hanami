@@ -15,7 +15,7 @@ use std::time::Duration;
 use base64::Engine;
 use serde::Serialize;
 use tauri::image::Image;
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
 
@@ -32,6 +32,11 @@ const FOLDER_RETRY_POLLS: u32 = 40;
 const EDITOR_SCREEN_SHARE: f64 = 0.86;
 const EDITOR_MIN_SIZE: (f64, f64) = (980.0, 420.0);
 pub const EDITOR_LABEL_PREFIX: &str = "capture-";
+// The capture cards: same size as Captura's, inside a window padded by QUICK_PADDING on every side (quick.css).
+const QUICK_LABEL: &str = "quick";
+const QUICK_CARD_HEIGHT: f64 = 156.0;
+const QUICK_PADDING: f64 = 12.0;
+const QUICK_WINDOW_WIDTH: f64 = 248.0 + QUICK_PADDING * 2.0;
 
 // The capture each editor window opened with, by window label.
 #[derive(Default)]
@@ -141,6 +146,124 @@ pub fn open_editor(app: &AppHandle, image_path: PathBuf) {
     }
 }
 
+// ── Capture cards ────────────────────────────────────────────────────────────────────────────────────────────────────
+// Like Captura's quick access: each new capture shows up as a small card in the bottom-left corner, with Copiar /
+// Guardar / Editar; the editor only opens when asked. The cards are the Linux app's (packages/workspaces-linux/src/quick,
+// copied into ui/quick by scripts/build-windows.sh) in one transparent window sized to the stack. New captures wait in
+// `pending` until the page takes them (on load, and on every "quick-wake").
+#[derive(Default)]
+pub struct QuickCards {
+    paths: Mutex<HashMap<String, PathBuf>>,
+    pending: Mutex<Vec<String>>,
+}
+
+static NEXT_CARD: AtomicUsize = AtomicUsize::new(1);
+
+#[derive(Serialize)]
+pub struct QuickCapture {
+    id: String,
+    thumbnail: String,
+}
+
+fn data_url_of(path: &Path) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
+    let mime = if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("png")) { "image/png" } else { "image/jpeg" };
+    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+pub fn show_quick_card(app: &AppHandle, image_path: PathBuf) {
+    let id = NEXT_CARD.fetch_add(1, Ordering::Relaxed).to_string();
+    let cards = app.state::<QuickCards>();
+    cards.paths.lock().unwrap().insert(id.clone(), image_path);
+    cards.pending.lock().unwrap().push(id);
+    if let Some(window) = app.get_webview_window(QUICK_LABEL) {
+        let _ = window.emit("quick-wake", ());
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::App("quick/quick.html".into()))
+        .title("Capturas · Workspaces")
+        .inner_size(QUICK_WINDOW_WIDTH, QUICK_CARD_HEIGHT + QUICK_PADDING * 2.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focused(false)
+        .visible(false)
+        .initialization_script(include_str!("bridge.js"))
+        .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri")
+        .build();
+}
+
+fn quick_path(app: &AppHandle, id: &str) -> Option<PathBuf> {
+    app.state::<QuickCards>().paths.lock().unwrap().get(id).cloned()
+}
+
+#[tauri::command]
+pub fn quick_take(app: AppHandle) -> Vec<QuickCapture> {
+    let ids: Vec<String> = app.state::<QuickCards>().pending.lock().unwrap().drain(..).collect();
+    ids.into_iter()
+        .filter_map(|id| {
+            let thumbnail = data_url_of(&quick_path(&app, &id)?)?;
+            Some(QuickCapture { id, thumbnail })
+        })
+        .collect()
+}
+
+// The stack's height comes from the cards; the window hugs the bottom-left corner of the primary screen's work area
+// (above the taskbar). 0 hides it.
+#[tauri::command]
+pub fn quick_layout(app: AppHandle, window: WebviewWindow, height: f64) {
+    if height <= 0.0 {
+        let _ = window.hide();
+        return;
+    }
+    let Some(monitor) = app.primary_monitor().ok().flatten() else { return };
+    let scale = monitor.scale_factor();
+    let area = monitor.work_area();
+    let (left, top) = (area.position.x as f64 / scale, area.position.y as f64 / scale);
+    let area_height = area.size.height as f64 / scale;
+    let height = height.ceil().min(area_height);
+    let _ = window.set_size(tauri::LogicalSize::new(QUICK_WINDOW_WIDTH, height));
+    let _ = window.set_position(tauri::LogicalPosition::new(left, top + area_height - height));
+    if !window.is_visible().unwrap_or(false) {
+        let _ = window.show();
+    }
+}
+
+#[tauri::command]
+pub fn quick_copy(app: AppHandle, id: String) -> CaptureResult {
+    let Some(bytes) = quick_path(&app, &id).and_then(|path| std::fs::read(path).ok()) else { return FAILED };
+    let Ok(image) = Image::from_bytes(&bytes) else { return FAILED };
+    match app.clipboard().write_image(&image) {
+        Ok(()) => CaptureResult { ok: true, path: None },
+        Err(_) => FAILED,
+    }
+}
+
+#[tauri::command]
+pub async fn quick_save(app: AppHandle, id: String) -> CaptureResult {
+    let Some(bytes) = quick_path(&app, &id).and_then(|path| std::fs::read(path).ok()) else { return FAILED };
+    let Some(path) = ask_capture_path(&app, None) else { return FAILED };
+    match std::fs::write(&path, bytes) {
+        Ok(()) => CaptureResult { ok: true, path: Some(path.display().to_string()) },
+        Err(_) => FAILED,
+    }
+}
+
+#[tauri::command]
+pub fn quick_edit(app: AppHandle, id: String) {
+    if let Some(path) = quick_path(&app, &id) {
+        open_editor(&app, path);
+    }
+}
+
+#[tauri::command]
+pub fn quick_dismiss(app: AppHandle, id: String) {
+    app.state::<QuickCards>().paths.lock().unwrap().remove(&id);
+}
+
 // Opens every new file in a screenshots folder once it has stopped growing. Files already there, or in a folder seen
 // for the first time, never open by themselves ("Editar la última captura" in the tray does that).
 pub fn watch_screenshots(app: AppHandle) {
@@ -171,7 +294,7 @@ pub fn watch_screenshots(app: AppHandle) {
                 growing.remove(&file);
                 seen.insert(file.clone());
                 if is_editing_captures(&app) {
-                    open_editor(&app, file);
+                    show_quick_card(&app, file);
                 }
             }
         }
@@ -210,22 +333,22 @@ pub fn capture_copy(app: AppHandle, data_url: String) -> CaptureResult {
     }
 }
 
+// Where to save a PNG: Pictures\Capturas with the date as the name, unless changed in the dialog (None if cancelled).
+fn ask_capture_path(app: &AppHandle, parent: Option<&WebviewWindow>) -> Option<PathBuf> {
+    let folder = app.path().picture_dir().map(|pictures| pictures.join("Capturas")).unwrap_or_default();
+    let _ = std::fs::create_dir_all(&folder);
+    let mut dialog = app.dialog().file().set_directory(&folder).set_file_name(format!("Captura {}.png", chrono_like_stamp())).add_filter("PNG", &["png"]);
+    if let Some(parent) = parent {
+        dialog = dialog.set_parent(parent);
+    }
+    dialog.blocking_save_file().and_then(|picked| picked.into_path().ok())
+}
+
 // Async so the save dialog doesn't block the main thread while it waits.
 #[tauri::command]
 pub async fn capture_save(app: AppHandle, window: WebviewWindow, data_url: String) -> CaptureResult {
     let Some(bytes) = png_from_data_url(&data_url) else { return FAILED };
-    let folder = app.path().picture_dir().map(|pictures| pictures.join("Capturas")).unwrap_or_default();
-    let _ = std::fs::create_dir_all(&folder);
-    let stamp = chrono_like_stamp();
-    let picked = app
-        .dialog()
-        .file()
-        .set_parent(&window)
-        .set_directory(&folder)
-        .set_file_name(format!("Captura {stamp}.png"))
-        .add_filter("PNG", &["png"])
-        .blocking_save_file();
-    let Some(path) = picked.and_then(|picked| picked.into_path().ok()) else { return FAILED };
+    let Some(path) = ask_capture_path(&app, Some(&window)) else { return FAILED };
     match std::fs::write(&path, bytes) {
         Ok(()) => CaptureResult { ok: true, path: Some(path.display().to_string()) },
         Err(_) => FAILED,

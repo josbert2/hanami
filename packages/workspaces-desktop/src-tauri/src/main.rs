@@ -199,7 +199,7 @@ fn open_outside(url: &Url) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Mostrar Workspaces", true, None::<&str>)?;
     let edit_latest = MenuItem::with_id(app, "edit-latest", "Editar la última captura", true, None::<&str>)?;
-    let edit_each = CheckMenuItem::with_id(app, "edit-each", "Editar cada captura", true, capture::is_editing_captures(app), None::<&str>)?;
+    let edit_each = CheckMenuItem::with_id(app, "edit-each", "Mostrar cada captura", true, capture::is_editing_captures(app), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&show, &separator, &edit_latest, &edit_each, &PredefinedMenuItem::separator(app)?, &quit])?;
@@ -257,8 +257,15 @@ fn main() {
             capture::capture_copy,
             capture::capture_save,
             capture::capture_close,
+            capture::quick_take,
+            capture::quick_layout,
+            capture::quick_copy,
+            capture::quick_save,
+            capture::quick_edit,
+            capture::quick_dismiss,
         ])
         .manage(capture::Editors::default())
+        .manage(capture::QuickCards::default())
         .manage(StartedServices(Mutex::new(Vec::new())))
         .setup(|app| {
             let handle = app.handle().clone();

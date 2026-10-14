@@ -1,14 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The app's own pages: the loading page needs nothing; the capture editors (ui/editor) open, copy, save and close their capture, and drag their window.",
-  "windows": ["main", "capture-*"],
+  "description": "The app's own pages: the loading page needs nothing; the capture editors (ui/editor) open, copy, save and close their capture, and drag their window; the capture cards (ui/quick) take new captures, size their window and copy / save / edit / dismiss.",
+  "windows": ["main", "capture-*", "quick"],
   "permissions": [
     "core:default",
     "allow-capture-image",
     "allow-capture-copy",
     "allow-capture-save",
     "allow-capture-close",
+    "allow-quick-take",
+    "allow-quick-layout",
+    "allow-quick-copy",
+    "allow-quick-save",
+    "allow-quick-edit",
+    "allow-quick-dismiss",
     "allow-window-start-dragging",
     "allow-window-toggle-maximize"
   ]

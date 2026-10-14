@@ -1,11 +1,13 @@
 // Runs before the page's own scripts in every window of the app. Workspaces (localhost:5180) gets window.workspacesDesktop,
 // the bridge Workspaces Next looks for (workspaces-next/src/types/desktop-bridge.d.ts) and the same one the Linux app
 // exposes from its preload: with it, the UI draws its own minimize / maximize / close and the window has no native
-// frame. The capture editor (ui/editor) gets window.captureEditor, like the Linux app's editor-preload.cjs.
+// frame. The capture editor (ui/editor) gets window.captureEditor, like the Linux app's editor-preload.cjs, and the
+// capture cards (ui/quick) window.quickCaptures.
 (() => {
   const isWorkspaces = location.port === "5180";
   const isEditor = location.hostname === "tauri.localhost" && location.pathname.startsWith("/editor/");
-  if (!isWorkspaces && !isEditor) return;
+  const isQuick = location.hostname === "tauri.localhost" && location.pathname.startsWith("/quick/");
+  if (!isWorkspaces && !isEditor && !isQuick) return;
   const invoke = (command, args) => window.__TAURI_INTERNALS__.invoke(command, args);
 
   if (isWorkspaces) {
@@ -56,6 +58,23 @@
       copy: (dataUrl) => invoke("capture_copy", { dataUrl: String(dataUrl) }),
       save: (dataUrl) => invoke("capture_save", { dataUrl: String(dataUrl) }),
       close: () => void invoke("capture_close"),
+    };
+  }
+
+  // The capture cards (ui/quick) get window.quickCaptures, like the Linux app's quick-preload.cjs: new captures are
+  // taken from the app on load and every time it says "quick-wake".
+  if (isQuick) {
+    window.quickCaptures = {
+      onAdd: (listener) => {
+        const take = () => void invoke("quick_take").then((captures) => captures.forEach(listener));
+        void window.__TAURI__.event.listen("quick-wake", take);
+        take();
+      },
+      layout: (height) => void invoke("quick_layout", { height: Number(height) }),
+      copy: (id) => invoke("quick_copy", { id: String(id) }),
+      save: (id) => invoke("quick_save", { id: String(id) }),
+      edit: (id) => void invoke("quick_edit", { id: String(id) }),
+      dismiss: (id) => void invoke("quick_dismiss", { id: String(id) }),
     };
   }
 

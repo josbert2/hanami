@@ -31,6 +31,10 @@ const SCREENSHOT_FOLDER_RETRY_MS = 30_000;
 const SCREENSHOT_SETTLE_MS = 400;
 const SETTINGS_FILE = path.join(app.getPath("userData"), "settings.json");
 const CAPTURE_FOLDER = path.join(app.getPath("pictures"), "Capturas");
+// The capture cards (src/quick): same size as Captura's, inside a window padded by QUICK_PADDING_PX on every side.
+const QUICK_CARD_WIDTH_PX = 248;
+const QUICK_CARD_HEIGHT_PX = 156;
+const QUICK_PADDING_PX = 12;
 const EDITOR_SCREEN_SHARE = 0.86;
 const EDITOR_BAR_PX = 52;
 const EDITOR_PADDING_PX = 48;
@@ -303,7 +307,7 @@ const buildTray = () => {
           if (latest) openEditor(latest);
         },
       },
-      { label: "Editar cada captura", type: "checkbox", checked: isEditingCaptures(), click: (item) => writeSettings({ editCaptures: item.checked }) },
+      { label: "Mostrar cada captura", type: "checkbox", checked: isEditingCaptures(), click: (item) => writeSettings({ editCaptures: item.checked }) },
       { label: "Recargar", click: () => mainWindow?.webContents.reload() },
       { type: "separator" },
       {
@@ -501,7 +505,90 @@ const openEditor = (imagePath) => {
   void editor.loadFile(path.join(__dirname, "editor", "editor.html"));
 };
 
-// A new file in a screenshots folder becomes an editor once it has stopped growing.
+// ── Capture cards ─────────────────────────────────────────────────────────────────────────────────────────────────
+// Like Captura's quick access: each new capture shows up as a small card in the bottom-left corner (src/quick), with
+// Copiar / Guardar / Editar; the editor only opens when asked. One transparent window holds the stack and is sized to it.
+let quickWindow = null;
+let quickWindowReady = null;
+let nextQuickId = 0;
+const quickCaptures = new Map();
+
+const ensureQuickWindow = () => {
+  if (quickWindow && !quickWindow.isDestroyed()) return quickWindowReady;
+  quickWindow = new BrowserWindow({
+    width: QUICK_CARD_WIDTH_PX + QUICK_PADDING_PX * 2,
+    height: QUICK_CARD_HEIGHT_PX + QUICK_PADDING_PX * 2,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    hasShadow: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    title: "Capturas · Workspaces",
+    icon: ICON,
+    webPreferences: { preload: path.join(__dirname, "quick", "quick-preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  quickWindow.setAlwaysOnTop(true, "floating");
+  quickWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  quickWindow.webContents.on("will-navigate", (event) => event.preventDefault());
+  quickWindow.on("closed", () => {
+    quickWindow = null;
+    quickCaptures.clear();
+  });
+  const window = quickWindow;
+  quickWindowReady = window.loadFile(path.join(__dirname, "quick", "quick.html")).then(() => window);
+  return quickWindowReady;
+};
+
+const showQuickCard = async (imagePath) => {
+  const image = nativeImage.createFromPath(imagePath);
+  if (image.isEmpty()) return;
+  const id = String(nextQuickId++);
+  quickCaptures.set(id, imagePath);
+  const window = await ensureQuickWindow();
+  window.webContents.send("quick:add", { id, thumbnail: image.resize({ width: QUICK_CARD_WIDTH_PX * 2, quality: "good" }).toDataURL() });
+};
+
+const isQuickSender = (event) => Boolean(quickWindow && !quickWindow.isDestroyed() && event.sender === quickWindow.webContents);
+// The stack's height comes from the cards; the window hugs the bottom-left corner of the screen the mouse is on.
+ipcMain.on("quick:layout", (event, contentHeight) => {
+  if (!isQuickSender(event)) return;
+  if (!(contentHeight > 0)) return quickWindow.hide();
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  const width = QUICK_CARD_WIDTH_PX + QUICK_PADDING_PX * 2;
+  const height = Math.min(workArea.height, Math.ceil(contentHeight));
+  quickWindow.setBounds({ x: workArea.x, y: workArea.y + workArea.height - height, width, height });
+  if (!quickWindow.isVisible()) quickWindow.showInactive();
+});
+ipcMain.handle("quick:copy", (event, id) => {
+  const imagePath = isQuickSender(event) ? quickCaptures.get(String(id)) : null;
+  const image = imagePath ? nativeImage.createFromPath(imagePath) : null;
+  if (!image || image.isEmpty()) return { ok: false };
+  clipboard.writeImage(image);
+  return { ok: true };
+});
+ipcMain.handle("quick:save", async (event, id) => {
+  const imagePath = isQuickSender(event) ? quickCaptures.get(String(id)) : null;
+  if (!imagePath) return { ok: false };
+  const filePath = await askCapturePath(null);
+  if (!filePath) return { ok: false };
+  fs.writeFileSync(filePath, nativeImage.createFromPath(imagePath).toPNG());
+  return { ok: true };
+});
+ipcMain.on("quick:edit", (event, id) => {
+  const imagePath = isQuickSender(event) ? quickCaptures.get(String(id)) : null;
+  if (imagePath) openEditor(imagePath);
+});
+ipcMain.on("quick:dismiss", (event, id) => {
+  if (isQuickSender(event)) quickCaptures.delete(String(id));
+});
+
+// A new file in a screenshots folder becomes a capture card once it has stopped growing.
 const watchedFolders = new Set();
 const watchFolder = (folder) => {
   watchedFolders.add(folder);
@@ -514,7 +601,7 @@ const watchFolder = (folder) => {
     let lastSize = -1;
     const settle = () => {
       const size = fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0;
-      if (size && size === lastSize) return openEditor(file);
+      if (size && size === lastSize) return void showQuickCard(file);
       lastSize = size;
       setTimeout(settle, SCREENSHOT_SETTLE_MS);
     };
@@ -529,6 +616,15 @@ const watchScreenshots = () => {
   setInterval(look, SCREENSHOT_FOLDER_RETRY_MS);
 };
 
+// Where to save a PNG: ~/Imágenes/Capturas with the date as the name, unless changed in the dialog (null if cancelled).
+const askCapturePath = async (parent) => {
+  fs.mkdirSync(CAPTURE_FOLDER, { recursive: true });
+  const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, ".");
+  const options = { defaultPath: path.join(CAPTURE_FOLDER, `Captura ${stamp}.png`), filters: [{ name: "PNG", extensions: ["png"] }] };
+  const { canceled, filePath } = await (parent ? dialog.showSaveDialog(parent, options) : dialog.showSaveDialog(options));
+  return canceled || !filePath ? null : filePath;
+};
+
 const editorOf = (event) => editors.get(event.sender.id);
 ipcMain.handle("capture:image", (event) => editorOf(event)?.dataUrl ?? "");
 ipcMain.handle("capture:copy", (event, dataUrl) => {
@@ -541,10 +637,8 @@ ipcMain.handle("capture:copy", (event, dataUrl) => {
 ipcMain.handle("capture:save", async (event, dataUrl) => {
   const editor = BrowserWindow.fromWebContents(event.sender);
   if (!editor || !editorOf(event)) return { ok: false };
-  fs.mkdirSync(CAPTURE_FOLDER, { recursive: true });
-  const stamp = new Date().toISOString().slice(0, 19).replace("T", " ").replace(/:/g, ".");
-  const { canceled, filePath } = await dialog.showSaveDialog(editor, { defaultPath: path.join(CAPTURE_FOLDER, `Captura ${stamp}.png`), filters: [{ name: "PNG", extensions: ["png"] }] });
-  if (canceled || !filePath) return { ok: false };
+  const filePath = await askCapturePath(editor);
+  if (!filePath) return { ok: false };
   const image = nativeImage.createFromDataURL(String(dataUrl));
   fs.writeFileSync(filePath, image.toPNG());
   return { ok: true, path: filePath.replace(app.getPath("home"), "~") };

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'self'; script-src 'self'">
+<title>Capturas · Workspaces</title>
+<link rel="stylesheet" href="quick.css">
+</head>
+<body>
+<main class="stack" id="stack"></main>
+<template id="card-template">
+  <div class="card">
+    <img alt="Captura">
+    <div class="overlay">
+      <div class="actions">
+        <button type="button" class="pill" data-action="copy">Copiar</button>
+        <button type="button" class="pill" data-action="save">Guardar</button>
+      </div>
+      <button type="button" class="round top-left" data-action="dismiss" title="Cerrar"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <button type="button" class="round bottom-left" data-action="edit" title="Editar"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>
+    </div>
+    <span class="done" hidden></span>
+  </div>
+</template>
+<script src="quick.js"></script>
+</body>
+</html>

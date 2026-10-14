@@ -14,6 +14,10 @@ rsync -a --delete --exclude target --exclude gen "$here/src-tauri" "$here/ui" "$
 mkdir -p "$win_dir/ui/editor"
 cp "$here/../workspaces-linux/src/editor/"editor.{html,css,js} "$win_dir/ui/editor/"
 sed -i "s|default-src 'none';|default-src 'none'; connect-src ipc: http://ipc.localhost;|" "$win_dir/ui/editor/editor.html"
+# So are the capture cards (bottom-left, like Captura's quick access).
+mkdir -p "$win_dir/ui/quick"
+cp "$here/../workspaces-linux/src/quick/"quick.{html,css,js} "$win_dir/ui/quick/"
+sed -i "s|default-src 'none';|default-src 'none'; connect-src ipc: http://ipc.localhost;|" "$win_dir/ui/quick/quick.html"
 win_path="$(wslpath -w "$win_dir")"
 cd /mnt/c
 case "${1:-}" in

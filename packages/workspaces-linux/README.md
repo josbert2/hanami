@@ -12,12 +12,13 @@ abajo al abrir, la app los arranca, y nunca los apaga.
 - `Ctrl+Alt+W` la trae al frente o la esconde. GNOME bajo Wayland no les da atajos globales a las apps, así que
   `install:desktop` lo crea como atajo de GNOME que corre la app con `--toggle`; con el `.deb` instalado:
   `bash scripts/bind-shortcut.sh`.
-- Capturas: cada captura de la herramienta del sistema se abre en un editor (Impr Pant en GNOME, Spectacle en KDE
+- Capturas: cada captura de la herramienta del sistema sale como tarjeta chica abajo a la izquierda, como en Captura
+  (Copiar, Guardar, Editar, Cerrar al pasar el mouse; clic la abre en el editor; se va sola a los 12 s) (Impr Pant en GNOME, Spectacle en KDE
   —usa la carpeta configurada en sus opciones— y Win+Impr Pant o Recortes en Windows, que guardan en
   `Imágenes\Screenshots`, también si OneDrive la movió). El editor trae: flecha, línea, rectángulo,
   elipse, pluma, resaltador, texto, números de paso y tapar datos (mosaico), con colores, grosor y deshacer. `Ctrl C`
   copia, `Enter` copia y cierra, `Ctrl S` guarda el PNG en `~/Imágenes/Capturas`. En la bandeja: «Editar la última
-  captura» y «Editar cada captura» para apagarlo.
+  captura» y «Mostrar cada captura» para apagarlo.
 - Los avisos del sistema vienen encendidos y al tocarlos traen la ventana, aunque esté en la bandeja.
 - `F11` pantalla completa, `Ctrl +/-/0` zoom, `Ctrl+R`/`F5` recargar, `F12` devtools.
 - Recuerda tamaño, posición y si estaba maximizada. Una sola instancia: abrirla de nuevo enfoca la que ya estaba.
