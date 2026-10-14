@@ -14,7 +14,8 @@ const Rail = ({ y, isShown, tone }: { y: number | null; isShown: boolean; tone: 
   </span>
 );
 
-export const SessionRail = ({ listRef, rowCount }: { listRef: RefObject<HTMLDivElement | null>; rowCount: number }) => {
+// `rows`: which elements are the rows (the sessions under the open workspace, or the workspaces in the narrow bar).
+export const SessionRail = ({ listRef, rowCount, rows: rowSelector = ":scope > .session-row, :scope > * > .session-row" }: { listRef: RefObject<HTMLElement | null>; rowCount: number; rows?: string }) => {
   const [centers, setCenters] = useState<number[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -22,7 +23,7 @@ export const SessionRail = ({ listRef, rowCount }: { listRef: RefObject<HTMLDivE
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    const rows = () => [...list.querySelectorAll<HTMLElement>(":scope > .session-row, :scope > * > .session-row")];
+    const rows = () => [...list.querySelectorAll<HTMLElement>(rowSelector)];
     const measure = () => {
       const all = rows();
       setCenters(all.map((row) => row.offsetTop + row.offsetHeight / 2));
@@ -33,7 +34,7 @@ export const SessionRail = ({ listRef, rowCount }: { listRef: RefObject<HTMLDivE
     const changes = new MutationObserver(measure);
     changes.observe(list, { subtree: true, attributes: true, attributeFilter: ["aria-current"], childList: true });
     const onOver = (event: PointerEvent) => {
-      const row = event.target instanceof Element ? event.target.closest(".session-row") : null;
+      const row = event.target instanceof Element ? event.target.closest(rowSelector.includes("workspace-row") ? ".workspace-row" : ".session-row") : null;
       setHoverIndex(row ? rows().indexOf(row as HTMLElement) : null);
     };
     const onLeave = () => setHoverIndex(null);
@@ -46,7 +47,7 @@ export const SessionRail = ({ listRef, rowCount }: { listRef: RefObject<HTMLDivE
       list.removeEventListener("pointerover", onOver);
       list.removeEventListener("pointerleave", onLeave);
     };
-  }, [listRef, rowCount]);
+  }, [listRef, rowCount, rowSelector]);
 
   const activeY = activeIndex < 0 ? null : (centers[activeIndex] ?? null);
   const hoverY = hoverIndex === null || hoverIndex < 0 ? null : (centers[hoverIndex] ?? null);
