@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useMemo } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { profilesQuery, sessionsQuery, workspacesQuery } from "@/api/queries";
 import { profileWorkspaces } from "@/utils/profile-workspaces";
@@ -23,6 +23,7 @@ import { useGroupSort } from "./use-group-sort";
 import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
+import { SessionRail } from "./session-rail";
 import { WorkspaceRow } from "./workspace-row";
 import { isIdleWorkspace, workspaceLiveInfo, workspaceRunState } from "./workspace-status";
 
@@ -69,8 +70,9 @@ export const WorkspaceList = () => {
   const { mutate: saveField } = useSaveWorkspaceField();
   const groupSort = useGroupSort();
   // Narrow sidebar (session tabs on): only the Mochis show, so the name goes in the tooltip.
-  const isPanels = useAppearanceStore((state) => state.values.navStyle === "panels");
-  const isMini = useAppearanceStore((state) => state.values.sessionTabs === "on" && state.values.sidebarMini !== "off" && state.values.navStyle !== "panels");
+  const miniListRef = useRef<HTMLElement | null>(null);
+  const isRail = useAppearanceStore((state) => state.values.sessionRail === "rail");
+  const isMini = useAppearanceStore((state) => state.values.sessionTabs === "on" && state.values.sidebarMini !== "off");
 
   useEffect(() => {
     if (sessions.data) noteSessionsBaseline(sessions.data);
@@ -132,7 +134,7 @@ export const WorkspaceList = () => {
           onTogglePin={onTogglePin}
           onSettings={openWorkspaceSettings}
         />
-        {isCurrent && currentSessions.length && !sessionsCollapsed && !isPanels ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
+        {isCurrent && currentSessions.length && !sessionsCollapsed ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
       </Fragment>
     );
   };
@@ -151,11 +153,16 @@ export const WorkspaceList = () => {
   // The narrow bar has no group headers: what moved in the last hour on top, the rest under a line with a clock, grey
   // until hovered. Archived ones stay out, like their group's header.
   if (isMini) {
+    const setMiniList = (element: HTMLElement | null) => {
+      miniListRef.current = element;
+      groupSort.listRef.current = element;
+    };
     const ordered = [...top, ...bottom].filter((group) => group.name !== ARCHIVED_GROUP).flatMap((group) => group.workspaces);
     const idle = ordered.filter((workspace) => isIdleWorkspace(workspace, live, now, currentWorkspaceId));
     const active = ordered.filter((workspace) => !idle.includes(workspace));
     return (
-      <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces">
+      <nav ref={setMiniList} className={`workspace-list${isRail ? " is-rail" : ""}`} id="workspace-list" aria-label="Workspaces">
+        {isRail ? <SessionRail listRef={miniListRef} rowCount={ordered.length} rows=".workspace-row" /> : null}
         {active.map(renderRow)}
         {idle.length ? (
           <>

@@ -429,15 +429,15 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 #toggle-sidebar:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Con pestañas: del alto de la píldora de hover de las pestañas (30px, radio 8) y centrado en su misma línea. */
 :root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar > #toggle-sidebar { flex-shrink: 0; align-self: flex-end; width: 30px; height: 30px; margin: 0 2px 5px 8px; border-radius: 8px; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar { width: 64px; min-width: 64px; padding: 14px 8px; overflow-x: hidden; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar :is(.workspace-text, .workspace-pin, .workspace-gear, .workspace-collapse, .workspace-count, .group-header, .session-sublist, .sidebar-footer, .ws-split-more) { display: none !important; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .ws-split { justify-content: center; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .new-workspace { width: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; border-radius: 12px; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .new-workspace span { display: none; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .workspace-row { position: relative; justify-content: center; padding: 6px 0; min-height: 44px; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .workspace-avatar canvas { width: 32px !important; height: 32px !important; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar :is(.workspace-unread, .annotation-count) { position: absolute; top: 2px; right: 4px; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .sidebar-bottom-groups { border-top: 1px solid var(--hairline); margin-top: 8px; padding-top: 8px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar { width: 64px; min-width: 64px; padding: 14px 8px; overflow-x: hidden; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar :is(.workspace-text, .workspace-pin, .workspace-gear, .workspace-collapse, .workspace-count, .group-header, .session-sublist, .sidebar-footer, .ws-split-more) { display: none !important; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .ws-split { justify-content: center; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .new-workspace { width: 44px; padding: 0; justify-content: center; font-size: 0; gap: 0; border-radius: 12px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .new-workspace span { display: none; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-row { position: relative; justify-content: center; padding: 6px 0; min-height: 44px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-avatar canvas { width: 32px !important; height: 32px !important; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar :is(.workspace-unread, .annotation-count) { position: absolute; top: 2px; right: 4px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .sidebar-bottom-groups { border-top: 1px solid var(--hairline); margin-top: 8px; padding-top: 8px; }
 
 /* Imágenes en las notas (note-images.tsx): miniaturas bajo el texto y «Adjuntar imagen». */
 .nv-images { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
@@ -455,9 +455,9 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 .nv-images-hint { flex-basis: 100%; color: var(--dim-3); font-size: 11.5px; }
 
 /* Barra angosta: el favicon del proyecto (o la corona del principal) queda chico en la esquina del Mochi; la letra no. */
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .workspace-avatar { position: relative; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .workspace-badge:not(:has(.workspace-favicon), .is-crown) { display: none; }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]):not([data-pref-nav-style="panels"]) .sidebar .workspace-badge { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; border-radius: 5px; font-size: 0; box-shadow: 0 0 0 2px var(--sidebar, var(--ground, #1a1a1a)); }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-avatar { position: relative; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-badge:not(:has(.workspace-favicon), .is-crown) { display: none; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar .workspace-badge { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; border-radius: 5px; font-size: 0; box-shadow: 0 0 0 2px var(--sidebar, var(--ground, #1a1a1a)); }
 
 /* The user rows and resume dividers Next adds also skip layout and paint off screen, like the legacy messages
    (styles.css), except in the last screens so a chat still opens exactly on its end. */

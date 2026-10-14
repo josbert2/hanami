@@ -2,13 +2,11 @@ import { CommandPalette } from "@/components/palette/command-palette";
 import { EdgeNotes } from "@/components/edgenotes/edgenotes";
 import { AfkLayer } from "@/components/settings/general/afk/afk-layer";
 import { GlassBackdrop } from "./glass-backdrop";
-import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useTabHiddenClass } from "@/hooks/use-tab-hidden-class";
 import { Conversation } from "./conversation";
 import { Rail } from "./rail";
-import { SessionsColumn } from "./sessions-column";
 import { Sidebar } from "./sidebar";
 import { useIsSidebarNav } from "./sidebar-nav";
 import { useAwaySummary } from "./use-away-summary";
@@ -31,12 +29,10 @@ export const AppShell = () => {
   useProfileShortcuts();
   useSidebarToggleShortcut();
   const isSidebarNav = useIsSidebarNav();
-  const isPanels = useAppearanceStore((state) => state.values.navStyle === "panels");
   return (
     <div className="app">
       {isSidebarNav ? null : <Rail currentView={currentView} />}
       <Sidebar />
-      {isPanels && currentView === "workspaces" ? <SessionsColumn /> : null}
       <Conversation />
       <CurrentView view={currentView} />
       <EdgeNotes />
