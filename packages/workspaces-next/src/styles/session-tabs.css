@@ -3,7 +3,7 @@
    comes from the legacy "Tabs v2" rule, the dots from Ajustes → Estados (--state-*), and white or black only through
    --ink, so the light theme and every palette apply. */
 :root[data-pref-session-tabs="on"] {
-  --tabbar-ink-off: color-mix(in srgb, var(--ink-2) 70%, transparent);
+  --tabbar-ink-off: color-mix(in srgb, var(--ink-2) 82%, transparent);
   --tabbar-hover: color-mix(in srgb, var(--ink) 7%, transparent);
   --tabbar-sep: color-mix(in srgb, var(--ink) 14%, transparent);
   --tabbar-close-hover: color-mix(in srgb, var(--ink) 12%, transparent);
@@ -17,6 +17,8 @@
 /* ── The bar: tabs on the left, then the workspace's actions; Mochi in the middle when it lives in the header ───── */
 :root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar {
   height: 48px; min-height: 48px; padding: 0 10px 0 0; gap: 0; align-items: stretch; border-bottom: 0;
+  /* The strip in the composer's glass (its color and blur) instead of a darker shade of the ground. */
+  background: var(--glass); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
 }
 :root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar > .tabbar { align-self: stretch; }
 .tabbar { position: relative; flex: 1 1 auto; min-width: 0; max-width: var(--tabbar-max, none); display: flex; align-items: flex-end; padding-right: 10px; }
