@@ -1,7 +1,6 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { createPortal } from "preact/compat";
-import { Store } from "~core/index";
 import {
   COMPANION_ABSENCE_MS,
   COMPANION_LAST_WATER_STORAGE_KEY,
@@ -379,21 +378,6 @@ const collapse = () => {
   signalFinishedAnnotationId.value = null;
   signalMockupAnnotationId.value = null;
   signalSearchingLabel.value = null;
-};
-
-// The component inspector lives in the bottom bar, hidden while the island is on: from here it starts picking (the
-// bar shows itself with the inspector once a component is chosen) or, already on, turns it off.
-const toggleInspectFromIsland = () => {
-  const state = Store.inspectState.value;
-  if (state.kind === "uninitialized") return;
-  if (state.kind === "inspecting" || state.kind === "focused") {
-    Store.inspectState.value = { kind: "inspect-off" };
-    signalWidgetViews.value = { view: "none" };
-    return;
-  }
-  Store.inspectState.value = { kind: "inspecting", hoveredDomElement: null };
-  // The highlight while picking is drawn by the bottom bar: it has to be visible, not just its view open later.
-  signalWidgetViews.value = { view: "inspector" };
 };
 
 const openView = (view: IslandView) => {
@@ -1315,21 +1299,6 @@ export const CompanionIsland = () => {
               )}
             >
               <Icon name="icon-annotate" size={15} />
-            </button>
-            <button
-              type="button"
-              aria-label="Inspeccionar componentes"
-              aria-pressed={Store.inspectState.value.kind === "inspecting" || Store.inspectState.value.kind === "focused"}
-              title="Inspeccionar componentes: elige uno en la página para ver sus props y re-renders"
-              onClick={toggleInspectFromIsland}
-              className={cn(
-                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
-                Store.inspectState.value.kind === "inspecting" || Store.inspectState.value.kind === "focused"
-                  ? "bg-[#8e61e3]/30 text-[#cdb8ff]"
-                  : "hover:text-white hover:bg-white/10",
-              )}
-            >
-              <Icon name={Store.inspectState.value.kind === "focused" ? "icon-focus" : "icon-inspect"} size={15} />
             </button>
             <CaptureButton isCompact />
             <button
