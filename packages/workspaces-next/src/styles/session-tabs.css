@@ -249,3 +249,7 @@
 .tabbar-tab + .tabbar-tab::before { background: color-mix(in srgb, var(--ink) 22%, transparent); }
 .tabbar-tab .tabbar-close { width: 18px; height: 18px; }
 .tabbar-tab .tabbar-close:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
+
+/* Every tab the width of the active one (188px of the row), like Chrome: the inactive ones were shrinking to their
+   88px minimum next to the fixed active tab. With many tabs the row scrolls sideways instead. */
+.tabbar-tab:not([aria-selected="true"]) { flex: 0 0 188px; }
