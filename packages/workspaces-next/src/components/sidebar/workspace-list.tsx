@@ -23,7 +23,6 @@ import { useGroupSort } from "./use-group-sort";
 import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
-import { SessionRail } from "./session-rail";
 import { WorkspaceRow } from "./workspace-row";
 import { isIdleWorkspace, workspaceLiveInfo, workspaceRunState } from "./workspace-status";
 
@@ -71,7 +70,6 @@ export const WorkspaceList = () => {
   const groupSort = useGroupSort();
   // Narrow sidebar (session tabs on): only the Mochis show, so the name goes in the tooltip.
   const miniListRef = useRef<HTMLElement | null>(null);
-  const isRail = true;
   const isMini = useAppearanceStore((state) => state.values.sessionTabs === "on" && state.values.sidebarMini !== "off");
 
   useEffect(() => {
@@ -161,8 +159,7 @@ export const WorkspaceList = () => {
     const idle = ordered.filter((workspace) => isIdleWorkspace(workspace, live, now, currentWorkspaceId));
     const active = ordered.filter((workspace) => !idle.includes(workspace));
     return (
-      <nav ref={setMiniList} className={`workspace-list${isRail ? " is-rail" : ""}`} id="workspace-list" aria-label="Workspaces">
-        {isRail ? <SessionRail listRef={miniListRef} rowCount={ordered.length} rows=".workspace-row" /> : null}
+      <nav ref={setMiniList} className="workspace-list" id="workspace-list" aria-label="Workspaces">
         {active.map(renderRow)}
         {idle.length ? (
           <>
