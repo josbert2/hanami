@@ -1,4 +1,7 @@
 import { TabStripEmber } from "./tab-strip-ember";
+
+// How long the success sweep takes to cross a tab that just finished (matches its CSS animation).
+const JUST_DONE_SWEEP_MS = 1800;
 import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -118,6 +121,25 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const statusFor = (tab: ShownTab): SessionTabStatus => (!tab.sessionId ? (hasViewRun ? "working" : "idle") : statusOf(tab));
   const shownRef = useRef(shown);
   shownRef.current = shown;
+
+  // A tab you're not on that just finished: a success sweep crosses it once (then it stays tinted while unread).
+  const previousStatuses = useRef(new Map<string, SessionTabStatus>());
+  const [justDoneKeys, setJustDoneKeys] = useState<string[]>([]);
+  const statusSignature = shown.map((tab) => `${tab.key}:${statusFor(tab)}:${tab.isActive ? 1 : 0}`).join("|");
+  useEffect(() => {
+    const finished: string[] = [];
+    for (const tab of shownRef.current) {
+      const status = statusFor(tab);
+      const before = previousStatuses.current.get(tab.key);
+      if (before && isBusyStatus(before) && status === "unread" && !tab.isActive) finished.push(tab.key);
+      previousStatuses.current.set(tab.key, status);
+    }
+    if (!finished.length) return;
+    setJustDoneKeys((keys) => [...keys, ...finished]);
+    // Not cleared on the next change: another tab finishing mid-sweep must not leave this one stuck.
+    window.setTimeout(() => setJustDoneKeys((keys) => keys.filter((key) => !finished.includes(key))), JUST_DONE_SWEEP_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusSignature]);
 
   const openTab = useCallback(
     (tab: SessionTab) => {
@@ -464,7 +486,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const isClosing = closingKey === tab.key;
           const canClose = !tab.isDraft || shown.length > 1;
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
-          const classes = ["tabbar-tab", status === "unread" ? "is-unread" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : ""].filter(Boolean).join(" ");
+          const classes = ["tabbar-tab", status === "unread" ? "is-unread" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : ""].filter(Boolean).join(" ");
           return (
             <div
               key={tab.key}
