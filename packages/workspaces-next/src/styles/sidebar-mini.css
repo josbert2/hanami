@@ -5,6 +5,9 @@
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
   --mini-card-width: 52px;
   gap: 10px;
+  /* The cards are 52px: the bar's own 8px sides left only 48, so each card overflowed its own way (the search half sat
+     2px right of the "+" half). 6px sides make them fit and line up. */
+  padding-inline: 6px;
 
   & .nav-head { gap: 0; }
   & .nav-head-row { gap: 10px; }

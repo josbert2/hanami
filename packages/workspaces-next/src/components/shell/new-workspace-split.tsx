@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
@@ -17,7 +17,15 @@ export const NewWorkspaceSplit = ({ isCompact = false }: { isCompact?: boolean }
   const navigate = useNavigate();
   const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{ top: number; left: number } | null>(null);
   const splitRef = useRef<HTMLDivElement>(null);
+
+  // Compact: the narrow sidebar clips its overflow, so the menu is fixed under the "+" instead of absolute inside it.
+  const toggleCompactMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuPosition({ top: rect.bottom + 6, left: rect.left });
+    setIsMenuOpen((isOpen) => !isOpen);
+  };
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -49,7 +57,7 @@ export const NewWorkspaceSplit = ({ isCompact = false }: { isCompact?: boolean }
   return (
     <div className={isCompact ? "ws-split is-compact" : "ws-split"} id="ws-split" ref={splitRef}>
       {isCompact ? (
-        <button type="button" className="nav-head-action" id="ws-split-more" aria-haspopup="menu" aria-expanded={isMenuOpen} aria-label="Nuevo workspace o consulta" data-tip="Nuevo workspace o consulta" onClick={() => setIsMenuOpen((isOpen) => !isOpen)}>
+        <button type="button" className="nav-head-action" id="ws-split-more" aria-haspopup="menu" aria-expanded={isMenuOpen} aria-label="Nuevo workspace o consulta" data-tip="Nuevo workspace o consulta" onClick={toggleCompactMenu}>
           {/* Iconsax "add", linear */}
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
             <path d="M6 12h12M12 18V6" />
@@ -70,7 +78,7 @@ export const NewWorkspaceSplit = ({ isCompact = false }: { isCompact?: boolean }
           </button>
         </>
       )}
-      <div className="ws-split-menu" id="ws-split-menu" role="menu" hidden={!isMenuOpen}>
+      <div className="ws-split-menu" id="ws-split-menu" role="menu" hidden={!isMenuOpen} style={isCompact && menuPosition ? { position: "fixed", top: menuPosition.top, left: menuPosition.left, right: "auto", width: 248, zIndex: 1000 } : undefined}>
         <button type="button" role="menuitem" id="quick-session" onClick={() => void openConsulta()}>
           <svg viewBox="0 0 24 24" width="16" height="16">
             <path d="M7.5 18.5 4 21V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8.5a3 3 0 0 1-3 3Z" />
