@@ -21,6 +21,7 @@ export const APPEARANCE_DEFAULTS = {
   contrast: 100,
   glass: 80,
   glassMode: "off",
+  sessionRail: "timeline",
   glassVideo: "",
   glassTint: 62,
   diff: "classic",
@@ -340,4 +341,9 @@ export const GLASS_MODES = [
   { id: "off", label: "Apagado" },
   { id: "desktop", label: "Fondo de escritorio" },
   { id: "video", label: "Fondo animado" },
+];
+
+export const SESSION_RAIL_STYLES = [
+  { id: "timeline", label: "Línea de tiempo" },
+  { id: "rail", label: "Riel" },
 ];

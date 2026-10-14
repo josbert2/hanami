@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
-import { DIFF_OPTIONS, GLASS_MODES, NAV_STYLES, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
+import { DIFF_OPTIONS, GLASS_MODES, NAV_STYLES, SESSION_RAIL_STYLES, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearance-store";
@@ -65,6 +65,10 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             </div>
           </div>
         ) : null}
+        <div className="settings-row">
+          <SettingsRowText label="Lista de sesiones" hint="Cómo se dibuja la lista bajo el workspace abierto: la línea de tiempo con un punto por sesión, o el riel de Wasin, que se curva hacia la sesión abierta y sigue al mouse." />
+          <PressedOptions label="Lista de sesiones" dataKey="data-session-rail" options={SESSION_RAIL_STYLES} value={appearanceText(values, "sessionRail") || "timeline"} onPick={(value) => setAppearance({ sessionRail: value })} />
+        </div>
         <div className="settings-row">
           <SettingsRowText label="Colores del diff" hint="Cómo se marcan las líneas agregadas y quitadas." />
           <AppearancePicker id="pref-diff" title="Colores del diff" srLabel="Colores del diff" options={DIFF_OPTIONS} value={appearanceText(values, "diff")} describe={describeDiff} onChange={(value) => setAppearance({ diff: value })} />

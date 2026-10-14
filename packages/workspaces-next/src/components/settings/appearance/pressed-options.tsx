@@ -2,7 +2,7 @@ import type { AppearanceOption } from "./appearance-picker";
 
 interface PressedOptionsProps {
   label: string;
-  dataKey: "data-unread-mode" | "data-pinned-ask" | "data-nav-style" | "data-glass-mode";
+  dataKey: "data-unread-mode" | "data-pinned-ask" | "data-nav-style" | "data-glass-mode" | "data-session-rail";
   options: AppearanceOption[];
   value: string;
   onPick: (value: string) => void;

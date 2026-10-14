@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Session, Workspace } from "@/api/types";
 import { SESSIONS_SHOWN, UNREAD_GRACE_MS } from "@/constants";
@@ -7,6 +7,8 @@ import { prefetchSession } from "@/components/thread/thread-queries";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
+import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { SessionRail } from "./session-rail";
 import { SessionRow } from "./session-row";
 import { useSessionActions } from "./use-session-actions";
 
@@ -62,10 +64,13 @@ export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onO
     });
     return () => cancelIdleCallback(handle);
   }, [prewarmKey, workspace.id, currentSessionId, queryClient]);
+  const listRef = useRef<HTMLDivElement>(null);
+  const isRail = useAppearanceStore((state) => appearanceText(state.values, "sessionRail") === "rail");
   const isBrowsingSide = effectiveFilter === "archived" || effectiveFilter === "snoozed";
 
   return (
-    <div className="session-sublist is-timeline">
+    <div className={`session-sublist ${isRail ? "is-rail" : "is-timeline"}`} ref={listRef}>
+      {isRail ? <SessionRail listRef={listRef} rowCount={visible.length} /> : null}
       {visible.length ? (
         visible.map((session, index) => (
           <SessionRow
