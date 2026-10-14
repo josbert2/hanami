@@ -496,4 +496,6 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 
 /* The content as a rounded card set in from the edges, like Wasin's panel: the frame around it a shade darker. */
 .app { background: color-mix(in srgb, var(--ground) 72%, black); }
+/* In glass mode the frame is see-through: the blurred wallpaper behind is the whole point. */
+:root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app { background: transparent; }
 .app > .main { margin: 8px 8px 8px 0; border-radius: 16px; overflow: hidden; background: var(--ground); box-shadow: 0 0 0 1px var(--hairline); }
