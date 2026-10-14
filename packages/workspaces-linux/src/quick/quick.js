@@ -8,12 +8,16 @@ const MAX_CARDS = 8;
 const STACK_AFTER = 3;
 const DISMISS_MS = 12_000;
 const DONE_MS = 900;
-const LEAVE_MS = 160;
+const LEAVE_MS = 200;
 const SWIPE_DISMISS_PX = 60;
 // The deck: how far up and how much smaller each card behind the front one sits, and how many of them peek out.
-const DECK_STEP_PX = 9;
+const DECK_STEP_PX = 17;
 const DECK_SCALE_STEP = 0.05;
 const DECK_PEEK = 2;
+const GLIDE_MS = 420;
+const SPRING = "cubic-bezier(0.2, 0.9, 0.25, 1.15)";
+// Moves within this long of a layout change are the window moving under the pointer, not the pointer moving.
+const LAYOUT_SETTLE_MS = 450;
 
 const stack = document.getElementById("stack");
 const template = document.getElementById("card-template");
@@ -24,8 +28,19 @@ let isHovered = false;
 const cardsStaying = () => [...stack.children].filter((card) => !card.classList.contains("is-leaving"));
 
 // Folded or spread: folded, the cards sit on top of each other and the stack gets its height by hand.
+// Where each card sits, measured from the stack's foot: the window grows and shrinks upward from the bottom-left
+// corner, so these stay comparable across a resize.
+const topsFromFoot = (cards) => {
+  const foot = stack.getBoundingClientRect().bottom;
+  return new Map(cards.map((card) => [card, card.getBoundingClientRect().top - foot]));
+};
+const isMotionReduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let lastLayoutAt = 0;
+
 const arrange = () => {
+  lastLayoutAt = performance.now();
   const cards = cardsStaying();
+  const before = topsFromFoot(cards);
   const isDeck = cards.length > STACK_AFTER && !isHovered;
   stack.classList.toggle("is-deck", isDeck);
   const newestFirst = [...cards].reverse();
@@ -42,6 +57,16 @@ const arrange = () => {
   const style = getComputedStyle(document.documentElement);
   const cardHeight = parseFloat(style.getPropertyValue("--card-height"));
   stack.style.height = isDeck ? `${cardHeight + DECK_PEEK * DECK_STEP_PX + 24}px` : "";
+  // Folding and spreading glide: each card starts where it was and springs to its new place (on top of its own transform).
+  if (!isMotionReduced()) {
+    const after = topsFromFoot(cards);
+    for (const card of cards) {
+      const from = before.get(card);
+      const to = after.get(card);
+      if (from === undefined || to === undefined || Math.abs(from - to) < 1) continue;
+      card.animate([{ transform: `translateY(${from - to}px)` }, { transform: "translateY(0)" }], { duration: GLIDE_MS, easing: SPRING, composite: "add" });
+    }
+  }
   reportLayout();
 };
 
@@ -49,18 +74,32 @@ const arrange = () => {
 const reportLayout = () => bridge.layout(stack.children.length ? stack.offsetHeight : 0);
 new ResizeObserver(reportLayout).observe(stack);
 
-// Over the cards, every countdown stops (and its bar with it); leaving, each goes on from where it was.
-stack.addEventListener("mouseenter", () => {
-  isHovered = true;
-  stack.classList.add("is-hovered");
-  for (const timer of timers) timer.pause();
+// Over the cards, every countdown stops (and its bar with it); leaving, each goes on from where it was. Only a real
+// movement counts: on X11 under Wayland the pointer's last known spot can sit inside a card that just appeared, and
+// Chromium's synthetic moves (movement 0) would leave the cards dark and spread for good.
+let hoveredCard = null;
+const setHovered = (next) => {
+  if (next === isHovered) return;
+  isHovered = next;
+  stack.classList.toggle("is-hovered", next);
+  for (const timer of timers) (next ? timer.pause : timer.resume)();
   arrange();
+};
+const setHoveredCard = (card) => {
+  if (card === hoveredCard) return;
+  hoveredCard?.classList.remove("is-hover");
+  hoveredCard = card;
+  card?.classList.add("is-hover");
+};
+document.addEventListener("mousemove", (event) => {
+  // A resize moves the window under a still pointer: Chromium reports that as a move too.
+  if ((!event.movementX && !event.movementY) || performance.now() - lastLayoutAt < LAYOUT_SETTLE_MS) return;
+  setHovered(true);
+  setHoveredCard(event.target instanceof Element ? event.target.closest(".card") : null);
 });
-stack.addEventListener("mouseleave", () => {
-  isHovered = false;
-  stack.classList.remove("is-hovered");
-  for (const timer of timers) timer.resume();
-  arrange();
+document.documentElement.addEventListener("mouseleave", () => {
+  setHovered(false);
+  setHoveredCard(null);
 });
 
 const addCard = ({ id, thumbnail }) => {
@@ -89,6 +128,7 @@ const addCard = ({ id, thumbnail }) => {
     window.clearTimeout(timeout);
     timers.delete(timer);
     card.classList.add("is-leaving");
+    if (!isMotionReduced()) card.animate([{ transform: "translateX(0)", opacity: 1 }, { transform: "translateX(-32px)", opacity: 0 }], { duration: LEAVE_MS, easing: "ease-in", composite: "add", fill: "forwards" });
     bridge.dismiss(id);
     window.setTimeout(() => {
       card.remove();
@@ -124,8 +164,8 @@ const addCard = ({ id, thumbnail }) => {
 
   stack.append(card);
   timers.add(timer);
-  if (isHovered) startedAt = Date.now();
-  else timer.resume();
+  timer.resume();
+  if (isHovered) timer.pause();
   const staying = cardsStaying();
   if (staying.length > MAX_CARDS) staying[0].querySelector('[data-action="dismiss"]').click();
   arrange();
