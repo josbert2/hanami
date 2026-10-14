@@ -20,7 +20,7 @@ declare global {
 // What it draws on: black, so with `screen` blending only the glyphs show over the strip, whatever the theme.
 const STRIP_OPTIONS = { background: "#000000", glyphSize: 9, fps: 30, quality: 1, interactive: false, snuff: false, clickStoke: false };
 
-// Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) behind the session tabs.
+// Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) inside the active session tab.
 export const TabStripEmber = () => {
   const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
   const isStill = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberStill") === "on");

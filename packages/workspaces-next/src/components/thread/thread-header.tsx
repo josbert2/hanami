@@ -1,4 +1,3 @@
-import { TabStripEmber } from "./tab-strip-ember";
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { SidebarToggleButton } from "./sidebar-toggle-button";
 import { VideoSplitButton } from "./video-split-button";
@@ -112,7 +111,6 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
   const canLearn = Boolean(sessionId);
   return (
     <header className="thread-header has-tabbar" ref={headerRef}>
-      <TabStripEmber />
       <SidebarToggleButton />
       <VideoSplitButton />
       <SessionTabs workspaces={workspaces} workspaceId={workspace.id} sessionId={sessionId} title={title} runs={runs} permissions={permissions} hasViewRun={hasViewRun} onNewSession={onNewSession} />

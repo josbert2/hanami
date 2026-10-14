@@ -1,3 +1,4 @@
+import { TabStripEmber } from "./tab-strip-ember";
 import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -509,6 +510,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />
+              {tab.isActive ? <TabStripEmber /> : null}
               <span className="tabbar-flare is-left" aria-hidden="true" />
               <span className="tabbar-flare is-right" aria-hidden="true" />
               <SessionTabIcon workspace={workspace} />

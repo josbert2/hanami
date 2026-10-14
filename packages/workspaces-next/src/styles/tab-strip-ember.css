@@ -1,10 +1,7 @@
-/* Glyph Ember behind the session tabs: blended with `screen` (its black disappears), faded toward the right. A negative
-   z-index inside the header's own stacking context keeps it over the strip's color and under every tab, without
-   touching how the header's children are positioned. */
-.thread-header.has-tabbar { isolation: isolate; }
+/* Glyph Ember inside the active session tab (Ajustes → Apariencia → Fondo de las pestañas): blended with `screen` so
+   its black disappears, under the tab's icon and title (the tab is its own stacking context), clipped to its top corners. */
+.tabbar-tab[aria-selected="true"] { isolation: isolate; }
 .tab-strip-ember {
   position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
-  mix-blend-mode: screen; opacity: 0.55;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 55%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 55%, transparent 100%);
+  border-radius: 10px 10px 0 0; mix-blend-mode: screen; opacity: 0.6;
 }

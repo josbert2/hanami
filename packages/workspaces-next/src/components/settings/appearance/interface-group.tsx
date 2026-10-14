@@ -66,7 +66,7 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           </div>
         ) : null}
         <div className="settings-row">
-          <SettingsRowText label="Fondo de las pestañas" hint="Glyph Ember detrás de las pestañas de sesión: glifos animados en el estilo que elijas." />
+          <SettingsRowText label="Fondo de las pestañas" hint="Glyph Ember dentro de la pestaña activa: glifos animados en el estilo que elijas." />
           <AppearancePicker id="pref-tabs-ember" title="Fondo de las pestañas" srLabel="Fondo de las pestañas" options={TABS_EMBER_OPTIONS} value={appearanceText(values, "tabsEmber") || "off"} onChange={(value) => setAppearance({ tabsEmber: value })} />
         </div>
         {(appearanceText(values, "tabsEmber") || "off") !== "off" ? (
