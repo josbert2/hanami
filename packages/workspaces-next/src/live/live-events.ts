@@ -25,17 +25,42 @@ const dispatch = (event: LiveEvent) => {
   for (const listener of listenersByType.get(ANY_EVENT) ?? []) listener(event);
 };
 
+// A stream can die without closing (the PC slept, the tab sat in the background, the network changed): the page would
+// think it's connected and freeze. The server pings every 20 s; nothing for LIVE_STALE_MS means it's gone, so it
+// reconnects asking for what came after the last event (the server replays it).
+const LIVE_STALE_MS = 50_000;
+const LIVE_STALE_CHECK_MS = 10_000;
+let lastHeardAt = Date.now();
+const heard = () => {
+  lastHeardAt = Date.now();
+};
+const reconnectIfStale = () => {
+  if (!source || Date.now() - lastHeardAt < LIVE_STALE_MS) return;
+  log("warn", "live", "la conexión quedó muda; reconecto", { silentMs: Date.now() - lastHeardAt });
+  source.close();
+  source = null;
+  connect();
+};
+setInterval(reconnectIfStale, LIVE_STALE_CHECK_MS);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") reconnectIfStale();
+});
+
 // One EventSource for the whole app (the legacy UI keeps its own; the server serves both).
 const connect = () => {
+  heard();
   const { setStatus } = useLiveConnectionStore.getState();
   setStatus("connecting");
   source = new EventSource(lastEventId ? `${LIVE_EVENTS_PATH}?after=${encodeURIComponent(lastEventId)}` : LIVE_EVENTS_PATH);
+  source.addEventListener("ping", heard);
   source.onopen = () => {
+    heard();
     reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
     log("info", "live", "conectado");
     setStatus("open");
   };
   source.onmessage = (message) => {
+    heard();
     if (message.lastEventId) lastEventId = message.lastEventId;
     try {
       const event: LiveEvent = JSON.parse(message.data);

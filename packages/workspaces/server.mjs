@@ -2869,7 +2869,8 @@ const route = async (request, response) => {
       );
     }
     eventClients.add(response);
-    const heartbeat = setInterval(() => response.write(": ping\n\n"), SSE_HEARTBEAT_MS);
+    // A named event (not a comment) so the page can tell a quiet stream from a dead one and reconnect.
+    const heartbeat = setInterval(() => response.write(`event: ping\ndata: ${Date.now()}\n\n`), SSE_HEARTBEAT_MS);
     request.on("close", () => {
       clearInterval(heartbeat);
       eventClients.delete(response);
