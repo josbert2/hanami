@@ -192,9 +192,14 @@
 /* A tab you weren't on that just finished: a band of success light crosses it once, then it stays softly tinted (with
    a thin success line at its foot) until you open it. */
 .tabbar-tab.is-unread:not([aria-selected="true"]) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--state-done) 16%, transparent), color-mix(in srgb, var(--state-done) 4%, transparent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--state-done) 5%, transparent) 0%, color-mix(in srgb, var(--state-done) 24%, transparent) 25%, color-mix(in srgb, var(--state-done) 5%, transparent) 50%, color-mix(in srgb, var(--state-done) 24%, transparent) 75%, color-mix(in srgb, var(--state-done) 5%, transparent) 100%);
+  background-size: 200% 100%;
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--state-done) 70%, transparent);
+  animation: tabbar-success-flow 3.2s linear infinite;
 }
+/* Finished and unread: the success light keeps flowing left to right until you open it. */
+@keyframes tabbar-success-flow { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .tabbar-tab.is-unread:not([aria-selected="true"]) { animation: none; } }
 .tabbar-tab.is-just-done::after {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 10px 10px 0 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 25%, color-mix(in srgb, var(--state-done) 55%, transparent) 45%, color-mix(in srgb, white 45%, var(--state-done)) 50%, color-mix(in srgb, var(--state-done) 55%, transparent) 55%, transparent 75%);
