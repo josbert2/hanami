@@ -464,6 +464,10 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 #messages > .message-user-row:not(:nth-last-child(-n+40)),
 #messages > .resume-divider:not(:nth-last-child(-n+40)) { content-visibility: auto; contain-intrinsic-size: auto 72px; }
 
+/* Your own messages read like the replies instead of a smaller, cramped 13px: same size, more air between lines and
+   a touch more weight so they don't look faded on the tinted bubble. */
+.message-user { font-size: 14px; line-height: 1.6; font-weight: 450; letter-spacing: -0.003em; -webkit-font-smoothing: antialiased; }
+
 /* Modo lite: no blur anywhere; surfaces keep their color (the glass is made opaque by the preset). */
 :root[data-pref-lite="on"] *,
 :root[data-pref-lite="on"] *::before,
