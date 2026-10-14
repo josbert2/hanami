@@ -493,3 +493,7 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 /* Fluent y Backgrounds ocupan la ventana entera: se ocultan la lista, la conversación y el panel lateral. */
 body[data-view="fluent"] .sidebar, body[data-view="fluent"] .main, body[data-view="fluent"] .side-panel,
 body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, body[data-view="backgrounds"] .side-panel { display: none !important; }
+
+/* The content as a rounded card set in from the edges, like Wasin's panel: the frame around it a shade darker. */
+.app { background: color-mix(in srgb, var(--ground) 72%, black); }
+.app > .main { margin: 8px 8px 8px 0; border-radius: 16px; overflow: hidden; background: var(--ground); box-shadow: 0 0 0 1px var(--hairline); }
