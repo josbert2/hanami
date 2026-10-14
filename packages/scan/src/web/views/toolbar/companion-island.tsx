@@ -1304,9 +1304,9 @@ export const CompanionIsland = () => {
             </button>
             <button
               type="button"
-              aria-label="Inspeccionar componentes"
+              aria-label="Editor visual"
               aria-pressed={signalIsInspecting.value}
-              title="Inspeccionar componentes: elige uno en la página para ver sus props y re-renders"
+              title="Editor visual: elige un elemento de la página y edita su CSS"
               onClick={() => {
                 signalInspectToggleRequest.value += 1;
               }}
@@ -1315,7 +1315,7 @@ export const CompanionIsland = () => {
                 signalIsInspecting.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
               )}
             >
-              <Icon name="icon-inspect" size={15} />
+              <Icon name={signalIsInspecting.value ? "icon-pause" : "icon-play"} size={15} />
             </button>
             <CaptureButton isCompact />
             <button
