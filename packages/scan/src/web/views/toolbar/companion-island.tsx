@@ -32,6 +32,8 @@ import {
   signalIsAnnotating,
   signalIsWorkBoardOpen,
   signalThreadModalAnnotationId,
+  signalInspectToggleRequest,
+  signalIsInspecting,
   signalWidgetViews,
 } from "~web/state";
 import {
@@ -1299,6 +1301,21 @@ export const CompanionIsland = () => {
               )}
             >
               <Icon name="icon-annotate" size={15} />
+            </button>
+            <button
+              type="button"
+              aria-label="Inspeccionar componentes"
+              aria-pressed={signalIsInspecting.value}
+              title="Inspeccionar componentes: elige uno en la página para ver sus props y re-renders"
+              onClick={() => {
+                signalInspectToggleRequest.value += 1;
+              }}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                signalIsInspecting.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
+              )}
+            >
+              <Icon name="icon-inspect" size={15} />
             </button>
             <CaptureButton isCompact />
             <button

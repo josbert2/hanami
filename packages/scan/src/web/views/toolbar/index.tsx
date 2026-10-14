@@ -8,9 +8,12 @@ import {
   signalIsAnnotating,
   signalIsPlaying,
   signalNotificationEvents,
+  signalInspectToggleRequest,
+  signalIsInspecting,
   signalSeenNotificationIds,
   signalWidgetViews,
 } from "~web/state";
+import { signalIsBottomBarHidden } from "~web/utils/companion-settings";
 import {
   hideAgentationToolbar,
   isAgentationFeedbackActive,
@@ -188,6 +191,21 @@ export const Toolbar = constant(() => {
       }
     }
   }, []);
+
+  // The island's inspector button: same toggle as this bar's. With the bar hidden behind the island, picking still has
+  // to show its highlight, so the inspector view opens right away.
+  useSignalEffect(() => {
+    const kind = Store.inspectState.value.kind;
+    signalIsInspecting.value = kind === "inspecting" || kind === "focused";
+  });
+  const lastInspectRequest = useRef(signalInspectToggleRequest.peek());
+  useSignalEffect(() => {
+    const request = signalInspectToggleRequest.value;
+    if (request === lastInspectRequest.current) return;
+    lastInspectRequest.current = request;
+    onToggleInspect();
+    if (Store.inspectState.peek().kind === "inspecting" && signalIsBottomBarHidden.peek()) signalWidgetViews.value = { view: "inspector" };
+  });
 
   const onToggleActive = useCallback((e: Event) => {
     e.preventDefault();

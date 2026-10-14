@@ -153,6 +153,11 @@ export type WidgetStates =
 //     view: 'summary';
 //     // extra params
 //   };
+// The island's inspector button: it asks (a growing counter) and the toolbar, which owns the inspector, answers; the
+// toolbar also says whether it's on, for the button's pressed look.
+export const signalInspectToggleRequest = signal(0);
+export const signalIsInspecting = signal(false);
+
 export const signalWidgetViews = signal<WidgetStates>({
   view: "none",
 });
