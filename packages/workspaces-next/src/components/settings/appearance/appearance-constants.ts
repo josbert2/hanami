@@ -21,6 +21,8 @@ export const APPEARANCE_DEFAULTS = {
   contrast: 100,
   glass: 80,
   glassMode: "off",
+  tabsEmber: "off",
+  tabsEmberStill: "off",
   glassVideo: "",
   glassTint: 62,
   diff: "classic",
@@ -340,4 +342,17 @@ export const GLASS_MODES = [
   { id: "off", label: "Apagado" },
   { id: "desktop", label: "Fondo de escritorio" },
   { id: "video", label: "Fondo animado" },
+];
+
+export const TABS_EMBER_OPTIONS = [
+  { id: "off", label: "Apagado" },
+  { id: "spirit", label: "Espíritu" },
+  { id: "ember", label: "Brasas" },
+  { id: "plasma", label: "Plasma" },
+  { id: "aurora", label: "Aurora" },
+  { id: "sakura", label: "Sakura" },
+  { id: "frost", label: "Escarcha" },
+  { id: "matrix", label: "Matrix" },
+  { id: "inferno", label: "Infierno" },
+  { id: "mono", label: "Mono" },
 ];

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
-import { DIFF_OPTIONS, GLASS_MODES, NAV_STYLES, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
+import { DIFF_OPTIONS, GLASS_MODES, NAV_STYLES, TABS_EMBER_OPTIONS, PINNED_ASK_MODES, UNREAD_MODES } from "./appearance-constants";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearance-store";
@@ -63,6 +63,16 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
               <output id="out-glass-tint">{`${glassTint}%`}</output>
               <RangeInput id="pref-glass-tint" min={30} max={90} step={2} value={glassTint} onValue={(value) => setAppearance({ glassTint: value })} />
             </div>
+          </div>
+        ) : null}
+        <div className="settings-row">
+          <SettingsRowText label="Fondo de las pestañas" hint="Glyph Ember detrás de las pestañas de sesión: glifos animados en el estilo que elijas." />
+          <AppearancePicker id="pref-tabs-ember" title="Fondo de las pestañas" srLabel="Fondo de las pestañas" options={TABS_EMBER_OPTIONS} value={appearanceText(values, "tabsEmber") || "off"} onChange={(value) => setAppearance({ tabsEmber: value })} />
+        </div>
+        {(appearanceText(values, "tabsEmber") || "off") !== "off" ? (
+          <div className="settings-row">
+            <SettingsRowText label="Fondo de las pestañas quieto" hint="Un solo cuadro, sin animación." />
+            <SwitchButton id="pref-tabs-ember-still" label="Fondo de las pestañas quieto" isOn={appearanceText(values, "tabsEmberStill") === "on"} onToggle={() => setAppearance({ tabsEmberStill: appearanceText(values, "tabsEmberStill") === "on" ? "off" : "on" })} />
           </div>
         ) : null}
         <div className="settings-row">
