@@ -36,5 +36,4 @@
 
 /* A solid color: plain paint, no blending. */
 .tab-strip-ember.is-solid { mix-blend-mode: normal; }
-.tabbar-tab.is-light-solid { color: #15161a; }
-.tabbar-tab.is-light-solid :is(.tabbar-title, .tabbar-close) { color: #15161a; }
+.tabbar-tab[aria-selected="true"]:has(> .tab-strip-ember.is-solid.is-light) :is(.tabbar-title, .tabbar-close, .tabbar-num) { color: #15161a; }

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { TabBackground } from "@/api/types";
 import { GradientCanvas } from "./gradient-tab-canvas";
@@ -23,7 +23,7 @@ declare global {
 }
 
 
-const LIGHT_SOLID_LUMINANCE = 0.45;
+const LIGHT_SOLID_LUMINANCE = 0.3;
 const luminanceOf = (hex: string) => {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -74,15 +74,8 @@ export const TabStripEmber = ({ override = null }: { override?: TabBackground | 
     strength: Number(state.values.tabsEmberGradientStrength ?? 80),
   })));
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // On a light solid color the tab's title turns dark, so it stays readable.
-  const solidRef = useRef<HTMLSpanElement>(null);
+  // On a light solid color the tab's title turns dark (the CSS reads it from this layer with :has).
   const isLightSolid = isSolidSource && luminanceOf(solidColor) * (opacity / 100) > LIGHT_SOLID_LUMINANCE;
-  useLayoutEffect(() => {
-    const tab = solidRef.current?.parentElement;
-    if (!tab) return;
-    tab.classList.toggle("is-light-solid", isLightSolid);
-    return () => tab.classList.remove("is-light-solid");
-  }, [isLightSolid, isSolidSource]);
   const instanceRef = useRef<GlyphEmberInstance | null>(null);
 
   useEffect(() => {
@@ -103,7 +96,7 @@ export const TabStripEmber = ({ override = null }: { override?: TabBackground | 
   return (
     <>
       {isSolidSource ? (
-        <span ref={solidRef} className="tab-strip-ember is-solid" aria-hidden="true" style={{ background: solidColor, opacity: opacity / 100 }} />
+        <span className={`tab-strip-ember is-solid${isLightSolid ? " is-light" : ""}`} aria-hidden="true" style={{ background: solidColor, opacity: opacity / 100 }} />
       ) : isGradientSource ? (
         <GradientCanvas type={gradientType} presetName={gradientPreset} speed={gradientSpeed} className="tab-strip-ember is-gradient" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
       ) : (
