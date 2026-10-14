@@ -233,10 +233,19 @@
 /* The active tab shaped like Chrome's: rounded on top, flaring out at the bottom into what's below. One clip-path for
    the whole tab (its background, Glyph Ember or gradient included), 10px wider on each side for the flares while still
    taking 188px of the row; the separate flare pieces aren't needed. The strip goes a shade darker so the tab stands out. */
-:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: color-mix(in srgb, var(--glass, var(--ground)) 82%, black); }
+:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: color-mix(in srgb, var(--ground) 52%, black); }
 .tabbar-tab[aria-selected="true"] {
   flex: 0 0 208px; margin: 0 -10px; padding-inline: 22px 16px; border-radius: 0;
   clip-path: path("M0 40 Q10 40 10 30 L10 10 Q10 0 20 0 L188 0 Q198 0 198 10 L198 30 Q198 40 208 40 Z");
 }
 .tabbar-tab[aria-selected="true"] .tabbar-flare { display: none; }
 .tabbar-tab[aria-selected="true"] :is(.tab-strip-ember, .tab-strip-gradient, .tab-strip-cover) { border-radius: 0; }
+
+/* Chrome's look: the strip dark, the active tab a lighter grey (Chrome's toolbar color) with regular-weight white text,
+   inactive tabs bare with a pill on hover and thin separators, the close button a small circle. */
+.tabbar-tab[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 9%, color-mix(in srgb, var(--ground) 80%, black)); font-weight: 500; color: var(--ink); }
+.tabbar-tab:not([aria-selected="true"]) { color: color-mix(in srgb, var(--ink) 72%, transparent); }
+.tabbar-tab:not([aria-selected="true"]):hover .tabbar-hover { background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 8px; inset: 6px 4px 4px; }
+.tabbar-tab + .tabbar-tab::before { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.tabbar-tab .tabbar-close { width: 18px; height: 18px; }
+.tabbar-tab .tabbar-close:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
