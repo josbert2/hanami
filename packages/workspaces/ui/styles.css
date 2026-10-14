@@ -3462,7 +3462,8 @@ li.live-li-empty::marker { color: transparent; }
 .stash-delete:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
 
 /* Nobody watching, nothing animating. */
-.is-tab-hidden *, .is-tab-hidden *::before, .is-tab-hidden *::after, .message-assistant.is-offscreen .live-word, .message-assistant.is-offscreen .live-block { animation-play-state: paused !important; }
+/* One-shot entrances (.enter) never pause: frozen halfway they'd stay blurred and faded until something restarted them. */
+.is-tab-hidden *:not(.enter), .is-tab-hidden *::before, .is-tab-hidden *::after, .message-assistant.is-offscreen .live-word, .message-assistant.is-offscreen .live-block { animation-play-state: paused !important; }
 
 /* Snooze menu for a session. */
 .snooze-menu { position: fixed; z-index: 70; width: 220px; padding: 5px; border-radius: 14px; background: rgba(24, 25, 29, 0.98); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--hairline-strong); }
