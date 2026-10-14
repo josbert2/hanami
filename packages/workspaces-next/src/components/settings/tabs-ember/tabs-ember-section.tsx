@@ -6,7 +6,10 @@ import { appearanceNumber, appearanceText, useAppearanceStore } from "@/componen
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
+import { GradientCanvas } from "@/components/thread/gradient-tab-canvas";
 import { gradientCss, TabStripEmber } from "@/components/thread/tab-strip-ember";
+import { PRESETS } from "@/vendor/gradientes/lib/presets";
+import { TYPES, type GradientType } from "@/vendor/gradientes/lib/types";
 import "@/styles/session-tabs.css";
 import "@/vendor/glyph-ember.js";
 import "@/styles/tabs-ember-section.css";
@@ -39,6 +42,7 @@ const COVER_OPTIONS = [
   { id: "glass-fade", label: "Vidrio con degradado" },
 ];
 
+const GRADIENT_TYPES = (Object.keys(TYPES) as GradientType[]).filter((type) => (PRESETS[type] ?? []).length).map((type) => ({ id: type, label: TYPES[type].label }));
 const UNDO_MERGE_MS = 700;
 const UNDO_LIMIT = 60;
 
@@ -127,6 +131,11 @@ export const TabsEmberSection = () => {
   const preset = appearanceText(values, "tabsEmber") || "off";
   const opacity = appearanceNumber(values, "tabsEmberOpacity");
   const options = readEmberOptions(values);
+  const source = appearanceText(values, "tabsBgSource") || "ember";
+  const gradientType = appearanceText(values, "tabsGradientType") || "AURORA";
+  const gradientPresetName = appearanceText(values, "tabsGradientPreset");
+  const gradientPresets = PRESETS[gradientType as GradientType] ?? [];
+  const hasBackground = source === "gradient" || preset !== "off";
   const gradientName = appearanceText(values, "tabsEmberGradient") || "none";
   const gradientA = appearanceText(values, "tabsEmberGradientA") || "#FF4F9A";
   const gradientB = appearanceText(values, "tabsEmberGradientB") || "#3B9EFF";
@@ -175,19 +184,59 @@ export const TabsEmberSection = () => {
   return (
     <>
       <div className="settings-card tabs-ember-card">
-        <div className="settings-row is-stacked">
-          <SettingsRowText label="Fondo de la pestaña activa" hint="Glifos animados (Glyph Ember) detrás del título de la pestaña en la que estás. Elige un estilo y ajústalo abajo." />
-          <div className="tabs-ember-grid" role="radiogroup" aria-label="Estilo">
-            {[["off", "Sin fondo"] as [string, string], ...EMBER_PRESETS].map(([id, label]) => (
-              <button key={id} type="button" role="radio" aria-checked={id === preset} className="tabs-ember-option" onClick={() => pickPreset(id)}>
-                <PresetPreview preset={id} />
+        <div className="settings-row">
+          <SettingsRowText label="Fondo de la pestaña activa" hint="Glifos animados (Glyph Ember) o un gradiente animado del estudio Gradientes, detrás del título de la pestaña en la que estás." />
+          <div className="island-size" role="radiogroup" aria-label="Fuente del fondo">
+            {(
+              [
+                ["ember", "Glyph Ember"],
+                ["gradient", "Gradientes"],
+              ] as [string, string][]
+            ).map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={source === id} aria-pressed={source === id} onClick={() => setAppearance({ tabsBgSource: id })}>
                 {label}
               </button>
             ))}
           </div>
         </div>
+        {source === "gradient" ? (
+          <>
+            <div className="settings-row">
+              <SettingsRowText label="Tipo" hint="Los tipos del estudio Gradientes." />
+              <AppearancePicker id="pref-tabs-gradient-type" title="Tipo" srLabel="Tipo" options={GRADIENT_TYPES} value={gradientType} onChange={(value) => setAppearance({ tabsGradientType: value, tabsGradientPreset: "" })} />
+            </div>
+            <div className="settings-row is-stacked">
+              <div className="tabs-ember-grid" role="radiogroup" aria-label="Preset">
+                {gradientPresets.map((item, index) => (
+                  <button key={item.name} type="button" role="radio" aria-checked={item.name === gradientPresetName || (!gradientPresetName && index === 0)} className="tabs-ember-option" onClick={() => setAppearance({ tabsGradientPreset: item.name })}>
+                    <GradientCanvas type={gradientType} presetName={item.name} still className="tabs-ember-preview" />
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="settings-row">
+              <SettingsRowText label="Velocidad del gradiente" hint="" />
+              <div className="range-field">
+                <output>{appearanceNumber(values, "tabsGradientSpeed")}</output>
+                <RangeInput id="pref-tabs-gradient-speed" min={0} max={100} step={5} value={appearanceNumber(values, "tabsGradientSpeed")} onValue={(value) => setAppearance({ tabsGradientSpeed: value })} />
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="settings-row is-stacked">
+            <div className="tabs-ember-grid" role="radiogroup" aria-label="Estilo">
+              {[["off", "Sin fondo"] as [string, string], ...EMBER_PRESETS].map(([id, label]) => (
+                <button key={id} type="button" role="radio" aria-checked={id === preset} className="tabs-ember-option" onClick={() => pickPreset(id)}>
+                  <PresetPreview preset={id} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-      {preset !== "off" ? (
+      {hasBackground ? (
         <>
           <div className="tabs-ember-sticky">
             <TabStripPreview>
@@ -197,8 +246,8 @@ export const TabsEmberSection = () => {
             </TabStripPreview>
           </div>
           <div className="settings-card tabs-ember-card">
-            <div className="settings-row is-stacked">
-              <LivePreview options={options} />
+            <div className="settings-row is-stacked" hidden={source === "gradient"}>
+              {source === "ember" ? <LivePreview options={options} /> : null}
               <div className="tabs-ember-actions">
                 <button type="button" className="tabs-ember-action" onClick={reset}>
                   Restablecer
@@ -292,7 +341,7 @@ export const TabsEmberSection = () => {
               </>
             ) : null}
           </div>
-          {EMBER_GROUPS.map((group) => (
+          {source === "ember" && EMBER_GROUPS.map((group) => (
             <div className="settings-card" key={group.title}>
               <div className="tabs-ember-group-title">{group.title}</div>
               {group.fields.map((field) => (

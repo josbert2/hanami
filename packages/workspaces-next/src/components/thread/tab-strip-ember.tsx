@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { GradientCanvas } from "./gradient-tab-canvas";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { readEmberOptions } from "@/components/settings/tabs-ember/read-ember-options";
 import "@/vendor/glyph-ember.js";
@@ -38,6 +39,11 @@ export const gradientCss = (name: string, a: string, b: string, angle: number) =
 // Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) inside the active session tab.
 export const TabStripEmber = () => {
   const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
+  const source = useAppearanceStore((state) => appearanceText(state.values, "tabsBgSource") || "ember");
+  const gradientType = useAppearanceStore((state) => appearanceText(state.values, "tabsGradientType") || "AURORA");
+  const gradientPreset = useAppearanceStore((state) => appearanceText(state.values, "tabsGradientPreset"));
+  const gradientSpeed = useAppearanceStore((state) => Number(state.values.tabsGradientSpeed ?? 40));
+  const isGradientSource = source === "gradient";
   const opacity = useAppearanceStore((state) => Number(state.values.tabsEmberOpacity ?? 60));
   const savedOptions = useAppearanceStore((state) => String(state.values.tabsEmberOptions ?? ""));
   const blur = useAppearanceStore((state) => Number(state.values.tabsEmberBlur ?? 0));
@@ -57,7 +63,7 @@ export const TabStripEmber = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     const api = window.GlyphEmber;
-    if (!canvas || !api || preset === "off") return;
+    if (!canvas || !api || preset === "off" || isGradientSource) return;
     const options = readEmberOptions({ tabsEmber: preset, tabsEmberOptions: savedOptions });
     // The tab isn't a place to play with the cursor: its interactions stay in the settings preview.
     instanceRef.current = api.crear(canvas, { ...options, interactive: false, snuff: false, clickStoke: false });
@@ -65,12 +71,16 @@ export const TabStripEmber = () => {
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [preset, savedOptions]);
+  }, [preset, savedOptions, isGradientSource]);
 
-  if (preset === "off") return null;
+  if (!isGradientSource && preset === "off") return null;
   return (
     <>
-      <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
+      {isGradientSource ? (
+        <GradientCanvas type={gradientType} presetName={gradientPreset} speed={gradientSpeed} className="tab-strip-ember is-gradient" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
+      ) : (
+        <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
+      )}
       {gradient.name !== "none" ? (
         <span
           className="tab-strip-gradient"

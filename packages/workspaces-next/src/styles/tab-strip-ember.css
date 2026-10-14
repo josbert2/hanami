@@ -30,3 +30,6 @@
 
 /* The color gradient over the glyphs: blended (color, overlay…) so only the glyphs take it, under the cover and title. */
 .tab-strip-gradient { position: absolute; inset: 0; z-index: -1; border-radius: 10px 10px 0 0; pointer-events: none; }
+
+/* A gradient (Fluent) is a full picture, not glyphs on black: it paints normally. */
+.tab-strip-ember.is-gradient { mix-blend-mode: normal; }
