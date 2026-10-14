@@ -3,7 +3,7 @@
 // `window.workspacesDesktop` (src/preload.cjs). The backend (:4360) and the UI (:5180) are the systemd user services;
 // if they're down the app starts them, and it never stops them.
 const { app, BrowserWindow, Menu, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, screen, shell } = require("electron");
-const { execFile, execFileSync } = require("node:child_process");
+const { execFile, execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
@@ -545,13 +545,43 @@ const ensureQuickWindow = () => {
   return quickWindowReady;
 };
 
+// Under Wayland the cards run in their own X11 process (src/quick/quick-host.cjs): only there can a window be put in the
+// corner. It's started on the first capture and asks back here when a card wants the editor.
+const isWayland = () => process.platform === "linux" && Boolean(process.env.WAYLAND_DISPLAY);
+let quickHost = null;
+const ensureQuickHost = () => {
+  if (quickHost && quickHost.exitCode === null) return quickHost;
+  quickHost = spawn(process.execPath, [path.join(__dirname, "quick", "quick-host.cjs"), "--ozone-platform=x11"], {
+    stdio: ["pipe", "pipe", "ignore"],
+    env: { ...process.env, QUICK_CARD_WIDTH_PX: String(QUICK_CARD_WIDTH_PX), QUICK_CARD_HEIGHT_PX: String(QUICK_CARD_HEIGHT_PX), QUICK_PADDING_PX: String(QUICK_PADDING_PX) },
+  });
+  require("node:readline")
+    .createInterface({ input: quickHost.stdout })
+    .on("line", (line) => {
+      try {
+        const message = JSON.parse(line);
+        if (typeof message.edit === "string") openEditor(message.edit);
+      } catch {}
+    });
+  quickHost.on("exit", () => {
+    quickHost = null;
+  });
+  return quickHost;
+};
+app.on("will-quit", () => quickHost?.stdin.end());
+
 const showQuickCard = async (imagePath) => {
   const image = nativeImage.createFromPath(imagePath);
   if (image.isEmpty()) return;
   const id = String(nextQuickId++);
+  const thumbnail = image.resize({ width: QUICK_CARD_WIDTH_PX * 2, quality: "good" }).toDataURL();
+  if (isWayland()) {
+    ensureQuickHost().stdin.write(`${JSON.stringify({ add: { id, path: imagePath, thumbnail } })}\n`);
+    return;
+  }
   quickCaptures.set(id, imagePath);
   const window = await ensureQuickWindow();
-  window.webContents.send("quick:add", { id, thumbnail: image.resize({ width: QUICK_CARD_WIDTH_PX * 2, quality: "good" }).toDataURL() });
+  window.webContents.send("quick:add", { id, thumbnail });
 };
 
 const isQuickSender = (event) => Boolean(quickWindow && !quickWindow.isDestroyed() && event.sender === quickWindow.webContents);
