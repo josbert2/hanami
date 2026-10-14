@@ -7,7 +7,6 @@ import { prefetchSession } from "@/components/thread/thread-queries";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
-import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { SessionRail } from "./session-rail";
 import { SessionRow } from "./session-row";
 import { useSessionActions } from "./use-session-actions";
@@ -65,7 +64,7 @@ export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onO
     return () => cancelIdleCallback(handle);
   }, [prewarmKey, workspace.id, currentSessionId, queryClient]);
   const listRef = useRef<HTMLDivElement>(null);
-  const isRail = useAppearanceStore((state) => appearanceText(state.values, "sessionRail") === "rail");
+  const isRail = true;
   const isBrowsingSide = effectiveFilter === "archived" || effectiveFilter === "snoozed";
 
   return (

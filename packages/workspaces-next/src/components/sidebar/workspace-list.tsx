@@ -71,7 +71,7 @@ export const WorkspaceList = () => {
   const groupSort = useGroupSort();
   // Narrow sidebar (session tabs on): only the Mochis show, so the name goes in the tooltip.
   const miniListRef = useRef<HTMLElement | null>(null);
-  const isRail = useAppearanceStore((state) => state.values.sessionRail === "rail");
+  const isRail = true;
   const isMini = useAppearanceStore((state) => state.values.sessionTabs === "on" && state.values.sidebarMini !== "off");
 
   useEffect(() => {
