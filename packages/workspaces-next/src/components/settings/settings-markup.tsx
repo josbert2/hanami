@@ -6,6 +6,7 @@ import { MicroAppsGroup } from "./micro-apps/micro-apps-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
+import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
 import { WorkspacesOverview } from "./workspaces/workspaces-overview";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
@@ -184,6 +185,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Workspaces
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="tabs-ember" aria-current={isNavCurrent("tabs-ember")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          <path d="M9 14h.01M12 12h.01M15 15h.01" />
+        </svg>
+        <span>
+          Pestañas
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="vault" aria-current={isNavCurrent("vault")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="4" y="10" width="16" height="11" rx="2" />
@@ -298,6 +308,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Workspaces
         </h2>
         {isSectionShown("workspaces") ? <WorkspacesOverview /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="tabs-ember" hidden={!isSectionShown("tabs-ember")}>
+        <h2>
+          Pestañas
+        </h2>
+        {isSectionShown("tabs-ember") ? <TabsEmberSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="vault" hidden={!isSectionShown("vault")}>
         <h2>

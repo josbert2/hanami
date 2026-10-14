@@ -1,0 +1,8 @@
+/* Ajustes → Pestañas: the styles as a grid of still thumbnails. */
+.tabs-ember-card .settings-row.is-stacked { flex-direction: column; align-items: stretch; gap: 12px; }
+.tabs-ember-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.tabs-ember-option { display: grid; gap: 6px; padding: 5px 5px 8px; border: 1px solid var(--hairline); border-radius: 14px; background: none; color: var(--ink-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.tabs-ember-option:hover { color: var(--ink); border-color: var(--hairline-strong); }
+.tabs-ember-option[aria-checked="true"] { color: var(--ink); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tabs-ember-preview { display: grid; place-items: center; width: 100%; height: 44px; border-radius: 10px; background: #000; color: var(--dim); font-size: 11px; }
+.tabs-ember-preview.is-off { background: var(--tab-on); }

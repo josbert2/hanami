@@ -24,6 +24,9 @@ const STRIP_OPTIONS = { background: "#000000", glyphSize: 9, fps: 30, quality: 1
 export const TabStripEmber = () => {
   const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
   const isStill = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberStill") === "on");
+  const opacity = useAppearanceStore((state) => Number(state.values.tabsEmberOpacity ?? 60));
+  const glyph = useAppearanceStore((state) => Number(state.values.tabsEmberGlyph ?? 9));
+  const speed = useAppearanceStore((state) => Number(state.values.tabsEmberSpeed ?? 100));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const instanceRef = useRef<GlyphEmberInstance | null>(null);
 
@@ -31,13 +34,13 @@ export const TabStripEmber = () => {
     const canvas = canvasRef.current;
     const api = window.GlyphEmber;
     if (!canvas || !api || preset === "off") return;
-    instanceRef.current = api.crear(canvas, { ...STRIP_OPTIONS, ...(api.PRESETS[preset] ?? {}), background: "#000000", still: isStill });
+    instanceRef.current = api.crear(canvas, { ...STRIP_OPTIONS, ...(api.PRESETS[preset] ?? {}), background: "#000000", still: isStill, glyphSize: glyph, speed: speed / 100 });
     return () => {
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [preset, isStill]);
+  }, [preset, isStill, glyph, speed]);
 
   if (preset === "off") return null;
-  return <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100 }} />;
 };
