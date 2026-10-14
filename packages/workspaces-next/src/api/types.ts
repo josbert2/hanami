@@ -92,6 +92,15 @@ export interface Workspace {
   // The "Consultas" workspace (loose sessions, no project): the server marks it when it creates it.
   scratch?: boolean;
   git?: { branch?: string };
+  // Its own background for its session tab; without it, Ajustes → Pestañas.
+  tabBackground?: TabBackground | null;
+}
+
+export interface TabBackground {
+  source: "ember" | "gradient";
+  preset: string;
+  gradientType: string;
+  gradientPreset: string;
 }
 
 export interface Session {

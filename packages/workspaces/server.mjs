@@ -468,6 +468,19 @@ const updateWorkspace = (workspaceId, changes) => {
     next.mochiOutfit = [...new Set(ids.map(String).filter((id) => /^[a-zA-Z]{1,24}$/.test(id)))].slice(0, 4);
   }
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
+  // Its own background for its session tab (Ajustes → Pestañas is the default): Glyph Ember or a Gradientes preset.
+  if (changes.tabBackground !== undefined) {
+    const value = changes.tabBackground;
+    next.tabBackground =
+      value && (value.source === "ember" || value.source === "gradient")
+        ? {
+            source: value.source,
+            preset: String(value.preset ?? "").slice(0, 40),
+            gradientType: /^[A-Z]{2,16}$/.test(String(value.gradientType ?? "")) ? String(value.gradientType) : "",
+            gradientPreset: String(value.gradientPreset ?? "").slice(0, 80),
+          }
+        : null;
+  }
   // Pinned design references: the screen's few fields, never anything else the client sends.
   if (Array.isArray(changes.references)) {
     next.references = changes.references.slice(0, 40).map((reference) => ({

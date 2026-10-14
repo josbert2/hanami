@@ -21,6 +21,7 @@ import { CloseIcon } from "./dialog-icons";
 import { EFFORT_LABELS, MOCHI_COLORS, MOCHI_MOODS, MOCHI_PREVIEW_PX, MOCHI_PREVIEW_RESOLUTION_PX, SAVED_FLASH_MS, WORKSPACE_PALETTE } from "./dialogs-constants";
 import { useDialogsStore } from "./dialogs-store";
 import { LensCard } from "./lens-card";
+import { TabBackgroundCard } from "./tab-background-card";
 import { MochiOutfitPicker } from "./mochi-outfit-picker";
 import { RulesEditor } from "./rules-editor";
 import { useModal } from "./use-modal";
@@ -235,6 +236,7 @@ const SettingsContent = ({ workspace, focusDevUrl, onClose }: { workspace: Edita
         </div>
         <div className="wss-col">
           <LensCard workspace={workspace} autoFocus={focusDevUrl} />
+          <TabBackgroundCard workspace={workspace} onSave={(tabBackground) => saveField({ tabBackground })} />
           <CredentialsCard workspace={workspace} />
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
+import type { TabBackground } from "@/api/types";
 import { GradientCanvas } from "./gradient-tab-canvas";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { readEmberOptions } from "@/components/settings/tabs-ember/read-ember-options";
@@ -37,11 +38,17 @@ export const gradientCss = (name: string, a: string, b: string, angle: number) =
 };
 
 // Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) inside the active session tab.
-export const TabStripEmber = () => {
-  const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
-  const source = useAppearanceStore((state) => appearanceText(state.values, "tabsBgSource") || "ember");
-  const gradientType = useAppearanceStore((state) => appearanceText(state.values, "tabsGradientType") || "AURORA");
-  const gradientPreset = useAppearanceStore((state) => appearanceText(state.values, "tabsGradientPreset"));
+// `override`: the tab's workspace has its own background (its settings dialog); otherwise Ajustes → Pestañas.
+export const TabStripEmber = ({ override = null }: { override?: TabBackground | null }) => {
+  const generalPreset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
+  const generalSource = useAppearanceStore((state) => appearanceText(state.values, "tabsBgSource") || "ember");
+  const generalGradientType = useAppearanceStore((state) => appearanceText(state.values, "tabsGradientType") || "AURORA");
+  const generalGradientPreset = useAppearanceStore((state) => appearanceText(state.values, "tabsGradientPreset"));
+  const overrideKey = override ? JSON.stringify(override) : "";
+  const source = override?.source ?? generalSource;
+  const preset = override ? override.preset || "spirit" : generalPreset;
+  const gradientType = override ? override.gradientType || "AURORA" : generalGradientType;
+  const gradientPreset = override ? override.gradientPreset : generalGradientPreset;
   const gradientSpeed = useAppearanceStore((state) => Number(state.values.tabsGradientSpeed ?? 40));
   const isGradientSource = source === "gradient";
   const opacity = useAppearanceStore((state) => Number(state.values.tabsEmberOpacity ?? 60));
@@ -64,14 +71,15 @@ export const TabStripEmber = () => {
     const canvas = canvasRef.current;
     const api = window.GlyphEmber;
     if (!canvas || !api || preset === "off" || isGradientSource) return;
-    const options = readEmberOptions({ tabsEmber: preset, tabsEmberOptions: savedOptions });
+    // A workspace's own style starts from that preset as is; the general one keeps what was tuned in Ajustes.
+    const options = readEmberOptions({ tabsEmber: preset, tabsEmberOptions: override ? "" : savedOptions });
     // The tab isn't a place to play with the cursor: its interactions stay in the settings preview.
     instanceRef.current = api.crear(canvas, { ...options, interactive: false, snuff: false, clickStoke: false });
     return () => {
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [preset, savedOptions, isGradientSource]);
+  }, [preset, savedOptions, isGradientSource, overrideKey]);
 
   if (!isGradientSource && preset === "off") return null;
   return (
