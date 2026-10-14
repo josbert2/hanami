@@ -13,3 +13,9 @@
 .tabs-ember-group-title { padding: 12px 16px 2px; color: var(--dim); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .tabs-ember-color { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font: 12px var(--font-mono, ui-monospace, monospace); cursor: pointer; }
 .tabs-ember-color input { width: 32px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+
+/* Sample tab strip: the real tabs' look on the strip's own glass, the active tab flared into the content color. */
+.tabs-ember-strip { display: flex; align-items: flex-end; height: 48px; padding: 0 6px; border-radius: 14px 14px 0 0; background: var(--glass, var(--card)); overflow: hidden; }
+.tabs-ember-strip .tabbar-tabs { overflow: visible; }
+.tabs-ember-strip .tabbar-tab { pointer-events: none; }
+.tabs-ember-strip-icon { flex: none; width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 35%, var(--tab-on)); }

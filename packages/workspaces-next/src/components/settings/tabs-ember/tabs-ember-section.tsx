@@ -5,6 +5,8 @@ import { appearanceNumber, appearanceText, useAppearanceStore } from "@/componen
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
+import { TabStripEmber } from "@/components/thread/tab-strip-ember";
+import "@/styles/session-tabs.css";
 import "@/vendor/glyph-ember.js";
 import "@/styles/tabs-ember-section.css";
 import { EMBER_GROUPS, EMBER_PRESETS, type EmberField, type EmberValue } from "./tabs-ember-fields";
@@ -31,6 +33,33 @@ const PresetPreview = ({ preset }: { preset: string }) => {
   }, [preset]);
   return preset === "off" ? <span className="tabs-ember-preview is-off">Sin fondo</span> : <canvas ref={canvasRef} className="tabs-ember-preview" aria-hidden="true" />;
 };
+
+// A strip of sample tabs like the real one: the active tab draws with the same component the app uses, so the style,
+// cover and visibility show exactly as they will.
+const TabStripPreview = () => (
+  <div className="tabs-ember-strip" aria-label="Vista previa en las pestañas">
+    <div className="tabbar-tabs">
+      {[
+        { title: "Selección de números", isActive: false },
+        { title: "App de escritorio", isActive: true },
+        { title: "Confirmation response", isActive: false },
+      ].map((tab) => (
+        <div key={tab.title} className="tabbar-tab" role="presentation" aria-selected={tab.isActive}>
+          {tab.isActive ? <TabStripEmber /> : null}
+          <span className="tabs-ember-strip-icon" aria-hidden="true" />
+          <span className="tabbar-title">{tab.title}</span>
+          {tab.isActive ? (
+            <span className="tabbar-close" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </span>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 
 // The big live preview: exactly what the active tab draws, with the cursor and click interactions working here.
 const LivePreview = ({ options }: { options: Record<string, EmberValue> }) => {
@@ -112,6 +141,7 @@ export const TabsEmberSection = () => {
         <>
           <div className="settings-card tabs-ember-card">
             <div className="settings-row is-stacked">
+              <TabStripPreview />
               <LivePreview options={options} />
               <div className="tabs-ember-actions">
                 <button type="button" className="tabs-ember-action" onClick={reset}>
