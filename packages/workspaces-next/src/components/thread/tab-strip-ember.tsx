@@ -38,7 +38,6 @@ export const gradientCss = (name: string, a: string, b: string, angle: number) =
 // Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) inside the active session tab.
 export const TabStripEmber = () => {
   const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
-  const isStill = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberStill") === "on");
   const opacity = useAppearanceStore((state) => Number(state.values.tabsEmberOpacity ?? 60));
   const savedOptions = useAppearanceStore((state) => String(state.values.tabsEmberOptions ?? ""));
   const blur = useAppearanceStore((state) => Number(state.values.tabsEmberBlur ?? 0));
@@ -61,12 +60,12 @@ export const TabStripEmber = () => {
     if (!canvas || !api || preset === "off") return;
     const options = readEmberOptions({ tabsEmber: preset, tabsEmberOptions: savedOptions });
     // The tab isn't a place to play with the cursor: its interactions stay in the settings preview.
-    instanceRef.current = api.crear(canvas, { ...options, ...(isStill ? { still: true } : {}), interactive: false, snuff: false, clickStoke: false });
+    instanceRef.current = api.crear(canvas, { ...options, interactive: false, snuff: false, clickStoke: false });
     return () => {
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [preset, isStill, savedOptions]);
+  }, [preset, savedOptions]);
 
   if (preset === "off") return null;
   return (

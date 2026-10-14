@@ -22,7 +22,6 @@ export const APPEARANCE_DEFAULTS = {
   glass: 80,
   glassMode: "off",
   tabsEmber: "off",
-  tabsEmberStill: "off",
   tabsEmberOpacity: 60,
   tabsEmberOptions: "",
   tabsEmberCover: "glass-fade",
