@@ -4,7 +4,7 @@ import { fileChipHtml } from "./file-chip-html";
 const LOCAL_FILE_LINK = /(?:<code>)?(?:file:\/\/)?(\/home\/[^\s<`"']+?\.(?:html?|png|jpe?g|gif|webp|svg|pdf|mp4|webm))(?:<\/code>)?(?=[\s<.,;:!?)]|$)/g;
 const FILE_EXTENSIONS = "tsx?|jsx?|mjs|cjs|css|scss|sass|less|php|py|rb|go|rs|java|kt|swift|vue|svelte|astro|json|mdx?|ya?ml|toml|sql|sh|env|twig|html?|xml|prisma|graphql|lock";
 const FILE_PATH = new RegExp(`^(?:~|\\.{1,2})?\\/?[\\w@.$[\\]()+-]+(?:\\/[\\w@.$[\\]()+-]+)*\\.(?:${FILE_EXTENSIONS})$`);
-const HOME_FILE_PATH = new RegExp(`(^|[\\s(])(\\/home\\/[^\\s<\`"']+\\.(?:${FILE_EXTENSIONS}))(?=[\\s<.,;:!?)]|$)`, "g");
+const HOME_FILE_PATH = new RegExp(`(^|[\\s(]|<br>)(\\/home\\/[^\\s<\`"']+\\.(?:${FILE_EXTENSIONS}))(?=[\\s<.,;:!?)]|$)`, "g");
 
 const localFileLabel = (path: string) => {
   if (/\.html?$/.test(path)) return /mockup/i.test(path) ? "Abrir mockup" : "Abrir página";
@@ -32,4 +32,5 @@ export const inlineMarkdown = (text: string) =>
     .replace(/`([^`]+)`/g, inlineCode)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>')
-    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
+    // A URL alone on its line comes after the <br> that joined the lines: that counts as a boundary too.
+    .replace(/(^|[\s(]|<br>)(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, '$1<a href="$2" target="_blank" rel="noreferrer">$2</a>');
