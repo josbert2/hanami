@@ -5,12 +5,31 @@ import { appearanceNumber, appearanceText, useAppearanceStore } from "@/componen
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
-import { TabStripEmber } from "@/components/thread/tab-strip-ember";
+import { gradientCss, TabStripEmber } from "@/components/thread/tab-strip-ember";
 import "@/styles/session-tabs.css";
 import "@/vendor/glyph-ember.js";
 import "@/styles/tabs-ember-section.css";
 import { EMBER_GROUPS, EMBER_PRESETS, type EmberField, type EmberValue } from "./tabs-ember-fields";
 import { readEmberOptions } from "./read-ember-options";
+
+const GRADIENT_OPTIONS = [
+  { id: "none", label: "Sin degradado" },
+  { id: "sunset", label: "Atardecer" },
+  { id: "ocean", label: "Océano" },
+  { id: "aurora", label: "Aurora" },
+  { id: "neon", label: "Neón" },
+  { id: "fire", label: "Fuego" },
+  { id: "pastel", label: "Pastel" },
+  { id: "custom", label: "Mis colores" },
+];
+const BLEND_OPTIONS = [
+  { id: "color", label: "Color" },
+  { id: "overlay", label: "Superposición" },
+  { id: "soft-light", label: "Luz suave" },
+  { id: "screen", label: "Trama" },
+  { id: "multiply", label: "Multiplicar" },
+  { id: "hue", label: "Tono" },
+];
 
 const COVER_OPTIONS = [
   { id: "none", label: "Sin cubierta" },
@@ -83,6 +102,9 @@ export const TabsEmberSection = () => {
   const preset = appearanceText(values, "tabsEmber") || "off";
   const opacity = appearanceNumber(values, "tabsEmberOpacity");
   const options = readEmberOptions(values);
+  const gradientName = appearanceText(values, "tabsEmberGradient") || "none";
+  const gradientA = appearanceText(values, "tabsEmberGradientA") || "#FF4F9A";
+  const gradientB = appearanceText(values, "tabsEmberGradientB") || "#3B9EFF";
   const [copied, setCopied] = useState(false);
 
   const save = (next: Record<string, EmberValue>) => setAppearance({ tabsEmberOptions: JSON.stringify(next) });
@@ -139,9 +161,11 @@ export const TabsEmberSection = () => {
       </div>
       {preset !== "off" ? (
         <>
+          <div className="tabs-ember-sticky">
+            <TabStripPreview />
+          </div>
           <div className="settings-card tabs-ember-card">
             <div className="settings-row is-stacked">
-              <TabStripPreview />
               <LivePreview options={options} />
               <div className="tabs-ember-actions">
                 <button type="button" className="tabs-ember-action" onClick={reset}>
@@ -172,6 +196,62 @@ export const TabsEmberSection = () => {
                 <RangeInput id="pref-tabs-ember-opacity" min={20} max={100} step={5} value={opacity} onValue={(value) => setAppearance({ tabsEmberOpacity: value })} />
               </div>
             </div>
+          </div>
+          <div className="settings-card">
+            <div className="tabs-ember-group-title">Degradado</div>
+            <div className="settings-row is-stacked">
+              <SettingsRowText label="Degradado de color" hint="Tiñe los glifos con un degradado. Elige uno o usa tus dos colores." />
+              <div className="tabs-ember-gradients" role="radiogroup" aria-label="Degradado">
+                {GRADIENT_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={option.id === gradientName}
+                    className="tabs-ember-gradient"
+                    onClick={() => setAppearance({ tabsEmberGradient: option.id })}
+                  >
+                    <span style={{ backgroundImage: option.id === "none" ? undefined : gradientCss(option.id, gradientA, gradientB, 90) }} data-none={option.id === "none" || undefined} />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {gradientName !== "none" ? (
+              <>
+                {gradientName === "custom" ? (
+                  <div className="settings-row">
+                    <SettingsRowText label="Colores" hint="Del primero al segundo." />
+                    <span className="tabs-ember-pair">
+                      <label className="tabs-ember-color">
+                        <input type="color" value={gradientA.toLowerCase()} onChange={(event) => setAppearance({ tabsEmberGradientA: event.target.value.toUpperCase() })} />
+                      </label>
+                      <label className="tabs-ember-color">
+                        <input type="color" value={gradientB.toLowerCase()} onChange={(event) => setAppearance({ tabsEmberGradientB: event.target.value.toUpperCase() })} />
+                      </label>
+                    </span>
+                  </div>
+                ) : null}
+                <div className="settings-row">
+                  <SettingsRowText label="Ángulo" hint="Hacia dónde va el degradado." />
+                  <div className="range-field">
+                    <output>{`${appearanceNumber(values, "tabsEmberGradientAngle")}°`}</output>
+                    <RangeInput id="pref-tabs-ember-gradient-angle" min={0} max={360} step={15} value={appearanceNumber(values, "tabsEmberGradientAngle")} onValue={(value) => setAppearance({ tabsEmberGradientAngle: value })} />
+                  </div>
+                </div>
+                <div className="settings-row">
+                  <SettingsRowText label="Mezcla" hint="Cómo se combina con los glifos." />
+                  <AppearancePicker id="pref-tabs-ember-gradient-blend" title="Mezcla" srLabel="Mezcla" options={BLEND_OPTIONS} value={appearanceText(values, "tabsEmberGradientBlend") || "color"} onChange={(value) => setAppearance({ tabsEmberGradientBlend: value })} />
+                </div>
+                <div className="settings-row">
+                  <SettingsRowText label="Fuerza del degradado" hint="" />
+                  <div className="range-field">
+                    <output>{`${appearanceNumber(values, "tabsEmberGradientStrength")}%`}</output>
+                    <RangeInput id="pref-tabs-ember-gradient-strength" min={10} max={100} step={5} value={appearanceNumber(values, "tabsEmberGradientStrength")} onValue={(value) => setAppearance({ tabsEmberGradientStrength: value })} />
+                  </div>
+                </div>
+              </>
+            ) : null}
           </div>
           {EMBER_GROUPS.map((group) => (
             <div className="settings-card" key={group.title}>

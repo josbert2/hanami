@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { readEmberOptions } from "@/components/settings/tabs-ember/read-ember-options";
 import "@/vendor/glyph-ember.js";
@@ -20,6 +21,20 @@ declare global {
 }
 
 
+// Color gradients laid over the glyphs (Ajustes → Pestañas → Degradado): presets, or your two colors.
+export const GRADIENT_PRESETS: Record<string, string[]> = {
+  sunset: ["#FF5F6D", "#FFC371"],
+  ocean: ["#2E3192", "#1BFFFF"],
+  aurora: ["#00C389", "#7B3DFF", "#FF4F9A"],
+  neon: ["#F72585", "#7209B7", "#4CC9F0"],
+  fire: ["#FF2200", "#FF7A00", "#FFE45C"],
+  pastel: ["#FBC2EB", "#A6C1EE"],
+};
+export const gradientCss = (name: string, a: string, b: string, angle: number) => {
+  const colors = name === "custom" ? [a, b] : (GRADIENT_PRESETS[name] ?? [a, b]);
+  return `linear-gradient(${angle}deg, ${colors.join(", ")})`;
+};
+
 // Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) inside the active session tab.
 export const TabStripEmber = () => {
   const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
@@ -28,6 +43,14 @@ export const TabStripEmber = () => {
   const savedOptions = useAppearanceStore((state) => String(state.values.tabsEmberOptions ?? ""));
   const cover = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberCover") || "none");
   const coverStrength = useAppearanceStore((state) => Number(state.values.tabsEmberCoverStrength ?? 55));
+  const gradient = useAppearanceStore(useShallow((state) => ({
+    name: appearanceText(state.values, "tabsEmberGradient") || "none",
+    a: appearanceText(state.values, "tabsEmberGradientA") || "#FF4F9A",
+    b: appearanceText(state.values, "tabsEmberGradientB") || "#3B9EFF",
+    angle: Number(state.values.tabsEmberGradientAngle ?? 90),
+    blend: appearanceText(state.values, "tabsEmberGradientBlend") || "color",
+    strength: Number(state.values.tabsEmberGradientStrength ?? 80),
+  })));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const instanceRef = useRef<GlyphEmberInstance | null>(null);
 
@@ -48,6 +71,13 @@ export const TabStripEmber = () => {
   return (
     <>
       <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100 }} />
+      {gradient.name !== "none" ? (
+        <span
+          className="tab-strip-gradient"
+          aria-hidden="true"
+          style={{ backgroundImage: gradientCss(gradient.name, gradient.a, gradient.b, gradient.angle), mixBlendMode: gradient.blend as React.CSSProperties["mixBlendMode"], opacity: gradient.strength / 100 }}
+        />
+      ) : null}
       {cover !== "none" ? <span className={`tab-strip-cover is-${cover}`} aria-hidden="true" style={{ "--cover": coverStrength / 100 } as React.CSSProperties} /> : null}
     </>
   );
