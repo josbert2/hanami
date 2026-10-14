@@ -13,7 +13,7 @@ const DANCE_MS = 4500;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ── Ajustes (chrome.storage.local, con localStorage de respaldo) ──────────────
-const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, tabsDetect: true, corner: { enabled: true, side: "right", pops: true }, sounds: true, background: "none", bgPalette: "aurora", glyphPreset: "spirit", glyphStill: false };
+const DEFAULTS = { layout: "welcome", seconds: false, sleepIdle: true, talk: true, outfits: true, dance: true, name: "", sections: { resume: true, tabs: true, live: true, pet: true }, clock: { preset: "grafito", from: "#ffffff", to: "#c6f432", shine: true }, notify: { approval: true, finished: true }, tabsDetect: true, corner: { enabled: true, side: "right", pops: true }, sounds: true, background: "none", bgPalette: "aurora" };
 const STORE_KEY = "lens-newtab";
 const hasChromeStorage = typeof chrome !== "undefined" && chrome.storage?.local;
 const loadSettings = async () => {
@@ -798,7 +798,7 @@ const THUMBS = {
   scene: `<i style="left:8%;top:9px;width:28%;height:14px"></i><i class="mo" style="left:8%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:29%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:50%;top:34px;width:15%;height:12px"></i><i class="mo" style="left:71%;top:34px;width:15%;height:12px"></i><i style="left:8%;top:58px;width:84%;height:6px"></i>`,
 };
 const LAYOUT_NAMES = { welcome: "Bienvenida", live: "Lo vivo primero", scene: "Escena de Mochis" };
-const BACKGROUNDS = [["none", "Ninguno"], ["liquid", "Líquido"], ["blur", "Blur"], ["mesh", "Malla"], ["aurora", "Aurora boreal"], ["waves", "Ondas"], ["bokeh", "Bokeh"], ["glyph", "Glyph Ember"]];
+const BACKGROUNDS = [["none", "Ninguno"], ["liquid", "Líquido"], ["blur", "Blur"], ["mesh", "Malla"], ["aurora", "Aurora boreal"], ["waves", "Ondas"], ["bokeh", "Bokeh"]];
 const SECTION_NAMES = { resume: "Seguir donde quedaste", tabs: "Pestañas guardadas", live: "Ahora mismo", pet: "Mochi mascota" };
 const renderPanel = () => {
   const s = state.settings;
@@ -829,9 +829,7 @@ const renderPanel = () => {
     </div>
     <div class="panel-sec"><span class="panel-label">Fondo</span>
       <div class="chips" role="radiogroup" aria-label="Fondo">${BACKGROUNDS.map(([k, label]) => `<button type="button" class="chip-opt" role="radio" aria-checked="${s.background === k}" data-bg="${k}">${label}</button>`).join("")}</div>
-      ${s.background === "glyph" ? `<div class="swatches" role="radiogroup" aria-label="Estilo de Glyph Ember">${Object.entries(window.GlyphEmber?.PRESETS ?? {}).map(([k, p]) => { const look = { ...window.GlyphEmber.BASE, ...p }; const label = k[0].toUpperCase() + k.slice(1); return `<button type="button" class="swatch" role="radio" aria-checked="${s.glyphPreset === k}" data-glyph-preset="${k}" aria-label="${esc(label)}" title="${esc(label)}" style="--sw:linear-gradient(135deg, ${look.background}, ${look.body} 45%, ${look.core})"><i></i></button>`; }).join("")}</div>
-      <label class="toggle-row">Quieto <span class="muted grow">· un cuadro fijo, sin movimiento</span><input class="switch" type="checkbox" data-set="glyphStill" ${s.glyphStill ? "checked" : ""}></label>` : ""}
-      ${s.background !== "none" && s.background !== "glyph" ? `<div class="swatches" role="radiogroup" aria-label="Paleta del fondo">${Object.entries(window.LensBackground?.palettes ?? {}).map(([k, p]) => `<button type="button" class="swatch" role="radio" aria-checked="${s.bgPalette === k}" data-bg-palette="${k}" aria-label="${esc(p.label)}" title="${esc(p.label)}" style="--sw:linear-gradient(135deg, ${p.c[1]}, ${p.c[2]} 50%, ${p.c[3]})"><i></i></button>`).join("")}</div>` : ""}
+      ${s.background !== "none" ? `<div class="swatches" role="radiogroup" aria-label="Paleta del fondo">${Object.entries(window.LensBackground?.palettes ?? {}).map(([k, p]) => `<button type="button" class="swatch" role="radio" aria-checked="${s.bgPalette === k}" data-bg-palette="${k}" aria-label="${esc(p.label)}" title="${esc(p.label)}" style="--sw:linear-gradient(135deg, ${p.c[1]}, ${p.c[2]} 50%, ${p.c[3]})"><i></i></button>`).join("")}</div>` : ""}
     </div>
     <div class="panel-sec"><span class="panel-label">Avisarme cuando…</span>
       <label class="toggle-row">Una sesión pide permiso o pregunta<input class="switch" type="checkbox" data-notify="approval" ${s.notify.approval ? "checked" : ""}></label>
@@ -873,8 +871,6 @@ const wire = () => {
     if (thumb) { updateSettings({ layout: thumb.dataset.layout }); renderPanel(); }
     const bg = e.target.closest("[data-bg]");
     if (bg) { updateSettings({ background: bg.dataset.bg }); renderPanel(); $(`#panel [data-bg="${bg.dataset.bg}"]`)?.focus(); }
-    const glyph = e.target.closest("[data-glyph-preset]");
-    if (glyph) { updateSettings({ glyphPreset: glyph.dataset.glyphPreset }); renderPanel(); $(`#panel [data-glyph-preset="${glyph.dataset.glyphPreset}"]`)?.focus(); }
     const pal = e.target.closest("[data-bg-palette]");
     if (pal) { updateSettings({ bgPalette: pal.dataset.bgPalette }); renderPanel(); $(`#panel [data-bg-palette="${pal.dataset.bgPalette}"]`)?.focus(); }
     const swatch = e.target.closest("[data-clock]");
@@ -891,7 +887,6 @@ const wire = () => {
     if (el.dataset.set === "dance") updateSettings({ dance: el.checked });
     if (el.dataset.set === "sounds") updateSettings({ sounds: el.checked });
     if (el.dataset.set === "tabsDetect") updateSettings({ tabsDetect: el.checked });
-    if (el.dataset.set === "glyphStill") updateSettings({ glyphStill: el.checked });
     if (el.dataset.notify) updateSettings({ notify: { [el.dataset.notify]: el.checked } });
     if (el.dataset.corner) { updateSettings({ corner: { [el.dataset.corner]: el.checked } }); if (el.dataset.corner === "enabled") renderPanel(); }
     if (el.dataset.set === "shine") updateSettings({ clock: { shine: el.checked } });

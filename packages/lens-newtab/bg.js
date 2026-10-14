@@ -237,33 +237,7 @@
     if (reduced.matches) { draw(); return; } // quieto: un solo cuadro
     raf = requestAnimationFrame(loop);
   };
-  // Glyph Ember (glyph-ember.js) va en su propio canvas 2D: a media calidad, 30 fps y sin responder al mouse.
-  let glyphCanvas = null, glyph = null;
-  const setGlyph = (options) => {
-    stop(); if (canvas) canvas.hidden = true;
-    const engine = window.GlyphEmber;
-    if (!engine) return false;
-    const look = { ...(engine.PRESETS[options?.preset] ?? engine.PRESETS.spirit), interactive: false, quality: 0.6, fps: 30, still: Boolean(options?.still) };
-    if (!glyphCanvas) {
-      glyphCanvas = document.createElement("canvas");
-      glyphCanvas.className = "bg-canvas";
-      glyphCanvas.setAttribute("aria-hidden", "true");
-      document.body.prepend(glyphCanvas);
-    }
-    glyphCanvas.hidden = false;
-    if (glyph) glyph.set({ ...engine.BASE, ...look });
-    else glyph = engine.crear(glyphCanvas, look);
-    return true;
-  };
-  const hideGlyph = () => { glyph?.destroy(); glyph = null; glyphCanvas?.remove(); glyphCanvas = null; };
-  const set = (nextMode, nextPalette, glyphOptions) => {
-    if (nextMode === "glyph") {
-      const shown = setGlyph(glyphOptions);
-      mode = "none";
-      document.documentElement.dataset.bg = shown ? "glyph" : "none";
-      return;
-    }
-    hideGlyph();
+  const set = (nextMode, nextPalette) => {
     mode = MODES[nextMode] === undefined ? "none" : nextMode;
     palette = PALETTES[nextPalette] ? nextPalette : "aurora";
     document.documentElement.dataset.bg = mode;

@@ -331,6 +331,6 @@ hooks.afterRefresh.push((event) => {
 });
 
 // ── Fondo animado ──
-hooks.afterSettings.push(() => window.LensBackground?.set(state.settings.background, state.settings.bgPalette, { preset: state.settings.glyphPreset, still: state.settings.glyphStill }));
+hooks.afterSettings.push(() => window.LensBackground?.set(state.settings.background, state.settings.bgPalette));
 
 connectStream();

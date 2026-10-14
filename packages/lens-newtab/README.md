@@ -28,7 +28,7 @@ El botón de la esquina inferior derecha abre los ajustes:
 - **Diseño:** Bienvenida, Lo vivo primero o Escena de Mochis.
 - **Tu nombre** en el saludo y **mostrar segundos** en la hora.
 - **Color del reloj** (en la Escena de Mochis): Grafito, Lima, Cian, Atardecer, Aurora, Mono, Mochi (el color de tu workspace más activo) o Personalizado con dos colores, y **Brillo que pasa** para el destello que recorre la hora cada 6 s.
-- **Fondo:** Ninguno, o uno de los fondos animados del modo ausente de la app (Líquido, Blur, Malla, Aurora boreal, Ondas, Bokeh) con su paleta. Se dibuja en WebGL a media resolución, se pausa con la pestaña oculta y queda quieto con movimiento reducido. También **Glyph Ember**: fuego ASCII (y aurora, sonar, matrix, plasma u olas, según el estilo) con sus estilos y **Quieto** para un cuadro fijo sin movimiento. Vive en `glyph-ember.js`, copiado de `~/root/personal/glyph-ember`.
+- **Fondo:** Ninguno, o uno de los fondos animados del modo ausente de la app (Líquido, Blur, Malla, Aurora boreal, Ondas, Bokeh) con su paleta. Se dibuja en WebGL a media resolución, se pausa con la pestaña oculta y queda quieto con movimiento reducido.
 - **Avisarme cuando…** una sesión pide permiso o pregunta, o termina (notificaciones del navegador), y **Sonidos** (solo con la pestaña a la vista).
 - **Accesorios:** cada Mochi lleva los que elegiste para su workspace en la app. **Bailar al terminar:** al terminar una corrida su Mochi baila unos segundos en vez de dar la vuelta (nada se mueve con movimiento reducido).
 - **Secciones:** Seguir donde quedaste, Pestañas guardadas, Ahora mismo y Mochi mascota (su ánimo sube con las corridas de hoy y baja con errores y paradas; acarícialo, dale una galletita o mándalo a dormir).
