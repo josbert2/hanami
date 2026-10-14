@@ -1,77 +1,160 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
-import { TABS_EMBER_OPTIONS } from "@/components/settings/appearance/appearance-constants";
 import "@/vendor/glyph-ember.js";
 import "@/styles/tabs-ember-section.css";
+import { EMBER_GROUPS, EMBER_PRESETS, type EmberField, type EmberValue } from "./tabs-ember-fields";
+import { readEmberOptions } from "./read-ember-options";
 
-// A style's thumbnail: one still frame of that preset, drawn once (no animation in the settings grid).
+const COVER_OPTIONS = [
+  { id: "none", label: "Sin cubierta" },
+  { id: "fade", label: "Degradado" },
+  { id: "glass", label: "Vidrio" },
+  { id: "glass-fade", label: "Vidrio con degradado" },
+];
+
+const formatRange = (field: EmberField, value: number) => (field.unit ? `${value}${field.unit}` : value.toFixed(2));
+
+// A preset's thumbnail: one still frame, drawn once.
 const PresetPreview = ({ preset }: { preset: string }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     const api = window.GlyphEmber;
     if (!canvas || !api || preset === "off") return;
-    const instance = api.crear(canvas, { ...(api.PRESETS[preset] ?? {}), background: "#000000", glyphSize: 8, still: true, interactive: false, snuff: false, clickStoke: false });
+    const instance = api.crear(canvas, { ...api.BASE, ...(api.PRESETS[preset] ?? {}), glyphSize: 8, still: true, interactive: false, snuff: false, clickStoke: false });
     return () => instance.destroy();
   }, [preset]);
   return preset === "off" ? <span className="tabs-ember-preview is-off">Sin fondo</span> : <canvas ref={canvasRef} className="tabs-ember-preview" aria-hidden="true" />;
 };
 
-// Ajustes → Pestañas: Glyph Ember inside the active session tab, its style and how it moves.
+// The big live preview: exactly what the active tab draws, with the cursor and click interactions working here.
+const LivePreview = ({ options }: { options: Record<string, EmberValue> }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const instanceRef = useRef<{ set: (o: Record<string, EmberValue>) => void; destroy: () => void } | null>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const api = window.GlyphEmber;
+    if (!canvas || !api) return;
+    instanceRef.current = api.crear(canvas, options);
+    return () => instanceRef.current?.destroy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => instanceRef.current?.set(options), [options]);
+  return <canvas ref={canvasRef} className="tabs-ember-live" aria-label="Vista previa del fondo" />;
+};
+
+// Ajustes → Pestañas: Glyph Ember inside the active session tab, with every option the original has.
 export const TabsEmberSection = () => {
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const preset = appearanceText(values, "tabsEmber") || "off";
-  const isOn = preset !== "off";
   const opacity = appearanceNumber(values, "tabsEmberOpacity");
-  const glyph = appearanceNumber(values, "tabsEmberGlyph");
-  const speed = appearanceNumber(values, "tabsEmberSpeed");
+  const options = readEmberOptions(values);
+  const [copied, setCopied] = useState(false);
+
+  const save = (next: Record<string, EmberValue>) => setAppearance({ tabsEmberOptions: JSON.stringify(next) });
+  const change = (key: string, value: EmberValue) => save({ ...options, [key]: value });
+  const pickPreset = (id: string) => {
+    const api = window.GlyphEmber;
+    setAppearance({ tabsEmber: id });
+    if (id !== "off" && api) save({ ...api.BASE, ...(api.PRESETS[id] ?? {}) });
+  };
+  const reset = () => {
+    const api = window.GlyphEmber;
+    if (api) save({ ...api.BASE, ...(api.PRESETS[preset] ?? {}) });
+  };
+  const copy = async () => {
+    await navigator.clipboard.writeText(JSON.stringify(options, null, 2)).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+
+  const fieldControl = (field: EmberField) => {
+    const value = options[field.key];
+    if (field.kind === "select")
+      return <AppearancePicker id={`ember-${field.key}`} title={field.label} srLabel={field.label} options={(field.options ?? []).map(([id, label]) => ({ id, label }))} value={String(value)} onChange={(next) => change(field.key, next)} />;
+    if (field.kind === "color")
+      return (
+        <label className="tabs-ember-color">
+          <span>{String(value).toUpperCase()}</span>
+          <input type="color" value={String(value).toLowerCase()} onChange={(event) => change(field.key, event.target.value.toUpperCase())} />
+        </label>
+      );
+    if (field.kind === "bool") return <SwitchButton id={`ember-${field.key}`} label={field.label} isOn={Boolean(value)} onToggle={() => change(field.key, !value)} />;
+    return (
+      <div className="range-field">
+        <output>{formatRange(field, Number(value))}</output>
+        <RangeInput id={`ember-${field.key}`} min={field.min ?? 0} max={field.max ?? 1} step={field.step ?? 0.01} value={Number(value)} onValue={(next) => change(field.key, next)} />
+      </div>
+    );
+  };
+
   return (
     <>
       <div className="settings-card tabs-ember-card">
         <div className="settings-row is-stacked">
-          <SettingsRowText label="Fondo de la pestaña activa" hint="Glifos animados (Glyph Ember) detrás del título de la pestaña en la que estás." />
+          <SettingsRowText label="Fondo de la pestaña activa" hint="Glifos animados (Glyph Ember) detrás del título de la pestaña en la que estás. Elige un estilo y ajústalo abajo." />
           <div className="tabs-ember-grid" role="radiogroup" aria-label="Estilo">
-            {TABS_EMBER_OPTIONS.map((option) => (
-              <button key={option.id} type="button" role="radio" aria-checked={option.id === preset} className="tabs-ember-option" onClick={() => setAppearance({ tabsEmber: option.id })}>
-                <PresetPreview preset={option.id} />
-                {option.label}
+            {[["off", "Sin fondo"] as [string, string], ...EMBER_PRESETS].map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={id === preset} className="tabs-ember-option" onClick={() => pickPreset(id)}>
+                <PresetPreview preset={id} />
+                {label}
               </button>
             ))}
           </div>
         </div>
       </div>
-      {isOn ? (
-        <div className="settings-card">
-          <div className="settings-row">
-            <SettingsRowText label="Quieto" hint="Un solo cuadro, sin animación." />
-            <SwitchButton id="pref-tabs-ember-still" label="Quieto" isOn={appearanceText(values, "tabsEmberStill") === "on"} onToggle={() => setAppearance({ tabsEmberStill: appearanceText(values, "tabsEmberStill") === "on" ? "off" : "on" })} />
-          </div>
-          <div className="settings-row">
-            <SettingsRowText label="Intensidad" hint="Cuánto se ve sobre la pestaña." />
-            <div className="range-field">
-              <output>{`${opacity}%`}</output>
-              <RangeInput id="pref-tabs-ember-opacity" min={20} max={100} step={5} value={opacity} onValue={(value) => setAppearance({ tabsEmberOpacity: value })} />
+      {preset !== "off" ? (
+        <>
+          <div className="settings-card tabs-ember-card">
+            <div className="settings-row is-stacked">
+              <LivePreview options={options} />
+              <div className="tabs-ember-actions">
+                <button type="button" className="tabs-ember-action" onClick={reset}>
+                  Restablecer
+                </button>
+                <button type="button" className="tabs-ember-action" onClick={() => void copy()}>
+                  {copied ? "Copiado" : "Copiar ajustes"}
+                </button>
+              </div>
+            </div>
+            <div className="settings-row">
+              <SettingsRowText label="Cubierta" hint="Encima de los glifos y debajo del título: un degradado, vidrio esmerilado, o vidrio que se aclara hacia la derecha." />
+              <AppearancePicker id="pref-tabs-ember-cover" title="Cubierta" srLabel="Cubierta" options={COVER_OPTIONS} value={appearanceText(values, "tabsEmberCover") || "none"} onChange={(value) => setAppearance({ tabsEmberCover: value })} />
+            </div>
+            {(appearanceText(values, "tabsEmberCover") || "none") !== "none" ? (
+              <div className="settings-row">
+                <SettingsRowText label="Fuerza de la cubierta" hint="Más alto: más desenfoque y más calma bajo el título." />
+                <div className="range-field">
+                  <output>{`${appearanceNumber(values, "tabsEmberCoverStrength")}%`}</output>
+                  <RangeInput id="pref-tabs-ember-cover-strength" min={10} max={100} step={5} value={appearanceNumber(values, "tabsEmberCoverStrength")} onValue={(value) => setAppearance({ tabsEmberCoverStrength: value })} />
+                </div>
+              </div>
+            ) : null}
+            <div className="settings-row">
+              <SettingsRowText label="Visibilidad en la pestaña" hint="Cuánto se ve sobre la pestaña activa." />
+              <div className="range-field">
+                <output>{`${opacity}%`}</output>
+                <RangeInput id="pref-tabs-ember-opacity" min={20} max={100} step={5} value={opacity} onValue={(value) => setAppearance({ tabsEmberOpacity: value })} />
+              </div>
             </div>
           </div>
-          <div className="settings-row">
-            <SettingsRowText label="Tamaño de los glifos" hint="Más chicos, más detalle." />
-            <div className="range-field">
-              <output>{`${glyph}px`}</output>
-              <RangeInput id="pref-tabs-ember-glyph" min={6} max={14} step={1} value={glyph} onValue={(value) => setAppearance({ tabsEmberGlyph: value })} />
+          {EMBER_GROUPS.map((group) => (
+            <div className="settings-card" key={group.title}>
+              <div className="tabs-ember-group-title">{group.title}</div>
+              {group.fields.map((field) => (
+                <div className="settings-row" key={field.key}>
+                  <SettingsRowText label={field.label} hint="" />
+                  {fieldControl(field)}
+                </div>
+              ))}
             </div>
-          </div>
-          <div className="settings-row">
-            <SettingsRowText label="Velocidad" hint="Qué tan rápido se mueve." />
-            <div className="range-field">
-              <output>{`${(speed / 100).toFixed(1)}×`}</output>
-              <RangeInput id="pref-tabs-ember-speed" min={30} max={200} step={10} value={speed} onValue={(value) => setAppearance({ tabsEmberSpeed: value })} />
-            </div>
-          </div>
-        </div>
+          ))}
+        </>
       ) : null}
     </>
   );

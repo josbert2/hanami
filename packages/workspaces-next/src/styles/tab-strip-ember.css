@@ -5,3 +5,25 @@
   position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none;
   border-radius: 10px 10px 0 0; mix-blend-mode: screen; opacity: 0.6;
 }
+
+/* The cover over the glyphs, under the title (same stacking level, after the canvas). Strength 0-1 in --cover. */
+.tab-strip-cover { position: absolute; inset: 0; z-index: -1; border-radius: 10px 10px 0 0; pointer-events: none; }
+/* Degradado: the glyphs fade out toward the title and the bottom, so the text sits on calm ground. */
+.tab-strip-cover.is-fade {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--ground) calc(var(--cover) * 100%), transparent) 0%, transparent 70%),
+    linear-gradient(0deg, color-mix(in srgb, var(--ground) calc(var(--cover) * 90%), transparent) 0%, transparent 60%);
+}
+/* Vidrio: frosted over the glyphs, a faint light edge on top. */
+.tab-strip-cover.is-glass {
+  backdrop-filter: blur(calc(var(--cover) * 10px)) saturate(140%); -webkit-backdrop-filter: blur(calc(var(--cover) * 10px)) saturate(140%);
+  background: color-mix(in srgb, var(--ground) calc(var(--cover) * 35%), transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+/* Vidrio con degradado: frosted under the title, clear toward the right edge where the glyphs show. */
+.tab-strip-cover.is-glass-fade {
+  backdrop-filter: blur(calc(var(--cover) * 10px)) saturate(140%); -webkit-backdrop-filter: blur(calc(var(--cover) * 10px)) saturate(140%);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ground) calc(var(--cover) * 60%), transparent) 0%, transparent 85%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 45%, transparent 100%); mask-image: linear-gradient(90deg, #000 0%, #000 45%, transparent 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

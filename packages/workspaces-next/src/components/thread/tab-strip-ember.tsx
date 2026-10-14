@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { readEmberOptions } from "@/components/settings/tabs-ember/read-ember-options";
 import "@/vendor/glyph-ember.js";
 import "@/styles/tab-strip-ember.css";
 
@@ -9,7 +10,8 @@ interface GlyphEmberInstance {
 }
 interface GlyphEmberApi {
   crear: (canvas: HTMLCanvasElement, options: Record<string, unknown>) => GlyphEmberInstance;
-  PRESETS: Record<string, Record<string, unknown>>;
+  BASE: Record<string, string | number | boolean>;
+  PRESETS: Record<string, Record<string, string | number | boolean>>;
 }
 declare global {
   interface Window {
@@ -17,16 +19,15 @@ declare global {
   }
 }
 
-// What it draws on: black, so with `screen` blending only the glyphs show over the strip, whatever the theme.
-const STRIP_OPTIONS = { background: "#000000", glyphSize: 9, fps: 30, quality: 1, interactive: false, snuff: false, clickStoke: false };
 
 // Ajustes → Apariencia → Fondo de las pestañas: Glyph Ember (~/root/personal/glyph-ember) inside the active session tab.
 export const TabStripEmber = () => {
   const preset = useAppearanceStore((state) => appearanceText(state.values, "tabsEmber") || "off");
   const isStill = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberStill") === "on");
   const opacity = useAppearanceStore((state) => Number(state.values.tabsEmberOpacity ?? 60));
-  const glyph = useAppearanceStore((state) => Number(state.values.tabsEmberGlyph ?? 9));
-  const speed = useAppearanceStore((state) => Number(state.values.tabsEmberSpeed ?? 100));
+  const savedOptions = useAppearanceStore((state) => String(state.values.tabsEmberOptions ?? ""));
+  const cover = useAppearanceStore((state) => appearanceText(state.values, "tabsEmberCover") || "none");
+  const coverStrength = useAppearanceStore((state) => Number(state.values.tabsEmberCoverStrength ?? 55));
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const instanceRef = useRef<GlyphEmberInstance | null>(null);
 
@@ -34,13 +35,20 @@ export const TabStripEmber = () => {
     const canvas = canvasRef.current;
     const api = window.GlyphEmber;
     if (!canvas || !api || preset === "off") return;
-    instanceRef.current = api.crear(canvas, { ...STRIP_OPTIONS, ...(api.PRESETS[preset] ?? {}), background: "#000000", still: isStill, glyphSize: glyph, speed: speed / 100 });
+    const options = readEmberOptions({ tabsEmber: preset, tabsEmberOptions: savedOptions });
+    // The tab isn't a place to play with the cursor: its interactions stay in the settings preview.
+    instanceRef.current = api.crear(canvas, { ...options, ...(isStill ? { still: true } : {}), interactive: false, snuff: false, clickStoke: false });
     return () => {
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, [preset, isStill, glyph, speed]);
+  }, [preset, isStill, savedOptions]);
 
   if (preset === "off") return null;
-  return <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100 }} />;
+  return (
+    <>
+      <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100 }} />
+      {cover !== "none" ? <span className={`tab-strip-cover is-${cover}`} aria-hidden="true" style={{ "--cover": coverStrength / 100 } as React.CSSProperties} /> : null}
+    </>
+  );
 };
