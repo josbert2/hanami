@@ -61,7 +61,7 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             <SettingsRowText label="Tinte del vidrio" hint="Más alto: la interfaz más oscura y el fondo más tenue." />
             <div className="range-field">
               <output id="out-glass-tint">{`${glassTint}%`}</output>
-              <RangeInput id="pref-glass-tint" min={0} max={90} step={2} value={glassTint} onValue={(value) => setAppearance({ glassTint: value })} />
+              <RangeInput id="pref-glass-tint" min={30} max={90} step={2} value={glassTint} onValue={(value) => setAppearance({ glassTint: value })} />
             </div>
           </div>
         ) : null}

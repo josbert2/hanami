@@ -498,4 +498,6 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .app { background: color-mix(in srgb, var(--ground) 72%, black); }
 /* In glass mode the frame is see-through: the blurred wallpaper behind is the whole point. */
 :root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app { background: transparent; }
+/* …and the card itself adds no second tint: the body's one is the "Tinte del vidrio" you chose. */
+:root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app > .main { background: transparent; }
 .app > .main { margin: 8px 8px 8px 0; border-radius: 16px; overflow: hidden; background: var(--ground); box-shadow: 0 0 0 1px var(--hairline); }
