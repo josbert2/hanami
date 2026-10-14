@@ -22,11 +22,13 @@ interface SessionSublistProps {
   currentSessionId: string | null;
   now: number;
   onOpen: (sessionId: string) => void;
+  // Only the sessions whose title holds this (the Paneles column's search).
+  query?: string;
 }
 
 // The open workspace's conversations, nested under it on a timeline. A workspace added on a folder with history
 // shows only what started after it; the rest waits under "Anteriores".
-export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onOpen }: SessionSublistProps) => {
+export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onOpen, query = "" }: SessionSublistProps) => {
   const { runs, permissions } = useRunsStore(useShallow((store) => ({ runs: store.runs, permissions: store.permissions })));
   const { seenSessions, unreadMode } = useSidebarPrefsStore(useShallow((store) => ({ seenSessions: store.seenSessions, unreadMode: store.appearance.unreadMode })));
   const { justPinnedId, removingSessionIds } = useSidebarActionsStore(useShallow((store) => ({ justPinnedId: store.justPinnedId, removingSessionIds: store.removingSessionIds })));
@@ -51,7 +53,8 @@ export const SessionSublist = ({ workspace, sessions, currentSessionId, now, onO
   const olderCount = sessions.filter((session) => createdAt && session.lastModified < createdAt && !archivedIds.has(session.sessionId)).length;
   const effectiveFilter = filter === "unread" && !unreadList.length ? "active" : filter;
   const source = { active, archived, snoozed: snoozedList, unread: unreadList }[effectiveFilter];
-  const ordered = [...source.filter((session) => pinnedIds.has(session.sessionId)), ...source.filter((session) => !pinnedIds.has(session.sessionId))];
+  const matching = query.trim() ? source.filter((session) => session.title.toLowerCase().includes(query.trim().toLowerCase())) : source;
+  const ordered = [...matching.filter((session) => pinnedIds.has(session.sessionId)), ...matching.filter((session) => !pinnedIds.has(session.sessionId))];
   const visible = showAll ? ordered : ordered.slice(0, Math.max(SESSIONS_SHOWN, pinnedIds.size));
   const hiddenCount = ordered.length - visible.length;
   // The first rows are what you open next: their transcripts are read once the browser is idle, before any hover.

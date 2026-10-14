@@ -146,6 +146,7 @@ export const DIFF_OPTIONS = [
 export const NAV_STYLES = [
   { id: "sidebar", label: "Barra lateral" },
   { id: "rail", label: "Rail de iconos" },
+  { id: "panels", label: "Paneles" },
 ];
 
 export const UNREAD_MODES = [

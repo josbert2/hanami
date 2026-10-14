@@ -1,0 +1,26 @@
+/* Paneles: rail · workspaces · sessions · conversation, like Wasin's conversations screen. The panels are cards in the
+   theme's own glass, so the chosen theme (and the glass mode) carry over. */
+:root[data-pref-nav-style="panels"] .app { gap: 8px; padding: 8px 8px 8px 0; }
+:root[data-pref-nav-style="panels"] .app > .sidebar,
+:root[data-pref-nav-style="panels"] .sessions-column {
+  border-radius: 18px; background: var(--glass); box-shadow: var(--glass-edge);
+  backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+:root[data-pref-nav-style="panels"] .app > .sidebar { width: 236px; }
+:root[data-pref-nav-style="panels"] .app > .main { border-radius: 18px; overflow: hidden; box-shadow: var(--glass-edge); }
+.sessions-column { display: flex; flex: none; flex-direction: column; width: 300px; min-width: 0; overflow: hidden; }
+.sessions-column-head { display: flex; align-items: center; gap: 10px; padding: 14px 12px 10px 16px; }
+.sessions-column-title { display: grid; flex: 1; min-width: 0; }
+.sessions-column-title b { overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sessions-column-title small { color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.sessions-column-new { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 10px; background: var(--tab-on); color: var(--ink-2); cursor: pointer; }
+.sessions-column-new:hover { color: var(--ink); background: var(--hairline-strong); }
+.sessions-column svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sessions-column-search { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 12px 8px; padding: 0 12px; border-radius: 12px; background: var(--tab-on); color: var(--dim); }
+.sessions-column-search:focus-within { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+.sessions-column-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; }
+.sessions-column-search input::placeholder { color: var(--dim); }
+.sessions-column-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px 12px; scrollbar-width: thin; }
+.sessions-column-list .session-sublist { margin: 4px 0 0 10px; }
+.sessions-column-skeleton { display: grid; gap: 8px; padding: 8px 4px; }
+.sessions-column-skeleton i { height: 50px; border-radius: 12px; background: var(--tab-on); }
