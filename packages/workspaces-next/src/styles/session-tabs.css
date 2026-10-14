@@ -192,14 +192,30 @@
 /* A tab you weren't on that just finished: a band of success light crosses it once, then it stays softly tinted (with
    a thin success line at its foot) until you open it. */
 .tabbar-tab.is-unread:not([aria-selected="true"]) {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--state-done) 5%, transparent) 0%, color-mix(in srgb, var(--state-done) 24%, transparent) 25%, color-mix(in srgb, var(--state-done) 5%, transparent) 50%, color-mix(in srgb, var(--state-done) 24%, transparent) 75%, color-mix(in srgb, var(--state-done) 5%, transparent) 100%);
-  background-size: 200% 100%;
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--state-done) 70%, transparent);
-  animation: tabbar-success-flow 3.2s linear infinite;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--state-done) 12%, transparent), color-mix(in srgb, var(--state-done) 3%, transparent));
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--state-done) 45%, transparent);
 }
-/* Finished and unread: the success light keeps flowing left to right until you open it. */
-@keyframes tabbar-success-flow { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-@media (prefers-reduced-motion: reduce) { .tabbar-tab.is-unread:not([aria-selected="true"]) { animation: none; } }
+/* Finished and unread: a soft beam of success light travels left to right across it, with a brighter spark running
+   along its bottom edge, until you open it. */
+.tabbar-tab.is-unread:not([aria-selected="true"]):not(.is-just-done)::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 10px 10px 0 0; pointer-events: none;
+  background:
+    radial-gradient(60% 140% at 50% 100%, color-mix(in srgb, var(--state-done) 55%, transparent), transparent 70%),
+    linear-gradient(90deg, transparent, color-mix(in srgb, white 55%, var(--state-done)), transparent);
+  background-size: 46% 100%, 34% 2px;
+  background-position: -60% 0, -60% 100%;
+  background-repeat: no-repeat;
+  mix-blend-mode: screen;
+  filter: blur(0.5px);
+  animation: tabbar-success-glow 2.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes tabbar-success-glow {
+  0% { background-position: -60% 0, -60% 100%; opacity: 0; }
+  15% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { background-position: 160% 0, 160% 100%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .tabbar-tab.is-unread:not([aria-selected="true"])::after { animation: none; opacity: 0; } }
 .tabbar-tab.is-just-done::after {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 10px 10px 0 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 25%, color-mix(in srgb, var(--state-done) 55%, transparent) 45%, color-mix(in srgb, white 45%, var(--state-done)) 50%, color-mix(in srgb, var(--state-done) 55%, transparent) 55%, transparent 75%);
