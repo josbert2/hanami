@@ -20,5 +20,15 @@ html, body { margin: 0; height: 100%; background: transparent; overflow: hidden;
 .round svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .top-left { top: 8px; left: 8px; }
 .bottom-left { bottom: 8px; left: 8px; }
+/* The countdown: a bar at the foot that drains until the card leaves; it stops while the mouse is over the cards. */
+.timer { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.9); transform-origin: left; animation: drain var(--dismiss-ms, 12s) linear forwards; pointer-events: none; }
+.stack.is-hovered .timer { animation-play-state: paused; }
+@keyframes drain { to { transform: scaleX(0); } }
+/* The deck: cards on top of each other, the newest in front with how many wait behind it. */
+.stack.is-deck { gap: 0; }
+.stack.is-deck .card { position: absolute; left: 12px; bottom: 12px; transform-origin: center bottom; transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 160ms ease-out; }
+.stack.is-deck .card:not(.is-front) :is(.overlay, .timer, .done) { visibility: hidden; }
+.card.is-hidden-in-deck { opacity: 0; }
+.more { position: absolute; top: 8px; right: 8px; min-width: 26px; height: 22px; padding: 0 7px; border-radius: 99px; background: rgba(24, 24, 27, 0.85); color: #fff; font: 600 12px/22px Inter, system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); pointer-events: none; }
 .done { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(9, 9, 11, 0.7); color: #fff; font-weight: 600; }
 @keyframes card-in { from { opacity: 0; transform: translateX(-24px) scale(0.96); } }
