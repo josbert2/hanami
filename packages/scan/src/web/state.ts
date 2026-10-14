@@ -47,6 +47,8 @@ export interface EditorCommands {
 
 export const signalIsElementPinned = /* @__PURE__ */ signal(false);
 export const signalIsEditorLocked = /* @__PURE__ */ signal(false);
+// The editor's zoom: the page (not Lens, which lives outside <body>) shown bigger around the chosen element.
+export const signalEditorZoom = /* @__PURE__ */ signal(1);
 export const signalIsInspectPaused = /* @__PURE__ */ signal(false);
 export const signalEditorTab = /* @__PURE__ */ signal<EditorTab>("design");
 

@@ -1,6 +1,6 @@
 import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
+import { useEffect, useMemo } from "preact/hooks";
 import { Icon } from "~web/components/icon";
 import {
   EDITOR_DOCK_BOTTOM_PX,
@@ -8,7 +8,7 @@ import {
   EDITOR_DOCK_PANEL_MAX_HEIGHT_VH,
   EDITOR_DOCK_PANEL_WIDTH_PX,
 } from "~web/constants";
-import { editorCommands, signalIsInspectPaused, signalIsPlaying } from "~web/state";
+import { editorCommands, signalEditorTarget, signalEditorZoom, signalIsEditorLocked, signalIsInspectPaused, signalIsPlaying } from "~web/state";
 import { rgbToHex } from "~web/utils/color";
 import { describeElement } from "~web/utils/describe-element";
 import { formatEditsAsCss } from "~web/utils/format-style-edits";
@@ -291,7 +291,29 @@ const MorePanelContent = () => (
   </div>
 );
 
+const ZOOM_LEVELS = [1, 1.5, 2, 3];
+const nextZoom = (zoom: number) => ZOOM_LEVELS[(ZOOM_LEVELS.indexOf(zoom) + 1) % ZOOM_LEVELS.length] ?? 1;
+
+// The page bigger around the chosen element: <body> zooms (Lens lives outside it, so its panels keep their size) and
+// the element is brought to the middle. Closing the editor puts the page back as it was.
+const useEditorZoom = () => {
+  const zoom = signalEditorZoom.value;
+  useEffect(() => {
+    document.body.style.zoom = zoom === 1 ? "" : String(zoom);
+    signalEditorTarget.peek()?.element.scrollIntoView({ block: "center", inline: "center" });
+  }, [zoom]);
+  useEffect(
+    () => () => {
+      document.body.style.zoom = "";
+      signalEditorZoom.value = 1;
+    },
+    [],
+  );
+  return zoom;
+};
+
 export const EditorDock = () => {
+  const zoom = useEditorZoom();
   const openPanel = useSignal<DockPanelId | null>(null);
   const isRulerActive = useSignal(false);
   const feedback = useSignal<string | null>(null);
@@ -402,6 +424,23 @@ export const EditorDock = () => {
               isActive={isPaused}
               onClick={() => {
                 signalIsInspectPaused.value = !isPaused;
+              }}
+            />
+            <DockButton
+              title={signalIsEditorLocked.value ? "Desbloquear la selección (L)" : "Bloquear la selección: los clics no cambian de elemento (L)"}
+              icon={signalIsEditorLocked.value ? "icon-lock" : "icon-lock-open"}
+              isActive={signalIsEditorLocked.value}
+              onClick={() => {
+                signalIsEditorLocked.value = !signalIsEditorLocked.value;
+              }}
+            />
+            <DockButton
+              title={zoom === 1 ? "Zoom: acercar el elemento" : `Zoom ${zoom}× · clic para ${nextZoom(zoom) === 1 ? "volver a 1×" : `${nextZoom(zoom)}×`}`}
+              icon="icon-zoom-in"
+              isActive={zoom !== 1}
+              badge={zoom === 1 ? 0 : zoom}
+              onClick={() => {
+                signalEditorZoom.value = nextZoom(zoom);
               }}
             />
           <DockDivider />
