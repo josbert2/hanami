@@ -19,6 +19,7 @@ import { type MusicCommand, useIslandExtrasStore } from "./island-extras-store";
 import { IslandGlobe } from "./island-globe";
 import { createIslandMotion, type IslandMotion } from "./island-motion";
 import { IslandPanel } from "./island-panel";
+import { MochiCompanion } from "./mochi-companion";
 import { useIslandDock } from "./use-island-dock";
 import { buildIslandModel } from "./utils/build-island-model";
 
@@ -238,6 +239,7 @@ export const Island = () => {
             dock,
           )
         : null}
+      {islandHost && model ? createPortal(<MochiCompanion state={model.state} activity={model.activity} />, islandHost) : null}
       {islandHost ? createPortal(island, islandHost) : island}
     </>
   );

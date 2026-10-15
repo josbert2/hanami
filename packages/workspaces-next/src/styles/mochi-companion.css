@@ -1,0 +1,37 @@
+/* Mochi's companion sits left of the corner bubble, centred on it. Quiet and a bit smaller at rest; while Mochi works
+   it grows to full size, like the bubble itself. */
+.island-dock > .mochi-companion {
+  position: absolute;
+  right: calc(var(--island-bubble) + 10px);
+  bottom: calc(var(--island-bubble) / 2 - 44px);
+  width: 88px;
+  height: 88px;
+  pointer-events: none;
+  opacity: 0.75;
+  scale: 0.8;
+  transform-origin: right center;
+  transition: opacity 260ms ease-out, scale 320ms ease-out;
+}
+.island-dock > .mochi-companion:not([data-state="rest"]):not([data-state="stopped"]) { opacity: 1; scale: 1; }
+.island-dock:has(> .island.is-expanded) > .mochi-companion { opacity: 0; scale: 0.6; }
+
+/* Siri-like: while Mochi thinks the bubble swells a little and breathes. */
+@keyframes mochi-bubble-breathe {
+  0%, 100% { scale: 1.08; }
+  50% { scale: 1.16; }
+}
+.island-dock > .island[data-state="working"]:not(.is-expanded) {
+  transform-origin: center;
+  animation: mochi-bubble-breathe 1.8s ease-in-out infinite;
+}
+.island-dock > .island[data-state="approval"]:not(.is-expanded) { scale: 1.08; }
+@media (prefers-reduced-motion: reduce) {
+  .island-dock > .island[data-state="working"]:not(.is-expanded) { animation: none; scale: 1.08; }
+  .island-dock > .mochi-companion { transition: none; }
+}
+
+/* Ajustes → Mochi: one chip per ball style, with its color. */
+.mochi-companion-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.mochi-companion-presets button { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border: 1px solid var(--hairline-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-transform: capitalize; cursor: pointer; }
+.mochi-companion-presets button[aria-checked="true"] { border-color: var(--ink); background: var(--tab-on); }
+.mochi-companion-presets i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
