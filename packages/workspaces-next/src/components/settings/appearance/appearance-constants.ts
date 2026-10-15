@@ -37,6 +37,7 @@ export const APPEARANCE_DEFAULTS = {
   welcomeAsciiOn: "off",
   welcomeAscii: "",
   welcomeAsciiOpacity: 100,
+  welcomeAsciiTemplates: "",
   tabsSolidColor: "#7B3DFF",
   // The tab bar's dark strip (and the track around the tabs, a shade darker); "" follows the theme.
   tabsBarColor: "",

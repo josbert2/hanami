@@ -15,3 +15,11 @@
 .welcome-bg-chars { width: 220px; height: 32px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: 9px; background: var(--tab-on); color: var(--ink); font: 13px var(--font-mono, ui-monospace, monospace); }
 .welcome-bg-reset { height: 32px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
 .welcome-bg-reset:hover { color: var(--ink); background: var(--tab-on); }
+.welcome-bg-preview-reset { position: absolute; right: 10px; top: 10px; height: 28px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 9px; background: rgba(0, 0, 0, 0.55); color: rgba(255, 255, 255, 0.85); font: inherit; font-size: 12px; cursor: pointer; }
+.welcome-bg-preview-reset:hover { color: #fff; background: rgba(0, 0, 0, 0.75); }
+.welcome-bg-preset.is-mine { position: relative; padding: 0; }
+.welcome-bg-mine-apply { display: grid; gap: 6px; width: 100%; padding: 5px 5px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.welcome-bg-mine-apply span { height: 24px; border-radius: 8px; }
+.welcome-bg-mine-delete { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; }
+.welcome-bg-save { display: flex; gap: 8px; }
+.welcome-bg-save input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: 9px; background: var(--tab-on); color: var(--ink); font: inherit; font-size: 13px; }

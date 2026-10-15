@@ -6,7 +6,8 @@ import { SettingsRowText } from "@/components/settings/appearance/settings-row-t
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
 import GradientASCII from "@/vendor/gradient-ascii/GradientASCII";
 import "@/styles/welcome-bg-section.css";
-import { readWelcomeAscii, WELCOME_ASCII_DEFAULTS, WELCOME_CHARACTER_SETS, WELCOME_PRESETS, WELCOME_RANGES, type WelcomeAsciiOptions } from "./welcome-ascii-options";
+import { useState } from "react";
+import { readSavedTemplates, readWelcomeAscii, WELCOME_ASCII_DEFAULTS, WELCOME_CHARACTER_SETS, WELCOME_PRESETS, WELCOME_RANGES, WELCOME_TEMPLATES, type WelcomeAsciiOptions } from "./welcome-ascii-options";
 
 const SHAPES = [
   { id: "horizon", label: "Horizonte" },
@@ -28,6 +29,17 @@ export const WelcomeBgSection = () => {
   const isOn = appearanceText(values, "welcomeAsciiOn") === "on";
   const options = readWelcomeAscii(values.welcomeAscii);
   const save = (changes: Partial<WelcomeAsciiOptions>) => setAppearance({ welcomeAscii: JSON.stringify({ ...options, ...changes }) });
+  const templates = readSavedTemplates(values.welcomeAsciiTemplates);
+  const [templateName, setTemplateName] = useState("");
+  const apply = (next: WelcomeAsciiOptions) => setAppearance({ welcomeAscii: JSON.stringify(next) });
+  const reset = () => apply(WELCOME_ASCII_DEFAULTS);
+  const saveTemplate = () => {
+    const name = templateName.trim() || `Plantilla ${templates.length + 1}`;
+    setAppearance({ welcomeAsciiTemplates: JSON.stringify([...templates.filter((item) => item.name !== name), { name, options }]) });
+    setTemplateName("");
+  };
+  const deleteTemplate = (name: string) => setAppearance({ welcomeAsciiTemplates: JSON.stringify(templates.filter((item) => item.name !== name)) });
+  const swatch = (colors: string[]) => ({ backgroundImage: `linear-gradient(90deg, ${colors.join(", ")})` });
   const characterId = WELCOME_CHARACTER_SETS.some(([chars]) => chars === options.characters) ? options.characters : "custom";
 
   return (
@@ -43,6 +55,43 @@ export const WelcomeBgSection = () => {
           <div className="welcome-bg-preview">
             <GradientASCII {...options} />
             <span>Vista previa · mueve el mouse y haz clic</span>
+            <button type="button" className="welcome-bg-preview-reset" onClick={reset}>
+              Restablecer
+            </button>
+          </div>
+          <div className="settings-card">
+            <div className="settings-row is-stacked">
+              <SettingsRowText label="Plantillas" hint="Todas las opciones de una vez. Las tuyas guardan exactamente lo que tienes ahora." />
+              <div className="welcome-bg-presets">
+                {WELCOME_TEMPLATES.map((item) => (
+                  <button key={item.id} type="button" className="welcome-bg-preset" onClick={() => apply(item.options)}>
+                    <span style={swatch(item.options.colors)} />
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              {templates.length ? (
+                <div className="welcome-bg-presets">
+                  {templates.map((item) => (
+                    <span key={item.name} className="welcome-bg-preset is-mine">
+                      <button type="button" className="welcome-bg-mine-apply" onClick={() => apply({ ...WELCOME_ASCII_DEFAULTS, ...item.options })}>
+                        <span style={swatch(item.options.colors)} />
+                        {item.name}
+                      </button>
+                      <button type="button" className="welcome-bg-mine-delete" aria-label={`Borrar la plantilla ${item.name}`} title="Borrar" onClick={() => deleteTemplate(item.name)}>
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <div className="welcome-bg-save">
+                <input value={templateName} placeholder="Nombre de la plantilla" onChange={(event) => setTemplateName(event.target.value)} onKeyDown={(event) => event.key === "Enter" && saveTemplate()} />
+                <button type="button" className="welcome-bg-reset" onClick={saveTemplate}>
+                  Guardar como plantilla
+                </button>
+              </div>
+            </div>
           </div>
           <div className="settings-card">
             <div className="settings-row is-stacked">
@@ -126,7 +175,7 @@ export const WelcomeBgSection = () => {
             </div>
             <div className="settings-row">
               <SettingsRowText label="Restablecer" hint="Vuelve a los valores originales del componente." />
-              <button type="button" className="welcome-bg-reset" onClick={() => setAppearance({ welcomeAscii: JSON.stringify(WELCOME_ASCII_DEFAULTS) })}>
+              <button type="button" className="welcome-bg-reset" onClick={reset}>
                 Restablecer
               </button>
             </div>

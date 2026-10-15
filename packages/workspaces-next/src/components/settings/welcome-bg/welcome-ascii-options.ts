@@ -70,3 +70,47 @@ export const readWelcomeAscii = (raw: string | number | undefined): WelcomeAscii
     return WELCOME_ASCII_DEFAULTS;
   }
 };
+
+// Full templates: every option, not only colors and shape.
+const template = (changes: Partial<WelcomeAsciiOptions>): WelcomeAsciiOptions => ({ ...WELCOME_ASCII_DEFAULTS, ...changes });
+export const WELCOME_TEMPLATES: { id: string; label: string; options: WelcomeAsciiOptions }[] = [
+  { id: "original", label: "Original", options: WELCOME_ASCII_DEFAULTS },
+  {
+    id: "neon",
+    label: "Neón suave",
+    options: template({ colors: ["#12002b", "#7c3aed", "#f472b6", "#22d3ee"], shape: "pinch", characters: " .:-=+*#%@", cellSize: 14, glow: 0.6, flicker: 0.35, softness: 0.7, flow: 0.8, grain: 0.05 }),
+  },
+  {
+    id: "binary",
+    label: "Lluvia binaria",
+    options: template({ colors: ["#00140a", "#059669", "#6ee7b7", "#ecfdf5"], shape: "rise", characters: " 01", cellSize: 12, density: 0.95, flicker: 0.6, glow: 0.35, speed: 1.4, clickEffect: "burst" }),
+  },
+  {
+    id: "ember",
+    label: "Brasa",
+    options: template({ colors: ["#1c0500", "#b91c1c", "#f97316", "#fde047"], shape: "rise", characters: " .:░▒▓█", cellSize: 16, glow: 0.8, softness: 0.65, flow: 1.1, speed: 0.8, grain: 0.12 }),
+  },
+  {
+    id: "eclipse",
+    label: "Eclipse mínimo",
+    options: template({ colors: ["#020617", "#6366f1", "#e0e7ff"], shape: "eclipse", characters: " .·•●", cellSize: 20, density: 0.6, glyphOpacity: 0.7, glow: 0.4, gradientOpacity: 0.6, flicker: 0.1, grain: 0.04 }),
+  },
+  {
+    id: "paper",
+    label: "Papel (claro)",
+    options: template({ colors: ["#f8fafc", "#cbd5e1", "#475569", "#0f172a"], shape: "horizon", characters: " =+xX0S8#@", lightMode: true, glow: 0.1, grain: 0.06, gradientOpacity: 0.7 }),
+  },
+];
+
+export interface SavedWelcomeTemplate {
+  name: string;
+  options: WelcomeAsciiOptions;
+}
+export const readSavedTemplates = (raw: string | number | undefined): SavedWelcomeTemplate[] => {
+  try {
+    const list = JSON.parse(String(raw || "[]")) as SavedWelcomeTemplate[];
+    return Array.isArray(list) ? list.filter((item) => item && typeof item.name === "string") : [];
+  } catch {
+    return [];
+  }
+};
