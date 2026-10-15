@@ -211,7 +211,39 @@ const AURORA: CompanionEffect = {
   ],
 };
 
-export const COMPANION_EFFECTS = { crystal: CRYSTAL, threads: THREADS, aurora: AURORA };
+// «Siri» is the orb as it came; the others swap its three colors.
+const ORB: CompanionEffect = {
+  id: "orb",
+  label: "Orbe",
+  storageKey: "mochiCompanionOrb",
+  presets: [
+    { id: "siri", label: "Siri", swatch: ["#9c43fe", "#4cc2e9", "#101499"], values: { colors: ["#9c43fe", "#4cc2e9", "#101499"] } },
+    { id: "rose", label: "Rosa", swatch: ["#F25BD0", "#FFB3E6", "#4A0A3A"], values: { colors: ["#F25BD0", "#FFB3E6", "#4A0A3A"] } },
+    { id: "emerald", label: "Esmeralda", swatch: ["#22C55E", "#5CFFC8", "#063A2A"], values: { colors: ["#22C55E", "#5CFFC8", "#063A2A"] } },
+    { id: "fire", label: "Fuego", swatch: ["#FF4D00", "#FFD36E", "#3A0A00"], values: { colors: ["#FF4D00", "#FFD36E", "#3A0A00"] } },
+  ],
+  defaultPreset: "siri",
+  fields: [
+    { id: "colors", label: "Colores", type: "colors", min: 3, max: 3, default: ["#9c43fe", "#4cc2e9", "#101499"] },
+    { id: "hue", label: "Tono", type: "range", min: -180, max: 180, step: 1, default: 0 },
+    { id: "speed", label: "Velocidad", type: "range", min: 0, max: 3, step: 0.05, default: 1 },
+    { id: "size", label: "Tamaño", type: "range", min: 0.4, max: 1.4, step: 0.02, default: 1 },
+    { id: "glow", label: "Resplandor", type: "range", min: 0.1, max: 5, step: 0.05, default: 1 },
+    { id: "bleed", label: "Difusión", type: "range", min: 0, max: 4, step: 0.05, default: 1 },
+    { id: "wobble", label: "Ondulación", type: "range", min: 0, max: 4, step: 0.05, default: 1 },
+    { id: "highlight", label: "Reflejo", type: "range", min: 0, max: 3, step: 0.05, default: 1 },
+    { id: "trail", label: "Estela", type: "range", min: 0, max: 3, step: 0.05, default: 1 },
+    { id: "tiltX", label: "Inclinación X", type: "range", min: -70, max: 70, step: 1, default: 0 },
+    { id: "tiltY", label: "Inclinación Y", type: "range", min: -70, max: 70, step: 1, default: 0 },
+    { id: "hoverIntensity", label: "Fuerza del mouse", type: "range", min: 0, max: 2, step: 0.05, default: 1 },
+    { id: "rotateOnHover", label: "Gira con el mouse", type: "toggle", default: true },
+    { id: "followCursor", label: "Sigue al mouse", type: "toggle", default: true },
+    { id: "clickPulse", label: "Pulso al hacer clic", type: "toggle", default: true },
+    { id: "intro", label: "Entrada animada", type: "toggle", default: true },
+  ],
+};
+
+export const COMPANION_EFFECTS = { crystal: CRYSTAL, threads: THREADS, aurora: AURORA, orb: ORB };
 
 export const companionEffect = (id: string): CompanionEffect | undefined => (id in COMPANION_EFFECTS ? COMPANION_EFFECTS[id as keyof typeof COMPANION_EFFECTS] : undefined);
 

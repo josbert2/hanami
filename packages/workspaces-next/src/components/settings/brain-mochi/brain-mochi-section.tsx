@@ -17,6 +17,7 @@ const COMPANIONS = [
   { id: "crystal", label: "Esfera cristalina" },
   { id: "threads", label: "Hilos" },
   { id: "aurora", label: "Aurora" },
+  { id: "orb", label: "Orbe" },
 ];
 const EFFECT_TABS = Object.values(COMPANION_EFFECTS);
 const COMPANION_WHEN = [

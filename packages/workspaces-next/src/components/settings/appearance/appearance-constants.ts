@@ -93,6 +93,7 @@ export const APPEARANCE_DEFAULTS = {
   mochiCompanionCrystal: "",
   mochiCompanionThreads: "",
   mochiCompanionAurora: "",
+  mochiCompanionOrb: "",
   mochiOutfits: "on",
   mochiDance: "on",
   mochiUpload: "on",

@@ -4,6 +4,7 @@ import { appearanceText, useAppearanceStore } from "@/components/settings/appear
 import CrystalizedBall, { BALL_PRESETS, type BallPreset, type CrystalizedBallProps } from "@/vendor/crystalized-ball/CrystalizedBall";
 import WebThreads from "@/vendor/web-threads/WebThreads";
 import SoftAurora from "@/vendor/soft-aurora/SoftAurora";
+import Orb from "@/vendor/orb/Orb";
 import { COMPANION_EFFECTS, companionEffect, configColors, effectKeys, configFlag, configNumber, configText, readEffectConfig, type CompanionEffect } from "./companion-effects";
 import "@/styles/mochi-companion.css";
 
@@ -233,9 +234,48 @@ export const CompanionAurora = ({ state, activity, extraPulse = 0 }: CompanionEf
   );
 };
 
+// The orb per state: its pace as a factor over its speed. Each kick swells it with an echo ring.
+const ORB_SPEED: Record<string, number> = { rest: 0.45, music: 1, working: 2.2, approval: 1, finished: 1, error: 1.5, stopped: 0.35 };
+const STATE_ORB_COLORS: Record<string, string[]> = {
+  approval: ["#FF8A00", "#FFD27A", "#3A1A00"],
+  finished: ["#16A34A", "#86EFAC", "#052E16"],
+  error: ["#DC2626", "#FCA5A5", "#3A0505"],
+};
+
+export const CompanionOrb = ({ state, activity, extraPulse = 0 }: CompanionEffectProps) => {
+  const config = useEffectConfig(COMPANION_EFFECTS.orb);
+  const { isStateColor, intensity } = useCompanionLook();
+  const pulse = useCompanionPulse(state, activity, extraPulse);
+  const factor = (value: number) => 1 + (value - 1) * intensity;
+
+  return (
+    <Orb
+      colors={(isStateColor ? STATE_ORB_COLORS[state] : undefined) ?? configColors(config, "colors")}
+      hue={configNumber(config, "hue")}
+      speed={configNumber(config, "speed") * factor(ORB_SPEED[state] ?? 0.45)}
+      size={configNumber(config, "size")}
+      glow={configNumber(config, "glow")}
+      bleed={configNumber(config, "bleed")}
+      wobble={configNumber(config, "wobble")}
+      highlight={configNumber(config, "highlight")}
+      trail={configNumber(config, "trail")}
+      tiltX={configNumber(config, "tiltX")}
+      tiltY={configNumber(config, "tiltY")}
+      hoverIntensity={configNumber(config, "hoverIntensity")}
+      rotateOnHover={configFlag(config, "rotateOnHover")}
+      followCursor={configFlag(config, "followCursor")}
+      clickPulse={configFlag(config, "clickPulse")}
+      intro={configFlag(config, "intro")}
+      forceHoverState={state === "working"}
+      pulse={pulse.count}
+      pulseStrength={pulse.strength * intensity}
+    />
+  );
+};
+
 // Whichever effect is picked in Ajustes → Cerebro de Mochi → Compañero.
 export const CompanionEffectView = ({ kind, ...props }: CompanionEffectProps & { kind: string }) =>
-  kind === "threads" ? <CompanionThreads {...props} /> : kind === "aurora" ? <CompanionAurora {...props} /> : <CompanionBall {...props} />;
+  kind === "threads" ? <CompanionThreads {...props} /> : kind === "aurora" ? <CompanionAurora {...props} /> : kind === "orb" ? <CompanionOrb {...props} /> : <CompanionBall {...props} />;
 
 // Ajustes → Cerebro de Mochi → Compañero: a live visual inside the corner bubble that reacts to the run: every new activity
 // kicks it, the state sets its pace, and the end of a run (done, permission, error) flashes its color.
