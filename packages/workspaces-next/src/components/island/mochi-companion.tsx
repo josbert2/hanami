@@ -3,7 +3,8 @@ import { useShallow } from "zustand/react/shallow";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import CrystalizedBall, { BALL_PRESETS, type BallPreset, type CrystalizedBallProps } from "@/vendor/crystalized-ball/CrystalizedBall";
 import WebThreads from "@/vendor/web-threads/WebThreads";
-import { COMPANION_EFFECTS, configColors, configFlag, configNumber, configText, readEffectConfig, type CompanionEffect } from "./companion-effects";
+import SoftAurora from "@/vendor/soft-aurora/SoftAurora";
+import { COMPANION_EFFECTS, companionEffect, configColors, effectKeys, configFlag, configNumber, configText, readEffectConfig, type CompanionEffect } from "./companion-effects";
 import "@/styles/mochi-companion.css";
 
 interface MochiCompanionProps {
@@ -72,14 +73,9 @@ const useCompanionPulse = (state: string, activity: string, extraPulse: number) 
 };
 
 // Picks only the effect's stored keys (plain strings, so the store's snapshot stays stable) and builds its config from them.
-const useEffectConfig = (effect: CompanionEffect) => {
-  const stored = useAppearanceStore((store) => store.values[effect.storageKey] ?? "");
-  const legacy = useAppearanceStore((store) => (effect.legacyPresetKey ? (store.values[effect.legacyPresetKey] ?? "") : ""));
-  return useMemo(() => {
-    const values: Record<string, string | number> = { [effect.storageKey]: stored };
-    if (effect.legacyPresetKey && legacy) values[effect.legacyPresetKey] = legacy;
-    return readEffectConfig(values, effect);
-  }, [effect, stored, legacy]);
+export const useEffectConfig = (effect: CompanionEffect) => {
+  const stored = useAppearanceStore(useShallow((store) => effectKeys(effect).map((key) => store.values[key] ?? "")));
+  return useMemo(() => readEffectConfig(Object.fromEntries(effectKeys(effect).map((key, index) => [key, stored[index] ?? ""])), effect), [effect, stored]);
 };
 
 const useCompanionLook = () =>
@@ -189,16 +185,64 @@ export const CompanionThreads = ({ state, activity, extraPulse = 0 }: CompanionE
   );
 };
 
+// The aurora per state, as factors over its settings: a slow low glow at rest, fast and bright while thinking.
+const AURORA_MOODS: Record<string, { speed: number; brightness: number }> = {
+  rest: { speed: 0.5, brightness: 0.7 },
+  music: { speed: 1.2, brightness: 1 },
+  working: { speed: 2.4, brightness: 1.35 },
+  approval: { speed: 1, brightness: 1.15 },
+  finished: { speed: 1, brightness: 1.2 },
+  error: { speed: 1.6, brightness: 1.1 },
+  stopped: { speed: 0.4, brightness: 0.6 },
+};
+const REST_AURORA_MOOD = { speed: 0.5, brightness: 0.7 };
+
+// The soft aurora: the state sets its pace and brightness, every kick sends a wave along the band, and with «Color según
+// el estado» it takes that state's two colors.
+export const CompanionAurora = ({ state, activity, extraPulse = 0 }: CompanionEffectProps) => {
+  const config = useEffectConfig(COMPANION_EFFECTS.aurora);
+  const { isStateColor, intensity } = useCompanionLook();
+  const pulse = useCompanionPulse(state, activity, extraPulse);
+  const mood = AURORA_MOODS[state] ?? REST_AURORA_MOOD;
+  const factor = (value: number) => 1 + (value - 1) * intensity;
+  const stateColors = isStateColor ? STATE_THREAD_COLORS[state] : undefined;
+
+  return (
+    <SoftAurora
+      color1={stateColors?.[1] ?? configText(config, "color1")}
+      color2={stateColors?.[0] ?? configText(config, "color2")}
+      speed={configNumber(config, "speed") * factor(mood.speed)}
+      scale={configNumber(config, "scale")}
+      brightness={configNumber(config, "brightness") * factor(mood.brightness)}
+      bandHeight={configNumber(config, "bandHeight")}
+      bandSpread={configNumber(config, "bandSpread")}
+      spectrum={stateColors ? 0 : configNumber(config, "spectrum")}
+      colorSpeed={configNumber(config, "colorSpeed")}
+      noiseFrequency={configNumber(config, "noiseFrequency")}
+      noiseAmplitude={configNumber(config, "noiseAmplitude")}
+      octaveDecay={configNumber(config, "octaveDecay")}
+      layerOffset={configNumber(config, "layerOffset")}
+      tilt={configNumber(config, "tilt")}
+      mouseInfluence={configNumber(config, "mouseInfluence")}
+      enableMouseInteraction={configFlag(config, "enableMouseInteraction")}
+      clickPulse={configFlag(config, "clickPulse")}
+      intro={configFlag(config, "intro")}
+      lightMode={configFlag(config, "lightMode")}
+      pulse={pulse.count}
+    />
+  );
+};
+
 // Whichever effect is picked in Ajustes → Cerebro de Mochi → Compañero.
 export const CompanionEffectView = ({ kind, ...props }: CompanionEffectProps & { kind: string }) =>
-  kind === "threads" ? <CompanionThreads {...props} /> : <CompanionBall {...props} />;
+  kind === "threads" ? <CompanionThreads {...props} /> : kind === "aurora" ? <CompanionAurora {...props} /> : <CompanionBall {...props} />;
 
 // Ajustes → Cerebro de Mochi → Compañero: a live visual inside the corner bubble that reacts to the run: every new activity
 // kicks it, the state sets its pace, and the end of a run (done, permission, error) flashes its color.
 export const MochiCompanion = ({ state, activity }: MochiCompanionProps) => {
   const kind = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanion"));
   const when = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanionWhen"));
-  if (!COMPANION_EFFECTS[kind]) return null;
+  if (!companionEffect(kind)) return null;
   return (
     <div className="mochi-companion" data-state={state} data-when={when} aria-hidden="true">
       <CompanionEffectView kind={kind} state={state} activity={activity} />

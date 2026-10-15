@@ -1,5 +1,6 @@
 import type { AppearanceKey } from "@/components/settings/appearance/appearance-store";
 import { BALL_PRESETS, type BallPreset } from "@/vendor/crystalized-ball/CrystalizedBall";
+import { readCompanionTune } from "./companion-tune";
 
 export type EffectValue = number | boolean | string | string[];
 export type EffectConfig = Record<string, EffectValue>;
@@ -49,8 +50,9 @@ export interface CompanionEffect {
   label: string;
   /** The appearance key holding this effect's own settings, as JSON with only what differs from its preset. */
   storageKey: AppearanceKey;
-  /** The older single-value key for the preset, read when the JSON has none (the ball had only «Estilo» before). */
-  legacyPresetKey?: AppearanceKey;
+  /** Older keys this effect was set with before it had its own JSON, still read underneath it (and cleared on reset). */
+  legacyKeys?: AppearanceKey[];
+  readLegacy?: (values: Record<string, string | number>) => EffectConfig;
   presets: EffectPreset[];
   defaultPreset: string;
   fields: EffectField[];
@@ -77,7 +79,15 @@ const CRYSTAL: CompanionEffect = {
   id: "crystal",
   label: "Esfera cristalina",
   storageKey: "mochiCompanionCrystal",
-  legacyPresetKey: "mochiCompanionPreset",
+  legacyKeys: ["mochiCompanionPreset", "mochiCompanionTune"],
+  // Before: «Estilo» (mochiCompanionPreset) and «Personalizar la esfera» (mochiCompanionTune, its glow as a 0.7 boost).
+  readLegacy: (values) => {
+    const { glowBoost, ...tune } = readCompanionTune(values.mochiCompanionTune);
+    const legacy: EffectConfig = Object.fromEntries(Object.entries(tune).filter((entry): entry is [string, string | number] => entry[1] !== undefined && entry[1] !== ""));
+    if (values.mochiCompanionPreset) legacy.preset = String(values.mochiCompanionPreset);
+    if (typeof glowBoost === "number") legacy.glow = (glowBoost / 0.7) * PLASMA.glow;
+    return legacy;
+  },
   presets: ballPresets,
   defaultPreset: "plasma",
   fields: [
@@ -166,23 +176,63 @@ const THREADS: CompanionEffect = {
   ],
 };
 
-export const COMPANION_EFFECTS: Record<string, CompanionEffect> = { crystal: CRYSTAL, threads: THREADS };
+// «Violeta» is the effect as it came; the others swap its two colors and a little of its band.
+const AURORA: CompanionEffect = {
+  id: "aurora",
+  label: "Aurora suave",
+  storageKey: "mochiCompanionAurora",
+  presets: [
+    { id: "violet", label: "Violeta", swatch: ["#f7f7f7", "#e100ff"], values: { color1: "#f7f7f7", color2: "#e100ff" } },
+    { id: "boreal", label: "Boreal", swatch: ["#5CFFC8", "#3F7BFF"], values: { color1: "#5CFFC8", color2: "#3F7BFF", spectrum: 0.4 } },
+    { id: "sunset", label: "Atardecer", swatch: ["#FFD36E", "#FF4D6D"], values: { color1: "#FFD36E", color2: "#FF4D6D", spectrum: 0.5, bandSpread: 1.2 } },
+    { id: "mono", label: "Mono", swatch: ["#ffffff", "#9ca3af"], values: { color1: "#ffffff", color2: "#9ca3af", spectrum: 0 } },
+  ],
+  defaultPreset: "violet",
+  fields: [
+    { id: "color1", label: "Color 1", type: "color", default: "#f7f7f7" },
+    { id: "color2", label: "Color 2", type: "color", default: "#e100ff" },
+    { id: "speed", label: "Velocidad", type: "range", min: 0, max: 3, step: 0.05, default: 0.6 },
+    { id: "scale", label: "Escala", type: "range", min: 0.2, max: 4, step: 0.05, default: 1.5 },
+    { id: "brightness", label: "Brillo", type: "range", min: 0, max: 3, step: 0.05, default: 1 },
+    { id: "bandHeight", label: "Altura de la banda", type: "range", min: 0, max: 1, step: 0.01, default: 0.5 },
+    { id: "bandSpread", label: "Ancho de la banda", type: "range", min: 0, max: 3, step: 0.05, default: 1 },
+    { id: "spectrum", label: "Espectro", type: "range", min: 0, max: 1, step: 0.05, default: 1 },
+    { id: "colorSpeed", label: "Velocidad del color", type: "range", min: 0, max: 4, step: 0.05, default: 1 },
+    { id: "noiseFrequency", label: "Frecuencia del ruido", type: "range", min: 0.2, max: 8, step: 0.1, default: 2.5 },
+    { id: "noiseAmplitude", label: "Amplitud del ruido", type: "range", min: 0, max: 3, step: 0.05, default: 1 },
+    { id: "octaveDecay", label: "Detalle", type: "range", min: 0, max: 1, step: 0.05, default: 0.1 },
+    { id: "layerOffset", label: "Desfase de capas", type: "range", min: 0, max: 5, step: 0.1, default: 0 },
+    { id: "tilt", label: "Inclinación", type: "range", min: -90, max: 90, step: 1, default: 0 },
+    { id: "mouseInfluence", label: "Fuerza del mouse", type: "range", min: 0, max: 1, step: 0.05, default: 0.25 },
+    { id: "enableMouseInteraction", label: "Sigue al mouse", type: "toggle", default: true },
+    { id: "clickPulse", label: "Pulso al hacer clic", type: "toggle", default: true },
+    { id: "intro", label: "Entrada animada", type: "toggle", default: true },
+    { id: "lightMode", label: "Modo claro", type: "toggle", default: false },
+  ],
+};
+
+export const COMPANION_EFFECTS = { crystal: CRYSTAL, threads: THREADS, aurora: AURORA };
+
+export const companionEffect = (id: string): CompanionEffect | undefined => (id in COMPANION_EFFECTS ? COMPANION_EFFECTS[id as keyof typeof COMPANION_EFFECTS] : undefined);
 
 // What the user changed for one effect (its preset and every value moved since), straight from its stored JSON.
 export const readEffectChanges = (values: Record<string, string | number>, effect: CompanionEffect): EffectConfig => {
+  const legacy = effect.readLegacy?.(values) ?? {};
   try {
     const parsed: unknown = JSON.parse(String(values[effect.storageKey] || "{}"));
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as EffectConfig) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? { ...legacy, ...(parsed as EffectConfig) } : legacy;
   } catch {
-    return {};
+    return legacy;
   }
 };
 
 export const effectPresetId = (values: Record<string, string | number>, effect: CompanionEffect, changes = readEffectChanges(values, effect)) => {
-  const legacy = effect.legacyPresetKey ? values[effect.legacyPresetKey] : undefined;
-  const id = String(changes.preset ?? legacy ?? effect.defaultPreset);
+  const id = String(changes.preset ?? effect.defaultPreset);
   return effect.presets.some((preset) => preset.id === id) ? id : effect.defaultPreset;
 };
+
+// Every appearance key an effect reads, so a component can subscribe to just those.
+export const effectKeys = (effect: CompanionEffect): AppearanceKey[] => [effect.storageKey, ...(effect.legacyKeys ?? [])];
 
 // Everything the effect draws with: its defaults, then its preset, then what the user moved.
 export const readEffectConfig = (values: Record<string, string | number>, effect: CompanionEffect): EffectConfig => {

@@ -5,16 +5,20 @@ import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
 import { IslandCanvas } from "@/components/island/island-canvas";
-import { CompanionBall, COMPANION_SIZES } from "@/components/island/mochi-companion";
+import { APPEARANCE_DEFAULTS } from "@/components/settings/appearance/appearance-constants";
+import { COMPANION_EFFECTS, companionEffect, effectPresetId, readEffectChanges, readEffectConfig, type EffectConfig } from "@/components/island/companion-effects";
+import { CompanionEffectView, COMPANION_SIZES } from "@/components/island/mochi-companion";
 import { islandMochiState } from "@/components/island/utils/island-mochi-state";
-import { BALL_PRESETS } from "@/vendor/crystalized-ball/CrystalizedBall";
+import { EffectConfigPanel } from "./effect-config-panel";
 import "@/styles/mochi-companion.css";
-import { COMPANION_TUNE_DEFAULTS, COMPANION_TUNE_RANGES, readCompanionTune, type CompanionTune } from "@/components/island/companion-tune";
 
 const COMPANIONS = [
   { id: "off", label: "Ninguno" },
   { id: "crystal", label: "Esfera cristalina" },
+  { id: "threads", label: "Hilos" },
+  { id: "aurora", label: "Aurora" },
 ];
+const EFFECT_TABS = Object.values(COMPANION_EFFECTS);
 const COMPANION_WHEN = [
   { id: "always", label: "Siempre" },
   { id: "active", label: "Solo en marcha" },
@@ -37,16 +41,6 @@ const MOCHI_PLACES = [
   { id: "side", label: "Al lado" },
   { id: "hide", label: "Se esconde" },
 ];
-const MOTIONS = [
-  { id: "rise", label: "Sube" },
-  { id: "fall", label: "Cae" },
-  { id: "drift", label: "Flota" },
-  { id: "orbit", label: "Orbita" },
-];
-const SHAPES = [
-  { id: "square", label: "Cuadradas" },
-  { id: "round", label: "Redondas" },
-];
 const DEMO_STEPS = ["Leyendo el código…", "Buscando en src/…", "Editando island.tsx", "Corriendo tsc", "Escribiendo la respuesta"];
 const DEMO_STEP_MS = 1400;
 
@@ -54,19 +48,29 @@ const DEMO_STEP_MS = 1400;
 export const BrainMochiSection = () => {
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const companion = appearanceText(values, "mochiCompanion") || "off";
-  const preset = appearanceText(values, "mochiCompanionPreset") || "plasma";
   const when = appearanceText(values, "mochiCompanionWhen") || "always";
   const size = appearanceText(values, "mochiCompanionSize") || "m";
   const mochiPlace = appearanceText(values, "mochiCompanionMochi") || "over";
-  const tune = readCompanionTune(values.mochiCompanionTune);
-  const saveTune = (changes: CompanionTune) => setAppearance({ mochiCompanionTune: JSON.stringify({ ...tune, ...changes }) });
-  const presetColor = BALL_PRESETS[preset as keyof typeof BALL_PRESETS]?.color ?? "#F25BD0";
   const isStateColor = appearanceText(values, "mochiCompanionStateColor") !== "off";
   const isCorner = appearanceText(values, "islandPlace") === "corner";
   const [scene, setScene] = useState("working");
   const [activity, setActivity] = useState("Leyendo el código…");
   const [steps, setSteps] = useState(0);
   const [isDemo, setIsDemo] = useState(false);
+  // «Compañero» decides which effect the bubble uses; the tabs pick which one you configure (and the stage previews).
+  const [tab, setTab] = useState(companionEffect(companion) ? companion : "crystal");
+  useEffect(() => {
+    if (companionEffect(companion)) setTab(companion);
+  }, [companion]);
+  const effect = companionEffect(tab) ?? COMPANION_EFFECTS.crystal;
+  const effectChanges = readEffectChanges(values, effect);
+  // Picking a preset or resetting starts the effect over: its JSON and the older keys it still reads underneath.
+  const restartEffect = (changes: EffectConfig) =>
+    setAppearance({
+      [effect.storageKey]: Object.keys(changes).length ? JSON.stringify(changes) : "",
+      ...Object.fromEntries((effect.legacyKeys ?? []).map((key) => [key, APPEARANCE_DEFAULTS[key]])),
+    });
+  const saveEffect = (changes: EffectConfig) => setAppearance({ [effect.storageKey]: JSON.stringify({ ...effectChanges, ...changes }) });
 
   // «Ver una corrida»: thinks through a few steps, then finishes.
   useEffect(() => {
@@ -109,7 +113,7 @@ export const BrainMochiSection = () => {
             <span className={`brain-stage-bubble${companion !== "off" ? " has-ball" : ""}`} data-state={scene} style={{ "--open": open }}>
               {companion !== "off" ? (
                 <span className={`brain-stage-ball${when === "always" ? " is-always" : ""}`}>
-                  <CompanionBall state={scene} activity={activity} extraPulse={steps} />
+                  <CompanionEffectView key={effect.id} kind={effect.id} state={scene} activity={activity} extraPulse={steps} />
                 </span>
               ) : null}
               <IslandCanvas id="brain-mochi" state={islandMochiState(scene, "")} color="" emote="" stage="island" resolutionPx={96} style={{ width: 38, height: 38 }} />
@@ -145,17 +149,6 @@ export const BrainMochiSection = () => {
           <SettingsRowText label="Compañero" hint="La animación dentro de la burbuja." />
           {segmented("Compañero", companion, COMPANIONS, (id) => setAppearance({ mochiCompanion: id }))}
         </div>
-        <div className="settings-row is-stacked">
-          <SettingsRowText label="Estilo" hint="Base de color y carácter." />
-          <div className="mochi-companion-presets" role="radiogroup" aria-label="Estilo del compañero">
-            {Object.entries(BALL_PRESETS).map(([id, item]) => (
-              <button key={id} type="button" role="radio" aria-checked={preset === id} onClick={() => setAppearance({ mochiCompanionPreset: id })}>
-                <i style={{ background: item.color }}></i>
-                {id}
-              </button>
-            ))}
-          </div>
-        </div>
         <div className="settings-row">
           <SettingsRowText label="Cuánto se abre" hint="Al pasar algo." />
           {segmented("Tamaño del compañero", size, COMPANION_SIZE_OPTIONS, (id) => setAppearance({ mochiCompanionSize: id }))}
@@ -177,38 +170,31 @@ export const BrainMochiSection = () => {
           <SwitchButton id="pref-mochiCompanionStateColor" label="Color según el estado" isOn={isStateColor} onToggle={() => setAppearance({ mochiCompanionStateColor: isStateColor ? "off" : "on" })} />
         </div>
       </div>
-      <div className="settings-card">
-        <div className="settings-row">
-          <SettingsRowText label="Personalizar la esfera" hint="Encima del estilo elegido." />
-          <button type="button" className="welcome-bg-reset" onClick={() => setAppearance({ mochiCompanionTune: "" })}>
-            Restablecer
-          </button>
-        </div>
-        <div className="settings-row">
-          <SettingsRowText label="Color" hint="Pisa el del estilo." />
-          <span className="brain-color">
-            <input type="color" aria-label="Color de la esfera" value={tune.color || presetColor} onChange={(event) => saveTune({ color: event.target.value })} />
-            {tune.color ? (
-              <button type="button" className="welcome-bg-reset" onClick={() => saveTune({ color: "" })}>
-                Del estilo
+      <div className="settings-card effect-config-card">
+        <div className="settings-row is-stacked">
+          <div className="effect-config-head">
+            <SettingsRowText label="Configuración del efecto" hint="Cada efecto guarda la suya. La pestaña elige cuál configuras; «Compañero» decide cuál se usa." />
+            <span className="effect-config-actions">
+              {tab !== companion ? (
+                <button type="button" className="welcome-bg-reset" onClick={() => setAppearance({ mochiCompanion: effect.id })}>
+                  Usar este efecto
+                </button>
+              ) : null}
+              <button type="button" className="welcome-bg-reset" onClick={() => restartEffect({})}>
+                Restablecer
               </button>
-            ) : null}
-          </span>
-        </div>
-        <div className="settings-row">
-          <SettingsRowText label="Movimiento" hint="Las partículas." />
-          {segmented("Movimiento", tune.motion ?? "rise", MOTIONS, (id) => saveTune({ motion: id as CompanionTune["motion"] }))}
-        </div>
-        <div className="settings-row">
-          <SettingsRowText label="Forma" hint="De cada partícula." />
-          {segmented("Forma", tune.particleShape ?? "square", SHAPES, (id) => saveTune({ particleShape: id as CompanionTune["particleShape"] }))}
-        </div>
-        {COMPANION_TUNE_RANGES.map((range) => (
-          <div className="settings-row" key={range.key}>
-            <SettingsRowText label={range.label} hint="" />
-            <RangeInput id={`brain-${range.key}`} min={range.min} max={range.max} step={range.step} value={Number(tune[range.key] ?? COMPANION_TUNE_DEFAULTS[range.key])} onValue={(value) => saveTune({ [range.key]: value })} />
+            </span>
           </div>
-        ))}
+          <div className="st-tabs effect-config-tabs" role="tablist" aria-label="Efecto que configuras">
+            {EFFECT_TABS.map((item) => (
+              <button key={item.id} type="button" className="st-tab" role="tab" id={`effect-tab-${item.id}`} aria-controls={`effect-panel-${item.id}`} aria-selected={tab === item.id} onClick={() => setTab(item.id)}>
+                {item.label}
+                {companion === item.id ? <small>En uso</small> : null}
+              </button>
+            ))}
+          </div>
+          <EffectConfigPanel effect={effect} config={readEffectConfig(values, effect)} presetId={effectPresetId(values, effect, effectChanges)} onChange={saveEffect} onPreset={(id) => restartEffect({ preset: id })} />
+        </div>
       </div>
     </>
   );
