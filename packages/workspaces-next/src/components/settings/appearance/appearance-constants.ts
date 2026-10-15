@@ -34,6 +34,9 @@ export const APPEARANCE_DEFAULTS = {
   tabsEmberGradientStrength: 80,
   tabsEmberBlur: 0,
   tabsBgSource: "ember",
+  welcomeAsciiOn: "off",
+  welcomeAscii: "",
+  welcomeAsciiOpacity: 100,
   tabsSolidColor: "#7B3DFF",
   // The tab bar's dark strip (and the track around the tabs, a shade darker); "" follows the theme.
   tabsBarColor: "",

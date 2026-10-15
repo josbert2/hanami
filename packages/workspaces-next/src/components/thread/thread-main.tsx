@@ -1,3 +1,4 @@
+import { WelcomeBackground } from "./welcome-background";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -217,6 +218,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
     <main className="main" id="main">
       <EmptyState isHidden={Boolean(workspace)} onNewWorkspace={onNewWorkspace} />
       <section className={`thread${isEmpty ? " is-empty" : ""}`} id="thread" hidden={!workspace} ref={threadRef} {...fileDrop.dropHandlers}>
+        {isEmpty && workspace ? <WelcomeBackground /> : null}
         <ComposerDropzone isShown={fileDrop.isShown} isOn={fileDrop.isOn} />
         {workspace ? (
           <>

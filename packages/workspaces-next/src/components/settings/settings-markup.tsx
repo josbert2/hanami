@@ -7,6 +7,7 @@ import { ConnectorsGroup } from "./integrations/connectors-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
 import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
+import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
 import { WorkspacesOverview } from "./workspaces/workspaces-overview";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
@@ -185,6 +186,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Workspaces
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="welcome-bg" aria-current={isNavCurrent("welcome-bg")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <path d="M7 15h.01M10 12h.01M13 15h.01M16 11h.01M8 9h8" />
+        </svg>
+        <span>
+          Inicio
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="tabs-ember" aria-current={isNavCurrent("tabs-ember")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
@@ -308,6 +318,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Workspaces
         </h2>
         {isSectionShown("workspaces") ? <WorkspacesOverview /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="welcome-bg" hidden={!isSectionShown("welcome-bg")}>
+        <h2>
+          Inicio
+        </h2>
+        {isSectionShown("welcome-bg") ? <WelcomeBgSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="tabs-ember" hidden={!isSectionShown("tabs-ember")}>
         <h2>

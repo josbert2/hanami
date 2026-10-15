@@ -1,0 +1,4 @@
+/* The welcome background sits under everything in the empty thread (its own stacking context), never catching clicks:
+   it follows the pointer from window events. */
+.thread.is-empty { isolation: isolate; }
+.welcome-ascii.gradient-ascii-container { position: absolute; inset: 0; z-index: -1; pointer-events: none; }

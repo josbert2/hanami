@@ -1,0 +1,17 @@
+/* Ajustes → Inicio */
+.welcome-bg-preview { position: sticky; top: 0; z-index: 5; height: 200px; margin-bottom: 10px; overflow: hidden; border-radius: 18px; background: #050608; box-shadow: var(--glass-edge, 0 0 0 1px var(--hairline)); }
+.welcome-bg-preview > span { position: absolute; left: 12px; bottom: 10px; padding: 3px 9px; border-radius: 99px; background: rgba(0, 0, 0, 0.55); color: rgba(255, 255, 255, 0.75); font-size: 11.5px; pointer-events: none; }
+.welcome-bg-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.welcome-bg-preset { display: grid; gap: 6px; padding: 5px 5px 8px; border: 1px solid var(--hairline); border-radius: 12px; background: none; color: var(--ink-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.welcome-bg-preset:hover { color: var(--ink); border-color: var(--hairline-strong); }
+.welcome-bg-preset span { height: 24px; border-radius: 8px; }
+.welcome-bg-colors-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.welcome-bg-count { display: inline-flex; gap: 4px; }
+.welcome-bg-count button { width: 28px; height: 28px; border: 1px solid var(--hairline-strong); border-radius: 8px; background: none; color: var(--ink-2); font-size: 15px; cursor: pointer; }
+.welcome-bg-count button:disabled { opacity: 0.4; cursor: default; }
+.welcome-bg-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+.welcome-bg-color { position: relative; height: 38px; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); cursor: pointer; }
+.welcome-bg-color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.welcome-bg-chars { width: 220px; height: 32px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: 9px; background: var(--tab-on); color: var(--ink); font: 13px var(--font-mono, ui-monospace, monospace); }
+.welcome-bg-reset { height: 32px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: 10px; background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.welcome-bg-reset:hover { color: var(--ink); background: var(--tab-on); }
