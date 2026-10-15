@@ -9,6 +9,7 @@ import { CompanionBall, COMPANION_SIZES } from "@/components/island/mochi-compan
 import { islandMochiState } from "@/components/island/utils/island-mochi-state";
 import { BALL_PRESETS } from "@/vendor/crystalized-ball/CrystalizedBall";
 import "@/styles/mochi-companion.css";
+import { COMPANION_TUNE_DEFAULTS, COMPANION_TUNE_RANGES, readCompanionTune, type CompanionTune } from "@/components/island/companion-tune";
 
 const COMPANIONS = [
   { id: "off", label: "Ninguno" },
@@ -36,6 +37,16 @@ const MOCHI_PLACES = [
   { id: "side", label: "Al lado" },
   { id: "hide", label: "Se esconde" },
 ];
+const MOTIONS = [
+  { id: "rise", label: "Sube" },
+  { id: "fall", label: "Cae" },
+  { id: "drift", label: "Flota" },
+  { id: "orbit", label: "Orbita" },
+];
+const SHAPES = [
+  { id: "square", label: "Cuadradas" },
+  { id: "round", label: "Redondas" },
+];
 const DEMO_STEPS = ["Leyendo el código…", "Buscando en src/…", "Editando island.tsx", "Corriendo tsc", "Escribiendo la respuesta"];
 const DEMO_STEP_MS = 1400;
 
@@ -47,6 +58,9 @@ export const BrainMochiSection = () => {
   const when = appearanceText(values, "mochiCompanionWhen") || "always";
   const size = appearanceText(values, "mochiCompanionSize") || "m";
   const mochiPlace = appearanceText(values, "mochiCompanionMochi") || "over";
+  const tune = readCompanionTune(values.mochiCompanionTune);
+  const saveTune = (changes: CompanionTune) => setAppearance({ mochiCompanionTune: JSON.stringify({ ...tune, ...changes }) });
+  const presetColor = BALL_PRESETS[preset as keyof typeof BALL_PRESETS]?.color ?? "#F25BD0";
   const isStateColor = appearanceText(values, "mochiCompanionStateColor") !== "off";
   const isCorner = appearanceText(values, "islandPlace") === "corner";
   const [scene, setScene] = useState("working");
@@ -128,11 +142,11 @@ export const BrainMochiSection = () => {
       ) : null}
       <div className="settings-card">
         <div className="settings-row">
-          <SettingsRowText label="Compañero" hint="La animación dentro de la burbuja de Mochi: se abre mientras piensa, chispea con cada paso y toma el color de cómo terminó." />
+          <SettingsRowText label="Compañero" hint="La animación dentro de la burbuja." />
           {segmented("Compañero", companion, COMPANIONS, (id) => setAppearance({ mochiCompanion: id }))}
         </div>
         <div className="settings-row is-stacked">
-          <SettingsRowText label="Estilo" hint="El color y el carácter de la esfera." />
+          <SettingsRowText label="Estilo" hint="Base de color y carácter." />
           <div className="mochi-companion-presets" role="radiogroup" aria-label="Estilo del compañero">
             {Object.entries(BALL_PRESETS).map(([id, item]) => (
               <button key={id} type="button" role="radio" aria-checked={preset === id} onClick={() => setAppearance({ mochiCompanionPreset: id })}>
@@ -143,25 +157,58 @@ export const BrainMochiSection = () => {
           </div>
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Cuánto se abre" hint="Cuánto crece la burbuja cuando pasa algo, con la esfera adentro." />
+          <SettingsRowText label="Cuánto se abre" hint="Al pasar algo." />
           {segmented("Tamaño del compañero", size, COMPANION_SIZE_OPTIONS, (id) => setAppearance({ mochiCompanionSize: id }))}
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Mochi cuando se abre" hint="Encima de la esfera, a su lado a la izquierda o que se esconda y quede solo la esfera. En calma vuelve a su burbuja." />
+          <SettingsRowText label="Mochi cuando se abre" hint="Mientras la burbuja está abierta." />
           {segmented("Mochi cuando se abre", mochiPlace, MOCHI_PLACES, (id) => setAppearance({ mochiCompanionMochi: id }))}
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Intensidad" hint="Cuánto chispea y cuánto se sacude con cada paso." />
+          <SettingsRowText label="Intensidad" hint="Chispas y sacudón por paso." />
           <RangeInput id="brain-intensity" min={20} max={150} step={10} value={appearanceNumber(values, "mochiCompanionIntensity")} onValue={(value) => setAppearance({ mochiCompanionIntensity: value })} />
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Cuándo se ve" hint="Siempre (tenue detrás de Mochi en calma) o solo cuando pasa algo." />
+          <SettingsRowText label="Cuándo se ve" hint="Siempre (tenue en calma) o solo en marcha." />
           {segmented("Cuándo se ve el compañero", when, COMPANION_WHEN, (id) => setAppearance({ mochiCompanionWhen: id }))}
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Color según el estado" hint="Verde al terminar, ámbar al pedir permiso y rojo si hay un error." />
+          <SettingsRowText label="Color según el estado" hint="Verde, ámbar o rojo según termine." />
           <SwitchButton id="pref-mochiCompanionStateColor" label="Color según el estado" isOn={isStateColor} onToggle={() => setAppearance({ mochiCompanionStateColor: isStateColor ? "off" : "on" })} />
         </div>
+      </div>
+      <div className="settings-card">
+        <div className="settings-row">
+          <SettingsRowText label="Personalizar la esfera" hint="Encima del estilo elegido." />
+          <button type="button" className="welcome-bg-reset" onClick={() => setAppearance({ mochiCompanionTune: "" })}>
+            Restablecer
+          </button>
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Color" hint="Pisa el del estilo." />
+          <span className="brain-color">
+            <input type="color" aria-label="Color de la esfera" value={tune.color || presetColor} onChange={(event) => saveTune({ color: event.target.value })} />
+            {tune.color ? (
+              <button type="button" className="welcome-bg-reset" onClick={() => saveTune({ color: "" })}>
+                Del estilo
+              </button>
+            ) : null}
+          </span>
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Movimiento" hint="Las partículas." />
+          {segmented("Movimiento", tune.motion ?? "rise", MOTIONS, (id) => saveTune({ motion: id as CompanionTune["motion"] }))}
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Forma" hint="De cada partícula." />
+          {segmented("Forma", tune.particleShape ?? "square", SHAPES, (id) => saveTune({ particleShape: id as CompanionTune["particleShape"] }))}
+        </div>
+        {COMPANION_TUNE_RANGES.map((range) => (
+          <div className="settings-row" key={range.key}>
+            <SettingsRowText label={range.label} hint="" />
+            <RangeInput id={`brain-${range.key}`} min={range.min} max={range.max} step={range.step} value={Number(tune[range.key] ?? COMPANION_TUNE_DEFAULTS[range.key])} onValue={(value) => saveTune({ [range.key]: value })} />
+          </div>
+        ))}
       </div>
     </>
   );

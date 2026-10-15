@@ -33,6 +33,24 @@ export interface CrystalizedBallProps {
   style?: CSSProperties;
 }
 
-export const BALL_PRESETS: Record<BallPreset, { color: string }>;
+export interface BallPresetValues {
+  color: string;
+  strands: number;
+  crackle: number;
+  flares: number;
+  glow: number;
+  sparks: number;
+  particleCount: number;
+  fill: number;
+  motion: "rise" | "fall" | "drift" | "orbit";
+  particleShape: "square" | "round";
+  depth: number;
+  sway: number;
+  twinkle: number;
+  haze: number;
+  dustSpeed: number;
+}
+
+export const BALL_PRESETS: Record<BallPreset, BallPresetValues>;
 declare const CrystalizedBall: (props: CrystalizedBallProps) => JSX.Element;
 export default CrystalizedBall;

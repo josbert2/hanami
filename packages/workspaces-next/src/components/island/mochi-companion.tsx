@@ -1,6 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
-import CrystalizedBall, { type BallPreset } from "@/vendor/crystalized-ball/CrystalizedBall";
+import CrystalizedBall, { BALL_PRESETS, type BallPreset, type CrystalizedBallProps } from "@/vendor/crystalized-ball/CrystalizedBall";
+import WebThreads from "@/vendor/web-threads/WebThreads";
+import { COMPANION_EFFECTS, configColors, configFlag, configNumber, configText, readEffectConfig, type CompanionEffect } from "./companion-effects";
 import "@/styles/mochi-companion.css";
 
 interface MochiCompanionProps {
@@ -8,7 +11,8 @@ interface MochiCompanionProps {
   activity: string;
 }
 
-// How the ball behaves in each island state: calm at rest, fast and crackling while Mochi thinks.
+// How the ball behaves in each island state: calm at rest, fast and crackling while Mochi thinks. Tuned on «plasma»; the
+// ball's own settings scale them (twice its crackle, twice as much crackle in every state).
 const MOODS: Record<string, { speed: number; dustSpeed: number; crackle: number; sparks: number; glow: number }> = {
   rest: { speed: 0.35, dustSpeed: 0.4, crackle: 0.2, sparks: 0.05, glow: 0.55 },
   music: { speed: 0.7, dustSpeed: 0.8, crackle: 0.45, sparks: 0.25, glow: 0.75 },
@@ -19,25 +23,40 @@ const MOODS: Record<string, { speed: number; dustSpeed: number; crackle: number;
   stopped: { speed: 0.3, dustSpeed: 0.3, crackle: 0.2, sparks: 0.05, glow: 0.5 },
 };
 const REST_MOOD = { speed: 0.35, dustSpeed: 0.4, crackle: 0.2, sparks: 0.05, glow: 0.55 };
+const MOOD_BASE = BALL_PRESETS.plasma;
+// The threads per state, as factors over their settings (pulses are added): slow at rest, fast and bright while thinking.
+const THREAD_MOODS: Record<string, { speed: number; brightness: number; glow: number; pulses: number }> = {
+  rest: { speed: 0.6, brightness: 0.85, glow: 1, pulses: 0 },
+  music: { speed: 1.4, brightness: 1.05, glow: 1.2, pulses: 0.3 },
+  working: { speed: 2.6, brightness: 1.3, glow: 1.6, pulses: 0.8 },
+  approval: { speed: 1.2, brightness: 1.15, glow: 1.3, pulses: 0.4 },
+  finished: { speed: 1, brightness: 1.2, glow: 1.3, pulses: 0.3 },
+  error: { speed: 1.8, brightness: 1.1, glow: 1.2, pulses: 0.5 },
+  stopped: { speed: 0.4, brightness: 0.7, glow: 0.9, pulses: 0 },
+};
+const REST_THREAD_MOOD = { speed: 0.6, brightness: 0.85, glow: 1, pulses: 0 };
 const STATE_COLORS: Record<string, string> = { approval: "#FFB547", finished: "#4ADE80", error: "#FF5A5A" };
+const STATE_THREAD_COLORS: Record<string, string[]> = {
+  approval: ["#FF8A00", "#FFD27A"],
+  finished: ["#16A34A", "#86EFAC"],
+  error: ["#DC2626", "#FCA5A5"],
+};
 const STATE_PULSE: Record<string, number> = { working: 1, finished: 1.3, error: 1.2, approval: 1 };
-const PARTICLES = 2600;
+// A kick on the threads: how long it fades and how much it adds while fresh.
+const THREAD_KICK_MS = 900;
+const THREAD_KICK = { glow: 0.05, brightness: 0.6, pulses: 1.6 };
 
 // How much the corner bubble opens while something happens, with the ball inside.
 export const COMPANION_SIZES: Record<string, number> = { s: 1.2, m: 1.38, l: 1.6 };
 
-interface CompanionBallProps extends MochiCompanionProps {
+interface CompanionEffectProps extends MochiCompanionProps {
   /** Bumped by the preview's «Paso» button: a kick without a new activity text. */
   extraPulse?: number;
 }
 
-// The ball itself, driven by an island state and its activity: shared by the corner and Ajustes → Cerebro de Mochi.
-export const CompanionBall = ({ state, activity, extraPulse = 0 }: CompanionBallProps) => {
-  const preset = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanionPreset")) as BallPreset;
-  const isStateColor = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanionStateColor") !== "off");
-  const intensity = useAppearanceStore((store) => Number(store.values.mochiCompanionIntensity ?? 100) / 100);
+// Counts the kicks a run gives: a new state (as strong as that state), a new activity or a «Paso» from the preview.
+const useCompanionPulse = (state: string, activity: string, extraPulse: number) => {
   const pulseRef = useRef({ count: 0, strength: 0.6, state, activity, extraPulse });
-
   const seen = pulseRef.current;
   if (seen.state !== state) {
     seen.count++;
@@ -49,36 +68,140 @@ export const CompanionBall = ({ state, activity, extraPulse = 0 }: CompanionBall
   seen.state = state;
   seen.activity = activity;
   seen.extraPulse = extraPulse;
+  return seen;
+};
 
+// Picks only the effect's stored keys (plain strings, so the store's snapshot stays stable) and builds its config from them.
+const useEffectConfig = (effect: CompanionEffect) => {
+  const stored = useAppearanceStore((store) => store.values[effect.storageKey] ?? "");
+  const legacy = useAppearanceStore((store) => (effect.legacyPresetKey ? (store.values[effect.legacyPresetKey] ?? "") : ""));
+  return useMemo(() => {
+    const values: Record<string, string | number> = { [effect.storageKey]: stored };
+    if (effect.legacyPresetKey && legacy) values[effect.legacyPresetKey] = legacy;
+    return readEffectConfig(values, effect);
+  }, [effect, stored, legacy]);
+};
+
+const useCompanionLook = () =>
+  useAppearanceStore(
+    useShallow((store) => ({
+      isStateColor: appearanceText(store.values, "mochiCompanionStateColor") !== "off",
+      intensity: Number(store.values.mochiCompanionIntensity ?? 100) / 100,
+    })),
+  );
+
+// The ball itself, driven by an island state and its activity: shared by the corner and Ajustes → Cerebro de Mochi.
+export const CompanionBall = ({ state, activity, extraPulse = 0 }: CompanionEffectProps) => {
+  const config = useEffectConfig(COMPANION_EFFECTS.crystal);
+  const { isStateColor, intensity } = useCompanionLook();
+  const pulse = useCompanionPulse(state, activity, extraPulse);
   const mood = MOODS[state] ?? REST_MOOD;
+  const scaled = (key: "dustSpeed" | "crackle" | "sparks" | "glow") => mood[key] * (configNumber(config, key) / MOOD_BASE[key]);
+
   return (
     <CrystalizedBall
-      preset={preset || "plasma"}
-      color={isStateColor ? STATE_COLORS[state] : undefined}
+      preset={(configText(config, "preset") || "plasma") as BallPreset}
+      color={(isStateColor ? STATE_COLORS[state] : undefined) ?? configText(config, "color")}
       size={1}
-      fill={0.78}
-      particleCount={PARTICLES}
-      hoverStrength={0.8}
-      pulse={seen.count}
-      pulseStrength={seen.strength * intensity}
-      {...mood}
-      speed={mood.speed * (0.5 + intensity * 0.5)}
-      crackle={Math.min(1, mood.crackle * intensity)}
-      sparks={Math.min(1, mood.sparks * intensity)}
-      glow={mood.glow * 0.7}
+      strands={configNumber(config, "strands")}
+      flares={configNumber(config, "flares")}
+      haze={configNumber(config, "haze")}
+      fill={configNumber(config, "fill")}
+      particleCount={configNumber(config, "particleCount")}
+      motion={configText(config, "motion") as CrystalizedBallProps["motion"]}
+      particleShape={configText(config, "particleShape") as CrystalizedBallProps["particleShape"]}
+      depth={configNumber(config, "depth")}
+      sway={configNumber(config, "sway")}
+      twinkle={configNumber(config, "twinkle")}
+      interactive={configFlag(config, "interactive")}
+      hoverStrength={configNumber(config, "hoverStrength")}
+      pulse={pulse.count}
+      pulseStrength={pulse.strength * intensity}
+      speed={mood.speed * configNumber(config, "speed") * (0.5 + intensity * 0.5)}
+      dustSpeed={scaled("dustSpeed")}
+      crackle={Math.min(1, scaled("crackle") * intensity)}
+      sparks={Math.min(1, scaled("sparks") * intensity)}
+      glow={scaled("glow") * 0.7}
     />
   );
 };
+
+// The threads, driven the same way: the state sets their pace and brightness, every kick flares them for a moment
+// (more glow, brightness and travelling pulses, fading out), and with «Color según el estado» they take its colors.
+export const CompanionThreads = ({ state, activity, extraPulse = 0 }: CompanionEffectProps) => {
+  const config = useEffectConfig(COMPANION_EFFECTS.threads);
+  const { isStateColor, intensity } = useCompanionLook();
+  const pulse = useCompanionPulse(state, activity, extraPulse);
+  const [kick, setKick] = useState(0);
+
+  useEffect(() => {
+    if (!pulse.count) return;
+    const strength = pulse.strength;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const progress = (now - start) / THREAD_KICK_MS;
+      if (progress >= 1) return setKick(0);
+      setKick(strength * (1 - progress) ** 2);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [pulse.count, pulse.strength]);
+
+  const mood = THREAD_MOODS[state] ?? REST_THREAD_MOOD;
+  // Intensity pulls every factor toward 1 (calm) or past it (wilder).
+  const factor = (value: number) => 1 + (value - 1) * intensity;
+  const boost = kick * intensity;
+  const stateColors = isStateColor ? STATE_THREAD_COLORS[state] : undefined;
+
+  return (
+    <WebThreads
+      colors={stateColors ?? configColors(config, "colors")}
+      coreColor={configText(config, "coreColor")}
+      threadCount={configNumber(config, "threadCount")}
+      speed={configNumber(config, "speed") * factor(mood.speed)}
+      frequency={configNumber(config, "frequency")}
+      spread={configNumber(config, "spread")}
+      taper={configNumber(config, "taper")}
+      position={configNumber(config, "position")}
+      pinch={configNumber(config, "pinch")}
+      nodes={configNumber(config, "nodes")}
+      angle={configNumber(config, "angle")}
+      glow={configNumber(config, "glow") * factor(mood.glow) + boost * THREAD_KICK.glow}
+      falloff={configNumber(config, "falloff")}
+      thickness={configNumber(config, "thickness")}
+      brightness={configNumber(config, "brightness") * factor(mood.brightness) * (1 + boost * THREAD_KICK.brightness)}
+      opacity={configNumber(config, "opacity")}
+      depth={configNumber(config, "depth")}
+      pulses={configNumber(config, "pulses") + mood.pulses * intensity + boost * THREAD_KICK.pulses}
+      mirror={configFlag(config, "mirror")}
+      shimmer={configFlag(config, "shimmer")}
+      fade={configNumber(config, "fade")}
+      grain={configNumber(config, "grain")}
+      intro={configFlag(config, "intro")}
+      mouseInteraction={configFlag(config, "mouseInteraction")}
+      mouseStrength={configNumber(config, "mouseStrength")}
+      pulseOnClick={configFlag(config, "pulseOnClick")}
+      lightMode={configFlag(config, "lightMode")}
+      paused={configFlag(config, "paused")}
+    />
+  );
+};
+
+// Whichever effect is picked in Ajustes → Cerebro de Mochi → Compañero.
+export const CompanionEffectView = ({ kind, ...props }: CompanionEffectProps & { kind: string }) =>
+  kind === "threads" ? <CompanionThreads {...props} /> : <CompanionBall {...props} />;
 
 // Ajustes → Cerebro de Mochi → Compañero: a live visual inside the corner bubble that reacts to the run: every new activity
 // kicks it, the state sets its pace, and the end of a run (done, permission, error) flashes its color.
 export const MochiCompanion = ({ state, activity }: MochiCompanionProps) => {
   const kind = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanion"));
   const when = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanionWhen"));
-  if (kind !== "crystal") return null;
+  if (!COMPANION_EFFECTS[kind]) return null;
   return (
     <div className="mochi-companion" data-state={state} data-when={when} aria-hidden="true">
-      <CompanionBall state={state} activity={activity} />
+      <CompanionEffectView kind={kind} state={state} activity={activity} />
     </div>
   );
 };
