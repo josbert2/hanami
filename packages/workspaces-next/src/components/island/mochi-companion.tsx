@@ -23,7 +23,8 @@ const STATE_COLORS: Record<string, string> = { approval: "#FFB547", finished: "#
 const STATE_PULSE: Record<string, number> = { working: 1, finished: 1.3, error: 1.2, approval: 1 };
 const PARTICLES = 2600;
 
-export const COMPANION_SIZES: Record<string, number> = { s: 68, m: 88, l: 112 };
+// How much the corner bubble opens while something happens, with the ball inside.
+export const COMPANION_SIZES: Record<string, number> = { s: 1.2, m: 1.38, l: 1.6 };
 
 interface CompanionBallProps extends MochiCompanionProps {
   /** Bumped by the preview's «Paso» button: a kick without a new activity text. */
@@ -54,7 +55,8 @@ export const CompanionBall = ({ state, activity, extraPulse = 0 }: CompanionBall
     <CrystalizedBall
       preset={preset || "plasma"}
       color={isStateColor ? STATE_COLORS[state] : undefined}
-      size={0.9}
+      size={1}
+      fill={0.78}
       particleCount={PARTICLES}
       hoverStrength={0.8}
       pulse={seen.count}
@@ -63,21 +65,19 @@ export const CompanionBall = ({ state, activity, extraPulse = 0 }: CompanionBall
       speed={mood.speed * (0.5 + intensity * 0.5)}
       crackle={Math.min(1, mood.crackle * intensity)}
       sparks={Math.min(1, mood.sparks * intensity)}
+      glow={mood.glow * 0.7}
     />
   );
 };
 
-// Ajustes → Cerebro de Mochi → Compañero: a live visual beside the corner bubble that reacts to the run: every new activity
+// Ajustes → Cerebro de Mochi → Compañero: a live visual inside the corner bubble that reacts to the run: every new activity
 // kicks it, the state sets its pace, and the end of a run (done, permission, error) flashes its color.
 export const MochiCompanion = ({ state, activity }: MochiCompanionProps) => {
   const kind = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanion"));
   const when = useAppearanceStore((store) => appearanceText(store.values, "mochiCompanionWhen"));
-  const sizePx = COMPANION_SIZES[useAppearanceStore((store) => appearanceText(store.values, "mochiCompanionSize")) || "m"] ?? COMPANION_SIZES.m;
   if (kind !== "crystal") return null;
-  const isActive = state !== "rest" && state !== "stopped";
-  if (when === "active" && !isActive) return null;
   return (
-    <div className="mochi-companion" data-state={state} aria-hidden="true" style={{ "--companion-px": `${sizePx}px` }}>
+    <div className="mochi-companion" data-state={state} data-when={when} aria-hidden="true">
       <CompanionBall state={state} activity={activity} />
     </div>
   );

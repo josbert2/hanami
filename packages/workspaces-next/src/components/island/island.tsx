@@ -151,6 +151,7 @@ export const Island = () => {
 
   const island = (
     <div className="island" id="island" hidden ref={islandRef} data-state={model?.state} data-attention={model?.attention} data-sub={model ? String(model.isSub) : undefined} data-tip={model?.tip} onClick={toggleExpanded}>
+      {islandHost && model ? <MochiCompanion state={model.state} activity={model.activity} /> : null}
       <div className="island-inner" id="island-inner" ref={innerRef}>
         <IslandCanvas id="island-mochi" state={model?.mochi ?? "idle"} color={model?.mochiColor ?? ""} emote={model?.mochiEmote ?? ""} outfit={model?.mochiOutfit ?? ""} stage="island" resolutionPx={ISLAND_MOCHI_RESOLUTION_PX} style={ISLAND_MOCHI_STYLE} />
         <div className="island-text">
@@ -239,7 +240,6 @@ export const Island = () => {
             dock,
           )
         : null}
-      {islandHost && model ? createPortal(<MochiCompanion state={model.state} activity={model.activity} />, islandHost) : null}
       {islandHost ? createPortal(island, islandHost) : island}
     </>
   );

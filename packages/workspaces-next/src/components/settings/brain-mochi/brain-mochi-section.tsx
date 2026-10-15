@@ -19,9 +19,9 @@ const COMPANION_WHEN = [
   { id: "active", label: "Solo en marcha" },
 ];
 const COMPANION_SIZE_OPTIONS = [
-  { id: "s", label: "Chico" },
-  { id: "m", label: "Mediano" },
-  { id: "l", label: "Grande" },
+  { id: "s", label: "Poco" },
+  { id: "m", label: "Medio" },
+  { id: "l", label: "Mucho" },
 ];
 // What the preview can act out, with the line the island would show.
 const SCENES = [
@@ -78,7 +78,7 @@ export const BrainMochiSection = () => {
       ))}
     </div>
   );
-  const sizePx = COMPANION_SIZES[size] ?? COMPANION_SIZES.m;
+  const open = COMPANION_SIZES[size] ?? COMPANION_SIZES.m;
 
   return (
     <>
@@ -86,12 +86,12 @@ export const BrainMochiSection = () => {
         <div className="brain-stage-scene" data-state={scene}>
           <span className="brain-stage-line">{activity}</span>
           <div className="brain-stage-pair">
-            {companion !== "off" ? (
-              <div className="brain-stage-ball" style={{ width: sizePx, height: sizePx }}>
-                <CompanionBall state={scene} activity={activity} extraPulse={steps} />
-              </div>
-            ) : null}
-            <span className="brain-stage-bubble" data-state={scene}>
+            <span className={`brain-stage-bubble${companion !== "off" ? " has-ball" : ""}`} data-state={scene} style={{ "--open": open }}>
+              {companion !== "off" ? (
+                <span className={`brain-stage-ball${when === "always" ? " is-always" : ""}`}>
+                  <CompanionBall state={scene} activity={activity} extraPulse={steps} />
+                </span>
+              ) : null}
               <IslandCanvas id="brain-mochi" state={islandMochiState(scene, "")} color="" emote="" stage="island" resolutionPx={96} style={{ width: 38, height: 38 }} />
             </span>
           </div>
@@ -113,7 +113,7 @@ export const BrainMochiSection = () => {
       {!isCorner ? (
         <div className="settings-card">
           <div className="settings-row">
-            <SettingsRowText label="Mochi está arriba, en el header" hint="El compañero vive al lado de la burbuja de la esquina. Pasa Mochi abajo a la derecha para verlo en el chat." />
+            <SettingsRowText label="Mochi está arriba, en el header" hint="El compañero vive dentro de la burbuja de la esquina. Pasa Mochi abajo a la derecha para verlo en el chat." />
             <button type="button" className="welcome-bg-reset" onClick={() => setAppearance({ islandPlace: "corner" })}>
               Pasar a la esquina
             </button>
@@ -122,7 +122,7 @@ export const BrainMochiSection = () => {
       ) : null}
       <div className="settings-card">
         <div className="settings-row">
-          <SettingsRowText label="Compañero" hint="La animación al lado de Mochi: crece mientras piensa, chispea con cada paso y toma el color de cómo terminó." />
+          <SettingsRowText label="Compañero" hint="La animación dentro de la burbuja de Mochi: se abre mientras piensa, chispea con cada paso y toma el color de cómo terminó." />
           {segmented("Compañero", companion, COMPANIONS, (id) => setAppearance({ mochiCompanion: id }))}
         </div>
         <div className="settings-row is-stacked">
@@ -137,7 +137,7 @@ export const BrainMochiSection = () => {
           </div>
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Tamaño" hint="Al lado de la burbuja." />
+          <SettingsRowText label="Cuánto se abre" hint="Cuánto crece la burbuja cuando pasa algo, con la esfera adentro." />
           {segmented("Tamaño del compañero", size, COMPANION_SIZE_OPTIONS, (id) => setAppearance({ mochiCompanionSize: id }))}
         </div>
         <div className="settings-row">
@@ -145,7 +145,7 @@ export const BrainMochiSection = () => {
           <RangeInput id="brain-intensity" min={20} max={150} step={10} value={appearanceNumber(values, "mochiCompanionIntensity")} onValue={(value) => setAppearance({ mochiCompanionIntensity: value })} />
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Cuándo se ve" hint="Siempre (tranquilo en calma) o solo mientras hay algo en marcha." />
+          <SettingsRowText label="Cuándo se ve" hint="Siempre (tenue detrás de Mochi en calma) o solo cuando pasa algo." />
           {segmented("Cuándo se ve el compañero", when, COMPANION_WHEN, (id) => setAppearance({ mochiCompanionWhen: id }))}
         </div>
         <div className="settings-row">

@@ -1,33 +1,40 @@
-/* Mochi's companion sits left of the corner bubble, centred on it. Quiet and a bit smaller at rest; while Mochi works
-   it grows to full size, like the bubble itself. */
-.island-dock > .mochi-companion {
+/* Mochi's companion lives inside the corner bubble, behind Mochi. At rest it is out of sight (or faint, with «Siempre»);
+   when something happens the bubble opens a little (less than the card) and the ball fills it, like Siri. */
+.island-dock > .island > .mochi-companion {
   position: absolute;
-  right: calc(var(--island-bubble) + 10px);
-  bottom: calc(var(--island-bubble) / 2 - var(--companion-px, 88px) / 2);
-  width: var(--companion-px, 88px);
-  height: var(--companion-px, 88px);
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
   pointer-events: none;
-  opacity: 0.75;
-  scale: 0.8;
-  transform-origin: right center;
-  transition: opacity 260ms ease-out, scale 320ms ease-out;
+  opacity: 0;
+  transition: opacity 320ms ease-out;
 }
-.island-dock > .mochi-companion:not([data-state="rest"]):not([data-state="stopped"]) { opacity: 1; scale: 1; }
-.island-dock:has(> .island.is-expanded) > .mochi-companion { opacity: 0; scale: 0.6; }
+.island-dock > .island > .mochi-companion[data-when="always"] { opacity: 0.35; }
+.island-dock > .island:not([data-state="rest"]):not([data-state="stopped"]) > .mochi-companion { opacity: 1; }
+.island-dock > .island.is-expanded > .mochi-companion { opacity: 0; }
+.island-dock > .island:has(> .mochi-companion) .island-inner { position: relative; z-index: 1; }
+.island-dock > .island:has(> .mochi-companion) { transition: scale 360ms cubic-bezier(0.34, 1.4, 0.64, 1); transform-origin: right bottom; }
+.island-dock > .island:has(> .mochi-companion):not([data-state="rest"]):not([data-state="stopped"]):not(.is-expanded) { scale: var(--companion-open-now, 1.38); }
+:root[data-pref-mochi-companion-size="s"] .island-dock { --companion-open-now: 1.2; }
+:root[data-pref-mochi-companion-size="l"] .island-dock { --companion-open-now: 1.6; }
 
-/* Siri-like: while Mochi thinks the bubble swells a little and breathes. */
+/* Siri-like: while Mochi thinks the bubble breathes (opened, if the companion is on). */
 @keyframes mochi-bubble-breathe {
   0%, 100% { scale: 1.08; }
   50% { scale: 1.16; }
+}
+@keyframes mochi-bubble-breathe-open {
+  0%, 100% { scale: var(--companion-open-now, 1.38); }
+  50% { scale: calc(var(--companion-open-now, 1.38) + 0.07); }
 }
 .island-dock > .island[data-state="working"]:not(.is-expanded) {
   transform-origin: center;
   animation: mochi-bubble-breathe 1.8s ease-in-out infinite;
 }
-.island-dock > .island[data-state="approval"]:not(.is-expanded) { scale: 1.08; }
+.island-dock > .island:has(> .mochi-companion)[data-state="working"]:not(.is-expanded) { transform-origin: right bottom; animation-name: mochi-bubble-breathe-open; }
+.island-dock > .island[data-state="approval"]:not(.is-expanded):not(:has(> .mochi-companion)) { scale: 1.08; }
 @media (prefers-reduced-motion: reduce) {
-  .island-dock > .island[data-state="working"]:not(.is-expanded) { animation: none; scale: 1.08; }
-  .island-dock > .mochi-companion { transition: none; }
+  .island-dock > .island[data-state="working"]:not(.is-expanded) { animation: none; }
 }
 
 /* Ajustes → Mochi: one chip per ball style, with its color. */
@@ -41,8 +48,13 @@
 .brain-stage-scene { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; height: 190px; padding: 18px 22px; border-radius: 16px; background: radial-gradient(120% 90% at 85% 80%, rgba(255, 255, 255, 0.05), transparent 60%), #141414; overflow: hidden; }
 .brain-stage-line { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 12.5px; color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
 .brain-stage-pair { display: flex; align-items: center; gap: 10px; }
-.brain-stage-ball { flex: none; transition: scale 320ms ease-out, opacity 260ms ease-out; transform-origin: right center; }
-.brain-stage-scene:is([data-state="rest"], [data-state="stopped"]) .brain-stage-ball { scale: 0.8; opacity: 0.75; }
+.brain-stage-ball { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; transition: opacity 320ms ease-out; }
+.brain-stage-scene:is([data-state="rest"], [data-state="stopped"]) .brain-stage-ball { opacity: 0; }
+.brain-stage-scene:is([data-state="rest"], [data-state="stopped"]) .brain-stage-ball.is-always { opacity: 0.35; }
+.brain-stage-bubble canvas.mochi { position: relative; z-index: 1; }
+.brain-stage-bubble { overflow: hidden; transition: scale 360ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+.brain-stage-scene:not([data-state="rest"]):not([data-state="stopped"]) .brain-stage-bubble.has-ball { scale: var(--open); }
+.brain-stage-bubble.has-ball[data-state="working"] { animation-name: mochi-bubble-breathe-open; --companion-open-now: var(--open); }
 .brain-stage-bubble { position: relative; display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; background: #202020; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 14px 34px -12px rgba(0, 0, 0, 0.55); }
 .brain-stage-bubble[data-state="working"] { animation: mochi-bubble-breathe 1.8s ease-in-out infinite; box-shadow: inset 0 0 0 2px #8b5cf6, 0 0 22px -4px rgba(139, 92, 246, 0.6); }
 .brain-stage-bubble[data-state="approval"] { scale: 1.08; box-shadow: inset 0 0 0 2px #ffb547; }
