@@ -87,6 +87,7 @@ export const APPEARANCE_DEFAULTS = {
   mochiCompanionWhen: "always",
   mochiCompanionStateColor: "on",
   mochiCompanionSize: "m",
+  mochiCompanionMochi: "over",
   mochiCompanionIntensity: 100,
   mochiOutfits: "on",
   mochiDance: "on",

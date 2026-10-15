@@ -18,6 +18,12 @@
 :root[data-pref-mochi-companion-size="s"] .island-dock { --companion-open-now: 1.2; }
 :root[data-pref-mochi-companion-size="l"] .island-dock { --companion-open-now: 1.6; }
 
+/* Where Mochi goes while the bubble is open: on top of the ball (default), beside it on the left, or away. */
+:root[data-pref-mochi-companion-mochi="side"] .island-dock > .island:has(> .mochi-companion):not([data-state="rest"]):not([data-state="stopped"]):not(.is-expanded) { overflow: visible; }
+.island-dock > .island:has(> .mochi-companion) #island-mochi { transition: translate 360ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 220ms ease-out, scale 260ms ease-out; }
+:root[data-pref-mochi-companion-mochi="side"] .island-dock > .island:has(> .mochi-companion):not([data-state="rest"]):not([data-state="stopped"]):not(.is-expanded) #island-mochi { translate: calc(-1 * var(--island-bubble) / 2 - 26px) 0; scale: 0.72; }
+:root[data-pref-mochi-companion-mochi="hide"] .island-dock > .island:has(> .mochi-companion):not([data-state="rest"]):not([data-state="stopped"]):not(.is-expanded) #island-mochi { opacity: 0; scale: 0.5; }
+
 /* Siri-like: while Mochi thinks the bubble breathes (opened, if the companion is on). */
 @keyframes mochi-bubble-breathe {
   0%, 100% { scale: 1.08; }
@@ -65,3 +71,7 @@
 .brain-stage-controls button[aria-pressed="true"] { border-color: var(--ink); background: var(--tab-on); }
 .brain-stage-controls .is-demo { margin-left: auto; }
 .settings-group[data-settings-section="brain-mochi"] .island-size button { white-space: nowrap; }
+.brain-stage-bubble { overflow: visible; }
+.brain-stage-bubble canvas.mochi { transition: translate 360ms cubic-bezier(0.34, 1.4, 0.64, 1), opacity 220ms ease-out, scale 260ms ease-out; }
+.brain-stage-scene:not([data-state="rest"]):not([data-state="stopped"])[data-mochi="side"] .brain-stage-bubble.has-ball canvas.mochi { translate: -52px 0; scale: 0.72; }
+.brain-stage-scene:not([data-state="rest"]):not([data-state="stopped"])[data-mochi="hide"] .brain-stage-bubble.has-ball canvas.mochi { opacity: 0; scale: 0.5; }

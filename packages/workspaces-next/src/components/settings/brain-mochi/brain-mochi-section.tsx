@@ -31,6 +31,11 @@ const SCENES = [
   { id: "finished", label: "Terminó", activity: "Listo, cambios aplicados" },
   { id: "error", label: "Error", activity: "Algo falló al compilar" },
 ];
+const MOCHI_PLACES = [
+  { id: "over", label: "Encima" },
+  { id: "side", label: "Al lado" },
+  { id: "hide", label: "Se esconde" },
+];
 const DEMO_STEPS = ["Leyendo el código…", "Buscando en src/…", "Editando island.tsx", "Corriendo tsc", "Escribiendo la respuesta"];
 const DEMO_STEP_MS = 1400;
 
@@ -41,6 +46,7 @@ export const BrainMochiSection = () => {
   const preset = appearanceText(values, "mochiCompanionPreset") || "plasma";
   const when = appearanceText(values, "mochiCompanionWhen") || "always";
   const size = appearanceText(values, "mochiCompanionSize") || "m";
+  const mochiPlace = appearanceText(values, "mochiCompanionMochi") || "over";
   const isStateColor = appearanceText(values, "mochiCompanionStateColor") !== "off";
   const isCorner = appearanceText(values, "islandPlace") === "corner";
   const [scene, setScene] = useState("working");
@@ -83,7 +89,7 @@ export const BrainMochiSection = () => {
   return (
     <>
       <div className="brain-stage">
-        <div className="brain-stage-scene" data-state={scene}>
+        <div className="brain-stage-scene" data-state={scene} data-mochi={mochiPlace}>
           <span className="brain-stage-line">{activity}</span>
           <div className="brain-stage-pair">
             <span className={`brain-stage-bubble${companion !== "off" ? " has-ball" : ""}`} data-state={scene} style={{ "--open": open }}>
@@ -139,6 +145,10 @@ export const BrainMochiSection = () => {
         <div className="settings-row">
           <SettingsRowText label="Cuánto se abre" hint="Cuánto crece la burbuja cuando pasa algo, con la esfera adentro." />
           {segmented("Tamaño del compañero", size, COMPANION_SIZE_OPTIONS, (id) => setAppearance({ mochiCompanionSize: id }))}
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Mochi cuando se abre" hint="Encima de la esfera, a su lado a la izquierda o que se esconda y quede solo la esfera. En calma vuelve a su burbuja." />
+          {segmented("Mochi cuando se abre", mochiPlace, MOCHI_PLACES, (id) => setAppearance({ mochiCompanionMochi: id }))}
         </div>
         <div className="settings-row">
           <SettingsRowText label="Intensidad" hint="Cuánto chispea y cuánto se sacude con cada paso." />
