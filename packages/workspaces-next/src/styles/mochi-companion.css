@@ -3,9 +3,9 @@
 .island-dock > .mochi-companion {
   position: absolute;
   right: calc(var(--island-bubble) + 10px);
-  bottom: calc(var(--island-bubble) / 2 - 44px);
-  width: 88px;
-  height: 88px;
+  bottom: calc(var(--island-bubble) / 2 - var(--companion-px, 88px) / 2);
+  width: var(--companion-px, 88px);
+  height: var(--companion-px, 88px);
   pointer-events: none;
   opacity: 0.75;
   scale: 0.8;
@@ -35,3 +35,21 @@
 .mochi-companion-presets button { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border: 1px solid var(--hairline-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-transform: capitalize; cursor: pointer; }
 .mochi-companion-presets button[aria-checked="true"] { border-color: var(--ink); background: var(--tab-on); }
 .mochi-companion-presets i { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+
+/* Ajustes → Cerebro de Mochi: a dark stage that acts out a run, sticky while you tune the options below. */
+.brain-stage { position: sticky; top: 0; z-index: 2; display: grid; gap: 10px; margin-bottom: 14px; padding: 12px; border-radius: 22px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.brain-stage-scene { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; height: 190px; padding: 18px 22px; border-radius: 16px; background: radial-gradient(120% 90% at 85% 80%, rgba(255, 255, 255, 0.05), transparent 60%), #141414; overflow: hidden; }
+.brain-stage-line { padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 12.5px; color: rgba(255, 255, 255, 0.75); white-space: nowrap; }
+.brain-stage-pair { display: flex; align-items: center; gap: 10px; }
+.brain-stage-ball { flex: none; transition: scale 320ms ease-out, opacity 260ms ease-out; transform-origin: right center; }
+.brain-stage-scene:is([data-state="rest"], [data-state="stopped"]) .brain-stage-ball { scale: 0.8; opacity: 0.75; }
+.brain-stage-bubble { position: relative; display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 50%; background: #202020; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), 0 14px 34px -12px rgba(0, 0, 0, 0.55); }
+.brain-stage-bubble[data-state="working"] { animation: mochi-bubble-breathe 1.8s ease-in-out infinite; box-shadow: inset 0 0 0 2px #8b5cf6, 0 0 22px -4px rgba(139, 92, 246, 0.6); }
+.brain-stage-bubble[data-state="approval"] { scale: 1.08; box-shadow: inset 0 0 0 2px #ffb547; }
+.brain-stage-bubble[data-state="finished"] { box-shadow: inset 0 0 0 2px #4ade80; }
+.brain-stage-bubble[data-state="error"] { box-shadow: inset 0 0 0 2px #ff5a5a; }
+.brain-stage-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.brain-stage-controls button { height: 30px; padding: 0 12px; border: 1px solid var(--hairline-strong); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.brain-stage-controls button[aria-pressed="true"] { border-color: var(--ink); background: var(--tab-on); }
+.brain-stage-controls .is-demo { margin-left: auto; }
+.settings-group[data-settings-section="brain-mochi"] .island-size button { white-space: nowrap; }

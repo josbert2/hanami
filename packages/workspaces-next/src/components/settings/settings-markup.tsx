@@ -8,6 +8,7 @@ import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
 import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
 import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
+import { BrainMochiSection } from "./brain-mochi/brain-mochi-section";
 import { WorkspacesOverview } from "./workspaces/workspaces-overview";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
@@ -186,6 +187,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Workspaces
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="brain-mochi" aria-current={isNavCurrent("brain-mochi")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <circle cx="12" cy="12" r="8" />
+          <path d="M8.5 13.5c1 1.2 2.1 1.8 3.5 1.8s2.5-.6 3.5-1.8M12 4v2M12 18v2M4 12h2M18 12h2" />
+        </svg>
+        <span>
+          Cerebro de Mochi
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="welcome-bg" aria-current={isNavCurrent("welcome-bg")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -318,6 +328,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Workspaces
         </h2>
         {isSectionShown("workspaces") ? <WorkspacesOverview /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="brain-mochi" hidden={!isSectionShown("brain-mochi")}>
+        <h2>
+          Cerebro de Mochi
+        </h2>
+        {isSectionShown("brain-mochi") ? <BrainMochiSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="welcome-bg" hidden={!isSectionShown("welcome-bg")}>
         <h2>
