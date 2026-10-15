@@ -9,6 +9,10 @@ export const applyAppearanceKey = (key: string, value: string | number) => {
   if (key === "contrast") root.style.setProperty("--pref-contrast", String(Number(value) / PERCENT));
   if (key === "glass") root.style.setProperty("--glass-pct", `${value}%`);
   if (key === "glassTint") root.style.setProperty("--glass-tint", `${value}%`);
+  if (key === "tabsBarColor") {
+    if (value) root.style.setProperty("--tabbar-strip", String(value));
+    else root.style.removeProperty("--tabbar-strip");
+  }
   if (key === "panel") root.style.setProperty("--panel-ms", `${value}ms`);
   if (key === "scheme") root.dataset.scheme = resolveScheme(String(value));
 };

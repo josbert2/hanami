@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
-import { APPEARANCE_DEFAULTS, TAB_SOLID_SWATCHES } from "@/components/settings/appearance/appearance-constants";
+import { APPEARANCE_DEFAULTS, TAB_BAR_SWATCHES, TAB_SOLID_SWATCHES } from "@/components/settings/appearance/appearance-constants";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
@@ -137,6 +137,7 @@ export const TabsEmberSection = () => {
   const gradientPresets = PRESETS[gradientType as GradientType] ?? [];
   const hasBackground = source === "gradient" || source === "solid" || preset !== "off";
   const solidColor = appearanceText(values, "tabsSolidColor") || "#7B3DFF";
+  const barColor = appearanceText(values, "tabsBarColor");
   const gradientName = appearanceText(values, "tabsEmberGradient") || "none";
   const gradientA = appearanceText(values, "tabsEmberGradientA") || "#FF4F9A";
   const gradientB = appearanceText(values, "tabsEmberGradientB") || "#3B9EFF";
@@ -184,6 +185,22 @@ export const TabsEmberSection = () => {
 
   return (
     <>
+      <div className="settings-card">
+        <div className="settings-row">
+          <SettingsRowText label="Color de la barra" hint="El negro de la barra de pestañas; la pista alrededor de las pestañas va un tono más oscuro." />
+          <span className="tabs-ember-swatches">
+            <button type="button" className="tabs-ember-swatch is-theme" aria-label="Color del tema" aria-pressed={!barColor} onClick={() => setAppearance({ tabsBarColor: "" })}>
+              Tema
+            </button>
+            {TAB_BAR_SWATCHES.map((color) => (
+              <button key={color} type="button" className="tabs-ember-swatch" aria-label={`Color ${color}`} aria-pressed={color === barColor} style={{ background: color }} onClick={() => setAppearance({ tabsBarColor: color })} />
+            ))}
+            <label className="tabs-ember-color">
+              <input type="color" value={(barColor || "#111114").toLowerCase()} onChange={(event) => setAppearance({ tabsBarColor: event.target.value.toUpperCase() }, "bar-color")} />
+            </label>
+          </span>
+        </div>
+      </div>
       <div className="settings-card tabs-ember-card">
         <div className="settings-row">
           <SettingsRowText label="Fondo de la pestaña activa" hint="Glifos animados (Glyph Ember) o un gradiente animado del estudio Gradientes, detrás del título de la pestaña en la que estás." />

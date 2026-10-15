@@ -36,6 +36,7 @@
       if (prefs.panel != null) document.documentElement.style.setProperty("--panel-ms", prefs.panel + "ms");
       if (prefs.contrast) document.documentElement.style.setProperty("--pref-contrast", prefs.contrast / 100);
       if (prefs.glass) document.documentElement.style.setProperty("--glass-pct", prefs.glass + "%");
+      if (prefs.tabsBarColor) document.documentElement.style.setProperty("--tabbar-strip", prefs.tabsBarColor);
       // Ajustes → Estados: single state colors you picked by hand (the palettes themselves live in styles.css).
       var stateColors = prefs.stateColors ? JSON.parse(prefs.stateColors) : {};
       for (var state in stateColors) if (/^#[0-9a-f]{6}$/i.test(stateColors[state])) document.documentElement.style.setProperty("--state-" + state, stateColors[state]);

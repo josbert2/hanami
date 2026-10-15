@@ -35,6 +35,8 @@ export const APPEARANCE_DEFAULTS = {
   tabsEmberBlur: 0,
   tabsBgSource: "ember",
   tabsSolidColor: "#7B3DFF",
+  // The tab bar's dark strip (and the track around the tabs, a shade darker); "" follows the theme.
+  tabsBarColor: "",
   tabsGradientType: "AURORA",
   tabsGradientPreset: "",
   tabsGradientSpeed: 40,
@@ -373,4 +375,7 @@ export const TABS_EMBER_OPTIONS = [
 ];
 
 // Solid colors for the active tab (Ajustes → Pestañas and each workspace's own background).
+// Dark tones for the tab bar (Ajustes → Pestañas → Color de la barra).
+export const TAB_BAR_SWATCHES = ["#0B0B0D", "#141417", "#1C1C21", "#17142A", "#0F1A2A", "#0F1F1A", "#231414"];
+
 export const TAB_SOLID_SWATCHES = ["#7B3DFF", "#F472B6", "#3B9EFF", "#22C55E", "#F59E0B", "#EF4444", "#14B8A6", "#A3A3A3", "#1E293B"];

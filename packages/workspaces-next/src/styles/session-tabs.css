@@ -233,7 +233,8 @@
 /* The active tab shaped like Chrome's: rounded on top, flaring out at the bottom into what's below. One clip-path for
    the whole tab (its background, Glyph Ember or gradient included), 10px wider on each side for the flares while still
    taking 188px of the row; the separate flare pieces aren't needed. The strip goes a shade darker so the tab stands out. */
-:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: color-mix(in srgb, var(--ground) 52%, black); }
+/* --tabbar-strip: Ajustes → Pestañas → Color de la barra (unset follows the theme). */
+:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: var(--tabbar-strip, color-mix(in srgb, var(--ground) 52%, black)); }
 .tabbar-tab[aria-selected="true"] {
   flex: 0 0 208px; margin: 0 -10px; padding-inline: 22px 16px; border-radius: 0;
   clip-path: path("M0 40 Q10 40 10 30 L10 10 Q10 0 20 0 L188 0 Q198 0 198 10 L198 30 Q198 40 208 40 Z");
@@ -250,6 +251,24 @@
 .tabbar-tab .tabbar-close { width: 18px; height: 18px; }
 .tabbar-tab .tabbar-close:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
 
-/* Every tab the width of the active one (188px of the row), like Chrome: the inactive ones were shrinking to their
-   88px minimum next to the fixed active tab. With many tabs the row scrolls sideways instead. */
-.tabbar-tab:not([aria-selected="true"]) { flex: 0 0 188px; }
+/* Riel (mockups/pestanas.html, E): every tab inside one rounded track, like a segmented control, the active one a
+   raised pill. All the same width (168px; with many tabs the track scrolls sideways). Only the shape
+   changes: states, the unread light, Glyph Ember and gradient backgrounds stay as they were. */
+.tabbar { align-items: center; }
+.tabbar-tabs {
+  height: 36px; align-items: center; gap: 2px; margin-left: 4px; padding: 3px; border-radius: 12px;
+  background: color-mix(in srgb, var(--tabbar-strip, color-mix(in srgb, var(--ground) 52%, black)) 70%, black); box-shadow: inset 0 0 0 1px var(--hairline-strong);
+}
+.tabbar-tab, .tabbar-tab[aria-selected="true"] { flex: 0 0 168px; min-width: 0; height: 30px; margin: 0; padding: 0 6px 0 10px; border-radius: 9px; clip-path: none; }
+.tabbar-tab[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 10%, var(--ground)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.4); }
+.tabbar-tab + .tabbar-tab::before { content: none; }
+.tabbar-tab .tabbar-hover, .tabbar-tab:not([aria-selected="true"]):hover .tabbar-hover { inset: 0; border-radius: 9px; }
+.tabbar-tab :is(.tab-strip-ember, .tab-strip-gradient, .tab-strip-cover),
+.tabbar-tab[aria-selected="true"] :is(.tab-strip-ember, .tab-strip-gradient, .tab-strip-cover) { border-radius: 9px; }
+.tabbar-tab.is-unread:not([aria-selected="true"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-done) 40%, transparent); }
+.tabbar-tab.is-unread:not([aria-selected="true"]):not(.is-just-done)::after, .tabbar-tab.is-just-done::after { border-radius: 9px; }
+.tabbar-num { top: 8px; }
+.tabbar-new { margin: 0 0 0 6px; }
+.tabbar-more { margin-bottom: 0; }
+/* The two toggles before the track (sidebar, video split) centered with it, not sitting on the bar's foot. */
+:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar > :is(#toggle-sidebar, .video-split-toggle) { align-self: center; margin-bottom: 0; }
