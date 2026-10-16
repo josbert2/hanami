@@ -16,7 +16,7 @@ import { NewWorkspaceSplit } from "./new-workspace-split";
 export const useIsSidebarNav = () => useAppearanceStore((state) => state.values.navStyle !== "rail");
 
 const ARCHIVE_SECTION = "archive";
-const FOOT_VIEWS: View[] = ["summary", "board", "notes", "copy", "agents"];
+const FOOT_VIEWS: View[] = ["summary", "board", "mockups", "notes", "copy", "agents"];
 const FOOT_ITEMS = FOOT_VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 const SearchIcon = () => (

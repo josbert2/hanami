@@ -1,7 +1,8 @@
 // The lens's mockups (~/.cache/agentation/mockups) inside Workspaces: listed per project, served from here so the
 // lens server doesn't need to be up, and turned into requests (pass to code, a new version, a new mockup).
-import { existsSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { mockupStatuses } from "./mockups-db.mjs";
 import { join, normalize } from "node:path";
 
 const MOCKUPS_DIRECTORY = join(homedir(), ".cache", "agentation", "mockups");
@@ -58,7 +59,7 @@ const mockupDirectory = (mockupId) => {
 };
 
 // Each mockup is filed under the workspace it belongs to: same page origin as the project, or made by its agent.
-export const listMockups = ({ workspaces, currentId }) => {
+export const listMockups = ({ workspaces, currentId, includeArchived = false }) => {
   if (!existsSync(MOCKUPS_DIRECTORY)) return [];
   const projects = readJson(PROJECTS_FILE, []);
   const owners = workspaces.map((workspace) => {
@@ -72,8 +73,10 @@ export const listMockups = ({ workspaces, currentId }) => {
   }
   // The current workspace wins a tie, so a mockup shared by two never leaves the one you're in.
   owners.sort((first, second) => Number(second.id === currentId) - Number(first.id === currentId));
+  const statuses = mockupStatuses();
   return readdirSync(MOCKUPS_DIRECTORY)
     .filter((mockupId) => existsSync(join(MOCKUPS_DIRECTORY, mockupId, "mockup.html")))
+    .filter((mockupId) => !statuses.get(mockupId)?.deletedAt && (includeArchived || !statuses.get(mockupId)?.archivedAt))
     .map((mockupId) => {
       const directory = join(MOCKUPS_DIRECTORY, mockupId);
       const meta = readJson(join(directory, "meta.json"), {});
@@ -93,6 +96,8 @@ export const listMockups = ({ workspaces, currentId }) => {
         madeBy: meta.generadoPor || "",
         createdAt: Date.parse(meta.creado ?? "") || statSync(join(directory, "mockup.html")).mtimeMs,
         hasCapture: existsSync(join(directory, "captura.webp")),
+        updatedAt: statSync(join(directory, "mockup.html")).mtimeMs,
+        archived: Boolean(statuses.get(mockupId)?.archivedAt),
         category: categoryOf(meta, mockupId),
         workspaceId: owner?.id ?? null,
         workspaceName: owner?.name ?? null,
@@ -151,9 +156,57 @@ export const mockupFile = (mockupId, fileName) => {
   return filePath;
 };
 
+// ── Versions: a copy of mockup.html before every change made from the Mockups view, to look back and restore. ──
+const VERSIONS_FOLDER = "versiones";
+const VERSIONS_KEPT = 40;
+const versionsIndexPath = (directory) => join(directory, VERSIONS_FOLDER, "index.json");
+const readVersions = (directory) => readJson(versionsIndexPath(directory), []);
+
+export const snapshotMockup = (mockupId, reason) => {
+  const directory = mockupDirectory(mockupId);
+  const versions = readVersions(directory);
+  const version = (versions.at(-1)?.version ?? 0) + 1;
+  mkdirSync(join(directory, VERSIONS_FOLDER), { recursive: true });
+  copyFileSync(join(directory, "mockup.html"), join(directory, VERSIONS_FOLDER, `v${version}.html`));
+  const kept = [...versions, { version, savedAt: Date.now(), reason: String(reason ?? "").slice(0, 160) }].slice(-VERSIONS_KEPT);
+  writeFileSync(versionsIndexPath(directory), JSON.stringify(kept, null, 2));
+  return version;
+};
+
+// What the view polls: when the page last changed (the agent editing it shows up live) and its saved versions.
+export const mockupInfo = (mockupId) => {
+  const directory = mockupDirectory(mockupId);
+  const meta = readJson(join(directory, "meta.json"), {});
+  return {
+    id: mockupId,
+    request: meta.pedido || mockupId,
+    mode: meta.modo || "rediseno",
+    page: meta.pagina || "",
+    folder: meta.carpeta || "",
+    category: categoryOf(meta, mockupId),
+    createdAt: Date.parse(meta.creado ?? "") || 0,
+    updatedAt: statSync(join(directory, "mockup.html")).mtimeMs,
+    versions: readVersions(directory).filter((item) => existsSync(join(directory, VERSIONS_FOLDER, `v${item.version}.html`))),
+  };
+};
+
+export const mockupVersionFile = (mockupId, version) => {
+  const filePath = join(mockupDirectory(mockupId), VERSIONS_FOLDER, `v${Number.parseInt(version, 10)}.html`);
+  if (!existsSync(filePath)) throw new Error("No existe esa versión");
+  return filePath;
+};
+
+// Restoring keeps what is there now as one more version, so a restore can be undone too.
+export const restoreMockup = (mockupId, version) => {
+  const source = mockupVersionFile(mockupId, version);
+  snapshotMockup(mockupId, `Antes de volver a la versión ${version}`);
+  copyFileSync(source, join(mockupDirectory(mockupId), "mockup.html"));
+  return mockupInfo(mockupId);
+};
+
 // The request a mockup becomes: implement it (one variant or the only design), a new version, or a brand new one.
-export const mockupPrompt = ({ action, mockupId, variant, change, request }) => {
-  if (action === "new") return `/mockup ${String(request ?? "").trim()}`;
+export const mockupPrompt = ({ action, mockupId, variant, change, request, notes }) => {
+  if (action === "new") return `/mockup ${String(request ?? "").trim()}\nRegistra el mockup corriendo el comando de registro desde la carpeta del proyecto (el cwd de esta sesión), no desde la carpeta de mockups, para que quede en este workspace.`;
   const directory = mockupDirectory(mockupId);
   const meta = readJson(join(directory, "meta.json"), {});
   const context = [
@@ -171,6 +224,20 @@ export const mockupPrompt = ({ action, mockupId, variant, change, request }) => 
       "\nSigue el diseño del mockup con los componentes, tokens y estilos del proyecto (nada de copiar su CSS suelto). Cuando termines, dime qué archivos tocaste.",
     ].join("\n");
   }
+  // Edit in place from the Mockups view: the same file, with what to change and the notes pinned on its elements.
+  if (action === "edit") {
+    const pins = (Array.isArray(notes) ? notes : []).slice(0, 30).map((note, index) => {
+      const where = [note.frame ? `en «${String(note.frame).slice(0, 60)}»` : "", note.selector ? `elemento \`${String(note.selector).slice(0, 200)}\`` : "", note.text ? `(dice «${String(note.text).slice(0, 80)}»)` : ""].filter(Boolean).join(" ");
+      return `${index + 1}. ${where}: ${String(note.note ?? "").trim()}`;
+    });
+    return [
+      `Edita en su lugar el mockup ${mockupId}: cambia el mismo archivo, no armes uno nuevo ni lo registres otra vez.`,
+      ...context,
+      String(change ?? "").trim() ? `\nQué cambiar:\n${String(change).trim()}` : "",
+      pins.length ? `\nNotas sobre elementos del mockup:\n${pins.join("\n")}` : "",
+      "\nSigue mis reglas de diseño (~/.config/agentation/mockup-prompt.md) y los tokens y fuentes que ya usa el mockup (no cambies la tipografía salvo que te lo pida). Deja cada variante o estado en su contenedor con data-frame=\"<su nombre>\" (por ejemplo data-frame=\"Variante 2 · Tabla\" o data-frame=\"Vacío\"), así la vista Mockups los separa. Guarda el archivo con Write o Edit: la vista se recarga sola. Al terminar dime en una línea qué cambiaste.",
+    ].filter(Boolean).join("\n");
+  }
   if (action === "vary") {
     return [
       `Usa el comando /mockup para armar una nueva versión del mockup ${mockupId} con este cambio: ${String(change ?? "").trim()}`,
@@ -178,4 +245,73 @@ export const mockupPrompt = ({ action, mockupId, variant, change, request }) => 
     ].join("\n");
   }
   throw new Error("Acción desconocida");
+};
+
+// ── Nuevo mockup as a conversation: from one line, what Mochi can deduce and what it still has to ask. ──
+const ASSIST_OPTIONS = {
+  mode: ["variantes", "rediseno", "estados", "tamanos"],
+  platform: ["Web de escritorio", "Web responsive", "Móvil", "App de escritorio"],
+  theme: ["Claro", "Oscuro", "Los dos"],
+  density: ["Aireada", "Normal", "Compacta"],
+  direction: ["Fiel al proyecto", "Minimalista", "Editorial", "Atrevida"],
+  tone: ["Cercano", "Profesional", "Directo y breve", "Los del proyecto"],
+  data: ["Reales del proyecto", "Inventados creíbles"],
+};
+const ASSIST_CONTEXT_CHARS = 1800;
+const ASSIST_OPTION_CHARS = 70;
+
+const projectNotes = (folder) => {
+  for (const name of ["CLAUDE.md", "AGENTS.md", "README.md"]) {
+    try {
+      const text = readFileSync(join(folder, name), "utf8").trim();
+      if (text) return text.slice(0, ASSIST_CONTEXT_CHARS);
+    } catch {}
+  }
+  return "";
+};
+
+export const mockupAssistPrompt = ({ idea, workspace, recentRequests }) =>
+  [
+    "Eres Mochi, quien arma mockups de UI. El usuario escribió en una línea qué quiere diseñar. Deduce lo que puedas y decide qué falta preguntarle.",
+    `Proyecto: ${workspace.name} (${workspace.path}).`,
+    recentRequests.length ? `Mockups recientes de este proyecto:\n- ${recentRequests.join("\n- ")}` : "",
+    projectNotes(workspace.path) ? `Notas del proyecto:\n${projectNotes(workspace.path)}` : "",
+    `Pedido del usuario: «${idea}»`,
+    "",
+    "Responde SOLO con un JSON válido, sin texto antes ni después, con esta forma:",
+    `{"title":"título corto, máx. 6 palabras","brief":"el pedido reescrito en 2-3 frases concretas: qué pantalla, qué muestra, qué datos","known":{"mode":"${ASSIST_OPTIONS.mode.join("|")}","platform":"${ASSIST_OPTIONS.platform.join("|")}","theme":"${ASSIST_OPTIONS.theme.join("|")}","density":"${ASSIST_OPTIONS.density.join("|")}","direction":"${ASSIST_OPTIONS.direction.join("|")}","tone":"${ASSIST_OPTIONS.tone.join("|")}","data":"${ASSIST_OPTIONS.data.join("|")}"},"audience":{"guess":"para quién es y dónde se usa, o null si no se puede deducir","options":["4 opciones cortas"]},"goal":{"options":["4 opciones cortas de qué tiene que pensar, sentir o hacer quien lo vea"]}}`,
+    "En known pon solo las claves que se deducen con confianza del pedido o del proyecto, con uno de los valores listados exactos. Español neutro (tú), frases cortas, sin palabras de relleno ni promesas. No inventes datos que no estén en el pedido o el proyecto.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+const cleanOptions = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((item) => String(item ?? "").trim().replace(/[.\s]+$/, ""))
+    .filter(Boolean)
+    .slice(0, 4)
+    .map((item) => item.slice(0, ASSIST_OPTION_CHARS));
+
+// Whatever the model answered, only known keys with allowed values pass.
+export const parseMockupAssist = (raw) => {
+  const match = String(raw ?? "").match(/\{[\s\S]*\}/);
+  let data = {};
+  try {
+    data = match ? JSON.parse(match[0]) : {};
+  } catch {
+    data = {};
+  }
+  const known = {};
+  for (const [key, allowed] of Object.entries(ASSIST_OPTIONS)) {
+    const value = data.known?.[key];
+    if (typeof value === "string" && allowed.includes(value)) known[key] = value;
+  }
+  const guess = typeof data.audience?.guess === "string" && data.audience.guess.trim() && data.audience.guess !== "null" ? data.audience.guess.trim().slice(0, 140) : null;
+  return {
+    title: typeof data.title === "string" ? data.title.trim().slice(0, 60) : "",
+    brief: typeof data.brief === "string" ? data.brief.trim().slice(0, 600) : "",
+    known,
+    audience: { guess, options: cleanOptions(data.audience?.options) },
+    goal: { options: cleanOptions(data.goal?.options) },
+  };
 };

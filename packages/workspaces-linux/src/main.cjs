@@ -8,6 +8,14 @@ const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 
+// The packaged binary always runs this file (it ignores a script path in argv), so the X11 capture-card process is
+// this same app started with --quick-host: it becomes src/quick/quick-host.cjs before taking the single-instance lock.
+const QUICK_HOST_ARG = "--quick-host";
+if (process.argv.includes(QUICK_HOST_ARG)) {
+  require("./quick/quick-host.cjs");
+  return;
+}
+
 const UI_URL = "http://localhost:5180/";
 const UI_ORIGINS = new Set(["http://localhost:5180", "http://127.0.0.1:5180"]);
 const SERVICES = [
@@ -551,7 +559,8 @@ const isWayland = () => process.platform === "linux" && Boolean(process.env.WAYL
 let quickHost = null;
 const ensureQuickHost = () => {
   if (quickHost && quickHost.exitCode === null) return quickHost;
-  quickHost = spawn(process.execPath, [path.join(__dirname, "quick", "quick-host.cjs"), "--ozone-platform=x11"], {
+  const entry = app.isPackaged ? QUICK_HOST_ARG : path.join(__dirname, "quick", "quick-host.cjs");
+  quickHost = spawn(process.execPath, [entry, "--ozone-platform=x11"], {
     stdio: ["pipe", "pipe", "ignore"],
     env: { ...process.env, QUICK_CARD_WIDTH_PX: String(QUICK_CARD_WIDTH_PX), QUICK_CARD_HEIGHT_PX: String(QUICK_CARD_HEIGHT_PX), QUICK_PADDING_PX: String(QUICK_PADDING_PX) },
   });
@@ -563,8 +572,13 @@ const ensureQuickHost = () => {
         if (typeof message.edit === "string") openEditor(message.edit);
       } catch {}
     });
-  quickHost.on("exit", () => {
-    quickHost = null;
+  // If the host dies with a line still in flight the write fails with EPIPE; without a listener that's an uncaught
+  // exception (Electron's "A JavaScript error occurred in the main process" dialog).
+  quickHost.stdin.on("error", () => {});
+  quickHost.stdout.on("error", () => {});
+  const host = quickHost;
+  host.on("exit", () => {
+    if (quickHost === host) quickHost = null;
   });
   return quickHost;
 };
@@ -576,7 +590,8 @@ const showQuickCard = async (imagePath) => {
   const id = String(nextQuickId++);
   const thumbnail = image.resize({ width: QUICK_CARD_WIDTH_PX * 2, quality: "good" }).toDataURL();
   if (isWayland()) {
-    ensureQuickHost().stdin.write(`${JSON.stringify({ add: { id, path: imagePath, thumbnail } })}\n`);
+    const { stdin } = ensureQuickHost();
+    if (stdin.writable) stdin.write(`${JSON.stringify({ add: { id, path: imagePath, thumbnail } })}\n`);
     return;
   }
   quickCaptures.set(id, imagePath);

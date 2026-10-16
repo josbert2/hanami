@@ -1,0 +1,125 @@
+export interface MockupItem {
+  id: string;
+  request: string;
+  mode: string;
+  page?: string;
+  createdAt: number;
+  updatedAt?: number;
+  hasCapture?: boolean;
+  category?: string;
+  workspaceId?: string | null;
+  workspaceName?: string | null;
+  isThisProject?: boolean;
+  archived?: boolean;
+}
+
+export interface MockupVersion {
+  version: number;
+  savedAt: number;
+  reason: string;
+}
+
+export interface MockupInfo {
+  id: string;
+  request: string;
+  mode: string;
+  page: string;
+  folder: string;
+  category: string;
+  createdAt: number;
+  updatedAt: number;
+  versions: MockupVersion[];
+}
+
+/** A note pinned on an element of the mockup, sent with the change. */
+export interface MockupNote {
+  id: number;
+  selector: string;
+  text: string;
+  frame: string;
+  note: string;
+}
+
+export interface MockupFrame {
+  label: string;
+  /** The frame's own elements: one container, or a label and what follows it up to the next label. */
+  elements: HTMLElement[];
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  color?: string;
+}
+
+export interface AgentModel {
+  id: string;
+  label: string;
+}
+
+export interface AgentConfig {
+  models: AgentModel[];
+  efforts: string[];
+}
+
+export interface Skill {
+  name: string;
+  description?: string;
+}
+
+export interface MenuOption {
+  id: string;
+  label: string;
+  /** An image shown before the label (a workspace's favicon); hidden when it doesn't load. */
+  icon?: string;
+  hint?: string;
+  meta?: string;
+}
+
+export interface ChoiceOption {
+  value: string;
+  label: string;
+  hint?: string;
+}
+
+export interface Run {
+  runId: string;
+  workspaceId: string;
+  sessionId: string | null;
+  state: "working" | "approval" | "finished" | "error" | "stopped";
+  activity?: string;
+  startedAt?: number;
+  endedAt?: number;
+  errorText?: string;
+}
+
+/** What Mochi deduced from one line (POST /workspaces/:id/mockups/assist). */
+export interface MockupAssist {
+  title: string;
+  brief: string;
+  known: Partial<Record<"mode" | "platform" | "theme" | "density" | "direction" | "tone" | "data", string>>;
+  audience: { guess: string | null; options: string[] };
+  goal: { options: string[] };
+}
+
+/** An image attached to a request: shown as a thumbnail, sent as base64. */
+export interface AttachedImage {
+  id: string;
+  name: string;
+  url: string;
+  mediaType: string;
+  data: string;
+}
+
+export interface ImagePayload {
+  mediaType: string;
+  data: string;
+}
+
+/** A Workspaces agent (GET /api/agents): `id` is its subagent_type. */
+export interface WorkspaceAgent {
+  id: string;
+  name: string;
+  label?: string;
+  description?: string;
+}

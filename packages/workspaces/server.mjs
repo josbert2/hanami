@@ -29,7 +29,8 @@ import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { CHECKLIST_RULES } from "./checklists.mjs";
-import { listMockups, mockupAssetBase, organizeMockups, mockupFile, mockupPrompt, withBaseHref } from "./mockups.mjs";
+import { deleteMockup, readMockupPrefs, setMockupArchived, writeMockupPrefs } from "./mockups-db.mjs";
+import { listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
@@ -3266,6 +3267,55 @@ const route = async (request, response) => {
     return sendJson(response, 200, organizeMockups({ ids: body.ids, workspaceId: body.workspaceId, category: body.category }));
   }
 
+  // Lens Mockups' preferences (in its SQLite, not the browser): workspace, open mockup, view, model, the one being made.
+  if (parts[1] === "mockups-app" && parts[2] === "prefs") {
+    if (method === "GET") return sendJson(response, 200, readMockupPrefs());
+    if (method === "PUT") return sendJson(response, 200, writeMockupPrefs(await readBody(request)));
+  }
+  // Archive (hidden from the history, reversible) and delete (moved to a trash folder, never rm).
+  if (parts[1] === "mockups" && parts[2] && parts[3] === "archive" && method === "POST") {
+    const body = await readBody(request);
+    try {
+      return sendJson(response, 200, setMockupArchived(parts[2], body.archived !== false));
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+  if (parts[1] === "mockups" && parts[2] && !parts[3] && method === "DELETE") {
+    try {
+      return sendJson(response, 200, deleteMockup(parts[2]));
+    } catch (error) {
+      throw new HttpError(404, error.message);
+    }
+  }
+
+  // Vista Mockups: what changed (polled, so an agent editing it shows live), an old version, and restoring one.
+  if (parts[1] === "mockups" && parts[2] && parts[3] === "info" && method === "GET") {
+    try {
+      return sendJson(response, 200, mockupInfo(parts[2]));
+    } catch (error) {
+      throw new HttpError(404, error.message);
+    }
+  }
+  if (parts[1] === "mockups" && parts[2] && parts[3] === "restore" && method === "POST") {
+    const body = await readBody(request);
+    try {
+      return sendJson(response, 200, restoreMockup(parts[2], body.version));
+    } catch (error) {
+      throw new HttpError(404, error.message);
+    }
+  }
+  if (parts[1] === "mockups" && parts[2] && parts[3] === "version" && parts[4] && method === "GET") {
+    let filePath;
+    try {
+      filePath = mockupVersionFile(parts[2], parts[4]);
+    } catch (error) {
+      throw new HttpError(404, error.message);
+    }
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    return response.end(withBaseHref(readFileSync(filePath, "utf8"), mockupAssetBase(parts[2])));
+  }
+
   // A mockup's page or capture, served from the lens's folder (the mockup is a self-contained HTML).
   if (parts[1] === "mockups" && parts[2] && method === "GET") {
     const fileName = parts[3] === "captura" ? "captura.webp" : "mockup.html";
@@ -3801,17 +3851,34 @@ const route = async (request, response) => {
       return sendJson(response, 200, listMockups({
           workspaces: readWorkspaces().map((candidate) => ({ id: candidate.id, name: candidate.name, path: candidate.path, agentName: agentNameFor(candidate) })),
           currentId: workspace.id,
+          includeArchived: url.searchParams.has("archivados"),
         }));
+    if (parts[4] === "assist" && method === "POST") {
+      const body = await readBody(request);
+      const idea = String(body.idea ?? "").trim().slice(0, 1200);
+      if (!idea) throw new HttpError(400, "Escribe qué diseñamos");
+      const recentRequests = listMockups({ workspaces: [{ id: workspace.id, name: workspace.name, path: workspace.path, agentName: agentNameFor(workspace) }], currentId: workspace.id })
+        .filter((item) => item.workspaceId === workspace.id)
+        .slice(0, 8)
+        .map((item) => String(item.request).slice(0, 120));
+      try {
+        return sendJson(response, 200, parseMockupAssist(await askClaudeOnce(mockupAssistPrompt({ idea, workspace, recentRequests }))));
+      } catch (error) {
+        throw new HttpError(502, `Mochi no pudo leer el pedido: ${error.message}`);
+      }
+    }
     if (parts[4] === "run" && method === "POST") {
       const body = await readBody(request);
       let text;
       try {
-        text = mockupPrompt({ action: body.action, mockupId: String(body.mockupId ?? ""), variant: body.variant, change: body.change, request: body.request });
+        text = mockupPrompt({ action: body.action, mockupId: String(body.mockupId ?? ""), variant: body.variant, change: body.change, request: body.request, notes: body.notes });
+        if (body.action === "edit") snapshotMockup(String(body.mockupId ?? ""), String(body.change ?? "").trim() || "Notas sobre el mockup");
       } catch (error) {
         throw new HttpError(400, error.message);
       }
       if (!text.replace("/mockup", "").trim()) throw new HttpError(400, "Escribe qué mockup quieres");
-      return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text, images: [] })));
+      const images = Array.isArray(body.images) ? body.images.filter((image) => typeof image?.data === "string" && IMAGE_TYPES.has(String(image?.mediaType))).slice(0, STUDIO_IMAGES_MAX) : [];
+      return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text, images, model: body.model, effort: body.effort, mode: body.mode })));
     }
   }
 

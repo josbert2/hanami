@@ -35,7 +35,7 @@ Si no hay modo, arma tres variantes.
 
 ## 5. Entrega
 
-1. Escribe un único documento HTML autocontenido en `~/.cache/agentation/mockups/<id>/mockup.html`: CSS en un `<style>`, sin JavaScript, sin imágenes externas (bloques o SVG inline). Solo se permite un `<link>` a Google Fonts. Arriba, un título corto con el componente y el tipo de mockup.
+1. Escribe un único documento HTML autocontenido en `~/.cache/agentation/mockups/<id>/mockup.html`: CSS en un `<style>`, sin JavaScript, sin imágenes externas (bloques o SVG inline). Solo se permite un `<link>` a Google Fonts. Arriba, un título corto con el componente y el tipo de mockup. Cada variante, estado o tamaño va en su propio contenedor con `data-frame="<su rótulo>"` (por ejemplo `data-frame="Variante 2 · Tabla"` o `data-frame="Vacío"`): la vista Mockups de Workspaces los separa con eso.
 2. Regístralo en el historial:
    - Si viene de una anotación: `node ~/.local/bin/agentation-presence.mjs resolver <id> --mockup --resumen "<qué armaste, en una línea>"`
    - Si es suelto: `node ~/.local/bin/agentation-presence.mjs registrar <id> --pedido "<el pedido>" --modo <modo>`
