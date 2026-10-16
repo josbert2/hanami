@@ -29,7 +29,8 @@ import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
 import { applyMemory, suggestMemory } from "./memory.mjs";
 import { CHECKLIST_RULES } from "./checklists.mjs";
-import { deleteMockup, readMockupPrefs, setMockupArchived, writeMockupPrefs } from "./mockups-db.mjs";
+import { deleteDesignSystem, deleteMockup, readDesignSystem, readMockupPrefs, setMockupArchived, writeDesignSystem, writeMockupPrefs } from "./mockups-db.mjs";
+import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./design-systems.mjs";
 import { listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -2551,11 +2552,11 @@ const workspaceSummary = async (workspace) => ({
 });
 
 // One quick answer from Claude (Haiku, no tools, none of the user's settings or hooks): labels and summaries.
-const askClaudeOnce = async (prompt) => {
+const askClaudeOnce = async (prompt, model = "claude-haiku-4-5") => {
   let answer = "";
   for await (const message of query({
     prompt,
-    options: { model: "claude-haiku-4-5", maxTurns: 1, allowedTools: [], settingSources: [], env: { ...process.env, ...profileEnv() } },
+    options: { model, maxTurns: 1, allowedTools: [], settingSources: [], env: { ...process.env, ...profileEnv() } },
   })) {
     if (message.type === "result") answer = message.result ?? "";
   }
@@ -3843,6 +3844,26 @@ const route = async (request, response) => {
     });
     const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
     return sendJson(response, 202, runSnapshot(liveRun));
+  }
+
+  // The workspace's design system for Lens Mockups: read it, have Mochi build it from the project's style files, or drop it.
+  if (parts[3] === "design-system" && !parts[4]) {
+    if (method === "GET") return sendJson(response, 200, { system: readDesignSystem(workspace.id) });
+    if (method === "DELETE") {
+      deleteDesignSystem(workspace.id);
+      return sendJson(response, 200, { system: null });
+    }
+    if (method === "POST") {
+      const collected = collectDesignSources(workspace.path);
+      if (!collected.sources.length) throw new HttpError(422, "No encontré archivos de estilo en el proyecto (CSS con variables, Tailwind o fuentes).");
+      try {
+        const system = parseDesignSystem(await askClaudeOnce(designSystemPrompt({ workspace, collected }), "claude-sonnet-5-5"));
+        if (!system.fonts.body && !Object.keys(system.colors).length) throw new Error("la respuesta vino vacía");
+        return sendJson(response, 200, { system: writeDesignSystem(workspace.id, { ...system, components: system.components, libraries: collected.dependencies }) });
+      } catch (error) {
+        throw new HttpError(502, `Mochi no pudo leer el diseño: ${error.message}`);
+      }
+    }
   }
 
   // Mockups: the project's, and turning one into a request (pass to code, a new version) or making a new one.

@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { AgentsPicker } from "./agents-picker";
-import { assistMockup, useAgents } from "./api";
+import { assistMockup, buildDesignSystem, useAgents, useDesignSystem } from "./api";
 import { ChoiceGroup } from "./choice-group";
 import { AGENT_FOR_MODE, agentsLine, AUTO_SKILLS, DEFAULT_SKILLS, MODE_LABELS, skillsLine } from "./constants";
 import { AttachButton, ImageStrip } from "./image-attach";
 import { ModelPicker, type ModelChoice } from "./model-picker";
 import { ModePicker, RUN_MODES, useRunMode } from "./mode-picker";
 import { SkillsPicker } from "./SkillsPicker";
-import type { ChoiceOption, ImagePayload, MockupAssist } from "./types";
-import { DesignSystemPicker, NO_SYSTEM, PROJECT_SYSTEM, TemplateGrid, designSystemLine, templateOf } from "./templates";
+import type { ChoiceOption, ImagePayload, MockupAssist, WorkspaceDesignSystem } from "./types";
+import { DesignSystemPicker, NO_SYSTEM, PROJECT_SYSTEM, TemplateGrid, designSystemLine, projectSystemLine, templateOf } from "./templates";
 import { useImageAttachments } from "./use-image-attachments";
 import { setPref, usePref } from "./prefs-store";
 import { SegIndicator } from "./SegIndicator";
@@ -124,7 +124,7 @@ const labelOf = (questionId: ChoiceId, value: string) => questionOf(questionId)?
 const isChoiceId = (key: string): key is ChoiceId => QUESTIONS.some((question) => question.id === key);
 
 // The /mockup request: the brief, every answer that isn't «que decida Mochi», the skills to load and the frame markers.
-const buildNewMockupRequest = (answers: NewMockupAnswers, brief: string) => {
+const buildNewMockupRequest = (answers: NewMockupAnswers, brief: string, projectSystem: WorkspaceDesignSystem | null) => {
   const lines = [answers.what.trim()];
   if (sentence(answers.page)) lines.push(`Página o pantalla: ${sentence(answers.page)}.`);
   if (sentence(brief)) lines.push(`Cómo lo entendió Mochi: ${sentence(brief)}.`);
@@ -140,6 +140,7 @@ const buildNewMockupRequest = (answers: NewMockupAnswers, brief: string) => {
   }
   lines.push(answers.reference === MOBBIN ? "Referencias: antes de diseñar busca pantallas reales en Mobbin (MCP mobbin-pro)." : "Referencias: ninguna, no busques en Mobbin.");
   if (designSystemLine(answers.designSystem)) lines.push(designSystemLine(answers.designSystem));
+  if (answers.designSystem === PROJECT_SYSTEM && projectSystemLine(projectSystem)) lines.push(projectSystemLine(projectSystem));
   if (answers.designSystem === PROJECT_SYSTEM)
     lines.push(
       "Sigue el plan de diseño del proyecto: sus fuentes exactas (las que cargan su layout, CSS o Tailwind), colores, tokens, radios y componentes. No cambies la tipografía ni traigas fuentes o paletas nuevas; una referencia o captura sirve para la estructura y el contenido, no para el estilo.",
@@ -172,6 +173,25 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
   const [isReading, setIsReading] = useState(false);
   const [readIdea, setReadIdea] = useState("");
   const [isWhatMissing, setIsWhatMissing] = useState(false);
+  const designSystem = useDesignSystem(workspaceId || null);
+  const projectSystem = designSystem.data?.system ?? null;
+  const [isBuildingSystem, setIsBuildingSystem] = useState(false);
+  const [systemError, setSystemError] = useState("");
+  // Mochi reads the project's style files (Tailwind, CSS variables, fonts) and saves its system for this workspace.
+  const buildSystem = async () => {
+    if (!workspaceId) return;
+    setIsBuildingSystem(true);
+    setSystemError("");
+    try {
+      await buildDesignSystem(workspaceId);
+      await designSystem.reload();
+      set("designSystem", PROJECT_SYSTEM);
+    } catch (error) {
+      setSystemError(error instanceof Error ? error.message : "No se pudo leer el proyecto");
+    } finally {
+      setIsBuildingSystem(false);
+    }
+  };
   const [attachNotice, setAttachNotice] = useState("");
   const attachments = useImageAttachments(setAttachNotice);
   const agentList = useAgents().data ?? [];
@@ -239,7 +259,7 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
     const handOff = agentsLine(agentIds.map((agentId) => ({ id: agentId, name: agentList.find((agent) => agent.id === agentId)?.name ?? agentId })));
     const imagesLine = imageCount ? `Te adjunto ${imageCount === 1 ? "una imagen" : `${imageCount} imágenes`} como referencia: úsala${imageCount === 1 ? "" : "s"} para entender lo que quiero.` : "";
     const referenceLine = flow === "quick" && answers.page.trim() ? `Esa URL es la referencia: ábrela (WebFetch si es una página o una imagen en la web) y úsala para entender lo que quiero${answers.designSystem !== NO_SYSTEM ? " (estructura y contenido; las fuentes y colores siguen siendo los del proyecto)" : ""}.` : "";
-    onSubmit([buildNewMockupRequest(answers, assist?.brief ?? ""), referenceLine, imagesLine, handOff].filter(Boolean).join("\n"), attachments.payload());
+    onSubmit([buildNewMockupRequest(answers, assist?.brief ?? "", projectSystem), referenceLine, imagesLine, handOff].filter(Boolean).join("\n"), attachments.payload());
   };
   const next = () => (isLast ? submit() : goTo(stepIndex + 1));
   const letMochiDecide = () => {
@@ -326,7 +346,7 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
             </p>
           ) : null}
           <TemplateGrid value={answers.template} onChange={(templateId) => set("template", templateId)} />
-          <DesignSystemPicker value={answers.designSystem} onChange={(systemId) => set("designSystem", systemId)} workspaceName={workspaceName} />
+          <DesignSystemPicker value={answers.designSystem} onChange={(systemId) => set("designSystem", systemId)} workspaceName={workspaceName} system={projectSystem} isBuilding={isBuildingSystem} buildError={systemError} onBuild={() => void buildSystem()} />
         </>
       );
     if (step.id === "audience" || step.id === "goal") {
@@ -480,7 +500,7 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
             <p className="wiz-help">Lo demás (tono, datos, variantes) lo decide Mochi: 3 variantes con datos reales y referencias de Mobbin.</p>
           </div>
           <div className="wiz-foot">
-            <DesignSystemPicker value={answers.designSystem} onChange={(systemId) => set("designSystem", systemId)} workspaceName={workspaceName} />
+            <DesignSystemPicker value={answers.designSystem} onChange={(systemId) => set("designSystem", systemId)} workspaceName={workspaceName} system={projectSystem} isBuilding={isBuildingSystem} buildError={systemError} onBuild={() => void buildSystem()} />
             <ModelPicker choice={choice} side="top" />
             <ModePicker choice={choice} side="top" />
             <span className="wiz-gap" />

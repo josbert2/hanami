@@ -22,6 +22,7 @@ const db = () => {
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS prefs (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS mockup_status (id TEXT PRIMARY KEY, archived_at INTEGER, deleted_at INTEGER, trash_path TEXT);
+    CREATE TABLE IF NOT EXISTS design_systems (workspace_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL);
   `);
   return database;
 };
@@ -65,4 +66,21 @@ export const deleteMockup = (mockupId) => {
     .prepare("INSERT INTO mockup_status (id, deleted_at, trash_path) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET deleted_at = excluded.deleted_at, trash_path = excluded.trash_path")
     .run(mockupId, Date.now(), target);
   return { id: mockupId, deleted: true, trashPath: target };
+};
+
+// Each workspace's design system (fonts, colors, radius, rules), read from its project by Mochi.
+export const readDesignSystem = (workspaceId) => {
+  const row = db().prepare("SELECT data, updated_at FROM design_systems WHERE workspace_id = ?").get(workspaceId);
+  return row ? { ...JSON.parse(row.data), updatedAt: row.updated_at } : null;
+};
+
+export const writeDesignSystem = (workspaceId, system) => {
+  db()
+    .prepare("INSERT INTO design_systems (workspace_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(workspace_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at")
+    .run(workspaceId, JSON.stringify(system), Date.now());
+  return readDesignSystem(workspaceId);
+};
+
+export const deleteDesignSystem = (workspaceId) => {
+  db().prepare("DELETE FROM design_systems WHERE workspace_id = ?").run(workspaceId);
 };

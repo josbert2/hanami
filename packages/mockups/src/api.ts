@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WorkspaceAgent, ImagePayload, MockupAssist, AgentConfig, MockupInfo, MockupItem, MockupNote, Run, Skill, Workspace } from "./types";
+import type { WorkspaceAgent, ImagePayload, MockupAssist, AgentConfig, MockupInfo, MockupItem, MockupNote, Run, Skill, Workspace, WorkspaceDesignSystem } from "./types";
 
 // Workspaces' API (proxied from 4360): the same routes its own Mockups view uses.
 export const api = async <Result>(path: string, init?: { method?: string; body?: unknown }): Promise<Result> => {
@@ -47,6 +47,7 @@ export const useMockups = (workspaceId: string | null) => usePoll<MockupItem[]>(
 export const useMockupInfo = (mockupId: string | null) => usePoll<MockupInfo>(mockupId ? `/mockups/${mockupId}/info` : null, 1500);
 export const useSkills = () => usePoll<Skill[]>("/agents/skills", 300_000);
 export const useAgents = () => usePoll<WorkspaceAgent[]>("/agents", 300_000);
+export const useDesignSystem = (workspaceId: string | null) => usePoll<{ system: WorkspaceDesignSystem | null }>(workspaceId ? `/workspaces/${workspaceId}/design-system` : null, 300_000);
 export const useConfig = () => usePoll<AgentConfig>("/config", 300_000);
 
 // The run a request started, from the server's list (live first, then recent ones).
@@ -66,6 +67,7 @@ export const pageUrl = (mockupId: string, version: number | null, stamp: number)
 export const WORKSPACES_URL = "http://localhost:5180";
 export const sessionUrl = (run: Run) => (run.sessionId ? `${WORKSPACES_URL}/w/${run.workspaceId}/s/${run.sessionId}` : `${WORKSPACES_URL}/w/${run.workspaceId}`);
 
+export const buildDesignSystem = (workspaceId: string) => api<{ system: WorkspaceDesignSystem }>(`/workspaces/${workspaceId}/design-system`, { method: "POST" });
 export const assistMockup = (workspaceId: string, idea: string) => api<MockupAssist>(`/workspaces/${workspaceId}/mockups/assist`, { method: "POST", body: { idea } });
 
 export interface WorkspaceSession {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Popover, usePopover } from "./popover";
+import type { WorkspaceDesignSystem } from "./types";
 
 // What kind of thing Mochi makes (the template) and whose look it wears (the design system): the project's own, none
 // (Mochi proposes one), or a ready-made one with its fonts, colors and radius.
@@ -164,6 +165,45 @@ export const designSystemLine = (systemId: string) => {
   return `Sistema de diseño «${system.label}»: titulares en ${system.heading}, texto en ${system.body} (Google Fonts), fondo ${system.background}, superficies ${system.surface}, texto ${system.text}, acento ${system.accent}, radio ${system.radius}px. Úsalo tal cual en vez de los estilos del proyecto; el contenido y los datos siguen siendo los del proyecto.`;
 };
 
+const radiusPx = (value: string | undefined, fallback: number) => {
+  const parsed = Number.parseFloat(value ?? "");
+  return Number.isFinite(parsed) ? (value?.includes("rem") ? parsed * 16 : parsed) : fallback;
+};
+
+// The workspace's saved system drawn with the same preview card as the ready-made ones.
+const asPreview = (system: WorkspaceDesignSystem, name: string): DesignSystem => {
+  const heading = system.fonts.heading || system.fonts.body || "system-ui";
+  const body = system.fonts.body || heading;
+  const families = [...new Set([heading, body])].map((family) => `${family.replace(/ /g, "+")}:wght@400;600`).join("&family=");
+  return {
+    id: PROJECT_SYSTEM,
+    label: name,
+    fonts: heading === body ? heading : `${heading} / ${body}`,
+    family: families,
+    heading,
+    body,
+    background: system.colors.background ?? "#ffffff",
+    surface: system.colors.surface ?? "#f3f3f2",
+    text: system.colors.text ?? "#1d1d1f",
+    accent: system.colors.accent ?? system.palette[0]?.value ?? "#1d1d1f",
+    radius: radiusPx(system.radius.medium ?? system.radius.small, 8),
+  };
+};
+
+/** The request line that pins a new mockup to the workspace's saved system. */
+export const projectSystemLine = (system: WorkspaceDesignSystem | null | undefined) => {
+  if (!system) return "";
+  const parts: string[] = [];
+  if (system.fonts.heading || system.fonts.body) parts.push(`titulares en ${system.fonts.heading || system.fonts.body}, texto en ${system.fonts.body || system.fonts.heading}`);
+  const colors = Object.entries(system.colors).map(([key, value]) => `${key} ${value}`);
+  if (colors.length) parts.push(`colores: ${colors.join(", ")}`);
+  const radius = Object.entries(system.radius).map(([key, value]) => `${key} ${value}`);
+  if (radius.length) parts.push(`radios: ${radius.join(", ")}`);
+  if (system.components.length) parts.push(`componentes: ${system.components.join("; ")}`);
+  if (system.rules.length) parts.push(`reglas: ${system.rules.join("; ")}`);
+  return parts.length ? `Sistema de diseño guardado del proyecto (úsalo tal cual): ${parts.join(". ")}.` : "";
+};
+
 const previewDocument = (system: DesignSystem) => `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${system.family}&display=block"><style>
 *{box-sizing:border-box}html,body{margin:0}body{width:400px;height:314px;padding:18px;background:${system.background};color:${system.text};font:400 15px/1.5 "${system.body}",sans-serif;overflow:hidden}
 .k{font-size:12px;color:${system.accent};margin-bottom:6px}h1{margin:0 0 12px;font:600 44px/1.05 "${system.heading}",serif;letter-spacing:-0.015em}
@@ -175,7 +215,18 @@ const previewDocument = (system: DesignSystem) => `<!doctype html><html><head><m
 
 const systemLabel = (systemId: string) => (systemId === PROJECT_SYSTEM ? "Del proyecto" : systemId === NO_SYSTEM ? "Ninguno" : (DESIGN_SYSTEMS.find((system) => system.id === systemId)?.label ?? "Del proyecto"));
 
-export const DesignSystemPicker = ({ value, onChange, workspaceName }: { value: string; onChange: (systemId: string) => void; workspaceName: string }) => {
+interface DesignSystemPickerProps {
+  value: string;
+  onChange: (systemId: string) => void;
+  workspaceName: string;
+  /** The workspace's own system, once Mochi built it. */
+  system: WorkspaceDesignSystem | null;
+  isBuilding: boolean;
+  buildError: string;
+  onBuild: () => void;
+}
+
+export const DesignSystemPicker = ({ value, onChange, workspaceName, system, isBuilding, buildError, onBuild }: DesignSystemPickerProps) => {
   const control = usePopover();
   const pick = (systemId: string) => {
     onChange(systemId);
@@ -193,10 +244,38 @@ export const DesignSystemPicker = ({ value, onChange, workspaceName }: { value: 
         </svg>
       </button>
       <Popover control={control} label="Sistema de diseño" side="top" className="popover-ds">
+        <div className="ds-project" data-ready={Boolean(system) || undefined}>
+          {system ? (
+            <button type="button" className="ds-card ds-card-project" aria-pressed={value === PROJECT_SYSTEM} onClick={() => pick(PROJECT_SYSTEM)}>
+              <span className="ds-preview" aria-hidden="true">
+                <iframe title="" srcDoc={previewDocument(asPreview(system, workspaceName || "Proyecto"))} sandbox="" loading="lazy" tabIndex={-1} />
+              </span>
+              <span className="ds-name">Del proyecto · {workspaceName}</span>
+              <span className="ds-meta">{system.summary || `${system.fonts.body} · ${Object.keys(system.colors).length} colores`}</span>
+            </button>
+          ) : (
+            <div className="ds-setup">
+              <span>Arma el sistema de diseño de {workspaceName || "este workspace"} para que cada mockup salga con sus colores, tipografía y componentes.</span>
+              <button type="button" className="btn primary" disabled={isBuilding} onClick={onBuild}>
+                {isBuilding ? "Mochi está leyendo el proyecto…" : "Armar el sistema de diseño"}
+              </button>
+            </div>
+          )}
+          {system ? (
+            <button type="button" className="ds-rebuild" disabled={isBuilding} onClick={onBuild}>
+              {isBuilding ? "Leyendo el proyecto…" : "Volver a leer el proyecto"}
+            </button>
+          ) : null}
+          {buildError ? (
+            <p className="ds-error" role="alert">
+              {buildError}
+            </p>
+          ) : null}
+        </div>
         <div className="ds-own">
           <button type="button" className="ds-own-option" aria-pressed={value === PROJECT_SYSTEM} onClick={() => pick(PROJECT_SYSTEM)}>
             <b>Del proyecto</b>
-            <span>Las fuentes, colores y componentes de {workspaceName || "este proyecto"}.</span>
+            <span>{system ? "Con el sistema guardado." : `Mochi lee el código de ${workspaceName || "este proyecto"} al crear.`}</span>
           </button>
           <button type="button" className="ds-own-option" aria-pressed={value === NO_SYSTEM} onClick={() => pick(NO_SYSTEM)}>
             <b>Ninguno</b>

@@ -123,3 +123,18 @@ export interface WorkspaceAgent {
   label?: string;
   description?: string;
 }
+
+/** A workspace's design system, read from its project by Mochi (Lens Mockups → Sistema de diseño). */
+export interface WorkspaceDesignSystem {
+  summary: string;
+  fonts: { heading: string; body: string; mono: string };
+  colors: Partial<Record<"background" | "surface" | "text" | "muted" | "border" | "accent" | "success" | "warning" | "danger", string>>;
+  palette: { name: string; value: string }[];
+  radius: Partial<Record<"small" | "medium" | "large", string>>;
+  shadows: string;
+  components: string[];
+  rules: string[];
+  sources: string[];
+  libraries?: string[];
+  updatedAt: number;
+}
