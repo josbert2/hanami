@@ -1183,6 +1183,8 @@ const handleRunMessage = (liveRun, message) => {
   }
   if (message.session_id && !liveRun.sessionId) {
     liveRun.sessionId = message.session_id;
+    // «Permitir siempre» given before the session had an id moves to the session, so the next runs keep it.
+    if (alwaysAllowedTools.has(liveRun.id)) alwaysAllowedTools.set(liveRun.sessionId, new Set([...(alwaysAllowedTools.get(liveRun.sessionId) ?? []), ...alwaysAllowedTools.get(liveRun.id)]));
     rememberLastSession(liveRun.workspaceId, liveRun.sessionId);
     saveLiveRuns();
     attachSession(liveRun.id, liveRun.sessionId);
@@ -1308,10 +1310,22 @@ const isStudioSafe = (liveRun, toolName, input) => {
   return target.startsWith(`${liveRun.studioDirectory}/`);
 };
 
+// «Permitir siempre»: the tools allowed for the rest of a session (by session, and by run until the session id is
+// known), so it stops asking mid-session. Kept while the server runs; the tool's own suggested rule, when it brings one,
+// is also saved to Claude's settings.
+const alwaysAllowedTools = new Map();
+const ASK_EVERY_TIME = new Set(["AskUserQuestion", "ExitPlanMode"]);
+const sessionKeysOf = (liveRun) => [liveRun.sessionId, liveRun.id].filter(Boolean);
+const isAlwaysAllowed = (liveRun, toolName) => sessionKeysOf(liveRun).some((key) => alwaysAllowedTools.get(key)?.has(toolName));
+const allowAlways = (liveRun, toolName) => {
+  for (const key of sessionKeysOf(liveRun)) alwaysAllowedTools.set(key, new Set([...(alwaysAllowedTools.get(key) ?? []), toolName]));
+};
+
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
   // The board tools only touch the pedidos list, never the project: no need to ask.
   if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__")) return { behavior: "allow", updatedInput: input };
   if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
+  if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName)) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
   const isQuestion = toolName === "AskUserQuestion";
   const waitingActivity = isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`;
@@ -1327,7 +1341,7 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
       toolName,
       summary: describeTool(toolName, input),
       input,
-      canAlwaysAllow: Boolean(suggestions?.length),
+      canAlwaysAllow: !ASK_EVERY_TIME.has(toolName),
     };
     // The payload stays with the pending entry so a page that (re)connects gets it in "hello": otherwise the run
     // says "espera tu permiso" and there's no card to answer.
@@ -1348,6 +1362,7 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
   }
   // AskUserQuestion: the answers travel back inside the tool input ({ question text: answer }).
   if (isQuestion) return { behavior: "allow", updatedInput: { ...input, answers: decision.answers ?? {} } };
+  if (decision.choice === "always") allowAlways(liveRun, toolName);
   return {
     behavior: "allow",
     updatedInput: input,
