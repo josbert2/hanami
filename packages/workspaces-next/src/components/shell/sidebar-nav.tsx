@@ -69,18 +69,24 @@ export const SidebarNavFoot = () => {
   const goToView = useGoToView();
   return (
     <div className="nav-foot">
-      {FOOT_ITEMS.map((item) => (
-        <button key={item.view} type="button" className="nav-foot-item" data-view={item.view} aria-current={item.view === currentView} aria-label={item.label} data-tip={item.title} onClick={() => void goToView(item.view)}>
-          {item.icon}
-        </button>
-      ))}
+      {/* Two groups: the views, then the account (settings, sync, profile). The narrow bar shows each as its own card;
+          the wide one lays them out as before (the groups don't box anything there). */}
+      <div className="nav-foot-group is-tools">
+        {FOOT_ITEMS.map((item) => (
+          <button key={item.view} type="button" className="nav-foot-item" data-view={item.view} aria-current={item.view === currentView} aria-label={item.label} data-tip={item.title} onClick={() => void goToView(item.view)}>
+            {item.icon}
+          </button>
+        ))}
+      </div>
       <span className="nav-foot-sep" aria-hidden="true" />
-      <button type="button" className="nav-foot-item" data-view="settings" aria-current={currentView === "settings"} aria-label={RAIL_SETTINGS_ITEM.label} data-tip={RAIL_SETTINGS_ITEM.title} onClick={() => void goToView("settings")}>
-        {RAIL_SETTINGS_ITEM.icon}
-      </button>
-      <span className="nav-foot-spacer" />
-      <SyncDot />
-      <ProfileButton />
+      <div className="nav-foot-group is-account">
+        <button type="button" className="nav-foot-item" data-view="settings" aria-current={currentView === "settings"} aria-label={RAIL_SETTINGS_ITEM.label} data-tip={RAIL_SETTINGS_ITEM.title} onClick={() => void goToView("settings")}>
+          {RAIL_SETTINGS_ITEM.icon}
+        </button>
+        <span className="nav-foot-spacer" />
+        <SyncDot />
+        <ProfileButton />
+      </div>
     </div>
   );
 };
