@@ -87,6 +87,8 @@ export interface Run {
   workspaceId: string;
   sessionId: string | null;
   state: "working" | "approval" | "finished" | "error" | "stopped";
+  // The request's first lines, as the server titles the run.
+  title?: string;
   activity?: string;
   startedAt?: number;
   endedAt?: number;

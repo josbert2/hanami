@@ -59,6 +59,9 @@ export const useRun = (runId: string | null) => {
 export const runMockupAction = (workspaceId: string, body: { action: "edit" | "implement" | "vary" | "new"; mockupId?: string; change?: string; variant?: string; notes?: Omit<MockupNote, "id">[]; request?: string; model?: string; effort?: string; mode?: string; images?: ImagePayload[] }) =>
   api<Run>(`/workspaces/${workspaceId}/mockups/run`, { method: "POST", body });
 
+// The server's runs, live and recent (the left column follows the one a mockup action started).
+export const useRunsList = () => usePoll<{ live: Run[]; recent: Run[] }>("/runs", 2000);
+
 export const restoreVersion = (mockupId: string, version: number) => api<MockupInfo>(`/mockups/${mockupId}/restore`, { method: "POST", body: { version } });
 
 export const pageUrl = (mockupId: string, version: number | null, stamp: number) => (version ? `/api/mockups/${mockupId}/version/${version}` : `/api/mockups/${mockupId}?t=${Math.round(stamp)}`);

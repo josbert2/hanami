@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { pageUrl, restoreVersion, runMockupAction, sessionUrl, useMockupInfo, useMockups, useRun, useWorkspaces, WORKSPACES_URL, useAgents, fileMockup } from "./api";
+import { pageUrl, restoreVersion, runMockupAction, sessionUrl, useMockupInfo, useMockups, useRun, useWorkspaces, WORKSPACES_URL, useAgents, fileMockup, useRunsList } from "./api";
 import { Compose } from "./Compose";
 import { DEFAULT_SKILLS, DEVICES, MODE_LABELS, agentsLine, skillsLine } from "./constants";
 import { DeviceIcon } from "./DeviceIcon";
@@ -25,10 +25,13 @@ import { MockupThumb } from "./mockup-thumb";
 import { NewMockup } from "./NewMockup";
 import { relativeTime } from "./time";
 import { MockupOutline } from "./mockup-outline";
+import { RunCard } from "./run-card";
 import type { ImagePayload, MockupFrame, MockupNote } from "./types";
 import { isTypingTarget } from "./utils/is-typing-target";
 
 const PENDING_KEY = "pending";
+// The run a mockup action started (implement, vary, edit), followed in the left column across reloads.
+const ACTION_RUN_KEY = "actionRun";
 const PENDING_SLACK_MS = 5000;
 
 interface PendingMockup {
@@ -291,6 +294,7 @@ export const App = () => {
       const withSkills = [scope, change.trim(), skillsLine(skills), handOff].filter(Boolean).join("\n");
       const started = await runMockupAction(runWorkspaceId, { action, mockupId: current.id, change: withSkills, notes: pinned, variant: frameLabel ?? undefined, images, ...modelBody });
       setRunId(started.runId);
+      setPref(ACTION_RUN_KEY, { runId: started.runId, kind: action });
       if (action === "edit") {
         setNotes([]);
         setChange("");
@@ -335,6 +339,13 @@ export const App = () => {
 
   const runLabel = run ? (run.state === "working" ? `Mochi trabajando · ${run.activity ?? "pensando…"}` : run.state === "approval" ? "Mochi te pregunta algo · responder" : run.state === "finished" ? "Listo" : run.state === "error" ? "Algo falló" : "Detenido") : runId ? "Enviado…" : null;
   const openRun = run ? () => window.open(sessionUrl(run), "_blank") : null;
+  // The action run to follow: the one saved when it started, else a live «A código» run on this workspace's mockups.
+  const runsList = useRunsList().data;
+  const actionPref = usePref<{ runId: string; kind: string } | null>(ACTION_RUN_KEY, null);
+  const savedActionRun = runsList && actionPref ? [...runsList.live, ...runsList.recent].find((candidate) => candidate.runId === actionPref.runId) : undefined;
+  const foundActionRun = runsList?.live.find((candidate) => candidate.workspaceId === runWorkspaceId && /^Implementa en el código real el mockup/.test(candidate.title ?? ""));
+  const actionRun = savedActionRun ?? foundActionRun;
+  const actionKind = savedActionRun ? actionPref?.kind ?? "implement" : "implement";
   const versions = [...(info.data?.versions ?? [])].reverse();
   const chosenWidth = DEVICES.find((item) => item.id === device)?.width ?? 0;
   const drawWidth = chosenWidth || (stageSize.width && stageSize.width < contentWidth ? contentWidth : 0);
@@ -529,6 +540,7 @@ export const App = () => {
             <em>{mockups.length}</em>
           </button>
         </aside>
+        {actionRun ? <RunCard run={actionRun} kind={actionKind} onClose={() => setPref(ACTION_RUN_KEY, null)} /> : null}
         {current && !isNew && !waitingSince ? <MockupOutline frames={frames} selected={frameLabel} onSelect={setFrameLabel} info={info.data} version={version} onPickVersion={setVersion} /> : null}
         </div>
       )}

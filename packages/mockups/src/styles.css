@@ -759,3 +759,19 @@ button.timeline-item:hover { background: color-mix(in srgb, var(--ink) 5%, trans
 .side-card-body.is-closed { grid-template-rows: 0fr; opacity: 0; transform: translateY(-4px); pointer-events: none; }
 .side-card-head[aria-expanded="false"] { padding-bottom: 2px; transition: padding 260ms cubic-bezier(0.22, 1, 0.36, 1); }
 @media (prefers-reduced-motion: reduce) { .side-card-body, .side-card-head svg { transition: none; } }
+/* «En curso»: the mockup action's run (A código, Aparte, a change) with its state, time and last steps. */
+.run-card-head { gap: 8px; }
+.run-card-head span { flex: 1; }
+.run-card-head em { font: 500 11.5px var(--mono); font-style: normal; color: var(--ink-3); }
+.run-chip { padding: 2px 8px; border-radius: 999px; font: 600 11px var(--font, inherit) !important; background: color-mix(in srgb, var(--ink-1) 7%, transparent); }
+.run-chip.is-working { color: #0e9f6e !important; background: color-mix(in srgb, #10b981 14%, transparent); }
+.run-chip.is-approval { color: #b45309 !important; background: color-mix(in srgb, #f59e0b 16%, transparent); }
+.run-chip.is-finished { color: #0e7490 !important; background: color-mix(in srgb, #06b6d4 14%, transparent); }
+.run-chip.is-error, .run-chip.is-stopped { color: #b91c1c !important; background: color-mix(in srgb, #ef4444 14%, transparent); }
+.run-now { margin: 0 6px 8px; font-size: 13px; color: var(--ink-1); line-height: 1.4; }
+.run-card[data-state="working"] .run-now::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #10b981; vertical-align: 1px; animation: run-pulse 1.4s ease-in-out infinite; }
+@keyframes run-pulse { 50% { opacity: 0.35; } }
+.run-steps { margin: 0 6px 8px; padding: 0 0 0 14px; display: grid; gap: 3px; font-size: 12px; color: var(--ink-3); }
+.run-steps li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-actions { display: flex; gap: 6px; padding: 0 4px 2px; }
+@media (prefers-reduced-motion: reduce) { .run-card .run-now::before { animation: none; } }

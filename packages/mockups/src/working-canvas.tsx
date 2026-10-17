@@ -17,7 +17,7 @@ const clock = (milliseconds: number) => {
 };
 
 // What the run is doing, step by step: every new activity line is kept with the time it showed up.
-const useWorkingLog = (run: Run | undefined) => {
+export const useWorkingLog = (run: Run | undefined) => {
   const [log, setLog] = useState<WorkingStep[]>([]);
   const [now, setNow] = useState(Date.now());
   const activity = run?.activity?.trim() ?? "";
