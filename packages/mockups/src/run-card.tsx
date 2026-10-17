@@ -2,7 +2,7 @@ import { sessionUrl } from "./api";
 import type { Run } from "./types";
 import { useWorkingLog } from "./working-canvas";
 
-const KIND_TITLES: Record<string, string> = { implement: "Pasando a código", vary: "Versión aparte", edit: "Cambio en el mockup" };
+const KIND_TITLES: Record<string, string> = { implement: "Pasando a código", apply: "Aplicando cambios al código", vary: "Versión aparte", edit: "Cambio en el mockup" };
 const STATE_TEXT: Record<Run["state"], string> = { working: "Trabajando", approval: "Te pregunta algo", finished: "Listo", error: "Falló", stopped: "Detenido" };
 const STEPS_SHOWN = 6;
 

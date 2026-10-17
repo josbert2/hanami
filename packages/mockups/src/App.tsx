@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { pageUrl, restoreVersion, runMockupAction, sessionUrl, useMockupInfo, useMockups, useRun, useWorkspaces, WORKSPACES_URL, useAgents, fileMockup, useRunsList } from "./api";
+import { pageUrl, restoreVersion, runMockupAction, sessionUrl, useMockupInfo, useMockups, useRun, useWorkspaces, WORKSPACES_URL, useAgents, fileMockup, useRunsList, sendToSession } from "./api";
 import { Compose } from "./Compose";
 import { DEFAULT_SKILLS, DEVICES, MODE_LABELS, agentsLine, skillsLine } from "./constants";
 import { DeviceIcon } from "./DeviceIcon";
@@ -26,6 +26,7 @@ import { NewMockup } from "./NewMockup";
 import { relativeTime } from "./time";
 import { MockupOutline } from "./mockup-outline";
 import { RunCard } from "./run-card";
+import { ApplyChangesCard } from "./apply-changes-card";
 import type { ImagePayload, MockupFrame, MockupNote } from "./types";
 import { isTypingTarget } from "./utils/is-typing-target";
 
@@ -34,7 +35,14 @@ const PENDING_KEY = "pending";
 const ACTION_RUN_KEY = "actionRun";
 // The last action run you closed (so a finished one doesn't come back), and how long a finished one stays shown.
 const ACTION_DISMISSED_KEY = "actionRunDismissed";
+// Mockups that went to code: when, and the run that did it (its session gets the later changes).
+const IMPLEMENTED_KEY = "implemented";
 const ACTION_SHOWN_AFTER_END_MS = 60 * 60 * 1000;
+
+interface ImplementedEntry {
+  at: number;
+  runId: string;
+}
 const PENDING_SLACK_MS = 5000;
 
 interface PendingMockup {
@@ -298,6 +306,7 @@ export const App = () => {
       const started = await runMockupAction(runWorkspaceId, { action, mockupId: current.id, change: withSkills, notes: pinned, variant: frameLabel ?? undefined, images, ...modelBody });
       setRunId(started.runId);
       setPref(ACTION_RUN_KEY, { runId: started.runId, kind: action });
+      if (action === "implement") setPref(IMPLEMENTED_KEY, { ...getPref<Record<string, ImplementedEntry>>(IMPLEMENTED_KEY, {}), [current.id]: { at: Date.now(), runId: started.runId } });
       if (action === "edit") {
         setNotes([]);
         setChange("");
@@ -352,6 +361,32 @@ export const App = () => {
   const foundActionRun = runsList?.live.find(isActionCandidate) ?? runsList?.recent.find((candidate) => isActionCandidate(candidate) && Date.now() - (candidate.endedAt ?? 0) < ACTION_SHOWN_AFTER_END_MS);
   const actionRun = savedActionRun ?? foundActionRun;
   const actionKind = savedActionRun ? actionPref?.kind ?? "implement" : "implement";
+  // Changes since this mockup went to code (each saved version's reason), to send just those to its session.
+  const implemented = usePref<Record<string, ImplementedEntry>>(IMPLEMENTED_KEY, {});
+  const implementedEntry = current ? implemented[current.id] : undefined;
+  const pendingChanges = implementedEntry ? (info.data?.versions ?? []).filter((item) => item.savedAt > implementedEntry.at).sort((a, b) => a.savedAt - b.savedAt) : [];
+  const isEditing = Boolean(run && (run.state === "working" || run.state === "approval"));
+  const [isApplying, setIsApplying] = useState(false);
+  const applyChanges = async () => {
+    if (!current || !implementedEntry || !runWorkspaceId || !info.data) return;
+    setIsApplying(true);
+    const implementRun = runsList ? [...runsList.live, ...runsList.recent].find((candidate) => candidate.runId === implementedEntry.runId) : undefined;
+    const text = [
+      `El mockup «${current.request}» cambió desde que lo pasaste a código. Aplica en el código real solo estos cambios, con los componentes, tokens y estilos del proyecto:`,
+      ...pendingChanges.map((item) => `- ${item.reason || `versión ${item.version}`}`),
+      `Mockup actual: ${info.data.folder}/mockup.html (ábrelo con Read). Al terminar dime qué archivos tocaste.`,
+    ].join("\n");
+    try {
+      const started = await sendToSession(runWorkspaceId, { text, sessionId: implementRun?.sessionId ?? null, ...modelBody });
+      setPref(IMPLEMENTED_KEY, { ...implemented, [current.id]: { at: Date.now(), runId: started.runId } });
+      setPref(ACTION_RUN_KEY, { runId: started.runId, kind: "apply" });
+      say("info", implementRun?.sessionId ? "Cambios enviados a la sesión que lo implementó." : "Cambios enviados a una sesión nueva de Workspaces.");
+    } catch (error) {
+      say("error", error instanceof Error ? error.message : "No se pudieron enviar los cambios");
+    } finally {
+      setIsApplying(false);
+    }
+  };
   const versions = [...(info.data?.versions ?? [])].reverse();
   const chosenWidth = DEVICES.find((item) => item.id === device)?.width ?? 0;
   const drawWidth = chosenWidth || (stageSize.width && stageSize.width < contentWidth ? contentWidth : 0);
@@ -546,6 +581,7 @@ export const App = () => {
             <em>{mockups.length}</em>
           </button>
         </aside>
+        {pendingChanges.length && !waitingSince ? <ApplyChangesCard changes={pendingChanges} isSending={isApplying} isBusy={isEditing} onApply={() => void applyChanges()} /> : null}
         {actionRun ? <RunCard run={actionRun} kind={actionKind} onClose={() => {
           setPref(ACTION_RUN_KEY, null);
           setPref(ACTION_DISMISSED_KEY, actionRun.runId);
