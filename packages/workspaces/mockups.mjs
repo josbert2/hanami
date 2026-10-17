@@ -205,8 +205,17 @@ export const restoreMockup = (mockupId, version) => {
 };
 
 // The request a mockup becomes: implement it (one variant or the only design), a new version, or a brand new one.
+// Nothing may go missing: every mockup flow (new, edit, vary, implement) carries this, because agents redesigning a
+// screen kept dropping a button or an action on the way.
+export const NOTHING_FORGOTTEN = [
+  "Regla de oro — no se pierde nada:",
+  "1. Antes de diseñar, haz el inventario completo de la pantalla real (su código, el mockup actual o la captura): cada botón y acción (también los de cabecera, filas, menús «…», modales y atajos), cada link, filtro, buscador, pestaña, campo, columna, dato, contador, estado (cargando, vacío, error, sin permiso) y texto de ayuda.",
+  "2. Todo lo del inventario tiene que seguir en el resultado, en cada variante: puedes moverlo, agruparlo, renombrarlo o esconderlo en un menú, nunca quitarlo. Si algo de verdad sobra, no lo borres: dilo y pregunta.",
+  "3. Antes de terminar, recorre el inventario punto por punto contra lo que hiciste y corrige lo que falte. En tu mensaje final pon «Inventario: N de N» y nombra cualquier cosa que hayas movido o escondido.",
+].join("\n");
+
 export const mockupPrompt = ({ action, mockupId, variant, change, request, notes }) => {
-  if (action === "new") return `/mockup ${String(request ?? "").trim()}\nRegistra el mockup corriendo el comando de registro desde la carpeta del proyecto (el cwd de esta sesión), no desde la carpeta de mockups, para que quede en este workspace.`;
+  if (action === "new") return `/mockup ${String(request ?? "").trim()}\n${NOTHING_FORGOTTEN}\nRegistra el mockup corriendo el comando de registro desde la carpeta del proyecto (el cwd de esta sesión), no desde la carpeta de mockups, para que quede en este workspace.`;
   const directory = mockupDirectory(mockupId);
   const meta = readJson(join(directory, "meta.json"), {});
   const context = [
@@ -222,6 +231,7 @@ export const mockupPrompt = ({ action, mockupId, variant, change, request, notes
       `Implementa en el código real el mockup aprobado${variant ? ` (la ${variant})` : ""}.`,
       ...context,
       "\nSigue el diseño del mockup con los componentes, tokens y estilos del proyecto (nada de copiar su CSS suelto). Cuando termines, dime qué archivos tocaste.",
+      `\n${NOTHING_FORGOTTEN}\nEn el código, el inventario es lo que la pantalla hacía antes (sus rutas, botones, acciones y permisos) más lo que agrega el mockup: nada de eso puede quedar sin funcionar.`,
     ].join("\n");
   }
   // Edit in place from the Mockups view: the same file, with what to change and the notes pinned on its elements.
@@ -235,6 +245,7 @@ export const mockupPrompt = ({ action, mockupId, variant, change, request, notes
       ...context,
       String(change ?? "").trim() ? `\nQué cambiar:\n${String(change).trim()}` : "",
       pins.length ? `\nNotas sobre elementos del mockup:\n${pins.join("\n")}` : "",
+      `\n${NOTHING_FORGOTTEN}\nCambia solo lo que se pide; todo lo demás del mockup queda igual.`,
       "\nSigue mis reglas de diseño (~/.config/agentation/mockup-prompt.md) y los tokens y fuentes que ya usa el mockup (no cambies la tipografía salvo que te lo pida). Deja cada variante o estado en su contenedor con data-frame=\"<su nombre>\" (por ejemplo data-frame=\"Variante 2 · Tabla\" o data-frame=\"Vacío\"), así la vista Mockups los separa. Guarda el archivo con Write o Edit: la vista se recarga sola. Al terminar dime en una línea qué cambiaste.",
     ].filter(Boolean).join("\n");
   }
@@ -242,6 +253,7 @@ export const mockupPrompt = ({ action, mockupId, variant, change, request, notes
     return [
       `Usa el comando /mockup para armar una nueva versión del mockup ${mockupId} con este cambio: ${String(change ?? "").trim()}`,
       ...context,
+      NOTHING_FORGOTTEN,
     ].join("\n");
   }
   throw new Error("Acción desconocida");

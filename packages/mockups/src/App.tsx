@@ -375,6 +375,7 @@ export const App = () => {
       `El mockup «${current.request}» cambió desde que lo pasaste a código. Aplica en el código real solo estos cambios, con los componentes, tokens y estilos del proyecto:`,
       ...pendingChanges.map((item) => `- ${item.reason || `versión ${item.version}`}`),
       `Mockup actual: ${info.data.folder}/mockup.html (ábrelo con Read). Al terminar dime qué archivos tocaste.`,
+      "No se pierde nada: todo lo que la pantalla ya tenía (botones, acciones, filtros, campos, columnas, estados) sigue funcionando. Antes de terminar revísalo punto por punto y dime «Inventario: N de N».",
     ].join("\n");
     try {
       const started = await sendToSession(runWorkspaceId, { text, sessionId: implementRun?.sessionId ?? null, ...modelBody });

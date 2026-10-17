@@ -17,7 +17,7 @@ interface SendToWorkspacesProps {
 }
 
 const INTENTS = [
-  { id: "implement", label: "Implementar en el código", text: "Implementa esta variante en el código real del proyecto, con sus componentes, tokens y estilos (nada de copiar el CSS suelto). Al terminar dime qué archivos tocaste." },
+  { id: "implement", label: "Implementar en el código", text: "Implementa esta variante en el código real del proyecto, con sus componentes, tokens y estilos (nada de copiar el CSS suelto). No se pierde nada: haz primero el inventario de lo que la pantalla ya tiene (cada botón, acción, filtro, campo, columna y estado) y verifica al final que todo siga funcionando; dime «Inventario: N de N» y qué archivos tocaste." },
   { id: "reference", label: "Usar como referencia", text: "Úsala como referencia de diseño para lo que estamos haciendo en esta sesión." },
   { id: "context", label: "Solo contexto", text: "Te la paso como contexto; no cambies nada todavía." },
 ] as const;
