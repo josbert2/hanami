@@ -1,5 +1,21 @@
 import type { MockupInfo } from "./types";
+import { setPref, usePref } from "./prefs-store";
 import { relativeTime } from "./time";
+
+// Whether each card is open, remembered with the app's preferences.
+const OUTLINE_OPEN_KEY = "outlineOpen";
+const TIMELINE_OPEN_KEY = "timelineOpen";
+
+// A card's title row: tapping it folds or unfolds the card.
+const CardHead = ({ title, count, isOpen, onToggle }: { title: string; count?: number; isOpen: boolean; onToggle: () => void }) => (
+  <button type="button" className="drawer-head side-card-head" aria-expanded={isOpen} onClick={onToggle}>
+    <span>{title}</span>
+    {count !== undefined ? <em>{count}</em> : null}
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+);
 
 // Words that make a frame a state of a variant (its loading, empty or error view) rather than a variant of its own.
 const STATE_WORDS = /^(carga|cargando|vac[ií]o|error|filtrad|activ|[eé]xito|deshabilitad|hover|foco|seleccionad|sin |abierto|cerrado|lleno|validaci)/i;
@@ -39,16 +55,15 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
   onPickVersion: (version: number | null) => void;
 }) => {
   const groups = groupFrames(frames);
+  const isOutlineOpen = usePref<boolean>(OUTLINE_OPEN_KEY, true);
+  const isTimelineOpen = usePref<boolean>(TIMELINE_OPEN_KEY, true);
   const versions = [...(info?.versions ?? [])].sort((a, b) => b.savedAt - a.savedAt);
   return (
     <>
       {groups.length ? (
         <section className="float side-card outline" aria-label="En este mockup">
-          <div className="drawer-head">
-            <span>En este mockup</span>
-            <em>{frames.length}</em>
-          </div>
-          {groups.map((group) => (
+          <CardHead title="En este mockup" count={frames.length} isOpen={isOutlineOpen} onToggle={() => setPref(OUTLINE_OPEN_KEY, !isOutlineOpen)} />
+          {isOutlineOpen && groups.map((group) => (
             <div key={group.title} className="outline-group">
               <span className="outline-title">
                 {group.title} <em>{group.items.length}</em>
@@ -65,10 +80,8 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
       ) : null}
       {info ? (
         <section className="float side-card timeline" aria-label="Línea de tiempo">
-          <div className="drawer-head">
-            <span>Línea de tiempo</span>
-          </div>
-          <ol>
+          <CardHead title="Línea de tiempo" count={versions.length + 2} isOpen={isTimelineOpen} onToggle={() => setPref(TIMELINE_OPEN_KEY, !isTimelineOpen)} />
+          <ol hidden={!isTimelineOpen}>
             <li>
               <button type="button" className="timeline-item" aria-current={version === null || undefined} onClick={() => onPickVersion(null)}>
                 <i className="is-now" />
