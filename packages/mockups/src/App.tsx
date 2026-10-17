@@ -57,6 +57,16 @@ const NATURAL_WIDTH = 1280;
 const RECENTS = 4;
 const CURRENT_VERSION = "now";
 
+// Mandar a Mockups (Mochi's panel on a page): ?nuevo=1&ws=…&idea=…&desde=… opens «Nuevo mockup» on that workspace with
+// the idea and the page written in. Read once, then dropped from the address so a reload doesn't open it again.
+const readLaunch = () => {
+  const params = new URLSearchParams(location.search);
+  if (params.get("nuevo") !== "1") return null;
+  history.replaceState(null, "", location.pathname);
+  return { workspaceId: params.get("ws") || null, idea: params.get("idea")?.trim() ?? "", page: params.get("desde")?.trim() ?? "" };
+};
+const LAUNCH = readLaunch();
+
 // Lens Mockups, the canvas first: the open mockup fills the window and everything else floats over it (title, the
 // recent ones, the dock with variants and widths, and a chat-like composer for the changes the agent makes live).
 export const App = () => {
@@ -97,7 +107,10 @@ export const App = () => {
   const [runId, setRunId] = useState<string | null>(pending?.runId ?? null);
   const [pendingRequest, setPendingRequest] = useState(pending?.request ?? "");
   const [freshAt, setFreshAt] = useState(0);
-  const [isNew, setIsNew] = useState(false);
+  const [isNew, setIsNew] = useState(Boolean(LAUNCH));
+  useEffect(() => {
+    if (LAUNCH?.workspaceId) setPref(WORKSPACE_KEY, LAUNCH.workspaceId);
+  }, []);
   const [waitingSince, setWaitingSince] = useState(pending?.since ?? 0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const viewMode = usePref<string>(VIEW_KEY, "canvas") === "page" ? "page" : "canvas";
@@ -602,7 +615,7 @@ export const App = () => {
       {isNew ? <button type="button" className="scrim" aria-label="Cerrar nuevo mockup" tabIndex={-1} onClick={() => setIsNew(false)} /> : null}
       {isNew ? (
         <div className="float new-panel">
-          <NewMockup workspaceId={activeWorkspaceId ?? ""} workspaceName={workspaceName} isSending={isSending} choice={modelChoice} onCancel={() => setIsNew(false)} onSubmit={(request, images) => void createMockup(request, images)} />
+          <NewMockup workspaceId={activeWorkspaceId ?? ""} workspaceName={workspaceName} isSending={isSending} choice={modelChoice} onCancel={() => setIsNew(false)} onSubmit={(request, images) => void createMockup(request, images)} launch={LAUNCH} />
         </div>
       ) : null}
 

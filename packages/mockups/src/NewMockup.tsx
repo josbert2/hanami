@@ -51,6 +51,8 @@ interface NewMockupProps {
   choice: ModelChoice;
   onCancel: () => void;
   onSubmit: (request: string, images: ImagePayload[]) => void;
+  // Mandar a Mockups from Mochi's panel: the idea and the page come written in, and Mochi reads the project right away.
+  launch?: { idea: string; page: string } | null;
 }
 
 const AGENT_DECIDES = "Que decida Mochi";
@@ -163,9 +165,9 @@ const NextIcon = () => (
 
 // Nuevo mockup as a step-by-step modal: nine steps on a rail (done ones with a check and their answer), one big
 // question at a time, and Mochi's ideas for this request as chips (it reads the project once you pass step 1).
-export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCancel, onSubmit }: NewMockupProps) => {
+export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCancel, onSubmit, launch }: NewMockupProps) => {
   const baseId = useId();
-  const [answers, setAnswers] = useState<NewMockupAnswers>(() => ({ ...DEFAULT_ANSWERS, skills: [...DEFAULT_SKILLS] }));
+  const [answers, setAnswers] = useState<NewMockupAnswers>(() => ({ ...DEFAULT_ANSWERS, skills: [...DEFAULT_SKILLS], what: launch?.idea ?? "", page: launch?.page ?? "" }));
   const [stepIndex, setStepIndex] = useState(0);
   const [visited, setVisited] = useState(0);
   const [touched, setTouched] = useState<ChoiceId[]>([]);
@@ -235,6 +237,11 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
       setIsReading(false);
     }
   };
+
+  // Sent from Mochi's panel: the short analysis starts at once, so its deductions are filled in by the time you look.
+  useEffect(() => {
+    if (launch?.idea.trim()) void readProject(launch.idea.trim());
+  }, [workspaceId]);
 
   const goTo = (index: number) => {
     if (index > 0 && !answers.what.trim()) {

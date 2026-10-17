@@ -406,6 +406,21 @@ const sessionUrl = () => {
   return workspaceId ? `${UI}w/${workspaceId}${sessionId ? `/s/${sessionId}` : ""}` : UI;
 };
 
+// Mandar a Mockups: opens Lens Mockups' «Nuevo mockup» on this workspace with what you wrote (or, if the box is empty,
+// your last message) and the page you're on; Mockups reads the project with it and fills in what it can deduce.
+const MOCKUPS_URL = "http://localhost:4371/";
+const IDEA_MAX = 2000;
+const sendToMockups = () => {
+  const lastMine = [...state.items].reverse().find((item) => item.kind === "text" && item.role === "user" && item.text)?.text ?? "";
+  const idea = $("prompt").value.trim() || lastMine;
+  const url = new URL(MOCKUPS_URL);
+  url.searchParams.set("nuevo", "1");
+  if (state.target.workspaceId) url.searchParams.set("ws", state.target.workspaceId);
+  if (idea) url.searchParams.set("idea", idea.slice(0, IDEA_MAX));
+  if (PAGE_ORIGIN) url.searchParams.set("desde", PAGE_ORIGIN);
+  openUrl(url.href);
+};
+
 const answer = async (id, choice, button) => {
   for (const other of button.closest(".ask").querySelectorAll("button")) other.disabled = true;
   await api(`/permissions/${encodeURIComponent(id)}`, { method: "POST", body: { choice } }).catch(() => {});
@@ -420,6 +435,7 @@ document.addEventListener("click", (event) => {
   else if (act === "open") openUrl(sessionUrl());
   else if (act === "mic") listen();
   else if (act === "shot") void capturePage();
+  else if (act === "mockup") sendToMockups();
   else if (act === "unshot") {
     state.shots.splice(Number(button.dataset.index), 1);
     renderShots();
