@@ -2,7 +2,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
 import { ComposerBeamPreview } from "./composer-beam-preview";
-import { COMPOSER_BEAM_COLORS, COMPOSER_BEAM_STYLES, TAB_FINISH_STYLES } from "./appearance-constants";
+import { COMPOSER_BEAM_COLORS, COMPOSER_BEAM_STYLES } from "./appearance-constants";
 import { appearanceNumber, useAppearanceStore } from "./appearance-store";
 import { RangeInput } from "./range-input";
 import { SettingsRowText } from "./settings-row-text";
@@ -41,14 +41,6 @@ export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           </div>
         ) : null}
         {values.composerBeam && values.composerBeam !== "off" ? <ComposerBeamPreview /> : null}
-        <div className="settings-row">
-          <SettingsRowText label="Borde animado de las pestañas" hint="El mismo brillo en cada pestaña según su corrida: tus colores trabajando, dorado si espera permiso, verde cuando terminó (hasta que la abras) y rojo si falló." />
-          <SwitchButton id="pref-tabs-beam" label="Borde animado de las pestañas" isOn={values.tabsBeam === "on"} onToggle={() => setAppearance({ tabsBeam: values.tabsBeam === "on" ? "off" : "on" })} />
-        </div>
-        <div className="settings-row">
-          <SettingsRowText label="Pestaña que terminó" hint="Cómo avisa una pestaña que terminó sin que la estés mirando, hasta que la abras." />
-          <AppearancePicker id="pref-tabs-finish" title="Pestaña que terminó" srLabel="Pestaña que terminó" options={TAB_FINISH_STYLES} value={String(values.tabsFinish ?? "beam")} onChange={(value) => setAppearance({ tabsFinish: value })} />
-        </div>
         <div className="settings-row">
           <SettingsRowText label="Animación de paneles" hint="Cuánto tarda en abrirse el panel de trabajo, la barra lateral y las sesiones. 0 = instantáneo." />
           <div className="range-field">

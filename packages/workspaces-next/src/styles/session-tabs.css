@@ -189,15 +189,15 @@
 .tabbar-ctx .ctx-item:disabled { opacity: 0.4; cursor: default; }
 .tabbar-ctx-kbd { margin-left: auto; font: inherit; font-size: 11px; color: var(--dim-3, #8a8a8a); }
 
-/* A tab you weren't on that just finished: a band of success light crosses it once, then it stays softly tinted (with
+/* «Pestaña que terminó → Verde» (Ajustes → Pestañas → Efectos): a tab you weren't on that just finished: a band of success light crosses it once, then it stays softly tinted (with
    a thin success line at its foot) until you open it. */
-.tabbar-tab.is-unread:not([aria-selected="true"]) {
+:root[data-pref-tabs-finish="green"] .tabbar-tab.is-unread:not([aria-selected="true"]) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--state-done) 12%, transparent), color-mix(in srgb, var(--state-done) 3%, transparent));
   box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--state-done) 45%, transparent);
 }
 /* Finished and unread: a soft beam of success light travels left to right across it, with a brighter spark running
    along its bottom edge, until you open it. */
-.tabbar-tab.is-unread:not([aria-selected="true"]):not(.is-just-done)::after {
+:root[data-pref-tabs-finish="green"] .tabbar-tab.is-unread:not([aria-selected="true"]):not(.is-just-done)::after {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 10px 10px 0 0; pointer-events: none;
   background:
     radial-gradient(60% 140% at 50% 100%, color-mix(in srgb, var(--state-done) 55%, transparent), transparent 70%),
@@ -216,7 +216,7 @@
   100% { background-position: 160% 0, 160% 100%; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .tabbar-tab.is-unread:not([aria-selected="true"])::after { animation: none; opacity: 0; } }
-.tabbar-tab.is-just-done::after {
+:root[data-pref-tabs-finish="green"] .tabbar-tab.is-just-done::after {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 10px 10px 0 0; pointer-events: none;
   background: linear-gradient(105deg, transparent 25%, color-mix(in srgb, var(--state-done) 55%, transparent) 45%, color-mix(in srgb, white 45%, var(--state-done)) 50%, color-mix(in srgb, var(--state-done) 55%, transparent) 55%, transparent 75%);
   background-size: 260% 100%;
@@ -265,7 +265,7 @@
 .tabbar-tab .tabbar-hover, .tabbar-tab:not([aria-selected="true"]):hover .tabbar-hover { inset: 0; border-radius: 9px; }
 .tabbar-tab :is(.tab-strip-ember, .tab-strip-gradient, .tab-strip-cover),
 .tabbar-tab[aria-selected="true"] :is(.tab-strip-ember, .tab-strip-gradient, .tab-strip-cover) { border-radius: 9px; }
-.tabbar-tab.is-unread:not([aria-selected="true"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-done) 40%, transparent); }
+:root[data-pref-tabs-finish="green"] .tabbar-tab.is-unread:not([aria-selected="true"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--state-done) 40%, transparent); }
 .tabbar-tab.is-unread:not([aria-selected="true"]):not(.is-just-done)::after, .tabbar-tab.is-just-done::after { border-radius: 9px; }
 .tabbar-num { top: 8px; }
 .tabbar-new { margin: 0 0 0 6px; }

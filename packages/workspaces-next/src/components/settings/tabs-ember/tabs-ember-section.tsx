@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
-import { APPEARANCE_DEFAULTS, TAB_BAR_SWATCHES, TAB_SOLID_SWATCHES } from "@/components/settings/appearance/appearance-constants";
+import { APPEARANCE_DEFAULTS, TAB_BAR_SWATCHES, TAB_FINISH_STYLES, TAB_SOLID_SWATCHES } from "@/components/settings/appearance/appearance-constants";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { RangeInput } from "@/components/settings/appearance/range-input";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
@@ -199,6 +199,17 @@ export const TabsEmberSection = () => {
               <input type="color" value={(barColor || "#111114").toLowerCase()} onChange={(event) => setAppearance({ tabsBarColor: event.target.value.toUpperCase() }, "bar-color")} />
             </label>
           </span>
+        </div>
+      </div>
+      {/* Efectos: how the tabs react to their runs (the running beam, and how a finished one shows it). */}
+      <div className="settings-card">
+        <div className="settings-row">
+          <SettingsRowText label="Borde animado de las pestañas" hint="El mismo brillo en cada pestaña según su corrida: tus colores trabajando, dorado si espera permiso, verde cuando terminó (hasta que la abras) y rojo si falló." />
+          <SwitchButton id="pref-tabs-beam" label="Borde animado de las pestañas" isOn={values.tabsBeam === "on"} onToggle={() => setAppearance({ tabsBeam: values.tabsBeam === "on" ? "off" : "on" })} />
+        </div>
+        <div className="settings-row">
+          <SettingsRowText label="Pestaña que terminó" hint="Cómo avisa una pestaña que terminó sin que la estés mirando, hasta que la abras: nada, el verde de siempre, el brillo del borde o un degradado fluido que la recorre." />
+          <AppearancePicker id="pref-tabs-finish" title="Pestaña que terminó" srLabel="Pestaña que terminó" options={TAB_FINISH_STYLES} value={String(values.tabsFinish ?? "none")} onChange={(value) => setAppearance({ tabsFinish: value })} />
         </div>
       </div>
       <div className="settings-card tabs-ember-card">

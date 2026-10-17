@@ -14,10 +14,10 @@ const STATE_OF: Record<SessionTabStatus, BeamState> = { working: "working", appr
 // while it works, gold while it waits, green once it finished (until you open it), red on an error. Idle tabs (and Modo
 // lite) draw nothing. It sits inside the tab as a layer, so the strip's layout and dragging don't change.
 export const TabBeam = ({ status }: { status: SessionTabStatus }) => {
-  const { isOn, isFluidFinish, colors, isLite, scheme } = useAppearanceStore(
+  const { isOn, finishMode, colors, isLite, scheme } = useAppearanceStore(
     useShallow((state) => ({
       isOn: appearanceText(state.values, "tabsBeam") === "on",
-      isFluidFinish: appearanceText(state.values, "tabsFinish") === "fluid",
+      finishMode: appearanceText(state.values, "tabsFinish"),
       colors: appearanceText(state.values, "composerBeamColors"),
       isLite: state.values.lite === "on",
       scheme: state.values.scheme,
@@ -25,7 +25,7 @@ export const TabBeam = ({ status }: { status: SessionTabStatus }) => {
   );
   if (isLite || status === "idle") return null;
   // Finished and unseen, in «Degradado fluido» mode: the fluid gradient crosses the tab left to right until you open it.
-  if (status === "unread" && isFluidFinish) {
+  if (status === "unread" && finishMode === "fluid") {
     return (
       <span className="tab-fluid" aria-hidden="true">
         <Suspense fallback={null}>
@@ -34,6 +34,9 @@ export const TabBeam = ({ status }: { status: SessionTabStatus }) => {
       </span>
     );
   }
+  // Finished and unseen in «Brillo del borde» mode: the green beam, even with the running-tab beam off; in «Verde» or
+  // «Ninguno» the tab's own CSS (or nothing) shows it.
+  if (status === "unread") return finishMode === "beam" ? <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "sm", colors, isReacting: true, scheme, state: "done" })}><span className="tab-beam-fill" /></BorderBeam> : null;
   if (!isOn) return null;
   return (
     <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "sm", colors, isReacting: true, scheme, state: STATE_OF[status] })}>
