@@ -162,7 +162,7 @@
         ${isQuestion
           ? `<div class="row"><button class="b p" data-act="open" data-url="${esc(p.link)}">Responder en Workspaces</button></div>`
           : `<div class="row"><button class="b" data-act="deny" data-id="${esc(p.id)}">${isPlan ? "Seguir planeando" : "Rechazar"}</button><button class="b p" data-act="allow" data-id="${esc(p.id)}">${isPlan ? "Implementar" : "Permitir"}</button></div>
-             <div class="row"><button class="b" data-act="open" data-url="${esc(p.link)}">Abrir la sesión</button></div>`}
+             <div class="row">${p.canAlwaysAllow && !isPlan ? `<button class="b" data-act="always" data-id="${esc(p.id)}">Permitir siempre</button>` : ""}<button class="b" data-act="open" data-url="${esc(p.link)}">Abrir la sesión</button></div>`}
       </div>`;
     }
     if (card.kind === "finished") {
@@ -273,7 +273,7 @@
       if (p) { card = { kind: "permission", item: p }; render(); }
       return;
     }
-    if (act === "allow" || act === "deny") {
+    if (act === "allow" || act === "always" || act === "deny") {
       for (const button of shadow.querySelectorAll(".card button.b")) button.disabled = true;
       const result = await send({ type: "corner-answer", id: el.dataset.id, choice: act });
       seen.add(`perm:${el.dataset.id}`);

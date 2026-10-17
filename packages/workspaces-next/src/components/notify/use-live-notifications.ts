@@ -123,6 +123,8 @@ export const useLiveNotifications = () => {
       persistent: true,
       actions: [
         { label: "Permitir", tone: "warn", run: () => void answerPermission(permission.id, { choice: "allow" }) },
+        // Saves the tool's suggested rule (e.g. that command) so it doesn't ask again.
+        ...(permission.canAlwaysAllow ? [{ label: "Permitir siempre", run: () => void answerPermission(permission.id, { choice: "always" }) }] : []),
         { label: "Rechazar", run: () => void answerPermission(permission.id, { choice: "deny" }) },
         { label: "Abrir", run: openRun },
       ],

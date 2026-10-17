@@ -24,7 +24,8 @@ interface GlobeContent {
   permission: RichPermission | null;
 }
 
-const PERMISSION_CHOICES: ("allow" | "deny")[] = ["allow", "deny"];
+const PERMISSION_LABELS = { allow: "Permitir", always: "Permitir siempre", deny: "Rechazar" } as const;
+type PermissionChoice = keyof typeof PERMISSION_LABELS;
 const IN_THREAD_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
 const GLOBE_ACTION_SELECTOR = "[data-globe-permission], [data-globe-open-run], [data-globe-water], [data-globe-music]";
 
@@ -49,7 +50,7 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
   const [isAnswering, setIsAnswering] = useState(false);
   const isMusicPlaying = useIslandExtrasStore((state) => state.music.isPlaying);
   const content = model && isShown ? globeContent(model, permissions) : null;
-  const answer = (permissionId: string, choice: "allow" | "deny") => {
+  const answer = (permissionId: string, choice: PermissionChoice) => {
     setIsAnswering(true);
     apiRequest(`/permissions/${permissionId}`, { method: "POST", body: { choice } })
       .catch(() => notify({ kind: "error", title: "No se pudo responder el permiso", body: "Vuelve a intentarlo o ábrelo en su sesión." }))
@@ -62,9 +63,10 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
         {permission.toolName === "AskUserQuestion" ? "Responder" : "Ver plan"}
       </button>
     ) : (
-      PERMISSION_CHOICES.map((choice) => (
+      // «Permitir siempre» only when the tool brought a rule to save.
+      (["allow", ...(permission.canAlwaysAllow ? ["always"] : []), "deny"] as PermissionChoice[]).map((choice) => (
         <button type="button" key={choice} className={`toast-action${choice === "allow" ? " is-primary" : ""}`} data-globe-permission={permission.id} data-choice={choice} disabled={isAnswering} onClick={() => answer(permission.id, choice)}>
-          {choice === "allow" ? "Permitir" : "Rechazar"}
+          {PERMISSION_LABELS[choice]}
         </button>
       ))
     )

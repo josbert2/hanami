@@ -19,7 +19,7 @@ const readCorner = async () => {
         ok: true,
         live: (runs.live ?? []).map((run) => ({ runId: run.runId, workspaceId: run.workspaceId, sessionId: run.sessionId, name: nameOf(run.workspaceId), color: colorOf(run.workspaceId), state: run.state, activity: run.activity ?? "", title: run.title ?? "", link: wsUrl(run.workspaceId, run.sessionId) })),
         finished: (runs.recent ?? []).filter((run) => run.state === "finished" && run.endedAt).slice(0, 5).map((run) => ({ runId: run.runId, name: nameOf(run.workspaceId), title: run.title ?? "", endedAt: run.endedAt, link: wsUrl(run.workspaceId, run.sessionId) })),
-        permissions: (waiting.permissions ?? []).map((permission) => ({ id: permission.id, runId: permission.runId, name: nameOf(permission.workspaceId), toolName: permission.toolName, detail: permission.toolName === "AskUserQuestion" ? permission.input?.questions?.[0]?.question ?? "" : permissionDetail(permission), link: wsUrl(permission.workspaceId, permission.sessionId) })),
+        permissions: (waiting.permissions ?? []).map((permission) => ({ id: permission.id, runId: permission.runId, name: nameOf(permission.workspaceId), toolName: permission.toolName, canAlwaysAllow: permission.canAlwaysAllow === true, detail: permission.toolName === "AskUserQuestion" ? permission.input?.questions?.[0]?.question ?? "" : permissionDetail(permission), link: wsUrl(permission.workspaceId, permission.sessionId) })),
       };
       cornerCache = { at: Date.now(), value, pending: null };
       return value;
@@ -37,7 +37,7 @@ chrome.runtime.onMessage.addListener((message, _sender, reply) => {
     return true;
   }
   if (message?.type === "corner-answer" && message.id) {
-    fetch(`${API}/permissions/${encodeURIComponent(message.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choice: message.choice === "allow" ? "allow" : "deny" }) })
+    fetch(`${API}/permissions/${encodeURIComponent(message.id)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ choice: ["allow", "always"].includes(message.choice) ? message.choice : "deny" }) })
       .then((res) => {
         cornerCache.at = 0;
         reply({ ok: res.ok, status: res.status });

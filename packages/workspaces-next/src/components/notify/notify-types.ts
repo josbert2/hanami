@@ -50,6 +50,8 @@ export interface RichPermission {
   summary: string;
   command: string;
   question: string;
+  // The tool brought permission suggestions, so «Permitir siempre» can save them (the server sends it).
+  canAlwaysAllow: boolean;
 }
 
 export interface RunLike {

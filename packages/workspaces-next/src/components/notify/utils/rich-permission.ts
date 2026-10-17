@@ -17,5 +17,6 @@ export const toRichPermission = (value: unknown): RichPermission | null => {
     summary: textOf(value.summary),
     command: input.command === undefined || input.command === null ? "" : String(input.command),
     question: textOf(firstQuestion.question),
+    canAlwaysAllow: value.canAlwaysAllow === true,
   };
 };
