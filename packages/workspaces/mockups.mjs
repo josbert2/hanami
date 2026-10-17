@@ -122,6 +122,24 @@ export const withBaseHref = (html, baseHref) => {
 };
 
 // Sorting the made mockups: assign them to a workspace (null goes back to the automatic guess) and/or a category.
+// Mockups an agent registered during a run land with no workspace when it saves them without a folder or page: once the
+// run ends, the ones created while it ran and still unowned go to the run's workspace (never ones already filed).
+export const claimRunMockups = ({ workspaceId, since }) => {
+  if (!workspaceId || !existsSync(MOCKUPS_DIRECTORY)) return [];
+  const claimed = [];
+  for (const mockupId of readdirSync(MOCKUPS_DIRECTORY)) {
+    const file = join(MOCKUPS_DIRECTORY, mockupId, "meta.json");
+    if (!existsSync(join(MOCKUPS_DIRECTORY, mockupId, "mockup.html"))) continue;
+    const meta = readJson(file, null);
+    if (!meta || meta.workspaceId || meta.carpeta || meta.pagina) continue;
+    const createdAt = Date.parse(meta.creado ?? "") || statSync(join(MOCKUPS_DIRECTORY, mockupId, "mockup.html")).mtimeMs;
+    if (createdAt < since) continue;
+    writeFileSync(file, JSON.stringify({ ...meta, workspaceId: String(workspaceId) }, null, 2));
+    claimed.push(mockupId);
+  }
+  return claimed;
+};
+
 export const organizeMockups = ({ ids, workspaceId, category }) => {
   const changed = [];
   for (const mockupId of (Array.isArray(ids) ? ids : []).map(String)) {

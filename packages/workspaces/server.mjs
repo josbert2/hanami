@@ -31,7 +31,7 @@ import { applyMemory, suggestMemory } from "./memory.mjs";
 import { CHECKLIST_RULES } from "./checklists.mjs";
 import { deleteDesignSystem, deleteMockup, readDesignSystem, readMockupPrefs, setMockupArchived, writeDesignSystem, writeMockupPrefs } from "./mockups-db.mjs";
 import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./design-systems.mjs";
-import { listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
+import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
@@ -1822,6 +1822,10 @@ const endRun = (liveRun, finalState) => {
     runs.delete(liveRun.id);
     saveLiveRuns();
     setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
+    // A mockup the run registered without a folder or page goes to this run's workspace, not «Sin workspace».
+    try {
+      claimRunMockups({ workspaceId: liveRun.workspaceId, since: (liveRun.startedAt ?? Date.now()) - 5000 });
+    } catch {}
     const changes = [...liveRun.changes.values()];
     appendRunLog({
       runId: liveRun.id,
