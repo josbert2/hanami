@@ -719,3 +719,31 @@ button.option:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--b
 .ds-rebuild { justify-self: start; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: none; color: var(--ink-3); font: inherit; font-size: 12px; font-weight: 500; }
 .ds-rebuild:hover:not(:disabled) { background: var(--hover); color: var(--ink-1); }
 .ds-error { color: var(--danger); font-size: 12px; padding: 0 4px; }
+
+/* Under Recientes, for the open mockup: what it holds by category, and its timeline. */
+.outline, .timeline { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.outline .drawer-head, .timeline .drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.outline .drawer-head em { font: 500 11.5px var(--mono); font-style: normal; color: var(--ink-3); }
+.outline-group { display: grid; gap: 1px; margin-bottom: 6px; }
+.outline-title { padding: 2px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.outline-title em { font: 500 11px var(--mono); font-style: normal; }
+.outline-item { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font-size: 12.5px; text-align: left; cursor: pointer; transition: background-color 120ms ease-out; }
+.outline-item:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.outline-item[aria-current="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.outline-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outline-parent { flex: none; font-size: 11px; color: var(--ink-3); }
+.timeline ol { margin: 0; padding: 0 0 4px; list-style: none; }
+.timeline-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; padding: 4px 8px 4px 22px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font-size: 12.5px; text-align: left; cursor: pointer; }
+button.timeline-item:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.timeline-item[aria-current="true"] { color: var(--ink); font-weight: 500; }
+.timeline-item.is-static { cursor: default; }
+.timeline-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeline-item time { flex: none; font-size: 11px; color: var(--ink-3); }
+/* The line down the left with a dot per event: filled for «Actual», hollow for versions, square for «Creado». */
+.timeline li { position: relative; }
+.timeline li + li::before { content: ""; position: absolute; left: 11px; top: -10px; height: 18px; width: 1px; background: var(--border); }
+.timeline-item i { position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.timeline-item i.is-now { background: var(--accent, #0ea5a4); box-shadow: none; }
+.timeline-item i.is-start { border-radius: 2px; background: var(--ink-3); box-shadow: none; }
+/* With the outline and timeline the drawer can get tall: it scrolls instead of running under the zoom bar. */
+.float.drawer { max-height: calc(100vh - 220px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

@@ -24,6 +24,7 @@ import { MockupMenu } from "./mockup-menu";
 import { MockupThumb } from "./mockup-thumb";
 import { NewMockup } from "./NewMockup";
 import { relativeTime } from "./time";
+import { MockupOutline } from "./mockup-outline";
 import type { ImagePayload, MockupFrame, MockupNote } from "./types";
 import { isTypingTarget } from "./utils/is-typing-target";
 
@@ -373,6 +374,7 @@ export const App = () => {
             pageWidth={chosenWidth || NATURAL_WIDTH}
             selectedLabel={frameLabel}
             onSelect={setFrameLabel}
+            onFrames={setFrames}
             boardBar={<BoardBar versions={info.data?.versions ?? []} version={version} updatedAt={updatedAt} onPickVersion={setVersion} onRestore={(target) => void restore(target)} run={run} />}
           />
         ) : null}
@@ -524,6 +526,7 @@ export const App = () => {
             Buscar en el historial
             <em>{mockups.length}</em>
           </button>
+          {current && !isNew && !waitingSince ? <MockupOutline frames={frames} selected={frameLabel} onSelect={setFrameLabel} info={info.data} version={version} onPickVersion={setVersion} /> : null}
         </aside>
       )}
 

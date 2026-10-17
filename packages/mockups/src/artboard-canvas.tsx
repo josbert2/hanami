@@ -46,6 +46,8 @@ interface ArtboardCanvasProps {
   onSelect: (label: string | null) => void;
   /** Rendered over the selected artboard (or the first one), next to its name: status and versions. */
   boardBar?: ReactNode;
+  /** The frame labels found in the page (empty when it has none), for the outline under Recientes. */
+  onFrames?: (labels: string[]) => void;
 }
 
 const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
@@ -105,7 +107,7 @@ const Artboard = ({ pageUrl, label, pageWidth, size, onSize }: { pageUrl: string
 // Lienzo, like Figma or XD: each variant or state of the mockup as its own artboard, side by side on an infinite
 // canvas. Wheel or trackpad pans, Ctrl/⌘ + wheel or a pinch zooms around the pointer, Space-drag or the hand tool
 // drags, a click selects an artboard and a double click zooms to it. Shift+1 fits everything, Shift+2 the selection.
-export const ArtboardCanvas = ({ mockupId, pageUrl, pageWidth, selectedLabel, onSelect, boardBar }: ArtboardCanvasProps) => {
+export const ArtboardCanvas = ({ mockupId, pageUrl, pageWidth, selectedLabel, onSelect, boardBar, onFrames }: ArtboardCanvasProps) => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [labels, setLabels] = useState<(string | null)[] | null>(null);
   const [sizes, setSizes] = useState<Record<number, ArtboardSize>>({});
@@ -124,6 +126,7 @@ export const ArtboardCanvas = ({ mockupId, pageUrl, pageWidth, selectedLabel, on
     if (!doc?.body) return;
     const frames = findFrames(doc);
     setLabels(frames.length ? frames.map((frame) => frame.label) : [null]);
+    onFrames?.(frames.map((frame) => frame.label));
   };
   // Another page (another mockup or one of its versions) re-reads the artboards; only another mockup re-frames.
   useEffect(() => {
