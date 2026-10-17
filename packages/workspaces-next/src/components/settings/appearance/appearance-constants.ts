@@ -44,6 +44,8 @@ export const APPEARANCE_DEFAULTS = {
   // Borde animado del composer (border-beam): "off", "md" (a beam going round), "line" (along the foot) or "pulse-inner".
   composerBeam: "off",
   composerBeamColors: "colorful",
+  // "on": the beam follows the run (works, waits, ends well or with an error); "off": always on.
+  composerBeamReact: "on",
   tabsGradientType: "AURORA",
   tabsGradientPreset: "",
   tabsGradientSpeed: 40,

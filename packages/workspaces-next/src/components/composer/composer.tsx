@@ -243,7 +243,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       />
       <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
-      <ComposerBeam>
+      <ComposerBeam run={run}>
       <div className="composer-box relative isolate" {...(ownDropTarget ? fileDrop.dropHandlers : {})}>
         <FluidSweep playKey={sweepKey} />
         {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}

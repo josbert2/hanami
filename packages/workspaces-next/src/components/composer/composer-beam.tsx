@@ -1,18 +1,54 @@
 import { BorderBeam, type BorderBeamColorVariant, type BorderBeamProps } from "border-beam";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useShallow } from "zustand/react/shallow";
+import type { Run } from "@/api/types";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { useRunsStore } from "@/live/runs-store";
+
+// How long the finish flash (green when it went well, red-orange on an error) stays before the beam fades out.
+const FLASH_MS = 2600;
+const FLASH_COLORS: Record<"done" | "error", BorderBeamColorVariant> = { done: "forest", error: "sunset" };
 
 // Ajustes → Apariencia → Movimiento → Borde animado del composer: border-beam's glow around the box (a beam going
-// round, one along the foot, or a soft breathing edge). Off, or in Modo lite, the box renders bare, exactly as before.
-export const ComposerBeam = ({ children }: { children: ReactNode }) => {
-  const { style, colors, isLite, scheme } = useAppearanceStore(
-    useShallow((state) => ({ style: appearanceText(state.values, "composerBeam"), colors: appearanceText(state.values, "composerBeamColors"), isLite: state.values.lite === "on", scheme: state.values.scheme })),
+// round, one along the foot, or a soft breathing edge). With «Reacciona a la corrida» it follows the run: your colors
+// while it works, gold while it waits for your permission, a green or red-orange flash when it ends, faded out when
+// idle. Off, or in Modo lite, the box renders bare, exactly as before.
+export const ComposerBeam = ({ run, children }: { run: Run | undefined; children: ReactNode }) => {
+  const { style, colors, isReacting, isLite, scheme } = useAppearanceStore(
+    useShallow((state) => ({
+      style: appearanceText(state.values, "composerBeam"),
+      colors: appearanceText(state.values, "composerBeamColors"),
+      isReacting: appearanceText(state.values, "composerBeamReact") === "on",
+      isLite: state.values.lite === "on",
+      scheme: state.values.scheme,
+    })),
   );
+  const [flash, setFlash] = useState<"done" | "error" | null>(null);
+  const lastRunId = useRef<string | null>(null);
+
+  // When the run this composer follows ends, how it ended (kept in finishedRuns) picks the flash.
+  useEffect(() => {
+    if (run) {
+      lastRunId.current = run.runId;
+      setFlash(null);
+      return;
+    }
+    const endedId = lastRunId.current;
+    lastRunId.current = null;
+    const ended = endedId ? useRunsStore.getState().finishedRuns[endedId] : undefined;
+    const next = ended?.state === "finished" ? "done" : ended?.state === "error" ? "error" : null;
+    if (!next) return;
+    setFlash(next);
+    const timer = window.setTimeout(() => setFlash(null), FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [run?.runId]);
+
   if (style === "off" || isLite) return <>{children}</>;
   const theme = scheme === "light" ? "light" : scheme === "system" ? "auto" : "dark";
+  const colorVariant = isReacting && flash ? FLASH_COLORS[flash] : isReacting && run?.state === "approval" ? "gold" : (colors as BorderBeamColorVariant);
+  const isActive = !isReacting || Boolean(run) || Boolean(flash);
   return (
-    <BorderBeam className="composer-beam" size={style as BorderBeamProps["size"]} colorVariant={colors as BorderBeamColorVariant} theme={theme}>
+    <BorderBeam className="composer-beam" size={style as BorderBeamProps["size"]} colorVariant={colorVariant} theme={theme} active={isActive}>
       {children}
     </BorderBeam>
   );
