@@ -63,7 +63,9 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
       {groups.length ? (
         <section className="float side-card outline" aria-label="En este mockup">
           <CardHead title="En este mockup" count={frames.length} isOpen={isOutlineOpen} onToggle={() => setPref(OUTLINE_OPEN_KEY, !isOutlineOpen)} />
-          {isOutlineOpen && groups.map((group) => (
+          <div className={`side-card-body${isOutlineOpen ? "" : " is-closed"}`} aria-hidden={!isOutlineOpen || undefined}>
+          <div>
+          {groups.map((group) => (
             <div key={group.title} className="outline-group">
               <span className="outline-title">
                 {group.title} <em>{group.items.length}</em>
@@ -76,12 +78,15 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
               ))}
             </div>
           ))}
+          </div>
+          </div>
         </section>
       ) : null}
       {info ? (
         <section className="float side-card timeline" aria-label="Línea de tiempo">
           <CardHead title="Línea de tiempo" count={versions.length + 2} isOpen={isTimelineOpen} onToggle={() => setPref(TIMELINE_OPEN_KEY, !isTimelineOpen)} />
-          <ol hidden={!isTimelineOpen}>
+          <div className={`side-card-body${isTimelineOpen ? "" : " is-closed"}`} aria-hidden={!isTimelineOpen || undefined}>
+          <ol>
             <li>
               <button type="button" className="timeline-item" aria-current={version === null || undefined} onClick={() => onPickVersion(null)}>
                 <i className="is-now" />
@@ -108,6 +113,7 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
               </span>
             </li>
           </ol>
+          </div>
         </section>
       ) : null}
     </>

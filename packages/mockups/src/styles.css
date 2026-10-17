@@ -753,3 +753,9 @@ button.timeline-item:hover { background: color-mix(in srgb, var(--ink) 5%, trans
 .side-card-head svg { flex: none; fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 150ms ease-out; }
 .side-card-head[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .side-card-head[aria-expanded="false"] { padding-bottom: 2px; }
+/* Folding animates: the body's row goes from its height to 0 (grid 1fr → 0fr) while it fades and lifts a little. */
+.side-card-body { display: grid; grid-template-rows: 1fr; opacity: 1; transform: none; transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out, transform 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.side-card-body > * { min-height: 0; overflow: hidden; }
+.side-card-body.is-closed { grid-template-rows: 0fr; opacity: 0; transform: translateY(-4px); pointer-events: none; }
+.side-card-head[aria-expanded="false"] { padding-bottom: 2px; transition: padding 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .side-card-body, .side-card-head svg { transition: none; } }
