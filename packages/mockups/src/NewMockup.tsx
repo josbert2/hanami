@@ -52,7 +52,7 @@ interface NewMockupProps {
   onCancel: () => void;
   onSubmit: (request: string, images: ImagePayload[]) => void;
   // Mandar a Mockups from Mochi's panel: the idea and the page come written in, and Mochi reads the project right away.
-  launch?: { idea: string; page: string } | null;
+  launch?: { idea: string; page: string; sessionId: string } | null;
 }
 
 const AGENT_DECIDES = "Que decida Mochi";
@@ -238,9 +238,30 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
     }
   };
 
-  // Sent from Mochi's panel: the short analysis starts at once, so its deductions are filled in by the time you look.
+  // Sent from Mochi's panel: Mochi (claude, one turn) reads the idea with that chat and the page and fills every step it
+  // can — the request rewritten, for whom, what it should provoke and the format choices — then opens «Revisar y crear».
+  const [isFilling, setIsFilling] = useState(Boolean(launch));
   useEffect(() => {
-    if (launch?.idea.trim()) void readProject(launch.idea.trim());
+    if (!launch || !workspaceId) return;
+    const idea = launch.idea.trim();
+    setReadIdea(idea);
+    void Promise.race([assistMockup(workspaceId, idea, { sessionId: launch.sessionId || undefined, page: launch.page || undefined }), new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("tardó demasiado")), ASSIST_TIMEOUT_MS))])
+      .then((result) => {
+        setAssist(result);
+        setAnswers((current) => {
+          const next = { ...current };
+          for (const [key, value] of Object.entries(result.known)) if (value && isChoiceId(key)) next[key] = value;
+          if (result.brief) next.what = result.brief;
+          if (result.audience.guess) next.audience = result.audience.guess;
+          const goal = result.goal.guess ?? result.goal.options[0];
+          if (goal) next.goal = goal;
+          return next;
+        });
+        setStepIndex(STEPS.length - 1);
+        setVisited(STEPS.length - 1);
+      })
+      .catch(() => setAssist(null))
+      .finally(() => setIsFilling(false));
   }, [workspaceId]);
 
   const goTo = (index: number) => {
@@ -568,6 +589,7 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
               Paso {stepIndex + 1} de {STEPS.length}
             </span>
             {step.isNoAiSlop ? <span className="tag">viene de no-ai-slop</span> : null}
+            {isFilling ? <span className="tag">Mochi completa el pedido con tu chat y la página…</span> : null}
           </div>
           <h3 ref={headingRef} tabIndex={-1}>
             {step.question}

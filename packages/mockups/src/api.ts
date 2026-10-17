@@ -68,7 +68,8 @@ export const WORKSPACES_URL = "http://localhost:5180";
 export const sessionUrl = (run: Run) => (run.sessionId ? `${WORKSPACES_URL}/w/${run.workspaceId}/s/${run.sessionId}` : `${WORKSPACES_URL}/w/${run.workspaceId}`);
 
 export const buildDesignSystem = (workspaceId: string) => api<{ system: WorkspaceDesignSystem }>(`/workspaces/${workspaceId}/design-system`, { method: "POST" });
-export const assistMockup = (workspaceId: string, idea: string) => api<MockupAssist>(`/workspaces/${workspaceId}/mockups/assist`, { method: "POST", body: { idea } });
+export const assistMockup = (workspaceId: string, idea: string, from?: { sessionId?: string; page?: string }) =>
+  api<MockupAssist>(`/workspaces/${workspaceId}/mockups/assist`, { method: "POST", body: { idea, ...from } });
 
 export interface WorkspaceSession {
   sessionId: string;

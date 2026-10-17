@@ -99,7 +99,7 @@ export interface MockupAssist {
   brief: string;
   known: Partial<Record<"mode" | "platform" | "theme" | "density" | "direction" | "tone" | "data", string>>;
   audience: { guess: string | null; options: string[] };
-  goal: { options: string[] };
+  goal: { guess?: string | null; options: string[] };
 }
 
 /** An image attached to a request: shown as a thumbnail, sent as base64. */

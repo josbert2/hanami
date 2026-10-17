@@ -63,7 +63,7 @@ const readLaunch = () => {
   const params = new URLSearchParams(location.search);
   if (params.get("nuevo") !== "1") return null;
   history.replaceState(null, "", location.pathname);
-  return { workspaceId: params.get("ws") || null, idea: params.get("idea")?.trim() ?? "", page: params.get("desde")?.trim() ?? "" };
+  return { workspaceId: params.get("ws") || null, sessionId: params.get("sesion") || "", idea: params.get("idea")?.trim() ?? "", page: params.get("desde")?.trim() ?? "" };
 };
 const LAUNCH = readLaunch();
 

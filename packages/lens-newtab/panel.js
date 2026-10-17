@@ -407,7 +407,8 @@ const sessionUrl = () => {
 };
 
 // Mandar a Mockups: opens Lens Mockups' «Nuevo mockup» on this workspace with what you wrote (or, if the box is empty,
-// your last message) and the page you're on; Mockups reads the project with it and fills in what it can deduce.
+// your last message), this chat and the page you're on; Mockups' Mochi fills in every step it can and leaves it ready to
+// review and create.
 const MOCKUPS_URL = "http://localhost:4371/";
 const IDEA_MAX = 2000;
 const sendToMockups = () => {
@@ -416,6 +417,8 @@ const sendToMockups = () => {
   const url = new URL(MOCKUPS_URL);
   url.searchParams.set("nuevo", "1");
   if (state.target.workspaceId) url.searchParams.set("ws", state.target.workspaceId);
+  // The chat here goes too: Mockups' Mochi reads it to fill in what a short idea leaves out.
+  if (state.target.sessionId) url.searchParams.set("sesion", state.target.sessionId);
   if (idea) url.searchParams.set("idea", idea.slice(0, IDEA_MAX));
   if (PAGE_ORIGIN) url.searchParams.set("desde", PAGE_ORIGIN);
   openUrl(url.href);

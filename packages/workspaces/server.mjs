@@ -3877,13 +3877,22 @@ const route = async (request, response) => {
     if (parts[4] === "assist" && method === "POST") {
       const body = await readBody(request);
       const idea = String(body.idea ?? "").trim().slice(0, 1200);
-      if (!idea) throw new HttpError(400, "Escribe qué diseñamos");
+      // Sent from Mochi's panel on a page: the conversation there and the page say what a short idea leaves out.
+      const page = String(body.page ?? "").trim().slice(0, 300);
+      const sessionId = typeof body.sessionId === "string" && /^[\w-]{8,80}$/.test(body.sessionId) ? body.sessionId : "";
+      const conversation = sessionId
+        ? (await loadSessionItems(workspace, sessionId, { limit: 40 }).catch(() => []))
+            .filter((item) => item.kind === "text" && item.text && (item.role === "user" || item.role === "assistant"))
+            .slice(-12)
+            .map((item) => `${item.role === "user" ? "Usuario" : "Mochi"}: ${String(item.text).replace(/\s+/g, " ").slice(0, 400)}`)
+        : [];
+      if (!idea && !conversation.length) throw new HttpError(400, "Escribe qué diseñamos");
       const recentRequests = listMockups({ workspaces: [{ id: workspace.id, name: workspace.name, path: workspace.path, agentName: agentNameFor(workspace) }], currentId: workspace.id })
         .filter((item) => item.workspaceId === workspace.id)
         .slice(0, 8)
         .map((item) => String(item.request).slice(0, 120));
       try {
-        return sendJson(response, 200, parseMockupAssist(await askClaudeOnce(mockupAssistPrompt({ idea, workspace, recentRequests }))));
+        return sendJson(response, 200, parseMockupAssist(await askClaudeOnce(mockupAssistPrompt({ idea, workspace, recentRequests, conversation, page }))));
       } catch (error) {
         throw new HttpError(502, `Mochi no pudo leer el pedido: ${error.message}`);
       }

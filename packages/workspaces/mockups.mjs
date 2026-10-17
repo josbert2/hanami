@@ -270,16 +270,18 @@ const projectNotes = (folder) => {
   return "";
 };
 
-export const mockupAssistPrompt = ({ idea, workspace, recentRequests }) =>
+export const mockupAssistPrompt = ({ idea, workspace, recentRequests, conversation = [], page = "" }) =>
   [
     "Eres Mochi, quien arma mockups de UI. El usuario escribió en una línea qué quiere diseñar. Deduce lo que puedas y decide qué falta preguntarle.",
+    conversation.length ? `Lo mandó desde tu chat sobre una página del proyecto. La conversación reciente ahí (úsala para entender qué pantalla quiere aunque el pedido sea vago):\n${conversation.join("\n")}` : "",
+    page ? `Página desde donde lo mandó: ${page}` : "",
     `Proyecto: ${workspace.name} (${workspace.path}).`,
     recentRequests.length ? `Mockups recientes de este proyecto:\n- ${recentRequests.join("\n- ")}` : "",
     projectNotes(workspace.path) ? `Notas del proyecto:\n${projectNotes(workspace.path)}` : "",
-    `Pedido del usuario: «${idea}»`,
+    `Pedido del usuario: «${idea || "(vacío: sale de la conversación)"}»`,
     "",
     "Responde SOLO con un JSON válido, sin texto antes ni después, con esta forma:",
-    `{"title":"título corto, máx. 6 palabras","brief":"el pedido reescrito en 2-3 frases concretas: qué pantalla, qué muestra, qué datos","known":{"mode":"${ASSIST_OPTIONS.mode.join("|")}","platform":"${ASSIST_OPTIONS.platform.join("|")}","theme":"${ASSIST_OPTIONS.theme.join("|")}","density":"${ASSIST_OPTIONS.density.join("|")}","direction":"${ASSIST_OPTIONS.direction.join("|")}","tone":"${ASSIST_OPTIONS.tone.join("|")}","data":"${ASSIST_OPTIONS.data.join("|")}"},"audience":{"guess":"para quién es y dónde se usa, o null si no se puede deducir","options":["4 opciones cortas"]},"goal":{"options":["4 opciones cortas de qué tiene que pensar, sentir o hacer quien lo vea"]}}`,
+    `{"title":"título corto, máx. 6 palabras","brief":"el pedido reescrito en 2-3 frases concretas: qué pantalla, qué muestra, qué datos","known":{"mode":"${ASSIST_OPTIONS.mode.join("|")}","platform":"${ASSIST_OPTIONS.platform.join("|")}","theme":"${ASSIST_OPTIONS.theme.join("|")}","density":"${ASSIST_OPTIONS.density.join("|")}","direction":"${ASSIST_OPTIONS.direction.join("|")}","tone":"${ASSIST_OPTIONS.tone.join("|")}","data":"${ASSIST_OPTIONS.data.join("|")}"},"audience":{"guess":"para quién es y dónde se usa, o null si no se puede deducir","options":["4 opciones cortas"]},"goal":{"guess":"qué tiene que pensar, sentir o hacer quien lo vea, o null","options":["4 opciones cortas de qué tiene que pensar, sentir o hacer quien lo vea"]}}`,
     "En known pon solo las claves que se deducen con confianza del pedido o del proyecto, con uno de los valores listados exactos. Español neutro (tú), frases cortas, sin palabras de relleno ni promesas. No inventes datos que no estén en el pedido o el proyecto.",
   ]
     .filter(Boolean)
@@ -312,6 +314,6 @@ export const parseMockupAssist = (raw) => {
     brief: typeof data.brief === "string" ? data.brief.trim().slice(0, 600) : "",
     known,
     audience: { guess, options: cleanOptions(data.audience?.options) },
-    goal: { options: cleanOptions(data.goal?.options) },
+    goal: { guess: typeof data.goal?.guess === "string" && data.goal.guess.trim() && data.goal.guess !== "null" ? data.goal.guess.trim().slice(0, 140) : null, options: cleanOptions(data.goal?.options) },
   };
 };
