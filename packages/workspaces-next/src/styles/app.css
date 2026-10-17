@@ -515,3 +515,11 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
    beam's glow layers (z 1 and 2) draw over its edge instead of under its background. */
 .composer-beam { display: block; width: 100%; }
 .composer-beam > .composer-box { z-index: 0; }
+/* Ajustes → Movimiento: the beam's preview, a sample composer and the run states to try. */
+.beam-preview { display: grid; gap: 12px; padding: 14px 16px 16px; }
+.beam-preview-box { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 12px 12px 10px 14px; border-radius: 18px; background: var(--raised, #202020); box-shadow: inset 0 0 0 1px var(--hairline-strong, var(--hairline)); }
+.beam-preview-text { color: var(--dim); font-size: 13.5px; }
+.beam-preview-bar { display: flex; align-items: center; gap: 6px; }
+.beam-preview-bar i { padding: 4px 9px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); font-size: 12px; font-style: normal; }
+.beam-preview-bar b { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 99px; background: var(--ink); color: var(--ground, #111); font-size: 14px; font-weight: 700; }
+.beam-preview-states { justify-self: start; flex-wrap: wrap; }

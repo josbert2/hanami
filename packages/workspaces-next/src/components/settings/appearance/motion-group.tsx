@@ -1,6 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
+import { ComposerBeamPreview } from "./composer-beam-preview";
 import { COMPOSER_BEAM_COLORS, COMPOSER_BEAM_STYLES } from "./appearance-constants";
 import { appearanceNumber, useAppearanceStore } from "./appearance-store";
 import { RangeInput } from "./range-input";
@@ -39,6 +40,7 @@ export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             <SwitchButton id="pref-composer-beam-react" label="Reacciona a la corrida" isOn={(values.composerBeamReact ?? "on") === "on"} onToggle={() => setAppearance({ composerBeamReact: (values.composerBeamReact ?? "on") === "on" ? "off" : "on" })} />
           </div>
         ) : null}
+        {values.composerBeam && values.composerBeam !== "off" ? <ComposerBeamPreview /> : null}
         <div className="settings-row">
           <SettingsRowText label="Animación de paneles" hint="Cuánto tarda en abrirse el panel de trabajo, la barra lateral y las sesiones. 0 = instantáneo." />
           <div className="range-field">

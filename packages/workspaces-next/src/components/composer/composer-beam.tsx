@@ -44,12 +44,19 @@ export const ComposerBeam = ({ run, children }: { run: Run | undefined; children
   }, [run?.runId]);
 
   if (style === "off" || isLite) return <>{children}</>;
-  const theme = scheme === "light" ? "light" : scheme === "system" ? "auto" : "dark";
-  const colorVariant = isReacting && flash ? FLASH_COLORS[flash] : isReacting && run?.state === "approval" ? "gold" : (colors as BorderBeamColorVariant);
-  const isActive = !isReacting || Boolean(run) || Boolean(flash);
   return (
-    <BorderBeam className="composer-beam" size={style as BorderBeamProps["size"]} colorVariant={colorVariant} theme={theme} active={isActive}>
+    <BorderBeam className="composer-beam" {...beamLook({ style, colors, isReacting, scheme, state: flash ?? (run?.state === "approval" ? "approval" : run ? "working" : "idle") })}>
       {children}
     </BorderBeam>
   );
 };
+
+export type BeamState = "working" | "approval" | "done" | "error" | "idle";
+
+// The beam's look for a state, shared with the preview in Ajustes so both always match.
+export const beamLook = ({ style, colors, isReacting, scheme, state }: { style: string; colors: string; isReacting: boolean; scheme: unknown; state: BeamState }) => ({
+  size: style as BorderBeamProps["size"],
+  theme: (scheme === "light" ? "light" : scheme === "system" ? "auto" : "dark") as BorderBeamProps["theme"],
+  colorVariant: (isReacting && (state === "done" || state === "error") ? FLASH_COLORS[state] : isReacting && state === "approval" ? "gold" : colors) as BorderBeamColorVariant,
+  active: !isReacting || state !== "idle",
+});
