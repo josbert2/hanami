@@ -100,6 +100,9 @@ export interface MockupAssist {
   known: Partial<Record<"mode" | "platform" | "theme" | "density" | "direction" | "tone" | "data", string>>;
   audience: { guess: string | null; options: string[] };
   goal: { guess?: string | null; options: string[] };
+  // Whether it can be designed as is (sent from Mochi's panel, it's then created right away), else what to ask.
+  ready?: boolean;
+  missing?: string | null;
 }
 
 /** An image attached to a request: shown as a thumbnail, sent as base64. */

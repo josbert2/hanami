@@ -281,7 +281,8 @@ export const mockupAssistPrompt = ({ idea, workspace, recentRequests, conversati
     `Pedido del usuario: «${idea || "(vacío: sale de la conversación)"}»`,
     "",
     "Responde SOLO con un JSON válido, sin texto antes ni después, con esta forma:",
-    `{"title":"título corto, máx. 6 palabras","brief":"el pedido reescrito en 2-3 frases concretas: qué pantalla, qué muestra, qué datos","known":{"mode":"${ASSIST_OPTIONS.mode.join("|")}","platform":"${ASSIST_OPTIONS.platform.join("|")}","theme":"${ASSIST_OPTIONS.theme.join("|")}","density":"${ASSIST_OPTIONS.density.join("|")}","direction":"${ASSIST_OPTIONS.direction.join("|")}","tone":"${ASSIST_OPTIONS.tone.join("|")}","data":"${ASSIST_OPTIONS.data.join("|")}"},"audience":{"guess":"para quién es y dónde se usa, o null si no se puede deducir","options":["4 opciones cortas"]},"goal":{"guess":"qué tiene que pensar, sentir o hacer quien lo vea, o null","options":["4 opciones cortas de qué tiene que pensar, sentir o hacer quien lo vea"]}}`,
+    `{"title":"título corto, máx. 6 palabras","brief":"el pedido reescrito en 2-3 frases concretas: qué pantalla, qué muestra, qué datos","known":{"mode":"${ASSIST_OPTIONS.mode.join("|")}","platform":"${ASSIST_OPTIONS.platform.join("|")}","theme":"${ASSIST_OPTIONS.theme.join("|")}","density":"${ASSIST_OPTIONS.density.join("|")}","direction":"${ASSIST_OPTIONS.direction.join("|")}","tone":"${ASSIST_OPTIONS.tone.join("|")}","data":"${ASSIST_OPTIONS.data.join("|")}"},"audience":{"guess":"para quién es y dónde se usa, o null si no se puede deducir","options":["4 opciones cortas"]},"goal":{"guess":"qué tiene que pensar, sentir o hacer quien lo vea, o null","options":["4 opciones cortas de qué tiene que pensar, sentir o hacer quien lo vea"]},"ready":true,"missing":"la pregunta corta que falta hacerle, o null"}`,
+    "ready es true solo si con el brief se sabe qué pantalla es y qué muestra, y se puede diseñar sin preguntarle nada más; si falta algo esencial, ready es false y missing dice qué falta en una pregunta corta.",
     "En known pon solo las claves que se deducen con confianza del pedido o del proyecto, con uno de los valores listados exactos. Español neutro (tú), frases cortas, sin palabras de relleno ni promesas. No inventes datos que no estén en el pedido o el proyecto.",
   ]
     .filter(Boolean)
@@ -314,6 +315,8 @@ export const parseMockupAssist = (raw) => {
     brief: typeof data.brief === "string" ? data.brief.trim().slice(0, 600) : "",
     known,
     audience: { guess, options: cleanOptions(data.audience?.options) },
+    ready: data.ready === true && typeof data.brief === "string" && data.brief.trim().length > 0,
+    missing: typeof data.missing === "string" && data.missing.trim() && data.missing !== "null" ? data.missing.trim().slice(0, 160) : null,
     goal: { guess: typeof data.goal?.guess === "string" && data.goal.guess.trim() && data.goal.guess !== "null" ? data.goal.guess.trim().slice(0, 140) : null, options: cleanOptions(data.goal?.options) },
   };
 };

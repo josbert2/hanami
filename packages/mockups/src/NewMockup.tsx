@@ -239,8 +239,11 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
   };
 
   // Sent from Mochi's panel: Mochi (claude, one turn) reads the idea with that chat and the page and fills every step it
-  // can — the request rewritten, for whom, what it should provoke and the format choices — then opens «Revisar y crear».
+  // can — the request rewritten, for whom, what it should provoke and the format choices. If it judges the request ready
+  // it creates the mockup right away; if not, it stays on «Qué diseñamos» with what's missing.
   const [isFilling, setIsFilling] = useState(Boolean(launch));
+  const [isAutoSend, setIsAutoSend] = useState(false);
+  const [missing, setMissing] = useState("");
   useEffect(() => {
     if (!launch || !workspaceId) return;
     const idea = launch.idea.trim();
@@ -251,18 +254,29 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
         setAnswers((current) => {
           const next = { ...current };
           for (const [key, value] of Object.entries(result.known)) if (value && isChoiceId(key)) next[key] = value;
-          if (result.brief) next.what = result.brief;
+          // Not ready, the brief is Mochi's own note on what's unclear: your words stay in «Qué diseñamos».
+          if (result.brief && result.ready) next.what = result.brief;
           if (result.audience.guess) next.audience = result.audience.guess;
           const goal = result.goal.guess ?? result.goal.options[0];
           if (goal) next.goal = goal;
           return next;
         });
-        setStepIndex(STEPS.length - 1);
-        setVisited(STEPS.length - 1);
+        if (result.ready) {
+          setStepIndex(STEPS.length - 1);
+          setVisited(STEPS.length - 1);
+          setIsAutoSend(true);
+        } else setMissing(result.missing ?? "Cuéntale un poco más qué pantalla es y qué tiene que mostrar.");
       })
       .catch(() => setAssist(null))
       .finally(() => setIsFilling(false));
   }, [workspaceId]);
+
+  // Ready: sent once the filled answers are in place (the effect runs after they render).
+  useEffect(() => {
+    if (!isAutoSend) return;
+    setIsAutoSend(false);
+    submit();
+  }, [isAutoSend]);
 
   const goTo = (index: number) => {
     if (index > 0 && !answers.what.trim()) {
@@ -590,6 +604,8 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
             </span>
             {step.isNoAiSlop ? <span className="tag">viene de no-ai-slop</span> : null}
             {isFilling ? <span className="tag">Mochi completa el pedido con tu chat y la página…</span> : null}
+            {isAutoSend || (launch && isSending) ? <span className="tag">Listo: Mochi está creando el mockup…</span> : null}
+            {missing && !isFilling ? <span className="tag">Falta: {missing}</span> : null}
           </div>
           <h3 ref={headingRef} tabIndex={-1}>
             {step.question}
