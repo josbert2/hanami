@@ -55,6 +55,11 @@ const TOAST_MS = 4500;
 // «Libre» draws the mockup at this width when there's less room, scaled down to fit (mockups are made for desktop).
 const NATURAL_WIDTH = 1280;
 const RECENTS = 4;
+// Waiting for a new mockup: a run that ended gets this long to register it; one missing from the server's list (it
+// restarted) this long since the request; checked this often.
+const AFTER_END_MS = 20_000;
+const RUN_GONE_MS = 90_000;
+const STALL_CHECK_MS = 5000;
 const CURRENT_VERSION = "now";
 
 // Mandar a Mockups (Mochi's panel on a page): ?nuevo=1&ws=…&idea=…&desde=… opens «Nuevo mockup» on that workspace with
@@ -170,6 +175,25 @@ export const App = () => {
       select(made.id);
     }
   }, [mockups, waitingSince]);
+
+  // A run that ended without registering a mockup, or that vanished (the server restarted under it): stop waiting and
+  // say so, instead of «Generando» forever.
+  useEffect(() => {
+    if (!waitingSince) return;
+    const check = () => {
+      const hasEnded = Boolean(run && run.state !== "working" && run.state !== "approval");
+      const isGone = !run && Date.now() - waitingSince > RUN_GONE_MS;
+      const endedLongAgo = hasEnded && Date.now() - (run?.endedAt ?? 0) > AFTER_END_MS;
+      if (!isGone && !endedLongAgo) return;
+      setWaitingSince(0);
+      setRunId(null);
+      setPref(PENDING_KEY, null);
+      setToast({ kind: "error", text: isGone ? "La corrida se cortó antes de crear el mockup. Pídelo de nuevo con «Nuevo mockup»." : "La corrida terminó sin crear el mockup. Mira la sesión o pídelo de nuevo." });
+    };
+    check();
+    const timer = window.setInterval(check, STALL_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [waitingSince, run?.state, run?.endedAt]);
 
   useEffect(() => {
     const stage = stageRef.current;
