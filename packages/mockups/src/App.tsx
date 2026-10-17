@@ -133,6 +133,8 @@ export const App = () => {
   }, []);
   const [waitingSince, setWaitingSince] = useState(pending?.since ?? 0);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  // Vista previa: every panel hides and only the mockup stays, with one small button (or Esc) to bring them back.
+  const [isPreview, setIsPreview] = useState(false);
   const viewMode = usePref<string>(VIEW_KEY, "canvas") === "page" ? "page" : "canvas";
   const pickViewMode = (mode: "page" | "canvas") => setPref(VIEW_KEY, mode);
   const isHome = usePref<boolean>(HOME_KEY, true);
@@ -247,6 +249,7 @@ export const App = () => {
     const onKey = (event: KeyboardEvent) => {
       const isTyping = isTypingTarget(event.target);
       if (event.key === "Escape") {
+        setIsPreview(false);
         setIsPicking(false);
         setIsHistoryOpen(false);
         if (!isTyping) setIsNew(false);
@@ -404,7 +407,14 @@ export const App = () => {
   ];
 
   return (
-    <div className="app">
+    <div className="app" data-preview={isPreview || undefined}>
+      {isPreview ? (
+        <button type="button" className="float preview-exit" title="Volver a los paneles (Esc)" aria-label="Volver a los paneles" onClick={() => setIsPreview(false)}>
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c5 0 9 4.5 10 7a12.6 12.6 0 0 1-3.2 4.2M6.2 6.2A12.5 12.5 0 0 0 2 12c1 2.5 5 7 10 7a10.4 10.4 0 0 0 5.8-1.8M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+          </svg>
+        </button>
+      ) : null}
       <div className="canvas" data-working={(waitingSince && runId) || undefined} data-board={(viewMode === "canvas" && current && !isNew && !waitingSince) || undefined} ref={stageRef} data-picking={isPicking || undefined} data-fresh={freshAt ? "" : undefined} data-scaled={scale < 1 || undefined}>
         {waitingSince && runId ? (
           <WorkingCanvas
@@ -507,6 +517,14 @@ export const App = () => {
           </a>
         ) : null}
         {current && !isNew && !waitingSince ? menuFor(current, "btn ghost") : null}
+        {current && !isNew && !waitingSince ? (
+          <button type="button" className="btn ghost icon-only" title="Vista previa: oculta los paneles (Esc para volver)" aria-label="Vista previa" onClick={() => setIsPreview(true)}>
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+              <path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+        ) : null}
         <span className="sep" aria-hidden="true" />
         <ThemeToggle />
         <button type="button" className="btn ghost" onClick={() => setPref(HOME_KEY, true)}>

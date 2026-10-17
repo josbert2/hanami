@@ -781,3 +781,12 @@ button.timeline-item:hover { background: color-mix(in srgb, var(--ink) 5%, trans
 .apply-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .apply-list time { flex: none; font-size: 11px; color: var(--ink-3); }
 .apply-btn { width: 100%; }
+/* Vista previa: the panels fade out of the way and only the mockup stays; one button brings them back. */
+.app .float, .app .left-stack { transition: opacity 180ms ease-out, translate 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.app[data-preview] .float:not(.preview-exit), .app[data-preview] .left-stack { opacity: 0; translate: 0 6px; pointer-events: none; }
+.preview-exit { top: 16px; right: 16px; z-index: 5; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 999px; color: var(--ink-1); cursor: pointer; animation: preview-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.preview-exit svg, .icon-only svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.preview-exit:hover { background: var(--hover); }
+.btn.icon-only { width: 36px; padding: 0; display: grid; place-items: center; }
+@keyframes preview-in { from { opacity: 0; scale: 0.9; } }
+@media (prefers-reduced-motion: reduce) { .app .float, .app .left-stack, .preview-exit { transition: none; animation: none; } }
