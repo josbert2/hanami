@@ -15,6 +15,7 @@ import "@/vendor/glyph-ember.js";
 import "@/styles/tabs-ember-section.css";
 import { EMBER_GROUPS, EMBER_PRESETS, type EmberField, type EmberValue } from "./tabs-ember-fields";
 import { readEmberOptions } from "./read-ember-options";
+import { TabEffectsPreview } from "./tab-effects-preview";
 
 const GRADIENT_OPTIONS = [
   { id: "none", label: "Sin degradado" },
@@ -211,6 +212,7 @@ export const TabsEmberSection = () => {
           <SettingsRowText label="Pestaña que terminó" hint="Cómo avisa una pestaña que terminó sin que la estés mirando, hasta que la abras: nada, el verde de siempre, el brillo del borde o un degradado fluido que la recorre." />
           <AppearancePicker id="pref-tabs-finish" title="Pestaña que terminó" srLabel="Pestaña que terminó" options={TAB_FINISH_STYLES} value={String(values.tabsFinish ?? "none")} onChange={(value) => setAppearance({ tabsFinish: value })} />
         </div>
+        <TabEffectsPreview />
       </div>
       <div className="settings-card tabs-ember-card">
         <div className="settings-row">
