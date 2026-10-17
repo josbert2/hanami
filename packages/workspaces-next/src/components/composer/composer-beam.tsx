@@ -59,4 +59,7 @@ export const beamLook = ({ style, colors, isReacting, scheme, state }: { style: 
   theme: (scheme === "light" ? "light" : scheme === "system" ? "auto" : "dark") as BorderBeamProps["theme"],
   colorVariant: (isReacting && (state === "done" || state === "error") ? FLASH_COLORS[state] : isReacting && state === "approval" ? "gold" : colors) as BorderBeamColorVariant,
   active: !isReacting || state !== "idle",
+  // A bit stronger than the library's defaults (brightness 1.3, saturation 1.2), so it reads on the dark bar.
+  brightness: 1.6,
+  saturation: 1.4,
 });

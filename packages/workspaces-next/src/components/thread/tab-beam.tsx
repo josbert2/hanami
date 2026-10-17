@@ -36,10 +36,10 @@ export const TabBeam = ({ status }: { status: SessionTabStatus }) => {
   }
   // Finished and unseen in «Brillo del borde» mode: the green beam, even with the running-tab beam off; in «Verde» or
   // «Ninguno» the tab's own CSS (or nothing) shows it.
-  if (status === "unread") return finishMode === "beam" ? <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "sm", colors, isReacting: true, scheme, state: "done" })}><span className="tab-beam-fill" /></BorderBeam> : null;
+  if (status === "unread") return finishMode === "beam" ? <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "md", colors, isReacting: true, scheme, state: "done" })} glowSize={1.3}><span className="tab-beam-fill" /></BorderBeam> : null;
   if (!isOn) return null;
   return (
-    <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "sm", colors, isReacting: true, scheme, state: STATE_OF[status] })}>
+    <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "md", colors, isReacting: true, scheme, state: STATE_OF[status] })} glowSize={1.3}>
       <span className="tab-beam-fill" />
     </BorderBeam>
   );
