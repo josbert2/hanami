@@ -479,6 +479,8 @@ export const App = () => {
           </button>
         </div>
       ) : (
+        // Left column: Recientes, then the open mockup's categories and its timeline, each in its own card.
+        <div className="left-stack">
         <aside className="float drawer" aria-label="Recientes">
           <div className="drawer-head">
             <b>Recientes</b>
@@ -526,8 +528,9 @@ export const App = () => {
             Buscar en el historial
             <em>{mockups.length}</em>
           </button>
-          {current && !isNew && !waitingSince ? <MockupOutline frames={frames} selected={frameLabel} onSelect={setFrameLabel} info={info.data} version={version} onPickVersion={setVersion} /> : null}
         </aside>
+        {current && !isNew && !waitingSince ? <MockupOutline frames={frames} selected={frameLabel} onSelect={setFrameLabel} info={info.data} version={version} onPickVersion={setVersion} /> : null}
+        </div>
       )}
 
       {current && !isNew && !waitingSince ? (

@@ -43,7 +43,7 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
   return (
     <>
       {groups.length ? (
-        <section className="outline" aria-label="En este mockup">
+        <section className="float side-card outline" aria-label="En este mockup">
           <div className="drawer-head">
             <span>En este mockup</span>
             <em>{frames.length}</em>
@@ -64,7 +64,7 @@ export const MockupOutline = ({ frames, selected, onSelect, info, version, onPic
         </section>
       ) : null}
       {info ? (
-        <section className="timeline" aria-label="Línea de tiempo">
+        <section className="float side-card timeline" aria-label="Línea de tiempo">
           <div className="drawer-head">
             <span>Línea de tiempo</span>
           </div>
