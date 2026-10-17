@@ -36,6 +36,7 @@ import { agentAppliesTo } from "./utils/compose-message-text";
 import { autosizePrompt } from "./utils/autosize-prompt";
 import { compactTokens } from "./utils/compact-tokens";
 import { PROMPT_ELEMENT_ID } from "./utils/prompt-element";
+import { ComposerBeam } from "./composer-beam";
 import { ComposerDropzone } from "./composer-dropzone";
 import { useComposerDropTarget } from "./use-file-drop";
 import { useAppCommand } from "@/stores/app-commands-store";
@@ -242,6 +243,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       />
       <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
+      <ComposerBeam>
       <div className="composer-box relative isolate" {...(ownDropTarget ? fileDrop.dropHandlers : {})}>
         <FluidSweep playKey={sweepKey} />
         {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}
@@ -328,6 +330,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         </div>
         <StashMenu stashes={stash.stashes} isOpen={stash.isMenuOpen} onRestore={stash.restore} onRemove={stash.remove} onClose={() => stash.setIsMenuOpen(false)} />
       </div>
+      </ComposerBeam>
       <CiteButton />
     </form>
   );

@@ -511,3 +511,7 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .wss-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wss-select option { background: #1e1f24; color: #f5f6f8; }
 .wss-color-input { width: 30px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+/* Borde animado del composer: border-beam's wrapper takes the box's full width, and the box drops to z-index 0 so the
+   beam's glow layers (z 1 and 2) draw over its edge instead of under its background. */
+.composer-beam { display: block; width: 100%; }
+.composer-beam > .composer-box { z-index: 0; }

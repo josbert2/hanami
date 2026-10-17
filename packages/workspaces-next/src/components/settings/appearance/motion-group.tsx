@@ -1,5 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 import type { AppearanceGroupProps } from "./appearance-group-props";
+import { AppearancePicker } from "./appearance-picker";
+import { COMPOSER_BEAM_COLORS, COMPOSER_BEAM_STYLES } from "./appearance-constants";
 import { appearanceNumber, useAppearanceStore } from "./appearance-store";
 import { RangeInput } from "./range-input";
 import { SettingsRowText } from "./settings-row-text";
@@ -21,6 +23,16 @@ export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <SettingsRowText label="Animaciones de la interfaz" hint="Paneles, listas y avisos animados. Mochi sigue animado igual." />
           <SwitchButton id="pref-motion" label="Animaciones de la interfaz" isOn={values.motion === "on"} onToggle={() => setAppearance({ motion: values.motion === "on" ? "off" : "on" })} />
         </div>
+        <div className="settings-row">
+          <SettingsRowText label="Borde animado del composer" hint="Un brillo que recorre el borde de la caja donde escribes. Se apaga con el Modo lite." />
+          <AppearancePicker id="pref-composer-beam" title="Borde animado del composer" srLabel="Borde animado del composer" options={COMPOSER_BEAM_STYLES} value={String(values.composerBeam ?? "off")} onChange={(value) => setAppearance({ composerBeam: value })} />
+        </div>
+        {values.composerBeam && values.composerBeam !== "off" ? (
+          <div className="settings-row">
+            <SettingsRowText label="Colores del borde" hint="La paleta del brillo." />
+            <AppearancePicker id="pref-composer-beam-colors" title="Colores del borde" srLabel="Colores del borde" options={COMPOSER_BEAM_COLORS} value={String(values.composerBeamColors ?? "colorful")} onChange={(value) => setAppearance({ composerBeamColors: value })} />
+          </div>
+        ) : null}
         <div className="settings-row">
           <SettingsRowText label="Animación de paneles" hint="Cuánto tarda en abrirse el panel de trabajo, la barra lateral y las sesiones. 0 = instantáneo." />
           <div className="range-field">

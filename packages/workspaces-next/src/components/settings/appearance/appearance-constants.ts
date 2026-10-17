@@ -41,6 +41,9 @@ export const APPEARANCE_DEFAULTS = {
   tabsSolidColor: "#7B3DFF",
   // The tab bar's dark strip (and the track around the tabs, a shade darker); "" follows the theme.
   tabsBarColor: "",
+  // Borde animado del composer (border-beam): "off", "md" (a beam going round), "line" (along the foot) or "pulse-inner".
+  composerBeam: "off",
+  composerBeamColors: "colorful",
   tabsGradientType: "AURORA",
   tabsGradientPreset: "",
   tabsGradientSpeed: 40,
@@ -391,6 +394,24 @@ export const TABS_EMBER_OPTIONS = [
 ];
 
 // Solid colors for the active tab (Ajustes → Pestañas and each workspace's own background).
+// Borde animado del composer: border-beam's types and palettes.
+export const COMPOSER_BEAM_STYLES = [
+  { id: "off", label: "Apagado" },
+  { id: "md", label: "Recorre el borde" },
+  { id: "line", label: "Línea abajo" },
+  { id: "pulse-inner", label: "Respira" },
+];
+export const COMPOSER_BEAM_COLORS = [
+  { id: "colorful", label: "Arcoíris" },
+  { id: "mono", label: "Gris" },
+  { id: "ocean", label: "Océano" },
+  { id: "sunset", label: "Atardecer" },
+  { id: "forest", label: "Bosque" },
+  { id: "candy", label: "Caramelo" },
+  { id: "ice", label: "Hielo" },
+  { id: "gold", label: "Oro" },
+];
+
 // Dark tones for the tab bar (Ajustes → Pestañas → Color de la barra).
 export const TAB_BAR_SWATCHES = ["#0B0B0D", "#141417", "#1C1C21", "#17142A", "#0F1A2A", "#0F1F1A", "#231414"];
 
