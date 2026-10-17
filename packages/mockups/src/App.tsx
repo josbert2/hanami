@@ -19,7 +19,7 @@ import { SendToWorkspaces } from "./send-to-workspaces";
 import { useRunMode } from "./mode-picker";
 import { DitherField, DitherMark } from "./dither-field";
 import { MockupsHome } from "./mockups-home";
-import type { MockupItem } from "./types";
+import type { MockupItem, Run } from "./types";
 import { MockupMenu } from "./mockup-menu";
 import { MockupThumb } from "./mockup-thumb";
 import { NewMockup } from "./NewMockup";
@@ -32,6 +32,9 @@ import { isTypingTarget } from "./utils/is-typing-target";
 const PENDING_KEY = "pending";
 // The run a mockup action started (implement, vary, edit), followed in the left column across reloads.
 const ACTION_RUN_KEY = "actionRun";
+// The last action run you closed (so a finished one doesn't come back), and how long a finished one stays shown.
+const ACTION_DISMISSED_KEY = "actionRunDismissed";
+const ACTION_SHOWN_AFTER_END_MS = 60 * 60 * 1000;
 const PENDING_SLACK_MS = 5000;
 
 interface PendingMockup {
@@ -343,7 +346,10 @@ export const App = () => {
   const runsList = useRunsList().data;
   const actionPref = usePref<{ runId: string; kind: string } | null>(ACTION_RUN_KEY, null);
   const savedActionRun = runsList && actionPref ? [...runsList.live, ...runsList.recent].find((candidate) => candidate.runId === actionPref.runId) : undefined;
-  const foundActionRun = runsList?.live.find((candidate) => candidate.workspaceId === runWorkspaceId && /^Implementa en el código real el mockup/.test(candidate.title ?? ""));
+  const dismissedActionRunId = usePref<string | null>(ACTION_DISMISSED_KEY, null);
+  const isActionCandidate = (candidate: Run) => candidate.workspaceId === runWorkspaceId && candidate.runId !== dismissedActionRunId && /^Implementa en el código real el mockup/.test(candidate.title ?? "");
+  // A live one first; else one that finished in the last hour, so «Listo» stays until you close it.
+  const foundActionRun = runsList?.live.find(isActionCandidate) ?? runsList?.recent.find((candidate) => isActionCandidate(candidate) && Date.now() - (candidate.endedAt ?? 0) < ACTION_SHOWN_AFTER_END_MS);
   const actionRun = savedActionRun ?? foundActionRun;
   const actionKind = savedActionRun ? actionPref?.kind ?? "implement" : "implement";
   const versions = [...(info.data?.versions ?? [])].reverse();
@@ -540,7 +546,10 @@ export const App = () => {
             <em>{mockups.length}</em>
           </button>
         </aside>
-        {actionRun ? <RunCard run={actionRun} kind={actionKind} onClose={() => setPref(ACTION_RUN_KEY, null)} /> : null}
+        {actionRun ? <RunCard run={actionRun} kind={actionKind} onClose={() => {
+          setPref(ACTION_RUN_KEY, null);
+          setPref(ACTION_DISMISSED_KEY, actionRun.runId);
+        }} /> : null}
         {current && !isNew && !waitingSince ? <MockupOutline frames={frames} selected={frameLabel} onSelect={setFrameLabel} info={info.data} version={version} onPickVersion={setVersion} /> : null}
         </div>
       )}
