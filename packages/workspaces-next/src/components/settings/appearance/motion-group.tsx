@@ -33,6 +33,12 @@ export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             <AppearancePicker id="pref-composer-beam-colors" title="Colores del borde" srLabel="Colores del borde" options={COMPOSER_BEAM_COLORS} value={String(values.composerBeamColors ?? "colorful")} onChange={(value) => setAppearance({ composerBeamColors: value })} />
           </div>
         ) : null}
+        {values.composerBeam && values.composerBeam !== "off" ? (
+          <div className="settings-row">
+            <SettingsRowText label="Reacciona a la corrida" hint="Tus colores mientras trabaja, dorado si espera tu permiso, un destello verde si terminó bien o rojo si falló, y se apaga cuando no hay nada corriendo." />
+            <SwitchButton id="pref-composer-beam-react" label="Reacciona a la corrida" isOn={(values.composerBeamReact ?? "on") === "on"} onToggle={() => setAppearance({ composerBeamReact: (values.composerBeamReact ?? "on") === "on" ? "off" : "on" })} />
+          </div>
+        ) : null}
         <div className="settings-row">
           <SettingsRowText label="Animación de paneles" hint="Cuánto tarda en abrirse el panel de trabajo, la barra lateral y las sesiones. 0 = instantáneo." />
           <div className="range-field">
