@@ -1,0 +1,43 @@
+import { BorderBeam } from "border-beam";
+import { lazy, Suspense } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { beamLook, type BeamState } from "@/components/composer/composer-beam";
+import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import type { SessionTabStatus } from "./use-session-tab-statuses";
+
+// The composer's iridescent cloud (canvas): loaded only when a tab first finishes in «Degradado fluido» mode.
+const FeralGradient = lazy(() => import("@/components/composer/feral-gradient"));
+
+const STATE_OF: Record<SessionTabStatus, BeamState> = { working: "working", approval: "approval", question: "approval", unread: "done", error: "error", idle: "idle" };
+
+// Ajustes → Movimiento → Borde animado de las pestañas: the composer's beam on a tab, following its run — your colors
+// while it works, gold while it waits, green once it finished (until you open it), red on an error. Idle tabs (and Modo
+// lite) draw nothing. It sits inside the tab as a layer, so the strip's layout and dragging don't change.
+export const TabBeam = ({ status }: { status: SessionTabStatus }) => {
+  const { isOn, isFluidFinish, colors, isLite, scheme } = useAppearanceStore(
+    useShallow((state) => ({
+      isOn: appearanceText(state.values, "tabsBeam") === "on",
+      isFluidFinish: appearanceText(state.values, "tabsFinish") === "fluid",
+      colors: appearanceText(state.values, "composerBeamColors"),
+      isLite: state.values.lite === "on",
+      scheme: state.values.scheme,
+    })),
+  );
+  if (isLite || status === "idle") return null;
+  // Finished and unseen, in «Degradado fluido» mode: the fluid gradient crosses the tab left to right until you open it.
+  if (status === "unread" && isFluidFinish) {
+    return (
+      <span className="tab-fluid" aria-hidden="true">
+        <Suspense fallback={null}>
+          <FeralGradient speed={70} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", aspectRatio: "auto" }} />
+        </Suspense>
+      </span>
+    );
+  }
+  if (!isOn) return null;
+  return (
+    <BorderBeam className="tab-beam" aria-hidden="true" {...beamLook({ style: "sm", colors, isReacting: true, scheme, state: STATE_OF[status] })}>
+      <span className="tab-beam-fill" />
+    </BorderBeam>
+  );
+};

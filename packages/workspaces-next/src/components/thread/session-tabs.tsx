@@ -30,6 +30,7 @@ import {
 import type { SessionTab } from "./thread-types";
 import { useSessionTabShortcuts } from "./use-session-tab-shortcuts";
 import { isBusyStatus, SESSION_TAB_STATUS_LABEL, type SessionTabStatus, useSessionTabStatuses } from "./use-session-tab-statuses";
+import { TabBeam } from "./tab-beam";
 
 interface SessionTabsProps {
   workspaces: Workspace[];
@@ -532,6 +533,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />
+              <TabBeam status={status} />
               {tab.isActive ? <TabStripEmber override={workspace?.tabBackground ?? null} /> : null}
               <span className="tabbar-flare is-left" aria-hidden="true" />
               <span className="tabbar-flare is-right" aria-hidden="true" />

@@ -46,6 +46,11 @@ export const APPEARANCE_DEFAULTS = {
   composerBeamColors: "colorful",
   // "on": the beam follows the run (works, waits, ends well or with an error); "off": always on.
   composerBeamReact: "on",
+  // The same beam on each tab, following its run ("on" / "off"); uses the composer beam's colors.
+  tabsBeam: "off",
+  // How a tab that finished unseen shows it: "beam" (the green beam, with Borde animado on) or "fluid" (a fluid gradient
+  // crossing it left to right).
+  tabsFinish: "beam",
   tabsGradientType: "AURORA",
   tabsGradientPreset: "",
   tabsGradientSpeed: 40,
@@ -402,6 +407,10 @@ export const COMPOSER_BEAM_STYLES = [
   { id: "md", label: "Recorre el borde" },
   { id: "line", label: "Línea abajo" },
   { id: "pulse-inner", label: "Respira" },
+];
+export const TAB_FINISH_STYLES = [
+  { id: "beam", label: "Brillo del borde" },
+  { id: "fluid", label: "Degradado fluido" },
 ];
 export const COMPOSER_BEAM_COLORS = [
   { id: "colorful", label: "Arcoíris" },
