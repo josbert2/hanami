@@ -70,6 +70,8 @@ const TOAST_MS = 4500;
 // «Libre» draws the mockup at this width when there's less room, scaled down to fit (mockups are made for desktop).
 const NATURAL_WIDTH = 1280;
 const RECENTS = 4;
+// A change asked on the whole mockup: something new gets its own artboards, an adjustment changes what's there.
+const NEW_REQUEST_RULE = "Si esto es un pedido nuevo (otra pantalla, un estado, un modal, una sección o un componente que el mockup no tiene), no cambies ni borres los cuadros que ya existen: agrégalo como cuadro(s) nuevo(s), cada uno en su contenedor con data-frame=\"<nombre claro>\", después de los actuales. Si es un ajuste de algo que ya está, cámbialo en su lugar.";
 // Waiting for a new mockup: a run that ended gets this long to register it; one missing from the server's list (it
 // restarted) this long since the request; checked this often.
 const AFTER_END_MS = 20_000;
@@ -305,7 +307,9 @@ export const App = () => {
       const handOff = agentsLine(editAgents.map((agentId) => ({ id: agentId, name: agentList.find((agent) => agent.id === agentId)?.name ?? agentId })));
       // The artboard or tab selected decides the scope: only that variant changes, the rest stays as it is.
       const scope = frameLabel && action !== "implement" ? `Cambia solo «${frameLabel}» (su contenedor data-frame); deja igual las demás variantes y estados.` : "";
-      const withSkills = [scope, change.trim(), skillsLine(skills), handOff].filter(Boolean).join("\n");
+      // On the whole mockup, a new request becomes new artboards instead of rewriting the ones already there.
+      const newCanvases = action === "edit" && !frameLabel ? NEW_REQUEST_RULE : "";
+      const withSkills = [scope, change.trim(), newCanvases, skillsLine(skills), handOff].filter(Boolean).join("\n");
       const started = await runMockupAction(runWorkspaceId, { action, mockupId: current.id, change: withSkills, notes: pinned, variant: frameLabel ?? undefined, images, ...modelBody });
       setRunId(started.runId);
       setPref(ACTION_RUN_KEY, { runId: started.runId, kind: action });
