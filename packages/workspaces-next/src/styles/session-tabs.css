@@ -287,3 +287,5 @@
 .tabbar-tab:has(> .tab-fluid) { background: none; box-shadow: none; }
 .tabbar-tab:has(> .tab-fluid)::after { content: none; }
 @media (prefers-reduced-motion: reduce) { .tab-fluid { animation: none; -webkit-mask-image: none; mask-image: none; opacity: 0.4; } }
+/* «Cambiar nombre»: the title as a field, in the tab's own font and size. */
+.tabbar-rename { min-width: 0; height: 22px; padding: 0 6px; border: 0; border-radius: 6px; outline: none; background: color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); color: var(--ink); font: inherit; }

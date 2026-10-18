@@ -31,6 +31,8 @@ import type { SessionTab } from "./thread-types";
 import { useSessionTabShortcuts } from "./use-session-tab-shortcuts";
 import { isBusyStatus, SESSION_TAB_STATUS_LABEL, type SessionTabStatus, useSessionTabStatuses } from "./use-session-tab-statuses";
 import { TabBeam } from "./tab-beam";
+import { sendJson } from "@/components/sidebar/sidebar-api";
+import { notify } from "@/components/notify/notify";
 
 interface SessionTabsProps {
   workspaces: Workspace[];
@@ -93,6 +95,18 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [card, setCard] = useState<{ key: string; left: number; top: number } | null>(null);
   const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+  // «Cambiar nombre» (menu or double click): the tab's title turns into a field; Enter saves it as the session's title.
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const saveTitle = async (tab: ShownTab, title: string) => {
+    setRenamingKey(null);
+    const next = title.trim();
+    if (!next || next === tab.title || !tab.sessionId) return;
+    const saved = await sendJson(`/workspaces/${tab.workspaceId}/sessions/${tab.sessionId}`, "PATCH", { title: next }).then(() => true).catch((error: Error) => {
+      notify({ kind: "error", title: "No pude cambiar el nombre", body: error.message });
+      return false;
+    });
+    if (saved) rememberTab({ workspaceId: tab.workspaceId, sessionId: tab.sessionId, title: next });
+  };
   // How many tabs the last close took off: the undo in the notice brings them all back.
   const undoCountRef = useRef(1);
   const cardTimerRef = useRef(0);
@@ -326,6 +340,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         { label: tab.isActive ? "Es la pestaña abierta" : "Abrir", isDisabled: tab.isActive, onSelect: () => openTab(tab) },
         { label: "Copiar enlace", isDisabled: !link, onSelect: () => copyText(link, "Enlace copiado.") },
         { label: "Copiar título", onSelect: () => copyText(tab.title, "Título copiado.") },
+        { label: "Cambiar nombre", isDisabled: tab.isDraft || !tab.sessionId, onSelect: () => setRenamingKey(tab.key) },
       ],
       tab.isDraft
         ? []
@@ -541,7 +556,25 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               <span className="tabbar-num" aria-hidden="true">
                 {tabNumber(index, shown.length)}
               </span>
-              <span className="tabbar-title">{tab.title}</span>
+              {renamingKey === tab.key ? (
+                <input
+                  className="tabbar-title tabbar-rename"
+                  defaultValue={tab.title}
+                  aria-label="Nombre de la pestaña"
+                  autoFocus
+                  onFocus={(event) => event.currentTarget.select()}
+                  onClick={(event) => event.stopPropagation()}
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === "Enter") void saveTitle(tab, event.currentTarget.value);
+                    if (event.key === "Escape") setRenamingKey(null);
+                  }}
+                  onBlur={(event) => void saveTitle(tab, event.currentTarget.value)}
+                />
+              ) : (
+                <span className="tabbar-title" onDoubleClick={() => !tab.isDraft && tab.sessionId && setRenamingKey(tab.key)}>{tab.title}</span>
+              )}
               <span className="tabbar-end">
                 <SessionTabState status={status} />
                 {canClose ? (
