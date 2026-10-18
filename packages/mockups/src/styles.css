@@ -790,3 +790,15 @@ button.timeline-item:hover { background: color-mix(in srgb, var(--ink) 5%, trans
 .btn.icon-only { width: 36px; padding: 0; display: grid; place-items: center; }
 @keyframes preview-in { from { opacity: 0; scale: 0.9; } }
 @media (prefers-reduced-motion: reduce) { .app .float, .app .left-stack, .preview-exit { transition: none; animation: none; } }
+/* «En vivo»: the real page in the canvas, with its address on top. */
+.live-view { position: absolute; inset: 120px 24px 110px 320px; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--border-strong), var(--float-shadow); }
+.live-bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--border); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); flex: none; }
+.live-url { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12.5px var(--mono); color: var(--ink-2); }
+.live-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.live-empty { position: absolute; left: 50%; top: 45%; translate: -50% -50%; width: min(520px, calc(100% - 48px)); display: grid; gap: 10px; text-align: center; }
+.live-empty h2 { margin: 0; font-size: 20px; color: var(--ink-1); }
+.live-empty p { margin: 0; color: var(--ink-3); font-size: 13.5px; }
+.live-form { display: flex; gap: 8px; margin-top: 6px; }
+.live-form input { flex: 1; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-1); font: inherit; }
+.dock-mode-option { white-space: nowrap; }

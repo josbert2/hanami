@@ -70,6 +70,9 @@ const TOAST_MS = 4500;
 // «Libre» draws the mockup at this width when there's less room, scaled down to fit (mockups are made for desktop).
 const NATURAL_WIDTH = 1280;
 const RECENTS = 4;
+// The live page set by hand for each mockup (when it has none of its own), for the «En vivo» view.
+const LIVE_URLS_KEY = "liveUrls";
+const isWebUrl = (value: string) => /^https?:\/\//i.test(value.trim());
 // A change asked on the whole mockup: something new gets its own artboards, an adjustment changes what's there.
 const NEW_REQUEST_RULE = "Si esto es un pedido nuevo (otra pantalla, un estado, un modal, una sección o un componente que el mockup no tiene), no cambies ni borres los cuadros que ya existen: agrégalo como cuadro(s) nuevo(s), cada uno en su contenedor con data-frame=\"<nombre claro>\", después de los actuales. Si es un ajuste de algo que ya está, cámbialo en su lugar.";
 // Waiting for a new mockup: a run that ended gets this long to register it; one missing from the server's list (it
@@ -137,8 +140,12 @@ export const App = () => {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   // Vista previa: every panel hides and only the mockup stays, with one small button (or Esc) to bring them back.
   const [isPreview, setIsPreview] = useState(false);
-  const viewMode = usePref<string>(VIEW_KEY, "canvas") === "page" ? "page" : "canvas";
-  const pickViewMode = (mode: "page" | "canvas") => setPref(VIEW_KEY, mode);
+  const storedViewMode = usePref<string>(VIEW_KEY, "canvas");
+  const viewMode = storedViewMode === "page" || storedViewMode === "live" ? storedViewMode : "canvas";
+  const pickViewMode = (mode: "page" | "canvas" | "live") => setPref(VIEW_KEY, mode);
+  // «En vivo»: the real page the mockup is about (its own page, or one you set for it), next to the mockup's views.
+  const liveUrls = usePref<Record<string, string>>(LIVE_URLS_KEY, {});
+  const [liveDraft, setLiveDraft] = useState("");
   const isHome = usePref<boolean>(HOME_KEY, true);
   const [toast, setToast] = useState<{ kind: "info" | "error"; text: string; url?: string } | null>(null);
   const run = useRun(runId);
@@ -445,6 +452,34 @@ export const App = () => {
             boardBar={<BoardBar versions={info.data?.versions ?? []} version={version} updatedAt={updatedAt} onPickVersion={setVersion} onRestore={(target) => void restore(target)} run={run} />}
           />
         ) : null}
+        {current && !isNew && !waitingSince && viewMode === "live" ? (() => {
+          const liveUrl = liveUrls[current.id] || (isWebUrl(current.page ?? "") ? current.page : "");
+          const saveLive = () => {
+            if (!isWebUrl(liveDraft)) return;
+            setPref(LIVE_URLS_KEY, { ...liveUrls, [current.id]: liveDraft.trim() });
+            setLiveDraft("");
+          };
+          return liveUrl ? (
+            <div className="live-view">
+              <div className="live-bar">
+                <span className="live-dot" aria-hidden="true" />
+                <span className="live-url">{liveUrl}</span>
+                <a className="btn ghost" href={liveUrl} target="_blank" rel="noreferrer">Abrir aparte</a>
+                <button type="button" className="btn ghost" onClick={() => setPref(LIVE_URLS_KEY, { ...liveUrls, [current.id]: "" })}>Cambiar</button>
+              </div>
+              <iframe key={liveUrl} className="live-frame" title={`En vivo: ${liveUrl}`} src={liveUrl} />
+            </div>
+          ) : (
+            <form className="live-empty" onSubmit={(event) => { event.preventDefault(); saveLive(); }}>
+              <h2>¿Qué página es en vivo?</h2>
+              <p>Pega la URL de la pantalla real (por ejemplo http://localhost:8000/…) y se ve aquí al lado del mockup.</p>
+              <div className="live-form">
+                <input value={liveDraft} placeholder="http://localhost:8000/tenant/…" onChange={(event) => setLiveDraft(event.target.value)} />
+                <button type="submit" className="btn primary" disabled={!isWebUrl(liveDraft)}>Ver en vivo</button>
+              </div>
+            </form>
+          );
+        })() : null}
         {current && !isNew && !waitingSince && viewMode === "page" ? (
           <div className="device" style={deviceStyle}>
             <iframe ref={iframeRef} key={`${current.id}-${version ?? "now"}`} title={current.request} src={pageUrl(current.id, version, stamp)} onLoad={onFrameLoad} />
@@ -622,6 +657,9 @@ export const App = () => {
             </button>
             <button type="button" role="radio" aria-checked={viewMode === "canvas"} className="dock-mode-option" onClick={() => pickViewMode("canvas")}>
               Lienzo
+            </button>
+            <button type="button" role="radio" aria-checked={viewMode === "live"} className="dock-mode-option" onClick={() => pickViewMode("live")}>
+              En vivo
             </button>
           </div>
           <span className="sep" aria-hidden="true" />
