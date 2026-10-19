@@ -9,6 +9,7 @@ import { LiveAnswer } from "./live-answer";
 import { PermissionCard } from "./permission-card";
 import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX, THINKING_PLACE_INTERVAL_MS, THINKING_ROOM_PX, TURN_WINDOW } from "./thread-constants";
 import { ResumeIcon } from "./thread-icons";
+import { ThreadFind } from "./thread-find";
 import { ThreadMinimap } from "./thread-minimap";
 import { ThreadSkeleton } from "./thread-skeleton";
 import { sessionItemsQuery } from "./thread-queries";
@@ -73,6 +74,13 @@ const handleMarkdownClick = async (target: Element) => {
     const code = codeButton.closest(".code-block")?.querySelector("code")?.textContent ?? "";
     await navigator.clipboard.writeText(code).catch(() => {});
     return flashLabel(codeButton, "Copiado");
+  }
+  const urlButton = target.closest<HTMLElement>("[data-copy-url]");
+  if (urlButton) {
+    await navigator.clipboard.writeText(urlButton.dataset.copyUrl ?? "").catch(() => {});
+    urlButton.classList.add("is-done");
+    window.setTimeout(() => urlButton.classList.remove("is-done"), COPY_FEEDBACK_MS);
+    return;
   }
   const tableButton = target.closest("[data-copy-table]");
   if (tableButton) {
@@ -238,6 +246,7 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
           </>
         )}
       </div>
+      <ThreadFind containerRef={containerRef} renderVersion={renderVersion} olderCount={olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} />
       {isMinimapOn ? <ThreadMinimap containerRef={containerRef} threadRef={threadRef} renderVersion={renderVersion} isEmpty={isEmpty} workspaceColor={workspace.color} olderCount={olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} /> : null}
       <button type="button" id="jump-latest" className="jump-latest" hidden={!isJumpVisible} onClick={jumpToLatest}>
         <svg viewBox="0 0 24 24" width="13" height="13">

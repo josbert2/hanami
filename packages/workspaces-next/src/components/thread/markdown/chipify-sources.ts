@@ -1,5 +1,6 @@
 import { SOURCE_URL_CHARS, URL_PILL_PATH_CHARS } from "../thread-constants";
 import { escapeHtml } from "../utils/escape-html";
+import { COPY_ICON_HTML } from "./copy-icon";
 import { hostOf, siteName } from "./site-name";
 
 const LOCAL_HOST = /^(localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1\]|10(\.\d+){3}|192\.168(\.\d+){2}|[\w-]+\.(test|local|localhost))$/i;
@@ -26,7 +27,9 @@ const urlPill = (href: string) => {
   const localTail = fileName ? (url.port ? `:${url.port}` : url.hostname) : "";
   const path = (isLocal ? localTail : `${remoteTail}${segments.length > 2 ? "" : url.search}`).slice(0, URL_PILL_PATH_CHARS);
   const icon = isLocal ? '<span class="url-pill-dot" aria-hidden="true"></span>' : sourceIcon(url.hostname);
-  return `<a class="url-pill${isLocal ? " is-local" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(href)}">${icon}<b>${escapeHtml(name)}</b>${path ? `<span>${escapeHtml(path)}</span>` : ""}</a>`;
+  // The copy button sits next to the link (a button can't live inside an <a>) and shows on hover; thread-messages copies it.
+  const pill = `<a class="url-pill${isLocal ? " is-local" : ""}" href="${escapeHtml(href)}" target="_blank" rel="noreferrer" title="${escapeHtml(href)}">${icon}<b>${escapeHtml(name)}</b>${path ? `<span>${escapeHtml(path)}</span>` : ""}</a>`;
+  return `<span class="url-pill-wrap">${pill}<button type="button" class="url-pill-copy" data-copy-url="${escapeHtml(href)}" aria-label="Copiar el link" title="Copiar el link">${COPY_ICON_HTML}</button></span>`;
 };
 
 const isBareLink = (anchor: HTMLAnchorElement) => {

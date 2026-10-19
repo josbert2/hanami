@@ -89,3 +89,146 @@
   & .nav-foot-group .nav-foot-item[aria-current="true"] { background: var(--tab-on); color: var(--ink); }
   & .nav-foot-group .nav-foot-item:hover { color: var(--ink); }
 }
+
+/* Short screens: the narrow bar tightens (smaller rows, icons and foot) so more workspaces fit before it scrolls,
+   and the list never scrolls sideways. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .workspace-list { overflow-x: hidden; scrollbar-width: none; }
+@media (max-height: 860px) {
+  :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+    --mini-card-width: 46px;
+    gap: 6px;
+    /* A soft fade at the bottom says the list goes on when it scrolls. */
+    & .workspace-list { padding: 3px; border-radius: 15px; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
+    /* #workspace-list beats the wide bar's own row rule (ui/styles.css), which otherwise keeps rows at 52px. */
+    & #workspace-list .workspace-row { width: 38px; min-height: 36px; height: 36px; margin: 0 auto; padding: 0; justify-content: center; border-radius: 11px; }
+    & #workspace-list .workspace-avatar .workspace-badge { width: 26px; height: 26px; border-radius: 8px; font-size: 11.5px; }
+    & #workspace-list .workspace-avatar .workspace-favicon { width: 26px; height: 26px; padding: 2px; }
+    & :is(.workspace-unread, .annotation-count) { min-width: 13px; height: 13px; padding: 0 3px; font-size: 8.5px; }
+    & .ws-idle-line { height: 12px; margin: 2px 0; }
+    & .ws-split.is-compact { width: 36px; }
+    & .ws-split.is-compact > .nav-head-action, & .nav-search > svg { width: 36px; height: 32px; border-radius: 10px; }
+    & .nav-search > svg { padding: 8px; }
+    & .nav-search { height: 36px; }
+    & .nav-foot { margin-bottom: 8px; gap: 6px; }
+    & .nav-foot-group { padding: 4px 0; gap: 2px; border-radius: 15px; }
+    & .nav-foot-item { width: 36px; height: 32px; border-radius: 10px; }
+    & .nav-foot .rail-profile { width: 28px; height: 28px; border-radius: 9px; font-size: 11px; }
+  }
+}
+@media (max-height: 700px) {
+  :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+    & #workspace-list .workspace-row { min-height: 32px; height: 32px; }
+    & #workspace-list .workspace-avatar .workspace-badge, & #workspace-list .workspace-avatar .workspace-favicon { width: 24px; height: 24px; }
+    & .nav-foot-item { height: 28px; }
+  }
+}
+
+/* Variante 4 · Unión (mockups/manual-20261019-barra-angosta-variantes): no cards, three zones split by a 1px line.
+   What asks for attention on top, the quiet ones grey under a plain line (no clock). Counts in a grey pill; a state
+   dot only for working, waiting or error ("terminó" is already the count). Settings go into the avatar's menu and
+   the sync dot sits on the avatar, shown only when something is waiting. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+  & .nav-head-actions, & .nav-search, & .workspace-list, & .nav-foot-group {
+    background: none; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; border-radius: 0;
+  }
+  & .nav-head-actions { padding: 0; }
+  & .nav-search { padding: 0; }
+  & .nav-search:hover > svg, & .ws-split.is-compact > .nav-head-action:hover { background: var(--tab-on); }
+  & .nav-search > svg, & .ws-split.is-compact > .nav-head-action { color: var(--dim); }
+  & .workspace-list::before, & .nav-foot-group::before {
+    content: ""; display: block; flex: none; width: 40px; height: 1px; margin: 4px auto 8px; background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  & .nav-foot { gap: 0; }
+  & .nav-foot-group { padding: 0; gap: 2px; }
+  & .nav-foot-group .nav-foot-item { color: var(--dim); }
+
+  & #workspace-list .workspace-row { width: 40px; min-height: 40px; height: 40px; margin: 0 auto; padding: 0; justify-content: center; border-radius: 12px; }
+  & #workspace-list .workspace-avatar .workspace-badge { width: 28px; height: 28px; border-radius: 8px; font-size: 12.5px; }
+  & #workspace-list .ws-idle .workspace-row { min-height: 34px; height: 34px; }
+  & #workspace-list .ws-idle .workspace-avatar .workspace-badge { width: 24px; height: 24px; border-radius: 7px; font-size: 11px; }
+  & .ws-idle-line { height: 1px; margin: 8px auto; width: 40px; }
+  & .ws-idle-line::before { inset: 0; }
+  & .ws-idle-line svg { display: none; }
+
+  & :is(.workspace-unread, .annotation-count) {
+    top: 0; right: 0; min-width: 15px; height: 14px; padding: 0 4px; border-radius: 99px;
+    background: var(--raised-2, #2c2c2e); color: var(--ink-2, var(--ink)); box-shadow: 0 0 0 2px var(--ground, #1a1a1a); font-size: 9.5px;
+  }
+  & .workspace-row[aria-current="true"] :is(.workspace-unread, .annotation-count) { box-shadow: 0 0 0 2px var(--tab-on); }
+  & .ws-idle :is(.workspace-unread, .annotation-count) { color: var(--dim); }
+  & .workspace-unread.is-dot { top: 4px; right: 4px; background: var(--dim); }
+  & .workspace-avatar:is(.is-wait, .is-error, .is-working)::after {
+    left: auto; right: -3px; bottom: -3px; width: 8px; height: 8px; margin: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--ground, #1a1a1a);
+  }
+  & .workspace-row[aria-current="true"] .workspace-avatar::after { box-shadow: 0 0 0 2px var(--tab-on); }
+  & .workspace-avatar.is-ok::after { content: none; }
+
+  & .nav-foot-group.is-account { position: relative; }
+  /* The settings gear stays in the bar (asked back), above the avatar. */
+  & .nav-foot .rail-profile { width: 30px; height: 30px; border-radius: 10px; margin-top: 2px; }
+  & .nav-foot .rail-status { position: absolute; z-index: 1; right: calc(50% - 20px); bottom: -3px; width: 12px; height: 12px; margin: 0; border-radius: 50%; }
+  & .nav-foot .rail-status:is([data-sync="synced"], [data-sync="none"]) { display: none; }
+}
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .nav-foot .rail-status {
+  &:hover { background: none; }
+  & i { width: 8px; height: 8px; box-shadow: 0 0 0 2px var(--ground, #1a1a1a); animation: none; }
+}
+/* Short screens, after Variante 4 so they still win: smaller rows. */
+@media (max-height: 860px) {
+  :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+    & #workspace-list .workspace-row { min-height: 36px; height: 36px; }
+    & #workspace-list .workspace-avatar .workspace-badge { width: 26px; height: 26px; }
+    & #workspace-list .ws-idle .workspace-row { min-height: 30px; height: 30px; }
+    & #workspace-list .ws-idle .workspace-avatar .workspace-badge { width: 22px; height: 22px; }
+  }
+}
+@media (max-height: 700px) {
+  :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+    & #workspace-list .workspace-row { min-height: 32px; height: 32px; }
+    & #workspace-list .workspace-avatar .workspace-badge { width: 24px; height: 24px; }
+  }
+}
+/* Thinner icons in the narrow bar: 1px stroke for the actions, search and views. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav :is(.nav-head-action, .nav-search, .nav-foot-item) svg :is(path, circle, rect, line, polyline, polygon, ellipse) { stroke-width: 1; }
+
+/* Squircles (jespervos.com/craft/squircles): continuous corners on the hovers, the open workspace, the icons and the
+   avatar. The radius grows ×1.841 so the curve looks as soft as the round one it replaces; browsers without
+   corner-shape keep the plain rounded corners. The foot sits closer to the bottom edge. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+  --squircle: 1;
+  & .nav-foot { margin-bottom: 0; }
+  & .nav-foot-group.is-account { padding-bottom: 0; }
+  padding-bottom: 10px;
+}
+@supports (corner-shape: squircle) {
+  :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+    --squircle: calc((1 - pow(2, -0.5)) / (1 - pow(2, -1 / pow(2, 2))));
+    & #workspace-list .workspace-row { border-radius: calc(12px * var(--squircle)); corner-shape: superellipse(2); }
+    & #workspace-list .workspace-avatar .workspace-badge, & #workspace-list .workspace-avatar .workspace-favicon { border-radius: calc(8px * var(--squircle)); corner-shape: superellipse(2); }
+    & #workspace-list .ws-idle .workspace-avatar .workspace-badge { border-radius: calc(7px * var(--squircle)); }
+    & .nav-foot-item, & .ws-split.is-compact > .nav-head-action, & .nav-search > svg { border-radius: calc(10px * var(--squircle)); corner-shape: superellipse(2); }
+    & .nav-foot .rail-profile { border-radius: calc(10px * var(--squircle)); corner-shape: superellipse(2); }
+    /* The rest of the bar too: the logo's hover, each workspace's frame, the photo inside the avatar and the favicons.
+       Counts and status dots stay round, like pills. */
+    & .nav-brand { border-radius: calc(10px * var(--squircle)); corner-shape: superellipse(2); }
+    & #workspace-list .workspace-avatar { border-radius: calc(10px * var(--squircle)); corner-shape: superellipse(2); }
+    & .profile-photo, & #workspace-list .workspace-favicon { corner-shape: superellipse(2); }
+    & .nav-foot { corner-shape: superellipse(2); }
+  }
+}
+
+/* The main workspace's crown: a calm tile (neutral with a faint gold warmth and a thin gold edge) instead of the brown
+   glowing one, and a bigger, cleaner crown. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-avatar .workspace-badge.is-crown {
+  background: linear-gradient(180deg, color-mix(in srgb, #f5b84a 16%, #262626), color-mix(in srgb, #f5b84a 6%, #1e1e1e)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f5b84a 30%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  animation: none;
+  & .crown-icon { width: 72%; height: 72%; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35)); }
+}
+/* With Mochi as the crown: no tile behind it, the mascot fills the icon. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-avatar .workspace-badge.is-crown:has(.is-mochi) {
+  background: none !important; box-shadow: none; overflow: visible;
+  /* Mirrored so the crown sits top-left, clear of the unread count in the top-right corner. */
+  & .crown-icon { width: 108%; height: 108%; max-width: none; object-fit: contain; transform: scaleX(-1); filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.35)); }
+}
+.crown-icon.is-mochi { display: block; object-fit: contain; }

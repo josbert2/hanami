@@ -13,7 +13,7 @@ const FLASH_COLORS: Record<"done" | "error", BorderBeamColorVariant> = { done: "
 // round, one along the foot, or a soft breathing edge). With «Reacciona a la corrida» it follows the run: your colors
 // while it works, gold while it waits for your permission, a green or red-orange flash when it ends, faded out when
 // idle. Off, or in Modo lite, the box renders bare, exactly as before.
-export const ComposerBeam = ({ run, children }: { run: Run | undefined; children: ReactNode }) => {
+export const ComposerBeam = ({ run, isWelcome = false, children }: { run: Run | undefined; isWelcome?: boolean; children: ReactNode }) => {
   const { style, colors, isReacting, isLite, scheme } = useAppearanceStore(
     useShallow((state) => ({
       style: appearanceText(state.values, "composerBeam"),
@@ -43,9 +43,11 @@ export const ComposerBeam = ({ run, children }: { run: Run | undefined; children
     return () => window.clearTimeout(timer);
   }, [run?.runId]);
 
-  if (style === "off" || isLite) return <>{children}</>;
+  // Only on a new session's welcome (asked: not during runs); everywhere else the box renders bare.
+  if (style === "off" || isLite || !isWelcome) return <>{children}</>;
   return (
-    <BorderBeam className="composer-beam" {...beamLook({ style, colors, isReacting, scheme, state: flash ?? (run?.state === "approval" ? "approval" : run ? "working" : "idle") })}>
+    // On a new session's welcome there's no run to follow yet: the beam goes round in your colors to invite you in.
+    <BorderBeam className={isWelcome ? "composer-beam is-welcome" : "composer-beam"} {...beamLook({ style, colors, isReacting, scheme, state: flash ?? (run?.state === "approval" ? "approval" : run || isWelcome ? "working" : "idle") })}>
       {children}
     </BorderBeam>
   );

@@ -5,7 +5,7 @@ import { Mochi } from "@/components/mochi/mochi";
 import { SyncDot } from "@/components/sync-dot/sync-dot";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import type { View } from "@/views";
-import { profileInitial } from "@/utils/profile-initial";
+import { ProfileFace } from "./profile-face";
 import { ProfileMenu } from "./profile-menu";
 import { MOCHI_LINK_ICON, RAIL_ITEMS, RAIL_SETTINGS_ITEM, type RailItem } from "./rail-items";
 
@@ -51,7 +51,7 @@ export const ProfileButton = () => {
         style={profile ? ({ "--profile": profile.color }) : undefined}
         onClick={() => setIsMenuOpen((isOpen) => !isOpen)}
       >
-        {profile ? <span>{profileInitial(profile)}</span> : null}
+        <ProfileFace profile={profile} />
       </button>
       {isMenuOpen ? <ProfileMenu onClose={() => setIsMenuOpen(false)} /> : null}
     </div>

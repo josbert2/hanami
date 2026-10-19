@@ -49,13 +49,15 @@ interface PendingMockup {
   runId: string;
   since: number;
   request: string;
+  /** Where it was asked: only that workspace shows «Creando». */
+  workspaceId: string | null;
 }
 
 // A mockup being made survives a reload: the canvas keeps showing its progress until it's registered.
 const readPendingMockup = (): PendingMockup | null => {
   try {
     const value: unknown = getPref(PENDING_KEY, null);
-    return value && typeof value === "object" && "runId" in value && typeof value.runId === "string" && "since" in value && typeof value.since === "number" ? { runId: value.runId, since: value.since, request: "request" in value && typeof value.request === "string" ? value.request : "" } : null;
+    return value && typeof value === "object" && "runId" in value && typeof value.runId === "string" && "since" in value && typeof value.since === "number" ? { runId: value.runId, since: value.since, request: "request" in value && typeof value.request === "string" ? value.request : "", workspaceId: "workspaceId" in value && typeof value.workspaceId === "string" ? value.workspaceId : null } : null;
   } catch {
     return null;
   }
@@ -136,7 +138,8 @@ export const App = () => {
   useEffect(() => {
     if (LAUNCH?.workspaceId) setPref(WORKSPACE_KEY, LAUNCH.workspaceId);
   }, []);
-  const [waitingSince, setWaitingSince] = useState(pending?.since ?? 0);
+  const [pendingSince, setPendingSince] = useState(pending?.since ?? 0);
+  const [pendingWorkspaceId, setPendingWorkspaceId] = useState<string | null>(pending?.workspaceId ?? null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   // Vista previa: every panel hides and only the mockup stays, with one small button (or Esc) to bring them back.
   const [isPreview, setIsPreview] = useState(false);
@@ -149,6 +152,11 @@ export const App = () => {
   const isHome = usePref<boolean>(HOME_KEY, true);
   const [toast, setToast] = useState<{ kind: "info" | "error"; text: string; url?: string } | null>(null);
   const run = useRun(runId);
+  // «Creando» belongs to the workspace it was asked in: elsewhere the app looks as usual while it keeps waiting.
+  // Older saved ones have no workspace: the run itself says where it runs.
+  const pendingIn = pendingWorkspaceId ?? (run && run.runId === runId ? run.workspaceId : null);
+  const isPendingHere = !pendingIn || pendingIn === activeWorkspaceId;
+  const waitingSince = pendingSince && isPendingHere ? pendingSince : 0;
 
   const say = (kind: "info" | "error", text: string) => setToast({ kind, text });
   useEffect(() => {
@@ -191,27 +199,32 @@ export const App = () => {
 
   // A mockup asked for here shows up in the history when the agent registers it: open it then.
   useEffect(() => {
-    if (!waitingSince) return;
-    const made = mockups.find((mockup) => mockup.createdAt >= waitingSince);
+    if (!pendingSince) return;
+    const askedIn = pendingIn ?? activeWorkspaceId;
+    // Only a mockup from this request: newer than the ask and filed in its workspace (or in none, when the agent
+    // registered it from the mockups folder). Another session's new mockup in another workspace is not ours.
+    const made = mockups.find((mockup) => mockup.createdAt >= pendingSince && (!mockup.workspaceId || mockup.workspaceId === askedIn));
     if (made) {
-      setWaitingSince(0);
+      setPendingSince(0);
+      setPendingWorkspaceId(null);
       setPref(PENDING_KEY, null);
       // Agents sometimes register from the mockups folder, so it lands in «Sin workspace»: file it where it was asked.
-      if (activeWorkspaceId && made.workspaceId !== activeWorkspaceId) void fileMockup(made.id, activeWorkspaceId).then(() => list.reload());
-      select(made.id);
+      if (askedIn && made.workspaceId !== askedIn) void fileMockup(made.id, askedIn).then(() => list.reload());
+      if (askedIn === activeWorkspaceId) select(made.id);
+      else say("info", `Tu mockup «${made.request.slice(0, 60)}» está listo en ${workspaces.find((workspace) => workspace.id === askedIn)?.name ?? "su workspace"}.`);
     }
-  }, [mockups, waitingSince]);
+  }, [mockups, pendingSince, pendingIn]);
 
   // A run that ended without registering a mockup, or that vanished (the server restarted under it): stop waiting and
   // say so, instead of «Generando» forever.
   useEffect(() => {
-    if (!waitingSince) return;
+    if (!pendingSince) return;
     const check = () => {
       const hasEnded = Boolean(run && run.state !== "working" && run.state !== "approval");
-      const isGone = !run && Date.now() - waitingSince > RUN_GONE_MS;
+      const isGone = !run && Date.now() - pendingSince > RUN_GONE_MS;
       const endedLongAgo = hasEnded && Date.now() - (run?.endedAt ?? 0) > AFTER_END_MS;
       if (!isGone && !endedLongAgo) return;
-      setWaitingSince(0);
+      setPendingSince(0);
       setRunId(null);
       setPref(PENDING_KEY, null);
       setToast({ kind: "error", text: isGone ? "La corrida se cortó antes de crear el mockup. Pídelo de nuevo con «Nuevo mockup»." : "La corrida terminó sin crear el mockup. Mira la sesión o pídelo de nuevo." });
@@ -219,7 +232,7 @@ export const App = () => {
     check();
     const timer = window.setInterval(check, STALL_CHECK_MS);
     return () => window.clearInterval(timer);
-  }, [waitingSince, run?.state, run?.endedAt]);
+  }, [pendingSince, run?.state, run?.endedAt]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -341,9 +354,10 @@ export const App = () => {
       const since = Date.now() - PENDING_SLACK_MS;
       const firstLine = request.split("\n")[0] ?? request;
       setRunId(started.runId);
-      setWaitingSince(since);
+      setPendingSince(since);
       setPendingRequest(firstLine);
-      setPref(PENDING_KEY, { runId: started.runId, since, request: firstLine });
+      setPendingWorkspaceId(activeWorkspaceId);
+      setPref(PENDING_KEY, { runId: started.runId, since, request: firstLine, workspaceId: activeWorkspaceId });
       setIsNew(false);
     } catch (error) {
       say("error", error instanceof Error ? error.message : "No se pudo pedir el mockup");
@@ -433,13 +447,13 @@ export const App = () => {
             request={pendingRequest}
             onOpenRun={openRun}
             onDismiss={() => {
-              setWaitingSince(0);
+              setPendingSince(0);
               setRunId(null);
               setPref(PENDING_KEY, null);
             }}
           />
         ) : null}
-        {!waitingSince && run && (run.state === "working" || run.state === "approval") ? <WorkingStrip run={run} onOpenRun={openRun} /> : null}
+        {!waitingSince && run && run.workspaceId === activeWorkspaceId && (run.state === "working" || run.state === "approval") ? <WorkingStrip run={run} onOpenRun={openRun} /> : null}
         {current && !isNew && !waitingSince && viewMode === "canvas" ? (
           <ArtboardCanvas
             key={current.id}

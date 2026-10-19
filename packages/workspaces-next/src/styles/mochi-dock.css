@@ -8,6 +8,6 @@
 /* No lane to the right of the input box (narrow window, side panel open): the composer gives up a strip for Mochi. */
 .main.has-mochi-lane > .thread .composer { padding-right: var(--mochi-lane); }
 /* The globe rises from Mochi but starts above the input box, so it never covers the send button or the attachments. */
-.main > .island-dock > .island-globe { bottom: calc(var(--mochi-globe-lift, var(--island-bubble)) + 14px); }
+.main > .island-dock > .island-globe { bottom: calc(var(--mochi-globe-lift, var(--island-bubble)) + 8px); }
 /* The bubble no longer sits over the messages, but an open globe does: the last message can scroll clear of it. */
 .main:has(> .island-dock > .island-globe.is-shown) .messages { padding-bottom: calc(var(--mochi-globe-h, 140px) + 24px); }

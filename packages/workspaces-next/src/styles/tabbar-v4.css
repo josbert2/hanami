@@ -1,0 +1,101 @@
+/* Pestañas · Variante 4 (mockups/manual-20261019-barra-pestanas-variantes): flat tabs centered in the bar, the open one
+   a raised squircle; a dot on the icon's corner for working, waiting or error (no trailing loader); a brighter title
+   when there's something new. Quiet tabs fold to their icon when the strip runs out of room. Squircle radii grow
+   ×1.841 so they read as soft as the round ones; without corner-shape they stay plainly rounded. */
+:root[data-pref-session-tabs="on"] {
+  --tabbar-squircle: 1;
+  --tabbar-radius: calc(10px * var(--tabbar-squircle));
+}
+@supports (corner-shape: squircle) {
+  :root[data-pref-session-tabs="on"] { --tabbar-squircle: calc((1 - pow(2, -0.5)) / (1 - pow(2, -1 / pow(2, 2)))); }
+  :root[data-pref-session-tabs="on"] :is(.tabbar-tab, .tabbar-hover, .tabbar-new, .tabbar-more, .tab-strip-ember, .tab-strip-cover, .thread-header.has-tabbar .header-icon, .tabbar-more-menu) { corner-shape: superellipse(2); }
+}
+
+:root[data-pref-session-tabs="on"] {
+  & .tabbar { align-items: center; }
+  & .tabbar-tabs { height: 48px; align-items: center; padding: 0 8px; box-shadow: none !important; border-radius: 0; background: none; }
+  & .tabbar-tab { flex: 0 1 184px; min-width: 0; height: 32px; padding: 0 6px 0 10px; gap: 9px; border-radius: var(--tabbar-radius); }
+  & .tabbar-tab[aria-selected="true"] {
+    flex: 0 0 168px; background: var(--tab-on); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--hairline-strong, var(--hairline));
+  }
+  & .tabbar-flare { display: none !important; }
+  & .tabbar-hover { inset: 0; border-radius: var(--tabbar-radius); }
+  & .tab-strip-ember, & .tab-strip-cover { border-radius: var(--tabbar-radius); }
+  & .tabbar-tab + .tabbar-tab::before { top: 9px; height: 14px; }
+  & .tabbar-tab.is-compact::before, & .tabbar-tab.is-compact + .tabbar-tab.is-compact::before { opacity: 0; }
+
+  /* The state on the icon, like the sidebar: working, waiting for you (permission or question) or failed. */
+  & .tabbar-icw { position: relative; flex: none; display: grid; place-items: center; }
+  & .tabbar-badge {
+    position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--tone);
+    box-shadow: 0 0 0 2px var(--ground, #141414);
+  }
+  & .tabbar-tab[aria-selected="true"] .tabbar-badge { box-shadow: 0 0 0 2px var(--tab-on); }
+  & .tabbar-badge.is-working { --tone: var(--state-working, #60a5fa); }
+  & .tabbar-badge.is-approval { --tone: var(--state-approval, #f5a524); }
+  & .tabbar-badge.is-question { --tone: var(--state-question, #f5a524); }
+  & .tabbar-badge.is-error { --tone: var(--state-error, #f2555a); }
+  & .tabbar-state { display: none; }
+  & .tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { color: var(--ink); font-weight: 500; }
+  & .tabbar-num { left: 4px; top: 4px; }
+
+  /* Folded: only the icon, its title in the hover card. */
+  & .tabbar-tab.is-compact { flex: none; width: 34px; padding: 0; justify-content: center; }
+  & .tabbar-tab.is-compact :is(.tabbar-title, .tabbar-end) { display: none; }
+
+  & .tabbar-new { width: 32px; height: 32px; margin: 0 0 0 4px; border-radius: var(--tabbar-radius); }
+  & .tabbar-new svg { stroke-width: 1.5; }
+  & .tabbar-more { margin-bottom: 0; }
+}
+
+/* «⋯» on the right: px0 and «Guardar lo aprendido». */
+.tabbar-more-actions { position: relative; display: flex; align-items: center; }
+.tabbar-more-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 210px; display: grid; gap: 2px; padding: 6px;
+  border-radius: calc(14px * var(--tabbar-squircle, 1)); background: var(--raised, #202020);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong, var(--hairline)), 0 18px 40px rgb(0 0 0 / 0.45);
+}
+.tabbar-more-menu button {
+  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: calc(9px * var(--tabbar-squircle, 1));
+  background: none; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.tabbar-more-menu button:hover:not(:disabled) { background: var(--tabbar-hover, rgba(255, 255, 255, 0.07)); }
+.tabbar-more-menu button:disabled { opacity: 0.45; cursor: default; }
+.tabbar-more-menu svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; color: var(--dim); }
+.tabbar-more-mono { width: 16px; flex: none; color: var(--dim); font: 600 9.5px/1 ui-monospace, "Geist Mono", monospace; text-align: center; }
+@supports (corner-shape: squircle) { .tabbar-more-menu, .tabbar-more-menu button { corner-shape: superellipse(2); } }
+.thread-header.has-tabbar .tabbar-more-actions .header-icon svg circle { fill: currentColor; stroke: none; }
+
+/* The open tab in Variante 4's neutral grey: the solid color from Ajustes → Pestañas («Color sólido») gives way to
+   --tab-on. Glyph Ember and the gradients still show if chosen there. */
+:root[data-pref-session-tabs="on"] .tabbar-tab[aria-selected="true"] .tab-strip-ember.is-solid { display: none; }
+
+/* The whole bar: a solid neutral band (the mockup's #202020 grafito) instead of the composer's glass, which picked up
+   the green of whatever sat behind it. */
+:root:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar {
+  background: var(--raised, #202020); backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: inset 0 -1px 0 var(--hairline, #262626);
+}
+:root[data-pref-session-tabs="on"] .tabbar-badge { box-shadow: 0 0 0 2px var(--raised, #202020); }
+
+/* Right side, Variante 4: the pedidos count as a plain grey pill (no ring, no corner dot), the environment as quiet
+   text, the icons in 32px squircle hovers and a hairline before the window buttons. */
+:root[data-pref-session-tabs="on"] .tabbar-actions {
+  gap: 2px;
+  & #thread-pedidos.pedidos-chip { height: 26px; padding: 0 9px 0 7px; gap: 6px; border-radius: 99px; box-shadow: none; background: var(--raised-2, #2a2a2c); color: var(--ink-2); }
+  & #thread-pedidos.pedidos-chip:hover { background: color-mix(in srgb, var(--ink) 12%, var(--raised, #202020)); }
+  & .pedidos-chip .ichip-badge { display: none; }
+  & .env-trigger { height: 30px; margin: 0; padding: 0 8px; box-shadow: none; border-radius: var(--tabbar-radius); color: var(--dim); font-size: 12px; }
+  & .env-trigger:hover, & .env-trigger.is-open { background: var(--tabbar-hover); color: var(--ink); }
+  & .header-icon { width: 32px; height: 32px; border-radius: var(--tabbar-radius); color: var(--dim); }
+  & .header-icon:hover { background: var(--tabbar-hover); color: var(--ink); }
+  & .header-icon svg :is(path, rect, circle, line, polyline) { stroke-width: 1.5; }
+  & .tabbar-sep { height: 16px; margin: 0 7px; background: var(--hairline-strong, #2e2e2e); }
+}
+@supports (corner-shape: squircle) {
+  :root[data-pref-session-tabs="on"] .tabbar-actions :is(.env-trigger, .header-icon) { corner-shape: superellipse(2); }
+}
+
+
+/* Every icon in the top bar at a 1px stroke. */
+:root[data-pref-session-tabs="on"] .thread-header.has-tabbar :is(.header-icon, .tabbar-new, .tabbar-close, .tabbar-more, .env-trigger, .pedidos-chip, .sidebar-toggle, .video-split-toggle, .window-controls button, .tabbar-more-menu) svg :is(path, rect, circle, line, polyline, polygon, ellipse) { stroke-width: 1; }

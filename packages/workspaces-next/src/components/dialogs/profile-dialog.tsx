@@ -7,12 +7,16 @@ import { notify } from "@/components/notify/notify";
 import { PRINCIPAL_PROFILE_ID } from "@/components/settings/general/general-constants";
 import { errorMessage } from "@/components/side-panel/utils/error-message";
 import { sendJson } from "@/components/sidebar/sidebar-api";
+import { ProfileFace } from "@/components/shell/profile-face";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { NEW_PROFILE_COLORS, PROFILE_NAME_MAX_LENGTH, PROFILE_SWATCH_COLORS } from "./dialogs-constants";
 import { useDialogsStore } from "./dialogs-store";
 import { useModal } from "./use-modal";
 
 type ProfileAccountChoice = "main" | "own" | "new";
+
+const PHOTO_SIZE_PX = 256;
+const PHOTO_QUALITY = 0.88;
 
 interface ProfileDraft {
   name: string;
@@ -101,6 +105,28 @@ const ProfileForm = ({ profileId, onClose }: ProfileFormProps) => {
     await reloadProfiles();
   };
 
+  // The photo is cut to a centered square and shrunk before it's saved, so the avatar stays light.
+  const choosePhoto = async (file: File | undefined) => {
+    if (!file || !profileId) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const side = Math.min(bitmap.width, bitmap.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = PHOTO_SIZE_PX;
+      canvas.height = PHOTO_SIZE_PX;
+      canvas.getContext("2d")?.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, PHOTO_SIZE_PX, PHOTO_SIZE_PX);
+      await sendJson(`/profiles/${profileId}/photo`, "PUT", { dataUrl: canvas.toDataURL("image/jpeg", PHOTO_QUALITY) });
+      await reloadProfiles();
+    } catch (error) {
+      notify({ kind: "error", title: "No pude poner la foto", body: escapeHtml(errorMessage(error)) });
+    }
+  };
+  const removePhoto = async () => {
+    if (!profileId) return;
+    await sendJson(`/profiles/${profileId}/photo`, "DELETE").catch(() => {});
+    await reloadProfiles();
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = draft.name.trim();
@@ -121,7 +147,7 @@ const ProfileForm = ({ profileId, onClose }: ProfileFormProps) => {
     <form method="dialog" className="profile-form" onSubmit={(event) => void submit(event)}>
       <header className="profile-form-head">
         <span className="profile-avatar is-big" style={{ "--profile": draft.color }}>
-          {(draft.name || "?")[0]?.toUpperCase()}
+          {current?.photo ? <ProfileFace profile={current} /> : (draft.name || "?")[0]?.toUpperCase()}
         </span>
         <div>
           <h2>{isEditing ? "Editar perfil" : "Nuevo perfil"}</h2>
@@ -140,6 +166,22 @@ const ProfileForm = ({ profileId, onClose }: ProfileFormProps) => {
           ))}
         </div>
       </div>
+      {isEditing && current ? (
+        <div className="profile-field">
+          <span>Foto</span>
+          <div className="profile-photo-actions">
+            <label className="settings-button">
+              {current.photo ? "Cambiar foto" : "Elegir foto"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void choosePhoto(event.target.files?.[0])} />
+            </label>
+            {current.photo ? (
+              <button type="button" className="settings-button" onClick={() => void removePhoto()}>
+                Quitar
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {isPrincipal ? null : (
         <div className="profile-field">
           <span>Cuenta de Claude</span>

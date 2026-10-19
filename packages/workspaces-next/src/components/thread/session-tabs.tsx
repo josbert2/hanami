@@ -1,4 +1,5 @@
 import { TabStripEmber } from "./tab-strip-ember";
+import "@/styles/tabbar-v4.css";
 
 // How long the success sweep takes to cross a tab that just finished (matches its CSS animation).
 const JUST_DONE_SWEEP_MS = 1800;
@@ -74,6 +75,32 @@ const sameOverflow = (first: Overflow, second: Overflow) =>
 
 // Ajustes → Pestañas de sesiones: the sessions you opened, from any workspace, as tabs over the thread. Closing a tab
 // only takes it off the strip; the session keeps going in its workspace.
+// The narrowest a tab keeps its name at, and the room the "+" and the overflow button take next to the strip.
+const TAB_NAMED_MIN_PX = 120;
+const TAB_STRIP_EXTRA_PX = 80;
+// The states that put a dot on the tab's icon (Variante 4); "unread" is the brighter title instead.
+const BADGED_STATUSES = new Set(["working", "approval", "question", "error"]);
+
+// «Terminó sin leer»: the glowing border for the first five minutes, the «Línea abajo» beam for one more, then nothing
+// (the brighter title stays until you open it).
+const UNREAD_CALM_MS = 5 * 60 * 1000;
+const UNREAD_GONE_MS = UNREAD_CALM_MS + 60 * 1000;
+const UNREAD_TICK_MS = 5 * 1000;
+const UNREAD_SINCE_KEY = "lens-ws-tab-unread-since";
+const readUnreadSince = (): Record<string, number> => {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(UNREAD_SINCE_KEY) ?? "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+};
+const saveUnreadSince = (value: Record<string, number>) => {
+  try {
+    localStorage.setItem(UNREAD_SINCE_KEY, JSON.stringify(value));
+  } catch {}
+};
+
 export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, permissions, hasViewRun, onNewSession }: SessionTabsProps) => {
   const navigate = useNavigate();
   const stripRef = useRef<HTMLDivElement>(null);
@@ -92,6 +119,16 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const [closingKey, setClosingKey] = useState<string | null>(null);
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
+  // Variante 4: when the strip can't give every tab its name, the quiet ones (nothing running, waiting or new) fold
+  // down to their icon; the ones with something to say keep their name.
+  const [stripWidth, setStripWidth] = useState(0);
+  useEffect(() => {
+    const bar = stripRef.current?.parentElement;
+    if (!bar) return;
+    const observer = new ResizeObserver(([entry]) => entry && setStripWidth(entry.contentRect.width));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [card, setCard] = useState<{ key: string; left: number; top: number } | null>(null);
   const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null);
@@ -141,6 +178,24 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const previousStatuses = useRef(new Map<string, SessionTabStatus>());
   const [justDoneKeys, setJustDoneKeys] = useState<string[]>([]);
   const statusSignature = shown.map((tab) => `${tab.key}:${statusFor(tab)}:${tab.isActive ? 1 : 0}`).join("|");
+  // When each tab turned «terminó sin leer» (kept across reloads): after UNREAD_CALM_MS its glowing border calms down
+  // to the «Línea abajo» beam. A tab already unread when first seen starts counting then.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), UNREAD_TICK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
+  const unreadSince = useRef<Record<string, number>>(readUnreadSince());
+  useEffect(() => {
+    const kept: Record<string, number> = {};
+    for (const tab of shownRef.current) if (statusFor(tab) === "unread") kept[tab.key] = unreadSince.current[tab.key] ?? Date.now();
+    unreadSince.current = kept;
+    saveUnreadSince(kept);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusSignature]);
+  const unreadAge = (tab: ShownTab, status: SessionTabStatus) => (status === "unread" ? now - (unreadSince.current[tab.key] ?? now) : 0);
+  const isCalmUnread = (tab: ShownTab, status: SessionTabStatus) => unreadAge(tab, status) >= UNREAD_CALM_MS;
+
   useEffect(() => {
     const finished: string[] = [];
     for (const tab of shownRef.current) {
@@ -325,6 +380,13 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     );
   };
 
+  const handOffToCodex = async (tab: ShownTab) => {
+    showNotice("Abriendo Codex con el resumen de la sesión…");
+    await sendJson(`/workspaces/${tab.workspaceId}/sessions/${tab.sessionId}/handoff`, "POST", { to: "codex" }).catch((error: Error) => {
+      notify({ kind: "error", title: "No pude pasar la sesión a Codex", body: error.message });
+    });
+  };
+
   const menuGroupsFor = (tab: ShownTab): SessionTabMenuItem[][] => {
     const index = shown.indexOf(tab);
     const savedAt = known.findIndex((candidate) => candidate.sessionId === tab.sessionId);
@@ -342,6 +404,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         { label: "Copiar título", onSelect: () => copyText(tab.title, "Título copiado.") },
         { label: "Cambiar nombre", isDisabled: tab.isDraft || !tab.sessionId, onSelect: () => setRenamingKey(tab.key) },
       ],
+      // Codex picks up the thread in a terminal at the project, with what was asked, the last answers and the files.
+      tab.isDraft || !tab.sessionId ? [] : [{ label: "Pasar a Codex", hint: "Terminal", onSelect: () => void handOffToCodex(tab) }],
       tab.isDraft
         ? []
         : [
@@ -502,7 +566,9 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const isClosing = closingKey === tab.key;
           const canClose = !tab.isDraft || shown.length > 1;
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
-          const classes = ["tabbar-tab", status === "unread" ? "is-unread" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : ""].filter(Boolean).join(" ");
+          const isCompact = shown.length * TAB_NAMED_MIN_PX > stripWidth - TAB_STRIP_EXTRA_PX && status === "idle" && !tab.isActive && !tab.isDraft;
+          const isCalm = isCalmUnread(tab, status);
+          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : ""].filter(Boolean).join(" ");
           return (
             <div
               key={tab.key}
@@ -548,11 +614,14 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />
-              <TabBeam status={status} />
+              {unreadAge(tab, status) >= UNREAD_GONE_MS ? null : <TabBeam status={status} isCalm={isCalm} />}
               {tab.isActive ? <TabStripEmber override={workspace?.tabBackground ?? null} /> : null}
               <span className="tabbar-flare is-left" aria-hidden="true" />
               <span className="tabbar-flare is-right" aria-hidden="true" />
-              <SessionTabIcon workspace={workspace} />
+              <span className="tabbar-icw">
+                <SessionTabIcon workspace={workspace} />
+                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : null}
+              </span>
               <span className="tabbar-num" aria-hidden="true">
                 {tabNumber(index, shown.length)}
               </span>

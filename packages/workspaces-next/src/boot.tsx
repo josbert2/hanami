@@ -8,6 +8,7 @@ import { queryClient } from "./query-client";
 import { startPrefsMirror } from "./live/prefs-mirror";
 import { router } from "./router";
 import "./styles/app.css";
+import "./styles/squircles.css";
 import "./styles/sidebar-nav.css";
 import "./styles/composer-notices.css";
 import "./styles/sidebar-mini.css";

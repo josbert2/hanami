@@ -8,7 +8,7 @@ import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { savePref } from "@/utils/save-pref";
 import { planLabel } from "@/utils/plan-label";
-import { profileInitial } from "@/utils/profile-initial";
+import { ProfileFace } from "./profile-face";
 import { profileWorkspaces } from "@/utils/profile-workspaces";
 import { useSwitchProfile } from "./use-switch-profile";
 
@@ -24,7 +24,7 @@ const ProfileRow = ({ profile, index, isActive, count, onPick }: { profile: Prof
   return (
     <button type="button" className="profile-row" role="menuitemradio" aria-checked={isActive} data-profile-pick={profile.id} onClick={onPick}>
       <span className="profile-avatar" style={{ "--profile": profile.color }}>
-        {profileInitial(profile)}
+        <ProfileFace profile={profile} />
       </span>
       <span className="profile-text">
         <b>
@@ -71,6 +71,10 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
     onClose();
     openProfileEditor(profileId);
   };
+  const openSettings = () => {
+    onClose();
+    void goToView("settings");
+  };
   const showProfileBoard = () => {
     onClose();
     savePref(SETTINGS_SECTION_STORAGE_KEY, "general");
@@ -88,6 +92,15 @@ export const ProfileMenu = ({ onClose }: ProfileMenuProps) => {
 
   return (
     <div className="profile-menu" id="profile-menu" role="menu">
+      {/* Settings live here too: the narrow bar hides its gear and leaves the avatar as the way in. */}
+      <button type="button" className="profile-action" data-profile-settings="" onClick={openSettings}>
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+        </svg>
+        Ajustes
+      </button>
+      <div className="profile-menu-sep" />
       <p className="profile-menu-head">Perfiles</p>
       {profiles.data?.profiles.map((profile, index) => (
         <ProfileRow key={profile.id} profile={profile} index={index} isActive={profile.id === profiles.data.activeId} count={profileWorkspaces(profile, profiles.data.profiles, workspaces.data ?? []).length} onPick={() => pick(profile.id)} />

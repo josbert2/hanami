@@ -8,6 +8,7 @@ import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
 import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
 import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
+import { PhoneSection } from "./phone/phone-section";
 import { BrainMochiSection } from "./brain-mochi/brain-mochi-section";
 import { WorkspacesOverview } from "./workspaces/workspaces-overview";
 import { DatabaseGroup } from "./general/database-group";
@@ -205,6 +206,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Inicio
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="phone" aria-current={isNavCurrent("phone")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <rect x="6" y="2.5" width="12" height="19" rx="3" />
+          <path d="M11 18h2" />
+        </svg>
+        <span>
+          Teléfono
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="tabs-ember" aria-current={isNavCurrent("tabs-ember")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <path d="M3 8a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
@@ -340,6 +350,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Inicio
         </h2>
         {isSectionShown("welcome-bg") ? <WelcomeBgSection /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="phone" hidden={!isSectionShown("phone")}>
+        <h2>
+          Teléfono
+        </h2>
+        {isSectionShown("phone") ? <PhoneSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="tabs-ember" hidden={!isSectionShown("tabs-ember")}>
         <h2>

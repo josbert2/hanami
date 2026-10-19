@@ -1,0 +1,24 @@
+/* Squircles across the app (jespervos.com/craft/squircles): every rounded corner is a continuous curve. Round things
+   that should stay round (status dots, counts, switches, Mochi's canvas, radio buttons) keep circular corners. The main
+   surfaces get their radius ×1.841 so they read as soft as before; smaller corners just turn continuous. Browsers
+   without corner-shape keep plain rounded corners. */
+@supports (corner-shape: squircle) {
+  :root { --squircle-factor: calc((1 - pow(2, -0.5)) / (1 - pow(2, -1 / pow(2, 2)))); }
+
+  *, *::before, *::after { corner-shape: superellipse(2); }
+
+  :is([class*="dot"], [class*="-dot"], .tabbar-badge, .workspace-unread, .annotation-count, .rail-status, .rail-status i,
+    .switch, .switch i, canvas.mochi, .mochi, input[type="radio"], input[type="checkbox"], .tabbar-dot, .bd, .pedidos-chip-dot,
+    .ichip-badge, .island-dots *, .hero-glow, .spinner, [class*="spinner"], [class*="loader"], [role="switch"], [role="switch"] *) {
+    corner-shape: round;
+  }
+
+  /* The big surfaces, compensated so they stay as soft as they were. */
+  .composer-box { border-radius: calc(20px * var(--squircle-factor)); }
+  .settings-card { border-radius: calc(14px * var(--squircle-factor)); }
+  .code-block { border-radius: calc(12px * var(--squircle-factor)); }
+  .md-table { border-radius: calc(16px * var(--squircle-factor)); }
+  .profile-menu { border-radius: calc(18px * var(--squircle-factor)); }
+  .sync-panel { border-radius: calc(20px * var(--squircle-factor)); }
+  .settings-button { border-radius: calc(9px * var(--squircle-factor)); }
+}

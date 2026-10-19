@@ -39,13 +39,20 @@ export const renderMarkdown = (source: string, asCards = false) => {
       index = checklist.block.end - 1;
       continue;
     }
-    if (line.startsWith("```")) {
+    // Fences can come indented under a list item ("3. Pega esto:" then an indented ```): the indent is dropped from
+    // every code line so the block isn't left as loose backticks around the text.
+    const fence = /^( {0,8})```/.exec(line);
+    if (fence) {
       flushParagraph();
       flushList();
-      const language = line.slice(3).trim().toLowerCase();
+      const indent = fence[1]?.length ?? 0;
+      const language = line.trim().slice(3).trim().toLowerCase();
       const code: string[] = [];
       index++;
-      while (index < lines.length && !(lines[index] ?? "").startsWith("```")) code.push(lines[index++] ?? "");
+      while (index < lines.length && !/^ {0,8}```/.test(lines[index] ?? "")) {
+        const codeLine = lines[index++] ?? "";
+        code.push(codeLine.slice(Math.min(indent, codeLine.length - codeLine.trimStart().length)));
+      }
       blocks.push(codeBlockHtml(code.join("\n"), language));
       continue;
     }

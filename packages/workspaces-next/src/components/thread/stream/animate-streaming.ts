@@ -4,7 +4,7 @@ import { markdownHtml } from "../markdown/markdown-html";
 import { freezeCandidates, liveFreeze } from "./stream-registry";
 import { streamStops } from "./stream-stops";
 
-const SKIPPED_WORD_HOSTS = ".source-chip, .url-pill, .source-icon, .file-chip, .local-file";
+const SKIPPED_WORD_HOSTS = ".source-chip, .url-pill, .url-pill-copy, .source-icon, .file-chip, .local-file";
 const SAFE_BREAK = /\n\n(?=[^\s>|*+\-\d#`])/g;
 
 const isInlineCode = (node: Element) => node.tagName === "CODE" && !node.closest("pre");

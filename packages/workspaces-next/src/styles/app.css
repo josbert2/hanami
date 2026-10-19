@@ -523,3 +523,21 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .beam-preview-bar i { padding: 4px 9px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink-2); font-size: 12px; font-style: normal; }
 .beam-preview-bar b { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 99px; background: var(--ink); color: var(--ground, #111); font-size: 14px; font-weight: 700; }
 .beam-preview-states { justify-self: start; flex-wrap: wrap; }
+
+/* Copy next to a link pill in the chat: shows on hover (or focus) just after the pill, a check once copied. */
+.url-pill-wrap { position: relative; display: inline-flex; max-width: 100%; vertical-align: 0.15em; } /* measured: centers the pill on the text line */
+.url-pill-wrap > .url-pill { vertical-align: 0; }
+.url-pill-copy {
+  position: absolute; top: 0; left: 100%; z-index: 1; display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 6px; background: var(--raised, #202020); color: var(--dim); box-shadow: inset 0 0 0 1px var(--hairline-strong, var(--hairline));
+  opacity: 0; pointer-events: none; transition: opacity 120ms ease-out, color 120ms ease-out;
+}
+.url-pill-copy svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+.url-pill-wrap:is(:hover, :focus-within) .url-pill-copy { opacity: 1; pointer-events: auto; }
+.url-pill-copy:hover { color: var(--ink); }
+.url-pill-copy.is-done { color: var(--state-done, #3fb950); }
+.url-pill-copy.is-done svg { display: none; }
+.url-pill-copy.is-done::after { content: ""; width: 10px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+
+/* A new session's welcome: with the animated border on, the composer wears it instead of the fixed copper ring. */
+.thread.is-empty .composer-beam .composer-box { box-shadow: inset 0 0 0 1px var(--hairline-strong, rgba(255, 255, 255, 0.1)); }

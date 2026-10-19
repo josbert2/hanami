@@ -92,3 +92,9 @@
 .ws-split.is-compact > .nav-head-action { height: 28px; padding: 0; gap: 0; color: var(--dim); }
 .ws-split.is-compact > .nav-head-action::before { content: none; }
 .ws-split.is-compact > .nav-head-action:hover, .ws-split.is-compact > .nav-head-action[aria-expanded="true"] { color: var(--ink); }
+
+/* A profile with a photo: it fills the avatar (rail, menu rows and the editor). */
+:is(.rail-profile, .profile-avatar) { overflow: hidden; }
+.profile-photo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.profile-photo-actions { display: flex; gap: 8px; }
+.profile-photo-actions label { cursor: pointer; }

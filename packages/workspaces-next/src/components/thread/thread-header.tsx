@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { SidebarToggleButton } from "./sidebar-toggle-button";
 import { VideoSplitButton } from "./video-split-button";
 import type { Permission, Run, Workspace } from "@/api/types";
@@ -83,6 +83,67 @@ const LearnIcon = () => (
   </svg>
 );
 
+const MoreIcon = () => (
+  <svg viewBox="0 0 24 24" width="16" height="16">
+    <circle cx="5" cy="12" r="1.2" />
+    <circle cx="12" cy="12" r="1.2" />
+    <circle cx="19" cy="12" r="1.2" />
+  </svg>
+);
+
+// Variante 4: what's used now and then (px0 and «Guardar lo aprendido») goes into «⋯». px0's own button stays in the
+// DOM, hidden, so its full-screen panel opens exactly as before.
+const MoreActions = ({ workspace, canLearn, onLearnSession }: { workspace: Workspace; canLearn: boolean; onLearnSession?: () => void }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onPointer = (event: PointerEvent) => event.target instanceof Node && !boxRef.current?.contains(event.target) && setIsOpen(false);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setIsOpen(false);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isOpen]);
+  const openPx0 = () => {
+    setIsOpen(false);
+    boxRef.current?.querySelector<HTMLButtonElement>(".tabbar-more-px0 button")?.click();
+  };
+  return (
+    <div className="tabbar-more-actions" ref={boxRef}>
+      <button type="button" className="header-icon" aria-haspopup="menu" aria-expanded={isOpen} aria-label="Más acciones" title="Más acciones" onClick={() => setIsOpen((open) => !open)}>
+        <MoreIcon />
+      </button>
+      <span className="tabbar-more-px0" hidden>
+        <Px0Button workspace={workspace} />
+      </span>
+      {isOpen ? (
+        <div className="tabbar-more-menu" role="menu">
+          <button type="button" role="menuitem" onClick={openPx0}>
+            <span className="tabbar-more-mono">px0</span>
+            Abrir px0
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={!canLearn}
+            title={canLearn ? "Guardar lo aprendido en el CLAUDE.md" : "Primero tiene que haber una conversación"}
+            onClick={() => {
+              setIsOpen(false);
+              onLearnSession?.();
+            }}
+          >
+            <LearnIcon />
+            Guardar lo aprendido
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 // With Mochi in the header the island sits in the middle of the bar: the tabs stop half its width (plus a gap) before
 // the middle. In the corner (or hidden) the tabs can run up to the actions.
 const useIslandRoom = (headerRef: RefObject<HTMLElement | null>) => {
@@ -122,19 +183,8 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
         <PlanButton />
         <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
-        <Px0Button workspace={workspace} />
         <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} isScratch={workspace.scratch} />
-        <button
-          type="button"
-          className="header-icon"
-          id="learn-session"
-          aria-label="Guardar lo aprendido"
-          aria-disabled={!canLearn || undefined}
-          title={canLearn ? "Guardar lo aprendido en el CLAUDE.md" : "Primero tiene que haber una conversación"}
-          onClick={canLearn ? onLearnSession : undefined}
-        >
-          <LearnIcon />
-        </button>
+        <MoreActions workspace={workspace} canLearn={canLearn} onLearnSession={onLearnSession} />
         <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
           <PanelIcon />
         </button>

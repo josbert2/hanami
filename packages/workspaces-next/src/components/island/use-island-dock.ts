@@ -38,9 +38,8 @@ const placeMochi = (main: HTMLElement, dock: HTMLElement) => {
   const mochiRight = edge - MOCHI_EDGE_PX;
   main.style.setProperty("--mochi-dock-right", `${Math.max(MOCHI_EDGE_PX, mainRect.right - mochiRight)}px`);
   main.style.setProperty("--mochi-dock-bottom", `${Math.max(0, mainRect.bottom - boxRect.bottom)}px`);
-  // The globe hangs over the composer's top edge (its notices and queue included), never over the composer.
-  const composerTop = composer.getBoundingClientRect().top + parseFloat(getComputedStyle(composer).paddingTop);
-  main.style.setProperty("--mochi-globe-lift", `${Math.max(bubble, boxRect.bottom - composerTop)}px`);
+  // The globe sits right above Mochi (asked lower: it used to clear the whole composer and hung ~120px up).
+  main.style.setProperty("--mochi-globe-lift", `${bubble}px`);
 
   const globe = dock.querySelector<HTMLElement>(".island-globe");
   if (!thread || !globe) return;

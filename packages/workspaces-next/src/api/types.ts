@@ -57,6 +57,8 @@ export interface Profile {
   configDir: string | null;
   workspaceIds: string[] | null;
   description?: string;
+  /** File name of the avatar photo (its version too), when the profile has one. */
+  photo?: string;
   signedIn: SignedInAccount | null;
   loginCommand: string | null;
 }

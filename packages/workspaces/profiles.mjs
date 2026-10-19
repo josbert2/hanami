@@ -3,7 +3,7 @@
 // its login; everything else (sessions, settings, CLAUDE.md, agents, skills, hooks…) is linked to ~/.claude, so the
 // same projects and history are visible from every profile. Runs use the account of the active profile.
 import { randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -134,4 +134,40 @@ export const profileReadyError = () => {
   const profile = activeProfile();
   if (profile?.configDir && !accountOf(profile)) return `El perfil «${profile.name}» todavía no inició sesión en Claude. Ábrelo desde tu avatar → Editar este perfil.`;
   return null;
+};
+
+// A photo for the avatar (instead of the initial on the profile's color), kept next to profiles.json.
+const PHOTOS_DIR = join(CONFIG_DIR, "profile-photos");
+const PHOTO_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+export const PHOTO_CONTENT_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+export const profilePhotoPath = (id) => {
+  const profile = readStore().profiles.find((candidate) => candidate.id === id);
+  if (!profile?.photo || !/^[\w-]+\.(jpg|png|webp)$/.test(profile.photo)) return null;
+  const file = join(PHOTOS_DIR, profile.photo);
+  return existsSync(file) ? file : null;
+};
+
+export const setProfilePhoto = (id, dataUrl) => {
+  const store = readStore();
+  const index = store.profiles.findIndex((profile) => profile.id === id);
+  if (index === -1) throw new Error("Ese perfil no existe");
+  const previous = store.profiles[index].photo;
+  if (dataUrl) {
+    const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
+    if (!match) throw new Error("La foto tiene que ser JPG, PNG o WebP");
+    const bytes = Buffer.from(match[2], "base64");
+    if (bytes.length > PHOTO_MAX_BYTES) throw new Error("La foto pesa más de 2 MB");
+    mkdirSync(PHOTOS_DIR, { recursive: true });
+    const name = `${id}-${Date.now()}.${PHOTO_TYPES[match[1]]}`;
+    writeFileSync(join(PHOTOS_DIR, name), bytes);
+    store.profiles[index] = { ...store.profiles[index], photo: name };
+  } else {
+    const { photo: _removed, ...rest } = store.profiles[index];
+    store.profiles[index] = rest;
+  }
+  writeStore(store);
+  if (previous && previous !== store.profiles[index].photo) rmSync(join(PHOTOS_DIR, previous), { force: true });
+  return withAccount(store.profiles[index]);
 };

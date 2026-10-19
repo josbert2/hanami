@@ -19,7 +19,7 @@ import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dis
 import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
 import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, readSyncedPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { summarizeText } from "./summarize.mjs";
-import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, profileEnv, setActiveProfile, updateProfile } from "./profiles.mjs";
+import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
@@ -31,6 +31,9 @@ import { applyMemory, suggestMemory } from "./memory.mjs";
 import { CHECKLIST_RULES } from "./checklists.mjs";
 import { deleteDesignSystem, deleteMockup, readDesignSystem, readMockupPrefs, setMockupArchived, writeDesignSystem, writeMockupPrefs } from "./mockups-db.mjs";
 import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./design-systems.mjs";
+import { createMobile } from "./mobile.mjs";
+import { buildHandoff, openCodex } from "./handoff.mjs";
+import { isOperatorText, operatorPrompt } from "./operator.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -1651,6 +1654,8 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
 };
 
 const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode, studioDirectory }) => {
+  // /operator: Claude reads the request with the orchestrator's instructions (operator.mjs); the thread shows what you typed.
+  const sdkText = isOperatorText(text) ? operatorPrompt(text) : text;
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
   const isLean = mode === "normal" || mode === "fast";
   const busyRun = [...runs.values()].find(
@@ -1767,12 +1772,12 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       clearTimeout(warm.idleTimer);
       warm.runRef.current = liveRun;
       liveRun.abortController = warm.abortController;
-      void checkpointTaken.then(() => warm.input.push(userMessage(text, images)));
+      void checkpointTaken.then(() => warm.input.push(userMessage(sdkText, images)));
       liveRun.steerInput = warm.input;
       return liveRun;
     }
     if (warm) closeWarm(warm);
-    liveRun.steerInput = openWarm({ key: warmKey, runRef, options, firstMessage: checkpointTaken.then(() => userMessage(text, images)) }).input;
+    liveRun.steerInput = openWarm({ key: warmKey, runRef, options, firstMessage: checkpointTaken.then(() => userMessage(sdkText, images)) }).input;
     return liveRun;
   }
 
@@ -1782,7 +1787,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       // turn's result, unless a correction came in: then Claude may take one more turn for it, given a moment to start.
       const input = createInputQueue();
       liveRun.steerInput = input;
-      void checkpointTaken.then(() => input.push(userMessage(text, images)));
+      void checkpointTaken.then(() => input.push(userMessage(sdkText, images)));
       let settleTimer = null;
       for await (const message of query({ prompt: input, options })) {
         handleRunMessage(liveRun, message);
@@ -2041,7 +2046,10 @@ const openWarm = ({ key, runRef, options, firstMessage }) => {
 
 // ── Slash commands ───────────────────────────────────────────────────────────────────────────────
 
-const BUILTIN_COMMANDS = [{ name: "compact", description: "Resume la conversación para liberar contexto", source: "Claude" }];
+const BUILTIN_COMMANDS = [
+  { name: "compact", description: "Resume la conversación para liberar contexto", source: "Claude" },
+  { name: "operator", description: "Mochi orquesta: abre otras sesiones, les reparte tareas y junta los resultados", source: "Workspaces" },
+];
 
 const readDescription = (filePath) => {
   try {
@@ -3123,6 +3131,15 @@ const route = async (request, response) => {
       if (!parts[2] && method === "GET") return sendJson(response, 200, listProfiles());
       if (!parts[2] && method === "POST") return sendJson(response, 201, createProfile(await readBody(request)));
       if (parts[2] === "active" && method === "POST") return sendJson(response, 200, setActiveProfile(String((await readBody(request)).id ?? "")));
+      // The avatar's photo: served as an image, set from a data URL, removed with DELETE.
+      if (parts[2] && parts[3] === "photo" && method === "GET") {
+        const file = profilePhotoPath(parts[2]);
+        if (!file) throw new HttpError(404, "Ese perfil no tiene foto");
+        response.writeHead(200, { "content-type": PHOTO_CONTENT_TYPES[file.split(".").pop()] ?? "application/octet-stream", "cache-control": "max-age=31536000, immutable" });
+        return response.end(readFileSync(file));
+      }
+      if (parts[2] && parts[3] === "photo" && method === "PUT") return sendJson(response, 200, setProfilePhoto(parts[2], (await readBody(request)).dataUrl));
+      if (parts[2] && parts[3] === "photo" && method === "DELETE") return sendJson(response, 200, setProfilePhoto(parts[2], null));
       if (parts[2] && method === "PATCH") return sendJson(response, 200, updateProfile(parts[2], await readBody(request)));
       if (parts[2] && method === "DELETE") {
         deleteProfile(parts[2]);
@@ -3593,6 +3610,20 @@ const route = async (request, response) => {
   }
 
   // What is waiting on you right now (the extension's notifications answer from here without the live stream).
+  // Ajustes → Teléfono: turn the LAN app on or off, pair a phone (code + QR) and forget one. Only from this machine.
+  if (parts[1] === "mobile") {
+    if (!parts[2] && method === "GET") return sendJson(response, 200, mobile.status());
+    if (parts[2] === "enable" && method === "POST") return sendJson(response, 200, await mobile.setEnabled((await readBody(request)).on === true));
+    if (parts[2] === "pair" && method === "POST") {
+      try {
+        return sendJson(response, 200, await mobile.newPairing());
+      } catch (error) {
+        throw new HttpError(error.status ?? 500, error.message);
+      }
+    }
+    if (parts[2] === "devices" && parts[3] && method === "DELETE") return sendJson(response, 200, mobile.forget(parts[3]));
+  }
+
   if (parts[1] === "permissions" && !parts[2] && method === "GET") return sendJson(response, 200, { permissions: [...permissions.values()].map((entry) => entry.permission).filter(Boolean) });
   if (parts[1] === "permissions" && parts[2] && method === "POST") {
     const pending = permissions.get(parts[2]);
@@ -3657,7 +3688,7 @@ const route = async (request, response) => {
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text) throw new HttpError(400, "Falta el texto");
     liveRun.steeredSinceResult = true;
-    liveRun.steerInput.push(userMessage(text, body.images));
+    liveRun.steerInput.push(userMessage(isOperatorText(text) ? operatorPrompt(text) : text, body.images));
     broadcast({ type: "items", runId: liveRun.id, sessionId: liveRun.sessionId, items: [{ kind: "text", role: "user", id: `${liveRun.id}-steer-${Date.now()}`, text, at: Date.now() }] });
     return sendJson(response, 200, { ok: true });
   }
@@ -3787,6 +3818,19 @@ const route = async (request, response) => {
   if (parts[3] === "commands" && method === "GET") return sendJson(response, 200, listCommands(workspace));
 
   if (parts[3] === "changes" && method === "GET") return sendJson(response, 200, await gitChanges(workspace.path));
+
+  // "Pasar a Codex": the session condensed and handed to Codex in a terminal at the project.
+  if (parts[3] === "sessions" && parts[4] && parts[5] === "handoff" && method === "POST") {
+    const items = await loadSessionItems(workspace, parts[4], { all: true });
+    const title = (await listWorkspaceSessions(workspace)).find((session) => session.sessionId === parts[4])?.title ?? "";
+    const prompt = await buildHandoff({ workspace, title, items });
+    try {
+      await openCodex(workspace.path, prompt);
+    } catch (error) {
+      throw new HttpError(500, `No pude abrir Codex: ${error.message}`);
+    }
+    return sendJson(response, 200, { ok: true, chars: prompt.length });
+  }
 
   if (parts[3] === "sessions" && parts[4] && ["DELETE", "PATCH"].includes(method)) {
     const sessionId = parts[4];
@@ -4234,6 +4278,8 @@ if (!IS_TEST_INSTANCE) {
   startMentorScheduler();
 }
 resumeInterruptedRuns();
+const mobile = createMobile({ route, onChange: (status) => broadcast({ type: "mobile", ...status }) });
+if (!IS_TEST_INSTANCE) await mobile.start();
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

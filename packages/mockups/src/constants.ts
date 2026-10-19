@@ -25,7 +25,7 @@ export const MODEL_KEY = "model";
 export const EFFORT_KEY = "effort";
 
 // no-ai-slop goes with every request unless it's taken off by hand.
-export const DEFAULT_SKILLS = ["no-ai-slop"];
+export const DEFAULT_SKILLS = ["no-ai-slop", "impeccable"];
 
 export const POPOVER_GAP_PX = 8;
 export const VIEWPORT_MARGIN_PX = 12;
@@ -56,6 +56,8 @@ export const skillsLine = (skills: string[]) => {
   const isAuto = skills.includes(AUTO_SKILLS);
   return [
     named.length ? `Carga con la herramienta Skill: ${named.join(", ")}.` : "",
+    // Impeccable brings a detector with no LLM: the mockup goes through it before it's handed over.
+    named.includes("impeccable") ? "Usa impeccable como vara de calidad y, antes de entregar, pasa el mockup por su detector: `~/.claude/skills/impeccable/scripts/impeccable detect <ruta del mockup.html> --no-advisory`. Arregla lo que marque salvo que choque con las reglas del proyecto, y dime en una línea qué arreglaste." : "",
     isAuto ? `Además, revisa las skills instaladas y carga con la herramienta Skill las que mejor sirvan para este pedido${named.length ? " (aparte de esas)" : ""}; dime cuáles usaste.` : "",
   ]
     .filter(Boolean)
