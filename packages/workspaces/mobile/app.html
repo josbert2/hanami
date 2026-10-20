@@ -382,7 +382,7 @@ const refresh = async () => {
   clearTimeout(pollTimer);
   if (!token()) return;
   try {
-    const [workspaces, runs, permissions] = await Promise.all([api("/api/workspaces"), api("/api/runs"), api("/api/permissions")]);
+    const [workspaces, runs, permissions] = await Promise.all([api("/api/workspaces"), api("/api/runs?recent=20"), api("/api/permissions")]);
     state.workspaces = Array.isArray(workspaces) ? workspaces : [];
     state.runs = runs.live || [];
     state.permissions = permissions.permissions || [];

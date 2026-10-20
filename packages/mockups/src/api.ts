@@ -52,7 +52,7 @@ export const useConfig = () => usePoll<AgentConfig>("/config", 300_000);
 
 // The run a request started, from the server's list (live first, then recent ones).
 export const useRun = (runId: string | null) => {
-  const { data } = usePoll<{ live: Run[]; recent: Run[] }>(runId ? "/runs" : null, 2000);
+  const { data } = usePoll<{ live: Run[]; recent: Run[] }>(runId ? "/runs?recent=40" : null, 2000);
   return runId && data ? (data.live.find((run) => run.runId === runId) ?? data.recent.find((run) => run.runId === runId)) : undefined;
 };
 
@@ -60,7 +60,7 @@ export const runMockupAction = (workspaceId: string, body: { action: "edit" | "i
   api<Run>(`/workspaces/${workspaceId}/mockups/run`, { method: "POST", body });
 
 // The server's runs, live and recent (the left column follows the one a mockup action started).
-export const useRunsList = () => usePoll<{ live: Run[]; recent: Run[] }>("/runs", 2000);
+export const useRunsList = () => usePoll<{ live: Run[]; recent: Run[] }>("/runs?recent=40", 2000);
 
 export const restoreVersion = (mockupId: string, version: number) => api<MockupInfo>(`/mockups/${mockupId}/restore`, { method: "POST", body: { version } });
 

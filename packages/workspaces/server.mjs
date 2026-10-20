@@ -36,6 +36,7 @@ import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./d
 import { createMobile } from "./mobile.mjs";
 import { buildHandoff, openCodex } from "./handoff.mjs";
 import { isOperatorText, operatorPrompt } from "./operator.mjs";
+import { readSessionHistory } from "./history-pool.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -612,12 +613,19 @@ const readHistory = async (workspace) => {
 // /api/workspaces fast when several views ask for it at once.
 const GIT_INFO_TTL_MS = 4000;
 const gitInfoCache = new Map();
+// Stale-while-revalidate: once a repo was read, a late request gets the last answer right away and the refresh runs
+// behind it, so /api/workspaces never waits on `git status` across every project.
 const gitInfo = (path) => {
   const cached = gitInfoCache.get(path);
-  if (cached && Date.now() - cached.at < GIT_INFO_TTL_MS) return cached.promise;
+  if (cached && (Date.now() - cached.at < GIT_INFO_TTL_MS || cached.isRefreshing)) return cached.promise;
   const promise = readGitInfo(path);
-  gitInfoCache.set(path, { at: Date.now(), promise });
-  return promise;
+  if (!cached) {
+    gitInfoCache.set(path, { at: Date.now(), promise });
+    return promise;
+  }
+  cached.isRefreshing = true;
+  void promise.then(() => gitInfoCache.set(path, { at: Date.now(), promise }));
+  return cached.promise;
 };
 const readGitInfo = async (path) => {
   try {
@@ -2381,6 +2389,7 @@ const transcriptStamp = (workspacePath, sessionId) => {
     return "";
   }
 };
+const historyParses = new Map();
 const recentMessages = async (workspace, sessionId, limit = HISTORY_LIMIT) => {
   const key = `${workspace.path}:${sessionId}:${limit}`;
   const stamp = transcriptStamp(workspace.path, sessionId);
@@ -2390,14 +2399,16 @@ const recentMessages = async (workspace, sessionId, limit = HISTORY_LIMIT) => {
     historyCache.set(key, cached);
     return cached;
   }
-  const everything = await getSessionMessages(sessionId, { dir: workspace.path });
-  const hidden = Math.max(0, everything.length - limit);
-  const entry = {
-    stamp,
-    messages: hidden ? everything.slice(hidden) : everything,
-    hidden,
-    olderCount: everything.slice(0, hidden).filter((message) => message.type === "user" && !message.parent_tool_use_id).length,
-  };
+  // Parsed in the history worker (history-pool.mjs), once per transcript version: the thread, the tabs and the
+  // minimap ask at once when a long session opens, and each parse of a big transcript costs seconds.
+  const parseKey = `${key}:${stamp}`;
+  let parsing = historyParses.get(parseKey);
+  if (!parsing) {
+    parsing = readSessionHistory(sessionId, workspace.path, limit).finally(() => historyParses.delete(parseKey));
+    historyParses.set(parseKey, parsing);
+  }
+  const { messages, hidden, olderCount } = await parsing;
+  const entry = { stamp, messages, hidden, olderCount };
   if (stamp) {
     historyCache.set(key, entry);
     if (historyCache.size > HISTORY_CACHE_SIZE) historyCache.delete(historyCache.keys().next().value);
@@ -2405,10 +2416,11 @@ const recentMessages = async (workspace, sessionId, limit = HISTORY_LIMIT) => {
   return entry;
 };
 
+
 const loadSessionItems = async (workspace, sessionId, { all = false, limit = HISTORY_LIMIT } = {}) => {
   // "Cargar anteriores" needs the whole history: that one still parses everything.
   const recent = all ? null : await recentMessages(workspace, sessionId, limit);
-  const everything = all ? await getSessionMessages(sessionId, { dir: workspace.path }) : null;
+  const everything = all ? (await readSessionHistory(sessionId, workspace.path, null)).messages : null;
   const hidden = all ? 0 : recent.hidden;
   const messages = all ? everything : recent.messages;
   const items = [];
@@ -3716,9 +3728,12 @@ const route = async (request, response) => {
 
   if (parts[1] === "runs" && !parts[2] && method === "GET") {
     const since = Number(url.searchParams.get("since") ?? 0);
+    // ?recent=N: only the last N finished runs (pollers that just follow their own run don't need the whole log).
+    const limit = Number(url.searchParams.get("recent") ?? 0);
+    const recent = readRunLog().filter((entry) => entry.endedAt >= since).reverse();
     return sendJson(response, 200, {
       live: [...runs.values()].map(runSnapshot),
-      recent: readRunLog().filter((entry) => entry.endedAt >= since).reverse(),
+      recent: limit > 0 ? recent.slice(0, limit) : recent,
     });
   }
 
