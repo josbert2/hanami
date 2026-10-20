@@ -4,6 +4,7 @@ import { AfkSettingsCard } from "./general/afk/afk-settings-card";
 import { AgentationGroup } from "./integrations/agentation-group";
 import { MicroAppsGroup } from "./micro-apps/micro-apps-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
+import { GoveeGroup } from "./integrations/govee-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
 import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
@@ -297,6 +298,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <MochiGroup isSectionShown={isSectionShown} />
       <MicroAppsGroup isSectionShown={isSectionShown} />
       <AgentationGroup isSectionShown={isSectionShown} />
+      <GoveeGroup isSectionShown={isSectionShown} />
       <ConnectorsGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="keys" hidden={!isSectionShown("keys")}>
         <h2>

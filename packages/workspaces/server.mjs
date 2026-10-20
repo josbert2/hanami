@@ -19,6 +19,8 @@ import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dis
 import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
 import { dbCounts, dbStatus, exportSeeds, forgetUpload, initDatabase, readPrefs, readSyncedPrefs, uploadsInDatabase, writePrefs } from "./db.mjs";
 import { summarizeText } from "./summarize.mjs";
+import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
+import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
@@ -663,6 +665,8 @@ const broadcast = (event) => {
   recentEvents.push({ sequence: eventSequence, payload });
   if (recentEvents.length > EVENTS_REPLAY_LIMIT) recentEvents.shift();
   for (const client of eventClients) client.write(payload);
+  // Luces Govee: they follow the runs still alive (Ajustes → Integraciones).
+  if (event.type === "run") followRuns(event.run, [...runs.values()]);
 };
 // What a reconnecting page missed, or null when it can't be told (another boot, or older than what is kept): then the
 // "hello" alone brings it up to date, as on a first connection.
@@ -3467,6 +3471,71 @@ const route = async (request, response) => {
   }
 
   if (parts[1] === "connectors" && method === "GET") return sendJson(response, 200, listConnectors());
+  if (parts[1] === "screens") {
+    if (!parts[2] && method === "GET") return sendJson(response, 200, screensStatus());
+    try {
+      if (parts[2] === "brightness" && method === "POST") {
+        const body = await readBody(request);
+        await setScreensBrightness(body.value, Array.isArray(body.indexes) ? body.indexes.map(Number) : undefined);
+        return sendJson(response, 200, screensStatus());
+      }
+      if (parts[2] === "refresh" && method === "POST") {
+        await refreshScreens();
+        return sendJson(response, 200, screensStatus());
+      }
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
+  if (parts[1] === "govee") {
+    if (!parts[2] && method === "GET") return sendJson(response, 200, goveeStatus());
+    if (parts[2] === "sound" && !parts[3] && method === "GET") return sendJson(response, 200, goveeSoundConfig());
+    if (parts[2] === "sound" && parts[3] === "status" && method === "POST") {
+      reportSoundListener(await readBody(request));
+      return sendJson(response, 200, { ok: true });
+    }
+    if (!parts[2] && method === "PATCH") {
+      const body = await readBody(request);
+      if (typeof body.apiKey === "string" && body.apiKey.trim()) {
+        try {
+          await checkGoveeKey(body.apiKey);
+        } catch (error) {
+          throw new HttpError(400, error.message);
+        }
+      }
+      return sendJson(response, 200, updateGovee(body));
+    }
+    try {
+      if (parts[2] === "devices" && !parts[3] && method === "GET") return sendJson(response, 200, await listGoveeDevices());
+      if (parts[2] === "effects" && method === "GET") return sendJson(response, 200, await listGoveeEffects());
+      if (parts[2] === "presets" && !parts[3] && method === "GET") return sendJson(response, 200, goveePresets());
+      if (parts[2] === "presets" && !parts[3] && method === "PUT") return sendJson(response, 200, saveGoveePresets((await readBody(request)).presets));
+      if (parts[2] === "presets" && !parts[3] && method === "DELETE") return sendJson(response, 200, resetGoveePresets());
+      if (parts[2] === "presets" && parts[3] && method === "POST") {
+        // A mode can dim the monitors too (Chill, Cine): they go along with the lights.
+        const preset = goveePresets().find((option) => option.id === parts[3]);
+        if (typeof preset?.screens === "number") setScreensBrightness(preset.screens).catch(() => {});
+        return sendJson(response, 200, await applyGoveePresetToAll(parts[3]));
+      }
+      if (parts[2] === "devices" && parts[3] && parts[4] === "state" && method === "GET") {
+        return sendJson(response, 200, await readGoveeLight({ device: decodeURIComponent(parts[3]), sku: url.searchParams.get("sku") ?? "" }));
+      }
+      if (parts[2] === "devices" && parts[3] && parts[4] === "scenes" && method === "GET") {
+        return sendJson(response, 200, await listGoveeLightScenes({ device: decodeURIComponent(parts[3]), sku: url.searchParams.get("sku") ?? "" }));
+      }
+      if (parts[2] === "devices" && parts[3] && parts[4] === "change" && method === "POST") {
+        const body = await readBody(request);
+        return sendJson(response, 200, await changeGoveeLight({ device: decodeURIComponent(parts[3]), sku: String(body.sku ?? "") }, body));
+      }
+      if (parts[2] === "devices" && parts[3] && parts[4] === "power" && method === "POST") {
+        const body = await readBody(request);
+        return sendJson(response, 200, await setGoveePower({ device: decodeURIComponent(parts[3]), sku: String(body.sku ?? "") }, body.on === true));
+      }
+      if (parts[2] === "test" && method === "POST") return sendJson(response, 200, await testGovee(String((await readBody(request)).state ?? "")));
+    } catch (error) {
+      throw new HttpError(400, error.message);
+    }
+  }
   if (parts[1] === "settings") {
     if (method === "GET") return sendJson(response, 200, readSettings());
     if (method === "PATCH") return sendJson(response, 200, updateSettings(await readBody(request)));
