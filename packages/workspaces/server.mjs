@@ -609,33 +609,35 @@ const readHistory = async (workspace) => {
   return { runs, commits };
 };
 
-// The sidebar lists every workspace with its branch and dirty files: two git calls each, so a short cache keeps
-// /api/workspaces fast when several views ask for it at once.
-const GIT_INFO_TTL_MS = 4000;
+// The sidebar lists every workspace with its branch and dirty files: one `git status` per repo. Spawning a process
+// blocks the server for a moment, so it's cached 20 s (folders that aren't repos, 5 min) and served
+// stale-while-revalidate: a request gets the last answer right away and the refresh runs behind it.
+const GIT_INFO_TTL_MS = 20_000;
+const GIT_INFO_NO_REPO_TTL_MS = 5 * 60_000;
 const gitInfoCache = new Map();
-// Stale-while-revalidate: once a repo was read, a late request gets the last answer right away and the refresh runs
-// behind it, so /api/workspaces never waits on `git status` across every project.
 const gitInfo = (path) => {
   const cached = gitInfoCache.get(path);
-  if (cached && (Date.now() - cached.at < GIT_INFO_TTL_MS || cached.isRefreshing)) return cached.promise;
+  const ttl = cached?.isRepo === false ? GIT_INFO_NO_REPO_TTL_MS : GIT_INFO_TTL_MS;
+  if (cached && (Date.now() - cached.at < ttl || cached.isRefreshing)) return cached.promise;
   const promise = readGitInfo(path);
+  const remember = (info) => gitInfoCache.set(path, { at: Date.now(), promise, isRepo: info !== null });
   if (!cached) {
     gitInfoCache.set(path, { at: Date.now(), promise });
+    void promise.then(remember);
     return promise;
   }
   cached.isRefreshing = true;
-  void promise.then(() => gitInfoCache.set(path, { at: Date.now(), promise }));
+  void promise.then(remember);
   return cached.promise;
 };
 const readGitInfo = async (path) => {
   try {
-    const { stdout: branch } = await run("git", ["-C", path, "rev-parse", "--abbrev-ref", "HEAD"], {
-      timeout: GIT_TIMEOUT_MS,
-    });
-    const { stdout: status } = await run("git", ["-C", path, "status", "--porcelain"], {
-      timeout: GIT_TIMEOUT_MS,
-    });
-    return { branch: branch.trim(), dirtyFiles: status.split("\n").filter(Boolean).length };
+    // --branch adds a "## branch...upstream" first line, so the branch comes in the same call.
+    const { stdout } = await run("git", ["-C", path, "status", "--porcelain", "--branch"], { timeout: GIT_TIMEOUT_MS });
+    const [head = "", ...files] = stdout.split("\n");
+    const branchPart = head.replace(/^## /, "").split("...")[0].trim();
+    const branch = branchPart.startsWith("No commits yet on ") ? branchPart.slice("No commits yet on ".length) : branchPart.startsWith("HEAD (no branch)") ? "HEAD" : branchPart;
+    return { branch, dirtyFiles: files.filter(Boolean).length };
   } catch {
     return null;
   }
