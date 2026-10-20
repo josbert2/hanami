@@ -4,7 +4,7 @@
 set -euo pipefail
 
 LENS_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-RELAY_FRONTEND="${RELAY_FRONTEND:-$HOME/root/bookforce/relay/frontend}"
+RELAY_FRONTEND="${RELAY_FRONTEND:-$HOME/wasin/frontend}"
 VENDOR_DIR="$RELAY_FRONTEND/vendor/react-scan-lens"
 EXCLUDE_FILE="$RELAY_FRONTEND/../.git/info/exclude"
 

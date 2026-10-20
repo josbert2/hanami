@@ -303,6 +303,7 @@ export interface IslandViewsProps {
   waterMinutes: number;
   onDrankWater: () => void;
   onSnoozeWater: () => void;
+  onMuteWater: () => void;
 }
 
 const readQuietMinutes = (annotation: AgentationAnnotation | undefined) => {
@@ -613,6 +614,7 @@ export const IslandViewContent = (props: IslandViewsProps) => {
               Listo, tomé
             </IslandButton>
             <IslandButton onClick={props.onSnoozeWater}>En 10 min</IslandButton>
+            <IslandButton onClick={props.onMuteWater}>No volver a mostrar</IslandButton>
           </Row>
         </>
       );

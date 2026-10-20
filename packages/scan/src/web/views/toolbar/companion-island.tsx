@@ -61,6 +61,7 @@ import {
   signalIslandNotice,
   pinIslandFromUrl,
   signalIslandSimulation,
+  setWaterReminder,
   signalWaterReminder,
   simulateIslandView,
 } from "~web/utils/companion-settings";
@@ -1068,6 +1069,16 @@ export const CompanionIsland = () => {
         return;
       }
       saveLastWaterAt(Date.now() - (waterMinutes || 60) * 60000 + COMPANION_WATER_SNOOZE_MS);
+      signalIsWaterTime.value = false;
+      collapse();
+    },
+    // Apaga el recordatorio (lo mismo que «Apagado» en los ajustes de Mochi, donde se vuelve a prender).
+    onMuteWater: () => {
+      if (simulatedView) {
+        simulateIslandView(null);
+        return;
+      }
+      setWaterReminder(0);
       signalIsWaterTime.value = false;
       collapse();
     },
