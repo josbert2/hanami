@@ -53,6 +53,33 @@ interface ArtboardCanvasProps {
 const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
+// Every artboard shows the same page: it is downloaded once and handed to all of them as a blob URL, instead of each
+// iframe fetching the whole page again (a mockup with many variants was dozens of copies of a 1 MB page). A <base>
+// keeps its relative links resolving as if it were the original URL; if the fetch fails the iframes use the URL.
+const useSharedPage = (pageUrl: string) => {
+  const [shared, setShared] = useState<{ source: string; url: string } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let blobUrl: string | null = null;
+    const base = new URL(pageUrl, window.location.href).href;
+    fetch(pageUrl)
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status)))))
+      .then((html) => {
+        if (!alive) return;
+        const tag = `<base href="${base.replace(/"/g, "&quot;")}">`;
+        const withBase = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (head) => head + tag) : tag + html;
+        blobUrl = URL.createObjectURL(new Blob([withBase], { type: "text/html" }));
+        setShared({ source: pageUrl, url: blobUrl });
+      })
+      .catch(() => alive && setShared({ source: pageUrl, url: pageUrl }));
+    return () => {
+      alive = false;
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+  }, [pageUrl]);
+  return shared?.source === pageUrl ? shared.url : null;
+};
+
 // One artboard: the mockup page cropped to its frame, like a Figma frame (the whole page when it has no frames).
 const Artboard = ({ pageUrl, label, pageWidth, size, onSize }: { pageUrl: string; label: string | null; pageWidth: number; size: ArtboardSize | undefined; onSize: (size: ArtboardSize) => void }) => {
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -109,6 +136,7 @@ const Artboard = ({ pageUrl, label, pageWidth, size, onSize }: { pageUrl: string
 // drags, a click selects an artboard and a double click zooms to it. Shift+1 fits everything, Shift+2 the selection.
 export const ArtboardCanvas = ({ mockupId, pageUrl, pageWidth, selectedLabel, onSelect, boardBar, onFrames }: ArtboardCanvasProps) => {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const frameUrl = useSharedPage(pageUrl);
   const [labels, setLabels] = useState<(string | null)[] | null>(null);
   const [sizes, setSizes] = useState<Record<number, ArtboardSize>>({});
   const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, zoom: 0.4 });
@@ -257,7 +285,7 @@ export const ArtboardCanvas = ({ mockupId, pageUrl, pageWidth, selectedLabel, on
       onPointerCancel={endPan}
       onClick={(event) => event.target === event.currentTarget && !didDragRef.current && onSelect(null)}
     >
-      {!labels ? <iframe className="artboard-probe" src={pageUrl} title="" tabIndex={-1} aria-hidden="true" style={{ width: pageWidth }} onLoad={onProbeLoad} /> : null}
+      {!labels && frameUrl ? <iframe className="artboard-probe" src={frameUrl} title="" tabIndex={-1} aria-hidden="true" style={{ width: pageWidth }} onLoad={onProbeLoad} /> : null}
       <div className="artboards-world" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.zoom})` }}>
         {boards.map((board) => (
           <section
@@ -277,7 +305,7 @@ export const ArtboardCanvas = ({ mockupId, pageUrl, pageWidth, selectedLabel, on
               ) : null}
             </span>
             <div className="artboard-clip">
-              <Artboard pageUrl={pageUrl} label={board.label} pageWidth={pageWidth} size={board.size} onSize={(size) => setSizes((current) => (JSON.stringify(current[board.index]) === JSON.stringify(size) ? current : { ...current, [board.index]: size }))} />
+              <Artboard pageUrl={frameUrl ?? pageUrl} label={board.label} pageWidth={pageWidth} size={board.size} onSize={(size) => setSizes((current) => (JSON.stringify(current[board.index]) === JSON.stringify(size) ? current : { ...current, [board.index]: size }))} />
             </div>
           </section>
         ))}

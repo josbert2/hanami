@@ -14,10 +14,16 @@
 :root[data-pref-session-tabs="on"] {
   & .tabbar { align-items: center; }
   & .tabbar-tabs { height: 48px; align-items: center; padding: 0 8px; box-shadow: none !important; border-radius: 0; background: none; }
-  & .tabbar-tab { flex: 0 1 184px; min-width: 0; height: 32px; padding: 0 6px 0 10px; gap: 9px; border-radius: var(--tabbar-radius); }
+  /* Todas del mismo ancho, abiertas o no: cambia el fondo, nunca el tamaño. */
+  & .tabbar-tab, & .tabbar-tab[aria-selected="true"] { flex: 0 0 172px; min-width: 0; height: 32px; padding: 0 6px 0 10px; gap: 9px; border-radius: var(--tabbar-radius); }
+  & .tabbar-tab { color: var(--dim); font-weight: 500; transition: color 120ms ease, background-color 120ms ease; }
+  & .tabbar-tab:hover { color: var(--ink-2, var(--ink)); }
   & .tabbar-tab[aria-selected="true"] {
-    flex: 0 0 168px; background: var(--tab-on); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--hairline-strong, var(--hairline));
+    background: var(--tab-on); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong, var(--hairline));
   }
+  /* La cruz ocupa su lugar siempre (invisible si no toca), así el título no salta al pasar el mouse. */
+  & .tabbar-tab:not([aria-selected="true"]) .tabbar-close { display: inline-flex; opacity: 0; }
+  & .tabbar-tab:not([aria-selected="true"]):is(:hover, :focus-visible) .tabbar-close { opacity: 1; }
   & .tabbar-flare { display: none !important; }
   & .tabbar-hover { inset: 0; border-radius: var(--tabbar-radius); }
   & .tab-strip-ember, & .tab-strip-cover { border-radius: var(--tabbar-radius); }

@@ -186,8 +186,10 @@
     </div>`;
   };
 
+  // Donde la página ya trae el Mochi de Lens (la barra de react-scan-lens, arriba), este no se suma: con uno basta.
+  const pageHasLens = () => Boolean(document.getElementById("react-scan-root"));
   const render = () => {
-    if (!settings.enabled) return unmount();
+    if (!settings.enabled || pageHasLens()) return unmount();
     mount();
     const wrap = shadow.querySelector(".wrap");
     wrap.className = `wrap ${settings.side === "left" ? "left" : "right"}${card ? " is-open" : ""}`;
