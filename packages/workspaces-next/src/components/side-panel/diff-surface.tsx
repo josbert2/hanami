@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useRef } from "react";
 import { notify } from "@/components/notify/notify";
 import { CodeTokens } from "@/components/thread/code-tokens";
+import { CommentableDiffRow, useDiffCommentTarget } from "@/components/thread/diff-comment";
 import { highlightCode } from "@/components/thread/utils/highlight-code";
 import { DIFF_FLASH_MS } from "./side-panel-constants";
 import { diffQuery } from "./side-panel-queries";
@@ -46,43 +47,54 @@ const diffRows = (lines: string[]) => {
 
 const SIGNS: Record<DiffRowModel["tone"], string> = { add: "+", del: "-", ctx: "", gap: "" };
 
-const DiffFileCard = memo(({ file }: { file: DiffFile }) => (
-  <details className="diff-card surface-diff-file" open>
-    <summary className="diff-card-head">
-      <svg viewBox="0 0 24 24" width="14" height="14">
-        <path d="m8 18-6-6 6-6M16 6l6 6-6 6"></path>
-      </svg>
-      <span className="diff-card-file">{file.file}</span>
-      <span className="diff-card-stat">
-        {file.untracked ? (
-          <span className="add">nuevo</span>
-        ) : (
-          <>
-            <span className="add">+{file.add}</span> <span className="del">-{file.del}</span>
-          </>
+const DiffFileCard = memo(({ file }: { file: DiffFile }) => {
+  const comment = useDiffCommentTarget();
+  return (
+    <details className="diff-card surface-diff-file" open>
+      <summary className="diff-card-head">
+        <svg viewBox="0 0 24 24" width="14" height="14">
+          <path d="m8 18-6-6 6-6M16 6l6 6-6 6"></path>
+        </svg>
+        <span className="diff-card-file">{file.file}</span>
+        <span className="diff-card-stat">
+          {file.untracked ? (
+            <span className="add">nuevo</span>
+          ) : (
+            <>
+              <span className="add">+{file.add}</span> <span className="del">-{file.del}</span>
+            </>
+          )}
+        </span>
+      </summary>
+      <div className="diff-card-body">
+        {diffRows(file.lines).map((row, index) =>
+          row.tone === "gap" ? (
+            <div className="diff-row is-gap" key={index}>
+              <span className="diff-no"></span>
+              <span className="diff-no"></span>
+              <span className="diff-sign"></span>
+              <span className="diff-code">{row.text}</span>
+            </div>
+          ) : (
+            <CommentableDiffRow
+              key={index}
+              path={file.file}
+              line={{ ...row, tone: row.tone }}
+              isOpen={comment.openKey === String(index)}
+              onOpen={() => comment.open(String(index))}
+              onClose={comment.close}
+            >
+              <span className="diff-no">{row.oldNumber ?? ""}</span>
+              <span className="diff-no">{row.newNumber ?? ""}</span>
+              <span className="diff-sign">{SIGNS[row.tone]}</span>
+              <span className="diff-code">{row.text ? <CodeTokens tokens={highlightCode(row.text)} /> : " "}</span>
+            </CommentableDiffRow>
+          ),
         )}
-      </span>
-    </summary>
-    <div className="diff-card-body">
-      {diffRows(file.lines).map((row, index) => (
-        <div className={`diff-row is-${row.tone}`} key={index}>
-          <span className="diff-no">{row.oldNumber ?? ""}</span>
-          <span className="diff-no">{row.newNumber ?? ""}</span>
-          <span className="diff-sign">{SIGNS[row.tone]}</span>
-          <span className="diff-code">
-            {row.tone === "gap" ? (
-              row.text
-            ) : row.text ? (
-              <CodeTokens tokens={highlightCode(row.text)} />
-            ) : (
-              " "
-            )}
-          </span>
-        </div>
-      ))}
-    </div>
-  </details>
-));
+      </div>
+    </details>
+  );
+});
 
 // Diff: every uncommitted file as a collapsible diff with old/new line numbers. "Diff sin commit" from Archivos opens
 // it on that file.

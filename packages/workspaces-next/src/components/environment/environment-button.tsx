@@ -187,7 +187,7 @@ export const EnvironmentButton = ({ workspace, runs }: { workspace: Workspace; r
   // Pinned it floats over the thread: the wheel over it still scrolls the conversation (a row menu's list scrolls itself).
   const onWheel = (event: React.WheelEvent) => {
     if (!isPinned || (event.target instanceof Element && event.target.closest(".env-menu-scroll"))) return;
-    document.querySelector<HTMLElement>("#thread .messages, .messages")?.scrollBy({ top: event.deltaY });
+    document.querySelector<HTMLElement>("#messages")?.scrollBy({ top: event.deltaY });
   };
 
   const data = environment.data;

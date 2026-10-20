@@ -5,9 +5,16 @@ import { freezeCandidates, liveFreeze } from "./stream-registry";
 import { streamStops } from "./stream-stops";
 
 const SKIPPED_WORD_HOSTS = ".source-chip, .url-pill, .url-pill-copy, .source-icon, .file-chip, .local-file";
-const SAFE_BREAK = /\n\n(?=[^\s>|*+\-\d#`])/g;
+// A blank line before a block that can't belong to the one above: not a list item, quote, table, heading, rule or fence.
+const SAFE_BREAK = /\n\n(?=[^\s>|*+\-\d#`_])/g;
+// The lines render-markdown opens and closes code blocks on.
+const FENCE_LINE = /^ {0,8}```/gm;
+// A heading (or a bold line) may still get a line of description and a list under it, and become a checklist.
+const HEADING_LINE = /^\s{0,3}#{1,4}\s|^\s*\*\*[^*]+?\*\*\s*:?\s*$/;
+const CHECKLIST_INDEX = /data-checklist="(\d+)"/g;
 
 const isInlineCode = (node: Element) => node.tagName === "CODE" && !node.closest("pre");
+const isFrozen = (node: Node | null) => node instanceof HTMLElement && "frozen" in node.dataset;
 
 const streamBlurPx = (appearance: StreamAppearance) => {
   const blur = Number(appearance.streamBlurPx) || (appearance.streamBlur === "on" ? STREAM_DEFAULT_BLUR_PX : 0);
@@ -41,7 +48,9 @@ const wrapLiveWords = (element: HTMLElement, appearance: StreamAppearance, bornA
   const settle = appearance.streamSettle;
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode: (node) => {
-      if (node instanceof Element) return isInlineCode(node) && !node.closest(`.live-word, ${SKIPPED_WORD_HOSTS}, [data-frozen]`) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      // Frozen blocks are skipped whole: nothing in them changes anymore, so walking them would only cost time.
+      if (node instanceof HTMLElement && "frozen" in node.dataset) return NodeFilter.FILTER_REJECT;
+      if (node instanceof Element) return isInlineCode(node) && !node.closest(`.live-word, ${SKIPPED_WORD_HOSTS}`) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       return node.parentElement?.closest(`pre, code, .live-word, ${SKIPPED_WORD_HOSTS}, [data-frozen]`) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     },
   });
@@ -94,7 +103,12 @@ const wrapLiveWords = (element: HTMLElement, appearance: StreamAppearance, bornA
 // A list item's bullet or number waits for its first word (styles.css, li.live-li), so the markers of items whose text
 // hasn't arrived yet don't show up as an empty list ahead of the answer.
 const holdListMarkers = (element: HTMLElement) => {
-  for (const item of element.querySelectorAll<HTMLLIElement>("li:not([data-frozen] li)")) {
+  const items: HTMLLIElement[] = [];
+  for (let block = element.lastElementChild; block && !isFrozen(block); block = block.previousElementSibling) {
+    if (block instanceof HTMLLIElement) items.push(block);
+    items.push(...block.querySelectorAll<HTMLLIElement>("li"));
+  }
+  for (const item of items) {
     const firstWord = item.querySelector<HTMLElement>(".live-word");
     item.classList.toggle("live-li-empty", !firstWord && !item.textContent?.trim());
     item.classList.toggle("live-li", Boolean(firstWord));
@@ -147,13 +161,43 @@ export const animateStreaming = (element: HTMLElement, clock: StreamClock, appea
   wrapLiveWords(element, appearance, clockBornAt(clock, appearance, now), now);
 };
 
-const freezablePrefix = (text: string) => {
-  let best = "";
-  for (const match of text.matchAll(SAFE_BREAK)) {
-    const prefix = text.slice(0, match.index);
-    if ((prefix.match(/```/g) ?? []).length % 2 === 0) best = prefix;
+// The safe breaks after `from` (the end of the frozen part or of the last block found, itself a safe break outside any
+// code block). Only the text after `from` is read, so the cost follows what hasn't frozen yet.
+const safeBreaksAfter = (text: string, from: number) => {
+  const breaks: number[] = [];
+  let isFenced = false;
+  FENCE_LINE.lastIndex = from;
+  let fence = FENCE_LINE.exec(text);
+  SAFE_BREAK.lastIndex = from;
+  for (let found = SAFE_BREAK.exec(text); found; found = SAFE_BREAK.exec(text)) {
+    while (fence && fence.index < found.index) {
+      isFenced = !isFenced;
+      fence = FENCE_LINE.exec(text);
+    }
+    if (isFenced || found.index <= from) continue;
+    const lineStart = text.lastIndexOf("\n", found.index - 1) + 1;
+    if (!HEADING_LINE.test(text.slice(lineStart, found.index))) breaks.push(found.index);
   }
-  return best;
+  return breaks;
+};
+
+// Each piece is rendered on its own, so its checklists are numbered from 0: they move on to their place in the answer.
+const shiftChecklists = (html: string, offset: number) => (offset ? html.replace(CHECKLIST_INDEX, (_match, index: string) => `data-checklist="${Number(index) + offset}"`) : html);
+const checklistCount = (html: string) => html.match(CHECKLIST_INDEX)?.length ?? 0;
+
+// Blocks parsed from HTML, marked as frozen; the whitespace between them is dropped, as the tail rebuild always did.
+const frozenBlocks = (html: string) => {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  for (const node of [...template.content.childNodes]) {
+    if (node instanceof HTMLElement) node.dataset.frozen = "";
+    else node.remove();
+  }
+  return template.content;
+};
+
+const dropLiveTail = (live: HTMLElement) => {
+  while (live.lastChild && !isFrozen(live.lastChild)) live.lastChild.remove();
 };
 
 // Counts words exactly as wrapLiveWords numbers them, so the tail keeps its place on the clock.
@@ -181,40 +225,64 @@ const countLiveWords = (html: string, appearance: StreamAppearance) => {
   return count;
 };
 
-// Long answers: finished paragraphs stay as they are and only the rest is rebuilt each frame. A part freezes only once
-// all its words finished animating, and only at a safe break, so the result matches rebuilding everything.
+// Long answers: finished blocks stay as they are and only the rest is rebuilt each frame. A block freezes only once all
+// its words finished animating, and only at a safe break, so the result matches rebuilding everything. Each block is
+// rendered and counted once when it closes, and added to the element once when it freezes: the cost of a frame follows
+// the text that hasn't frozen, never the whole answer.
 // Returns false when the caller should do the full rebuild.
 export const patchLiveAnswer = (live: HTMLElement, text: string, runId: string, clock: StreamClock, appearance: StreamAppearance, workspaceColor: string | undefined) => {
   if (["classic", "bloques"].includes(appearance.streamMotion)) return false;
   let frozen = liveFreeze.get(runId) ?? null;
-  if (frozen && !text.startsWith(frozen.source)) frozen = null;
-  const candidate = freezablePrefix(text);
-  if (candidate.length > (frozen?.source.length ?? 0)) {
-    let pending = freezeCandidates.get(runId);
-    if (pending?.source !== candidate) {
-      const html = markdownHtml(candidate);
-      pending = { source: candidate, words: countLiveWords(html, appearance), html };
-      freezeCandidates.set(runId, pending);
-    }
-    const lastBorn = clock.born[pending.words - 1];
-    if (pending.words && lastBorn !== undefined && performance.now() - lastBorn > appearance.streamSettle + STREAM_FREEZE_MARGIN_MS) {
-      frozen = pending;
-      liveFreeze.set(runId, frozen);
-    }
+  if (frozen && !text.startsWith(frozen.source)) {
+    frozen = null;
+    liveFreeze.delete(runId);
+  }
+  const frozenLength = frozen?.source.length ?? 0;
+  let queue = freezeCandidates.get(runId);
+  if (!queue || queue.source.length < frozenLength || !text.startsWith(queue.source) || (queue.pieces[0] && queue.pieces[0].end <= frozenLength)) {
+    queue = { source: text.slice(0, frozenLength), pieces: [] };
+    freezeCandidates.set(runId, queue);
+  }
+  // New blocks closed since the last frame.
+  let start = queue.source.length;
+  for (const end of safeBreaksAfter(text, start)) {
+    const before = queue.pieces.at(-1) ?? { words: frozen?.words ?? 0, checklists: frozen?.checklists ?? 0 };
+    const pieceHtml = markdownHtml(text.slice(start, end));
+    queue.pieces.push({ end, html: shiftChecklists(pieceHtml, before.checklists), words: before.words + countLiveWords(pieceHtml, appearance), checklists: before.checklists + checklistCount(pieceHtml) });
+    start = end;
+  }
+  queue.source = text.slice(0, start);
+  // The leading blocks whose words have all settled freeze, in order.
+  const now = performance.now();
+  const fresh: string[] = [];
+  while (queue.pieces[0]) {
+    const piece = queue.pieces[0];
+    const lastBorn = clock.born[piece.words - 1];
+    if (!piece.words || lastBorn === undefined || now - lastBorn <= appearance.streamSettle + STREAM_FREEZE_MARGIN_MS) break;
+    queue.pieces.shift();
+    fresh.push(piece.html);
+    frozen = { source: text.slice(0, piece.end), words: piece.words, html: (frozen?.html ?? "") + piece.html, checklists: piece.checklists };
   }
   if (!frozen) return false;
-  if (live.dataset.frozenLength !== String(frozen.source.length)) {
-    live.innerHTML = frozen.html;
-    for (const child of live.children) if (child instanceof HTMLElement) child.dataset.frozen = "";
+  if (fresh.length) liveFreeze.set(runId, frozen);
+  const shownLength = live.dataset.frozenLength;
+  if (shownLength !== String(frozen.source.length)) {
+    // Usually the element already holds the part frozen until now: only the new blocks go in.
+    if (fresh.length && frozenLength && shownLength === String(frozenLength)) {
+      dropLiveTail(live);
+      live.append(frozenBlocks(fresh.join("")));
+    } else {
+      live.replaceChildren(frozenBlocks(frozen.html));
+    }
     live.dataset.frozenLength = String(frozen.source.length);
   }
-  for (const child of [...live.childNodes]) if (!(child instanceof HTMLElement && "frozen" in child.dataset)) child.remove();
-  live.insertAdjacentHTML("beforeend", markdownHtml(text.slice(frozen.source.length)));
+  dropLiveTail(live);
+  live.insertAdjacentHTML("beforeend", shiftChecklists(markdownHtml(text.slice(frozen.source.length)), frozen.checklists));
   if (!live.dataset.styled) {
     streamStyle(live, appearance, workspaceColor);
     live.dataset.styled = "1";
   }
-  const now = performance.now();
-  wrapLiveWords(live, appearance, clockBornAt(clock, appearance, now), now, frozen.words);
+  const wrapNow = performance.now();
+  wrapLiveWords(live, appearance, clockBornAt(clock, appearance, wrapNow), wrapNow, frozen.words);
   return true;
 };

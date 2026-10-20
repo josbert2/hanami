@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { formatWhen } from "@/utils/format-when";
 import { ChangesBar } from "./changes-bar";
 import { RESUME_GAP_MS } from "./thread-constants";
 import { ClockIcon, FoldChevron } from "./thread-icons";
 import { ThreadItem, type ThreadItemContext } from "./thread-item";
 import type { LibraryAgent, TaskRowData, ThreadEntry, ThreadTurn, TraceEntry } from "./thread-types";
+import { useIsPaneActive } from "./thread-pane-context";
 import { useThreadUiStore } from "./thread-ui-store";
 import { Trace } from "./trace";
 import { fileDiffs } from "./utils/file-diffs";
@@ -50,7 +51,12 @@ const entryAt = (entry: ThreadEntry) => (entry.type === "item" ? entry.item.at :
 // Turns: once a turn is over its tool calls fold into one "Trabajó 1 m 12 s · 8 herramientas" row above the answer,
 // the files it changed stay visible below the row, and a long pause gets a divider. The running turn never folds.
 export const ThreadTurns = ({ turns, hasLiveRun, context }: ThreadTurnsProps) => {
-  const openTurnFolds = useThreadUiStore((state) => state.openTurnFolds);
+  // A thread kept hidden doesn't render for the folds you open in the one on screen.
+  const isActive = useIsPaneActive();
+  const shownFoldsRef = useRef<Record<string, boolean> | null>(null);
+  const liveFolds = useThreadUiStore((state) => (isActive ? state.openTurnFolds : null));
+  const openTurnFolds = liveFolds ?? shownFoldsRef.current ?? {};
+  shownFoldsRef.current = openTurnFolds;
   const setToggle = useThreadUiStore((state) => state.setToggle);
   let lastAt: number | null = null;
   const renderEntry = (entry: ThreadEntry): ReactNode[] => {

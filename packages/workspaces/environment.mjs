@@ -38,7 +38,16 @@ const EDITORS = [
 ];
 
 const onPath = (command) => (process.env.PATH ?? "").split(delimiter).some((folder) => folder && existsSync(join(folder, command)));
-const availableEditors = () => EDITORS.map(({ id, label, command }) => ({ id, label, available: onPath(command) }));
+// Revisar el PATH es síncrono y en WSL cruza a /mnt/c (unos 0,8 s que congelaban el servidor entero en cada pedido
+// del entorno): se calcula una vez y se guarda diez minutos.
+const EDITORS_TTL_MS = 10 * 60 * 1000;
+let editorsCache = null;
+const availableEditors = () => {
+  if (!editorsCache || Date.now() - editorsCache.at > EDITORS_TTL_MS) {
+    editorsCache = { at: Date.now(), list: EDITORS.map(({ id, label, command }) => ({ id, label, available: onPath(command) })) };
+  }
+  return editorsCache.list;
+};
 
 const launchArgs = async (editorId, path) => {
   if (editorId === "files") {

@@ -11,6 +11,8 @@ interface RevealOptions {
   renderVersion: unknown;
   loadOlderTurns: () => Promise<void>;
   releaseFollow: () => void;
+  /** A thread kept hidden in the pool doesn't look for the target: the one on screen does. */
+  isActive?: boolean;
 }
 
 const isOutOfView = (container: HTMLElement, element: HTMLElement) => {
@@ -49,8 +51,8 @@ const flashFound = (target: HTMLElement) => {
 };
 
 // Jumps to one message of the open thread (a search hit): loads older turns until it's there, centres it, flashes it.
-export const useRevealMessage = ({ containerRef, sessionId, hasItems, olderCount, renderVersion, loadOlderTurns, releaseFollow }: RevealOptions) => {
-  const target = useRevealStore((state) => state.target);
+export const useRevealMessage = ({ containerRef, sessionId, hasItems, olderCount, renderVersion, loadOlderTurns, releaseFollow, isActive = true }: RevealOptions) => {
+  const target = useRevealStore((state) => (isActive ? state.target : null));
   const olderLoads = useRef(0);
   useEffect(() => {
     const container = containerRef.current;

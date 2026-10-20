@@ -6,6 +6,7 @@ import { animateStreaming, patchLiveAnswer } from "./stream/animate-streaming";
 import { streamAppearance } from "./stream/stream-appearance";
 import { clockFor } from "./stream/stream-registry";
 import { STREAM_TAIL_CHARS } from "./thread-constants";
+import { useIsPaneActive } from "./thread-pane-context";
 import { useThreadStore } from "./thread-store";
 import { escapeHtml } from "./utils/escape-html";
 
@@ -20,7 +21,12 @@ interface LiveAnswerProps {
 // only this element changes per text frame, so the rest of the thread never re-renders while Claude writes. It reads
 // the streamed text from the store itself for that reason.
 export const LiveAnswer = ({ runId, workspaceColor, onGrow }: LiveAnswerProps) => {
-  const text = useThreadStore((state) => state.streamingByRun[runId] ?? "");
+  // In a thread kept hidden it stops reading the stream (null never changes) and keeps the text it showed.
+  const isActive = useIsPaneActive();
+  const liveText = useThreadStore((state) => (isActive ? (state.streamingByRun[runId] ?? "") : null));
+  const shownTextRef = useRef("");
+  const text = liveText ?? shownTextRef.current;
+  shownTextRef.current = text;
   const elementRef = useRef<HTMLDivElement>(null);
   const onGrowRef = useRef(onGrow);
   useLayoutEffect(() => {

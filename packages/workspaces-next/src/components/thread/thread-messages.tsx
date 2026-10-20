@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type CSSProperties, createRef, memo, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Run, Workspace } from "@/api/types";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { formatWhen } from "@/utils/format-when";
@@ -11,6 +11,7 @@ import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX,
 import { ResumeIcon } from "./thread-icons";
 import { ThreadFind } from "./thread-find";
 import { ThreadMinimap } from "./thread-minimap";
+import { ThreadPaneContext } from "./thread-pane-context";
 import { ThreadSkeleton } from "./thread-skeleton";
 import { sessionItemsQuery } from "./thread-queries";
 import type { TaskRowData, ThreadItem, ThreadPermission, TraceEntry } from "./thread-types";
@@ -104,13 +105,62 @@ const placeThinking = (container: HTMLElement | null, thread: HTMLElement | null
   else thinking.style.removeProperty("--thinking-top");
 };
 
-export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, isLoading, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage }: ThreadMessagesProps) => {
+// What the find bar, the minimap and "Ir al final" need from the thread on screen. They stay single (one Ctrl+F, one
+// rail) and follow whichever pooled thread is active.
+interface PaneTools {
+  containerRef: RefObject<HTMLDivElement | null>;
+  renderVersion: unknown;
+  olderCount: number;
+  isEmpty: boolean;
+  workspaceColor: string | undefined;
+  timeOfMessage: (userItemId: string) => number | null;
+  isJumpVisible: boolean;
+  jumpToLatest: () => void;
+  releaseFollow: () => void;
+}
+
+interface ToolsStore {
+  get: () => PaneTools | null;
+  set: (tools: PaneTools) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+const createToolsStore = (): ToolsStore => {
+  let tools: PaneTools | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => tools,
+    set: (next) => {
+      if (tools && Object.keys(next).every((key) => tools?.[key as keyof PaneTools] === next[key as keyof PaneTools])) return;
+      tools = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
+interface ThreadPaneProps extends ThreadMessagesProps {
+  isActive: boolean;
+  containerRef: RefObject<HTMLDivElement | null>;
+  tools: ToolsStore;
+}
+
+// A hidden thread keeps its DOM, scroll and state but leaves layout, focus and the accessibility tree.
+const HIDDEN_STYLE: CSSProperties = { display: "none" };
+
+// One session's conversation. Several stay mounted (see ThreadMessages): only the active one has the #messages id,
+// takes keys and places the status line; a hidden one keeps its last props, so it doesn't render until it's back.
+const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, isLoading, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage, isActive, containerRef, tools }: ThreadPaneProps) => {
   const queryClient = useQueryClient();
-  const containerRef = useRef<HTMLDivElement>(null);
   const isLoadingOlderRef = useRef(false);
+  const isActiveRef = useRef(isActive);
+  useLayoutEffect(() => {
+    isActiveRef.current = isActive;
+  });
   const isLite = useAppearanceStore((state) => state.values.lite === "on");
-  // Off, it isn't mounted at all (the CSS used to only hide it, while it kept measuring the thread).
-  const isMinimapOn = useAppearanceStore((state) => state.values.minimap !== "off");
   const turnWindow = useThreadUiStore((state) => (viewKey ? state.turnWindow[viewKey] : undefined)) ?? TURN_WINDOW;
   const setTurnWindow = useThreadUiStore((state) => state.setTurnWindow);
 
@@ -130,14 +180,14 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
     if (signature !== taskCardRef.current.signature) taskCardRef.current = { ...next, signature };
     return taskCardRef.current;
   }, [entries, items]);
-  const turns = allTurns.slice(-turnWindow);
+  const turns = useMemo(() => allTurns.slice(-turnWindow), [allTurns, turnWindow]);
   const firstEntry = entries[0];
   const serverHidden = firstEntry?.type === "item" && firstEntry.item.kind === "older" ? firstEntry.item.count : 0;
   const olderCount = allTurns.length - turns.length + serverHidden;
   const renderVersion = useMemo(() => ({ items, hasStreaming, planPermissions, turnWindow }), [items, hasStreaming, planPermissions, turnWindow]);
   const turnsContext = useMemo(() => ({ ...context, taskCard }), [context, taskCard]);
 
-  const { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom, onContentGrow } = useThreadFollow({ containerRef, viewKey, renderVersion, isEmpty });
+  const { isJumpVisible, jumpToLatest, releaseFollow, keepDistanceFromBottom, onContentGrow } = useThreadFollow({ containerRef, viewKey, renderVersion, isEmpty, isActive });
 
   const loadOlderTurns = useCallback(async () => {
     const container = containerRef.current;
@@ -153,16 +203,16 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
     } finally {
       isLoadingOlderRef.current = false;
     }
-  }, [allTurns.length, firstEntry, keepDistanceFromBottom, queryClient, sessionId, setTurnWindow, turnWindow, viewKey, workspace.id]);
+  }, [allTurns.length, containerRef, firstEntry, keepDistanceFromBottom, queryClient, sessionId, setTurnWindow, turnWindow, viewKey, workspace.id]);
 
-  useRevealMessage({ containerRef, sessionId, hasItems: !isEmpty && items.length > 0, olderCount, renderVersion, loadOlderTurns, releaseFollow });
+  useRevealMessage({ containerRef, sessionId, hasItems: !isEmpty && items.length > 0, olderCount, renderVersion, loadOlderTurns, releaseFollow, isActive });
 
   // Reaching the top adds the previous batch (and, for long sessions the server cut, first fetches the rest). In Modo
-  // lite only the button does.
+  // lite only the button does. A hidden thread never reaches it.
   useEffect(() => {
     const container = containerRef.current;
     const sentinel = container?.querySelector("[data-load-older]");
-    if (!container || !sentinel || isLite) return;
+    if (!container || !sentinel || isLite || !isActive) return;
     const observer = new IntersectionObserver(
       (records) => {
         if (!records.some((record) => record.isIntersecting)) return;
@@ -173,45 +223,58 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [isLite, loadOlderTurns, olderCount]);
+  }, [containerRef, isActive, isLite, loadOlderTurns, olderCount]);
 
+  // The status line is one for the whole thread: only the thread on screen places it.
+  const place = useCallback(() => {
+    if (isActiveRef.current) placeThinking(containerRef.current, threadRef.current, thinkingRef.current);
+  }, [containerRef, thinkingRef, threadRef]);
   useLayoutEffect(() => {
-    const frame = requestAnimationFrame(() => placeThinking(containerRef.current, threadRef.current, thinkingRef.current));
+    if (!isActive) return;
+    const frame = requestAnimationFrame(place);
     return () => cancelAnimationFrame(frame);
   });
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const onScroll = () => placeThinking(container, threadRef.current, thinkingRef.current);
-    container.addEventListener("scroll", onScroll, { passive: true });
-    return () => container.removeEventListener("scroll", onScroll);
-  }, [thinkingRef, threadRef]);
+    container.addEventListener("scroll", place, { passive: true });
+    return () => container.removeEventListener("scroll", place);
+  }, [containerRef, place]);
   // Things move the thread without a render or a scroll (a smooth scroll cut short, entrance animations, rows that
   // size themselves late), so while Claude works the status line re-checks its place on its own.
   const hasRun = Boolean(run);
   useEffect(() => {
-    if (!hasRun) return;
-    const timer = window.setInterval(() => placeThinking(containerRef.current, threadRef.current, thinkingRef.current), THINKING_PLACE_INTERVAL_MS);
+    if (!hasRun || !isActive) return;
+    const timer = window.setInterval(place, THINKING_PLACE_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [hasRun, thinkingRef, threadRef]);
+  }, [hasRun, isActive, place]);
 
   // Each text frame of the live answer: follow the end and move the status line, without re-rendering the thread.
   const placeFrameRef = useRef(0);
   useEffect(() => () => cancelAnimationFrame(placeFrameRef.current), []);
   const onLiveGrow = useCallback(() => {
+    if (!isActiveRef.current) return;
     onContentGrow();
     cancelAnimationFrame(placeFrameRef.current);
-    placeFrameRef.current = requestAnimationFrame(() => placeThinking(containerRef.current, threadRef.current, thinkingRef.current));
-  }, [onContentGrow, thinkingRef, threadRef]);
+    placeFrameRef.current = requestAnimationFrame(place);
+  }, [onContentGrow, place]);
 
   const timeOfMessage = useCallback((userItemId: string) => items.find((item) => item.id === userItemId)?.at ?? null, [items]);
 
+  useLayoutEffect(() => {
+    if (isActive) tools.set({ containerRef, renderVersion, olderCount, isEmpty, workspaceColor: workspace.color, timeOfMessage, isJumpVisible, jumpToLatest, releaseFollow });
+  }, [containerRef, isActive, isEmpty, isJumpVisible, jumpToLatest, olderCount, releaseFollow, renderVersion, timeOfMessage, tools, workspace.color]);
+
+  const paneInfo = useMemo(() => ({ isActive, workspaceId: workspace.id }), [isActive, workspace.id]);
+
   return (
-    <>
+    <ThreadPaneContext.Provider value={paneInfo}>
       <div
         className="messages"
-        id="messages"
-        aria-live="polite"
+        id={isActive ? "messages" : undefined}
+        aria-live={isActive ? "polite" : undefined}
+        inert={!isActive}
+        style={isActive ? undefined : HIDDEN_STYLE}
         data-view={viewKey ?? undefined}
         ref={containerRef}
         onClick={(event) => {
@@ -246,14 +309,100 @@ export const ThreadMessages = ({ workspace, sessionId, viewKey, items, run, hasS
           </>
         )}
       </div>
-      <ThreadFind containerRef={containerRef} renderVersion={renderVersion} olderCount={olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} />
-      {isMinimapOn ? <ThreadMinimap containerRef={containerRef} threadRef={threadRef} renderVersion={renderVersion} isEmpty={isEmpty} workspaceColor={workspace.color} olderCount={olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} /> : null}
-      <button type="button" id="jump-latest" className="jump-latest" hidden={!isJumpVisible} onClick={jumpToLatest}>
+    </ThreadPaneContext.Provider>
+  );
+});
+
+// The find bar, the minimap and the jump button, on the active thread.
+const ThreadTools = ({ tools, threadRef }: { tools: ToolsStore; threadRef: RefObject<HTMLElement | null> }) => {
+  const active = useSyncExternalStore(tools.subscribe, tools.get);
+  // Off, it isn't mounted at all (the CSS used to only hide it, while it kept measuring the thread).
+  const isMinimapOn = useAppearanceStore((state) => state.values.minimap !== "off");
+  const releaseFollow = useCallback(() => tools.get()?.releaseFollow(), [tools]);
+  const timeOfMessage = useCallback((userItemId: string) => tools.get()?.timeOfMessage(userItemId) ?? null, [tools]);
+  if (!active) return null;
+  return (
+    <>
+      <ThreadFind containerRef={active.containerRef} renderVersion={active.renderVersion} olderCount={active.olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} />
+      {isMinimapOn ? <ThreadMinimap containerRef={active.containerRef} threadRef={threadRef} renderVersion={active.renderVersion} isEmpty={active.isEmpty} workspaceColor={active.workspaceColor} olderCount={active.olderCount} timeOfMessage={timeOfMessage} onJump={releaseFollow} /> : null}
+      <button type="button" id="jump-latest" className="jump-latest" hidden={!active.isJumpVisible} onClick={active.jumpToLatest}>
         <svg viewBox="0 0 24 24" width="13" height="13">
           <path d="M12 5v14M6 13l6 6 6-6" />
         </svg>
         Ir al final
       </button>
+    </>
+  );
+};
+
+// Threads kept mounted: the active one plus the last ones you looked at, so going back to a recent tab shows it at
+// once, where you left it, instead of building every row and markdown block again.
+const POOL_LIMIT = 4;
+const NO_ITEMS: ThreadItem[] = [];
+
+interface PoolEntry {
+  slot: number;
+  key: string;
+  containerRef: RefObject<HTMLDivElement | null>;
+  props: ThreadPaneProps;
+}
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((value, index) => value === b[index]);
+const sameRecord = (a: object, b: object) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => (a as Record<string, unknown>)[key] === (b as Record<string, unknown>)[key]);
+};
+// The thread's props come rebuilt on each render of ThreadMain (new arrays, a new context per session): whatever reads
+// the same keeps its old object, so going back to a kept thread finds its props unchanged and its rows don't render.
+const reuseProps = (previous: ThreadPaneProps | undefined, next: ThreadPaneProps) => {
+  if (!previous) return next;
+  const merged: Record<string, unknown> = { ...next };
+  let isSame = true;
+  for (const key of Object.keys(next)) {
+    const before = (previous as unknown as Record<string, unknown>)[key];
+    const after = merged[key];
+    if (before === after) continue;
+    if (Array.isArray(before) && Array.isArray(after) && sameList(before, after)) merged[key] = before;
+    else if (key === "context" && before && after && sameRecord(before, after)) merged[key] = before;
+    else isSame = false;
+  }
+  return isSame ? previous : (merged as unknown as ThreadPaneProps);
+};
+// Only a real conversation is worth keeping: a new session's welcome, a run still without a session and the loading
+// placeholder hand their pane on to the next view, like the single thread did.
+const isKept = (entry: PoolEntry) => Boolean(entry.key) && !entry.key.startsWith("run:") && !entry.props.isEmpty && !entry.props.isLoading;
+
+export const ThreadMessages = (props: ThreadMessagesProps) => {
+  const { sessionId, viewKey, isLoading } = props;
+  const [tools] = useState(createToolsStore);
+  const poolRef = useRef<PoolEntry[]>([]);
+  const nextSlotRef = useRef(0);
+
+  // A session loading slowly gets its own pane with the placeholder; until then the last one stays on screen.
+  const loadingKey = isLoading && sessionId ? sessionId : null;
+  const activeKey = loadingKey ?? viewKey ?? "";
+  const pool = poolRef.current;
+  const previous = pool.find((entry) => entry.props.isActive);
+  let active = pool.find((entry) => entry.key === activeKey);
+  if (!active) active = previous && !isKept(previous) ? { ...previous, key: activeKey } : { slot: nextSlotRef.current++, key: activeKey, containerRef: createRef<HTMLDivElement>(), props: undefined as unknown as ThreadPaneProps };
+  // Showing the last session while the next one loads: it keeps its own props, not the next one's.
+  const isStale = Boolean(sessionId && viewKey && viewKey !== sessionId && !viewKey.startsWith("run:") && !loadingKey);
+  const nextProps: ThreadPaneProps = { ...props, ...(loadingKey ? { viewKey: null, items: NO_ITEMS, isEmpty: false } : {}), isActive: true, containerRef: active.containerRef, tools };
+  const activeProps = isStale && active.props ? (active.props.isActive ? active.props : { ...active.props, isActive: true }) : reuseProps(active.props, nextProps);
+  const activeEntry: PoolEntry = { ...active, props: activeProps };
+  const rest = pool
+    .filter((entry) => entry.slot !== activeEntry.slot)
+    .flatMap((entry) => (!entry.props.isActive ? [entry] : isKept(entry) ? [{ ...entry, props: { ...entry.props, isActive: false } }] : []));
+  poolRef.current = [...rest.slice(Math.max(0, rest.length - (POOL_LIMIT - 1))), activeEntry];
+  // Rendered by arrival, not recency: moving a mounted thread in the DOM would cost what the pool saves.
+  const shown = [...poolRef.current].sort((a, b) => a.slot - b.slot);
+
+  return (
+    <>
+      {shown.map((entry) => (
+        <ThreadPane key={entry.slot} {...entry.props} />
+      ))}
+      <ThreadTools tools={tools} threadRef={props.threadRef} />
     </>
   );
 };

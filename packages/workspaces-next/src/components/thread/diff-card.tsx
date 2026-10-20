@@ -1,4 +1,5 @@
 import { CodeTokens } from "./code-tokens";
+import { CommentableDiffRow, useDiffCommentTarget } from "./diff-comment";
 import { DIFF_MAX_ROWS } from "./thread-constants";
 import type { DiffRow, ToolItem } from "./thread-types";
 import { diffStat } from "./utils/diff-stat";
@@ -52,6 +53,8 @@ export const DiffCard = ({ tool }: { tool: ToolItem }) => {
   const rows = diffRowsOf(tool);
   const shown = rows.slice(0, DIFF_MAX_ROWS);
   const diff = diffStat(tool) ?? { add: 0, del: 0 };
+  const path = tool.summary || shortSummary(tool);
+  const comment = useDiffCommentTarget();
   return (
     <div className="diff-card">
       <div className="diff-card-head">
@@ -73,12 +76,19 @@ export const DiffCard = ({ tool }: { tool: ToolItem }) => {
               <span className="diff-code">⋯</span>
             </div>
           ) : (
-            <div key={index} className={`diff-row is-${row.tone}`}>
+            <CommentableDiffRow
+              key={index}
+              path={path}
+              line={{ ...row, tone: row.tone }}
+              isOpen={comment.openKey === String(index)}
+              onOpen={() => comment.open(String(index))}
+              onClose={comment.close}
+            >
               <span className="diff-no">{row.oldNumber ?? ""}</span>
               <span className="diff-no">{row.newNumber ?? ""}</span>
               <span className="diff-sign">{DIFF_SIGNS[row.tone]}</span>
               <span className="diff-code">{row.text ? <CodeTokens tokens={highlightCode(row.text)} /> : " "}</span>
-            </div>
+            </CommentableDiffRow>
           ),
         )}
         {rows.length > shown.length ? <div className="diff-more">… {rows.length - shown.length} líneas más</div> : null}

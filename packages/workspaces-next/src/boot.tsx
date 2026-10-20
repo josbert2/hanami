@@ -5,6 +5,8 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { queryClient } from "./query-client";
+import { profilesQuery, sessionsQuery, syncStatusQuery, workspacesQuery } from "./api/queries";
+import { readStoredText } from "./utils/read-stored-text";
 import { startPrefsMirror } from "./live/prefs-mirror";
 import { router } from "./router";
 import "./styles/app.css";
@@ -15,8 +17,17 @@ import "./styles/sidebar-mini.css";
 import "./styles/video-split.css";
 import "./styles/vault.css";
 import "./styles/desktop.css";
+import "./styles/btw-sheet.css";
 
 startPrefsMirror();
+
+// Lo que la primera pantalla siempre pide, pedido ya y en paralelo: antes salía en cadena (sesiones → redirección →
+// cuenta de Sync → shell → workspaces) y la app quedaba casi un segundo esperando entre una tanda y la otra.
+void queryClient.prefetchQuery(syncStatusQuery);
+void queryClient.prefetchQuery(workspacesQuery);
+void queryClient.prefetchQuery(profilesQuery);
+const openWorkspaceId = readStoredText("lens-ws-current");
+if (openWorkspaceId) void queryClient.prefetchQuery(sessionsQuery(openWorkspaceId));
 
 const rootElement = document.getElementById("root");
 if (rootElement) {

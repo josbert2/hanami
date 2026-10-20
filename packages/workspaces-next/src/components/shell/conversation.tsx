@@ -7,6 +7,7 @@ import { addComposerReference } from "@/components/composer/add-files";
 import { Composer } from "@/components/composer/composer";
 import { useComposerStore } from "@/components/composer/composer-store";
 import type { ContextUsage, SentRun } from "@/components/composer/composer-types";
+import { BtwSheet } from "@/components/btw/btw-sheet";
 import { AgentProfileDialog } from "@/components/dialogs/agent-profile-dialog";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { MemoryDialog, openMemoryDialog } from "@/components/dialogs/memory-dialog";
@@ -116,6 +117,7 @@ export const Conversation = () => {
       <ImageZoom source={zoomSource} onClose={closeZoom} />
       <MemoryDialog />
       <AgentProfileDialog />
+      <BtwSheet workspaceId={workspaceId} sessionId={sessionId} />
     </>
   );
 };

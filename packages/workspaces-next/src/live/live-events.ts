@@ -19,8 +19,13 @@ let lastEventId = "";
 const REPLAYED_TYPES = new Set(["hello"]);
 const lastByType = new Map<string, LiveEvent>();
 
+// Run before any listener sees an event: the thread's text batcher uses it to land the text it is holding before a
+// non-text event (a tool, a permission, the end of the turn), so nothing arrives out of order.
+const beforeDispatch = new Set<LiveEventListener>();
+
 const dispatch = (event: LiveEvent) => {
   if (REPLAYED_TYPES.has(event.type)) lastByType.set(event.type, event);
+  for (const hook of beforeDispatch) hook(event);
   for (const listener of listenersByType.get(event.type) ?? []) listener(event);
   for (const listener of listenersByType.get(ANY_EVENT) ?? []) listener(event);
 };
@@ -91,6 +96,13 @@ export const subscribeLiveEvent = (type: string, listener: LiveEventListener) =>
   });
   return () => {
     listeners.delete(listener);
+  };
+};
+
+export const onBeforeLiveEvent = (hook: LiveEventListener) => {
+  beforeDispatch.add(hook);
+  return () => {
+    beforeDispatch.delete(hook);
   };
 };
 

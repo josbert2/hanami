@@ -29,7 +29,7 @@ import { FluidSweep } from "./fluid-sweep";
 import { useComposerActions } from "./use-composer-actions";
 import { useComposerLiveEvents } from "./use-composer-live-events";
 import { useComposerMenu } from "./use-composer-menu";
-import { usePromptHistory } from "./use-prompt-history";
+import { rememberPrompt, usePromptHistory } from "./use-prompt-history";
 import { useStash } from "./use-stash";
 import { useStashShortcut } from "./use-stash-shortcut";
 import { agentAppliesTo } from "./utils/compose-message-text";
@@ -40,6 +40,7 @@ import { ComposerBeam } from "./composer-beam";
 import { ComposerDropzone } from "./composer-dropzone";
 import { useComposerDropTarget } from "./use-file-drop";
 import { useAppCommand } from "@/stores/app-commands-store";
+import { btwQuestionOf, useBtwStore } from "@/components/btw/btw-store";
 
 export interface ComposerProps {
   workspaceId: string;
@@ -182,11 +183,28 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     return true;
   };
 
+  // "/btw <pregunta>": a side question in the "Al margen" sheet. Never sent to the thread, and it doesn't touch a run
+  // in progress. Only in a session (there's no context to read before the first message).
+  const openBtw = (rawText: string) => {
+    const question = btwQuestionOf(rawText);
+    if (question === null) return false;
+    if (!sessionId) {
+      alert("/btw necesita una sesión con mensajes: escríbele algo primero.");
+      return true;
+    }
+    useBtwStore.getState().open({ workspaceId, sessionId, model: settings.model }, question);
+    rememberPrompt(rawText);
+    composerActions().setText("");
+    composerMenu.close();
+    return true;
+  };
+
   const onPromptKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (handleMenuKey(event)) return;
     if (history.handleKey(event, setPromptText)) return;
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
+      if (openBtw(event.currentTarget.value)) return;
       if (run && busySend === "now") actions.interruptWithPrompt();
       else if (run && busySend === "steer") void actions.steerWithPrompt();
       else if (run) actions.enqueuePrompt();
@@ -226,6 +244,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       id="composer"
       onSubmit={(event) => {
         event.preventDefault();
+        if (openBtw(composerActions().text)) return;
         if (run) void stopRun(run.runId);
         else void actions.sendPrompt(composerActions().text);
       }}

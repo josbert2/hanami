@@ -26,7 +26,7 @@ import { ThreadMessages } from "./thread-messages";
 import { readCachedSession } from "./session-cache";
 import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
 import { useThreadStore } from "./thread-store";
-import type { ThreadItem, TraceEntry } from "./thread-types";
+import type { Checkpoint, ThreadItem, TraceEntry } from "./thread-types";
 import { useThreadUiStore } from "./thread-ui-store";
 import { useViewRun } from "./use-view-run";
 import { checkpointForText } from "./utils/checkpoint-for-text";
@@ -46,6 +46,16 @@ export interface ThreadMainProps extends ThreadHeaderActions {
 const NO_ITEMS: ThreadItem[] = [];
 const SKELETON_DELAY_MS = 180;
 const DOCK_HIDDEN_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
+const NO_CHECKPOINTS: Checkpoint[] = [];
+// One function per (checkpoints, session): going back to a recent tab hands its kept thread the same context.
+const checkpointLookups = new WeakMap<Checkpoint[], Map<string | null, (text: string) => Checkpoint | null>>();
+const checkpointLookup = (checkpoints: Checkpoint[], sessionId: string | null) => {
+  let bySession = checkpointLookups.get(checkpoints);
+  if (!bySession) checkpointLookups.set(checkpoints, (bySession = new Map()));
+  let lookup = bySession.get(sessionId);
+  if (!lookup) bySession.set(sessionId, (lookup = (text: string) => checkpointForText(checkpoints, text, sessionId)));
+  return lookup;
+};
 
 // The open session's thread inside <main>: the empty screen without a workspace, the header, the conversation with its
 // live answer, the status line and the permission and question docks. The composer goes in its slot below the docks.
@@ -185,7 +195,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
     if (tools.length) setOpenDiff({ tools, file });
   }, []);
   const toggleMessage = useCallback((itemId: string, isOpen: boolean) => setToggle("expandedMessages", itemId, isOpen), [setToggle]);
-  const checkpointFor = useCallback((text: string) => checkpointForText(checkpoints ?? [], text, sessionId), [checkpoints, sessionId]);
+  const checkpointFor = checkpointLookup(checkpoints ?? NO_CHECKPOINTS, sessionId);
   const startNewSession = useCallback(() => {
     runKeyRef.current = null;
     if (workspaceId && run && !run.sessionId) useThreadStore.getState().startNewSessionOver(workspaceId, run.runId);

@@ -14,6 +14,9 @@ export interface ComposerMenuState {
   isEngaged: boolean;
 }
 
+// Built in (handled by the composer, never sent): a question on the side, in the "Al margen" sheet.
+const BTW_COMMAND = { name: "btw", description: "Pregunta al margen, sin tocar el hilo ni cortar a Claude", source: "Lens" };
+
 const CLOSED_MENU: ComposerMenuState = { kind: null, query: "", rows: [], active: 0, isEngaged: false };
 
 // "/" lists commands and skills; "@" lists agents, "attach an image", apps (MCP) and project files.
@@ -25,7 +28,7 @@ export const useComposerMenu = (workspaceId: string) => {
   const rowsFor = async (token: MenuToken): Promise<MenuRow[]> => {
     const needle = token.query.toLowerCase();
     if (token.kind === "slash") {
-      const commands = await queryClient.fetchQuery(slashCommandsQuery(workspaceId));
+      const commands = [BTW_COMMAND, ...(await queryClient.fetchQuery(slashCommandsQuery(workspaceId))).filter((command) => command.name !== BTW_COMMAND.name)];
       const startsWith = commands.filter((command) => command.name.toLowerCase().startsWith(needle));
       const contains = commands.filter((command) => !startsWith.includes(command) && command.name.toLowerCase().includes(needle));
       return [...startsWith, ...contains].map((command) => ({

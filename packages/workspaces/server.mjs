@@ -79,6 +79,7 @@ import {
 } from "./publish.mjs";
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
+import { createBtw } from "./btw.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
@@ -274,6 +275,25 @@ const findFavicon = (projectPath) =>
   }) ?? null;
 
 const run = promisify(execFile);
+
+// El ícono de un workspace se muestra a 16-28 px, pero hay proyectos con un PNG de medio mega: se achica una vez a
+// 96 px (ImageMagick) y se guarda por ruta y fecha. Sin ImageMagick, o si falla, se manda el original.
+const SMALL_FAVICON_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspace-favicons");
+const SMALL_FAVICON_MIN_BYTES = 40_000;
+const smallFavicon = async (file) => {
+  try {
+    const info = statSync(file);
+    if (info.size < SMALL_FAVICON_MIN_BYTES || ![".png", ".jpg", ".jpeg", ".webp"].includes(extname(file).toLowerCase())) return null;
+    const out = join(SMALL_FAVICON_DIRECTORY, `${createHash("sha1").update(`${file}:${info.size}:${info.mtimeMs}`).digest("hex")}.png`);
+    if (!existsSync(out)) {
+      mkdirSync(SMALL_FAVICON_DIRECTORY, { recursive: true });
+      await run("convert", [file, "-resize", "96x96>", out], { timeout: 10000 });
+    }
+    return readFileSync(out);
+  } catch {
+    return null;
+  }
+};
 const expandHome = (path) => (path.startsWith("~") ? join(homedir(), path.slice(1)) : path);
 const tildePath = (path) => (path.startsWith(homedir()) ? `~${path.slice(homedir().length)}` : path);
 
@@ -2582,6 +2602,9 @@ const workspaceSummary = async (workspace) => ({
   ...sessionActivity(workspace.path),
 });
 
+// Side questions ("/btw") on a session: read-only, never saved (btw.mjs).
+const btw = createBtw({ query, env: () => ({ ...process.env, ...profileEnv() }), log: (level, text) => console[level === "warn" ? "warn" : "log"](`[btw] ${text}`) });
+
 // One quick answer from Claude (Haiku, no tools, none of the user's settings or hooks): labels and summaries.
 const askClaudeOnce = async (prompt, model = "claude-haiku-4-5") => {
   let answer = "";
@@ -2951,6 +2974,49 @@ const route = async (request, response) => {
       return sendJson(response, 200, { ...summary, lastSeen });
     }
   }
+  // "/btw": a read-only question on the side of a session, answered as a stream (btw.mjs). Nothing reaches the
+  // session's thread or history, and the side conversation is dropped with DELETE /api/btw/:id (or after idling).
+  if (parts[1] === "workspaces" && parts[3] === "sessions" && parts[5] === "btw" && method === "POST") {
+    const workspace = findWorkspace(parts[2]);
+    const sessionId = parts[4];
+    if (!workspace || !/^[\w-]+$/.test(sessionId ?? "")) throw new HttpError(400, "Pedido inválido");
+    const file = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
+    if (!existsSync(file)) throw new HttpError(404, "No existe la sesión");
+    const body = await readBody(request);
+    const text = String(body.text ?? "").trim();
+    if (!text) throw new HttpError(400, "Escribe una pregunta");
+    const threadId = typeof body.btwId === "string" && body.btwId ? body.btwId : null;
+    const model = typeof body.model === "string" && body.model ? body.model : workspace.model;
+    let isOpen = true;
+    const send = (event) => {
+      if (!isOpen) return;
+      response.write(`data: ${JSON.stringify(event)}\n\n`);
+      if (event.type === "done" || event.type === "error") {
+        isOpen = false;
+        clearInterval(heartbeat);
+        response.end();
+      }
+    };
+    let heartbeat = null;
+    const started = btw.ask({ threadId, cwd: workspace.path, sessionId, model, workspaceId: workspace.id, text }, (event) => {
+      if (event.type === "start") {
+        response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
+        heartbeat = setInterval(() => response.write(`event: ping\ndata: ${Date.now()}\n\n`), SSE_HEARTBEAT_MS);
+      }
+      send(event);
+    });
+    if (started.error) throw new HttpError(started.status ?? 400, started.error);
+    const listener = started.thread.listener;
+    // The response, not the request: a POST's request "closes" as soon as its body is read.
+    response.on("close", () => {
+      if (!isOpen) return;
+      isOpen = false;
+      clearInterval(heartbeat);
+      btw.detach(started.thread.id, listener);
+    });
+    return;
+  }
+  if (parts[1] === "btw" && parts[2] && method === "DELETE") return sendJson(response, 200, { ok: btw.close(parts[2]) });
   // Agents library.
   // An image you sent, read back from the session's transcript (for the thumbnails in your messages).
   if (parts[1] === "workspaces" && parts[3] === "sessions" && parts[5] === "image" && method === "GET") {
@@ -3836,11 +3902,12 @@ const route = async (request, response) => {
       response.writeHead(204, { "Cache-Control": "max-age=300" });
       return response.end();
     }
+    const small = await smallFavicon(faviconPath);
     response.writeHead(200, {
-      "Content-Type": CONTENT_TYPES[extname(faviconPath)] ?? "application/octet-stream",
+      "Content-Type": small ? "image/png" : (CONTENT_TYPES[extname(faviconPath)] ?? "application/octet-stream"),
       "Cache-Control": "max-age=300",
     });
-    return response.end(readFileSync(faviconPath));
+    return response.end(small ?? readFileSync(faviconPath));
   }
 
   if (parts[3] === "files" && method === "GET") {

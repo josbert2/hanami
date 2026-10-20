@@ -4,22 +4,32 @@ import { sessionsQuery } from "@/api/queries";
 import { backgroundToolIds } from "@/live/background-store";
 import { isBackgroundTask, isRun, listOf } from "@/live/event-guards";
 import { useRunsStore } from "@/live/runs-store";
+import { createFrameBatcher } from "@/live/frame-batcher";
+import { onBeforeLiveEvent } from "@/live/live-events";
 import { useLiveEvent } from "@/live/use-live-event";
 import { isClockDone } from "./stream/animate-streaming";
 import { streamAppearance } from "./stream/stream-appearance";
 import { finishingClocks, forgetRunStream, shownItemIds, streamClocks } from "./stream/stream-registry";
-import { SECOND_MS, THINKING_TRAIL_CHARS } from "./thread-constants";
+import { SECOND_MS, STREAM_FLUSH_MIN_MS, THINKING_TRAIL_CHARS } from "./thread-constants";
 import { incomingItemsOf, isCheckpoint, textOf } from "./thread-guards";
 import { useThreadStore } from "./thread-store";
 
 const LIVE_STATES = new Set(["working", "approval"]);
 const pendingDeltas = new Map<string, string>();
 const pendingThinking = new Map<string, string>();
-let deltaFrame = 0;
-
-// Text and reasoning chunks land in the store at most once per frame: the server sends one event per token.
-const flushDeltas = () => {
-  deltaFrame = 0;
+// tool-input only replaces the provisional row's counter and preview, so only its latest value per tool matters.
+const pendingToolInput = new Map<string, { key: string; toolId: string; writing: { chars: number; preview: string } }>();
+// The events held here; every other live event lands the held ones first (onBeforeLiveEvent), so order is kept.
+const BATCHED_TYPES = new Set(["delta", "thinking", "tool-input"]);
+// Text, reasoning and tool-input chunks land in the store at most once per STREAM_FLUSH_MIN_MS (~30 per second), on an
+// animation frame: the server sends one event per token, and each landing redraws the live answer.
+const landHeld = () => {
+  if (pendingToolInput.size) {
+    const inputs = [...pendingToolInput.values()];
+    pendingToolInput.clear();
+    const store = useThreadStore.getState();
+    for (const { key, toolId, writing } of inputs) store.updateToolInput(key, toolId, writing);
+  }
   if (pendingThinking.size) {
     const thinking = [...pendingThinking];
     pendingThinking.clear();
@@ -31,9 +41,9 @@ const flushDeltas = () => {
   pendingDeltas.clear();
   useThreadStore.getState().appendStreaming(deltas);
 };
-const scheduleFlush = () => {
-  if (!deltaFrame) deltaFrame = requestAnimationFrame(flushDeltas);
-};
+const batcher = createFrameBatcher(landHeld, STREAM_FLUSH_MIN_MS);
+const scheduleFlush = batcher.schedule;
+const hasPending = () => pendingDeltas.size > 0 || pendingThinking.size > 0 || pendingToolInput.size > 0;
 
 const keyOf = (sessionId: unknown, runId: string) => (typeof sessionId === "string" && sessionId ? sessionId : `run:${runId}`);
 
@@ -44,16 +54,19 @@ const finishRunText = (runId: string) => {
   forgetRunStream(runId);
 };
 
-// The thread's share of the live stream: text chunks (drawn once per frame), reasoning, tools, results and checkpoints.
+// The thread's share of the live stream: text chunks (drawn at most ~30 times a second), reasoning, tools, results and checkpoints.
 export const useThreadLiveEvents = () => {
   const queryClient = useQueryClient();
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(deltaFrame);
-      deltaFrame = 0;
-    },
-    [],
-  );
+  useEffect(() => {
+    // Permissions, questions, tools and the end of the turn are not held back: what was held lands right before them.
+    const stopFlushing = onBeforeLiveEvent((event) => {
+      if (!BATCHED_TYPES.has(event.type) && hasPending()) batcher.flushNow();
+    });
+    return () => {
+      stopFlushing();
+      batcher.cancel();
+    };
+  }, []);
 
   useLiveEvent("delta", (event) => {
     const runId = textOf(event.runId);
@@ -80,7 +93,9 @@ export const useThreadLiveEvents = () => {
     const runId = textOf(event.runId);
     const toolId = textOf(event.id);
     if (!runId || !toolId) return;
-    useThreadStore.getState().updateToolInput(keyOf(event.sessionId, runId), toolId, { chars: Number(event.chars) || 0, preview: textOf(event.preview) });
+    const key = keyOf(event.sessionId, runId);
+    pendingToolInput.set(`${key}\u0000${toolId}`, { key, toolId, writing: { chars: Number(event.chars) || 0, preview: textOf(event.preview) } });
+    scheduleFlush();
   });
   useLiveEvent("checkpoint", (event) => {
     if (isCheckpoint(event.checkpoint)) useThreadStore.getState().addCheckpoint(event.checkpoint);

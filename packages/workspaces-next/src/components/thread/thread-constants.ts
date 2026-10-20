@@ -23,6 +23,8 @@ export const MINUTE_MS = 60_000;
 export const SECOND_MS = 1000;
 
 export const STREAM_TAIL_CHARS = 18;
+// The streamed text lands at most every other frame (~30 per second); a bit under 2 × 16.7 ms so it doesn't skip to 3.
+export const STREAM_FLUSH_MIN_MS = 30;
 export const STREAM_SWEEP_MS = 1400;
 export const STREAM_BACKLOG_MS = 900;
 export const STREAM_FREEZE_MARGIN_MS = 150;
