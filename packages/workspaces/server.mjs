@@ -460,7 +460,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived"];
+  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived", "lensScan"];
   const next = { ...workspaces[index] };
   // The project's page in dev (where the Lens toolbar runs): only http(s), or empty to forget it.
   if (changes.devUrl !== undefined) {
@@ -2784,6 +2784,8 @@ const lensState = (agent, origin) => {
     pedidos: { pending: pedidos.filter((pedido) => pedido.state === "pendiente").length, working: pedidos.filter((pedido) => pedido.state === "trabajando").length },
     // Ajustes → Mochi → Avisos de la isla: compacto también vale para la isla de las páginas.
     islandCompact: appearancePref("islandCompact") === "on",
+    // The header switch in Workspaces: highlight re-renders on this workspace's pages (on unless turned off).
+    scan: workspace.lensScan !== "off",
   };
 };
 const appearancePref = (key) => {

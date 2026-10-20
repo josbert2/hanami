@@ -1,4 +1,5 @@
 import { type ReadonlySignal, computed } from '@preact/signals';
+import { MobileStage } from "./toolbar/mobile-stage";
 import type { ReactNode } from 'preact/compat';
 import { Store } from '~core/index';
 import { signalWidgetViews } from '~web/state';
@@ -113,6 +114,7 @@ export const Content = () => {
       <VideoEditor />
       <WorkingElementOverlays />
       <PerformanceAlarmToast />
+      <MobileStage />
       <CompanionIsland />
       <MusicMiniStatus />
       <Toolbar />

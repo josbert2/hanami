@@ -122,6 +122,7 @@ import { DotMatrixCheck } from "./dot-matrix-check";
 import { DotMatrixLoader } from "./dot-matrix-loader";
 import { WorkspaceIslandPanel, type WorkspaceIslandMode, readWorkspaceIslandMode } from "./companion-island-workspace";
 import { signalWorkspaceLens, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
+import { signalIsMobileStageOpen } from "./mobile-stage";
 import { startLoginAutofill } from "~web/utils/login-autofill";
 import { startLoginSavePrompt } from "~web/utils/login-save-prompt";
 import { BOARD_ATTRIBUTE } from "~web/utils/board-delivery";
@@ -424,10 +425,25 @@ const IslandAgentationTools = ({ pendingCount }: { pendingCount: number }) => {
   return <AgentationControlsRow controls={controls} pendingCount={pendingCount} />;
 };
 
+// Last Workspaces scan switch seen (module-wide, so a remount of the island doesn't re-apply it).
+let lastWorkspaceScan: boolean | null = null;
+
 export const CompanionIsland = () => {
   useEffect(loadLocalCompanion, []);
   useEffect(() => pinIslandFromUrl(triggerCompanionEmote), []);
   useEffect(() => startWorkspacesPolling(), []);
+  // Workspaces' header switch («Resaltar re-renders» for this workspace): applied when it changes there, so a toggle
+  // made here on the page stays until the next change in Workspaces.
+  // The first value only records where Workspaces stands, so the page's own toggle (saved in its storage) is never
+  // forced back on; only a later flip in Workspaces reaches the page.
+  const workspaceScan = signalWorkspaceLens.value?.scan;
+  useEffect(() => {
+    if (typeof workspaceScan !== "boolean" || workspaceScan === lastWorkspaceScan) return;
+    const isFirst = lastWorkspaceScan === null;
+    lastWorkspaceScan = workspaceScan;
+    if (isFirst) return;
+    if (!ReactScanInternals.instrumentation?.isPaused.value !== workspaceScan) toggleScanOutlines();
+  }, [workspaceScan]);
   useEffect(() => startLoginAutofill(), []);
   useEffect(() => startLoginSavePrompt(), []);
   useEffect(() => {
@@ -1320,15 +1336,20 @@ export const CompanionIsland = () => {
             <CaptureButton isCompact />
             <button
               type="button"
-              aria-label="Abrir en mobile-lab"
-              title="Abrir en mobile-lab"
-              onClick={() =>
-                window.open(
-                  `${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`,
-                  "react-scan-mobile-lab",
-                )
-              }
-              className="flex items-center justify-center w-7 h-7 rounded-full hover:text-white hover:bg-white/10"
+              aria-label="Vista móvil"
+              aria-pressed={signalIsMobileStageOpen.value}
+              title="Vista móvil en esta pestaña (Mayús+clic: abrir en mobile-lab)"
+              onClick={(event) => {
+                if (event.shiftKey) {
+                  window.open(`${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`, "react-scan-mobile-lab");
+                  return;
+                }
+                signalIsMobileStageOpen.value = !signalIsMobileStageOpen.value;
+              }}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                signalIsMobileStageOpen.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
+              )}
             >
               <Icon name="icon-smartphone" size={14} />
             </button>

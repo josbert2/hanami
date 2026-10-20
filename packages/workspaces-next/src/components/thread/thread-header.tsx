@@ -10,6 +10,9 @@ import { GithubPill } from "./github-pill";
 import { PedidosChip } from "./pedidos-chip";
 import { Px0Button } from "@/components/px0/px0-button";
 import { SessionTabs } from "./session-tabs";
+import { useQueryClient } from "@tanstack/react-query";
+import { workspacesQuery } from "@/api/queries";
+import { sendJson } from "@/components/sidebar/sidebar-api";
 import { WindowControls } from "@/components/shell/window-controls";
 
 export interface ThreadHeaderActions {
@@ -82,6 +85,24 @@ const LearnIcon = () => (
     <path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3Z" />
   </svg>
 );
+
+// The same switch as the Lens toolbar on the page («Resaltar re-renders»), kept per workspace: flip it here and that
+// workspace's open pages follow on their next poll.
+const LensScanSwitch = ({ workspace }: { workspace: Workspace }) => {
+  const queryClient = useQueryClient();
+  const isOn = workspace.lensScan !== "off";
+  const toggle = async () => {
+    const next = isOn ? "off" : "on";
+    queryClient.setQueryData<Workspace[]>(workspacesQuery.queryKey, (list) => list?.map((item) => (item.id === workspace.id ? { ...item, lensScan: next } : item)));
+    await sendJson(`/workspaces/${workspace.id}`, "PATCH", { lensScan: next }).catch(() => {});
+    void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
+  };
+  return (
+    <button type="button" className="lens-scan-switch" role="switch" aria-checked={isOn} aria-label="Resaltar re-renders en las páginas de este workspace" title={isOn ? "Lens resalta los re-renders en las páginas de este workspace" : "Lens no resalta re-renders en este workspace"} onClick={() => void toggle()}>
+      <i />
+    </button>
+  );
+};
 
 const MoreIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16">
@@ -183,6 +204,7 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
         <PlanButton />
         <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
+        {workspace.scratch ? null : <LensScanSwitch workspace={workspace} />}
         <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} isScratch={workspace.scratch} />
         <MoreActions workspace={workspace} canLearn={canLearn} onLearnSession={onLearnSession} />
         <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>

@@ -72,6 +72,8 @@ export interface Workspace {
   id: string;
   name: string;
   path: string;
+  /** The header switch: highlight re-renders on this workspace's pages (Lens). Missing means on. */
+  lensScan?: "on" | "off";
   displayPath?: string;
   color: string;
   group?: string;

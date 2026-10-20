@@ -53,6 +53,8 @@ export interface WorkspaceLensState {
   pedidos?: { pending: number; working: number };
   // Workspaces → Ajustes → Mochi → Avisos de la isla en compacto.
   islandCompact?: boolean;
+  // Workspaces → the header switch: highlight re-renders on this workspace's pages.
+  scan?: boolean;
 }
 
 export const signalWorkspaceLens = /* @__PURE__ */ signal<WorkspaceLensState | null>(null);

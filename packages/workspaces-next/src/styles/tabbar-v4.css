@@ -105,3 +105,10 @@
 
 /* Every icon in the top bar at a 1px stroke. */
 :root[data-pref-session-tabs="on"] .thread-header.has-tabbar :is(.header-icon, .tabbar-new, .tabbar-close, .tabbar-more, .env-trigger, .pedidos-chip, .sidebar-toggle, .video-split-toggle, .window-controls button, .tabbar-more-menu) svg :is(path, rect, circle, line, polyline, polygon, ellipse) { stroke-width: 1; }
+
+/* Header switch: Lens highlights re-renders on this workspace's pages. Small, like the page toolbar's toggle. */
+.lens-scan-switch { position: relative; flex: none; width: 30px; height: 18px; margin: 0 4px; padding: 0; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, transparent); cursor: pointer; transition: background 160ms ease-out; corner-shape: round; }
+.lens-scan-switch i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--ink); transition: transform 180ms ease-out; corner-shape: round; }
+.lens-scan-switch[aria-checked="true"] { background: var(--state-done, #3fb950); }
+.lens-scan-switch[aria-checked="true"] i { transform: translateX(12px); background: #fff; }
+.lens-scan-switch:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, var(--ink)) 60%, transparent); outline-offset: 2px; }
