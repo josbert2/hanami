@@ -14,6 +14,7 @@ import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { requestAppCommand } from "@/stores/app-commands-store";
 import { savePref } from "@/utils/save-pref";
+import { toggleLiteMode } from "@/components/settings/appearance/utils/toggle-lite-mode";
 import type { View } from "@/views";
 import { PALETTE_SURFACES } from "./palette-constants";
 import type { PaletteAction } from "./palette-types";
@@ -59,6 +60,7 @@ export const usePaletteActions = () => {
       { label: "Tablero", run: () => void goToView("board") },
       { label: "Panel de trabajo", run: () => void goToView("panel") },
       { label: "Ajustes", run: () => void goToView("settings") },
+      { label: "Modo lite", hint: "prender o apagar", run: toggleLiteMode },
       { label: "Apariencia y texto en vivo", run: () => openSettingsSection("appearance") },
       { label: "Guardar lo aprendido en el CLAUDE.md", run: () => openMemoryDialog(workspaceId, sessionId) },
       { label: "Borradores guardados", run: () => requestAppCommand("stashMenu") },

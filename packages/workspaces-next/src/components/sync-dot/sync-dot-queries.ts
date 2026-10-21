@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { apiRequest } from "@/api/client";
-import { SYNC_POLL_MS, SYNC_RECHECK_MS } from "./sync-dot-constants";
+import { isLiteMode } from "@/utils/lite-mode";
+import { SYNC_LITE_POLL_MS, SYNC_POLL_MS, SYNC_RECHECK_MS } from "./sync-dot-constants";
 import type { RemoteStatus } from "./sync-dot-types";
 
 // A recheck asks the server to fetch from the remote again instead of answering from its cache.
@@ -13,7 +14,7 @@ export const remoteQuery = (workspaceId: string) =>
     queryKey: ["workspaces", workspaceId, "remote"],
     queryFn: ({ signal }) => apiRequest<RemoteStatus>(`/workspaces/${workspaceId}/remote${freshRequests.delete(workspaceId) ? "?fresh" : ""}`, { signal }),
     staleTime: SYNC_RECHECK_MS,
-    refetchInterval: SYNC_POLL_MS,
+    refetchInterval: () => (isLiteMode() ? SYNC_LITE_POLL_MS : SYNC_POLL_MS),
     retry: false,
   });
 

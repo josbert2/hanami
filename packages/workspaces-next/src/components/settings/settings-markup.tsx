@@ -23,6 +23,7 @@ import { LoaderGroup } from "./appearance/loader-group";
 import { MochiGroup } from "./notifications/mochi-group";
 import { ModelsList } from "./models/models-list";
 import { MotionGroup } from "./appearance/motion-group";
+import { LiteGroup } from "./appearance/lite-group";
 import { NewWorkspacesGroup } from "./general/new-workspaces-group";
 import { NotificationsGroup } from "./notifications/notifications-group";
 import { ProfileBoard } from "./general/profile-board";
@@ -254,6 +255,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       </button>
     </nav>
     <div className="settings-inner">
+      <LiteGroup isSectionShown={isSectionShown} />
       <SchemeGroup isSectionShown={isSectionShown} />
       <ThemesGroup isSectionShown={isSectionShown} />
       <AccentGroup isSectionShown={isSectionShown} />

@@ -473,6 +473,12 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 :root[data-pref-lite="on"] *,
 :root[data-pref-lite="on"] *::before,
 :root[data-pref-lite="on"] *::after { backdrop-filter: none !important; }
+/* Another window in front: animations wait, like with the tab hidden (one-shot entrances never pause). */
+.is-window-idle *:not(.enter), .is-window-idle *::before, .is-window-idle *::after { animation-play-state: paused !important; }
+/* Ocio in Modo lite: the video's cover until you press play. */
+.ocio-player.is-cover .ocio-cover { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: #000; cursor: pointer; }
+.ocio-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ocio-cover-play { position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 99px; background: rgba(0, 0, 0, 0.6); color: #fff; }
 
 /* The sessions chevron sits last on the row, so the pin and gear appearing on hover don't move it out from under the
    pointer; once the sessions are folded it stays visible, to say there's something hidden. */

@@ -1,5 +1,6 @@
-import { memo, useRef } from "react";
+import { memo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { VIDEO_LABEL_COLORS, VIDEO_RESUME_MIN_S, YOUTUBE_LISTEN_RETRY_MS } from "./ocio-constants";
 import { useOcioStore, type VideoPlayerSnapshot } from "./ocio-store";
 import {
@@ -28,8 +29,26 @@ const listenToYoutube = (iframe: HTMLIFrameElement) => {
   window.setTimeout(listen, YOUTUBE_LISTEN_RETRY_MS);
 };
 
+// Modo lite: an idle YouTube or Vimeo iframe keeps its whole player loaded, so it waits as a cover until you press play.
+const PlayerCover = ({ video }: { video: NonNullable<VideoPlayerSnapshot["video"]> }) => (
+  <div className="ocio-player is-cover">
+    <button type="button" className="ocio-cover" aria-label="Cargar el video" onClick={() => rebuildPlayer(true)}>
+      {video.kind === "youtube" ? <img src={`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`} alt="" loading="lazy" /> : null}
+      <span className="ocio-cover-play" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22">
+          <path d="M8 5v14l11-7z" fill="currentColor"></path>
+        </svg>
+      </span>
+    </button>
+  </div>
+);
+
 const Player = memo(({ snapshot }: { snapshot: VideoPlayerSnapshot }) => {
   const { video } = snapshot;
+  // Decided when the player is built (it remounts on each rebuild): turning lite on never cuts a video you started
+  // from YouTube's own button.
+  const [isCover] = useState(() => useAppearanceStore.getState().values.lite === "on" && !snapshot.isAutoplay);
+  if (video && video.kind !== "file" && isCover) return <PlayerCover video={video} />;
   if (!video)
     return (
       <div className="ocio-player is-empty">

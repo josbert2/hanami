@@ -5,6 +5,7 @@ import { GlassBackdrop } from "./glass-backdrop";
 import { useBodyView } from "@/hooks/use-body-view";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useTabHiddenClass } from "@/hooks/use-tab-hidden-class";
+import { useLiteShortcut } from "@/components/settings/appearance/use-lite-shortcut";
 import { Conversation } from "./conversation";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
@@ -25,6 +26,7 @@ export const AppShell = () => {
   useRemoteCommitsNotice();
   useAwaySummary();
   useTabHiddenClass();
+  useLiteShortcut();
   useActivityRefresh();
   useProfileShortcuts();
   useSidebarToggleShortcut();

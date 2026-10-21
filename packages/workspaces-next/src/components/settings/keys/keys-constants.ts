@@ -14,6 +14,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: "stash", label: "Guardar o traer un borrador", key: "Mod+S" },
   { id: "newSession", label: "Nueva sesión", key: "Mod+Shift+O" },
   { id: "toggleDev", label: "Abrir o cerrar el panel lateral", key: "Mod+J" },
+  { id: "lite", label: "Modo lite", key: "Alt+L" },
   ...Object.entries(SURFACE_KEYS).map(([key, surface]) => ({ id: `${SURFACE_ACTION_PREFIX}${surface}`, label: `Panel: ${SURFACE_TITLES[surface]}`, key: key.toUpperCase() })),
 ];
 

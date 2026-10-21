@@ -7,7 +7,6 @@ import { appearanceNumber, useAppearanceStore } from "./appearance-store";
 import { RangeInput } from "./range-input";
 import { SettingsRowText } from "./settings-row-text";
 import { SwitchButton } from "./switch-button";
-import { liteModeChanges } from "./utils/lite-mode-changes";
 
 export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
@@ -16,10 +15,6 @@ export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
     <section className="settings-group" data-settings-section="appearance" hidden={!isSectionShown("appearance")}>
       <h2>Movimiento</h2>
       <div className="settings-card">
-        <div className="settings-row">
-          <SettingsRowText label="Modo lite" hint="Apaga lo que dibuja o se anima mientras solo lees: animaciones, blur, minimapa, sonidos, el gradiente del compositor, el modo AFK y el baile de Mochi, que queda casi quieto. Al apagarlo vuelve todo como estaba." />
-          <SwitchButton id="pref-lite" label="Modo lite" isOn={values.lite === "on"} onToggle={() => setAppearance(liteModeChanges(values))} />
-        </div>
         <div className="settings-row">
           <SettingsRowText label="Animaciones de la interfaz" hint="Paneles, listas y avisos animados. Mochi sigue animado igual." />
           <SwitchButton id="pref-motion" label="Animaciones de la interfaz" isOn={values.motion === "on"} onToggle={() => setAppearance({ motion: values.motion === "on" ? "off" : "on" })} />
