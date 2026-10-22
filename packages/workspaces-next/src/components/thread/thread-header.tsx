@@ -1,3 +1,5 @@
+import "@/styles/team.css";
+import { TeamButton } from "./team/team-button";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { SidebarToggleButton } from "./sidebar-toggle-button";
 import { VideoSplitButton } from "./video-split-button";
@@ -201,6 +203,7 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
       </h1>
       <div className="tabbar-actions">
         <PedidosChip workspaceId={workspace.id} />
+        <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={sessionId} />
         <PlanButton />
         <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
@@ -236,6 +239,7 @@ export const ThreadHeader = (props: ThreadHeaderProps) => {
       <span className="pill mono" id="thread-branch" hidden />
       <GithubPill workspaceId={workspace.id} />
       <span className="spacer" />
+      <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={props.sessionId} />
       <PlanButton />
       <EnvironmentButton workspace={workspace} runs={runs} />
       <Px0Button workspace={workspace} />

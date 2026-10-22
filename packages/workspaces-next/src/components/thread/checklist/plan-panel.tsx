@@ -1,3 +1,4 @@
+import { useAssignToTeam } from "@/components/thread/team/task-assign";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PLAN_DONE_LINGER_MS } from "@/constants";
@@ -59,6 +60,7 @@ const placeUnder = (header: Element): Placement => {
 // Picked tasks: the bar takes the "next" line's place, to send them in one message or one after another.
 const PickBar = ({ list }: { list: ChecklistView }) => {
   const picked = useTaskPickStore((state) => (state.listId === list.id ? state.picked : null));
+  const assignToTeam = useAssignToTeam();
   const order = list.phases.flatMap((phase) => phase.items).filter((item) => picked?.[item.key]);
   if (!order.length) return <NextLine list={list} />;
   const texts = order.map((item) => item.text);
@@ -75,8 +77,16 @@ const PickBar = ({ list }: { list: ChecklistView }) => {
         Enviar juntas
       </button>
       {order.length > 1 ? (
-        <button type="button" className="plan-pick-btn" title="Un mensaje por tarea: la siguiente sale cuando termina la anterior" onClick={() => send(texts.map(taskPrompt))}>
-          Una por una
+        <button
+          type="button"
+          className="plan-pick-btn"
+          title="Una tarea a cada agente libre de la sesión; las demás quedan en cola"
+          onClick={() => {
+            void assignToTeam(texts);
+            useTaskPickStore.getState().clear();
+          }}
+        >
+          Repartir entre libres
         </button>
       ) : null}
       <button type="button" className="plan-pick-btn is-icon" aria-label="Limpiar la selección" title="Limpiar la selección" onClick={() => useTaskPickStore.getState().clear()}>
@@ -88,10 +98,35 @@ const PickBar = ({ list }: { list: ChecklistView }) => {
   );
 };
 
-const PlanPanelBody = ({ list, sessionId, isPinned, onTogglePin, onClose }: { list: ChecklistView; sessionId: string; isPinned: boolean; onTogglePin: () => void; onClose: () => void }) => (
+interface PlanPanelBodyProps {
+  list: ChecklistView;
+  /** Every list of the session, newest first: a later answer can start its own list and leave the plan behind. */
+  lists: ChecklistView[];
+  sessionId: string;
+  isPinned: boolean;
+  onTogglePin: () => void;
+  onClose: () => void;
+}
+
+const PlanPanelBody = ({ list, lists, sessionId, isPinned, onTogglePin, onClose }: PlanPanelBodyProps) => (
   <>
     <div className="plan-panel-head">
-      <span className="plan-panel-title">{list.title}</span>
+      {lists.length > 1 ? (
+        <label className="plan-panel-switch" title="Otras listas de esta sesión">
+          <select value={list.id} aria-label="Lista que se muestra" onChange={(event) => useChecklistStore.getState().openPanel(sessionId, event.target.value)}>
+            {lists.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.title} · {option.done}/{option.total}
+              </option>
+            ))}
+          </select>
+          <svg className="env-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </label>
+      ) : (
+        <span className="plan-panel-title">{list.title}</span>
+      )}
       <button type="button" className={`plan-panel-action${isPinned ? " is-on" : ""}`} aria-pressed={isPinned} title={isPinned ? "Desfijar: se cierra con clic afuera o Esc" : "Fijar: queda abierto y flotante, también al recargar"} onClick={onTogglePin}>
         <PinIcon isOn={isPinned} />
         {isPinned ? "Fijado" : "Fijar"}
@@ -233,6 +268,7 @@ export const PlanButton = () => {
             >
               <PlanPanelBody
                 list={list}
+                lists={Object.values(checklists.lists).sort((first, second) => second.updatedAt - first.updatedAt)}
                 sessionId={sessionId}
                 isPinned={isPinned}
                 onTogglePin={() => setPinned(sessionId, !isPinned)}

@@ -12,7 +12,7 @@ import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
-import { SessionTabIcon, SessionTabState, shortTitle, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
+import { SessionTabIcon, shortTitle, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
 import { useSessionTabsStore } from "./session-tabs-store";
@@ -170,7 +170,9 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   }
   const activeTab = shown.find((tab) => tab.isActive);
   const rovingKey = focusKey && shown.some((tab) => tab.key === focusKey) ? focusKey : (activeTab?.key ?? null);
-  const statusFor = (tab: ShownTab): SessionTabStatus => (!tab.sessionId ? (hasViewRun ? "working" : "idle") : statusOf(tab));
+  // A tab without a session yet is only "working" when it's the open one starting its run: hasViewRun belongs to the
+  // view on screen, not to every draft.
+  const statusFor = (tab: ShownTab): SessionTabStatus => (!tab.sessionId ? (hasViewRun && tab.isActive ? "working" : "idle") : statusOf(tab));
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -645,7 +647,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                 <span className="tabbar-title" onDoubleClick={() => !tab.isDraft && tab.sessionId && setRenamingKey(tab.key)}>{tab.title}</span>
               )}
               <span className="tabbar-end">
-                <SessionTabState status={status} />
+                <TabTailState status={status} />
                 {canClose ? (
                   <button type="button" className="tabbar-close" data-tab-close="" tabIndex={-1} aria-hidden="true">
                     <TabCloseIcon />

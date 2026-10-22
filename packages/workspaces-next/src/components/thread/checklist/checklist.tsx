@@ -1,3 +1,4 @@
+import { TaskAssign } from "@/components/thread/team/task-assign";
 import { memo, type MouseEvent, useId, useState } from "react";
 import { PixelLoader } from "@/components/loaders";
 import "@/styles/checklist.css";
@@ -84,7 +85,16 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
         aria-describedby={`${id}-state`}
         onChange={(event) => setDone(event.target.checked)}
       />
-      <span className="cl-text" onClick={sessionId ? onTextClick : undefined} dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
+      {item.notes?.length ? (
+        <span className="cl-body">
+          <span className="cl-text" onClick={sessionId ? onTextClick : undefined} dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
+          {item.notes.map((note, noteIndex) => (
+            <span key={noteIndex} className="cl-note" dangerouslySetInnerHTML={{ __html: itemHtml(note) }} />
+          ))}
+        </span>
+      ) : (
+        <span className="cl-text" onClick={sessionId ? onTextClick : undefined} dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
+      )}
       <span id={`${id}-state`} className="cl-sr">
         {STATUS_LABEL[item.status]}. {who}
         {item.isUnsent ? ". Se le avisa a Claude con tu próximo mensaje" : ""}
@@ -95,6 +105,9 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
         <button type="button" className="cl-pick" aria-pressed={isPicked} title={isPicked ? "Quitar de la selección" : "Seleccionar para enviar junto con otras"} aria-label={isPicked ? "Quitar de la selección" : "Seleccionar esta tarea"} onClick={() => useTaskPickStore.getState().toggle(listId, item.key, item.text)}>
           <PickGlyph isOn={isPicked} />
         </button>
+      ) : null}
+      {sessionId && !isDone ? (
+        <TaskAssign sessionId={sessionId} text={item.text} />
       ) : null}
       {sessionId && !isDone ? (
         <button type="button" className="cl-send" title="Enviar esta tarea a Claude" aria-label="Enviar esta tarea a Claude" onClick={() => composerActions().requestTaskSend([taskPrompt(item.text)])}>

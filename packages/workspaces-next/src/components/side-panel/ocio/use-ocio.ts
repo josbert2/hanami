@@ -5,7 +5,7 @@ import { STATIONS, WATER_CHECK_MS } from "./ocio-constants";
 import { useOcioStore } from "./ocio-store";
 import { nextStation, stationLabel, togglePlay } from "./music-player";
 import { flushPosition, rebuildPlayer, rememberPosition } from "./video-player";
-import { checkWater, drankWater, snoozeWater } from "./water-reminder";
+import { checkWater, drankWater, muteWater, snoozeWater } from "./water-reminder";
 
 const parseMessage = (data: unknown): unknown => {
   if (typeof data !== "string") return data;
@@ -62,7 +62,7 @@ export const useOcio = () => {
     rebuildPlayer(false);
     publishMusic();
     useIslandExtrasStore.setState({
-      onWater: (choice) => (choice === "drank" ? drankWater() : snoozeWater()),
+      onWater: (choice) => (choice === "drank" ? drankWater() : choice === "mute" ? muteWater() : snoozeWater()),
       onMusic: (command) =>
         command === "toggle" ? togglePlay() : nextStation(command === "next" ? 1 : -1),
     });

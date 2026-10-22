@@ -71,6 +71,17 @@ interface MapActor {
   info: WorkspaceStatus;
   target: MapTarget;
   since: number;
+  /** A session's agent (Agentes de la sesión): its own name on the label and its own session on click. */
+  agent?: { number: number; sessionId: string | null };
+}
+
+export interface OfficeTeamAgent {
+  key: string;
+  workspaceId: string;
+  number: number;
+  sessionId: string | null;
+  status: OfficeStatus;
+  text: string;
 }
 
 interface DecorDrag {
@@ -89,6 +100,7 @@ export interface OfficeMapElements {
 
 export interface OfficeMapCallbacks {
   onOpen: (workspaceId: string, info: WorkspaceStatus) => void;
+  onOpenSession: (workspaceId: string, sessionId: string) => void;
   onDecorChange: (info: DecorInfo) => void;
 }
 
@@ -211,6 +223,7 @@ export const createOfficeMap = (
   let lastStatuses = new Map<string, WorkspaceStatus>();
   let lastPedidos: (workspaceId: string) => number = () => 0;
   let workspaces: OfficeWorkspace[] = [];
+  let teamAgents: OfficeTeamAgent[] = [];
   const actors = new Map<string, MapActor>();
   const allLoaded = loadAll();
 
@@ -520,40 +533,37 @@ export const createOfficeMap = (
     };
   };
 
+  const placeActor = (key: string, workspace: OfficeWorkspace, info: WorkspaceStatus, target: MapTarget, agent?: MapActor["agent"]) => {
+    let actor = actors.get(key);
+    if (!actor) {
+      const start = tilePixels(target.point);
+      actor = { key, workspace, sheet: avatarFor(key), x: start.x, y: start.y, path: [], facing: 0, isWalking: false, status: info.status, text: info.text, info, target, since: performance.now(), agent };
+      actors.set(key, actor);
+      void loadGatherImage(actor.sheet);
+    }
+    if (actor.target.point.x !== target.point.x || actor.target.point.y !== target.point.y) {
+      actor.path = routeBetween(actor.target, target).map(tilePixels);
+      actor.target = target;
+    }
+    if (actor.status !== info.status) actor.since = performance.now();
+    Object.assign(actor, { workspace, status: info.status, text: info.text, info, agent });
+  };
+
   const sync = (statuses: Map<string, WorkspaceStatus>) => {
     const seen = new Set<string>();
     let freeSlot = 0;
+    // The agents sit at the room's other desks (the session itself takes the first) and go to the lounge when free.
+    for (const teamAgent of teamAgents) {
+      const workspace = workspaces.find((candidate) => candidate.id === teamAgent.workspaceId);
+      if (!workspace) continue;
+      seen.add(teamAgent.key);
+      const info: WorkspaceStatus = { status: teamAgent.status, run: null, text: teamAgent.text };
+      placeActor(teamAgent.key, workspace, info, targetFor(workspace, teamAgent.status, teamAgent.status === "idle" ? freeSlot++ : teamAgent.number), { number: teamAgent.number, sessionId: teamAgent.sessionId });
+    }
     for (const workspace of workspaces) {
       const info = statuses.get(workspace.id) ?? { status: "idle", run: null, text: "" };
       seen.add(workspace.id);
-      const target = targetFor(workspace, info.status, info.status === "idle" ? freeSlot++ : 0);
-      let actor = actors.get(workspace.id);
-      if (!actor) {
-        const start = tilePixels(target.point);
-        actor = {
-          key: workspace.id,
-          workspace,
-          sheet: avatarFor(workspace.id),
-          x: start.x,
-          y: start.y,
-          path: [],
-          facing: 0,
-          isWalking: false,
-          status: info.status,
-          text: info.text,
-          info,
-          target,
-          since: performance.now(),
-        };
-        actors.set(workspace.id, actor);
-        void loadGatherImage(actor.sheet);
-      }
-      if (actor.target.point.x !== target.point.x || actor.target.point.y !== target.point.y) {
-        actor.path = routeBetween(actor.target, target).map(tilePixels);
-        actor.target = target;
-      }
-      if (actor.status !== info.status) actor.since = performance.now();
-      Object.assign(actor, { workspace, status: info.status, text: info.text, info });
+      placeActor(workspace.id, workspace, info, targetFor(workspace, info.status, info.status === "idle" ? freeSlot++ : 0));
     }
     for (const key of [...actors.keys()]) if (!seen.has(key)) actors.delete(key);
   };
@@ -686,7 +696,7 @@ export const createOfficeMap = (
             actor.status === "approval" || actor.status === "question"
               ? '<i class="omap-alert">!</i>'
               : "";
-          return `<button type="button" class="omap-label is-${actor.status}" data-omap-key="${escapeHtml(actor.key)}" style="left: ${px(actor.x + 16)}px; top: ${px(actor.y)}px" title="${escapeHtml(actor.text || STATUS_WORDS[actor.status] || "")}"><span class="omap-dot" style="background: ${color}"></span>${escapeHtml(actor.workspace.name)}${alert}</button>${typing}`;
+          return `<button type="button" class="omap-label is-${actor.status}" data-omap-key="${escapeHtml(actor.key)}" style="left: ${px(actor.x + 16)}px; top: ${px(actor.y)}px" title="${escapeHtml(actor.text || STATUS_WORDS[actor.status] || "")}"><span class="omap-dot" style="background: ${color}"></span>${escapeHtml(actor.agent ? `Agente ${actor.agent.number}` : actor.workspace.name)}${alert}</button>${typing}`;
         })
         .join("") +
       plan.rooms
@@ -803,7 +813,8 @@ export const createOfficeMap = (
     const label =
       event.target instanceof Element ? event.target.closest<HTMLElement>("[data-omap-key]") : null;
     const actor = label?.dataset.omapKey ? actors.get(label.dataset.omapKey) : undefined;
-    if (actor) callbacks.onOpen(actor.workspace.id, actor.info);
+    if (actor?.agent?.sessionId) callbacks.onOpenSession(actor.workspace.id, actor.agent.sessionId);
+    else if (actor && !actor.agent) callbacks.onOpen(actor.workspace.id, actor.info);
   };
   world.addEventListener("pointermove", onPointerMove);
   world.addEventListener("pointerleave", onPointerLeave);
@@ -881,8 +892,10 @@ export const createOfficeMap = (
       nextWorkspaces: OfficeWorkspace[],
       pedidosCountOf: (workspaceId: string) => number,
       stageWidth: number,
+      nextTeamAgents: OfficeTeamAgent[] = [],
     ) => {
       workspaces = nextWorkspaces;
+      teamAgents = nextTeamAgents;
       lastPedidos = pedidosCountOf;
       const next = mapLayout(workspaces);
       scale = Math.max(

@@ -139,8 +139,35 @@ const clockBornAt = (clock: StreamClock, appearance: StreamAppearance, now: numb
   return next;
 };
 
+const SETTLING_CLASSES = ["live-word", "live-code", "live-block"];
+const settlingHosts = new WeakSet<HTMLElement>();
+
+const countAnimations = (node: HTMLElement) =>
+  getComputedStyle(node).animationName.split(",").filter((name) => name.trim() && name.trim() !== "none").length;
+
+// A word keeps its animation class after it lands; hiding the thread (another tab) and showing it again restarts every
+// CSS animation in it, so the whole answer would stream in again. Each word drops the class once its animations end.
+const settleWhenDone = (element: HTMLElement) => {
+  if (settlingHosts.has(element)) return;
+  settlingHosts.add(element);
+  element.addEventListener("animationend", (event) => {
+    const node = event.target;
+    if (!(node instanceof HTMLElement) || !SETTLING_CLASSES.some((name) => node.classList.contains(name))) return;
+    const remaining = (node.dataset.animationsLeft ? Number(node.dataset.animationsLeft) : countAnimations(node)) - 1;
+    if (remaining > 0) {
+      node.dataset.animationsLeft = String(remaining);
+      return;
+    }
+    node.classList.remove(...SETTLING_CLASSES);
+    node.style.removeProperty("animation-delay");
+    node.style.removeProperty("--stream-phase");
+    delete node.dataset.animationsLeft;
+  });
+};
+
 export const animateStreaming = (element: HTMLElement, clock: StreamClock, appearance: StreamAppearance, workspaceColor: string | undefined) => {
   if (appearance.streamMotion === "classic") return;
+  settleWhenDone(element);
   const now = performance.now();
   streamStyle(element, appearance, workspaceColor);
   if (appearance.streamMotion === "bloques") {

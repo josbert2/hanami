@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
@@ -30,6 +31,7 @@ import { salasActors } from "./rooms/salas-motion";
 import { drawSalasScene, loadSalasTheme, salasLayout } from "./rooms/salas-scene";
 import { SALAS_THEMES } from "./rooms/salas-themes";
 import { useOfficeStatuses } from "./use-office-statuses";
+import { useOfficeTeamAgents } from "./use-office-team-agents";
 
 const NO_WORKSPACES: OfficeWorkspace[] = [];
 const isOfficeMode = (value: string): value is "mapa" | "salas" =>
@@ -80,6 +82,12 @@ export const OfficeView = () => {
     return (workspaceId: string) => counts.get(workspaceId) ?? 0;
   }, [workspaces, pedidoCounts]);
   const statuses = useOfficeStatuses(workspaces, now);
+  const teamAgents = useOfficeTeamAgents();
+  const navigate = useNavigate();
+  const openAgentSession = useCallback(
+    (workspaceId: string, sessionId: string) => void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } }),
+    [navigate],
+  );
 
   // Once a second (while the tab is visible): walks, idle strolls and finished runs fading back to free.
   useEffect(() => {
@@ -279,11 +287,13 @@ export const OfficeView = () => {
             isActive={mode === "mapa"}
             statuses={statuses}
             workspaces={workspaces}
+            teamAgents={teamAgents}
             pedidosCountOf={pedidosCountOf}
             stageWidth={stageWidth}
             renderVersion={mapVersion}
             onEngine={setEngine}
             onOpen={openMapActor}
+            onOpenSession={openAgentSession}
             onDecorChange={onDecorChange}
           />
           <OfficeLayoutCard

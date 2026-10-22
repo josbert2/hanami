@@ -7,6 +7,8 @@ export interface ParsedChecklistItem {
   text: string;
   status: ChecklistStatus;
   depth: number;
+  /** Plain bullets under a task already marked done: how it went, shown under it without a box or a count. */
+  notes?: string[];
 }
 
 export interface ParsedChecklistGroup {
@@ -106,6 +108,7 @@ const readGroup = (scanner: Scanner, from: number): { group: ParsedChecklistGrou
   if (!mode) return null;
   const baseIndent = indentOf(first);
   const items: ParsedChecklistItem[] = [];
+  let parentStatus: ChecklistStatus = "pending";
   let end = index;
   while (index < lines.length && !fenced[index]) {
     const line = lines[index] ?? "";
@@ -113,10 +116,15 @@ const readGroup = (scanner: Scanner, from: number): { group: ParsedChecklistGrou
     const plain = task ? null : LIST_LINE.exec(line);
     const depth = indentOf(line) > baseIndent ? 1 : 0;
     if (task) {
-      items.push({ text: task[3] ?? "", status: STATUS_OF_BOX[task[2] ?? " "] ?? "pending", depth });
+      const status = STATUS_OF_BOX[task[2] ?? " "] ?? "pending";
+      if (depth === 0) parentStatus = status;
+      items.push({ text: task[3] ?? "", status, depth });
     } else if (plain && (mode === "plain" || depth > 0)) {
-      // A plain bullet under a task is a sub-step: it joins the list, unchecked.
-      items.push(plainItem(plain[2] ?? "", depth));
+      // A plain bullet under a task is a sub-step: it joins the list, unchecked. Under a task already marked done it's
+      // a note on how it went ("Probé…", "Necesita tu OK…"): neither a pending step nor a done one, so it isn't a box.
+      const parent = items.findLast((item) => item.depth === 0);
+      if (depth > 0 && parent && parentStatus === "done") (parent.notes ??= []).push(plain[2] ?? "");
+      else items.push(plainItem(plain[2] ?? "", depth));
     } else if (isBlank(line)) {
       const next = nextFilled(scanner, index);
       if (next < lines.length && !fenced[next] && startsItems(lines[next], mode === "plain") && !headingOf(lines[next] ?? "")) {

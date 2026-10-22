@@ -24,6 +24,12 @@ export const snoozeWater = () => {
   showInIsland(null);
 };
 
+// Interval 0 is "off" for checkWater; it comes back by picking an interval again in Ocio.
+export const muteWater = () => {
+  useOcioStore.getState().setWater({ interval: 0, snoozeUntil: 0, notifiedAt: 0 });
+  showInIsland(null);
+};
+
 export const setWaterInterval = (interval: number) =>
   useOcioStore.getState().setWater({ interval, last: Date.now() });
 

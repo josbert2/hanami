@@ -14,6 +14,7 @@ export interface ChecklistItemView {
   /** You marked it and Claude hasn't heard yet. */
   isUnsent: boolean;
   depth: number;
+  notes?: string[];
 }
 
 export type PhaseState = "pending" | "running" | "done";
@@ -64,6 +65,7 @@ interface DraftItem {
   text: string;
   normalized: string;
   depth: number;
+  notes?: string[];
   events: StatusEvent[];
 }
 
@@ -130,7 +132,7 @@ const toView = (list: DraftList, doc: ChecklistDoc): ChecklistView => {
       const mark = marks[item.key];
       const isUserLatest = Boolean(mark && mark.at > (claude?.at ?? 0));
       const status: ChecklistStatus = mark && isUserLatest ? (mark.done ? "done" : "pending") : claudeStatus;
-      return { key: item.key, text: item.text, status, claudeStatus, by: isUserLatest ? "user" : "claude", isUnsent: Boolean(mark && isUserLatest && !mark.sent), depth: item.depth };
+      return { key: item.key, text: item.text, status, claudeStatus, by: isUserLatest ? "user" : "claude", isUnsent: Boolean(mark && isUserLatest && !mark.sent), depth: item.depth, notes: item.notes };
     });
     const done = items.filter((item) => item.status === "done").length;
     return { title: group.title, description: group.description, items, done, total: items.length, state: phaseState(items) };
@@ -190,7 +192,7 @@ export const buildSessionChecklists = (items: ThreadItem[], doc: ChecklistDoc): 
       const groups = block.groups.map((group, groupIndex) => ({
         title: group.title,
         description: group.description,
-        items: group.items.map((parsedItem, itemIndex): DraftItem => ({ key: `${groupIndex}.${itemIndex}`, text: parsedItem.text, normalized: normalizeItemText(parsedItem.text), depth: parsedItem.depth, events: [{ status: parsedItem.status, at }] })),
+        items: group.items.map((parsedItem, itemIndex): DraftItem => ({ key: `${groupIndex}.${itemIndex}`, text: parsedItem.text, normalized: normalizeItemText(parsedItem.text), depth: parsedItem.depth, notes: parsedItem.notes, events: [{ status: parsedItem.status, at }] })),
       }));
       const id = `${item.id}#${blockIndex}`;
       drafts.push({ id, kind: "markdown", messageId: item.id, title: listTitle(groups), isPhased: groups.length > 1, groups, updatedAt: at });

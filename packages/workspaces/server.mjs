@@ -37,9 +37,10 @@ import { createMobile } from "./mobile.mjs";
 import { buildHandoff, openCodex } from "./handoff.mjs";
 import { isOperatorText, operatorPrompt } from "./operator.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
+import { createTeam, editedFileOf } from "./team.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
-import { agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
+import { agentPromptFor, agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
 import { buildFixPrompt, readDoneBranches, readGithub } from "./github.mjs";
 import {
   acceptAllSuggestions,
@@ -357,6 +358,9 @@ const DEFAULT_SETTINGS = {
   // Ajustes → Conectores: MCP servers (yours, the project's, claude.ai's) that Workspaces runs start without.
   disabledConnectors: [],
   notifications: DEFAULT_NOTIFICATIONS,
+  // Ajustes → General → Aplicación: off, :5180 serves the last build and stops rebuilding on every change
+  // (workspaces-next/scripts/serve-app.mjs reads this file).
+  rebuildUi: true,
 };
 
 const readSettings = () => {
@@ -381,6 +385,7 @@ const updateSettings = (changes) => {
   if (ACCESS_MODES[defaults.access]) next.defaults.access = defaults.access;
   if (typeof changes.agentationWake === "boolean") next.agentationWake = changes.agentationWake;
   if (typeof changes.warmSessions === "boolean") next.warmSessions = changes.warmSessions;
+  if (typeof changes.rebuildUi === "boolean") next.rebuildUi = changes.rebuildUi;
   if (Array.isArray(changes.disabledConnectors)) next.disabledConnectors = [...new Set(changes.disabledConnectors.filter((name) => typeof name === "string" && name))];
   for (const [key, value] of Object.entries(changes.notifications ?? {})) {
     if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
@@ -729,9 +734,12 @@ const setRunState = (liveRun, state, activity = liveRun.activity) => {
     state = "approval";
     activity = waiting.activity;
   }
+  const hasStateChanged = liveRun.state !== state;
   liveRun.state = state;
   liveRun.activity = activity;
   broadcast({ type: "run", run: runSnapshot(liveRun) });
+  // An agent's panel and the office only need to hear when its state turns, not every step of its activity.
+  if (liveRun.team && hasStateChanged) broadcast({ type: "team", parentSessionId: liveRun.team.parentSessionId });
 };
 
 const truncate = (text, maxChars = TOOL_OUTPUT_MAX_CHARS) =>
@@ -1214,6 +1222,9 @@ const handleRunMessage = (liveRun, message) => {
   if (message.type === "system" && message.subtype === "init" && Array.isArray(message.mcp_servers)) rememberConnectors(message.mcp_servers);
   // The agents this run delegated to: when it ends, the Mentor may offer to train them with it.
   if (message.type === "assistant") {
+    // The last thing it said, for the team's «Agente 1 terminó: …» (team.mjs).
+    const said = (message.message?.content ?? []).filter((block) => block.type === "text" && block.text?.trim()).map((block) => block.text.trim()).join("\n");
+    if (said && !message.parent_tool_use_id) liveRun.lastText = said;
     for (const block of message.message?.content ?? []) {
       if (block.type === "tool_use" && ["Agent", "Task"].includes(block.name) && typeof block.input?.subagent_type === "string") (liveRun.agentsUsed ??= new Set()).add(block.input.subagent_type);
     }
@@ -1225,6 +1236,7 @@ const handleRunMessage = (liveRun, message) => {
     rememberLastSession(liveRun.workspaceId, liveRun.sessionId);
     saveLiveRuns();
     attachSession(liveRun.id, liveRun.sessionId);
+    team.onSessionAssigned(liveRun);
     broadcast({ type: "run", run: runSnapshot(liveRun) });
   }
   if (message.type === "stream_event") {
@@ -1558,6 +1570,16 @@ const gitDiff = async (workspace) => {
 
 // ── Run log (Panel de trabajo) ───────────────────────────────────────────────────────────────────
 
+const OFFICE_STORE_FILE = join(CONFIG_DIRECTORY, IS_TEST_INSTANCE ? "office-store.test.json" : "office-store.json");
+const readOfficeStore = () => {
+  try {
+    const stored = JSON.parse(readFileSync(OFFICE_STORE_FILE, "utf8"));
+    return stored && typeof stored === "object" && !Array.isArray(stored) ? stored : {};
+  } catch {
+    return {};
+  }
+};
+
 const RUN_LOG_FILE = join(CONFIG_DIRECTORY, "run-log.json");
 const RUN_LOG_LIMIT = 500;
 const countLines = (text) => (text ? String(text).split("\n").length : 0);
@@ -1687,7 +1709,7 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
   }, STUDIO_LINK_POLL_MS);
 };
 
-const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode, studioDirectory }) => {
+const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode, studioDirectory, team: agentTeam }) => {
   // /operator: Claude reads the request with the orchestrator's instructions (operator.mjs); the thread shows what you typed.
   const sdkText = isOperatorText(text) ? operatorPrompt(text) : text;
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
@@ -1714,6 +1736,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     changes: new Map(),
     abortController,
     ended: false,
+    team: agentTeam ?? null,
   };
   runs.set(liveRun.id, liveRun);
   liveRun.resumeWith = { model, effort, access, mode };
@@ -1754,6 +1777,11 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
     },
     hooks: {
+      // An agent of a team waits before editing a file another live run is editing, then claims it.
+      ...(agentTeam ? { PreToolUse: [{ hooks: [async (hookInput) => {
+        await waitForFreeFile(runRef.current, hookInput?.tool_name, hookInput?.tool_input);
+        return { continue: true };
+      }] }] } : {}),
       PostToolUse: [{
         hooks: [async () => {
           const liveRun = runRef.current;
@@ -1849,6 +1877,54 @@ const failRun = (liveRun, error) => {
   endRun(liveRun, aborted ? "idle" : "error");
 };
 
+// ── Agentes de una sesión (team.mjs) ───────────────────────────────────────────────────────────────
+const team = createTeam({
+  file: join(CONFIG_DIRECTORY, IS_TEST_INSTANCE ? "team.test.json" : "team.json"),
+  startAgentRun: ({ workspaceId, sessionId, text, model, team: agentTeam }) => {
+    const workspace = findWorkspace(workspaceId);
+    if (!workspace) throw new HttpError(404, "No existe ese workspace");
+    return startRun({ workspace, sessionId, text, images: [], model, source: "team", team: agentTeam });
+  },
+  profileOf: (agentId) => {
+    const agent = listAgents().find((candidate) => candidate.id === agentId);
+    return agent ? { id: agent.id, name: agent.name, label: agent.label, prompt: agentPromptFor(agent), model: agent.model } : null;
+  },
+  // Same as POST /api/runs/<id>/steer: the message reaches the agent's run after its current step.
+  steerAgentRun: (liveRun, text) => {
+    if (!liveRun.steerInput || liveRun.ended) return false;
+    liveRun.steeredSinceResult = true;
+    liveRun.steerInput.push(userMessage(text));
+    broadcast({ type: "items", runId: liveRun.id, sessionId: liveRun.sessionId, items: [{ kind: "text", role: "user", id: `${liveRun.id}-steer-${Date.now()}`, text, at: Date.now() }] });
+    return true;
+  },
+  liveRuns: () => [...runs.values()],
+  writeFile: (filePath, text) => {
+    mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+    writeFileAtomic(filePath, text);
+  },
+  broadcast,
+});
+
+const waitForFreeFile = async (liveRun, toolName, input) => {
+  const filePath = editedFileOf(toolName, input);
+  if (!filePath || !liveRun) return;
+  for (let holder = team.holderOfFile(filePath, liveRun.id); holder && !liveRun.ended; holder = team.holderOfFile(filePath, liveRun.id)) {
+    if (!liveRun.waitingFor) {
+      liveRun.waitingFor = { label: team.agentLabelOf(holder), number: holder.team?.number ?? null, file: filePath };
+      setRunState(liveRun, liveRun.state, `Espera: ${team.agentLabelOf(holder)} está en ${filePath.split("/").pop()}`);
+      broadcast({ type: "team", parentSessionId: liveRun.team?.parentSessionId });
+    }
+    await new Promise((resolveWait) => setTimeout(resolveWait, team.filePollMs));
+  }
+  if (liveRun.waitingFor) {
+    liveRun.waitingFor = null;
+    setRunState(liveRun, liveRun.state, "Siguiendo con su tarea");
+    broadcast({ type: "team", parentSessionId: liveRun.team?.parentSessionId });
+  }
+  // Claimed before the edit lands, so a third agent arriving now already sees it taken.
+  if (!liveRun.changes.has(filePath)) liveRun.changes.set(filePath, { add: 0, del: 0 });
+};
+
 const endRun = (liveRun, finalState) => {
   if (liveRun.ended) return;
   liveRun.ended = true;
@@ -1884,6 +1960,7 @@ const endRun = (liveRun, finalState) => {
       errorText: liveRun.errorText ?? null,
     });
     mentorOnRunEnd();
+    team.onRunEnded(liveRun, finalState);
     void flushSync();
     const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
     if (offer) broadcast({ type: "mentor-offer", offer });
@@ -3833,7 +3910,51 @@ const route = async (request, response) => {
     return createReadStream(file, { start, end }).pipe(response);
   }
 
+  // La oficina del equipo: what you build in the Estudio, the plan you picked, your character and how you move, kept
+  // here so another browser sees the same office. GET /api/office-store → { key: value }, PUT …/<key> { value }.
+  if (parts[1] === "office-store" && !parts[2] && method === "GET") return sendJson(response, 200, readOfficeStore());
+  if (parts[1] === "office-store" && parts[2] && method === "PUT") {
+    const key = decodeURIComponent(parts[2]);
+    if (!/^lens-office[\w:@.-]*$/.test(key)) throw new HttpError(400, "Clave no válida");
+    const body = await readBody(request);
+    const store = readOfficeStore();
+    if (body.value === null || body.value === undefined) delete store[key];
+    else store[key] = body.value;
+    mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+    writeFileAtomic(OFFICE_STORE_FILE, `${JSON.stringify(store)}\n`);
+    return sendJson(response, 200, { ok: true });
+  }
+
   // A correction while Claude works: it goes into the running conversation, no stop, no new run.
+  // Agentes de la sesión: GET /api/team/<sessionId>, POST …/assign { workspaceId, title, tasks, agent }, POST …/size,
+  // DELETE …/queue/<id>.
+  if (parts[1] === "team" && !parts[2] && method === "GET") return sendJson(response, 200, team.all());
+  if (parts[1] === "team" && parts[2]) {
+    const parentSessionId = parts[2];
+    if (!parts[3] && method === "GET") return sendJson(response, 200, team.snapshot(parentSessionId));
+    if (parts[3] === "assign" && method === "POST") {
+      const body = await readBody(request);
+      if (!findWorkspace(body.workspaceId)) throw new HttpError(404, "No existe ese workspace");
+      const tasks = Array.isArray(body.tasks) ? body.tasks : [];
+      if (!tasks.length) throw new HttpError(400, "Faltan las tareas");
+      return sendJson(response, 200, team.assign({ parentSessionId, workspaceId: body.workspaceId, parentTitle: body.title, tasks, agent: body.agent }));
+    }
+    if (parts[3] === "size" && method === "POST") {
+      const body = await readBody(request);
+      return sendJson(response, 200, team.setSize(parentSessionId, body.workspaceId, body.size));
+    }
+    if (parts[3] === "queue" && parts[4] && method === "DELETE") return sendJson(response, 200, team.removeQueued(parentSessionId, parts[4]));
+    if (parts[3] === "agents" && parts[4] && parts[5] === "customize" && method === "POST") {
+      const body = await readBody(request);
+      return sendJson(response, 200, team.customize({ parentSessionId, workspaceId: body.workspaceId, number: parts[4], profileId: body.profileId, face: body.face, character: body.character }));
+    }
+    if (parts[3] === "agents" && parts[4] && parts[5] === "message" && method === "POST") {
+      const body = await readBody(request);
+      if (!findWorkspace(body.workspaceId)) throw new HttpError(404, "No existe ese workspace");
+      return sendJson(response, 200, team.messageAgent({ parentSessionId, workspaceId: body.workspaceId, number: parts[4], text: body.text }));
+    }
+  }
+
   if (parts[1] === "runs" && parts[2] && parts[3] === "steer" && method === "POST") {
     const liveRun = runs.get(parts[2]);
     if (!liveRun || liveRun.ended) throw new HttpError(404, "Ese pedido ya terminó");

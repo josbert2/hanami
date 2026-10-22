@@ -3,6 +3,7 @@ import type { OfficeWorkspace, WorkspaceStatus } from "../office-types";
 import {
   type OfficeMapCallbacks,
   type OfficeMapEngine,
+  type OfficeTeamAgent,
   createOfficeMap,
 } from "./office-map-engine";
 
@@ -10,6 +11,7 @@ interface OfficeMapProps extends OfficeMapCallbacks {
   isActive: boolean;
   statuses: Map<string, WorkspaceStatus>;
   workspaces: OfficeWorkspace[];
+  teamAgents: OfficeTeamAgent[];
   pedidosCountOf: (workspaceId: string) => number;
   stageWidth: number;
   renderVersion: number;
@@ -22,11 +24,13 @@ export const OfficeMap = ({
   isActive,
   statuses,
   workspaces,
+  teamAgents,
   pedidosCountOf,
   stageWidth,
   renderVersion,
   onEngine,
   onOpen,
+  onOpenSession,
   onDecorChange,
 }: OfficeMapProps) => {
   const worldRef = useRef<HTMLDivElement>(null);
@@ -34,8 +38,8 @@ export const OfficeMap = ({
   const actorsRef = useRef<HTMLCanvasElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<OfficeMapEngine | null>(null);
-  const callbacksRef = useRef({ onOpen, onDecorChange });
-  callbacksRef.current = { onOpen, onDecorChange };
+  const callbacksRef = useRef({ onOpen, onOpenSession, onDecorChange });
+  callbacksRef.current = { onOpen, onOpenSession, onDecorChange };
 
   useEffect(() => {
     const [world, scene, actorsCanvas, labels] = [
@@ -49,6 +53,7 @@ export const OfficeMap = ({
       { world, scene, actorsCanvas, labels },
       {
         onOpen: (workspaceId, info) => callbacksRef.current.onOpen(workspaceId, info),
+        onOpenSession: (workspaceId, sessionId) => callbacksRef.current.onOpenSession(workspaceId, sessionId),
         onDecorChange: (info) => callbacksRef.current.onDecorChange(info),
       },
     );
@@ -65,9 +70,9 @@ export const OfficeMap = ({
     const engine = engineRef.current;
     if (!engine) return;
     if (!isActive) return engine.stop();
-    engine.render(statuses, workspaces, pedidosCountOf, stageWidth);
+    engine.render(statuses, workspaces, pedidosCountOf, stageWidth, teamAgents);
     engine.start();
-  }, [isActive, statuses, workspaces, pedidosCountOf, stageWidth, renderVersion]);
+  }, [isActive, statuses, workspaces, teamAgents, pedidosCountOf, stageWidth, renderVersion]);
 
   return (
     <div className="office-map">

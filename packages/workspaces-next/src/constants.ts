@@ -3,7 +3,7 @@ export const DEV_PORT = 5181;
 export const VIEW_PREFETCH_TIMEOUT_MS = 3000;
 export const LEGACY_SERVER_URL = "http://127.0.0.1:4360";
 export const LEGACY_STYLESHEETS = ["/styles.css", "/theme-grafito.css", "/theme-palettes.css", "/theme-claro.css", "/edgenotes.css", "/agent-doc.css"];
-export const LEGACY_PROXIED_PATHS = ["/api", "/vendor", "/sounds", "/ocio", "/features", "/mochi.html", "/mochi-showcase.js", "/mochi-showcase.css", "/mochi-extras.js", "/mochi-pet.js", ...LEGACY_STYLESHEETS];
+export const LEGACY_PROXIED_PATHS = ["/api", "/vendor", "/gather", "/sounds", "/ocio", "/features", "/mochi.html", "/mochi-showcase.js", "/mochi-showcase.css", "/mochi-extras.js", "/mochi-pet.js", ...LEGACY_STYLESHEETS];
 
 export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_RECONNECT_MIN_MS = 1000;

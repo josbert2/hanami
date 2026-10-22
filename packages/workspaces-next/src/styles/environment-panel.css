@@ -1,8 +1,11 @@
 /* Entorno (top right of the thread header): the trigger pill and its anchored panel. Built on the theme tokens so
    Grafito, Vidrio, the light scheme and every palette apply; the only fixed color is VS Code's own brand blue. */
 :root {
-  --env-bg: var(--raised, var(--glass-strong));
-  --env-bg-2: var(--raised-2, var(--glass-strong));
+  /* Floating panels hold text over the thread: in Vidrio (no --raised) the glass is only as opaque as the user's
+     transparency setting, so it's mixed with a solid of the scheme to keep at least ~85% cover. */
+  --env-solid: #17181c;
+  --env-bg: var(--raised, color-mix(in srgb, var(--glass-strong) 25%, var(--env-solid)));
+  --env-bg-2: var(--raised-2, color-mix(in srgb, var(--glass-strong) 25%, var(--env-solid)));
   --env-edge: inset 0 0 0 1px var(--hairline-strong);
   --env-shadow: 0 18px 44px rgb(0 0 0 / 0.45);
   --env-hover: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -13,7 +16,7 @@
   --env-rule: var(--hairline-strong);
   --env-vscode: #23a9f2;
 }
-:root[data-scheme="light"] { --env-shadow: 0 16px 40px rgb(0 0 0 / 0.16); }
+:root[data-scheme="light"] { --env-shadow: 0 16px 40px rgb(0 0 0 / 0.16); --env-solid: #f6f6f7; }
 
 /* ── Trigger ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 .env-trigger {

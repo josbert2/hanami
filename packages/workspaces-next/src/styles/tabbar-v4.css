@@ -30,19 +30,37 @@
   & .tabbar-tab + .tabbar-tab::before { top: 9px; height: 14px; }
   & .tabbar-tab.is-compact::before, & .tabbar-tab.is-compact + .tabbar-tab.is-compact::before { opacity: 0; }
 
-  /* The state on the icon, like the sidebar: working, waiting for you (permission or question) or failed. */
+  /* Estados (mockup manual-20261021-pestanas-estados, Variante 4): each state has one place. Working spins on the
+     icon's corner; permiso, pregunta and falló are a glyph where the close button goes (the close takes its place on
+     hover, they never add up); unread is a brighter title and a small dot; a folded tab keeps the signal on its icon. */
   & .tabbar-icw { position: relative; flex: none; display: grid; place-items: center; }
   & .tabbar-badge {
-    position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--tone);
-    box-shadow: 0 0 0 2px var(--ground, #141414);
+    --ring: var(--ground, #141414);
+    position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%;
+    background: var(--tone); box-shadow: 0 0 0 2px var(--ring);
   }
-  & .tabbar-tab[aria-selected="true"] .tabbar-badge { box-shadow: 0 0 0 2px var(--tab-on); }
-  & .tabbar-badge.is-working { --tone: var(--state-working, #60a5fa); }
+  & .tabbar-tab[aria-selected="true"] .tabbar-badge { --ring: var(--tab-on); }
+  & .tabbar-badge.is-working {
+    background: var(--ring); border: 2px solid color-mix(in srgb, var(--state-working, var(--accent)) 25%, transparent);
+    border-top-color: var(--state-working, var(--accent)); border-right-color: var(--state-working, var(--accent));
+    animation: tabbar-badge-spin 900ms linear infinite;
+  }
   & .tabbar-badge.is-approval { --tone: var(--state-approval, #f5a524); }
-  & .tabbar-badge.is-question { --tone: var(--state-question, #f5a524); }
-  & .tabbar-badge.is-error { --tone: var(--state-error, #f2555a); }
+  & .tabbar-badge.is-question { background: var(--ring); border: 2.5px solid var(--state-question, #22d3ee); }
+  & .tabbar-badge.is-error { width: 8px; height: 8px; right: -2px; bottom: -2px; border-radius: 1.5px; transform: rotate(45deg); --tone: var(--state-error, #f2555a); }
+  /* With a title the waiting states show in the tail; the corner signal is only for folded tabs. */
+  & .tabbar-tab:not(.is-compact) .tabbar-badge:is(.is-approval, .is-question, .is-error) { display: none; }
+
   & .tabbar-state { display: none; }
-  & .tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { color: var(--ink); font-weight: 500; }
+  & .tabbar-tail-state { flex: none; width: 18px; height: 18px; display: grid; place-items: center; color: var(--tone); }
+  & .tabbar-tail-state svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+  & .tabbar-tail-state.is-approval { --tone: var(--state-approval, #f5a524); }
+  & .tabbar-tail-state.is-question { --tone: var(--state-question, #22d3ee); }
+  & .tabbar-tail-state.is-error { --tone: var(--state-error, #f2555a); }
+  & .tabbar-unread-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--state-unread, #3ddcff); }
+  & .tabbar-tab:has(.tabbar-tail-state):not(:hover, :focus-visible) .tabbar-close { display: none; }
+  & .tabbar-tab:is(:hover, :focus-visible) .tabbar-tail-state { display: none; }
+  & .tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { color: var(--ink); font-weight: 600; }
   & .tabbar-num { left: 4px; top: 4px; }
 
   /* Folded: only the icon, its title in the hover card. */
@@ -112,3 +130,8 @@
 .lens-scan-switch[aria-checked="true"] { background: var(--state-done, #3fb950); }
 .lens-scan-switch[aria-checked="true"] i { transform: translateX(12px); background: #fff; }
 .lens-scan-switch:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, var(--ink)) 60%, transparent); outline-offset: 2px; }
+
+@keyframes tabbar-badge-spin { to { transform: rotate(360deg); } }
+/* Modo lite and reduced motion: the working arc stays still. */
+:root[data-pref-lite="on"][data-pref-session-tabs="on"] .tabbar-badge.is-working { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root[data-pref-session-tabs="on"] .tabbar-badge.is-working { animation: none; } }
