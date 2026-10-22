@@ -146,7 +146,7 @@ export const Island = () => {
     const run = useRunsStore.getState().runs[runId];
     if (run) void openRunSession(run);
   };
-  const onWater = (choice: "drank" | "snooze") => useIslandExtrasStore.getState().onWater(choice);
+  const onWater = (choice: "drank" | "snooze" | "mute") => useIslandExtrasStore.getState().onWater(choice);
   const onMusic = (command: MusicCommand) => useIslandExtrasStore.getState().onMusic(command);
 
   const island = (

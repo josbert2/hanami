@@ -1,0 +1,32 @@
+/* Ajustes → General → Aplicación: the version row and the update panel under it. */
+.update-version { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.update-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+.update-pill[data-tone="ok"] { background: color-mix(in srgb, #34d399 16%, transparent); color: #34d399; }
+.update-pill[data-tone="new"] { background: var(--accent-soft, color-mix(in srgb, var(--accent, #c6f432) 16%, transparent)); color: var(--accent, #c6f432); }
+.update-pill[data-tone="error"] { background: color-mix(in srgb, #ff8d97 16%, transparent); color: #ff8d97; }
+
+.update-panel { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; margin: 0 12px 12px; padding: 14px 16px; border-radius: 12px; background: var(--tab-on); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.update-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline); }
+.update-icon svg { width: 18px; height: 18px; }
+.update-panel[data-state="ready"] .update-icon { background: var(--accent, #c6f432); color: var(--accent-ink, #111); box-shadow: none; }
+.update-body { min-width: 0; }
+.update-title { font-size: 13px; font-weight: 600; text-wrap: balance; }
+.update-percent { margin-left: 6px; color: var(--dim-3); font-weight: 500; font-variant-numeric: tabular-nums; }
+.update-detail { margin-top: 2px; font-size: 12px; color: var(--dim-3); text-wrap: pretty; font-variant-numeric: tabular-nums; }
+.update-bar { height: 4px; margin-top: 8px; border-radius: 99px; background: var(--hairline-strong); overflow: hidden; }
+.update-bar i { display: block; height: 100%; background: var(--accent, #c6f432); transform-origin: left; transition: transform 0.2s ease-out; }
+.update-actions { display: flex; gap: 8px; }
+
+.settings-button.is-primary { background: var(--accent, #c6f432); color: var(--accent-ink, #111); }
+.settings-button.is-primary:hover { background: color-mix(in srgb, var(--accent, #c6f432) 88%, white); }
+.settings-button.is-ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink-2, var(--ink)); }
+.settings-button.is-ghost:hover { background: var(--tab-on); }
+.settings-button:disabled { opacity: 0.55; cursor: default; }
+
+@media (max-width: 640px) {
+  .update-panel { grid-template-columns: auto 1fr; }
+  .update-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .update-bar i { transition: none; }
+}

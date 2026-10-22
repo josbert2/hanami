@@ -5,6 +5,7 @@ export interface ServerSettings {
   agentationWake?: boolean;
   warmSessions?: boolean;
   disabledConnectors?: string[];
+  rebuildUi?: boolean;
 }
 
 export interface ServerSettingsChanges {
@@ -12,6 +13,7 @@ export interface ServerSettingsChanges {
   agentationWake?: boolean;
   warmSessions?: boolean;
   disabledConnectors?: string[];
+  rebuildUi?: boolean;
 }
 
 export interface SettingsWorkspace extends Workspace {

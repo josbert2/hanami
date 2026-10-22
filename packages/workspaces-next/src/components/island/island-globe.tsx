@@ -78,6 +78,9 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
       <button type="button" className="toast-action" data-globe-water="snooze" onClick={() => useIslandExtrasStore.getState().onWater("snooze")}>
         10 min
       </button>
+      <button type="button" className="toast-action" data-globe-water="mute" title="Apaga el recordatorio; se vuelve a activar en Ocio" onClick={() => useIslandExtrasStore.getState().onWater("mute")}>
+        No mostrar más
+      </button>
     </>
   ) : model.state === "music" ? (
     <button type="button" className="toast-action" data-globe-music="toggle" onClick={() => useIslandExtrasStore.getState().onMusic("toggle")}>

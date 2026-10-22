@@ -17,4 +17,15 @@ contextBridge.exposeInMainWorld("workspacesDesktop", {
     ipcRenderer.on("window-state", handler);
     return () => ipcRenderer.removeListener("window-state", handler);
   },
+  // Ajustes → General → Aplicación: the installed version and the update, downloaded only when asked.
+  getAppInfo: () => ipcRenderer.invoke("app:info"),
+  checkForUpdates: () => ipcRenderer.invoke("app:check-updates"),
+  downloadUpdate: () => ipcRenderer.send("app:download-update"),
+  cancelDownload: () => ipcRenderer.send("app:cancel-download"),
+  installUpdate: () => ipcRenderer.send("app:install-update"),
+  onUpdate: (listener) => {
+    const handler = (_event, status) => listener(status);
+    ipcRenderer.on("app-update", handler);
+    return () => ipcRenderer.removeListener("app-update", handler);
+  },
 });

@@ -11,7 +11,7 @@ interface IslandMusic {
 interface IslandExtrasState {
   water: { message: string } | null;
   music: IslandMusic;
-  onWater: (choice: "drank" | "snooze") => void;
+  onWater: (choice: "drank" | "snooze" | "mute") => void;
   onMusic: (command: MusicCommand) => void;
 }
 

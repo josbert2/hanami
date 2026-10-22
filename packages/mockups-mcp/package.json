@@ -1,0 +1,10 @@
+{
+  "name": "@react-scan/mockups-mcp",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "MCP de los mockups de Workspaces: buscarlos y ver cómo están armados antes de implementarlos. Necesita Node 24 (node:sqlite).",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}

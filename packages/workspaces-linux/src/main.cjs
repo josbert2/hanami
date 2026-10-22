@@ -692,21 +692,92 @@ ipcMain.on("capture:close", (event) => {
   if (editorOf(event)) BrowserWindow.fromWebContents(event.sender)?.close();
 });
 
-// Installed from the .deb or the AppImage, new versions come from the landing (latest-linux.yml next to the packages):
-// downloaded in the background and installed on quit. Run from the repo (`pnpm start`, the dev launcher) it never checks.
+// Installed from the .deb or the AppImage, new versions come from the landing (latest-linux.yml next to the packages).
+// Nothing is downloaded without asking: Ajustes → General → Aplicación offers it, shows the download and installs it
+// on "Actualizar y reiniciar" (or on quit once downloaded). Run from the repo (`pnpm start`) it never checks.
+let autoUpdater = null;
+let CancellationToken = null;
+let downloadToken = null;
+// state: idle | checking | none | available | downloading | ready | error (what Ajustes shows next to the version).
+let updateStatus = { state: "idle" };
+const setUpdateStatus = (status) => {
+  updateStatus = status;
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send("app-update", updateStatus);
+  }
+};
+const errorMessage = (error) => String(error?.message ?? error).split("\n")[0];
+const packageSize = (info) =>
+  (info.files ?? []).find((file) => file.url.endsWith(process.env.APPIMAGE ? ".AppImage" : ".deb"))?.size ?? info.files?.[0]?.size;
+const checkForUpdates = async () => {
+  if (!autoUpdater || ["checking", "downloading", "ready"].includes(updateStatus.state)) return updateStatus;
+  setUpdateStatus({ state: "checking" });
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch (error) {
+    setUpdateStatus({ state: "error", message: errorMessage(error) });
+  }
+  return updateStatus;
+};
+const downloadUpdate = () => {
+  if (!autoUpdater || updateStatus.state !== "available") return;
+  const { version, size, releaseDate } = updateStatus;
+  downloadToken = CancellationToken ? new CancellationToken() : null;
+  setUpdateStatus({ state: "downloading", version, size, releaseDate, percent: 0, transferred: 0, bytesPerSecond: 0 });
+  autoUpdater.downloadUpdate(downloadToken ?? undefined).catch((error) => {
+    if (downloadToken?.cancelled) setUpdateStatus({ state: "available", version, size, releaseDate });
+    else setUpdateStatus({ state: "error", message: errorMessage(error) });
+  });
+};
 const watchForUpdates = () => {
   if (!app.isPackaged) return;
-  let autoUpdater;
   try {
     ({ autoUpdater } = require("electron-updater"));
   } catch {
     return;
   }
-  autoUpdater.on("error", () => {});
-  const check = () => void autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-  check();
-  setInterval(check, UPDATE_CHECK_MS);
+  try {
+    const updaterDirectory = path.dirname(require.resolve("electron-updater"));
+    ({ CancellationToken } = require(require.resolve("builder-util-runtime", { paths: [updaterDirectory] })));
+  } catch {}
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("error", (error) => {
+    if (!downloadToken?.cancelled) setUpdateStatus({ state: "error", message: errorMessage(error) });
+  });
+  autoUpdater.on("update-not-available", () => setUpdateStatus({ state: "none", checkedAt: Date.now() }));
+  autoUpdater.on("update-available", (info) =>
+    setUpdateStatus({ state: "available", version: info.version, size: packageSize(info), releaseDate: info.releaseDate }),
+  );
+  autoUpdater.on("download-progress", (progress) =>
+    setUpdateStatus({
+      ...updateStatus,
+      state: "downloading",
+      percent: Math.round(progress.percent),
+      transferred: progress.transferred,
+      size: progress.total,
+      bytesPerSecond: progress.bytesPerSecond,
+    }),
+  );
+  autoUpdater.on("update-downloaded", (info) => setUpdateStatus({ state: "ready", version: info.version, size: updateStatus.size }));
+  void checkForUpdates();
+  setInterval(() => void checkForUpdates(), UPDATE_CHECK_MS);
 };
+
+ipcMain.handle("app:info", () => ({
+  version: app.getVersion(),
+  isPackaged: app.isPackaged,
+  canCancelDownload: Boolean(CancellationToken),
+  update: updateStatus,
+}));
+ipcMain.handle("app:check-updates", () => checkForUpdates());
+ipcMain.on("app:download-update", downloadUpdate);
+ipcMain.on("app:cancel-download", () => downloadToken?.cancel());
+ipcMain.on("app:install-update", () => {
+  if (!autoUpdater || updateStatus.state !== "ready") return;
+  isQuitting = true;
+  autoUpdater.quitAndInstall(false, true);
+});
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);

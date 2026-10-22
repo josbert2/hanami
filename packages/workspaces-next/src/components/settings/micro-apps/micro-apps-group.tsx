@@ -28,6 +28,10 @@ export const MicroAppsGroup = ({ isSectionShown }: AppearanceGroupProps) => {
                 <button type="button" className="primary inline-flex h-[32px] flex-1 items-center justify-center text-[13px]" onClick={() => app.view && void goToView(app.view)}>
                   Abrir
                 </button>
+              ) : app.webUrl ? (
+                <a className="primary inline-flex h-[32px] flex-1 items-center justify-center text-[13px] no-underline" href={app.webUrl} target="_blank" rel="noopener">
+                  Abrir
+                </a>
               ) : app.downloadUrl ? (
                 <a className="primary inline-flex h-[32px] flex-1 items-center justify-center text-[13px] no-underline" href={app.downloadUrl} target="_blank" rel="noopener">
                   Descargar
@@ -35,9 +39,11 @@ export const MicroAppsGroup = ({ isSectionShown }: AppearanceGroupProps) => {
               ) : (
                 <span className="settings-hint m-0 flex-1 self-center">Todavía sin instalador</span>
               )}
-              <a className="ghost inline-flex items-center justify-center no-underline" href={app.repoUrl} target="_blank" rel="noopener">
-                Ver repo
-              </a>
+              {app.repoUrl && (
+                <a className="ghost inline-flex items-center justify-center no-underline" href={app.repoUrl} target="_blank" rel="noopener">
+                  Ver repo
+                </a>
+              )}
             </div>
           </div>
         </article>

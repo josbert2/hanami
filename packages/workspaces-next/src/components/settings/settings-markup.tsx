@@ -12,6 +12,7 @@ import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
 import { PhoneSection } from "./phone/phone-section";
 import { BrainMochiSection } from "./brain-mochi/brain-mochi-section";
 import { WorkspacesOverview } from "./workspaces/workspaces-overview";
+import { AppGroup } from "./general/app-group";
 import { DatabaseGroup } from "./general/database-group";
 import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
 import { FeatureLog } from "./features/feature-log";
@@ -266,6 +267,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <LoaderGroup isSectionShown={isSectionShown} />
       <LiveTextGroup isSectionShown={isSectionShown} />
       <StatesGroup isSectionShown={isSectionShown} />
+      <AppGroup isSectionShown={isSectionShown} />
       <DatabaseGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
         <h2>

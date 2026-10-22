@@ -9,8 +9,11 @@ export interface MicroApp {
   cover: string;
   version: string;
   platforms: string;
-  repoUrl: string;
+  /** Sin repo todavia: no se muestra "Ver repo". */
+  repoUrl?: string;
   downloadUrl: string | null;
   /** Si la app vive dentro de Workspaces, la vista que abre el botón "Abrir". */
   view?: View;
+  /** Si es una web que corre aparte, "Abrir" la abre en otra pestaña. */
+  webUrl?: string;
 }

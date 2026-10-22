@@ -10,3 +10,5 @@ export const AUTO_ARCHIVE_OPTIONS = [
   { value: "14", label: "Tras 14 días" },
   { value: "30", label: "Tras 30 días" },
 ];
+
+export const DISMISSED_UPDATE_STORAGE_KEY = "ws-update-dismissed";
