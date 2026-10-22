@@ -19,8 +19,20 @@ const ICON_PATHS: Record<string, string> = {
   music: "M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
 };
 
-export const Icon = ({ name, size = 14 }: { name: string; size?: number }) => (
-  <svg
+// Iconsax bulk set, inlined as a sprite in index.html.
+const SPRITE_ICONS = new Set([
+  "mouse-cursor", "touch-finger", "scan", "comment", "copy", "camera", "flash", "more", "refresh", "rotate-left",
+  "arrow-left", "arrow-right3", "arrow-right4", "arrow-down", "rotate-2", "record-circle", "cpu", "wifi", "mobile",
+  "eye", "maximize-4", "send-2",
+]);
+
+export const Icon = ({ name, size = 14 }: { name: string; size?: number }) =>
+  SPRITE_ICONS.has(name) ? (
+    <svg width={size} height={size} aria-hidden="true">
+      <use href={`#i-${name}`} />
+    </svg>
+  ) : (
+    <svg
     width={size}
     height={size}
     viewBox="0 0 24 24"

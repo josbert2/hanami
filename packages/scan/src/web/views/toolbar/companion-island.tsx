@@ -108,6 +108,7 @@ import {
   type RestingMood,
 } from "./companion-moods";
 import { CaptureButton } from "./capture-button";
+import { RecordButton } from "./record-button";
 import { RequestPreviewModal, signalRequestPreview } from "./request-preview-modal";
 import { IslandMockupPanel } from "./companion-island-mockup";
 import {
@@ -1345,17 +1346,18 @@ export const CompanionIsland = () => {
               <Icon name={signalIsInspecting.value ? "icon-pause" : "icon-play"} size={15} />
             </button>
             <CaptureButton isCompact />
+            <RecordButton isCompact />
             <button
               type="button"
               aria-label="Vista móvil"
               aria-pressed={signalIsMobileStageOpen.value}
-              title="Vista móvil en esta pestaña (Mayús+clic: abrir en mobile-lab)"
+              title="Abrir en mobile-lab (Mayús+clic: vista móvil en esta pestaña)"
               onClick={(event) => {
-                if (event.shiftKey) {
-                  window.open(`${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`, "react-scan-mobile-lab");
+                if (event.shiftKey || signalIsMobileStageOpen.value) {
+                  signalIsMobileStageOpen.value = !signalIsMobileStageOpen.value;
                   return;
                 }
-                signalIsMobileStageOpen.value = !signalIsMobileStageOpen.value;
+                window.open(`${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`, "react-scan-mobile-lab");
               }}
               className={cn(
                 "flex items-center justify-center w-7 h-7 rounded-full transition-colors",

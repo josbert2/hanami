@@ -1,102 +1,31 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, WheelEvent } from "react";
+import { ANY_AGENT, AnnotationTray, isUnsent } from "./annotation-tray";
+import { BoxModelDiagram } from "./box-model";
+import type { CssProSnapshot, EditScope } from "../css-pro/types";
 import { Icon } from "./icons";
+import { CssProHost, loadCssPro } from "./css-pro-host";
+import { TreeRow } from "./tree-row";
+import type {
+  ClaudeAgent,
+  ConsoleEntry,
+  DeviceOption,
+  InspectorTab,
+  LabMode,
+  NetworkEntry,
+  NetworkPreset,
+  Notice,
+  OverflowReport,
+  PickedElement,
+  QueuedAnnotation,
+  TreeNode,
+  Viewport,
+} from "./types";
 
-interface DeviceOption {
-  name: string;
-  group: string;
-  width: number;
-  height: number;
-  deviceScaleFactor: number;
+interface DraftAnnotation {
+  element: PickedElement | null;
+  comment: string;
 }
-
-interface NetworkPreset {
-  key: string;
-  label: string;
-}
-
-interface Viewport {
-  device: string;
-  width: number;
-  height: number;
-  deviceScaleFactor: number;
-  isLandscape: boolean;
-}
-
-interface ConsoleEntry {
-  id: number;
-  level: string;
-  text: string;
-  source: string;
-}
-
-interface NetworkEntry {
-  id: number;
-  method: string;
-  url: string;
-  resourceType: string;
-  status?: number;
-  size?: number;
-  duration?: number;
-  failure?: string;
-}
-
-interface PickedElement {
-  nodeId: number;
-  styles: Record<string, string>;
-  selector: string;
-  component: string | null;
-  tag: string;
-  text: string;
-  width: number;
-  height: number;
-}
-
-interface TreeNode {
-  id: number;
-  label: string;
-  component: string | null;
-  text: string;
-  children: Array<TreeNode>;
-}
-
-interface OverflowReport {
-  viewportWidth: number;
-  scrollWidth: number;
-  offenders: Array<PickedElement & { overflowPx: number }>;
-}
-
-interface ClaudeAgent {
-  name: string;
-  isAlive: boolean;
-}
-
-interface Notice {
-  id: number;
-  level: "info" | "error";
-  text: string;
-}
-
-type PanelTab = "structure" | "console" | "network" | "overflow" | "annotate";
-type PointerMode = "mouse" | "touch" | "inspect";
-
-interface LensAction {
-  buttonId: string;
-  icon: string;
-  label: string;
-  hint: string;
-}
-
-// Buttons of the react-scan toolbar running inside the emulated page.
-const LENS_ACTIONS: Array<LensAction> = [
-  { buttonId: "react-scan-inspect-element", icon: "lens-inspect", label: "Inspeccionar", hint: "Inspector de componentes de react-scan" },
-  { buttonId: "react-scan-play-pause", icon: "play", label: "Editor", hint: "Editar estilos del elemento" },
-  { buttonId: "react-scan-annotate", icon: "annotate", label: "Anotar", hint: "Anotar para Claude con Agentation" },
-  { buttonId: "react-scan-capture", icon: "camera", label: "Capturar", hint: "Capturas y dibujo encima" },
-  { buttonId: "react-scan-record", icon: "record", label: "Grabar", hint: "Grabar la pantalla" },
-  { buttonId: "react-scan-notifications", icon: "bell", label: "Rendimiento", hint: "Renders lentos detectados" },
-  { buttonId: "react-scan-music", icon: "music", label: "Música", hint: "Reproductor de react-scan" },
-];
 
 const SETTINGS_STORAGE_KEY = "mobile-lab-settings-v1";
 const MAX_LOG_ENTRIES = 500;
@@ -108,14 +37,25 @@ const IS_CLEAN = EMBED_MODE === "clean";
 const FIT_DEBOUNCE_MS = 250;
 const WINDOW_BAR_PX = 30;
 const STAGE_PADDING_PX = 40;
+const CAPTION_PX = 40;
 const NOTICE_DURATION_MS = 3500;
-const ANY_AGENT = "*";
 const AGENTS_REFRESH_MS = 5000;
-const AGENT_INSTRUCTION = "escucha anotaciones como relay";
+const STATUS_REFRESH_MS = 5000;
 const CPU_RATES = [1, 2, 4, 6];
-const TREE_INDENT_PX = 12;
 const TREE_DEFAULT_OPEN_DEPTH = 3;
 const MAX_TREE_MATCHES = 200;
+const POPOVER_WIDTH_PX = 330;
+const POPOVER_HEIGHT_PX = 190;
+const POPOVER_GAP_PX = 12;
+const SKELETON_WIDTHS = [46, 60, 52, 38, 64, 44, 58];
+const LENS_RECORD_BUTTON = "react-scan-record";
+const LENS_RENDERS_BUTTON = "react-scan-play-pause";
+
+const MODES: Array<{ id: LabMode; label: string; icon: string; shortcut: string }> = [
+  { id: "navigate", label: "Navegar", icon: "mouse-cursor", shortcut: "N" },
+  { id: "inspect", label: "Inspeccionar", icon: "scan", shortcut: "I" },
+  { id: "annotate", label: "Anotar", icon: "comment", shortcut: "A" },
+];
 
 const collectOpenIds = (node: TreeNode, depth: number, openIds: Set<number>) => {
   if (depth >= TREE_DEFAULT_OPEN_DEPTH) return openIds;
@@ -141,66 +81,13 @@ const findMatchingNodes = (node: TreeNode, query: string, matches: Array<TreeNod
   return matches;
 };
 
-interface TreeRowProps {
-  node: TreeNode;
-  depth: number;
-  openIds: Set<number>;
-  selectedId: number | null;
-  onToggle: (nodeId: number) => void;
-  onSelect: (nodeId: number) => void;
-  onHover: (nodeId: number) => void;
-}
-
-const TreeRow = ({ node, depth, openIds, selectedId, onToggle, onSelect, onHover }: TreeRowProps) => {
-  const isOpen = openIds.has(node.id);
-  const hasChildren = node.children.length > 0;
-  return (
-    <>
-      <div
-        className={selectedId === node.id ? "tree-row is-selected" : "tree-row"}
-        style={{ paddingLeft: 6 + depth * TREE_INDENT_PX }}
-        data-node-id={node.id}
-        onClick={() => onSelect(node.id)}
-        onMouseEnter={() => onHover(node.id)}
-      >
-        <button
-          type="button"
-          className={isOpen ? "tree-caret is-open" : "tree-caret"}
-          style={{ visibility: hasChildren ? "visible" : "hidden" }}
-          onClick={(event) => {
-            event.stopPropagation();
-            onToggle(node.id);
-          }}
-        >
-          <Icon name="forward" size={10} />
-        </button>
-        {node.component && <span className="tree-component">&lt;{node.component}&gt;</span>}
-        <span className="tree-label">{node.label}</span>
-        {node.text && <span className="tree-text">{node.text}</span>}
-      </div>
-      {isOpen &&
-        node.children.map((child) => (
-          <TreeRow
-            key={child.id}
-            node={child}
-            depth={depth + 1}
-            openIds={openIds}
-            selectedId={selectedId}
-            onToggle={onToggle}
-            onSelect={onSelect}
-            onHover={onHover}
-          />
-        ))}
-    </>
-  );
-};
-
 interface LabSettings {
   url: string;
   device: string;
   isLandscape: boolean;
   network: string;
   cpuRate: number;
+  isTouch: boolean;
 }
 
 const DEFAULT_SETTINGS: LabSettings = {
@@ -209,6 +96,7 @@ const DEFAULT_SETTINGS: LabSettings = {
   isLandscape: false,
   network: "none",
   cpuRate: 1,
+  isTouch: false,
 };
 
 const readUrlFromQuery = () => new URLSearchParams(location.search).get("url");
@@ -245,6 +133,14 @@ const shortenUrl = (url: string) => {
   }
 };
 
+const elementName = (element: PickedElement) => element.label ?? element.tag;
+
+const composeComment = (item: QueuedAnnotation) =>
+  item.cssChanges ? `${item.comment}\n\nCambios de CSS que probé en el mobile-lab:\n\`\`\`css\n${item.cssChanges}\n\`\`\`` : item.comment;
+
+const isTypingTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement && (Boolean(target.closest("input, textarea, select")) || target.isContentEditable);
+
 const KEY_NAMES = new Set([
   "Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown",
 ]);
@@ -261,17 +157,19 @@ export const App = () => {
   const [devices, setDevices] = useState<Array<DeviceOption>>([]);
   const [networkPresets, setNetworkPresets] = useState<Array<NetworkPreset>>([]);
   const [viewport, setViewport] = useState<Viewport | null>(null);
-  const [frame, setFrame] = useState<string | null>(null);
+  const [hasFrame, setHasFrame] = useState(false);
+  const frameImageRef = useRef<HTMLImageElement | null>(null);
   const [pageTitle, setPageTitle] = useState("");
   const [isConnected, setIsConnected] = useState(false);
-  const [pointerMode, setPointerMode] = useState<PointerMode>("mouse");
+  const [mode, setMode] = useState<LabMode>("navigate");
   const mouseMoveFrameRef = useRef(0);
+  const hoverFrameRef = useRef(0);
   const [labMode, setLabMode] = useState<"mobile" | "desktop">("mobile");
   const [labName, setLabName] = useState("mobile-lab");
   const bezelPx = labMode === "desktop" ? 0 : BEZEL_PX;
   // Inside the Lens app the lab is one panel among others, so the inspector starts folded to leave room for the page.
   const [isInspectorOpen, setIsInspectorOpen] = useState(!IS_EMBEDDED);
-  const [activeTab, setActiveTab] = useState<PanelTab>("structure");
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>("styles");
   const [tree, setTree] = useState<TreeNode | null>(null);
   const [isTreeTruncated, setIsTreeTruncated] = useState(false);
   const [openNodeIds, setOpenNodeIds] = useState<Set<number>>(new Set());
@@ -281,12 +179,20 @@ export const App = () => {
   const [logFilter, setLogFilter] = useState("");
   const [isErrorsOnly, setIsErrorsOnly] = useState(false);
   const [pickedElement, setPickedElement] = useState<PickedElement | null>(null);
+  const [cssProSnapshot, setCssProSnapshot] = useState<CssProSnapshot | null>(null);
+  const pendingCssEditsRef = useRef(new Map<string, { value: string; scope: EditScope }>());
+  const isCssEditInFlightRef = useRef(false);
   const [overflowReport, setOverflowReport] = useState<OverflowReport | null>(null);
+  const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   const [agents, setAgents] = useState<Array<ClaudeAgent>>([]);
   const [isAgentationAvailable, setIsAgentationAvailable] = useState(true);
   const [agentName, setAgentName] = useState(ANY_AGENT);
-  const [comment, setComment] = useState("");
-  const [isSending, setIsSending] = useState(false);
+  const [queue, setQueue] = useState<Array<QueuedAnnotation>>([]);
+  const [selectedQueueId, setSelectedQueueId] = useState<number | null>(null);
+  const [draftAnnotation, setDraftAnnotation] = useState<DraftAnnotation | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [areMarkersHidden, setAreMarkersHidden] = useState(false);
+  const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [notices, setNotices] = useState<Array<Notice>>([]);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
 
@@ -295,8 +201,11 @@ export const App = () => {
   const screenRef = useRef<HTMLDivElement | null>(null);
   const isPointerDownRef = useRef(false);
   const logCounterRef = useRef(0);
-  const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
+  const queueCounterRef = useRef(0);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const inspectorTabRef = useRef(inspectorTab);
+  inspectorTabRef.current = inspectorTab;
   const treeBodyRef = useRef<HTMLDivElement | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -312,11 +221,27 @@ export const App = () => {
     window.setTimeout(() => setNotices((current) => current.filter((notice) => notice.id !== id)), NOTICE_DURATION_MS);
   };
 
+  const copyText = (text: string, label: string) => {
+    navigator.clipboard.writeText(text).then(
+      () => pushNotice("info", label),
+      () => pushNotice("error", "No se pudo copiar"),
+    );
+  };
+
   const updateSettings = (partialSettings: Partial<LabSettings>) => {
     const nextSettings = { ...settingsRef.current, ...partialSettings };
     setSettings(nextSettings);
     saveSettings(nextSettings);
     return nextSettings;
+  };
+
+  const resetPageState = () => {
+    setPickedElement(null);
+    setOverflowReport(null);
+    setIsOverflowOpen(false);
+    setDraftAnnotation(null);
+    setCssProSnapshot(null);
+    setTree(null);
   };
 
   useEffect(() => {
@@ -329,8 +254,8 @@ export const App = () => {
 
       socket.onopen = () => {
         setIsConnected(true);
-        const current = settingsRef.current;
-        socket.send(JSON.stringify({ type: "open", ...current }));
+        socket.send(JSON.stringify({ type: "open", ...settingsRef.current }));
+        socket.send(JSON.stringify({ type: "agents" }));
       };
 
       socket.onclose = () => {
@@ -352,10 +277,12 @@ export const App = () => {
             // The server falls back to its default when the saved device does not exist in this lab.
             if (message.device !== settingsRef.current.device) updateSettings({ device: message.device });
             setViewport(message);
-            setFrame(null);
+            setHasFrame(false);
             break;
+          // Frames go straight to the <img>: a React render per frame also re-rendered the inspector and CSS Pro.
           case "frame":
-            setFrame(message.data);
+            if (frameImageRef.current) frameImageRef.current.src = `data:image/jpeg;base64,${message.data}`;
+            setHasFrame(true);
             break;
           case "state":
             setPageTitle(message.title);
@@ -383,15 +310,20 @@ export const App = () => {
               ),
             );
             break;
-          case "picked":
-            setPickedElement(message.element);
-            if (message.element && message.source !== "tree") {
-              if (activeTabRef.current === "structure") {
-                socket.send(JSON.stringify({ type: "tree" }));
-              } else {
-                setActiveTab("annotate");
-              }
-            }
+          case "picked": {
+            const element: PickedElement | null = message.element;
+            setPickedElement(element);
+            if (!element) setCssProSnapshot(null);
+            if (!element || message.source === "tree") break;
+            if (modeRef.current === "annotate") setDraftAnnotation({ element, comment: "" });
+            if (inspectorTabRef.current === "console" || inspectorTabRef.current === "network") setInspectorTab("styles");
+            if (inspectorTabRef.current === "tree") socket.send(JSON.stringify({ type: "tree" }));
+            break;
+          }
+          case "cssPro":
+            setCssProSnapshot(message.snapshot);
+            isCssEditInFlightRef.current = false;
+            flushCssEditsRef.current();
             break;
           case "tree":
             setTree(message.tree?.root ?? null);
@@ -402,7 +334,7 @@ export const App = () => {
             break;
           case "overflow":
             setOverflowReport(message.report);
-            setActiveTab("overflow");
+            setIsOverflowOpen(true);
             break;
           case "agents":
             setAgents(message.agents);
@@ -417,13 +349,28 @@ export const App = () => {
             break;
           }
           case "annotated":
-            setIsSending(false);
-            if (message.ok) {
-              setComment("");
-              pushNotice("info", "Anotación enviada a Claude");
-            } else {
-              pushNotice("error", `No se pudo enviar: ${message.error}`);
+            setQueue((current) =>
+              current.map((item) =>
+                item.id === message.queueId
+                  ? message.ok
+                    ? { ...item, state: "pending", annotationId: message.annotationId, sessionId: message.sessionId }
+                    : { ...item, state: "error" }
+                  : item,
+              ),
+            );
+            if (message.ok) setSendError(null);
+            else {
+              setSendError(message.error);
+              socket.send(JSON.stringify({ type: "agents" }));
             }
+            break;
+          case "annotationStatus":
+            setQueue((current) =>
+              current.map((item) => {
+                const status = item.annotationId ? message.statuses[item.annotationId] : undefined;
+                return status && status !== item.state ? { ...item, state: status } : item;
+              }),
+            );
             break;
           case "notice":
             pushNotice(message.level, message.text);
@@ -440,6 +387,11 @@ export const App = () => {
     };
   }, []);
 
+  useEffect(() => {
+    const idleId = window.requestIdleCallback(() => void loadCssPro());
+    return () => window.cancelIdleCallback(idleId);
+  }, []);
+
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -451,12 +403,43 @@ export const App = () => {
   }, []);
 
   useEffect(() => {
-    if (activeTab === "annotate") sendMessage({ type: "agents" });
-    if (activeTab === "structure") sendMessage({ type: "tree" });
-    if (activeTab !== "annotate") return;
+    if (inspectorTab === "tree") sendMessage({ type: "tree" });
+  }, [inspectorTab]);
+
+  const hasQueue = queue.length > 0;
+  useEffect(() => {
+    if (mode !== "annotate" && !hasQueue) return;
+    sendMessage({ type: "agents" });
     const agentsTimer = window.setInterval(() => sendMessage({ type: "agents" }), AGENTS_REFRESH_MS);
     return () => window.clearInterval(agentsTimer);
-  }, [activeTab]);
+  }, [mode, hasQueue]);
+
+  const trackedReferences = queue
+    .filter((item) => item.annotationId && item.sessionId && item.state !== "resolved" && item.state !== "dismissed")
+    .map((item) => ({ id: item.annotationId, sessionId: item.sessionId }));
+  const trackedKey = trackedReferences.map((reference) => reference.id).join(",");
+  useEffect(() => {
+    if (!trackedKey) return;
+    const statusTimer = window.setInterval(() => sendMessage({ type: "annotationStatus", references: trackedReferences }), STATUS_REFRESH_MS);
+    return () => window.clearInterval(statusTimer);
+  }, [trackedKey]);
+
+  const draftNodeId = draftAnnotation?.element?.nodeId ?? null;
+  const markers = areMarkersHidden
+    ? []
+    : [
+        ...queue.map((item) => ({
+          nodeId: item.element?.nodeId ?? null,
+          number: item.number,
+          state: item.state,
+          isSelected: item.id === selectedQueueId,
+        })),
+        ...(draftNodeId !== null ? [{ nodeId: draftNodeId, number: queueCounterRef.current + 1, state: "draft", isSelected: true }] : []),
+      ];
+  const markersKey = JSON.stringify(markers);
+  useEffect(() => {
+    sendMessage({ type: "markers", markers });
+  }, [markersKey]);
 
   const selectedNodeId = pickedElement?.nodeId ?? null;
 
@@ -470,9 +453,7 @@ export const App = () => {
       return new Set([...current, ...ancestorIds]);
     });
     requestAnimationFrame(() => {
-      treeBodyRef.current
-        ?.querySelector(`[data-node-id="${selectedNodeId}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+      treeBodyRef.current?.querySelector(`[data-node-id="${selectedNodeId}"]`)?.scrollIntoView({ block: "nearest" });
     });
   }, [tree, selectedNodeId]);
 
@@ -492,6 +473,14 @@ export const App = () => {
     else sendMessage({ type: "clearMarks" });
   };
 
+  const changeMode = (nextMode: LabMode) => {
+    setMode(nextMode);
+    setIsMoreOpen(false);
+    if (nextMode === "navigate") setDraftAnnotation(null);
+  };
+
+  const toggleTouch = () => updateSettings({ isTouch: !settingsRef.current.isTouch });
+
   useEffect(() => {
     if (!IS_CLEAN || labMode !== "desktop" || !isConnected || !stageSize.width) return;
     const timeoutId = window.setTimeout(() => {
@@ -508,12 +497,40 @@ export const App = () => {
       if (command.type === "lens") sendMessage({ type: "lens", buttonId: command.buttonId });
       if (command.type === "reload") sendMessage({ type: "reload" });
       if (command.type === "inspector") setIsInspectorOpen((isOpen) => command.isOpen ?? !isOpen);
-      if (command.type === "pointerMode") setPointerMode(command.mode);
+      if (command.type === "pointerMode") {
+        if (command.mode === "inspect") setMode("inspect");
+        else {
+          setMode("navigate");
+          updateSettings({ isTouch: command.mode === "touch" });
+        }
+      }
       if (command.type === "device") changeDevice(command.name, false);
     };
     window.addEventListener("message", handleCommand);
     return () => window.removeEventListener("message", handleCommand);
   }, []);
+
+  useEffect(() => {
+    const handleShortcut = (event: globalThis.KeyboardEvent) => {
+      // The CSS Pro panel lives in a shadow root, so the real target is the first node of the composed path.
+      const typingTarget = event.composedPath()[0] ?? event.target;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(typingTarget)) return;
+      const key = event.key.toLowerCase();
+      if (key === "escape") {
+        if (draftAnnotation) setDraftAnnotation(null);
+        else if (isMoreOpen || isOverflowOpen) {
+          setIsMoreOpen(false);
+          setIsOverflowOpen(false);
+        } else changeMode("navigate");
+        return;
+      }
+      const shortcutMode = MODES.find((modeOption) => modeOption.shortcut.toLowerCase() === key);
+      if (shortcutMode) changeMode(shortcutMode.id);
+      if (key === "t") toggleTouch();
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  });
 
   const normalizedTreeFilter = treeFilter.trim().toLowerCase();
   const treeMatches = tree && normalizedTreeFilter ? findMatchingNodes(tree, normalizedTreeFilter) : [];
@@ -523,7 +540,7 @@ export const App = () => {
     if (IS_CLEAN && labMode === "desktop") return 1;
     const windowBarPx = labMode === "desktop" ? WINDOW_BAR_PX : 0;
     const availableWidth = stageSize.width - STAGE_PADDING_PX * 2 - bezelPx * 2;
-    const availableHeight = stageSize.height - STAGE_PADDING_PX * 2 - bezelPx * 2 - 24 - windowBarPx;
+    const availableHeight = stageSize.height - STAGE_PADDING_PX * 2 - bezelPx * 2 - CAPTION_PX - windowBarPx;
     return Math.min(1, availableWidth / viewport.width, availableHeight / viewport.height);
   }, [viewport, stageSize, labMode, bezelPx]);
 
@@ -537,17 +554,20 @@ export const App = () => {
     };
   };
 
+  const isPicking = mode !== "navigate";
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const point = toViewportPoint(event.clientX, event.clientY);
     if (!point) return;
     event.currentTarget.focus();
-    if (pointerMode === "inspect") {
+    setIsMoreOpen(false);
+    if (isPicking) {
       sendMessage({ type: "pick", ...point });
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
     isPointerDownRef.current = true;
-    if (pointerMode === "mouse") {
+    if (!settings.isTouch) {
       sendMessage({ type: "mouse", phase: "down", ...point });
       return;
     }
@@ -555,10 +575,19 @@ export const App = () => {
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (pointerMode === "mouse") {
+    const { clientX, clientY } = event;
+    if (isPicking) {
+      if (hoverFrameRef.current) return;
+      hoverFrameRef.current = requestAnimationFrame(() => {
+        hoverFrameRef.current = 0;
+        const point = toViewportPoint(clientX, clientY);
+        if (point) sendMessage({ type: "hoverAt", ...point });
+      });
+      return;
+    }
+    if (!settings.isTouch) {
       // Hover matters with a mouse, so moves go out even without a button pressed, one per frame.
       if (mouseMoveFrameRef.current) return;
-      const { clientX, clientY } = event;
       mouseMoveFrameRef.current = requestAnimationFrame(() => {
         mouseMoveFrameRef.current = 0;
         const point = toViewportPoint(clientX, clientY);
@@ -567,14 +596,14 @@ export const App = () => {
       return;
     }
     if (!isPointerDownRef.current) return;
-    const point = toViewportPoint(event.clientX, event.clientY);
+    const point = toViewportPoint(clientX, clientY);
     if (point) sendMessage({ type: "touch", phase: "move", ...point });
   };
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
     if (!isPointerDownRef.current) return;
     isPointerDownRef.current = false;
-    if (pointerMode === "mouse") {
+    if (!settings.isTouch) {
       const point = toViewportPoint(event.clientX, event.clientY);
       if (point) sendMessage({ type: "mouse", phase: "up", ...point });
       return;
@@ -600,8 +629,7 @@ export const App = () => {
 
   const changeDevice = (deviceName: string, isLandscape: boolean) => {
     const nextSettings = updateSettings({ device: deviceName, isLandscape });
-    setPickedElement(null);
-    setOverflowReport(null);
+    resetPageState();
     sendMessage({ type: "setDevice", device: nextSettings.device, isLandscape: nextSettings.isLandscape });
   };
 
@@ -611,28 +639,81 @@ export const App = () => {
   };
 
   const submitUrl = () => {
-    setPickedElement(null);
-    setOverflowReport(null);
+    resetPageState();
     sendMessage({ type: "navigate", url: urlDraft });
-  };
-
-  const sendAnnotation = () => {
-    if (!comment.trim() || isSending) return;
-    setIsSending(true);
-    sendMessage({ type: "annotate", comment: comment.trim(), agent: agentName, element: pickedElement });
   };
 
   const clearMarks = () => {
     setOverflowReport(null);
+    setIsOverflowOpen(false);
     setPickedElement(null);
     sendMessage({ type: "clearMarks" });
   };
 
+  const sendCssPro = (action: string, payload: Record<string, unknown> = {}) => {
+    if (cssProSnapshot) sendMessage({ type: "cssPro", action, nodeId: cssProSnapshot.nodeId, ...payload });
+  };
+
+  // Dragging a value fires an edit per frame; only the latest one per property goes out while the page is busy.
+  const flushCssEdits = () => {
+    const pendingEdits = pendingCssEditsRef.current;
+    if (isCssEditInFlightRef.current || !pendingEdits.size) return;
+    const [property, pendingEdit] = pendingEdits.entries().next().value!;
+    pendingEdits.delete(property);
+    isCssEditInFlightRef.current = true;
+    sendCssPro("edit", { property, value: pendingEdit.value, scope: pendingEdit.scope });
+  };
+  const flushCssEditsRef = useRef(flushCssEdits);
+  flushCssEditsRef.current = flushCssEdits;
+
+  const editCss = (property: string, value: string, scope: EditScope) => {
+    pendingCssEditsRef.current.set(property, { value, scope });
+    flushCssEdits();
+  };
+
+  const openAnnotation = (element: PickedElement | null) => {
+    setDraftAnnotation({ element, comment: "" });
+    if (element) setMode("annotate");
+  };
+
+  const addToQueue = () => {
+    if (!draftAnnotation?.comment.trim()) return;
+    const element = draftAnnotation.element;
+    const number = ++queueCounterRef.current;
+    const item: QueuedAnnotation = {
+      id: number,
+      number,
+      comment: draftAnnotation.comment.trim(),
+      element,
+      cssChanges: element && cssProSnapshot?.nodeId === element.nodeId ? cssProSnapshot.elementEditsCss : "",
+      state: "draft",
+    };
+    setQueue((current) => [...current, item]);
+    setDraftAnnotation(null);
+  };
+
+  const sendQueue = () => {
+    const pendingItems = queue.filter(isUnsent);
+    if (!pendingItems.length) return;
+    setQueue((current) => current.map((item) => (isUnsent(item) ? { ...item, state: "sending" } : item)));
+    pendingItems.forEach((item) =>
+      sendMessage({ type: "annotate", queueId: item.id, comment: composeComment(item), agent: agentName, element: item.element }),
+    );
+  };
+
+  const selectQueueItem = (item: QueuedAnnotation) => {
+    setSelectedQueueId((currentId) => (currentId === item.id ? null : item.id));
+    if (item.element) selectNode(item.element.nodeId);
+  };
+
+  const removeQueueItem = (item: QueuedAnnotation) => {
+    setQueue((current) => current.filter((queued) => queued.id !== item.id));
+    if (selectedQueueId === item.id) setSelectedQueueId(null);
+  };
+
   const normalizedFilter = logFilter.trim().toLowerCase();
   const visibleConsole = consoleEntries.filter(
-    (entry) =>
-      (!isErrorsOnly || entry.level === "error") &&
-      (!normalizedFilter || entry.text.toLowerCase().includes(normalizedFilter)),
+    (entry) => (!isErrorsOnly || entry.level === "error") && (!normalizedFilter || entry.text.toLowerCase().includes(normalizedFilter)),
   );
   const visibleNetwork = networkEntries.filter(
     (entry) =>
@@ -645,32 +726,72 @@ export const App = () => {
     (groups[device.group] ??= []).push(device);
     return groups;
   }, {});
+  const unsentCount = queue.filter(isUnsent).length;
+  const offenderCount = overflowReport?.offenders.length ?? 0;
 
-  const panelTabs: Array<{ id: PanelTab; label: string; count?: number; hasAlert?: boolean }> = [
-    { id: "structure", label: "Estructura" },
+  const inspectorTabs: Array<{ id: InspectorTab; label: string; count?: number; hasAlert?: boolean }> = [
+    { id: "styles", label: "Estilos" },
+    { id: "box", label: "Box" },
+    { id: "tree", label: "Árbol" },
     { id: "console", label: "Consola", count: consoleEntries.length, hasAlert: consoleErrorCount > 0 },
     { id: "network", label: "Red", count: networkEntries.length, hasAlert: networkErrorCount > 0 },
-    { id: "overflow", label: "Desborde", count: overflowReport?.offenders.length, hasAlert: Boolean(overflowReport?.offenders.length) },
-    { id: "annotate", label: "Anotar" },
   ];
+
+  const lensAction = (buttonId: string) => {
+    setIsMoreOpen(false);
+    sendMessage({ type: "lens", buttonId });
+  };
+
+  const findPopoverPosition = () => {
+    const stage = stageRef.current;
+    const screen = screenRef.current;
+    if (!stage || !screen || !viewport) return { left: 0, top: 0 };
+    const stageRect = stage.getBoundingClientRect();
+    const screenRect = screen.getBoundingClientRect();
+    const scale = screenRect.width / viewport.width;
+    const elementRect = draftAnnotation?.element?.rect;
+    const anchorLeft = screenRect.left - stageRect.left + (elementRect ? elementRect.left * scale : screenRect.width / 2 - POPOVER_WIDTH_PX / 2);
+    const anchorTop = screenRect.top - stageRect.top + (elementRect ? (elementRect.top + elementRect.height) * scale : screenRect.height / 2);
+    const elementTop = screenRect.top - stageRect.top + (elementRect ? elementRect.top * scale : screenRect.height / 2);
+    const fitsBelow = anchorTop + POPOVER_GAP_PX + POPOVER_HEIGHT_PX < stageRect.height;
+    return {
+      left: Math.min(Math.max(POPOVER_GAP_PX, anchorLeft), stageRect.width - POPOVER_WIDTH_PX - POPOVER_GAP_PX),
+      top: fitsBelow ? anchorTop + POPOVER_GAP_PX : Math.max(POPOVER_GAP_PX, elementTop - POPOVER_HEIGHT_PX - POPOVER_GAP_PX),
+    };
+  };
+
+  const renderEmptyInspector = () => (
+    <div className="insp-empty">
+      <BoxModelDiagram box={null} />
+      <div className="insp-empty-copy">
+        <span className="strong">Toca un elemento</span>
+        <span className="muted">Activa Inspeccionar y toca algo en el teléfono para ver su caja y editar su CSS.</span>
+        <button type="button" className="btn sm" onClick={() => changeMode("inspect")}>
+          <Icon name="scan" size={14} />
+          Inspeccionar
+          <span className="kbd">I</span>
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className={IS_CLEAN ? "lab is-clean" : "lab"}>
       <header className="topbar">
         <div className="brand" style={{ display: IS_EMBEDDED ? "none" : undefined }}>
-          <span className={isConnected ? "status-dot is-alive" : "status-dot"} />
+          <span className={isConnected ? "dot" : "dot is-off"} />
           {labName}
         </div>
 
         <div className="button-group">
-          <button type="button" className="icon-button" title="Atrás" onClick={() => sendMessage({ type: "back" })}>
-            <Icon name="back" />
+          <button type="button" className="icon-button" aria-label="Atrás" title="Atrás" onClick={() => sendMessage({ type: "back" })}>
+            <Icon name="arrow-left" size={16} />
           </button>
-          <button type="button" className="icon-button" title="Adelante" onClick={() => sendMessage({ type: "forward" })}>
-            <Icon name="forward" />
+          <button type="button" className="icon-button" aria-label="Adelante" title="Adelante" onClick={() => sendMessage({ type: "forward" })}>
+            <Icon name="arrow-right3" size={16} />
           </button>
-          <button type="button" className="icon-button" title="Recargar" onClick={() => sendMessage({ type: "reload" })}>
-            <Icon name="reload" />
+          <button type="button" className="icon-button" aria-label="Recargar" title="Recargar" onClick={() => sendMessage({ type: "reload" })}>
+            <Icon name="refresh" size={16} />
           </button>
         </div>
 
@@ -686,14 +807,14 @@ export const App = () => {
             onChange={(event) => setUrlDraft(event.target.value)}
             placeholder="localhost:3000 o https://…"
             spellCheck={false}
+            aria-label="Dirección"
           />
-          <button type="submit" className="primary-button">
-            Abrir
-          </button>
+          <span className="kbd">Enter</span>
         </form>
 
         <label className="select-field">
-          <select value={settings.device} onChange={(event) => changeDevice(event.target.value, settings.isLandscape)}>
+          <Icon name="mobile" size={14} />
+          <select value={settings.device} onChange={(event) => changeDevice(event.target.value, settings.isLandscape)} aria-label="Dispositivo">
             {Object.entries(deviceGroups).map(([group, groupDevices]) => (
               <optgroup key={group} label={group}>
                 {groupDevices.map((device) => (
@@ -710,13 +831,14 @@ export const App = () => {
         <button
           type="button"
           className={settings.isLandscape ? "icon-button is-active" : "icon-button"}
+          aria-label="Rotar"
           title="Rotar"
           onClick={() => changeDevice(settings.device, !settings.isLandscape)}
         >
-          <Icon name="rotate" />
+          <Icon name="rotate-left" size={16} />
         </button>
 
-        <label className="select-field is-compact" title="Red">
+        <label className={settings.network === "none" ? "select-field" : "select-field is-throttled"} title="Red: limitarla hace todo más lento">
           <span className="select-label">Red</span>
           <select value={settings.network} onChange={(event) => changeThrottle({ network: event.target.value })}>
             {networkPresets.map((preset) => (
@@ -728,7 +850,7 @@ export const App = () => {
           <Icon name="chevron" size={11} />
         </label>
 
-        <label className="select-field is-compact" title="CPU">
+        <label className={settings.cpuRate === 1 ? "select-field" : "select-field is-throttled"} title="CPU: frenarla hace todo más lento, también inspeccionar y editar">
           <span className="select-label">CPU</span>
           <select value={settings.cpuRate} onChange={(event) => changeThrottle({ cpuRate: Number(event.target.value) })}>
             {CPU_RATES.map((rate) => (
@@ -739,78 +861,52 @@ export const App = () => {
           </select>
           <Icon name="chevron" size={11} />
         </label>
-
-        <button type="button" className="icon-button" title="Captura" onClick={() => sendMessage({ type: "screenshot" })}>
-          <Icon name="camera" />
-        </button>
       </header>
 
-      <main className="workspace">
-        <aside className="lens-panel" aria-label="Herramientas de react-scan">
-          <span className="lens-panel-title">Lens</span>
-          {LENS_ACTIONS.map((lensAction) => (
+      <main className={isInspectorOpen ? "workspace" : "workspace is-folded"}>
+        <nav className="rail" aria-label="Modos">
+          {MODES.map((modeOption) => (
             <button
-              key={lensAction.buttonId}
+              key={modeOption.id}
               type="button"
-              className="lens-panel-button"
-              title={lensAction.hint}
-              onClick={() => sendMessage({ type: "lens", buttonId: lensAction.buttonId })}
+              className={mode === modeOption.id ? "rail-button is-active" : "rail-button"}
+              aria-label={modeOption.label}
+              aria-pressed={mode === modeOption.id}
+              onClick={() => changeMode(modeOption.id)}
             >
-              <span className="lens-panel-icon">
-                <Icon name={lensAction.icon} size={15} />
+              <Icon name={modeOption.id === "navigate" && settings.isTouch ? "touch-finger" : modeOption.icon} size={18} />
+              {modeOption.id === "annotate" && unsentCount > 0 && <span className="rail-badge">{unsentCount}</span>}
+              <span className="rail-tip" aria-hidden="true">
+                {modeOption.label}
+                <span className="kbd">{modeOption.shortcut}</span>
               </span>
-              {lensAction.label}
             </button>
           ))}
-        </aside>
-        <section className="stage" ref={stageRef}>
-          <div className="stage-tools">
-            <div className="segmented">
-              <button
-                type="button"
-                className={pointerMode === "mouse" ? "is-active" : ""}
-                onClick={() => setPointerMode("mouse")}
-                title="Mouse normal: hover, clic y arrastre como en escritorio"
-              >
-                <Icon name="inspect" size={13} />
-                Mouse
-              </button>
-              <button
-                type="button"
-                className={pointerMode === "touch" ? "is-active" : ""}
-                onClick={() => setPointerMode("touch")}
-              >
-                <Icon name="touch" size={13} />
-                Tocar
-              </button>
-              <button
-                type="button"
-                className={pointerMode === "inspect" ? "is-active" : ""}
-                onClick={() => setPointerMode("inspect")}
-              >
-                <Icon name="inspect" size={13} />
-                Inspeccionar
-              </button>
-            </div>
-            <button type="button" className="ghost-button" onClick={() => sendMessage({ type: "overflow" })}>
-              <Icon name="ruler" size={13} />
-              Revisar desborde
-            </button>
-            <button type="button" className="ghost-button" onClick={clearMarks}>
-              <Icon name="close" size={13} />
-              Limpiar marcas
-            </button>
-            <button
-              type="button"
-              className="ghost-button"
-              style={{ marginLeft: "auto" }}
-              onClick={() => setIsInspectorOpen((isOpen) => !isOpen)}
-            >
-              <Icon name="inspect" size={13} />
-              {isInspectorOpen ? "Ocultar panel" : "Consola y red"}
-            </button>
-          </div>
+          <span className="rail-divider" />
+          <button type="button" className="rail-button" aria-label="Captura" onClick={() => sendMessage({ type: "screenshot" })}>
+            <Icon name="camera" size={18} />
+            <span className="rail-tip" aria-hidden="true">
+              Captura
+            </span>
+          </button>
+          <span className="rail-spacer" />
+          <button
+            type="button"
+            className={isMoreOpen ? "rail-button is-active" : "rail-button"}
+            aria-label="Más"
+            aria-expanded={isMoreOpen}
+            onClick={() => setIsMoreOpen((isOpen) => !isOpen)}
+          >
+            <Icon name="more" size={18} />
+            {!isMoreOpen && (
+              <span className="rail-tip" aria-hidden="true">
+                Más
+              </span>
+            )}
+          </button>
+        </nav>
 
+        <section className="stage" ref={stageRef}>
           {viewport && (
             <div className={labMode === "desktop" ? "device is-desktop" : "device"}>
               <div className="device-frame" style={{ padding: bezelPx }}>
@@ -826,13 +922,14 @@ export const App = () => {
                 )}
                 <div
                   ref={screenRef}
-                  className={`screen is-${pointerMode === "inspect" ? "inspecting" : pointerMode}`}
+                  className={`screen is-${isPicking ? "inspecting" : settings.isTouch ? "touch" : "mouse"}`}
                   style={{ width: viewport.width * screenScale, height: viewport.height * screenScale }}
                   tabIndex={0}
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
+                  onPointerLeave={() => isPicking && sendMessage({ type: "hoverAt", x: -1, y: -1 })}
                   onWheel={handleWheel}
                   onKeyDown={handleKeyDown}
                   onPaste={(event) => {
@@ -840,23 +937,145 @@ export const App = () => {
                     sendMessage({ type: "text", text: event.clipboardData.getData("text") });
                   }}
                 >
-                  {frame ? (
-                    <img src={`data:image/jpeg;base64,${frame}`} alt="" draggable={false} />
-                  ) : (
-                    <div className="screen-loading">Cargando…</div>
-                  )}
+                  <img ref={frameImageRef} alt="" draggable={false} style={{ display: hasFrame ? undefined : "none" }} />
+                  {!hasFrame && <div className="screen-loading">Cargando…</div>}
                 </div>
               </div>
               <div className="device-caption">
-                {viewport.device}
-                {viewport.isLandscape ? " · horizontal" : ""} · {viewport.width}×{viewport.height} @{viewport.deviceScaleFactor}x
-                {screenScale < 1 ? ` · ${Math.round(screenScale * 100)}%` : ""}
-                {pageTitle ? <span className="caption-title"> — {pageTitle}</span> : null}
+                <span>{viewport.device}</span>
+                <span className="caption-sep">·</span>
+                <span className="num">
+                  {viewport.width}×{viewport.height} @{viewport.deviceScaleFactor}x{viewport.isLandscape ? " · horizontal" : ""}
+                  {screenScale < 1 ? ` · ${Math.round(screenScale * 100)}%` : ""}
+                </span>
+                {pageTitle && (
+                  <>
+                    <span className="caption-sep">—</span>
+                    <span className="caption-title">{pageTitle}</span>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className={!overflowReport ? "chip" : offenderCount ? "chip is-warning" : "chip is-success"}
+                  onClick={() => (overflowReport ? setIsOverflowOpen((isOpen) => !isOpen) : sendMessage({ type: "overflow" }))}
+                >
+                  <Icon name="maximize-4" size={13} />
+                  {!overflowReport ? "Revisar desborde" : offenderCount ? `Desborde ${offenderCount}` : "Sin desborde"}
+                </button>
               </div>
             </div>
           )}
 
           {!isConnected && <div className="stage-empty">Conectando con el servidor…</div>}
+
+          {draftAnnotation && viewport && (
+            <div className="popover" style={findPopoverPosition()}>
+              <div className="popover-head">
+                <span className="marker is-selected">{queueCounterRef.current + 1}</span>
+                <span className="crumbs">
+                  {draftAnnotation.element ? (
+                    <>
+                      {draftAnnotation.element.component && <span className="crumb-component">&lt;{draftAnnotation.element.component}&gt;</span>}
+                      {draftAnnotation.element.component && "›"}
+                      <span className="crumb-tag">{elementName(draftAnnotation.element)}</span>
+                    </>
+                  ) : (
+                    <span className="crumb-tag">Pantalla completa</span>
+                  )}
+                </span>
+                <span className="kbd">Esc</span>
+              </div>
+              <textarea
+                autoFocus
+                rows={3}
+                value={draftAnnotation.comment}
+                placeholder="¿Qué hay que arreglar aquí?"
+                onChange={(event) => setDraftAnnotation({ ...draftAnnotation, comment: event.target.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) addToQueue();
+                  if (event.key === "Escape") setDraftAnnotation(null);
+                }}
+              />
+              {draftAnnotation.element &&
+                cssProSnapshot?.nodeId === draftAnnotation.element.nodeId &&
+                cssProSnapshot.elementChangeCount > 0 && (
+                  <span className="muted">Se adjuntan {cssProSnapshot.elementChangeCount} cambios de CSS que probaste.</span>
+                )}
+              <div className="popover-actions">
+                <button type="button" className="btn sm ghost" onClick={() => setDraftAnnotation(null)}>
+                  Descartar
+                </button>
+                <button type="button" className="btn sm" disabled={!draftAnnotation.comment.trim()} onClick={addToQueue}>
+                  Agregar a la cola
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isOverflowOpen && overflowReport && (
+            <div className="menu overflow-menu">
+              <div className={overflowReport.scrollWidth > overflowReport.viewportWidth ? "menu-summary is-bad" : "menu-summary"}>
+                {overflowReport.scrollWidth > overflowReport.viewportWidth
+                  ? `La página mide ${overflowReport.scrollWidth}px en una pantalla de ${overflowReport.viewportWidth}px.`
+                  : `Sin scroll horizontal (${overflowReport.viewportWidth}px).`}
+              </div>
+              {overflowReport.offenders.map((offender) => (
+                <button key={offender.nodeId} type="button" className="menu-item" onClick={() => selectNode(offender.nodeId)}>
+                  <span className="menu-item-name">{offender.component ? `<${offender.component}>` : elementName(offender)}</span>
+                  <span className="menu-item-meta">{offender.selector}</span>
+                  <span className="pill err">+{offender.overflowPx}px</span>
+                </button>
+              ))}
+              <div className="menu-actions">
+                <button type="button" className="btn sm ghost" onClick={clearMarks}>
+                  Limpiar marcas
+                </button>
+                <button type="button" className="btn sm" onClick={() => sendMessage({ type: "overflow" })}>
+                  Volver a revisar
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isMoreOpen && (
+            <div className="menu more-menu">
+              <button type="button" className="menu-item" onClick={() => lensAction(LENS_RECORD_BUTTON)}>
+                <Icon name="record-circle" size={16} />
+                Grabar la pantalla
+              </button>
+              <button type="button" className="menu-item" onClick={() => lensAction(LENS_RENDERS_BUTTON)}>
+                <Icon name="flash" size={16} />
+                Resaltar re-renders
+              </button>
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  setAreMarkersHidden((isHidden) => !isHidden);
+                  setIsMoreOpen(false);
+                }}
+              >
+                <Icon name="eye" size={16} />
+                {areMarkersHidden ? "Mostrar marcadores" : "Ocultar marcadores"}
+              </button>
+              <button type="button" className={settings.isTouch ? "menu-item is-active" : "menu-item"} onClick={toggleTouch}>
+                <Icon name="touch-finger" size={16} />
+                Simular toques
+                <span className="kbd">T</span>
+              </button>
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  setIsInspectorOpen((isOpen) => !isOpen);
+                  setIsMoreOpen(false);
+                }}
+              >
+                <Icon name="cpu" size={16} />
+                {isInspectorOpen ? "Ocultar el inspector" : "Mostrar el inspector"}
+              </button>
+            </div>
+          )}
 
           <div className="notices">
             {notices.map((notice) => (
@@ -867,52 +1086,79 @@ export const App = () => {
           </div>
         </section>
 
-        <aside className="panel" style={{ display: isInspectorOpen ? undefined : "none" }}>
-          <div className="tabs">
-            {panelTabs.map((panelTab) => (
+        <aside className="inspector" style={{ display: isInspectorOpen ? undefined : "none" }}>
+          <div className="insp-head">
+            {pickedElement ? (
+              <>
+                <div className="insp-head-top">
+                  <span className="crumbs">
+                    {(pickedElement.components ?? []).slice(0, 2).reverse().map((component) => (
+                      <span key={component} className="crumb-component">
+                        &lt;{component}&gt;<span className="crumb-sep">›</span>
+                      </span>
+                    ))}
+                    <span className="crumb-tag">{elementName(pickedElement)}</span>
+                  </span>
+                  <span className="muted num">
+                    {pickedElement.width}×{pickedElement.height}
+                  </span>
+                </div>
+                <div className="insp-head-actions">
+                  <button type="button" className="btn sm" onClick={() => copyText(pickedElement.selector, "Selector copiado")}>
+                    <Icon name="copy" size={14} />
+                    Copiar selector
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => openAnnotation(pickedElement)}>
+                    <Icon name="comment" size={14} />
+                    Anotar
+                  </button>
+                  <button type="button" className="icon-button" aria-label="Quitar selección" title="Quitar selección" onClick={clearMarks}>
+                    <Icon name="close" size={12} />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="insp-head-top">
+                <span className="muted">Ningún elemento elegido</span>
+              </div>
+            )}
+          </div>
+
+          <div className="tabs" role="tablist">
+            {inspectorTabs.map((tab) => (
               <button
-                key={panelTab.id}
+                key={tab.id}
                 type="button"
                 role="tab"
-                aria-selected={activeTab === panelTab.id}
-                className={activeTab === panelTab.id ? "tab is-active" : "tab"}
-                onClick={() => setActiveTab(panelTab.id)}
+                aria-selected={inspectorTab === tab.id}
+                className={inspectorTab === tab.id ? "tab is-active" : "tab"}
+                onClick={() => setInspectorTab(tab.id)}
               >
-                {panelTab.label}
-                {panelTab.count !== undefined && (
-                  <span className={panelTab.hasAlert ? "tab-count has-alert" : "tab-count"}>{panelTab.count}</span>
-                )}
+                {tab.label}
+                {tab.count !== undefined && tab.count > 0 && <span className={tab.hasAlert ? "count has-alert" : "count"}>{tab.count}</span>}
               </button>
             ))}
           </div>
 
-          {(activeTab === "console" || activeTab === "network") && (
+          {(inspectorTab === "console" || inspectorTab === "network") && (
             <div className="log-toolbar">
-              <input
-                value={logFilter}
-                onChange={(event) => setLogFilter(event.target.value)}
-                placeholder="Filtrar…"
-                spellCheck={false}
-              />
-              <button
-                type="button"
-                className={isErrorsOnly ? "chip is-active" : "chip"}
-                onClick={() => setIsErrorsOnly(!isErrorsOnly)}
-              >
+              <input value={logFilter} onChange={(event) => setLogFilter(event.target.value)} placeholder="Filtrar…" spellCheck={false} />
+              <button type="button" className={isErrorsOnly ? "chip is-active" : "chip"} onClick={() => setIsErrorsOnly(!isErrorsOnly)}>
                 Solo errores
               </button>
               <button
                 type="button"
                 className="icon-button"
+                aria-label="Limpiar"
                 title="Limpiar"
-                onClick={() => (activeTab === "console" ? setConsoleEntries([]) : setNetworkEntries([]))}
+                onClick={() => (inspectorTab === "console" ? setConsoleEntries([]) : setNetworkEntries([]))}
               >
                 <Icon name="trash" size={13} />
               </button>
             </div>
           )}
 
-          {activeTab === "structure" && (
+          {inspectorTab === "tree" && (
             <div className="log-toolbar">
               <input
                 value={treeFilter}
@@ -920,16 +1166,63 @@ export const App = () => {
                 placeholder="Buscar componente, etiqueta o clase…"
                 spellCheck={false}
               />
-              <button type="button" className="icon-button" title="Actualizar" onClick={() => sendMessage({ type: "tree" })}>
-                <Icon name="reload" size={13} />
+              <button type="button" className="icon-button" aria-label="Actualizar" title="Actualizar" onClick={() => sendMessage({ type: "tree" })}>
+                <Icon name="refresh" size={14} />
               </button>
             </div>
           )}
 
-          {activeTab === "structure" && (
-            <div className="structure">
-              <div className="tree" ref={treeBodyRef} onMouseLeave={restoreHighlight}>
-                {!tree && <div className="empty">Cargando estructura…</div>}
+          <div className="insp-scroll" ref={inspectorTab === "tree" ? treeBodyRef : undefined} onMouseLeave={inspectorTab === "tree" ? restoreHighlight : undefined}>
+            {inspectorTab === "styles" &&
+              (pickedElement ? (
+                cssProSnapshot ? (
+                  <CssProHost
+                    snapshot={cssProSnapshot}
+                    onEdit={editCss}
+                    onPreview={(property, value) => sendCssPro("preview", { property, value })}
+                    onSetState={(state) => sendCssPro("state", { state })}
+                    onSelectNode={selectNode}
+                    onReset={() => sendCssPro("reset")}
+                    onCopy={copyText}
+                  />
+                ) : (
+                  <div className="empty">Leyendo estilos…</div>
+                )
+              ) : (
+                renderEmptyInspector()
+              ))}
+
+            {inspectorTab === "box" &&
+              (pickedElement?.box ? (
+                <section className="insp-section">
+                  <BoxModelDiagram box={pickedElement.box} />
+                  <div className="kv">
+                    <span className="kv-key">Tamaño</span>
+                    <span className="kv-value num">
+                      {pickedElement.width}×{pickedElement.height}
+                    </span>
+                    <span className="kv-key">Posición</span>
+                    <span className="kv-value num">
+                      {pickedElement.rect ? `${pickedElement.rect.left}, ${pickedElement.rect.top}` : "–"}
+                    </span>
+                    <span className="kv-key">box-sizing</span>
+                    <span className="kv-value">{pickedElement.styles["box-sizing"] ?? "–"}</span>
+                  </div>
+                </section>
+              ) : (
+                renderEmptyInspector()
+              ))}
+
+            {inspectorTab === "tree" && (
+              <div className="tree">
+                {!tree && (
+                  <div className="skeleton">
+                    {SKELETON_WIDTHS.map((width, rowIndex) => (
+                      <span key={rowIndex} className="skeleton-row" style={{ width: `${width}%`, marginLeft: Math.min(rowIndex, 6 - rowIndex) * 12 }} />
+                    ))}
+                    <span className="muted">Cargando estructura…</span>
+                  </div>
+                )}
                 {tree && !normalizedTreeFilter && (
                   <TreeRow
                     node={tree}
@@ -962,36 +1255,9 @@ export const App = () => {
                   ))}
                 {isTreeTruncated && <div className="empty">Árbol recortado: la página tiene demasiados nodos.</div>}
               </div>
+            )}
 
-              {pickedElement && (
-                <div className="node-detail">
-                  <div className="element-head">
-                    <span className="element-name">
-                      {pickedElement.component ? `<${pickedElement.component}>` : pickedElement.tag}
-                    </span>
-                    <span className="element-size">
-                      {pickedElement.width}×{pickedElement.height}
-                    </span>
-                    <button type="button" className="chip" onClick={() => setActiveTab("annotate")}>
-                      Anotar
-                    </button>
-                  </div>
-                  <div className="element-selector">{pickedElement.selector}</div>
-                  <div className="style-table">
-                    {Object.entries(pickedElement.styles ?? {}).map(([property, value]) => (
-                      <div key={property} className="style-row">
-                        <span className="style-property">{property}</span>
-                        <span className="style-value">{value}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="panel-body" style={{ display: activeTab === "structure" ? "none" : undefined }}>
-            {activeTab === "console" &&
+            {inspectorTab === "console" &&
               (visibleConsole.length ? (
                 visibleConsole.map((entry) => (
                   <div key={entry.id} className={`log-row level-${entry.level}`}>
@@ -1000,18 +1266,16 @@ export const App = () => {
                   </div>
                 ))
               ) : (
-                <div className="empty">Sin mensajes de consola.</div>
+                <div className="empty">{consoleEntries.length ? "Nada coincide con el filtro." : "Sin mensajes de consola."}</div>
               ))}
 
-            {activeTab === "network" &&
+            {inspectorTab === "network" &&
               (visibleNetwork.length ? (
                 visibleNetwork.map((entry) => {
                   const hasFailed = Boolean(entry.failure) || (entry.status ?? 0) >= 400;
                   return (
                     <div key={entry.id} className={hasFailed ? "net-row has-failed" : "net-row"} title={entry.url}>
-                      <span className="net-status">
-                        {entry.failure ? "ERR" : entry.status === undefined ? "…" : entry.status}
-                      </span>
+                      <span className="net-status">{entry.failure ? "ERR" : entry.status === undefined ? "…" : entry.status}</span>
                       <span className="net-method">{entry.method}</span>
                       <span className="net-name">{shortenUrl(entry.url)}</span>
                       <span className="net-meta">{entry.resourceType}</span>
@@ -1021,123 +1285,24 @@ export const App = () => {
                   );
                 })
               ) : (
-                <div className="empty">Sin peticiones de red.</div>
+                <div className="empty">{networkEntries.length ? "Nada coincide con el filtro." : "Sin peticiones de red."}</div>
               ))}
-
-            {activeTab === "overflow" &&
-              (overflowReport ? (
-                <>
-                  <div className={overflowReport.scrollWidth > overflowReport.viewportWidth ? "summary is-bad" : "summary is-good"}>
-                    {overflowReport.scrollWidth > overflowReport.viewportWidth
-                      ? `La página mide ${overflowReport.scrollWidth}px de ancho en una pantalla de ${overflowReport.viewportWidth}px: hay scroll horizontal.`
-                      : `Sin scroll horizontal (${overflowReport.viewportWidth}px).`}
-                  </div>
-                  {overflowReport.offenders.map((offender, offenderIndex) => (
-                    <div key={offenderIndex} className="element-card">
-                      <div className="element-head">
-                        <span className="element-name">{offender.component ? `<${offender.component}>` : offender.tag}</span>
-                        <span className="overflow-badge">+{offender.overflowPx}px</span>
-                      </div>
-                      <div className="element-selector">{offender.selector}</div>
-                      {offender.text && <div className="element-text">{offender.text}</div>}
-                    </div>
-                  ))}
-                  {!overflowReport.offenders.length && <div className="empty">Ningún elemento se sale de la pantalla.</div>}
-                </>
-              ) : (
-                <div className="empty">
-                  Usa <strong>Revisar desborde</strong> para marcar en rojo los elementos que se salen del ancho de la pantalla.
-                </div>
-              ))}
-
-            {activeTab === "annotate" && (
-              <div className="annotate">
-                {pickedElement ? (
-                  <div className="element-card is-picked">
-                    <div className="element-head">
-                      <span className="element-name">
-                        {pickedElement.component ? `<${pickedElement.component}>` : pickedElement.tag}
-                      </span>
-                      <span className="element-size">
-                        {pickedElement.width}×{pickedElement.height}
-                      </span>
-                      <button type="button" className="icon-button" title="Quitar" onClick={clearMarks}>
-                        <Icon name="close" size={12} />
-                      </button>
-                    </div>
-                    <div className="element-selector">{pickedElement.selector}</div>
-                    {pickedElement.text && <div className="element-text">{pickedElement.text}</div>}
-                  </div>
-                ) : (
-                  <div className="hint">
-                    Sin elemento: se anota la pantalla completa. Con <strong>Inspeccionar</strong> puedes tocar un elemento para
-                    apuntarlo.
-                  </div>
-                )}
-
-                <textarea
-                  value={comment}
-                  onChange={(event) => setComment(event.target.value)}
-                  placeholder="¿Qué hay que arreglar en este teléfono?"
-                  rows={5}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) sendAnnotation();
-                  }}
-                />
-
-                <div className="annotate-actions">
-                  <label className="select-field">
-                    <span className="select-label">Enviar a</span>
-                    <select value={agentName} onChange={(event) => setAgentName(event.target.value)}>
-                      <option value={ANY_AGENT}>Cualquier sesión</option>
-                      {agents.map((agent) => (
-                        <option key={agent.name} value={agent.name}>
-                          {agent.name} {agent.isAlive ? "· escuchando" : "· inactiva"}
-                        </option>
-                      ))}
-                    </select>
-                    <Icon name="chevron" size={11} />
-                  </label>
-                  <button
-                    type="button"
-                    className="primary-button"
-                    disabled={!comment.trim() || isSending}
-                    onClick={sendAnnotation}
-                  >
-                    <Icon name="send" size={12} />
-                    {isSending ? "Enviando…" : "Enviar"}
-                  </button>
-                </div>
-
-                {isAgentationAvailable && agents.length === 0 && (
-                  <div className="hint is-instruction">
-                    Ninguna terminal registrada. En Claude Code di:
-                    <button
-                      type="button"
-                      className="instruction-copy"
-                      title="Copiar"
-                      onClick={() => {
-                        navigator.clipboard.writeText(AGENT_INSTRUCTION).then(
-                          () => pushNotice("info", "Instrucción copiada"),
-                          () => pushNotice("error", "No se pudo copiar"),
-                        );
-                      }}
-                    >
-                      {AGENT_INSTRUCTION}
-                    </button>
-                  </div>
-                )}
-                {!isAgentationAvailable && (
-                  <div className="hint is-warning">
-                    No hay conexión con Agentation. Levántalo con <strong>npx agentation-mcp server</strong>.
-                  </div>
-                )}
-                <div className="hint">
-                  Se adjunta una captura, el dispositivo, el viewport y los últimos errores de consola y red.
-                </div>
-              </div>
-            )}
           </div>
+
+          <AnnotationTray
+            queue={queue}
+            selectedId={selectedQueueId}
+            agents={agents}
+            agentName={agentName}
+            isAgentationAvailable={isAgentationAvailable}
+            sendError={sendError}
+            onAgentChange={setAgentName}
+            onSelect={selectQueueItem}
+            onRemove={removeQueueItem}
+            onSend={sendQueue}
+            onAnnotateScreen={() => openAnnotation(null)}
+            onCopy={copyText}
+          />
         </aside>
       </main>
     </div>

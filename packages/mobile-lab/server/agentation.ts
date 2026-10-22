@@ -5,6 +5,8 @@ const AGENT_ALIVE_MS = 90_000;
 
 interface AgentationAnnotation {
   id: string;
+  sessionId?: string;
+  status?: string;
   comment?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -56,7 +58,8 @@ export const fetchClaudeAgents = async (): Promise<Array<ClaudeAgent>> => {
     })
     .filter((agent) => Boolean(agent.name) && agent.hasPresence)
     .map(({ name, isAlive }) => ({ name, isAlive }))
-    .sort((first, second) => Number(second.isAlive) - Number(first.isAlive) || first.name.localeCompare(second.name));
+    .sort((first, second) => Number(second.isAlive) - Number(first.isAlive) || first.name.localeCompare(second.name))
+    .filter((agent, agentIndex, sortedAgents) => sortedAgents.findIndex((other) => other.name === agent.name) === agentIndex);
 };
 
 export interface MobileAnnotation {
@@ -64,6 +67,7 @@ export interface MobileAnnotation {
   comment: string;
   element: string;
   elementPath: string;
+  reactComponents: string;
   attributes: Record<string, string>;
 }
 
@@ -72,13 +76,30 @@ export const createMobileAnnotation = async (annotation: MobileAnnotation) => {
   const pageSession =
     sessions.find((session) => session.url === annotation.pageUrl) ??
     (await postJson<AgentationSession>("/sessions", { url: annotation.pageUrl }));
-  return postJson<AgentationAnnotation>(`/sessions/${pageSession.id}/annotations`, {
+  const created = await postJson<AgentationAnnotation>(`/sessions/${pageSession.id}/annotations`, {
     comment: annotation.comment,
     element: annotation.element,
     elementPath: annotation.elementPath,
+    reactComponents: annotation.reactComponents,
     attributes: annotation.attributes,
     x: 0,
     y: 0,
     timestamp: Date.now(),
   });
+  return { id: created.id, sessionId: pageSession.id };
+};
+
+export interface AnnotationReference {
+  id: string;
+  sessionId: string;
+}
+
+export const fetchAnnotationStatuses = async (references: Array<AnnotationReference>) => {
+  const sessionIds = [...new Set(references.map((reference) => reference.sessionId))];
+  const sessions = await Promise.all(sessionIds.map((sessionId) => fetchJson<AgentationSession>(`/sessions/${sessionId}`).catch(() => null)));
+  const statuses: Record<string, string> = {};
+  for (const session of sessions) {
+    for (const annotation of session?.annotations ?? []) statuses[annotation.id] = annotation.status ?? "pending";
+  }
+  return Object.fromEntries(references.map((reference) => [reference.id, statuses[reference.id] ?? "pending"]));
 };

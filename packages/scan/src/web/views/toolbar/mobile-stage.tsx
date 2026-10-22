@@ -9,7 +9,29 @@ import { createAnnotation } from "~web/utils/agentation-server";
 // out of it), devices are tabs, a pixel ruler sits over the phone and what spills past its width is marked in red and
 // listed with its selector, component and how many pixels it overflows. Console errors of the phone page, an inspector
 // and «Anotar a Claude» complete it; «Escritorio» (or Esc) goes back.
-export const signalIsMobileStageOpen = /* @__PURE__ */ signal(false);
+// Kept per tab (sessionStorage): a reload comes back to the same phone, device and orientation.
+const STAGE_STORAGE_KEY = "lens-mobile-stage";
+interface SavedStage {
+  isOpen: boolean;
+  deviceId: string;
+  isRotated: boolean;
+}
+const readSavedStage = (): SavedStage => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STAGE_STORAGE_KEY) ?? "null") as Partial<SavedStage> | null;
+    return { isOpen: saved?.isOpen === true, deviceId: typeof saved?.deviceId === "string" ? saved.deviceId : "", isRotated: saved?.isRotated === true };
+  } catch {
+    return { isOpen: false, deviceId: "", isRotated: false };
+  }
+};
+const saveStage = (changes: Partial<SavedStage>) => {
+  try {
+    sessionStorage.setItem(STAGE_STORAGE_KEY, JSON.stringify({ ...readSavedStage(), ...changes }));
+  } catch {}
+};
+
+export const signalIsMobileStageOpen = /* @__PURE__ */ signal(readSavedStage().isOpen);
+signalIsMobileStageOpen.subscribe((isOpen) => saveStage({ isOpen }));
 
 interface Device {
   id: string;
@@ -166,8 +188,12 @@ export const MobileStage = () => {
 };
 
 const MobileStageOpen = () => {
-  const [deviceId, setDeviceId] = useState(DEVICES[0].id);
-  const [isRotated, setIsRotated] = useState(false);
+  const [deviceId, setDeviceId] = useState(() => {
+    const saved = readSavedStage().deviceId;
+    return DEVICES.some((item) => item.id === saved) ? saved : DEVICES[0].id;
+  });
+  const [isRotated, setIsRotated] = useState(() => readSavedStage().isRotated);
+  useEffect(() => saveStage({ deviceId, isRotated }), [deviceId, isRotated]);
   const [overflows, setOverflows] = useState<Overflow[]>([]);
   const [hovered, setHovered] = useState<number | null>(null);
   const [logs, setLogs] = useState<ConsoleEntry[]>([]);

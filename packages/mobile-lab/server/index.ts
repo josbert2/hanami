@@ -6,18 +6,21 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { chromium } from "playwright-core";
-import type { BrowserContext, CDPSession, Page, Request } from "playwright-core";
+import type { CDPSession, Page, Request } from "playwright-core";
 import { createServer as createViteServer } from "vite";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
-import { createMobileAnnotation, fetchClaudeAgents } from "./agentation.ts";
+import { createMobileAnnotation, fetchAnnotationStatuses, fetchClaudeAgents } from "./agentation.ts";
 import { LAB_DEVICES, LAB_MODE, LAB_NAME, NETWORK_PRESETS, findDevice } from "./devices.ts";
+import { CSS_PRO_PAGE_BUNDLE, buildCssPro } from "./build-css-pro.ts";
 import { installPageTools } from "./page-tools.ts";
 
 const PORT = Number(process.env.PORT ?? (LAB_MODE === "desktop" ? 4341 : 4340));
 const PACKAGE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CAPTURES_DIR = path.join(PACKAGE_DIR, "captures");
-const SCREENCAST_QUALITY = 95;
+const SCREENCAST_QUALITY = 80;
+// Phones report 3x, but the lab shows them scaled down: 2x frames look the same and weigh half.
+const SCREENCAST_MAX_SCALE = 2;
 const MAX_RECENT_ERRORS = 10;
 
 const findChromium = () => {
@@ -36,7 +39,36 @@ const findChromium = () => {
   return undefined;
 };
 
-const browserPromise = chromium.launch({ executablePath: findChromium(), headless: true });
+const STORAGE_STATE_PATH = path.join(homedir(), ".cache", "mobile-lab", `sesiones-${LAB_MODE}.json`);
+
+// One in-memory context for every phone: its HTTP cache stays warm across device switches and lab reloads (a cold
+// Vite dev page is ~7.5 s, a warm one ~5.3 s; a disk profile measured slower than both). Logins are kept apart in a
+// file, so they survive restarts. Each device is CDP emulation on its own page.
+const browserPromise = chromium.launch({
+  executablePath: findChromium(),
+  headless: true,
+  // Every lab tab is a page of the same window; without these, all but the newest get throttled like hidden tabs.
+  args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"],
+});
+
+const contextPromise = browserPromise.then(async (browser) => {
+  const context = await browser.newContext({
+    viewport: null,
+    ignoreHTTPSErrors: true,
+    storageState: existsSync(STORAGE_STATE_PATH) ? STORAGE_STATE_PATH : undefined,
+  });
+  await context.addInitScript(() => {
+    (window as any).__REACT_SCAN_MOBILE_LAB__ = true;
+  });
+  await context.addInitScript(installPageTools);
+  await context.addInitScript({ path: CSS_PRO_PAGE_BUNDLE });
+  return context;
+});
+
+const saveSessions = async () => {
+  await mkdir(path.dirname(STORAGE_STATE_PATH), { recursive: true });
+  await (await contextPromise).storageState({ path: STORAGE_STATE_PATH }).catch(() => {});
+};
 
 const normalizeUrl = (rawUrl: string) => {
   const trimmedUrl = rawUrl.trim();
@@ -56,12 +88,12 @@ const slugify = (value: string) =>
 interface PickedElement {
   selector: string;
   component: string | null;
+  components?: Array<string>;
   tag: string;
   text: string;
 }
 
 const createLabSession = (socket: WebSocket) => {
-  let context: BrowserContext | null = null;
   let page: Page | null = null;
   let cdp: CDPSession | null = null;
   let device = findDevice("");
@@ -97,8 +129,8 @@ const createLabSession = (socket: WebSocket) => {
     await cdp.send("Page.startScreencast", {
       format: "jpeg",
       quality: SCREENCAST_QUALITY,
-      maxWidth: Math.round(viewport.width * device.deviceScaleFactor),
-      maxHeight: Math.round(viewport.height * device.deviceScaleFactor),
+      maxWidth: Math.round(viewport.width * Math.min(device.deviceScaleFactor, SCREENCAST_MAX_SCALE)),
+      maxHeight: Math.round(viewport.height * Math.min(device.deviceScaleFactor, SCREENCAST_MAX_SCALE)),
     });
     send({
       type: "viewport",
@@ -179,12 +211,27 @@ const createLabSession = (socket: WebSocket) => {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
   };
 
-  const closeContext = async () => {
-    const previousContext = context;
-    context = null;
+  const closePage = async () => {
+    const previousPage = page;
     page = null;
     cdp = null;
-    await previousContext?.close().catch(() => {});
+    await saveSessions();
+    await previousPage?.close().catch(() => {});
+  };
+
+  const applyDeviceEmulation = async () => {
+    if (!cdp) return;
+    const viewport = getViewport();
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width: viewport.width,
+      height: viewport.height,
+      deviceScaleFactor: device.deviceScaleFactor,
+      mobile: device.isMobile,
+      screenWidth: viewport.width,
+      screenHeight: viewport.height,
+    });
+    await cdp.send("Emulation.setUserAgentOverride", { userAgent: device.userAgent });
+    await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: device.hasTouch, maxTouchPoints: device.hasTouch ? 5 : 0 });
   };
 
   const navigate = async (rawUrl: string) => {
@@ -198,35 +245,28 @@ const createLabSession = (socket: WebSocket) => {
     await sendState();
   };
 
+  // The page lives as long as the lab tab; a device change only swaps the emulation and reloads.
   const openDevice = async (targetUrl: string) => {
-    await closeContext();
-    const browser = await browserPromise;
-    const viewport = getViewport();
-    const newContext = await browser.newContext({
-      viewport,
-      deviceScaleFactor: device.deviceScaleFactor,
-      userAgent: device.userAgent,
-      isMobile: device.isMobile,
-      hasTouch: device.hasTouch,
-      ignoreHTTPSErrors: true,
-    });
-    await newContext.addInitScript(() => {
-      (window as any).__REACT_SCAN_MOBILE_LAB__ = true;
-    });
-    await newContext.addInitScript(installPageTools);
-    const newPage = await newContext.newPage();
-    const newCdp = await newContext.newCDPSession(newPage);
-    context = newContext;
-    page = newPage;
-    cdp = newCdp;
-    wirePage(newPage);
+    if (!page) {
+      const context = await contextPromise;
+      const newPage = await context.newPage();
+      const newCdp = await context.newCDPSession(newPage);
+      page = newPage;
+      cdp = newCdp;
+      wirePage(newPage);
+      newCdp.on("Page.screencastFrame", (frame) => {
+        send({ type: "frame", data: frame.data });
+        newCdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
+      });
+    } else {
+      await cdp?.send("Page.stopScreencast").catch(() => {});
+    }
+    await applyDeviceEmulation();
+    await cdp?.send("Emulation.setFocusEmulationEnabled", { enabled: true });
     await applyThrottle();
-    newCdp.on("Page.screencastFrame", (frame) => {
-      send({ type: "frame", data: frame.data });
-      newCdp.send("Page.screencastFrameAck", { sessionId: frame.sessionId }).catch(() => {});
-    });
     await startScreencast();
-    await navigate(targetUrl);
+    if (targetUrl && targetUrl !== page.url()) await navigate(targetUrl);
+    else await page.reload({ waitUntil: "commit" }).catch(() => {});
   };
 
   const enqueueInput = (dispatch: () => Promise<unknown>) => {
@@ -258,7 +298,7 @@ const createLabSession = (socket: WebSocket) => {
       if (!page || !cdp || !(width >= 320) || !(height >= 320)) return;
       fittedViewport = { width, height };
       await cdp.send("Page.stopScreencast").catch(() => {});
-      await page.setViewportSize(fittedViewport);
+      await applyDeviceEmulation();
       await startScreencast();
     },
     setDevice: async (message) => {
@@ -336,13 +376,17 @@ const createLabSession = (socket: WebSocket) => {
     text: (message) => {
       enqueueInput(async () => page?.keyboard.insertText(message.text));
     },
+    // The element and its CSS Pro snapshot come back from one evaluate, so the inspector fills in a single round trip.
     pick: async (message) => {
       if (!page) return;
-      const element = await page.evaluate(
-        ({ x, y }) => (window as any).__mobileLab?.pickAt(x, y) ?? null,
-        { x: message.x, y: message.y },
-      );
+      const { element, snapshot } = await page.evaluate(({ x, y }) => {
+        const element = (window as any).__mobileLab?.pickAt(x, y, false) ?? null;
+        const snapshot = element ? ((window as any).__mobileLabCssPro?.snapshot(element.nodeId) ?? null) : null;
+        if (element) (window as any).__mobileLab.highlightNode(element.nodeId);
+        return { element, snapshot };
+      }, { x: message.x, y: message.y });
       send({ type: "picked", element });
+      if (snapshot) send({ type: "cssPro", snapshot });
     },
     overflow: async () => {
       if (!page) return;
@@ -354,13 +398,63 @@ const createLabSession = (socket: WebSocket) => {
       const tree = await page.evaluate(() => (window as any).__mobileLab?.buildTree() ?? null);
       send({ type: "tree", tree });
     },
+    hoverAt: async (message) => {
+      await page?.evaluate(({ x, y }) => (window as any).__mobileLab?.hoverAt(x, y), { x: message.x, y: message.y }).catch(() => {});
+    },
+    // Lens' CSS Pro: every action runs in the page (css-pro/page.ts) and answers with a fresh snapshot of the element.
+    cssPro: async (message) => {
+      if (!page) return;
+      const snapshot = await page.evaluate(
+        ({ action, nodeId, property, value, scope, state }) => {
+          const cssPro = (window as any).__mobileLabCssPro;
+          if (!cssPro) return null;
+          if (action === "preview") {
+            cssPro.preview(nodeId, property, value);
+            return undefined;
+          }
+          const snapshot =
+            action === "edit"
+              ? cssPro.edit(nodeId, property, value, scope)
+              : action === "state"
+                ? cssPro.setState(nodeId, state)
+                : action === "reset"
+                  ? cssPro.reset(nodeId)
+                  : cssPro.snapshot(nodeId);
+          if (action !== "snapshot") (window as any).__mobileLab?.highlightNode(nodeId);
+          return snapshot;
+        },
+        {
+          action: String(message.action),
+          nodeId: Number(message.nodeId),
+          property: message.property ?? "",
+          value: message.value ?? null,
+          scope: message.scope ?? { media: null, state: null },
+          state: message.state ?? null,
+        },
+      );
+      if (snapshot !== undefined) send({ type: "cssPro", requestId: message.requestId, snapshot });
+    },
+    markers: async (message) => {
+      await page?.evaluate((markers) => (window as any).__mobileLab?.setMarkers(markers), message.markers ?? []).catch(() => {});
+    },
+    annotationStatus: async (message) => {
+      try {
+        send({ type: "annotationStatus", statuses: await fetchAnnotationStatuses(message.references ?? []) });
+      } catch {}
+    },
     highlightNode: async (message) => {
       await page?.evaluate((nodeId) => (window as any).__mobileLab?.highlightNode(nodeId), message.nodeId).catch(() => {});
     },
     selectNode: async (message) => {
       if (!page) return;
-      const element = await page.evaluate((nodeId) => (window as any).__mobileLab?.selectNode(nodeId) ?? null, message.nodeId);
+      const { element, snapshot } = await page.evaluate((nodeId) => {
+        const element = (window as any).__mobileLab?.selectNode(nodeId, false) ?? null;
+        const snapshot = element ? ((window as any).__mobileLabCssPro?.snapshot(nodeId) ?? null) : null;
+        if (element) (window as any).__mobileLab.highlightNode(nodeId);
+        return { element, snapshot };
+      }, message.nodeId);
       send({ type: "picked", element, source: "tree" });
+      if (snapshot) send({ type: "cssPro", snapshot });
     },
     clearMarks: async () => {
       await page?.evaluate(() => (window as any).__mobileLab?.clearMarks()).catch(() => {});
@@ -394,16 +488,17 @@ const createLabSession = (socket: WebSocket) => {
       if (pickedElement?.component) attributes.componente = pickedElement.component;
       if (recentErrors.length) attributes.erroresRecientes = recentErrors.join("\n");
       try {
-        await createMobileAnnotation({
+        const annotation = await createMobileAnnotation({
           pageUrl: page.url(),
           comment: message.comment,
           element: pickedElement ? `${pickedElement.tag} "${pickedElement.text}"` : "pantalla completa",
           elementPath: pickedElement?.selector ?? "",
+          reactComponents: (pickedElement?.components ?? []).join(" < "),
           attributes,
         });
-        send({ type: "annotated", ok: true, capture: filePath });
+        send({ type: "annotated", ok: true, queueId: message.queueId, annotationId: annotation.id, sessionId: annotation.sessionId, capture: filePath });
       } catch (error) {
-        send({ type: "annotated", ok: false, error: (error as Error).message });
+        send({ type: "annotated", ok: false, queueId: message.queueId, error: (error as Error).message });
       }
     },
   };
@@ -424,7 +519,7 @@ const createLabSession = (socket: WebSocket) => {
     }
   });
 
-  socket.on("close", () => void closeContext());
+  socket.on("close", () => void closePage());
 
   send({
     type: "init",
@@ -443,6 +538,8 @@ const createLabSession = (socket: WebSocket) => {
 
 let viteMiddlewares: ((request: any, response: any) => void) | null = null;
 const httpServer = createHttpServer((request, response) => viteMiddlewares?.(request, response));
+
+await buildCssPro();
 
 const vite = await createViteServer({
   root: path.join(PACKAGE_DIR, "app"),
@@ -466,6 +563,7 @@ httpServer.listen(PORT, () => {
 });
 
 const shutdown = async () => {
+  await saveSessions();
   await (await browserPromise).close().catch(() => {});
   await vite.close();
   process.exit(0);
