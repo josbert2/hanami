@@ -157,24 +157,29 @@ const destinationCardHtml = () => {
   const canPick = (destinations?.workspaces.length ?? 0) > 1;
   const head = `<div style="display:flex;align-items:center;gap:8px;white-space:nowrap">${dot(STATE_COLORS[state])}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">Va a <b style="color:#fff">${escapeHtml(name)}</b> <span style="color:#8b8f98">· ${STATE_LABELS[state]}</span></span>${chosen?.match ? tag("coincide") : ""}${canPick ? `<button type="button" data-dest-toggle aria-label="Cambiar workspace" style="margin-left:auto;width:22px;height:22px;border:0;border-radius:6px;background:${isPickerOpen ? "rgba(255,255,255,0.1)" : "transparent"};color:#8cc2ff;cursor:pointer;display:grid;place-items:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="${isPickerOpen ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"}"/></svg></button>` : ""}</div>`;
   const picker = isPickerOpen && destinations
-    ? `<div style="display:grid;gap:2px;margin:-2px -4px 0">${destinations.workspaces
+    ? `<div style="display:grid;gap:2px;margin:-2px -4px 0;max-height:166px;overflow-y:auto">${[...destinations.workspaces]
+        .sort((first, second) => Number(second.match) - Number(first.match))
         .map((workspace) => `<button type="button" data-dest-workspace="${escapeHtml(workspace.id)}" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border:0;border-radius:8px;background:${workspace.id === chosenWorkspaceId ? "rgba(255,255,255,0.07)" : "transparent"};color:#e7e7ea;font:12px/1 Inter,system-ui,sans-serif;cursor:pointer;text-align:left;white-space:nowrap">${dot(STATE_COLORS[workspace.state])}${escapeHtml(workspace.name)} <span style="color:#8b8f98">· ${STATE_LABELS[workspace.state]}</span>${workspace.match ? `<span style="margin-left:auto">${tag("coincide")}</span>` : ""}</button>`)
         .join("")}</div>`
     : "";
   const team = destinations?.team ?? [];
-  const face = (agent: DestinationAgent, index: number, isPicked: boolean, isSelectable: boolean) =>
-    `<${isSelectable ? `button type="button" data-dest-agent="${agent.number}" title="${escapeHtml(agent.label)}"` : `span title="${escapeHtml(agent.label)}"`} style="position:relative;width:24px;height:24px;border:0;padding:0;border-radius:7px;background:${AGENT_TINTS[index % AGENT_TINTS.length]};margin-left:${index ? "-6px" : "0"};box-shadow:0 0 0 2px ${isPicked ? "#2f8cff" : "#232327"};color:#3a2516;font:700 10px/24px Inter,system-ui,sans-serif;text-align:center;cursor:${isSelectable ? "pointer" : "default"};z-index:${isPicked ? 2 : 1}">${agent.number}<i style="position:absolute;right:-3px;bottom:-3px;width:8px;height:8px;border-radius:99px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${isSelectable ? "button" : "span"}>`;
+  // Caritas separadas (no encimadas): cada una con su número centrado y el estado en la esquina.
+  const face = (agent: DestinationAgent, index: number, isPicked: boolean, isSelectable: boolean) => {
+    const tag = isSelectable ? "button" : "span";
+    const attrs = isSelectable ? ` type="button" data-dest-agent="${agent.number}"` : "";
+    return `<${tag}${attrs} title="${escapeHtml(agent.label)} · ${STATE_LABELS[agent.state]}" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:999px;background:${AGENT_TINTS[index % AGENT_TINTS.length]};box-shadow:${isPicked ? "0 0 0 2px #232327, 0 0 0 4px #2f8cff" : "none"};color:#3a2516;font:700 11px/1 Inter,system-ui,sans-serif;cursor:${isSelectable ? "pointer" : "default"};opacity:${isSelectable && !isPicked ? 0.7 : 1};transition:opacity 150ms ease, box-shadow 150ms ease">${agent.number}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${tag}>`;
+  };
   const who = team.length
     ? `<div style="height:1px;background:rgba(255,255,255,0.06)"></div>
-       <div style="display:flex;align-items:center;gap:8px"><span style="color:#8b8f98">Lo hace</span><span style="margin-left:auto;display:flex">${team.map((agent, index) => face(agent, index, delegate.kind === "agent" && delegate.number === agent.number, delegate.kind === "agent")).join("")}</span></div>
-       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;padding:2px;border-radius:9px;background:#18181b">${(
+       <div style="display:flex;align-items:center;gap:8px"><span style="color:#8b8f98">Lo hace</span><span style="margin-left:auto;display:flex;align-items:center;gap:6px">${team.map((agent, index) => face(agent, index, delegate.kind === "agent" && delegate.number === agent.number, delegate.kind === "agent")).join("")}</span></div>
+       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px;background:#141416">${(
          [
            ["claude", "Claude"],
            ["agent", "Un agente"],
            ["team", "Equipo"],
          ] as const
        )
-         .map(([kind, label]) => `<button type="button" data-dest-delegate="${kind}" style="height:26px;border:0;border-radius:7px;background:${delegate.kind === kind ? "#2f2f35" : "transparent"};color:${delegate.kind === kind ? "#fff" : "#8b8f98"};font:600 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer">${label}</button>`)
+         .map(([kind, label]) => `<button type="button" data-dest-delegate="${kind}" style="display:flex;align-items:center;justify-content:center;height:28px;margin:0;padding:0 4px;border:0;border-radius:8px;background:${delegate.kind === kind ? "#2f2f35" : "transparent"};box-shadow:${delegate.kind === kind ? "0 1px 2px rgba(0,0,0,0.4)" : "none"};color:${delegate.kind === kind ? "#fff" : "#8b8f98"};font:600 12px/1 Inter,system-ui,sans-serif;text-align:center;white-space:nowrap;cursor:pointer">${label}</button>`)
          .join("")}</div>`
     : "";
   return head + picker + who;
