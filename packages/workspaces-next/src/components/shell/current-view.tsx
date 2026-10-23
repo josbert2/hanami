@@ -20,6 +20,7 @@ const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, ComponentType> = {
   board: lazyView(() => import("@/components/views/board/board-view").then((module) => module.BoardView)),
   panel: lazyView(() => import("@/components/views/panel/work-panel-view").then((module) => module.WorkPanelView)),
   office: lazyView(() => import("@/components/views/office/office-view").then((module) => module.OfficeView)),
+  director: lazyView(() => import("@/components/views/director/director-view").then((module) => module.DirectorView)),
   tabs: lazyView(() => import("@/components/views/tabs/tabs-view").then((module) => module.TabsView)),
   copy: lazyView(() => import("@/components/views/copy/copy-view").then((module) => module.CopyView)),
   backgrounds: lazyView(() => import("@/components/views/backgrounds/backgrounds-view").then((module) => module.BackgroundsView)),

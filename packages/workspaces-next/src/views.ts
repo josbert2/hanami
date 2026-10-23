@@ -1,4 +1,4 @@
-export const VIEWS = ["workspaces", "summary", "mochi", "knowledge", "agents", "board", "panel", "office", "tabs", "copy", "backgrounds", "fluent", "notes", "studio", "mockups", "transfer", "attachments", "settings"] as const;
+export const VIEWS = ["workspaces", "summary", "mochi", "knowledge", "agents", "board", "panel", "office", "director", "tabs", "copy", "backgrounds", "fluent", "notes", "studio", "mockups", "transfer", "attachments", "settings"] as const;
 
 export type View = (typeof VIEWS)[number];
 

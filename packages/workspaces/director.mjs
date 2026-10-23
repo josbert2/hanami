@@ -4,6 +4,8 @@
 // corridas. Si el repo ya trae sus propias reglas (CLAUDE.md, docs/INDEX.md), el director las usa también.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { ECC_DEFAULTS, eccAgents, eccPromptLines, eccSkills, eccState } from "./director-ecc.mjs";
+import { VAULT_DEFAULTS, vaultPromptLines, vaultState } from "./director-vault.mjs";
 import { join } from "node:path";
 
 const DIRECTOR_DIRECTORY = join(homedir(), ".config", "react-scan-lens", "director");
@@ -22,6 +24,10 @@ const DEFAULT_CONFIG = {
   // Lo que el director usa en este proyecto. Vacío = nada forzado (Claude igual ve los del proyecto).
   skills: [],
   agents: [],
+  // Piezas de ECC (director-ecc.mjs), cada una con su interruptor; las recomendadas vienen prendidas.
+  ecc: ECC_DEFAULTS,
+  // Vault de Obsidian (director-vault.mjs): por ahora uno aparte, para probar.
+  vault: VAULT_DEFAULTS,
 };
 
 // Tope de lo que se le pasa al agente de cada archivo en cada pedido: el resto lo lee él si le hace falta.
@@ -57,7 +63,8 @@ const readText = (filePath) => {
 
 export const directorConfig = (workspaceId) => {
   try {
-    return { ...DEFAULT_CONFIG, ...JSON.parse(readFileSync(join(folderFor(workspaceId), "config.json"), "utf8")) };
+    const stored = JSON.parse(readFileSync(join(folderFor(workspaceId), "config.json"), "utf8"));
+    return { ...DEFAULT_CONFIG, ...stored, ecc: { ...ECC_DEFAULTS, ...stored.ecc }, vault: { ...VAULT_DEFAULTS, ...stored.vault } };
   } catch {
     return { ...DEFAULT_CONFIG };
   }
@@ -71,6 +78,15 @@ export const updateDirectorConfig = (workspaceId, patch) => {
   if (typeof patch?.updateDocs === "boolean") next.updateDocs = patch.updateDocs;
   if (Array.isArray(patch?.skills)) next.skills = patch.skills.filter((x) => typeof x === "string").slice(0, 40);
   if (Array.isArray(patch?.agents)) next.agents = patch.agents.filter((x) => typeof x === "string").slice(0, 40);
+  if (patch?.ecc && typeof patch.ecc === "object") {
+    next.ecc = { ...next.ecc };
+    for (const key of Object.keys(ECC_DEFAULTS)) if (typeof patch.ecc[key] === "boolean") next.ecc[key] = patch.ecc[key];
+  }
+  if (patch?.vault && typeof patch.vault === "object") {
+    next.vault = { ...next.vault };
+    if (typeof patch.vault.enabled === "boolean") next.vault.enabled = patch.vault.enabled;
+    if (typeof patch.vault.root === "string" && patch.vault.root.trim().startsWith("/")) next.vault.root = patch.vault.root.trim().slice(0, 400);
+  }
   writeAtomic(join(ensureFolder(workspaceId), "config.json"), `${JSON.stringify(next, null, 2)}\n`);
   return next;
 };
@@ -103,6 +119,42 @@ export const appendDirectorHistory = (workspaceId, entry) => {
   if (all.length > MAX_HISTORY) writeAtomic(file, `${all.slice(-MAX_HISTORY).map((line) => JSON.stringify(line)).join("\n")}\n`);
 };
 
+// En qué paso del ciclo va una corrida, deducido de las herramientas que usa: leer antes de tocar es «ubica», una
+// prueba antes del primer cambio es «reproduce», editar el repo es «arregla», una prueba después es «verifica» y
+// escribir los archivos del Director o el vault es «documenta».
+export const DIRECTOR_STEPS = ["ubica", "reproduce", "arregla", "verifica", "documenta"];
+const READ_TOOLS = new Set(["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch"]);
+const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
+// By the command that runs, not by file names: `cat carrito.test.mjs` is reading, not testing.
+const CHECK_COMMAND = /(^|[\s;&|(])((npm|pnpm|yarn|bun)\s+(run\s+)?(test|lint|typecheck|check|build)\b|(npx\s+)?(vitest|jest|pytest|phpunit|tsc|eslint|biome|oxlint|playwright)\b|node\s+--test\b|(cargo|go)\s+test\b|php\s+artisan\s+test\b|vp\s+(check|lint|build)\b)/;
+const WRITES_TO = /(>>?|\btee\b|\bcp\b|\bmv\b|\bmkdir\b|\bsed\s+-i\b)/;
+
+export const newDirectorSteps = (workspaceId) => ({ config: directorConfig(workspaceId), counts: Object.fromEntries(DIRECTOR_STEPS.map((step) => [step, 0])), order: [], current: null, edited: false });
+
+export const trackDirectorStep = (steps, toolName, toolInput) => {
+  const { config } = steps;
+  const filePath = String(toolInput?.file_path ?? toolInput?.notebook_path ?? "");
+  const command = String(toolInput?.command ?? "");
+  const isDocs = (text) => text.includes(DIRECTOR_DIRECTORY) || Boolean(config.vault?.root && text.includes(config.vault.root));
+  let step = null;
+  if (EDIT_TOOLS.has(toolName)) {
+    if (isDocs(filePath)) step = !steps.edited && filePath.endsWith(DIRECTOR_FILES.contexto.file) ? "ubica" : "documenta";
+    else {
+      step = "arregla";
+      steps.edited = true;
+    }
+  } else if (toolName === "Bash") {
+    if (isDocs(command) && WRITES_TO.test(command)) step = "documenta";
+    else if ((config.verifyCommand && command.includes(config.verifyCommand)) || CHECK_COMMAND.test(command)) step = steps.edited ? "verifica" : "reproduce";
+    else if (!steps.edited) step = "ubica";
+  } else if (READ_TOOLS.has(toolName) && !steps.edited) step = steps.current === "reproduce" ? "reproduce" : "ubica";
+  if (!step) return null;
+  steps.counts[step] += 1;
+  if (steps.order.at(-1) !== step) steps.order.push(step);
+  steps.current = step;
+  return step;
+};
+
 /** Las reglas y docs que el repo ya trae, para usarlas en vez de inventar otras. */
 const repoDocsOf = (projectPath) => {
   if (!projectPath) return [];
@@ -126,7 +178,7 @@ const listDir = (dir) => {
 };
 
 /** Skills y comandos que Claude puede usar en este proyecto: los del repo y los tuyos (~/.claude). */
-const skillsFor = (projectPath) => {
+const skillsFor = (projectPath, withEcc) => {
   const out = new Map();
   const roots = [projectPath ? { dir: join(projectPath, ".claude"), origin: "proyecto" } : null, { dir: join(homedir(), ".claude"), origin: "tuyo" }].filter(Boolean);
   for (const { dir, origin } of roots) {
@@ -144,11 +196,12 @@ const skillsFor = (projectPath) => {
       out.set(name, { name, description: frontmatterOf(join(dir, "commands", entry.name)).description.slice(0, 200), kind: "comando", origin });
     }
   }
+  if (withEcc) for (const skill of eccSkills()) if (!out.has(skill.name)) out.set(skill.name, skill);
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 };
 
 /** Subagentes: los de Claude Code del proyecto y tuyos (.claude/agents) y los de Workspaces para este workspace. */
-const agentsFor = (projectPath, workspaceAgents) => {
+const agentsFor = (projectPath, workspaceAgents, withEcc) => {
   const out = new Map();
   const roots = [projectPath ? { dir: join(projectPath, ".claude", "agents"), origin: "proyecto" } : null, { dir: join(homedir(), ".claude", "agents"), origin: "tuyo" }].filter(Boolean);
   for (const { dir, origin } of roots) {
@@ -162,6 +215,7 @@ const agentsFor = (projectPath, workspaceAgents) => {
   for (const agent of workspaceAgents ?? []) {
     if (!out.has(agent.id)) out.set(agent.id, { id: agent.id, name: agent.name ?? agent.id, description: String(agent.description ?? "").slice(0, 200), origin: "workspaces" });
   }
+  if (withEcc) for (const agent of eccAgents()) if (!out.has(agent.id)) out.set(agent.id, agent);
   return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
 };
 
@@ -173,14 +227,17 @@ export const directorState = (workspace, workspaceAgents = []) => {
       return [key, { title: entry.title, path, text: readText(path) }];
     }),
   );
+  const config = directorConfig(workspace.id);
   return {
     workspaceId: workspace.id,
     folder,
-    config: directorConfig(workspace.id),
+    config,
     files,
     repoDocs: repoDocsOf(workspace.path),
-    available: { skills: skillsFor(workspace.path), agents: agentsFor(workspace.path, workspaceAgents) },
+    available: { skills: skillsFor(workspace.path, config.ecc.sources), agents: agentsFor(workspace.path, workspaceAgents, config.ecc.sources) },
     history: readHistory(workspace.id).reverse(),
+    ecc: eccState(workspace.path),
+    vault: vaultState(config.vault, workspace),
   };
 };
 
@@ -192,6 +249,7 @@ export const directorPrompt = (workspace, text, workspaceAgents = []) => {
   const { config, files } = state;
   const sinContexto = !files.contexto.text.trim();
   const repoDocs = config.useRepoDocs ? state.repoDocs : [];
+  const ecc = eccPromptLines(config.ecc, workspace.path);
   const recientes = state.history.slice(0, HISTORY_SHOWN).map((h) => `- ${new Date(h.endedAt).toISOString().slice(0, 16).replace("T", " ")} · ${h.state} · ${h.title}${h.files?.length ? ` (${h.files.length} archivos)` : ""}`);
 
   const lines = [
@@ -201,7 +259,7 @@ export const directorPrompt = (workspace, text, workspaceAgents = []) => {
     "1. Ubica: lee el contexto de abajo y las docs del repo; di qué archivos y módulos vas a tocar y qué más podría afectarse.",
     "2. Reproduce: si es un bug, primero una prueba o verificación que falle.",
     "3. Arregla con el cambio más chico que resuelve el pedido.",
-    `4. Verifica: ${config.verifyCommand ? `corre \`${config.verifyCommand}\`` : "corre las pruebas y el chequeo de tipos que use el proyecto"} y no des nada por hecho sin el comando que lo prueba.`,
+    `4. Verifica: ${[config.verifyCommand ? `corre \`${config.verifyCommand}\`` : null, ecc.verify, config.verifyCommand || ecc.verify ? null : "corre las pruebas y el chequeo de tipos que use el proyecto"].filter(Boolean).join("; además, ")} y no des nada por hecho sin el comando que lo prueba.`,
     "5. Resume corto: qué cambiaste, la evidencia, qué quedó pendiente.",
     "No inventes: si no lo verificaste en el código, dilo. No toques producción, bases reales ni canales reales sin confirmación explícita.",
   ];
@@ -214,6 +272,10 @@ export const directorPrompt = (workspace, text, workspaceAgents = []) => {
       `- ${files.contexto.path}: sólo si cambió algo del proyecto (stack, comandos, estructura).`,
     );
   }
+  if (ecc.learn) lines.push("", ecc.learn);
+  const vaultLines = vaultPromptLines(config.vault, workspace);
+  if (vaultLines.length) lines.push("", ...vaultLines);
+  if (ecc.instincts.length) lines.push("", "Instintos que ECC aprendió de este proyecto (confianza entre corchetes); síguelos cuando calcen:", ...ecc.instincts);
   if (sinContexto) {
     lines.push(
       "",
@@ -223,11 +285,19 @@ export const directorPrompt = (workspace, text, workspaceAgents = []) => {
   if (repoDocs.length) lines.push("", `El repo trae sus propias reglas y docs; léelas y respétalas por sobre lo genérico: ${repoDocs.join(", ")}.`);
   if (config.skills.length) {
     const info = new Map(state.available.skills.map((x) => [x.name, x]));
-    lines.push("", "Skills y comandos de este proyecto: úsalos (herramienta Skill o /nombre) cuando el pedido calce:", ...config.skills.map((n) => `- ${n}${info.get(n)?.description ? `: ${info.get(n).description}` : ""}`));
+    lines.push(
+      "",
+      "Skills y comandos de este proyecto: úsalos (herramienta Skill o /nombre) cuando el pedido calce. Los de ECC no están instalados como plugin: lee su archivo y síguelo:",
+      ...config.skills.map((n) => `- ${n}${info.get(n)?.description ? `: ${info.get(n).description}` : ""}${info.get(n)?.origin === "ecc" ? ` (ECC: ${info.get(n).file})` : ""}`),
+    );
   }
   if (config.agents.length) {
     const info = new Map(state.available.agents.map((x) => [x.id, x]));
-    lines.push("", "Delega en estos subagentes cuando corresponda (herramienta Task) y verifica lo que entregan:", ...config.agents.map((n) => `- ${n}${info.get(n)?.description ? `: ${info.get(n).description}` : ""}`));
+    lines.push(
+      "",
+      "Delega en estos subagentes cuando corresponda (herramienta Task) y verifica lo que entregan. Para los de ECC lanza un subagente general-purpose y pásale como instrucciones el contenido de su archivo:",
+      ...config.agents.map((n) => `- ${info.get(n)?.name ?? n}${info.get(n)?.description ? `: ${info.get(n).description}` : ""}${info.get(n)?.origin === "ecc" ? ` (ECC: ${info.get(n).file})` : ""}`),
+    );
   }
   if (config.rules.trim()) lines.push("", "Reglas de este proyecto:", config.rules.trim());
   for (const key of ["contexto", "progreso", "aprendido"]) {

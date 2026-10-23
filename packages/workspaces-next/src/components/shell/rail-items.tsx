@@ -52,6 +52,12 @@ export const RAIL_ITEMS: RailItem[] = [
     icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 21V8l9-5 9 5v13"></path><path d="M9 21v-6h6v6M8 11h.01M16 11h.01"></path></svg>,
   },
   {
+    view: "director",
+    title: "Director: lo que sabe de cada proyecto",
+    label: "Director",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"></path><path d="M9 3v15M15 6v15"></path></svg>,
+  },
+  {
     view: "tabs",
     title: "Pestañas guardadas",
     label: "Pestañas",
