@@ -198,7 +198,7 @@ const TeamChannel = ({ team, sessionId, workspaceId, title }: { team: TeamSnapsh
         </div>
       ) : null}
       <Composer
-        placeholder="Escribe una tarea. Usa @2 o @nombre para elegir a quién"
+        placeholder="Escribe una tarea. Usa @2 o @nombre para elegir a quién · Esc vuelve a caminar"
         onSend={send}
         target={
           <span className="tc-target">
@@ -332,7 +332,7 @@ const AgentChat = ({ agent, team, sessionId, workspaceId, onOpenSession }: { age
         ) : null}
       </div>
       <Composer
-        placeholder={`Escribe a ${agentName(agent)}: más trabajo o una corrección`}
+        placeholder={`Escribe a ${agentName(agent)}: más trabajo o una corrección · Esc vuelve a caminar`}
         onSend={send}
         extra={
           isBusy ? (

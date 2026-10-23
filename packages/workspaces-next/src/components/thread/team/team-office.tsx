@@ -1,5 +1,5 @@
 import { type MouseEvent as ReactMouseEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isTypingTarget, useOfficeWalker } from "./use-office-walker";
+import { canStandAt, isTypingTarget, useOfficeWalker } from "./use-office-walker";
 import { useWalkingAgents } from "./use-walking-agents";
 import { roomAt, type TeamRoom } from "./team-rooms";
 import { REACTIONS, type Reaction, TeamBottomBar } from "./team-bottom-bar";
@@ -10,9 +10,19 @@ import { TeamOfficeTemplates } from "./team-office-templates";
 import { blockedOutsideOpen, useStudioPlan, useStudioTiles, useTeamStudioStore } from "./team-studio";
 import { useOfficeStudio } from "./team-studio-layer";
 import { useOfficePets } from "./use-office-pets";
+import { useAgentLife } from "./use-agent-life";
+import { playEffect, playStep, startMusic, stopMusic } from "./office-sounds";
+import { useOfficePresence } from "./use-office-presence";
+import { type OfficeGame, TeamOfficeGame } from "./team-office-games";
+import { TeamMeeting } from "./team-office-reports";
+import { TeamOfficeBoards } from "./team-office-boards";
+import { TEAM_OFFICE_BOARD_SPOTS, TEAM_OFFICE_PONG_SPOTS, TEAM_OFFICE_PROPS } from "./team-office-map";
+import type { WorldThing, WorldThingKind } from "./agent-idle";
+import { useRunsStore } from "@/live/runs-store";
+import { useChecklistStore } from "@/components/thread/checklist/checklist-store";
 import { CAR_HEIGHT_PX, CAR_SPRITES, CAR_WIDTH_PX, useVehicleStore } from "./team-vehicles";
 import { gatherUrl } from "@/components/views/office/gather-images";
-import { avatarOnMap, type CharacterFacing, type CharacterRef, useMyCharacter } from "./team-characters";
+import { avatarOnMap, type CharacterFacing, type CharacterRef, useMyCharacter, useMyCharacterStore } from "./team-characters";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { agentFace, agentName } from "./team-names";
 import { useTeamOfficeStore } from "./team-office-store";
@@ -81,6 +91,25 @@ const DEFAULT_ZOOM = 1.3;
 const MINIMAP_WIDTH_PX = 184;
 const AVATAR_CENTER_PX = 32;
 const AVATAR_SIZE_PX = 64;
+const BUBBLE_ABOVE_TAG_PX = 34;
+const VISIT_GAP_PX = 64;
+const STEP_SOUND_MS = 300;
+const GAME_REACH_PX = 56;
+const GAME_PATTERN = /pong|ping|table_pool|pool_table|arcade/i;
+const THING_PATTERNS: readonly (readonly [WorldThingKind, RegExp])[] = [
+  ["arcade", /arcade/i],
+  ["play", /pong|ping|table_pool|pool_table/i],
+  ["coffee", /coffee|espresso|kettle|fridge|vending|cooler|microwave/i],
+  ["read", /book|shelf|library/i],
+  ["board", /whiteboard|chalkboard/i],
+  ["water", /plant|tree|fern|flower|cactus|monstera|bush/i],
+  ["rest", /couch|sofa|armchair|beanbag|bench/i],
+];
+const ZONE_THINGS: Partial<Record<string, WorldThingKind>> = { kitchen: "coffee", library: "read", focus: "rest", meeting: "board" };
+const ZONE_THING_PX = 64;
+
+// The light through the windows: warm in the morning, orange at dusk, a blue dark at night.
+const lightOfHour = (hour: number) => (hour >= 21 || hour < 6 ? "night" : hour >= 18 ? "dusk" : hour < 9 ? "morning" : null);
 const FEET_FROM_TOP_PX = 56;
 const CAR_WHEELS_BELOW_FEET_PX = 8;
 const DESK_SIT_PX = 56;
@@ -175,14 +204,78 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
   const myLook = avatarOnMap(useMyCharacter(), me.facing);
   const vehicle = useVehicleStore((state) => state.vehicle);
   const { pets, nearbyPet, petIt } = useOfficePets(studio.items, me, studio.isOpen);
+  const myCharacter = useMyCharacterStore((state) => state.character);
+  const visitors = useOfficePresence(workspaceId, layout.id, me, myCharacter);
+  const [game, setGame] = useState<OfficeGame | null>(null);
+  // A ping-pong table (the map's, or one you placed) or an arcade within reach: X plays.
+  const meCenterX = me.x + 32;
+  const meFeetY = me.y + 56;
+  const reaches = (left: number, top: number, width: number, height: number) =>
+    meCenterX > left - GAME_REACH_PX && meCenterX < left + width + GAME_REACH_PX && meFeetY > top - GAME_REACH_PX && meFeetY < top + height + GAME_REACH_PX;
+  const nearbyGameItem = studio.items.find((item) => GAME_PATTERN.test(item.file) && reaches(item.left, item.top, item.width, item.height));
+  const isNearMapPong = Boolean(layout.mapHtml) && TEAM_OFFICE_PONG_SPOTS.some((spot) => reaches(spot.left, spot.top, spot.width, spot.height));
+  const nearbyGame: OfficeGame | null = isNearMapPong ? "pong" : nearbyGameItem ? (/arcade/i.test(nearbyGameItem.file) ? "snake" : "pong") : null;
+  // Soft steps while you walk; lo-fi while you're in the focus room.
+  useEffect(() => {
+    if (!me.isMoving || vehicle !== "walk") return;
+    playStep();
+    const timer = window.setInterval(playStep, STEP_SOUND_MS);
+    return () => window.clearInterval(timer);
+  }, [me.isMoving, vehicle]);
   const selectTab = useCallback((next: TeamChatTab) => setTab(next), []);
   const focusAgent = (agent: TeamAgent) => {
     setIsChatOpen(true);
     setTab(agent.number);
   };
+  // From the people list: open its chat and walk over to it.
+  const visitAgent = (agent: TeamAgent) => {
+    focusAgent(agent);
+    const target = agentPositions.current.get(agent.number);
+    if (target) me.goTo(target.x - VISIT_GAP_PX, target.y);
+  };
 
   let freeIndex = 0;
-  const seats = agents.map((agent) => ({ agent, seat: seatOf(layout, agent, isBusy(agent) || agent.lastState === "error" ? 0 : freeIndex++) }));
+  const [isMeeting, setIsMeeting] = useState(false);
+  const agentPositions = useRef(new Map<number, { x: number; y: number }>());
+  const runs = useRunsStore((state) => state.runs);
+  const liveActivity = (agent: TeamAgent) => (agent.runId ? runs[agent.runId]?.activity : undefined) ?? agent.activity ?? null;
+  // Everything idle agents can use: the Lens map's own things, what you placed with the Estudio, and marked zones.
+  const world: WorldThing[] = [
+    ...(layout.mapHtml ? TEAM_OFFICE_PROPS : []),
+    ...(layout.mapHtml ? TEAM_OFFICE_BOARD_SPOTS.map((spot) => ({ kind: "board" as const, ...spot })) : []),
+    ...(layout.mapHtml ? TEAM_OFFICE_PONG_SPOTS.map((spot) => ({ kind: "play" as const, ...spot })) : []),
+    ...studio.items.flatMap((item): WorldThing[] => {
+      const kind = THING_PATTERNS.find(([, pattern]) => pattern.test(item.file))?.[0];
+      return kind ? [{ kind, left: item.left, top: item.top, width: item.width, height: item.height }] : [];
+    }),
+    ...studioPlan.zones.flatMap((zone): WorldThing[] => {
+      const kind = ZONE_THINGS[zone.kind];
+      return kind ? [{ kind, left: zone.left + zone.width / 2 - ZONE_THING_PX / 2, top: zone.top + zone.height / 2 - ZONE_THING_PX / 2, width: ZONE_THING_PX, height: ZONE_THING_PX }] : [];
+    }),
+  ];
+  const lives = useAgentLife({
+    agents,
+    log: team.log,
+    me,
+    rooms: layout.rooms,
+    liveActivity,
+    canStand: (x, y) => canStandAt(layout, studio.solids, x, y),
+    isMeeting,
+    world,
+    onNeedsYou: () => playEffect("needs-you"),
+    onDone: () => playEffect("done"),
+    positionOf: (number) => {
+      const position = agentPositions.current.get(number);
+      return position ? { left: position.x, top: position.y } : null;
+    },
+  });
+  // Where each agent goes: its own errand (to you, a meeting, a stroll) or its desk / the couch.
+  const seats = agents.map((agent) => {
+    const seat = seatOf(layout, agent, isBusy(agent) || agent.lastState === "error" ? 0 : freeIndex++);
+    const errand = lives.get(agent.number)?.spot;
+    const facing = lives.get(agent.number)?.facing ?? "down";
+    return { agent, seat: errand ? { ...seat, avatarLeft: errand.left, avatarTop: errand.top, tagLeft: errand.left + 32, tagTop: errand.top - 24, facing, isAtDesk: true } : seat };
+  });
   const freeSeats = seats.filter(({ seat }) => !seat.isAtDesk);
   const nearby = seats
     .map((entry) => ({ ...entry, distance: Math.hypot(entry.seat.avatarLeft - me.x, entry.seat.avatarTop - me.y) }))
@@ -191,6 +284,12 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
   const nearbyAgent = nearby?.agent ?? null;
   const goToView = useGoToView();
   const room = roomAt(layout.rooms, me.x + AVATAR_CENTER_PX, me.y + AVATAR_CENTER_PX);
+  const isInFocusRoom = room?.kind === "focus";
+  useEffect(() => {
+    if (isInFocusRoom) startMusic();
+    else stopMusic();
+  }, [isInFocusRoom]);
+  useEffect(() => () => stopMusic(), []);
   const [hoveredRoom, setHoveredRoom] = useState<TeamRoom | null>(null);
   const [hoveredDesk, setHoveredDesk] = useState<number | null>(null);
   const [reaction, setReaction] = useState<{ id: Reaction; at: number } | null>(null);
@@ -247,16 +346,34 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
     setTab(deskAgent.number);
   }, [deskAgent?.number]);
 
+  const releaseTyping = () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== pageRef.current && active.closest("input, textarea, select, [contenteditable='true']")) active.blur();
+    pageRef.current?.focus({ preventScroll: true });
+  };
   // The composer behind keeps the focus otherwise: the office takes it so the arrows and Enter land here.
   useEffect(() => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && !active.closest(".tof-page")) active.blur();
     pageRef.current?.focus({ preventScroll: true });
   }, []);
-  const walking = useWalkingAgents(seats.map(({ agent, seat }) => `${agent.number}:${seat.avatarLeft}:${seat.avatarTop}`));
+  const walks = useWalkingAgents(
+    seats.map(({ agent, seat }) => ({ number: agent.number, left: seat.avatarLeft, top: seat.avatarTop })),
+    (x, y) => canStandAt(layout, studio.solids, x, y),
+    layout.width,
+    layout.height,
+  );
+  // The couch's shared tag lists who's already sitting there (one still walking has its own tag).
+  const couchSeats = freeSeats.filter(({ agent }) => !walks.has(agent.number));
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // Esc in the chat (or any field of the office) gives the arrows back to walking instead of closing the office.
+      if (event.key === "Escape" && isTypingTarget(event.target)) {
+        event.preventDefault();
+        releaseTyping();
+        return;
+      }
       if (isTypingTarget(event.target)) return;
       const studioState = useTeamStudioStore.getState();
       const { selection } = studioState;
@@ -281,6 +398,11 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
         petIt(nearbyPet.id);
         return;
       }
+      if ((event.key === "x" || event.key === "X") && nearbyGame && !studioState.isOpen) {
+        event.preventDefault();
+        setGame(nearbyGame);
+        return;
+      }
       if (event.key === "Enter" && nearbyAgent) {
         event.preventDefault();
         setIsChatOpen(true);
@@ -289,7 +411,7 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [nearbyAgent, nearbyPet, petIt, onClose, studioKey]);
+  }, [nearbyAgent, nearbyPet, nearbyGame, petIt, onClose, studioKey]);
 
   const toMap = (event: ReactMouseEvent) => {
     const stageElement = event.currentTarget.closest(".tof-stage");
@@ -307,7 +429,8 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
         isPanelOpen={isPanelOpen}
         onTogglePanel={() => setIsPanelOpen((open) => !open)}
         onToggleChat={() => setIsChatOpen((open) => !open)}
-        onFocusAgent={focusAgent}
+        onFocusAgent={visitAgent}
+        visitors={visitors}
         onResize={onResize}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
         studioKey={studioKey}
@@ -328,6 +451,9 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
             if (desk !== hoveredDesk) setHoveredDesk(desk);
           }}
           onMouseDown={(event) => {
+            // Back from the chat: a click on the map lets go of the composer, so the arrows walk again (dragging
+            // prevents the default focus change, so it's done by hand).
+            releaseTyping();
             if (event.target instanceof HTMLElement && event.target.closest("button, .tof-zoom, .tof-mini, .tsb, .tof-bar, select")) return;
             // A double click walks you there (the second press of it; dragging would swallow the dblclick event).
             if (event.button === 0 && event.detail === 2 && !studio.isOpen) {
@@ -382,17 +508,35 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
             ) : null}
             {layout.mapHtml ? (
               <div style={{ display: isPlan ? "none" : "contents" }} dangerouslySetInnerHTML={{ __html: layout.mapHtml }} />
-            ) : (
+            ) : null}
+            {layout.mapHtml && !isPlan ? <TeamOfficeBoards workspaceId={workspaceId} onOpenPlan={() => {
+              onClose();
+              useChecklistStore.getState().openPanel(sessionId);
+            }} /> : null}
+            {lightOfHour(new Date().getHours()) && !isPlan ? <i className={`tof-light is-${lightOfHour(new Date().getHours())}`} style={{ width: layout.width, height: layout.height }} aria-hidden="true" /> : null}
+            {isPlan ? null : visitors.map((visitor) => {
+              const look = avatarOnMap(visitor.character ?? "me", visitor.facing);
+              return (
+                <span key={visitor.clientId} style={{ display: "contents" }}>
+                  <i className={`sp is-visitor ${look.className}${visitor.isMoving ? " is-walking" : ""}`} style={{ left: visitor.x, top: visitor.y, zIndex: 13, ...look.style }} aria-hidden="true" />
+                  <span className="mtag is-visitor" style={{ left: visitor.x + 32, top: visitor.y - ME_TAG_OFFSET_PX, zIndex: 60 }}>
+                    <i className="tof-presence is-available" />
+                    <span>{visitor.name || "Visita"}</span>
+                  </span>
+                </span>
+              );
+            })}
+            {layout.mapHtml ? null : (
               <img className="tof-template" src={layout.imageUrl ?? ""} alt="" draggable={false} style={{ width: layout.width, height: layout.height }} />
             )}
             {studio.mapLayer(toMap)}
-            {freeSeats.length ? (
+            {couchSeats.length ? (
               <span className="mtag" style={{ left: layout.loungeTag.left, top: layout.loungeTag.top, zIndex: 60 }}>
                 <i className="sg dot" />
-                {freeSeats.map(({ agent }, index) => (
+                {couchSeats.map(({ agent }, index) => (
                   <button key={agent.number} type="button" className={`tof-name${tab === agent.number ? " is-on" : ""}`} title="Libre" onClick={() => focusAgent(agent)}>
                     {agentName(agent)}
-                    {index < freeSeats.length - 1 ? "," : ""}
+                    {index < couchSeats.length - 1 ? "," : ""}
                   </button>
                 ))}
               </span>
@@ -400,17 +544,38 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
             {seats.map(({ agent, seat }) => (
               <div key={agent.number} style={{ display: "contents" }}>
                 {(() => {
-                  const isWalking = walking.has(agent.number);
-                  const look = avatarOnMap(seat.who, isWalking ? "down" : seat.facing);
-                  return <i className={`sp is-agent ${look.className}${isWalking ? " is-walking" : ""}`} style={{ left: seat.avatarLeft, top: seat.avatarTop, zIndex: isWalking ? 14 : 12, ...look.style }} aria-hidden="true" />;
+                  const walk = walks.get(agent.number);
+                  const life = lives.get(agent.number);
+                  const left = walk?.x ?? seat.avatarLeft;
+                  const top = walk?.y ?? seat.avatarTop;
+                  agentPositions.current.set(agent.number, { x: left, y: top });
+                  const look = avatarOnMap(seat.who, walk ? walk.facing : seat.facing, !walk && Boolean(life?.isDancing));
+                  const isWorkingAtDesk = agent.state === "working" && !walk && !life?.spot && layout.hasDesks && seat.facing === "up";
+                  return (
+                    <>
+                      {isWorkingAtDesk ? <i className="tof-screen-glow" style={{ left: left - 16, top: top - 58 }} aria-hidden="true" /> : null}
+                      <i className={`sp is-agent ${look.className}${walk ? " is-walking" : ""}`} style={{ left, top, zIndex: walk ? 14 : 12, ...look.style }} aria-hidden="true" />
+                      {life?.rally && !walk && !walks.has(life.partner ?? -1) ? (
+                        <i className="tof-rally" style={{ left: life.rally.left + 18, top: life.rally.top + life.rally.height / 2 - 16, width: life.rally.width - 36 }} aria-hidden="true">
+                          <b />
+                        </i>
+                      ) : null}
+                      {life?.bubble && !(walk && (life.bubble.kind === "idle" || life.bubble.kind === "talk")) ? (
+                        <button type="button" className={`tof-bubble is-${life.bubble.kind}`} style={{ left: left + 32, top: (walk ? top - 24 : seat.tagTop) - BUBBLE_ABOVE_TAG_PX }} onClick={() => focusAgent(agent)} title={life.bubble.text}>
+                          <span>{life.bubble.text}</span>
+                          {life.bubble.kind === "needs-you" ? <b>Responder</b> : null}
+                        </button>
+                      ) : null}
+                    </>
+                  );
                 })()}
-                {seat.isAtDesk ? (
-                  <button type="button" className={`mtag is-agent${tab === agent.number ? " is-on" : ""}`} style={{ left: seat.tagLeft, top: seat.tagTop, zIndex: 60 }} title={tagTitle(agent)} onClick={() => focusAgent(agent)}>
+                {seat.isAtDesk || walks.has(agent.number) ? (
+                  <button type="button" className={`mtag is-agent${tab === agent.number ? " is-on" : ""}`} style={{ left: walks.get(agent.number) ? (walks.get(agent.number)?.x ?? 0) + 32 : seat.tagLeft, top: walks.get(agent.number) ? (walks.get(agent.number)?.y ?? 0) - 24 : seat.tagTop, zIndex: 60 }} title={tagTitle(agent)} onClick={() => focusAgent(agent)}>
                     <TagSignal agent={agent} />
                     <span>{agentName(agent)}</span>
                   </button>
                 ) : null}
-                {agent.state === "working" && !agent.waitingFor && seat.isAtDesk ? (
+                {agent.state === "working" && !agent.waitingFor && seat.isAtDesk && !walks.has(agent.number) ? (
                   <span className="typing" style={{ left: seat.tagLeft + 52, top: seat.tagTop + 2 }}>
                     <i />
                     <i />
@@ -465,6 +630,11 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
                     ) : null}
                   </span>
                 ))}
+            {nearbyGame && !nearbyPet && !studio.isOpen ? (
+              <button type="button" className="tof-talk" style={{ left: me.x + 32, top: me.y + (nearbyAgent ? 100 : 70) }} onClick={() => setGame(nearbyGame)}>
+                <kbd>X</kbd> {nearbyGame === "pong" ? "jugar ping-pong" : "jugar en el arcade"}
+              </button>
+            ) : null}
             {nearbyPet && !studio.isOpen ? (
               <button type="button" className="tof-talk" style={{ left: me.x + 32, top: me.y + (nearbyAgent ? 100 : 70) }} onClick={() => petIt(nearbyPet.id)}>
                 <kbd>X</kbd> {nearbyPet.isFollowing ? "que se quede aquí" : "acariciar al michi"}
@@ -497,7 +667,8 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
             />
           </div>
           {studio.toolbar({ cameraX, cameraY, scale })}
-          <TeamBottomBar onReact={(id) => setReaction({ id, at: Date.now() })} />
+          <TeamBottomBar onReact={(id) => setReaction({ id, at: Date.now() })} isMeeting={isMeeting} onMeeting={() => setIsMeeting((current) => !current)} />
+          {isMeeting ? <TeamMeeting team={team} onFocusAgent={focusAgent} onClose={() => setIsMeeting(false)} /> : null}
           <div className="tof-zoom">
             <button type="button" aria-label="Acercar" onClick={() => zoomBy(1)}>
               +
@@ -532,6 +703,7 @@ export const TeamOffice = ({ workspaceId, workspaceName, sessionId, title, team,
           </div>
         ) : null}
       </div>
+      {game ? <TeamOfficeGame game={game} onClose={() => setGame(null)} /> : null}
       {isTemplatesOpen ? <TeamOfficeTemplates workspaceId={workspaceId} onClose={() => setIsTemplatesOpen(false)} /> : null}
     </div>,
     document.body,

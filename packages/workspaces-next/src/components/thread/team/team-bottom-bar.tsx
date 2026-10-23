@@ -2,6 +2,7 @@ import { useTeamFocusStore } from "./team-focus-store";
 import { useTeamOfficeStore } from "./team-office-store";
 import { faceStyle, useMyCharacter } from "./team-characters";
 import { useVehicleStore, VEHICLES } from "./team-vehicles";
+import { useOfficeSoundStore } from "./office-sounds";
 
 export type Reaction = "wave" | "clap" | "question" | "coffee";
 
@@ -25,9 +26,10 @@ const PRESENCE: { id: "available" | "focus" | "away"; label: string }[] = [
 ];
 
 // Gather's floating bar: you with your presence, and quick reactions that pop over your head on the map.
-export const TeamBottomBar = ({ onReact }: { onReact: (reaction: Reaction) => void }) => {
+export const TeamBottomBar = ({ onReact, isMeeting, onMeeting }: { onReact: (reaction: Reaction) => void; isMeeting: boolean; onMeeting: () => void }) => {
   const myCharacter = useMyCharacter();
   const vehicle = useVehicleStore((state) => state.vehicle);
+  const isSoundOn = useOfficeSoundStore((state) => state.isOn);
   const presence = useTeamOfficeStore((state) => state.presence);
   const focusEndsAt = useTeamFocusStore((state) => state.endsAt);
   const shownPresence = focusEndsAt ? "focus" : presence;
@@ -66,6 +68,17 @@ export const TeamBottomBar = ({ onReact }: { onReact: (reaction: Reaction) => vo
           </svg>
         </button>
       ))}
+      <span className="tof-bar-sep" />
+      <button type="button" className="tof-bar-btn" aria-pressed={isMeeting} aria-label={isMeeting ? "Terminar la reunión" : "Llamar a reunión"} data-tip={isMeeting ? "Terminar la reunión" : "Llamar a reunión"} onClick={onMeeting}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20a6 6 0 0 1 12 0M10 20a6 6 0 0 1 12 0" />
+        </svg>
+      </button>
+      <button type="button" className="tof-bar-btn" aria-pressed={isSoundOn} aria-label={isSoundOn ? "Silenciar la oficina" : "Activar el sonido"} data-tip={isSoundOn ? "Silenciar la oficina" : "Activar el sonido"} onClick={() => useOfficeSoundStore.getState().toggle()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={isSoundOn ? "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" : "M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6"} />
+        </svg>
+      </button>
     </div>
   );
 };

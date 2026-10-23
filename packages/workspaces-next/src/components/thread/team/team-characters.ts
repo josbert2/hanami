@@ -27,10 +27,26 @@ export const faceStyle = (who: CharacterRef): CSSProperties =>
     : { backgroundImage: `url(/team/office/${classicSpriteOf(typeof who === "number" ? who : "me")}.png)` };
 
 // The avatar on the map: a classic sprite class, or the sheet at the frame for where it faces (walking animates it).
-export const avatarOnMap = (who: CharacterRef, facing: CharacterFacing): { className: string; style: CSSProperties } => {
+// Dancing (an agent that just finished) uses the sheet's last four frames, or the classic sprite's dance image.
+const DANCE_FIRST_FRAME = 12;
+const DANCE_FRAMES = 4;
+
+export const avatarOnMap = (who: CharacterRef, facing: CharacterFacing, isDancing = false): { className: string; style: CSSProperties } => {
   if (!isCharacterFile(who)) {
     const sprite = classicSpriteOf(typeof who === "number" ? who : "me");
-    return { className: facing === "up" ? `${sprite}-up` : sprite, style: {} };
+    return { className: isDancing ? `${sprite}-dance is-dancing` : facing === "up" ? `${sprite}-up` : sprite, style: {} };
+  }
+  if (isDancing) {
+    return {
+      className: "is-gather is-dancing",
+      style: {
+        backgroundImage: `url(${gatherUrl(who)})`,
+        backgroundSize: `${CHARACTER_FRAMES * CHARACTER_FRAME_PX}px ${CHARACTER_FRAME_PX}px`,
+        backgroundPosition: `${-DANCE_FIRST_FRAME * CHARACTER_FRAME_PX}px 0`,
+        "--dance-from": `${-DANCE_FIRST_FRAME * CHARACTER_FRAME_PX}px`,
+        "--dance-to": `${-(DANCE_FIRST_FRAME + DANCE_FRAMES) * CHARACTER_FRAME_PX}px`,
+      } as CSSProperties,
+    };
   }
   const frame = CHARACTER_STANDING_FRAME[facing];
   return {

@@ -43,6 +43,11 @@ const hitsSolid = (layout: OfficeLayout, x: number, y: number, extraSolids: read
   return layout.isBlocked(x + feet.left, y + feet.top, feet.width, feet.height) || overlapsAny(extraSolids, x + feet.left, y + feet.top, feet);
 };
 
+// Whether someone on foot (an agent, or "Tú" walking) fits standing at x, y: what the agents' paths are made of.
+export const canStandAt = (layout: OfficeLayout, extraSolids: readonly StudioSolid[], x: number, y: number) =>
+  x >= EDGE_PX && y >= EDGE_PX && x <= layout.width - EDGE_PX - AVATAR_PX && y <= layout.height - EDGE_PX - AVATAR_PX &&
+  !layout.isBlocked(x + FEET.left, y + FEET.top, FEET.width, FEET.height) && !overlapsAny(extraSolids, x + FEET.left, y + FEET.top, FEET);
+
 // One axis at a time, so walking diagonally into a wall slides along it instead of stopping dead. A position that
 // already overlaps something (an old saved spot) may always move, so you can't get stuck inside furniture.
 const walkTo = (layout: OfficeLayout, current: WalkerPosition, nextX: number, nextY: number, extraSolids: readonly StudioSolid[]) => {
