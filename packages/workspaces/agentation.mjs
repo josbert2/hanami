@@ -4,6 +4,7 @@
 // annotations and injects them as context, and on PostToolUse it hands them to a session that is already working.
 // So this bridge only keeps presence alive and nudges idle workspaces; it never claims anything itself.
 
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -16,6 +17,8 @@ const AGENT_URL_PREFIX = "claude-agent://";
 const PRESENCE_COMMENT = "__presence__";
 const NAMES_FILE = join(homedir(), ".config", "agentation", "nombres.json");
 const SESSIONS_FILE = join(homedir(), ".cache", "agentation", "sesiones.json");
+const PRESENCE_SCRIPT = join(homedir(), ".local", "bin", "agentation-presence.mjs");
+const PREVIEW_TIMEOUT_MS = 10_000;
 
 export const WAKE_PROMPT = "Llegaron anotaciones de Agentation para este workspace. Resuélvelas.";
 
@@ -81,6 +84,26 @@ const touchPresence = async (agentName, sessionId) => {
   });
 };
 
+// A team agent shows up in "Enviar a" as «<workspace> · Agente N»; what is sent there goes to that agent only.
+export const teamAgentNameFor = (workspace, number) => `${agentNameFor(workspace)} · Agente ${number}`;
+
+// The same text a session gets for this annotation (kit, thread, capture…), built by the hook itself.
+const requestTextOf = (annotation, agentName) =>
+  new Promise((resolveText) => {
+    execFile("node", [PRESENCE_SCRIPT, "vista-pedido", annotation.id, "--destino", agentName], { timeout: PREVIEW_TIMEOUT_MS }, (error, stdout) => {
+      resolveText(!error && stdout.trim() ? stdout.trim() : `Anotación de Agentation (id ${annotation.id}) en ${annotation.url ?? "?"}, elemento ${annotation.elementPath ?? annotation.element ?? "?"}:\n${annotation.comment ?? ""}`);
+    });
+  });
+
+const claim = async (annotation, agentName) => {
+  await request(`/annotations/${annotation.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ attributes: { ...annotation.attributes, tomadoPor: agentName, estado: "trabajando" } }),
+  });
+  const claimed = await request(`/annotations/${annotation.id}`);
+  return claimed.attributes?.tomadoPor === agentName;
+};
+
 const isWaitingFor = (agentName) => (annotation) =>
   annotation.comment !== PRESENCE_COMMENT &&
   annotation.attributes?.destino === agentName &&
@@ -91,10 +114,11 @@ const isWaitingFor = (agentName) => (annotation) =>
  *   readWorkspaces: () => any[],
  *   isBusy: (workspaceId: string) => boolean,
  *   wake: (workspace: any) => void,
+ *   teamAgents: () => { name: string, sessionId: string | null, deliver: (text: string) => void }[],
  *   onStatus: (status: { connected: boolean, pending: Record<string, number> }) => void,
  * }} hooks
  */
-export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, onStatus }) => {
+export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, teamAgents, onStatus }) => {
   let lastPresenceAt = 0;
   let lastStatusKey = "";
   // Each annotation wakes a workspace once: if the hook can't claim it, we must not keep starting paid runs.
@@ -114,7 +138,7 @@ export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, onStatus }
     const workspaces = readWorkspaces();
     try {
       if (Date.now() - lastPresenceAt >= PRESENCE_EVERY_MS) {
-        await Promise.all(workspaces.map((workspace) => touchPresence(agentNameFor(workspace), workspace.lastSessionId)));
+        await Promise.all([...workspaces.map((workspace) => touchPresence(agentNameFor(workspace), workspace.lastSessionId)), ...teamAgents().map((agent) => touchPresence(agent.name, agent.sessionId))]);
         lastPresenceAt = Date.now();
       }
       const { annotations = [] } = await request("/pending");
@@ -127,6 +151,13 @@ export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, onStatus }
         if (!fresh.length || isBusy(workspace.id)) continue;
         for (const annotation of fresh) nudgedIds.add(annotation.id);
         wake(workspace);
+      }
+      // Unlike a workspace (whose session claims through the hook), a team agent gets its annotations from here:
+      // claimed, turned into the request text and handed over (steered in if it's working, queued if it's free).
+      for (const agent of teamAgents()) {
+        for (const annotation of annotations.filter(isWaitingFor(agent.name))) {
+          if (await claim(annotation, agent.name)) agent.deliver(await requestTextOf(annotation, agent.name));
+        }
       }
       publish(true, pending);
     } catch {

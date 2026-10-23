@@ -125,7 +125,7 @@ export const createTeam = ({ file, startAgentRun, steerAgentRun, profileOf, live
     assign: ({ parentSessionId, workspaceId, parentTitle, tasks, agent }) => {
       const team = teamOf(parentSessionId, workspaceId);
       if (parentTitle) team.parentTitle = parentTitle;
-      for (const text of tasks.map((task) => String(task).trim()).filter(Boolean)) {
+      for (const text of tasks.map((task) => String(typeof task === "object" && task ? (task.text ?? task.title ?? "") : task).trim()).filter(Boolean)) {
         team.queue.push({ id: randomUUID(), text, agent: Number(agent) || null, at: Date.now() });
         note(team, { kind: "you", agent: Number(agent) || null, text });
       }

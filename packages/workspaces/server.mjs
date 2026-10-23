@@ -13,7 +13,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
-import { WAKE_PROMPT, agentNameFor, startAgentationBridge } from "./agentation.mjs";
+import { WAKE_PROMPT, agentNameFor, startAgentationBridge, teamAgentNameFor } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
 import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
@@ -36,7 +36,9 @@ import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./d
 import { createMobile } from "./mobile.mjs";
 import { buildHandoff, openCodex } from "./handoff.mjs";
 import { isOperatorText, operatorPrompt } from "./operator.mjs";
-import { DIRECTOR_FILES, appendDirectorHistory, directorPrompt, directorState, updateDirectorConfig, writeDirectorFile } from "./director.mjs";
+import { DIRECTOR_FILES, appendDirectorHistory, newDirectorSteps, trackDirectorStep, directorPrompt, directorState, updateDirectorConfig, writeDirectorFile } from "./director.mjs";
+import { analyzeEccProject } from "./director-ecc.mjs";
+import { readVaultNotes, syncDirectorVault } from "./director-vault.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
 import { createTeam, editedFileOf } from "./team.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
@@ -566,6 +568,8 @@ const detectStack = (path) => {
 // request), then the commits on the upstream that HEAD lacks. Pulling is fast-forward only, so nothing gets merged
 // or overwritten: if the branches diverged or local changes are in the way, git refuses and says why.
 const REMOTE_FETCH_MS = 2 * 60 * 1000;
+const AGENTATION_SESSION_NAMES_DIRECTORY = join(homedir(), ".cache", "agentation", "nombres-sesion");
+const fetching = new Map();
 const lastFetch = new Map();
 const readRemote = async (path, { fresh = false } = {}) => {
   const git = (args) => run("git", ["-C", path, ...args], { timeout: 20000, maxBuffer: 4 * 1024 * 1024 }).then((result) => result.stdout);
@@ -573,7 +577,11 @@ const readRemote = async (path, { fresh = false } = {}) => {
   if (!upstream) return { upstream: null, ahead: 0, behind: 0, incoming: [] };
   if (fresh || Date.now() - (lastFetch.get(path) ?? 0) > REMOTE_FETCH_MS) {
     lastFetch.set(path, Date.now());
-    await git(["fetch", "--quiet", "--no-tags"]).catch(() => "");
+    if (!fetching.has(path)) fetching.set(path, git(["fetch", "--quiet", "--no-tags"]).catch(() => "").finally(() => fetching.delete(path)));
+    // A fetch over SSH takes seconds per repo: after a restart, every workspace's dot asking at once used to fill the
+    // browser's six connections and stall the rest of the app. Only an explicit recheck waits; the poll answers
+    // from the local refs and sees the fetch on its next round.
+    if (fresh) await fetching.get(path);
   }
   const [behind = "0", ahead = "0"] = (await git(["rev-list", "--left-right", "--count", "@{u}...HEAD"]).catch(() => "0 0")).trim().split(/\s+/);
   const incoming = Number(behind)
@@ -724,6 +732,7 @@ const runSnapshot = (liveRun) => ({
   startedAt: liveRun.startedAt,
   source: liveRun.source,
   model: liveRun.model,
+  ...(liveRun.directorStep ? { directorStep: liveRun.directorStep } : {}),
 });
 
 const setRunState = (liveRun, state, activity = liveRun.activity) => {
@@ -1571,6 +1580,8 @@ const gitDiff = async (workspace) => {
 
 // ── Run log (Panel de trabajo) ───────────────────────────────────────────────────────────────────
 
+const officePresence = new Map();
+const OFFICE_PRESENCE_TTL_MS = 8000;
 const OFFICE_STORE_FILE = join(CONFIG_DIRECTORY, IS_TEST_INSTANCE ? "office-store.test.json" : "office-store.json");
 const readOfficeStore = () => {
   try {
@@ -1740,6 +1751,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     ended: false,
     team: agentTeam ?? null,
     mode: mode ?? null,
+    directorSteps: mode === "director" ? newDirectorSteps(workspace.id) : null,
   };
   runs.set(liveRun.id, liveRun);
   liveRun.resumeWith = { model, effort, access, mode };
@@ -1781,8 +1793,17 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     },
     hooks: {
       // An agent of a team waits before editing a file another live run is editing, then claims it.
-      ...(agentTeam ? { PreToolUse: [{ hooks: [async (hookInput) => {
-        await waitForFreeFile(runRef.current, hookInput?.tool_name, hookInput?.tool_input);
+      // A Director run also notes which step of the cycle it is in (the history shows it per step).
+      ...(agentTeam || mode === "director" ? { PreToolUse: [{ hooks: [async (hookInput) => {
+        const liveRun = runRef.current;
+        if (liveRun.directorSteps) {
+          const step = trackDirectorStep(liveRun.directorSteps, hookInput?.tool_name, hookInput?.tool_input);
+          if (step && liveRun.directorStep !== step) {
+            liveRun.directorStep = step;
+            broadcast({ type: "run", run: runSnapshot(liveRun) });
+          }
+        }
+        if (agentTeam) await waitForFreeFile(liveRun, hookInput?.tool_name, hookInput?.tool_input);
         return { continue: true };
       }] }] } : {}),
       PostToolUse: [{
@@ -1806,7 +1827,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     // The active profile's Claude account (its own config folder) when it isn't the main one.
-    env: { ...process.env, LENS_WORKSPACES: "1", ...profileEnv() },
+    env: { ...process.env, LENS_WORKSPACES: "1", ...profileEnv(), ...(agentTeam ? { AGENTATION_AGENT_NAME: teamAgentNameFor(workspace, agentTeam.number) } : {}) },
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
@@ -1886,6 +1907,14 @@ const team = createTeam({
   startAgentRun: ({ workspaceId, sessionId, text, model, team: agentTeam }) => {
     const workspace = findWorkspace(workspaceId);
     if (!workspace) throw new HttpError(404, "No existe ese workspace");
+    // The Agentation hook names a session once and keeps it: an agent's session answers to «<workspace> · Agente N»,
+    // never to the workspace's own name (it would take the annotations meant for the main session).
+    if (sessionId) {
+      try {
+        mkdirSync(AGENTATION_SESSION_NAMES_DIRECTORY, { recursive: true });
+        writeFileAtomic(join(AGENTATION_SESSION_NAMES_DIRECTORY, `${sessionId.replace(/[^\w-]/g, "_")}.json`), JSON.stringify({ nombre: teamAgentNameFor(workspace, agentTeam.number), desde: new Date().toISOString() }));
+      } catch {}
+    }
     return startRun({ workspace, sessionId, text, images: [], model, source: "team", team: agentTeam });
   },
   profileOf: (agentId) => {
@@ -1973,7 +2002,13 @@ const endRun = (liveRun, finalState) => {
           endedAt: Date.now(),
           files: [...liveRun.changes.entries()].map(([path, change]) => ({ path, add: change.add, del: change.del })),
           errorText: liveRun.errorText ?? null,
+          // What it did per step, in order; when it didn't finish, the step it was in.
+          steps: liveRun.directorSteps ? { counts: liveRun.directorSteps.counts, order: liveRun.directorSteps.order, stoppedAt: finalState === "finished" ? null : liveRun.directorSteps.current } : null,
         });
+        // The project's Obsidian notes follow every run (lessons and progress were just updated by the agent).
+        const directorWorkspace = findWorkspace(liveRun.workspaceId);
+        const directorNow = directorWorkspace ? directorState(directorWorkspace, agentsForWorkspace(directorWorkspace.id)) : null;
+        if (directorWorkspace && directorNow?.config.vault.enabled) syncDirectorVault(directorNow.config.vault, directorWorkspace, directorNow);
       } catch {}
     }
     mentorOnRunEnd();
@@ -3942,6 +3977,30 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ok: true });
   }
 
+  // Who else is in an office (other windows or browsers): each one reports where it walks and gets the others back.
+  // PUT /api/office-presence { workspaceId, layoutId, clientId, name, x, y, facing, character, isMoving } → [others].
+  if (parts[1] === "office-presence" && method === "PUT") {
+    const body = await readBody(request);
+    const clientId = String(body.clientId ?? "").slice(0, 64);
+    if (!clientId || !body.workspaceId) throw new HttpError(400, "Faltan datos");
+    const at = Date.now();
+    officePresence.set(clientId, {
+      clientId,
+      workspaceId: String(body.workspaceId),
+      layoutId: String(body.layoutId ?? ""),
+      name: String(body.name ?? "").slice(0, 40),
+      x: Number(body.x) || 0,
+      y: Number(body.y) || 0,
+      facing: ["up", "down", "left", "right"].includes(body.facing) ? body.facing : "down",
+      character: typeof body.character === "string" ? body.character.slice(0, 200) : null,
+      isMoving: Boolean(body.isMoving),
+      at,
+    });
+    for (const [id, entry] of officePresence) if (at - entry.at > OFFICE_PRESENCE_TTL_MS) officePresence.delete(id);
+    const others = [...officePresence.values()].filter((entry) => entry.clientId !== clientId && entry.workspaceId === String(body.workspaceId) && entry.layoutId === String(body.layoutId ?? ""));
+    return sendJson(response, 200, others);
+  }
+
   // A correction while Claude works: it goes into the running conversation, no stop, no new run.
   // Agentes de la sesión: GET /api/team/<sessionId>, POST …/assign { workspaceId, title, tasks, agent }, POST …/size,
   // DELETE …/queue/<id>.
@@ -4077,6 +4136,28 @@ const route = async (request, response) => {
     if (!parts[4] && method === "GET") return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
     if (parts[4] === "config" && method === "PUT") {
       updateDirectorConfig(workspace.id, await readBody(request));
+      return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
+    }
+    if (parts[4] === "vault" && parts[5] === "notes" && method === "GET") {
+      const current = directorState(workspace, agentsForWorkspace(workspace.id));
+      return sendJson(response, 200, readVaultNotes(current.config.vault, workspace));
+    }
+    if (parts[4] === "vault" && parts[5] === "sync" && method === "POST") {
+      const current = directorState(workspace, agentsForWorkspace(workspace.id));
+      try {
+        syncDirectorVault(current.config.vault, workspace, current);
+      } catch (error) {
+        throw new HttpError(500, `No pude escribir el vault: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
+    }
+    // ECC: turn this project's observations into instincts once (Haiku, in the background).
+    if (parts[4] === "ecc" && parts[5] === "analyze" && method === "POST") {
+      try {
+        analyzeEccProject(workspace.path, () => broadcast({ type: "director", workspaceId: workspace.id }));
+      } catch (error) {
+        throw new HttpError(400, error instanceof Error ? error.message : String(error));
+      }
       return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
     }
     if (parts[4] === "files" && DIRECTOR_FILES[parts[5]] && method === "PUT") {
@@ -4571,6 +4652,22 @@ const agentation = startAgentationBridge({
     } catch (error) {
       console.error(`[${workspace.name}] no se pudo despertar con Agentation:`, error.message);
     }
+  },
+  // The agents of each workspace's latest team (one team per workspace, so "Enviar a" stays short).
+  teamAgents: () => {
+    const latestByWorkspace = new Map();
+    for (const entry of team.all()) {
+      const lastAt = entry.log.at(-1)?.at ?? 0;
+      if (!entry.workspaceId || !findWorkspace(entry.workspaceId)) continue;
+      if ((latestByWorkspace.get(entry.workspaceId)?.lastAt ?? 0) < lastAt) latestByWorkspace.set(entry.workspaceId, { ...entry, lastAt });
+    }
+    return [...latestByWorkspace.values()].flatMap((entry) =>
+      entry.agents.map((agent) => ({
+        name: teamAgentNameFor(findWorkspace(entry.workspaceId), agent.number),
+        sessionId: agent.sessionId,
+        deliver: (text) => team.messageAgent({ parentSessionId: entry.parentSessionId, workspaceId: entry.workspaceId, number: agent.number, text }),
+      })),
+    );
   },
   onStatus: (status) => broadcast({ type: "agentation", ...status }),
 });
