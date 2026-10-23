@@ -2979,18 +2979,20 @@ const lensDestinations = (agent, origin, chosenId) => {
     .filter((workspace) => !workspace.archived && !workspace.scratch)
     .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id }));
   const chosen = workspaces.find((workspace) => workspace.id === chosenId) ?? workspaces.find((workspace) => workspace.match) ?? null;
-  const teamEntry = chosen ? latestTeamOf(chosen.id) : null;
+  // El equipo de la sesión que tienes abierta en ese workspace (su última sesión): es la Oficina que ves.
+  const sessionId = chosen ? (findWorkspace(chosen.id)?.lastSessionId ?? latestTeamOf(chosen.id)?.parentSessionId ?? null) : null;
+  const members = sessionId ? team.snapshot(sessionId).agents : [];
   return {
     matchId: match?.id ?? null,
     chosenId: chosen?.id ?? null,
+    sessionId,
     workspaces,
-    // Sin equipo todavía se ofrecen los agentes por defecto, todos libres: al delegar, el equipo nace en la última
-    // sesión del workspace (createLensPedido). Sin ninguna sesión no hay dónde armarlo.
-    team: teamEntry
-      ? teamEntry.agents.map((member) => ({ number: member.number, label: member.profile?.name ?? `Agente ${member.number}`, state: member.state === "idle" ? "free" : "working", who: member.character ?? member.face ?? member.number }))
-      : chosen && findWorkspace(chosen.id)?.lastSessionId
-        ? Array.from({ length: TEAM_DEFAULT_SIZE }, (_unused, index) => ({ number: index + 1, label: `Agente ${index + 1}`, state: "free", who: index + 1 }))
-        : [],
+    team: members.map((member) => ({
+      number: member.number,
+      label: member.profile?.name ?? `Agente ${member.number}`,
+      state: member.state === "idle" ? "free" : "working",
+      who: member.character ?? member.face ?? member.number,
+    })),
   };
 };
 
@@ -3003,8 +3005,9 @@ const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceI
   // «Lo hace» un agente del equipo o el equipo entero: la tarea va a la cola del equipo (el primero libre, o el
   // elegido) en vez de al Claude del workspace. Sin equipo todavía, nace en la última sesión del workspace.
   if (delivery !== "hold" && (delegate?.kind === "agent" || delegate?.kind === "team")) {
-    const teamEntry = latestTeamOf(workspace.id);
-    const parentSessionId = teamEntry?.parentSessionId ?? workspace.lastSessionId;
+    // Al equipo de la sesión abierta del workspace (la misma que muestra la Oficina), no al último que se usó.
+    const parentSessionId = workspace.lastSessionId ?? latestTeamOf(workspace.id)?.parentSessionId;
+    const teamEntry = parentSessionId ? team.all().find((entry) => entry.parentSessionId === parentSessionId) : null;
     if (parentSessionId) {
       team.assign({
         parentSessionId,
