@@ -1,4 +1,5 @@
 import {
+  WORKSPACES_UI_URL,
   BOARD_ARM_GRACE_MS,
   BOARD_MODE_STORAGE_KEY,
   BOARD_TITLE_MAX_CHARS,
@@ -52,6 +53,8 @@ interface DestinationAgent {
   number: number;
   label: string;
   state: "free" | "working";
+  /** El personaje del agente en la oficina de Workspaces: un sprite clásico (número) o un personaje de Gather. */
+  who?: number | string;
 }
 interface Destinations {
   matchId: string | null;
@@ -163,15 +166,27 @@ const destinationCardHtml = () => {
         .join("")}</div>`
     : "";
   const team = destinations?.team ?? [];
-  // Caritas separadas (no encimadas): cada una con su número centrado y el estado en la esquina.
+  // Avatares como el grupo de reui (c-avatar-18): círculos encimados con anillo del fondo, la cara del personaje de
+  // la oficina de Workspaces recortada del sprite y un punto de estado. Elegido, anillo azul y adelante.
+  const AVATAR_PX = 26;
+  const faceOf = (agent: DestinationAgent) => {
+    const who = agent.who ?? agent.number;
+    if (typeof who === "string" && who.startsWith("avatars/")) {
+      return { url: `${WORKSPACES_UI_URL}/gather/${who.split("/").map(encodeURIComponent).join("/")}`, cols: 16 };
+    }
+    const classic = typeof who === "number" ? who : agent.number;
+    return { url: `${WORKSPACES_UI_URL}/team/office/av-a${((classic - 1) % 4) + 1}.png`, cols: 1 };
+  };
   const face = (agent: DestinationAgent, index: number, isPicked: boolean, isSelectable: boolean) => {
     const tag = isSelectable ? "button" : "span";
     const attrs = isSelectable ? ` type="button" data-dest-agent="${agent.number}"` : "";
-    return `<${tag}${attrs} title="${escapeHtml(agent.label)} · ${STATE_LABELS[agent.state]}" style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0;padding:0;border:0;border-radius:999px;background:${AGENT_TINTS[index % AGENT_TINTS.length]};box-shadow:${isPicked ? "0 0 0 2px #232327, 0 0 0 4px #2f8cff" : "none"};color:#3a2516;font:700 11px/1 Inter,system-ui,sans-serif;cursor:${isSelectable ? "pointer" : "default"};opacity:${isSelectable && !isPicked ? 0.7 : 1};transition:opacity 150ms ease, box-shadow 150ms ease">${agent.number}<i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${tag}>`;
+    const { url, cols } = faceOf(agent);
+    const sheet = AVATAR_PX * 2;
+    return `<${tag}${attrs} title="${escapeHtml(agent.label)} · ${STATE_LABELS[agent.state]}" style="position:relative;display:inline-block;flex:none;width:${AVATAR_PX}px;height:${AVATAR_PX}px;margin:0 0 0 ${index ? -5 : 0}px;padding:0;border:0;border-radius:999px;background-color:#2a2a2e;background-image:url('${url}');background-size:${sheet * cols}px ${sheet}px;background-position:-${AVATAR_PX / 2}px -${Math.round(AVATAR_PX / 9)}px;background-repeat:no-repeat;image-rendering:pixelated;box-shadow:0 0 0 2px #232327${isPicked ? ", 0 0 0 4px #2f8cff" : ""};z-index:${isPicked ? 20 : 10 - index};cursor:${isSelectable ? "pointer" : "default"};opacity:${isSelectable && !isPicked ? 0.75 : 1};transition:opacity 150ms ease, box-shadow 150ms ease, transform 150ms ease"><i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${tag}>`;
   };
   const who = team.length
     ? `<div style="height:1px;background:rgba(255,255,255,0.06)"></div>
-       <div style="display:flex;align-items:center;gap:8px"><span style="color:#8b8f98">Lo hace</span><span style="margin-left:auto;display:flex;align-items:center;gap:6px">${team.map((agent, index) => face(agent, index, delegate.kind === "agent" && delegate.number === agent.number, delegate.kind === "agent")).join("")}</span></div>
+       <div style="display:flex;align-items:center;gap:8px"><span style="color:#8b8f98">Lo hace</span><span style="margin-left:auto;display:flex;align-items:center;padding-left:4px">${team.map((agent, index) => face(agent, index, delegate.kind === "agent" && delegate.number === agent.number, delegate.kind === "agent")).join("")}</span></div>
        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:10px;background:#141416">${(
          [
            ["claude", "Claude"],

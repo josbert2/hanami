@@ -2987,9 +2987,9 @@ const lensDestinations = (agent, origin, chosenId) => {
     // Sin equipo todavía se ofrecen los agentes por defecto, todos libres: al delegar, el equipo nace en la última
     // sesión del workspace (createLensPedido). Sin ninguna sesión no hay dónde armarlo.
     team: teamEntry
-      ? teamEntry.agents.map((member) => ({ number: member.number, label: member.profile?.name ?? `Agente ${member.number}`, state: member.state === "idle" ? "free" : "working", face: member.face ?? null }))
+      ? teamEntry.agents.map((member) => ({ number: member.number, label: member.profile?.name ?? `Agente ${member.number}`, state: member.state === "idle" ? "free" : "working", who: member.character ?? member.face ?? member.number }))
       : chosen && findWorkspace(chosen.id)?.lastSessionId
-        ? Array.from({ length: TEAM_DEFAULT_SIZE }, (_unused, index) => ({ number: index + 1, label: `Agente ${index + 1}`, state: "free", face: null }))
+        ? Array.from({ length: TEAM_DEFAULT_SIZE }, (_unused, index) => ({ number: index + 1, label: `Agente ${index + 1}`, state: "free", who: index + 1 }))
         : [],
   };
 };
