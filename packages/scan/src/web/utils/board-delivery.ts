@@ -39,6 +39,52 @@ const NEW_ANNOTATION_LABELS = new Set(["Add", "Agregar"]);
 
 let armedBoard: ArmedBoard | null = null;
 
+// «Va a / Lo hace» (mockup agentation-destino, variante D): a qué workspace va el pedido y quién lo hace.
+type DelegateKind = "claude" | "agent" | "team";
+interface DestinationWorkspace {
+  id: string;
+  name: string;
+  color: string;
+  state: "free" | "working" | "approval";
+  match: boolean;
+}
+interface DestinationAgent {
+  number: number;
+  label: string;
+  state: "free" | "working";
+}
+interface Destinations {
+  matchId: string | null;
+  chosenId: string | null;
+  workspaces: Array<DestinationWorkspace>;
+  team: Array<DestinationAgent>;
+}
+let destinations: Destinations | null = null;
+let chosenWorkspaceId: string | null = null;
+let delegate: { kind: DelegateKind; number: number | null } = { kind: "claude", number: null };
+let isPickerOpen = false;
+
+const STATE_COLORS = { free: "#3dd68c", working: "#3b9eff", approval: "#f5a524" } as const;
+const STATE_LABELS = { free: "libre", working: "trabajando", approval: "espera permiso" } as const;
+const AGENT_TINTS = ["#f2c9a0", "#e8b88c", "#d9a173", "#c99167"];
+const escapeHtml = (text: string) => text.replace(/[<>&"]/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const loadDestinations = async (workspaceId: string | null) => {
+  try {
+    const query = new URLSearchParams({ origin: window.location.origin, agent: readSavedDestination() ?? "" });
+    if (workspaceId) query.set("workspace", workspaceId);
+    const response = await fetch(`${WORKSPACES_URL}/api/lens/destinations?${query}`, {
+      signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) return;
+    destinations = await response.json();
+    chosenWorkspaceId = destinations?.chosenId ?? null;
+    if (!destinations?.team.length && delegate.kind !== "claude") delegate = { kind: "claude", number: null };
+  } catch {
+    // Sin Workspaces queda la línea simple de siempre.
+  }
+};
+
 const readBoardMode = (): BoardMode => {
   const saved = readLocalStorage<string>(BOARD_MODE_STORAGE_KEY);
   return BOARD_MODE_OPTIONS.find((option) => option.id === saved)?.id ?? "now";
@@ -97,13 +143,84 @@ const renderBoardActions = (container: HTMLElement) => {
     const background = item.dataset.boardOption === mode ? "rgba(255, 255, 255, 0.08)" : "transparent";
     if (item.style.background !== background) item.style.background = background;
   }
-  const destinationLine = container.closest("[data-annotation-popup]")?.querySelector<HTMLElement>("[data-board-destination]");
-  const destination = describeDestination();
-  if (!destinationLine || !destination) return;
-  const destinationKey = `${destination.name}:${destination.isBusy}`;
-  if (destinationLine.dataset.boardDestination !== destinationKey) {
-    destinationLine.dataset.boardDestination = destinationKey;
-    destinationLine.innerHTML = `<i style="width:7px;height:7px;border-radius:99px;background:${destination.isBusy ? "#3b9eff" : "#3dd68c"};flex:none"></i><span>Va al tablero de <b style="color:#fff">${destination.name.replace(/[<>&]/g, "")}</b> · ${destination.isBusy ? "trabajando" : "libre"}</span>`;
+  const destinationCard = container.closest("[data-annotation-popup]")?.querySelector<HTMLElement>("[data-board-destination]");
+  if (destinationCard) renderDestinationCard(destinationCard, container);
+};
+
+const destinationCardHtml = () => {
+  const fallback = describeDestination();
+  const chosen = destinations?.workspaces.find((workspace) => workspace.id === chosenWorkspaceId);
+  const name = chosen?.name ?? fallback?.name ?? "";
+  const state = chosen?.state ?? (fallback?.isBusy ? "working" : "free");
+  const dot = (color: string) => `<i style="width:7px;height:7px;border-radius:99px;background:${color};box-shadow:0 0 0 3px ${color}22;flex:none"></i>`;
+  const tag = (text: string) => `<span style="display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:6px;background:#3dd68c1f;color:#7ee2b8;font-size:10.5px;font-weight:700">${text}</span>`;
+  const canPick = (destinations?.workspaces.length ?? 0) > 1;
+  const head = `<div style="display:flex;align-items:center;gap:8px;white-space:nowrap">${dot(STATE_COLORS[state])}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis">Va a <b style="color:#fff">${escapeHtml(name)}</b> <span style="color:#8b8f98">· ${STATE_LABELS[state]}</span></span>${chosen?.match ? tag("coincide") : ""}${canPick ? `<button type="button" data-dest-toggle aria-label="Cambiar workspace" style="margin-left:auto;width:22px;height:22px;border:0;border-radius:6px;background:${isPickerOpen ? "rgba(255,255,255,0.1)" : "transparent"};color:#8cc2ff;cursor:pointer;display:grid;place-items:center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="${isPickerOpen ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"}"/></svg></button>` : ""}</div>`;
+  const picker = isPickerOpen && destinations
+    ? `<div style="display:grid;gap:2px;margin:-2px -4px 0">${destinations.workspaces
+        .map((workspace) => `<button type="button" data-dest-workspace="${escapeHtml(workspace.id)}" style="display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border:0;border-radius:8px;background:${workspace.id === chosenWorkspaceId ? "rgba(255,255,255,0.07)" : "transparent"};color:#e7e7ea;font:12px/1 Inter,system-ui,sans-serif;cursor:pointer;text-align:left;white-space:nowrap">${dot(STATE_COLORS[workspace.state])}${escapeHtml(workspace.name)} <span style="color:#8b8f98">· ${STATE_LABELS[workspace.state]}</span>${workspace.match ? `<span style="margin-left:auto">${tag("coincide")}</span>` : ""}</button>`)
+        .join("")}</div>`
+    : "";
+  const team = destinations?.team ?? [];
+  const face = (agent: DestinationAgent, index: number, isPicked: boolean, isSelectable: boolean) =>
+    `<${isSelectable ? `button type="button" data-dest-agent="${agent.number}" title="${escapeHtml(agent.label)}"` : `span title="${escapeHtml(agent.label)}"`} style="position:relative;width:24px;height:24px;border:0;padding:0;border-radius:7px;background:${AGENT_TINTS[index % AGENT_TINTS.length]};margin-left:${index ? "-6px" : "0"};box-shadow:0 0 0 2px ${isPicked ? "#2f8cff" : "#232327"};color:#3a2516;font:700 10px/24px Inter,system-ui,sans-serif;text-align:center;cursor:${isSelectable ? "pointer" : "default"};z-index:${isPicked ? 2 : 1}">${agent.number}<i style="position:absolute;right:-3px;bottom:-3px;width:8px;height:8px;border-radius:99px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${isSelectable ? "button" : "span"}>`;
+  const who = team.length
+    ? `<div style="height:1px;background:rgba(255,255,255,0.06)"></div>
+       <div style="display:flex;align-items:center;gap:8px"><span style="color:#8b8f98">Lo hace</span><span style="margin-left:auto;display:flex">${team.map((agent, index) => face(agent, index, delegate.kind === "agent" && delegate.number === agent.number, delegate.kind === "agent")).join("")}</span></div>
+       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;padding:2px;border-radius:9px;background:#18181b">${(
+         [
+           ["claude", "Claude"],
+           ["agent", "Un agente"],
+           ["team", "Equipo"],
+         ] as const
+       )
+         .map(([kind, label]) => `<button type="button" data-dest-delegate="${kind}" style="height:26px;border:0;border-radius:7px;background:${delegate.kind === kind ? "#2f2f35" : "transparent"};color:${delegate.kind === kind ? "#fff" : "#8b8f98"};font:600 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer">${label}</button>`)
+         .join("")}</div>`
+    : "";
+  return head + picker + who;
+};
+
+const renderDestinationCard = (card: HTMLElement, container: HTMLElement) => {
+  const html = destinationCardHtml();
+  // Runs from Agentation's MutationObserver too: writing only when it changes keeps it from feeding itself.
+  if (card.dataset.renderedHtml === html) return;
+  card.dataset.renderedHtml = html;
+  card.innerHTML = html;
+  const rerender = () => renderDestinationCard(card, container);
+  card.querySelector("[data-dest-toggle]")?.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    isPickerOpen = !isPickerOpen;
+    rerender();
+  });
+  for (const button of Array.from(card.querySelectorAll<HTMLElement>("[data-dest-workspace]"))) {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      chosenWorkspaceId = button.dataset.destWorkspace ?? null;
+      isPickerOpen = false;
+      delegate = { kind: "claude", number: null };
+      void loadDestinations(chosenWorkspaceId).then(rerender);
+      rerender();
+    });
+  }
+  for (const button of Array.from(card.querySelectorAll<HTMLElement>("[data-dest-delegate]"))) {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const kind = button.dataset.destDelegate as DelegateKind;
+      const firstFree = destinations?.team.find((agent) => agent.state === "free") ?? destinations?.team[0];
+      delegate = { kind, number: kind === "agent" ? (delegate.number ?? firstFree?.number ?? null) : null };
+      rerender();
+    });
+  }
+  for (const button of Array.from(card.querySelectorAll<HTMLElement>("[data-dest-agent]"))) {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      delegate = { kind: "agent", number: Number(button.dataset.destAgent) || null };
+      rerender();
+    });
   }
 };
 
@@ -204,18 +321,20 @@ export const injectBoardActions = (popup: Element) => {
   const destinationLine = document.createElement("div");
   destinationLine.dataset.boardDestination = "";
   Object.assign(destinationLine.style, {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
+    display: "grid",
+    gap: "9px",
     margin: "8px 0 0",
-    padding: "7px 10px",
-    borderRadius: "10px",
-    background: "rgba(255, 255, 255, 0.04)",
-    color: "#a3a3a3",
+    padding: "9px 10px",
+    borderRadius: "11px",
+    background: "rgba(255, 255, 255, 0.05)",
+    color: "#c7c9ce",
     font: "12px/1.3 Inter, ui-sans-serif, system-ui, sans-serif",
   });
   popup.querySelector("[data-editor-actions]")?.insertAdjacentElement("beforebegin", destinationLine);
+  isPickerOpen = false;
+  delegate = { kind: "claude", number: null };
   renderBoardActions(container);
+  void loadDestinations(null).then(() => renderBoardActions(container));
 };
 
 // After the annotation exists (and was enriched), it becomes a pedido on the workspace's board; "now" and "queue"
@@ -234,6 +353,8 @@ export const sendAnnotationToBoard = async (annotation: AgentationAnnotation, mo
         title,
         detail: formatAnnotationOutput(freshAnnotation, readDetailLevel()),
         mode,
+        workspaceId: chosenWorkspaceId,
+        delegate,
       }),
       signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS * 4),
     });

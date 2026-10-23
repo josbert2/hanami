@@ -153,6 +153,17 @@ const computeMenuPosition = (anchor: HTMLElement, menuWidth: number): MenuPositi
     : null;
   if (islandElement) {
     const islandRect = islandElement.getBoundingClientRect();
+    const left = Math.max(
+      HOVER_EDITOR_TOOLBAR_GAP_PX,
+      Math.min(
+        islandRect.left + (islandRect.width - menuWidth) / 2,
+        window.innerWidth - menuWidth - HOVER_EDITOR_TOOLBAR_GAP_PX,
+      ),
+    );
+    // Con la isla pegada abajo, el historial y los ajustes se abren hacia arriba (readDialogEdge suma el alto del menú).
+    if (islandRect.top > window.innerHeight / 2) {
+      return { left, bottom: window.innerHeight - islandRect.top - MENU_HEIGHT_PX, width: menuWidth };
+    }
     const top = islandRect.bottom + MENU_OFFSET_PX;
     return {
       left: Math.max(

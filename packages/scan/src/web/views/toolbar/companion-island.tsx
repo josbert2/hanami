@@ -203,13 +203,14 @@ const WORKSPACE_GLOW_COLORS: Record<WorkspaceIslandMode, string> = {
   error: "rgba(248, 113, 113, 0.7)",
   offline: "rgba(140, 140, 140, 0.5)",
 };
+// El punto del chip del workspace es su estado (no el color del workspace): verde = conectado y libre.
 const WORKSPACE_RING_COLORS: Record<WorkspaceIslandMode | "idle", string> = {
   permission: "#f5a524",
   working: "#3b9eff",
   finished: "#3dd68c",
   error: "#ff5a5f",
   offline: "#6b6b6b",
-  idle: "#6b6b6b",
+  idle: "#3dd68c",
 };
 const WORKSPACE_STATE_LABELS: Record<WorkspaceIslandMode | "idle", string> = {
   permission: "espera tu permiso",
@@ -227,6 +228,10 @@ const ISLAND_FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI
 const ISLAND_HEADER_PX = 36;
 const OFFER_KIT_ROW_PX = 32;
 const ISLAND_CARD_INSET_PX = 10;
+// Mientras anotas, las herramientas de Agentation van en una franja abajo de la isla (las pestañas siguen arriba).
+const ANNOTATION_BAR_PX = 36;
+// La franja se come parte del margen inferior de la tarjeta, así no queda un hueco entre las dos.
+const ANNOTATION_BAR_OVERLAP_PX = 6;
 // Compact: the character's center x, center y and body size inside the pill.
 const COMPACT_CHARACTER: [number, number, number] = [26, 20, 30];
 const ALL_VIEWS = Object.keys(ISLAND_VIEW_LAYOUTS) as Array<IslandView>;
@@ -261,19 +266,32 @@ const STATUS_COLORS: Record<AgentationStatusSummary["kind"], string> = {
   done: "text-[#7ee2b8]",
 };
 
-interface IslandPosition {
-  // Horizontal offset from the page's center and distance from the top, in px.
-  offsetX: number;
-  top: number;
+// Dónde se pega la isla: 8 imanes (3 por borde, compartiendo esquinas; el centro de la pantalla no).
+type IslandDockH = "left" | "center" | "right";
+type IslandDockV = "top" | "middle" | "bottom";
+interface IslandDock {
+  h: IslandDockH;
+  v: IslandDockV;
 }
+const DEFAULT_ISLAND_DOCK: IslandDock = { h: "center", v: "top" };
+const ISLAND_DOCK_STORAGE_KEY = `${COMPANION_ISLAND_POSITION_STORAGE_KEY}-dock-v2`;
+const readIslandDock = (): IslandDock => {
+  const saved = readLocalStorage<IslandDock>(ISLAND_DOCK_STORAGE_KEY);
+  const isValid =
+    saved &&
+    ["left", "center", "right"].includes(saved.h) &&
+    ["top", "middle", "bottom"].includes(saved.v) &&
+    !(saved.h === "center" && saved.v === "middle");
+  return isValid ? saved : DEFAULT_ISLAND_DOCK;
+};
 
-// Wherever it sits it covers something of the page, so it can be dragged away; the spot is remembered per site.
-const signalIslandPosition = /* @__PURE__ */ signal<IslandPosition>(
-  readLocalStorage<IslandPosition>(COMPANION_ISLAND_POSITION_STORAGE_KEY) ?? {
-    offsetX: 0,
-    top: COMPANION_ISLAND_TOP_PX,
-  },
-);
+// Se pega en un borde y se recuerda por sitio; mientras se arrastra va libre y al soltarla salta al imán más cercano.
+const signalIslandDock = /* @__PURE__ */ signal<IslandDock>(readIslandDock());
+const signalIslandDrag = /* @__PURE__ */ signal<{ left: number; top: number } | null>(null);
+const signalViewport = /* @__PURE__ */ signal({
+  width: typeof window === "undefined" ? 0 : window.innerWidth,
+  height: typeof window === "undefined" ? 0 : window.innerHeight,
+});
 const signalIsExpanded = /* @__PURE__ */ signal(false);
 // A view the user opened (prompt, upload…) wins over the one the work state suggests.
 const signalChosenView = /* @__PURE__ */ signal<IslandView | null>(null);
@@ -354,13 +372,43 @@ const MusicEqualizer = () => (
   </span>
 );
 
-const clampPosition = (position: IslandPosition): IslandPosition => ({
-  offsetX: Math.max(
-    -window.innerWidth / 2 + 24,
-    Math.min(window.innerWidth / 2 - 24, position.offsetX),
-  ),
-  top: Math.max(0, Math.min(window.innerHeight - 40, position.top)),
-});
+// El imán que toca según dónde se soltó el centro de la isla: tercios de la pantalla, y si cae en el centro
+// manda el borde de arriba o el de abajo, el más cercano.
+const dockFromPoint = (x: number, y: number): IslandDock => {
+  const { width, height } = signalViewport.peek();
+  const h: IslandDockH = x < width / 3 ? "left" : x > (width * 2) / 3 ? "right" : "center";
+  let v: IslandDockV = y < height / 3 ? "top" : y > (height * 2) / 3 ? "bottom" : "middle";
+  if (h === "center" && v === "middle") v = y < height / 2 ? "top" : "bottom";
+  return { h, v };
+};
+
+const dockedPosition = (dock: IslandDock, width: number, height: number) => {
+  const viewport = signalViewport.value;
+  return {
+    left: dock.h === "left" ? 0 : dock.h === "right" ? viewport.width - width : (viewport.width - width) / 2,
+    top:
+      dock.v === "top"
+        ? COMPANION_ISLAND_TOP_PX
+        : dock.v === "bottom"
+          ? viewport.height - height
+          : (viewport.height - height) / 2,
+  };
+};
+
+// Pegada a una pared, el lado que la toca va recto y el resto redondo (como el notch arriba).
+const dockedRadius = (dock: IslandDock, radius: number) => {
+  const flatTop = dock.v === "top";
+  const flatBottom = dock.v === "bottom";
+  const flatLeft = dock.h === "left";
+  const flatRight = dock.h === "right";
+  const corner = (isFlat: boolean) => (isFlat ? "0" : `${radius}px`);
+  return [
+    corner(flatTop || flatLeft),
+    corner(flatTop || flatRight),
+    corner(flatBottom || flatRight),
+    corner(flatBottom || flatLeft),
+  ].join(" ");
+};
 
 const describeStatus = (status: AgentationStatusSummary) => {
   if (status.kind === "queued") return `${status.queuedCount} en cola`;
@@ -472,7 +520,17 @@ export const CompanionIsland = () => {
     signalCompanionCharacter.value === "local" ? signalLocalCompanion.value : null;
   const islandMode = signalIslandMode.value;
   const preview = signalCompanionPreview.value;
-  const position = signalIslandPosition.value;
+  const dock = signalIslandDock.value;
+  const drag = signalIslandDrag.value;
+  // La isla se ubica en px según el imán: al cambiar el tamaño de la ventana se recalcula.
+  useEffect(() => {
+    const handleResize = () => {
+      signalViewport.value = { width: window.innerWidth, height: window.innerHeight };
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
   const finishedAnnotationId = signalFinishedAnnotationId.value;
   const focusAnnotationId =
     chosenView === "finished" && finishedAnnotationId ? finishedAnnotationId : status?.annotationId;
@@ -863,23 +921,32 @@ export const CompanionIsland = () => {
     const target = event.target;
     if (event.button !== 0 || !(target instanceof Element)) return;
     if (target.closest("input") || (signalIsExpanded.peek() && target.closest("button"))) return;
-    const start = { x: event.clientX, y: event.clientY, position: signalIslandPosition.peek() };
+    const rect = refIsland.current?.getBoundingClientRect();
+    if (!rect) return;
+    const start = { x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
     let isDragging = false;
     const handleMove = (moveEvent: PointerEvent) => {
       const deltaX = moveEvent.clientX - start.x;
       const deltaY = moveEvent.clientY - start.y;
       if (!isDragging && Math.hypot(deltaX, deltaY) < COMPANION_ISLAND_DRAG_THRESHOLD_PX) return;
       isDragging = true;
-      signalIslandPosition.value = clampPosition({
-        offsetX: start.position.offsetX + deltaX,
-        top: start.position.top + deltaY,
-      });
+      const { width, height } = signalViewport.peek();
+      signalIslandDrag.value = {
+        left: Math.max(0, Math.min(width - rect.width, start.left + deltaX)),
+        top: Math.max(0, Math.min(height - rect.height, start.top + deltaY)),
+      };
     };
     const handleUp = () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
       if (!isDragging) return;
-      saveLocalStorage(COMPANION_ISLAND_POSITION_STORAGE_KEY, signalIslandPosition.peek());
+      const dragged = signalIslandDrag.peek();
+      const nextDock = dragged
+        ? dockFromPoint(dragged.left + rect.width / 2, dragged.top + rect.height / 2)
+        : signalIslandDock.peek();
+      signalIslandDock.value = nextDock;
+      signalIslandDrag.value = null;
+      saveLocalStorage(ISLAND_DOCK_STORAGE_KEY, nextDock);
       const swallowClick = (clickEvent: Event) => clickEvent.stopPropagation();
       window.addEventListener("click", swallowClick, { capture: true, once: true });
     };
@@ -913,7 +980,6 @@ export const CompanionIsland = () => {
 
   const isAnnotating = signalIsAnnotating.value;
   const isOpen = isExpanded || isAnnotating || Boolean(simulatedView) || hasOffer || isWaterShown;
-  const isAgainstTop = position.top <= 2;
   const readViewLayout = (viewName: IslandView) =>
     viewName === "offer" && isAskingKit
       ? {
@@ -927,19 +993,29 @@ export const CompanionIsland = () => {
     : status || readyMockup || isMusicPlaying
       ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
       : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX;
-  const islandHeight = isOpen ? layout.height : COMPANION_ISLAND_COMPACT_HEIGHT_PX;
+  const annotationBarHeight = isOpen && isAnnotating ? ANNOTATION_BAR_PX - ANNOTATION_BAR_OVERLAP_PX : 0;
+  const islandHeight = isOpen ? layout.height + annotationBarHeight : COMPANION_ISLAND_COMPACT_HEIGHT_PX;
   const [centerX, fixedCenterY, bodySize] = isOpen ? layout.character : COMPACT_CHARACTER;
   const centerY =
-    fixedCenterY ?? ISLAND_HEADER_PX + (islandHeight - ISLAND_HEADER_PX - ISLAND_CARD_INSET_PX) / 2;
+    fixedCenterY ??
+    ISLAND_HEADER_PX + (islandHeight - annotationBarHeight - ISLAND_HEADER_PX - ISLAND_CARD_INSET_PX) / 2;
   // The canvas leaves room around the body for badges and particles: Mochi's body is 60% of it, Iris's 84%.
   const characterBox = bodySize / (localCompanion ? 0.6 : 0.84);
   const glowColor =
     view === "workspace" && workspaceMode
       ? WORKSPACE_GLOW_COLORS[workspaceMode]
       : (GLOW_COLORS[view] ?? GLOW_COLORS.empty);
+  // Arrastrando va pegada al dedo (sin transición de posición); suelta, salta al imán con el mismo resorte que
+  // abre la isla, y al abrirse crece hacia el centro de la pantalla porque el borde que toca queda fijo.
+  const islandPosition = drag ?? dockedPosition(dock, islandWidth, islandHeight);
+  const positionTransition = drag
+    ? ""
+    : isOpen
+      ? `, left 520ms ${SPRING}, top 520ms ${SPRING}`
+      : `, left 420ms ${SPRING}, top 420ms ${SPRING}`;
   const sizeTransition = isOpen
-    ? `width 520ms ${SPRING}, height 520ms ${SPRING}, border-radius 500ms ${SPRING}`
-    : `width 340ms ${CLOSING_EASE}, height 340ms ${CLOSING_EASE}, border-radius 300ms ease`;
+    ? `width 520ms ${SPRING}, height 520ms ${SPRING}, border-radius 500ms ${SPRING}${positionTransition}`
+    : `width 340ms ${CLOSING_EASE}, height 340ms ${CLOSING_EASE}, border-radius 300ms ease${positionTransition}`;
   const characterTransition = `left 520ms ${SPRING}, top 520ms ${SPRING}, width 520ms ${SPRING}, height 520ms ${SPRING}`;
 
   const tabs: Array<{ id: IslandView | null; label: string; icon: string }> = [
@@ -1110,17 +1186,16 @@ export const CompanionIsland = () => {
         isOpen ? "cursor-default" : "cursor-grab active:cursor-grabbing",
       )}
       style={{
-        left: `calc(50% + ${position.offsetX}px)`,
-        transform: "translateX(-50%)",
-        top: position.top,
+        left: islandPosition.left,
+        top: islandPosition.top,
         width: islandWidth,
         height: islandHeight,
-        // Against the top edge it is a notch: square on top, round below. Dragged away it floats, round all over.
-        borderRadius: isAgainstTop
-          ? `0 0 ${isOpen ? 30 : 16}px ${isOpen ? 30 : 16}px`
-          : isOpen
+        // Pegada a la pared, el lado que la toca va recto; mientras se arrastra flota, redonda entera.
+        borderRadius: drag
+          ? isOpen
             ? 30
-            : COMPANION_ISLAND_COMPACT_HEIGHT_PX / 2,
+            : COMPANION_ISLAND_COMPACT_HEIGHT_PX / 2
+          : dockedRadius(dock, isOpen ? 30 : 16),
         transition: sizeTransition,
         zIndex: WORKING_OVERLAY_Z_INDEX + 1,
         fontFamily: ISLAND_FONT,
@@ -1236,11 +1311,6 @@ export const CompanionIsland = () => {
             transition: isOpen ? "opacity 300ms ease 160ms" : "opacity 150ms ease",
           }}
         >
-          {isAnnotating ? (
-            <div className="flex items-center gap-0.5 text-[#8b9099]" role="toolbar" aria-label="Agentation">
-              <IslandAgentationTools pendingCount={annotations.filter((annotation) => !isCompletedAnnotation(annotation)).length} />
-            </div>
-          ) : (
           <div className="flex gap-1.5" role="tablist">
             {tabs.map((tab) => {
               const isActive =
@@ -1277,7 +1347,6 @@ export const CompanionIsland = () => {
               );
             })}
           </div>
-          )}
           <div className="flex items-center gap-2 text-[12px] text-[#8b9099]">
             {workspaceLens?.workspace && (
               <button
@@ -1286,14 +1355,13 @@ export const CompanionIsland = () => {
                 onClick={() => openView("workspace")}
                 className="flex items-center gap-1.5 h-7 pl-1 pr-2.5 rounded-full bg-white/[0.06] hover:bg-white/10 text-[#d6d8dc]"
               >
-                <span
-                  aria-hidden="true"
-                  className="w-5 h-5 rounded-full grid place-items-center"
-                  style={{ boxShadow: `inset 0 0 0 1.5px ${WORKSPACE_RING_COLORS[workspaceMode ?? "idle"]}` }}
-                >
+                <span aria-hidden="true" className="w-5 h-5 grid place-items-center">
                   <span
-                    className="w-2.5 h-2 rounded-[45%]"
-                    style={{ background: workspaceLens.workspace.color }}
+                    className={cn("w-2 h-2 rounded-full", workspaceMode === "working" && "animate-pulse")}
+                    style={{
+                      background: WORKSPACE_RING_COLORS[workspaceMode ?? "idle"],
+                      boxShadow: `0 0 0 3px ${WORKSPACE_RING_COLORS[workspaceMode ?? "idle"]}33`,
+                    }}
                   />
                 </span>
                 <b className="font-semibold text-white">{workspaceLens.workspace.name}</b>
@@ -1396,6 +1464,30 @@ export const CompanionIsland = () => {
           </div>
         </div>
 
+        {/* Anotando: las herramientas de Agentation en una franja abajo, como un menú propio de la isla. */}
+        <div
+          role="toolbar"
+          aria-label="Agentation"
+          className="absolute left-0 right-0 bottom-0 flex items-center justify-center gap-0.5 pb-1 text-[#8b9099]"
+          style={{
+            height: ANNOTATION_BAR_PX,
+            opacity: annotationBarHeight ? 1 : 0,
+            pointerEvents: annotationBarHeight ? "auto" : "none",
+            transition: annotationBarHeight ? "opacity 260ms ease 180ms" : "opacity 120ms ease",
+          }}
+        >
+          {isAnnotating && (
+            <>
+              <span className="mr-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[#cdb8ff]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#a78bfa] animate-pulse" />
+                Anotando
+              </span>
+              <IslandAgentationTools
+                pendingCount={annotations.filter((annotation) => !isCompletedAnnotation(annotation)).length}
+              />
+            </>
+          )}
+        </div>
         {ALL_VIEWS.map((viewName) => {
           const isOn = isOpen && viewName === view;
           const viewLayout = readViewLayout(viewName);

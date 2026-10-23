@@ -80,6 +80,11 @@ export const useThreadLiveEvents = () => {
     pendingThinking.set(runId, ((pendingThinking.get(runId) ?? "") + textOf(event.text)).slice(-THINKING_TRAIL_CHARS));
     scheduleFlush();
   });
+  useLiveEvent("progress", (event) => {
+    const runId = textOf(event.runId);
+    if (!runId) return;
+    useThreadStore.getState().setProgress(runId, { tokens: Number(event.tokens) || 0, thoughtMs: Number(event.thoughtMs) || 0, thinking: event.thinking === true, at: Date.now() });
+  });
   useLiveEvent("tool-start", (event) => {
     const runId = textOf(event.runId);
     const toolId = textOf(event.id);

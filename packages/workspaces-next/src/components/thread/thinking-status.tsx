@@ -12,11 +12,26 @@ interface ThinkingStatusProps {
 
 const LONG_THINK_ACTIVITIES = ["Razonando", "Pensando"];
 
+// Como los verbos de Claude Code: mientras el estado es genérico, va rotando uno distinto (fijo por corrida, así no
+// salta al azar en cada render). Las actividades concretas (Escribiendo, una herramienta) se muestran tal cual.
+const WHIMSICAL_VERBS = [
+  "Cavilando", "Maquinando", "Rumiando", "Tramando", "Hilando", "Cocinando", "Destilando", "Barajando",
+  "Desenredando", "Garabateando", "Afinando", "Tejiendo", "Husmeando", "Rebuscando", "Ensamblando", "Puliendo",
+];
+const VERB_EVERY_MS = 6000;
+const whimsicalVerb = (runId: string, elapsedMs: number) => {
+  const seed = [...runId].reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+  return WHIMSICAL_VERBS[(seed + Math.floor(elapsedMs / VERB_EVERY_MS)) % WHIMSICAL_VERBS.length];
+};
+
+const formatTokens = (tokens: number) => (tokens >= 1000 ? `${(tokens / 1000).toFixed(tokens >= 10_000 ? 0 : 1)}k` : String(tokens));
+
 const Pixels = () => <PixelLoader />;
 
 const LiveStatus = ({ run }: { run: Run }) => {
   const streaming = useThreadStore((state) => state.streamingByRun[run.runId] ?? "");
   const thought = useThreadStore((state) => state.thinkingByRun[run.runId] ?? "");
+  const progress = useThreadStore((state) => state.progressByRun[run.runId]);
   const now = useNow(THINKING_TICK_MS);
   const activity = run.activity || "Pensando";
   const [activitySince, setActivitySince] = useState({ activity, at: now });
@@ -25,7 +40,14 @@ const LiveStatus = ({ run }: { run: Run }) => {
   const phaseRef = useRef("");
   const isLongThink = LONG_THINK_ACTIVITIES.includes(activity) && now - activitySince.at > LONG_THINK_MS;
   const wordCount = streaming ? streaming.trim().split(/\s+/).filter(Boolean).length : 0;
-  const phase = streaming ? "Escribiendo" : isLongThink ? `${activity} a fondo` : activity;
+  const isGeneric = activity === "Pensando";
+  const phase = streaming ? "Escribiendo" : isLongThink ? `${activity} a fondo` : isGeneric && run.startedAt ? `${whimsicalVerb(run.runId, now - run.startedAt)}…` : activity;
+  const tokens = progress?.tokens ?? run.tokens ?? 0;
+  const thoughtMs = progress ? progress.thoughtMs + (progress.thinking ? now - progress.at : 0) : (run.thoughtMs ?? 0);
+  const stats = [
+    tokens > 0 ? `↓ ${formatTokens(tokens)} tokens` : "",
+    thoughtMs >= 1000 ? `pensó ${Math.round(thoughtMs / 1000)}s` : "",
+  ].filter(Boolean);
   const trail = streaming ? "" : thought.replace(/\s+/g, " ").trim();
 
   // A new activity fades in instead of cutting; the word counter ticking up does not.
@@ -47,6 +69,7 @@ const LiveStatus = ({ run }: { run: Run }) => {
         </span>
         <span className="thinking-timer" id="thinking-timer">
           {run.startedAt ? formatElapsed(now - run.startedAt) : ""}
+          {stats.length ? <span className="thinking-stats"> · {stats.join(" · ")}</span> : null}
         </span>
       </span>
       <span className="thinking-trail" id="thinking-trail" hidden={!trail}>

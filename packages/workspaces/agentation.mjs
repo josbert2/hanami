@@ -4,8 +4,8 @@
 // annotations and injects them as context, and on PostToolUse it hands them to a session that is already working.
 // So this bridge only keeps presence alive and nudges idle workspaces; it never claims anything itself.
 
-import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { execFile, spawn } from "node:child_process";
+import { mkdirSync, openSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -19,6 +19,27 @@ const NAMES_FILE = join(homedir(), ".config", "agentation", "nombres.json");
 const SESSIONS_FILE = join(homedir(), ".cache", "agentation", "sesiones.json");
 const PRESENCE_SCRIPT = join(homedir(), ".local", "bin", "agentation-presence.mjs");
 const PREVIEW_TIMEOUT_MS = 10_000;
+
+// Si el servidor local de Agentation no responde, Workspaces lo levanta solo (desacoplado, así sobrevive a un
+// reinicio del backend) en vez de dejar a Lens diciendo «No me puedo conectar». Un intento por minuto como mucho;
+// con un AGENTATION_ENDPOINT remoto no se toca nada.
+const SERVER_RETRY_MS = 60_000;
+const SERVER_LOG = join(homedir(), ".cache", "agentation", "server.log");
+let lastServerStartAt = 0;
+const ensureLocalServer = () => {
+  const { hostname, port } = new URL(ENDPOINT);
+  if (!["localhost", "127.0.0.1"].includes(hostname) || Date.now() - lastServerStartAt < SERVER_RETRY_MS) return;
+  lastServerStartAt = Date.now();
+  try {
+    mkdirSync(join(homedir(), ".cache", "agentation"), { recursive: true });
+    const log = openSync(SERVER_LOG, "a");
+    const child = spawn("npx", ["-y", "agentation-mcp", "server", "--port", port || "4747"], { detached: true, stdio: ["ignore", log, log] });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // Sin npx o sin red: Lens sigue mostrando su aviso y se reintenta en un minuto.
+  }
+};
 
 export const WAKE_PROMPT = "Llegaron anotaciones de Agentation para este workspace. Resuélvelas.";
 
@@ -163,6 +184,7 @@ export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, teamAgents
     } catch {
       lastPresenceAt = 0;
       publish(false, {});
+      ensureLocalServer();
     }
   };
 

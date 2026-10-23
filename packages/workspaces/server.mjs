@@ -722,6 +722,20 @@ const missedEvents = (lastEventId) => {
   return recentEvents.filter((entry) => entry.sequence > sequence).map((entry) => entry.payload);
 };
 
+// Tokens que escribió el turno y cuánto pensó, como la línea de estado de Claude Code. La API manda el total
+// de salida recién al cerrar cada mensaje, así que mientras escribe se estima por caracteres (~4 por token).
+const PROGRESS_EVERY_MS = 1000;
+const runProgress = (liveRun) => ({
+  tokens: (liveRun.tokensBefore ?? 0) + Math.max(liveRun.tokensMessage ?? 0, Math.ceil((liveRun.streamChars ?? 0) / 4)),
+  thoughtMs: (liveRun.thoughtMs ?? 0) + (liveRun.thinkingSince ? Date.now() - liveRun.thinkingSince : 0),
+  thinking: Boolean(liveRun.thinkingSince),
+});
+const sendProgress = (liveRun, force = false) => {
+  if (!force && Date.now() - (liveRun.progressSentAt ?? 0) < PROGRESS_EVERY_MS) return;
+  liveRun.progressSentAt = Date.now();
+  broadcast({ type: "progress", runId: liveRun.id, sessionId: liveRun.sessionId, ...runProgress(liveRun) });
+};
+
 const runSnapshot = (liveRun) => ({
   runId: liveRun.id,
   workspaceId: liveRun.workspaceId,
@@ -733,6 +747,7 @@ const runSnapshot = (liveRun) => ({
   source: liveRun.source,
   model: liveRun.model,
   ...(liveRun.directorStep ? { directorStep: liveRun.directorStep } : {}),
+  ...runProgress(liveRun),
 });
 
 const setRunState = (liveRun, state, activity = liveRun.activity) => {
@@ -1251,6 +1266,29 @@ const handleRunMessage = (liveRun, message) => {
   }
   if (message.type === "stream_event") {
     const event = message.event;
+    if (!message.parent_tool_use_id) {
+      if (event?.type === "message_start") {
+        liveRun.tokensBefore = (liveRun.tokensBefore ?? 0) + Math.max(liveRun.tokensMessage ?? 0, Math.ceil((liveRun.streamChars ?? 0) / 4));
+        liveRun.tokensMessage = event.message?.usage?.output_tokens ?? 0;
+        liveRun.streamChars = 0;
+      }
+      if (event?.type === "message_delta" && typeof event.usage?.output_tokens === "number") liveRun.tokensMessage = event.usage.output_tokens;
+      if (event?.type === "content_block_delta") {
+        const delta = event.delta ?? {};
+        liveRun.streamChars = (liveRun.streamChars ?? 0) + (delta.text ?? delta.thinking ?? delta.partial_json ?? "").length;
+      }
+      if (event?.type === "content_block_start" && ["thinking", "redacted_thinking"].includes(event.content_block?.type)) {
+        liveRun.thinkingSince = Date.now();
+        liveRun.thinkingIndex = event.index;
+        sendProgress(liveRun, true);
+      }
+      if (event?.type === "content_block_stop" && liveRun.thinkingSince && event.index === liveRun.thinkingIndex) {
+        liveRun.thoughtMs = (liveRun.thoughtMs ?? 0) + Date.now() - liveRun.thinkingSince;
+        liveRun.thinkingSince = null;
+        sendProgress(liveRun, true);
+      }
+      sendProgress(liveRun, event?.type === "message_delta");
+    }
     // Between tools the run says what it is doing right now, instead of a blanket "Pensando".
     if (event?.type === "content_block_start" && !message.parent_tool_use_id) {
       const block = event.content_block ?? {};
@@ -2922,12 +2960,60 @@ const startPedidoRun = async (workspace, pedido) => {
 };
 // An annotation from the Lens toolbar becomes a pedido: only on the board ("board", held until you send it), or
 // also handed to Claude now / when the current run is done.
-const createLensPedido = async ({ agent, origin, title, detail, mode }) => {
-  const workspace = lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
+// El último equipo del workspace (team.mjs): el de la sesión que lo usó más recientemente.
+const latestTeamOf = (workspaceId) =>
+  team
+    .all()
+    .filter((entry) => entry.workspaceId === workspaceId)
+    .sort((first, second) => (second.log.at(-1)?.at ?? 0) - (first.log.at(-1)?.at ?? 0))[0] ?? null;
+
+// A dónde puede ir una anotación de esta página: todos los workspaces con su estado, cuál coincide con la página
+// y el equipo de agentes del elegido (para «Lo hace»: Claude, un agente o el equipo).
+const lensDestinations = (agent, origin, chosenId) => {
+  const match = lensWorkspaceFor(agent, origin);
+  const stateOf = (workspace) => {
+    const live = [...runs.values()].find((liveRun) => liveRun.workspaceId === workspace.id);
+    return live ? (live.state === "approval" ? "approval" : "working") : "free";
+  };
+  const workspaces = readWorkspaces()
+    .filter((workspace) => !workspace.archived && !workspace.scratch)
+    .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id }));
+  const chosen = workspaces.find((workspace) => workspace.id === chosenId) ?? workspaces.find((workspace) => workspace.match) ?? null;
+  const teamEntry = chosen ? latestTeamOf(chosen.id) : null;
+  return {
+    matchId: match?.id ?? null,
+    chosenId: chosen?.id ?? null,
+    workspaces,
+    team: teamEntry
+      ? teamEntry.agents.map((member) => ({ number: member.number, label: member.profile?.name ?? `Agente ${member.number}`, state: member.state === "idle" ? "free" : "working", face: member.face ?? null }))
+      : [],
+  };
+};
+
+const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceId, delegate }) => {
+  const workspace = (workspaceId && findWorkspace(String(workspaceId))) || lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
   if (!workspace) throw new HttpError(404, "Esta página no está ligada a ningún workspace");
   const delivery = mode === "now" ? "now" : mode === "queue" ? "queue" : "hold";
   const pedido = createPedido(workspace.id, { title, detail: String(detail ?? "").slice(0, 4000), source: "tu", delivery });
   const liveRun = [...runs.values()].find((candidate) => candidate.workspaceId === workspace.id);
+  // «Lo hace» un agente del equipo o el equipo entero: la tarea va a la cola del equipo (el primero libre, o el
+  // elegido) en vez de al Claude del workspace. Sin equipo todavía, nace en la última sesión del workspace.
+  if (delivery !== "hold" && (delegate?.kind === "agent" || delegate?.kind === "team")) {
+    const teamEntry = latestTeamOf(workspace.id);
+    const parentSessionId = teamEntry?.parentSessionId ?? workspace.lastSessionId;
+    if (parentSessionId) {
+      team.assign({
+        parentSessionId,
+        workspaceId: workspace.id,
+        parentTitle: teamEntry ? undefined : pedido.title,
+        tasks: [`${pedido.title}\n\n${pedido.detail ?? ""}`.trim()],
+        agent: delegate.kind === "agent" ? Number(delegate.number) || null : null,
+      });
+      broadcast({ type: "pedidos", workspaceId: workspace.id });
+      broadcast({ type: "team", parentSessionId });
+      return { pedido: { id: pedido.id, number: pedido.number, title: pedido.title }, workspace: workspace.name, delivery, delegated: delegate.kind, startedRun: false, busy: Boolean(liveRun) };
+    }
+  }
   let started = null;
   if (delivery !== "hold" && !liveRun) started = await startPedidoRun(workspace, pedido);
   broadcast({ type: "pedidos", workspaceId: workspace.id });
@@ -3035,6 +3121,7 @@ const route = async (request, response) => {
     }
     if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
     if (parts[2] === "pedidos" && method === "POST") return sendJson(response, 201, await createLensPedido(await readBody(request)));
+    if (parts[2] === "destinations" && method === "GET") return sendJson(response, 200, lensDestinations(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin, url.searchParams.get("workspace") ?? ""));
     // Logins for the page asking: only those saved for its exact origin, in its workspace.
     if (parts[2] === "credentials" && method === "GET") {
       const workspace = lensWorkspaceFor(url.searchParams.get("agent") ?? "", origin);

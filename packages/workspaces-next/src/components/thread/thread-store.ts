@@ -1,12 +1,21 @@
 import { create } from "zustand";
 import type { Checkpoint, IncomingItem, ThreadItem, ToolItem } from "./thread-types";
 
+/** Tokens y tiempo pensando del turno en vivo (evento «progress» del servidor). */
+export interface RunProgress {
+  tokens: number;
+  thoughtMs: number;
+  thinking: boolean;
+  at: number;
+}
+
 interface ThreadState {
   itemsByKey: Record<string, ThreadItem[]>;
   loadedKeys: Record<string, boolean>;
   cachedByKey: Record<string, ThreadItem[]>;
   streamingByRun: Record<string, string>;
   thinkingByRun: Record<string, string>;
+  progressByRun: Record<string, RunProgress>;
   checkpointsByWorkspace: Record<string, Checkpoint[]>;
   sentImages: Record<string, string[]>;
   anchorRunId: string | null;
@@ -18,6 +27,7 @@ interface ThreadState {
   appendStreaming: (deltas: Record<string, string>) => void;
   appendThinking: (runId: string, text: string, maxChars: number) => void;
   clearRunText: (runId: string, which: "streaming" | "thinking" | "both") => void;
+  setProgress: (runId: string, progress: RunProgress) => void;
   moveRunItems: (runId: string, sessionId: string) => void;
   settleRunningTools: (key: string, keepIds?: Set<string>) => void;
   receiveCheckpoints: (workspaceId: string, checkpoints: Checkpoint[]) => void;
@@ -72,6 +82,7 @@ export const useThreadStore = create<ThreadState>((set) => ({
   cachedByKey: {},
   streamingByRun: {},
   thinkingByRun: {},
+  progressByRun: {},
   checkpointsByWorkspace: {},
   sentImages: {},
   anchorRunId: null,
@@ -101,6 +112,7 @@ export const useThreadStore = create<ThreadState>((set) => ({
       streamingByRun: { ...current.streamingByRun, ...Object.fromEntries(Object.entries(deltas).map(([runId, text]) => [runId, (current.streamingByRun[runId] ?? "") + text])) },
       thinkingByRun: Object.fromEntries(Object.entries(current.thinkingByRun).filter(([runId]) => !(runId in deltas))),
     })),
+  setProgress: (runId, progress) => set((current) => ({ progressByRun: { ...current.progressByRun, [runId]: progress } })),
   appendThinking: (runId, text, maxChars) => set((current) => ({ thinkingByRun: { ...current.thinkingByRun, [runId]: ((current.thinkingByRun[runId] ?? "") + text).slice(-maxChars) } })),
   clearRunText: (runId, which) =>
     set((current) => ({

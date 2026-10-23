@@ -128,6 +128,10 @@ export interface Run {
   source?: string;
   /** Set here when a run reaches a final state, for "Listo en 32 s". */
   endedAt?: number;
+  /** Lo que lleva el turno: tokens escritos (estimados mientras escribe) y tiempo pensando. */
+  tokens?: number;
+  thoughtMs?: number;
+  thinking?: boolean;
 }
 
 export interface Permission {

@@ -409,48 +409,60 @@ svg {
   @apply bg-purple-500/90;
 }
 
+/* Switch: medidas fijas en px (sin translate-y), así la perilla queda centrada en el riel en cualquier
+   contexto (barra, isla, ajustes) y no se cae cuando el contenedor cambia de alto. */
 .react-scan-toggle {
-  @apply relative;
-  @apply inline-flex;
-  @apply w-10 h-6;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 34px;
+  height: 20px;
 
   input {
-    @apply absolute inset-0;
-    @apply opacity-0 z-20;
-    @apply cursor-pointer;
-    @apply w-full h-full;
-  }
-
-  input:checked {
-    + div {
-      @apply bg-[#5f3f9a];
-
-      &::before {
-        @apply translate-x-full;
-        @apply left-auto;
-        @apply border-[#5f3f9a];
-      }
-    }
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
   }
 
   > div {
-    @apply absolute inset-1;
-    @apply bg-neutral-700;
-    @apply rounded-full;
-    @apply pointer-events-none;
-    @apply transition-colors duration-300;
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    background: #3f3f46;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    pointer-events: none;
+    transition: background-color 200ms ease;
 
-    &:before {
-      @apply content-[''];
-      @apply absolute top-1/2 left-0;
-      @apply -translate-y-1/2;
-      @apply w-4 h-4;
-      @apply bg-white;
-      @apply border-2 border-neutral-700;
-      @apply rounded-full;
-      @apply shadow-sm;
-      @apply transition-all duration-300;
+    &::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #fff;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
     }
+  }
+
+  input:checked + div {
+    background: #7c5cc4;
+
+    &::before {
+      transform: translateX(14px);
+    }
+  }
+
+  input:focus-visible + div {
+    outline: 2px solid #a78bfa;
+    outline-offset: 2px;
   }
 }
 
