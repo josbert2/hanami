@@ -182,7 +182,7 @@ const destinationCardHtml = () => {
     const attrs = isSelectable ? ` type="button" data-dest-agent="${agent.number}"` : "";
     const { url, cols } = faceOf(agent);
     const sheet = AVATAR_PX * 2;
-    return `<${tag}${attrs} title="${escapeHtml(agent.label)} · ${STATE_LABELS[agent.state]}" style="position:relative;display:inline-block;flex:none;width:${AVATAR_PX}px;height:${AVATAR_PX}px;margin:0 0 0 ${index ? -5 : 0}px;padding:0;border:0;border-radius:999px;background-color:#2a2a2e;background-image:url('${url}');background-size:${sheet * cols}px ${sheet}px;background-position:-${AVATAR_PX / 2}px -${Math.round(AVATAR_PX / 9)}px;background-repeat:no-repeat;image-rendering:pixelated;box-shadow:0 0 0 2px #232327${isPicked ? ", 0 0 0 4px #2f8cff" : ""};z-index:${isPicked ? 20 : 10 - index};cursor:${isSelectable ? "pointer" : "default"};opacity:${isSelectable && !isPicked ? 0.75 : 1};transition:opacity 150ms ease, box-shadow 150ms ease, transform 150ms ease"><i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${tag}>`;
+    return `<${tag}${attrs} title="${escapeHtml(agent.label)} · ${STATE_LABELS[agent.state]}" style="position:relative;display:inline-block;flex:none;width:${AVATAR_PX}px;height:${AVATAR_PX}px;margin:0 0 0 ${index ? (isSelectable ? 6 : -5) : 0}px;padding:0;border:0;border-radius:999px;background-color:#2a2a2e;background-image:url('${url}');background-size:${sheet * cols}px ${sheet}px;background-position:-${AVATAR_PX / 2}px -${Math.round(AVATAR_PX / 9)}px;background-repeat:no-repeat;image-rendering:pixelated;box-shadow:0 0 0 2px #232327${isPicked ? ", 0 0 0 4px #2f8cff" : ""};z-index:${isPicked ? 20 : 10 - index};cursor:${isSelectable ? "pointer" : "default"};opacity:${isSelectable && !isPicked ? 0.75 : 1};transition:opacity 150ms ease, box-shadow 150ms ease, transform 150ms ease"><i style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:999px;background:${STATE_COLORS[agent.state]};box-shadow:0 0 0 2px #232327"></i></${tag}>`;
   };
   const who = team.length
     ? `<div style="height:1px;background:rgba(255,255,255,0.06)"></div>
@@ -341,7 +341,14 @@ export const injectBoardActions = (popup: Element) => {
   const destinationLine = document.createElement("div");
   destinationLine.dataset.boardDestination = "";
   Object.assign(destinationLine.style, {
+    // Ancho del popup y nunca más: sin esto, el encabezado (sin saltos de línea) estiraba la tarjeta hacia afuera.
+    boxSizing: "border-box",
+    width: "100%",
+    minWidth: "0",
+    overflow: "hidden",
     display: "grid",
+    // La columna del grid no puede crecer al ancho del encabezado sin saltos: se encoge y el nombre se corta con «…».
+    gridTemplateColumns: "minmax(0, 1fr)",
     gap: "9px",
     margin: "8px 0 0",
     padding: "9px 10px",
