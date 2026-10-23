@@ -12,6 +12,7 @@ import { composerActions, restoredQueueKeys, useComposerStore } from "./composer
 import type { ComposerSettings, LibraryAgent, MessageRequest, QueueItem, SentRun } from "./composer-types";
 import { rememberPrompt } from "./use-prompt-history";
 import { attachedImages, composeMessageText, isUploadingAttachments } from "./utils/compose-message-text";
+import { resolveRunSettings } from "./utils/pick-auto-mode";
 
 interface ComposerActionsOptions {
   workspaceId: string;
@@ -53,16 +54,23 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     return true;
   };
 
+  // Automático settles the mode per message; the workspace's agents only ride along where they can run (Full, Director).
+  const runFor = (rawText: string, imageCount: number) => {
+    const runSettings = resolveRunSettings(settings, rawText, imageCount);
+    return { runSettings, runAgents: runSettings.mode === "full" || runSettings.mode === "director" ? agents : [] };
+  };
+
   const sendPrompt = async (rawText: string) => {
     if (holdForUploads()) return;
     const { attachments } = composerActions();
-    const composed = composeMessageText(rawText, attachments, agents);
+    const { runSettings, runAgents } = runFor(rawText, attachedImages(attachments).length);
+    const composed = composeMessageText(rawText, attachments, runAgents);
     const text = withChecklistNote(composed, sessionId);
     const images = attachedImages(attachments);
     if (!text.trim() && !images.length) return;
     onBeforeSend();
     try {
-      const run = await sendMutation.mutateAsync({ workspaceId, body: { text: text.trim() || EMPTY_MESSAGE_TEXT, images, sessionId, ...settings } });
+      const run = await sendMutation.mutateAsync({ workspaceId, body: { text: text.trim() || EMPTY_MESSAGE_TEXT, images, sessionId, ...runSettings } });
       acceptRun(run);
       if (text !== composed) markChecklistSent(sessionId);
       const imageUrls = attachments.flatMap((attachment) => (attachment.kind === "file" && attachment.isImage && attachment.url ? [attachment.url] : []));
@@ -78,11 +86,12 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     if (holdForUploads()) return null;
     const { text: rawText, attachments, queues, setQueue, replaceDraft } = composerActions();
     rememberPrompt(rawText);
-    const text = withChecklistNote(composeMessageText(rawText, attachments, agents), sessionId).trim();
+    const { runSettings, runAgents } = runFor(rawText, attachedImages(attachments).length);
+    const text = withChecklistNote(composeMessageText(rawText, attachments, runAgents), sessionId).trim();
     if (!text && !attachments.length) return null;
     markChecklistSent(sessionId);
     const key = queueKeyOf(viewKey);
-    const item: QueueItem = { id: crypto.randomUUID(), workspaceId, text, images: attachedImages(attachments), ...settings };
+    const item: QueueItem = { id: crypto.randomUUID(), workspaceId, text, images: attachedImages(attachments), ...runSettings };
     setQueue(key, [...(queues[key] ?? []), item]);
     replaceDraft("", []);
     return item;
@@ -156,7 +165,7 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
   const sendTasks = (texts: string[]) => {
     if (!texts.length) return;
     const key = queueKeyOf(viewKey);
-    const items: QueueItem[] = texts.map((text) => ({ id: crypto.randomUUID(), workspaceId, text, images: [], ...settings }));
+    const items: QueueItem[] = texts.map((text) => ({ id: crypto.randomUUID(), workspaceId, text, images: [], ...resolveRunSettings(settings, text, 0) }));
     composerActions().setQueue(key, [...(composerActions().queues[key] ?? []), ...items]);
     if (!viewedRunId) void sendNextQueued(key);
     else if (composerActions().busySend === "now" && items[0]) sendQueuedNow(items[0]);
@@ -173,8 +182,8 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
   const steerWithPrompt = async () => {
     if (holdForUploads() || !viewedRunId) return;
     const { text: rawText, attachments, replaceDraft } = composerActions();
-    const text = composeMessageText(rawText, attachments, agents).trim();
     const images = attachedImages(attachments);
+    const text = composeMessageText(rawText, attachments, runFor(rawText, images.length).runAgents).trim();
     if (!text) return;
     rememberPrompt(rawText);
     replaceDraft("", []);

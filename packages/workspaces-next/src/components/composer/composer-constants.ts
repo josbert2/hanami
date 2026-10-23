@@ -93,6 +93,7 @@ export const HOURS_PER_DAY = 24;
 export const ONE_MINUTE_MS = 60_000;
 
 export const RUN_MODES = [
+  { id: "auto", label: "Automático" },
   { id: "fast", label: "Rápido" },
   { id: "normal", label: "Normal" },
   { id: "full", label: "Full" },
@@ -100,6 +101,7 @@ export const RUN_MODES = [
 ];
 export const DEFAULT_RUN_MODE = "normal";
 export const FAST_MODE = "fast";
+export const AUTO_MODE = "auto";
 export const FAST_MODEL = "claude-opus-5-5";
 export const FAST_EFFORT = "medium";
 export const FAST_PREVIOUS_STORAGE_PREFIX = "lens-ws-next-fast-previous:";

@@ -68,6 +68,15 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
     },
   },
   mode: {
+    auto: {
+      icon: (
+        <PickerSvg>
+          <path d="M12 3v3M12 18v3M3 12h3M18 12h3"></path>
+          <circle cx="12" cy="12" r="4"></circle>
+        </PickerSvg>
+      ),
+      description: "Elige el modo según lo que pidas",
+    },
     fast: {
       icon: (
         <PickerSvg>

@@ -108,7 +108,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
   };
 
-  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents: settings.mode === "full" || settings.mode === "director" ? agents : [], onBeforeSend: () => void unarchiveCurrent(), onSent });
+  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents, onBeforeSend: () => void unarchiveCurrent(), onSent });
   useComposerLiveEvents(workspaceId, actions.onRunEnded);
   const taskRequest = useComposerStore((state) => state.taskRequest);
   useEffect(() => {
