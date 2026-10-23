@@ -12,9 +12,13 @@ export const profilesQuery = queryOptions({
   queryFn: ({ signal }) => apiRequest<ProfilesResponse>("/profiles", { signal }),
 });
 
+// Mientras el servidor se reinicia esto falla: se reintenta solo (hasta cada 5 s) en vez de quedar vacío, que la
+// app leería como «no tienes workspaces» y mostraría la pantalla de bienvenida.
 export const workspacesQuery = queryOptions({
   queryKey: ["workspaces"],
   queryFn: ({ signal }) => apiRequest<Workspace[]>("/workspaces", { signal }),
+  retry: true,
+  retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 5000),
 });
 
 export const sessionsQuery = (workspaceId: string) =>

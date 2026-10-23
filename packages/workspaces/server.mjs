@@ -40,7 +40,7 @@ import { DIRECTOR_FILES, appendDirectorHistory, newDirectorSteps, trackDirectorS
 import { analyzeEccProject } from "./director-ecc.mjs";
 import { readVaultNotes, syncDirectorVault } from "./director-vault.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
-import { createTeam, editedFileOf } from "./team.mjs";
+import { TEAM_DEFAULT_SIZE, createTeam, editedFileOf } from "./team.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentPromptFor, agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -2984,9 +2984,13 @@ const lensDestinations = (agent, origin, chosenId) => {
     matchId: match?.id ?? null,
     chosenId: chosen?.id ?? null,
     workspaces,
+    // Sin equipo todavía se ofrecen los agentes por defecto, todos libres: al delegar, el equipo nace en la última
+    // sesión del workspace (createLensPedido). Sin ninguna sesión no hay dónde armarlo.
     team: teamEntry
       ? teamEntry.agents.map((member) => ({ number: member.number, label: member.profile?.name ?? `Agente ${member.number}`, state: member.state === "idle" ? "free" : "working", face: member.face ?? null }))
-      : [],
+      : chosen && findWorkspace(chosen.id)?.lastSessionId
+        ? Array.from({ length: TEAM_DEFAULT_SIZE }, (_unused, index) => ({ number: index + 1, label: `Agente ${index + 1}`, state: "free", face: null }))
+        : [],
   };
 };
 

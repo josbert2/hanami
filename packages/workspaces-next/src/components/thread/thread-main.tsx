@@ -226,7 +226,8 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
 
   return (
     <main className="main" id="main">
-      <EmptyState isHidden={Boolean(workspace)} onNewWorkspace={onNewWorkspace} />
+      {/* La bienvenida «Sin workspace» solo cuando la lista llegó de verdad; cargando o sin servidor no se muestra. */}
+      <EmptyState isHidden={Boolean(workspace) || !workspaces.isSuccess} onNewWorkspace={onNewWorkspace} />
       <section className={`thread${isEmpty ? " is-empty" : ""}`} id="thread" hidden={!workspace} ref={threadRef} {...fileDrop.dropHandlers}>
         {isEmpty && workspace ? <WelcomeBackground /> : null}
         <ComposerDropzone isShown={fileDrop.isShown} isOn={fileDrop.isOn} />
