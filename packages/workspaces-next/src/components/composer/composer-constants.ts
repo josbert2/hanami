@@ -96,6 +96,7 @@ export const RUN_MODES = [
   { id: "fast", label: "Rápido" },
   { id: "normal", label: "Normal" },
   { id: "full", label: "Full" },
+  { id: "director", label: "Director" },
 ];
 export const DEFAULT_RUN_MODE = "normal";
 export const FAST_MODE = "fast";

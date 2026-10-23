@@ -36,6 +36,7 @@ import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./d
 import { createMobile } from "./mobile.mjs";
 import { buildHandoff, openCodex } from "./handoff.mjs";
 import { isOperatorText, operatorPrompt } from "./operator.mjs";
+import { DIRECTOR_FILES, appendDirectorHistory, directorPrompt, directorState, updateDirectorConfig, writeDirectorFile } from "./director.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
 import { createTeam, editedFileOf } from "./team.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
@@ -1711,7 +1712,8 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
 
 const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode, studioDirectory, team: agentTeam }) => {
   // /operator: Claude reads the request with the orchestrator's instructions (operator.mjs); the thread shows what you typed.
-  const sdkText = isOperatorText(text) ? operatorPrompt(text) : text;
+  // Director: el ciclo completo y el contexto guardado de ESTE proyecto (director.mjs) viajan con el pedido.
+  const sdkText = isOperatorText(text) ? operatorPrompt(text) : mode === "director" ? directorPrompt(workspace, text, agentsForWorkspace(workspace.id)) : text;
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
   const isLean = mode === "normal" || mode === "fast";
   const busyRun = [...runs.values()].find(
@@ -1737,6 +1739,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     abortController,
     ended: false,
     team: agentTeam ?? null,
+    mode: mode ?? null,
   };
   runs.set(liveRun.id, liveRun);
   liveRun.resumeWith = { model, effort, access, mode };
@@ -1959,6 +1962,20 @@ const endRun = (liveRun, finalState) => {
       usageModel: liveRun.usage?.model ?? null,
       errorText: liveRun.errorText ?? null,
     });
+    if (liveRun.mode === "director") {
+      try {
+        appendDirectorHistory(liveRun.workspaceId, {
+          runId: liveRun.id,
+          sessionId: liveRun.sessionId,
+          title: liveRun.title,
+          state: finalState,
+          startedAt: liveRun.startedAt,
+          endedAt: Date.now(),
+          files: [...liveRun.changes.entries()].map(([path, change]) => ({ path, add: change.add, del: change.del })),
+          errorText: liveRun.errorText ?? null,
+        });
+      } catch {}
+    }
     mentorOnRunEnd();
     team.onRunEnded(liveRun, finalState);
     void flushSync();
@@ -4055,6 +4072,18 @@ const route = async (request, response) => {
   }
 
   if (parts[3] === "diff" && method === "GET") return sendJson(response, 200, await gitDiff(workspace));
+
+  if (parts[3] === "director") {
+    if (!parts[4] && method === "GET") return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
+    if (parts[4] === "config" && method === "PUT") {
+      updateDirectorConfig(workspace.id, await readBody(request));
+      return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
+    }
+    if (parts[4] === "files" && DIRECTOR_FILES[parts[5]] && method === "PUT") {
+      writeDirectorFile(workspace.id, parts[5], (await readBody(request)).text);
+      return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
+    }
+  }
 
   if (parts[3] === "knowledge") {
     if (parts[4] === "file") {

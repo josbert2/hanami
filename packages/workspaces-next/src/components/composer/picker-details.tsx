@@ -93,6 +93,15 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
       ),
       description: "Subagentes, pedidos y verificación",
     },
+    director: {
+      icon: (
+        <PickerSvg>
+          <path d="M9 11l3 3 8-8"></path>
+          <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"></path>
+        </PickerSvg>
+      ),
+      description: "Ciclo completo con el contexto del proyecto",
+    },
   },
 };
 

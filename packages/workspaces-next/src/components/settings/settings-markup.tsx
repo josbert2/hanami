@@ -7,6 +7,7 @@ import { ConnectorsGroup } from "./integrations/connectors-group";
 import { GoveeGroup } from "./integrations/govee-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { VaultSection } from "./vault/vault-section";
+import { DirectorSection } from "@/components/settings/director/director-section";
 import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
 import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
 import { PhoneSection } from "./phone/phone-section";
@@ -227,6 +228,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Pestañas
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="director" aria-current={isNavCurrent("director")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <path d="M9 11l3 3 8-8" />
+          <path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9" />
+        </svg>
+        <span>
+          Director
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="vault" aria-current={isNavCurrent("vault")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="4" y="10" width="16" height="11" rx="2" />
@@ -368,6 +378,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Pestañas
         </h2>
         {isSectionShown("tabs-ember") ? <TabsEmberSection /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="director" hidden={!isSectionShown("director")}>
+        <h2>
+          Director
+        </h2>
+        {isSectionShown("director") ? <DirectorSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="vault" hidden={!isSectionShown("vault")}>
         <h2>
