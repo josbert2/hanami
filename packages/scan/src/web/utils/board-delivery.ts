@@ -382,6 +382,8 @@ export const sendAnnotationToBoard = async (annotation: AgentationAnnotation, mo
         mode,
         workspaceId: chosenWorkspaceId,
         delegate,
+        // Para que Workspaces la marque «En curso» al tomarla y «Resuelta» cuando termine quien la hizo.
+        annotationId: annotation.id,
       }),
       signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS * 4),
     });

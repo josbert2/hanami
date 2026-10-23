@@ -2050,6 +2050,15 @@ const endRun = (liveRun, finalState) => {
       } catch {}
     }
     mentorOnRunEnd();
+    // Lo que vino de una anotación de Lens queda «Resuelta» en Agentation (y el pedido en «revisar») al terminar.
+    const teamTask = liveRun.team
+      ? team.all().find((entry) => entry.parentSessionId === liveRun.team.parentSessionId)?.agents.find((member) => member.number === liveRun.team.number)?.task
+      : null;
+    const lensFollow = liveRun.lensFollow ?? (teamTask ? lensTeamFollows.get(teamTask) : null);
+    if (lensFollow) {
+      if (teamTask) lensTeamFollows.delete(teamTask);
+      void finishLensFollow(lensFollow, finalState);
+    }
     team.onRunEnded(liveRun, finalState);
     void flushSync();
     const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
@@ -2996,7 +3005,28 @@ const lensDestinations = (agent, origin, chosenId) => {
   };
 };
 
-const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceId, delegate }) => {
+// Anotaciones de Lens convertidas en pedido: se siguen hasta que termina quien las tomó, para cerrarlas en Agentation.
+// Las del equipo se reconocen por el texto de la tarea (team.mjs no guarda de dónde vino).
+const AGENTATION_HTTP = process.env.AGENTATION_ENDPOINT ?? "http://localhost:4747";
+const lensTeamFollows = new Map();
+const setAnnotationStatus = (annotationId, status) =>
+  fetch(`${AGENTATION_HTTP}/annotations/${encodeURIComponent(annotationId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+    signal: AbortSignal.timeout(3000),
+  }).catch(() => null);
+const finishLensFollow = async ({ annotationId, workspaceId, pedidoId }, finalState) => {
+  if (finalState !== "finished") return;
+  try {
+    const pedido = listPedidos(workspaceId).find((candidate) => candidate.id === pedidoId);
+    if (pedido && ["pendiente", "trabajando"].includes(pedido.state)) updatePedido(workspaceId, pedidoId, { state: "revisar" });
+    broadcast({ type: "pedidos", workspaceId });
+  } catch {}
+  if (annotationId) await setAnnotationStatus(annotationId, "resolved");
+};
+
+const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceId, delegate, annotationId }) => {
   const workspace = (workspaceId && findWorkspace(String(workspaceId))) || lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
   if (!workspace) throw new HttpError(404, "Esta página no está ligada a ningún workspace");
   const delivery = mode === "now" ? "now" : mode === "queue" ? "queue" : "hold";
@@ -3009,13 +3039,17 @@ const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceI
     const parentSessionId = workspace.lastSessionId ?? latestTeamOf(workspace.id)?.parentSessionId;
     const teamEntry = parentSessionId ? team.all().find((entry) => entry.parentSessionId === parentSessionId) : null;
     if (parentSessionId) {
+      const taskText = `${pedido.title}\n\n${pedido.detail ?? ""}`.trim();
+      lensTeamFollows.set(taskText, { annotationId: annotationId ? String(annotationId) : null, workspaceId: workspace.id, pedidoId: pedido.id });
       team.assign({
         parentSessionId,
         workspaceId: workspace.id,
         parentTitle: teamEntry ? undefined : pedido.title,
-        tasks: [`${pedido.title}\n\n${pedido.detail ?? ""}`.trim()],
+        tasks: [taskText],
         agent: delegate.kind === "agent" ? Number(delegate.number) || null : null,
       });
+      updatePedido(workspace.id, pedido.id, { state: "trabajando" });
+      if (annotationId) void setAnnotationStatus(String(annotationId), "acknowledged");
       broadcast({ type: "pedidos", workspaceId: workspace.id });
       broadcast({ type: "team", parentSessionId });
       return { pedido: { id: pedido.id, number: pedido.number, title: pedido.title }, workspace: workspace.name, delivery, delegated: delegate.kind, startedRun: false, busy: Boolean(liveRun) };
@@ -3023,6 +3057,10 @@ const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceI
   }
   let started = null;
   if (delivery !== "hold" && !liveRun) started = await startPedidoRun(workspace, pedido);
+  if (started) {
+    started.lensFollow = { annotationId: annotationId ? String(annotationId) : null, workspaceId: workspace.id, pedidoId: pedido.id };
+    if (annotationId) void setAnnotationStatus(String(annotationId), "acknowledged");
+  }
   broadcast({ type: "pedidos", workspaceId: workspace.id });
   return { pedido: { id: pedido.id, number: pedido.number, title: pedido.title }, workspace: workspace.name, delivery, startedRun: Boolean(started), busy: Boolean(liveRun) };
 };
