@@ -2060,6 +2060,7 @@ const endRun = (liveRun, finalState) => {
       void finishLensFollow(lensFollow, finalState);
     }
     team.onRunEnded(liveRun, finalState);
+    if (!liveRun.team && finalState !== "stopped") setTimeout(() => void continueQueuedPedidos(liveRun.workspaceId).catch(() => {}), 1500);
     void flushSync();
     const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
     if (offer) broadcast({ type: "mentor-offer", offer });
@@ -2965,7 +2966,26 @@ const startPedidoRun = async (workspace, pedido) => {
   const text = `Pedido del tablero #${pedido.number ?? pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
   const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
   updatePedido(workspace.id, pedido.id, { state: "trabajando", runId: run.id });
+  // Si vino de una anotación de Lens, al terminar se cierra (se busca por «tablero: #N» si no se sabe el id).
+  run.lensFollow = { annotationId: null, workspaceId: workspace.id, pedidoId: pedido.id, number: pedido.number };
   return run;
+};
+
+// Lo que quedó en cola al terminar una corrida: pedidos «ahora» o «a la cola» que le llegaron (o que nadie tomó)
+// y siguen pendientes. Se arranca el más antiguo, una sola vez por pedido, para no entrar en un bucle si la corrida
+// lo dejó pendiente a propósito.
+const autoStartedPedidos = new Set();
+const continueQueuedPedidos = async (workspaceId) => {
+  if ([...runs.values()].some((candidate) => candidate.workspaceId === workspaceId)) return;
+  const workspace = findWorkspace(workspaceId);
+  if (!workspace) return;
+  const next = listPedidos(workspaceId)
+    .filter((pedido) => pedido.source === "tu" && pedido.state === "pendiente" && ["now", "queue"].includes(pedido.delivery) && !pedido.note && !autoStartedPedidos.has(pedido.id))
+    .sort((first, second) => (first.createdAt ?? 0) - (second.createdAt ?? 0))[0];
+  if (!next) return;
+  autoStartedPedidos.add(next.id);
+  await startPedidoRun(workspace, next);
+  broadcast({ type: "pedidos", workspaceId });
 };
 // An annotation from the Lens toolbar becomes a pedido: only on the board ("board", held until you send it), or
 // also handed to Claude now / when the current run is done.
@@ -3016,14 +3036,26 @@ const setAnnotationStatus = (annotationId, status) =>
     body: JSON.stringify({ status }),
     signal: AbortSignal.timeout(3000),
   }).catch(() => null);
-const finishLensFollow = async ({ annotationId, workspaceId, pedidoId }, finalState) => {
+const finishLensFollow = async ({ annotationId, workspaceId, pedidoId, number }, finalState) => {
   if (finalState !== "finished") return;
   try {
     const pedido = listPedidos(workspaceId).find((candidate) => candidate.id === pedidoId);
     if (pedido && ["pendiente", "trabajando"].includes(pedido.state)) updatePedido(workspaceId, pedidoId, { state: "revisar" });
     broadcast({ type: "pedidos", workspaceId });
   } catch {}
-  if (annotationId) await setAnnotationStatus(annotationId, "resolved");
+  const id = annotationId ?? (number ? await findAnnotationByBoard(`#${number}`) : null);
+  if (id) await setAnnotationStatus(id, "resolved");
+};
+const findAnnotationByBoard = async (board) => {
+  try {
+    const sessions = await (await fetch(`${AGENTATION_HTTP}/sessions`, { signal: AbortSignal.timeout(3000) })).json();
+    for (const session of sessions) {
+      const detail = await (await fetch(`${AGENTATION_HTTP}/sessions/${session.id}`, { signal: AbortSignal.timeout(3000) })).json();
+      const match = (detail.annotations ?? []).find((annotation) => annotation.attributes?.tablero === board && ["pending", "acknowledged"].includes(annotation.status));
+      if (match) return match.id;
+    }
+  } catch {}
+  return null;
 };
 
 const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceId, delegate, annotationId }) => {

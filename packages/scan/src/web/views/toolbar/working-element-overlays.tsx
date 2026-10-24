@@ -9,15 +9,10 @@ import {
   MOCKUP_DOCK_MAX_CARDS,
   MOCKUP_READY_VISIBLE_MS,
   REACT_SCAN_ROOT_ID,
-  WORKING_OVERLAY_ACTIVITY_ROTATE_MS,
-  WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX,
-  WORKING_OVERLAY_CHIP_MIN_WIDTH_PX,
   WORKING_OVERLAY_GAP_PX,
-  WORKING_OVERLAY_LARGE_AREA_RATIO,
-  WORKING_OVERLAY_META_HEIGHT_PX,
-  WORKING_OVERLAY_META_WIDTH_PX,
   WORKING_OVERLAY_SMALL_HEIGHT_PX,
   WORKING_OVERLAY_Z_INDEX,
+  WORKSPACES_UI_URL,
 } from "~web/constants";
 import { signalScreenRecording } from "~web/utils/screen-recording";
 import {
@@ -198,150 +193,245 @@ const placeCard = (box: OverlayBox, cardWidth: number, cardHeight: number): Card
   return { left, top, width };
 };
 
-const ActivityTicker = ({ activities }: { activities: Array<string> }) => {
-  const activityIndex = useSignal(0);
+// «Variante 2 · Contorno con chip pegado»: the element keeps only an outline, a chip glued to its top border says
+// who has it and what it is doing, and a tray under the element holds the comment and the latest activities.
+const CHIP_OFFSET_PX = 12;
+const CHIP_INSET_PX = 8;
+const CHIP_MAX_WIDTH_PX = 320;
+const TRAY_MIN_WIDTH_PX = 260;
+const TRAY_MAX_WIDTH_PX = 380;
+const TRAY_WORKING_HEIGHT_PX = 96;
+const TRAY_QUESTION_HEIGHT_PX = 150;
+const FACE_PX = 16;
+const CLASSIC_AVATAR_COUNT = 4;
 
-  useEffect(() => {
-    activityIndex.value = Math.max(0, activities.length - 1);
-    if (activities.length < 2) return;
-    const intervalId = setInterval(() => {
-      activityIndex.value = (activityIndex.peek() + 1) % activities.length;
-    }, WORKING_OVERLAY_ACTIVITY_ROTATE_MS);
-    return () => clearInterval(intervalId);
-  }, [activities.join("\n")]);
+// Above the element the tray hangs from its bottom edge, so a shorter tray still sits right over the chip.
+type TrayPlacement = CardPlacement & { edge: "below" | "above" | "free"; bottom?: number };
 
-  const activity = activities[activityIndex.value] ?? "pensando";
-  return (
-    <div className="h-4 overflow-hidden font-mono text-[10.5px] leading-4 text-[#888]">
-      <div key={activity} className="lens-working-ticker truncate">
-        → {activity}
-      </div>
-    </div>
-  );
+const readFaceUrl = (agentName: string) => {
+  const agentNumber = Number(agentName.match(/agente\s*(\d+)/i)?.[1] ?? 1);
+  return `${WORKSPACES_UI_URL}/team/office/av-a${((agentNumber - 1) % CLASSIC_AVATAR_COUNT) + 1}.png`;
 };
 
-const QuestionMeta = ({ box, placement }: { box: OverlayBox; placement: CardPlacement }) => (
-  <div
-    className="fixed flex flex-col gap-1.5 box-border px-2.5 py-2 rounded-lg bg-[#0a0a0a] text-white font-mono text-[11px] pointer-events-auto"
+const AgentFace = ({ agentName }: { agentName: string }) => (
+  <span
+    className="lens-wk-face"
     style={{
-      left: `${placement.left}px`,
-      top: `${placement.top}px`,
-      width: `${placement.width}px`,
-      zIndex: WORKING_OVERLAY_Z_INDEX + 1,
-      border: "1px solid rgba(251, 191, 36, 0.45)",
-      boxShadow: "0 12px 28px rgba(0, 0, 0, 0.4)",
+      backgroundImage: `url('${readFaceUrl(agentName)}')`,
+      backgroundSize: `${FACE_PX * 2}px ${FACE_PX * 2}px`,
+      backgroundPosition: `-${FACE_PX / 2}px -${Math.round(FACE_PX / 9)}px`,
     }}
-  >
-    <div className="flex items-center gap-2 text-[11.5px] text-[#fbbf24]">
-      <span className="lens-working-ping w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
-      Te preguntó algo
-      <span className="ml-auto text-[10.5px] text-[#666]">{box.agentName}</span>
-    </div>
-    <div className="line-clamp-4 text-[11px] leading-4 text-[#ddd]">{box.pendingQuestion}</div>
-    {readQuestionOptions(box.annotation).map((option, optionIndex) => (
-      <button
-        key={option}
-        type="button"
-        onClick={() => void replyInThread(box.annotation, option)}
-        className="flex items-center gap-2 min-h-7 px-2 py-1 rounded bg-[#141414] text-left leading-4 text-[#ddd] hover:text-white hover:bg-[#1a1426]"
-        style={{ border: "1px solid #222" }}
-      >
-        <span className="shrink-0 text-[#cdb8ff]">{optionIndex + 1}</span>
-        <span className="min-w-0">{option}</span>
-      </button>
-    ))}
-    <button
-      type="button"
-      onClick={() => {
-        signalThreadModalAnnotationId.value = box.id;
-      }}
-      className="h-7 rounded bg-[#8e61e3] text-white hover:opacity-90"
-    >
-      {readQuestionOptions(box.annotation).length ? "Otra respuesta" : "Responder"}
-    </button>
-  </div>
+  />
 );
 
-const WorkingMeta = ({ box }: { box: OverlayBox }) => {
-  const placement = placeCard(box, WORKING_OVERLAY_META_WIDTH_PX, WORKING_OVERLAY_META_HEIGHT_PX);
-  if (box.pendingQuestion) return <QuestionMeta box={box} placement={placement} />;
-  return (
-    <div
-      className="fixed flex flex-col gap-1 box-border px-2.5 py-2 rounded-lg bg-[#0a0a0a] text-white font-mono text-[11px] pointer-events-none"
-      style={{
-        left: `${placement.left}px`,
-        top: `${placement.top}px`,
-        width: `${placement.width}px`,
-        zIndex: WORKING_OVERLAY_Z_INDEX + 1,
-        border: "1px solid #222",
-        boxShadow: "0 12px 28px rgba(0, 0, 0, 0.4)",
-      }}
-    >
-      <div className="flex items-center gap-2 text-[11.5px] text-[#cdb8ff]">
-        <span className="lens-working-ping w-1.5 h-1.5 rounded-full bg-[#8e61e3]" />
-        Trabajando
-        <span className="lens-working-ellipsis inline-block overflow-hidden align-bottom">…</span>
-        <span className="ml-auto text-[10.5px] text-[#666]">
-          {box.agentName} · {formatElapsed(box.startedAt)}
-        </span>
-      </div>
-      {box.comment && (
-        <div className="line-clamp-2 text-[11px] leading-4 text-[#bbb]">“{box.comment}”</div>
-      )}
-      <ActivityTicker activities={box.activities} />
-    </div>
+const CheckIcon = () => (
+  <svg className="lens-wk-ico" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M20 6 9 17l-5-5" />
+  </svg>
+);
+
+const readElapsedStart = (box: OverlayBox) =>
+  box.kind === "done" ? Date.now() - (readUpdatedTime(box.annotation) - box.startedAt) : box.startedAt;
+
+const placeChip = (box: OverlayBox) => ({
+  left: Math.min(
+    Math.max(WORKING_OVERLAY_GAP_PX / 2, box.left + CHIP_INSET_PX),
+    Math.max(WORKING_OVERLAY_GAP_PX / 2, window.innerWidth - CHIP_MAX_WIDTH_PX),
+  ),
+  top: Math.max(4, box.top - CHIP_OFFSET_PX),
+});
+
+const placeTray = (box: OverlayBox, trayHeight: number): TrayPlacement => {
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const width = Math.min(TRAY_MAX_WIDTH_PX, Math.max(TRAY_MIN_WIDTH_PX, box.width));
+  const left = Math.min(
+    Math.max(WORKING_OVERLAY_GAP_PX, box.left),
+    viewportWidth - width - WORKING_OVERLAY_GAP_PX,
   );
+  const below = box.top + box.height;
+  if (below + trayHeight < viewportHeight) return { left, top: below, width, edge: "below" };
+  const above = box.top - CHIP_OFFSET_PX - trayHeight;
+  if (above > WORKING_OVERLAY_GAP_PX) {
+    return { left, top: above, width, edge: "above", bottom: viewportHeight - box.top + CHIP_OFFSET_PX + 4 };
+  }
+  return {
+    left,
+    top: Math.max(WORKING_OVERLAY_GAP_PX, viewportHeight - trayHeight - WORKING_OVERLAY_GAP_PX),
+    width,
+    edge: "free",
+  };
 };
 
-const CenterChip = ({ box }: { box: OverlayBox }) => {
-  if (
-    box.height < WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX ||
-    box.width < WORKING_OVERLAY_CHIP_MIN_WIDTH_PX
-  ) {
-    return null;
+const readTrayHeight = (box: OverlayBox) =>
+  box.pendingQuestion ? TRAY_QUESTION_HEIGHT_PX : TRAY_WORKING_HEIGHT_PX;
+
+const hasTray = (box: OverlayBox) => box.kind === "working";
+
+// The pointer is over the element, its chip or its open tray.
+const isPointerOverBox = (box: OverlayBox, pointerX: number, pointerY: number) => {
+  const tray = placeTray(box, readTrayHeight(box));
+  const isOverElement =
+    pointerX >= box.left &&
+    pointerX <= box.left + box.width &&
+    pointerY >= box.top - CHIP_OFFSET_PX &&
+    pointerY <= box.top + box.height;
+  const isOverTray =
+    pointerX >= tray.left &&
+    pointerX <= tray.left + tray.width &&
+    pointerY >= tray.top &&
+    pointerY <= tray.top + readTrayHeight(box);
+  return isOverElement || isOverTray;
+};
+
+const StatusChip = ({
+  box,
+  isOpen,
+  onToggle,
+}: {
+  box: OverlayBox;
+  isOpen: boolean;
+  onToggle: () => void;
+}) => {
+  const placement = placeChip(box);
+  const state = box.pendingQuestion ? "is-waiting" : `is-${box.kind}`;
+  const style = {
+    left: `${placement.left}px`,
+    top: `${placement.top}px`,
+    maxWidth: `${CHIP_MAX_WIDTH_PX}px`,
+    zIndex: WORKING_OVERLAY_Z_INDEX + 2,
+  };
+  if (box.kind === "queued") {
+    return (
+      <div className={cn("lens-wk-chip", state)} style={style}>
+        {box.annotation.element && <span className="lens-wk-el">{box.annotation.element}</span>}
+        {box.annotation.element && <span className="lens-wk-mut">·</span>}
+        <span className="lens-wk-dim">
+          En cola #{box.queuePosition} de {box.agentName}
+        </span>
+      </div>
+    );
   }
   return (
-    <div
-      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-2 h-6 px-2 rounded bg-[#0a0a0a] font-mono text-[11px] text-[#cdb8ff] whitespace-nowrap"
-      style={{ border: "1px solid #222", boxShadow: "0 6px 18px rgba(0, 0, 0, 0.3)" }}
+    <button
+      type="button"
+      aria-expanded={hasTray(box) ? isOpen : undefined}
+      onClick={hasTray(box) ? onToggle : undefined}
+      className={cn("lens-wk-chip", state, hasTray(box) && "is-interactive")}
+      style={style}
     >
+      <AgentFace agentName={box.agentName} />
+      <span className="lens-wk-who">{box.agentName}</span>
       {box.kind === "working" && box.pendingQuestion ? (
         <>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b]" />
-          esperando tu respuesta
+          <span className="lens-wk-ping" />
+          <span className="lens-wk-tone">Te preguntó algo</span>
         </>
       ) : box.kind === "working" ? (
         <>
-          <span className="lens-working-spin w-3 h-3 rounded-full box-border" />
-          {box.agentName} · {formatElapsed(box.startedAt)}
+          <span className="lens-wk-spin" />
+          <span className={box.activities.length ? "lens-wk-tone" : "lens-wk-dim"}>
+            {box.activities.length ? "Trabajando" : "pensando"}
+          </span>
+          <span className="lens-wk-mut lens-wk-time">{formatElapsed(box.startedAt)}</span>
         </>
       ) : (
         <>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#666]" />
-          En cola #{box.queuePosition}
+          <span className="lens-wk-tone lens-wk-done">
+            <CheckIcon />
+            {box.kind === "mockup" ? "Mockup listo" : "Listo"}
+          </span>
+          {box.kind === "done" && (
+            <span className="lens-wk-mut lens-wk-time">{formatElapsed(readElapsedStart(box))}</span>
+          )}
         </>
       )}
+    </button>
+  );
+};
+
+const trayStyle = (placement: TrayPlacement) => ({
+  left: `${placement.left}px`,
+  ...(placement.bottom === undefined
+    ? { top: `${placement.top}px` }
+    : { bottom: `${placement.bottom}px` }),
+  width: `${placement.width}px`,
+  zIndex: WORKING_OVERLAY_Z_INDEX + 1,
+});
+
+const QuestionTray = ({ box }: { box: OverlayBox }) => {
+  const placement = placeTray(box, TRAY_QUESTION_HEIGHT_PX);
+  const questionOptions = readQuestionOptions(box.annotation);
+  return (
+    <div className={cn("lens-wk-tray is-waiting", `is-${placement.edge}`)} style={trayStyle(placement)}>
+      <div className="lens-wk-q is-question">{box.pendingQuestion}</div>
+      {questionOptions.length > 0 && (
+        <div className="lens-wk-opts">
+          {questionOptions.map((option, optionIndex) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => void replyInThread(box.annotation, option)}
+              className="lens-wk-opt"
+            >
+              <b>{optionIndex + 1}</b>
+              <span>{option}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="lens-wk-row">
+        <button
+          type="button"
+          onClick={() => {
+            signalThreadModalAnnotationId.value = box.id;
+          }}
+          className={cn("lens-wk-btn", questionOptions.length ? "is-ghost" : "is-pri")}
+        >
+          {questionOptions.length ? "Otra respuesta" : "Responder"}
+        </button>
+      </div>
     </div>
   );
 };
 
-const CornerPill = ({ box }: { box: OverlayBox }) => (
-  <div
-    className={cn(
-      "absolute -top-2.5 -right-2 flex items-center gap-1 h-5 px-1.5 rounded bg-[#0a0a0a] font-mono text-[10.5px] whitespace-nowrap",
-      box.kind === "queued" ? "text-[#999]" : "text-[#7ee2b8]",
-    )}
-    style={{
-      border: `1px solid ${box.kind === "queued" ? "#333" : "rgba(126, 226, 184, 0.45)"}`,
-    }}
-  >
-    {box.kind === "queued"
-      ? `En cola #${box.queuePosition}`
-      : box.kind === "mockup"
-        ? "✓ Mockup listo"
-        : "✓ Listo"}
-  </div>
-);
+const WorkTray = ({ box }: { box: OverlayBox }) => {
+  const placement = placeTray(box, TRAY_WORKING_HEIGHT_PX);
+  return (
+    <div
+      className={cn("lens-wk-tray is-working", `is-${placement.edge}`)}
+      style={{ ...trayStyle(placement), pointerEvents: "none" }}
+    >
+      {box.comment ? (
+        <div className="lens-wk-q">“{box.comment}”</div>
+      ) : (
+        <div className="lens-wk-q is-empty">Sin comentario</div>
+      )}
+      <ul className="lens-wk-log">
+        {box.activities.length ? (
+          box.activities.map((activity, activityIndex) =>
+            activityIndex === box.activities.length - 1 ? (
+              <li key={`${activityIndex}-${activity}`} className="is-now">
+                <span className="lens-wk-spin is-small" />
+                <span>{activity}</span>
+              </li>
+            ) : (
+              <li key={`${activityIndex}-${activity}`}>
+                <CheckIcon />
+                <span>{activity}</span>
+              </li>
+            ),
+          )
+        ) : (
+          <li className="is-now">
+            <span className="lens-wk-spin is-small" />
+            <span>pensando</span>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+};
 
 const MockupReadyCard = ({
   box,
@@ -551,48 +641,22 @@ const MockupReadyCard = ({
   );
 };
 
-const OverlayFrame = ({ box }: { box: OverlayBox }) => {
-  const isLarge =
-    box.width * box.height >
-    window.innerWidth * window.innerHeight * WORKING_OVERLAY_LARGE_AREA_RATIO;
-  const hasChip =
-    box.height >= WORKING_OVERLAY_CHIP_MIN_HEIGHT_PX &&
-    box.width >= WORKING_OVERLAY_CHIP_MIN_WIDTH_PX;
-  return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "lens-working-overlay fixed pointer-events-none rounded-lg",
-        box.pendingQuestion ? "is-waiting" : `is-${box.kind}`,
-        isLarge && "is-large",
-      )}
-      style={{
-        left: `${box.left}px`,
-        top: `${box.top}px`,
-        width: `${box.width}px`,
-        height: `${box.height}px`,
-        zIndex: WORKING_OVERLAY_Z_INDEX,
-      }}
-    >
-      {(box.kind === "working" || box.kind === "queued") && !isLarge && !box.pendingQuestion && (
-        <div className="absolute inset-0 overflow-hidden rounded-lg">
-          <div className="lens-working-dots absolute inset-0" />
-          {box.kind === "working" && (
-            <>
-              <div className="lens-working-dots-lit absolute inset-0" />
-              <div className="lens-working-glow absolute" />
-              <div className="lens-working-scan absolute inset-y-0 left-0" />
-            </>
-          )}
-        </div>
-      )}
-      {(box.kind === "working" || box.kind === "queued") && <CenterChip box={box} />}
-      {(box.kind === "done" || box.kind === "mockup" || (box.kind === "queued" && !hasChip)) && (
-        <CornerPill box={box} />
-      )}
-    </div>
-  );
-};
+const OverlayFrame = ({ box }: { box: OverlayBox }) => (
+  <div
+    aria-hidden="true"
+    className={cn(
+      "lens-working-overlay fixed pointer-events-none",
+      box.pendingQuestion ? "is-waiting" : `is-${box.kind}`,
+    )}
+    style={{
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      zIndex: WORKING_OVERLAY_Z_INDEX,
+    }}
+  />
+);
 
 const toDockedBox = (annotation: AgentationAnnotation): OverlayBox => ({
   id: annotation.id,
@@ -621,6 +685,20 @@ const readDockedPlacement = (dockIndex: number): CardPlacement => ({
 export const WorkingElementOverlays = () => {
   const overlayBoxes = useSignal<Array<OverlayBox>>([]);
   const clockTick = useSignal(0);
+  const hoveredId = useSignal<string | null>(null);
+  const pinnedIds = useSignal<Array<string>>([]);
+
+  useEffect(() => {
+    const trackPointer = (event: PointerEvent) => {
+      const hoveredBox = overlayBoxes
+        .peek()
+        .find((box) => hasTray(box) && isPointerOverBox(box, event.clientX, event.clientY));
+      const nextHoveredId = hoveredBox?.id ?? null;
+      if (hoveredId.peek() !== nextHoveredId) hoveredId.value = nextHoveredId;
+    };
+    window.addEventListener("pointermove", trackPointer, { capture: true, passive: true });
+    return () => window.removeEventListener("pointermove", trackPointer, { capture: true });
+  }, []);
 
   useEffect(() => {
     let frameId = 0;
@@ -665,7 +743,21 @@ export const WorkingElementOverlays = () => {
       {overlayBoxes.value.map((box) => (
         <div key={box.id}>
           <OverlayFrame box={box} />
-          {box.kind === "working" && <WorkingMeta box={box} />}
+          <StatusChip
+            box={box}
+            isOpen={hoveredId.value === box.id || pinnedIds.value.includes(box.id)}
+            onToggle={() => {
+              pinnedIds.value = pinnedIds.value.includes(box.id)
+                ? pinnedIds.value.filter((pinnedId) => pinnedId !== box.id)
+                : [...pinnedIds.value, box.id];
+            }}
+          />
+          {box.kind === "working" && box.pendingQuestion && <QuestionTray box={box} />}
+          {box.kind === "working" &&
+            !box.pendingQuestion &&
+            (hoveredId.value === box.id || pinnedIds.value.includes(box.id)) && (
+              <WorkTray box={box} />
+            )}
           {box.kind === "mockup" && !isIslandShowingMockups && <MockupReadyCard box={box} />}
         </div>
       ))}
