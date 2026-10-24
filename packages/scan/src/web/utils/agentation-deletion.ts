@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { AGENTATION_ENDPOINT } from "~web/constants";
-import { type AgentationAnnotation, deleteAnnotation } from "./agentation-server";
+import { type AgentationAnnotation, deleteAnnotation, updateAnnotationStatus } from "./agentation-server";
 
 // Deleting from the history is instant and undoable: rows hide right away and the DELETE reaches Agentation
 // only when the undo notice runs out, so "Deshacer" just shows them again.
@@ -29,8 +29,18 @@ const setHidden = (annotationIds: Array<string>, isHidden: boolean) => {
 // An annotation that is already gone counts as deleted.
 const isAlreadyGone = (error: unknown) => error instanceof Error && error.message.endsWith(" 404");
 
+// Agentation guarda los marcadores en el navegador y solo los quita cuando el servidor le avisa que la anotación
+// quedó resuelta o descartada (evento annotation.updated); un DELETE a secas deja el número pegado en la página y,
+// al reconectar, hasta lo vuelve a subir. Por eso primero se descarta (quita el marcador) y después se borra.
+const MARKER_REMOVAL_WAIT_MS = 400;
+const dismissThenDelete = async (annotation: AgentationAnnotation) => {
+  await updateAnnotationStatus(annotation, "dismissed").catch(() => null);
+  await new Promise((resolve) => window.setTimeout(resolve, MARKER_REMOVAL_WAIT_MS));
+  return deleteAnnotation(annotation);
+};
+
 const commitDeletion = async (annotations: Array<AgentationAnnotation>) => {
-  const results = await Promise.allSettled(annotations.map(deleteAnnotation));
+  const results = await Promise.allSettled(annotations.map(dismissThenDelete));
   const failedAnnotations = annotations.filter((_, index) => {
     const result = results[index];
     return result.status === "rejected" && !isAlreadyGone(result.reason);
