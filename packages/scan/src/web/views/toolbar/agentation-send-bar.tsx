@@ -1,6 +1,5 @@
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
-import { Icon } from "~web/components/icon";
 import {
   COPY_FEEDBACK_DURATION_MS,
   HOVER_EDITOR_MENU_OPEN_MS,
@@ -15,6 +14,7 @@ interface AgentationSendBarProps {
   isAllSelected: boolean;
   onToggleAll: () => void;
   onSend: (agentName: string, deliveryMode: DeliveryMode) => Promise<unknown>;
+  onDelete?: () => void;
 }
 
 interface SelectionCheckboxProps {
@@ -64,16 +64,20 @@ export const getDestinationLabel = (destination: string) =>
   destination === ANY_AGENT ? ANY_AGENT_LABEL : destination;
 
 export const SelectionCheckbox = ({ isChecked, isPartial }: SelectionCheckboxProps) => (
-  <span
-    className={cn(
-      "flex items-center justify-center w-3.5 h-3.5 shrink-0 rounded-[3px] transition-colors",
-      isChecked || isPartial ? "bg-[#8e61e3] text-white" : "bg-transparent",
+  <span className={cn("lh-cb", isChecked ? "is-on" : isPartial && "is-part")}>
+    {isChecked && (
+      <svg className="lh-svg" width="10" height="10" viewBox="0 0 24 24" style={{ strokeWidth: 3.5 }}>
+        <path d="M5 12l5 5 9-10" />
+      </svg>
     )}
-    style={{ border: `1px solid ${isChecked || isPartial ? "#8e61e3" : "#444"}` }}
-  >
-    {isChecked && <Icon name="icon-check" size={9} />}
-    {!isChecked && isPartial && <span className="w-1.5 h-px bg-white" />}
+    {!isChecked && isPartial && <i />}
   </span>
+);
+
+export const TrashIcon = ({ size = 14 }: { size?: number }) => (
+  <svg className="lh-svg" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+  </svg>
 );
 
 export const AgentationSendBar = (props: AgentationSendBarProps) => {
@@ -153,69 +157,97 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
       });
   };
 
-  return (
-    <div className="flex flex-col gap-1.5 px-2 py-2" style={{ borderBottom: "1px solid #222" }}>
-      <div className="flex items-center gap-2">
+  const hasSelection = props.selectedCount > 0;
+  const toggleAllButton = (
+    <button
+      type="button"
+      title={props.isAllSelected ? "Quitar selección" : "Seleccionar todas"}
+      onClick={props.onToggleAll}
+      className="lh-rcb"
+    >
+      <SelectionCheckbox isChecked={props.isAllSelected} isPartial={hasSelection} />
+    </button>
+  );
+  const sendControls = (
+    <>
+      <div ref={refPicker} className="flex flex-1 min-w-0">
         <button
           type="button"
-          title={props.isAllSelected ? "Quitar selección" : "Seleccionar todas"}
-          onClick={props.onToggleAll}
-          className="flex items-center justify-center w-6 h-6 rounded hover:bg-[#1e1e1e]"
+          aria-haspopup="listbox"
+          aria-expanded={isPickerOpen.value}
+          onClick={() => {
+            isPickerOpen.value = !isPickerOpen.value;
+          }}
+          className={cn("lh-picker", isPickerOpen.value && "is-open")}
         >
-          <SelectionCheckbox isChecked={props.isAllSelected} isPartial={props.selectedCount > 0} />
+          <span className="lh-picker-label">Enviar a</span>
+          <span
+            className="w-1.5 h-1.5 shrink-0 rounded-full"
+            style={{ background: getPresenceColor(currentOption) }}
+          />
+          <span className="lh-picker-value">{currentOption.label}</span>
+          <svg className="lh-svg" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
         </button>
-
-        <div ref={refPicker} className="flex-1 min-w-0">
-          <button
-            type="button"
-            aria-haspopup="listbox"
-            aria-expanded={isPickerOpen.value}
-            onClick={() => {
-              isPickerOpen.value = !isPickerOpen.value;
-            }}
-            className="flex items-center gap-2 w-full h-7 px-2 rounded bg-[#141414] text-left hover:bg-[#1a1a1a] transition-colors"
-            style={{ border: `1px solid ${isPickerOpen.value ? "#8e61e3" : "#222"}` }}
-          >
-            <span className="shrink-0 text-[#777]">Enviar a</span>
-            <span
-              className="w-1.5 h-1.5 shrink-0 rounded-full"
-              style={{ background: getPresenceColor(currentOption) }}
-            />
-            <span className="flex-1 truncate text-white">{currentOption.label}</span>
-            <Icon name="icon-chevron-right" size={11} className="rotate-90 text-[#777]" />
-          </button>
-        </div>
-
-        <div className="flex shrink-0">
-          <button
-            type="button"
-            title="La sesión lo recibe ya, aunque esté trabajando en otra cosa"
-            disabled={!props.selectedCount || isSending.value}
-            onClick={() => send("ahora")}
-            className="flex items-center gap-1.5 h-7 px-2.5 rounded-l bg-[#8e61e3] text-white transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-default"
-          >
-            <Icon name="icon-send" size={12} />
-            Enviar{props.selectedCount ? ` (${props.selectedCount})` : ""}
-          </button>
-          <button
-            type="button"
-            title="Espera a que la sesión termine lo que está haciendo y entra de a uno"
-            disabled={!props.selectedCount || isSending.value}
-            onClick={() => send("cola")}
-            className="flex items-center gap-1 h-7 px-2 rounded-r bg-[#6f4bb8] text-white transition-opacity hover:opacity-90 disabled:opacity-35 disabled:cursor-default"
-            style={{ borderLeft: "1px solid #5a3d96" }}
-          >
-            <Icon name="icon-history" size={12} />
-            A la cola
-          </button>
-        </div>
       </div>
+      <button
+        type="button"
+        title="La sesión lo recibe ya, aunque esté trabajando en otra cosa"
+        disabled={!hasSelection || isSending.value}
+        onClick={() => send("ahora")}
+        className="lh-btn is-pri"
+      >
+        Enviar
+      </button>
+      <button
+        type="button"
+        title="Espera a que la sesión termine lo que está haciendo y entra de a uno"
+        disabled={!hasSelection || isSending.value}
+        onClick={() => send("cola")}
+        className="lh-btn"
+      >
+        A la cola
+      </button>
+    </>
+  );
+
+  return (
+    <div className={hasSelection ? "lh-selbar" : "lh-bar is-stack"}>
+      {hasSelection ? (
+        <>
+          <div className="lh-line">
+            {toggleAllButton}
+            <span className="lh-selc">
+              {props.selectedCount} {props.selectedCount === 1 ? "marcada" : "marcadas"}
+            </span>
+            <span className="lh-spacer" />
+            {props.onDelete && (
+              <button
+                type="button"
+                title="Borrar las marcadas"
+                onClick={props.onDelete}
+                className="lh-btn is-sm is-ghost is-danger-tx"
+              >
+                <TrashIcon size={13} />
+                Borrar
+              </button>
+            )}
+          </div>
+          <div className="lh-line">{sendControls}</div>
+        </>
+      ) : (
+        <div className="lh-line">
+          {toggleAllButton}
+          {sendControls}
+        </div>
+      )}
       {isPickerOpen.value && (
         <div
           ref={refMenu}
           role="listbox"
-          className="py-1 rounded bg-[#141414]"
-          style={{ border: "1px solid #222", transformOrigin: "top" }}
+          className="lh-menu"
+          style={{ transformOrigin: "top" }}
         >
           {destinationOptions.map((option) => (
             <button
@@ -224,10 +256,7 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
               role="option"
               aria-selected={option.value === currentOption.value}
               onClick={() => chooseDestination(option.value)}
-              className={cn(
-                "flex items-center gap-2 w-full px-2.5 py-1.5 text-left transition-colors hover:bg-[#1e1e1e]",
-                option.value === currentOption.value ? "text-[#cdb8ff]" : "text-[#ccc]",
-              )}
+              className={cn("lh-menu-item", option.value === currentOption.value && "is-on")}
             >
               <span
                 className="w-1.5 h-1.5 shrink-0 rounded-full"
@@ -235,7 +264,7 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
               />
               <span className="flex-1 truncate">{option.label}</span>
               <span
-                className="text-[10px] text-[#666]"
+                className="text-[10.5px] text-[#8a8f98]"
                 title={
                   option.isOpen && !option.isAlive
                     ? "La sesión está abierta: recibe las anotaciones la próxima vez que le escribas"
@@ -247,20 +276,16 @@ export const AgentationSendBar = (props: AgentationSendBarProps) => {
             </button>
           ))}
           {props.agents.length === 0 && (
-            <div className="px-2.5 py-2 text-[11px] leading-4 text-[#777]">
+            <div className="px-2 py-2 text-[11.5px] leading-4 text-[#9398a1]">
               Ninguna sesión abierta. Abre Claude Code en tu proyecto y aparecerá aquí sola.
             </div>
           )}
-          <div
-            className="px-2.5 pt-2 pb-1.5 mt-1 text-[10.5px] leading-4 text-[#666]"
-            style={{ borderTop: "1px solid #222" }}
-          >
-            Para renombrar una sesión, escribe en ella{" "}
-            <code className="text-[#b8a2f0]">/nombre-sesion Nombre</code>
+          <div className="lh-menu-note">
+            Para renombrar una sesión, escribe en ella <code>/nombre-sesion Nombre</code>
           </div>
         </div>
       )}
-      {feedback.value && <div className="pl-8 text-[11px] text-[#b8a2f0]">{feedback.value}</div>}
+      {feedback.value && <div className="lh-feedback">{feedback.value}</div>}
     </div>
   );
 };

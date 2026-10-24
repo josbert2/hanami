@@ -221,7 +221,7 @@ const SCAN_FONT = "500 11px/16px ui-monospace, SFMono-Regular, Menlo, Consolas, 
 const SCAN_BORDER = "#222";
 const SCAN_ACCENT = "#8e61e3";
 
-const DETAIL_LEVEL_DESCRIPTIONS: Record<AgentationDetailLevel, string> = {
+export const DETAIL_LEVEL_DESCRIPTIONS: Record<AgentationDetailLevel, string> = {
   Compact: "Una línea: elemento y pedido",
   Standard: "Ruta, componente y pedido",
   Detailed: "Más clases, posición y texto cercano",

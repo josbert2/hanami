@@ -1,4 +1,4 @@
-import { useSignal } from "@preact/signals";
+import { signal, useSignal } from "@preact/signals";
 import { createPortal } from "preact/compat";
 import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "~web/components/icon";
@@ -46,6 +46,7 @@ import { signalIsAgentationHistoryOpen, signalIsAgentationSettingsOpen } from "~
 import { signalAgentationStatusAnnotations } from "~web/utils/agentation-status";
 import { AgentationSettings } from "./agentation-settings";
 import { AgentationHistory } from "./agentation-history";
+import { signalHiddenAnnotationIds } from "~web/utils/agentation-deletion";
 import { cancelFrame, requestFrame } from "~web/utils/request-frame";
 
 interface AgentationMenuProps {
@@ -75,7 +76,8 @@ interface MenuPosition {
 const MENU_Z_INDEX = 124124124125;
 const MENU_OFFSET_PX = 6;
 const MENU_HEIGHT_PX = 36;
-const HISTORY_MIN_WIDTH_PX = 320;
+const HISTORY_PANEL_MIN_WIDTH_PX = 340;
+const SETTINGS_PANEL_WIDTH_PX = 340;
 
 const AGENTATION_MENU_ITEMS: Array<AgentationMenuItem> = [
   {
@@ -137,6 +139,23 @@ const readDialogEdge = (menuPosition: MenuPosition) =>
   menuPosition.top === undefined
     ? { bottom: menuPosition.bottom + MENU_HEIGHT_PX + MENU_OFFSET_PX }
     : { top: menuPosition.top + MENU_HEIGHT_PX + MENU_OFFSET_PX, maxHeight: "70vh", overflowY: "auto" as const };
+
+// El historial y los ajustes salen pegados al botón que los abrió (abajo de él, o arriba si está en la mitad de
+// abajo de la pantalla), centrados sobre él sin salirse de la ventana. Sin botón conocido, como antes.
+const DIALOG_GAP_PX = 6;
+const DIALOG_EDGE_PX = 8;
+const signalDialogAnchor = /* @__PURE__ */ signal<DOMRect | null>(null);
+const rememberDialogAnchor = (event: Event) => {
+  if (event.currentTarget instanceof Element) signalDialogAnchor.value = event.currentTarget.getBoundingClientRect();
+};
+const anchoredDialogStyle = (width: number) => {
+  const anchor = signalDialogAnchor.value;
+  if (!anchor) return null;
+  const left = Math.max(DIALOG_EDGE_PX, Math.min(anchor.left + anchor.width / 2 - width / 2, window.innerWidth - width - DIALOG_EDGE_PX));
+  return anchor.top > window.innerHeight / 2
+    ? { left, bottom: window.innerHeight - anchor.top + DIALOG_GAP_PX, maxHeight: anchor.top - DIALOG_GAP_PX - DIALOG_EDGE_PX }
+    : { left, top: anchor.bottom + DIALOG_GAP_PX, maxHeight: window.innerHeight - anchor.bottom - DIALOG_GAP_PX - DIALOG_EDGE_PX };
+};
 
 // Inside the Lens app the lens toolbar is hidden (its tools live in the app's dock), so the menu takes its corner.
 const EMBEDDED_MENU_INSET_PX = 20;
@@ -230,11 +249,12 @@ export const AgentationControlsRow = ({ controls, pendingCount }: AgentationCont
             aria-label={title}
             aria-pressed={isActive}
             disabled={control.isDisabled}
-            onClick={() => {
+            onClick={(event) => {
               if (menuItem.id !== "settings") {
                 clickAgentationControl(menuItem.labels);
                 return;
               }
+              rememberDialogAnchor(event);
               signalIsAgentationHistoryOpen.value = false;
               signalIsAgentationSettingsOpen.value = !signalIsAgentationSettingsOpen.value;
             }}
@@ -258,7 +278,8 @@ export const AgentationControlsRow = ({ controls, pendingCount }: AgentationCont
       title="Historial de anotaciones"
       aria-label="Historial de anotaciones"
       aria-pressed={signalIsAgentationHistoryOpen.value}
-      onClick={() => {
+      onClick={(event) => {
+        rememberDialogAnchor(event);
         signalIsAgentationSettingsOpen.value = false;
         signalIsAgentationHistoryOpen.value = !signalIsAgentationHistoryOpen.value;
       }}
@@ -390,8 +411,10 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
     );
   }, []);
 
+  // Rows deleted from the history (still inside their undo window) stop counting right away.
   const pendingCount = annotations.value.filter(
-    (annotation) => !isCompletedAnnotation(annotation),
+    (annotation) =>
+      !isCompletedAnnotation(annotation) && !signalHiddenAnnotationIds.value.has(annotation.id),
   ).length;
 
   return (
@@ -401,12 +424,16 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           role="dialog"
           aria-label="Historial de anotaciones"
           onPointerDown={(event) => event.stopPropagation()}
-          className="fixed rounded-lg bg-[#0a0a0a] font-mono text-white shadow-lg pointer-events-auto overflow-hidden"
+          className="lens-history fixed flex flex-col bg-[#202125] pointer-events-auto overflow-hidden"
           style={{
-            left: position.value.left,
-            ...readDialogEdge(position.value),
-            width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
-            border: "1px solid #222",
+            ...(anchoredDialogStyle(Math.max(position.value.width, HISTORY_PANEL_MIN_WIDTH_PX)) ?? {
+              left: position.value.left,
+              ...readDialogEdge(position.value),
+            }),
+            width: Math.max(position.value.width, HISTORY_PANEL_MIN_WIDTH_PX),
+            borderRadius: 16,
+            boxShadow:
+              "inset 0 1px 0 rgba(255,255,255,0.07), 0 0 0 1px rgba(255,255,255,0.06), 0 18px 50px -12px rgba(0,0,0,0.55), 0 4px 14px rgba(0,0,0,0.25)",
             zIndex: MENU_Z_INDEX,
             visibility: "visible",
           }}
@@ -423,12 +450,16 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           role="dialog"
           aria-label="Ajustes de Agentation"
           onPointerDown={(event) => event.stopPropagation()}
-          className="fixed rounded-lg bg-[#0a0a0a] font-mono text-white shadow-lg pointer-events-auto overflow-hidden"
+          className="fixed flex flex-col bg-[#1e1f24] text-white pointer-events-auto overflow-hidden"
           style={{
-            left: position.value.left,
-            ...readDialogEdge(position.value),
-            width: Math.max(position.value.width, HISTORY_MIN_WIDTH_PX),
-            border: "1px solid #222",
+            ...(anchoredDialogStyle(SETTINGS_PANEL_WIDTH_PX) ?? {
+              left: position.value.left,
+              ...readDialogEdge(position.value),
+            }),
+            width: SETTINGS_PANEL_WIDTH_PX,
+            borderRadius: 16,
+            boxShadow:
+              "inset 0 1px 0 rgba(255,255,255,0.07), 0 0 0 1px rgba(255,255,255,0.06), 0 24px 60px -12px rgba(0,0,0,0.55), 0 4px 14px rgba(0,0,0,0.25)",
             zIndex: MENU_Z_INDEX,
             visibility: "visible",
           }}

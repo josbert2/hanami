@@ -10,7 +10,6 @@ import {
 } from "~web/utils/agent-avatars";
 import { ANY_AGENT, fetchClaudeAgents } from "~web/utils/agentation-server";
 import { previewCompanionState } from "~web/utils/companion-settings";
-import { cn } from "~web/utils/helpers";
 
 let avatarPreviewTimeoutId = 0;
 
@@ -44,57 +43,54 @@ export const AgentAvatarsSettings = () => {
   );
 
   return (
-    <div className="px-3 py-2.5" style={{ borderTop: "1px solid #1a1a1a" }}>
-      <div className="text-white">Avatares por agente</div>
-      <div className="mb-1.5 text-[10.5px] leading-4 text-[#666]">
-        Cuando ese agente toma un pedido, el personaje de la isla cambia a su color.
+    <div className="ws-stack" data-ws-title="Avatares por agente">
+      <div className="ws-txt">
+        <div className="ws-lbl">Avatares por agente</div>
+        <div className="ws-hint">
+          Cuando ese agente toma un pedido, el personaje de la isla cambia a su color.
+        </div>
       </div>
-      {names.length === 0 && <span className="text-[#666]">No hay sesiones abiertas.</span>}
-      <div className="flex flex-col gap-1.5">
-        {names.map((agentName) => (
-          <div key={agentName} className="flex items-center gap-2 min-w-0">
-            <span className="w-[110px] shrink-0 truncate text-[#ccc]" title={agentName}>
-              {agentName}
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                title="Sin color propio"
-                aria-pressed={!avatars[agentName]}
-                onClick={() => {
-                  void setAgentAvatar(agentName, null);
-                  tryAvatarColor(null);
-                }}
-                className={cn(
-                  "h-5 px-1.5 rounded text-[10px]",
-                  avatars[agentName] ? "text-[#777] hover:text-white" : "bg-[#1e1e1e] text-white",
-                )}
-                style={{ border: "1px solid #2a2a2a" }}
-              >
-                Normal
-              </button>
-              {AVATAR_COLORS.map((color) => (
+      {names.length === 0 && <span className="ws-hint">No hay sesiones abiertas.</span>}
+      {names.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {names.map((agentName) => (
+            <div key={agentName} className="flex items-center gap-2 min-w-0">
+              <span className="w-[96px] shrink-0 truncate text-[12px] text-[#e4e6ea]" title={agentName}>
+                {agentName}
+              </span>
+              <div className="ws-swatches" style={{ gap: 6 }}>
                 <button
-                  key={color}
                   type="button"
-                  title={color}
-                  aria-pressed={avatars[agentName] === color}
+                  title="Sin color propio"
+                  aria-pressed={!avatars[agentName]}
                   onClick={() => {
-                    void setAgentAvatar(agentName, color);
-                    tryAvatarColor(color);
+                    void setAgentAvatar(agentName, null);
+                    tryAvatarColor(null);
                   }}
-                  className="w-5 h-5 rounded-full transition-transform hover:scale-110"
-                  style={{
-                    background: color,
-                    boxShadow:
-                      avatars[agentName] === color ? "0 0 0 2px #0a0a0a, 0 0 0 3.5px #fff" : "none",
-                  }}
-                />
-              ))}
+                  className="ws-chip"
+                  style={{ height: 20, padding: "0 6px", fontSize: 10.5 }}
+                >
+                  Normal
+                </button>
+                {AVATAR_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    title={color}
+                    aria-pressed={avatars[agentName] === color}
+                    onClick={() => {
+                      void setAgentAvatar(agentName, color);
+                      tryAvatarColor(color);
+                    }}
+                    className="ws-sw"
+                    style={{ background: color }}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

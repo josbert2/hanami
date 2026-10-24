@@ -21,10 +21,9 @@ import {
   signalIslandMode,
   signalIslandNotice,
 } from "~web/utils/companion-settings";
-import { cn } from "~web/utils/helpers";
 import { signalLocalCompanion, triggerCompanionEmote } from "~web/utils/local-companion";
 import { AgentAvatarsSettings } from "./agent-avatars-settings";
-import { SettingRow, Switch } from "./agentation-settings";
+import { SettingRow, SettingStack, SettingsGroup, Switch } from "./agentation-settings";
 
 const ISLAND_MODES: Array<{ id: IslandMode; label: string }> = [
   { id: "always", label: "Siempre" },
@@ -101,32 +100,27 @@ const ChoiceButton = ({
     aria-pressed={isSelected}
     disabled={isDisabled}
     onClick={onSelect}
-    className={cn(
-      "h-6 px-2 rounded transition-colors disabled:opacity-40",
-      isSelected
-        ? "bg-[#8e61e3]/20 text-[#cdb8ff]"
-        : "bg-[#141414] text-[#999] hover:text-white hover:bg-[#1e1e1e]",
-    )}
-    style={{ border: `1px solid ${isSelected ? "rgba(142, 97, 227, 0.45)" : "#222"}` }}
+    className="ws-chip"
   >
     {label}
   </button>
 );
 
+// One choice among a few (segmented control) or a row of actions (chips).
 const Section = ({
   title,
   hint,
+  isSegmented,
   children,
 }: {
   title: string;
   hint?: string;
+  isSegmented?: boolean;
   children: preact.ComponentChildren;
 }) => (
-  <div className="px-3 py-2.5" style={{ borderTop: "1px solid #1a1a1a" }}>
-    <div className="text-white">{title}</div>
-    {hint && <div className="mb-1.5 text-[10.5px] leading-4 text-[#666]">{hint}</div>}
-    <div className={cn("flex flex-wrap gap-1", !hint && "mt-1.5")}>{children}</div>
-  </div>
+  <SettingStack title={title} hint={hint}>
+    <div className={isSegmented ? "ws-seg" : "ws-chips"}>{children}</div>
+  </SettingStack>
 );
 
 export const CompanionSettingsPanel = () => {
@@ -147,134 +141,149 @@ export const CompanionSettingsPanel = () => {
 
   return (
     <div>
-      <SettingRow
-        title="Mostrar el compañero"
-        hint="La isla de arriba con el personaje. Prendido, la música también va ahí en vez de la barrita de abajo."
-      >
-        <Switch
-          label="Mostrar el compañero"
-          isChecked={signalIsCompanionShown.value}
-          onToggle={() => setCompanionShown(!signalIsCompanionShown.peek())}
-        />
-      </SettingRow>
-      <SettingRow
-        title="Barra de abajo"
-        hint="Con el compañero prendido, la barra del lens se oculta y aparece solo al abrir algo desde la isla."
-      >
-        <Switch
-          label="Mostrar la barra de abajo"
-          isChecked={signalIsBottomBarShown.value}
-          isDisabled={!signalIsCompanionShown.value}
-          onToggle={() => setBottomBarShown(!signalIsBottomBarShown.peek())}
-        />
-      </SettingRow>
-      <Section
-        title="Isla"
-        hint="Arriba de la página, con lo que Claude hace con tus pedidos. Se arrastra."
-      >
-        {ISLAND_MODES.map((islandMode) => (
-          <ChoiceButton
-            key={islandMode.id}
-            label={islandMode.label}
-            isSelected={signalIslandMode.value === islandMode.id}
-            onSelect={() => setIslandMode(islandMode.id)}
+      <SettingsGroup title="Dónde aparece">
+        <SettingRow
+          title="Mostrar el compañero"
+          hint="La isla de arriba con el personaje. Prendido, la música también va ahí en vez de la barrita de abajo."
+        >
+          <Switch
+            label="Mostrar el compañero"
+            isChecked={signalIsCompanionShown.value}
+            onToggle={() => setCompanionShown(!signalIsCompanionShown.peek())}
           />
-        ))}
-      </Section>
-
-      <Section
-        title="Avisos"
-        hint="Cuando Claude termina, pregunta o falla. Completo abre la isla con el detalle; compacto la deja cerrada y te lo dice la cara del personaje (tócalo para ver el detalle)."
-      >
-        {ISLAND_NOTICES.map((notice) => (
-          <ChoiceButton
-            key={notice.id}
-            label={notice.label}
-            isSelected={signalIslandNotice.value === notice.id}
-            onSelect={() => setIslandNotice(notice.id)}
+        </SettingRow>
+        <SettingRow
+          title="Barra de abajo"
+          hint="Con el compañero prendido, la barra del lens se oculta y aparece solo al abrir algo desde la isla."
+        >
+          <Switch
+            label="Mostrar la barra de abajo"
+            isChecked={signalIsBottomBarShown.value}
+            isDisabled={!signalIsCompanionShown.value}
+            onToggle={() => setBottomBarShown(!signalIsBottomBarShown.peek())}
           />
-        ))}
-      </Section>
-
-      <Section
-        title="Recordatorio de agua"
-        hint="La isla se abre y te avisa que tomes agua. No interrumpe si Claude te pregunta algo."
-      >
-        {WATER_OPTIONS.map((option) => (
-          <ChoiceButton
-            key={option.minutes}
-            label={option.label}
-            isSelected={signalWaterReminder.value === option.minutes}
-            onSelect={() => setWaterReminder(option.minutes)}
-          />
-        ))}
-        <ChoiceButton
-          label="Probar"
-          isSelected={false}
-          onSelect={() => simulateIslandView("water")}
-        />
-      </Section>
-
-      <Section title="Simular" hint="Abre la isla en esa vista con datos de ejemplo, 10 segundos.">
-        {SIMULATIONS.map((simulation) => (
-          <ChoiceButton
-            key={simulation.view}
-            label={simulation.label}
-            isSelected={false}
-            onSelect={() => simulateIslandView(simulation.view)}
-          />
-        ))}
-      </Section>
-
-      <AgentAvatarsSettings />
-
-      <Section
-        title="Personaje"
-        hint={
-          localCompanion
-            ? "El local vive en tu máquina (~/.config/react-scan-lens) y no se sube al repo."
-            : "Sin personaje local: guarda uno en ~/.config/react-scan-lens/companion.mjs."
-        }
-      >
-        <ChoiceButton
-          label="Local"
-          isSelected={isLocalActive}
-          isDisabled={!localCompanion}
-          onSelect={() => selectCharacter("local")}
-        />
-        <ChoiceButton
-          label="Iris"
-          isSelected={!isLocalActive}
-          onSelect={() => selectCharacter("iris")}
-        />
-      </Section>
-
-      <Section title="Estados" hint="Tócalos para verlos unos segundos en la isla.">
-        {stateNames.map((stateName) => (
-          <ChoiceButton
-            key={stateName}
-            label={STATE_LABELS[stateName] ?? stateName}
-            isSelected={false}
-            onSelect={() => previewCompanionState(stateName)}
-          />
-        ))}
-      </Section>
-
-      {isLocalActive && (
-        <Section title="Emotes" hint="Reacciones cortas encima del estado que tenga.">
-          {EMOTES.map((emote) => (
+        </SettingRow>
+        <Section
+          title="Isla"
+          hint="Arriba de la página, con lo que Claude hace con tus pedidos. Se arrastra."
+          isSegmented
+        >
+          {ISLAND_MODES.map((islandMode) => (
             <ChoiceButton
-              key={emote.id}
-              label={emote.label}
-              isSelected={false}
-              onSelect={() => playEmote(emote.id)}
+              key={islandMode.id}
+              label={islandMode.label}
+              isSelected={signalIslandMode.value === islandMode.id}
+              onSelect={() => setIslandMode(islandMode.id)}
             />
           ))}
         </Section>
-      )}
 
-      {isLocalActive && localCompanion.sound && (
-        <div style={{ borderTop: "1px solid #1a1a1a" }}>
+        <Section
+          title="Avisos"
+          hint="Cuando Claude termina, pregunta o falla. Completo abre la isla con el detalle; compacto la deja cerrada y te lo dice la cara del personaje (tócalo para ver el detalle)."
+          isSegmented
+        >
+          {ISLAND_NOTICES.map((notice) => (
+            <ChoiceButton
+              key={notice.id}
+              label={notice.label}
+              isSelected={signalIslandNotice.value === notice.id}
+              onSelect={() => setIslandNotice(notice.id)}
+            />
+          ))}
+        </Section>
+      </SettingsGroup>
+
+      <SettingsGroup title="Recordatorios">
+        <SettingStack
+          title="Recordatorio de agua"
+          hint="La isla se abre y te avisa que tomes agua. No interrumpe si Claude te pregunta algo."
+        >
+          <div className="flex items-center gap-1.5">
+            <div className="ws-seg flex-1">
+              {WATER_OPTIONS.map((option) => (
+                <ChoiceButton
+                  key={option.minutes}
+                  label={option.label}
+                  isSelected={signalWaterReminder.value === option.minutes}
+                  onSelect={() => setWaterReminder(option.minutes)}
+                />
+              ))}
+            </div>
+            <ChoiceButton
+              label="Probar"
+              isSelected={false}
+              onSelect={() => simulateIslandView("water")}
+            />
+          </div>
+        </SettingStack>
+      </SettingsGroup>
+
+      <SettingsGroup title="Probar">
+        <Section title="Simular" hint="Abre la isla en esa vista con datos de ejemplo, 10 segundos.">
+          {SIMULATIONS.map((simulation) => (
+            <ChoiceButton
+              key={simulation.view}
+              label={simulation.label}
+              isSelected={false}
+              onSelect={() => simulateIslandView(simulation.view)}
+            />
+          ))}
+        </Section>
+      </SettingsGroup>
+
+      <SettingsGroup title="Agentes">
+        <AgentAvatarsSettings />
+      </SettingsGroup>
+
+      <SettingsGroup title="Personaje">
+        <Section
+          title="Personaje"
+          hint={
+            localCompanion
+              ? "El local vive en tu máquina (~/.config/react-scan-lens) y no se sube al repo."
+              : "Sin personaje local: guarda uno en ~/.config/react-scan-lens/companion.mjs."
+          }
+          isSegmented
+        >
+          <ChoiceButton
+            label="Local"
+            isSelected={isLocalActive}
+            isDisabled={!localCompanion}
+            onSelect={() => selectCharacter("local")}
+          />
+          <ChoiceButton
+            label="Iris"
+            isSelected={!isLocalActive}
+            onSelect={() => selectCharacter("iris")}
+          />
+        </Section>
+
+        <Section title="Estados" hint="Tócalos para verlos unos segundos en la isla.">
+          {stateNames.map((stateName) => (
+            <ChoiceButton
+              key={stateName}
+              label={STATE_LABELS[stateName] ?? stateName}
+              isSelected={false}
+              onSelect={() => previewCompanionState(stateName)}
+            />
+          ))}
+        </Section>
+
+        {isLocalActive && (
+          <Section title="Emotes" hint="Reacciones cortas encima del estado que tenga.">
+            {EMOTES.map((emote) => (
+              <ChoiceButton
+                key={emote.id}
+                label={emote.label}
+                isSelected={false}
+                onSelect={() => playEmote(emote.id)}
+              />
+            ))}
+          </Section>
+        )}
+
+        {isLocalActive && localCompanion.sound && (
           <SettingRow title="Sonido" hint="Los sonidos del personaje al cambiar de estado">
             <Switch
               label="Sonido del personaje"
@@ -282,27 +291,30 @@ export const CompanionSettingsPanel = () => {
               onToggle={() => setCompanionSound({ ...sound, isEnabled: !sound.isEnabled })}
             />
           </SettingRow>
-          <div className="flex items-center gap-3 px-3 pb-2.5">
-            <span className="text-[#999]">Volumen</span>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={sound.volume}
-              disabled={!sound.isEnabled}
-              aria-label="Volumen del personaje"
-              onInput={(event) =>
-                setCompanionSound({ ...sound, volume: Number(event.currentTarget.value) })
-              }
-              className="flex-1 accent-[#8e61e3] disabled:opacity-40"
-            />
-            <span className="w-9 text-right tabular-nums text-[#999]">
-              {Math.round(sound.volume * 100)}%
-            </span>
+        )}
+        {isLocalActive && localCompanion.sound && (
+          <div className={sound.isEnabled ? "ws-stack" : "ws-stack ws-off"}>
+            <div className="ws-vol">
+              <span>Volumen</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={sound.volume}
+                disabled={!sound.isEnabled}
+                aria-label="Volumen del personaje"
+                onInput={(event) =>
+                  setCompanionSound({ ...sound, volume: Number(event.currentTarget.value) })
+                }
+                className="ws-range"
+                style={{ "--val": `${sound.volume * 100}%` }}
+              />
+              <span className="ws-num">{Math.round(sound.volume * 100)}%</span>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </SettingsGroup>
     </div>
   );
 };

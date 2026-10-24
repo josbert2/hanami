@@ -3,6 +3,7 @@ import { useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import { cn } from "~web/utils/helpers";
+import { SettingStack, SettingsGroup, SettingsNotice } from "./agentation-settings";
 import {
   createKit,
   deleteKit,
@@ -40,24 +41,16 @@ const Chip = (props: {
     aria-pressed={props.isOn}
     title={props.title}
     onClick={props.onClick}
-    className={cn(
-      "h-6 px-2 rounded transition-colors",
-      props.isOn
-        ? "bg-[#8e61e3]/20 text-[#cdb8ff]"
-        : "text-[#aaa] hover:text-white hover:bg-[#1e1e1e]",
-    )}
-    style={{ border: `1px solid ${props.isOn ? "rgba(142, 97, 227, 0.45)" : "#222"}` }}
+    className="ws-chip"
   >
     {props.children}
   </button>
 );
 
 const Block = (props: { title: string; hint?: string; children: ComponentChildren }) => (
-  <div className="px-3 py-2.5" style={{ borderTop: "1px solid #1a1a1a" }}>
-    <div className="text-white">{props.title}</div>
-    {props.hint && <div className="text-[10.5px] leading-4 text-[#666]">{props.hint}</div>}
-    <div className="flex flex-col gap-1.5 mt-1.5">{props.children}</div>
-  </div>
+  <SettingStack title={props.title} hint={props.hint}>
+    <div className="flex flex-col gap-1.5">{props.children}</div>
+  </SettingStack>
 );
 
 const ScreenThumb = (props: { screen: KitScreen; isPicked: boolean; onClick: () => void }) => (
@@ -66,8 +59,7 @@ const ScreenThumb = (props: { screen: KitScreen; isPicked: boolean; onClick: () 
     aria-pressed={props.isPicked}
     title={`${props.screen.app} · ${props.screen.titulo}${props.isPicked ? " (quitar)" : ""}`}
     onClick={props.onClick}
-    className="relative w-[62px] h-[110px] shrink-0 overflow-hidden rounded bg-[#141414]"
-    style={{ border: `2px solid ${props.isPicked ? "#8e61e3" : "#222"}` }}
+    className="ws-thumb"
   >
     <img
       src={buildLensApiUrl(props.screen.miniatura)}
@@ -76,9 +68,7 @@ const ScreenThumb = (props: { screen: KitScreen; isPicked: boolean; onClick: () 
       className="w-full h-full object-cover object-top"
     />
     {props.isPicked && (
-      <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-[#8e61e3] text-[9px] leading-[14px] text-white">
-        ✓
-      </span>
+      <i>✓</i>
     )}
   </button>
 );
@@ -118,10 +108,7 @@ const KitPromptPreview = (props: { kitId: string }) => {
         </Chip>
       </div>
       {isOpen.value && (
-        <pre
-          className="m-0 max-h-[260px] overflow-auto p-2 rounded bg-[#050505] text-[10.5px] leading-[15px] text-[#cfcfcf] whitespace-pre-wrap break-words"
-          style={{ border: "1px solid #1e1e1e" }}
-        >
+        <pre className="ws-pre">
           {preview.value ?? "Armando…"}
         </pre>
       )}
@@ -178,11 +165,30 @@ export const KitsSettings = () => {
   const kits = signalKits.value;
   if (signalKitsError.value && !kits.length) {
     return (
-      <div className="px-3 py-3 text-[11px] leading-4 text-[#fca5a5]">{signalKitsError.value}</div>
+      <div>
+        <SettingsNotice title="No se pudieron leer tus kits">{signalKitsError.value}</SettingsNotice>
+      </div>
     );
   }
   const kit = kits.find((candidate) => candidate.id === selectedKitId.value) ?? kits[0];
-  if (!kit) return <div className="px-3 py-3 text-[#666]">Cargando kits…</div>;
+  if (!kit) {
+    return (
+      <div aria-busy="true">
+        <div className="ws-grp-t lens-shimmer-text">Cargando kits…</div>
+        <div className="ws-card">
+          <div className="ws-stack">
+            <span className="ws-sk" style={{ width: "40%" }} />
+            <span className="ws-sk" style={{ width: "75%" }} />
+            <div className="ws-chips">
+              <span className="ws-sk is-btn" style={{ width: 84 }} />
+              <span className="ws-sk is-btn" style={{ width: 70 }} />
+              <span className="ws-sk is-btn" style={{ width: 96 }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const update = (changes: Partial<LensKit>) => void saveKit({ ...kit, ...changes });
   const skillsByCategory = new Map<string, NonNullable<KitCatalog["skills"]>>();
@@ -193,6 +199,7 @@ export const KitsSettings = () => {
 
   return (
     <div>
+      <SettingsGroup title="General">
       <Block
         title="Al enviar un pedido"
         hint="El kit viaja con el pedido y la sesión lo carga sola."
@@ -209,7 +216,9 @@ export const KitsSettings = () => {
           ))}
         </div>
       </Block>
+      </SettingsGroup>
 
+      <SettingsGroup title="Kit">
       <Block title="Kit" hint="Crea uno por tipo de pedido que repites; el nombre y lo de abajo se guardan solos.">
         <div className="flex flex-wrap gap-1">
           {kits.map((candidate) => (
@@ -249,10 +258,9 @@ export const KitsSettings = () => {
               value={newKitName.value}
               onInput={(event) => (newKitName.value = event.currentTarget.value)}
               placeholder="Nombre del kit: Empty state, Copy, Migración…"
-              className="flex-1 min-w-0 h-6 px-2 rounded bg-[#141414] text-white placeholder:text-[#555] outline-none"
-              style={{ border: "1px solid #2a2a2a" }}
+              className="ws-input flex-1"
             />
-            <button type="submit" className="h-6 px-2 rounded bg-[#8e61e3] text-white">Crear</button>
+            <button type="submit" className="ws-chip is-pri">Crear</button>
           </form>
         )}
         <div className="flex gap-1 items-center">
@@ -267,8 +275,7 @@ export const KitsSettings = () => {
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
             }}
-            className="flex-1 min-w-0 h-6 px-2 rounded bg-[#141414] text-white outline-none"
-            style={{ border: "1px solid #2a2a2a" }}
+            className="ws-input flex-1"
           />
           <button
             type="button"
@@ -281,14 +288,15 @@ export const KitsSettings = () => {
               selectedKitId.value = null;
               void deleteKit(kit.id);
             }}
-            className={cn("h-6 px-2 rounded transition-colors", confirmingDelete.value === kit.id ? "bg-[#ef4444]/20 text-[#fca5a5]" : "text-[#888] hover:text-white hover:bg-[#1e1e1e]")}
-            style={{ border: "1px solid #2a2a2a" }}
+            className={cn("ws-chip", confirmingDelete.value === kit.id && "is-danger")}
           >
             {confirmingDelete.value === kit.id ? "¿Borrar? Sí" : "Borrar"}
           </button>
         </div>
       </Block>
+      </SettingsGroup>
 
+      <SettingsGroup title="Este proyecto">
       <Block
         title="Skills de este proyecto"
         hint={`Se suman a todos los pedidos que salen de ${projectOrigin}, sea cual sea el kit.`}
@@ -310,17 +318,19 @@ export const KitsSettings = () => {
             ))}
           </div>
         ) : (
-          <span className="text-[#666]">Leyendo tus skills…</span>
+          <span className="ws-hint lens-shimmer-text">Leyendo tus skills…</span>
         )}
       </Block>
+      </SettingsGroup>
 
+      <SettingsGroup title="Contenido del kit">
       <KitPromptPreview kitId={kit.id} />
 
       <Block title="Skills" hint="Se cargan con la herramienta Skill antes de empezar.">
         {catalog.value ? (
           [...skillsByCategory].map(([category, skills]) => (
             <div key={category} className="flex flex-col gap-1">
-              <span className="text-[10px] uppercase tracking-wide text-[#666]">{category}</span>
+              <span className="ws-sub">{category}</span>
               <div className="flex flex-wrap gap-1">
                 {skills.map((skill) => (
                   <Chip
@@ -336,7 +346,7 @@ export const KitsSettings = () => {
             </div>
           ))
         ) : (
-          <span className="text-[#666]">Leyendo tus skills…</span>
+          <span className="ws-hint lens-shimmer-text">Leyendo tus skills…</span>
         )}
       </Block>
 
@@ -386,7 +396,7 @@ export const KitsSettings = () => {
           </Chip>
         </div>
         {kit.pantallasAuto && (
-          <span className="text-[10.5px] leading-4 text-[#888]">
+          <span className="ws-hint">
             Busca 2 a 4 según cada pedido. Las que elijas abajo van además de esas.
           </span>
         )}
@@ -415,15 +425,14 @@ export const KitsSettings = () => {
               event.stopPropagation();
               if (event.key === "Enter") searchScreens();
             }}
-            className="box-border flex-1 min-w-0 h-7 px-2 rounded bg-[#141414] text-[11px] text-white outline-none focus:border-[#8e61e3]"
-            style={{ border: "1px solid #222" }}
+            className="ws-input flex-1"
           />
           <Chip isOn={false} onClick={searchScreens}>
             {screenSearchState.value === "searching" ? "Buscando…" : "Buscar"}
           </Chip>
         </div>
         {screenSearchState.value !== "idle" && screenSearchState.value !== "searching" && (
-          <span className="text-[10.5px] text-[#888]">{screenSearchState.value}</span>
+          <span className="ws-hint">{screenSearchState.value}</span>
         )}
         {screenResults.value.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -457,8 +466,7 @@ export const KitsSettings = () => {
             if (event.currentTarget.value !== kit.iconos)
               update({ iconos: event.currentTarget.value });
           }}
-          className="box-border w-full h-7 px-2 rounded bg-[#141414] text-[11px] text-white outline-none focus:border-[#8e61e3]"
-          style={{ border: "1px solid #222" }}
+          className="ws-input"
         />
       </Block>
 
@@ -472,10 +480,10 @@ export const KitsSettings = () => {
             if (event.currentTarget.value !== kit.prompt)
               update({ prompt: event.currentTarget.value });
           }}
-          className="box-border w-full p-2 rounded bg-[#141414] text-[11px] leading-4 text-white resize-none outline-none focus:border-[#8e61e3]"
-          style={{ border: "1px solid #222" }}
+          className="ws-input"
         />
       </Block>
+      </SettingsGroup>
     </div>
   );
 };

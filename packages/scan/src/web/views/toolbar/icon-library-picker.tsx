@@ -8,7 +8,7 @@ import {
   saveIconChoice,
   signalIconLibrary,
 } from "~web/utils/icon-library";
-import { cn } from "~web/utils/helpers";
+import { SettingStack, SettingsNotice } from "./agentation-settings";
 
 interface IconSample {
   name: string;
@@ -16,6 +16,7 @@ interface IconSample {
 }
 
 const NO_LIBRARY = "";
+const SKELETON_TILES = [0, 1, 2, 3, 4, 5, 6, 7];
 
 // SVGs from the library are sized to the preview cell and painted with the text color.
 const normalizeSvg = (svg: string) =>
@@ -63,12 +64,30 @@ export const IconLibraryPicker = () => {
 
   const { status, sets, choice, error } = signalIconLibrary.value;
   if (status === "idle" || status === "loading") {
-    return <div className="px-3 py-3 text-[#888] lens-shimmer-text">Leyendo tu librería de iconos…</div>;
+    return (
+      <div>
+        <div className="ws-grp-t">Librería de iconos</div>
+        <div className="ws-card">
+          <SettingStack hint="Claude la usa en los mockups y al mejorar la interfaz">
+            <div className="ws-select flex items-center">
+              <span className="lens-shimmer-text">Leyendo tu librería de iconos…</span>
+            </div>
+            <div className="ws-icons">
+              {SKELETON_TILES.map((tileIndex) => (
+                <span key={tileIndex} className="ws-sk is-tile" />
+              ))}
+            </div>
+          </SettingStack>
+        </div>
+      </div>
+    );
   }
   if (status === "error") {
     return (
-      <div className="px-3 py-3 text-[11px] leading-4 text-[#f87171]">
-        No se pudo leer la librería ({error}). ¿Está corriendo el playground del lens (:4330)?
+      <div>
+        <SettingsNotice title="No se pudo leer la librería">
+          {error}. ¿Está corriendo el playground del lens (:4330)?
+        </SettingsNotice>
       </div>
     );
   }
@@ -76,76 +95,66 @@ export const IconLibraryPicker = () => {
   const selectedSet = sets.find((iconSet) => iconSet.set === choice?.set);
 
   return (
-    <div className="flex flex-col gap-2.5 px-3 py-2.5" style={{ borderTop: "1px solid #1a1a1a" }}>
-      <div>
-        <div className="text-white">Librería de iconos</div>
-        <div className="text-[10.5px] leading-4 text-[#666]">
-          Claude la usa en los mockups y al mejorar la interfaz
-        </div>
+    <div>
+      <div className="ws-grp-t" data-ws-title="Librería de iconos">
+        Librería de iconos
       </div>
-      <select
-        value={choice?.set ?? NO_LIBRARY}
-        onChange={(event) => {
-          const nextSet = sets.find((iconSet) => iconSet.set === event.currentTarget.value);
-          save(nextSet?.set ?? NO_LIBRARY, nextSet?.default_style ?? "");
-        }}
-        className="box-border w-full h-8 px-2 rounded bg-[#141414] text-white outline-none"
-        style={{ border: "1px solid #222" }}
-      >
-        <option value={NO_LIBRARY}>Sin librería fija</option>
-        {sets.map((iconSet) => (
-          <option key={iconSet.set} value={iconSet.set}>
-            {iconSet.name} · {iconSet.icons.toLocaleString("es")}
-          </option>
-        ))}
-      </select>
-      {selectedSet && (
-        <>
-          <div className="flex flex-wrap gap-1">
-            {selectedSet.styles.map((styleSlug) => (
-              <button
-                key={styleSlug}
-                type="button"
-                aria-pressed={choice?.estilo === styleSlug}
-                onClick={() => save(selectedSet.set, styleSlug)}
-                className={cn(
-                  "h-6 px-2 rounded transition-colors",
-                  choice?.estilo === styleSlug
-                    ? "bg-[#8e61e3]/20 text-[#cdb8ff]"
-                    : "bg-[#141414] text-[#999] hover:text-white hover:bg-[#1e1e1e]",
-                )}
-                style={{
-                  border: `1px solid ${choice?.estilo === styleSlug ? "rgba(142, 97, 227, 0.45)" : "#222"}`,
-                }}
-              >
-                {styleSlug}
-              </button>
-            ))}
-          </div>
-          <div
-            className="grid grid-cols-8 gap-1 p-2 rounded bg-[#101010] min-h-[40px]"
-            style={{ border: "1px solid #1c1c1c" }}
+      <div className="ws-card">
+        <SettingStack hint="Claude la usa en los mockups y al mejorar la interfaz">
+          <select
+            value={choice?.set ?? NO_LIBRARY}
+            onChange={(event) => {
+              const nextSet = sets.find((iconSet) => iconSet.set === event.currentTarget.value);
+              save(nextSet?.set ?? NO_LIBRARY, nextSet?.default_style ?? "");
+            }}
+            className="ws-select"
           >
-            {isLoadingSamples.value ? (
-              <span className="col-span-8 text-[10.5px] text-[#666] lens-shimmer-text">Cargando muestra…</span>
-            ) : (
-              samples.value.map((sample) => (
-                <span
-                  key={sample.name}
-                  title={sample.name}
-                  className="flex items-center justify-center aspect-square p-1 rounded text-[#e4e4e7] hover:bg-[#1e1e1e]"
-                  // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG from the user's own local library
-                  dangerouslySetInnerHTML={{ __html: normalizeSvg(sample.svg) }}
-                />
-              ))
-            )}
-          </div>
-          {selectedSet.license && (
-            <div className="text-[10px] leading-[14px] text-[#555]">{selectedSet.license}</div>
+            <option value={NO_LIBRARY}>Sin librería fija</option>
+            {sets.map((iconSet) => (
+              <option key={iconSet.set} value={iconSet.set}>
+                {iconSet.name} · {iconSet.icons.toLocaleString("es")}
+              </option>
+            ))}
+          </select>
+          {selectedSet && (
+            <>
+              <div className="ws-chips">
+                {selectedSet.styles.map((styleSlug) => (
+                  <button
+                    key={styleSlug}
+                    type="button"
+                    aria-pressed={choice?.estilo === styleSlug}
+                    onClick={() => save(selectedSet.set, styleSlug)}
+                    className="ws-chip"
+                  >
+                    {styleSlug}
+                  </button>
+                ))}
+              </div>
+              <div className="ws-icons min-h-[36px]">
+                {isLoadingSamples.value
+                  ? SKELETON_TILES.map((tileIndex) => (
+                      <span key={tileIndex} className="ws-sk is-tile" />
+                    ))
+                  : samples.value.map((sample) => (
+                      <span
+                        key={sample.name}
+                        title={sample.name}
+                        // biome-ignore lint/security/noDangerouslySetInnerHtml: SVG from the user's own local library
+                        dangerouslySetInnerHTML={{ __html: normalizeSvg(sample.svg) }}
+                      />
+                    ))}
+              </div>
+              {selectedSet.license && <div className="ws-hint">{selectedSet.license}</div>}
+            </>
           )}
-        </>
-      )}
-      {errorMessage.value && <div className="text-[11px] text-[#f87171]">{errorMessage.value}</div>}
+          {errorMessage.value && (
+            <div className="ws-hint" style={{ color: "var(--lh-red-text)" }}>
+              {errorMessage.value}
+            </div>
+          )}
+        </SettingStack>
+      </div>
     </div>
   );
 };
