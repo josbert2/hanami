@@ -2975,7 +2975,25 @@ const startPedidoRun = async (workspace, pedido) => {
 // y siguen pendientes. Se arranca el más antiguo, una sola vez por pedido, para no entrar en un bucle si la corrida
 // lo dejó pendiente a propósito.
 const autoStartedPedidos = new Set();
+// Un pedido que Claude dejó pendiente con una nota (no supo qué hacer) es una pregunta para ti: si vino de una
+// anotación de Lens, la nota se escribe en su hilo para que la veas en la página y en el historial.
+const notifiedPedidoNotes = new Map();
+const notifyPedidoNotes = async (workspaceId) => {
+  for (const pedido of listPedidos(workspaceId)) {
+    if (pedido.state !== "pendiente" || !pedido.note || notifiedPedidoNotes.get(pedido.id) === pedido.note) continue;
+    notifiedPedidoNotes.set(pedido.id, pedido.note);
+    const annotationId = await findAnnotationByBoard(`#${pedido.number}`);
+    if (!annotationId) continue;
+    await fetch(`${AGENTATION_HTTP}/annotations/${encodeURIComponent(annotationId)}/thread`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "agent", content: `Necesito que me aclares algo antes de seguir: ${pedido.note}` }),
+      signal: AbortSignal.timeout(3000),
+    }).catch(() => null);
+  }
+};
 const continueQueuedPedidos = async (workspaceId) => {
+  await notifyPedidoNotes(workspaceId).catch(() => {});
   if ([...runs.values()].some((candidate) => candidate.workspaceId === workspaceId)) return;
   const workspace = findWorkspace(workspaceId);
   if (!workspace) return;
