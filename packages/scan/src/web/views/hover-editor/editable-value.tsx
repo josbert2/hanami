@@ -137,7 +137,7 @@ export const EditableValue = (props: EditableValueProps) => {
           "w-full min-w-0 px-1 rounded bg-[#141414] text-white outline-none font-semibold",
           props.className,
         )}
-        style={{ border: "1px solid #8e61e3" }}
+        style={{ border: "1px solid #c6f432" }}
       />
     );
   }
@@ -158,7 +158,7 @@ export const EditableValue = (props: EditableValueProps) => {
     const isCalc = props.value.startsWith("calc(");
     const currentUnit = cssNumber ? cssNumber.unit || "px" : isCalc ? "calc" : props.value;
     return (
-      <span className="relative inline-flex items-center min-w-0 rounded hover:bg-white/5">
+      <span className={cn("relative inline-flex items-center min-w-0 rounded hover:bg-white/5", props.className)}>
         {cssNumber && (
           <span
             onPointerDown={handlePointerDown}
@@ -190,7 +190,7 @@ export const EditableValue = (props: EditableValueProps) => {
           className={cn(
             "px-1 rounded transition-colors",
             cssNumber || isCalc ? "text-[#888] hover:text-white" : "font-semibold text-white",
-            isUnitMenuOpen.value && "text-[#8e61e3]",
+            isUnitMenuOpen.value && "text-[#c6f432]",
           )}
         >
           {currentUnit}

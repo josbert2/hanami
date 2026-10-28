@@ -54,8 +54,8 @@ export const StyleTemplateBar = ({ element }: StyleTemplateBarProps) => {
         style={{ border: "1px solid #3a2a5c" }}
       >
         <div className="flex items-center gap-2 text-[11px]">
-          <Icon name="icon-palette" size={12} className="text-[#cdb8ff]" />
-          <span className="min-w-0 truncate text-[#cdb8ff]">Plantilla: {template.sourceLabel}</span>
+          <Icon name="icon-palette" size={12} className="text-white" />
+          <span className="min-w-0 truncate text-white">Plantilla: {template.sourceLabel}</span>
           <button
             type="button"
             title="Descartar la plantilla"
@@ -100,7 +100,7 @@ export const StyleTemplateBar = ({ element }: StyleTemplateBarProps) => {
               () => showFeedback("No se pudo conectar con Agentation"),
             );
           }}
-          className="flex items-center justify-center gap-1.5 h-7 rounded bg-[#8e61e3] text-[11px] text-white hover:opacity-90"
+          className="flex items-center justify-center gap-1.5 h-7 rounded bg-white/[0.16] text-[11px] text-white hover:opacity-90"
         >
           <Icon name="icon-send" size={12} />
           Aplicar en todo el proyecto con {getDestinationLabel(readSavedDestination())}

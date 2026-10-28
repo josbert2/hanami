@@ -151,7 +151,7 @@ const CodeLine = ({
           checked={!isDisabled}
           onChange={onToggle}
           title={isDisabled ? "Activar declaración" : "Desactivar declaración"}
-          className="w-3 h-3 accent-[#8e61e3] cursor-pointer"
+          className="w-3 h-3 accent-[#c6f432] cursor-pointer"
         />
       </span>
       <div
@@ -176,7 +176,7 @@ const CodeLine = ({
             onBlur={commit}
             ref={(inputElement) => inputElement?.focus()}
             className="w-[calc(100%-2rem)] px-1 rounded bg-[#141414] text-white outline-none"
-            style={{ border: "1px solid #8e61e3" }}
+            style={{ border: "1px solid #c6f432" }}
           />
         ) : (
           <span

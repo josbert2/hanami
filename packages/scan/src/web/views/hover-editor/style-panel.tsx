@@ -1,12 +1,18 @@
 import { useMemo } from "preact/hooks";
 import { Icon } from "~web/components/icon";
 import {
+  HOVER_EDITOR_CARD_DOCK_CLEARANCE_PX,
+  HOVER_EDITOR_CARD_WIDTH_PX,
+  HOVER_EDITOR_OUTLINE_COLOR,
   HOVER_EDITOR_PANEL_MIN_HEIGHT_PX,
   HOVER_EDITOR_PANEL_WIDTH_PX,
   HOVER_EDITOR_TOOLBAR_GAP_PX,
 } from "~web/constants";
 import { describeElement } from "~web/utils/describe-element";
 import { getAppliedStyles, type StyleDeclaration } from "~web/utils/get-applied-styles";
+import { cn } from "~web/utils/helpers";
+import { isDefaultDeclaration } from "~web/utils/is-default-declaration";
+import { resolveDeclarationValue } from "~web/utils/resolve-declaration-value";
 
 export interface PanelBox {
   top: number;
@@ -27,6 +33,11 @@ interface DeclarationListProps {
   declarations: Array<StyleDeclaration>;
 }
 
+interface CardDeclarationListProps {
+  declarations: Array<StyleDeclaration>;
+  computedStyle: CSSStyleDeclaration;
+}
+
 const OVERLAY_ATTRIBUTE = "data-react-scan-current";
 export const PANEL_BORDER = "1px solid #222";
 
@@ -41,12 +52,12 @@ export const getPageAttributes = (element: Element) => {
   );
 };
 
-export const getPanelPosition = (box: PanelBox) => {
+export const getPanelPosition = (box: PanelBox, panelWidth = HOVER_EDITOR_PANEL_WIDTH_PX) => {
   const gap = HOVER_EDITOR_TOOLBAR_GAP_PX;
-  const maxLeft = window.innerWidth - HOVER_EDITOR_PANEL_WIDTH_PX - gap;
+  const maxLeft = window.innerWidth - panelWidth - gap;
   const maxTop = window.innerHeight - HOVER_EDITOR_PANEL_MIN_HEIGHT_PX - gap;
   const rightSideLeft = box.left + box.width + gap;
-  const leftSideLeft = box.left - HOVER_EDITOR_PANEL_WIDTH_PX - gap;
+  const leftSideLeft = box.left - panelWidth - gap;
   const sideTop = Math.max(gap, Math.min(box.top, maxTop));
 
   let top = sideTop;
@@ -84,105 +95,163 @@ export const DeclarationList = ({ declarations }: DeclarationListProps) => (
   </>
 );
 
+const toCustomPropertyName = (value: string) => /^var\((--[\w-]+)\)$/.exec(value.trim())?.[1] ?? null;
+
+const CardDeclarationList = ({ declarations, computedStyle }: CardDeclarationListProps) => (
+  <>
+    {declarations.map((declaration) => {
+      const { value, resolvedValue } = resolveDeclarationValue(computedStyle, declaration.property, declaration.value);
+      return (
+        <div key={declaration.property} className="lens-card-row">
+          <span className="lens-card-key">{declaration.property}</span>
+          <span className="lens-card-value">
+            {isColorValue(resolvedValue ?? value) && (
+              <span className="lens-card-swatch" style={{ background: resolvedValue ?? value }} />
+            )}
+            {value}
+            {resolvedValue && <i>{resolvedValue}</i>}
+          </span>
+        </div>
+      );
+    })}
+  </>
+);
+
 export const StylePanel = ({ element, box, transition, isPaused, onSelect }: StylePanelProps) => {
   const appliedStyles = useMemo(() => getAppliedStyles(element), [element]);
   const computedStyle = getComputedStyle(element);
   const fontFamily = computedStyle.fontFamily.split(",")[0].replace(/["']/g, "").trim();
+  const lineHeight = computedStyle.lineHeight === "normal" ? "" : ` / ${computedStyle.lineHeight}`;
   const pageAttributes = getPageAttributes(element);
   const parentElement = element.parentElement;
-  const nextSibling = element.nextElementSibling;
   const firstChild = element.firstElementChild;
-  const position = getPanelPosition(box);
+  const ownDeclarations = appliedStyles.declarations.filter((declaration) => !isDefaultDeclaration(declaration));
+  const hiddenDeclarations = appliedStyles.declarations.filter(isDefaultDeclaration);
+  const colorDeclaration = appliedStyles.declarations.find((declaration) => declaration.property === "color");
+  const colorName = colorDeclaration ? (toCustomPropertyName(colorDeclaration.value) ?? colorDeclaration.value) : null;
+  const panelPosition = getPanelPosition(box, HOVER_EDITOR_CARD_WIDTH_PX);
+  // The inspector's own bar sits at the bottom of the screen; the card stops above it so its footer stays readable.
+  const position = { ...panelPosition, maxHeight: panelPosition.maxHeight - HOVER_EDITOR_CARD_DOCK_CLEARANCE_PX };
 
   return (
     <div
-      className="absolute pointer-events-auto overflow-y-auto rounded-lg bg-[#0a0a0a] text-white shadow-lg text-[12px] leading-[1.7]"
-      style={{ ...position, width: HOVER_EDITOR_PANEL_WIDTH_PX, border: PANEL_BORDER, transition }}
+      className="lens-dock lens-card absolute pointer-events-auto overflow-y-auto"
+      style={{ ...position, width: HOVER_EDITOR_CARD_WIDTH_PX, transition, "--dock-outline": HOVER_EDITOR_OUTLINE_COLOR }}
     >
-      <div className="flex items-start gap-2 px-3 pt-2.5 pb-2 font-mono text-[11px]">
-        <div className="flex-1 min-w-0">
-          {parentElement && (
-            <div className="truncate text-white/50">{describeElement(parentElement)}</div>
-          )}
-          <div className="truncate pl-2 text-[#8e61e3]">↳ {describeElement(element)}</div>
-          {nextSibling && (
-            <div className="truncate pl-2 text-white/50">↳ {describeElement(nextSibling)}</div>
-          )}
+      <div className="lens-card-nav">
+        <div className="lens-card-crumbs">
+          {parentElement && <div className="lens-card-crumb-parent">{describeElement(parentElement)}</div>}
+          <div className="lens-card-crumb-current">
+            <Icon name="icon-chevron-right" size={11} />
+            <span>{describeElement(element)}</span>
+          </div>
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="lens-card-nav-buttons">
           <button
             type="button"
-            title="Seleccionar el padre"
+            title="Seleccionar el padre (↑)"
+            aria-label="Seleccionar el padre"
             disabled={!parentElement || parentElement === document.body}
             onClick={() => parentElement && onSelect(parentElement)}
-            className="flex items-center justify-center w-5 h-5 rounded-full hover:bg-white/10 disabled:opacity-30"
-            style={{ border: PANEL_BORDER }}
           >
-            <Icon name="icon-chevron-right" size={12} className="-rotate-90" />
+            <Icon name="icon-chevron-right" size={13} className="-rotate-90" />
           </button>
           <button
             type="button"
-            title="Seleccionar el primer hijo"
+            title="Seleccionar el primer hijo (↓)"
+            aria-label="Seleccionar el primer hijo"
             disabled={!firstChild}
             onClick={() => firstChild && onSelect(firstChild)}
-            className="flex items-center justify-center w-5 h-5 rounded-full hover:bg-white/10 disabled:opacity-30"
-            style={{ border: PANEL_BORDER }}
           >
-            <Icon name="icon-chevron-right" size={12} className="rotate-90" />
+            <Icon name="icon-chevron-right" size={13} className="rotate-90" />
           </button>
         </div>
       </div>
 
-      <div className="px-3 pb-2">
-        <div className="text-[14px] font-semibold text-[#8e61e3]">
-          {element.tagName.toLowerCase()}
-        </div>
-        <div className="text-white/80">
-          {Math.round(box.width)}×{Math.round(box.height)}
-        </div>
-        <div className="text-white/80">
+      <div className="lens-card-summary">
+        <span>
           {fontFamily} {computedStyle.fontSize}
-        </div>
-        {pageAttributes.length > 0 && (
-          <details className="text-white/80">
-            <summary className="cursor-pointer">{pageAttributes.length} atributos HTML</summary>
-            <div className="pl-3 font-mono text-[11px] break-words">
-              {pageAttributes.map((attribute) => (
-                <div key={attribute.name}>
-                  <span className="text-[#67d4f5]">{attribute.name}</span>="{attribute.value}"
-                </div>
-              ))}
-            </div>
-          </details>
+          {lineHeight}
+        </span>
+        {colorName && (
+          <span>
+            <span className="lens-card-swatch" style={{ background: computedStyle.color }} />
+            {colorName}
+          </span>
         )}
       </div>
 
       {appliedStyles.mediaBlocks.map((mediaBlock) => (
-        <div
-          key={mediaBlock.condition}
-          className="mx-3 mb-2 px-2.5 py-2 rounded-md bg-white/5"
-          style={{ border: PANEL_BORDER }}
-        >
-          <div className="font-semibold text-[#fb7185]">{mediaBlock.condition}</div>
-          <DeclarationList declarations={mediaBlock.declarations} />
+        <div key={mediaBlock.condition} className="lens-card-media">
+          <div className="lens-card-media-head">{mediaBlock.condition}</div>
+          <CardDeclarationList declarations={mediaBlock.declarations} computedStyle={computedStyle} />
         </div>
       ))}
 
-      <div className="px-3 py-2">
-        {appliedStyles.declarations.length > 0 ? (
-          <DeclarationList declarations={appliedStyles.declarations} />
+      <div className="lens-card-list">
+        {ownDeclarations.length > 0 ? (
+          <CardDeclarationList declarations={ownDeclarations} computedStyle={computedStyle} />
         ) : (
-          <div className="text-white/50">Sin CSS aplicado</div>
+          <div className="lens-card-row is-empty">
+            <span className="lens-card-key">Sin CSS propio</span>
+            <span className="lens-card-value">hereda del padre</span>
+          </div>
         )}
       </div>
-      <div
-        className="sticky bottom-0 z-10 px-3 py-1.5 bg-[#0a0a0a] text-[10px] text-white/50"
-        style={{ borderTop: PANEL_BORDER }}
-      >
+
+      {hiddenDeclarations.length > 0 && (
+        <details className="lens-card-more">
+          <summary>
+            {hiddenDeclarations.length} por defecto ocultas ·{" "}
+            {hiddenDeclarations.map((declaration) => declaration.property).join(", ")}
+          </summary>
+          <div className="lens-card-list">
+            <CardDeclarationList declarations={hiddenDeclarations} computedStyle={computedStyle} />
+          </div>
+        </details>
+      )}
+
+      {pageAttributes.length > 0 && (
+        <details className="lens-card-more">
+          <summary>{pageAttributes.length} atributos HTML</summary>
+          <div className="lens-card-list">
+            {pageAttributes.map((attribute) => (
+              <div key={attribute.name} className="lens-card-row">
+                <span className="lens-card-key">{attribute.name}</span>
+                <span className="lens-card-value">{attribute.value}</span>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+
+      <div className={cn("lens-card-foot", isPaused && "is-paused")}>
         {isPaused ? (
-          <span className="text-[#f5a524]">Congelado · Esc o Shift para soltar</span>
+          <>
+            <b>Congelado</b>
+            <span>
+              <kbd>Esc</kbd> o <kbd>Shift</kbd> para soltar
+            </span>
+          </>
+        ) : ownDeclarations.length === 0 ? (
+          <span>
+            <kbd>↑</kbd> sube al padre para ver su CSS
+          </span>
         ) : (
-          "Click o Espacio fija · ▲▼ o Alt+rueda navega · Shift pausa · Esc suelta"
+          <>
+            <span>
+              <kbd>Clic</kbd> fija
+            </span>
+            <span>
+              <kbd>↑↓</kbd> navega
+            </span>
+            <span>
+              <kbd>Shift</kbd> pausa
+            </span>
+            <span>
+              <kbd>Esc</kbd> suelta
+            </span>
+          </>
         )}
       </div>
     </div>

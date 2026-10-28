@@ -72,7 +72,7 @@ export const UnitMenu = ({ units, currentUnit, onSelect, onClose }: UnitMenuProp
           className={cn(
             "flex items-center justify-between w-full gap-3 px-2.5 py-1 text-left text-[12px] transition-colors",
             unitIndex === highlightedIndex.value ? "bg-[#1e1e1e] text-white" : "text-[#999]",
-            unit === currentUnit && "text-[#8e61e3]",
+            unit === currentUnit && "text-[#c6f432]",
           )}
         >
           {unit}

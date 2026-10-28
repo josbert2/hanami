@@ -171,9 +171,9 @@ const ToggleField = ({ label, isChecked, onToggle }: ToggleFieldProps) => (
     <span
       className={cn(
         "flex items-center justify-center w-3.5 h-3.5 rounded-[3px] transition-colors",
-        isChecked ? "bg-[#8e61e3] text-white" : "bg-transparent",
+        isChecked ? "bg-white/[0.16] text-white" : "bg-transparent",
       )}
-      style={{ border: `1px solid ${isChecked ? "#8e61e3" : "#444"}` }}
+      style={{ border: `1px solid ${isChecked ? "#c6f432" : "#444"}` }}
     >
       {isChecked && <Icon name="icon-check" size={9} />}
     </span>
@@ -275,12 +275,12 @@ const SavePresetForm = ({ isDisabled, onSave }: SavePresetFormProps) => {
         }}
         ref={(inputElement) => inputElement?.focus()}
         className="flex-1 min-w-0 h-7 px-2 rounded bg-[#141414] text-white outline-none placeholder:text-[#555]"
-        style={{ border: "1px solid #8e61e3" }}
+        style={{ border: "1px solid #c6f432" }}
       />
       <button
         type="button"
         onClick={save}
-        className="h-7 px-2.5 rounded bg-[#8e61e3] text-white hover:opacity-90"
+        className="h-7 px-2.5 rounded bg-white/[0.16] text-white hover:opacity-90"
       >
         Guardar
       </button>
@@ -297,9 +297,9 @@ const PresetTile = ({ value, label, isSelected, onApply, onDelete }: PresetTileP
       onClick={onApply}
       className={cn(
         "flex items-center justify-center w-full aspect-square px-0.5 rounded-md bg-white text-[10px] transition-transform hover:scale-105",
-        isSelected ? "font-bold text-[#8e61e3]" : "text-[#6b7280]",
+        isSelected ? "font-bold text-[#c6f432]" : "text-[#6b7280]",
       )}
-      style={{ boxShadow: value, border: `2px solid ${isSelected ? "#8e61e3" : "transparent"}` }}
+      style={{ boxShadow: value, border: `2px solid ${isSelected ? "#c6f432" : "transparent"}` }}
     >
       <span className="max-w-full truncate">{label}</span>
     </button>
@@ -421,7 +421,7 @@ const ShadowEditor = ({
               <button
                 type="button"
                 onClick={addLayer}
-                className="flex items-center gap-1.5 h-7 px-2.5 rounded bg-[#8e61e3] text-white hover:opacity-90 transition-opacity"
+                className="flex items-center gap-1.5 h-7 px-2.5 rounded bg-white/[0.16] text-white hover:opacity-90 transition-opacity"
               >
                 <Icon name="icon-plus" size={11} />
                 Agregar sombra
@@ -622,7 +622,7 @@ export const BoxShadowSection = ({ boxShadow, onChange }: BoxShadowSectionProps)
           onClick={() => {
             isEditorOpen.value = true;
           }}
-          className="flex items-center justify-center gap-2 h-9 px-3 rounded bg-[#8e61e3]/20 text-[#cdb8ff] hover:bg-[#8e61e3]/30 transition-colors"
+          className="flex items-center justify-center gap-2 h-9 px-3 rounded bg-white/[0.08] text-white hover:bg-[#c6f432]/30 transition-colors"
           style={{ border: "1px solid rgba(142, 97, 227, 0.45)" }}
         >
           <Icon name="icon-external-link" size={12} />
@@ -639,7 +639,7 @@ export const BoxShadowSection = ({ boxShadow, onChange }: BoxShadowSectionProps)
                 key={layer.id}
                 className="rounded bg-[#0f0f0f]"
                 style={{
-                  border: `1px solid ${isOpen ? "#8e61e3" : "#222"}`,
+                  border: `1px solid ${isOpen ? "#c6f432" : "#222"}`,
                   opacity: layer.isActive ? 1 : 0.55,
                 }}
               >
@@ -699,9 +699,9 @@ export const BoxShadowSection = ({ boxShadow, onChange }: BoxShadowSectionProps)
           onClick={() => applyPreset(null)}
           className={cn(
             "flex items-center justify-center aspect-square rounded-md bg-white",
-            hasNoShadow ? "text-[#8e61e3]" : "text-[#6b7280] hover:text-[#374151]",
+            hasNoShadow ? "text-[#c6f432]" : "text-[#6b7280] hover:text-[#374151]",
           )}
-          style={{ border: `2px solid ${hasNoShadow ? "#8e61e3" : "transparent"}` }}
+          style={{ border: `2px solid ${hasNoShadow ? "#c6f432" : "transparent"}` }}
         >
           <Icon name="icon-close" size={12} />
         </button>

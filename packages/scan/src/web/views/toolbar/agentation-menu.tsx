@@ -226,15 +226,38 @@ const showResolvedChange = (annotation: AgentationAnnotation) =>
 interface AgentationControlsRowProps {
   controls: Array<AgentationControlState>;
   pendingCount: number;
+  isCompact?: boolean;
 }
 
 // The Agentation tools (pause, layout, markers, copy, send, clear, settings, history): in the floating menu, or in
 // the companion island's header while you annotate.
-export const AgentationControlsRow = ({ controls, pendingCount }: AgentationControlsRowProps) => (
+// On a narrow screen the strip keeps send and clear (plus history) and folds the rest behind «Más».
+const COMPACT_MENU_ITEM_IDS = new Set(["send", "clear"]);
+const signalIsCompactRowExpanded = /* @__PURE__ */ signal(false);
+
+export const AgentationControlsRow = ({ controls, pendingCount, isCompact = false }: AgentationControlsRowProps) => (
   <>
+    {isCompact && (
+      <button
+        type="button"
+        title="Más herramientas de Agentation"
+        aria-label="Más herramientas de Agentation"
+        aria-expanded={signalIsCompactRowExpanded.value}
+        onClick={() => (signalIsCompactRowExpanded.value = !signalIsCompactRowExpanded.value)}
+        className={cn(
+          "flex shrink-0 items-center justify-center w-8 h-7 rounded transition-colors",
+          signalIsCompactRowExpanded.value
+            ? "bg-[#8e61e3]/15 text-[#8e61e3]"
+            : "text-[#ccc] hover:text-white hover:bg-[#1e1e1e]",
+        )}
+      >
+        <Icon name="icon-ellipsis" size={15} />
+      </button>
+    )}
     {AGENTATION_MENU_ITEMS.map((menuItem, itemIndex) => {
       const control = controls[itemIndex];
       if (!control?.isAvailable) return null;
+      if (isCompact && !signalIsCompactRowExpanded.value && !COMPACT_MENU_ITEM_IDS.has(menuItem.id)) return null;
       const isActive =
         menuItem.id === "settings"
           ? signalIsAgentationSettingsOpen.value

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "preact/hooks";
 import { Icon } from "~web/components/icon";
 import {
   EDITOR_DOCK_BOTTOM_PX,
+  HOVER_EDITOR_OUTLINE_COLOR,
   EDITOR_DOCK_FEEDBACK_MS,
   EDITOR_DOCK_PANEL_MAX_HEIGHT_VH,
   EDITOR_DOCK_PANEL_WIDTH_PX,
@@ -22,16 +23,14 @@ import {
 } from "~web/utils/style-edits";
 import { getEyeDropper } from "./color-picker";
 import { DockRuler } from "./dock-ruler";
+import { DockButton, DockDivider } from "./dock-button";
 import { DomNavigator } from "./dom-navigator";
 
 type DockPanelId = "changes" | "navigator" | "assets" | "palette" | "more";
 
-interface DockButtonProps {
-  title: string;
-  icon: string;
-  isActive?: boolean;
-  badge?: number;
-  onClick: () => void;
+interface DockFeedback {
+  message: string;
+  isError: boolean;
 }
 
 interface DockPanelProps {
@@ -73,8 +72,6 @@ const SHORTCUTS: Array<ShortcutRow> = [
 ];
 
 const FEEDBACK_PREVIEW_CHARS = 40;
-const dockSurface = "bg-black shadow-lg";
-const dockBorder = { border: "1px solid #222" };
 
 const groupEditsByElement = (styleEdits: Array<StyleEdit>) => {
   const groups = new Map<HTMLElement, Array<StyleEdit>>();
@@ -84,51 +81,21 @@ const groupEditsByElement = (styleEdits: Array<StyleEdit>) => {
   return Array.from(groups, ([element, edits]): EditGroup => ({ element, edits }));
 };
 
-const DockButton = ({ title, icon, isActive = false, badge = 0, onClick }: DockButtonProps) => (
-  <button
-    type="button"
-    title={title}
-    onClick={onClick}
-    className="button relative flex items-center justify-center h-full px-2.5"
-    style={{ color: isActive ? "#8e61e3" : "#999" }}
-  >
-    <Icon name={icon} size={16} />
-    {badge > 0 && (
-      <span className="absolute top-1 right-1 min-w-3.5 h-3.5 px-1 rounded-full bg-[#8e61e3] text-white text-[9px] leading-[14px] text-center">
-        {badge}
-      </span>
-    )}
-  </button>
-);
-
-const DockDivider = () => <div className="w-px my-2.5 bg-[#333]" />;
-
 const DockPanel = ({ title, onClose, footer, children }: DockPanelProps) => (
   <div
-    className={cn("flex flex-col mb-2 rounded-lg text-white text-[12px] overflow-hidden", dockSurface)}
-    style={{
-      ...dockBorder,
-      width: EDITOR_DOCK_PANEL_WIDTH_PX,
-      maxHeight: `${EDITOR_DOCK_PANEL_MAX_HEIGHT_VH}vh`,
-    }}
+    className="lens-dock-panel"
+    style={{ width: EDITOR_DOCK_PANEL_WIDTH_PX, maxHeight: `${EDITOR_DOCK_PANEL_MAX_HEIGHT_VH}vh` }}
   >
-    <div className="flex items-center justify-between h-10 pl-3 pr-1.5 shrink-0 border-b border-[#1a1a1a]">
-      <span className="font-medium">{title}</span>
-      <button
-        type="button"
-        title="Cerrar panel"
-        onClick={onClose}
-        className="flex items-center justify-center w-7 h-7 rounded-md text-[#999] hover:text-white hover:bg-white/10"
-      >
+    <div className="lens-dock-panel-head">
+      <span>{title}</span>
+      <button type="button" aria-label="Cerrar panel" title="Cerrar panel" onClick={onClose} className="lens-dock-btn">
         <Icon name="icon-close" size={13} />
       </button>
     </div>
     <div className="flex-1 min-h-0 overflow-y-auto p-2" style={{ scrollbarWidth: "thin" }}>
       {children}
     </div>
-    {footer && (
-      <div className="flex items-center gap-2 p-2 shrink-0 border-t border-[#1a1a1a]">{footer}</div>
-    )}
+    {footer && <div className="lens-dock-panel-foot">{footer}</div>}
   </div>
 );
 
@@ -137,29 +104,27 @@ const ChangesPanelContent = () => {
   const editGroups = groupEditsByElement(getStyleEdits());
   if (editGroups.length === 0) {
     return (
-      <p className="px-2 py-6 text-center text-[#777]">
-        Todavía no hay cambios. Edita un elemento y aparecerán aquí.
-      </p>
+      <p className="lens-dock-empty">Todavía no hay cambios. Edita un elemento y aparecerán aquí.</p>
     );
   }
   return (
     <div className="flex flex-col gap-2">
       {editGroups.map((editGroup, groupIndex) => (
-        <div key={groupIndex} className="rounded-lg bg-[#111] p-2" style={dockBorder}>
+        <div key={groupIndex} className="lens-dock-group">
           <button
             type="button"
             title="Seleccionar este elemento"
             onClick={() => editorCommands.selectElement(editGroup.element)}
-            className="mb-1 text-[#82aaff] hover:underline truncate max-w-full"
+            className="lens-dock-group-link"
           >
             {describeElement(editGroup.element)}
           </button>
           {editGroup.edits.map((styleEdit, editIndex) => (
-            <div key={editIndex} className="flex gap-1 font-mono text-[11px] leading-5">
-              <span className="text-[#c792ea] shrink-0">{styleEdit.property}:</span>
-              <span className="text-[#ddd] truncate">{styleEdit.value}</span>
+            <div key={editIndex} className="lens-dock-prop">
+              <span className="lens-dock-prop-key">{styleEdit.property}:</span>
+              <span className="lens-dock-prop-value">{styleEdit.value}</span>
               {(styleEdit.media || styleEdit.state) && (
-                <span className="ml-auto shrink-0 text-[#777]">
+                <span className="lens-dock-prop-state">
                   {styleEdit.state ?? ""} {styleEdit.media ? "@media" : ""}
                 </span>
               )}
@@ -175,15 +140,14 @@ const AssetsPanelContent = ({ onCopy }: PanelActionsProps) => {
   const pageAssets = useMemo(collectPageAssets, []);
   const assetSizes = useSignal<Record<string, string>>({});
   if (pageAssets.length === 0) {
-    return <p className="px-2 py-6 text-center text-[#777]">No encontré imágenes en la página.</p>;
+    return <p className="lens-dock-empty">No encontré imágenes en la página.</p>;
   }
   return (
     <div className="grid grid-cols-3 gap-2">
       {pageAssets.map((pageAsset) => (
         <div
           key={pageAsset.url}
-          className="flex flex-col rounded-lg bg-[#111] overflow-hidden"
-          style={dockBorder}
+          className="flex flex-col rounded-[10px] overflow-hidden bg-white/[0.03] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]"
         >
           <div
             className="flex items-center justify-center h-20 p-1.5"
@@ -217,7 +181,7 @@ const AssetsPanelContent = ({ onCopy }: PanelActionsProps) => {
               target="_blank"
               rel="noreferrer noopener"
               title="Guardar"
-              className="flex flex-1 items-center justify-center h-6 rounded bg-[#1e1e1e] text-[#bbb] hover:text-white"
+              className="flex flex-1 items-center justify-center h-6 rounded-md bg-white/[0.06] text-[#a3a3a3] hover:text-white"
             >
               <Icon name="icon-download" size={12} />
             </a>
@@ -225,7 +189,7 @@ const AssetsPanelContent = ({ onCopy }: PanelActionsProps) => {
               type="button"
               title="Copiar URL"
               onClick={() => onCopy(pageAsset.url)}
-              className="flex flex-1 items-center justify-center h-6 rounded bg-[#1e1e1e] text-[#bbb] hover:text-white"
+              className="flex flex-1 items-center justify-center h-6 rounded-md bg-white/[0.06] text-[#a3a3a3] hover:text-white"
             >
               <Icon name="icon-copy" size={12} />
             </button>
@@ -254,7 +218,7 @@ const PalettePanelContent = ({ onCopy }: PanelActionsProps) => {
             }}
             className={cn(
               "aspect-square rounded-md transition-transform hover:scale-110",
-              selectedColor.value === pageColor.value && "ring-2 ring-[#8e61e3]",
+              selectedColor.value === pageColor.value && "ring-2 ring-[var(--lh-accent)] ring-offset-2 ring-offset-[#161616]",
             )}
             style={{ background: pageColor.value, border: "1px solid rgba(255, 255, 255, 0.12)" }}
           />
@@ -264,7 +228,7 @@ const PalettePanelContent = ({ onCopy }: PanelActionsProps) => {
         <div className="flex items-center gap-2 px-1">
           <span
             className="w-6 h-6 rounded-md shrink-0"
-            style={{ background: selectedColor.value, border: "1px solid #333" }}
+            style={{ background: selectedColor.value, border: "1px solid rgba(255, 255, 255, 0.12)" }}
           />
           <span className="font-mono text-[11px]">
             {rgbToHex(selectedColor.value)} · {selectedColor.value}
@@ -282,8 +246,8 @@ const MorePanelContent = () => (
         key={shortcut.keys}
         className="flex items-center justify-between gap-3 px-2 h-8 rounded hover:bg-white/5"
       >
-        <span className="text-[#ccc]">{shortcut.description}</span>
-        <kbd className="px-1.5 rounded bg-[#1e1e1e] text-[11px] text-[#999] font-mono">
+        <span className="text-[#d6d6d6]">{shortcut.description}</span>
+        <kbd className="px-1.5 rounded-md bg-white/[0.08] text-[11px] text-[#d6d6d6] font-mono">
           {shortcut.keys}
         </kbd>
       </div>
@@ -316,15 +280,16 @@ export const EditorDock = () => {
   const zoom = useEditorZoom();
   const openPanel = useSignal<DockPanelId | null>(null);
   const isRulerActive = useSignal(false);
-  const feedback = useSignal<string | null>(null);
+  const feedback = useSignal<DockFeedback | null>(null);
   signalStyleEditsVersion.value;
   const changesCount = getStyleEdits().length;
   const EyeDropper = getEyeDropper();
 
-  const showFeedback = (message: string) => {
-    feedback.value = message;
+  const showFeedback = (message: string, isError = false) => {
+    const nextFeedback = { message, isError };
+    feedback.value = nextFeedback;
     setTimeout(() => {
-      if (feedback.peek() === message) feedback.value = null;
+      if (feedback.peek() === nextFeedback) feedback.value = null;
     }, EDITOR_DOCK_FEEDBACK_MS);
   };
 
@@ -333,7 +298,7 @@ export const EditorDock = () => {
       text.length > FEEDBACK_PREVIEW_CHARS ? `${text.slice(0, FEEDBACK_PREVIEW_CHARS)}…` : text;
     navigator.clipboard.writeText(text).then(
       () => showFeedback(`Copiado: ${preview}`),
-      () => showFeedback("No se pudo copiar"),
+      () => showFeedback("No se pudo copiar", true),
     );
   };
 
@@ -343,7 +308,7 @@ export const EditorDock = () => {
 
   const pickColor = async () => {
     if (!EyeDropper) {
-      showFeedback("Este navegador no soporta el cuentagotas");
+      showFeedback("Este navegador no soporta el cuentagotas", true);
       return;
     }
     try {
@@ -361,7 +326,7 @@ export const EditorDock = () => {
         <button
           type="button"
           onClick={() => copyText(formatEditsAsCss(getStyleEdits()))}
-          className="flex flex-1 items-center justify-center gap-1.5 h-9 rounded-lg bg-[#8e61e3] hover:bg-[#9d74ea] text-white"
+          className="lens-dock-action is-pri"
         >
           <Icon name="icon-copy" size={13} />
           Copiar CSS
@@ -372,7 +337,7 @@ export const EditorDock = () => {
             resetStyleEdits();
             showFeedback("Cambios restablecidos");
           }}
-          className="flex items-center justify-center h-9 px-3 rounded-lg bg-[#1e1e1e] hover:bg-[#262626] text-[#ccc]"
+          className="lens-dock-action"
         >
           Restablecer
         </button>
@@ -380,6 +345,8 @@ export const EditorDock = () => {
     ) : undefined;
 
   const isPaused = signalIsInspectPaused.value;
+  const isLocked = signalIsEditorLocked.value;
+  const targetElement = signalEditorTarget.value?.element;
 
   return (
     <>
@@ -391,67 +358,90 @@ export const EditorDock = () => {
         />
       )}
       <div
-        className="fixed inset-x-0 z-[124124124126] flex flex-col items-center pointer-events-none font-mono [&>*]:pointer-events-auto"
-        style={{ bottom: EDITOR_DOCK_BOTTOM_PX }}
+        className="lens-dock fixed inset-x-0 z-[124124124126] flex justify-center pointer-events-none"
+        style={{ bottom: EDITOR_DOCK_BOTTOM_PX, "--dock-outline": HOVER_EDITOR_OUTLINE_COLOR }}
       >
-        {panelId && (
-          <DockPanel
-            title={PANEL_TITLES[panelId]}
-            onClose={() => {
-              openPanel.value = null;
-            }}
-            footer={panelFooter}
-          >
-            {panelId === "changes" && <ChangesPanelContent />}
-            {panelId === "navigator" && <DomNavigator />}
-            {panelId === "assets" && <AssetsPanelContent onCopy={copyText} />}
-            {panelId === "palette" && <PalettePanelContent onCopy={copyText} />}
-            {panelId === "more" && <MorePanelContent />}
-          </DockPanel>
-        )}
-        {feedback.value && (
-          <div
-            className="mb-2 px-3 py-1.5 rounded-lg bg-[#0a0a0a] text-[12px] text-[#7ee2b8] shadow-lg"
-            style={dockBorder}
-          >
-            {feedback.value}
-          </div>
-        )}
-        <div className={cn("flex items-stretch h-9 rounded-lg text-[13px]", dockSurface)}>
+        <div className="flex flex-col items-end gap-2 [&>*]:pointer-events-auto">
+          {panelId && (
+            <DockPanel
+              title={PANEL_TITLES[panelId]}
+              onClose={() => {
+                openPanel.value = null;
+              }}
+              footer={panelFooter}
+            >
+              {panelId === "changes" && <ChangesPanelContent />}
+              {panelId === "navigator" && <DomNavigator />}
+              {panelId === "assets" && <AssetsPanelContent onCopy={copyText} />}
+              {panelId === "palette" && <PalettePanelContent onCopy={copyText} />}
+              {panelId === "more" && <MorePanelContent />}
+            </DockPanel>
+          )}
+          {feedback.value && (
+            <div className={cn("lens-dock-toast", feedback.value.isError && "is-error")}>
+              <Icon name={feedback.value.isError ? "icon-close" : "icon-check"} size={14} />
+              <span>{feedback.value.message}</span>
+            </div>
+          )}
+          <div className="lens-dock-bar">
             <DockButton
-              title={isPaused ? "Seguir inspeccionando (Shift)" : "Pausar inspección (Shift)"}
+              title={isPaused ? "Seguir inspeccionando" : "Pausar inspección"}
               icon={isPaused ? "icon-play" : "icon-pause"}
+              shortcut="Shift"
+              tipAlign="start"
               isActive={isPaused}
               onClick={() => {
                 signalIsInspectPaused.value = !isPaused;
               }}
             />
+            <span className="lens-dock-chip">
+              <span className="lens-dock-chip-dot" />
+              <span className={cn("lens-dock-chip-name", !targetElement && "is-empty")} title={targetElement ? describeElement(targetElement) : undefined}>
+                {targetElement ? describeElement(targetElement) : "Sin selección"}
+              </span>
+              <DockButton
+                title={isLocked ? "Desbloquear la selección" : "Bloquear la selección"}
+                hint={isLocked ? undefined : "Los clics no cambian de elemento"}
+                icon={isLocked ? "icon-lock" : "icon-lock-open"}
+                shortcut="L"
+                isActive={isLocked}
+                onClick={() => {
+                  signalIsEditorLocked.value = !isLocked;
+                }}
+              />
+            </span>
             <DockButton
-              title={signalIsEditorLocked.value ? "Desbloquear la selección (L)" : "Bloquear la selección: los clics no cambian de elemento (L)"}
-              icon={signalIsEditorLocked.value ? "icon-lock" : "icon-lock-open"}
-              isActive={signalIsEditorLocked.value}
-              onClick={() => {
-                signalIsEditorLocked.value = !signalIsEditorLocked.value;
-              }}
-            />
-            <DockButton
-              title={zoom === 1 ? "Zoom: acercar el elemento" : `Zoom ${zoom}× · clic para ${nextZoom(zoom) === 1 ? "volver a 1×" : `${nextZoom(zoom)}×`}`}
+              title={zoom === 1 ? "Zoom" : `Zoom ${zoom}×`}
+              hint={nextZoom(zoom) === 1 ? "Clic para volver a 1×" : `Clic para ${nextZoom(zoom)}×`}
               icon="icon-zoom-in"
               isActive={zoom !== 1}
-              badge={zoom === 1 ? 0 : zoom}
+              className={zoom === 1 ? undefined : "is-text"}
               onClick={() => {
                 signalEditorZoom.value = nextZoom(zoom);
               }}
-            />
-          <DockDivider />
+            >
+              {zoom !== 1 && <span className="lens-dock-reading">{zoom}×</span>}
+            </DockButton>
+            <DockDivider />
             <DockButton
-              title="Cambios CSS"
-              icon="icon-wand"
-              badge={changesCount}
-              isActive={panelId === "changes"}
-              onClick={() => togglePanel("changes")}
+              title="Regla"
+              hint="Arrastra para medir"
+              icon="icon-ruler"
+              shortcut="Esc"
+              isActive={isRulerActive.value}
+              onClick={() => {
+                openPanel.value = null;
+                isRulerActive.value = !isRulerActive.value;
+              }}
             />
-          <DockDivider />
+            <DockButton
+              title="Paleta de colores"
+              icon="icon-palette"
+              isActive={panelId === "palette"}
+              onClick={() => togglePanel("palette")}
+            />
+            <DockButton title="Cuentagotas" hint="Copia el color" icon="icon-pipette" onClick={pickColor} />
+            <DockDivider />
             <DockButton
               title="Navegador HTML"
               icon="icon-layers"
@@ -465,35 +455,31 @@ export const EditorDock = () => {
               onClick={() => togglePanel("assets")}
             />
             <DockButton
-              title="Regla (Esc para cerrar)"
-              icon="icon-ruler"
-              isActive={isRulerActive.value}
-              onClick={() => {
-                openPanel.value = null;
-                isRulerActive.value = !isRulerActive.value;
-              }}
-            />
+              title="Cambios CSS"
+              icon="icon-wand"
+              className="is-text"
+              isActive={panelId === "changes"}
+              onClick={() => togglePanel("changes")}
+            >
+              <span>Cambios</span>
+              {changesCount > 0 && <span className="lens-dock-count">{changesCount}</span>}
+            </DockButton>
+            <DockDivider />
             <DockButton
-              title="Paleta de colores"
-              icon="icon-palette"
-              isActive={panelId === "palette"}
-              onClick={() => togglePanel("palette")}
-            />
-            <DockButton title="Cuentagotas" icon="icon-pipette" onClick={pickColor} />
-            <DockButton
-              title="Más"
+              title="Atajos"
               icon="icon-ellipsis"
               isActive={panelId === "more"}
               onClick={() => togglePanel("more")}
             />
-          <DockDivider />
             <DockButton
               title="Cerrar el editor"
               icon="icon-power"
+              tipAlign="end"
               onClick={() => {
                 signalIsPlaying.value = false;
               }}
             />
+          </div>
         </div>
       </div>
     </>

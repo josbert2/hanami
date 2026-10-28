@@ -15,6 +15,9 @@ import {
   HOVER_EDITOR_GLIDE_MS,
   HOVER_EDITOR_GUIDE_COLOR,
   HOVER_EDITOR_OUTLINE_COLOR,
+  HOVER_EDITOR_SIDE_TOOLBAR_WIDTH_PX,
+  HOVER_EDITOR_TAB_BELOW_MAX_HEIGHT_PX,
+  HOVER_EDITOR_TAB_HEIGHT_PX,
   HOVER_EDITOR_TOOLBAR_GAP_PX,
   HOVER_EDITOR_TOOLBAR_HEIGHT_PX,
   HOVER_EDITOR_WHEEL_STEP_PX,
@@ -46,9 +49,10 @@ import {
   duplicateElement,
   insertElement,
 } from "~web/utils/style-edits";
+import { DockButton, DockDivider } from "./dock-button";
 import { closeEditorView } from "./editor-view";
 import { InsertMenu } from "./insert-menu";
-import { StylePanel } from "./style-panel";
+import { StylePanel, getPanelPosition } from "./style-panel";
 
 interface HoveredBox {
   top: number;
@@ -78,6 +82,11 @@ interface HoverAction {
   title: string;
 }
 
+interface ToolbarFeedback {
+  message: string;
+  isError: boolean;
+}
+
 interface CopyOption {
   id: CopyOptionId;
   label: string;
@@ -91,8 +100,10 @@ const HOVER_ACTIONS: Array<HoverAction> = [
   { id: "duplicate", icon: "icon-duplicate", title: "Duplicar" },
   { id: "edit", icon: "icon-pencil", title: "Editar" },
   { id: "export", icon: "icon-external-link", title: "Abrir como HTML" },
-  { id: "delete", icon: "icon-trash", title: "Eliminar (se puede restablecer)" },
+  { id: "delete", icon: "icon-trash", title: "Eliminar" },
 ];
+
+const HOVER_ACTION_HINTS: Partial<Record<HoverActionId, string>> = { delete: "Se puede restablecer" };
 
 const COPY_OPTIONS: Array<CopyOption> = [
   { id: "selector", label: "Selector CSS" },
@@ -169,8 +180,6 @@ const toDropIndicator = (movePlan: MovePlan): DropIndicator => {
 
 const guideBorder = `1px dashed ${HOVER_EDITOR_GUIDE_COLOR}`;
 
-const INSERT_SIDES: Array<InsertSide> = ["top", "right", "bottom", "left"];
-
 const INSERT_SIDE_TITLES: Record<InsertSide, string> = {
   top: "Agregar arriba",
   right: "Agregar a la derecha",
@@ -178,16 +187,33 @@ const INSERT_SIDE_TITLES: Record<InsertSide, string> = {
   left: "Agregar a la izquierda",
 };
 
-// Bubbles sit outside the edges so they never cover a small element's own content.
-const BUBBLE_OUTSET_PX = HOVER_EDITOR_BUBBLE_SIZE_PX / 2 + HOVER_EDITOR_BUBBLE_GAP_PX;
+const EDGE_THICKNESS_PX = 2;
 
 const getBubbleCenter = (box: HoveredBox, insertSide: InsertSide) => {
   const centerX = box.left + box.width / 2;
   const centerY = box.top + box.height / 2;
-  if (insertSide === "top") return { x: centerX, y: box.top - BUBBLE_OUTSET_PX };
-  if (insertSide === "bottom") return { x: centerX, y: box.top + box.height + BUBBLE_OUTSET_PX };
-  if (insertSide === "left") return { x: box.left - BUBBLE_OUTSET_PX, y: centerY };
-  return { x: box.left + box.width + BUBBLE_OUTSET_PX, y: centerY };
+  if (insertSide === "top") return { x: centerX, y: box.top };
+  if (insertSide === "bottom") return { x: centerX, y: box.top + box.height };
+  if (insertSide === "left") return { x: box.left, y: centerY };
+  return { x: box.left + box.width, y: centerY };
+};
+
+// Only the edge the pointer is closest to offers "+": four bubbles at once crowded small elements and their labels.
+const getNearestSide = (box: HoveredBox, pointerX: number, pointerY: number): InsertSide => {
+  const distances: Array<[InsertSide, number]> = [
+    ["top", Math.abs(pointerY - box.top)],
+    ["bottom", Math.abs(pointerY - (box.top + box.height))],
+    ["left", Math.abs(pointerX - box.left)],
+    ["right", Math.abs(pointerX - (box.left + box.width))],
+  ];
+  return distances.reduce((nearest, candidate) => (candidate[1] < nearest[1] ? candidate : nearest))[0];
+};
+
+const getEdgeStyle = (box: HoveredBox, insertSide: InsertSide) => {
+  if (insertSide === "top") return { top: box.top - EDGE_THICKNESS_PX, left: box.left, width: box.width, height: EDGE_THICKNESS_PX };
+  if (insertSide === "bottom") return { top: box.top + box.height, left: box.left, width: box.width, height: EDGE_THICKNESS_PX };
+  if (insertSide === "left") return { top: box.top, left: box.left - EDGE_THICKNESS_PX, width: EDGE_THICKNESS_PX, height: box.height };
+  return { top: box.top, left: box.left + box.width, width: EDGE_THICKNESS_PX, height: box.height };
 };
 
 const TYPING_TAG_NAMES = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -306,10 +332,10 @@ export const HoverEditor = () => {
     if (!(hoveredElement instanceof HTMLElement)) return;
     navigator.clipboard.writeText(getCopyText(hoveredElement, copyOptionId)).then(
       () => {
-        toolbarFeedback.value = "Copiado";
+        toolbarFeedback.value = { message: "Copiado", isError: false };
       },
       () => {
-        toolbarFeedback.value = "No se pudo copiar";
+        toolbarFeedback.value = { message: "No se pudo copiar", isError: true };
       },
     );
     setTimeout(() => {
@@ -319,7 +345,8 @@ export const HoverEditor = () => {
   const isPaused = signalIsInspectPaused;
   const openInsertMenu = useSignal<OpenInsertMenu | null>(null);
   const isCopyMenuOpen = useSignal(false);
-  const toolbarFeedback = useSignal<string | null>(null);
+  const toolbarFeedback = useSignal<ToolbarFeedback | null>(null);
+  const touchedSide = useSignal<InsertSide | null>(null);
   const isGliding = useSignal(false);
   const dropIndicator = useSignal<DropIndicator | null>(null);
   const inspectedElement = useSignal<Element | null>(null);
@@ -373,6 +400,9 @@ export const HoverEditor = () => {
           event.clientX <= currentBox.left + currentBox.width + revealMargin &&
           event.clientY >= currentBox.top - revealMargin &&
           event.clientY <= currentBox.top + currentBox.height + revealMargin;
+        if (isPointerNearControls.peek() && !openInsertMenu.peek()) {
+          touchedSide.value = getNearestSide(currentBox, event.clientX, event.clientY);
+        }
       }
       if (refIsMoving.current || isPinned.peek() || isPaused.peek() || openInsertMenu.peek())
         return;
@@ -568,9 +598,9 @@ export const HoverEditor = () => {
   const box = hoveredBox.value;
   if (!box) return null;
 
-  const toolbarAreaHeight = HOVER_EDITOR_TOOLBAR_HEIGHT_PX + HOVER_EDITOR_TOOLBAR_GAP_PX;
-  const isToolbarAbove =
-    box.top - toolbarAreaHeight - HOVER_EDITOR_BUBBLE_SIZE_PX - HOVER_EDITOR_BUBBLE_GAP_PX >= 0;
+  const isTabBelow =
+    box.height <= HOVER_EDITOR_TAB_BELOW_MAX_HEIGHT_PX || box.top < HOVER_EDITOR_TAB_HEIGHT_PX + HOVER_EDITOR_BUBBLE_GAP_PX;
+  const toolbarPosition = getPanelPosition(box, HOVER_EDITOR_SIDE_TOOLBAR_WIDTH_PX);
   const transition = isGliding.value ? glideTransition : "none";
   const bubbleScaleTransition = `transform ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}`;
   const bubbleTransition = isGliding.value
@@ -595,8 +625,11 @@ export const HoverEditor = () => {
 
   return (
     <div
-      className="fixed inset-0 pointer-events-none z-[124124124123] font-mono"
-      style={{ animation: `fadeIn ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}` }}
+      className="lens-dock fixed inset-0 pointer-events-none z-[124124124123]"
+      style={{
+        animation: `fadeIn ${HOVER_EDITOR_FADE_IN_MS}ms ${HOVER_EDITOR_EASING}`,
+        "--dock-outline": HOVER_EDITOR_OUTLINE_COLOR,
+      }}
     >
       <div style={guidesStyle}>
       <div
@@ -629,141 +662,107 @@ export const HoverEditor = () => {
         }}
       />
 
-      {isPinned.value && signalIsEditorLocked.value && (
-        <div
-          className="absolute flex items-center gap-1 h-5 px-1.5 rounded bg-[#f97316] text-white text-[10.5px] whitespace-nowrap"
-          style={{
-            top: Math.max(0, box.top - 22),
-            left: box.left,
-            transition,
-            transform: isLockedHintVisible.value ? "scale(1.12)" : "none",
-            transformOrigin: "left bottom",
-          }}
-        >
-          <Icon name="icon-lock" size={10} />
-          {isLockedHintVisible.value ? "Bloqueado · L para soltar" : "Bloqueado"}
-        </div>
-      )}
-      </div>
-
-      <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
       <div
-        className="absolute pointer-events-auto"
+        className={cn(
+          "lens-tab",
+          isTabBelow ? "is-below" : "is-above",
+          isPinned.value && signalIsEditorLocked.value && "is-locked",
+        )}
         style={{
-          top: isToolbarAbove
-            ? box.top - toolbarAreaHeight - HOVER_EDITOR_BUBBLE_SIZE_PX - HOVER_EDITOR_BUBBLE_GAP_PX
-            : box.top + box.height + HOVER_EDITOR_BUBBLE_SIZE_PX + HOVER_EDITOR_BUBBLE_GAP_PX,
-          left: Math.max(HOVER_EDITOR_TOOLBAR_GAP_PX, box.left),
-          paddingTop: isToolbarAbove ? 0 : HOVER_EDITOR_TOOLBAR_GAP_PX,
-          paddingBottom: isToolbarAbove ? HOVER_EDITOR_TOOLBAR_GAP_PX : 0,
+          top: isTabBelow ? box.top + box.height + EDGE_THICKNESS_PX : box.top - HOVER_EDITOR_TAB_HEIGHT_PX - EDGE_THICKNESS_PX,
+          left: box.left,
           transition,
+          transform: isLockedHintVisible.value ? "scale(1.12)" : "none",
         }}
       >
-        <div
-          className="flex items-center gap-0.5 px-1.5 rounded-lg bg-[#0a0a0a] text-white shadow-lg"
-          style={{ height: HOVER_EDITOR_TOOLBAR_HEIGHT_PX, border: "1px solid #222" }}
-        >
-          <button
-            type="button"
-            title="Preguntar a la IA"
-            onClick={openAskAi}
-            className="flex items-center gap-1.5 h-7 px-2 rounded-md text-[13px] hover:bg-white/10"
+        {isPinned.value && signalIsEditorLocked.value && <Icon name="icon-lock" size={10} />}
+        {isLockedHintVisible.value ? "Bloqueado · L para soltar" : (inspectedElement.value?.tagName.toLowerCase() ?? "")}
+        {!isLockedHintVisible.value && (
+          <i>
+            {Math.round(box.width)}×{Math.round(box.height)}
+          </i>
+        )}
+      </div>
+      </div>
+
+      {isPinned.value && (
+        <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
+          <div
+            className="lens-dock-bar absolute pointer-events-auto"
+            style={{ top: toolbarPosition.top, left: toolbarPosition.left, transition }}
           >
-            <Icon name="icon-sparkles" size={14} />
-            Ask AI
-          </button>
-          <div className="w-px h-5 mx-1 bg-white/20" />
-          <button
-            type="button"
-            title="Mover"
-            onPointerDown={startMove}
-            className="flex items-center justify-center w-7 h-7 rounded-md cursor-move hover:bg-white/10"
-          >
-            <Icon name="icon-move" size={14} />
-          </button>
-          <div className="relative">
-            <button
-              type="button"
-              title="Copiar"
-              onClick={() => {
-                isCopyMenuOpen.value = !isCopyMenuOpen.value;
-              }}
-              className="flex items-center justify-center w-7 h-7 rounded-md hover:bg-white/10"
-            >
-              <Icon name="icon-copy" size={14} />
+            <DockButton title="Seleccionar el padre" icon="icon-arrow-up" shortcut="↑" tipAlign="start" onClick={selectParent} />
+            <DockDivider />
+            <button type="button" onClick={openAskAi} className="lens-dock-btn is-primary">
+              <Icon name="icon-sparkles" size={14} />
+              Ask AI
             </button>
-            {isCopyMenuOpen.value && (
-              <div
-                className="absolute left-0 top-full mt-1 py-1 rounded-lg bg-[#0a0a0a] shadow-lg text-[12px] whitespace-nowrap"
-                style={{ border: "1px solid rgba(255, 255, 255, 0.1)" }}
-              >
-                {COPY_OPTIONS.map((copyOption) => (
-                  <button
-                    key={copyOption.id}
-                    type="button"
-                    onClick={() => copyFromToolbar(copyOption.id)}
-                    className="block w-full px-3 py-1.5 text-left hover:bg-white/10"
-                  >
-                    {copyOption.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          {HOVER_ACTIONS.map((hoverAction) => (
-            <button
-              key={hoverAction.id}
-              type="button"
-              title={hoverAction.title}
-              onClick={() => runHoverAction(hoverAction.id)}
-              className="flex items-center justify-center w-7 h-7 rounded-md hover:bg-white/10"
-            >
-              <Icon name={hoverAction.icon} size={14} />
-            </button>
-          ))}
-          {toolbarFeedback.value && (
-            <span className="px-1.5 text-[12px] text-[#4ade80] whitespace-nowrap">
-              {toolbarFeedback.value}
+            <DockDivider />
+            <DockButton title="Mover" hint="Arrastra a otro lugar" icon="icon-move" className="cursor-move" onPointerDown={startMove} />
+            <span className="relative inline-flex">
+              <DockButton
+                title="Copiar"
+                icon="icon-copy"
+                isActive={isCopyMenuOpen.value}
+                onClick={() => {
+                  isCopyMenuOpen.value = !isCopyMenuOpen.value;
+                }}
+              />
+              {isCopyMenuOpen.value && (
+                <div className="lens-dock-menu">
+                  {COPY_OPTIONS.map((copyOption) => (
+                    <button key={copyOption.id} type="button" onClick={() => copyFromToolbar(copyOption.id)}>
+                      {copyOption.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </span>
-          )}
-          <button
-            type="button"
-            title="Guardar en la galería de componentes"
-            onClick={() => {
-              if (refHoveredElement.current) signalSaveComponentTarget.value = refHoveredElement.current;
-            }}
-            className="flex items-center gap-1.5 h-7 px-2 rounded-md text-[13px] text-[#cdb8ff] bg-[#8e61e3]/15 hover:bg-[#8e61e3]/30"
-          >
-            <Icon name="icon-layers" size={14} />
-            Guardar
-          </button>
-          <button
-            type="button"
-            title={signalIsEditorLocked.value ? "Desbloquear (L)" : "Bloquear la selección para no cambiarla con clics sin querer (L)"}
-            aria-pressed={signalIsEditorLocked.value}
-            onClick={() => {
-              signalIsEditorLocked.value = !signalIsEditorLocked.value;
-            }}
-            className={cn(
-              "flex items-center justify-center w-7 h-7 rounded-md",
-              signalIsEditorLocked.value ? "bg-[#f97316]/20 text-[#fb923c]" : "hover:bg-white/10",
+            {HOVER_ACTIONS.map((hoverAction) => (
+              <DockButton
+                key={hoverAction.id}
+                title={hoverAction.title}
+                hint={HOVER_ACTION_HINTS[hoverAction.id]}
+                icon={hoverAction.icon}
+                onClick={() => runHoverAction(hoverAction.id)}
+              />
+            ))}
+            <DockDivider />
+            <DockButton
+              title="Guardar en la galería"
+              icon="icon-layers"
+              onClick={() => {
+                if (refHoveredElement.current) signalSaveComponentTarget.value = refHoveredElement.current;
+              }}
+            />
+            <DockButton
+              title={signalIsEditorLocked.value ? "Desbloquear" : "Bloquear la selección"}
+              hint={signalIsEditorLocked.value ? undefined : "Los clics no cambian de elemento"}
+              icon={signalIsEditorLocked.value ? "icon-lock" : "icon-lock-open"}
+              shortcut="L"
+              isActive={signalIsEditorLocked.value}
+              onClick={() => {
+                signalIsEditorLocked.value = !signalIsEditorLocked.value;
+              }}
+            />
+            {toolbarFeedback.value && (
+              <span className={cn("lens-dock-feedback", toolbarFeedback.value.isError && "is-error")}>
+                <Icon name={toolbarFeedback.value.isError ? "icon-close" : "icon-check"} size={12} />
+                {toolbarFeedback.value.message}
+              </span>
             )}
-          >
-            <Icon name={signalIsEditorLocked.value ? "icon-lock" : "icon-lock-open"} size={14} />
-          </button>
-          <button
-            type="button"
-            title="Cerrar"
-            onClick={() => {
-              signalIsPlaying.value = false;
-            }}
-            className="flex items-center justify-center w-7 h-7 rounded-md hover:bg-white/10"
-          >
-            <Icon name="icon-close" size={14} />
-          </button>
+            <DockButton
+              title="Cerrar"
+              icon="icon-close"
+              shortcut="Esc"
+              tipAlign="end"
+              onClick={() => {
+                signalIsPlaying.value = false;
+              }}
+            />
+          </div>
         </div>
-      </div>
-      </div>
+      )}
 
       {inspectedElement.value && !dropIndicator.value && !isPinned.value && (
         <StylePanel
@@ -818,36 +817,32 @@ export const HoverEditor = () => {
         </>
       )}
 
-      <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
-      {INSERT_SIDES.map((insertSide) => {
-        const bubbleCenter = getBubbleCenter(box, insertSide);
-        return (
+      {isPinned.value && touchedSide.value && !dropIndicator.value && (
+        <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
+          <div className="lens-edge" style={{ ...getEdgeStyle(box, touchedSide.value), transition }} />
           <button
-            key={insertSide}
             type="button"
-            title={INSERT_SIDE_TITLES[insertSide]}
+            title={INSERT_SIDE_TITLES[touchedSide.value]}
+            aria-label={INSERT_SIDE_TITLES[touchedSide.value]}
             onClick={() => {
-              openInsertMenu.value = {
-                side: insertSide,
-                anchorX: bubbleCenter.x,
-                anchorY: bubbleCenter.y,
-              };
+              const insertSide = touchedSide.peek();
+              if (!insertSide) return;
+              const bubbleCenter = getBubbleCenter(box, insertSide);
+              openInsertMenu.value = { side: insertSide, anchorX: bubbleCenter.x, anchorY: bubbleCenter.y };
             }}
-            className="absolute flex items-center justify-center rounded-full pointer-events-auto bg-[#0a0a0a] text-white hover:scale-110"
+            className="lens-edge-handle"
             style={{
+              top: getBubbleCenter(box, touchedSide.value).y - HOVER_EDITOR_BUBBLE_SIZE_PX / 2,
+              left: getBubbleCenter(box, touchedSide.value).x - HOVER_EDITOR_BUBBLE_SIZE_PX / 2,
               width: HOVER_EDITOR_BUBBLE_SIZE_PX,
               height: HOVER_EDITOR_BUBBLE_SIZE_PX,
-              top: bubbleCenter.y - HOVER_EDITOR_BUBBLE_SIZE_PX / 2,
-              left: bubbleCenter.x - HOVER_EDITOR_BUBBLE_SIZE_PX / 2,
-              border: "1px solid rgba(255, 255, 255, 0.4)",
               transition: bubbleTransition,
             }}
           >
-            <Icon name="icon-plus" size={12} />
+            <Icon name="icon-plus" size={11} />
           </button>
-        );
-      })}
-      </div>
+        </div>
+      )}
 
       {openInsertMenu.value && (
         <InsertMenu
@@ -860,23 +855,6 @@ export const HoverEditor = () => {
         />
       )}
 
-      <div style={controlsStyle} {...{ [CONTROLS_ATTRIBUTE]: "" }}>
-      <button
-        type="button"
-        title="Seleccionar el padre"
-        onClick={selectParent}
-        className="absolute flex items-center justify-center rounded-full pointer-events-auto bg-[#f97316] text-white hover:scale-110"
-        style={{
-          width: HOVER_EDITOR_BUBBLE_SIZE_PX,
-          height: HOVER_EDITOR_BUBBLE_SIZE_PX,
-          top: box.top + box.height + HOVER_EDITOR_BUBBLE_GAP_PX,
-          left: box.left + box.width + HOVER_EDITOR_BUBBLE_GAP_PX,
-          transition: bubbleTransition,
-        }}
-      >
-        <Icon name="icon-arrow-up" size={12} />
-      </button>
-      </div>
     </div>
   );
 };

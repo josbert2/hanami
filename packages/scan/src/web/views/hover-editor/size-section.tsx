@@ -81,7 +81,7 @@ const SizeRow = ({ axis, readDeclared, readComputedNumber, editProperty, preview
             className={cn(
               "flex-1 h-5 rounded text-[10px] transition-colors",
               declaredValue === sizePreset.value
-                ? "bg-[#8e61e3]/25 text-[#cdb8ff]"
+                ? "bg-white/[0.08] text-white"
                 : "text-[#777] hover:text-white hover:bg-[#1e1e1e]",
             )}
           >

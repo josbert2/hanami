@@ -209,7 +209,7 @@ export const BackgroundSection = (props: BackgroundSectionProps) => {
                 data-layer-row=""
                 className={cn("rounded bg-[#0f0f0f]", isDragged && "relative z-10 shadow-lg")}
                 style={{
-                  border: `1px solid ${isOpen ? "#8e61e3" : "#222"}`,
+                  border: `1px solid ${isOpen ? "#c6f432" : "#222"}`,
                   transform: isDragged
                     ? `translateY(${draggedLayer.value?.offsetY ?? 0}px)`
                     : undefined,

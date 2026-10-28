@@ -150,7 +150,7 @@ const LayerEditor = ({ layer, onChange }: LayerEditorProps) => {
           A
         </span>
         <span
-          className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#8e61e3] pointer-events-none"
+          className="absolute w-3 h-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/[0.16] pointer-events-none"
           style={{ left: `${dotLeft}%`, top: `${dotTop}%`, boxShadow: "0 0 0 2px #0a0a0a" }}
         />
       </div>
@@ -313,7 +313,7 @@ export const TextShadowSection = ({ textShadow, onChange }: TextShadowSectionPro
                   isDragged && "relative z-10 shadow-lg",
                 )}
                 style={{
-                  border: `1px solid ${isOpen ? "#8e61e3" : "#222"}`,
+                  border: `1px solid ${isOpen ? "#c6f432" : "#222"}`,
                   transform: isDragged
                     ? `translateY(${draggedLayer.value?.offsetY ?? 0}px)`
                     : undefined,
@@ -421,7 +421,7 @@ export const TextShadowSection = ({ textShadow, onChange }: TextShadowSectionPro
             }}
             ref={(inputElement) => inputElement?.focus()}
             className="flex-1 min-w-0 px-2 py-1 rounded bg-[#141414] text-white outline-none placeholder:text-[#555]"
-            style={{ border: "1px solid #8e61e3" }}
+            style={{ border: "1px solid #c6f432" }}
           />
           <button
             type="button"

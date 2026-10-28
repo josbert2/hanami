@@ -33,7 +33,7 @@ const CodeRule = ({ matchedRule }: CodeRuleProps) => {
           const value = declaration.value.replace(IMPORTANT_PATTERN, "");
           return (
             <div key={declaration.property} className="pl-4 break-words">
-              <span className="text-[#8e61e3]">{declaration.property}</span>
+              <span className="text-[#c6f432]">{declaration.property}</span>
               <span className="text-[#666]">: </span>
               <span className="text-[#d4d4d4]">{value}</span>
               {isImportant && <span className="text-[#d4d4d4]"> !important</span>}

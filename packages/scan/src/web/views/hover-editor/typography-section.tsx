@@ -230,7 +230,7 @@ const SegmentedControl = ({ value, options, onChange, ariaLabel }: SegmentedCont
           className={cn(
             "flex flex-1 items-center justify-center rounded-[3px] transition-colors",
             isSelected
-              ? "bg-[#8e61e3] text-white"
+              ? "bg-white/[0.16] text-white"
               : "text-[#999] hover:text-white hover:bg-[#1e1e1e]",
           )}
         >
@@ -293,7 +293,7 @@ const FontPicker = ({ value, onChange }: FontPickerProps) => {
           isOpen.value = !isOpen.value;
         }}
         className="flex items-center gap-2 h-8 px-2 rounded bg-[#141414] text-left hover:bg-[#1a1a1a]"
-        style={{ border: `1px solid ${isOpen.value ? "#8e61e3" : "#222"}` }}
+        style={{ border: `1px solid ${isOpen.value ? "#c6f432" : "#222"}` }}
       >
         <span className="flex-1 min-w-0 truncate text-white" style={{ fontFamily: value }}>
           {value}
@@ -336,7 +336,7 @@ const FontPicker = ({ value, onChange }: FontPickerProps) => {
                 onClick={() => choose(fontStack)}
                 className={cn(
                   "flex items-center justify-between gap-2 w-full px-2 py-1.5 text-left hover:bg-[#1e1e1e]",
-                  fontStack === value && "text-[#cdb8ff]",
+                  fontStack === value && "text-white",
                 )}
               >
                 <span className="truncate text-[13px]" style={{ fontFamily: fontStack }}>
@@ -399,7 +399,7 @@ const FontSizeSlider = ({ fontSizePx, onChange }: { fontSizePx: number; onChange
             className={cn(
               "flex-1 h-5 rounded text-[10px] transition-colors",
               Math.round(fontSizePx) === fontSize.px
-                ? "bg-[#8e61e3]/25 text-[#cdb8ff]"
+                ? "bg-white/[0.08] text-white"
                 : "text-[#777] hover:text-white hover:bg-[#1e1e1e]",
             )}
           >
@@ -455,7 +455,7 @@ const FontWeightPicker = ({ value, onChange, onPreview }: FontWeightPickerProps)
           isOpen.value = !isOpen.value;
         }}
         className="flex items-center w-full h-8 pl-2 pr-6 rounded bg-[#141414] text-left text-white outline-none cursor-pointer"
-        style={{ border: `1px solid ${isOpen.value ? "#8e61e3" : "#222"}` }}
+        style={{ border: `1px solid ${isOpen.value ? "#c6f432" : "#222"}` }}
       >
         <span className="truncate">{selectedWeight?.label ?? value}</span>
       </button>
@@ -486,7 +486,7 @@ const FontWeightPicker = ({ value, onChange, onPreview }: FontWeightPickerProps)
               }}
               className={cn(
                 "flex items-center justify-between h-7 px-2 text-left hover:bg-[#1e1e1e]",
-                fontWeight.value === value ? "text-[#cdb8ff]" : "text-[#ccc]",
+                fontWeight.value === value ? "text-white" : "text-[#ccc]",
               )}
               style={{ fontWeight: Number(fontWeight.value) }}
             >
@@ -618,7 +618,7 @@ export const TypographySection = ({
         <span
           className={cn(
             "relative w-7 h-4 shrink-0 rounded-full transition-colors",
-            isBackgroundClippedToText ? "bg-[#8e61e3]" : "bg-[#2a2a2a]",
+            isBackgroundClippedToText ? "bg-white/[0.16]" : "bg-[#2a2a2a]",
           )}
         >
           <span

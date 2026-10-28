@@ -77,7 +77,7 @@ export const SpacingHandle = (props: SpacingHandleProps) => {
       className={cn(
         "absolute z-10 transition-colors",
         SIDE_POSITION_CLASSES[props.side],
-        isDragging.value ? "bg-[#8e61e3]" : "bg-white/20 hover:bg-[#8e61e3]",
+        isDragging.value ? "bg-[#c6f432]" : "bg-white/20 hover:bg-[#c6f432]",
       )}
       style={
         isHorizontalSide(props.side)

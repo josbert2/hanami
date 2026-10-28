@@ -50,7 +50,7 @@ const DomNodeRow = ({
         data-selected={isSelected ? "" : undefined}
         className={cn(
           "flex items-center gap-1 h-6 pr-2 rounded cursor-pointer whitespace-nowrap",
-          isSelected ? "bg-[#8e61e3]/25" : "hover:bg-white/5",
+          isSelected ? "bg-white/[0.08]" : "hover:bg-white/5",
         )}
         style={{ paddingLeft: depth * DOM_NAVIGATOR_INDENT_PX + 4 }}
         onClick={() => editorCommands.selectElement(element)}

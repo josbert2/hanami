@@ -18,6 +18,7 @@ import {
   COMPANION_ISLAND_DRAG_THRESHOLD_PX,
   COMPANION_ISLAND_ELEMENT_ID,
   COMPANION_ISLAND_EXPANDED_WIDTH_PX,
+  COMPANION_ISLAND_NARROW_VIEWPORT_PX,
   COMPANION_ISLAND_POSITION_STORAGE_KEY,
   COMPANION_ISLAND_TOP_PX,
   COMPANION_OPENED_MOCKUPS_MAX,
@@ -28,6 +29,7 @@ import {
   WORKING_OVERLAY_Z_INDEX,
 } from "~web/constants";
 import { Icon } from "~web/components/icon";
+import { fitIslandWidth } from "~web/utils/fit-island-width";
 import {
   signalIsAnnotating,
   signalIsWorkBoardOpen,
@@ -293,6 +295,7 @@ const signalViewport = /* @__PURE__ */ signal({
   height: typeof window === "undefined" ? 0 : window.innerHeight,
 });
 const signalIsExpanded = /* @__PURE__ */ signal(false);
+const signalIsIslandMoreOpen = /* @__PURE__ */ signal(false);
 // A view the user opened (prompt, upload…) wins over the one the work state suggests.
 const signalChosenView = /* @__PURE__ */ signal<IslandView | null>(null);
 const signalAttachments = /* @__PURE__ */ signal<Array<IslandAttachment>>([]);
@@ -470,9 +473,9 @@ const describeAttachments = (attachments: Array<IslandAttachment>) =>
 // A notch-like island at the top of the page with the lens's companion, saying what Claude is doing with your
 // requests; it opens into views to answer, ask and drop files. Inside the Lens app the app's own Claude line
 // covers this, so the island stays out of the page there.
-const IslandAgentationTools = ({ pendingCount }: { pendingCount: number }) => {
+const IslandAgentationTools = ({ pendingCount, isCompact }: { pendingCount: number; isCompact: boolean }) => {
   const controls = useAgentationControls();
-  return <AgentationControlsRow controls={controls} pendingCount={pendingCount} />;
+  return <AgentationControlsRow controls={controls} pendingCount={pendingCount} isCompact={isCompact} />;
 };
 
 // Last Workspaces scan switch seen (module-wide, so a remount of the island doesn't re-apply it).
@@ -988,11 +991,16 @@ export const CompanionIsland = () => {
         }
       : ISLAND_VIEW_LAYOUTS[viewName];
   const layout = readViewLayout(view);
-  const islandWidth = isOpen
-    ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
-    : status || readyMockup || isMusicPlaying
-      ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
-      : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX;
+  const viewportWidth = signalViewport.value.width;
+  const isNarrowViewport = viewportWidth > 0 && viewportWidth < COMPANION_ISLAND_NARROW_VIEWPORT_PX;
+  const islandWidth = fitIslandWidth(
+    isOpen
+      ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
+      : status || readyMockup || isMusicPlaying
+        ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
+        : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX,
+    viewportWidth,
+  );
   const annotationBarHeight = isOpen && isAnnotating ? ANNOTATION_BAR_PX - ANNOTATION_BAR_OVERLAP_PX : 0;
   const islandHeight = isOpen ? layout.height + annotationBarHeight : COMPANION_ISLAND_COMPACT_HEIGHT_PX;
   const [centerX, fixedCenterY, bodySize] = isOpen ? layout.character : COMPACT_CHARACTER;
@@ -1166,6 +1174,113 @@ export const CompanionIsland = () => {
     },
   };
 
+  const tabButtons = (
+    <>
+            {tabs.map((tab) => {
+              const isActive =
+                tab.id === null
+                  ? !chosenView || !["prompt", "upload", "music", "settings"].includes(chosenView)
+                  : chosenView === tab.id;
+              return (
+                <button
+                  key={tab.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={tab.label}
+                  title={tab.label}
+                  onClick={() => (tab.id ? openView(tab.id) : (signalChosenView.value = null))}
+                  className={cn(
+                    "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                    isActive
+                      ? "bg-white/[0.14] text-white"
+                      : "text-[#8b9099] hover:text-white hover:bg-white/10",
+                  )}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d={tab.icon}
+                      fill={tab.id === "upload" ? "none" : "currentColor"}
+                      fillRule="evenodd"
+                      stroke={tab.id === "upload" ? "currentColor" : "none"}
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              );
+            })}
+    </>
+  );
+  const islandTools = (
+    <>
+            <button
+              type="button"
+              aria-label="Editor visual"
+              aria-pressed={signalIsInspecting.value}
+              title="Editor visual: elige un elemento de la página y edita su CSS"
+              onClick={() => {
+                signalInspectToggleRequest.value += 1;
+              }}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                signalIsInspecting.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
+              )}
+            >
+              <Icon name={signalIsInspecting.value ? "icon-pause" : "icon-play"} size={15} />
+            </button>
+            <CaptureButton isCompact />
+            <RecordButton isCompact />
+            <button
+              type="button"
+              aria-label="Vista móvil"
+              aria-pressed={signalIsMobileStageOpen.value}
+              title="Abrir en mobile-lab (Mayús+clic: vista móvil en esta pestaña)"
+              onClick={(event) => {
+                if (event.shiftKey || signalIsMobileStageOpen.value) {
+                  signalIsMobileStageOpen.value = !signalIsMobileStageOpen.value;
+                  return;
+                }
+                window.open(`${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`, "react-scan-mobile-lab");
+              }}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                signalIsMobileStageOpen.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
+              )}
+            >
+              <Icon name="icon-smartphone" size={14} />
+            </button>
+            {isMusicPlaying && (
+              <button
+                type="button"
+                aria-label="Abrir el reproductor"
+                title={`Abrir el reproductor · ${getCurrentStation().name}`}
+                onClick={() => {
+                  signalWidgetViews.value = { view: "music" };
+                  collapse();
+                }}
+                className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
+              >
+                <MusicEqualizer />
+              </button>
+            )}
+            <span className="flex items-center h-7 leading-none">
+              <Toggle
+                checked={!ReactScanInternals.instrumentation?.isPaused.value}
+                onChange={(event: Event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  toggleScanOutlines();
+                }}
+                className="place-self-center"
+                title="Resaltar re-renders"
+              />
+              {isNarrowViewport && <span className="ml-1.5 whitespace-nowrap text-[11.5px]">Re-renders</span>}
+            </span>
+            {ReactScanInternals.options.value.showFPS && <FPSMeter />}
+    </>
+  );
+
   return createPortal(
     <div
       ref={refIsland}
@@ -1312,40 +1427,7 @@ export const CompanionIsland = () => {
           }}
         >
           <div className="flex gap-1.5" role="tablist">
-            {tabs.map((tab) => {
-              const isActive =
-                tab.id === null
-                  ? !chosenView || !["prompt", "upload", "music", "settings"].includes(chosenView)
-                  : chosenView === tab.id;
-              return (
-                <button
-                  key={tab.label}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={tab.label}
-                  title={tab.label}
-                  onClick={() => (tab.id ? openView(tab.id) : (signalChosenView.value = null))}
-                  className={cn(
-                    "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
-                    isActive
-                      ? "bg-white/[0.14] text-white"
-                      : "text-[#8b9099] hover:text-white hover:bg-white/10",
-                  )}
-                >
-                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d={tab.icon}
-                      fill={tab.id === "upload" ? "none" : "currentColor"}
-                      fillRule="evenodd"
-                      stroke={tab.id === "upload" ? "currentColor" : "none"}
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </button>
-              );
-            })}
+            {!isNarrowViewport && tabButtons}
           </div>
           <div className="flex items-center gap-2 text-[12px] text-[#8b9099]">
             {workspaceLens?.workspace && (
@@ -1364,8 +1446,10 @@ export const CompanionIsland = () => {
                     }}
                   />
                 </span>
-                <b className="font-semibold text-white">{workspaceLens.workspace.name}</b>
-                <span className="text-[#8b9099]">· {WORKSPACE_STATE_LABELS[workspaceMode ?? "idle"]}</span>
+                <b className={cn("font-semibold text-white", isNarrowViewport && "max-w-[96px] truncate")}>
+                  {workspaceLens.workspace.name}
+                </b>
+                <span className="whitespace-nowrap text-[#8b9099]">· {WORKSPACE_STATE_LABELS[workspaceMode ?? "idle"]}</span>
               </button>
             )}
             {workspaceMode === "offline" && (
@@ -1398,72 +1482,47 @@ export const CompanionIsland = () => {
             >
               <Icon name="icon-annotate" size={15} />
             </button>
-            <button
-              type="button"
-              aria-label="Editor visual"
-              aria-pressed={signalIsInspecting.value}
-              title="Editor visual: elige un elemento de la página y edita su CSS"
-              onClick={() => {
-                signalInspectToggleRequest.value += 1;
-              }}
-              className={cn(
-                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
-                signalIsInspecting.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
-              )}
-            >
-              <Icon name={signalIsInspecting.value ? "icon-pause" : "icon-play"} size={15} />
-            </button>
-            <CaptureButton isCompact />
-            <RecordButton isCompact />
-            <button
-              type="button"
-              aria-label="Vista móvil"
-              aria-pressed={signalIsMobileStageOpen.value}
-              title="Abrir en mobile-lab (Mayús+clic: vista móvil en esta pestaña)"
-              onClick={(event) => {
-                if (event.shiftKey || signalIsMobileStageOpen.value) {
-                  signalIsMobileStageOpen.value = !signalIsMobileStageOpen.value;
-                  return;
-                }
-                window.open(`${MOBILE_LAB_URL}/?url=${encodeURIComponent(window.location.href)}`, "react-scan-mobile-lab");
-              }}
-              className={cn(
-                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
-                signalIsMobileStageOpen.value ? "bg-[#8e61e3]/30 text-[#cdb8ff]" : "hover:text-white hover:bg-white/10",
-              )}
-            >
-              <Icon name="icon-smartphone" size={14} />
-            </button>
-            {isMusicPlaying && (
+            {isNarrowViewport ? (
               <button
                 type="button"
-                aria-label="Abrir el reproductor"
-                title={`Abrir el reproductor · ${getCurrentStation().name}`}
-                onClick={() => {
-                  signalWidgetViews.value = { view: "music" };
-                  collapse();
-                }}
-                className="flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
+                aria-label="Más herramientas"
+                aria-expanded={signalIsIslandMoreOpen.value}
+                title="Más herramientas"
+                onClick={() => (signalIsIslandMoreOpen.value = !signalIsIslandMoreOpen.value)}
+                className={cn(
+                  "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                  signalIsIslandMoreOpen.value ? "bg-white/[0.14] text-white" : "hover:text-white hover:bg-white/10",
+                )}
               >
-                <MusicEqualizer />
+                <Icon name="icon-ellipsis" size={15} />
               </button>
+            ) : (
+              islandTools
             )}
-            <span className="flex items-center h-7 leading-none">
-              <Toggle
-                checked={!ReactScanInternals.instrumentation?.isPaused.value}
-                onChange={(event: Event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  toggleScanOutlines();
-                }}
-                className="place-self-center"
-                title="Resaltar re-renders"
-              />
-            </span>
-            {ReactScanInternals.options.value.showFPS && <FPSMeter />}
           </div>
         </div>
 
+        {isNarrowViewport && isOpen && signalIsIslandMoreOpen.value && (
+          <>
+            <button
+              type="button"
+              aria-label="Cerrar más herramientas"
+              onClick={() => (signalIsIslandMoreOpen.value = false)}
+              className="absolute inset-x-0 bottom-0 z-20 bg-black"
+              style={{ top: ISLAND_HEADER_PX }}
+            />
+            <div
+              role="menu"
+              aria-label="Más herramientas"
+              className="absolute left-3 right-3 z-30 flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-[#1b1c20] p-2 text-[12px] text-[#8b9099] shadow-[0_12px_28px_rgba(0,0,0,0.5)]"
+              style={{ top: ISLAND_HEADER_PX + 8 }}
+            >
+              {tabButtons}
+              <span className="w-px h-4 mx-0.5 bg-white/10" />
+              {islandTools}
+            </div>
+          </>
+        )}
         {/* Anotando: las herramientas de Agentation en una franja abajo, como un menú propio de la isla. */}
         <div
           role="toolbar"
@@ -1480,10 +1539,11 @@ export const CompanionIsland = () => {
             <>
               <span className="mr-2 flex items-center gap-1.5 text-[11.5px] font-medium text-[#cdb8ff]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#a78bfa] animate-pulse" />
-                Anotando
+                {!isNarrowViewport && "Anotando"}
               </span>
               <IslandAgentationTools
                 pendingCount={annotations.filter((annotation) => !isCompletedAnnotation(annotation)).length}
+                isCompact={isNarrowViewport}
               />
             </>
           )}

@@ -201,7 +201,7 @@ export const ColorPicker = ({ value, onChange }: ColorPickerProps) => {
             onClick={() => commitText(swatch)}
             className={cn(
               "relative w-4 h-4 overflow-hidden rounded-full hover-editor-checkerboard transition-transform hover:scale-110",
-              swatchIndex === 0 && "ring-1 ring-[#8e61e3]",
+              swatchIndex === 0 && "ring-1 ring-[#c6f432]",
             )}
           >
             <span className="absolute inset-0" style={{ background: swatch }} />
@@ -250,7 +250,7 @@ export const ColorPicker = ({ value, onChange }: ColorPickerProps) => {
             className={cn(
               "flex-1 py-1 rounded text-[10px] transition-colors",
               colorFormat.value === formatOption
-                ? "bg-[#8e61e3]/20 text-[#b8a2f0]"
+                ? "bg-white/[0.08] text-white"
                 : "text-[#888] hover:text-white hover:bg-[#1e1e1e]",
             )}
           >

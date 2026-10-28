@@ -183,7 +183,7 @@ export const ColorSwatchButton = (props: ColorSwatchButtonProps) => {
         <span
           className={cn(
             "relative inline-block shrink-0 overflow-hidden rounded-full hover-editor-checkerboard",
-            isOpen.value && "ring-1 ring-[#8e61e3]",
+            isOpen.value && "ring-1 ring-[#c6f432]",
           )}
           style={{ width: swatchSize, height: swatchSize }}
         >

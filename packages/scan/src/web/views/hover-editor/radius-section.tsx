@@ -90,7 +90,7 @@ export const RadiusSection = ({ computedStyle, editProperty }: RadiusSectionProp
               }}
               className={cn(
                 "h-5 px-1.5 rounded-sm text-[10.5px] transition-colors",
-                isPerCorner.value === modeOption.value ? "bg-[#8e61e3]/25 text-[#cdb8ff]" : "text-[#888] hover:text-white",
+                isPerCorner.value === modeOption.value ? "bg-white/[0.08] text-white" : "text-[#888] hover:text-white",
               )}
             >
               {modeOption.label}
@@ -101,7 +101,7 @@ export const RadiusSection = ({ computedStyle, editProperty }: RadiusSectionProp
 
       <div className="relative" style={{ height: RADIUS_PREVIEW_HEIGHT_PX }}>
         <div
-          className="absolute inset-3 flex items-center justify-center bg-[#8e61e3]/15"
+          className="absolute inset-3 flex items-center justify-center bg-white/[0.08]"
           style={{
             borderRadius: previewRadius,
             border: "1.5px solid rgba(142, 97, 227, 0.7)",
@@ -126,7 +126,7 @@ export const RadiusSection = ({ computedStyle, editProperty }: RadiusSectionProp
               onPointerDown={startCornerDrag(layout)}
               className={cn(
                 "w-3 h-3 rounded-full cursor-nwse-resize transition-transform",
-                draggingCorner.value === layout.corner ? "bg-white scale-125" : "bg-[#8e61e3] hover:scale-125",
+                draggingCorner.value === layout.corner ? "bg-white scale-125" : "bg-white/[0.16] hover:scale-125",
               )}
               style={{
                 cursor: layout.inwardX === layout.inwardY ? "nwse-resize" : "nesw-resize",
@@ -156,7 +156,7 @@ export const RadiusSection = ({ computedStyle, editProperty }: RadiusSectionProp
             onClick={() => editProperty("border-radius")(`${preset.px}px`)}
             className={cn(
               "flex flex-col items-center gap-1 py-1.5 rounded transition-colors",
-              activePreset?.label === preset.label ? "bg-[#8e61e3]/20" : "hover:bg-[#1e1e1e]",
+              activePreset?.label === preset.label ? "bg-white/[0.08]" : "hover:bg-[#1e1e1e]",
             )}
             style={{
               border: `1px solid ${activePreset?.label === preset.label ? "rgba(142, 97, 227, 0.6)" : "#222"}`,
@@ -168,10 +168,10 @@ export const RadiusSection = ({ computedStyle, editProperty }: RadiusSectionProp
                 borderTop: "2px solid currentColor",
                 borderLeft: "2px solid currentColor",
                 borderTopLeftRadius: `${Math.min(preset.px, 16)}px`,
-                color: activePreset?.label === preset.label ? "#cdb8ff" : "#888",
+                color: activePreset?.label === preset.label ? "#ededed" : "#888",
               }}
             />
-            <span className={cn("text-[9.5px]", activePreset?.label === preset.label ? "text-[#cdb8ff]" : "text-[#888]")}>
+            <span className={cn("text-[9.5px]", activePreset?.label === preset.label ? "text-white" : "text-[#888]")}>
               {preset.label}
             </span>
           </button>

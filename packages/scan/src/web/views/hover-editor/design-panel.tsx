@@ -8,6 +8,7 @@ import {
   HOVER_EDITOR_PANEL_COLLAPSED_WIDTH_PX,
   HOVER_EDITOR_PANEL_CONTENT_DELAY_MS,
   HOVER_EDITOR_PANEL_OPEN_MS,
+  HOVER_EDITOR_OUTLINE_COLOR,
   HOVER_EDITOR_PANEL_WIDTH_PX,
   HOVER_EDITOR_WIDGET_EASING,
 } from "~web/constants";
@@ -20,6 +21,7 @@ import {
 } from "~web/utils/format-style-edits";
 import { getAppliedStyles } from "~web/utils/get-applied-styles";
 import { getMediaConditions } from "~web/utils/get-media-conditions";
+import { isDefaultDeclaration } from "~web/utils/is-default-declaration";
 import { cn } from "~web/utils/helpers";
 import { parseTranslate } from "~web/utils/parse-translate";
 import { sendEditorChanges } from "~web/utils/send-editor-changes";
@@ -58,8 +60,6 @@ import { SizeSection } from "./size-section";
 import { StyleTemplateBar } from "./style-template-bar";
 import { FilterSliders } from "./filter-sliders";
 import {
-  DeclarationList,
-  PANEL_BORDER,
   type PanelBox,
   getPageAttributes,
   getPanelPosition,
@@ -75,12 +75,15 @@ interface DesignPanelProps {
 
 interface SectionProps {
   title: string;
+  summary: string;
+  swatch?: string;
+  hasChanges: boolean;
   children: ComponentChildren;
-  isInitiallyOpen?: boolean;
 }
 
 interface FieldProps {
   label: ComponentChildren;
+  title: string;
   children: ComponentChildren;
 }
 
@@ -103,8 +106,8 @@ interface PanelTabOption {
 type PositionAxis = "x" | "y";
 
 const PANEL_TABS: Array<PanelTabOption> = [
-  { id: "design", label: "Design" },
-  { id: "code", label: "Code" },
+  { id: "design", label: "Diseño" },
+  { id: "code", label: "Código" },
   { id: "html", label: "HTML" },
   { id: "chat", label: "Chat" },
 ];
@@ -120,7 +123,7 @@ const POSITION_OFFSETS = [
 const STATE_OPTIONS = [":hover", ":focus", ":active", ":focus-visible", "::before", "::after"];
 const BORDER_STYLE_VALUES = ["none", "solid", "dashed", "dotted", "double"];
 
-const PANEL_CORNER_RADIUS = "12px";
+const PANEL_CORNER_RADIUS = "16px";
 const COLLAPSED_CLIP_PATH = `inset(0 calc(100% - ${HOVER_EDITOR_PANEL_COLLAPSED_WIDTH_PX}px) calc(100% - ${HOVER_EDITOR_PANEL_COLLAPSED_HEIGHT_PX}px) 0 round ${PANEL_CORNER_RADIUS})`;
 const EXPANDED_CLIP_PATH = `inset(0 0 0 0 round ${PANEL_CORNER_RADIUS})`;
 
@@ -164,32 +167,42 @@ const getAncestors = (element: Element) => {
 
 const formatNumber = (value: number) => `${Math.round(value * 100) / 100}`;
 
-const Section = ({ title, children, isInitiallyOpen = true }: SectionProps) => {
-  const isOpen = useSignal(isInitiallyOpen);
+// Everything past the box starts folded with its value as a summary, so the panel reads as an index; a lime dot marks
+// the sections you changed even while they're closed.
+const Section = ({ title, summary, swatch, hasChanges, children }: SectionProps) => {
+  const isOpen = useSignal(false);
   return (
-    <div className="px-4 py-3" style={{ borderTop: PANEL_BORDER }}>
+    <div className={cn("lens-design-section", isOpen.value && "is-open")}>
       <button
         type="button"
+        aria-expanded={isOpen.value}
         onClick={() => {
           isOpen.value = !isOpen.value;
         }}
-        className="flex items-center justify-between w-full text-[#999] hover:text-white transition-colors"
+        className="lens-design-section-head"
       >
-        {title}
-        <Icon
-          name="icon-chevron-right"
-          size={14}
-          className={cn("transition-transform", isOpen.value && "rotate-90")}
-        />
+        <span className="lens-design-section-title">
+          {title}
+          {hasChanges && <i className="lens-design-dot" aria-label="Con cambios" />}
+        </span>
+        {!isOpen.value && (
+          <span className="lens-design-section-summary">
+            {swatch && <span className="lens-card-swatch" style={{ background: swatch }} />}
+            {summary}
+          </span>
+        )}
+        <Icon name="icon-chevron-right" size={13} className={cn("shrink-0 transition-transform", isOpen.value && "rotate-90")} />
       </button>
-      {isOpen.value && <div className="mt-3">{children}</div>}
+      {isOpen.value && <div className="lens-design-section-body">{children}</div>}
     </div>
   );
 };
 
-const Field = ({ label, children }: FieldProps) => (
-  <div className="flex items-center gap-1.5 min-w-0">
-    <span className="w-4 shrink-0 text-white/50">{label}</span>
+const Field = ({ label, title, children }: FieldProps) => (
+  <div className="lens-design-field">
+    <span className="lens-design-field-label" title={title}>
+      {label}
+    </span>
     {children}
   </div>
 );
@@ -210,8 +223,7 @@ const InheritedBackground = ({ element }: { element: Element }) => {
       type="button"
       title="Seleccionar el elemento que pinta este fondo"
       onClick={() => editorCommands.selectElement(backgroundAncestor)}
-      className="flex items-center gap-2 min-w-0 h-7 px-2 rounded bg-[#141414] text-left text-[11px] text-[#aaa] hover:text-white hover:bg-[#1e1e1e]"
-      style={{ border: "1px solid #222" }}
+      className="flex items-center gap-2 min-w-0 h-7 px-2 rounded-lg bg-white/[0.04] text-left text-[11px] text-[#a3a3a3] hover:text-white hover:bg-white/[0.07]"
     >
       <span
         className="w-3.5 h-3.5 shrink-0 rounded-sm"
@@ -224,7 +236,7 @@ const InheritedBackground = ({ element }: { element: Element }) => {
         Viene de <span className="text-white">{ancestorLabel}</span>
         {ancestorStyle.backgroundImage === "none" && ` · ${formatCssColor(ancestorStyle.backgroundColor)}`}
       </span>
-      <span className="ml-auto shrink-0 text-[#8e61e3]">Ir</span>
+      <span className="ml-auto shrink-0 text-[#c6f432]">Ir</span>
     </button>
   );
 };
@@ -412,6 +424,16 @@ export const DesignPanel = ({
   const convertUnit = (property: string) => (unit: string) =>
     editableElement ? convertLength(editableElement, property, unit) : "";
 
+  const hasEditsFor = (matchesProperty: (property: string) => boolean) =>
+    styleEdits.some((styleEdit) => styleEdit.element === element && matchesProperty(styleEdit.property));
+  const toneFor = (property: string) => {
+    if (hasEditsFor((editedProperty) => editedProperty === property)) return "lens-value-edited";
+    const declaredValue = appliedStyles.longhands.get(property);
+    return declaredValue && !isDefaultDeclaration({ property, value: declaredValue })
+      ? "lens-value-declared"
+      : "lens-value-default";
+  };
+
   const renderSpacingHandles = (kind: "margin" | "padding") =>
     editableElement
       ? SPACING_SIDES.map((side) => (
@@ -434,160 +456,127 @@ export const DesignPanel = ({
       fallbackNumber={readComputedNumber(property)}
       units={property.startsWith("padding") ? SPACING_UNITS : LENGTH_UNITS}
       onUnitChange={convertUnit(property)}
+      className={toneFor(property)}
     />
   );
+
+  const backgroundSummary =
+    isTransparentColor(computedStyle.backgroundColor) && computedStyle.backgroundImage === "none"
+      ? "Transparente"
+      : computedStyle.backgroundImage !== "none"
+        ? "Imagen o degradado"
+        : formatCssColor(computedStyle.backgroundColor);
 
   return (
     <div
       ref={refPanel}
       onPointerDown={keepDragInsidePanel}
       className={cn(
-        "hover-editor-panel pointer-events-auto overflow-y-auto text-white text-[12px]",
-        isEmbedded
-          ? "relative flex-1 w-full h-full bg-[#0a0a0a]"
-          : "absolute rounded bg-[#0a0a0a] shadow-lg font-mono",
+        "lens-dock lens-design-panel hover-editor-panel pointer-events-auto overflow-y-auto",
+        isEmbedded ? "relative flex-1 w-full h-full" : "absolute is-floating",
       )}
-      style={
-        isEmbedded
-          ? undefined
-          : { ...position, width: HOVER_EDITOR_PANEL_WIDTH_PX, border: PANEL_BORDER, transition }
-      }
+      style={{
+        "--dock-outline": HOVER_EDITOR_OUTLINE_COLOR,
+        ...(isEmbedded ? {} : { ...position, width: HOVER_EDITOR_PANEL_WIDTH_PX, transition }),
+      }}
     >
       <div ref={refContent}>
-        <div data-panel-drag-area="" className="flex items-start gap-2 px-4 pt-3 cursor-move">
-          <div className="flex-1 min-w-0">
-            <div className="truncate text-[14px] font-semibold text-white">
-              {describeElement(element)}
-            </div>
-            <div className="flex items-center gap-1.5 text-white/80">
-              <Icon name="icon-ruler" size={12} />
-              {formatNumber(box.width)}×{formatNumber(box.height)}
-            </div>
-            <div className="flex items-center gap-1.5 text-white/80">
-              <Icon name="icon-type" size={12} />
-              <span className="underline">
-                {fontFamily} {computedStyle.fontSize}
-              </span>
-            </div>
+        <div data-panel-drag-area="" className="lens-design-head">
+          <div className="lens-design-title" title={describeElement(element)}>
+            {describeElement(element)}
           </div>
-          <button
-            type="button"
-            title="Duplicar"
-            onClick={() => editableElement && duplicateElement(editableElement)}
-            className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
-          >
-            <Icon name="icon-duplicate" size={14} />
-          </button>
-          <button
-            type="button"
-            title="Pedir mockup a Claude"
-            onClick={() => {
-              signalMockupRequestTarget.value = element;
-            }}
-            className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
-          >
-            <Icon name="icon-images" size={14} />
-          </button>
-          <button
-            type="button"
-            title="Guardar en la galería de componentes"
-            onClick={() => {
-              signalSaveComponentTarget.value = element;
-            }}
-            className="flex items-center gap-1 h-6 px-1.5 rounded-md text-[11px] text-[#cdb8ff] bg-[#8e61e3]/15 hover:bg-[#8e61e3]/30"
-          >
-            <Icon name="icon-layers" size={13} />
-            Guardar
-          </button>
-          <button
-            type="button"
-            title="Exportar a HTML"
-            onClick={() => exportElementHtml(element)}
-            className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
-          >
-            <Icon name="icon-external-link" size={14} />
-          </button>
-          <button
-            type="button"
-            title="Eliminar (se puede restablecer)"
-            onClick={() => {
-              if (!editableElement) return;
-              applyStyleEdit(editableElement, "display", "none");
-              closeWithMotion();
-            }}
-            className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
-          >
-            <Icon name="icon-trash" size={14} />
-          </button>
-          <button
-            type="button"
-            title="Cerrar"
-            onClick={closeWithMotion}
-            className="flex items-center justify-center w-6 h-6 rounded-md hover:bg-white/10"
-          >
-            <Icon name="icon-close" size={14} />
-          </button>
+          <div className="lens-design-actions">
+            <button
+              type="button"
+              title="Duplicar"
+              aria-label="Duplicar"
+              onClick={() => editableElement && duplicateElement(editableElement)}
+              className="lens-dock-btn"
+            >
+              <Icon name="icon-duplicate" size={14} />
+            </button>
+            <button
+              type="button"
+              title="Pedir mockup a Claude"
+              aria-label="Pedir mockup a Claude"
+              onClick={() => {
+                signalMockupRequestTarget.value = element;
+              }}
+              className="lens-dock-btn"
+            >
+              <Icon name="icon-images" size={14} />
+            </button>
+            <button
+              type="button"
+              title="Guardar en la galería"
+              aria-label="Guardar en la galería"
+              onClick={() => {
+                signalSaveComponentTarget.value = element;
+              }}
+              className="lens-dock-btn"
+            >
+              <Icon name="icon-layers" size={14} />
+            </button>
+            <button
+              type="button"
+              title="Abrir como HTML"
+              aria-label="Abrir como HTML"
+              onClick={() => exportElementHtml(element)}
+              className="lens-dock-btn"
+            >
+              <Icon name="icon-external-link" size={14} />
+            </button>
+            <button
+              type="button"
+              title="Eliminar (se puede restablecer)"
+              aria-label="Eliminar"
+              onClick={() => {
+                if (!editableElement) return;
+                applyStyleEdit(editableElement, "display", "none");
+                closeWithMotion();
+              }}
+              className="lens-dock-btn"
+            >
+              <Icon name="icon-trash" size={14} />
+            </button>
+            <button type="button" title="Cerrar" aria-label="Cerrar" onClick={closeWithMotion} className="lens-dock-btn">
+              <Icon name="icon-close" size={14} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex gap-5 px-4 mt-3 text-[13px]">
+        <div className="lens-design-tabs" role="tablist">
           {PANEL_TABS.map((panelTab) => (
             <button
               key={panelTab.id}
               type="button"
+              role="tab"
+              aria-selected={activeTab.value === panelTab.id}
               onClick={() => {
                 activeTab.value = panelTab.id;
               }}
-              className={cn(
-                "flex items-center gap-1.5 pb-2 transition-colors",
-                activeTab.value === panelTab.id
-                  ? "text-white"
-                  : "text-white/50 hover:text-white/80",
-              )}
-              style={{
-                borderBottom: `2px solid ${activeTab.value === panelTab.id ? "#8e61e3" : "transparent"}`,
-              }}
+              className={cn(activeTab.value === panelTab.id && "is-on")}
             >
               {panelTab.label}
-              {panelTab.id === "chat" && (
-                <span className="px-1 rounded-sm bg-[#8e61e3]/20 text-[9px] font-medium leading-4 text-[#b8a2f0]">
-                  NEW
-                </span>
-              )}
             </button>
           ))}
         </div>
 
         {activeTab.value === "design" && (
-          <div style={{ borderTop: PANEL_BORDER }}>
+          <div>
             <StyleTemplateBar element={element} />
-            <div className="flex flex-col px-4 pt-1 pb-3">
-              <label
-                className="relative flex items-center justify-between px-1 py-3 cursor-pointer hover:bg-[#141414] transition-colors"
-                style={{
-                  borderBottom: "1px solid #1a1a1a",
-                }}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-white/70">
-                    <Icon name="icon-devices" size={14} />
-                    Media:
-                    {!isSelectedMediaActive && (
-                      <span className="text-[10px] text-white/50">(no aplica al ancho actual)</span>
-                    )}
-                  </div>
-                  <div className="mt-1 truncate text-[13px] text-white">
-                    {selectedMedia.value ?? "Auto - None"}
-                  </div>
-                </div>
-                <Icon name="icon-chevron-right" size={14} className="rotate-90 text-white/70" />
+            <div className="lens-design-scope">
+              <label>
+                <span>Media</span>
+                <b className={cn(!isSelectedMediaActive && "is-off")}>{selectedMedia.value ?? "Siempre"}</b>
+                <Icon name="icon-chevron-right" size={12} className="rotate-90" />
                 <select
                   value={selectedMedia.value ?? ""}
                   onChange={(event) => {
                     selectedMedia.value = event.currentTarget.value || null;
                   }}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
                 >
-                  <option value="">Auto - None</option>
+                  <option value="">Siempre</option>
                   {mediaConditions.map((mediaCondition) => (
                     <option key={mediaCondition} value={mediaCondition}>
                       {mediaCondition}
@@ -595,26 +584,15 @@ export const DesignPanel = ({
                   ))}
                 </select>
               </label>
-              <label
-                className="relative flex items-center justify-between px-1 py-3 cursor-pointer hover:bg-[#141414] transition-colors"
-                style={{
-                  borderBottom: "1px solid #1a1a1a",
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <Icon name="icon-target" size={14} className="text-white/70" />
-                  State or pseudo
-                  <span className="text-[13px] text-[#8e61e3]">
-                    {selectedState.value ?? "None"}
-                  </span>
-                </div>
-                <Icon name="icon-chevron-right" size={14} className="rotate-90 text-white/70" />
+              <label>
+                <span>Estado</span>
+                <b>{selectedState.value ?? "Ninguno"}</b>
+                <Icon name="icon-chevron-right" size={12} className="rotate-90" />
                 <select
                   value={selectedState.value ?? ""}
                   onChange={(event) => selectState(event.currentTarget.value || null)}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
                 >
-                  <option value="">None</option>
+                  <option value="">Ninguno</option>
                   {STATE_OPTIONS.map((stateOption) => (
                     <option key={stateOption} value={stateOption}>
                       {stateOption}
@@ -623,99 +601,23 @@ export const DesignPanel = ({
                 </select>
               </label>
             </div>
+            {!isSelectedMediaActive && (
+              <div className="lens-design-note">Esta media no aplica al ancho actual: verás el cambio al llegar a ese ancho.</div>
+            )}
 
-            <div className="grid grid-cols-3 gap-x-2 gap-y-4 px-4 pt-1 pb-4">
-              <Field label="X">
-                <EditableValue value={`${formatNumber(box.left)}px`} onChange={editPosition("x")} />
-              </Field>
-              <Field label="Y">
-                <EditableValue value={`${formatNumber(box.top)}px`} onChange={editPosition("y")} />
-              </Field>
-              <Field label="∠">
-                <EditableValue
-                  value={computedStyle.rotate === "none" ? "0deg" : computedStyle.rotate}
-                  onChange={editProperty("rotate")}
-                  defaultUnit="deg"
-                />
-              </Field>
-              <Field label="W">{renderLength("width", readDeclaredOrAuto)}</Field>
-              <Field label="H">{renderLength("height", readDeclaredOrAuto)}</Field>
-              <Field label="◜">
-                <EditableValue
-                  value={readDeclared("border-top-left-radius")}
-                  onChange={editProperty("border-radius")}
-                  units={SPACING_UNITS}
-                  onUnitChange={convertUnit("border-top-left-radius")}
-                  min={0}
-                />
-              </Field>
-            </div>
-
-            <Section title="Positioning">
-              <div
-                role="radiogroup"
-                aria-label="position"
-                className="flex gap-0.5 p-0.5 rounded bg-[#141414]"
-                style={{ border: PANEL_BORDER }}
-              >
-                {POSITION_OPTIONS.map((positionOption) => {
-                  const isSelected = computedStyle.position === positionOption;
-                  return (
-                    <button
-                      key={positionOption}
-                      type="button"
-                      role="radio"
-                      aria-checked={isSelected}
-                      onClick={() => editProperty("position")(positionOption)}
-                      className={cn(
-                        "flex-auto h-7 px-1.5 rounded-[3px] text-[11px] transition-colors",
-                        isSelected
-                          ? "bg-[#8e61e3] text-white"
-                          : "text-[#999] hover:text-white hover:bg-[#1e1e1e]",
-                      )}
-                    >
-                      {positionOption}
-                    </button>
-                  );
-                })}
-              </div>
-              {computedStyle.position !== "static" && (
-                <div className="grid grid-cols-4 gap-x-2 gap-y-3 pt-3">
-                  {POSITION_OFFSETS.map((positionOffset) => (
-                    <Field key={positionOffset.property} label={positionOffset.label}>
-                      {renderLength(positionOffset.property, readDeclaredOrAuto)}
-                    </Field>
-                  ))}
-                  <Field label="Z">
-                    <EditableValue
-                      value={computedStyle.zIndex}
-                      onChange={editProperty("z-index")}
-                      defaultUnit=""
-                    />
-                  </Field>
-                </div>
-              )}
-            </Section>
-
-            <Section title="Spacing">
-              <div
-                className="relative px-3 py-3 rounded-lg text-center"
-                style={{ border: PANEL_BORDER }}
-              >
-                <div className="absolute left-2 top-1 text-[10px] italic text-white/60">Margin</div>
+            <div className="lens-design-box">
+              <div className="lens-design-spacing">
+                <span className="lens-design-spacing-label">Margen</span>
                 {renderSpacingHandles("margin")}
                 <div className="py-1">{renderLength("margin-top")}</div>
                 <div className="flex items-center gap-2">
                   <div className="w-14">{renderLength("margin-left")}</div>
-                  <div
-                    className="relative flex-1 px-2 py-1 rounded bg-[#141414]"
-                    style={{ border: "1px solid #222" }}
-                  >
+                  <div className="lens-design-padding">
                     {renderSpacingHandles("padding")}
                     <div className="py-1">{renderLength("padding-top")}</div>
                     <div className="flex items-center justify-between">
                       {renderLength("padding-left")}
-                      <span className="text-[10px] italic text-white/60">Padding</span>
+                      <span className="lens-design-spacing-label is-inner">Relleno</span>
                       {renderLength("padding-right")}
                     </div>
                     <div className="py-1">{renderLength("padding-bottom")}</div>
@@ -725,9 +627,77 @@ export const DesignPanel = ({
                 <div className="py-1">{renderLength("margin-bottom")}</div>
               </div>
               <SpacingPresets editProperty={editProperty} />
-            </Section>
 
-            <Section title="Size">
+              <div className="lens-design-grid">
+                <Field label="X" title="Posición horizontal">
+                  <EditableValue value={`${formatNumber(box.left)}px`} onChange={editPosition("x")} className={toneFor("translate")} />
+                </Field>
+                <Field label="Y" title="Posición vertical">
+                  <EditableValue value={`${formatNumber(box.top)}px`} onChange={editPosition("y")} className={toneFor("translate")} />
+                </Field>
+                <Field label={<Icon name="icon-rotate" size={12} />} title="Rotación">
+                  <EditableValue
+                    value={computedStyle.rotate === "none" ? "0deg" : computedStyle.rotate}
+                    onChange={editProperty("rotate")}
+                    defaultUnit="deg"
+                    className={toneFor("rotate")}
+                  />
+                </Field>
+                <Field label="An" title="Ancho">{renderLength("width", readDeclaredOrAuto)}</Field>
+                <Field label="Al" title="Alto">{renderLength("height", readDeclaredOrAuto)}</Field>
+                <Field label={<Icon name="icon-radius" size={12} />} title="Radio de las esquinas">
+                  <EditableValue
+                    value={readDeclared("border-top-left-radius")}
+                    onChange={editProperty("border-radius")}
+                    units={SPACING_UNITS}
+                    onUnitChange={convertUnit("border-top-left-radius")}
+                    min={0}
+                    className={toneFor("border-top-left-radius")}
+                  />
+                </Field>
+              </div>
+
+              <div role="radiogroup" aria-label="Posición" className="lens-design-segmented">
+                {POSITION_OPTIONS.map((positionOption) => {
+                  const isSelected = computedStyle.position === positionOption;
+                  return (
+                    <button
+                      key={positionOption}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => editProperty("position")(positionOption)}
+                      className={cn(isSelected && "is-on")}
+                    >
+                      {positionOption}
+                    </button>
+                  );
+                })}
+              </div>
+              {computedStyle.position !== "static" && (
+                <div className="lens-design-grid is-four">
+                  {POSITION_OFFSETS.map((positionOffset) => (
+                    <Field key={positionOffset.property} label={positionOffset.label} title={positionOffset.property}>
+                      {renderLength(positionOffset.property, readDeclaredOrAuto)}
+                    </Field>
+                  ))}
+                  <Field label="Z" title="z-index">
+                    <EditableValue
+                      value={computedStyle.zIndex}
+                      onChange={editProperty("z-index")}
+                      defaultUnit=""
+                      className={toneFor("z-index")}
+                    />
+                  </Field>
+                </div>
+              )}
+            </div>
+
+            <Section
+              title="Tamaño"
+              summary={`${readDeclaredOrAuto("width")} × ${readDeclaredOrAuto("height")}`}
+              hasChanges={hasEditsFor((property) => /^(min-|max-)?(width|height)$|^aspect-ratio$/.test(property))}
+            >
               <SizeSection
                 readDeclared={readDeclared}
                 readComputedNumber={readComputedNumber}
@@ -736,11 +706,19 @@ export const DesignPanel = ({
               />
             </Section>
 
-            <Section title="Radius">
+            <Section
+              title="Radio"
+              summary={computedStyle.borderTopLeftRadius}
+              hasChanges={hasEditsFor((property) => property.includes("radius"))}
+            >
               <RadiusSection computedStyle={computedStyle} editProperty={editProperty} />
             </Section>
 
-            <Section title="Typography">
+            <Section
+              title="Tipografía"
+              summary={`${fontFamily} ${computedStyle.fontSize}`}
+              hasChanges={hasEditsFor((property) => /^(font|line-height|letter-spacing|text-(?!shadow)|color$|word-|white-space)/.test(property))}
+            >
               <TypographySection
                 computedStyle={computedStyle}
                 readDeclared={readDeclared}
@@ -751,7 +729,11 @@ export const DesignPanel = ({
               />
             </Section>
 
-            <Section title="Text shadow" isInitiallyOpen={false}>
+            <Section
+              title="Sombra del texto"
+              summary={computedStyle.textShadow === "none" ? "Ninguna" : "Con sombra"}
+              hasChanges={hasEditsFor((property) => property === "text-shadow")}
+            >
               <TextShadowSection
                 key={getElementKey(element)}
                 textShadow={computedStyle.textShadow}
@@ -759,9 +741,14 @@ export const DesignPanel = ({
               />
             </Section>
 
-            <Section title="Background" isInitiallyOpen={false}>
+            <Section
+              title="Fondo"
+              summary={backgroundSummary}
+              swatch={computedStyle.backgroundImage === "none" ? computedStyle.backgroundColor : undefined}
+              hasChanges={hasEditsFor((property) => property.startsWith("background") || property === "opacity")}
+            >
               <div className="flex flex-col gap-2">
-                <Field label="●">
+                <Field label="●" title="Color de fondo">
                   <ColorField
                     value={computedStyle.backgroundColor}
                     onChange={editProperty("background-color")}
@@ -769,7 +756,7 @@ export const DesignPanel = ({
                 </Field>
                 {isTransparentColor(computedStyle.backgroundColor) &&
                   computedStyle.backgroundImage === "none" && <InheritedBackground element={element} />}
-                <Field label="α">
+                <Field label="α" title="Opacidad">
                   <EditableValue
                     value={computedStyle.opacity}
                     onChange={editProperty("opacity")}
@@ -777,6 +764,7 @@ export const DesignPanel = ({
                     step={0.05}
                     min={0}
                     max={1}
+                    className={toneFor("opacity")}
                   />
                 </Field>
               </div>
@@ -792,41 +780,45 @@ export const DesignPanel = ({
               </div>
             </Section>
 
-            <Section title="Border" isInitiallyOpen={false}>
+            <Section
+              title="Borde"
+              summary={
+                computedStyle.borderTopStyle === "none" || computedStyle.borderTopWidth === "0px"
+                  ? "Sin borde"
+                  : `${computedStyle.borderTopWidth} ${computedStyle.borderTopStyle}`
+              }
+              hasChanges={hasEditsFor((property) => /^border-(width|style|color)$|^border-(top|right|bottom|left)-(width|style|color)$/.test(property))}
+            >
               <div className="grid grid-cols-2 gap-x-2 gap-y-2">
-                <Field label="W">
+                <Field label="An" title="Grosor">
                   <EditableValue
                     value={computedStyle.borderTopWidth}
                     onChange={editProperty("border-width")}
                     min={0}
+                    className={toneFor("border-top-width")}
                   />
                 </Field>
-                <Field label="S">
+                <Field label="Es" title="Estilo">
                   <CycleField
                     value={computedStyle.borderTopStyle}
                     options={BORDER_STYLE_VALUES}
                     onChange={editProperty("border-style")}
                   />
                 </Field>
-                <Field label="●">
+                <Field label="●" title="Color del borde">
                   <ColorField
                     value={computedStyle.borderTopColor}
                     onChange={editProperty("border-color")}
                   />
                 </Field>
-                <Field label="◜">
-                  <EditableValue
-                    value={readDeclared("border-top-left-radius")}
-                    onChange={editProperty("border-radius")}
-                    units={SPACING_UNITS}
-                    onUnitChange={convertUnit("border-top-left-radius")}
-                    min={0}
-                  />
-                </Field>
               </div>
             </Section>
 
-            <Section title="Box shadow" isInitiallyOpen={false}>
+            <Section
+              title="Sombra"
+              summary={computedStyle.boxShadow === "none" ? "Ninguna" : "Con sombra"}
+              hasChanges={hasEditsFor((property) => property === "box-shadow")}
+            >
               <BoxShadowSection
                 key={getElementKey(element)}
                 boxShadow={computedStyle.boxShadow}
@@ -834,14 +826,18 @@ export const DesignPanel = ({
               />
             </Section>
 
-            <Section title="Filters" isInitiallyOpen={false}>
+            <Section
+              title="Filtros"
+              summary={computedStyle.filter === "none" ? "Ninguno" : computedStyle.filter}
+              hasChanges={hasEditsFor((property) => property === "filter")}
+            >
               <FilterSliders filter={computedStyle.filter} onChange={editProperty("filter")} />
             </Section>
           </div>
         )}
 
         {activeTab.value === "code" && (
-          <div className="px-4 py-3" style={{ borderTop: PANEL_BORDER }}>
+          <div className="px-4 py-3">
             {editableElement && (
               <CodeEditor
                 key={getElementKey(element)}
@@ -850,7 +846,7 @@ export const DesignPanel = ({
               />
             )}
             <details className="mt-4 group">
-              <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[#999] hover:text-white">
+              <summary className="flex items-center gap-1.5 cursor-pointer list-none text-[#a3a3a3] hover:text-white">
                 <Icon
                   name="icon-chevron-right"
                   size={11}
@@ -866,8 +862,8 @@ export const DesignPanel = ({
         )}
 
         {activeTab.value === "html" && (
-          <div className="px-4 py-3 font-mono leading-[1.7]" style={{ borderTop: PANEL_BORDER }}>
-            <div className="mb-1 text-[#999]">Estructura</div>
+          <div className="px-4 py-3 font-mono text-[11.5px] leading-[1.7]">
+            <div className="mb-1 font-sans text-[#a3a3a3]">Estructura</div>
             {getAncestors(element).map((ancestor, depth) => (
               <button
                 key={`ancestor-${depth}`}
@@ -880,7 +876,7 @@ export const DesignPanel = ({
               </button>
             ))}
             <div
-              className="truncate font-semibold text-[#8e61e3]"
+              className="truncate font-semibold text-[var(--dock-outline)]"
               style={{ paddingLeft: getAncestors(element).length * TREE_INDENT_PX }}
             >
               ↳ {describeElement(element)}
@@ -898,21 +894,21 @@ export const DesignPanel = ({
                   {describeElement(child)}
                 </button>
               ))}
-            <div className="mt-3 text-[#999]">Atributos</div>
+            <div className="mt-3 font-sans text-[#a3a3a3]">Atributos</div>
           </div>
         )}
         {activeTab.value === "html" && (
-          <div className="px-4 pb-3 font-mono leading-[1.7] break-words">
+          <div className="px-4 pb-3 font-mono text-[11.5px] leading-[1.7] break-words">
             {getPageAttributes(element).map((attribute) => (
               <div key={attribute.name}>
-                <span className="text-[#67d4f5]">{attribute.name}</span>="{attribute.value}"
+                <span className="text-[#a3a3a3]">{attribute.name}</span>="{attribute.value}"
               </div>
             ))}
           </div>
         )}
 
         {activeTab.value === "chat" && (
-          <div className="flex flex-col gap-2 px-4 py-3" style={{ borderTop: PANEL_BORDER }}>
+          <div className="flex flex-col gap-2 px-4 py-3">
             <textarea
               value={chatInstruction.value}
               onInput={(event) => {
@@ -921,40 +917,48 @@ export const DesignPanel = ({
               onKeyDown={(event) => event.stopPropagation()}
               placeholder="Describe el cambio, por ejemplo: hazlo más compacto y con el texto a la izquierda"
               rows={4}
-              className="w-full px-2.5 py-2 rounded bg-[#141414] text-white outline-none resize-none placeholder:text-white/40"
-              style={{ border: PANEL_BORDER }}
+              className="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] text-white outline-none resize-none placeholder:text-white/40 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] focus:shadow-[inset_0_0_0_1px_#c6f432]"
             />
             <button
               type="button"
               disabled={!chatInstruction.value.trim()}
               onClick={() => copyToClipboard(buildChatPrompt(), "Prompt copiado")}
-              className="h-9 rounded bg-[#1e1e1e] hover:bg-[#262626] transition-colors disabled:opacity-40"
+              className="lens-dock-action disabled:opacity-40"
             >
               Copiar prompt con el contexto del elemento
             </button>
-            <div className="text-white/50">
+            <div className="text-[#a3a3a3]">
               Incluye el selector, el componente de React, el CSS actual y los cambios que probaste.
             </div>
           </div>
         )}
 
         {(changeCount > 0 || copyFeedback.value) && (
-          <div
-            className="sticky bottom-0 px-4 py-3 bg-[#0a0a0a]"
-            style={{ borderTop: PANEL_BORDER }}
-          >
-            <div className="mb-2 font-semibold">
-              {changeCount} {changeCount === 1 ? "cambio" : "cambios"}
-              {copyFeedback.value && (
-                <span className="ml-2 font-normal text-[#8e61e3]">{copyFeedback.value}</span>
+          <div className="lens-design-foot">
+            <div className="lens-design-foot-head">
+              {changeCount > 0 && (
+                <b>
+                  <i className="lens-design-dot" />
+                  {changeCount} {changeCount === 1 ? "cambio" : "cambios"}
+                </b>
               )}
+              {copyFeedback.value && <span className="lens-design-feedback">{copyFeedback.value}</span>}
             </div>
             {changeCount > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="lens-design-foot-actions">
+                <button
+                  type="button"
+                  disabled={isSendingChanges.value || styleEdits.length === 0}
+                  onClick={sendChangesToAgent}
+                  className="lens-dock-action is-pri disabled:opacity-40"
+                >
+                  <Icon name="icon-send" size={12} />
+                  {isSendingChanges.value ? "Enviando…" : `Enviar a ${getDestinationLabel(readSavedDestination())}`}
+                </button>
                 <button
                   type="button"
                   onClick={() => copyToClipboard(formatEditsAsCss(styleEdits), "CSS copiado")}
-                  className="px-2.5 h-8 rounded bg-[#1e1e1e] hover:bg-[#262626] transition-colors"
+                  className="lens-dock-action"
                 >
                   Copiar CSS
                 </button>
@@ -966,24 +970,11 @@ export const DesignPanel = ({
                       "Prompt copiado",
                     )
                   }
-                  className="px-2.5 h-8 rounded bg-[#1e1e1e] hover:bg-[#262626] transition-colors"
+                  className="lens-dock-action"
                 >
                   Copiar para IA
                 </button>
-                <button
-                  type="button"
-                  disabled={isSendingChanges.value || styleEdits.length === 0}
-                  onClick={sendChangesToAgent}
-                  className="flex items-center gap-1.5 px-2.5 h-8 rounded bg-[#8e61e3] text-white hover:bg-[#7c4fd6] transition-colors disabled:opacity-40"
-                >
-                  <Icon name="icon-send" size={12} />
-                  Enviar a {getDestinationLabel(readSavedDestination())}
-                </button>
-                <button
-                  type="button"
-                  onClick={resetStyleEdits}
-                  className="px-2.5 h-8 rounded text-[#999] hover:text-white hover:bg-[#1e1e1e] transition-colors"
-                >
+                <button type="button" onClick={resetStyleEdits} className="lens-dock-action is-quiet">
                   Restablecer
                 </button>
               </div>

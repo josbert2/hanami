@@ -16,8 +16,8 @@ interface ToggleOption<Value extends string> {
 }
 
 const KIND_OPTIONS: Array<ToggleOption<SpacingKind>> = [
-  { value: "padding", label: "Padding", title: "Espacio de adentro" },
-  { value: "margin", label: "Margin", title: "Espacio de afuera" },
+  { value: "padding", label: "Relleno", title: "Espacio de adentro (padding)" },
+  { value: "margin", label: "Margen", title: "Espacio de afuera (margin)" },
 ];
 
 const AXIS_OPTIONS: Array<ToggleOption<SpacingAxis>> = [
@@ -49,7 +49,7 @@ const ToggleGroup = <Value extends string>(props: {
         onClick={() => props.onChange(option.value)}
         className={cn(
           "h-5 px-1.5 rounded-sm text-[10.5px] transition-colors",
-          props.value === option.value ? "bg-[#8e61e3]/25 text-[#cdb8ff]" : "text-[#888] hover:text-white",
+          props.value === option.value ? "bg-white/[0.08] text-white" : "text-[#888] hover:text-white",
         )}
       >
         {option.label}
