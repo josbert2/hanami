@@ -8,8 +8,9 @@
   --tabbar-sep: color-mix(in srgb, var(--ink) 14%, transparent);
   --tabbar-close-hover: color-mix(in srgb, var(--ink) 12%, transparent);
   --tabbar-focus: color-mix(in srgb, var(--accent) 60%, transparent);
-  --tabbar-pop-bg: var(--raised, var(--card));
-  --tabbar-pop-bg-2: var(--raised-2, var(--card-flat));
+  /* Same cover as the Entorno panel: in Vidrio (no --raised) a bare --card is see-through glass over the thread. */
+  --tabbar-pop-bg: var(--env-bg);
+  --tabbar-pop-bg-2: var(--env-bg-2);
   --tabbar-pop-shadow: inset 0 0 0 1px var(--hairline-strong), 0 18px 40px rgb(0 0 0 / 0.45);
   --tabbar-ease: cubic-bezier(0.23, 1, 0.32, 1);
 }
