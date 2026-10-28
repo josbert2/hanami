@@ -4,6 +4,7 @@ import type { Run } from "@/api/types";
 import { useNow } from "@/hooks/use-now";
 import { LONG_THINK_MS, THINKING_FADE_MS, THINKING_TICK_MS, THINKING_TRAIL_SHOWN_CHARS } from "./thread-constants";
 import { useThreadStore } from "./thread-store";
+import { autoChoiceLabel } from "./utils/auto-choice-label";
 import { formatElapsed } from "./utils/format-elapsed";
 
 interface ThinkingStatusProps {
@@ -45,6 +46,7 @@ const LiveStatus = ({ run }: { run: Run }) => {
   const tokens = progress?.tokens ?? run.tokens ?? 0;
   const thoughtMs = progress ? progress.thoughtMs + (progress.thinking ? now - progress.at : 0) : (run.thoughtMs ?? 0);
   const stats = [
+    autoChoiceLabel(run),
     tokens > 0 ? `↓ ${formatTokens(tokens)} tokens` : "",
     thoughtMs >= 1000 ? `pensó ${Math.round(thoughtMs / 1000)}s` : "",
   ].filter(Boolean);

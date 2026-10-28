@@ -13,6 +13,7 @@ import { finishingClocks, forgetRunStream, shownItemIds, streamClocks } from "./
 import { SECOND_MS, STREAM_FLUSH_MIN_MS, THINKING_TRAIL_CHARS } from "./thread-constants";
 import { incomingItemsOf, isCheckpoint, textOf } from "./thread-guards";
 import { useThreadStore } from "./thread-store";
+import { autoChoiceLabel } from "./utils/auto-choice-label";
 
 const LIVE_STATES = new Set(["working", "approval"]);
 const pendingDeltas = new Map<string, string>();
@@ -125,12 +126,14 @@ export const useThreadLiveEvents = () => {
   useLiveEvent("result", (event) => {
     const runId = textOf(event.runId);
     const durationMs = Number(event.durationMs) || 0;
-    const costUsd = Number(event.costUsd) || 0;
+    // runCostUsd is this run alone; costUsd is the whole session so far, so it only shows when nothing else is known.
+    const runCostUsd = typeof event.runCostUsd === "number" ? event.runCostUsd : null;
     const isError = Boolean(event.isError);
     const seconds = durationMs ? `${(durationMs / SECOND_MS).toFixed(1)} s` : "";
-    const cost = costUsd ? ` · US$${costUsd.toFixed(3)}` : "";
+    const autoChoice = autoChoiceLabel({ model: event.model, mode: event.mode, autoModel: event.autoModel, autoMode: event.autoMode });
+    const cost = runCostUsd ? ` · US$${runCostUsd.toFixed(3)}` : "";
     useThreadStore.getState().appendItems(keyOf(event.sessionId, runId), [
-      { kind: "note", id: `result-${runId}`, isError, text: isError ? `Se detuvo: ${textOf(event.text) || "error"}` : `Listo en ${seconds}${cost}` },
+      { kind: "note", id: `result-${runId}`, isError, text: isError ? `Se detuvo: ${textOf(event.text) || "error"}` : `Listo en ${seconds}${autoChoice ? ` · ${autoChoice}` : ""}${cost}` },
     ]);
   });
   // An agent that finished in the background stops spinning (its run ended long ago).

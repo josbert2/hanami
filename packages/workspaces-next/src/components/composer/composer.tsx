@@ -8,7 +8,7 @@ import { addComposerFiles, addPastedText } from "./add-files";
 import { AttachmentList } from "./attachment-list";
 import { BranchChip } from "./branch-chip";
 import { CiteButton } from "./cite-button";
-import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, EFFORT_LABELS, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
+import { AUTO_MODEL_OPTION, COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, EFFORT_LABELS, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon } from "./composer-icons";
 import { ComposerMenu } from "./composer-menu";
 import { ComposerNotices } from "./composer-notices";
@@ -333,7 +333,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             id="model"
             label="Modelo"
             title="Modelo"
-            options={config?.models ?? []}
+            options={[AUTO_MODEL_OPTION, ...(config?.models ?? [])]}
             value={settings.model}
             describe={(value) => describePickerOption("model", value)}
             onChange={(value) => changeSetting("model", value)}

@@ -102,6 +102,9 @@ export const RUN_MODES = [
 export const DEFAULT_RUN_MODE = "normal";
 export const FAST_MODE = "fast";
 export const AUTO_MODE = "auto";
+export const AUTO_MODEL = "auto";
+// Resolved by the server per request (model-router.mjs), so board, Agentation and team runs follow it too.
+export const AUTO_MODEL_OPTION = { id: AUTO_MODEL, label: "Automático" };
 export const FAST_MODEL = "claude-opus-5-5";
 export const FAST_EFFORT = "medium";
 export const FAST_PREVIOUS_STORAGE_PREFIX = "lens-ws-next-fast-previous:";

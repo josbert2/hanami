@@ -106,7 +106,7 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
       const run = await sendMutation.mutateAsync({
         workspaceId: next.workspaceId,
         // A queued image alone (or one from before this fix) still needs some text: the server refuses an empty one.
-        body: { text: next.text.trim() || EMPTY_MESSAGE_TEXT, images: next.images, sessionId: key.startsWith("run:") ? null : key, model: next.model, effort: next.effort, access: next.access, mode: next.mode },
+        body: { text: next.text.trim() || EMPTY_MESSAGE_TEXT, images: next.images, sessionId: key.startsWith("run:") ? null : key, model: next.model, effort: next.effort, access: next.access, mode: next.mode, autoMode: next.autoMode },
       });
       acceptRun(run);
       log("info", "cola", "enviado desde la cola", { key, pending: rest.length });

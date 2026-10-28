@@ -13,6 +13,7 @@ import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
+import { AUTO_MODEL, MODELS_WITHOUT_EFFORT, pickModelFor, routeModel } from "./model-router.mjs";
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge, teamAgentNameFor } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
@@ -746,6 +747,9 @@ const runSnapshot = (liveRun) => ({
   startedAt: liveRun.startedAt,
   source: liveRun.source,
   model: liveRun.model,
+  mode: liveRun.mode,
+  ...(liveRun.autoModel ? { autoModel: true } : {}),
+  ...(liveRun.autoMode ? { autoMode: true } : {}),
   ...(liveRun.directorStep ? { directorStep: liveRun.directorStep } : {}),
   ...runProgress(liveRun),
 });
@@ -1362,6 +1366,11 @@ const handleRunMessage = (liveRun, message) => {
       sessionId: liveRun.sessionId,
       isError: message.subtype !== "success" || Boolean(message.is_error),
       costUsd: message.total_cost_usd,
+      runCostUsd: liveRun.costBefore === null || typeof message.total_cost_usd !== "number" ? null : Math.max(0, message.total_cost_usd - liveRun.costBefore),
+      model: liveRun.usage?.model ?? liveRun.model,
+      mode: liveRun.mode,
+      autoModel: liveRun.autoModel,
+      autoMode: liveRun.autoMode,
       durationMs: message.duration_ms,
       text: message.subtype === "success" ? undefined : (message.errors ?? []).join("\n"),
     });
@@ -1759,7 +1768,11 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
   }, STUDIO_LINK_POLL_MS);
 };
 
-const startRun = ({ workspace, sessionId, text, images, model, effort, access, source, mode, studioDirectory, team: agentTeam }) => {
+const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effort, access, source, mode, autoMode, studioDirectory, team: agentTeam }) => {
+  // «Automático» (en el composer o como modelo del workspace) se resuelve aquí, para que valga también en las
+  // corridas del tablero, de Agentation y del equipo.
+  const route = (pickedModel || workspace.model) === AUTO_MODEL ? routeModel({ text, imageCount: images?.length ?? 0, workspacePath: workspace.path, sessionId }) : null;
+  const model = route ? route.model : pickedModel === AUTO_MODEL ? undefined : pickedModel;
   // /operator: Claude reads the request with the orchestrator's instructions (operator.mjs); the thread shows what you typed.
   // Director: el ciclo completo y el contexto guardado de ESTE proyecto (director.mjs) viajan con el pedido.
   const sdkText = isOperatorText(text) ? operatorPrompt(text) : mode === "director" ? directorPrompt(workspace, text, agentsForWorkspace(workspace.id)) : text;
@@ -1790,6 +1803,10 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
     team: agentTeam ?? null,
     mode: mode ?? null,
     directorSteps: mode === "director" ? newDirectorSteps(workspace.id) : null,
+    autoModel: Boolean(route),
+    autoMode: Boolean(autoMode),
+    // The SDK reports the session's cost so far, not the run's: what the session had cost before this run is subtracted.
+    costBefore: sessionId ? (readRunLog().findLast((entry) => entry.sessionId === sessionId && typeof entry.costUsd === "number")?.costUsd ?? null) : 0,
   };
   runs.set(liveRun.id, liveRun);
   liveRun.resumeWith = { model, effort, access, mode };
@@ -1816,7 +1833,7 @@ const startRun = ({ workspace, sessionId, text, images, model, effort, access, s
   const options = {
     cwd: workspace.path,
     model: model || workspace.model,
-    effort: EFFORTS.includes(effort) ? effort : workspace.effort,
+    ...(MODELS_WITHOUT_EFFORT.has(model || workspace.model) ? {} : { effort: EFFORTS.includes(effort) ? effort : workspace.effort }),
     permissionMode: accessMode.permissionMode,
     ...(accessMode.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
     canUseTool: (...args) => askPermission(runRef.current)(...args),
@@ -3311,7 +3328,8 @@ const route = async (request, response) => {
     const text = String(body.text ?? "").trim();
     if (!text) throw new HttpError(400, "Escribe una pregunta");
     const threadId = typeof body.btwId === "string" && body.btwId ? body.btwId : null;
-    const model = typeof body.model === "string" && body.model ? body.model : workspace.model;
+    const pickedModel = typeof body.model === "string" && body.model ? body.model : workspace.model;
+    const model = pickedModel === AUTO_MODEL ? pickModelFor(text).model : pickedModel;
     let isOpen = true;
     const send = (event) => {
       if (!isOpen) return;
@@ -4814,6 +4832,7 @@ const route = async (request, response) => {
       effort: body.effort,
       access: body.access,
       mode: body.mode,
+      autoMode: body.autoMode === true,
     });
     return sendJson(response, 202, runSnapshot(liveRun));
   }

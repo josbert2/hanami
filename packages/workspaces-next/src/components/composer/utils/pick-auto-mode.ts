@@ -1,4 +1,4 @@
-import { AUTO_MODE, FAST_EFFORT, FAST_MODE, FAST_MODEL } from "../composer-constants";
+import { AUTO_MODE, AUTO_MODEL, FAST_EFFORT, FAST_MODE, FAST_MODEL } from "../composer-constants";
 import type { ComposerSettings } from "../composer-types";
 
 export interface AutoModeChoice {
@@ -42,5 +42,5 @@ export const pickAutoMode = (rawText: string, imageCount: number): AutoModeChoic
 export const resolveRunSettings = (settings: ComposerSettings, rawText: string, imageCount: number): ComposerSettings => {
   if (settings.mode !== AUTO_MODE) return settings;
   const { mode } = pickAutoMode(rawText, imageCount);
-  return mode === FAST_MODE ? { ...settings, mode, model: FAST_MODEL, effort: FAST_EFFORT } : { ...settings, mode };
+  return mode === FAST_MODE ? { ...settings, mode, autoMode: true, model: settings.model === AUTO_MODEL ? AUTO_MODEL : FAST_MODEL, effort: FAST_EFFORT } : { ...settings, mode, autoMode: true };
 };

@@ -30,6 +30,8 @@ export interface ComposerSettings {
   effort: string;
   access: string;
   mode: string;
+  /** Set when «Automático» picked the mode, so the thread can say so. */
+  autoMode?: boolean;
 }
 
 export interface AgentAvatarSpec {
@@ -156,6 +158,7 @@ export interface QueueItem {
   effort: string;
   access: string;
   mode?: string;
+  autoMode?: boolean;
 }
 
 export interface StashedDraft {
@@ -184,6 +187,7 @@ export interface MessageRequest {
   effort: string;
   access: string;
   mode?: string;
+  autoMode?: boolean;
 }
 
 export interface SentRun {

@@ -132,6 +132,11 @@ export interface Run {
   tokens?: number;
   thoughtMs?: number;
   thinking?: boolean;
+  model?: string;
+  mode?: string | null;
+  /** What «Automático» chose for this run (model and/or mode). */
+  autoModel?: boolean;
+  autoMode?: boolean;
 }
 
 export interface Permission {

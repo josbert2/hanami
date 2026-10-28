@@ -21,6 +21,7 @@ const GAUGE_ICON = (
 
 const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> = {
   model: {
+    auto: { icon: CLAUDE_MARK, description: "Haiku para rutina, Sonnet para preguntas, Opus para el resto" },
     "claude-opus-5-5": { icon: CLAUDE_MARK, description: "El más capaz, para trabajo difícil" },
     "claude-fable-5-1": { icon: CLAUDE_MARK },
     "claude-sonnet-5-5": { icon: CLAUDE_MARK, description: "Rápido y capaz para el día a día" },
