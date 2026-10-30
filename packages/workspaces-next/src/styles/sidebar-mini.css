@@ -242,6 +242,5 @@
 }
 .crown-icon.is-mochi { display: block; object-fit: contain; }
 
-/* Modo lite and reduced motion: the working arc stays still. */
-:root[data-pref-lite="on"] .sidebar.has-nav .workspace-avatar.is-working::after { animation: none; }
+/* Reduced motion: the working arc stays still (Modo lite keeps it turning, see app.css). */
 @media (prefers-reduced-motion: reduce) { .sidebar.has-nav .workspace-avatar.is-working::after { animation: none; } }

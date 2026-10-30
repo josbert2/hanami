@@ -27,7 +27,6 @@
   border-top-color: var(--state-working, var(--accent)); border-right-color: var(--state-working, var(--accent));
   animation: tabbar-badge-spin 900ms linear infinite;
 }
-:root[data-pref-lite="on"] .team-badge.is-working { animation: none; }
 @media (prefers-reduced-motion: reduce) { .team-badge.is-working { animation: none; } }
 .team-queue-count { color: var(--dim); font-variant-numeric: tabular-nums; }
 

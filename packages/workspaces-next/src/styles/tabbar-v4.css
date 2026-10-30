@@ -132,6 +132,5 @@
 .lens-scan-switch:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, var(--ink)) 60%, transparent); outline-offset: 2px; }
 
 @keyframes tabbar-badge-spin { to { transform: rotate(360deg); } }
-/* Modo lite and reduced motion: the working arc stays still. */
-:root[data-pref-lite="on"][data-pref-session-tabs="on"] .tabbar-badge.is-working { animation: none; }
+/* Reduced motion: the working arc stays still (Modo lite keeps it turning, see app.css). */
 @media (prefers-reduced-motion: reduce) { :root[data-pref-session-tabs="on"] .tabbar-badge.is-working { animation: none; } }

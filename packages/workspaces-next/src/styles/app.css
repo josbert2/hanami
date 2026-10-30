@@ -473,6 +473,17 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 :root[data-pref-lite="on"] *,
 :root[data-pref-lite="on"] *::before,
 :root[data-pref-lite="on"] *::after { backdrop-filter: none !important; }
+/* Motion off (and so Modo lite) freezes every animation; what says "still working" keeps turning, it's the least you
+   need to know nothing hung, and these are a few pixels each. */
+:root[data-pref-motion="off"] .trace-spinner { animation-duration: 700ms !important; }
+:root[data-pref-motion="off"] .task-ring.is-active svg { animation-duration: 1.1s !important; }
+:root[data-pref-motion="off"] .dsx-spin,
+:root[data-pref-motion="off"] .tc-bd.is-arc,
+:root[data-pref-motion="off"] .tabbar-badge.is-working,
+:root[data-pref-motion="off"] .team-badge.is-working,
+:root[data-pref-motion="off"] .workspace-avatar.is-working::after { animation-duration: 900ms !important; }
+:root[data-pref-motion="off"] .sx-step-spinner { animation-duration: 800ms !important; }
+:root[data-pref-motion="off"] .workspace-avatar.is-working::before { animation-duration: 6s !important; }
 /* Another window in front: animations wait, like with the tab hidden (one-shot entrances never pause). */
 .is-window-idle *:not(.enter), .is-window-idle *::before, .is-window-idle *::after { animation-play-state: paused !important; }
 /* Ocio in Modo lite: the video's cover until you press play. */

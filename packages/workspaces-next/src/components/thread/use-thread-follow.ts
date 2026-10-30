@@ -110,6 +110,24 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty,
     container.scrollTop = followRef.current.isStuck ? container.scrollHeight : followRef.current.shownTop;
   }, [containerRef, isActive]);
 
+  // Another view (Ajustes, Resumen…) hides the whole .main with display: none, and the browser drops the scroll position
+  // with the box; when the thread shows again it goes back to where you were.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    let wasHidden = container.clientHeight === 0;
+    const observer = new ResizeObserver(() => {
+      const isHidden = container.clientHeight === 0;
+      if (wasHidden && !isHidden && isActiveRef.current) {
+        container.style.scrollBehavior = "auto";
+        container.scrollTop = followRef.current.isStuck ? container.scrollHeight : followRef.current.shownTop;
+      }
+      wasHidden = isHidden;
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [containerRef]);
+
   useLayoutEffect(() => {
     const container = containerRef.current;
     const follow = followRef.current;
@@ -161,7 +179,7 @@ export const useThreadFollow = ({ containerRef, viewKey, renderVersion, isEmpty,
     };
     const onScroll = () => {
       // Hiding the thread can fire a scroll to 0: it isn't you leaving the end.
-      if (!isActiveRef.current) return;
+      if (!isActiveRef.current || container.clientHeight === 0) return;
       follow.shownTop = container.scrollTop;
       if (anchorRunIdRef.current) return;
       if (isAtEnd(container)) {
