@@ -131,6 +131,81 @@
     renderList();
   };
 
+  // Compartir (like Bitwarden Send): the env is encrypted here with a fresh key; the server keeps the ciphertext and
+  // the key goes only in the link's #fragment, which browsers never send. The link dies at its date, its views or revoked.
+  const SHARE_EXPIRY = [["1 hora", 3600e3], ["1 día", 86400e3], ["7 días", 7 * 86400e3]];
+  const SHARE_VIEWS = [["1 vista", 1], ["5 vistas", 5], ["Sin límite", null]];
+  const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const createShare = async (name, content, expiresIn, maxViews) => {
+    const shareKey = crypto.getRandomValues(new Uint8Array(32));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const aes = await crypto.subtle.importKey("raw", shareKey, "AES-GCM", false, ["encrypt"]);
+    const ciphertext = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, encoder.encode(content)));
+    const result = await api("/shares", { method: "POST", body: JSON.stringify({ name, data: { v: 1, iv: base64url(iv), ciphertext: base64url(ciphertext) }, expiresIn, maxViews }) });
+    return `${location.origin}/s/#${result.id}.${base64url(shareKey)}`;
+  };
+  const select = (options, initial) => {
+    const element = document.createElement("select");
+    element.className = "envs-select";
+    options.forEach(([label], index) => element.add(new Option(label, String(index), index === initial, index === initial)));
+    return element;
+  };
+  const shareTime = (time) => {
+    const minutes = Math.round((time - Date.now()) / 60000);
+    if (minutes <= 0) return "vencido";
+    if (minutes < 60) return `vence en ${minutes} min`;
+    const hours = Math.round(minutes / 60);
+    return hours < 24 ? `vence en ${hours} h` : `vence en ${Math.round(hours / 24)} d`;
+  };
+
+  const renderShares = async (list) => {
+    const section = document.createElement("section");
+    section.className = "envs-shares";
+    const title = document.createElement("h2");
+    title.textContent = "Links compartidos";
+    section.append(title);
+    list.append(section);
+    let shares = [];
+    try {
+      shares = (await api("/shares")).shares;
+    } catch (error) {
+      section.append(Object.assign(document.createElement("p"), { className: "envs-empty", textContent: `No pude leer los links: ${error.message}` }));
+      return;
+    }
+    if (!shares.length) {
+      section.append(Object.assign(document.createElement("p"), { className: "envs-shares-empty", textContent: "Todavía no compartiste ningún env. Usa «Compartir» dentro de un proyecto." }));
+      return;
+    }
+    for (const share of shares) {
+      const row = document.createElement("div");
+      row.className = "envs-share-row";
+      row.dataset.active = share.isActive ? "1" : "0";
+      const text = document.createElement("div");
+      text.className = "envs-row-text";
+      const name = document.createElement("b");
+      name.textContent = share.name;
+      const meta = document.createElement("span");
+      const views = share.maxViews === null ? `${share.views} ${share.views === 1 ? "vista" : "vistas"}` : `${share.views} de ${share.maxViews} ${share.maxViews === 1 ? "vista" : "vistas"}`;
+      meta.textContent = share.isActive ? `${views} · ${shareTime(share.expiresAt)}` : `${views} · ya no sirve`;
+      text.append(name, meta);
+      row.append(text);
+      if (share.isActive)
+        row.append(
+          button("Revocar", (event) => {
+            const target = event.currentTarget;
+            if (target.dataset.confirm !== "1") {
+              target.dataset.confirm = "1";
+              target.textContent = "¿Revocar?";
+              setTimeout(() => ((target.dataset.confirm = ""), (target.textContent = "Revocar")), 3000);
+              return;
+            }
+            api(`/shares/${share.id}`, { method: "DELETE" }).then(renderList, (error) => alert(error.message));
+          }),
+        );
+      section.append(row);
+    }
+  };
+
   const renderProjects = (list, query) => {
     const counts = new Map();
     for (const entry of envs) counts.set(projectIdOf(entry), (counts.get(projectIdOf(entry)) ?? 0) + 1);
@@ -159,6 +234,7 @@
       grid.append(card);
     }
     list.append(grid);
+    if (!query) void renderShares(list);
     if (!envs.length) {
       const hint = document.createElement("p");
       hint.className = "envs-empty";
@@ -246,7 +322,43 @@
     );
     const acts = document.createElement("div");
     acts.className = "envs-acts";
-    acts.append(view, copy, download);
+    let panel = null;
+    const share = button("Compartir", () => {
+      if (panel) return void (panel.remove(), (panel = null));
+      panel = document.createElement("div");
+      panel.className = "envs-share-panel";
+      const expiry = select(SHARE_EXPIRY, 1);
+      const views = select(SHARE_VIEWS, 0);
+      const result = document.createElement("div");
+      result.className = "envs-share-result";
+      const create = document.createElement("button");
+      create.type = "button";
+      create.className = "envs-button";
+      create.textContent = "Crear link";
+      create.addEventListener("click", async () => {
+        create.disabled = true;
+        try {
+          const link = await createShare(`${nameOf(entry.workspaceId)} · ${entry.path}`, await open(), SHARE_EXPIRY[expiry.value][1], SHARE_VIEWS[views.value][1]);
+          const input = Object.assign(document.createElement("input"), { value: link, readOnly: true, className: "envs-share-link" });
+          const copyLink = button("Copiar link", () => navigator.clipboard.writeText(link).then(() => flash(copyLink, "Copiado")));
+          result.replaceChildren(input, copyLink);
+          input.select();
+          void navigator.clipboard.writeText(link).then(() => flash(copyLink, "Copiado"), () => {});
+        } catch (error) {
+          result.textContent = error.message;
+        } finally {
+          create.disabled = false;
+        }
+      });
+      const label = (text, control) => {
+        const element = document.createElement("label");
+        element.append(Object.assign(document.createElement("span"), { textContent: text }), control);
+        return element;
+      };
+      panel.append(label("Vence en", expiry), label("Se puede abrir", views), create, result);
+      row.append(panel);
+    });
+    acts.append(view, copy, download, share);
     main.append(text, acts);
     row.append(main);
     return row;

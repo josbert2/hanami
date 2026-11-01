@@ -66,3 +66,19 @@ input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
 .envs-project[data-empty="1"] span { color: var(--dim-3); }
 .envs-crumb { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .envs-crumb h2 { font-size: 16px; font-weight: 600; }
+
+/* Compartir */
+.envs-share-panel { display: grid; grid-template-columns: auto auto auto 1fr; align-items: end; gap: 10px; margin: 0 10px 10px; padding: 12px 14px; border-radius: 10px; background: var(--raised-2); }
+.envs-share-panel label { display: grid; gap: 4px; }
+.envs-share-panel label span { color: var(--dim); font-size: 11.5px; font-weight: 500; }
+.envs-select { height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: var(--raised); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); font: inherit; font-size: 13px; }
+.envs-share-panel .envs-button { height: 34px; padding: 0 14px; }
+.envs-share-result { grid-column: 1 / -1; display: flex; gap: 8px; color: var(--error); font-size: 12.5px; }
+.envs-share-result:empty { display: none; }
+.envs-share-link { flex: 1; min-width: 0; height: 34px; font: 500 12px var(--mono); color: var(--ink); }
+.envs-shares { margin-top: 28px; display: grid; gap: 6px; }
+.envs-shares h2 { font-size: 12px; font-weight: 600; color: var(--dim-3); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 4px 4px; }
+.envs-shares-empty { color: var(--dim-3); font-size: 12.5px; margin: 0 4px; }
+.envs-share-row { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.envs-share-row[data-active="0"] { opacity: 0.55; }
+@media (max-width: 640px) { .envs-share-panel { grid-template-columns: 1fr 1fr; } }

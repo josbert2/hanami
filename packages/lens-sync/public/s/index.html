@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Te compartieron un env · Lens</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/envs/envs.css?v=467995a1">
+<script src="/s/s.js?v=467995a1" defer></script>
+</head>
+<body>
+<main class="envs-page">
+  <header class="envs-top">
+    <a class="envs-brand" href="/"><img src="/assets/icon-128.png" alt="" width="28" height="28">Lens</a>
+  </header>
+  <section class="envs-card" id="intro">
+    <h1>Te compartieron un env</h1>
+    <p class="envs-sub" id="intro-text">Se abre aquí, en tu navegador: la llave va en el link y el servidor solo guarda texto cifrado. Puede que el link sirva para una sola vista.</p>
+    <p class="envs-error" id="error" role="alert"></p>
+    <button type="button" class="envs-button" id="reveal">Mostrar</button>
+  </section>
+  <section id="shown" hidden>
+    <div class="envs-list-head">
+      <h1 id="name"></h1>
+    </div>
+    <div class="envs-row">
+      <div class="envs-row-main">
+        <div class="envs-row-text"><span id="meta"></span></div>
+        <div class="envs-acts">
+          <button type="button" class="envs-ghost" id="copy">Copiar</button>
+          <button type="button" class="envs-ghost" id="download">Descargar</button>
+        </div>
+      </div>
+      <pre class="envs-content" id="content"></pre>
+    </div>
+  </section>
+  <p class="envs-foot">Lens · los envs compartidos se descifran solo en el navegador de quien abre el link.</p>
+</main>
+</body>
+</html>

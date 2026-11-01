@@ -24,6 +24,9 @@ const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
 const DATABASE_URL = process.env.LENS_SYNC_DATABASE_URL ?? "mysql://lens_sync:lens_sync@127.0.0.1:3351/lens_sync";
 const BLOBS_DIRECTORY = process.env.LENS_SYNC_BLOBS ?? join(process.cwd(), "blobs");
 const MAX_JSON_BYTES = 32 * 1024 * 1024;
+const MAX_SHARE_BYTES = 512 * 1024;
+const MAX_SHARE_MS = 30 * 24 * 60 * 60 * 1000;
+const SHARE_ID = /^[A-Za-z0-9_-]{22}$/;
 const MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
 const PULL_PAGE = 500;
 const CONNECT_RETRIES = 30;
@@ -40,6 +43,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS devices (id VARCHAR(16) PRIMARY KEY, name VARCHAR(120) NOT NULL, token_hash CHAR(64) NOT NULL UNIQUE, created_at BIGINT NOT NULL, last_seen BIGINT NULL, revoked TINYINT(1) NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS records (store VARCHAR(80) NOT NULL, id VARCHAR(300) NOT NULL, data LONGTEXT NULL, deleted TINYINT(1) NOT NULL DEFAULT 0, updated_at BIGINT NOT NULL, device VARCHAR(16) NOT NULL, seq BIGINT NOT NULL, PRIMARY KEY (store, id), INDEX records_seq (seq))`,
   `CREATE TABLE IF NOT EXISTS blobs (sha256 CHAR(64) PRIMARY KEY, size BIGINT NOT NULL, created_at BIGINT NOT NULL, device VARCHAR(16) NULL)`,
+  // Share links (Mis envs → Compartir): only ciphertext; the key travels in the link's #fragment, never here.
+  `CREATE TABLE IF NOT EXISTS shares (id VARCHAR(32) PRIMARY KEY, user_id VARCHAR(16) NOT NULL, name VARCHAR(300) NOT NULL, data MEDIUMTEXT NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, max_views INT NULL, views INT NOT NULL DEFAULT 0, revoked TINYINT(1) NOT NULL DEFAULT 0, INDEX shares_user (user_id))`,
 ];
 
 mkdirSync(BLOBS_DIRECTORY, { recursive: true });
@@ -239,6 +244,16 @@ const route = async (request, response) => {
 
   if (parts[1] === "health" && method === "GET") return sendJson(response, 200, { ok: true });
 
+  // Opening a share link (public: whoever has the link). Each open counts a view; past its date, its views or revoked,
+  // it's gone. The server only returns ciphertext: the key is in the link's #fragment, which browsers don't send.
+  if (parts[1] === "shares" && parts[2] && parts[3] === "open" && method === "POST") {
+    if (!SHARE_ID.test(parts[2])) throw new HttpError(404, "Este link no existe o ya venció");
+    const [result] = await pool.query("UPDATE shares SET views = views + 1 WHERE id = ? AND revoked = 0 AND expires_at > ? AND (max_views IS NULL OR views < max_views)", [parts[2], Date.now()]);
+    if (!result.affectedRows) throw new HttpError(404, "Este link no existe o ya venció");
+    const [[share]] = await pool.query("SELECT name, data, expires_at, max_views, views FROM shares WHERE id = ?", [parts[2]]);
+    return sendJson(response, 200, { name: share.name, data: JSON.parse(share.data), expiresAt: Number(share.expires_at), viewsLeft: share.max_views === null ? null : share.max_views - share.views });
+  }
+
   // Logging in from a PC: a session (device + token) for that PC.
   if (parts[1] === "auth" && parts[2] === "login" && method === "POST") {
     const address = clientAddress(request);
@@ -324,6 +339,44 @@ const route = async (request, response) => {
   }
 
   // This account's PCs: the list, and closing one's session (closing your own is logging out).
+  // The account's share links: create (already encrypted by the browser), list, revoke.
+  if (parts[1] === "shares") {
+    if (!parts[2] && method === "POST") {
+      const { name, data, expiresIn, maxViews } = await readJson(request);
+      const text = JSON.stringify(data ?? null);
+      if (!data?.iv || !data?.ciphertext) throw new HttpError(400, "Falta el contenido cifrado");
+      if (text.length > MAX_SHARE_BYTES) throw new HttpError(413, "Es demasiado grande para compartir");
+      const lifetime = Math.min(MAX_SHARE_MS, Math.max(60_000, Number(expiresIn) || 0));
+      const views = maxViews === null || maxViews === undefined ? null : Math.max(1, Math.min(1000, Math.floor(Number(maxViews)) || 1));
+      const id = randomBytes(16).toString("base64url");
+      const createdAt = Date.now();
+      await pool.query("INSERT INTO shares (id, user_id, name, data, created_at, expires_at, max_views) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, device.user_id, String(name ?? "env").slice(0, 300), text, createdAt, createdAt + lifetime, views]);
+      return sendJson(response, 201, { id, expiresAt: createdAt + lifetime, maxViews: views });
+    }
+    if (!parts[2] && method === "GET") {
+      // Expired or revoked ones older than a week are swept here, so the table doesn't grow forever.
+      await pool.query("DELETE FROM shares WHERE user_id = ? AND (revoked = 1 OR expires_at < ?) AND created_at < ?", [device.user_id, Date.now(), Date.now() - 7 * 86_400_000]);
+      const [rows] = await pool.query("SELECT id, name, created_at, expires_at, max_views, views, revoked FROM shares WHERE user_id = ? ORDER BY created_at DESC", [device.user_id]);
+      const now = Date.now();
+      return sendJson(response, 200, {
+        shares: rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          createdAt: Number(row.created_at),
+          expiresAt: Number(row.expires_at),
+          maxViews: row.max_views,
+          views: row.views,
+          isActive: !row.revoked && Number(row.expires_at) > now && (row.max_views === null || row.views < row.max_views),
+        })),
+      });
+    }
+    if (parts[2] && method === "DELETE") {
+      await pool.query("UPDATE shares SET revoked = 1 WHERE id = ? AND user_id = ?", [parts[2], device.user_id]);
+      return sendJson(response, 200, { ok: true });
+    }
+    throw new HttpError(404, "No existe");
+  }
+
   if (parts[1] === "devices") {
     if (method === "GET" && parts.length === 2) {
       const [rows] = await pool.query("SELECT id, name, created_at, last_seen FROM devices WHERE user_id = ? AND revoked = 0 ORDER BY created_at", [device.user_id]);
