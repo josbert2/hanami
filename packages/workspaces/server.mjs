@@ -27,6 +27,7 @@ import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCrede
 import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
+import { startWorkspaceLogos } from "./logos.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
@@ -4923,6 +4924,7 @@ if (!IS_TEST_INSTANCE) {
   await initDatabase();
   startTransferServer({ onEvent: broadcast });
   startSync({ onEvent: broadcast });
+  startWorkspaceLogos(readWorkspaces, findFavicon);
   startMentorScheduler();
 }
 resumeInterruptedRuns();

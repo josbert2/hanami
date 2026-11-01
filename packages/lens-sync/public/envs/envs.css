@@ -82,3 +82,11 @@ input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
 .envs-share-row { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); }
 .envs-share-row[data-active="0"] { opacity: 0.55; }
 @media (max-width: 640px) { .envs-share-panel { grid-template-columns: 1fr 1fr; } }
+
+/* Logos */
+.envs-project { grid-template-columns: 36px 1fr; column-gap: 12px; align-items: center; }
+.envs-project .envs-logo { grid-row: span 2; }
+.envs-logo { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font-weight: 600; font-size: 15px; overflow: hidden; flex: none; }
+.envs-logo img { width: 24px; height: 24px; object-fit: contain; }
+.envs-crumb .envs-logo { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+.envs-crumb .envs-logo img { width: 20px; height: 20px; }

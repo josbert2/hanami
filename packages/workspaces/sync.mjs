@@ -209,6 +209,8 @@ const STORES = {
   prefs: { file: "prefs.json", adapter: prefsAdapter },
   // Already encrypted with the passphrase from envs.mjs: Lens Sync only gets ciphertext.
   envs: { file: "envs.json", adapter: autoAdapter() },
+  // The workspace logos for the web (logos.mjs).
+  logos: { file: "logos.json", adapter: autoAdapter() },
 };
 const fileOf = (store) => join(CONFIG_DIRECTORY, STORES[store].file);
 const SYNCED_FILES = new Set(Object.values(STORES).map((entry) => entry.file));

@@ -17,6 +17,7 @@
   let keyRecord = null;
   let envs = [];
   let workspaceNames = new Map();
+  let logos = new Map();
 
   const show = (step) => {
     for (const id of ["step-login", "step-passphrase", "step-list"]) $(id).hidden = id !== step;
@@ -39,7 +40,7 @@
   };
 
   // Every live record of a store (one row per record; the "__shape" marker and list markers are skipped).
-  const pullStore = async (store) => {
+  const pullStore = async (store, read = (change) => ({ device: change.device, ...change.data?.item })) => {
     const records = new Map();
     let since = 0;
     for (;;) {
@@ -47,7 +48,7 @@
       for (const change of page.changes) {
         if (change.id === "__shape" || change.id.endsWith("#")) continue;
         if (change.deleted) records.delete(change.id);
-        else records.set(change.id, { device: change.device, ...change.data?.item });
+        else records.set(change.id, read(change));
       }
       since = page.cursor;
       if (!page.more) return records;
@@ -77,11 +78,17 @@
   };
 
   const loadEnvs = async () => {
-    const [records, workspaces] = await Promise.all([pullStore("envs"), pullStore("workspaces")]);
+    const [records, workspaces, logoRecords] = await Promise.all([pullStore("envs"), pullStore("workspaces"), pullStore("logos", (change) => change.data)]);
     keyRecord = records.get(KEY_RECORD_ID) ?? null;
     records.delete(KEY_RECORD_ID);
     envs = [...records.values()].filter((entry) => entry.secret);
     workspaceNames = new Map([...workspaces.values()].map((workspace) => [workspace.id, workspace.name]));
+    // Each PC uploads the logos of the workspaces it has (logos.mjs in Workspaces); a workspace of the same name on
+    // another PC borrows it.
+    logos = new Map([...logoRecords].filter(([, logo]) => typeof logo === "string" && logo.startsWith("data:image/")));
+    const byName = new Map();
+    for (const [id, name] of workspaceNames) if (logos.has(id)) byName.set(name.toLowerCase(), logos.get(id));
+    for (const [id, name] of workspaceNames) if (!logos.has(id) && byName.has(name.toLowerCase())) logos.set(id, byName.get(name.toLowerCase()));
   };
 
   const afterLogin = async () => {
@@ -206,6 +213,20 @@
     }
   };
 
+  // The project's logo, or its initial on a tile when no PC uploaded one.
+  const projectLogo = (projectId, name) => {
+    const tile = document.createElement("span");
+    tile.className = "envs-logo";
+    const logo = logos.get(projectId);
+    if (logo) {
+      const image = document.createElement("img");
+      image.src = logo;
+      image.alt = "";
+      tile.append(image);
+    } else tile.textContent = (name.trim()[0] ?? "?").toUpperCase();
+    return tile;
+  };
+
   const renderProjects = (list, query) => {
     const counts = new Map();
     for (const entry of envs) counts.set(projectIdOf(entry), (counts.get(projectIdOf(entry)) ?? 0) + 1);
@@ -229,7 +250,7 @@
       name.textContent = project.name;
       const count = document.createElement("span");
       count.textContent = project.count ? `${project.count} ${project.count === 1 ? "env" : "envs"}` : "Sin envs";
-      card.append(name, count);
+      card.append(projectLogo(project.id, project.name), name, count);
       card.addEventListener("click", () => openProject(project.id));
       grid.append(card);
     }
@@ -250,7 +271,7 @@
     const back = button("← Proyectos", () => openProject(null));
     const title = document.createElement("h2");
     title.textContent = name;
-    head.append(back, title);
+    head.append(back, projectLogo(projectId, name), title);
     list.append(head);
     const shown = envs
       .filter((entry) => projectIdOf(entry) === projectId)
