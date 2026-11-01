@@ -15,6 +15,7 @@ const lazyView = (load: ViewLoader) => {
 const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, ComponentType> = {
   summary: lazyView(() => import("@/components/views/summary/summary-view").then((module) => module.SummaryView)),
   mochi: lazyView(() => import("@/components/views/mochi/mochi-view").then((module) => module.MochiView)),
+  nala: lazyView(() => import("@/components/views/nala/nala-view").then((module) => module.NalaView)),
   knowledge: lazyView(() => import("@/components/views/knowledge/knowledge-view").then((module) => module.KnowledgeView)),
   agents: lazyView(() => import("@/components/views/agents/agents-view").then((module) => module.AgentsView)),
   board: lazyView(() => import("@/components/views/board/board-view").then((module) => module.BoardView)),
@@ -28,6 +29,7 @@ const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, ComponentType> = {
   studio: lazyView(() => import("@/components/views/studio/studio-view").then((module) => module.StudioView)),
   mockups: lazyView(() => import("@/components/views/mockups/mockups-view").then((module) => module.MockupsView)),
   notes: lazyView(() => import("@/components/views/notes/notes-view").then((module) => module.NotesView)),
+  riser: lazyView(() => import("@/components/views/riser/riser-view").then((module) => module.RiserView)),
   transfer: lazyView(() => import("@/components/views/transfer/transfer-view").then((module) => module.TransferView)),
   attachments: lazyView(() => import("@/components/views/attachments/attachments-view").then((module) => module.AttachmentsView)),
   settings: lazyView(() => import("@/components/settings/settings-view").then((module) => module.SettingsView)),

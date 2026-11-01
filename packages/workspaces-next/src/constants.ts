@@ -47,3 +47,21 @@ export const PREFS_SENT_FLAG_KEY = "lens-ws-prefs-sent-v2";
 export const PREFS_RESTORED_FLAG_KEY = "lens-ws-prefs-restored";
 export const SETTINGS_SECTION_STORAGE_KEY = "lens-ws-settings-section";
 export const PLAN_DONE_LINGER_MS = 4000;
+
+// Nala, the desktop cat: her engine is served at /nala/ (vite.config.ts) and runs in the corner iframe.
+export const NALA_FRAME_URL = "/nala/src/renderer/rincon.html";
+export const NALA_SINCE_URL = "/nala/juntos.json";
+export const NALA_SPRITE_URL = "/nala/assets/sprites/v4/cat.png";
+export const NALA_SPRITE_META_URL = "/nala/assets/sprites/v4/cat.json";
+export const NALA_HIDDEN_KEY = "lens-nala-hidden";
+// Written by her engine (rincon-shim.js), same origin as the app.
+export const NALA_DIARY_KEY = "nala-diario";
+export const NALA_TOTALS_KEY = "nala-totales";
+export const NALA_MENU_EDGE_PX = 8;
+export const NALA_LIVE_POLL_MS = 1000;
+export const NALA_PORTRAIT_PX = 96;
+export const NALA_TIMELINE_CHIPS = 12;
+export const NALA_TIMELINE_LEVELS_PX = [28, 64, 100];
+export const NALA_MESSAGES_SHOWN = 8;
+export const DAY_MS = 86_400_000;
+export const WEEK_MS = 7 * DAY_MS;

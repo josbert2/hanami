@@ -84,11 +84,16 @@ ipcMain.handle("quick:save", async (event, id) => {
 });
 ipcMain.on("quick:edit", (event, id) => {
   const imagePath = isCards(event) ? captures.get(String(id)) : null;
-  if (imagePath) process.stdout.write(`${JSON.stringify({ edit: imagePath })}\n`);
+  if (imagePath && process.stdout.writable) process.stdout.write(`${JSON.stringify({ edit: imagePath })}\n`);
 });
 ipcMain.on("quick:dismiss", (event, id) => {
   if (isCards(event)) captures.delete(String(id));
 });
+
+// If the main process is gone, writing "edit" back fails with EPIPE; without a listener Electron shows its
+// "A JavaScript error occurred in the main process" dialog. With nobody left to talk to, the host just quits.
+process.stdout.on("error", () => app.quit());
+process.stdin.on("error", () => app.quit());
 
 app.on("window-all-closed", () => {});
 app.whenReady().then(() => {

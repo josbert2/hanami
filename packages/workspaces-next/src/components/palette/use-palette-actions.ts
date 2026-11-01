@@ -81,6 +81,7 @@ export const usePaletteActions = () => {
       // Every section of the app, so none depends on the rail or the sidebar's foot to be reached.
       ...SECTION_ITEMS.filter((item) => !SECTIONS_WITH_OWN_ACTION.has(item.view)).map((item) => ({ label: item.label, hint: item.title, isSection: true, run: () => void goToView(item.view) })),
       { label: "Mochi", hint: "Efectos de Mochi", isSection: true, run: () => void goToView("mochi") },
+      { label: "Nala", hint: "Su página", isSection: true, run: () => void goToView("nala") },
       ...PALETTE_SURFACES.map(([surface, label]) => ({ label: `Abrir ${label}`, hint: "panel lateral", run: () => openSurface(surface) })),
     ];
 

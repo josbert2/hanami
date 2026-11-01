@@ -1,0 +1,33 @@
+/* Nala in the bottom-left corner: a transparent iframe that only takes the mouse while the pointer is over her. */
+.nala-corner {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 140;
+  width: 420px;
+  height: 260px;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+  pointer-events: none;
+}
+.nala-corner[data-over="1"] { pointer-events: auto; }
+
+.nala-corner-paw {
+  position: fixed;
+  left: 10px;
+  bottom: 10px;
+  z-index: 140;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(29, 29, 32, 0.72);
+  color: rgba(255, 255, 255, 0.7);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.nala-corner-paw:hover { opacity: 1; }

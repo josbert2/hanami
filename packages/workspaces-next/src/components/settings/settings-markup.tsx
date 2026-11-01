@@ -37,6 +37,7 @@ import { StatesGroup } from "./states/states-group";
 import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
 import { UsageCard } from "./usage/usage-card";
+import { SettingsToolsNav } from "./settings-tools-nav";
 
 interface SettingsMarkupProps {
   isSectionShown: (key: string) => boolean;
@@ -264,6 +265,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Acerca de
         </span>
       </button>
+      <SettingsToolsNav />
     </nav>
     <div className="settings-inner">
       <LiteGroup isSectionShown={isSectionShown} />

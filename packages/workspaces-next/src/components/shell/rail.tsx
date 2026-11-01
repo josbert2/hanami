@@ -7,7 +7,7 @@ import { useGoToView } from "@/hooks/use-go-to-view";
 import type { View } from "@/views";
 import { ProfileFace } from "./profile-face";
 import { ProfileMenu } from "./profile-menu";
-import { MOCHI_LINK_ICON, RAIL_ITEMS, RAIL_SETTINGS_ITEM, type RailItem } from "./rail-items";
+import { MOCHI_LINK_ICON, NALA_LINK_ICON, RAIL_ITEMS, RAIL_SETTINGS_ITEM, type RailItem } from "./rail-items";
 
 const RailButton = ({ item, isCurrent, onSelect }: { item: RailItem; isCurrent: boolean; onSelect: (view: View) => void }) => (
   <button type="button" className="rail-item" data-view={item.view} aria-current={isCurrent} title={item.title} onClick={() => onSelect(item.view)}>
@@ -75,6 +75,10 @@ export const Rail = ({ currentView }: { currentView: View }) => {
       <button type="button" className="rail-item is-quiet" title="Efectos de Mochi" aria-current={currentView === "mochi" ? "page" : undefined} onClick={() => goToView("mochi")}>
         {MOCHI_LINK_ICON}
         <span>Mochi</span>
+      </button>
+      <button type="button" className="rail-item is-quiet" title="Nala" aria-current={currentView === "nala" ? "page" : undefined} onClick={() => goToView("nala")}>
+        {NALA_LINK_ICON}
+        <span>Nala</span>
       </button>
       <SyncDot />
     </nav>

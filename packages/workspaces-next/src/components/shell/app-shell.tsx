@@ -1,4 +1,5 @@
 import { CommandPalette } from "@/components/palette/command-palette";
+import { NalaCorner } from "@/components/nala/nala-corner";
 import { EdgeNotes } from "@/components/edgenotes/edgenotes";
 import { AfkLayer } from "@/components/settings/general/afk/afk-layer";
 import { GlassBackdrop } from "./glass-backdrop";
@@ -42,6 +43,7 @@ export const AppShell = () => {
       <AfkLayer />
       <CommandPalette />
       <ProfileDialog />
+      <NalaCorner />
     </div>
   );
 };
