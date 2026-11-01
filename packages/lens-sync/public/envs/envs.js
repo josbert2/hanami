@@ -86,6 +86,27 @@
   const cleanPath = (path) => path.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
   const MAX_ENV_BYTES = 256 * 1024;
 
+  // Adds variables to a file without touching the rest: a key already there gets its new value on its own line, a new
+  // key goes at the end. Comments and the other variables stay as they were.
+  const VARIABLE_LINE = /^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=/;
+  const mergeVariables = (original, added) => {
+    const lines = original.replace(/\n$/, "").split("\n");
+    if (lines.length === 1 && !lines[0]) lines.length = 0;
+    for (const line of added.split(/\r?\n/)) {
+      const name = line.match(VARIABLE_LINE)?.[1];
+      if (!name) continue;
+      const at = lines.findIndex((current) => current.match(VARIABLE_LINE)?.[1] === name);
+      if (at >= 0) lines[at] = line;
+      else lines.push(line);
+    }
+    return `${lines.join("\n")}\n`;
+  };
+  const decryptEntry = async (entry) => {
+    const content = await decrypt(entry.secret);
+    if (content === null) throw new Error("Este env se guardó con otra frase");
+    return content;
+  };
+
   const pushEnv = async (change) => {
     const result = await api("/push", { method: "POST", body: JSON.stringify({ changes: [change] }) });
     if (!result.accepted?.length) throw new Error("Otra PC lo cambió recién: recarga la página y vuelve a intentarlo");
@@ -93,10 +114,12 @@
   const saveEnv = async (existing, projectId, path, content) => {
     const cleaned = cleanPath(path);
     if (!cleaned || cleaned.startsWith("/") || cleaned.split("/").includes("..")) throw new Error("Ponle un nombre como .env o backend/.env");
-    const bytes = encoder.encode(content).length;
-    if (bytes > MAX_ENV_BYTES) throw new Error("Es demasiado grande para un .env");
     const workspaceId = projectId === NO_WORKSPACE ? null : projectId;
     const same = existing ?? envs.find((entry) => projectIdOf(entry) === projectId && entry.path === cleaned);
+    // "+ Nuevo env" with the name of one that's already saved adds to it, never replaces it.
+    if (same && !existing) content = mergeVariables(await decryptEntry(same), content);
+    const bytes = encoder.encode(content).length;
+    if (bytes > MAX_ENV_BYTES) throw new Error("Es demasiado grande para un .env");
     const now = Date.now();
     const item = {
       id: same?.id ?? crypto.randomUUID(),
@@ -127,7 +150,7 @@
     panel.className = "envs-editor";
     const path = Object.assign(document.createElement("input"), { value: entry?.path ?? ".env", placeholder: ".env", required: true, spellcheck: false });
     path.setAttribute("aria-label", "Nombre del archivo");
-    const text = Object.assign(document.createElement("textarea"), { value: content ?? "", placeholder: "CLAVE=valor", spellcheck: false, rows: 10 });
+    const text = Object.assign(document.createElement("textarea"), { value: content ?? "", placeholder: entry ? "CLAVE=valor" : "CLAVE=valor\nSi ya hay un archivo con este nombre, estas variables se le agregan: no se borra nada.", spellcheck: false, rows: entry ? 10 : 5 });
     text.setAttribute("aria-label", "Contenido del env");
     const error = Object.assign(document.createElement("p"), { className: "envs-error" });
     const save = Object.assign(document.createElement("button"), { type: "submit", className: "envs-button", textContent: "Guardar" });
@@ -404,11 +427,7 @@
     meta.textContent = `${entry.variables ?? 0} ${entry.variables === 1 ? "variable" : "variables"} · ${timeAgo(entry.updatedAt)}${entry.device ? ` · desde ${entry.device}` : ""}`;
     text.append(path, meta);
     let pre = null;
-    const open = async () => {
-      const content = await decrypt(entry.secret);
-      if (content === null) throw new Error("Este env se guardó con otra frase");
-      return content;
-    };
+    const open = () => decryptEntry(entry);
     const fail = (error) => alert(error.message);
     const view = button("Ver", () =>
       pre
@@ -477,6 +496,33 @@
         row.append(editing);
       }, fail);
     });
+    // One variable at a time: KEY and value, added to this file (or replacing that key's value) without touching the rest.
+    let adding = null;
+    const addVariable = button("+ Variable", () => {
+      if (adding) return void (adding.remove(), (adding = null));
+      adding = document.createElement("form");
+      adding.className = "envs-variable";
+      const name = Object.assign(document.createElement("input"), { placeholder: "CLAVE", required: true, spellcheck: false, pattern: "[A-Za-z_][\\w.\\-]*" });
+      name.setAttribute("aria-label", "Nombre de la variable");
+      const value = Object.assign(document.createElement("input"), { placeholder: "valor", spellcheck: false });
+      value.setAttribute("aria-label", "Valor");
+      const save = Object.assign(document.createElement("button"), { type: "submit", className: "envs-button", textContent: "Agregar" });
+      const error = Object.assign(document.createElement("p"), { className: "envs-error" });
+      adding.append(name, value, save, error);
+      adding.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+          await saveEnv(entry, projectIdOf(entry), entry.path, mergeVariables(await open(), `${name.value.trim()}=${value.value}`));
+          renderList();
+        } catch (failure) {
+          error.textContent = failure.message;
+          save.disabled = false;
+        }
+      });
+      row.append(adding);
+      name.focus();
+    });
     let confirmTimer = 0;
     const remove = button("Borrar", () => {
       if (remove.dataset.confirm !== "1") {
@@ -488,7 +534,7 @@
       clearTimeout(confirmTimer);
       removeEnv(entry).then(renderList, fail);
     });
-    acts.append(view, copy, download, edit, share, remove);
+    acts.append(addVariable, view, copy, download, edit, share, remove);
     main.append(text, acts);
     row.append(main);
     return row;

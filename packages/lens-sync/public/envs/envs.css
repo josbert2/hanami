@@ -102,3 +102,8 @@ input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
 .envs-editor textarea:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
 .envs-acts button[data-confirm="1"] { color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
 @media (max-width: 640px) { .envs-acts { flex-wrap: wrap; } }
+.envs-variable { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr auto; gap: 8px; margin: 0 10px 10px; padding: 10px 12px; border-radius: 10px; background: var(--raised-2); }
+.envs-variable input { height: 34px; font: 500 12.5px var(--mono); background: var(--raised); }
+.envs-variable .envs-button { height: 34px; padding: 0 16px; }
+.envs-variable .envs-error { grid-column: 1 / -1; }
+@media (max-width: 640px) { .envs-variable { grid-template-columns: 1fr; } }
