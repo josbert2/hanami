@@ -14,6 +14,7 @@
 
   let session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
   let key = null;
+  let hmacKey = null;
   let keyRecord = null;
   let envs = [];
   let workspaceNames = new Map();
@@ -70,15 +71,97 @@
     }
   };
 
+  // Same record Workspaces writes (envs.mjs upsert): AES-GCM with the tag apart and a 16-hex HMAC to compare contents.
+  const toBase64 = (bytes) => btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+  const encrypt = async (plain) => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, encoder.encode(plain)));
+    return { iv: toBase64(iv), tag: toBase64(sealed.slice(-16)), data: toBase64(sealed.slice(0, -16)) };
+  };
+  const contentHash = async (content) =>
+    Array.from(new Uint8Array(await crypto.subtle.sign("HMAC", hmacKey, encoder.encode(content))), (byte) => byte.toString(16).padStart(2, "0"))
+      .join("")
+      .slice(0, 16);
+  const countVariables = (content) => content.split(/\r?\n/).filter((line) => /^\s*(export\s+)?[A-Za-z_][\w.-]*\s*=/.test(line)).length;
+  const cleanPath = (path) => path.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
+  const MAX_ENV_BYTES = 256 * 1024;
+
+  const pushEnv = async (change) => {
+    const result = await api("/push", { method: "POST", body: JSON.stringify({ changes: [change] }) });
+    if (!result.accepted?.length) throw new Error("Otra PC lo cambió recién: recarga la página y vuelve a intentarlo");
+  };
+  const saveEnv = async (existing, projectId, path, content) => {
+    const cleaned = cleanPath(path);
+    if (!cleaned || cleaned.startsWith("/") || cleaned.split("/").includes("..")) throw new Error("Ponle un nombre como .env o backend/.env");
+    const bytes = encoder.encode(content).length;
+    if (bytes > MAX_ENV_BYTES) throw new Error("Es demasiado grande para un .env");
+    const workspaceId = projectId === NO_WORKSPACE ? null : projectId;
+    const same = existing ?? envs.find((entry) => projectIdOf(entry) === projectId && entry.path === cleaned);
+    const now = Date.now();
+    const item = {
+      id: same?.id ?? crypto.randomUUID(),
+      workspaceId,
+      path: cleaned,
+      secret: await encrypt(content),
+      hash: await contentHash(content),
+      variables: countVariables(content),
+      bytes,
+      device: "Web",
+      createdAt: same?.createdAt ?? now,
+      updatedAt: now,
+    };
+    const updatedAt = Math.max(now, (same?.syncedAt ?? 0) + 1);
+    const position = same?.position ?? Math.max(0, ...envs.map((entry) => entry.position ?? 0)) + 1;
+    await pushEnv({ store: "envs", id: item.id, updatedAt, data: { position, item } });
+    const saved = { ...item, syncedAt: updatedAt, position };
+    envs = same ? envs.map((entry) => (entry.id === same.id ? saved : entry)) : [...envs, saved];
+  };
+  const removeEnv = async (entry) => {
+    await pushEnv({ store: "envs", id: entry.id, updatedAt: Math.max(Date.now(), (entry.syncedAt ?? 0) + 1), deleted: true });
+    envs = envs.filter((candidate) => candidate.id !== entry.id);
+  };
+
+  // New env (entry null) or editing one: name and content, encrypted here before going up.
+  const editor = (projectId, entry, content, onClose) => {
+    const panel = document.createElement("form");
+    panel.className = "envs-editor";
+    const path = Object.assign(document.createElement("input"), { value: entry?.path ?? ".env", placeholder: ".env", required: true, spellcheck: false });
+    path.setAttribute("aria-label", "Nombre del archivo");
+    const text = Object.assign(document.createElement("textarea"), { value: content ?? "", placeholder: "CLAVE=valor", spellcheck: false, rows: 10 });
+    text.setAttribute("aria-label", "Contenido del env");
+    const error = Object.assign(document.createElement("p"), { className: "envs-error" });
+    const save = Object.assign(document.createElement("button"), { type: "submit", className: "envs-button", textContent: "Guardar" });
+    const cancel = button("Cancelar", onClose);
+    const bar = document.createElement("div");
+    bar.className = "envs-editor-bar";
+    bar.append(path, cancel, save);
+    panel.append(bar, text, error);
+    panel.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      save.disabled = true;
+      error.textContent = "";
+      try {
+        await saveEnv(entry, projectId, path.value, text.value);
+        renderList();
+      } catch (failure) {
+        error.textContent = failure.message;
+        save.disabled = false;
+      }
+    });
+    queueMicrotask(() => (entry ? text : path).focus());
+    return panel;
+  };
+
   const forgetSession = () => {
     session = null;
     key = null;
+    hmacKey = null;
     sessionStorage.removeItem(SESSION_KEY);
     show("step-login");
   };
 
   const loadEnvs = async () => {
-    const [records, workspaces, logoRecords] = await Promise.all([pullStore("envs"), pullStore("workspaces"), pullStore("logos", (change) => change.data)]);
+    const [records, workspaces, logoRecords] = await Promise.all([pullStore("envs", (change) => ({ device: change.device, ...change.data?.item, syncedAt: change.updatedAt, position: change.data?.position })), pullStore("workspaces"), pullStore("logos", (change) => change.data)]);
     keyRecord = records.get(KEY_RECORD_ID) ?? null;
     records.delete(KEY_RECORD_ID);
     envs = [...records.values()].filter((entry) => entry.secret);
@@ -271,7 +354,14 @@
     const back = button("← Proyectos", () => openProject(null));
     const title = document.createElement("h2");
     title.textContent = name;
-    head.append(back, projectLogo(projectId, name), title);
+    let adding = null;
+    const add = button("+ Nuevo env", () => {
+      if (adding) return void (adding.remove(), (adding = null));
+      adding = editor(projectId, null, "", () => (adding.remove(), (adding = null)));
+      head.after(adding);
+    });
+    add.classList.add("envs-crumb-add");
+    head.append(back, projectLogo(projectId, name), title, add);
     list.append(head);
     const shown = envs
       .filter((entry) => projectIdOf(entry) === projectId)
@@ -280,7 +370,7 @@
     if (!shown.length) {
       const empty = document.createElement("p");
       empty.className = "envs-empty";
-      empty.textContent = query ? "Ningún archivo coincide" : `${name} no tiene envs guardados. Guárdalos desde Workspaces → Ajustes → Contraseñas → Envs.`;
+      empty.textContent = query ? "Ningún archivo coincide" : `${name} no tiene envs guardados. Agrégalo con «+ Nuevo env» o desde Workspaces → Ajustes → Contraseñas → Envs.`;
       list.append(empty);
       return;
     }
@@ -379,7 +469,26 @@
       panel.append(label("Vence en", expiry), label("Se puede abrir", views), create, result);
       row.append(panel);
     });
-    acts.append(view, copy, download, share);
+    let editing = null;
+    const edit = button("Editar", () => {
+      if (editing) return void (editing.remove(), (editing = null));
+      open().then((content) => {
+        editing = editor(projectIdOf(entry), entry, content, () => (editing.remove(), (editing = null)));
+        row.append(editing);
+      }, fail);
+    });
+    let confirmTimer = 0;
+    const remove = button("Borrar", () => {
+      if (remove.dataset.confirm !== "1") {
+        remove.dataset.confirm = "1";
+        remove.textContent = "¿Borrar?";
+        confirmTimer = setTimeout(() => ((remove.dataset.confirm = "0"), (remove.textContent = "Borrar")), 3000);
+        return;
+      }
+      clearTimeout(confirmTimer);
+      removeEnv(entry).then(renderList, fail);
+    });
+    acts.append(view, copy, download, edit, share, remove);
     main.append(text, acts);
     row.append(main);
     return row;
@@ -413,7 +522,8 @@
     submit.textContent = "Abriendo…";
     try {
       const raw = await window.scrypt(encoder.encode(form.passphrase.value.normalize("NFC")), base64(keyRecord.salt), SCRYPT_PARAMS);
-      key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+      key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+      hmacKey = await crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
       if ((await decrypt(keyRecord.check)) !== CHECK_TEXT) {
         key = null;
         throw new Error("No es la frase de tus envs");
@@ -433,6 +543,7 @@
   $("search").addEventListener("input", renderList);
   $("lock").addEventListener("click", () => {
     key = null;
+    hmacKey = null;
     $("list").replaceChildren();
     show("step-passphrase");
   });
