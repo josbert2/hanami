@@ -1,0 +1,57 @@
+/* Mis envs (public/envs): the Grafito look of the landing (public/styles.css), on its own so the page stays light. */
+:root {
+  --font: "Inter", -apple-system, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --ground: #1a1a1a; --raised: #202020; --raised-2: #262626;
+  --ink: #ededed; --ink-2: #d6d6d6; --dim: #a3a3a3; --dim-3: #6b6b6b;
+  --hairline: #262626; --hairline-strong: #2e2e2e;
+  --accent: #c6f432; --error: #ff8d97;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--ground); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.envs-page { max-width: 880px; margin: 0 auto; padding: 24px 24px 48px; display: grid; gap: 24px; }
+.envs-top { display: flex; align-items: center; gap: 12px; }
+.envs-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 600; margin-right: auto; }
+.envs-brand img { border-radius: 8px; }
+.envs-who { color: var(--dim); font-size: 13px; }
+
+.envs-card { max-width: 420px; width: 100%; margin: 6vh auto 0; padding: 28px; border-radius: 24px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline-strong); display: grid; gap: 8px; }
+h1 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+.envs-sub { color: var(--dim); }
+.envs-form { display: grid; gap: 12px; margin-top: 12px; }
+.envs-form label { display: grid; gap: 6px; }
+.envs-form label span { color: var(--dim); font-size: 12px; font-weight: 500; }
+input { height: 40px; padding: 0 12px; border: 0; border-radius: 12px; outline: none; background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
+.envs-error { min-height: 1em; color: var(--error); font-size: 12.5px; }
+.envs-error:empty { display: none; }
+.envs-button { height: 40px; border: 0; border-radius: 12px; background: var(--accent); color: #111; font-weight: 600; cursor: pointer; }
+.envs-button:disabled { opacity: 0.6; cursor: progress; }
+.envs-ghost { height: 34px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink-2); font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.envs-ghost:hover { background: var(--raised-2); }
+:is(button, input, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.envs-list-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.envs-list-head h1 { margin-right: auto; }
+.envs-search { width: 280px; }
+.envs-list { display: grid; gap: 18px; }
+.envs-group h2 { font-size: 12px; font-weight: 600; color: var(--dim-3); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 4px 8px; }
+.envs-group-rows { display: grid; gap: 6px; }
+.envs-row { border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); }
+.envs-row-main { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; }
+.envs-row-text { flex: 1; min-width: 0; display: grid; }
+.envs-row-text b { font: 500 13px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.envs-row-text span { color: var(--dim); font-size: 12px; }
+.envs-acts { display: flex; gap: 6px; }
+.envs-content { margin: 0 10px 10px; padding: 12px 14px; max-height: 360px; overflow: auto; border-radius: 10px; background: var(--raised-2); font: 500 12px/1.6 var(--mono); white-space: pre; color: var(--ink); }
+.envs-empty { color: var(--dim); text-align: center; padding: 40px 0; }
+.envs-foot { color: var(--dim-3); font-size: 12px; text-align: center; }
+@media (max-width: 640px) {
+  .envs-list-head { flex-wrap: wrap; }
+  .envs-search { order: 3; width: 100%; }
+  .envs-row-main { flex-wrap: wrap; }
+}

@@ -276,7 +276,11 @@ const route = async (request, response) => {
   if (parts[1] === "pull" && method === "GET") {
     const since = Number(url.searchParams.get("since")) || 0;
     const limit = Math.min(PULL_PAGE, Math.max(1, Number(url.searchParams.get("limit")) || PULL_PAGE));
-    const [rows] = await pool.query("SELECT store, id, data, deleted, updated_at, device, seq FROM records WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?", [device.user_id, since, limit]);
+    // ?store= reads a single store (the Mis envs page only needs "envs", not the whole account).
+    const store = url.searchParams.get("store");
+    const [rows] = store
+      ? await pool.query("SELECT store, id, data, deleted, updated_at, device, seq FROM records WHERE user_id = ? AND store = ? AND seq > ? ORDER BY seq LIMIT ?", [device.user_id, store, since, limit])
+      : await pool.query("SELECT store, id, data, deleted, updated_at, device, seq FROM records WHERE user_id = ? AND seq > ? ORDER BY seq LIMIT ?", [device.user_id, since, limit]);
     const changes = rows.map((row) => ({ store: row.store, id: row.id, updatedAt: Number(row.updated_at), device: row.device, deleted: Boolean(row.deleted), data: row.data === null ? null : JSON.parse(row.data), seq: Number(row.seq) }));
     return sendJson(response, 200, { changes, cursor: changes.at(-1)?.seq ?? since, more: rows.length === limit });
   }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis envs · Lens</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/envs/envs.css">
+<script src="/envs/scrypt.js" defer></script>
+<script src="/envs/envs.js" defer></script>
+</head>
+<body>
+<main class="envs-page">
+  <header class="envs-top">
+    <a class="envs-brand" href="/"><img src="/assets/icon-128.png" alt="" width="28" height="28">Lens</a>
+    <span class="envs-who" id="who" hidden></span>
+    <button type="button" class="envs-ghost" id="logout" hidden>Salir</button>
+  </header>
+
+  <section class="envs-card" id="step-login">
+    <h1>Mis envs</h1>
+    <p class="envs-sub">Los .env que guardaste en Workspaces → Contraseñas → Envs. Entra con tu cuenta del sync.</p>
+    <form id="login-form" class="envs-form">
+      <label><span>Correo</span><input type="email" name="email" autocomplete="username" required></label>
+      <label><span>Contraseña de la cuenta</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="envs-error" id="login-error" role="alert"></p>
+      <button type="submit" class="envs-button">Entrar</button>
+    </form>
+  </section>
+
+  <section class="envs-card" id="step-passphrase" hidden>
+    <h1>Tu frase</h1>
+    <p class="envs-sub">La misma que pusiste en Workspaces. Los envs se abren aquí, en el navegador: la frase no sale de esta página.</p>
+    <form id="passphrase-form" class="envs-form">
+      <label><span>Frase de los envs</span><input type="password" name="passphrase" autocomplete="off" required minlength="8"></label>
+      <p class="envs-error" id="passphrase-error" role="alert"></p>
+      <button type="submit" class="envs-button">Abrir</button>
+    </form>
+  </section>
+
+  <section id="step-list" hidden>
+    <div class="envs-list-head">
+      <h1>Mis envs</h1>
+      <input type="search" id="search" class="envs-search" placeholder="Buscar por archivo o workspace" aria-label="Buscar envs">
+      <button type="button" class="envs-ghost" id="lock">Cerrar con llave</button>
+    </div>
+    <div id="list" class="envs-list"></div>
+  </section>
+
+  <p class="envs-foot">Se descifran solo en este navegador con tu frase. El servidor guarda únicamente texto cifrado.</p>
+</main>
+</body>
+</html>
