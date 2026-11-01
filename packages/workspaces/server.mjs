@@ -24,6 +24,7 @@ import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.m
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
+import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
@@ -3500,6 +3501,50 @@ const route = async (request, response) => {
     }
     if (isLocked()) throw new HttpError(423, "La bóveda está bloqueada");
     touchUnlock();
+    // Envs (envs.mjs): the workspaces' .env files, encrypted with your passphrase so they can travel to your other PCs.
+    if (parts[2] === "envs") {
+      const workspaceOf = (workspaceId) => {
+        const workspace = findWorkspace(String(workspaceId ?? ""));
+        if (!workspace) throw new HttpError(404, "Ese workspace no existe");
+        return workspace;
+      };
+      try {
+        if (!parts[3] && method === "GET") return sendJson(response, 200, envsStatus());
+        if (parts[3] === "passphrase" && method === "POST") {
+          const result = setEnvsPassphrase((await readBody(request)).passphrase);
+          broadcast({ type: "vault" });
+          return sendJson(response, 200, result);
+        }
+        if (parts[3] === "forget" && method === "POST") {
+          const result = forgetEnvsKey();
+          broadcast({ type: "vault" });
+          return sendJson(response, 200, result);
+        }
+        if (parts[3] === "scan" && method === "GET") return sendJson(response, 200, scanWorkspaceEnvs(workspaceOf(url.searchParams.get("workspaceId"))));
+        if (!parts[3] && method === "POST") {
+          const body = await readBody(request);
+          const saved = body.content === undefined ? saveWorkspaceEnv(workspaceOf(body.workspaceId), body.path) : saveEnvText({ workspaceId: body.workspaceId ? workspaceOf(body.workspaceId).id : null, path: body.path, content: body.content });
+          broadcast({ type: "vault" });
+          return sendJson(response, 201, saved);
+        }
+        if (parts[3] && parts[4] === "reveal" && method === "GET") return sendJson(response, 200, { content: revealEnv(parts[3]) });
+        if (parts[3] && parts[4] === "restore" && method === "POST") {
+          const entry = envsStatus().envs.find((candidate) => candidate.id === parts[3]);
+          if (!entry) throw new HttpError(404, "Ese env ya no existe");
+          if (!entry.workspaceId) throw new HttpError(400, "Ese env no es de un workspace: cópialo a mano");
+          return sendJson(response, 200, restoreEnv(parts[3], workspaceOf(entry.workspaceId)));
+        }
+        if (parts[3] && !parts[4] && method === "DELETE") {
+          deleteEnv(parts[3]);
+          broadcast({ type: "vault" });
+          return sendJson(response, 200, { ok: true });
+        }
+      } catch (error) {
+        if (error instanceof EnvsError) throw new HttpError(error.status, error.message);
+        throw error;
+      }
+      throw new HttpError(404, "No existe");
+    }
     if (!parts[2] && method === "GET") return sendJson(response, 200, listVault());
     if (!parts[2] && method === "POST") {
       const body = await readBody(request);

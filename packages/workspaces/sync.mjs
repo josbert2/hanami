@@ -6,7 +6,7 @@
 //
 // What never leaves this PC: sync.json (the session), checkpoints (git SHAs of local repos), each profile's Claude login
 // folder (the profile itself syncs), the active profile, Mochi's licensed companion files, the per-device prefs (current view, last seen…) and, for now,
-// credentials (encrypted with this machine's key). Workspace folders are per PC: a workspace made on another PC shows
+// credentials (encrypted with this machine's key). Envs do travel, encrypted with your passphrase (envs.mjs). Workspace folders are per PC: a workspace made on another PC shows
 // up here once you pick its folder on this one (sync-paths.json).
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
@@ -207,6 +207,8 @@ const STORES = {
   "agent-comments": { file: "agent-comments.json", adapter: autoAdapter() },
   mentor: { file: "mentor.json", adapter: autoAdapter() },
   prefs: { file: "prefs.json", adapter: prefsAdapter },
+  // Already encrypted with the passphrase from envs.mjs: Lens Sync only gets ciphertext.
+  envs: { file: "envs.json", adapter: autoAdapter() },
 };
 const fileOf = (store) => join(CONFIG_DIRECTORY, STORES[store].file);
 const SYNCED_FILES = new Set(Object.values(STORES).map((entry) => entry.file));
