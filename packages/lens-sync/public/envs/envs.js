@@ -136,12 +136,11 @@
     const updatedAt = Math.max(now, (same?.syncedAt ?? 0) + 1);
     const position = same?.position ?? Math.max(0, ...envs.map((entry) => entry.position ?? 0)) + 1;
     await pushEnv({ store: "envs", id: item.id, updatedAt, data: { position, item } });
-    const saved = { ...item, syncedAt: updatedAt, position };
-    envs = same ? envs.map((entry) => (entry.id === same.id ? saved : entry)) : [...envs, saved];
+    await loadEnvs();
   };
   const removeEnv = async (entry) => {
     await pushEnv({ store: "envs", id: entry.id, updatedAt: Math.max(Date.now(), (entry.syncedAt ?? 0) + 1), deleted: true });
-    envs = envs.filter((candidate) => candidate.id !== entry.id);
+    await loadEnvs();
   };
 
   // New env (entry null) or editing one: name and content, encrypted here before going up.
@@ -187,7 +186,8 @@
     const [records, workspaces, logoRecords] = await Promise.all([pullStore("envs", (change) => ({ device: change.device, ...change.data?.item, syncedAt: change.updatedAt, position: change.data?.position })), pullStore("workspaces"), pullStore("logos", (change) => change.data)]);
     keyRecord = records.get(KEY_RECORD_ID) ?? null;
     records.delete(KEY_RECORD_ID);
-    envs = [...records.values()].filter((entry) => entry.secret);
+    // One per file: the same id never shows twice, whatever came down.
+    envs = [...new Map([...records.values()].filter((entry) => entry.secret).map((entry) => [entry.id, entry])).values()];
     workspaceNames = new Map([...workspaces.values()].map((workspace) => [workspace.id, workspace.name]));
     // Each PC uploads the logos of the workspaces it has (logos.mjs in Workspaces); a workspace of the same name on
     // another PC borrows it.
