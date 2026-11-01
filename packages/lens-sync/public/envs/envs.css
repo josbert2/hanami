@@ -55,3 +55,14 @@ input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
   .envs-search { order: 3; width: 100%; }
   .envs-row-main { flex-wrap: wrap; }
 }
+
+/* Proyecto → envs */
+.envs-projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.envs-project { display: grid; gap: 2px; padding: 14px 16px; border: 0; border-radius: 16px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hairline); text-align: left; cursor: pointer; }
+.envs-project:hover { background: var(--raised-2); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+.envs-project b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.envs-project span { color: var(--accent); font-size: 12.5px; font-weight: 500; }
+.envs-project[data-empty="1"] b { color: var(--dim); font-weight: 500; }
+.envs-project[data-empty="1"] span { color: var(--dim-3); }
+.envs-crumb { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.envs-crumb h2 { font-size: 16px; font-weight: 600; }

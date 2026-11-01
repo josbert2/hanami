@@ -120,31 +120,89 @@
     setTimeout(() => (element.textContent = before), 1400);
   };
 
-  const renderList = () => {
-    const query = $("search").value.trim().toLowerCase();
-    const shown = envs
-      .filter((entry) => !query || `${entry.path} ${nameOf(entry.workspaceId)}`.toLowerCase().includes(query))
-      .sort((first, second) => nameOf(first.workspaceId).localeCompare(nameOf(second.workspaceId), "es") || first.path.localeCompare(second.path));
-    const list = $("list");
-    list.replaceChildren();
+  // Proyecto → envs: first the projects (every workspace of the account, the ones with envs first); a project opens
+  // its own envs. "#p=<id>" in the URL keeps the open project on reload.
+  const NO_WORKSPACE = "sin-workspace";
+  const projectIdOf = (entry) => entry.workspaceId ?? NO_WORKSPACE;
+  const currentProject = () => new URLSearchParams(location.hash.slice(1)).get("p");
+  const openProject = (id) => {
+    location.hash = id ? `p=${encodeURIComponent(id)}` : "";
+    $("search").value = "";
+    renderList();
+  };
+
+  const renderProjects = (list, query) => {
+    const counts = new Map();
+    for (const entry of envs) counts.set(projectIdOf(entry), (counts.get(projectIdOf(entry)) ?? 0) + 1);
+    const projects = [...workspaceNames].map(([id, name]) => ({ id, name, count: counts.get(id) ?? 0 }));
+    for (const id of counts.keys()) if (!workspaceNames.has(id)) projects.push({ id, name: id === NO_WORKSPACE ? "Sin workspace" : "Workspace", count: counts.get(id) });
+    const shown = projects
+      .filter((project) => !query || project.name.toLowerCase().includes(query))
+      .sort((first, second) => Number(second.count > 0) - Number(first.count > 0) || first.name.localeCompare(second.name, "es"));
     if (!shown.length) {
-      list.innerHTML = `<p class="envs-empty">${envs.length ? "Nada coincide con la búsqueda" : "Todavía no hay envs guardados"}</p>`;
+      list.innerHTML = `<p class="envs-empty">${projects.length ? "Ningún proyecto se llama así" : "Todavía no hay proyectos en tu cuenta"}</p>`;
       return;
     }
-    const groups = new Map();
-    for (const entry of shown) (groups.get(nameOf(entry.workspaceId)) ?? groups.set(nameOf(entry.workspaceId), []).get(nameOf(entry.workspaceId))).push(entry);
-    for (const [name, entries] of groups) {
-      const group = document.createElement("section");
-      group.className = "envs-group";
-      const title = document.createElement("h2");
-      title.textContent = name;
-      const rows = document.createElement("div");
-      rows.className = "envs-group-rows";
-      for (const entry of entries) rows.append(renderRow(entry));
-      group.append(title, rows);
-      list.append(group);
+    const grid = document.createElement("div");
+    grid.className = "envs-projects";
+    for (const project of shown) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "envs-project";
+      card.dataset.empty = project.count ? "0" : "1";
+      const name = document.createElement("b");
+      name.textContent = project.name;
+      const count = document.createElement("span");
+      count.textContent = project.count ? `${project.count} ${project.count === 1 ? "env" : "envs"}` : "Sin envs";
+      card.append(name, count);
+      card.addEventListener("click", () => openProject(project.id));
+      grid.append(card);
+    }
+    list.append(grid);
+    if (!envs.length) {
+      const hint = document.createElement("p");
+      hint.className = "envs-empty";
+      hint.textContent = "Todavía no guardaste envs: en Workspaces → Ajustes → Contraseñas → Envs elige un proyecto y guarda sus .env.";
+      list.append(hint);
     }
   };
+
+  const renderProject = (list, projectId, query) => {
+    const name = projectId === NO_WORKSPACE ? "Sin workspace" : (workspaceNames.get(projectId) ?? "Workspace");
+    const head = document.createElement("div");
+    head.className = "envs-crumb";
+    const back = button("← Proyectos", () => openProject(null));
+    const title = document.createElement("h2");
+    title.textContent = name;
+    head.append(back, title);
+    list.append(head);
+    const shown = envs
+      .filter((entry) => projectIdOf(entry) === projectId)
+      .filter((entry) => !query || entry.path.toLowerCase().includes(query))
+      .sort((first, second) => first.path.localeCompare(second.path));
+    if (!shown.length) {
+      const empty = document.createElement("p");
+      empty.className = "envs-empty";
+      empty.textContent = query ? "Ningún archivo coincide" : `${name} no tiene envs guardados. Guárdalos desde Workspaces → Ajustes → Contraseñas → Envs.`;
+      list.append(empty);
+      return;
+    }
+    const rows = document.createElement("div");
+    rows.className = "envs-group-rows";
+    for (const entry of shown) rows.append(renderRow(entry));
+    list.append(rows);
+  };
+
+  const renderList = () => {
+    const query = $("search").value.trim().toLowerCase();
+    const projectId = currentProject();
+    $("search").placeholder = projectId ? "Buscar archivo" : "Buscar proyecto";
+    const list = $("list");
+    list.replaceChildren();
+    if (projectId) renderProject(list, projectId, query);
+    else renderProjects(list, query);
+  };
+  addEventListener("hashchange", () => key && renderList());
 
   const renderRow = (entry) => {
     const row = document.createElement("div");
