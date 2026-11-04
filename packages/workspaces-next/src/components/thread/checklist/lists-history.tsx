@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { useNow } from "@/hooks/use-now";
 import { relativeTime } from "@/utils/relative-time";
 import { ProgressBar } from "./checklist";
-import { type ArchivedList, forgetArchivedList, useListHistory } from "./checklist-history";
+import { type ArchivedList, forgetArchivedList, listNameOf, renameArchivedList, sessionListIdOf, useListHistory } from "./checklist-history";
+import { useChecklistDoc, useChecklistStore } from "./checklist-store";
 import { type Placement, placeUnder } from "./plan-panel";
 
 const STATUS_MARK: Record<ArchivedList["phases"][number]["items"][number]["status"], string> = { done: "✓", running: "•", pending: "○" };
@@ -16,8 +17,18 @@ const HistoryIcon = () => (
   </svg>
 );
 
-const ArchivedRow = ({ list, workspaceId, now, onOpen }: { list: ArchivedList; workspaceId: string; now: number; onOpen: (sessionId: string) => void }) => {
+interface ArchivedRowProps {
+  list: ArchivedList;
+  workspaceId: string;
+  now: number;
+  isActive: boolean;
+  onOpen: (sessionId: string) => void;
+  onActivate: (list: ArchivedList) => void;
+}
+
+const ArchivedRow = ({ list, workspaceId, now, isActive, onOpen, onActivate }: ArchivedRowProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [draftName, setDraftName] = useState<string | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const timer = useRef(0);
   const forget = () => {
@@ -29,11 +40,29 @@ const ArchivedRow = ({ list, workspaceId, now, onOpen }: { list: ArchivedList; w
     window.clearTimeout(timer.current);
     forgetArchivedList(workspaceId, list.id);
   };
+  const saveName = () => {
+    if (draftName !== null) renameArchivedList(workspaceId, list.id, draftName);
+    setDraftName(null);
+  };
   return (
-    <li className="lh-row" data-complete={list.completedAt ? "" : undefined}>
-      <button type="button" className="lh-row-main" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
+    <li className="lh-row" data-complete={list.completedAt ? "" : undefined} data-active={isActive || undefined}>
+      {draftName !== null ? (
+        <form
+          className="lh-rename"
+          onSubmit={(event) => {
+            event.preventDefault();
+            saveName();
+          }}
+        >
+          <input value={draftName} onChange={(event) => setDraftName(event.target.value)} onBlur={saveName} onKeyDown={(event) => event.key === "Escape" && (event.stopPropagation(), setDraftName(null))} placeholder={list.title} aria-label="Nombre de la lista" autoFocus />
+        </form>
+      ) : null}
+      <button type="button" className="lh-row-main" aria-expanded={isOpen} hidden={draftName !== null} onClick={() => setIsOpen(!isOpen)}>
         <span className="lh-row-text">
-          <b>{list.title}</b>
+          <b>
+            {listNameOf(list)}
+            {isActive ? <em className="lh-active">Activa</em> : null}
+          </b>
           <span>
             {list.sessionTitle ? `${list.sessionTitle} · ` : ""}
             {list.completedAt ? `terminada ${relativeTime(list.completedAt, now)}` : relativeTime(list.updatedAt, now)}
@@ -60,6 +89,14 @@ const ArchivedRow = ({ list, workspaceId, now, onOpen }: { list: ArchivedList; w
             </div>
           ))}
           <div className="lh-actions">
+            {isActive ? null : (
+              <button type="button" className="plan-pick-btn is-main" title="La deja como el plan de la cabecera de su sesión" onClick={() => onActivate(list)}>
+                Activar
+              </button>
+            )}
+            <button type="button" className="plan-pick-btn" onClick={() => setDraftName(listNameOf(list))}>
+              Renombrar
+            </button>
             <button type="button" className="plan-pick-btn" onClick={() => onOpen(list.sessionId)}>
               Abrir la sesión
             </button>
@@ -77,6 +114,11 @@ const ArchivedRow = ({ list, workspaceId, now, onOpen }: { list: ArchivedList; w
 // finished ones, newest first. A list opens to show its items as they were left; from there, back to its session.
 export const ListsHistoryButton = ({ workspaceId }: { workspaceId: string }) => {
   const lists = useListHistory(workspaceId);
+  const current = useChecklistStore((state) => state.current);
+  const currentDoc = useChecklistDoc(current.sessionId);
+  // The plan the header shows for the session on screen: the one you picked, else the session's latest.
+  const activeListId = current.sessionId ? (currentDoc.panelListId ?? current.checklists.activeId) : null;
+  const isActive = (list: ArchivedList) => list.sessionId === current.sessionId && sessionListIdOf(list) === activeListId;
   const navigate = useNavigate();
   const now = useNow();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -120,6 +162,12 @@ export const ListsHistoryButton = ({ workspaceId }: { workspaceId: string }) => 
     setIsOpen(false);
     void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } });
   };
+  // Activar: that list becomes the plan of its session's header (and its panel opens), going to the session if needed.
+  const activate = (list: ArchivedList) => {
+    if (list.sessionId !== current.sessionId) open(list.sessionId);
+    else setIsOpen(false);
+    useChecklistStore.getState().openPanel(list.sessionId, sessionListIdOf(list));
+  };
   const tip = `Listas de este workspace · ${inProgress.length} en curso, ${finished.length} terminadas`;
   return (
     <>
@@ -144,7 +192,7 @@ export const ListsHistoryButton = ({ workspaceId }: { workspaceId: string }) => 
                     <h4 className="lh-heading">En curso · {inProgress.length}</h4>
                     <ul className="lh-list">
                       {inProgress.map((list) => (
-                        <ArchivedRow key={list.id} list={list} workspaceId={workspaceId} now={now} onOpen={open} />
+                        <ArchivedRow key={list.id} list={list} workspaceId={workspaceId} now={now} isActive={isActive(list)} onOpen={open} onActivate={activate} />
                       ))}
                     </ul>
                   </section>
@@ -154,7 +202,7 @@ export const ListsHistoryButton = ({ workspaceId }: { workspaceId: string }) => 
                     <h4 className="lh-heading">Terminadas · {finished.length}</h4>
                     <ul className="lh-list">
                       {finished.map((list) => (
-                        <ArchivedRow key={list.id} list={list} workspaceId={workspaceId} now={now} onOpen={open} />
+                        <ArchivedRow key={list.id} list={list} workspaceId={workspaceId} now={now} isActive={isActive(list)} onOpen={open} onActivate={activate} />
                       ))}
                     </ul>
                   </section>

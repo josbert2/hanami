@@ -274,3 +274,7 @@ li[data-status="running"] > .cl-update-mark { background: var(--state-working); 
 .lh-phase li[data-status="done"] > span { color: var(--state-done, var(--accent)); }
 .lh-actions { display: flex; gap: 6px; padding-top: 4px; }
 .plan-pick-btn.is-danger { border-color: var(--state-error, #f2555a); color: var(--state-error, #f2555a); }
+.lh-active { margin-left: 8px; padding: 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font: 600 10.5px/1.4 var(--font); font-style: normal; vertical-align: 1px; }
+.lh-row[data-active] .lh-row-main { box-shadow: inset 2px 0 0 var(--accent); }
+.lh-rename { padding: 4px 6px; }
+.lh-rename input { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 8px; background: var(--env-bg, transparent); color: var(--ink); font: inherit; font-size: 13px; outline: none; }

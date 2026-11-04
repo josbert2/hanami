@@ -206,7 +206,6 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
         <PedidosChip workspaceId={workspace.id} />
         <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={sessionId} />
         <PlanButton />
-      <ListsHistoryButton workspaceId={workspace.id} />
         <ListsHistoryButton workspaceId={workspace.id} />
         <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
@@ -244,6 +243,7 @@ export const ThreadHeader = (props: ThreadHeaderProps) => {
       <span className="spacer" />
       <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={props.sessionId} />
       <PlanButton />
+      <ListsHistoryButton workspaceId={workspace.id} />
       <EnvironmentButton workspace={workspace} runs={runs} />
       <Px0Button workspace={workspace} />
       <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} />

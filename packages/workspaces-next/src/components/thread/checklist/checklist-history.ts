@@ -10,6 +10,8 @@ export interface ArchivedList {
   sessionId: string;
   sessionTitle: string;
   title: string;
+  /** Your own name for it (Renombrar); the title Claude gave stays underneath. */
+  name?: string;
   isPhased: boolean;
   phases: { title: string | null; items: { text: string; status: ChecklistStatus }[] }[];
   done: number;
@@ -67,6 +69,7 @@ export const archiveSessionLists = (workspaceId: string, sessionId: string, sess
       sessionId,
       sessionTitle: sessionTitle || previous?.sessionTitle || "",
       title: list.title,
+      ...(previous?.name ? { name: previous.name } : {}),
       isPhased: list.isPhased,
       phases: list.phases.map((phase) => ({ title: phase.title, items: phase.items.map((item) => ({ text: item.text, status: item.status })) })),
       done: list.done,
@@ -82,6 +85,20 @@ export const archiveSessionLists = (workspaceId: string, sessionId: string, sess
   }
   if (isChanged) save(workspaceId, history);
 };
+
+export const renameArchivedList = (workspaceId: string, id: string, name: string) =>
+  save(
+    workspaceId,
+    readListHistory(workspaceId).map((list) => {
+      if (list.id !== id) return list;
+      const { name: _previous, ...rest } = list;
+      return name.trim() && name.trim() !== list.title ? { ...rest, name: name.trim() } : rest;
+    }),
+  );
+
+export const listNameOf = (list: ArchivedList) => list.name || list.title;
+/** The list's id inside its session (what the plan panel and the checklist store use). */
+export const sessionListIdOf = (list: ArchivedList) => list.id.slice(list.sessionId.length + 1);
 
 export const forgetArchivedList = (workspaceId: string, id: string) => save(workspaceId, readListHistory(workspaceId).filter((list) => list.id !== id));
 

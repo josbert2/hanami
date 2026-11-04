@@ -12,7 +12,7 @@ const MARKS = { done: "x", running: "~", pending: " " };
 const day = (time) => (time ? new Date(time).toISOString().slice(0, 10) : "");
 
 const renderList = (list) => {
-  const lines = [`### ${list.title} · ${list.done}/${list.total}`, ""];
+  const lines = [`### ${list.name || list.title} · ${list.done}/${list.total}`, ""];
   const when = list.completedAt ? `terminada ${day(list.completedAt)}` : `actualizada ${day(list.updatedAt)}`;
   lines.push(`${list.sessionTitle ? `Sesión «${list.sessionTitle}» · ` : ""}${when}`, "");
   for (const phase of list.phases ?? []) {
