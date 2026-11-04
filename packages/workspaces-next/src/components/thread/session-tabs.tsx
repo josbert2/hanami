@@ -1,4 +1,5 @@
 import { TabStripEmber } from "./tab-strip-ember";
+import { useBackgroundStore } from "@/live/background-store";
 import "@/styles/tabbar-v4.css";
 
 // How long the success sweep takes to cross a tab that just finished (matches its CSS animation).
@@ -173,10 +174,16 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // A tab without a session yet is only "working" when it's the open one starting its run: hasViewRun belongs to the
   // view on screen, not to every draft.
   const statusFor = (tab: ShownTab): SessionTabStatus => (!tab.sessionId ? (hasViewRun && tab.isActive ? "working" : "idle") : statusOf(tab));
-  // Agents working in a workspace from a session with no tab here (another session, a team agent, a pedido): the tabs
-  // of that workspace get a blue spinner, so it's visible that something is going on there.
+  // Agents working where the tab doesn't show it: agents left in the background after the session's turn ended, or a
+  // run of the workspace from a session with no tab here (another session, a team agent, a pedido). That tab, or the
+  // workspace's tabs, get a blue spinner, so it's visible that something is going on there.
+  const background = useBackgroundStore((state) => state.bySession);
   const tabSessionIds = new Set(shown.map((tab) => tab.sessionId).filter(Boolean));
-  const busyWorkspaceIds = new Set(Object.values(runs).filter((run) => run.state === "working" && run.source !== "studio" && !(run.sessionId && tabSessionIds.has(run.sessionId))).map((run) => run.workspaceId));
+  const busyWorkspaceIds = new Set([
+    ...Object.values(runs).filter((run) => run.state === "working" && run.source !== "studio" && !(run.sessionId && tabSessionIds.has(run.sessionId))).map((run) => run.workspaceId),
+    ...Object.entries(background).filter(([backgroundSessionId]) => !tabSessionIds.has(backgroundSessionId)).map(([, entry]) => entry.workspaceId),
+  ]);
+  const isBusyElsewhere = (tab: ShownTab) => Boolean((tab.sessionId && background[tab.sessionId]?.tasks.length) || (tab.workspaceId && busyWorkspaceIds.has(tab.workspaceId)));
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -626,7 +633,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               <span className="tabbar-flare is-right" aria-hidden="true" />
               <span className="tabbar-icw">
                 <SessionTabIcon workspace={workspace} />
-                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : tab.workspaceId && busyWorkspaceIds.has(tab.workspaceId) ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en este workspace" /> : null}
+                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : isBusyElsewhere(tab) ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en segundo plano" /> : null}
               </span>
               <span className="tabbar-num" aria-hidden="true">
                 {tabNumber(index, shown.length)}
