@@ -28,6 +28,7 @@ import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv,
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
+import { writeListsToRepos } from "./listas.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
@@ -3581,9 +3582,11 @@ const route = async (request, response) => {
   }
   if (parts[1] === "prefs" && method === "GET") return sendJson(response, 200, url.searchParams.has("synced") ? readSyncedPrefs() : await readPrefs().catch(() => ({})));
   if (parts[1] === "prefs" && method === "PUT") {
-    await writePrefs(await readBody(request)).catch((error) => {
+    const prefs = await readBody(request);
+    await writePrefs(prefs).catch((error) => {
       throw new HttpError(503, error.message);
     });
+    writeListsToRepos(prefs, findWorkspace);
     return sendJson(response, 200, { ok: true });
   }
   // Profiles: list, create, edit, delete, and which one is active (its account runs the next requests).
