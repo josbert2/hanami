@@ -130,8 +130,10 @@ export const tareasMcp = (workspace) => {
   };
 };
 
-export const TAREAS_RULES = `Tareas: el usuario lleva sus proyectos, tareas y apuntes en Tareas, con las herramientas del servidor "tareas". Este workspace es un proyecto ahí.
-- Cuando pida anotar, recordar o dejar algo pendiente, o cuando quede una tarea por hacer, créala con crear_tarea; cuando la termines, márcala con actualizar_tarea (estado «Hecho») y deja un comentario corto de lo que hiciste.
+export const TAREAS_RULES = `Tareas: el usuario lleva sus proyectos, tareas y apuntes en Tareas, con las herramientas del servidor "tareas". Este workspace es un proyecto ahí. Tareas manda sobre las listas del chat:
+- Cuando pida crear, anotar, recordar o dejar pendiente una tarea ("créame una tarea", "anota que…", "recuérdame…"), guárdala en Tareas con crear_tarea. No la escribas como checklist en el chat: las casillas del chat son solo para planes y pasos de esta conversación.
+- Si son varias tareas, crea cada una con crear_tarea. Con fecha ("mañana", "el viernes"), pásala en vence como AAAA-MM-DD.
+- Cuando termines una, márcala con actualizar_tarea (estado «Hecho») y deja un comentario corto de lo que hiciste.
 - Las decisiones, resúmenes o información que valga la pena guardar van como apunte con crear_nota.
 - Si pregunta por algo de antes (qué se decidió, qué falta, en qué quedó), busca primero con buscar o listar_tareas.
 - Al crear algo, dile en una línea qué quedó y dónde, sin repetir todo.`;
