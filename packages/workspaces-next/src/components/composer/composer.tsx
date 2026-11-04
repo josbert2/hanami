@@ -11,6 +11,7 @@ import { CiteButton } from "./cite-button";
 import { AUTO_MODEL_OPTION, COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, EFFORT_LABELS, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon } from "./composer-icons";
 import { ComposerMenu } from "./composer-menu";
+import { reconnectLiveNow } from "@/live/live-events";
 import { ComposerNotices } from "./composer-notices";
 import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace } from "./composer-queries";
 import { stopRun } from "@/api/stop-run";
@@ -139,7 +140,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const modelLabel = usage?.model ? (config?.models.find((model) => model.id === usage.model)?.label ?? usage.model) : "—";
 
   const notices: ComposerNotice[] = [];
-  if (connectionStatus !== "open" && hasConnectedRef.current) notices.push({ id: "offline", icon: "offline", title: "Sin conexión con Lens", text: "reintentando…" });
+  if (connectionStatus !== "open" && hasConnectedRef.current) notices.push({ id: "offline", icon: "offline", title: "Sin conexión con Lens", text: connectionStatus === "connecting" ? "conectando…" : "reintentando…", action: "Reconectar" });
   if (agentationPending) notices.push({ id: "agentation", icon: "agentation", title: `${agentationPending} anotación${agentationPending === 1 ? "" : "es"} de Agentation`, text: "Claude las toma en cuanto esté libre" });
   if (isArchived) notices.push({ id: "archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" });
   if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", dismiss: true });
@@ -223,6 +224,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   };
 
   const onNoticeAction = (noticeId: string) => {
+    if (noticeId === "offline") reconnectLiveNow();
     if (noticeId === "archived") void unarchiveCurrent();
     if (noticeId === "compact" && viewKey) {
       composerActions().dismissCompact(viewKey);

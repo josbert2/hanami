@@ -11,6 +11,7 @@ const ANY_EVENT = "*";
 const listenersByType = new Map<string, Set<LiveEventListener>>();
 let source: EventSource | null = null;
 let reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
+let reconnectTimer = 0;
 // The last event id seen: a new connection asks for what came after it (the server replays it instead of "hello").
 let lastEventId = "";
 // The server sends "hello" (the runs going on, pending permissions) once per connection. Whoever subscribes after it
@@ -80,9 +81,20 @@ const connect = () => {
     setStatus("closed");
     log("warn", "live", "conexión cerrada; reintento", { inMs: reconnectDelayMs });
     source = null;
-    setTimeout(connect, reconnectDelayMs);
+    reconnectTimer = window.setTimeout(connect, reconnectDelayMs);
     reconnectDelayMs = Math.min(LIVE_RECONNECT_MAX_MS, reconnectDelayMs * 2);
   };
+};
+
+// "Reconectar" in the offline notice: drops the stream (or the pending retry, which may be up to
+// LIVE_RECONNECT_MAX_MS away) and connects right now, asking for what came after the last event.
+export const reconnectLiveNow = () => {
+  window.clearTimeout(reconnectTimer);
+  reconnectDelayMs = LIVE_RECONNECT_MIN_MS;
+  source?.close();
+  source = null;
+  log("info", "live", "reconexión a mano");
+  connect();
 };
 
 export const subscribeLiveEvent = (type: string, listener: LiveEventListener) => {
