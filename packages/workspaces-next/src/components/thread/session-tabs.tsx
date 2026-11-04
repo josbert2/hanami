@@ -179,11 +179,14 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // workspace's tabs, get a blue spinner, so it's visible that something is going on there.
   const background = useBackgroundStore((state) => state.bySession);
   const tabSessionIds = new Set(shown.map((tab) => tab.sessionId).filter(Boolean));
-  const busyWorkspaceIds = new Set([
-    ...Object.values(runs).filter((run) => run.state === "working" && run.source !== "studio" && !(run.sessionId && tabSessionIds.has(run.sessionId))).map((run) => run.workspaceId),
-    ...Object.entries(background).filter(([backgroundSessionId]) => !tabSessionIds.has(backgroundSessionId)).map(([, entry]) => entry.workspaceId),
-  ]);
-  const isBusyElsewhere = (tab: ShownTab) => Boolean((tab.sessionId && background[tab.sessionId]?.tasks.length) || (tab.workspaceId && busyWorkspaceIds.has(tab.workspaceId)));
+  // Blue: another agent's run in the workspace. Purple: subagents left in the background (this session's, or a session
+  // of the workspace with no tab here).
+  const busyWorkspaceIds = new Set(Object.values(runs).filter((run) => run.state === "working" && run.source !== "studio" && !(run.sessionId && tabSessionIds.has(run.sessionId))).map((run) => run.workspaceId));
+  const subagentWorkspaceIds = new Set(Object.entries(background).filter(([backgroundSessionId]) => !tabSessionIds.has(backgroundSessionId)).map(([, entry]) => entry.workspaceId));
+  const busyKindOf = (tab: ShownTab): "subagents" | "agents" | null => {
+    if ((tab.sessionId && background[tab.sessionId]?.tasks.length) || (tab.workspaceId && subagentWorkspaceIds.has(tab.workspaceId))) return "subagents";
+    return tab.workspaceId && busyWorkspaceIds.has(tab.workspaceId) ? "agents" : null;
+  };
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -633,7 +636,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               <span className="tabbar-flare is-right" aria-hidden="true" />
               <span className="tabbar-icw">
                 <SessionTabIcon workspace={workspace} />
-                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : isBusyElsewhere(tab) ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en segundo plano" /> : null}
+                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : busyKindOf(tab) === "subagents" ? <i className="tabbar-badge is-working is-subagents" aria-hidden="true" title="Subagentes trabajando en segundo plano" /> : busyKindOf(tab) === "agents" ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en este workspace" /> : null}
               </span>
               <span className="tabbar-num" aria-hidden="true">
                 {tabNumber(index, shown.length)}
