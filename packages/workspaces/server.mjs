@@ -23,6 +23,7 @@ import { summarizeText } from "./summarize.mjs";
 import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
+import { TAREAS_RULES, connectTareas, disconnectTareas, tareasMcp, tareasStatus } from "./tareas.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
 import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
@@ -1848,6 +1849,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     mcpServers: {
       pedidos: pedidosServer(workspace.id, () => runRef.current.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })),
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
+      // Tareas, when connected in Ajustes → Integraciones: this workspace is a project there
+      ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
     },
     hooks: {
       // An agent of a team waits before editing a file another live run is editing, then claims it.
@@ -1891,7 +1894,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, CHECKLIST_RULES].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", CHECKLIST_RULES].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -3994,6 +3997,16 @@ const route = async (request, response) => {
       if (parts[2] === "test" && method === "POST") return sendJson(response, 200, await testGovee(String((await readBody(request)).state ?? "")));
     } catch (error) {
       throw new HttpError(400, error.message);
+    }
+  }
+  // Tareas, the brain: connect with the account's email and password, Workspaces keeps only a token
+  if (parts[1] === "tareas") {
+    if (method === "GET" && !parts[2]) return sendJson(response, 200, await tareasStatus());
+    try {
+      if (parts[2] === "connect" && method === "POST") return sendJson(response, 200, await connectTareas(await readBody(request)));
+      if (parts[2] === "disconnect" && method === "POST") return sendJson(response, 200, await disconnectTareas());
+    } catch (error) {
+      throw new HttpError(error.status === 429 ? 429 : 400, error.message);
     }
   }
   if (parts[1] === "settings") {

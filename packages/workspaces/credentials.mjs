@@ -38,6 +38,9 @@ const decrypt = (secret) => {
     return null;
   }
 };
+// other integrations (Tareas) keep their tokens with the same key
+export const encryptSecret = encrypt;
+export const decryptSecret = decrypt;
 
 const readStore = () => {
   try {

@@ -5,6 +5,7 @@ import { AgentationGroup } from "./integrations/agentation-group";
 import { MicroAppsGroup } from "./micro-apps/micro-apps-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
 import { GoveeGroup } from "./integrations/govee-group";
+import { TareasGroup } from "./integrations/tareas-group";
 import { ArchivedSessions } from "./archive/archived-sessions";
 import { EnvsSection } from "./vault/envs-section";
 import { VaultSection } from "./vault/vault-section";
@@ -314,6 +315,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <SoundsGroup isSectionShown={isSectionShown} />
       <MochiGroup isSectionShown={isSectionShown} />
       <MicroAppsGroup isSectionShown={isSectionShown} />
+      <TareasGroup isSectionShown={isSectionShown} />
       <AgentationGroup isSectionShown={isSectionShown} />
       <GoveeGroup isSectionShown={isSectionShown} />
       <ConnectorsGroup isSectionShown={isSectionShown} />
