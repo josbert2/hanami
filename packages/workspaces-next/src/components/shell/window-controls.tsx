@@ -6,6 +6,19 @@ import { useEffect, useState } from "react";
 const desktop = window.workspacesDesktop;
 if (desktop) document.documentElement.classList.add("is-desktop");
 
+// Windows app: the drag regions are --desktop-region (styles/desktop.css), not app-region, so dragging is asked of the
+// app here: press to move the window, double click to maximize, like a native title bar.
+const tauri = (window as Window & { __TAURI_INTERNALS__?: { invoke: (command: string) => Promise<unknown> } }).__TAURI_INTERNALS__;
+if (desktop?.platform === "win32" && tauri) {
+  document.documentElement.classList.add("is-win32");
+  document.addEventListener("mousedown", (event) => {
+    if (event.button !== 0 || !(event.target instanceof Element)) return;
+    if (getComputedStyle(event.target).getPropertyValue("--desktop-region").trim() !== "drag") return;
+    event.preventDefault();
+    void tauri.invoke(event.detail === 2 ? "window_toggle_maximize" : "window_start_dragging");
+  });
+}
+
 const INITIAL_STATE: DesktopWindowState = { isMaximized: false, isFullScreen: false, isFocused: true };
 
 const MinimizeIcon = () => (

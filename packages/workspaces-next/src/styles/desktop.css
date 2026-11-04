@@ -7,16 +7,26 @@ html.is-desktop {
   --wc-width: calc(var(--wc-size) * 3 + var(--wc-gap) * 2 + var(--wc-pad) * 2);
 }
 
-/* Drag regions: the rail, the thread's header and the top of the sidebar; whatever is clickable inside stays a click. */
+/* Drag regions: the rail, the thread's header and the top of the sidebar; whatever is clickable inside stays a click.
+   --desktop-region marks them everywhere; app-region only in the Linux app (Electron). In the Windows app (Tauri,
+   html.is-win32) recent WebView2 turns app-region into native windows and recomputes them on the UI thread every time
+   a region moves (the spinning badge in the tab bar), until the app stops responding: there window-controls.tsx reads
+   --desktop-region and drags the window itself. */
 html.is-desktop .rail,
 html.is-desktop #thread .thread-header,
-html.is-desktop :is(.sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot) { -webkit-app-region: drag; app-region: drag; }
+html.is-desktop :is(.sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot) { --desktop-region: drag; }
 html.is-desktop :is(.rail, #thread .thread-header, .sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot)
+  :is(button, a, input, textarea, select, label, [role="tab"], [role="button"], [role="menu"], [role="dialog"], [contenteditable], .tabbar-tabs, .island, .pill, .tabbar-actions > *) {
+  --desktop-region: no-drag;
+}
+html.is-desktop:not(.is-win32) :is(.rail, #thread .thread-header, .sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot) { -webkit-app-region: drag; app-region: drag; }
+html.is-desktop:not(.is-win32) :is(.rail, #thread .thread-header, .sidebar > .ws-split, .sidebar > .nav-head, .settings-back-slot)
   :is(button, a, input, textarea, select, label, [role="tab"], [role="button"], [role="menu"], [role="dialog"], [contenteditable], .tabbar-tabs, .island, .pill, .tabbar-actions > *) {
   -webkit-app-region: no-drag; app-region: no-drag;
 }
 
-.window-controls { display: flex; align-items: center; gap: var(--wc-gap); -webkit-app-region: no-drag; app-region: no-drag; }
+.window-controls { display: flex; align-items: center; gap: var(--wc-gap); --desktop-region: no-drag; }
+html:not(.is-win32) .window-controls { -webkit-app-region: no-drag; app-region: no-drag; }
 /* Inline: right after the header's actions, behind a separator like the one between its groups. */
 .window-controls.is-header { flex: 0 0 auto; align-self: center; margin-left: 2px; }
 .window-controls-sep { width: 1px; height: 16px; margin: 0 6px 0 4px; background: color-mix(in srgb, var(--ink) 14%, transparent); }
