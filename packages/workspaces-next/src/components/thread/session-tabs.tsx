@@ -173,6 +173,10 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // A tab without a session yet is only "working" when it's the open one starting its run: hasViewRun belongs to the
   // view on screen, not to every draft.
   const statusFor = (tab: ShownTab): SessionTabStatus => (!tab.sessionId ? (hasViewRun && tab.isActive ? "working" : "idle") : statusOf(tab));
+  // Agents working in a workspace from a session with no tab here (another session, a team agent, a pedido): the tabs
+  // of that workspace get a blue spinner, so it's visible that something is going on there.
+  const tabSessionIds = new Set(shown.map((tab) => tab.sessionId).filter(Boolean));
+  const busyWorkspaceIds = new Set(Object.values(runs).filter((run) => run.state === "working" && run.source !== "studio" && !(run.sessionId && tabSessionIds.has(run.sessionId))).map((run) => run.workspaceId));
   const shownRef = useRef(shown);
   shownRef.current = shown;
 
@@ -622,7 +626,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               <span className="tabbar-flare is-right" aria-hidden="true" />
               <span className="tabbar-icw">
                 <SessionTabIcon workspace={workspace} />
-                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : null}
+                {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : tab.workspaceId && busyWorkspaceIds.has(tab.workspaceId) ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en este workspace" /> : null}
               </span>
               <span className="tabbar-num" aria-hidden="true">
                 {tabNumber(index, shown.length)}

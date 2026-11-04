@@ -45,6 +45,8 @@
     border-top-color: var(--state-working, var(--accent)); border-right-color: var(--state-working, var(--accent));
     animation: tabbar-badge-spin 900ms linear infinite;
   }
+  /* Working elsewhere in the workspace (another session, a team agent): the same spinner in blue. */
+  & .tabbar-badge.is-working.is-elsewhere { --state-working: #3b82f6; }
   & .tabbar-badge.is-approval { --tone: var(--state-approval, #f5a524); }
   & .tabbar-badge.is-question { background: var(--ring); border: 2.5px solid var(--state-question, #22d3ee); }
   & .tabbar-badge.is-error { width: 8px; height: 8px; right: -2px; bottom: -2px; border-radius: 1.5px; transform: rotate(45deg); --tone: var(--state-error, #f2555a); }
