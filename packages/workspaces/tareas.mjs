@@ -1,7 +1,6 @@
 // Tareas: your own task manager (projects, tasks, notes, its RAG), the brain behind the workspaces.
-// Workspaces connects once with the email and password of your Tareas account and gets its own token;
-// the password is not kept, and the token is encrypted with the credentials key. Tareas lists it in
-// Ajustes → Apps conectadas and can cut it off from there.
+// You make a token in Tareas (Ajustes → Apps conectadas: name, permissions, expiry) and paste it here; Workspaces
+// keeps it encrypted with the credentials key. Tareas can revoke it from there.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -69,28 +68,28 @@ export const tareasStatus = async () => {
   if (!token) return { ...base, error: "No pude leer el token guardado. Desconecta y vuelve a conectar." };
   try {
     const me = await call(connection.url, "/api/integrations/me", { token });
-    return { ...base, user: me.user ?? connection.user, stats: me.stats, reachable: true };
+    return { ...base, user: me.user ?? connection.user, app: me.app, stats: me.stats, reachable: true };
   } catch (error) {
-    if (error.status === 401) return { ...base, revoked: true, error: "Tareas cortó esta conexión (la desconectaron desde Tareas). Vuelve a conectar." };
+    if (error.status === 401) return { ...base, revoked: true, error: "El token ya no sirve: lo revocaron en Tareas o venció. Crea otro y vuelve a conectar." };
     return { ...base, reachable: false, error: error.message };
   }
 };
 
-export const connectTareas = async ({ url, email, password }) => {
+/** checks the token against Tareas and keeps it */
+export const connectTareas = async ({ url, token }) => {
   const origin = normalizeUrl(url);
-  if (!String(email ?? "").trim() || !String(password ?? "")) throw new Error("Escribe el correo y la contraseña de tu cuenta de Tareas.");
-  const data = await call(origin, "/api/integrations/connect", { method: "POST", body: { email, password, name: "Workspaces" } });
-  // a previous connection's token is cut off in Tareas too, so Apps conectadas does not pile up
-  const previous = tareasConnection();
-  if (previous) await call(previous.url, "/api/integrations/me", { method: "DELETE", token: previous.token }).catch(() => {});
-  writeConnection({ url: origin, token: encryptSecret(data.token), tokenId: data.id, user: data.user, connectedAt: new Date().toISOString() });
+  const plain = String(token ?? "").trim();
+  if (!/^tar_[\w-]{20,}$/.test(plain)) throw new Error("Pega el token completo que te dio Tareas (empieza con tar_).");
+  const me = await call(origin, "/api/integrations/me", { token: plain }).catch((error) => {
+    throw error.status === 401 ? new Error("Tareas no reconoce ese token: puede que lo hayan revocado o que haya vencido.") : error;
+  });
+  writeConnection({ url: origin, token: encryptSecret(plain), tokenId: me.app?.id, user: me.user, connectedAt: new Date().toISOString() });
   return tareasStatus();
 };
 
+/** forgets the token here; it stays valid in Tareas until you revoke it there (it is yours, not Workspaces') */
 export const disconnectTareas = async () => {
-  const connection = tareasConnection();
-  // best effort: Tareas may be down, the local token goes away anyway
-  if (connection) await call(connection.url, "/api/integrations/me", { method: "DELETE", token: connection.token }).catch(() => {});
+  const connection = readConnection();
   if (existsSync(FILE)) rmSync(FILE);
   return { connected: false, url: connection?.url ?? TAREAS_DEFAULT_URL };
 };
