@@ -10,6 +10,16 @@ const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 const FILE = join(CONFIG_DIRECTORY, "tareas.json");
 export const TAREAS_DEFAULT_URL = "http://127.0.0.1:4460";
 const TIMEOUT_MS = 5000;
+// how Workspaces shows up in Tareas → Ajustes → Apps conectadas
+const ICON_FILE = new URL("../workspaces-desktop/src-tauri/icons/128x128.png", import.meta.url);
+const ownAddress = () => `http://127.0.0.1:${process.env.LENS_WORKSPACES_PORT ?? 4360}`;
+const iconData = () => {
+  try {
+    return `data:image/png;base64,${readFileSync(ICON_FILE).toString("base64")}`;
+  } catch {
+    return null;
+  }
+};
 
 const readConnection = () => {
   try {
@@ -52,6 +62,9 @@ const call = async (url, path, { method = "GET", token, body } = {}) => {
   return data;
 };
 
+/** tells Tareas who is using the token: name, icon and address */
+const announce = (url, token) => call(url, "/api/integrations/me/client", { method: "PUT", token, body: { name: "Workspaces", icon: iconData(), url: ownAddress() } });
+
 /** The token, for whoever talks to Tareas on the user's behalf (the MCP, later). */
 export const tareasConnection = () => {
   const connection = readConnection();
@@ -68,6 +81,8 @@ export const tareasStatus = async () => {
   if (!token) return { ...base, error: "No pude leer el token guardado. Desconecta y vuelve a conectar." };
   try {
     const me = await call(connection.url, "/api/integrations/me", { token });
+    // Tareas lost who we are (an older connection, or it was cleared): say it again
+    if (me.app && !me.app.connected) await announce(connection.url, token).catch(() => {});
     return { ...base, user: me.user ?? connection.user, app: me.app, stats: me.stats, reachable: true };
   } catch (error) {
     if (error.status === 401) return { ...base, revoked: true, error: "El token ya no sirve: lo revocaron en Tareas o venció. Crea otro y vuelve a conectar." };
@@ -84,12 +99,16 @@ export const connectTareas = async ({ url, token }) => {
     throw error.status === 401 ? new Error("Tareas no reconoce ese token: puede que lo hayan revocado o que haya vencido.") : error;
   });
   writeConnection({ url: origin, token: encryptSecret(plain), tokenId: me.app?.id, user: me.user, connectedAt: new Date().toISOString() });
+  await announce(origin, plain).catch(() => {});
   return tareasStatus();
 };
 
 /** forgets the token here; it stays valid in Tareas until you revoke it there (it is yours, not Workspaces') */
 export const disconnectTareas = async () => {
   const connection = readConnection();
+  // Tareas shows it as not connected (the token itself stays valid until you revoke it there)
+  const live = tareasConnection();
+  if (live) await call(live.url, "/api/integrations/me/client", { method: "DELETE", token: live.token }).catch(() => {});
   if (existsSync(FILE)) rmSync(FILE);
   return { connected: false, url: connection?.url ?? TAREAS_DEFAULT_URL };
 };
