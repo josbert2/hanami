@@ -7,6 +7,7 @@ import type { Permission, Run, Workspace } from "@/api/types";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { EnvironmentButton } from "@/components/environment/environment-button";
 import { PlanButton } from "./checklist/plan-panel";
+import { ListsHistoryButton } from "./checklist/lists-history";
 import { useLensConnectionsStore } from "@/live/lens-connections-store";
 import { GithubPill } from "./github-pill";
 import { PedidosChip } from "./pedidos-chip";
@@ -205,6 +206,8 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
         <PedidosChip workspaceId={workspace.id} />
         <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={sessionId} />
         <PlanButton />
+      <ListsHistoryButton workspaceId={workspace.id} />
+        <ListsHistoryButton workspaceId={workspace.id} />
         <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
         {workspace.scratch ? null : <LensScanSwitch workspace={workspace} />}

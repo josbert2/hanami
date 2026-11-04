@@ -17,7 +17,7 @@ const PANEL_BOTTOM_ROOM_PX = 16;
 const STACK_MIN_HEIGHT_PX = 280;
 const ENV_PINNED = ".env-panel.is-pinned:not(.plan-panel)";
 
-interface Placement {
+export interface Placement {
   top: number;
   left: number;
   width: number;
@@ -38,7 +38,7 @@ const PinIcon = ({ isOn }: { isOn: boolean }) => (
 
 // Where the panel goes: hanging from the header's bottom edge at its right end (never over the tabs or the header).
 // A pinned Entorno panel there already: below it when there's room, else to its left, so neither covers the other.
-const placeUnder = (header: Element): Placement => {
+export const placeUnder = (header: Element): Placement => {
   const headerBox = header.getBoundingClientRect();
   const width = Math.min(PANEL_WIDTH_PX, window.innerWidth - PANEL_EDGE_PX * 2);
   let top = headerBox.bottom + PANEL_GAP_PX;

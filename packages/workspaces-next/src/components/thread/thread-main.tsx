@@ -15,6 +15,7 @@ import { useLiveEvent } from "@/live/use-live-event";
 import { ChecklistDock } from "./checklist/checklist-dock";
 import { useChecklistStore } from "./checklist/checklist-store";
 import { useSessionChecklists } from "./checklist/use-session-checklists";
+import { archiveSessionLists } from "./checklist/checklist-history";
 import { DiffDialog, type OpenDiff } from "./diff-dialog";
 import { EmptyState } from "./empty-state";
 import { PermissionDock } from "./permission-dock";
@@ -130,6 +131,12 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   useEffect(() => {
     useChecklistStore.getState().setCurrent(sessionId, checklists);
   }, [sessionId, checklists]);
+  // Every list also goes into the workspace's history (the header's Listas), so a finished one is still there after
+  // the next starts. Only once the thread on screen is this session's, not the one kept while it loads.
+  const sessionTitle = sessions.data?.find((session) => session.sessionId === sessionId)?.title ?? "";
+  useEffect(() => {
+    if (workspaceId && sessionId && isSessionLoaded && displayKey === sessionId) archiveSessionLists(workspaceId, sessionId, sessionTitle, checklists);
+  }, [workspaceId, sessionId, isSessionLoaded, displayKey, sessionTitle, checklists]);
   // Only whether text is streaming: the text itself is read by the live answer and the status line, so a token never
   // re-renders the thread.
   const hasStreaming = useThreadStore((state) => Boolean(run && state.streamingByRun[run.runId]));

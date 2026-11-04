@@ -1,0 +1,91 @@
+import { create } from "zustand";
+import { readRaw, writeRaw } from "@/live/profile-scope";
+import type { ChecklistStatus } from "./checklist-parse";
+import type { SessionChecklists } from "./checklist-model";
+
+/** A list as it last read, kept in its workspace's history after the session moves on to another one. */
+export interface ArchivedList {
+  /** `${sessionId}:${listId}`. */
+  id: string;
+  sessionId: string;
+  sessionTitle: string;
+  title: string;
+  isPhased: boolean;
+  phases: { title: string | null; items: { text: string; status: ChecklistStatus }[] }[];
+  done: number;
+  total: number;
+  createdAt: number;
+  updatedAt: number;
+  /** When it reached N/N; null while something is left. */
+  completedAt: number | null;
+}
+
+// One prefs key per workspace: lens-ws-* keys go to prefs.json and travel to your other PCs (one record per list, so
+// two PCs adding lists don't step on each other).
+const keyOf = (workspaceId: string) => `lens-ws-listas-${workspaceId}`;
+const STORABLE_ID = /^[\w-]+$/;
+const MAX_LISTS = 300;
+
+const parse = (raw: string | null): ArchivedList[] => {
+  if (!raw) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    return Array.isArray(value) ? value.filter((list): list is ArchivedList => Boolean(list && typeof list === "object" && typeof list.id === "string")) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const readListHistory = (workspaceId: string | null): ArchivedList[] => (workspaceId && STORABLE_ID.test(workspaceId) ? parse(readRaw(keyOf(workspaceId))) : []);
+
+export const useListHistoryStore = create<{ version: number }>(() => ({ version: 0 }));
+
+const save = (workspaceId: string, lists: ArchivedList[]) => {
+  const text = JSON.stringify(lists.sort((first, second) => second.updatedAt - first.updatedAt).slice(0, MAX_LISTS));
+  writeRaw(keyOf(workspaceId), text);
+  void fetch("/api/prefs", { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [keyOf(workspaceId)]: text }) }).catch(() => {});
+  useListHistoryStore.setState((state) => ({ version: state.version + 1 }));
+};
+
+const sameContent = (first: ArchivedList, second: ArchivedList) =>
+  first.title === second.title && first.done === second.done && first.total === second.total && first.sessionTitle === second.sessionTitle && JSON.stringify(first.phases) === JSON.stringify(second.phases);
+
+// Every list the session shows goes into its workspace's history, and stays there when the session starts another.
+export const archiveSessionLists = (workspaceId: string, sessionId: string, sessionTitle: string, checklists: SessionChecklists) => {
+  if (!STORABLE_ID.test(workspaceId)) return;
+  const lists = Object.values(checklists.lists).filter((list) => list.total > 0);
+  if (!lists.length) return;
+  const history = readListHistory(workspaceId);
+  let isChanged = false;
+  const now = Date.now();
+  for (const list of lists) {
+    const id = `${sessionId}:${list.id}`;
+    const previous = history.find((entry) => entry.id === id);
+    const isComplete = list.done === list.total;
+    const next: ArchivedList = {
+      id,
+      sessionId,
+      sessionTitle: sessionTitle || previous?.sessionTitle || "",
+      title: list.title,
+      isPhased: list.isPhased,
+      phases: list.phases.map((phase) => ({ title: phase.title, items: phase.items.map((item) => ({ text: item.text, status: item.status })) })),
+      done: list.done,
+      total: list.total,
+      createdAt: previous?.createdAt ?? (list.updatedAt || now),
+      updatedAt: now,
+      completedAt: isComplete ? (previous?.completedAt ?? (previous ? now : list.updatedAt || now)) : null,
+    };
+    if (previous && sameContent(previous, next) && previous.completedAt === next.completedAt) continue;
+    if (previous) history.splice(history.indexOf(previous), 1, next);
+    else history.push(next);
+    isChanged = true;
+  }
+  if (isChanged) save(workspaceId, history);
+};
+
+export const forgetArchivedList = (workspaceId: string, id: string) => save(workspaceId, readListHistory(workspaceId).filter((list) => list.id !== id));
+
+export const useListHistory = (workspaceId: string | null) => {
+  useListHistoryStore((state) => state.version);
+  return readListHistory(workspaceId);
+};
