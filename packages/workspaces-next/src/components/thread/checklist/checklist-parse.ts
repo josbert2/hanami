@@ -7,13 +7,28 @@ export interface ParsedChecklistItem {
   text: string;
   status: ChecklistStatus;
   depth: number;
-  /** Plain bullets under a task already marked done: how it went, shown under it without a box or a count. */
+  /** Plain bullets under a task already marked done, or "> nota" lines under any task: shown under it, without a box. */
   notes?: string[];
+  /** "Archivos: `a.ts`, `b.ts`" under the task. */
+  files?: string[];
+}
+
+export type DeclaredPhaseStatus = "pending" | "running" | "blocked" | "done";
+
+/** What a plan's phase can say about itself, in "Clave: valor" lines between its heading and its tasks. */
+export interface PhaseMeta {
+  goal?: string;
+  doneWhen?: string;
+  status?: DeclaredPhaseStatus;
+  blockedReason?: string;
+  owner?: string;
+  dates?: string;
 }
 
 export interface ParsedChecklistGroup {
   title: string | null;
   description: string | null;
+  meta?: PhaseMeta;
   items: ParsedChecklistItem[];
 }
 
@@ -21,6 +36,8 @@ export interface ParsedChecklistGroup {
 export interface ParsedChecklistBlock {
   start: number;
   end: number;
+  /** "## Plan: nombre" right before the phases. */
+  title?: string;
   groups: ParsedChecklistGroup[];
 }
 
@@ -36,6 +53,39 @@ const LEADING_SYMBOLS = /^[^\p{L}\p{N}]+/u;
 // Plain items (under a phase heading) that already say how they're going.
 const DONE_MARK = /^(?:✅|✔️?|☑️?|\(listo\)|\[listo\])\s*/u;
 const RUNNING_MARK = /^(?:⏳|🔄|🚧)\s*/u;
+
+// "Objetivo: …", "**Listo cuando:** …", "Estado: bloqueada: falta la API key"…
+const META_LINE = /^\s*(?:\*\*)?(objetivo|meta|listo cuando|terminada cuando|criterio(?: de listo)?|estado|responsable|asignad[oa]|due[ñn]o|fechas?|plazo)(?:\*\*)?\s*:\s*(?:\*\*)?\s*(.*\S)\s*$/iu;
+const NOTE_LINE = /^\s*(?:>\s*|nota\s*:\s*)(.*\S)\s*$/iu;
+const FILES_LINE = /^\s*(?:archivos?|files?)\s*:\s*(.*\S)\s*$/iu;
+const PLAN_TITLE = /^(?:plan|hoja de ruta|roadmap)\b\s*[:—–-]?\s*(.*)$/iu;
+
+const declaredStatus = (value: string): { status?: DeclaredPhaseStatus; blockedReason?: string } => {
+  const text = value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/^bloquead|^blocked/.test(text)) {
+    const reason = value.replace(/^[^:—–-]*[:—–-]\s*/u, "");
+    return { status: "blocked", ...(reason && reason !== value ? { blockedReason: reason } : {}) };
+  }
+  if (/^(?:lista|listo|hecha|hecho|terminad|completad|done)/.test(text)) return { status: "done" };
+  if (/^(?:en curso|en progreso|haciendo|in progress|activa)/.test(text)) return { status: "running" };
+  if (/^(?:pendiente|por hacer|sin empezar|todo)/.test(text)) return { status: "pending" };
+  return {};
+};
+
+const addMeta = (meta: PhaseMeta, key: string, value: string) => {
+  const name = key.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (name === "objetivo" || name === "meta") meta.goal = value;
+  else if (name.startsWith("listo") || name.startsWith("terminada") || name.startsWith("criterio")) meta.doneWhen = value;
+  else if (name === "estado") Object.assign(meta, declaredStatus(value));
+  else if (name === "responsable" || name.startsWith("asignad") || name.startsWith("dueno") || name.startsWith("dueño")) meta.owner = value;
+  else meta.dates = value;
+};
+
+const filesOf = (value: string) =>
+  value
+    .split(/[,;]\s*/)
+    .map((file) => file.replace(/`/g, "").trim())
+    .filter(Boolean);
 
 const STATUS_OF_BOX: Record<string, ChecklistStatus> = { " ": "pending", x: "done", X: "done", "~": "running", "/": "running", "-": "running" };
 
@@ -89,22 +139,33 @@ const readGroup = (scanner: Scanner, from: number): { group: ParsedChecklistGrou
   let title: string | null = null;
   let description: string | null = null;
   let index = from;
+  const meta: PhaseMeta = {};
   const heading = headingOf(lines[from] ?? "");
   if (heading) {
     title = heading;
     index = nextFilled(scanner, from + 1);
-    const line = lines[index] ?? "";
-    if (index < lines.length && !fenced[index] && !LIST_LINE.test(line) && !headingOf(line)) {
-      const after = nextFilled(scanner, index + 1);
-      if (!fenced[after] && startsItems(lines[after], isPhaseTitle(title))) {
-        description = line.trim();
-        index = after;
-      }
+    // Between the heading and the tasks: "Clave: valor" lines (a plan's phase) and at most one line of description.
+    let cursor = index;
+    let foundDescription: string | null = null;
+    const foundMeta: PhaseMeta = {};
+    while (cursor < lines.length && !fenced[cursor]) {
+      const line = lines[cursor] ?? "";
+      if (LIST_LINE.test(line) || headingOf(line)) break;
+      const metaMatch = META_LINE.exec(line);
+      if (metaMatch) addMeta(foundMeta, metaMatch[1] ?? "", metaMatch[2] ?? "");
+      else if (foundDescription === null) foundDescription = line.trim();
+      else break;
+      cursor = nextFilled(scanner, cursor + 1);
+    }
+    if (cursor !== index && cursor < lines.length && !fenced[cursor] && startsItems(lines[cursor], isPhaseTitle(title) || Object.keys(foundMeta).length > 0)) {
+      description = foundDescription;
+      Object.assign(meta, foundMeta);
+      index = cursor;
     }
   }
   if (index >= lines.length || fenced[index]) return null;
   const first = lines[index] ?? "";
-  const mode = TASK_LINE.test(first) ? "task" : title && isPhaseTitle(title) && LIST_LINE.test(first) ? "plain" : null;
+  const mode = TASK_LINE.test(first) ? "task" : title && (isPhaseTitle(title) || Object.keys(meta).length) && LIST_LINE.test(first) ? "plain" : null;
   if (!mode) return null;
   const baseIndent = indentOf(first);
   const items: ParsedChecklistItem[] = [];
@@ -125,6 +186,12 @@ const readGroup = (scanner: Scanner, from: number): { group: ParsedChecklistGrou
       const parent = items.findLast((item) => item.depth === 0);
       if (depth > 0 && parent && parentStatus === "done") (parent.notes ??= []).push(plain[2] ?? "");
       else items.push(plainItem(plain[2] ?? "", depth));
+    } else if (indentOf(line) > baseIndent && items.length && (NOTE_LINE.test(line) || FILES_LINE.test(line))) {
+      // Under a task: "> nota" / "Nota: …" and "Archivos: `a`, `b`".
+      const last = items[items.length - 1];
+      const files = FILES_LINE.exec(line);
+      if (last && files) (last.files ??= []).push(...filesOf(files[1] ?? ""));
+      else if (last) (last.notes ??= []).push(NOTE_LINE.exec(line)?.[1] ?? "");
     } else if (isBlank(line)) {
       const next = nextFilled(scanner, index);
       if (next < lines.length && !fenced[next] && startsItems(lines[next], mode === "plain") && !headingOf(lines[next] ?? "")) {
@@ -138,7 +205,7 @@ const readGroup = (scanner: Scanner, from: number): { group: ParsedChecklistGrou
     index++;
     end = index;
   }
-  return items.length ? { group: { title, description, items }, end } : null;
+  return items.length ? { group: { title, description, ...(Object.keys(meta).length ? { meta } : {}), items }, end } : null;
 };
 
 // The checklists in an answer, as line ranges: a task list, or phases (a heading per phase with its items) that
@@ -155,6 +222,15 @@ export const scanChecklists = (source: string): ParsedChecklistBlock[] => {
       continue;
     }
     const block: ParsedChecklistBlock = { start: index, end: found.end, groups: [found.group] };
+    // "## Plan: nombre" just above the first phase names the plan.
+    let above = index - 1;
+    while (above >= 0 && isBlank(lines[above])) above--;
+    const planHeading = above >= 0 && !scanner.fenced[above] ? headingOf(lines[above] ?? "") : null;
+    const planTitle = planHeading ? PLAN_TITLE.exec(planHeading) : null;
+    if (planTitle) {
+      block.title = planTitle[1]?.trim() || planHeading || undefined;
+      block.start = above;
+    }
     while (found.group.title) {
       let next = block.end;
       while (next < lines.length && !scanner.fenced[next] && (isBlank(lines[next]) || RULE.test(lines[next] ?? ""))) next++;

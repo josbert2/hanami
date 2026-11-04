@@ -9,6 +9,7 @@ import type { ChecklistStatus } from "./checklist-parse";
 import { useChecklistStore } from "./checklist-store";
 import { composerActions } from "@/components/composer/composer-store";
 import { useTaskPickStore } from "./task-pick-store";
+import { openPlanView } from "./plan-view-store";
 
 const percent = (done: number, total: number) => `${total ? Math.round((done / total) * 100) : 0}%`;
 const itemHtml = (text: string) => inlineMarkdown(escapeHtml(text));
@@ -53,6 +54,39 @@ const PickGlyph = ({ isOn }: { isOn: boolean }) => (
 );
 
 const STATUS_LABEL: Record<ChecklistStatus, string> = { done: "listo", running: "en curso", pending: "pendiente" };
+export const PHASE_STATE_LABEL: Record<ChecklistPhaseView["state"], string> = { done: "Lista", running: "En curso", blocked: "Bloqueada", pending: "Pendiente" };
+
+// "45 min", "3 h", "2 d": how long a phase took (or has been going).
+export const spanText = (ms: number) => {
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} d`;
+};
+
+/** A plan's phase details: objective, "listo cuando", why it's blocked, who, dates and how long it took. */
+export const PhaseDetails = ({ phase }: { phase: ChecklistPhaseView }) => {
+  const { meta } = phase;
+  const took = phase.startedAt && phase.finishedAt ? `Tomó ${spanText(phase.finishedAt - phase.startedAt)}` : phase.startedAt && phase.state !== "done" ? `Lleva ${spanText(Date.now() - phase.startedAt)}` : null;
+  const facts = [meta.owner ? `Responsable: ${meta.owner}` : null, meta.dates ? `Fechas: ${meta.dates}` : null, took].filter(Boolean);
+  if (!meta.goal && !meta.doneWhen && !meta.blockedReason && !facts.length && phase.state !== "blocked") return null;
+  return (
+    <div className="cl-phase-meta">
+      {phase.state === "blocked" ? <p className="cl-phase-blocked">Bloqueada{meta.blockedReason ? `: ${meta.blockedReason}` : ""}</p> : null}
+      {meta.goal ? (
+        <p>
+          <b>Objetivo</b> <span dangerouslySetInnerHTML={{ __html: itemHtml(meta.goal) }} />
+        </p>
+      ) : null}
+      {meta.doneWhen ? (
+        <p>
+          <b>Listo cuando</b> <span dangerouslySetInnerHTML={{ __html: itemHtml(meta.doneWhen) }} />
+        </p>
+      ) : null}
+      {facts.length ? <p className="cl-phase-facts">{facts.join("  ·  ")}</p> : null}
+    </div>
+  );
+};
 
 interface ItemProps {
   item: ChecklistItemView;
@@ -85,12 +119,21 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
         aria-describedby={`${id}-state`}
         onChange={(event) => setDone(event.target.checked)}
       />
-      {item.notes?.length ? (
+      {item.notes?.length || item.files?.length ? (
         <span className="cl-body">
           <span className="cl-text" onClick={sessionId ? onTextClick : undefined} dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
-          {item.notes.map((note, noteIndex) => (
+          {item.notes?.map((note, noteIndex) => (
             <span key={noteIndex} className="cl-note" dangerouslySetInnerHTML={{ __html: itemHtml(note) }} />
           ))}
+          {item.files?.length ? (
+            <span className="cl-files">
+              {item.files.map((file) => (
+                <code key={file} title={file}>
+                  {file.split("/").pop()}
+                </code>
+              ))}
+            </span>
+          ) : null}
         </span>
       ) : (
         <span className="cl-text" onClick={sessionId ? onTextClick : undefined} dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
@@ -118,7 +161,7 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   );
 });
 
-const ItemList = ({ items, listId, sessionId }: { items: ChecklistItemView[]; listId: string; sessionId: string | null }) => (
+export const ItemList = ({ items, listId, sessionId }: { items: ChecklistItemView[]; listId: string; sessionId: string | null }) => (
   <ul className="cl-items">
     {items.map((item) => (
       <ChecklistItem key={item.key} item={item} listId={listId} sessionId={sessionId} />
@@ -159,6 +202,8 @@ export const Checklist = memo(({ list, sessionId, variant = "message" }: Checkli
                     <Chevron />
                     <PhaseMark state={phase.state} />
                     <span className="cl-phase-title">{phase.title ?? `Fase ${index + 1}`}</span>
+                    {phase.state === "blocked" ? <span className="cl-phase-chip is-blocked">Bloqueada</span> : null}
+                    {phase.meta.owner ? <span className="cl-phase-owner" title={`Responsable: ${phase.meta.owner}`}>{phase.meta.owner}</span> : null}
                     <span className="cl-count">
                       {phase.done}/{phase.total}
                     </span>
@@ -167,6 +212,7 @@ export const Checklist = memo(({ list, sessionId, variant = "message" }: Checkli
                   {isOpen ? (
                     <div className="cl-phase-body">
                       {phase.description ? <p className="cl-phase-desc" dangerouslySetInnerHTML={{ __html: itemHtml(phase.description) }} /> : null}
+                      <PhaseDetails phase={phase} />
                       <ItemList items={phase.items} listId={list.id} sessionId={sessionId} />
                     </div>
                   ) : null}
@@ -244,6 +290,11 @@ export const ChecklistCard = memo(({ list, sessionId }: { list: ChecklistView; s
       <div className="cl-card-bottom">
         <NextLine list={list} />
         {list.unsent ? <span className="cl-card-unsent" title="Claude se entera con tu próximo mensaje">{list.unsent} sin avisar</span> : null}
+        {list.isPhased ? (
+          <button type="button" className="cl-card-open is-ghost" disabled={!sessionId} onClick={() => sessionId && openPlanView(sessionId, list.id)}>
+            Ver plan
+          </button>
+        ) : null}
         <button type="button" className="cl-card-open" data-plan-open="" disabled={!sessionId} onClick={() => sessionId && openPanel(sessionId, list.id)}>
           Abrir panel
         </button>

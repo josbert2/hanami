@@ -8,6 +8,7 @@ const LISTS_KEY = /^lens-ws-listas-([\w-]+)$/;
 const FOLDER = ".workspaces";
 const FILE = "listas.md";
 const MARKS = { done: "x", running: "~", pending: " " };
+const PHASE_STATES = { done: "lista", running: "en curso", blocked: "bloqueada", pending: "pendiente" };
 
 const day = (time) => (time ? new Date(time).toISOString().slice(0, 10) : "");
 
@@ -17,7 +18,16 @@ const renderList = (list) => {
   lines.push(`${list.sessionTitle ? `Sesión «${list.sessionTitle}» · ` : ""}${when}`, "");
   for (const phase of list.phases ?? []) {
     if (list.isPhased && phase.title) lines.push(`#### ${phase.title}`, "");
-    for (const item of phase.items ?? []) lines.push(`- [${MARKS[item.status] ?? " "}] ${item.text}`);
+    const meta = phase.meta ?? {};
+    const facts = [
+      phase.state ? `Estado: ${PHASE_STATES[phase.state] ?? phase.state}${phase.state === "blocked" && meta.blockedReason ? `: ${meta.blockedReason}` : ""}` : null,
+      meta.goal ? `Objetivo: ${meta.goal}` : null,
+      meta.doneWhen ? `Listo cuando: ${meta.doneWhen}` : null,
+      meta.owner ? `Responsable: ${meta.owner}` : null,
+      meta.dates ? `Fechas: ${meta.dates}` : null,
+    ].filter(Boolean);
+    if (list.isPhased && facts.length) lines.push(...facts, "");
+    for (const item of phase.items ?? []) lines.push(`${item.depth ? "  " : ""}- [${MARKS[item.status] ?? " "}] ${item.text}`);
     lines.push("");
   }
   return lines;

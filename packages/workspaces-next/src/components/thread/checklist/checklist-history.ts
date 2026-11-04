@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { readRaw, writeRaw } from "@/live/profile-scope";
-import type { ChecklistStatus } from "./checklist-parse";
-import type { SessionChecklists } from "./checklist-model";
+import type { ChecklistStatus, PhaseMeta } from "./checklist-parse";
+import type { PhaseState, SessionChecklists } from "./checklist-model";
 
 /** A list as it last read, kept in its workspace's history after the session moves on to another one. */
 export interface ArchivedList {
@@ -13,7 +13,7 @@ export interface ArchivedList {
   /** Your own name for it (Renombrar); the title Claude gave stays underneath. */
   name?: string;
   isPhased: boolean;
-  phases: { title: string | null; items: { text: string; status: ChecklistStatus }[] }[];
+  phases: { title: string | null; state?: PhaseState; meta?: PhaseMeta; items: { text: string; status: ChecklistStatus; depth?: number }[] }[];
   done: number;
   total: number;
   createdAt: number;
@@ -71,7 +71,7 @@ export const archiveSessionLists = (workspaceId: string, sessionId: string, sess
       title: list.title,
       ...(previous?.name ? { name: previous.name } : {}),
       isPhased: list.isPhased,
-      phases: list.phases.map((phase) => ({ title: phase.title, items: phase.items.map((item) => ({ text: item.text, status: item.status })) })),
+      phases: list.phases.map((phase) => ({ title: phase.title, ...(list.isPhased ? { state: phase.state } : {}), ...(Object.keys(phase.meta).length ? { meta: phase.meta } : {}), items: phase.items.map((item) => ({ text: item.text, status: item.status, ...(item.depth ? { depth: item.depth } : {}) })) })),
       done: list.done,
       total: list.total,
       createdAt: previous?.createdAt ?? (list.updatedAt || now),

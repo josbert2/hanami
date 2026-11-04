@@ -5,6 +5,7 @@ import { PLAN_DONE_LINGER_MS } from "@/constants";
 import { Checklist, NextLine, ProgressBar, taskPrompt, tasksPrompt } from "./checklist";
 import { composerActions } from "@/components/composer/composer-store";
 import { useTaskPickStore } from "./task-pick-store";
+import { openPlanView } from "./plan-view-store";
 import type { ChecklistView } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
 
@@ -127,6 +128,11 @@ const PlanPanelBody = ({ list, lists, sessionId, isPinned, onTogglePin, onClose 
       ) : (
         <span className="plan-panel-title">{list.title}</span>
       )}
+      {list.isPhased ? (
+        <button type="button" className="plan-panel-action" title="Ver el plan completo, una columna por fase" onClick={() => openPlanView(sessionId, list.id)}>
+          Ver plan
+        </button>
+      ) : null}
       <button type="button" className={`plan-panel-action${isPinned ? " is-on" : ""}`} aria-pressed={isPinned} title={isPinned ? "Desfijar: se cierra con clic afuera o Esc" : "Fijar: queda abierto y flotante, también al recargar"} onClick={onTogglePin}>
         <PinIcon isOn={isPinned} />
         {isPinned ? "Fijado" : "Fijar"}

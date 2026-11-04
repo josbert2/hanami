@@ -16,6 +16,7 @@ import { ChecklistDock } from "./checklist/checklist-dock";
 import { useChecklistStore } from "./checklist/checklist-store";
 import { useSessionChecklists } from "./checklist/use-session-checklists";
 import { archiveSessionLists } from "./checklist/checklist-history";
+import { PlanView } from "./checklist/plan-view";
 import { DiffDialog, type OpenDiff } from "./diff-dialog";
 import { EmptyState } from "./empty-state";
 import { PermissionDock } from "./permission-dock";
@@ -275,6 +276,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
         <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
         <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
         {workspace && !isEmpty ? <ChecklistDock checklists={checklists} sessionId={sessionId} /> : null}
+        <PlanView />
         {composer ?? <div data-composer-slot="" />}
       </section>
       {sidePanel}
