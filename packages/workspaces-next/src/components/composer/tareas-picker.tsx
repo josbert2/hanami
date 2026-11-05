@@ -1,4 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { apiRequest } from "@/api/client";
 import { log } from "@/utils/log";
 import { composerWorkspaceQuery, patchWorkspace } from "./composer-queries";
@@ -12,15 +13,24 @@ interface TareasSpace {
   lists: string[];
 }
 
+interface TareasSpaces {
+  connected: boolean;
+  spaces: TareasSpace[];
+  /** set when this workspace had no choice yet and got linked to the space with its folder or name */
+  linked?: { on: boolean; space: string };
+}
+
 const OFF = "off";
 const OWN = "own";
 const SPACE_PREFIX = "space:";
 
-const tareasSpacesQuery = queryOptions({
-  queryKey: ["tareas", "spaces"],
-  queryFn: ({ signal }) => apiRequest<{ connected: boolean; spaces: TareasSpace[] }>("/tareas/spaces", { signal }).catch(() => ({ connected: false, spaces: [] as TareasSpace[] })),
-  staleTime: 30_000,
-});
+const tareasSpacesQuery = (workspaceId: string | undefined) =>
+  queryOptions({
+    queryKey: ["tareas", "spaces", workspaceId ?? ""],
+    queryFn: ({ signal }) =>
+      apiRequest<TareasSpaces>(`/tareas/spaces${workspaceId ? `?workspace=${encodeURIComponent(workspaceId)}` : ""}`, { signal }).catch((): TareasSpaces => ({ connected: false, spaces: [] })),
+    staleTime: 30_000,
+  });
 
 const TASKS_ICON = (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -40,7 +50,13 @@ const dot = (color: string | null) => <span aria-hidden="true" style={{ display:
 // Only shows when Tareas is connected (Ajustes → Integraciones).
 export const TareasPicker = ({ workspace }: { workspace: ComposerWorkspace | undefined }) => {
   const queryClient = useQueryClient();
-  const { data } = useQuery(tareasSpacesQuery);
+  const { data } = useQuery(tareasSpacesQuery(workspace?.id));
+  const autoLinked = data?.linked;
+  useEffect(() => {
+    if (!workspace || !autoLinked || workspace.tareas) return;
+    queryClient.setQueryData(composerWorkspaceQuery(workspace.id).queryKey, (current) => (current ? { ...current, tareas: autoLinked } : current));
+    log("info", "composer", "tareas auto-link", { workspaceId: workspace.id, ...autoLinked });
+  }, [autoLinked, workspace, queryClient]);
   if (!workspace || !data?.connected) return null;
 
   const spaces = data.spaces;

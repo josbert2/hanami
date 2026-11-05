@@ -94,6 +94,12 @@ export const RAIL_ITEMS: RailItem[] = [
     icon: <svg viewBox="0 0 24 24" width="18" height="18"><rect x="3" y="3" width="18" height="5" rx="1.5"></rect><rect x="3" y="11" width="11" height="10" rx="1.5"></rect><path d="M17 11h4M17 15h4M17 19h4"></path></svg>,
   },
   {
+    view: "doop",
+    title: "Diseño: el lienzo de Doop donde los agentes diseñan contigo",
+    label: "Diseño",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 20l4-1 10.5-10.5a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"></path><path d="M13.5 7.5l3 3M4 4h5M4 8h3"></path></svg>,
+  },
+  {
     view: "riser",
     title: "Riser: videos hablados con callouts, subtítulos y cierre",
     label: "Riser",

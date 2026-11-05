@@ -14,7 +14,7 @@ import { formatAnnotationOutput } from "./format-annotation-detail";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 import { refreshWorkspaceLens, signalWorkspaceLens } from "./workspaces-bridge";
 
-export type BoardMode = "board" | "now" | "queue";
+export type BoardMode = "board" | "now" | "queue" | "tarea" | "tarea-now";
 
 interface BoardModeOption {
   id: BoardMode;
@@ -35,7 +35,12 @@ const BOARD_MODE_OPTIONS: Array<BoardModeOption> = [
   { id: "board", label: "Solo al tablero", hint: "Queda como pedido; lo ejecutas cuando quieras" },
   { id: "now", label: "Tablero y ejecutar", hint: "Lo toma ahora, o en su próximo paso si está ocupado" },
   { id: "queue", label: "Tablero y a la cola", hint: "Cuando termine lo que está haciendo" },
+  { id: "tarea", label: "Solo a Tareas", hint: "Queda como tarea en el espacio del workspace" },
+  { id: "tarea-now", label: "Tarea y ejecutar", hint: "La anota en Tareas y Claude la toma ahora" },
 ];
+const isTareaMode = (mode: BoardMode) => mode === "tarea" || mode === "tarea-now";
+// The chosen workspace has a Tareas space (unknown until the destinations load: then the options stay on).
+const hasTareasSpace = () => destinations?.workspaces.find((workspace) => workspace.id === chosenWorkspaceId)?.tareas ?? true;
 const NEW_ANNOTATION_LABELS = new Set(["Add", "Agregar"]);
 
 let armedBoard: ArmedBoard | null = null;
@@ -48,6 +53,8 @@ interface DestinationWorkspace {
   color: string;
   state: "free" | "working" | "approval";
   match: boolean;
+  /** it has a space in Tareas, so "Solo a Tareas" and "Tarea y ejecutar" can go there */
+  tareas?: boolean;
 }
 interface DestinationAgent {
   number: number;
@@ -57,6 +64,8 @@ interface DestinationAgent {
   who?: number | string;
 }
 interface Destinations {
+  /** the chosen workspace's Tareas space and its lists */
+  tareas?: { space: string; name: string; lists: Array<{ id: string; name: string; color: string | null }> } | null;
   matchId: string | null;
   chosenId: string | null;
   workspaces: Array<DestinationWorkspace>;
@@ -66,6 +75,8 @@ let destinations: Destinations | null = null;
 let chosenWorkspaceId: string | null = null;
 let delegate: { kind: DelegateKind; number: number | null } = { kind: "claude", number: null };
 let isPickerOpen = false;
+// "Solo a Tareas" / "Tarea y ejecutar": which list (or a new one) and an optional description
+let tareaChoice: { list: string | null; isNew: boolean; newList: string; note: string } = { list: null, isNew: false, newList: "", note: "" };
 
 const STATE_COLORS = { free: "#3dd68c", working: "#3b9eff", approval: "#f5a524" } as const;
 const STATE_LABELS = { free: "libre", working: "trabajando", approval: "espera permiso" } as const;
@@ -137,7 +148,8 @@ const styleMainButton = (button: HTMLButtonElement, accent: string) => {
 };
 
 const renderBoardActions = (container: HTMLElement) => {
-  const mode = readBoardMode();
+  const saved = readBoardMode();
+  const mode = isTareaMode(saved) && !hasTareasSpace() ? "now" : saved;
   const option = BOARD_MODE_OPTIONS.find((candidate) => candidate.id === mode) ?? BOARD_MODE_OPTIONS[1];
   // Runs from Agentation's MutationObserver too: writing only what changed keeps it from feeding itself.
   const mainButton = container.querySelector<HTMLButtonElement>("[data-board-main]");
@@ -145,6 +157,16 @@ const renderBoardActions = (container: HTMLElement) => {
   for (const item of Array.from(container.querySelectorAll<HTMLElement>("[data-board-option]"))) {
     const background = item.dataset.boardOption === mode ? "rgba(255, 255, 255, 0.08)" : "transparent";
     if (item.style.background !== background) item.style.background = background;
+    const isOff = isTareaMode(item.dataset.boardOption as BoardMode) && !hasTareasSpace();
+    if (item.hasAttribute("disabled") !== isOff) {
+      item.toggleAttribute("disabled", isOff);
+      item.style.opacity = isOff ? "0.4" : "1";
+      item.style.cursor = isOff ? "default" : "pointer";
+      item.title = isOff ? "Este workspace no tiene un espacio en Tareas" : "";
+      const hint = item.querySelector("small");
+      const option = BOARD_MODE_OPTIONS.find((candidate) => candidate.id === item.dataset.boardOption);
+      if (hint && option) hint.textContent = isOff ? "Este workspace no tiene un espacio en Tareas" : option.hint;
+    }
   }
   const destinationCard = container.closest("[data-annotation-popup]")?.querySelector<HTMLElement>("[data-board-destination]");
   if (destinationCard) renderDestinationCard(destinationCard, container);
@@ -197,7 +219,21 @@ const destinationCardHtml = () => {
          .map(([kind, label]) => `<button type="button" data-dest-delegate="${kind}" style="display:flex;align-items:center;justify-content:center;height:28px;margin:0;padding:0 4px;border:0;border-radius:8px;background:${delegate.kind === kind ? "#2f2f35" : "transparent"};box-shadow:${delegate.kind === kind ? "0 1px 2px rgba(0,0,0,0.4)" : "none"};color:${delegate.kind === kind ? "#fff" : "#8b8f98"};font:600 12px/1 Inter,system-ui,sans-serif;text-align:center;white-space:nowrap;cursor:pointer">${label}</button>`)
          .join("")}</div>`
     : "";
-  return head + picker + who;
+  return head + picker + who + tareaSectionHtml();
+};
+
+const tareaSectionHtml = () => {
+  const tareas = destinations?.tareas;
+  if (!tareas || !isTareaMode(readBoardMode())) return "";
+  const picked = tareaChoice.isNew ? "new" : (tareaChoice.list ?? tareas.lists[0]?.id ?? "new");
+  const chip = (id: string, label: string, color: string | null) =>
+    `<button type="button" data-tarea-list="${escapeHtml(id)}" style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:0;border-radius:8px;background:${picked === id ? "#2f2f35" : "transparent"};box-shadow:${picked === id ? "inset 0 0 0 1px rgba(255,255,255,0.14)" : "inset 0 0 0 1px rgba(255,255,255,0.06)"};color:${picked === id ? "#fff" : "#a3a3a3"};font:600 12px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap">${color ? `<i style="width:7px;height:7px;border-radius:2px;background:${escapeHtml(color)}"></i>` : ""}${escapeHtml(label)}</button>`;
+  const field = "box-sizing:border-box;width:100%;padding:7px 9px;border:0;border-radius:8px;background:#141416;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08);color:#e7e7ea;font:12px/1.4 Inter,system-ui,sans-serif;outline:none;resize:none";
+  return `<div style="height:1px;background:rgba(255,255,255,0.06)"></div>
+    <div style="display:flex;align-items:center;gap:8px;white-space:nowrap"><span style="color:#8b8f98">En Tareas</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;color:#fff;font-weight:600">${escapeHtml(tareas.name)}</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px">${tareas.lists.map((list) => chip(list.id, list.name, list.color)).join("")}${chip("new", "+ Nueva", null)}</div>
+    ${picked === "new" ? `<input data-tarea-newlist placeholder="Nombre de la lista nueva" aria-label="Nombre de la lista nueva" style="${field}">` : ""}
+    <textarea data-tarea-note rows="2" placeholder="Detalle extra para la tarea (opcional)" aria-label="Detalle extra para la tarea" style="${field}"></textarea>`;
 };
 
 const renderDestinationCard = (card: HTMLElement, container: HTMLElement) => {
@@ -207,6 +243,27 @@ const renderDestinationCard = (card: HTMLElement, container: HTMLElement) => {
   card.dataset.renderedHtml = html;
   card.innerHTML = html;
   const rerender = () => renderDestinationCard(card, container);
+  for (const button of Array.from(card.querySelectorAll<HTMLElement>("[data-tarea-list]"))) {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = button.dataset.tareaList ?? null;
+      tareaChoice = { ...tareaChoice, isNew: id === "new", list: id === "new" ? tareaChoice.list : id };
+      rerender();
+      if (id === "new") card.querySelector<HTMLInputElement>("[data-tarea-newlist]")?.focus();
+    });
+  }
+  // the typed values live outside the html, so re-renders never steal focus or wipe them
+  const keep = (selector: string, key: "newList" | "note") => {
+    const input = card.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector);
+    if (!input) return;
+    input.value = tareaChoice[key];
+    input.addEventListener("input", () => (tareaChoice = { ...tareaChoice, [key]: input.value }));
+    // typing here must not reach Agentation (Enter would add the annotation, letters its shortcuts)
+    input.addEventListener("keydown", (event) => event.stopPropagation());
+  };
+  keep("[data-tarea-newlist]", "newList");
+  keep("[data-tarea-note]", "note");
   card.querySelector("[data-dest-toggle]")?.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -219,6 +276,7 @@ const renderDestinationCard = (card: HTMLElement, container: HTMLElement) => {
       event.stopPropagation();
       chosenWorkspaceId = button.dataset.destWorkspace ?? null;
       isPickerOpen = false;
+      tareaChoice = { ...tareaChoice, list: null, isNew: false };
       delegate = { kind: "claude", number: null };
       void loadDestinations(chosenWorkspaceId).then(rerender);
       rerender();
@@ -277,8 +335,27 @@ export const injectBoardActions = (popup: Element) => {
   mainButton.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
+    // Agentation won't add an annotation without a comment: the task's description stands in for it, else the
+    // comment box takes the focus so it's clear what's missing.
+    const commentBox = popup.querySelector("textarea");
+    if (commentBox && !commentBox.value.trim()) {
+      const note = tareaChoice.note.trim();
+      if (!note || !isTareaMode(readBoardMode())) {
+        commentBox.focus();
+        return;
+      }
+      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      setValue?.call(commentBox, note);
+      commentBox.dispatchEvent(new Event("input", { bubbles: true }));
+      tareaChoice = { ...tareaChoice, note: "" };
+      // React applies the new text on its next render; submit after it
+      if (isMockupArmed()) armedBoard = null;
+      else armWith(readBoardMode());
+      setTimeout(() => nativeSubmit.click(), 0);
+      return;
+    }
     if (isMockupArmed()) armedBoard = null;
-    else armWith(readBoardMode());
+    else armWith(isTareaMode(readBoardMode()) && !hasTareasSpace() ? "now" : readBoardMode());
     nativeSubmit.click();
   });
 
@@ -310,9 +387,14 @@ export const injectBoardActions = (popup: Element) => {
     background: "#1f1f22",
     boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.08), 0 18px 40px rgba(0,0,0,0.5)",
     display: "none",
-    zIndex: "5",
+    zIndex: "40",
   });
   for (const option of BOARD_MODE_OPTIONS) {
+    if (option.id === "tarea") {
+      const separator = document.createElement("div");
+      Object.assign(separator.style, { height: "1px", margin: "4px 6px", background: "rgba(255,255,255,0.08)" });
+      menu.append(separator);
+    }
     const item = document.createElement("button");
     item.type = "button";
     item.dataset.boardOption = option.id;
@@ -360,6 +442,7 @@ export const injectBoardActions = (popup: Element) => {
   popup.querySelector("[data-editor-actions]")?.insertAdjacentElement("beforebegin", destinationLine);
   isPickerOpen = false;
   delegate = { kind: "claude", number: null };
+  tareaChoice = { list: null, isNew: false, newList: "", note: "" };
   renderBoardActions(container);
   void loadDestinations(null).then(() => renderBoardActions(container));
 };
@@ -371,7 +454,7 @@ export const sendAnnotationToBoard = async (annotation: AgentationAnnotation, mo
     const freshAnnotation = (await updateAnnotationAttributes(annotation, {})) as AgentationAnnotation;
     const comment = (freshAnnotation.comment ?? "").trim();
     const title = comment.split("\n")[0].slice(0, BOARD_TITLE_MAX_CHARS) || "Anotación de la página";
-    const response = await fetch(`${WORKSPACES_URL}/api/lens/pedidos`, {
+    const response = await fetch(`${WORKSPACES_URL}/api/lens/${isTareaMode(mode) ? "tarea" : "pedidos"}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -384,12 +467,20 @@ export const sendAnnotationToBoard = async (annotation: AgentationAnnotation, mo
         delegate,
         // Para que Workspaces la marque «En curso» al tomarla y «Resuelta» cuando termine quien la hizo.
         annotationId: annotation.id,
+        run: mode === "tarea-now",
+        ...(isTareaMode(mode) && {
+          list: tareaChoice.isNew ? null : tareaChoice.list,
+          newList: tareaChoice.isNew ? tareaChoice.newList.trim() || null : null,
+          note: tareaChoice.note.trim() || null,
+        }),
       }),
       signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS * 4),
     });
     if (!response.ok) throw new Error(`Workspaces ${response.status}`);
-    const created: { pedido: { number: number } } = await response.json();
-    await updateAnnotationAttributes(annotation, { [BOARD_ATTRIBUTE]: `#${created.pedido.number}` }).catch(() => null);
+    const created: { pedido?: { number: number }; task?: { id: string; url: string } } = await response.json();
+    // the annotation remembers where it went: the pedido number and/or the Tareas task
+    const note = [created.pedido && `#${created.pedido.number}`, created.task && `tarea ${created.task.id}`].filter(Boolean).join(" · ");
+    await updateAnnotationAttributes(annotation, { [BOARD_ATTRIBUTE]: note, ...(created.task && { tarea: created.task.url }) }).catch(() => null);
     playEventSound("sent");
     void refreshWorkspaceLens();
   } catch {

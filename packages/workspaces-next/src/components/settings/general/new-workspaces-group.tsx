@@ -36,6 +36,7 @@ export const NewWorkspacesGroup = ({ isSectionShown }: NewWorkspacesGroupProps) 
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const isArchiveOnMerge = appearanceText(values, "archiveOnMerge") !== "off";
   const isWarmOn = settings.data?.warmSessions === true;
+  const isChromeOn = settings.data?.chromeBrowser === true;
 
   return (
     <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
@@ -92,6 +93,13 @@ export const NewWorkspacesGroup = ({ isSectionShown }: NewWorkspacesGroupProps) 
             <div className="settings-hint">Claude queda abierto entre mensajes y responde sin los segundos de arranque. Se cierra a los 10 minutos sin uso; como mucho 3 a la vez.</div>
           </div>
           <SwitchButton id="setting-warmSessions" label="Sesiones calientes" isOn={isWarmOn} onToggle={() => saveSettings.mutate({ warmSessions: !isWarmOn })} />
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-label">Navegador</div>
+            <div className="settings-hint">Claude puede usar tu Chrome con la extensión Claude in Chrome cuando un pedido lo diga, por ejemplo "entra a mi cuenta y revisa el estado". Por defecto solo lee y pregunta antes de cambiar algo. Aplica a los mensajes nuevos.</div>
+          </div>
+          <SwitchButton id="setting-chromeBrowser" label="Navegador" isOn={isChromeOn} onToggle={() => saveSettings.mutate({ chromeBrowser: !isChromeOn })} />
         </div>
       </div>
     </section>

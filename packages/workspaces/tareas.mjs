@@ -121,6 +121,16 @@ export const tareasSpaces = async () => {
   return { connected: true, spaces };
 };
 
+// "Wasin App", "wasin-app" and "Wasin  app" are the same project
+const normName = (value) => String(value ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const normPath = (value) => String(value ?? "").trim().replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, "");
+
+/** The space that belongs to a workspace nobody linked yet: the one in its folder, else the one with its name. */
+export const matchTareasSpace = (workspace, spaces) =>
+  spaces.find((space) => space.folder && normPath(space.folder) === normPath(workspace.path)) ??
+  spaces.find((space) => normName(space.name) && normName(space.name) === normName(workspace.name)) ??
+  null;
+
 /** The Tareas MCP for a session of this workspace: its project there, or the space it is linked to.
  *  Null if not connected or switched off for this workspace. */
 export const tareasMcp = (workspace) => {
@@ -147,3 +157,15 @@ export const TAREAS_RULES = `Tareas: el usuario lleva sus proyectos, tareas y ap
 - Las decisiones, resúmenes o información que valga la pena guardar van como apunte con crear_nota.
 - Si pregunta por algo de antes (qué se decidió, qué falta, en qué quedó), busca primero con buscar o listar_tareas.
 - Al crear algo, dile en una línea qué quedó y dónde, sin repetir todo.`;
+
+/** A task in a Tareas space (the annotation popup's "A Tareas"), and later its link to the pedido it became. */
+export const tareasCreateTask = (space, title, description, { list, newList, note } = {}) => {
+  const connection = tareasConnection();
+  if (!connection) throw new Error("Workspaces no está conectado a Tareas (Ajustes → Integraciones → Tareas).");
+  return call(connection.url, "/api/integrations/me/tasks", { method: "POST", token: connection.token, body: { space, title, description, list, newList, note } });
+};
+export const tareasLinkTask = (taskId, sent) => {
+  const connection = tareasConnection();
+  if (!connection) return Promise.resolve(null);
+  return call(connection.url, `/api/integrations/me/tasks/${encodeURIComponent(taskId)}/sent`, { method: "POST", token: connection.token, body: sent });
+};

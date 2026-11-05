@@ -29,6 +29,7 @@ const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, ComponentType> = {
   studio: lazyView(() => import("@/components/views/studio/studio-view").then((module) => module.StudioView)),
   mockups: lazyView(() => import("@/components/views/mockups/mockups-view").then((module) => module.MockupsView)),
   notes: lazyView(() => import("@/components/views/notes/notes-view").then((module) => module.NotesView)),
+  doop: lazyView(() => import("@/components/views/doop/doop-view").then((module) => module.DoopView)),
   riser: lazyView(() => import("@/components/views/riser/riser-view").then((module) => module.RiserView)),
   transfer: lazyView(() => import("@/components/views/transfer/transfer-view").then((module) => module.TransferView)),
   attachments: lazyView(() => import("@/components/views/attachments/attachments-view").then((module) => module.AttachmentsView)),

@@ -23,9 +23,10 @@ import { summarizeText } from "./summarize.mjs";
 import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
-import { TAREAS_RULES, connectTareas, disconnectTareas, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
+import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
+import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus } from "./doop.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
-import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
+import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvFile, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
@@ -363,6 +364,8 @@ const DEFAULT_SETTINGS = {
   defaults: { model: MODELS[0].id, effort: "high", access: "ask" },
   agentationWake: true,
   warmSessions: false,
+  // Ajustes → General → Navegador: runs start with --chrome, so Claude can drive the user's Chrome through Claude in Chrome.
+  chromeBrowser: false,
   // Ajustes → Conectores: MCP servers (yours, the project's, claude.ai's) that Workspaces runs start without.
   disabledConnectors: [],
   notifications: DEFAULT_NOTIFICATIONS,
@@ -370,6 +373,12 @@ const DEFAULT_SETTINGS = {
   // (workspaces-next/scripts/serve-app.mjs reads this file).
   rebuildUi: true,
 };
+
+const BROWSER_RULES = `Navegador: tienes el Chrome del usuario con sus sesiones iniciadas (herramientas mcp__claude-in-chrome__*).
+- Úsalo solo cuando el pedido lo diga ("usa el navegador", "entra a mi cuenta", "revisa el panel de X") o cuando la tarea no se pueda hacer por API o terminal.
+- Abre una pestaña nueva para la tarea; no cierres ni cambies las pestañas que el usuario ya tiene.
+- Por defecto solo mira y lee. Antes de enviar, publicar, borrar, pagar o cambiar una configuración, pregunta y espera el OK.
+- Si una página pide iniciar sesión o un código 2FA, avisa y deja que el usuario lo haga.`;
 
 const readSettings = () => {
   try {
@@ -393,6 +402,7 @@ const updateSettings = (changes) => {
   if (ACCESS_MODES[defaults.access]) next.defaults.access = defaults.access;
   if (typeof changes.agentationWake === "boolean") next.agentationWake = changes.agentationWake;
   if (typeof changes.warmSessions === "boolean") next.warmSessions = changes.warmSessions;
+  if (typeof changes.chromeBrowser === "boolean") next.chromeBrowser = changes.chromeBrowser;
   if (typeof changes.rebuildUi === "boolean") next.rebuildUi = changes.rebuildUi;
   if (Array.isArray(changes.disabledConnectors)) next.disabledConnectors = [...new Set(changes.disabledConnectors.filter((name) => typeof name === "string" && name))];
   for (const [key, value] of Object.entries(changes.notifications ?? {})) {
@@ -515,6 +525,8 @@ const updateWorkspace = (workspaceId, changes) => {
     if (space && !/^[\w-]{1,40}$/.test(space)) throw new HttpError(400, "Espacio de Tareas no válido");
     next.tareas = { on: changes.tareas?.on !== false, space };
   }
+  // Doop for this workspace: on (default) or off
+  if (changes.doop !== undefined) next.doop = { on: changes.doop?.on !== false };
   // Its own background for its session tab (Ajustes → Pestañas is the default): Glyph Ember or a Gradientes preset.
   if (changes.tabBackground !== undefined) {
     const value = changes.tabBackground;
@@ -1840,6 +1852,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
 
   // The run in progress for every callback below: a warm session hands them to the next run of the same process.
   const runRef = { current: liveRun };
+  const isChromeOn = readSettings().chromeBrowser === true;
   const options = {
     cwd: workspace.path,
     model: model || workspace.model,
@@ -1857,6 +1870,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
       // Tareas, when connected in Ajustes → Integraciones and on for this workspace: a project or a space there
       ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
+      // Doop, the design canvas (packages/doop), when connected in Ajustes → Integraciones and on for this workspace
+      ...(doopMcp(workspace) ? { doop: doopMcp(workspace) } : {}),
     },
     hooks: {
       // An agent of a team waits before editing a file another live run is editing, then claims it.
@@ -1888,6 +1903,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     },
     }),
     settingSources: ["user", "project", "local"],
+    ...(isChromeOn ? { extraArgs: { chrome: null } } : {}),
     ...(deniedConnectorsFor(studioDirectory).length ? { managedSettings: { deniedMcpServers: deniedConnectorsFor(studioDirectory).map((serverName) => ({ serverName })) } } : {}),
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
     agents: isLean ? {} : toSdkAgents(agentsForWorkspace(workspace.id)),
@@ -1900,7 +1916,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", CHECKLIST_RULES].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : ""].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -1919,7 +1935,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     });
 
   if (readSettings().warmSessions) {
-    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, agents: options.agents, append: options.systemPrompt.append, env: profileEnv(), denied: options.managedSettings?.deniedMcpServers ?? [] });
+    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, agents: options.agents, append: options.systemPrompt.append, env: profileEnv(), denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
     const warm = sessionId ? warmBySession.get(sessionId) : null;
     if (warm && warm.key === warmKey && warm.runRef.current?.ended !== false) {
       clearTimeout(warm.idleTimer);
@@ -3045,6 +3061,28 @@ const latestTeamOf = (workspaceId) =>
 
 // A dónde puede ir una anotación de esta página: todos los workspaces con su estado, cuál coincide con la página
 // y el equipo de agentes del elegido (para «Lo hace»: Claude, un agente o el equipo).
+// The pedido for a task that lives in Tareas: its text, its link, and how to keep the task up to date.
+const tareasTaskDetail = (detail, taskId, taskUrl) => [
+  String(detail ?? "").trim(),
+  `Tarea de Tareas [${String(taskId ?? "")}]: ${String(taskUrl ?? "")}`,
+  "Trabájala con las herramientas de Tareas: pásala a En curso al empezar, comenta lo que hagas y al terminar déjala en Revisar con un resumen y los archivos tocados.",
+].filter(Boolean).join("\n\n");
+const tareasSpaceOf = (workspace) => (workspace?.tareas?.on !== false && workspace?.tareas?.space) || null;
+
+// The annotation popup's "Solo a Tareas" and "Tarea y ejecutar": a task in the workspace's Tareas space; with run,
+// also a pedido that starts now (or goes to the agent/team chosen), linked both ways so Tareas shows its loader.
+const createLensTarea = async ({ agent, origin, title, detail, workspaceId, delegate, annotationId, run, list, newList, note }) => {
+  const workspace = (workspaceId && findWorkspace(String(workspaceId))) || lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
+  if (!workspace) throw new HttpError(404, "Esta página no está ligada a ningún workspace");
+  const space = tareasSpaceOf(workspace);
+  if (!space) throw new HttpError(400, `${workspace.name} no tiene un espacio en Tareas.`);
+  const { task } = await tareasCreateTask(space, String(title ?? "").trim().slice(0, 300), String(detail ?? ""), { list, newList, note });
+  if (!run) return { task, workspace: workspace.name };
+  const result = await createLensPedido({ agent, origin, title, detail: tareasTaskDetail([String(note ?? "").trim(), String(detail ?? "")].filter(Boolean).join("\n\n"), task.id, task.url), mode: "now", workspaceId: workspace.id, delegate, annotationId });
+  await tareasLinkTask(task.id, { workspace: workspace.name, workspaceId: workspace.id, pedidoId: result.pedido.id, pedido: result.pedido.number, url: `http://localhost:5180/w/${workspace.id}`, startedRun: result.startedRun || Boolean(result.delegated), busy: result.busy }).catch(() => null);
+  return { ...result, task };
+};
+
 const lensDestinations = (agent, origin, chosenId) => {
   const match = lensWorkspaceFor(agent, origin);
   const stateOf = (workspace) => {
@@ -3053,7 +3091,7 @@ const lensDestinations = (agent, origin, chosenId) => {
   };
   const workspaces = readWorkspaces()
     .filter((workspace) => !workspace.archived && !workspace.scratch)
-    .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id }));
+    .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id, tareas: Boolean(tareasSpaceOf(workspace)) }));
   const chosen = workspaces.find((workspace) => workspace.id === chosenId) ?? workspaces.find((workspace) => workspace.match) ?? null;
   // El equipo de la sesión que tienes abierta en ese workspace (su última sesión): es la Oficina que ves.
   const sessionId = chosen ? (findWorkspace(chosen.id)?.lastSessionId ?? latestTeamOf(chosen.id)?.parentSessionId ?? null) : null;
@@ -3245,7 +3283,20 @@ const route = async (request, response) => {
     }
     if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
     if (parts[2] === "pedidos" && method === "POST") return sendJson(response, 201, await createLensPedido(await readBody(request)));
-    if (parts[2] === "destinations" && method === "GET") return sendJson(response, 200, lensDestinations(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin, url.searchParams.get("workspace") ?? ""));
+    if (parts[2] === "tarea" && method === "POST") {
+      try {
+        return sendJson(response, 201, await createLensTarea(await readBody(request)));
+      } catch (error) {
+        throw error instanceof HttpError ? error : new HttpError(502, error.message);
+      }
+    }
+    if (parts[2] === "destinations" && method === "GET") {
+      const result = lensDestinations(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin, url.searchParams.get("workspace") ?? "");
+      // the lists of the chosen workspace's Tareas space, for "Solo a Tareas" / "Tarea y ejecutar"
+      const space = result.chosenId && tareasSpaceOf(findWorkspace(result.chosenId));
+      const found = space && (await tareasSpaces().catch(() => ({ spaces: [] }))).spaces.find((candidate) => candidate.id === space);
+      return sendJson(response, 200, { ...result, tareas: found ? { space: found.id, name: found.name, lists: found.listItems ?? [] } : null });
+    }
     // Logins for the page asking: only those saved for its exact origin, in its workspace.
     if (parts[2] === "credentials" && method === "GET") {
       const workspace = lensWorkspaceFor(url.searchParams.get("agent") ?? "", origin);
@@ -3535,6 +3586,12 @@ const route = async (request, response) => {
         if (!parts[3] && method === "POST") {
           const body = await readBody(request);
           const saved = body.content === undefined ? saveWorkspaceEnv(workspaceOf(body.workspaceId), body.path) : saveEnvText({ workspaceId: body.workspaceId ? workspaceOf(body.workspaceId).id : null, path: body.path, content: body.content });
+          broadcast({ type: "vault" });
+          return sendJson(response, 201, saved);
+        }
+        if (parts[3] === "files" && !parts[4] && method === "POST") {
+          const body = await readBody(request);
+          const saved = saveEnvFile({ workspaceId: body.workspaceId ? workspaceOf(body.workspaceId).id : null, name: body.name, mime: body.mime, data: body.data });
           broadcast({ type: "vault" });
           return sendJson(response, 201, saved);
         }
@@ -4005,13 +4062,55 @@ const route = async (request, response) => {
       throw new HttpError(400, error.message);
     }
   }
+  // Doop, the design canvas: connect with an agent key minted in Doop
+  if (parts[1] === "doop") {
+    if (method === "GET" && !parts[2]) return sendJson(response, 200, await doopStatus());
+    try {
+      if (parts[2] === "connect" && method === "POST") return sendJson(response, 200, await connectDoop(await readBody(request)));
+      if (parts[2] === "disconnect" && method === "POST") return sendJson(response, 200, await disconnectDoop());
+    } catch (error) {
+      throw new HttpError(error.unreachable ? 502 : 400, error.message);
+    }
+  }
   // Tareas, the brain: connect with the account's email and password, Workspaces keeps only a token
   if (parts[1] === "tareas") {
     if (method === "GET" && !parts[2]) return sendJson(response, 200, await tareasStatus());
     try {
       if (parts[2] === "connect" && method === "POST") return sendJson(response, 200, await connectTareas(await readBody(request)));
       if (parts[2] === "disconnect" && method === "POST") return sendJson(response, 200, await disconnectTareas());
-      if (parts[2] === "spaces" && method === "GET") return sendJson(response, 200, await tareasSpaces());
+      // Tareas' "Enviar a Workspaces": which workspace takes a space's tasks, and handing one over as a pedido that starts now.
+      if (parts[2] === "target" && method === "GET") {
+        const workspace = readWorkspaces().find((candidate) => candidate.tareas?.on !== false && candidate.tareas?.space && candidate.tareas.space === url.searchParams.get("space") && !candidate.archived);
+        return sendJson(response, 200, workspace ? { workspace: { id: workspace.id, name: workspace.name } } : { workspace: null });
+      }
+      if (parts[2] === "send" && method === "POST") {
+        const body = await readBody(request);
+        const workspace = readWorkspaces().find((candidate) => candidate.tareas?.on !== false && candidate.tareas?.space && candidate.tareas.space === String(body.space ?? "") && !candidate.archived);
+        if (!workspace) throw new HttpError(404, "Ningún workspace está enlazado a este espacio.");
+        const title = String(body.title ?? "").trim().slice(0, 200);
+        if (!title) throw new HttpError(400, "Falta el nombre de la tarea.");
+        const detail = tareasTaskDetail(body.detail, body.taskId, body.url);
+        const result = await createLensPedido({ workspaceId: workspace.id, title, detail, mode: "now" });
+        return sendJson(response, 201, { ...result, workspaceId: workspace.id, url: `http://localhost:5180/w/${workspace.id}` }); // the app (workspaces-next) on :5180
+      }
+      if (parts[2] === "pedido" && method === "GET") {
+        // how a task sent from Tareas is going: pendiente, trabajando, revisar or listo
+        const pedido = listPedidos(String(url.searchParams.get("workspace") ?? "")).find((candidate) => candidate.id === url.searchParams.get("id"));
+        if (!pedido) throw Object.assign(new Error("Ese pedido ya no existe."), { status: 404 });
+        return sendJson(response, 200, { state: pedido.state, number: pedido.number });
+      }
+      if (parts[2] === "spaces" && method === "GET") {
+        const result = await tareasSpaces();
+        // A workspace that never chose (no tareas setting yet) links itself to the space with its folder or its name.
+        const workspace = readWorkspaces().find((candidate) => candidate.id === url.searchParams.get("workspace"));
+        const match = workspace && workspace.tareas === undefined && matchTareasSpace(workspace, result.spaces);
+        if (match) {
+          const tareas = { on: true, space: match.id };
+          updateWorkspace(workspace.id, { tareas });
+          return sendJson(response, 200, { ...result, linked: tareas });
+        }
+        return sendJson(response, 200, result);
+      }
     } catch (error) {
       throw new HttpError(error.status === 429 ? 429 : 400, error.message);
     }

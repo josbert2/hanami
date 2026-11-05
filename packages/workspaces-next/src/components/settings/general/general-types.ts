@@ -4,6 +4,7 @@ export interface ServerSettings {
   defaults: { model?: string; effort?: string; access?: string };
   agentationWake?: boolean;
   warmSessions?: boolean;
+  chromeBrowser?: boolean;
   disabledConnectors?: string[];
   rebuildUi?: boolean;
 }
@@ -12,6 +13,7 @@ export interface ServerSettingsChanges {
   defaults?: Partial<ServerSettings["defaults"]>;
   agentationWake?: boolean;
   warmSessions?: boolean;
+  chromeBrowser?: boolean;
   disabledConnectors?: string[];
   rebuildUi?: boolean;
 }
