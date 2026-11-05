@@ -2,6 +2,9 @@ export interface EnvEntry {
   id: string;
   workspaceId: string | null;
   path: string;
+  /** «archivo»: a key or file uploaded by hand (its bytes go as base64 inside the ciphertext). */
+  kind: "env" | "archivo";
+  mime: string | null;
   variables: number;
   bytes: number;
   hash: string | null;

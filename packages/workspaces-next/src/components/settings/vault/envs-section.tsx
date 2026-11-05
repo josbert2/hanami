@@ -1,17 +1,36 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useRef, useState } from "react";
-import { BinIcon, CopyIcon, EyeIcon, FolderIcon } from "@/components/dialogs/dialog-icons";
+import { BinIcon, CopyIcon, DownloadIcon, EyeIcon, FolderIcon } from "@/components/dialogs/dialog-icons";
 import { notify } from "@/components/notify/notify";
 import { useNow } from "@/hooks/use-now";
 import { relativeTime } from "@/utils/relative-time";
 import { settingsWorkspacesQuery } from "../general/general-queries";
 import { DELETE_CONFIRM_MS, MIN_ENVS_PASSPHRASE_LENGTH } from "./vault-constants";
-import { deleteEnv, envsQuery, forgetEnvsKey, restoreEnv, revealEnv, saveWorkspaceEnv, scanEnvs, setEnvsPassphrase } from "./envs-queries";
+import { deleteEnv, envsQuery, forgetEnvsKey, restoreEnv, revealEnv, saveEnvFile, saveWorkspaceEnv, scanEnvs, setEnvsPassphrase } from "./envs-queries";
 import type { EnvEntry, FoundEnv } from "./envs-types";
 
 const FOUND_LABELS: Record<FoundEnv["state"], string> = { nuevo: "Sin guardar", igual: "Guardado", cambio: "Cambió desde que lo guardaste" };
 const failureText = (failure: unknown) => (failure instanceof Error ? failure.message : String(failure));
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+const MAX_FILE_BYTES = 384 * 1024;
+const isFileEntry = (entry: EnvEntry) => entry.kind === "archivo";
+// The tile of each row: the file's extension (".env", ".env.local" and app.env are all "env").
+const extensionOf = (entry: EnvEntry) => {
+  const name = (entry.path.split("/").pop() ?? entry.path).toLowerCase();
+  if (/^\.env(\.|$)/.test(name) || name.endsWith(".env")) return "env";
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot + 1).slice(0, 4) : isFileEntry(entry) ? "file" : "env";
+};
+const sizeText = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`);
+// Text-ish keys (JSON, PEM, .p8, .txt) can be shown and copied; anything else only downloads.
+const isTextFile = (entry: EnvEntry) => /^(text\/|application\/(json|x-pem-file|x-x509))/.test(entry.mime ?? "") || /\.(json|pem|p8|key|txt|crt|pub|plist|yml|yaml|xml)$/i.test(entry.path);
+const decodeBase64 = (base64: string) => Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+const fileToBase64 = async (file: File) => {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  return btoa(binary);
+};
 
 // First PC: pick the passphrase. Any other: type the same one, so the envs saved there open here.
 const EnvsPassphrase = ({ isFirst, onDone }: { isFirst: boolean; onDone: () => void }) => {
@@ -70,8 +89,22 @@ const EnvRow = ({ entry, workspaceName, now, onChanged }: EnvRowProps) => {
     window.clearTimeout(confirmTimer.current);
     void deleteEnv(entry.id).then(onChanged, (failure: unknown) => notify({ kind: "error", title: "No pude borrarlo", body: failureText(failure) }));
   };
+  const isFile = isFileEntry(entry);
+  // A file's content is its bytes in base64: shown and copied as text only when it is text.
+  const reveal = () => revealEnv(entry.id).then((text) => (isFile ? new TextDecoder().decode(decodeBase64(text)) : text));
+  const download = () =>
+    void revealEnv(entry.id).then(
+      (text) => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([isFile ? decodeBase64(text) : text], { type: entry.mime ?? "text/plain" }));
+        link.download = entry.path.split("/").pop() ?? entry.path;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      },
+      (failure: unknown) => notify({ kind: "error", title: "No pude bajarlo", body: failureText(failure) }),
+    );
   const copy = () =>
-    void revealEnv(entry.id)
+    void reveal()
       .then((text) => navigator.clipboard.writeText(text))
       .then(
         () => notify({ kind: "info", title: `${entry.path} copiado` }),
@@ -90,11 +123,11 @@ const EnvRow = ({ entry, workspaceName, now, onChanged }: EnvRowProps) => {
   return (
     <div className="envs-item">
       <div className="creds-row vault-row envs-row">
-        <span className="creds-key envs-key">.env</span>
+        <span className="creds-key envs-key" data-family={extensionOf(entry)}>{extensionOf(entry)}</span>
         <span className="creds-text">
           <b>{entry.path}</b>
           <span>
-            {plural(entry.variables, "variable", "variables")} · {relativeTime(entry.updatedAt, now)}
+            {isFile ? sizeText(entry.bytes) : plural(entry.variables, "variable", "variables")} · {relativeTime(entry.updatedAt, now)}
             {entry.device ? ` · desde ${entry.device}` : ""}
           </span>
         </span>
@@ -105,17 +138,26 @@ const EnvRow = ({ entry, workspaceName, now, onChanged }: EnvRowProps) => {
               <FolderIcon />
             </button>
           ) : null}
-          <button type="button" title="Copiar" aria-label="Copiar el env" onClick={copy}>
-            <CopyIcon />
-          </button>
-          <button
-            type="button"
-            title={content === null ? "Ver" : "Ocultar"}
-            aria-label={content === null ? "Ver el env" : "Ocultar el env"}
-            onClick={() => (content === null ? void revealEnv(entry.id).then(setContent, (failure: unknown) => notify({ kind: "error", title: "No pude abrirlo", body: failureText(failure) })) : setContent(null))}
-          >
-            <EyeIcon />
-          </button>
+          {isFile ? (
+            <button type="button" title="Descargar" aria-label="Descargar el archivo" onClick={download}>
+              <DownloadIcon />
+            </button>
+          ) : null}
+          {!isFile || isTextFile(entry) ? (
+            <>
+              <button type="button" title="Copiar" aria-label="Copiar el contenido" onClick={copy}>
+                <CopyIcon />
+              </button>
+              <button
+                type="button"
+                title={content === null ? "Ver" : "Ocultar"}
+                aria-label={content === null ? "Ver el contenido" : "Ocultar el contenido"}
+                onClick={() => (content === null ? void reveal().then(setContent, (failure: unknown) => notify({ kind: "error", title: "No pude abrirlo", body: failureText(failure) })) : setContent(null))}
+              >
+                <EyeIcon />
+              </button>
+            </>
+          ) : null}
           <button type="button" className={isConfirmingDelete ? "is-confirming" : undefined} title={isConfirmingDelete ? "Toca otra vez para borrar" : "Borrar"} aria-label={isConfirmingDelete ? "Confirmar borrado" : "Borrar env"} onClick={askDelete}>
             {isConfirmingDelete ? "¿Borrar?" : <BinIcon />}
           </button>
@@ -136,6 +178,9 @@ export const EnvsSection = () => {
   const [workspaceId, setWorkspaceId] = useState("");
   const [found, setFound] = useState<FoundEnv[] | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+  const [fileWorkspaceId, setFileWorkspaceId] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const reload = () => void queryClient.invalidateQueries({ queryKey: envsQuery.queryKey });
 
   const workspaceList = useMemo(() => (workspaces.data ?? []).map((workspace) => ({ id: workspace.id, name: workspace.name })), [workspaces.data]);
@@ -164,8 +209,26 @@ export const EnvsSection = () => {
       (failure: unknown) => notify({ kind: "error", title: "No pude guardarlo", body: failureText(failure) }),
     );
   const forget = () => void forgetEnvsKey().then(reload);
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setIsUploading(true);
+    for (const file of Array.from(files)) {
+      try {
+        if (file.size > MAX_FILE_BYTES) throw new Error(`Pesa más de ${MAX_FILE_BYTES / 1024} KB`);
+        await saveEnvFile({ workspaceId: fileWorkspaceId || null, name: file.name, mime: file.type || "application/octet-stream", data: await fileToBase64(file) });
+        notify({ kind: "info", title: `${file.name} guardado` });
+      } catch (failure) {
+        notify({ kind: "error", title: `No pude guardar ${file.name}`, body: failureText(failure) });
+      }
+    }
+    setIsUploading(false);
+    if (fileInput.current) fileInput.current.value = "";
+    reload();
+  };
 
-  const saved = [...(status?.envs ?? [])].sort((first, second) => nameOf(first.workspaceId).localeCompare(nameOf(second.workspaceId), "es") || first.path.localeCompare(second.path));
+  const byName = (first: EnvEntry, second: EnvEntry) => nameOf(first.workspaceId).localeCompare(nameOf(second.workspaceId), "es") || first.path.localeCompare(second.path);
+  const savedFiles = (status?.envs ?? []).filter(isFileEntry).sort(byName);
+  const saved = [...(status?.envs ?? []).filter((entry) => !isFileEntry(entry))].sort((first, second) => nameOf(first.workspaceId).localeCompare(nameOf(second.workspaceId), "es") || first.path.localeCompare(second.path));
 
   return (
     <div className="settings-card vault envs" id="settings-envs">
@@ -224,6 +287,37 @@ export const EnvsSection = () => {
                 <span className="creds-text">
                   <b>Todavía no hay envs guardados</b>
                   <span>Elige un workspace arriba y guarda sus .env</span>
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="envs-head envs-files-head">
+            <h3>Llaves y archivos</h3>
+            <span>Claves de cuentas de servicio, google-services.json, .pem… Con la misma frase, y también en sync.josbert.dev/envs.</span>
+          </div>
+          <div className="vault-toolbar">
+            <select className="settings-input vault-search" value={fileWorkspaceId} onChange={(event) => setFileWorkspaceId(event.target.value)} aria-label="Workspace del archivo">
+              <option value="">Sin workspace</option>
+              {workspaceList.map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>
+                  {workspace.name}
+                </option>
+              ))}
+            </select>
+            <input ref={fileInput} type="file" multiple hidden onChange={(event) => void upload(event.target.files)} />
+            <button type="button" className="settings-button" disabled={isUploading} onClick={() => fileInput.current?.click()}>
+              {isUploading ? "Subiendo…" : "Subir archivo"}
+            </button>
+          </div>
+          <div className="creds-list vault-list">
+            {savedFiles.length ? (
+              savedFiles.map((entry) => <EnvRow key={entry.id} entry={entry} workspaceName={nameOf(entry.workspaceId)} now={now} onChanged={reload} />)
+            ) : (
+              <div className="creds-row vault-row is-empty">
+                <span className="creds-key envs-key">llave</span>
+                <span className="creds-text">
+                  <b>Todavía no hay llaves ni archivos</b>
+                  <span>Elige su workspace (o ninguno) y súbelo: hasta {MAX_FILE_BYTES / 1024} KB cada uno</span>
                 </span>
               </div>
             )}

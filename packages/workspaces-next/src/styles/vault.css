@@ -76,3 +76,8 @@
 .envs-found-row .settings-button { height: 30px; }
 .envs-content { margin: 4px 0 8px 44px; padding: 10px 12px; max-height: 260px; overflow: auto; border-radius: 10px; background: var(--tab-on); color: var(--ink); font: 500 11.5px/1.55 var(--mono, monospace); white-space: pre; }
 @media (max-width: 760px) { .envs-passphrase, .envs-passphrase:not(:has(input + input)) { grid-template-columns: 1fr; } }
+.envs-files-head { margin-top: 10px; }
+.envs-key { text-transform: uppercase; }
+.envs-key[data-family="env"] { color: var(--accent, var(--ink)); }
+.envs-key[data-family="json"] { color: #d9a32b; }
+.envs-key:is([data-family="pem"], [data-family="key"], [data-family="p8"], [data-family="crt"], [data-family="pub"]) { color: #9a7ff0; }

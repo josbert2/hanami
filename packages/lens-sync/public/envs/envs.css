@@ -107,3 +107,10 @@ input:focus { box-shadow: inset 0 0 0 1px var(--dim-3); }
 .envs-variable .envs-button { height: 34px; padding: 0 16px; }
 .envs-variable .envs-error { grid-column: 1 / -1; }
 @media (max-width: 640px) { .envs-variable { grid-template-columns: 1fr; } }
+
+/* The extension tile of each row (envs.js fileTile): mono label on a tint of its family. */
+.envs-ext { --tint: var(--dim); display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--tint) 14%, var(--raised-2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 28%, transparent); color: var(--tint); font: 600 9.5px var(--mono); text-transform: uppercase; letter-spacing: -0.02em; }
+.envs-ext[data-family="env"] { --tint: var(--accent); }
+.envs-ext[data-family="json"] { --tint: #f5c451; }
+.envs-ext[data-family="llave"] { --tint: #b79cff; }
+.envs-ext[data-family="config"] { --tint: #6cc7f5; }

@@ -85,6 +85,39 @@
   const countVariables = (content) => content.split(/\r?\n/).filter((line) => /^\s*(export\s+)?[A-Za-z_][\w.-]*\s*=/.test(line)).length;
   const cleanPath = (path) => path.trim().replace(/\\/g, "/").replace(/^\.\/+/, "");
   const MAX_ENV_BYTES = 256 * 1024;
+  // Llaves y archivos (envs.mjs saveEnvFile): same store and passphrase; the bytes go as base64 inside the ciphertext.
+  const FILE_KIND = "archivo";
+  const MAX_FILE_BYTES = 384 * 1024;
+  const isFile = (entry) => entry.kind === FILE_KIND;
+  const isText = (entry) => /^(text\/|application\/(json|x-pem-file|x-x509))/.test(entry.mime ?? "") || /\.(json|pem|p8|key|txt|crt|pub|plist|yml|yaml|xml)$/i.test(entry.path);
+  // The tile at the start of each row: the extension, tinted by family (envs, JSON, keys and certificates, configs).
+  const FAMILIES = [
+    ["env", /^env$/],
+    ["json", /^json$/],
+    ["llave", /^(pem|key|p8|p12|pfx|crt|cer|pub|jks|keystore)$/],
+    ["config", /^(plist|xml|ya?ml|toml|ini|conf)$/],
+  ];
+  const extensionOf = (entry) => {
+    const name = entry.path.split("/").pop().toLowerCase();
+    if (/^\.env(\.|$)/.test(name) || name.endsWith(".env")) return "env";
+    const dot = name.lastIndexOf(".");
+    return dot > 0 ? name.slice(dot + 1).slice(0, 4) : isFile(entry) ? "file" : "env";
+  };
+  const fileTile = (entry) => {
+    const extension = extensionOf(entry);
+    const tile = document.createElement("span");
+    tile.className = "envs-ext";
+    tile.dataset.family = FAMILIES.find(([, test]) => test.test(extension))?.[0] ?? "otro";
+    tile.textContent = extension;
+    tile.setAttribute("aria-hidden", "true");
+    return tile;
+  };
+  const sizeText = (bytes) => (bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`);
+  const bytesToBase64 = (bytes) => {
+    let binary = "";
+    for (let start = 0; start < bytes.length; start += 0x8000) binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+    return btoa(binary);
+  };
 
   // Adds variables to a file without touching the rest: a key already there gets its new value on its own line, a new
   // key goes at the end. Comments and the other variables stay as they were.
@@ -115,7 +148,7 @@
     const cleaned = cleanPath(path);
     if (!cleaned || cleaned.startsWith("/") || cleaned.split("/").includes("..")) throw new Error("Ponle un nombre como .env o backend/.env");
     const workspaceId = projectId === NO_WORKSPACE ? null : projectId;
-    const same = existing ?? envs.find((entry) => projectIdOf(entry) === projectId && entry.path === cleaned);
+    const same = existing ?? envs.find((entry) => !isFile(entry) && projectIdOf(entry) === projectId && entry.path === cleaned);
     // "+ Nuevo env" with the name of one that's already saved adds to it, never replaces it.
     if (same && !existing) content = mergeVariables(await decryptEntry(same), content);
     const bytes = encoder.encode(content).length;
@@ -137,6 +170,33 @@
     const position = same?.position ?? Math.max(0, ...envs.map((entry) => entry.position ?? 0)) + 1;
     await pushEnv({ store: "envs", id: item.id, updatedAt, data: { position, item } });
     await loadEnvs();
+  };
+  // A key or file from this computer: the same name in the same project replaces it.
+  const saveFile = async (projectId, file) => {
+    if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} pesa más de ${MAX_FILE_BYTES / 1024} KB`);
+    if (!file.size) throw new Error(`${file.name} está vacío`);
+    const name = file.name.replace(/\\/g, "/").split("/").pop();
+    const workspaceId = projectId === NO_WORKSPACE ? null : projectId;
+    const same = envs.find((entry) => isFile(entry) && projectIdOf(entry) === projectId && entry.path === name);
+    const content = bytesToBase64(new Uint8Array(await file.arrayBuffer()));
+    const now = Date.now();
+    const item = {
+      id: same?.id ?? crypto.randomUUID(),
+      workspaceId,
+      path: name,
+      kind: FILE_KIND,
+      mime: (file.type || "application/octet-stream").slice(0, 100),
+      secret: await encrypt(content),
+      hash: await contentHash(content),
+      variables: 0,
+      bytes: file.size,
+      device: "Web",
+      createdAt: same?.createdAt ?? now,
+      updatedAt: now,
+    };
+    const updatedAt = Math.max(now, (same?.syncedAt ?? 0) + 1);
+    const position = same?.position ?? Math.max(0, ...envs.map((entry) => entry.position ?? 0)) + 1;
+    await pushEnv({ store: "envs", id: item.id, updatedAt, data: { position, item } });
   };
   const removeEnv = async (entry) => {
     await pushEnv({ store: "envs", id: entry.id, updatedAt: Math.max(Date.now(), (entry.syncedAt ?? 0) + 1), deleted: true });
@@ -355,7 +415,7 @@
       const name = document.createElement("b");
       name.textContent = project.name;
       const count = document.createElement("span");
-      count.textContent = project.count ? `${project.count} ${project.count === 1 ? "env" : "envs"}` : "Sin envs";
+      count.textContent = project.count ? `${project.count} ${project.count === 1 ? "archivo" : "archivos"}` : "Sin envs";
       card.append(projectLogo(project.id, project.name), name, count);
       card.addEventListener("click", () => openProject(project.id));
       grid.append(card);
@@ -384,16 +444,27 @@
       head.after(adding);
     });
     add.classList.add("envs-crumb-add");
-    head.append(back, projectLogo(projectId, name), title, add);
+    const picker = Object.assign(document.createElement("input"), { type: "file", multiple: true, hidden: true });
+    const upload = button("+ Subir archivo", () => picker.click());
+    picker.addEventListener("change", async () => {
+      upload.disabled = true;
+      upload.textContent = "Subiendo…";
+      const failed = [];
+      for (const file of picker.files) await saveFile(projectId, file).catch((error) => failed.push(error.message));
+      await loadEnvs();
+      renderList();
+      if (failed.length) alert(failed.join("\n"));
+    });
+    head.append(back, projectLogo(projectId, name), title, upload, add, picker);
     list.append(head);
     const shown = envs
       .filter((entry) => projectIdOf(entry) === projectId)
       .filter((entry) => !query || entry.path.toLowerCase().includes(query))
-      .sort((first, second) => first.path.localeCompare(second.path));
+      .sort((first, second) => Number(isFile(first)) - Number(isFile(second)) || first.path.localeCompare(second.path));
     if (!shown.length) {
       const empty = document.createElement("p");
       empty.className = "envs-empty";
-      empty.textContent = query ? "Ningún archivo coincide" : `${name} no tiene envs guardados. Agrégalo con «+ Nuevo env» o desde Workspaces → Ajustes → Contraseñas → Envs.`;
+      empty.textContent = query ? "Ningún archivo coincide" : `${name} no tiene envs ni llaves guardados. Agrégalos con «+ Nuevo env», «+ Subir archivo» o desde Workspaces → Ajustes → Contraseñas → Envs.`;
       list.append(empty);
       return;
     }
@@ -424,10 +495,14 @@
     const path = document.createElement("b");
     path.textContent = entry.path;
     const meta = document.createElement("span");
-    meta.textContent = `${entry.variables ?? 0} ${entry.variables === 1 ? "variable" : "variables"} · ${timeAgo(entry.updatedAt)}${entry.device ? ` · desde ${entry.device}` : ""}`;
+    const file = isFile(entry);
+    const what = file ? `llave · ${sizeText(entry.bytes ?? 0)}` : `${entry.variables ?? 0} ${entry.variables === 1 ? "variable" : "variables"}`;
+    meta.textContent = `${what} · ${timeAgo(entry.updatedAt)}${entry.device ? ` · desde ${entry.device}` : ""}`;
     text.append(path, meta);
     let pre = null;
-    const open = () => decryptEntry(entry);
+    // A key or file is base64 inside the ciphertext: as text only when it is text; to download, its bytes.
+    const openRaw = () => decryptEntry(entry);
+    const open = () => openRaw().then((content) => (file ? decoder.decode(base64(content)) : content));
     const fail = (error) => alert(error.message);
     const view = button("Ver", () =>
       pre
@@ -442,9 +517,9 @@
     );
     const copy = button("Copiar", () => open().then((content) => navigator.clipboard.writeText(content)).then(() => flash(copy, "Copiado"), fail));
     const download = button("Descargar", () =>
-      open().then((content) => {
+      openRaw().then((content) => {
         const link = document.createElement("a");
-        link.href = URL.createObjectURL(new Blob([content], { type: "text/plain" }));
+        link.href = URL.createObjectURL(new Blob([file ? base64(content) : content], { type: file ? entry.mime || "application/octet-stream" : "text/plain" }));
         link.download = entry.path.split("/").pop();
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
@@ -534,8 +609,9 @@
       clearTimeout(confirmTimer);
       removeEnv(entry).then(renderList, fail);
     });
-    acts.append(addVariable, view, copy, download, edit, share, remove);
-    main.append(text, acts);
+    if (file) acts.append(...(isText(entry) ? [view, copy] : []), download, ...(isText(entry) ? [share] : []), remove);
+    else acts.append(addVariable, view, copy, download, edit, share, remove);
+    main.append(fileTile(entry), text, acts);
     row.append(main);
     return row;
   };

@@ -17,6 +17,10 @@ const CHECK_TEXT = "envs-de-workspaces";
 const SCRYPT_OPTIONS = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const MIN_PASSPHRASE_LENGTH = 8;
 const MAX_ENV_BYTES = 256 * 1024;
+// Llaves y archivos (a service-account JSON, a google-services.json, a .pem): they ride in the same store, encrypted
+// with the same passphrase; the bytes go as base64 inside the ciphertext. Kept small: every PC pulls them whole.
+const FILE_KIND = "archivo";
+const MAX_FILE_BYTES = 384 * 1024;
 const SCAN_DEPTH = 3;
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git", "vendor", "dist", "build", ".next", ".nuxt", ".venv", "venv", "__pycache__", ".turbo", ".cache", "coverage", "target"]);
 // .env, .env.local, .env.production, app.env… but not the templates that are already in the repo.
@@ -123,6 +127,8 @@ const publicEntry = (entry) => ({
   id: entry.id,
   workspaceId: entry.workspaceId ?? null,
   path: entry.path,
+  kind: entry.kind === FILE_KIND ? FILE_KIND : "env",
+  mime: entry.mime ?? null,
   variables: entry.variables ?? 0,
   bytes: entry.bytes ?? 0,
   hash: entry.hash ?? null,
@@ -176,19 +182,21 @@ export const scanWorkspaceEnvs = (workspace) => {
     });
 };
 
-const upsert = ({ workspaceId, path, content }) => {
+const upsert = ({ workspaceId, path, content, file = null }) => {
   const key = requireKey();
-  if (Buffer.byteLength(content, "utf8") > MAX_ENV_BYTES) throw new EnvsError(413, "Ese archivo es demasiado grande para un .env");
+  if (!file && Buffer.byteLength(content, "utf8") > MAX_ENV_BYTES) throw new EnvsError(413, "Ese archivo es demasiado grande para un .env");
   const entries = readStore();
-  const existing = entries.find((entry) => entry.id !== KEY_RECORD_ID && entry.workspaceId === workspaceId && entry.path === path);
+  const isFile = (entry) => entry.kind === FILE_KIND;
+  const existing = entries.find((entry) => entry.id !== KEY_RECORD_ID && entry.workspaceId === workspaceId && entry.path === path && isFile(entry) === Boolean(file));
   const next = {
     id: existing?.id ?? randomUUID(),
     workspaceId,
     path,
+    ...(file ? { kind: FILE_KIND, mime: file.mime } : {}),
     secret: encryptWith(key, content),
     hash: createHmacHex(key, content),
-    variables: countVariables(content),
-    bytes: Buffer.byteLength(content, "utf8"),
+    variables: file ? 0 : countVariables(content),
+    bytes: file ? file.bytes : Buffer.byteLength(content, "utf8"),
     device: hostname(),
     createdAt: existing?.createdAt ?? Date.now(),
     updatedAt: Date.now(),
@@ -213,6 +221,18 @@ export const saveEnvText = ({ workspaceId = null, path, content }) => {
   return upsert({ workspaceId, path: cleaned, content: String(content ?? "") });
 };
 
+// A key or file uploaded by hand: `data` is its bytes in base64. Same name in the same workspace replaces it.
+export const saveEnvFile = ({ workspaceId = null, name, mime, data }) => {
+  const path = cleanPath(name).split("/").pop();
+  if (!path || path === "." || path === "..") throw new EnvsError(400, "Ese archivo no tiene nombre");
+  const base64 = String(data ?? "").replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) throw new EnvsError(400, "Ese archivo llegó dañado");
+  const bytes = Buffer.from(base64, "base64").length;
+  if (!bytes) throw new EnvsError(400, "Ese archivo está vacío");
+  if (bytes > MAX_FILE_BYTES) throw new EnvsError(413, `Ese archivo pesa más de ${MAX_FILE_BYTES / 1024} KB`);
+  return upsert({ workspaceId, path, content: base64, file: { mime: String(mime || "application/octet-stream").slice(0, 100), bytes } });
+};
+
 export const revealEnv = (id) => {
   const key = requireKey();
   const entry = envEntries().find((candidate) => candidate.id === id);
@@ -228,14 +248,16 @@ export const restoreEnv = (id, workspace) => {
   const entry = envEntries().find((candidate) => candidate.id === id);
   if (!workspace?.path || !existsSync(workspace.path)) throw new EnvsError(404, "La carpeta de ese workspace no está en esta PC");
   const full = resolveInside(workspace.path, entry.path);
+  // A key or file is base64 inside the ciphertext: it goes back to disk as its bytes.
+  const bytes = entry.kind === FILE_KIND ? Buffer.from(content, "base64") : Buffer.from(content, "utf8");
   let backup = null;
   if (existsSync(full)) {
-    if (readFileSync(full, "utf8") === content) return { path: entry.path, written: false, backup: null };
+    if (readFileSync(full).equals(bytes)) return { path: entry.path, written: false, backup: null };
     backup = `${entry.path}.antes-${new Date().toISOString().slice(0, 10)}-${Date.now() % 100000}`;
     copyFileSync(full, resolveInside(workspace.path, backup));
   }
   mkdirSync(dirname(full), { recursive: true });
-  writeFileSync(full, content, { mode: 0o600 });
+  writeFileSync(full, bytes, { mode: 0o600 });
   return { path: entry.path, written: true, backup };
 };
 
