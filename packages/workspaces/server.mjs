@@ -23,7 +23,7 @@ import { summarizeText } from "./summarize.mjs";
 import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
-import { TAREAS_RULES, connectTareas, disconnectTareas, tareasMcp, tareasStatus } from "./tareas.mjs";
+import { TAREAS_RULES, connectTareas, disconnectTareas, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
 import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
@@ -509,6 +509,12 @@ const updateWorkspace = (workspaceId, changes) => {
     next.mochiOutfit = [...new Set(ids.map(String).filter((id) => /^[a-zA-Z]{1,24}$/.test(id)))].slice(0, 4);
   }
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
+  // Tareas for this workspace: on or off, and the space its tasks and notes go to ("" = its own project list)
+  if (changes.tareas !== undefined) {
+    const space = String(changes.tareas?.space ?? "").trim();
+    if (space && !/^[\w-]{1,40}$/.test(space)) throw new HttpError(400, "Espacio de Tareas no válido");
+    next.tareas = { on: changes.tareas?.on !== false, space };
+  }
   // Its own background for its session tab (Ajustes → Pestañas is the default): Glyph Ember or a Gradientes preset.
   if (changes.tabBackground !== undefined) {
     const value = changes.tabBackground;
@@ -1849,7 +1855,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     mcpServers: {
       pedidos: pedidosServer(workspace.id, () => runRef.current.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })),
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
-      // Tareas, when connected in Ajustes → Integraciones: this workspace is a project there
+      // Tareas, when connected in Ajustes → Integraciones and on for this workspace: a project or a space there
       ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
     },
     hooks: {
@@ -4005,6 +4011,7 @@ const route = async (request, response) => {
     try {
       if (parts[2] === "connect" && method === "POST") return sendJson(response, 200, await connectTareas(await readBody(request)));
       if (parts[2] === "disconnect" && method === "POST") return sendJson(response, 200, await disconnectTareas());
+      if (parts[2] === "spaces" && method === "GET") return sendJson(response, 200, await tareasSpaces());
     } catch (error) {
       throw new HttpError(error.status === 429 ? 429 : 400, error.message);
     }

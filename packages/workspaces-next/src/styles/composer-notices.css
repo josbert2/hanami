@@ -42,8 +42,9 @@
 
 /* The run mode in the box's top-right corner; the prompt leaves it room on its first line. */
 .composer-field { position: relative; }
-.composer-mode { position: absolute; top: 6px; right: 8px; z-index: 2; }
+.composer-mode { position: absolute; top: 6px; right: 8px; z-index: 2; display: flex; gap: 4px; }
 .composer-field:has(.composer-mode) textarea { padding-right: 120px; }
+.composer-field:has(.composer-mode #tareas) textarea { padding-right: 240px; }
 
 /* "Enter: Encolar / Enviar ya" above the queue (components/composer/queue-mode-menu.tsx). */
 .queue-mode { position: relative; align-self: flex-start; }

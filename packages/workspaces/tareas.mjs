@@ -113,10 +113,19 @@ export const disconnectTareas = async () => {
   return { connected: false, url: connection?.url ?? TAREAS_DEFAULT_URL };
 };
 
-/** The Tareas MCP for a session of this workspace: the workspace is its project there. Null if not connected. */
+/** Tareas' spaces with their lists, for the per-workspace picker in the composer */
+export const tareasSpaces = async () => {
+  const connection = tareasConnection();
+  if (!connection) return { connected: false, spaces: [] };
+  const { spaces } = await call(connection.url, "/api/integrations/me/spaces", { token: connection.token });
+  return { connected: true, spaces };
+};
+
+/** The Tareas MCP for a session of this workspace: its project there, or the space it is linked to.
+ *  Null if not connected or switched off for this workspace. */
 export const tareasMcp = (workspace) => {
   const connection = tareasConnection();
-  if (!connection) return null;
+  if (!connection || workspace.tareas?.on === false) return null;
   return {
     type: "http",
     url: `${connection.url}/api/mcp`,
@@ -126,11 +135,12 @@ export const tareasMcp = (workspace) => {
       "x-workspace-id": String(workspace.id),
       "x-workspace-name": encodeURIComponent(workspace.name ?? workspace.id),
       "x-workspace-path": encodeURIComponent(workspace.path ?? ""),
+      ...(workspace.tareas?.space && { "x-tareas-space": workspace.tareas.space }),
     },
   };
 };
 
-export const TAREAS_RULES = `Tareas: el usuario lleva sus proyectos, tareas y apuntes en Tareas, con las herramientas del servidor "tareas". Este workspace es un proyecto ahí. Tareas manda sobre las listas del chat:
+export const TAREAS_RULES = `Tareas: el usuario lleva sus proyectos, tareas y apuntes en Tareas, con las herramientas del servidor "tareas". Este workspace es un proyecto ahí (o un espacio, si está enlazado a uno). Tareas manda sobre las listas del chat:
 - Cuando pida crear, anotar, recordar o dejar pendiente una tarea ("créame una tarea", "anota que…", "recuérdame…"), guárdala en Tareas con crear_tarea. No la escribas como checklist en el chat: las casillas del chat son solo para planes y pasos de esta conversación.
 - Si son varias tareas, crea cada una con crear_tarea. Con fecha ("mañana", "el viernes"), pásala en vence como AAAA-MM-DD.
 - Cuando termines una, márcala con actualizar_tarea (estado «Hecho») y deja un comentario corto de lo que hiciste.

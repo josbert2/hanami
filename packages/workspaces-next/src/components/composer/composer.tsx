@@ -26,6 +26,7 @@ import { QuickActions } from "./quick-actions";
 import { SendButton } from "./send-button";
 import { StashBadge, StashMenu } from "./stash-controls";
 import { ModePicker } from "./mode-picker";
+import { TareasPicker } from "./tareas-picker";
 import { FluidSweep } from "./fluid-sweep";
 import { useComposerActions } from "./use-composer-actions";
 import { useComposerLiveEvents } from "./use-composer-live-events";
@@ -270,9 +271,10 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}
         <ComposerMenu menu={composerMenu.menu} onPick={pickMenuRow} onHover={composerMenu.hover} onLeave={composerMenu.disengage} />
         <div className="composer-field">
-          {/* The run mode, in the box's top-right corner. */}
+          {/* Tareas and the run mode, in the box's top-right corner. */}
           <div className="composer-mode">
-  <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
+            <TareasPicker workspace={workspace} />
+            <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
           </div>
           <AttachmentList />
           <label className="visually-hidden" htmlFor={PROMPT_ELEMENT_ID}>

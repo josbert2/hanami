@@ -20,6 +20,7 @@ export interface ComposerWorkspace {
   mode?: string;
   archivedSessions?: string[];
   git?: { branch?: string; dirtyFiles?: number } | null;
+  tareas?: { on: boolean; space: string };
 }
 
 export type ComposerSettingKey = "model" | "effort" | "access" | "mode";
