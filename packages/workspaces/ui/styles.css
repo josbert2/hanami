@@ -2843,6 +2843,8 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 :root:root[data-pref-font="manrope"] { --font: "Manrope", -apple-system, system-ui, sans-serif; }
 :root:root[data-pref-font="plex"] { --font: "IBM Plex Sans", -apple-system, system-ui, sans-serif; }
 :root:root[data-pref-font="verdana"] { --font: Verdana, Geneva, sans-serif; }
+:root:root[data-pref-font="sfpro"] { --font: "SF Pro Text", "SF Pro Display", "SF Pro", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-mono="menlo"] { --mono: Menlo, "SF Mono", ui-monospace, monospace; }
 :root[data-pref-leading="tight"] body { line-height: 1.4; }
 :root[data-pref-leading="relaxed"] body { line-height: 1.7; }
 :root[data-pref-mono-size="11"] { --mono-size: 11px; }
@@ -3011,6 +3013,8 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 .message-rewind svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .message-user-row:hover .message-rewind, .message-rewind:focus-visible { opacity: 1; }
 .message-rewind:hover { background: var(--tab-on); color: var(--ink); }
+.message-user-actions { display: flex; gap: 4px; }
+.message-user-row:hover .message-user-actions .message-rewind { opacity: 1; }
 .confirm-files li span { color: var(--dim-5); font-family: var(--font); margin-left: 4px; }
 
 /* Board: four columns of cards for the open workspace; dragging highlights the columns a card can go to. */
@@ -4116,6 +4120,7 @@ body[data-view="agents"] .main { display: none !important; }
 .perm-cwd span { overflow: hidden; text-overflow: ellipsis; }
 .perm-btn { height: 36px; padding: 0 16px; border: 0; border-radius: 12px; font: 500 13px/1 var(--font); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: background 140ms ease, color 140ms ease; }
 .perm-btn kbd { font: 500 10.5px/1 var(--mono); padding: 3px 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.18); color: inherit; opacity: 0.7; }
+.perm-btn code { font: 500 12px/1 var(--mono); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .perm-btn.is-primary { background: var(--ink); color: var(--ground, #1a1a1a); font-weight: 600; }
 .perm-btn.is-primary:hover { background: #fff; }
 .perm-btn.is-primary kbd { background: rgba(0, 0, 0, 0.08); }

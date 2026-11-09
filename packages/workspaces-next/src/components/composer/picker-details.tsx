@@ -51,6 +51,15 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
       ),
       description: "Edita archivos solo; pregunta por comandos",
     },
+    sandbox: {
+      icon: (
+        <PickerSvg>
+          <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+          <path d="m8 10 3 2-3 2M13 15h3"></path>
+        </PickerSvg>
+      ),
+      description: "Edita y corre comandos solo, encerrado en la carpeta del proyecto",
+    },
     full: {
       icon: (
         <PickerSvg>

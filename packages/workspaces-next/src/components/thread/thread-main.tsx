@@ -1,4 +1,5 @@
 import { WelcomeBackground } from "./welcome-background";
+import { forkSessionFrom } from "./utils/fork-session-from";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
@@ -223,13 +224,14 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
       expandedMessages,
       onToggleMessage: toggleMessage,
       onRewind,
+      onFork: workspaceId && sessionId ? (itemId: string, text: string) => void forkSessionFrom(workspaceId, sessionId, itemId, text, navigate) : undefined,
       onOpenBoard,
       agents: agents.data ?? [],
       onOpenDiff: openDiffSheet,
       checklists,
       sessionId,
     }),
-    [workspace?.color, workspaceId, sessionId, sentImages, checkpointFor, expandedMessages, toggleMessage, onRewind, onOpenBoard, agents.data, openDiffSheet, checklists],
+    [workspace?.color, workspaceId, sessionId, sentImages, checkpointFor, expandedMessages, toggleMessage, onRewind, navigate, onOpenBoard, agents.data, openDiffSheet, checklists],
   );
 
   return (

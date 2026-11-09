@@ -59,9 +59,9 @@ export const APPEARANCE_DEFAULTS = {
   diff: "classic",
   motion: "on",
   grouping: "on",
-  font: "inter",
+  font: "sfpro",
   size: 13,
-  mono: "jetbrains",
+  mono: "menlo",
   wrap: "off",
   leading: "normal",
   monoSize: 13,
@@ -229,6 +229,7 @@ export const FONT_OPTIONS = [
   { id: "manrope", label: "Manrope" },
   { id: "plex", label: "IBM Plex Sans" },
   { id: "verdana", label: "Verdana" },
+  { id: "sfpro", label: "SF Pro" },
   { id: "system", label: "Del sistema" },
 ];
 
@@ -252,6 +253,7 @@ export const READING_SIZE_OPTIONS = ["14", "15", "16", "17"].map((size) => ({ id
 
 export const MONO_OPTIONS = [
   { id: "jetbrains", label: "JetBrains Mono" },
+  { id: "menlo", label: "Menlo" },
   { id: "geist", label: "Geist Mono" },
   { id: "system", label: "Del sistema" },
 ];

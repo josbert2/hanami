@@ -34,6 +34,7 @@ export const LiveCacheBridge = () => {
     if (typeof event.sessionId !== "string" || typeof event.workspaceId !== "string") return;
     useBackgroundStore.getState().receive(event.sessionId, { workspaceId: event.workspaceId, tasks: listOf(event.tasks, isBackgroundTask), since: Number(event.since) || Date.now() });
   });
+  useLiveEvent("workspaces", () => void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey, exact: true }));
   useLiveEvent("lens", (event) => useLensConnectionsStore.getState().setConnections(listOf(event.connections, isLensConnection)));
   useLiveEvent("run", (event) => {
     const run = event.run;

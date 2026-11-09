@@ -6,7 +6,7 @@ import { describePickerOption } from "@/components/composer/picker-details";
 import { PickerSelect } from "@/components/composer/picker-select";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "../appearance/appearance-store";
 import { SwitchButton } from "../appearance/switch-button";
-import { AUTO_ARCHIVE_OPTIONS } from "./general-constants";
+import { ARCHIVE_IDLE_DEFAULT, ARCHIVE_IDLE_OPTIONS, RUN_BUDGET_OPTIONS, AUTO_ARCHIVE_OPTIONS, COMPACT_AT_DEFAULT, COMPACT_AT_OPTIONS } from "./general-constants";
 import { serverSettingsQuery } from "./general-queries";
 import { useSaveServerSettings } from "./use-save-server-settings";
 import { useSettingOptions } from "./use-setting-options";
@@ -37,6 +37,9 @@ export const NewWorkspacesGroup = ({ isSectionShown }: NewWorkspacesGroupProps) 
   const isArchiveOnMerge = appearanceText(values, "archiveOnMerge") !== "off";
   const isWarmOn = settings.data?.warmSessions === true;
   const isChromeOn = settings.data?.chromeBrowser === true;
+  const compactAt = settings.data?.compactAt ?? COMPACT_AT_DEFAULT;
+  const archiveIdleHours = settings.data?.archiveIdleHours ?? ARCHIVE_IDLE_DEFAULT;
+  const runBudgetUsd = settings.data?.runBudgetUsd ?? 0;
 
   return (
     <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
@@ -93,6 +96,54 @@ export const NewWorkspacesGroup = ({ isSectionShown }: NewWorkspacesGroupProps) 
             <div className="settings-hint">Claude queda abierto entre mensajes y responde sin los segundos de arranque. Se cierra a los 10 minutos sin uso; como mucho 3 a la vez.</div>
           </div>
           <SwitchButton id="setting-warmSessions" label="Sesiones calientes" isOn={isWarmOn} onToggle={() => saveSettings.mutate({ warmSessions: !isWarmOn })} />
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-label">Compactar la conversación</div>
+            <div className="settings-hint">Cada mensaje vuelve a leer toda la conversación. Compactar antes gasta menos tokens; Claude conserva un resumen y tus últimos pedidos. Aplica a los mensajes nuevos.</div>
+          </div>
+          <label className="select">
+            <span className="visually-hidden">Compactar la conversación</span>
+            <select id="setting-compactAt" value={String(compactAt)} onChange={(event) => saveSettings.mutate({ compactAt: Number(event.target.value) })}>
+              {COMPACT_AT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-label">Tope por pedido</div>
+            <div className="settings-hint">Claude se detiene si un pedido llega a gastar este monto, para que una tarea larga no se coma el presupuesto. Escribe «sigue» para continuar. Aplica a los mensajes nuevos.</div>
+          </div>
+          <label className="select">
+            <span className="visually-hidden">Tope por pedido</span>
+            <select id="setting-runBudgetUsd" value={String(runBudgetUsd)} onChange={(event) => saveSettings.mutate({ runBudgetUsd: Number(event.target.value) })}>
+              {RUN_BUDGET_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="settings-row">
+          <div>
+            <div className="settings-label">Archivar workspaces sin actividad</div>
+            <div className="settings-hint">Pasan solos a «Archivados» cuando nadie los usa. Los fijados y los que tienen una corrida en marcha no se archivan. Si vuelves a usar uno, sale de «Archivados» por su cuenta.</div>
+          </div>
+          <label className="select">
+            <span className="visually-hidden">Archivar workspaces sin actividad</span>
+            <select id="setting-archiveIdleHours" value={String(archiveIdleHours)} onChange={(event) => saveSettings.mutate({ archiveIdleHours: Number(event.target.value) })}>
+              {ARCHIVE_IDLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="settings-row">
           <div>

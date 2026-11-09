@@ -1,9 +1,11 @@
 import { memo } from "react";
 import { LONG_MESSAGE_CHARS, LONG_MESSAGE_LINES, SNIPPET_TIP_CHARS, USER_IMAGES_SHOWN } from "./thread-constants";
-import { AnnotationIcon, BoardIcon, ChipFileIcon, ChipReferenceIcon, ChipTerminalIcon, RewindIcon } from "./thread-icons";
+import { AnnotationIcon, BoardIcon, ChipFileIcon, ChipReferenceIcon, ChipTerminalIcon, ForkIcon, RewindIcon } from "./thread-icons";
 import type { Checkpoint, TextItem } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
 import { parseUserMessage } from "./utils/parse-user-message";
+
+const UUID_PREFIX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 interface UserMessageProps {
   item: TextItem;
@@ -13,6 +15,7 @@ interface UserMessageProps {
   isOpen: boolean;
   onToggleOpen: (itemId: string, isOpen: boolean) => void;
   onRewind?: (checkpointId: string, itemId: string, text: string) => void;
+  onFork?: (itemId: string, text: string) => void;
   onOpenBoard?: () => void;
 }
 
@@ -37,7 +40,7 @@ const imagesOf = (item: TextItem, imageCount: number, sentImages: string[] | und
   return Array.from({ length: count }, (_, index) => `${imageBase}?msg=${encodeURIComponent(item.imageMessage ?? "")}&i=${index}`);
 };
 
-export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOpen, onToggleOpen, onRewind, onOpenBoard }: UserMessageProps) => {
+export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOpen, onToggleOpen, onRewind, onFork, onOpenBoard }: UserMessageProps) => {
   const { enterClass, onAnimationEnd } = useEnterClass(item.id);
   const parsed = parseUserMessage(item.text);
   const images = imagesOf(item, parsed.imageCount, sentImages, imageBase);
@@ -119,21 +122,38 @@ export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOp
   ) : (
     bubble
   );
-  if (!checkpoint) return message;
+  const canFork = Boolean(onFork) && UUID_PREFIX.test(item.id);
+  if (!checkpoint && !canFork) return message;
   return (
     <div className="message-user-row">
       {message}
-      <button
-        type="button"
-        className="message-rewind"
-        data-rewind={checkpoint.id}
-        data-rewind-text={item.id}
-        title="Deja los archivos como estaban antes de este pedido y te devuelve el pedido al composer para corregirlo"
-        onClick={() => onRewind?.(checkpoint.id, item.id, parsed.text)}
-      >
-        <RewindIcon />
-        Editar desde acá
-      </button>
+      <div className="message-user-actions">
+        {canFork ? (
+          <button
+            type="button"
+            className="message-rewind"
+            data-fork={item.id}
+            title="Abre una sesión nueva con la conversación hasta antes de este pedido, para pedirlo distinto sin el intento anterior en el contexto"
+            onClick={() => onFork?.(item.id, parsed.text)}
+          >
+            <ForkIcon />
+            Bifurcar desde acá
+          </button>
+        ) : null}
+        {checkpoint ? (
+          <button
+            type="button"
+            className="message-rewind"
+            data-rewind={checkpoint.id}
+            data-rewind-text={item.id}
+            title="Deja los archivos como estaban antes de este pedido y te devuelve el pedido al composer para corregirlo"
+            onClick={() => onRewind?.(checkpoint.id, item.id, parsed.text)}
+          >
+            <RewindIcon />
+            Editar desde acá
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 });

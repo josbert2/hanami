@@ -7,7 +7,7 @@ import { ConnectorsGroup } from "./integrations/connectors-group";
 import { GoveeGroup } from "./integrations/govee-group";
 import { TareasGroup } from "./integrations/tareas-group";
 import { DoopGroup } from "./integrations/doop-group";
-import { ArchivedSessions } from "./archive/archived-sessions";
+import { ArchivedSessions, ArchivedWorkspaces } from "./archive/archived-sessions";
 import { EnvsSection } from "./vault/envs-section";
 import { VaultSection } from "./vault/vault-section";
 import { DirectorSection } from "@/components/settings/director/director-section";
@@ -400,6 +400,10 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
         {isSectionShown("vault") ? <EnvsSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="archive" hidden={!isSectionShown("archive")}>
+        <h2>
+          Workspaces archivados
+        </h2>
+        <ArchivedWorkspaces />
         <h2>
           Sesiones archivadas
         </h2>

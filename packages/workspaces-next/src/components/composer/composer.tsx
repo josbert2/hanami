@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { useNavigate } from "@tanstack/react-router";
 import { workspacesQuery } from "@/api/queries";
 import { useLiveConnectionStore } from "@/live/live-connection-store";
 import { useRunsStore } from "@/live/runs-store";
@@ -10,6 +11,7 @@ import { BranchChip } from "./branch-chip";
 import { CiteButton } from "./cite-button";
 import { AUTO_MODEL_OPTION, COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, EFFORT_LABELS, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon } from "./composer-icons";
+import { continueInNewSession } from "./utils/continue-in-new-session";
 import { ComposerMenu } from "./composer-menu";
 import { reconnectLiveNow } from "@/live/live-events";
 import { ComposerNotices } from "./composer-notices";
@@ -124,6 +126,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   useAppCommand("stashMenu", stash.openMenu);
   const composerMenu = useComposerMenu(workspaceId);
   const fileDrop = useComposerDropTarget();
+  const navigate = useNavigate();
 
   // Like the legacy one, the empty prompt keeps its rows="3" height until there's text to fit.
   const hasSizedPrompt = useRef(false);
@@ -144,7 +147,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   if (connectionStatus !== "open" && hasConnectedRef.current) notices.push({ id: "offline", icon: "offline", title: "Sin conexión con Lens", text: connectionStatus === "connecting" ? "conectando…" : "reintentando…", action: "Reconectar" });
   if (agentationPending) notices.push({ id: "agentation", icon: "agentation", title: `${agentationPending} anotación${agentationPending === 1 ? "" : "es"} de Agentation`, text: "Claude las toma en cuanto esté libre" });
   if (isArchived) notices.push({ id: "archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" });
-  if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", dismiss: true });
+  if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", ...(sessionId ? { secondaryAction: "Sesión nueva" } : {}), dismiss: true });
 
   const setPromptText = (nextText: string) => {
     composerActions().setText(nextText);
@@ -224,7 +227,11 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     if (addPastedText(event.clipboardData.getData("text/plain"))) event.preventDefault();
   };
 
-  const onNoticeAction = (noticeId: string) => {
+  const onNoticeAction = (noticeId: string, isSecondary = false) => {
+    if (noticeId === "compact" && isSecondary && sessionId) {
+      void continueInNewSession(workspaceId, sessionId, navigate);
+      return;
+    }
     if (noticeId === "offline") reconnectLiveNow();
     if (noticeId === "archived") void unarchiveCurrent();
     if (noticeId === "compact" && viewKey) {

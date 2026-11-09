@@ -64,6 +64,16 @@ export const TaskChevron = () => (
   </svg>
 );
 
+export const ForkIcon = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12">
+    <circle cx="6" cy="5" r="2" />
+    <circle cx="6" cy="19" r="2" />
+    <circle cx="18" cy="8" r="2" />
+    <path d="M6 7v10" />
+    <path d="M18 10c0 4-6 3-11.5 7.5" />
+  </svg>
+);
+
 export const RewindIcon = () => (
   <svg viewBox="0 0 24 24" width="12" height="12">
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />

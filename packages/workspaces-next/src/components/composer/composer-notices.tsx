@@ -7,7 +7,7 @@ import type { ComposerNotice } from "./composer-types";
 
 interface ComposerNoticesProps {
   notices: ComposerNotice[];
-  onAction: (noticeId: string) => void;
+  onAction: (noticeId: string, isSecondary?: boolean) => void;
   onDismiss: (noticeId: string) => void;
 }
 
@@ -31,6 +31,11 @@ export const ComposerNotices = ({ notices, onAction, onDismiss }: ComposerNotice
           {notice.action ? (
             <button type="button" className="notice-action" data-notice-action={notice.id} onClick={() => onAction(notice.id)}>
               {notice.action}
+            </button>
+          ) : null}
+          {notice.secondaryAction ? (
+            <button type="button" className="notice-action" data-notice-action={`${notice.id}-secondary`} onClick={() => onAction(notice.id, true)}>
+              {notice.secondaryAction}
             </button>
           ) : null}
           {notice.dismiss ? (

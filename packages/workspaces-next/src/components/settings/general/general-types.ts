@@ -7,6 +7,9 @@ export interface ServerSettings {
   chromeBrowser?: boolean;
   disabledConnectors?: string[];
   rebuildUi?: boolean;
+  compactAt?: number;
+  archiveIdleHours?: number;
+  runBudgetUsd?: number;
 }
 
 export interface ServerSettingsChanges {
@@ -16,6 +19,9 @@ export interface ServerSettingsChanges {
   chromeBrowser?: boolean;
   disabledConnectors?: string[];
   rebuildUi?: boolean;
+  compactAt?: number;
+  archiveIdleHours?: number;
+  runBudgetUsd?: number;
 }
 
 export interface SettingsWorkspace extends Workspace {

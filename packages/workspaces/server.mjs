@@ -12,7 +12,7 @@ import * as fsPromises from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { deleteSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
+import { deleteSession, forkSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { AUTO_MODEL, MODELS_WITHOUT_EFFORT, pickModelFor, routeModel } from "./model-router.mjs";
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge, teamAgentNameFor } from "./agentation.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
@@ -41,7 +41,9 @@ import { deleteDesignSystem, deleteMockup, readDesignSystem, readMockupPrefs, se
 import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./design-systems.mjs";
 import { createMobile } from "./mobile.mjs";
 import { buildHandoff, openCodex } from "./handoff.mjs";
+import { readReview, startReview } from "./review.mjs";
 import { isOperatorText, operatorPrompt } from "./operator.mjs";
+import { goalOf, goalPrompt, goalStopHook, isGoalText } from "./goal.mjs";
 import { DIRECTOR_FILES, appendDirectorHistory, newDirectorSteps, trackDirectorStep, directorPrompt, directorState, updateDirectorConfig, writeDirectorFile } from "./director.mjs";
 import { analyzeEccProject } from "./director-ecc.mjs";
 import { readVaultNotes, syncDirectorVault } from "./director-vault.mjs";
@@ -219,6 +221,11 @@ const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 const ACCESS_MODES = {
   ask: { label: "Pide permiso", permissionMode: "default" },
   edits: { label: "Acepta ediciones", permissionMode: "acceptEdits" },
+  // Codex's workspace-write: edits and commands go alone, but commands run inside bubblewrap (only the project folder
+  // writable, network through the sandbox proxy). One that needs to leave the sandbox asks first.
+  sandbox: { label: "Autónomo en sandbox", permissionMode: "acceptEdits", sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: true, network: { allowLocalBinding: true } } },
+  // Codex's guardian would be permissionMode "auto" (a classifier approves or denies each call), but on this account the
+  // SDK starts it as "default" (tested 2026-11-09), so it's not offered: it would just be «Pide permiso».
   full: { label: "Acceso completo", permissionMode: "bypassPermissions" },
   plan: { label: "Solo planear", permissionMode: "plan" },
 };
@@ -372,6 +379,14 @@ const DEFAULT_SETTINGS = {
   // Ajustes → General → Aplicación: off, :5180 serves the last build and stops rebuilding on every change
   // (workspaces-next/scripts/serve-app.mjs reads this file).
   rebuildUi: true,
+  // Ajustes → General → Contexto: compacts once a session reaches this many tokens instead of near the model's 1M,
+  // because every turn re-reads the whole context. 0 = the model's own limit.
+  compactAt: 300000,
+  // Ajustes → General → Workspaces: a workspace with no activity for this many hours goes to «Archivados» on its own
+  // (pinned ones and the ones with a live run never do). 0 = never.
+  archiveIdleHours: 5,
+  // Ajustes → General → Tope por pedido (Codex's /goal budget): a run stops once it has spent this many dollars. 0 = no cap.
+  runBudgetUsd: 0,
 };
 
 const BROWSER_RULES = `Navegador: tienes el Chrome del usuario con sus sesiones iniciadas (herramientas mcp__claude-in-chrome__*).
@@ -379,6 +394,23 @@ const BROWSER_RULES = `Navegador: tienes el Chrome del usuario con sus sesiones 
 - Abre una pestaña nueva para la tarea; no cierres ni cambies las pestañas que el usuario ya tiene.
 - Por defecto solo mira y lee. Antes de enviar, publicar, borrar, pagar o cambiar una configuración, pregunta y espera el OK.
 - Si una página pide iniciar sesión o un código 2FA, avisa y deja que el usuario lo haga.`;
+
+// Long tool outputs stay in the context for the rest of the session: capped like Codex does (head and tail).
+const BASH_OUTPUT_MAX_CHARS = 15000;
+const MCP_OUTPUT_MAX_TOKENS = 10000;
+// Codex keeps the user's last requests verbatim when it compacts (codex-rs/core/src/compact.rs). The SDK takes a
+// PreCompact callback's systemMessage as extra instructions for the summary.
+const COMPACT_INSTRUCTIONS = `Al resumir, conserva textual (citado) cada pedido del usuario que siga abierto y sus últimos 3 mensajes; las decisiones tomadas y por qué; los archivos tocados con su ruta; lo que quedó pendiente y el siguiente paso exacto; las reglas o preferencias que el usuario dio en esta conversación. Omite las salidas de herramientas y el texto que se puede volver a leer de los archivos.`;
+const HANDOFF_SESSION_WAIT_MS = 20000;
+const HANDOFF_SESSION_POLL_MS = 250;
+const contextEnv = () => {
+  const { compactAt } = readSettings();
+  return {
+    BASH_MAX_OUTPUT_LENGTH: String(BASH_OUTPUT_MAX_CHARS),
+    MAX_MCP_OUTPUT_TOKENS: String(MCP_OUTPUT_MAX_TOKENS),
+    ...(compactAt ? { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(compactAt) } : {}),
+  };
+};
 
 const readSettings = () => {
   try {
@@ -404,6 +436,9 @@ const updateSettings = (changes) => {
   if (typeof changes.warmSessions === "boolean") next.warmSessions = changes.warmSessions;
   if (typeof changes.chromeBrowser === "boolean") next.chromeBrowser = changes.chromeBrowser;
   if (typeof changes.rebuildUi === "boolean") next.rebuildUi = changes.rebuildUi;
+  if (Number.isInteger(changes.compactAt) && (changes.compactAt === 0 || changes.compactAt >= 50000)) next.compactAt = changes.compactAt;
+  if (typeof changes.runBudgetUsd === "number" && changes.runBudgetUsd >= 0 && changes.runBudgetUsd <= 100) next.runBudgetUsd = changes.runBudgetUsd;
+  if (Number.isInteger(changes.archiveIdleHours) && changes.archiveIdleHours >= 0 && changes.archiveIdleHours <= 720) next.archiveIdleHours = changes.archiveIdleHours;
   if (Array.isArray(changes.disabledConnectors)) next.disabledConnectors = [...new Set(changes.disabledConnectors.filter((name) => typeof name === "string" && name))];
   for (const [key, value] of Object.entries(changes.notifications ?? {})) {
     if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
@@ -513,6 +548,11 @@ const updateWorkspace = (workspaceId, changes) => {
     next.devUrl = devUrl;
   }
   for (const key of allowed) if (changes[key] !== undefined) next[key] = changes[key];
+  // Archived or restored by hand: it's no longer an automatic archive, and a restored one counts its idle time from now.
+  if (changes.archived !== undefined) {
+    next.autoArchived = false;
+    if (!changes.archived) next.activeAt = Date.now();
+  }
   // Mochi's accessories, in the order they were put on (one per slot in mochi-extras.js): a list of ids, or one id.
   if (changes.mochiOutfit !== undefined) {
     const ids = Array.isArray(changes.mochiOutfit) ? changes.mochiOutfit : changes.mochiOutfit ? [changes.mochiOutfit] : [];
@@ -1101,11 +1141,18 @@ const readTranscriptTimes = (file) => {
     // Background tasks that already reported back: their notification rides in a queued-command attachment,
     // which the SDK's history leaves out.
     times.notified = new Set();
+    // The SDK's history leaves out compactions too.
+    times.compactions = [];
     for (const line of buffer.toString("utf8").split("\n")) {
       if (line.includes("<task-notification>")) for (const [, id] of line.matchAll(/<tool-use-id>([^<\\]+)<\/tool-use-id>/g)) times.notified.add(id.trim());
       const uuid = /"uuid":"([^"]+)"/.exec(line)?.[1];
       const timestamp = /"timestamp":"([^"]+)"/.exec(line)?.[1];
       if (uuid && timestamp) times.set(uuid, Date.parse(timestamp));
+      if (uuid && timestamp && line.includes('"subtype":"compact_boundary"')) {
+        const before = /"preTokens":(\d+)/.exec(line)?.[1];
+        const after = /"postTokens":(\d+)/.exec(line)?.[1];
+        times.compactions.push(compactNote(uuid, Date.parse(timestamp), Number(before), Number(after)));
+      }
       // The SDK's history drops image blocks; count the ones you sent so the thread can show them.
       if (line.includes('"type":"image"') && line.includes('"type":"user"')) {
         try {
@@ -1128,7 +1175,17 @@ const taskNotifications = (text) =>
     return id ? [{ kind: "tool-done", id, isError: Boolean(status) && !/^completed$/i.test(status) }] : [];
   });
 
+const compactNote = (id, at, before, after) => ({
+  kind: "note",
+  id: `${id}-compact`,
+  at,
+  text: before && after ? `Se compactó la conversación: ${Math.round(before / 1000)}k → ${Math.round(after / 1000)}k tokens` : "Se compactó la conversación",
+});
+
 const normalizeMessage = (message, at) => {
+  if (message.type === "system" && message.subtype === "compact_boundary") {
+    return [compactNote(message.uuid, at, message.compact_metadata?.pre_tokens, message.compact_metadata?.post_tokens)];
+  }
   if (message.type === "assistant") {
     const items = [];
     for (const block of message.message?.content ?? []) {
@@ -1382,6 +1439,7 @@ const handleRunMessage = (liveRun, message) => {
       costUsd: message.total_cost_usd,
     };
     broadcast({ type: "usage", runId: liveRun.id, sessionId: liveRun.sessionId, usage: liveRun.usage });
+    if (message.subtype === "error_max_budget_usd") liveRun.budgetReached = true;
     broadcast({
       type: "result",
       runId: liveRun.id,
@@ -1394,7 +1452,12 @@ const handleRunMessage = (liveRun, message) => {
       autoModel: liveRun.autoModel,
       autoMode: liveRun.autoMode,
       durationMs: message.duration_ms,
-      text: message.subtype === "success" ? undefined : (message.errors ?? []).join("\n"),
+      text:
+        message.subtype === "success"
+          ? undefined
+          : message.subtype === "error_max_budget_usd"
+            ? `Se detuvo al llegar al tope de US$${readSettings().runBudgetUsd} por pedido (Ajustes → General). Escribe «sigue» para continuar.`
+            : (message.errors ?? []).join("\n"),
     });
     return;
   }
@@ -1444,16 +1507,43 @@ const isStudioSafe = (liveRun, toolName, input) => {
 const alwaysAllowedTools = new Map();
 const ASK_EVERY_TIME = new Set(["AskUserQuestion", "ExitPlanMode"]);
 const sessionKeysOf = (liveRun) => [liveRun.sessionId, liveRun.id].filter(Boolean);
-const isAlwaysAllowed = (liveRun, toolName) => sessionKeysOf(liveRun).some((key) => alwaysAllowedTools.get(key)?.has(toolName));
-const allowAlways = (liveRun, toolName) => {
-  for (const key of sessionKeysOf(liveRun)) alwaysAllowedTools.set(key, new Set([...(alwaysAllowedTools.get(key) ?? []), toolName]));
+// Bash is allowed by command prefix, never whole (like Codex's exec policy, codex-rs/core/src/exec_policy.rs): «siempre»
+// on `npm test` covers `npm test -- --watch`, not `rm -rf`. Chained or redirected commands and the ones that run any
+// program (shells, interpreters, sudo...) have no prefix: those are asked every time.
+const SHELL_CONTROL = /[;&|`$<>\n\r(){}]/;
+const NO_PREFIX_PROGRAMS = new Set(["bash", "sh", "zsh", "fish", "node", "deno", "bun", "python", "python3", "ruby", "perl", "php", "npx", "pnpx", "bunx", "sudo", "su", "env", "eval", "exec", "xargs", "ssh", "scp", "rsync", "rm", "mv", "dd", "chmod", "chown", "kill", "pkill", "killall", "find", "nohup", "timeout", "nice", "watch", "time", "command", "builtin", "source", "."]);
+const TWO_WORD_PROGRAMS = new Set(["git", "npm", "pnpm", "yarn", "cargo", "docker", "gh", "go", "systemctl", "pip", "pip3", "composer", "make", "brew", "apt", "kubectl"]);
+const RUN_SUBCOMMANDS = new Set(["run", "exec", "dlx", "x"]);
+const commandPrefix = (command) => {
+  const text = String(command ?? "").trim();
+  if (!text || SHELL_CONTROL.test(text)) return null;
+  const words = text.split(/\s+/);
+  const program = words[0];
+  if (program === "php" && words[1] === "artisan") return words[2] && !words[2].startsWith("-") ? words.slice(0, 3).join(" ") : null;
+  if (NO_PREFIX_PROGRAMS.has(program) || program.includes("/") || program.includes("=")) return null;
+  if (!TWO_WORD_PROGRAMS.has(program)) return program;
+  const subcommand = words[1];
+  if (!subcommand || subcommand.startsWith("-")) return null;
+  // `npm run dev` / `pnpm exec vitest`: the script or binary is part of the prefix, `npm run` alone would cover anything.
+  if (RUN_SUBCOMMANDS.has(subcommand)) return words[2] && !words[2].startsWith("-") ? words.slice(0, 3).join(" ") : null;
+  return `${program} ${subcommand}`;
+};
+const alwaysKeyOf = (toolName, input) => (toolName === "Bash" ? (commandPrefix(input?.command) ? `Bash:${commandPrefix(input.command)}` : null) : toolName);
+const isAlwaysAllowed = (liveRun, toolName, input) => {
+  const key = alwaysKeyOf(toolName, input);
+  return Boolean(key) && sessionKeysOf(liveRun).some((sessionKey) => alwaysAllowedTools.get(sessionKey)?.has(key));
+};
+const allowAlways = (liveRun, toolName, input) => {
+  const key = alwaysKeyOf(toolName, input);
+  if (!key) return;
+  for (const sessionKey of sessionKeysOf(liveRun)) alwaysAllowedTools.set(sessionKey, new Set([...(alwaysAllowedTools.get(sessionKey) ?? []), key]));
 };
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
   // The board tools only touch the pedidos list, never the project: no need to ask.
   if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__")) return { behavior: "allow", updatedInput: input };
   if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
-  if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName)) return { behavior: "allow", updatedInput: input };
+  if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
   const isQuestion = toolName === "AskUserQuestion";
   const waitingActivity = isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`;
@@ -1469,7 +1559,8 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
       toolName,
       summary: describeTool(toolName, input),
       input,
-      canAlwaysAllow: !ASK_EVERY_TIME.has(toolName),
+      canAlwaysAllow: !ASK_EVERY_TIME.has(toolName) && Boolean(alwaysKeyOf(toolName, input)),
+      ...(toolName === "Bash" && commandPrefix(input?.command) ? { alwaysLabel: commandPrefix(input.command) } : {}),
     };
     // The payload stays with the pending entry so a page that (re)connects gets it in "hello": otherwise the run
     // says "espera tu permiso" and there's no card to answer.
@@ -1490,11 +1581,12 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
   }
   // AskUserQuestion: the answers travel back inside the tool input ({ question text: answer }).
   if (isQuestion) return { behavior: "allow", updatedInput: { ...input, answers: decision.answers ?? {} } };
-  if (decision.choice === "always") allowAlways(liveRun, toolName);
+  if (decision.choice === "always") allowAlways(liveRun, toolName, input);
+  // Claude's own suggested rule is saved too, except for Bash: its suggestion can be wider than the prefix shown.
   return {
     behavior: "allow",
     updatedInput: input,
-    ...(decision.choice === "always" && suggestions?.length ? { updatedPermissions: suggestions } : {}),
+    ...(decision.choice === "always" && toolName !== "Bash" && suggestions?.length ? { updatedPermissions: suggestions } : {}),
   };
 };
 
@@ -1791,13 +1883,23 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
 };
 
 const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effort, access, source, mode, autoMode, studioDirectory, team: agentTeam }) => {
+  // Archived for being idle, it comes back as soon as something runs in it (one archived by hand stays put).
+  if (workspace.archived && workspace.autoArchived) {
+    const workspaces = readWorkspaces();
+    const stored = workspaces.find((candidate) => candidate.id === workspace.id);
+    if (stored) {
+      Object.assign(stored, { archived: false, autoArchived: false, activeAt: Date.now() });
+      writeWorkspaces(workspaces);
+      broadcast({ type: "workspaces" });
+    }
+  }
   // «Automático» (en el composer o como modelo del workspace) se resuelve aquí, para que valga también en las
   // corridas del tablero, de Agentation y del equipo.
   const route = (pickedModel || workspace.model) === AUTO_MODEL ? routeModel({ text, imageCount: images?.length ?? 0, workspacePath: workspace.path, sessionId }) : null;
   const model = route ? route.model : pickedModel === AUTO_MODEL ? undefined : pickedModel;
   // /operator: Claude reads the request with the orchestrator's instructions (operator.mjs); the thread shows what you typed.
   // Director: el ciclo completo y el contexto guardado de ESTE proyecto (director.mjs) viajan con el pedido.
-  const sdkText = isOperatorText(text) ? operatorPrompt(text) : mode === "director" ? directorPrompt(workspace, text, agentsForWorkspace(workspace.id)) : text;
+  const sdkText = isOperatorText(text) ? operatorPrompt(text) : isGoalText(text) ? goalPrompt(text) : mode === "director" ? directorPrompt(workspace, text, agentsForWorkspace(workspace.id)) : text;
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
   const isLean = mode === "normal" || mode === "fast";
   const busyRun = [...runs.values()].find(
@@ -1825,6 +1927,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     team: agentTeam ?? null,
     mode: mode ?? null,
     directorSteps: mode === "director" ? newDirectorSteps(workspace.id) : null,
+    goal: isGoalText(text) ? goalOf(text) : null,
+    goalRounds: 0,
     autoModel: Boolean(route),
     autoMode: Boolean(autoMode),
     // The SDK reports the session's cost so far, not the run's: what the session had cost before this run is subtracted.
@@ -1859,6 +1963,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     ...(MODELS_WITHOUT_EFFORT.has(model || workspace.model) ? {} : { effort: EFFORTS.includes(effort) ? effort : workspace.effort }),
     permissionMode: accessMode.permissionMode,
     ...(accessMode.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
+    ...(accessMode.sandbox ? { sandbox: accessMode.sandbox } : {}),
+    ...(readSettings().runBudgetUsd ? { maxBudgetUsd: readSettings().runBudgetUsd } : {}),
     canUseTool: (...args) => askPermission(runRef.current)(...args),
     includePartialMessages: true,
     // The board's pedidos: Claude keeps them with these tools, and the ones you add mid-run reach it after its next tool.
@@ -1888,6 +1994,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
         if (agentTeam) await waitForFreeFile(liveRun, hookInput?.tool_name, hookInput?.tool_input);
         return { continue: true };
       }] }] } : {}),
+      PreCompact: [{ hooks: [async () => ({ continue: true, systemMessage: COMPACT_INSTRUCTIONS })] }],
+      Stop: [{ hooks: [goalStopHook(() => runRef.current)] }],
       PostToolUse: [{
         hooks: [async () => {
           const liveRun = runRef.current;
@@ -1910,7 +2018,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     // The active profile's Claude account (its own config folder) when it isn't the main one.
-    env: { ...process.env, LENS_WORKSPACES: "1", ...profileEnv(), ...(agentTeam ? { AGENTATION_AGENT_NAME: teamAgentNameFor(workspace, agentTeam.number) } : {}) },
+    env: { ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv(), ...(agentTeam ? { AGENTATION_AGENT_NAME: teamAgentNameFor(workspace, agentTeam.number) } : {}) },
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
@@ -1935,7 +2043,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     });
 
   if (readSettings().warmSessions) {
-    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, agents: options.agents, append: options.systemPrompt.append, env: profileEnv(), denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
+    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, sandbox: Boolean(options.sandbox), budget: options.maxBudgetUsd ?? 0, agents: options.agents, append: options.systemPrompt.append, env: { ...contextEnv(), ...profileEnv() }, denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
     const warm = sessionId ? warmBySession.get(sessionId) : null;
     if (warm && warm.key === warmKey && warm.runRef.current?.ended !== false) {
       clearTimeout(warm.idleTimer);
@@ -1976,6 +2084,11 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
 };
 
 const failRun = (liveRun, error) => {
+  // The budget cap already showed its own message with the result; the SDK then throws the same thing again.
+  if (liveRun.budgetReached) {
+    endRun(liveRun, "finished");
+    return;
+  }
   const aborted = liveRun.abortController.signal.aborted;
   if (!aborted) {
     liveRun.errorText = error instanceof Error ? error.message : String(error);
@@ -2304,6 +2417,7 @@ const openWarm = ({ key, runRef, options, firstMessage }) => {
 
 const BUILTIN_COMMANDS = [
   { name: "compact", description: "Resume la conversación para liberar contexto", source: "Claude" },
+  { name: "goal", description: "Trabaja hasta cumplir y comprobar una meta, sin quedarse en un avance parcial", source: "Workspaces" },
   { name: "operator", description: "Mochi orquesta: abre otras sesiones, les reparte tareas y junta los resultados", source: "Workspaces" },
 ];
 
@@ -2706,6 +2820,12 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
     if (index === -1) items.push(arrival);
     else items.splice(index, 0, arrival);
   }
+  const firstAt = items.find((item) => item.at)?.at ?? 0;
+  for (const compaction of (times.compactions ?? []).filter((note) => note.at >= firstAt)) {
+    const index = items.findIndex((item) => item.at && item.at > compaction.at);
+    if (index === -1) items.push(compaction);
+    else items.splice(index, 0, compaction);
+  }
   if (hidden) items.unshift({ kind: "older", id: `older-${sessionId}`, count: recent.olderCount });
   return items;
 };
@@ -3005,6 +3125,28 @@ setInterval(() => {
   }
   if (changed) broadcast({ type: "lens", connections: lensConnections() });
 }, 3000).unref();
+// Workspaces with no activity for archiveIdleHours go to «Archivados» by themselves; the next run brings them back.
+const ARCHIVE_IDLE_CHECK_MS = 10 * 60_000;
+const archiveIdleWorkspaces = () => {
+  const { archiveIdleHours } = readSettings();
+  if (!archiveIdleHours) return;
+  const cutoff = Date.now() - archiveIdleHours * 3_600_000;
+  const live = new Set([...runs.values()].filter((run) => run.state === "working" || run.state === "approval").map((run) => run.workspaceId));
+  const workspaces = readWorkspaces();
+  let changed = false;
+  for (const workspace of workspaces) {
+    if (workspace.archived || workspace.pinned || workspace.scratch || live.has(workspace.id)) continue;
+    const lastSeen = Math.max(sessionActivity(workspace.path).lastActivity, workspace.activeAt ?? 0, Date.parse(workspace.createdAt ?? "") || 0);
+    if (lastSeen > cutoff) continue;
+    Object.assign(workspace, { archived: true, autoArchived: true });
+    changed = true;
+  }
+  if (!changed) return;
+  writeWorkspaces(workspaces);
+  broadcast({ type: "workspaces" });
+};
+setTimeout(archiveIdleWorkspaces, 60_000).unref();
+setInterval(archiveIdleWorkspaces, ARCHIVE_IDLE_CHECK_MS).unref();
 // A pedido sent to Claude while nothing runs in its workspace starts a run of its own, in the last session.
 const startPedidoRun = async (workspace, pedido) => {
   const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
@@ -4574,9 +4716,19 @@ const route = async (request, response) => {
   if (parts[3] === "changes" && method === "GET") return sendJson(response, 200, await gitChanges(workspace.path));
 
   // "Pasar a Codex": the session condensed and handed to Codex in a terminal at the project.
+  // "Seguir en sesión nueva" (to: "claude"): the same handoff opens a fresh Claude session, which costs far less per
+  // turn than a long one (Codex's budget compaction, codex-rs/core/src/compact_token_budget.rs).
   if (parts[3] === "sessions" && parts[4] && parts[5] === "handoff" && method === "POST") {
+    const body = await readBody(request);
     const items = await loadSessionItems(workspace, parts[4], { all: true });
     const title = (await listWorkspaceSessions(workspace)).find((session) => session.sessionId === parts[4])?.title ?? "";
+    if (body.to === "claude") {
+      const prompt = await buildHandoff({ workspace, title, items, target: "claude" });
+      const previous = [...runs.values()].filter((liveRun) => liveRun.sessionId === parts[4]).at(-1)?.resumeWith ?? {};
+      const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], model: previous.model, effort: previous.effort, access: previous.access, mode: previous.mode });
+      for (let waited = 0; !liveRun.sessionId && waited < HANDOFF_SESSION_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
+      return sendJson(response, 200, { ...runSnapshot(liveRun), chars: prompt.length });
+    }
     const prompt = await buildHandoff({ workspace, title, items });
     try {
       await openCodex(workspace.path, prompt);
@@ -4584,6 +4736,25 @@ const route = async (request, response) => {
       throw new HttpError(500, `No pude abrir Codex: ${error.message}`);
     }
     return sendJson(response, 200, { ok: true, chars: prompt.length });
+  }
+
+  // "Bifurcar desde acá" (Codex's /fork): a new session with the conversation up to just before one of your requests,
+  // so you can ask it differently without the first attempt in the context.
+  if (parts[3] === "sessions" && parts[4] && parts[5] === "fork" && method === "POST") {
+    const messageId = /^[0-9a-f-]{36}/i.exec(String((await readBody(request)).messageId ?? ""))?.[0];
+    if (!messageId) throw new HttpError(400, "Ese mensaje todavía no tiene id: recarga la sesión y prueba de nuevo");
+    const messages = await getSessionMessages(parts[4], { dir: workspace.path });
+    const index = messages.findIndex((message) => message.uuid === messageId);
+    if (index === -1) throw new HttpError(404, "No encontré ese mensaje en la sesión");
+    if (index === 0) throw new HttpError(400, "Es el primer pedido de la sesión: abre una sesión nueva");
+    const title = (await listWorkspaceSessions(workspace)).find((session) => session.sessionId === parts[4])?.title ?? "";
+    const fork = await forkSession(parts[4], { dir: workspace.path, upToMessageId: messages[index - 1].uuid, title: `${title || "Sesión"} (bifurcada)` });
+    // Across a compaction the SDK copies the whole chain instead of cutting it: a fork that kept that request is useless.
+    if ((await getSessionMessages(fork.sessionId, { dir: workspace.path })).length > index) {
+      await deleteSession(fork.sessionId, { dir: workspace.path }).catch(() => {});
+      throw new HttpError(409, "Esta sesión se compactó después de ese pedido y no se puede cortar ahí. Usa «Seguir en sesión nueva».");
+    }
+    return sendJson(response, 200, { sessionId: fork.sessionId });
   }
 
   if (parts[3] === "sessions" && parts[4] && ["DELETE", "PATCH"].includes(method)) {
@@ -4960,6 +5131,18 @@ const route = async (request, response) => {
     } catch (error) {
       throw new HttpError(400, String(error.stderr || error.message).trim());
     }
+  }
+
+  // "Revisar" (Codex's /review): starts a read-only review of the uncommitted changes; the UI polls it by id.
+  if (parts[3] === "review" && !parts[4] && method === "POST") {
+    const model = workspace.model && workspace.model !== AUTO_MODEL ? workspace.model : readSettings().defaults.model;
+    const review = startReview({ workspace, model, env: { ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv() }, onChange: (done) => broadcast({ type: "review", workspaceId: workspace.id, review: done }) });
+    return sendJson(response, 202, review);
+  }
+  if (parts[3] === "review" && parts[4] && method === "GET") {
+    const review = readReview(parts[4]);
+    if (!review || review.workspaceId !== workspace.id) throw new HttpError(404, "No encontré esa revisión");
+    return sendJson(response, 200, review);
   }
 
   // Publishing: the UI calls these only after the user confirms in a dialog.

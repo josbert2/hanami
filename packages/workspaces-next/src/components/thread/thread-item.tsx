@@ -35,6 +35,7 @@ export interface ThreadItemContext {
   expandedMessages: Record<string, boolean>;
   onToggleMessage: (itemId: string, isOpen: boolean) => void;
   onRewind?: (checkpointId: string, itemId: string, text: string) => void;
+  onFork?: (itemId: string, text: string) => void;
   onOpenBoard?: () => void;
   /** The session's checklists (answers' task lists and phases, TodoWrite) with your marks applied. */
   checklists?: SessionChecklists;
@@ -52,6 +53,7 @@ export const ThreadItem = memo(({ item, context }: { item: ThreadItemData; conte
         isOpen={context.expandedMessages[item.id] ?? false}
         onToggleOpen={context.onToggleMessage}
         onRewind={context.onRewind}
+        onFork={context.onFork}
         onOpenBoard={context.onOpenBoard}
       />
     );

@@ -35,6 +35,7 @@ import { isBusyStatus, SESSION_TAB_STATUS_LABEL, type SessionTabStatus, useSessi
 import { TabBeam } from "./tab-beam";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { notify } from "@/components/notify/notify";
+import { continueInNewSession } from "@/components/composer/utils/continue-in-new-session";
 
 interface SessionTabsProps {
   workspaces: Workspace[];
@@ -421,7 +422,16 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         { label: "Cambiar nombre", isDisabled: tab.isDraft || !tab.sessionId, onSelect: () => setRenamingKey(tab.key) },
       ],
       // Codex picks up the thread in a terminal at the project, with what was asked, the last answers and the files.
-      tab.isDraft || !tab.sessionId ? [] : [{ label: "Pasar a Codex", hint: "Terminal", onSelect: () => void handOffToCodex(tab) }],
+      tab.isDraft || !tab.sessionId
+        ? []
+        : [
+            { label: "Seguir en sesión nueva", hint: "Gasta menos", onSelect: () => {
+                showNotice("Abriendo una sesión nueva con el resumen de esta…");
+                void continueInNewSession(tab.workspaceId, tab.sessionId, navigate);
+              },
+            },
+            { label: "Pasar a Codex", hint: "Terminal", onSelect: () => void handOffToCodex(tab) },
+          ],
       tab.isDraft
         ? []
         : [

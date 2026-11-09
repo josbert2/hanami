@@ -205,6 +205,7 @@ export interface ComposerNotice {
   title: string;
   text: string;
   action?: string;
+  secondaryAction?: string;
   dismiss?: boolean;
 }
 

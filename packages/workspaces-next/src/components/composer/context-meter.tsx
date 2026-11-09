@@ -59,7 +59,7 @@ export const ContextMeter = ({ usage, contextWindow, modelLabel }: ContextMeterP
             </>
           )}
         </div>
-        <div className="context-note">{percent >= CONTEXT_HIGH_PERCENT ? "Casi lleno: usa /compact para resumir la conversación." : "Con tu plan no se cobra aparte; el costo es una estimación."}</div>
+        <div className="context-note">{percent >= CONTEXT_HIGH_PERCENT ? "Conversación larga: cada mensaje la vuelve a leer entera. Usa «Seguir en sesión nueva» en el menú de la pestaña o /compact." : "Con tu plan no se cobra aparte; el costo es una estimación."}</div>
       </div>
     </div>
   );

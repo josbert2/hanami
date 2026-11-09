@@ -8,6 +8,7 @@ import { DIFF_FLASH_MS } from "./side-panel-constants";
 import { diffQuery } from "./side-panel-queries";
 import { useSidePanelStore } from "./side-panel-store";
 import type { DiffFile } from "./side-panel-types";
+import { ReviewBox } from "./review-box";
 import { plural } from "./utils/plural";
 
 interface DiffRowModel {
@@ -133,6 +134,7 @@ export const DiffSurface = ({
 
   return (
     <div className="surface-diff" id="surface-diff" ref={boxRef}>
+      {workspaceId ? <ReviewBox workspaceId={workspaceId} isHidden={!data?.files.length} /> : null}
       {!workspaceId || (!data && !diff.isFetching) ? null : !data ? (
         <div className="surface-empty">Cargando cambios…</div>
       ) : !data.files.length ? (

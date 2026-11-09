@@ -207,6 +207,7 @@ export interface ThreadPermission {
   summary?: string;
   cwd?: string;
   canAlwaysAllow?: boolean;
+  alwaysLabel?: string;
   input?: ToolInput;
 }
 

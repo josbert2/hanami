@@ -96,7 +96,7 @@ const BashPermission = ({ permission, onChoose, enterClass, onAnimationEnd }: Pe
           </div>
         ))}
       </div>
-      <PermissionActions cwd={cwd} canAlwaysAllow={Boolean(permission.canAlwaysAllow)} hasKeys onChoose={(choice) => onChoose(permission.id, choice)} />
+      <PermissionActions cwd={cwd} canAlwaysAllow={Boolean(permission.canAlwaysAllow)} alwaysLabel={permission.alwaysLabel} hasKeys onChoose={(choice) => onChoose(permission.id, choice)} />
     </div>
   );
 };
