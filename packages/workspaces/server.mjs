@@ -31,7 +31,7 @@ import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairC
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
-import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncStatus } from "./sync.mjs";
+import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
@@ -39,7 +39,8 @@ import { applyMemory, suggestMemory } from "./memory.mjs";
 import { CHECKLIST_RULES } from "./checklists.mjs";
 import { deleteDesignSystem, deleteMockup, readDesignSystem, readMockupPrefs, setMockupArchived, writeDesignSystem, writeMockupPrefs } from "./mockups-db.mjs";
 import { collectDesignSources, designSystemPrompt, parseDesignSystem } from "./design-systems.mjs";
-import { createMobile } from "./mobile.mjs";
+import { createMobile, isPhoneAllowed } from "./mobile.mjs";
+import { createPhoneRelay } from "./phone-relay.mjs";
 import { buildHandoff, openCodex } from "./handoff.mjs";
 import { readReview, startReview } from "./review.mjs";
 import { isOperatorText, operatorPrompt } from "./operator.mjs";
@@ -4287,9 +4288,21 @@ const route = async (request, response) => {
   // Sincronizar entre PCs (sync.mjs, against Lens Sync on the VPS).
   if (parts[1] === "sync") {
     if (parts.length === 2 && method === "GET") return sendJson(response, 200, syncStatus());
-    if (parts.length === 2 && method === "PUT") return sendJson(response, 200, await configureSync(await readBody(request)));
-    if (parts[2] === "login" && method === "POST") return sendJson(response, 200, await loginSync(await readBody(request)));
-    if (parts[2] === "logout" && method === "POST") return sendJson(response, 200, await logoutSync());
+    if (parts.length === 2 && method === "PUT") {
+      const status = await configureSync(await readBody(request));
+      phoneRelay.restart();
+      return sendJson(response, 200, status);
+    }
+    if (parts[2] === "login" && method === "POST") {
+      const status = await loginSync(await readBody(request));
+      phoneRelay.restart();
+      return sendJson(response, 200, status);
+    }
+    if (parts[2] === "logout" && method === "POST") {
+      const status = await logoutSync();
+      phoneRelay.restart();
+      return sendJson(response, 200, status);
+    }
     if (parts[2] === "password" && method === "POST") return sendJson(response, 200, await changeSyncPassword(await readBody(request)));
     if (parts[2] === "now" && method === "POST") return sendJson(response, 200, await syncNow());
     if (parts[2] === "check" && method === "GET") {
@@ -5235,6 +5248,9 @@ if (!IS_TEST_INSTANCE) {
 resumeInterruptedRuns();
 const mobile = createMobile({ route, onChange: (status) => broadcast({ type: "mobile", ...status }) });
 if (!IS_TEST_INSTANCE) await mobile.start();
+// The phone app from anywhere, through the Lens Sync account (phone-relay.mjs): on while Sync is signed in.
+const phoneRelay = createPhoneRelay({ session: syncSession, localPort: PORT, isAllowed: isPhoneAllowed, log: (text) => console.warn(text) });
+if (!IS_TEST_INSTANCE) phoneRelay.start();
 createServer((request, response) => {
   route(request, response).catch((error) => {
     const status = error instanceof HttpError ? error.status : 500;

@@ -20,6 +20,8 @@ const LAST_SEEN_WRITE_MS = 60 * 1000;
 
 // What the phone may call, after its token checks out. Paths are the desktop API's own.
 const ALLOWED = [
+  // The live stream (SSE): the native iOS app follows runs, progress and permissions from here instead of polling.
+  ["GET", /^\/api\/events$/],
   ["GET", /^\/api\/workspaces$/],
   ["GET", /^\/api\/workspaces\/[\w-]+\/favicon$/],
   ["GET", /^\/api\/workspaces\/[\w-]+\/sessions$/],
@@ -31,6 +33,9 @@ const ALLOWED = [
   ["GET", /^\/api\/permissions$/],
   ["POST", /^\/api\/permissions\/[\w-]+$/],
 ];
+
+// The account relay (phone-relay.mjs) answers phones with this same list.
+export const isPhoneAllowed = (method, path) => ALLOWED.some(([allowedMethod, pattern]) => allowedMethod === method && pattern.test(path));
 
 const hashToken = (token) => createHash("sha256").update(token).digest("hex");
 
@@ -132,8 +137,7 @@ export const createMobile = ({ route, onChange = () => {} }) => {
     }
     if (path.startsWith("/api/")) {
       if (!deviceFor(request)) return send(response, 401, { error: "Este teléfono ya no está emparejado." });
-      const isAllowed = ALLOWED.some(([method, pattern]) => method === request.method && pattern.test(path));
-      if (!isAllowed) return send(response, 403, { error: "Eso no se puede hacer desde el teléfono." });
+      if (!isPhoneAllowed(request.method, path)) return send(response, 403, { error: "Eso no se puede hacer desde el teléfono." });
       // Forwarded to the desktop API as if it came from this machine: the token above is what lets it through.
       request.headers.host = "localhost";
       delete request.headers.origin;

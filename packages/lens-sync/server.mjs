@@ -18,6 +18,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import mysql from "mysql2/promise";
+import { createRelay } from "./relay.mjs";
 
 const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
 const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
@@ -236,6 +237,8 @@ const receiveBlob = (request, hash) =>
     request.pipe(output);
   });
 
+let relay = null;
+
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
   const method = request.method ?? "GET";
@@ -268,6 +271,10 @@ const route = async (request, response) => {
     const device = await createDevice(user.id, String(deviceName ?? "").trim() || "PC");
     return sendJson(response, 200, { token: device.token, device: { id: device.id, name: device.name }, user: { email: user.email } });
   }
+
+  // The phone app follows the account's PCs live through here (relay.mjs).
+  relay ??= createRelay({ authenticate, readJson, sendJson, HttpError });
+  if (await relay.handle(request, response, parts, url)) return;
 
   const device = await authenticate(request);
 

@@ -50,6 +50,12 @@ ssh root@169.58.238.12 'nginx -t && systemctl reload nginx'
 Si sube la versión en `packages/lens-newtab/manifest.json`, cambia también el enlace `/downloads/lens-newtab-<versión>.zip`
 en `public/index.html`; `build-landing.sh` falla si no coinciden.
 
+## Teléfono (relay en vivo)
+
+`relay.mjs` deja que la app de iOS siga en vivo las PCs de la cuenta y les pida cosas (ver el comentario del archivo).
+No guarda nada. El SSE manda `X-Accel-Buffering: no`, así que nginx no necesita cambios; `proxy_read_timeout 1800s` ya
+alcanza porque hay ping cada 25 s. Se sube como cualquier actualización (el Dockerfile ya copia `relay.mjs`).
+
 ## Respaldo
 
 Los datos viven en dos volúmenes: `lens-sync_mysql` (registros y PCs) y `lens-sync_blobs` (adjuntos).

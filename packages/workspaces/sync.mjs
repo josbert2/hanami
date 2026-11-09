@@ -583,6 +583,8 @@ export const checkSync = async () => {
 // ── Settings from the panel ──────────────────────────────────────────────────────────────────────
 
 export const syncStatus = () => publicStatus();
+// The signed-in session, for the phone relay (phone-relay.mjs); null while signed out or paused.
+export const syncSession = () => (isActive() ? { url: config.url, token: config.token } : null);
 export const configureSync = async ({ interval, enabled, deviceName }) => {
   if (interval !== undefined) {
     if (!(interval in SYNC_INTERVALS)) throw new Error("Intervalo no válido");
