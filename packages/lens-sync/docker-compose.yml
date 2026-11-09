@@ -28,6 +28,11 @@ services:
         condition: service_healthy
     environment:
       LENS_SYNC_DATABASE_URL: mysql://lens_sync:${LENS_SYNC_DB_PASSWORD}@mysql:3306/lens_sync
+      # Push notifications for the iOS app (push.mjs); without them nothing is sent.
+      APNS_KEY: ${APNS_KEY:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-dev.lens.workspaces}
     ports:
       - "127.0.0.1:${LENS_SYNC_PORT:-8097}:8090"
     volumes:

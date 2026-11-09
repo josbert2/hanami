@@ -1,18 +1,22 @@
 // Live relay between an account's PCs and its phones, so the phone app works from anywhere with the account instead of
 // pairing on the same network. Nothing here is stored: it only lives while the connections do.
 //
-//   PC     GET  /v1/live/pc                    SSE: what the phones ask for ("call"), and how many phones listen ("phones")
+//   PC     GET  /v1/live/pc                    SSE: what the phones ask for ("call"), and how many phones listen ("phones",
+//                                              with push: true when the account has push tokens, so the PC keeps sending
+//                                              a summary of its events for the notifications even with no phone listening)
 //   PC     POST /v1/live/pc/events             {events}: its Workspaces live events, forwarded to the account's phones
 //   PC     POST /v1/live/pc/reply              {id, status, contentType, body}: the answer to a call (body in base64)
 //   phone  GET  /v1/live/phone                 SSE: "hello" with the PCs online, then "pc" (online/offline) and "event"
 //   phone  ANY  /v1/live/pcs/:pcId/api/...     forwarded to that PC's local Workspaces API and answered as it answered
 //
+// Events from the PCs also feed the push notifications (push.mjs), when there is one.
 // The PC decides what a phone may call (the same allowlist as its LAN phone server), so this server can't widen it.
 import { randomUUID } from "node:crypto";
 
 const HEARTBEAT_MS = 25_000;
 const CALL_TIMEOUT_MS = 20_000;
-const MAX_CALL_BODY_BYTES = 64 * 1024;
+// The phone sends images (base64) with its messages.
+const MAX_CALL_BODY_BYTES = 16 * 1024 * 1024;
 const MAX_REPLY_BODY_BYTES = 8 * 1024 * 1024;
 
 const openStream = (response) => {
@@ -27,7 +31,7 @@ const openStream = (response) => {
 };
 const writeEvent = (response, payload) => response.write(`data: ${JSON.stringify(payload)}\n\n`);
 
-export const createRelay = ({ authenticate, readJson, sendJson, HttpError }) => {
+export const createRelay = ({ authenticate, readJson, sendJson, HttpError, push = null, log = (line) => console.error(line) }) => {
   const pcsById = new Map();
   const phonesByUser = new Map();
   const pendingCalls = new Map();
@@ -37,10 +41,13 @@ export const createRelay = ({ authenticate, readJson, sendJson, HttpError }) => 
   const tellPhones = (userId, payload) => {
     for (const phone of phonesOf(userId)) writeEvent(phone, payload);
   };
-  const tellPcsHowManyPhones = (userId) => {
-    const phoneCount = phonesOf(userId).size;
-    for (const pc of pcsById.values()) if (pc.userId === userId) writeEvent(pc.stream, { type: "phones", count: phoneCount });
+  const phonesMessage = async (userId) => ({ type: "phones", count: phonesOf(userId).size, push: Boolean(await push?.wanted(userId).catch(() => false)) });
+  const tellPcsHowManyPhones = async (userId) => {
+    if (![...pcsById.values()].some((pc) => pc.userId === userId)) return;
+    const message = await phonesMessage(userId);
+    for (const pc of pcsById.values()) if (pc.userId === userId) writeEvent(pc.stream, message);
   };
+  push?.onChange((userId) => void tellPcsHowManyPhones(userId));
   const keepAlive = (request, response, onClose) => {
     const heartbeat = setInterval(() => response.write(`event: ping\ndata: ${Date.now()}\n\n`), HEARTBEAT_MS);
     request.on("close", () => {
@@ -72,7 +79,7 @@ export const createRelay = ({ authenticate, readJson, sendJson, HttpError }) => 
     const pc = { id: device.id, userId: device.user_id, name: device.name, since: Date.now(), stream: response };
     pcsById.set(device.id, pc);
     openStream(response);
-    writeEvent(response, { type: "phones", count: phonesOf(device.user_id).size });
+    void phonesMessage(device.user_id).then((message) => pcsById.get(device.id) === pc && writeEvent(response, message));
     tellPhones(device.user_id, { type: "pc", pc: { id: pc.id, name: pc.name, since: pc.since }, online: true });
     keepAlive(request, response, () => {
       if (pcsById.get(device.id) !== pc) return;
@@ -136,8 +143,10 @@ export const createRelay = ({ authenticate, readJson, sendJson, HttpError }) => 
     if (parts[2] === "pc" && parts[3] === "events" && method === "POST") {
       if (pcsById.get(device.id)?.userId !== device.user_id) throw new HttpError(409, "Abre primero /v1/live/pc");
       const { events } = await readJson(request);
-      for (const event of Array.isArray(events) ? events : []) tellPhones(device.user_id, { type: "event", pc: device.id, event });
+      const list = Array.isArray(events) ? events : [];
+      for (const event of list) tellPhones(device.user_id, { type: "event", pc: device.id, event });
       sendJson(response, 200, { ok: true });
+      if (push && list.length) void push.handleEvents({ userId: device.user_id, pc: { id: device.id, name: device.name }, events: list, pcCount: onlinePcsOf(device.user_id).length }).catch((error) => log(`[push] ${error.message}`));
       return true;
     }
     if (parts[2] === "pc" && parts[3] === "reply" && method === "POST") {

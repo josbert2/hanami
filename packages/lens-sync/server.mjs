@@ -18,6 +18,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import mysql from "mysql2/promise";
+import { createMysqlPushStore, createPush, PUSH_TOKENS_TABLE } from "./push.mjs";
 import { createRelay } from "./relay.mjs";
 
 const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
@@ -46,6 +47,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS blobs (sha256 CHAR(64) PRIMARY KEY, size BIGINT NOT NULL, created_at BIGINT NOT NULL, device VARCHAR(16) NULL)`,
   // Share links (Mis envs → Compartir): only ciphertext; the key travels in the link's #fragment, never here.
   `CREATE TABLE IF NOT EXISTS shares (id VARCHAR(32) PRIMARY KEY, user_id VARCHAR(16) NOT NULL, name VARCHAR(300) NOT NULL, data MEDIUMTEXT NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, max_views INT NULL, views INT NOT NULL DEFAULT 0, revoked TINYINT(1) NOT NULL DEFAULT 0, INDEX shares_user (user_id))`,
+  // The iOS app's APNs tokens (push.mjs): its device token for alerts, and one per Live Activity.
+  PUSH_TOKENS_TABLE,
 ];
 
 mkdirSync(BLOBS_DIRECTORY, { recursive: true });
@@ -238,6 +241,7 @@ const receiveBlob = (request, hash) =>
   });
 
 let relay = null;
+let notifications = null;
 
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
@@ -273,10 +277,14 @@ const route = async (request, response) => {
   }
 
   // The phone app follows the account's PCs live through here (relay.mjs).
-  relay ??= createRelay({ authenticate, readJson, sendJson, HttpError });
+  notifications ??= createPush({ db: createMysqlPushStore(pool), readJson, sendJson, HttpError });
+  relay ??= createRelay({ authenticate, readJson, sendJson, HttpError, push: notifications });
   if (await relay.handle(request, response, parts, url)) return;
 
   const device = await authenticate(request);
+
+  // The iOS app's notifications: registering its tokens (push.mjs).
+  if (await notifications.handle(request, response, parts, device)) return;
 
   if (parts[1] === "me" && method === "GET") return sendJson(response, 200, { device: { id: device.id, name: device.name }, user: { email: device.email }, cursor: lastSeq });
 
@@ -391,6 +399,8 @@ const route = async (request, response) => {
     }
     if (method === "DELETE" && parts[2]) {
       await pool.query("UPDATE devices SET revoked = 1 WHERE id = ? AND user_id = ?", [parts[2], device.user_id]);
+      // A closed session stops getting notifications.
+      await notifications.forgetDevice(parts[2], device.user_id);
       return sendJson(response, 200, { ok: true });
     }
   }

@@ -24,6 +24,7 @@ const ALLOWED = [
   ["GET", /^\/api\/events$/],
   ["GET", /^\/api\/workspaces$/],
   ["GET", /^\/api\/workspaces\/[\w-]+\/favicon$/],
+  ["GET", /^\/api\/workspaces\/[\w-]+\/diff$/],
   ["GET", /^\/api\/workspaces\/[\w-]+\/sessions$/],
   ["GET", /^\/api\/workspaces\/[\w-]+\/sessions\/[\w-]+$/],
   ["GET", /^\/api\/workspaces\/[\w-]+\/sessions\/[\w-]+\/image$/],
