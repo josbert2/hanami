@@ -2305,8 +2305,13 @@ const NOTIFIED_TURN_WINDOW_MS = 15_000;
 
 const backgroundSnapshot = () => [...backgroundBySession.entries()].map(([sessionId, entry]) => ({ sessionId, ...entry }));
 
-const setBackground = (workspaceId, sessionId, tasks) => {
+// Only agents and workflows count: a shell command left running (a dev server, a watcher) never reports back, so it
+// would keep the thread "working" forever. It stays alive in the warm process all the same (parkWarm).
+const isAgentTask = (task) => Boolean(task.agentType) || /agent|workflow/i.test(task.type ?? "");
+
+const setBackground = (workspaceId, sessionId, allTasks) => {
   if (!sessionId) return;
+  const tasks = allTasks.filter(isAgentTask);
   const previous = backgroundBySession.get(sessionId);
   if (!tasks.length && !previous) return;
   if (tasks.length) backgroundBySession.set(sessionId, { workspaceId, tasks, since: previous?.since ?? Date.now() });
