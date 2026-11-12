@@ -16,6 +16,15 @@ if (process.argv.includes(QUICK_HOST_ARG)) {
   return;
 }
 
+// A pipe whose reader went away (a child process, or stdout when launched from the dock) fails async writes with
+// EPIPE. Each stream we own has its own listener; this catches any we missed so it never becomes Electron's
+// "A JavaScript error occurred in the main process" dialog. Anything else still shows it.
+process.on("uncaughtException", (error) => {
+  if (error?.code === "EPIPE") return;
+  console.error(error);
+  dialog.showErrorBox("A JavaScript error occurred in the main process", `Uncaught Exception:\n${error?.stack ?? error}`);
+});
+
 const UI_URL = "http://localhost:5180/";
 const UI_ORIGINS = new Set(["http://localhost:5180", "http://127.0.0.1:5180"]);
 const SERVICES = [
