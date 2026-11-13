@@ -255,6 +255,8 @@ export async function extractDesignSystem(conn: GithubConnection, paths: string[
     'package.json',
     ...paths.filter((p) => !p.includes('node_modules') && /(^|\/)tailwind\.config\.[jt]s$/.test(p)).slice(0, 1),
     ...paths.filter((p) => !p.includes('node_modules') && /(^|\/)(theme|tokens|colors)\.[jt]sx?$/i.test(p)).slice(0, 3),
+    /* native apps (Compose, SwiftUI, Flutter) keep the system in theme code */
+    ...paths.filter((p) => /(^|\/)(theme|tokens|colou?rs?|type|typography|shapes?|tema|colores)\.(kt|swift|dart)$/i.test(p)).slice(0, 4),
     ...paths
       .filter((p) => !p.includes('node_modules') && /(^|\/)(globals?|app|main|index)\.(css|scss)$/.test(p))
       .slice(0, 3),

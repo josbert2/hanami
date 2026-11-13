@@ -210,6 +210,25 @@ function joinSystem(req: AgentTurnRequest): string {
   return req.system.map((block) => block.text).join('\n\n')
 }
 
+/** A conversation as one prompt for a text-only local run: text and tool
+ *  results kept, images and tool calls dropped. */
+function flattenMessages(messages: Anthropic.MessageParam[]): string {
+  const text = (content: unknown): string =>
+    typeof content === 'string'
+      ? content
+      : Array.isArray(content)
+        ? content
+            .map((b: { type: string; text?: string; content?: unknown }) =>
+              b.type === 'text' ? (b.text ?? '') : b.type === 'tool_result' ? text(b.content) : '',
+            )
+            .filter(Boolean)
+            .join('\n\n')
+        : ''
+  const parts = messages.map((m) => ({ role: m.role, body: text(m.content) })).filter((m) => m.body)
+  if (parts.length === 1) return parts[0]!.body
+  return parts.map((m) => `[${m.role}]\n${m.body}`).join('\n\n')
+}
+
 function byoModel(account: ModelAccount): AgentModel {
   if (account.kind === 'anthropic-key') {
     if (!account.apiKey) throw new ModelAuthError('Reconnect your Claude API key in Settings.')
@@ -315,10 +334,21 @@ export async function pickModel(payerId?: string): Promise<AgentModel | null> {
         label: `Claude CLI (${local.model}${local.effort ? `, ${local.effort} effort` : ''})`,
         userId: payerId,
         runHarness: (req) => localAgentRuns.start(payerId, local, req),
-        run: () =>
-          Promise.reject(
-            new Error('Repository imports require a server provider. Select your connected account in Settings.'),
-          ),
+        /* single turns (repo imports) ride the same local run, text only:
+           no tools, so the model answers from the files already in the prompt */
+        run: async (req) => {
+          const result = await localAgentRuns.start(payerId, local, {
+            canvasId: '',
+            system: joinSystem(req),
+            prompt: flattenMessages(req.messages),
+            tools: [],
+            maxTurns: 1,
+            signal: req.signal,
+            execute: () => Promise.reject(new Error('no tools in a single turn')),
+          })
+          if (!result.success) throw new Error(result.text || 'the local Claude run failed')
+          return { content: [{ type: 'text', text: result.text }], stop_reason: 'end_turn' }
+        },
       }
     }
   }

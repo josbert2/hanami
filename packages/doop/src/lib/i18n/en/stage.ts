@@ -84,6 +84,7 @@ export const stage = {
   unlockFrames: 'Unlock {count} frames',
   deleteFrames: 'Delete {count} frames',
   framesCount: '{count} frames',
+  useAsReference: 'Use as reference',
   copyAsPng: 'Copy as PNG',
   copyImageUrl: 'Copy image URL',
   imageUrlCopied: 'Image URL copied',

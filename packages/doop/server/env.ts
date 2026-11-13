@@ -211,6 +211,9 @@ const schema = {
   GITHUB_APP_PRIVATE_KEY: str({ default: undefined }),
   GITHUB_API_URL: origin({ default: 'https://api.github.com' }),
   GITHUB_OAUTH_TOKEN_URL: str({ default: 'https://github.com/login/oauth/access_token' }),
+  /* repos from this machine's disk (server/localRepo.ts): only for a doop that
+     runs on your own computer. Unset = off; the folder bounds what can be read. */
+  LOCAL_REPOS_ROOT: str({ default: undefined }),
   PEXELS_API_KEY: str({ default: undefined }),
   BRANDFETCH_CLIENT_ID: str({ default: undefined }),
   ONEPAGELOVE_API_KEY: str({ default: undefined }),

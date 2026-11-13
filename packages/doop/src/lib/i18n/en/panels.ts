@@ -171,6 +171,9 @@ export const panels = {
   promptRemoveFrameScope: 'Remove frame scope',
   promptRemoveElementScope: 'Remove element scope',
   promptAria: 'Ask the Doop Agent',
+  promptReference: 'Ref',
+  promptReferenceTitle: 'The agent looks at “{name}” before designing',
+  promptRemoveReference: 'Stop using {name} as a reference',
   promptPlaceholderFrame: 'What should change in this frame…',
   promptPlaceholderElement: 'What should change in this element…',
   promptPlaceholder: 'Ask Doop to design something…',
@@ -292,6 +295,8 @@ export const panels = {
   importWebsiteBlurb: 'One page, or discover a whole site.',
   importLiveApp: 'Live app',
   importLiveAppBlurb: 'Behind a login, a VPN or localhost.',
+  importLocal: 'Folder on your computer',
+  importLocalBlurb: 'A repo on this machine, no GitHub needed.',
   importGithub: 'GitHub repo',
   importGithubBlurb: 'Screens read from the repo’s routes.',
 

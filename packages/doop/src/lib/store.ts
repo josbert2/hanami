@@ -153,6 +153,8 @@ interface State {
   /** the composer's unsent text per canvas — collapsing the panel or
    *  switching tabs unmounts the field and must not eat the draft */
   composerDrafts: Record<string, string>
+  /** frames already on the canvas picked as references for the next prompt */
+  composerRefs: Record<string, string[]>
   composerSend: ComposerSend | null
   /** clientId of the peer whose camera this one is tracking (Figma-style
    *  follow); any camera move of our own lets go */
@@ -217,6 +219,10 @@ interface State {
    *  on that tab first) */
   requestComposerFocus(): void
   setComposerDraft(canvasId: string, text: string): void
+  /** "Use as reference": the frames ride along with the next prompt */
+  addComposerRefs(canvasId: string, frameIds: string[]): void
+  removeComposerRef(canvasId: string, frameId: string): void
+  clearComposerRefs(canvasId: string): void
   setComposerSend(send: ComposerSend | null): void
   select(id: string | null): void
   /** ⇧-click: add the frame to the selection, or drop it if already in */
@@ -302,6 +308,7 @@ export const useStore = create<State>((set, get) => ({
   threadRequest: null,
   composerFocusAt: 0,
   composerDrafts: {},
+  composerRefs: {},
   composerSend: null,
   following: null,
   selectedIds: [],
@@ -595,6 +602,18 @@ export const useStore = create<State>((set, get) => ({
       composerSend: s.composerSend?.status === 'error' ? null : s.composerSend,
     })),
   setComposerSend: (composerSend) => set({ composerSend }),
+  addComposerRefs: (canvasId, frameIds) =>
+    set((s) => ({
+      composerRefs: {
+        ...s.composerRefs,
+        [canvasId]: [...new Set([...(s.composerRefs[canvasId] ?? []), ...frameIds])],
+      },
+    })),
+  removeComposerRef: (canvasId, frameId) =>
+    set((s) => ({
+      composerRefs: { ...s.composerRefs, [canvasId]: (s.composerRefs[canvasId] ?? []).filter((id) => id !== frameId) },
+    })),
+  clearComposerRefs: (canvasId) => set((s) => ({ composerRefs: { ...s.composerRefs, [canvasId]: [] } })),
   /* selecting a different frame (or deselecting) closes the Inspector — the
      panel must not follow surface clicks, paste, or undo onto another frame.
      Re-selecting the same frame keeps an open panel open. */

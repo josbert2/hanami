@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react'
+import { shellClipboardImage, shouldAskShell } from '../lib/clipboardImage'
 import { useStore, type ComposerSend } from '../lib/store'
 import { api, type Allowance } from '../lib/api'
 import { posthog } from '../lib/posthog'
@@ -13,7 +14,7 @@ import { ArrowUpIcon, AttachmentIcon, FrameIcon, XIcon } from './ui/icons'
 import { ModelPicker } from './ModelPicker'
 import { LayerKindIcon } from './LayerKindIcon'
 import { buildLayerTree, findLayer, layerName } from '../lib/layers'
-import type { CardScope } from '../../shared/types'
+import type { CardScope, Frame } from '../../shared/types'
 import type { LayerKind } from '../lib/layers'
 import { t as translate, useT } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -30,6 +31,8 @@ import { cn } from '@/lib/utils'
  */
 
 const MAX_ATTACHMENTS = 4
+const NO_REFS: string[] = []
+const NO_FRAMES: Frame[] = []
 /** the scope chip's label is cut here so a long text node never eats the row */
 const MAX_SCOPE_LABEL = 24
 /** the field grows with the draft up to this many lines, then scrolls */
@@ -109,10 +112,12 @@ async function sendPrompt(args: {
   canvasId: string
   text: string
   files: File[]
+  /** frames already on the canvas picked with "Use as reference" */
+  refIds: string[]
   scope: CardScope | undefined
   allowance: Allowance | null
 }): Promise<void> {
-  const { canvasId, text, files, scope, allowance } = args
+  const { canvasId, text, files, refIds, scope, allowance } = args
   const store = useStore.getState()
   if (store.composerSend?.status === 'busy') return
   /* known-doomed send: no free tasks and no model account. Open the wall
@@ -136,15 +141,10 @@ async function sendPrompt(args: {
        designing. Known-ids include them so the camera saves its flight for
        the agent's deliverable, not the user's own screenshots. */
     const refFrames = await uploadImageFrames(canvasId, files, { fallbackName: 'Attached image' })
-    await api.addCard(
-      canvasId,
-      text,
-      ['doop'],
-      refFrames.map((f) => f.id),
-      scope,
-    )
+    await api.addCard(canvasId, text, ['doop'], [...refFrames.map((f) => f.id), ...refIds], scope)
     posthog.capture('prompt_bar_submitted', {
       attachments: refFrames.length,
+      references: refIds.length,
       scope: scope ? (scope.selector ? 'element' : 'frame') : 'none',
     })
     flyToNextFrame(
@@ -152,6 +152,7 @@ async function sendPrompt(args: {
       refFrames.map((f) => f.id),
     )
     store.setComposerDraft(canvasId, '')
+    store.clearComposerRefs(canvasId)
     const sent: ComposerSend = { canvasId, status: 'sent', at: Date.now() }
     setSend(sent)
     window.setTimeout(() => {
@@ -196,6 +197,9 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
   const selectedElement = useStore((s) => s.selectedElement)
   const focusAt = useStore((s) => s.composerFocusAt)
   const text = useStore((s) => s.composerDrafts[canvasId] ?? '')
+  const refIds = useStore((s) => s.composerRefs[canvasId] ?? NO_REFS)
+  /* a reference frame deleted from the canvas drops out of the row */
+  const refFrames = useStore((s) => s.canvas?.frames ?? NO_FRAMES).filter((f) => refIds.includes(f.id))
   const setDraft = useStore((s) => s.setComposerDraft)
   /* this canvas's send only: another canvas's outcome is not ours to show */
   const send = useStore((s) => (s.composerSend?.canvasId === canvasId ? s.composerSend : null))
@@ -279,7 +283,14 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
     const clean = prompt.trim()
     if (!clean || busy) return
     const files = attachments.map((a) => a.file)
-    await sendPrompt({ canvasId, text: clean, files, scope: chip?.scope, allowance })
+    await sendPrompt({
+      canvasId,
+      text: clean,
+      files,
+      refIds: refFrames.map((f) => f.id),
+      scope: chip?.scope,
+      allowance,
+    })
     /* the thumbnails go once the card is queued: the files were handed to
        the upload, and a failure keeps the text and the previews for a retry */
     if (useStore.getState().composerDrafts[canvasId] === '') {
@@ -332,6 +343,29 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
+      {refFrames.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {refFrames.map((f) => (
+            <span
+              key={f.id}
+              className="flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-[6px] pr-1 pl-2 text-[12px] text-ink-soft shadow-ring"
+              title={t('panels.promptReferenceTitle', { name: f.name })}
+            >
+              <span className="flex-none text-[10px] text-ink-faint">{t('panels.promptReference')}</span>
+              <span className="min-w-0 truncate">{clip(f.name)}</span>
+              <Button
+                variant="bare"
+                className="size-4 flex-none justify-center rounded-full p-0 text-ink-faint hover:bg-paper-deep hover:text-ink"
+                aria-label={t('panels.promptRemoveReference', { name: f.name })}
+                disabled={busy}
+                onClick={() => useStore.getState().removeComposerRef(canvasId, f.id)}
+              >
+                <XIcon className="size-3" aria-hidden />
+              </Button>
+            </span>
+          ))}
+        </div>
+      )}
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {attachments.map((a) => (
@@ -418,6 +452,11 @@ export function PromptBar({ canvasId }: { canvasId: string }) {
             if (images.length) {
               e.preventDefault()
               addFiles(images)
+            } else if (shouldAskShell(e.clipboardData)) {
+              /* text still pastes normally; an image, if the clipboard has one, attaches */
+              void shellClipboardImage()
+                .then((file) => file && addFiles([file]))
+                .catch((err: Error) => setAttachError(err.message))
             }
           }}
         />

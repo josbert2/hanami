@@ -5,6 +5,7 @@ import { githubConnections } from './db/schema.ts'
 import { sanitizeSnapshotHtml } from './ingest.ts'
 import * as githubApp from './githubApp.ts'
 import { env } from './env.ts'
+import * as local from './localRepo.ts'
 import type { Frame } from '../shared/types.ts'
 
 /**
@@ -39,11 +40,16 @@ export interface GithubConnection {
 }
 
 /** What API responses expose — everything but the token. */
-export type GithubConnectionInfo = Omit<GithubConnection, 'token'> & { via: 'app' | 'token' }
+export type GithubConnectionInfo = Omit<GithubConnection, 'token'> & { via: 'app' | 'token' | 'local' }
+
+/** A folder on this machine (server/localRepo.ts): repo holds its absolute path. */
+export function isLocal(conn: Pick<GithubConnection, 'repo'>): boolean {
+  return conn.repo.startsWith('/')
+}
 
 export function connectionInfo(conn: GithubConnection): GithubConnectionInfo {
   const { token: _token, ...info } = conn
-  return { ...info, via: conn.installationId ? 'app' : 'token' }
+  return { ...info, via: isLocal(conn) ? 'local' : conn.installationId ? 'app' : 'token' }
 }
 
 /** The credential a call should use right now: the stored PAT, or a fresh
@@ -96,6 +102,23 @@ export async function createConnection(input: {
   branch?: string
   createdBy: string
 }): Promise<GithubConnection> {
+  if (input.repo.trim().startsWith('/') || input.repo.trim().startsWith('~')) {
+    const folder = await local.resolveFolder(input.repo)
+    const row: GithubConnection = {
+      id: nanoid(8),
+      canvasId: input.canvasId,
+      repo: folder,
+      branch: await local.localBranch(folder),
+      token: null,
+      installationId: null,
+      deployUrl: null,
+      createdBy: input.createdBy,
+      createdAt: Date.now(),
+      lastSyncedAt: null,
+    }
+    await db.insert(githubConnections).values(row)
+    return row
+  }
   const repo = input.repo
     .trim()
     .replace(/^https?:\/\/github\.com\//i, '')
@@ -317,11 +340,13 @@ export function detectScreens(paths: string[], pkg: Record<string, unknown> | nu
 
 /** Fetch the repo's file listing + package.json and build the manifest. */
 export async function analyzeConnection(conn: GithubConnection): Promise<RepoManifest> {
-  const tree = await ghJson<{ tree: { path: string; type: string }[]; truncated: boolean }>(
-    await connectionAuth(conn),
-    `/repos/${conn.repo}/git/trees/${encodeURIComponent(conn.branch)}?recursive=1`,
-  )
-  const paths = tree.tree.filter((e) => e.type === 'blob').map((e) => e.path)
+  const tree = isLocal(conn)
+    ? await local.localTreePaths(conn.repo)
+    : await ghJson<{ tree: { path: string; type: string }[]; truncated: boolean }>(
+        await connectionAuth(conn),
+        `/repos/${conn.repo}/git/trees/${encodeURIComponent(conn.branch)}?recursive=1`,
+      ).then((t) => ({ paths: t.tree.filter((e) => e.type === 'blob').map((e) => e.path), truncated: t.truncated }))
+  const paths = tree.paths
 
   let pkg: Record<string, unknown> | null = null
   const pkgPath = paths.includes('package.json')
@@ -347,6 +372,7 @@ export async function analyzeConnection(conn: GithubConnection): Promise<RepoMan
 /** The repo's blob paths at the branch head — the reconstruction pass uses
  *  this to resolve a screen's import closure. */
 export async function fetchTreePaths(conn: GithubConnection): Promise<string[]> {
+  if (isLocal(conn)) return (await local.localTreePaths(conn.repo)).paths
   const tree = await ghJson<{ tree: { path: string; type: string }[] }>(
     await connectionAuth(conn),
     `/repos/${conn.repo}/git/trees/${encodeURIComponent(conn.branch)}?recursive=1`,
@@ -360,6 +386,7 @@ const MAX_FILE_BYTES = 1_500_000
  *  into doop's asset store so private-repo logos/screenshots render for
  *  every canvas viewer. */
 export async function fetchRepoBinary(conn: GithubConnection, path: string): Promise<Buffer> {
+  if (isLocal(conn)) return local.readLocalFile(conn.repo, path, MAX_FILE_BYTES)
   const res = await gh(
     await connectionAuth(conn),
     `/repos/${conn.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(conn.branch)}`,
@@ -372,6 +399,7 @@ export async function fetchRepoBinary(conn: GithubConnection, path: string): Pro
 }
 
 export async function fetchRepoFile(conn: GithubConnection, path: string): Promise<string> {
+  if (isLocal(conn)) return (await local.readLocalFile(conn.repo, path, MAX_FILE_BYTES)).toString('utf8')
   const res = await gh(
     await connectionAuth(conn),
     `/repos/${conn.repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(conn.branch)}`,
@@ -445,11 +473,10 @@ export function wrapRepoHtml(
   screen: { kind: ScreenKind; route: string; sourcePath: string },
 ): string {
   const dir = screen.sourcePath.includes('/') ? screen.sourcePath.slice(0, screen.sourcePath.lastIndexOf('/') + 1) : ''
-  const base = `https://raw.githubusercontent.com/${conn.repo}/${conn.branch}/${dir}`
+  /* a local folder has no public URL for its assets */
+  const base = isLocal(conn) ? '' : `<base href="https://raw.githubusercontent.com/${conn.repo}/${conn.branch}/${dir}">`
   const inject =
-    markerMeta(conn.id, screen) +
-    `<meta http-equiv="Content-Security-Policy" content="${SNAPSHOT_CSP}">` +
-    `<base href="${base}">`
+    markerMeta(conn.id, screen) + `<meta http-equiv="Content-Security-Policy" content="${SNAPSHOT_CSP}">` + base
   return injectHead(sanitizeSnapshotHtml(html), inject)
 }
 

@@ -48,7 +48,10 @@ export const canvas = {
   linkCopied: 'Link del lienzo copiado',
   itemsImported: { one: '{count} elemento importado', other: '{count} elementos importados' },
   importedWithFailures: '{imported} · {failed} fallaron',
-  cardsQueued: { one: '{count} tarjeta en cola: Doop está en eso', other: '{count} tarjetas en cola: Doop está en eso' },
+  cardsQueued: {
+    one: '{count} tarjeta en cola: Doop está en eso',
+    other: '{count} tarjetas en cola: Doop está en eso',
+  },
   appUpdated: 'Doop se actualizó',
   reload: 'Recargar',
 
@@ -213,7 +216,8 @@ export const canvas = {
   syncStep2Title: 'Pega la etiqueta script',
   syncStep2Detail: 'Una etiqueta script en el layout de tu app. No hay que instalar nada más.',
   syncStep3Title: 'Navega la app',
-  syncStep3Detail: 'Cada pantalla nueva que alguien visita llega como frame. Elimina un frame para volver a importarlo.',
+  syncStep3Detail:
+    'Cada pantalla nueva que alguien visita llega como frame. Elimina un frame para volver a importarlo.',
   syncNote:
     'El contenido visible de la página se sube a Doop como HTML estático. Los valores de los campos se descartan; marca lo sensible con data-doop-mask.',
 
@@ -236,6 +240,22 @@ export const canvas = {
   openingGithub: 'Abriendo GitHub…',
   connectGithub: 'Conectar GitHub',
   pasteToken: 'mejor pegar un token',
+  localLede:
+    'Elige la carpeta de un proyecto en esta computadora. Doop lee su código para traer el sistema de diseño y, en apps web, sus pantallas.',
+  localOff: 'Desactivado en este servidor: define LOCAL_REPOS_ROOT en el .env de doop con la carpeta que puede leer.',
+  localNote: 'Se lee directo de tu disco en este servidor; no se sube nada a GitHub.',
+  localErr_off: 'Las carpetas de esta computadora están desactivadas en este servidor.',
+  localErr_empty: 'Escribe la carpeta del proyecto.',
+  localErr_missing: 'Esa carpeta no existe. Las rutas empiezan en {root}, p. ej. {root}/mi-app.',
+  localErr_outside: 'La carpeta tiene que estar dentro de {root}.',
+  localErr_notFolder: 'Esa ruta es un archivo, no una carpeta.',
+  localTitle: 'Carpeta de tu PC',
+  localPlaceholder: 'Ruta de la carpeta, p. ej. {root}/mi-app',
+  localBrowse: 'Buscar',
+  localUp: 'Subir una carpeta',
+  localEmpty: 'No hay carpetas aquí.',
+  localUseThis: 'Usar esta carpeta',
+  errLocalFolder: 'No se pudo leer esa carpeta.',
   repoPlaceholder: 'dueño/repositorio',
   tokenPlaceholder: 'Token de alcance fino (github_pat_…)',
   githubNoteApp: 'El acceso se limita a los repos que elijas y se puede revocar en GitHub.',

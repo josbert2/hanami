@@ -56,7 +56,8 @@ export const panels = {
   memoryDistilled: 'destilada',
   memoryReference: 'Referencia',
   memoryReferenceGone: 'Esta referencia ya no está fijada.',
-  memoryPinnedBy: 'fijada por {name} · {date}: los agentes copian los colores, la tipografía y el layout de este diseño en lo nuevo',
+  memoryPinnedBy:
+    'fijada por {name} · {date}: los agentes copian los colores, la tipografía y el layout de este diseño en lo nuevo',
   memoryUnpin: 'Desfijar',
   memorySaveFailed: 'no se pudo guardar',
   // design tokens (the Tokens section of the Memory tab)
@@ -86,7 +87,8 @@ export const panels = {
   tokensSaving: 'guardando…',
   tokensSaveFailed: 'No se pudo guardar el token.',
   tokensDeleteTitle: '¿Eliminar {name}?',
-  tokensDeleteDescription: 'Los frames lo siguen nombrando, pero usan su propio valor por defecto hasta que vuelva a existir.',
+  tokensDeleteDescription:
+    'Los frames lo siguen nombrando, pero usan su propio valor por defecto hasta que vuelva a existir.',
   tokensDeleteConfirm: 'Eliminar token',
   tokensGone: 'Este token se eliminó.',
   // the headings over each group of rows (plural); the add menu uses the singular below
@@ -145,10 +147,12 @@ export const panels = {
   activityCommentsTitle: 'Comentarios: todos los hilos fijados en esta página',
   activityActivity: 'Actividad',
   activityMemory: 'Memoria',
-  activityMemoryTitle: 'Memoria de diseño: referencias, reglas y decisiones con las que diseña cada agente de este lienzo',
+  activityMemoryTitle:
+    'Memoria de diseño: referencias, reglas y decisiones con las que diseña cada agente de este lienzo',
   activityClosePanel: 'Cerrar panel',
   activityRecentTasks: 'Tareas recientes',
-  activityNoTasks: 'Todavía no hay tareas. Pídele algo al agente de Doop abajo, o conecta el tuyo: aquí aparece en qué trabajan los agentes.',
+  activityNoTasks:
+    'Todavía no hay tareas. Pídele algo al agente de Doop abajo, o conecta el tuyo: aquí aparece en qué trabajan los agentes.',
   activityWorkingOn: 'Trabajando en',
   activityWorkedOn: 'Trabajó en',
   activityShowLess: 'Ver menos',
@@ -171,6 +175,9 @@ export const panels = {
   promptRemoveFrameScope: 'Quitar límite al frame',
   promptRemoveElementScope: 'Quitar límite al elemento',
   promptAria: 'Pedirle al agente de Doop',
+  promptReference: 'Ref',
+  promptReferenceTitle: 'El agente mira «{name}» antes de diseñar',
+  promptRemoveReference: 'Dejar de usar {name} como referencia',
   promptPlaceholderFrame: 'Qué debería cambiar en este frame…',
   promptPlaceholderElement: 'Qué debería cambiar en este elemento…',
   promptPlaceholder: 'Pídele a Doop que diseñe algo…',
@@ -183,7 +190,8 @@ export const panels = {
   modelFallback: 'Modelo',
   modelAria: 'Modelo: {label}',
   modelCaption: 'Modelo del agente de Doop',
-  modelNoAccount: 'No hay cuenta de modelo conectada: el agente de Doop usa el modelo del servidor si hay uno configurado.',
+  modelNoAccount:
+    'No hay cuenta de modelo conectada: el agente de Doop usa el modelo del servidor si hay uno configurado.',
   modelSettings: 'Ajustes del modelo…',
   modelConnect: 'Conectar un modelo…',
 
@@ -225,7 +233,8 @@ export const panels = {
   shareNeedsPlan: '(necesita un plan)',
   shareAnyoneCan: 'Cualquiera con el link puede…',
   shareLinkAria: 'Qué puede hacer cualquiera con el link',
-  shareLinkTitle: 'Sin acceso = solo tú, las personas invitadas y los miembros del espacio de trabajo pueden abrir este lienzo',
+  shareLinkTitle:
+    'Sin acceso = solo tú, las personas invitadas y los miembros del espacio de trabajo pueden abrir este lienzo',
   shareCopyLink: 'Copiar link',
   shareUpgradeReason: 'Para mover un lienzo a un espacio de trabajo hace falta el plan Team.',
   shareGalleryTitle: 'Cualquiera en Doop puede ver y copiar un lienzo publicado. El lienzo en sí sigue privado.',
@@ -286,12 +295,15 @@ export const panels = {
   historyEmpty: 'Todavía no hay versiones anteriores: aparecen cuando se reemplaza un diseño.',
 
   importTitle: 'Importar a Doop',
-  importLede: 'Elige un origen. Las importaciones que encuentran varias páginas o frames muestran una revisión antes de agregar nada.',
+  importLede:
+    'Elige un origen. Las importaciones que encuentran varias páginas o frames muestran una revisión antes de agregar nada.',
   importSoon: 'Pronto',
   importWebsite: 'Sitio web',
   importWebsiteBlurb: 'Una página, o descubre un sitio entero.',
   importLiveApp: 'App en vivo',
   importLiveAppBlurb: 'Detrás de un login, una VPN o en localhost.',
+  importLocal: 'Carpeta de tu PC',
+  importLocalBlurb: 'Un repo en esta máquina, sin GitHub.',
   importGithub: 'Repo de GitHub',
   importGithubBlurb: 'Pantallas leídas desde las rutas del repo.',
 

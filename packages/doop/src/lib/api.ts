@@ -88,7 +88,7 @@ export interface GithubConnectionInfo {
   createdAt: number
   lastSyncedAt: number | null
   /** how the connection authenticates: the GitHub App, or a pasted token */
-  via: 'app' | 'token'
+  via: 'app' | 'token' | 'local'
   /** frames on the canvas imported through this connection */
   frames: number
 }
@@ -118,6 +118,17 @@ export interface RepoManifest {
 /** An import queues board cards — nothing lands on the canvas until the
  *  Doop Agent finishes each one. `rejected` lists selections the server no
  *  longer finds in the repo manifest. */
+/** One level of the folder picker for repos on the server's own disk. */
+export type LocalBrowse =
+  | { enabled: false }
+  | {
+      enabled: true
+      root: string
+      dir: string
+      parent: string | null
+      folders: { name: string; path: string; git: boolean }[]
+    }
+
 export interface GithubImportResult {
   cards: string[]
   rejected: string[]
@@ -377,6 +388,8 @@ export const api = {
   listGithubConnections: (canvasId: string) => req<GithubConnectionInfo[]>(`/api/canvases/${canvasId}/github`),
   connectGithub: (canvasId: string, input: { repo: string; token?: string; pass?: string; branch?: string }) =>
     req<GithubConnectionInfo>(`/api/canvases/${canvasId}/github`, { method: 'POST', body: JSON.stringify(input) }),
+  browseLocalRepos: (dir?: string) =>
+    req<LocalBrowse>(`/api/local-repos${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`),
   githubAppInfo: () => req<{ enabled: boolean; slug: string }>('/api/github/app'),
   startGithubInstall: (canvasId: string) =>
     req<{ url: string }>(`/api/canvases/${canvasId}/github/app/start`, { method: 'POST' }),

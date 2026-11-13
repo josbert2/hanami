@@ -1,5 +1,5 @@
 import { clientIntegrations } from '@/integrations'
-import { GithubIcon, RadioTowerIcon, WebIcon } from './ui/icons'
+import { FolderIcon, GithubIcon, RadioTowerIcon, WebIcon } from './ui/icons'
 import type { ImportSource } from './ImportSources'
 import { t as translate, type Translate } from '@/lib/i18n'
 
@@ -27,6 +27,12 @@ export function importSources(t: Translate = translate): ImportSource[] {
       title: t('panels.importGithub'),
       blurb: t('panels.importGithubBlurb'),
       icon: <GithubIcon width={21} height={21} />,
+    },
+    {
+      id: 'local',
+      title: t('panels.importLocal'),
+      blurb: t('panels.importLocalBlurb'),
+      icon: <FolderIcon className="size-5 text-ink" />,
     },
   ]
 }

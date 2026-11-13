@@ -140,6 +140,20 @@ export function FrameContextMenu({
         >
           {t('stage.copyLink')}
         </ContextMenuItem>
+        <ContextMenuItem
+          onSelect={() => {
+            const s = useStore.getState()
+            s.addComposerRefs(
+              frame.canvasId,
+              groupFrames().map((f) => f.id),
+            )
+            s.setPanelTab('tasks')
+            s.requestComposerFocus()
+          }}
+        >
+          {t('stage.useAsReference')}
+          {groupSize > 1 && <MenuHint>{t('stage.framesCount', { count: groupSize })}</MenuHint>}
+        </ContextMenuItem>
         <ContextMenuItem onSelect={() => void copyFramePng(frame)}>{t('stage.copyAsPng')}</ContextMenuItem>
         <ContextMenuItem onSelect={() => void copyImageUrl(frame)}>{t('stage.copyImageUrl')}</ContextMenuItem>
         <ContextMenuItem onSelect={() => setExportFrames(groupFrames())}>{t('stage.exportEllipsis')}</ContextMenuItem>

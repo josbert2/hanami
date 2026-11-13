@@ -1,4 +1,5 @@
 import { CAPTURE_PREFIX, pasteWebCapture } from '../lib/webCapture'
+import { shellClipboardImage, shouldAskShell } from '../lib/clipboardImage'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { canEditOpenCanvas, pickedSelectors, roleOf, useStore } from '../lib/store'
 import {
@@ -20,6 +21,7 @@ import {
   ApiError,
   type DiscoveredSite,
   type GithubConnectionInfo,
+  type LocalBrowse,
   type InstallationRepo,
   type RepoManifest,
   type RepoScreen,
@@ -273,6 +275,14 @@ export function CanvasPage({ canvasId }: { canvasId: string }) {
     }
   }, [panelWidths])
   const [showActivity, setShowActivity] = useState(() => !window.matchMedia('(max-width: 900px)').matches)
+  /* asking for the composer (⌘K, "Use as reference") opens the panel it lives in */
+  useEffect(
+    () =>
+      useStore.subscribe((s, prev) => {
+        if (s.composerFocusAt !== prev.composerFocusAt) setShowActivity(true)
+      }),
+    [],
+  )
   /* ?connect=1 (the "connect your agent" email) lands on the Connect AI
      modal; the flag comes off the URL once the page is up so a reload or a
      copied link does not reopen it */
@@ -538,6 +548,14 @@ export function CanvasPage({ canvasId }: { canvasId: string }) {
           setToast(translate('canvas.pasteImageFailed', { error: err.message }))
           window.setTimeout(() => setToast(null), 4000)
         })
+      } else if (shouldAskShell(e.clipboardData) && !isCanvasClipboard(e.clipboardData)) {
+        /* Linux desktop app: the webview hides pasted bitmaps, the shell reads them */
+        void shellClipboardImage()
+          .then((file) => file && pasteFilesCentered(canvasId, splitIncoming([file], null)))
+          .catch((err: Error) => {
+            setToast(translate('canvas.pasteImageFailed', { error: err.message }))
+            window.setTimeout(() => setToast(null), 4000)
+          })
       } else if (isCanvasClipboard(e.clipboardData) && hasElementClip()) {
         e.preventDefault()
         const state = useStore.getState()
@@ -1705,6 +1723,15 @@ function ImportModal({
                 onReview={openRepoReview}
                 onBack={() => setSource(null)}
               />
+            ) : source === 'local' ? (
+              <GithubSection
+                canvasId={canvasId}
+                installPass={null}
+                installError={null}
+                onReview={openRepoReview}
+                onBack={() => setSource(null)}
+                localOnly
+              />
             ) : null}
           </>
         ) : (
@@ -2020,18 +2047,23 @@ function SyncKeysSection({ canvasId, onBack }: { canvasId: string; onBack: () =>
    configured (self-hosters) or someone prefers it. Credentials stay on the
    server either way — this section only ever sees connection metadata.
    Same durable-access rule as sync keys. */
+const LOCAL_ERRORS = ['off', 'empty', 'missing', 'outside', 'notFolder'] as const
+
 function GithubSection({
   canvasId,
   installPass,
   installError,
   onReview,
   onBack,
+  localOnly = false,
 }: {
   canvasId: string
   installPass: string | null
   installError: string | null
   onReview: (connection: GithubConnectionInfo, manifest: RepoManifest) => void
   onBack: () => void
+  /** the "Folder on your computer" card: only repos from this machine's disk */
+  localOnly?: boolean
 }) {
   const t = useT()
   const [connections, setConnections] = useState<GithubConnectionInfo[] | null>(null)
@@ -2043,8 +2075,16 @@ function GithubSection({
   const [busy, setBusy] = useState<'connecting' | string | null>(null)
   const [error, setError] = useState<string | null>(installError)
   const [forbidden, setForbidden] = useState(false)
+  /* a folder on this computer — only when the server allows it (LOCAL_REPOS_ROOT) */
+  const [localDir, setLocalDir] = useState<LocalBrowse | null>(null)
+  const [localPath, setLocalPath] = useState('')
+  const [browsing, setBrowsing] = useState(localOnly)
 
   useEffect(() => {
+    api
+      .browseLocalRepos()
+      .then(setLocalDir)
+      .catch(() => setLocalDir(null))
     api
       .listGithubConnections(canvasId)
       .then(setConnections)
@@ -2118,6 +2158,46 @@ function GithubSection({
     }
   }
 
+  /* the server's folder errors carry a code with a translated message */
+  function failedLocal(caught: unknown, fallback: string) {
+    const code = caught instanceof ApiError ? caught.body.code : undefined
+    if (typeof code === 'string' && LOCAL_ERRORS.includes(code as (typeof LOCAL_ERRORS)[number])) {
+      setError(
+        t(`canvas.localErr_${code as (typeof LOCAL_ERRORS)[number]}`, { root: localDir?.enabled ? localDir.root : '' }),
+      )
+      setBusy(null)
+    } else failed(caught, fallback)
+  }
+
+  function browseLocal(dir?: string) {
+    setError(null)
+    api
+      .browseLocalRepos(dir)
+      .then((d) => {
+        setLocalDir(d)
+        setBrowsing(true)
+        /* the field follows the picker, so Connect takes the folder you're in */
+        if (d.enabled && dir) setLocalPath(d.dir)
+      })
+      .catch((e) => failedLocal(e, t('canvas.errLocalFolder')))
+  }
+
+  async function connectLocal(path = localPath) {
+    if (busy || !path.trim()) return
+    setBusy('connecting')
+    setError(null)
+    try {
+      const conn = await api.connectGithub(canvasId, { repo: path.trim() })
+      setConnections((c) => [conn, ...(c ?? [])])
+      setLocalPath('')
+      setBrowsing(false)
+      setBusy(null)
+      posthog.capture('github_repo_connected', { via: 'local' })
+    } catch (e) {
+      failedLocal(e, t('canvas.errConnectRepo'))
+    }
+  }
+
   async function analyze(conn: GithubConnectionInfo) {
     if (busy) return
     setBusy(conn.id)
@@ -2156,35 +2236,45 @@ function GithubSection({
   }
   return (
     <>
-      <ImportStepHeader icon={<GithubIcon width={22} height={22} />} title={t('canvas.githubTitle')} />
-      <ModalLede>{t('canvas.githubLede')}</ModalLede>
+      {localOnly ? (
+        <ImportStepHeader icon={<FolderIcon className="size-[22px]" />} title={t('canvas.localTitle')} />
+      ) : (
+        <ImportStepHeader icon={<GithubIcon width={22} height={22} />} title={t('canvas.githubTitle')} />
+      )}
+      <ModalLede>{localOnly ? t('canvas.localLede') : t('canvas.githubLede')}</ModalLede>
       <div className="mt-[22px] flex flex-col gap-2.5">
-        {(connections ?? []).map((conn) => (
-          <div key={conn.id} className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2 text-[13px]">
-              <b className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold">
-                {conn.repo}
-                <span className="font-normal text-ink-faint">@{conn.branch}</span>
-              </b>
-              <Note className="mr-auto shrink-0">
-                {conn.frames ? t('canvas.screens', { count: conn.frames }) : t('canvas.nothingImported')}
-              </Note>
-              <Button size="sm" className="px-2.5 text-xs" disabled={!!busy} onClick={() => analyze(conn)}>
-                {busy === conn.id ? t('canvas.analyzing') : t('canvas.analyze')}
-              </Button>
-              <Button
-                variant="bare"
-                size="icon-sm"
-                className="-mr-1.5 hover:bg-accent-ink/10 hover:text-accent-ink"
-                title={t('canvas.disconnectRepo')}
-                aria-label={t('canvas.disconnectRepo')}
-                onClick={() => disconnect(conn.id)}
-              >
-                <XIcon size={14} />
-              </Button>
+        {(connections ?? [])
+          .filter((conn) => (conn.via === 'local') === localOnly)
+          .map((conn) => (
+            <div key={conn.id} className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2 text-[13px]">
+                <b
+                  className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-semibold"
+                  title={conn.via === 'local' ? conn.repo : undefined}
+                >
+                  {conn.via === 'local' && <FolderIcon className="mr-1 inline size-3.5 align-[-2px] text-ink-faint" />}
+                  {conn.via === 'local' ? conn.repo.split('/').pop() : conn.repo}
+                  <span className="font-normal text-ink-faint">@{conn.branch}</span>
+                </b>
+                <Note className="mr-auto shrink-0">
+                  {conn.frames ? t('canvas.screens', { count: conn.frames }) : t('canvas.nothingImported')}
+                </Note>
+                <Button size="sm" className="px-2.5 text-xs" disabled={!!busy} onClick={() => analyze(conn)}>
+                  {busy === conn.id ? t('canvas.analyzing') : t('canvas.analyze')}
+                </Button>
+                <Button
+                  variant="bare"
+                  size="icon-sm"
+                  className="-mr-1.5 hover:bg-accent-ink/10 hover:text-accent-ink"
+                  title={t('canvas.disconnectRepo')}
+                  aria-label={t('canvas.disconnectRepo')}
+                  onClick={() => disconnect(conn.id)}
+                >
+                  <XIcon size={14} />
+                </Button>
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
         {unconnectedRepos && (
           <div className="flex flex-col gap-1.5 rounded-[11px] border border-line bg-paper p-2.5">
             <b className="text-[12px] text-ink-soft">{t('canvas.pickRepo')}</b>
@@ -2220,12 +2310,101 @@ function GithubSection({
             </div>
           </div>
         )}
-        {appEnabled && !pickerRepos && (
+        {localOnly && localDir?.enabled && (
+          <div className="flex flex-col gap-1.5 rounded-[11px] border border-line bg-paper p-2.5">
+            <div className="flex items-center gap-2">
+              <Input
+                variant="well"
+                className="flex-1 font-mono text-[12px]"
+                placeholder={t('canvas.localPlaceholder', { root: localDir.root })}
+                value={localPath}
+                disabled={!!busy}
+                onChange={(e) => {
+                  setLocalPath(e.target.value)
+                  setError(null)
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && connectLocal()}
+              />
+              <Button
+                size="sm"
+                className="px-2.5 text-xs"
+                disabled={!!busy}
+                onClick={() => browseLocal(browsing ? undefined : localDir.dir)}
+              >
+                <FolderIcon className="size-3.5" />
+                {t('canvas.localBrowse')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                className="px-2.5 text-xs"
+                disabled={!!busy || !localPath.trim()}
+                onClick={() => connectLocal()}
+              >
+                {busy === 'connecting' ? t('canvas.connecting') : t('canvas.connect')}
+              </Button>
+            </div>
+            {browsing && (
+              <div className="flex max-h-[220px] flex-col overflow-y-auto">
+                <div className="flex items-center gap-2 py-1 text-[12px]">
+                  {localDir.parent && (
+                    <Button
+                      variant="bare"
+                      size="icon-sm"
+                      title={t('canvas.localUp')}
+                      aria-label={t('canvas.localUp')}
+                      onClick={() => browseLocal(localDir.parent!)}
+                    >
+                      <ArrowLeftIcon size={13} />
+                    </Button>
+                  )}
+                  <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-ink-faint">
+                    {localDir.dir}
+                  </span>
+                </div>
+                {localDir.folders.map((f) => (
+                  <div key={f.path} className="flex items-center gap-2 text-[13px]">
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-ink/5"
+                      onClick={() => browseLocal(f.path)}
+                    >
+                      <FolderIcon className="size-3.5 shrink-0 text-ink-faint" />
+                      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{f.name}</span>
+                      {f.git && <span className="text-[10px] text-ink-faint">git</span>}
+                    </button>
+                    {f.git && (
+                      <Button
+                        size="sm"
+                        className="px-2.5 text-xs"
+                        disabled={!!busy}
+                        onClick={() => connectLocal(f.path)}
+                      >
+                        {t('canvas.connect')}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {!localDir.folders.length && <Note>{t('canvas.localEmpty')}</Note>}
+                <Button
+                  size="sm"
+                  className="mt-1.5 self-start px-2.5 text-xs"
+                  disabled={!!busy}
+                  onClick={() => connectLocal(localDir.dir)}
+                >
+                  {t('canvas.localUseThis')}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {localOnly && localDir && !localDir.enabled && <Note>{t('canvas.localOff')}</Note>}
+        {!localOnly && appEnabled && !pickerRepos && (
           <Button variant="primary" className="justify-center self-start" disabled={!!busy} onClick={startInstall}>
             {busy === 'connecting' ? t('canvas.openingGithub') : t('canvas.connectGithub')}
           </Button>
         )}
-        {appEnabled && !showTokenForm && (
+        {!localOnly && appEnabled && !showTokenForm && (
           <Button
             variant="bare"
             size="inline"
@@ -2235,7 +2414,7 @@ function GithubSection({
             {t('canvas.pasteToken')}
           </Button>
         )}
-        {(!appEnabled || showTokenForm) && (
+        {!localOnly && (!appEnabled || showTokenForm) && (
           <div className="flex flex-col gap-2">
             <div className="flex flex-col items-stretch gap-2 sm:flex-row">
               <Input
@@ -2276,7 +2455,7 @@ function GithubSection({
         {error && <p className={errorNoteCls}>{error}</p>}
       </div>
       <ImportStepFooter
-        note={appEnabled ? t('canvas.githubNoteApp') : t('canvas.githubNoteToken')}
+        note={localOnly ? t('canvas.localNote') : appEnabled ? t('canvas.githubNoteApp') : t('canvas.githubNoteToken')}
         onBack={onBack}
         backDisabled={!!busy}
       />

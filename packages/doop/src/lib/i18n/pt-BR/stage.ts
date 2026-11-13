@@ -84,6 +84,7 @@ export const stage: Catalog['stage'] = {
   unlockFrames: 'Desbloquear {count} frames',
   deleteFrames: 'Excluir {count} frames',
   framesCount: '{count} frames',
+  useAsReference: 'Usar como referência',
   copyAsPng: 'Copiar como PNG',
   copyImageUrl: 'Copiar URL da imagem',
   imageUrlCopied: 'URL da imagem copiada',

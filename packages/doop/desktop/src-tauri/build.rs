@@ -14,6 +14,7 @@ fn main() {
             "fonts_choose_local",
             "fonts_read_local",
             "view_menu_state",
+            "clipboard_image",
         ]),
     ))
     .expect("failed to build desktop permissions");

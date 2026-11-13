@@ -43,6 +43,7 @@
     "allow-codex-add-mcp",
     "allow-fonts-choose-local",
     "allow-fonts-read-local",
-    "allow-view-menu-state"
+    "allow-view-menu-state",
+    "allow-clipboard-image"
   ]
 }

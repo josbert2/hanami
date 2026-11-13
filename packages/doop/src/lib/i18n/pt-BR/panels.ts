@@ -171,6 +171,9 @@ export const panels: Catalog['panels'] = {
   promptRemoveFrameScope: 'Remover restrição ao frame',
   promptRemoveElementScope: 'Remover restrição ao elemento',
   promptAria: 'Pergunte ao Doop Agent',
+  promptReference: 'Ref',
+  promptReferenceTitle: 'O agente olha “{name}” antes de desenhar',
+  promptRemoveReference: 'Deixar de usar {name} como referência',
   promptPlaceholderFrame: 'O que deve mudar neste frame…',
   promptPlaceholderElement: 'O que deve mudar neste elemento…',
   promptPlaceholder: 'Peça ao Doop para criar algo…',
@@ -295,6 +298,8 @@ export const panels: Catalog['panels'] = {
   importWebsiteBlurb: 'Uma página, ou descubra um site inteiro.',
   importLiveApp: 'App ao vivo',
   importLiveAppBlurb: 'Atrás de um login, de uma VPN ou em localhost.',
+  importLocal: 'Pasta do seu computador',
+  importLocalBlurb: 'Um repo nesta máquina, sem GitHub.',
   importGithub: 'Repositório do GitHub',
   importGithubBlurb: 'Telas lidas a partir das rotas do repositório.',
 

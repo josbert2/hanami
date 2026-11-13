@@ -84,6 +84,7 @@ export const stage = {
   unlockFrames: 'Desbloquear {count} frames',
   deleteFrames: 'Eliminar {count} frames',
   framesCount: '{count} frames',
+  useAsReference: 'Usar como referencia',
   copyAsPng: 'Copiar como PNG',
   copyImageUrl: 'Copiar URL de la imagen',
   imageUrlCopied: 'URL de la imagen copiada',
@@ -122,7 +123,8 @@ export const stage = {
   resolve: 'Resolver',
   posting: 'Publicando…',
   reply: 'Responder',
-  noComments: 'Todavía no hay comentarios en esta página. Usa la herramienta de comentario o haz clic derecho en un elemento para dejar uno.',
+  noComments:
+    'Todavía no hay comentarios en esta página. Usa la herramienta de comentario o haz clic derecho en un elemento para dejar uno.',
   commentFilter: 'Filtro de comentarios',
   filterOpen: 'Abiertos',
   filterResolved: 'Resueltos',

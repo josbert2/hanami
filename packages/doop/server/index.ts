@@ -70,6 +70,7 @@ import * as agentKeys from './agentKeys.ts'
 import * as backgrounds from './backgrounds.ts'
 import * as storage from './storage.ts'
 import * as github from './github.ts'
+import * as localRepo from './localRepo.ts'
 import * as githubApp from './githubApp.ts'
 import { seed } from './seed.ts'
 import * as allowance from './allowance.ts'
@@ -1462,7 +1463,28 @@ app.post('/api/canvases/:id/github', async (req, res) => {
     })
     res.json({ ...github.connectionInfo(conn), frames: 0 })
   } catch (e) {
-    res.status(400).json({ error: e instanceof Error ? e.message : 'could not connect the repository' })
+    res.status(400).json({
+      error: e instanceof Error ? e.message : 'could not connect the repository',
+      code: e instanceof localRepo.LocalRepoError ? e.code : undefined,
+    })
+  }
+})
+
+/* ---- repos on this machine's disk (server/localRepo.ts): the folder picker
+   behind "From your computer". Off unless LOCAL_REPOS_ROOT is set. */
+app.get('/api/local-repos', async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'sign in first' })
+  if (!localRepo.localReposEnabled()) return res.json({ enabled: false })
+  try {
+    res.json({
+      enabled: true,
+      ...(await localRepo.browse(typeof req.query.dir === 'string' ? req.query.dir : undefined)),
+    })
+  } catch (e) {
+    res.status(400).json({
+      error: e instanceof Error ? e.message : 'could not read that folder',
+      code: e instanceof localRepo.LocalRepoError ? e.code : undefined,
+    })
   }
 })
 
