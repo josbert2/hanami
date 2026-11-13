@@ -85,6 +85,7 @@ export const stage: Catalog['stage'] = {
   deleteFrames: 'Excluir {count} frames',
   framesCount: '{count} frames',
   useAsReference: 'Usar como referência',
+  sendToLens: 'Enviar para uma sessão…',
   copyAsPng: 'Copiar como PNG',
   copyImageUrl: 'Copiar URL da imagem',
   imageUrlCopied: 'URL da imagem copiada',

@@ -388,6 +388,28 @@ export const api = {
   listGithubConnections: (canvasId: string) => req<GithubConnectionInfo[]>(`/api/canvases/${canvasId}/github`),
   connectGithub: (canvasId: string, input: { repo: string; token?: string; pass?: string; branch?: string }) =>
     req<GithubConnectionInfo>(`/api/canvases/${canvasId}/github`, { method: 'POST', body: JSON.stringify(input) }),
+  lensWorkspaces: () =>
+    req<{ enabled: boolean; workspaces: { id: string; name: string; color: string | null; path: string }[] }>(
+      '/api/lens/workspaces',
+    ),
+  lensSessions: (workspaceId: string) =>
+    req<{ id: string; title: string; at: number | null }[]>(
+      `/api/lens/workspaces/${encodeURIComponent(workspaceId)}/sessions`,
+    ),
+  sendFrameToLens: (
+    canvasId: string,
+    frameId: string,
+    body: {
+      workspaceId: string
+      sessionId: string | null
+      intent: 'implement' | 'reference' | 'context'
+      note: string
+    },
+  ) =>
+    req<{ url: string }>(`/api/canvases/${canvasId}/frames/${frameId}/send-to-lens`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   browseLocalRepos: (dir?: string) =>
     req<LocalBrowse>(`/api/local-repos${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`),
   githubAppInfo: () => req<{ enabled: boolean; slug: string }>('/api/github/app'),

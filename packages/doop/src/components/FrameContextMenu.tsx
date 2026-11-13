@@ -1,4 +1,4 @@
-import { useRef, useState, type MutableRefObject } from 'react'
+import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { Frame } from '../../shared/types'
 import { errorMessage } from '../lib/api'
 import { copyFrames, duplicateFrames, hasFrameClip, pasteFrameAtScreen } from '../lib/frameClipboard'
@@ -15,6 +15,27 @@ import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from './ui/
 import { MenuHint } from './ui/menu'
 import { FrameExportModal } from './FrameExportModal'
 import { FrameHistoryModal } from './FrameHistoryModal'
+import { SendToLensModal } from './SendToLensModal'
+import { api } from '../lib/api'
+
+/* "Send to a session" shows only when the server has Lens Workspaces
+   (LENS_WORKSPACES_URL); asked once per page load */
+let lensCheck: Promise<boolean> | null = null
+function useLensEnabled(): boolean {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    lensCheck ??= api
+      .lensWorkspaces()
+      .then((r) => r.enabled)
+      .catch(() => false)
+    let live = true
+    void lensCheck.then((v) => live && setOn(v))
+    return () => {
+      live = false
+    }
+  }, [])
+  return on
+}
 
 async function copyImageUrl(frame: Frame) {
   const notify = useStore.getState().pushNotice
@@ -42,6 +63,8 @@ export function FrameContextMenu({
   /* the frames Export… acts on: this one, or the selection it belongs to */
   const [exportFrames, setExportFrames] = useState<Frame[] | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [sendOpen, setSendOpen] = useState(false)
+  const lensOn = useLensEnabled()
   const [savingApproval, setSavingApproval] = useState(false)
   /* a right-click inside a multi-selection acts on the whole group */
   const selectedIds = useStore((s) => s.selectedIds)
@@ -96,7 +119,7 @@ export function FrameContextMenu({
             onRename?.()
           }
           // The export dialog owns focus once the menu closes.
-          if (exportFrames || historyOpen) event.preventDefault()
+          if (exportFrames || historyOpen || sendOpen) event.preventDefault()
         }}
       >
         <ContextMenuItem
@@ -154,6 +177,7 @@ export function FrameContextMenu({
           {t('stage.useAsReference')}
           {groupSize > 1 && <MenuHint>{t('stage.framesCount', { count: groupSize })}</MenuHint>}
         </ContextMenuItem>
+        {lensOn && <ContextMenuItem onSelect={() => setSendOpen(true)}>{t('stage.sendToLens')}</ContextMenuItem>}
         <ContextMenuItem onSelect={() => void copyFramePng(frame)}>{t('stage.copyAsPng')}</ContextMenuItem>
         <ContextMenuItem onSelect={() => void copyImageUrl(frame)}>{t('stage.copyImageUrl')}</ContextMenuItem>
         <ContextMenuItem onSelect={() => setExportFrames(groupFrames())}>{t('stage.exportEllipsis')}</ContextMenuItem>
@@ -187,6 +211,7 @@ export function FrameContextMenu({
         <FrameExportModal frame={frame} groupFrames={exportFrames} onClose={() => setExportFrames(null)} />
       )}
       {historyOpen && <FrameHistoryModal frame={frame} onClose={() => setHistoryOpen(false)} />}
+      {sendOpen && <SendToLensModal frame={frame} onClose={() => setSendOpen(false)} />}
     </>
   )
 }

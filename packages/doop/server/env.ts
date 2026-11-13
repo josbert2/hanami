@@ -214,6 +214,9 @@ const schema = {
   /* repos from this machine's disk (server/localRepo.ts): only for a doop that
      runs on your own computer. Unset = off; the folder bounds what can be read. */
   LOCAL_REPOS_ROOT: str({ default: undefined }),
+  /* Lens Workspaces on this machine (e.g. http://localhost:5180): a frame's
+     "Send" hands it to one of its Claude sessions. Unset = the button hides. */
+  LENS_WORKSPACES_URL: str({ default: undefined }),
   PEXELS_API_KEY: str({ default: undefined }),
   BRANDFETCH_CLIENT_ID: str({ default: undefined }),
   ONEPAGELOVE_API_KEY: str({ default: undefined }),

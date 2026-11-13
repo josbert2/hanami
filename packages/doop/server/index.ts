@@ -71,6 +71,7 @@ import * as backgrounds from './backgrounds.ts'
 import * as storage from './storage.ts'
 import * as github from './github.ts'
 import * as localRepo from './localRepo.ts'
+import * as lensWs from './lensWorkspaces.ts'
 import * as githubApp from './githubApp.ts'
 import { seed } from './seed.ts'
 import * as allowance from './allowance.ts'
@@ -1467,6 +1468,52 @@ app.post('/api/canvases/:id/github', async (req, res) => {
       error: e instanceof Error ? e.message : 'could not connect the repository',
       code: e instanceof localRepo.LocalRepoError ? e.code : undefined,
     })
+  }
+})
+
+/* ---- "Send" a frame to a Claude session of Lens Workspaces on this machine
+   (server/lensWorkspaces.ts). Off unless LENS_WORKSPACES_URL is set. */
+app.get('/api/lens/workspaces', async (req, res) => {
+  if (!lensWs.lensEnabled()) return res.json({ enabled: false, workspaces: [] })
+  try {
+    res.json({ enabled: true, workspaces: await lensWs.listWorkspaces() })
+  } catch (e) {
+    res.status(502).json({ error: e instanceof Error ? e.message : 'Lens Workspaces failed' })
+  }
+})
+
+app.get('/api/lens/workspaces/:id/sessions', async (req, res) => {
+  if (!lensWs.lensEnabled()) return res.status(404).json({ error: 'off' })
+  try {
+    res.json(await lensWs.listSessions(req.params.id))
+  } catch (e) {
+    res.status(502).json({ error: e instanceof Error ? e.message : 'Lens Workspaces failed' })
+  }
+})
+
+app.post('/api/canvases/:id/frames/:frameId/send-to-lens', async (req, res) => {
+  if (!lensWs.lensEnabled()) return res.status(404).json({ error: 'off' })
+  const c = requireCanvas(req, res, req.params.id, 'view')
+  if (!c) return
+  const frame = c.frames.find((f) => f.id === req.params.frameId)
+  if (!frame) return res.status(404).json({ error: 'frame not found' })
+  const intent = String(req.body?.intent ?? 'implement')
+  if (!(intent in lensWs.INTENTS)) return res.status(400).json({ error: 'unknown intent' })
+  const workspaceId = String(req.body?.workspaceId ?? '')
+  if (!workspaceId) return res.status(400).json({ error: 'pick a workspace' })
+  try {
+    res.json(
+      await lensWs.sendFrame({
+        frame,
+        canvasName: c.name,
+        workspaceId,
+        sessionId: typeof req.body?.sessionId === 'string' && req.body.sessionId ? req.body.sessionId : null,
+        intent: intent as lensWs.Intent,
+        note: typeof req.body?.note === 'string' ? req.body.note.slice(0, 4000) : '',
+      }),
+    )
+  } catch (e) {
+    res.status(502).json({ error: e instanceof Error ? e.message : 'could not send' })
   }
 })
 

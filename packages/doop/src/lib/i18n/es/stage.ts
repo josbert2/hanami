@@ -85,6 +85,7 @@ export const stage = {
   deleteFrames: 'Eliminar {count} frames',
   framesCount: '{count} frames',
   useAsReference: 'Usar como referencia',
+  sendToLens: 'Enviar a una sesión…',
   copyAsPng: 'Copiar como PNG',
   copyImageUrl: 'Copiar URL de la imagen',
   imageUrlCopied: 'URL de la imagen copiada',
