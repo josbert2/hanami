@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=2026-11-06">
 <script src="/assets/mochi-engine.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
@@ -44,7 +44,7 @@
     <div class="grid-bg"></div>
     <nav class="nav" aria-label="Principal">
       <a class="brand" href="/"><canvas class="mochi" data-mochi="idle" data-size="26" aria-hidden="true"></canvas>Lens</a>
-      <span class="nav-links"><a href="#instalar">Instalar</a><a href="#escritorio">Escritorio</a><a href="#que-trae">Qué trae</a><a href="#lens-sync">Lens Sync</a></span>
+      <span class="nav-links"><a href="#instalar">Instalar</a><a href="#escritorio">Escritorio</a><a href="#que-trae">Qué trae</a><a href="#apps">Apps</a><a href="#lens-sync">Lens Sync</a></span>
     </nav>
     <div class="headline">
       <h1>Tus Mochis te esperan <span>en cada pestaña nueva.</span></h1>
@@ -156,6 +156,49 @@
         <p>Permitir, Permitir siempre o Rechazar, sin volver a la terminal. La regla que guardas es la misma de Claude Code.</p>
         <div class="foot" aria-hidden="true"><span class="btn" style="background:var(--ink);color:var(--ground)">Permitir</span><span class="btn btn-ghost">Permitir siempre</span><span class="btn btn-quiet">Rechazar</span></div>
       </article>
+    </section>
+
+    <section class="apps" id="apps" aria-labelledby="apps-titulo">
+      <div class="apps-head">
+        <span class="eyebrow">Apps vinculadas</span>
+        <h2 id="apps-titulo">Workspaces no trabaja solo.</h2>
+        <p class="muted">Tres apps que se conectan con tus sesiones: lo que pasa en una aparece en las otras.</p>
+      </div>
+      <div class="apps-grid">
+        <article class="card app">
+          <div class="app-top"><span class="app-ic" style="--c:#4237c6">T</span><span class="pill"><i class="dot done"></i>Local · :4460</span></div>
+          <h3>Tareas</h3>
+          <p>Tus proyectos, tareas, apuntes y recordatorios. Cada workspace se enlaza a un espacio: «Enviar a» manda una tarea como pedido y la anotación de la página puede volverse tarea.</p>
+          <ul class="app-list">
+            <li>Se conecta con un token: Tareas → Ajustes → Apps conectadas</li>
+            <li>Claude la usa por MCP: crear_tarea, crear_recordatorio…</li>
+          </ul>
+          <div class="app-foot"><a class="btn btn-ghost" href="http://localhost:4460">Abrir Tareas<svg class="ic" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></div>
+        </article>
+        <article class="card app">
+          <div class="app-top"><span class="app-ic" style="--c:#e85d9b">D</span><span class="pill"><svg class="ic" style="width:13px;height:13px" aria-hidden="true"><use href="#i-monitor"/></svg>Linux · 0.12.0</span></div>
+          <h3>Doop</h3>
+          <p>El lienzo donde los agentes diseñan contigo en vivo, con HTML real. Comentas un elemento y se vuelve un pedido del tablero.</p>
+          <ul class="app-list">
+            <li>Web en :4300, MCP en :4400</li>
+            <li>Se vincula con una agent key en Ajustes → Integraciones</li>
+          </ul>
+          <div class="app-foot">
+            <a class="btn btn-accent" href="/downloads/doop_0.12.0_amd64.deb" download><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Descargar .deb</a>
+            <span class="cmd"><code class="kbd">sudo apt install ./doop_0.12.0_amd64.deb</code><button class="btn btn-ghost" type="button" data-copy="sudo apt install ./doop_0.12.0_amd64.deb"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button></span>
+          </div>
+        </article>
+        <article class="card app">
+          <div class="app-top"><span class="app-ic" style="--c:#22b8a7">M</span><span class="pill"><i class="dot done"></i>Dentro de Workspaces</span></div>
+          <h3>Mockups</h3>
+          <p>El historial de mockups de cada workspace: variantes lado a lado, estados y tamaños, con tu estilo de diseño. Los pides con <code>/mockup</code> o desde una anotación.</p>
+          <ul class="app-list">
+            <li>Vista Mockups en Workspaces, o sola en :4371</li>
+            <li>MCP <code>mockups</code>: buscar, ver y leer el HTML de cada uno</li>
+          </ul>
+          <div class="app-foot"><a class="btn btn-ghost" href="http://localhost:5180">Abrir Workspaces<svg class="ic" aria-hidden="true"><use href="#i-arrow-right"/></svg></a></div>
+        </article>
+      </div>
     </section>
 
     <section class="card sync" id="lens-sync" aria-labelledby="sync-titulo">
