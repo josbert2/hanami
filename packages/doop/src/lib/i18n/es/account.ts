@@ -1,0 +1,51 @@
+/** The "Your account" pane of /settings: profile, notifications, password. */
+export const account = {
+  nameSaveFailed: 'No se pudo guardar el nombre',
+  nameSaved: 'Guardado: los agentes lo ven en menos de un minuto',
+  passwordChangeFailed: 'No se pudo cambiar la contraseña',
+  passwordUpdated: 'Contraseña actualizada: se cerraron todas las demás sesiones',
+  notifySaveFailed: 'No se pudo guardar: reinténtalo',
+  verificationSendFailed: 'No se pudo enviar el correo',
+  verificationSent: 'Correo de verificación enviado',
+  photoSaveFailed: 'No se pudo guardar la foto',
+  photoSaved: 'Foto actualizada',
+  photoRemoved: 'Foto quitada: vuelven tus iniciales',
+  photoTooLarge: 'Elige una foto de menos de 2 MB',
+
+  profileTitle: 'Perfil',
+  profileDescription:
+    'Tu nombre es la identidad que se ve en los cursores, en la actividad y en todo lo que le dejas a un agente. Los agentes ven el cambio en menos de un minuto.',
+  photoRow: 'Foto',
+  photoHint: 'Se muestra en lugar de tus iniciales donde aparezca tu cara. PNG, JPG, WebP o GIF, de menos de 2 MB.',
+  uploadPhoto: 'Subir foto',
+  changePhoto: 'Cambiar foto',
+  removePhoto: 'Quitar',
+  uploadingPhoto: 'Subiendo…',
+  choosePhotoAria: 'Elegir una foto de perfil',
+  nameRow: 'Nombre',
+  saving: 'Guardando…',
+  displayNameAria: 'Nombre visible',
+  nameUnsaved: 'Cambiado: todavía sin guardar',
+  emailRow: 'Correo',
+  emailNotChangeable: 'Dirección de inicio de sesión: todavía no se puede cambiar',
+  resendVerification: 'Reenviar verificación',
+  verified: 'verificado',
+  unverified: 'sin verificar',
+
+  notificationsTitle: 'Notificaciones',
+  notificationsDescription:
+    'Correos sobre lo que pasa en tus lienzos mientras no los estás mirando. Tus propios comentarios nunca generan uno.',
+  commentEmailsRow: 'Correos de comentarios',
+  commentEmailsAria: 'Avisarme por correo de comentarios y respuestas nuevas',
+  commentEmailsLabel:
+    'Comentarios y respuestas nuevas en lienzos que son tuyos, a los que te invitaron o en los que escribiste, juntos en un correo por lienzo cada par de minutos.',
+  emailNotConfigured: 'Este Doop no tiene correo configurado (SMTP_HOST), así que no se envía nada.',
+
+  passwordTitle: 'Contraseña',
+  passwordDescription: 'Al cambiarla se cierra la sesión en todos los demás navegadores y equipos; en este sigues dentro.',
+  currentPassword: 'Contraseña actual',
+  newPassword: 'Contraseña nueva',
+  updatingPassword: 'Actualizando…',
+  updatePassword: 'Actualizar contraseña',
+  passwordMinLength: 'Al menos 8 caracteres',
+} as const

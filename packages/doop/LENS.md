@@ -1,8 +1,9 @@
 # Doop dentro de Lens
 
-Copia de [kgoedecke/doop](https://github.com/kgoedecke/doop) (MIT, ver LICENSE), con un solo cambio propio:
+Copia de [kgoedecke/doop](https://github.com/kgoedecke/doop) (AGPL-3.0, ver LICENSE), con estos cambios propios:
 
 - `server/index.ts`: `server.listen` respeta `LISTEN_HOST` (en `.env` va `127.0.0.1`, para que la API no quede abierta a la red). Reaplicarlo al actualizar.
+- Español: catálogo `src/lib/i18n/es/` (traducido de `en/`), `es` en `shared/locales.ts` y en `src/lib/i18n/index.ts`, y `tests/i18n.test.ts` revisa también `es`. `.env` lleva `DEFAULT_LOCALE=es`. Al actualizar, traducir las claves nuevas de `en/` (el test avisa cuáles faltan).
 Commit de origen: `58ce5cdec13b8b6c6ded6042eaaef0eaed93879e` (2026-11-05).
 
 - Corre como `lens-doop.service` en http://127.0.0.1:4400 (`bun run dev`, Postgres embebido en `data/pg`).

@@ -1,5 +1,6 @@
 import { en } from './en'
 import { ptBR } from './pt-BR'
+import { es } from './es'
 import { getLocale, useLocale, type Locale } from './locale'
 
 export { LOCALES, LOCALE_NAMES, isLocale, getLocale, setLocale, useLocale, initLocale, type Locale } from './locale'
@@ -51,7 +52,7 @@ export type PlainMessageKey = { [K in MessageKey]: [ParamsOf<MessageOf<K>>] exte
 
 export type Translate = <K extends MessageKey>(key: K, ...vars: VarsArg<K>) => string
 
-const catalogs: Record<Locale, Catalog> = { en, 'pt-BR': ptBR }
+const catalogs: Record<Locale, Catalog> = { en, 'pt-BR': ptBR, es }
 
 type Vars = Record<string, string | number>
 

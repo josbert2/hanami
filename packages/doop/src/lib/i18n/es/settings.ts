@@ -1,0 +1,71 @@
+/** /settings: its rail, pane headings and the Appearance pane. */
+export const settings = {
+  sectionLabel: 'Ajustes',
+  backToCanvases: 'Volver a los lienzos',
+  backToCanvas: 'Volver al lienzo',
+  canvases: 'Lienzos',
+  canvas: 'Lienzo',
+
+  generalTitle: 'General',
+  generalBlurb: 'Haz que Doop funcione a tu gusto en este navegador.',
+  homeDashboardTitle: 'Panel de inicio',
+  homeDashboardDescription: 'Elige qué aparece en tu panel de inicio en este navegador.',
+  showPromptBox: 'Mostrar caja de prompt',
+  showPromptBoxHint: 'Empieza un diseño desde un prompt en el panel de inicio.',
+  agentTitle: 'Agente de Doop',
+  agentBlurb: 'En qué cuenta de modelo corre el agente, para todos los lienzos en los que trabajas.',
+  fontsTitle: 'Fuentes',
+  fontsBlurb: 'Tus propias fuentes, para diseñar en tus lienzos personales.',
+  keysTitle: 'Agent keys',
+  keysBlurb: 'Credenciales bearer que dejan a agentes sin interfaz diseñar como tú.',
+  webhooksTitle: 'Webhooks',
+  webhooksBlurb: 'Llamadas HTTP a tus sistemas cuando pasa algo en un lienzo que puedes abrir.',
+  accountTitle: 'Tu cuenta',
+  accountTab: 'Cuenta',
+  accountBlurb: 'Quién eres en cada lienzo, y cómo vuelves a entrar a este.',
+  appearanceTitle: 'Apariencia',
+  appearanceBlurb:
+    'Cómo se ve Doop en este navegador: claro u oscuro, el idioma que habla y cómo el editor del lienzo acomoda sus paneles.',
+
+  agentCardDescription:
+    'Elige cómo corre el agente de Doop en tus lienzos: una cuenta de modelo conectada o Claude CLI en tu escritorio. Se aplican los límites de uso y cobros de tu proveedor.',
+  freeTasksLeftLabel: 'Tareas gratis del agente de Doop que quedan',
+  meterGeminiCloud: 'Piloto de Gemini en la nube elegido: la conexión la maneja tu operador.',
+  meterClaudeLocal: 'Claude CLI elegido: corre en tu escritorio conectado.',
+  meterChatgpt: 'Corriendo con tu suscripción de ChatGPT.',
+  meterProviderKey: 'Corriendo con tu key de {provider}.',
+  meterNoFreeTasks: 'Este servidor no tiene tareas gratis: conecta una cuenta para usar el agente de Doop.',
+  meterUsedUp: 'Ya usaste tus tareas gratis.',
+  meterLeft: { one: 'Queda {left} de {count} tarea gratis.', other: 'Quedan {left} de {count} tareas gratis.' },
+
+  themeTitle: 'Tema',
+  themeDescription:
+    'Claro u oscuro, en todos los lienzos y páginas de este navegador. Sistema sigue a tu sistema operativo y cambia cuando él cambia.',
+  themeRow: 'Apariencia',
+  themeAria: 'Tema',
+  themeSystem: 'Sistema',
+  themeLight: 'Claro',
+  themeDark: 'Oscuro',
+  themeFollowingSystem: 'Siguiendo a tu sistema: ahora {resolved}.',
+  themeResolvedLight: 'claro',
+  themeResolvedDark: 'oscuro',
+  themeSetByHand: 'Elegido a mano: se ignora el ajuste de tu sistema.',
+
+  languageTitle: 'Idioma',
+  languageDescription:
+    'El idioma de las pantallas de Doop en este navegador. Hasta que elijas uno, ves el que este servidor tiene por defecto.',
+  languageRow: 'Idioma',
+  languageAria: 'Idioma',
+  languagePicked: 'Elegido en este navegador.',
+  languageServerDefault: 'El del servidor por defecto: elige uno para dejarlo fijo en este navegador.',
+
+  panelsTitle: 'Paneles del lienzo',
+  panelsDescription:
+    'Cómo el editor del lienzo acomoda Capas, el inspector y Agentes en este navegador. Los paneles flotantes van encima del lienzo; los acoplados quedan pegados a los bordes de la ventana, con el lienzo entre ellos.',
+  panelsRow: 'Distribución',
+  panelsAria: 'Paneles del lienzo',
+  panelsFloating: 'Flotantes',
+  panelsDocked: 'Acoplados',
+  panelsFloatingNote: 'Los paneles flotan sobre el lienzo.',
+  panelsDockedNote: 'Los paneles están acoplados a los bordes.',
+} as const

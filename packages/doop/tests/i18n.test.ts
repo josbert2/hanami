@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { en } from '../src/lib/i18n/en'
 import { ptBR } from '../src/lib/i18n/pt-BR'
+import { es } from '../src/lib/i18n/es'
 import type { Catalog, MessageKey } from '../src/lib/i18n'
 
 /* the test runtime has no localStorage; the module only needs get and set */
@@ -52,8 +53,11 @@ function placeholders(message: Message): string[] {
 
 describe('catalogs', () => {
   /* the type already demands every key; this catches what it cannot see */
-  it('gives pt-BR the same keys, the same plural shape and the same placeholders as English', () => {
-    const translated = new Map(entries(ptBR))
+  it.each([
+    ['pt-BR', ptBR],
+    ['es', es],
+  ])('gives %s the same keys, the same plural shape and the same placeholders as English', (_locale, catalog) => {
+    const translated = new Map(entries(catalog))
     for (const [key, source] of entries(en)) {
       const message = translated.get(key)
       expect(message, key).toBeDefined()
