@@ -6,7 +6,7 @@
 
   & .tabbar-badge { --ring: #08090b; }
 
-  & .tabbar-tab, & .tabbar-tab[aria-selected="true"] { flex: 0 1 auto; max-width: 240px; height: 34px; padding: 0 8px 0 12px; gap: 9px; font-size: 14px; }
+  & .tabbar-tab, & .tabbar-tab[aria-selected="true"] { flex: 0 1 auto; max-width: 240px; height: 34px; padding: 0 8px 0 12px; gap: 9px; font-size: 13px; }
   & .tabbar-tab:hover:not([aria-selected="true"]) .tabbar-hover { background: #18181a; }
   & .tabbar-tab[aria-selected="true"] {
     background: linear-gradient(#252528, #1f1f21 60%); color: var(--ink);
@@ -17,6 +17,11 @@
 
   /* With a title, working shows as the ring at the end; the corner spinner stays for folded tabs. */
   & .tabbar-tab:not(.is-compact) .tabbar-badge { display: none; }
+
+  /* Quiet tabs (not open, nothing working, waiting or new) fade back so the busy ones stand out. */
+  & .tabbar-tab:not([aria-selected="true"], :hover, :focus-visible):not(:has(.tabbar-tail-state)) :is(.tabbar-icw, .tabbar-title) { opacity: 0.45; }
+  & .tabbar-icw, & .tabbar-title { transition: opacity 120ms ease; }
+  & .tabbar-tab:has(.tabbar-tail-state.is-working) .tabbar-title { color: var(--ink); }
 
   & .tabbar-end { margin-left: 4px; }
   & .tabbar-tail-state.is-working { --tone: var(--dim); }
