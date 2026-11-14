@@ -1,6 +1,6 @@
 /* Pestañas al estilo de la app de Claude (mockup manual-20261114-1500-pestanas-claude-variantes, Variante 1): the bar on
-   #08090B, Claude's asterisk then the title, the state at the end (blue dot unread, a ring while working, the waiting
-   glyphs), the open tab a grey 8px rectangle with a fine light edge on top and its ×. Folded tabs keep the workspace icon. */
+   #08090B, the workspace's icon then the title, the state at the end (blue dot unread, a ring while working, the waiting
+   glyphs), the open tab a grey 8px rectangle with a fine light edge on top and its ×. */
 :root[data-pref-session-tabs="on"] {
   --tabbar-radius: 8px;
 
@@ -15,10 +15,6 @@
   & .tabbar-tab[aria-selected="true"] .tab-strip-ember { display: none; }
   & .tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { font-weight: 500; }
 
-  & .tabbar-claude { width: 16px; height: 16px; display: block; color: #e8825a; }
-  & .tabbar-claude svg { width: 100%; height: 100%; display: block; fill: currentColor; stroke: none; }
-  & .tabbar-tab:not(.is-compact) .tabbar-icon { display: none; }
-  & .tabbar-tab.is-compact .tabbar-claude { display: none; }
   /* With a title, working shows as the ring at the end; the corner spinner stays for folded tabs. */
   & .tabbar-tab:not(.is-compact) .tabbar-badge { display: none; }
 
