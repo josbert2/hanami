@@ -25,6 +25,5 @@
 
   & .tabbar-new { width: 30px; height: 30px; border-radius: 7px; }
 }
-@media (prefers-reduced-motion: reduce) { :root[data-pref-session-tabs="on"] .tabbar-ring { animation: none; } }
 :root:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: #08090b; }
 :root[data-pref-session-tabs="on"] .tabbar-badge { box-shadow: 0 0 0 2px #08090b; }

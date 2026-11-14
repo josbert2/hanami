@@ -482,6 +482,7 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 :root[data-pref-motion="off"] .dsx-spin,
 :root[data-pref-motion="off"] .tc-bd.is-arc,
 :root[data-pref-motion="off"] .tabbar-badge.is-working,
+:root[data-pref-motion="off"] .tabbar-ring,
 :root[data-pref-motion="off"] .team-badge.is-working,
 :root[data-pref-motion="off"] .workspace-avatar.is-working::after { animation-duration: 900ms !important; }
 :root[data-pref-motion="off"] .sx-step-spinner { animation-duration: 800ms !important; }
