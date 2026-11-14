@@ -8,6 +8,7 @@ import { mochiColorFor } from "@/utils/mochi-color-for";
 import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { WorkspaceSubline } from "./workspace-subline";
+import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
 
 const RUN_STATE_TO_MOCHI: Record<string, string> = { working: "working", approval: "approval", finished: "finished", error: "error" };
@@ -56,8 +57,17 @@ export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagen
           </span>
         ) : (
           <span className="workspace-badge" style={{ background: `color-mix(in srgb, ${workspace.color} 22%, #262626)`, color: workspace.color }}>
-            {workspace.name[0]?.toUpperCase() ?? "?"}
-            {workspace.icon !== "letter" && favicon ? <img className="workspace-favicon" src={favicon} alt="" /> : null}
+            {workspace.icon !== "letter" && favicon ? (
+              <>
+                {workspace.name[0]?.toUpperCase() ?? "?"}
+                <img className="workspace-favicon" src={favicon} alt="" />
+              </>
+            ) : (
+              // Only its letter: Claude's asterisk, like on its tabs.
+              <span className="workspace-claude">
+                <ClaudeAsterisk />
+              </span>
+            )}
           </span>
         )}
       </span>
