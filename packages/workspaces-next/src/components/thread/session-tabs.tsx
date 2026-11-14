@@ -1,6 +1,7 @@
 import { TabStripEmber } from "./tab-strip-ember";
 import { useBackgroundStore } from "@/live/background-store";
 import "@/styles/tabbar-v4.css";
+import "@/styles/tabbar-claude.css";
 
 // How long the success sweep takes to cross a tab that just finished (matches its CSS animation).
 const JUST_DONE_SWEEP_MS = 1800;
@@ -13,7 +14,7 @@ import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
-import { SessionTabIcon, shortTitle, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
+import { SessionTabIcon, shortTitle, TabTailState, TabChevronIcon, TabClaudeMark, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
 import { useSessionTabsStore } from "./session-tabs-store";
@@ -645,6 +646,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               <span className="tabbar-flare is-left" aria-hidden="true" />
               <span className="tabbar-flare is-right" aria-hidden="true" />
               <span className="tabbar-icw">
+                <TabClaudeMark />
                 <SessionTabIcon workspace={workspace} />
                 {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : busyKindOf(tab) === "subagents" ? <i className="tabbar-badge is-working is-subagents" aria-hidden="true" title="Subagentes trabajando en segundo plano" /> : busyKindOf(tab) === "agents" ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en este workspace" /> : null}
               </span>

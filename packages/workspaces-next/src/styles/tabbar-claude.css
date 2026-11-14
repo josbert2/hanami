@@ -1,0 +1,34 @@
+/* Pestañas al estilo de la app de Claude (mockup manual-20261114-1500-pestanas-claude-variantes, Variante 1): the bar on
+   #08090B, Claude's asterisk then the title, the state at the end (blue dot unread, a ring while working, the waiting
+   glyphs), the open tab a grey 8px rectangle with a fine light edge on top and its ×. Folded tabs keep the workspace icon. */
+:root[data-pref-session-tabs="on"] {
+  --tabbar-radius: 8px;
+
+  & .tabbar-badge { --ring: #08090b; }
+
+  & .tabbar-tab, & .tabbar-tab[aria-selected="true"] { flex: 0 1 auto; max-width: 240px; height: 34px; padding: 0 8px 0 12px; gap: 9px; font-size: 14px; }
+  & .tabbar-tab:hover:not([aria-selected="true"]) .tabbar-hover { background: #18181a; }
+  & .tabbar-tab[aria-selected="true"] {
+    background: linear-gradient(#252528, #1f1f21 60%); color: var(--ink);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 0 0 0 1px rgb(255 255 255 / 0.035);
+  }
+  & .tabbar-tab[aria-selected="true"] .tab-strip-ember { display: none; }
+  & .tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { font-weight: 500; }
+
+  & .tabbar-claude { width: 16px; height: 16px; display: block; color: #e8825a; }
+  & .tabbar-claude svg { width: 100%; height: 100%; display: block; fill: currentColor; stroke: none; }
+  & .tabbar-tab:not(.is-compact) .tabbar-icon { display: none; }
+  & .tabbar-tab.is-compact .tabbar-claude { display: none; }
+  /* With a title, working shows as the ring at the end; the corner spinner stays for folded tabs. */
+  & .tabbar-tab:not(.is-compact) .tabbar-badge { display: none; }
+
+  & .tabbar-end { margin-left: 4px; }
+  & .tabbar-tail-state.is-working { --tone: var(--dim); }
+  & .tabbar-ring { width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a3a3e; border-top-color: var(--dim); corner-shape: round; animation: tabbar-badge-spin 900ms linear infinite; }
+  & .tabbar-unread-dot { width: 8px; height: 8px; background: #3b82f6; }
+
+  & .tabbar-new { width: 30px; height: 30px; border-radius: 7px; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-pref-session-tabs="on"] .tabbar-ring { animation: none; } }
+:root:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: #08090b; }
+:root[data-pref-session-tabs="on"] .tabbar-badge { box-shadow: 0 0 0 2px #08090b; }

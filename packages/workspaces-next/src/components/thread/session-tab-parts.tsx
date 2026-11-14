@@ -66,6 +66,7 @@ export const SessionTabState = ({ status }: { status: SessionTabStatus }) => {
 
 // The tab's own tail (Variante 4 of the states): a glyph for what waits for you, a dot for unread, nothing otherwise.
 export const TabTailState = ({ status }: { status: SessionTabStatus }) => {
+  if (status === "working") return <span className="tabbar-tail-state is-working"><i className="tabbar-ring" aria-hidden="true" /></span>;
   if (status === "unread") return <span className="tabbar-tail-state is-unread"><i className="tabbar-unread-dot" aria-hidden="true" /></span>;
   const glyph = STATE_GLYPHS[status];
   if (!glyph) return null;
@@ -79,6 +80,16 @@ export const TabTailState = ({ status }: { status: SessionTabStatus }) => {
     </span>
   );
 };
+
+// Claude's asterisk, the mark every tab wears (mockup manual-20261114-1500-pestanas-claude-variantes, Variante 1);
+// the workspace's own icon is kept for folded tabs and the hover card.
+export const TabClaudeMark = () => (
+  <span className="tabbar-claude" aria-hidden="true">
+    <svg viewBox="0 0 24 24">
+      <path d="M12 2.2c.5 0 .8.3.9.8l.6 5.6 3.6-4.3c.3-.4.8-.4 1.2-.1.3.3.4.8.1 1.1l-3.2 4.6 5.3-1.6c.5-.1 1 .1 1.1.6.1.5-.1.9-.6 1.1l-5.2 1.9 5.4 1.2c.5.1.8.6.7 1.1-.1.5-.6.7-1.1.6l-5.5-1 3.6 4.1c.3.4.3.9-.1 1.2-.4.3-.9.3-1.2-.1l-3.6-4.2-.4 5.6c0 .5-.4.9-.9.9s-.9-.4-.9-.9l-.4-5.6-3.6 4.2c-.3.4-.8.4-1.2.1-.4-.3-.4-.8-.1-1.2l3.6-4.1-5.5 1c-.5.1-1-.1-1.1-.6-.1-.5.2-1 .7-1.1l5.4-1.2-5.2-1.9c-.5-.2-.7-.6-.6-1.1.1-.5.6-.7 1.1-.6l5.3 1.6-3.2-4.6c-.3-.3-.2-.8.1-1.1.4-.3.9-.3 1.2.1l3.6 4.3.6-5.6c.1-.5.4-.8.9-.8Z" />
+    </svg>
+  </span>
+);
 
 export const TabCloseIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
