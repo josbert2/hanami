@@ -1,3 +1,4 @@
+body[data-view="ecosistema"] .main { display: none !important; }
 #ecosistema-view { min-width: 0; max-width: 100%; }
 .eco-add { height: 34px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--ink); color: var(--ground, #111); font: 600 13px var(--font, inherit); cursor: pointer; white-space: nowrap; }
 .eco-add:hover { opacity: 0.88; }
