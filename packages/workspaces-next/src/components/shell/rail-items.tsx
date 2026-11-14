@@ -112,6 +112,12 @@ export const RAIL_ITEMS: RailItem[] = [
     icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"></path><path d="M15 20v-4a1 1 0 0 1 1-1h4M8 9h8M8 13h5"></path></svg>,
   },
   {
+    view: "ecosistema",
+    title: "Ecosistema: tus apps con su web y su GitHub",
+    label: "Ecosistema",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="m12 3 9 5-9 5-9-5z"></path><path d="m3 13 9 5 9-5"></path></svg>,
+  },
+  {
     view: "transfer",
     title: "Transferir archivos por wifi",
     label: "Transferir",

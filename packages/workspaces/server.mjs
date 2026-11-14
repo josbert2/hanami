@@ -1300,6 +1300,37 @@ const sendToolInput = (liveRun, input) => {
 // connectors show up), plus the ones in ~/.claude.json even if no run has started with them yet. Turning one off
 // keeps every Workspaces run from loading it (managedSettings.deniedMcpServers); terminal sessions are untouched.
 const CONNECTORS_SEEN_FILE = join(CONFIG_DIRECTORY, "connectors-seen.json");
+// ── Ecosistema ───────────────────────────────────────────────────────────────────────────────────
+// Your apps with their site and repo (Mochi Herdr, the browser, Workspaces…), in one list that Workspaces and the
+// Mochi mods for Herdr both show. The first read seeds it.
+const ECOSISTEMA_FILE = join(CONFIG_DIRECTORY, "ecosistema.json");
+const ECOSISTEMA_SEED = [
+  { nombre: "Mochi Herdr", descripcion: "Mods y layout de Mochi sobre Herdr Desktop", github: "https://github.com/josbert2/mochi-herdr", color: "#FF7A59" },
+  { nombre: "Mochi navegador", descripcion: "Navegador con agente (Tauri)", url: "http://localhost:8767", github: "https://github.com/josbert2/navegador-agente", color: "#F5A3C7" },
+  { nombre: "Cuenta Mochi", descripcion: "API de cuentas y sincronización", url: "https://apimochi.josbert.dev", color: "#8B5CF6" },
+  { nombre: "Workspaces Lens", descripcion: "Workspaces, react-scan y Agentation", url: "http://127.0.0.1:5180", github: "https://github.com/josbert2/react-scan-lens", color: "#3B82F6" },
+  { nombre: "Workspaces iOS", descripcion: "App iOS de las sesiones de Workspaces", github: "https://github.com/josbert2/workspaces-ios", color: "#0EA5E9" },
+  { nombre: "Tareas", descripcion: "Proyectos, tareas y apuntes", github: "https://github.com/josbert2/tareas", color: "#22C55E" },
+  { nombre: "Triwarden", descripcion: "Bóveda web sobre Vaultwarden", url: "https://vault.josbert.dev", github: "https://github.com/josbert2/triwarden-web", color: "#3B1F4A" },
+  { nombre: "Logo Studio", descripcion: "Logos por marca", github: "https://github.com/josbert2/logo-studio", color: "#F59E0B" },
+];
+const ecosistemaLink = (value) => (typeof value === "string" && /^https?:\/\/\S+$/.test(value.trim()) ? value.trim() : undefined);
+const cleanEcosistema = (apps) =>
+  (Array.isArray(apps) ? apps : []).slice(0, 200).flatMap((app) => {
+    const nombre = String(app?.nombre ?? "").trim().slice(0, 80);
+    if (!nombre) return [];
+    const color = /^#[0-9a-f]{3,8}$/i.test(String(app.color ?? "")) ? app.color : undefined;
+    return [{ nombre, descripcion: String(app.descripcion ?? "").trim().slice(0, 200) || undefined, url: ecosistemaLink(app.url), github: ecosistemaLink(app.github), color }];
+  });
+const readEcosistema = () => {
+  if (!existsSync(ECOSISTEMA_FILE)) return ECOSISTEMA_SEED;
+  try {
+    return cleanEcosistema(JSON.parse(readFileSync(ECOSISTEMA_FILE, "utf8")));
+  } catch {
+    return ECOSISTEMA_SEED;
+  }
+};
+
 const BUILT_IN_CONNECTORS = new Set(["pedidos", "credenciales"]);
 
 const rememberConnectors = (servers) => {
@@ -4144,6 +4175,14 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ok: true, position: list.findIndex((entry) => entry.email === email) + 1 });
   }
 
+  if (parts[1] === "ecosistema" && method === "GET") return sendJson(response, 200, { apps: readEcosistema() });
+  if (parts[1] === "ecosistema" && method === "PUT") {
+    const apps = cleanEcosistema((await readBody(request)).apps);
+    mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+    writeFileSync(ECOSISTEMA_FILE, `${JSON.stringify(apps, null, 2)}\n`);
+    broadcast({ type: "ecosistema" });
+    return sendJson(response, 200, { apps });
+  }
   if (parts[1] === "connectors" && method === "GET") return sendJson(response, 200, listConnectors());
   if (parts[1] === "screens") {
     if (!parts[2] && method === "GET") return sendJson(response, 200, screensStatus());
