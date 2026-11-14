@@ -38,5 +38,4 @@ if (rootElement) {
       </QueryClientProvider>
     </StrictMode>,
   );
-  void import("./agentation-toolbar").then(({ mountAgentation }) => mountAgentation());
 }
