@@ -10,6 +10,7 @@ import { useLiteShortcut } from "@/components/settings/appearance/use-lite-short
 import { Conversation } from "./conversation";
 import { Rail } from "./rail";
 import { Sidebar } from "./sidebar";
+import { ToolRail } from "./tool-rail";
 import { useIsSidebarNav } from "./sidebar-nav";
 import { useAwaySummary } from "./use-away-summary";
 import { useNewSessionShortcut } from "./use-new-session-shortcut";
@@ -37,6 +38,7 @@ export const AppShell = () => {
       {isSidebarNav ? null : <Rail currentView={currentView} />}
       <Sidebar />
       <Conversation />
+      <ToolRail />
       <CurrentView view={currentView} />
       <EdgeNotes />
       <GlassBackdrop />
