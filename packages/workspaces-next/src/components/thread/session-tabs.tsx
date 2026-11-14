@@ -646,7 +646,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               <span className="tabbar-flare is-left" aria-hidden="true" />
               <span className="tabbar-flare is-right" aria-hidden="true" />
               <span className="tabbar-icw">
-                <SessionTabIcon workspace={workspace} />
+                <SessionTabIcon workspace={workspace} asClaude />
                 {BADGED_STATUSES.has(status) ? <i className={`tabbar-badge is-${status}`} aria-hidden="true" /> : busyKindOf(tab) === "subagents" ? <i className="tabbar-badge is-working is-subagents" aria-hidden="true" title="Subagentes trabajando en segundo plano" /> : busyKindOf(tab) === "agents" ? <i className="tabbar-badge is-working is-elsewhere" aria-hidden="true" title="Hay agentes trabajando en este workspace" /> : null}
               </span>
               <span className="tabbar-num" aria-hidden="true">

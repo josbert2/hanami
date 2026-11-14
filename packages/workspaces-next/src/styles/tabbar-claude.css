@@ -32,3 +32,6 @@
 }
 :root:root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar { background: #08090b; }
 :root[data-pref-session-tabs="on"] .tabbar-badge { box-shadow: 0 0 0 2px #08090b; }
+/* A workspace with only its letter: Claude's asterisk on the tab, no tile behind it. */
+:root[data-pref-session-tabs="on"] .tabbar-icon.is-claude { background: none; box-shadow: none; color: #e8825a; }
+:root[data-pref-session-tabs="on"] .tabbar-icon.is-claude svg { width: 16px; height: 16px; display: block; fill: currentColor; stroke: none; }
