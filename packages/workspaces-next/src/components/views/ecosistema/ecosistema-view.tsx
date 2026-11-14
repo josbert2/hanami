@@ -11,12 +11,22 @@ interface EcosistemaApp {
   descripcion?: string;
   url?: string;
   github?: string;
+  imagen?: string;
   color?: string;
 }
 
 const QUERY_KEY = ["ecosistema"];
-const EMPTY_APP: EcosistemaApp = { nombre: "", descripcion: "", url: "", github: "", color: "#FF7A59" };
+const EMPTY_APP: EcosistemaApp = { nombre: "", descripcion: "", url: "", github: "", imagen: "", color: "#FF7A59" };
 const ecosistemaQuery = queryOptions({ queryKey: QUERY_KEY, queryFn: ({ signal }) => apiRequest<{ apps: EcosistemaApp[] }>("/ecosistema", { signal }) });
+// A file name is one of the server's pictures; anything else is already a URL.
+const imageSrc = (imagen: string) => (/^https?:\/\//.test(imagen) ? imagen : `/api/ecosistema/imagen/${encodeURIComponent(imagen)}`);
+const readAsDataUrl = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("No pude leer la imagen"));
+    reader.readAsDataURL(file);
+  });
 const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 // Ecosistema: your apps (Mochi Herdr, the browser, Workspaces…) with their site and their GitHub at hand. The same
@@ -38,6 +48,20 @@ export const EcosistemaView = () => {
     },
     onError: (error) => notify({ kind: "error", title: "No pude guardar el ecosistema", body: escapeHtml(error.message) }),
   });
+
+  const [isUploading, setUploading] = useState(false);
+  const pickImage = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { imagen } = await apiRequest<{ imagen: string }>("/ecosistema/imagen", { method: "POST", body: { nombre: draft.nombre, data: await readAsDataUrl(file) } });
+      setDraft((current) => ({ ...current, imagen }));
+    } catch (error) {
+      notify({ kind: "error", title: "No pude subir la imagen", body: escapeHtml(error instanceof Error ? error.message : String(error)) });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const open = (index: number | "new") => {
     setDraft(index === "new" ? EMPTY_APP : { ...EMPTY_APP, ...apps[index] });
@@ -68,6 +92,23 @@ export const EcosistemaView = () => {
       {field("descripcion", "Descripción", "Para qué es")}
       {field("url", "Web", "https://…")}
       {field("github", "GitHub", "https://github.com/…")}
+      <div className="cv-field">
+        <span>Imagen</span>
+        <div className="eco-image-pick">
+          <div className="eco-cover is-small" style={{ "--eco-color": draft.color || "var(--dim-3)" } as CSSProperties}>
+            {draft.imagen ? <img src={imageSrc(draft.imagen)} alt="" /> : <span>{draft.nombre.trim().charAt(0).toUpperCase() || "?"}</span>}
+          </div>
+          <label className="cv-btn eco-file">
+            {isUploading ? "Subiendo…" : draft.imagen ? "Cambiar" : "Elegir imagen"}
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={(event) => void pickImage(event.target.files?.[0])} />
+          </label>
+          {draft.imagen ? (
+            <button type="button" className="cv-btn" onClick={() => setDraft({ ...draft, imagen: "" })}>
+              Quitar
+            </button>
+          ) : null}
+        </div>
+      </div>
       <label className="cv-field eco-color">
         <span>Color</span>
         <input type="color" value={draft.color || "#FF7A59"} onChange={(event) => setDraft({ ...draft, color: event.target.value })} />
@@ -76,7 +117,7 @@ export const EcosistemaView = () => {
         <button type="button" className="cv-btn" onClick={() => setEditing(null)}>
           Cancelar
         </button>
-        <button type="submit" className="cv-btn is-primary" disabled={!draft.nombre.trim() || isSaving}>
+        <button type="submit" className="cv-btn is-primary" disabled={!draft.nombre.trim() || isSaving || isUploading}>
           Guardar
         </button>
       </div>
@@ -94,7 +135,7 @@ export const EcosistemaView = () => {
           </span>
         </div>
         <div className="cv-actions">
-          <button type="button" className="cv-btn is-primary" onClick={() => open("new")}>
+          <button type="button" className="eco-add" onClick={() => open("new")}>
             Agregar app
           </button>
         </div>
@@ -111,6 +152,9 @@ export const EcosistemaView = () => {
               </article>
             ) : (
               <article key={`${app.nombre}-${index}`} className="eco-card" style={{ "--eco-color": app.color || "var(--dim-3)" } as CSSProperties}>
+                <a className="eco-cover" href={app.url || app.github || undefined} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden>
+                  {app.imagen ? <img src={imageSrc(app.imagen)} alt="" loading="lazy" /> : <span>{app.nombre.charAt(0).toUpperCase()}</span>}
+                </a>
                 <div className="eco-card-head">
                   <i className="eco-dot" />
                   <strong>{app.nombre}</strong>

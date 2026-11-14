@@ -1304,15 +1304,19 @@ const CONNECTORS_SEEN_FILE = join(CONFIG_DIRECTORY, "connectors-seen.json");
 // Your apps with their site and repo (Mochi Herdr, the browser, Workspaces…), in one list that Workspaces and the
 // Mochi mods for Herdr both show. The first read seeds it.
 const ECOSISTEMA_FILE = join(CONFIG_DIRECTORY, "ecosistema.json");
+// Each app's picture (a screenshot of the product, its OG image…), by file name.
+const ECOSISTEMA_IMAGES = join(CONFIG_DIRECTORY, "ecosistema");
+const ECOSISTEMA_IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", svg: "image/svg+xml" };
+const ecosistemaImage = (value) => (typeof value === "string" && /^[a-z0-9][a-z0-9._-]{0,80}\.(png|jpe?g|webp|gif|svg)$/i.test(value) ? value : ecosistemaLink(value));
 const ECOSISTEMA_SEED = [
-  { nombre: "Mochi Herdr", descripcion: "Mods y layout de Mochi sobre Herdr Desktop", github: "https://github.com/josbert2/mochi-herdr", color: "#FF7A59" },
-  { nombre: "Mochi navegador", descripcion: "Navegador con agente (Tauri)", url: "http://localhost:8767", github: "https://github.com/josbert2/navegador-agente", color: "#F5A3C7" },
-  { nombre: "Cuenta Mochi", descripcion: "API de cuentas y sincronización", url: "https://apimochi.josbert.dev", color: "#8B5CF6" },
-  { nombre: "Workspaces Lens", descripcion: "Workspaces, react-scan y Agentation", url: "http://127.0.0.1:5180", github: "https://github.com/josbert2/react-scan-lens", color: "#3B82F6" },
+  { nombre: "Mochi Herdr", imagen: "mochi-herdr.png", descripcion: "Mods y layout de Mochi sobre Herdr Desktop", github: "https://github.com/josbert2/mochi-herdr", color: "#FF7A59" },
+  { nombre: "Mochi navegador", imagen: "mochi-navegador.png", descripcion: "Navegador con agente (Tauri)", url: "http://localhost:8767", github: "https://github.com/josbert2/navegador-agente", color: "#F5A3C7" },
+  { nombre: "Cuenta Mochi", imagen: "cuenta-mochi.png", descripcion: "API de cuentas y sincronización", url: "https://apimochi.josbert.dev", color: "#8B5CF6" },
+  { nombre: "Workspaces Lens", imagen: "workspaces-lens.png", descripcion: "Workspaces, react-scan y Agentation", url: "http://127.0.0.1:5180", github: "https://github.com/josbert2/react-scan-lens", color: "#3B82F6" },
   { nombre: "Workspaces iOS", descripcion: "App iOS de las sesiones de Workspaces", github: "https://github.com/josbert2/workspaces-ios", color: "#0EA5E9" },
-  { nombre: "Tareas", descripcion: "Proyectos, tareas y apuntes", github: "https://github.com/josbert2/tareas", color: "#22C55E" },
-  { nombre: "Triwarden", descripcion: "Bóveda web sobre Vaultwarden", url: "https://vault.josbert.dev", github: "https://github.com/josbert2/triwarden-web", color: "#3B1F4A" },
-  { nombre: "Logo Studio", descripcion: "Logos por marca", github: "https://github.com/josbert2/logo-studio", color: "#F59E0B" },
+  { nombre: "Tareas", imagen: "tareas.png", descripcion: "Proyectos, tareas y apuntes", github: "https://github.com/josbert2/tareas", color: "#22C55E" },
+  { nombre: "Triwarden", imagen: "triwarden.png", descripcion: "Bóveda web sobre Vaultwarden", url: "https://vault.josbert.dev", github: "https://github.com/josbert2/triwarden-web", color: "#3B1F4A" },
+  { nombre: "Logo Studio", imagen: "logo-studio.png", descripcion: "Logos por marca", github: "https://github.com/josbert2/logo-studio", color: "#F59E0B" },
 ];
 const ecosistemaLink = (value) => (typeof value === "string" && /^https?:\/\/\S+$/.test(value.trim()) ? value.trim() : undefined);
 const cleanEcosistema = (apps) =>
@@ -1320,7 +1324,7 @@ const cleanEcosistema = (apps) =>
     const nombre = String(app?.nombre ?? "").trim().slice(0, 80);
     if (!nombre) return [];
     const color = /^#[0-9a-f]{3,8}$/i.test(String(app.color ?? "")) ? app.color : undefined;
-    return [{ nombre, descripcion: String(app.descripcion ?? "").trim().slice(0, 200) || undefined, url: ecosistemaLink(app.url), github: ecosistemaLink(app.github), color }];
+    return [{ nombre, descripcion: String(app.descripcion ?? "").trim().slice(0, 200) || undefined, url: ecosistemaLink(app.url), github: ecosistemaLink(app.github), imagen: ecosistemaImage(app.imagen), color }];
   });
 const readEcosistema = () => {
   if (!existsSync(ECOSISTEMA_FILE)) return ECOSISTEMA_SEED;
@@ -4175,8 +4179,26 @@ const route = async (request, response) => {
     return sendJson(response, 200, { ok: true, position: list.findIndex((entry) => entry.email === email) + 1 });
   }
 
-  if (parts[1] === "ecosistema" && method === "GET") return sendJson(response, 200, { apps: readEcosistema() });
-  if (parts[1] === "ecosistema" && method === "PUT") {
+  if (parts[1] === "ecosistema" && parts[2] === "imagen" && parts[3] && method === "GET") {
+    const name = ecosistemaImage(decodeURIComponent(parts[3]));
+    const file = name && !name.includes("/") ? join(ECOSISTEMA_IMAGES, name) : null;
+    if (!file || !existsSync(file)) throw new HttpError(404, "No encontré esa imagen");
+    response.writeHead(200, { "Content-Type": ECOSISTEMA_IMAGE_TYPES[name.split(".").pop().toLowerCase()], "Cache-Control": "no-cache" });
+    return createReadStream(file).pipe(response);
+  }
+  // A picture you pick in the form: saved next to the others under a name of its own.
+  if (parts[1] === "ecosistema" && parts[2] === "imagen" && method === "POST") {
+    const body = await readBody(request);
+    const match = /^data:image\/(png|jpeg|webp|gif);base64,(.+)$/.exec(String(body.data ?? ""));
+    if (!match) throw new HttpError(400, "Esa imagen no se puede usar (PNG, JPG, WebP o GIF)");
+    const slug = String(body.nombre ?? "app").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "app";
+    const name = `${slug}-${Date.now().toString(36)}.${match[1] === "jpeg" ? "jpg" : match[1]}`;
+    mkdirSync(ECOSISTEMA_IMAGES, { recursive: true });
+    writeFileSync(join(ECOSISTEMA_IMAGES, name), Buffer.from(match[2], "base64"));
+    return sendJson(response, 201, { imagen: name });
+  }
+  if (parts[1] === "ecosistema" && !parts[2] && method === "GET") return sendJson(response, 200, { apps: readEcosistema() });
+  if (parts[1] === "ecosistema" && !parts[2] && method === "PUT") {
     const apps = cleanEcosistema((await readBody(request)).apps);
     mkdirSync(CONFIG_DIRECTORY, { recursive: true });
     writeFileSync(ECOSISTEMA_FILE, `${JSON.stringify(apps, null, 2)}\n`);
