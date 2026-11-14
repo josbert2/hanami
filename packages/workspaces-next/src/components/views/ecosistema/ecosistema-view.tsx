@@ -1,6 +1,8 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, useState } from "react";
 import { apiRequest } from "@/api/client";
+import { workspacesQuery } from "@/api/queries";
+import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
 import { notify } from "@/components/notify/notify";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { useLiveEvent } from "@/live/use-live-event";
@@ -12,11 +14,14 @@ interface EcosistemaApp {
   url?: string;
   github?: string;
   imagen?: string;
+  workspaceId?: string;
   color?: string;
+  // Filled in by the server: the workspace the app opens in (linked, or found by its GitHub repo).
+  workspace?: { id: string; name: string; path: string } | null;
 }
 
 const QUERY_KEY = ["ecosistema"];
-const EMPTY_APP: EcosistemaApp = { nombre: "", descripcion: "", url: "", github: "", imagen: "", color: "#FF7A59" };
+const EMPTY_APP: EcosistemaApp = { nombre: "", descripcion: "", url: "", github: "", imagen: "", workspaceId: "", color: "#FF7A59" };
 const ecosistemaQuery = queryOptions({ queryKey: QUERY_KEY, queryFn: ({ signal }) => apiRequest<{ apps: EcosistemaApp[] }>("/ecosistema", { signal }) });
 // A file name is one of the server's pictures; anything else is already a URL.
 const imageSrc = (imagen: string) => (/^https?:\/\//.test(imagen) ? imagen : `/api/ecosistema/imagen/${encodeURIComponent(imagen)}`);
@@ -49,6 +54,23 @@ export const EcosistemaView = () => {
     onError: (error) => notify({ kind: "error", title: "No pude guardar el ecosistema", body: escapeHtml(error.message) }),
   });
 
+  const { data: workspaces = [] } = useQuery(workspacesQuery);
+  const openWorkspace = useOpenWorkspace();
+  const [openingIndex, setOpeningIndex] = useState<number | null>(null);
+  // Opens the app's project in Workspaces, with its sessions, context and git; if it has none yet, the server clones
+  // its repo into ~/dev and makes it a workspace first.
+  const openInWorkspaces = async (index: number) => {
+    setOpeningIndex(index);
+    try {
+      const { workspaceId, created } = await apiRequest<{ workspaceId: string; created: boolean }>("/ecosistema/abrir", { method: "POST", body: { index } });
+      if (created) await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+      await openWorkspace(workspaceId);
+    } catch (error) {
+      notify({ kind: "error", title: "No pude abrirlo en Workspaces", body: escapeHtml(error instanceof Error ? error.message : String(error)) });
+    } finally {
+      setOpeningIndex(null);
+    }
+  };
   const [isUploading, setUploading] = useState(false);
   const pickImage = async (file: File | undefined) => {
     if (!file) return;
@@ -68,12 +90,12 @@ export const EcosistemaView = () => {
     setEditing(index);
   };
   const submit = () => {
-    const app = { ...draft, nombre: draft.nombre.trim() };
+    const { workspace: _resolved, ...app } = { ...draft, nombre: draft.nombre.trim() };
     if (!app.nombre) return;
     save(editing === "new" ? [...apps, app] : apps.map((current, index) => (index === editing ? app : current)));
   };
   const remove = (index: number) => save(apps.filter((_, current) => current !== index));
-  const field = (key: keyof EcosistemaApp, label: string, placeholder: string) => (
+  const field = (key: "nombre" | "descripcion" | "url" | "github", label: string, placeholder: string) => (
     <label className="cv-field">
       <span>{label}</span>
       <input className="cv-input" value={draft[key] ?? ""} placeholder={placeholder} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} />
@@ -109,6 +131,19 @@ export const EcosistemaView = () => {
           ) : null}
         </div>
       </div>
+      <label className="cv-field">
+        <span>Workspace</span>
+        <select value={draft.workspaceId ?? ""} onChange={(event) => setDraft({ ...draft, workspaceId: event.target.value })}>
+          <option value="">Automático (por su GitHub)</option>
+          {workspaces
+            .filter((workspace) => !workspace.archived)
+            .map((workspace) => (
+              <option key={workspace.id} value={workspace.id}>
+                {workspace.name}
+              </option>
+            ))}
+        </select>
+      </label>
       <label className="cv-field eco-color">
         <span>Color</span>
         <input type="color" value={draft.color || "#FF7A59"} onChange={(event) => setDraft({ ...draft, color: event.target.value })} />
@@ -166,6 +201,11 @@ export const EcosistemaView = () => {
                   </button>
                 </div>
                 {app.descripcion ? <p>{app.descripcion}</p> : null}
+                {app.workspace || app.github ? (
+                  <button type="button" className="eco-open" disabled={openingIndex !== null} title={app.workspace ? `Abrir ${app.workspace.path}` : `Usa tu clon de ${app.github} (o lo clona en ~/dev) y lo abre como workspace`} onClick={() => void openInWorkspaces(index)}>
+                    {openingIndex === index ? (app.workspace ? "Abriendo…" : "Preparando…") : app.workspace ? `Abrir en Workspaces · ${app.workspace.name}` : "Crear workspace y abrir"}
+                  </button>
+                ) : null}
                 <div className="eco-links">
                   {app.url ? (
                     <a href={app.url} target="_blank" rel="noreferrer">

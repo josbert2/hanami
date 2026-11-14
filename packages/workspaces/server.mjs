@@ -1324,8 +1324,33 @@ const cleanEcosistema = (apps) =>
     const nombre = String(app?.nombre ?? "").trim().slice(0, 80);
     if (!nombre) return [];
     const color = /^#[0-9a-f]{3,8}$/i.test(String(app.color ?? "")) ? app.color : undefined;
-    return [{ nombre, descripcion: String(app.descripcion ?? "").trim().slice(0, 200) || undefined, url: ecosistemaLink(app.url), github: ecosistemaLink(app.github), imagen: ecosistemaImage(app.imagen), color }];
+    return [{ nombre, descripcion: String(app.descripcion ?? "").trim().slice(0, 200) || undefined, url: ecosistemaLink(app.url), github: ecosistemaLink(app.github), imagen: ecosistemaImage(app.imagen), workspaceId: typeof app.workspaceId === "string" && app.workspaceId ? app.workspaceId : undefined, color }];
   });
+// "owner/name" of a GitHub URL or a git remote (https or ssh), to tell which workspace holds an app's repo.
+const repoKey = (url) => /github\.com[:/]+([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(String(url ?? "").trim())?.[1]?.toLowerCase() ?? null;
+let workspaceRepos = { at: 0, byRepo: new Map() };
+const workspacesByRepo = async () => {
+  if (Date.now() - workspaceRepos.at < 60_000) return workspaceRepos.byRepo;
+  const byRepo = new Map();
+  await Promise.all(
+    readWorkspaces()
+      .filter((workspace) => !workspace.scratch)
+      .map(async (workspace) => {
+        const remote = await run("git", ["-C", workspace.path, "remote", "get-url", "origin"], { timeout: 4000 }).then((result) => result.stdout.trim()).catch(() => "");
+        const key = repoKey(remote);
+        if (key && (!byRepo.has(key) || !workspace.archived)) byRepo.set(key, workspace);
+      }),
+  );
+  workspaceRepos = { at: Date.now(), byRepo };
+  return byRepo;
+};
+// The workspace an app opens in: the one you linked, or the one whose repo is the app's GitHub.
+const ecosistemaWorkspace = async (app) => {
+  const linked = app.workspaceId && readWorkspaces().find((workspace) => workspace.id === app.workspaceId);
+  if (linked) return linked;
+  const key = repoKey(app.github);
+  return key ? ((await workspacesByRepo()).get(key) ?? null) : null;
+};
 const readEcosistema = () => {
   if (!existsSync(ECOSISTEMA_FILE)) return ECOSISTEMA_SEED;
   try {
@@ -4197,7 +4222,51 @@ const route = async (request, response) => {
     writeFileSync(join(ECOSISTEMA_IMAGES, name), Buffer.from(match[2], "base64"));
     return sendJson(response, 201, { imagen: name });
   }
-  if (parts[1] === "ecosistema" && !parts[2] && method === "GET") return sendJson(response, 200, { apps: readEcosistema() });
+  if (parts[1] === "ecosistema" && !parts[2] && method === "GET") {
+    const apps = await Promise.all(readEcosistema().map(async (app) => {
+      const workspace = await ecosistemaWorkspace(app);
+      return { ...app, workspace: workspace ? { id: workspace.id, name: workspace.name, path: workspace.path } : null };
+    }));
+    return sendJson(response, 200, { apps });
+  }
+  // "Abrir en Workspaces": the app's workspace; without one, its repo is cloned into ~/dev (or the folder already there
+  // is used) and becomes a workspace, linked to the app from then on.
+  if (parts[1] === "ecosistema" && parts[2] === "abrir" && method === "POST") {
+    const { index } = await readBody(request);
+    const apps = readEcosistema();
+    const app = apps[Number(index)];
+    if (!app) throw new HttpError(404, "Esa app ya no está en el ecosistema");
+    const found = await ecosistemaWorkspace(app);
+    if (found) return sendJson(response, 200, { workspaceId: found.id, created: false });
+    const key = repoKey(app.github);
+    if (!key) throw new HttpError(400, "Esta app no tiene GitHub ni workspace: agrégale su repo o vincúlala a un workspace");
+    // A clone you already have (~/dev, ~/root/personal…) is used as is, so the repo isn't cloned twice.
+    const roots = [join(homedir(), "dev"), join(homedir(), "root", "personal"), join(homedir(), "root"), homedir()];
+    const candidates = roots.flatMap((root) => {
+      try {
+        return readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")).map((entry) => join(root, entry.name));
+      } catch {
+        return [];
+      }
+    });
+    const remotes = await Promise.all(candidates.map((candidate) => (existsSync(join(candidate, ".git")) ? run("git", ["-C", candidate, "remote", "get-url", "origin"], { timeout: 4000 }).then((result) => result.stdout.trim()).catch(() => "") : "")));
+    const local = candidates.find((_, position) => repoKey(remotes[position]) === key);
+    const folder = local ?? join(homedir(), "dev", key.split("/")[1]);
+    if (!existsSync(folder)) {
+      mkdirSync(dirname(folder), { recursive: true });
+      await run("gh", ["repo", "clone", key, folder], { timeout: 300_000 }).catch(() => run("git", ["clone", `https://github.com/${key}.git`, folder], { timeout: 300_000 })).catch((error) => {
+        throw new HttpError(502, `No pude clonar ${key}: ${String(error.stderr || error.message).trim().split("\n").pop()}`);
+      });
+    }
+    const workspace = readWorkspaces().find((candidate) => resolve(candidate.path) === resolve(folder)) ?? createWorkspace({ path: folder, name: app.nombre, group: "Personal" });
+    addWorkspaceToActive(workspace.id);
+    workspaceRepos.at = 0;
+    const saved = apps.map((current, position) => (position === Number(index) ? { ...current, workspaceId: workspace.id } : current));
+    writeFileSync(ECOSISTEMA_FILE, `${JSON.stringify(saved, null, 2)}\n`);
+    broadcast({ type: "ecosistema" });
+    broadcast({ type: "workspaces" });
+    return sendJson(response, 200, { workspaceId: workspace.id, created: true });
+  }
   if (parts[1] === "ecosistema" && !parts[2] && method === "PUT") {
     const apps = cleanEcosistema((await readBody(request)).apps);
     mkdirSync(CONFIG_DIRECTORY, { recursive: true });
