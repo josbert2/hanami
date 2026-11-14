@@ -152,7 +152,7 @@ export const EcosistemaView = () => {
         <button type="button" className="cv-btn" onClick={() => setEditing(null)}>
           Cancelar
         </button>
-        <button type="submit" className="cv-btn is-primary" disabled={!draft.nombre.trim() || isSaving || isUploading}>
+        <button type="submit" className="eco-add" disabled={!draft.nombre.trim() || isSaving || isUploading}>
           Guardar
         </button>
       </div>
