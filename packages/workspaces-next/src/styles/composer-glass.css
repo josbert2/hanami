@@ -66,3 +66,8 @@
   border: 0; background: var(--composer-glass); box-shadow: var(--composer-glass-edge); color: var(--dim);
 }
 :root:root:not([data-scheme="light"]) #composer .quick-actions button:hover { color: var(--ink); }
+
+/* Picker menus (Acceso, Esfuerzo, Modelo…): a long description wraps instead of growing a horizontal scrollbar. */
+.picker-menu { overflow-x: hidden; }
+.picker-menu .picker-text { min-width: 0; }
+.picker-menu .picker-description { white-space: normal; overflow-wrap: anywhere; }
