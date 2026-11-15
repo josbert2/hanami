@@ -662,3 +662,14 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .file-row-line { color: var(--dim-2, #6f7076); font: 11.5px var(--mono); }
 :root[data-scheme="light"] .file-rows { background: rgb(0 0 0 / 0.015); }
 :root[data-scheme="light"] .file-row + .file-row { border-top-color: rgb(0 0 0 / 0.06); }
+
+/* "Retomar" note as a time divider (mockup manual-20261115-1400-aviso-retomar A): a hairline that fades at both ends
+   with the gap in the middle, and the hint in small gray below. */
+:root:root .resume-note { display: block; width: auto; margin: 18px 0 6px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--dim, #8b8b90); font-size: 11.5px; text-align: center; }
+.resume-note-line { display: flex; align-items: center; gap: 12px; }
+.resume-note-line::before, .resume-note-line::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--hairline, rgb(255 255 255 / 0.08)) 30%, var(--hairline, rgb(255 255 255 / 0.08)) 70%, transparent); }
+.resume-note-line > span { display: flex; align-items: center; white-space: pre; }
+.resume-note-line > span > svg { margin-right: 7px; }
+:root:root .resume-note svg { width: 13px; height: 13px; }
+:root:root .resume-note b { color: var(--ink-2, #c9c9cc); font-weight: 500; }
+.resume-note small { display: block; margin-top: 2px; color: var(--dim-2, #5c5d63); font-size: 11px; }

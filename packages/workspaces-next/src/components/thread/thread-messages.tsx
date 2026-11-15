@@ -48,11 +48,15 @@ const LastActivityNote = ({ items }: { items: ThreadItem[] }) => {
   const lastAt = items.reduce((latest, item) => Math.max(latest, item.at ?? 0), 0);
   if (!lastAt || Date.now() - lastAt < RESUME_GAP_MS) return null;
   return (
+    // A thin time divider across the thread (mockup manual-20261115-1400-aviso-retomar A), the hint below it.
     <div className="resume-note">
-      <ResumeIcon />
-      <span>
-        Última actividad hace <b>{formatGap(Date.now() - lastAt)}</b> ({formatWhen(lastAt)}). Escribe y retomas donde quedó.
-      </span>
+      <div className="resume-note-line">
+        <span>
+          <ResumeIcon />
+          Última actividad hace <b>{formatGap(Date.now() - lastAt)}</b> · {formatWhen(lastAt)}
+        </span>
+      </div>
+      <small>Escribe y retomas donde quedó.</small>
     </div>
   );
 };
