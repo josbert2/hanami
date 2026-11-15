@@ -713,3 +713,6 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .file-chip-wrap::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 28px; pointer-events: none; }
 .file-chip-wrap:hover::after { pointer-events: auto; }
 .file-row .file-chip-wrap { justify-self: start; }
+
+/* Status line loader: the ERP's MathCurveLoader in the same soft indigo the pixel grid used. */
+.thinking-curve { color: var(--indigo-soft, #a5b4fc); }

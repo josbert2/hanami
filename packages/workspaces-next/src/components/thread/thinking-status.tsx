@@ -1,4 +1,4 @@
-import { PixelLoader } from "@/components/loaders";
+import { MathCurveLoader } from "@/components/loaders/math-curve-loader";
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "@/api/types";
 import { useNow } from "@/hooks/use-now";
@@ -27,7 +27,8 @@ const whimsicalVerb = (runId: string, elapsedMs: number) => {
 
 const formatTokens = (tokens: number) => (tokens >= 1000 ? `${(tokens / 1000).toFixed(tokens >= 10_000 ? 0 : 1)}k` : String(tokens));
 
-const Pixels = () => <PixelLoader />;
+// The status line runs the ERP's MathCurveLoader (rose trail) instead of the pixel grid.
+const Pixels = () => <MathCurveLoader size={15} className="thinking-curve" />;
 
 const LiveStatus = ({ run }: { run: Run }) => {
   const streaming = useThreadStore((state) => state.streamingByRun[run.runId] ?? "");
