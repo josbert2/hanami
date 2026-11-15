@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run } from "@/api/types";
 import { appearanceText } from "@/components/notify/utils/read-appearance";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { ThreadItem } from "@/components/thread/thread-types";
 import { parseUserMessage } from "@/components/thread/utils/parse-user-message";
@@ -25,6 +26,8 @@ interface PinnedView {
   mid: ReactNode;
   isSpinning: boolean;
   dash: number;
+  // When you sent it: the pill counts the time while Claude works on it.
+  startedAt: number | null;
   topPx: number;
 }
 
@@ -72,7 +75,7 @@ const describeAsk = ({ items, run, permissions }: PinnedInputs, index: number, s
 
   let now: ReactNode;
   if (isWaiting) now = <><b>Esperando tu permiso</b>{progress}</>;
-  else if (run) now = tasks.length ? <><b>{current?.activeForm || current?.subject || "Trabajando"}</b><span> · {Math.min(done + 1, tasks.length)} de {tasks.length}</span></> : <b>Claude está trabajando…</b>;
+  else if (run) now = tasks.length ? <><b>{current?.activeForm || current?.subject || "Trabajando"}</b><span> · {Math.min(done + 1, tasks.length)} de {tasks.length}</span></> : <b>Trabajando en</b>;
   else if (isFinished) now = tasks.length ? `${tasks.length === 1 ? "1 tarea lista" : `${tasks.length} tareas listas`}${took}` : `Claude respondió${took}`;
   else now = <>Claude paró{progress}</>;
 
@@ -93,6 +96,7 @@ const describeAsk = ({ items, run, permissions }: PinnedInputs, index: number, s
     mid,
     isSpinning,
     dash: (isSpinning ? PINNED_ASK_SPIN_SHARE : share) * RING,
+    startedAt: ask.at ?? null,
   };
 };
 
@@ -111,6 +115,25 @@ const computeView = (inputs: PinnedInputs, thread: HTMLElement, container: HTMLE
   const headerHeight = thread.querySelector<HTMLElement>(".thread-header")?.offsetHeight || PINNED_ASK_FALLBACK_HEADER_PX;
   return { content: cache.content, topPx: headerHeight + PINNED_ASK_TOP_GAP_PX };
 };
+
+// How long it has been working on it, ticking every second ("1:42").
+const Elapsed = ({ since }: { since: number }) => {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((now - since) / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const label = minutes >= 60 ? `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}` : `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+  return <span className="pinned-ask-time">{label}</span>;
+};
+
+const CLAUDE_MARK = (
+  <span className="pinned-ask-claude">
+    <ClaudeAsterisk />
+  </span>
+);
 
 // Mensaje fijado (Ajustes → Apariencia): once your last message scrolls out of view, a pill floats under the header
 // with what you asked in a few words and how far Claude got ("Claude respondió en 42 s"). A click takes you back to
@@ -172,19 +195,31 @@ export const PinnedAsk = () => {
     <div className="pinned-ask-wrap" hidden={!view} style={view ? { top: view.topPx } : undefined} onClick={goToMessage}>
       {view ? (
         <button type="button" className="pinned-ask" data-status={view.status} aria-label={`Ir a tu mensaje: ${view.summary}`}>
+          {/* Mockup manual-20261115-1300-pill-trabajando, A: one glass line — the ring with Claude's mark, what it's
+              doing on «your message», the time it's been at it and a round "Ir". */}
           <span className={`pinned-ask-ring${view.isSpinning ? " is-spinning" : ""}`}>
             <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
               <circle cx="17" cy="17" r="13" className="pinned-ask-track"></circle>
               <circle cx="17" cy="17" r="13" className="pinned-ask-fill" strokeDasharray={`${view.dash} ${RING}`}></circle>
             </svg>
-            <span className="pinned-ask-mid">{view.mid}</span>
+            <span className="pinned-ask-mid">{view.mid ?? CLAUDE_MARK}</span>
           </span>
           <span className="pinned-ask-line">
-            <span className="pinned-ask-sum">{view.summary}</span>
-            <span className="pinned-ask-now">{view.now}</span>
+            {view.status === "working" && view.isSpinning ? (
+              <>
+                <span className="pinned-ask-now">{view.now}</span>
+                <span className="pinned-ask-sum">«{view.summary}»</span>
+              </>
+            ) : (
+              <>
+                <span className="pinned-ask-sum">«{view.summary}»</span>
+                <span className="pinned-ask-now">· {view.now}</span>
+              </>
+            )}
           </span>
+          {(view.status === "working" || view.status === "waiting") && view.startedAt ? <Elapsed since={view.startedAt} /> : null}
           <span className="pinned-ask-go">
-            Ver mensaje
+            Ir
             <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
               <path d="M12 19V5M6 11l6-6 6 6"></path>
             </svg>

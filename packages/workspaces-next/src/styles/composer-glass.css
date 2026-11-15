@@ -113,3 +113,31 @@
 :root:root #composer .attachment-remove:hover { color: var(--ink); background: #34353b; }
 :root[data-scheme="light"] #composer .attachment-remove { background: #e6e6ea; box-shadow: 0 0 0 2px #fff; }
 :root:root #composer .attachment.is-uploading .attachment-remove { opacity: 0; pointer-events: none; }
+
+/* Mensaje fijado (mockup manual-20261115-1300-pill-trabajando, A): one glass pill line — the ring (smaller) with
+   Claude's mark inside, «your message» next to what it's doing, the elapsed time and a round "Ir". */
+:root:root .pinned-ask {
+  gap: 10px; padding: 5px 6px 5px 6px; border: 0; border-radius: 99px; corner-shape: round; max-width: min(560px, 100%);
+  background: rgb(18 19 23 / 0.82); --glass-blur: blur(16px) saturate(140%); backdrop-filter: var(--glass-blur);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 14px 30px rgb(0 0 0 / 0.45);
+}
+:root:root .pinned-ask-ring { width: 26px; height: 26px; }
+:root:root .pinned-ask-ring > svg { width: 26px; height: 26px; }
+:root:root .pinned-ask-mid svg { transform: none; animation: none; }
+:root:root .pinned-ask-ring.is-spinning .pinned-ask-mid svg { animation: none; }
+:root:root .pinned-ask-track { stroke: rgb(255 255 255 / 0.1); stroke-width: 2.5; }
+:root:root .pinned-ask-fill { stroke-width: 2.5; }
+:root:root .pinned-ask-mid { font-size: 10.5px; }
+.pinned-ask-claude { display: grid; place-items: center; }
+:root:root .pinned-ask-claude svg { width: 12px; height: 12px; fill: #e8825a; stroke: none; }
+:root:root .pinned-ask-mid .pinned-ask-check { width: 12px; height: 12px; }
+:root:root .pinned-ask-line { flex-direction: row; align-items: baseline; gap: 5px; min-width: 0; font-size: 13px; }
+:root:root .pinned-ask-sum { flex: 0 1 auto; min-width: 0; font-size: 13px; font-weight: 500; color: var(--ink); }
+:root:root .pinned-ask-now { flex: 0 1 auto; font-size: 13px; color: var(--dim); }
+:root:root .pinned-ask-now b { font-weight: 400; color: var(--dim); }
+.pinned-ask-time { flex: none; font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: #6f7076; font-variant-numeric: tabular-nums; }
+:root:root .pinned-ask-go {
+  height: 26px; padding: 0 10px; border-radius: 99px !important; corner-shape: round; background: rgb(255 255 255 / 0.06);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); font-size: 12.5px; font-weight: 500; color: var(--ink);
+}
+:root[data-scheme="light"] .pinned-ask { background: rgb(250 250 252 / 0.9); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), 0 10px 24px rgb(0 0 0 / 0.12); }
