@@ -141,3 +141,15 @@
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); font-size: 12.5px; font-weight: 500; color: var(--ink);
 }
 :root[data-scheme="light"] .pinned-ask { background: rgb(250 250 252 / 0.9); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), 0 10px 24px rgb(0 0 0 / 0.12); }
+
+/* Branch chip as soft text (mockup manual-20261115-1700-chip-rama B): branch in white, then "· • 35 cambios" in gray with
+   an amber dot and "· ↓ 2" in blue; no box until you hover it. */
+:root:root #composer .branch-chip { gap: 6px; font-size: 12.5px; font-weight: 400; }
+:root:root #composer .branch-chip #branch-name { color: var(--ink); }
+:root:root #composer .branch-chip :is(.branch-dirty, .branch-behind) { display: inline-flex; align-items: center; gap: 5px; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--dim, #a1a1a6); font: 400 12px var(--font); }
+:root:root #composer .branch-chip :is(.branch-dirty, .branch-behind)[hidden] { display: none; }
+:root:root #composer .branch-chip :is(.branch-dirty, .branch-behind)::before { content: "·"; margin-right: 1px; color: #3c3d42; }
+:root:root #composer .branch-chip .branch-dirty::after { content: ""; order: -1; width: 5px; height: 5px; border-radius: 50%; corner-shape: round; background: #f5a524; }
+:root:root #composer .branch-chip .branch-dirty::before { order: -2; }
+:root:root #composer .branch-chip .branch-behind { color: #7cb7ff; }
+:root:root[data-scheme="light"] #composer .branch-chip :is(.branch-dirty, .branch-behind)::before { color: #c4c4c8; }

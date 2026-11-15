@@ -149,8 +149,8 @@ export const BranchChip = ({ workspaceId, git }: BranchChipProps) => {
       >
         <BranchChipIcon />
         <span id="branch-name">{git?.branch ?? ""}</span>
-        <span className="branch-dirty" id="branch-dirty" hidden={!git?.dirtyFiles}>
-          {git?.dirtyFiles ? `${git.dirtyFiles} sin commit` : ""}
+        <span className="branch-dirty" id="branch-dirty" hidden={!git?.dirtyFiles} title={git?.dirtyFiles ? `${git.dirtyFiles} archivo${plural(git.dirtyFiles)} sin commit` : undefined}>
+          {git?.dirtyFiles ? `${git.dirtyFiles} cambio${plural(git.dirtyFiles)}` : ""}
         </span>
         <span className="branch-behind" id="branch-behind" hidden={!behind}>
           {behind ? `↓ ${behind}` : ""}
