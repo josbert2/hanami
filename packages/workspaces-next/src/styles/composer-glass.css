@@ -22,7 +22,9 @@
 :root:root:not([data-scheme="light"]) #composer textarea { padding: 14px 16px 4px; }
 :root:root:not([data-scheme="light"]) #composer .composer-field:has(.composer-corner > :not([hidden])) textarea { padding-right: 190px; }
 :root:root:not([data-scheme="light"]) #composer .composer-field .attachments { padding: 12px 16px 0; }
-:root:root:not([data-scheme="light"]) #composer .composer-field:has(.composer-corner > :not([hidden])) .attachments:not([hidden]) { padding-top: 42px; }
+/* The corner floats over the field: attachments keep clear of it on the right instead of being pushed a row down. */
+:root:root:not([data-scheme="light"]) #composer .composer-field:has(.composer-corner > :not([hidden])) .attachments:not([hidden]) { padding-right: 240px; }
+:root:root:not([data-scheme="light"]) #composer .composer-field:has(.composer-corner > :not([hidden])):has(.attachments:not([hidden])) textarea { padding-right: 16px; }
 
 /* Top-right corner: branch and drafts, quiet */
 .composer-corner { position: absolute; top: 9px; right: 10px; z-index: 2; display: flex; align-items: center; gap: 4px; }
