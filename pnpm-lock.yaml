@@ -568,8 +568,8 @@ importers:
         specifier: ^6.0.1
         version: 6.0.1(@voidzero-dev/vite-plus-core@0.1.20(@types/node@25.6.0)(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))
       mochi-lens:
-        specifier: npm:@josbert2/mochi-lens@^1.0.0
-        version: '@josbert2/mochi-lens@1.0.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(esbuild@0.28.0)(eslint@10.4.0(jiti@2.7.0))(oxlint-tsgolint@0.22.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(rollup@4.44.1)(vite-plus@0.1.20(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@voidzero-dev/vite-plus-core@0.1.20(@types/node@25.6.0)(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))'
+        specifier: npm:@josbert2/mochi-lens@^1.0.1
+        version: '@josbert2/mochi-lens@1.0.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(esbuild@0.28.0)(eslint@10.4.0(jiti@2.7.0))(oxlint-tsgolint@0.22.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(rollup@4.44.1)(vite-plus@0.1.20(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@voidzero-dev/vite-plus-core@0.1.20(@types/node@25.6.0)(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))'
       pixelmatch:
         specifier: ^7.2.0
         version: 7.2.0
@@ -1752,8 +1752,8 @@ packages:
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
 
-  '@josbert2/mochi-lens@1.0.0':
-    resolution: {integrity: sha512-ybWzhsh6sazr5rsy+24YbuDQVZpYjO2Obmv/AYFKpoLOZDBzxA8gaEwNaONPzbHB/ah26yMDZqQHAtI+N+D9Ag==, tarball: https://npm.pkg.github.com/download/@josbert2/mochi-lens/1.0.0/0e7ee4c280a56628002cf31c840e5d480db61557}
+  '@josbert2/mochi-lens@1.0.1':
+    resolution: {integrity: sha512-J8ojVKe7yJJvfXvu/jVUmloeFntXd5//VzyhTlvYQ9eaXSf3Kwi+EKW6jODKwVbOcDKIARwEvyagdlKPoa32bw==, tarball: https://npm.pkg.github.com/download/@josbert2/mochi-lens/1.0.1/d7eeb16503a5b87d1b11f05286154dbf395e127a}
     hasBin: true
     peerDependencies:
       esbuild: '>=0.18.0'
@@ -8145,7 +8145,7 @@ snapshots:
     dependencies:
       minipass: 7.1.2
 
-  '@josbert2/mochi-lens@1.0.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(esbuild@0.28.0)(eslint@10.4.0(jiti@2.7.0))(oxlint-tsgolint@0.22.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(rollup@4.44.1)(vite-plus@0.1.20(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@voidzero-dev/vite-plus-core@0.1.20(@types/node@25.6.0)(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))':
+  '@josbert2/mochi-lens@1.0.1(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(esbuild@0.28.0)(eslint@10.4.0(jiti@2.7.0))(oxlint-tsgolint@0.22.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(rollup@4.44.1)(vite-plus@0.1.20(@opentelemetry/api@1.9.1)(@types/node@25.6.0)(@voidzero-dev/vite-plus-core@0.1.20(@types/node@25.6.0)(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))(esbuild@0.28.0)(jiti@2.7.0)(publint@0.3.18)(terser@5.46.2)(tsx@4.20.3)(typescript@5.9.3)(yaml@2.9.0))':
     dependencies:
       '@babel/core': 7.29.0
       '@babel/types': 7.29.8
