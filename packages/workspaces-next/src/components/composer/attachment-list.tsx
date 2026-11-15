@@ -31,13 +31,11 @@ const PasteCard = ({ attachment }: { attachment: PasteAttachment }) => {
   const size = attachment.text.length >= PASTE_THOUSAND_CHARS ? `${(attachment.text.length / PASTE_THOUSAND_CHARS).toFixed(1).replace(".", ",")} k caracteres` : `${attachment.text.length} caracteres`;
   return (
     <div className="attachment is-paste" data-attachment={attachment.id} title={attachment.text.slice(0, ATTACHMENT_TITLE_CHARS)}>
-      <span className="paste-sheet" aria-hidden="true">
-        {previewLines.map((line, lineIndex) => (
-          <i key={lineIndex}>{line.trim().slice(0, PASTE_PREVIEW_LINE_CHARS)}</i>
-        ))}
+      <span className="paste-sheet" aria-hidden="true" title={previewLines.map((line) => line.trim().slice(0, PASTE_PREVIEW_LINE_CHARS)).join("\n")}>
+        {"{ }"}
       </span>
-      <span className="paste-info">
-        <b>Texto pegado</b>
+      <span className="attachment-text">
+        <b>Pegado</b>
         <small>
           {attachment.lines} {attachment.lines === 1 ? "línea" : "líneas"} · {size}
         </small>
@@ -52,9 +50,9 @@ const QuoteCard = ({ attachment }: { attachment: QuoteAttachment }) => (
     <span className="quote-mark" aria-hidden="true">
       <QuoteIcon sizePx={15} />
     </span>
-    <span className="paste-info">
-      <b>{attachment.source?.label ?? "Cita"}</b>
-      <small>{attachment.text.replace(/\s+/g, " ").slice(0, QUOTE_PREVIEW_CHARS)}</small>
+    <span className="attachment-text">
+      <b>Cita</b>
+      <small>{attachment.source?.label ?? attachment.text.replace(/\s+/g, " ").slice(0, QUOTE_PREVIEW_CHARS)}</small>
     </span>
     <RemoveButton attachmentId={attachment.id} label="Quitar cita" />
   </div>
@@ -62,8 +60,14 @@ const QuoteCard = ({ attachment }: { attachment: QuoteAttachment }) => (
 
 const ReferenceCard = ({ attachment }: { attachment: ReferenceAttachment }) => (
   <div className="attachment is-image is-reference" data-attachment={attachment.id} title={`Referencia: ${attachment.reference.app} · ${attachment.reference.title}`}>
-    <img src={attachment.reference.thumbUrl} alt={attachment.reference.app} />
-    <span className="reference-tag">{attachment.reference.app}</span>
+    <span className="attachment-thumb">
+      <img src={attachment.reference.thumbUrl} alt={attachment.reference.app} />
+      <span className="reference-tag">{attachment.reference.app}</span>
+    </span>
+    <span className="attachment-text">
+      <b>Referencia</b>
+      <small>{attachment.reference.title}</small>
+    </span>
     <RemoveButton attachmentId={attachment.id} label="Quitar referencia" />
   </div>
 );
@@ -82,24 +86,34 @@ const FileCard = ({ attachment }: { attachment: FileAttachment }) => {
   const stateClass = attachment.status === "uploading" ? " is-uploading" : attachment.status === "error" ? " is-error" : "";
   const ring = attachment.status === "uploading" ? <UploadRing progress={attachment.progress} /> : null;
   const remove = <RemoveButton attachmentId={attachment.id} label={`Quitar ${attachment.name}`} />;
+  const extension = (attachment.name.split(".").pop() ?? "").slice(0, FILE_EXTENSION_CHARS).toUpperCase();
+  const meta = attachment.status === "uploading" ? `Subiendo ${attachment.progress}%` : attachment.status === "error" ? "No se pudo subir" : extension || "Archivo";
+  const text = (
+    <span className="attachment-text">
+      <b>{attachment.name}</b>
+      <small>{meta}</small>
+    </span>
+  );
   if (attachment.isImage) {
     return (
       <div className={`attachment is-image${stateClass}`} data-attachment={attachment.id} title={attachment.name}>
-        <img src={attachment.url} alt={attachment.name} />
-        {ring}
+        <span className="attachment-thumb">
+          <img src={attachment.url} alt={attachment.name} />
+          {ring}
+        </span>
+        {text}
         {remove}
       </div>
     );
   }
-  const extension = (attachment.name.split(".").pop() ?? "").slice(0, FILE_EXTENSION_CHARS).toUpperCase();
   return (
     <div className={`attachment is-file${stateClass}`} data-attachment={attachment.id} title={attachment.name} style={{ "--kind": fileKindColor(attachment.name) }}>
       <span className="attachment-icon">
         <FileSheetIcon />
         {extension ? <i>{extension}</i> : null}
       </span>
-      <span className="attachment-name">{attachment.name}</span>
       {ring}
+      {text}
       {remove}
     </div>
   );
