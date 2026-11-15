@@ -6,7 +6,7 @@ import { useLiveEvent } from "@/live/use-live-event";
 import { readStoredText } from "@/utils/read-stored-text";
 import { savePref } from "@/utils/save-pref";
 import { ENVIRONMENT_PINNED_REFRESH_MS, ENVIRONMENT_PIN_KEY, ISLAND_CLEARANCE_PX, ISLAND_MIN_ROOM_PX, PANEL_EDGE_PX, PANEL_GAP_PX, PANEL_PINNED_INSET_PX, PANEL_PINNED_WIDTH_PX, PANEL_WIDTH_PX, TRIGGER_BRANCH_MAX_CHARS } from "./environment-constants";
-import { FolderIcon, GitBranchIcon } from "./environment-icons";
+import { GitBranchIcon } from "./environment-icons";
 import { EnvironmentPanel } from "./environment-panel";
 import { environmentQuery } from "./environment-queries";
 import type { Environment, EnvironmentMenu } from "./environment-types";
@@ -67,6 +67,13 @@ const useIslandClearance = (triggerRef: RefObject<HTMLButtonElement | null>) => 
     };
   }, [triggerRef]);
 };
+
+// "Sin git": the branch crossed out (a folder read as a second Archivos once this moved to the right bar).
+const NoGitIcon = () => (
+  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 4v10M6 14a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM18 5.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM18 10.5c0 4-6 3-11.2 5.4M3.5 3.5l17 17" />
+  </svg>
+);
 
 // "Entorno" at the top right of the thread header: a pill with the branch (and a dot when there are uncommitted
 // changes) that opens the panel anchored under it. Esc or a click outside closes it; the data is reread on open
@@ -208,7 +215,7 @@ export const EnvironmentButton = ({ workspace, runs }: { workspace: Workspace; r
         data-tip={isOpen ? undefined : tip}
         onClick={() => (isPinned ? void environment.refetch() : isOpen ? close() : open())}
       >
-        {data && !data.isGit ? <FolderIcon /> : <GitBranchIcon size={15} />}
+        {data && !data.isGit ? <NoGitIcon /> : <GitBranchIcon size={15} />}
         {text ? <span className="env-trigger-text">{truncateMiddle(text, TRIGGER_BRANCH_MAX_CHARS)}</span> : null}
         {isDirty ? <span className="env-trigger-dot" aria-hidden="true" /> : null}
       </button>

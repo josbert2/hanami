@@ -3,6 +3,7 @@ import { composerWorkspaceQuery } from "@/components/composer/composer-queries";
 import { useSidePanel, type SurfaceId } from "@/components/side-panel";
 import { SURFACE_TITLES } from "@/components/side-panel/side-panel-constants";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { RAIL_SLOTS } from "./tool-rail-slot";
 import "@/styles/tool-rail.css";
 
 // The right-hand bar (like the Code tab of Claude's app): the side panel's surfaces one click away, the uncommitted
@@ -37,11 +38,18 @@ export const ToolRail = () => {
       {id === "diff" && dirty ? <span className="tool-rail-count">{dirty > 99 ? "99+" : dirty}</span> : null}
     </button>
   );
+  // Mockup manual-20261115-1900-cabecera-rail A: the team's agents on top, then two groups, Código (files, git, PRs,
+  // and the Entorno panel) and Ejecutar (terminal, browser, device and Lens' eye). The header portals its pieces into
+  // the slots (tool-rail-slot.tsx).
   return (
     <nav className="tool-rail" aria-label="Herramientas del workspace">
+      <div className="tool-rail-slot is-agents" id={RAIL_SLOTS.agents} />
       {TOP.map(button)}
+      <div className="tool-rail-slot" id={RAIL_SLOTS.code} />
       <span className="tool-rail-gap" />
+      <span className="tool-rail-sep" aria-hidden="true" />
       {BOTTOM.map(button)}
+      <div className="tool-rail-slot" id={RAIL_SLOTS.run} />
     </nav>
   );
 };

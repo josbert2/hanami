@@ -24,3 +24,24 @@ body:not([data-view="workspaces"]) .tool-rail { display: none; }
 /* The content card in the same #08090B: the whole window reads as one dark surface. Bundled before app.css's
    `.app > .main { background: var(--ground) }`, so it needs the extra :root to win; glass modes keep it transparent. */
 :root:not([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app > .main { background: #08090b; }
+
+/* Slots the header portals into (tool-rail-slot.tsx, mockup cabecera-rail A). */
+.tool-rail-slot { display: contents; }
+.tool-rail-sep { width: 20px; height: 1px; margin: 4px 0; background: var(--hairline, rgb(255 255 255 / 0.07)); }
+/* Agents on top: their faces stacked down the bar, overlapping, with the unread/waiting count on the corner. */
+.tool-rail .tool-rail-slot.is-agents .team { display: flex; justify-content: center; margin-bottom: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--hairline, rgb(255 255 255 / 0.07)); }
+.tool-rail .team-trigger { width: 34px; height: auto; padding: 4px 0; flex-direction: column; justify-content: center; gap: 0; border-radius: 9px; }
+.tool-rail .team-faces { flex-direction: column; }
+.tool-rail .team-faces :is(.team-face, .tc-face) + :is(.team-face, .tc-face) { margin-left: 0; margin-top: -6px; }
+.tool-rail .team-faces :is(.team-face, .tc-face) { --ring: #08090b; }
+.tool-rail .team-queue-count { margin-top: 3px; font-size: 10px; }
+.tool-rail .team-unread { position: absolute; top: -3px; right: -3px; }
+/* Entorno and Lens' eye as rail buttons: icon only (the branch or "Sin git" stays in the tooltip and the panel). */
+.tool-rail :is(#env-trigger, #open-lens) {
+  position: relative; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
+  background: none; box-shadow: none; color: var(--dim); cursor: pointer;
+}
+.tool-rail :is(#env-trigger, #open-lens):hover, .tool-rail #env-trigger.is-open { background: #18181a; color: var(--ink); }
+.tool-rail #env-trigger .env-trigger-text { display: none; }
+.tool-rail #env-trigger .env-trigger-dot { position: absolute; top: 6px; right: 6px; margin: 0; }
+.tool-rail :is(#env-trigger, #open-lens) svg { width: 17px; height: 17px; }

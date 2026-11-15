@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { workspacesQuery } from "@/api/queries";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { WindowControls } from "@/components/shell/window-controls";
+import { RailSlot } from "@/components/shell/tool-rail-slot";
 
 export interface ThreadHeaderActions {
   onOpenLens?: () => void;
@@ -204,13 +205,21 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
       </h1>
       <div className="tabbar-actions">
         <PedidosChip workspaceId={workspace.id} />
-        <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={sessionId} />
         <PlanButton />
         <ListsHistoryButton workspaceId={workspace.id} />
-        <EnvironmentButton workspace={workspace} runs={runs} />
         <span className="tabbar-sep" aria-hidden="true" />
         {workspace.scratch ? null : <LensScanSwitch workspace={workspace} />}
-        <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} isScratch={workspace.scratch} />
+        {/* The project's pieces live in the right bar (mockup cabecera-rail A): agents on top, Entorno with the code
+            tools, Lens' eye with the ones that run things. */}
+        <RailSlot slot="agents">
+          <TeamButton workspaceId={workspace.id} workspaceName={workspace.name} sessionId={sessionId} />
+        </RailSlot>
+        <RailSlot slot="code">
+          <EnvironmentButton workspace={workspace} runs={runs} />
+        </RailSlot>
+        <RailSlot slot="run">
+          <LensButton workspaceId={workspace.id} onOpenLens={onOpenLens} isScratch={workspace.scratch} />
+        </RailSlot>
         <MoreActions workspace={workspace} canLearn={canLearn} onLearnSession={onLearnSession} />
         <button type="button" className="header-icon dev-toggle" id="toggle-dev" aria-pressed={isDevOpen} aria-label="Panel lateral" title="Panel lateral" onClick={onToggleDev}>
           <PanelIcon />
