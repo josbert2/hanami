@@ -632,3 +632,17 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 }
 /* A timer, not decoration: it keeps its 10s even with Movimiento off (that rule zeroes every animation). */
 :root[data-pref-motion="off"] .tabbar-tail-state.is-done .tabbar-done-timer circle { animation-duration: 10s !important; }
+
+/* State changes move instead of popping: the check slides in from the right and lands with a small bounce; when it
+   leaves, the close "x" slides back into its place. The rail's check pops in the same way. They keep their motion
+   even with Movimiento off (that rule zeroes every animation), as they say what just happened. */
+@keyframes tab-state-in { from { opacity: 0; transform: translateX(8px) scale(0.6); } 70% { opacity: 1; transform: translateX(-1px) scale(1.08); } to { opacity: 1; transform: none; } }
+@keyframes tab-close-in { from { opacity: 0; transform: translateX(-8px) rotate(-45deg); } to { opacity: 1; transform: none; } }
+@keyframes rail-check-in { from { opacity: 0; transform: translateY(4px) scale(0.4); } 70% { opacity: 1; transform: scale(1.15); } to { opacity: 1; transform: none; } }
+:root:root .tabbar-tail-state.is-done { animation: tab-state-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+:root:root .tabbar-close { animation: tab-close-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+:root:root .app > .sidebar #workspace-list .workspace-avatar.is-ok::after { animation: rail-check-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+:root[data-pref-motion="off"] .tabbar-tail-state.is-done { animation-duration: 320ms !important; }
+:root[data-pref-motion="off"] .tabbar-close { animation-duration: 240ms !important; }
+:root[data-pref-motion="off"] .app > .sidebar #workspace-list .workspace-avatar.is-ok::after { animation-duration: 320ms !important; }
+@media (prefers-reduced-motion: reduce) { :root:root :is(.tabbar-tail-state.is-done, .tabbar-close) { animation: none; } }
