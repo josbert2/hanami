@@ -47,7 +47,7 @@
 .mk-modes { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px; }
 .mk-modes button { height: 24px; padding: 0 9px; border: 0; border-radius: 999px; background: none; color: var(--dim); font-size: 11.5px; cursor: pointer; }
 .mk-modes button[aria-checked="true"] { background: var(--tab-on); color: var(--ink); }
-.mk-history-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 4px; padding: 0 2px; scrollbar-width: thin; }
+.mk-history-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 4px; padding: 0 2px; }
 .mk-history-ghost { height: 62px; border-radius: 14px; background: var(--tab-on); opacity: 0.5; }
 .mk-history-empty { margin: 16px 8px; font-size: 12.5px; color: var(--dim); text-align: center; text-wrap: pretty; }
 .mk-ws { display: grid; gap: 2px; }
@@ -104,7 +104,7 @@
 .mk-device iframe { flex: 1; width: 100%; min-height: 100%; border: 0; background: #fff; }
 
 /* Changes */
-.mk-changes { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; }
+.mk-changes { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .mk-pick { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--hairline-strong); border-radius: 9px; background: none; color: var(--ink); font-size: 12px; cursor: pointer; }
 .mk-pick svg { fill: none; stroke: currentColor; stroke-width: 2; }
 .mk-pick[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -126,7 +126,7 @@
 @keyframes mk-dot { 50% { opacity: 0.35; } }
 
 /* New mockup: the questions */
-.mk-new-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 10px; scrollbar-width: thin; }
+.mk-new-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 10px; }
 .mk-questions { gap: 14px; }
 .mk-question { display: grid; gap: 7px; }
 .mk-question h4 { font-size: 12.5px; font-weight: 600; color: var(--ink); }
