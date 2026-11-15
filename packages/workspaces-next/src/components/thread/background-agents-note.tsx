@@ -1,4 +1,4 @@
-import { PixelLoader } from "@/components/loaders";
+import { MathCurveLoader } from "@/components/loaders/math-curve-loader";
 import { useNow } from "@/hooks/use-now";
 import { useBackgroundStore } from "@/live/background-store";
 import { THINKING_TICK_MS } from "./thread-constants";
@@ -11,17 +11,17 @@ export const BackgroundAgentsNote = ({ sessionId }: { sessionId: string | null }
   const now = useNow(THINKING_TICK_MS);
   if (!entry?.tasks.length) return null;
   const count = entry.tasks.length;
+  // One pill (mockup manual-20261115-1800-agentes-fondo-heart C): the heart loader, how many, what they're on, the time;
+  // the promise to report back underneath.
   return (
     <div className="background-agents" role="status">
-      <span className="thinking-pill">
-        <PixelLoader />
-        <span className="shimmer">{count === 1 ? "1 agente trabajando en segundo plano" : `${count} agentes trabajando en segundo plano`}</span>
+      <span className="background-agents-pill">
+        <MathCurveLoader variant="heart" size={16} className="thinking-curve" />
+        <b>{count === 1 ? "1 agente" : `${count} agentes`}</b>
+        <span className="background-agents-list">{entry.tasks.map((task) => task.description).join(" · ")}</span>
         <span className="thinking-timer">{formatElapsed(now - entry.since)}</span>
       </span>
-      <span className="background-agents-list">
-        {entry.tasks.map((task) => task.description).join(" · ")}
-        <small>Te aviso cuando Claude retome con lo que traigan.</small>
-      </span>
+      <small className="background-agents-hint">Te aviso cuando Claude retome con lo que traigan.</small>
     </div>
   );
 };

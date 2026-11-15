@@ -234,6 +234,8 @@ const curves: CurveConfig[] = [
     {
         name: 'heart',
         tag: 'r = a(1 + cosθ)',
+        // The curve spans y 9→55: centered and enlarged so it fills a small box.
+        fit: 'translate(50 50) scale(1.6) translate(-50 -32)',
         rotate: false, particleCount: 74, trailSpan: 0.36, durationMs: 6200,
         rotationDurationMs: 36000, pulseDurationMs: 5200, strokeWidth: 4.9,
         point(p, s) {
@@ -366,7 +368,7 @@ export function MathCurveLoader({
             const detailScale = getDetailScale(time, config, phaseOffsetRef.current);
             const rotation = getRotation(time, config, phaseOffsetRef.current);
 
-            group.setAttribute('transform', `rotate(${rotation} 50 50)`);
+            group.setAttribute('transform', `rotate(${rotation} 50 50) ${config.fit ?? ''}`);
             path.setAttribute('d', buildPath(config, detailScale));
 
             particles.forEach((node, index) => {

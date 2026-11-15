@@ -75,8 +75,12 @@
 
 /* Agents still working in the background after their run ended (components/thread/background-agents-note.tsx). */
 .background-agents { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 0 16px; animation: fade-in 300ms ease both; }
-.background-agents .pixels { grid-template-columns: repeat(3, 3px); gap: 1.5px; }
-.background-agents .pixels i { width: 3px; height: 3px; border-radius: 0.75px; }
-.background-agents .shimmer { font-size: 13px; font-weight: 500; }
-.background-agents-list { display: grid; gap: 2px; padding-left: 14px; color: var(--dim); font-size: 12.5px; }
-.background-agents-list small { color: var(--dim-3); font-size: 11.5px; }
+/* One pill (mockup agentes-fondo-heart C): heart loader · "1 agente" · tasks · time, the hint below in small gray. */
+.background-agents { gap: 6px; }
+.background-agents-pill { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 12px 5px 9px; border-radius: 999px; corner-shape: round; background: rgb(255 255 255 / 0.035); box-shadow: inset 0 0 0 1px var(--hairline, rgb(255 255 255 / 0.08)); color: var(--dim); font-size: 12.5px; }
+.background-agents-pill b { flex: none; font-weight: 500; color: var(--ink); }
+.background-agents-list { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.background-agents-pill :is(.background-agents-list, .thinking-timer)::before { content: "·"; margin-right: 8px; color: #3c3d42; }
+.background-agents-pill .thinking-timer { flex: none; color: var(--dim-3, #6f7076); font: 11.5px var(--mono); }
+.background-agents-hint { padding-left: 14px; color: var(--dim-3, #6f7076); font-size: 12px; }
+:root[data-scheme="light"] .background-agents-pill { background: rgb(0 0 0 / 0.03); }
