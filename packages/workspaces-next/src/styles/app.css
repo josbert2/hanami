@@ -604,13 +604,13 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root[data-scheme="light"] :hover::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.22); }
 
 /* Rail "working" signal: a clean little spinning arc on the mark's corner (was a squarish 9px ring that read as a
-   blob), with a ring in the rail's own color so it detaches from the active square. */
+   blob), sized like the unread count badge on the opposite corner (14px), with a ring in the rail's own color so it detaches from the active square. */
 :root:root .app > .sidebar #workspace-list .workspace-avatar.is-working::after {
-  right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; corner-shape: round; box-sizing: border-box;
-  border: 1.5px solid rgb(255 255 255 / 0.12); border-top-color: var(--state-working, var(--accent)); border-right-color: transparent;
+  right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; corner-shape: round; box-sizing: border-box;
+  border: 2px solid rgb(255 255 255 / 0.12); border-top-color: var(--state-working, var(--accent)); border-right-color: transparent;
   background: transparent; box-shadow: 0 0 0 2px #08090b;
 }
-:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after { box-shadow: none; right: 1px; bottom: 1px; }
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after { right: -5px; bottom: -5px; }
 
 /* Finished (unread) tab: the green check with a thin ring around it that runs out over 10s, like a timer, then the
    check stays on its own until you open the tab. */
