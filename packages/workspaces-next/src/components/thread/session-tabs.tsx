@@ -5,6 +5,8 @@ import "@/styles/tabbar-claude.css";
 
 // How long the success sweep takes to cross a tab that just finished (matches its CSS animation).
 const JUST_DONE_SWEEP_MS = 1800;
+// The tab you are on when it finishes shows the green check and its timer ring this long, then goes back to normal.
+const ACTIVE_DONE_MS = 10_000;
 import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -195,6 +197,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // A tab you're not on that just finished: a success sweep crosses it once (then it stays tinted while unread).
   const previousStatuses = useRef(new Map<string, SessionTabStatus>());
   const [justDoneKeys, setJustDoneKeys] = useState<string[]>([]);
+  const [activeDoneKeys, setActiveDoneKeys] = useState<string[]>([]);
   const statusSignature = shown.map((tab) => `${tab.key}:${statusFor(tab)}:${tab.isActive ? 1 : 0}`).join("|");
   // When each tab turned «terminó sin leer» (kept across reloads): after UNREAD_CALM_MS its glowing border calms down
   // to the «Línea abajo» beam. A tab already unread when first seen starts counting then.
@@ -216,11 +219,17 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
 
   useEffect(() => {
     const finished: string[] = [];
+    const finishedHere: string[] = [];
     for (const tab of shownRef.current) {
       const status = statusFor(tab);
       const before = previousStatuses.current.get(tab.key);
       if (before && isBusyStatus(before) && status === "unread" && !tab.isActive) finished.push(tab.key);
+      if (before === "working" && !isBusyStatus(status) && status !== "error" && tab.isActive) finishedHere.push(tab.key);
       previousStatuses.current.set(tab.key, status);
+    }
+    if (finishedHere.length) {
+      setActiveDoneKeys((keys) => [...keys, ...finishedHere]);
+      window.setTimeout(() => setActiveDoneKeys((keys) => keys.filter((key) => !finishedHere.includes(key))), ACTIVE_DONE_MS);
     }
     if (!finished.length) return;
     setJustDoneKeys((keys) => [...keys, ...finished]);
@@ -672,7 +681,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                 <span className="tabbar-title" onDoubleClick={() => !tab.isDraft && tab.sessionId && setRenamingKey(tab.key)}>{tab.title}</span>
               )}
               <span className="tabbar-end">
-                <TabTailState status={status} />
+                <TabTailState status={activeDoneKeys.includes(tab.key) && !isBusyStatus(status) ? "unread" : status} />
                 {canClose ? (
                   <button type="button" className="tabbar-close" data-tab-close="" tabIndex={-1} aria-hidden="true">
                     <TabCloseIcon />
