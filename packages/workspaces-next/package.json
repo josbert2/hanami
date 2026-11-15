@@ -27,6 +27,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",
+    "react-scan-lens": "link:/home/jos/root/personal/react-scan-lens/packages/scan",
     "tailwindcss": "^4.2.4",
     "typescript": "^5.9.3",
     "vite": "^6.3.5"
