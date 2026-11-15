@@ -618,7 +618,7 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root:root .tabbar-tail-state.is-done svg.tabbar-done-check { position: relative; width: 14px; height: 14px; fill: #16a34a; stroke: none; }
 :root:root .tabbar-tail-state.is-done svg.tabbar-done-timer { position: absolute; inset: 0; width: 20px; height: 20px; transform: rotate(-90deg); fill: none; overflow: visible; }
 :root:root .tabbar-tail-state.is-done .tabbar-done-timer circle {
-  fill: none; stroke: #16a34a; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0;
+  fill: none; stroke: #16a34a; stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 100; /* viewBox = 20px box, so 1.5 is a crisp 1.5px */ stroke-dashoffset: 0;
   animation: tabbar-done-timer 10s linear forwards;
 }
 @keyframes tabbar-done-timer { to { stroke-dashoffset: 100; opacity: 0.2; } }

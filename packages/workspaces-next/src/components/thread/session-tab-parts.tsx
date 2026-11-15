@@ -89,8 +89,8 @@ export const TabTailState = ({ status }: { status: SessionTabStatus }) => {
   if (status === "unread") {
     return (
       <span className="tabbar-tail-state is-unread is-done" title="Hecho">
-        <svg className="tabbar-done-timer" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="10.5" pathLength="100" />
+        <svg className="tabbar-done-timer" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="9.25" pathLength="100" />
         </svg>
         <svg className="tabbar-done-check" viewBox="0 0 24 24" aria-hidden="true">
           <path d={DONE_CHECK_PATH} />
