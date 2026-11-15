@@ -578,7 +578,8 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 /* Workspace list in the rail: the Claude mark sits bare (no little box around it) and bigger; only the open workspace
    gets a soft rounded square behind it. */
 :root:root .app > .sidebar #workspace-list .workspace-badge:has(.workspace-claude) { background: transparent !important; box-shadow: none; }
-:root:root .app > .sidebar #workspace-list .workspace-claude svg { width: 20px; height: 20px; }
+:root:root .app > .sidebar #workspace-list .workspace-claude { width: 20px; height: 20px; display: grid; place-items: center; margin: 0; }
+:root:root .app > .sidebar #workspace-list .workspace-claude svg { width: 20px; height: 20px; display: block; }
 :root:root .app > .sidebar #workspace-list { gap: 8px; }
 :root:root .app > .sidebar #workspace-list .workspace-row { width: 40px; min-height: 40px; height: 40px; border-radius: 12px; corner-shape: round; background: transparent; }
 :root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] {
