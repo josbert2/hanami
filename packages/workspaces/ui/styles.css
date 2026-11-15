@@ -2596,8 +2596,9 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 :root[data-pref-diff="colorblind"] .diff-card-stat .add,
 :root[data-pref-diff="colorblind"] .trace-diff .add { color: #4da3ff; }
 
-/* The working loader (pixel grid) is spared: it is how you know Claude did not hang. */
-:root[data-pref-motion="off"] *:not(.pixels i), :root[data-pref-motion="off"] *::before, :root[data-pref-motion="off"] *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
+/* The working signals are spared (pixel grid, shimmering "Escribiendo…" text): they are how you know Claude did not
+   hang, and cost next to nothing (a few 4px squares and one line of text repainting). */
+:root[data-pref-motion="off"] *:not(.pixels i, .shimmer, .island-activity), :root[data-pref-motion="off"] *::before, :root[data-pref-motion="off"] *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 
 :root:root[data-pref-font="geist"] { --font: "Geist", -apple-system, system-ui, sans-serif; }
 :root:root[data-pref-font="system"] { --font: -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
