@@ -472,8 +472,8 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 .message-user { font-size: 14px; line-height: 1.6; font-weight: 450; letter-spacing: -0.003em; -webkit-font-smoothing: antialiased; }
 
 /* Modo lite: no blur anywhere; surfaces keep their color (the glass is made opaque by the preset). Except the
-   composer's glass card and what sits around it (composer-glass.css): a handful of elements, and the look depends on it. */
-:root[data-pref-lite="on"] *:not(#composer .composer-box, #composer .notice, #composer .queue, #composer .quick-actions button),
+   composer's glass card and what sits around it (composer-glass.css): and the command palette: a handful of elements, and the look depends on it. */
+:root[data-pref-lite="on"] *:not(#composer .composer-box, #composer .notice, #composer .queue, #composer .quick-actions button, .palette),
 :root[data-pref-lite="on"] *::before,
 :root[data-pref-lite="on"] *::after { backdrop-filter: none !important; }
 /* Motion off (and so Modo lite) freezes every animation; what says "still working" keeps turning, it's the least you

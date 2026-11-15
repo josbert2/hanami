@@ -34,7 +34,7 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
   if (shownSessions.length) {
     rows.push({ kind: "group", label: words.length ? "Sesiones" : "Recientes" });
     for (const session of shownSessions) {
-      rows.push({ kind: "option", key: `session-${session.sessionId}`, icon: "chat", label: session.title || "Sesión sin título", hint: `${workspaceName(session.workspaceId)} · ${relativeTime(session.lastModified)}`, run: () => openSession(session.workspaceId, session.sessionId) });
+      rows.push({ kind: "option", key: `session-${session.sessionId}`, icon: "chat", label: session.title || "Sesión sin título", workspaceId: session.workspaceId, sub: workspaceName(session.workspaceId), meta: relativeTime(session.lastModified), run: () => openSession(session.workspaceId, session.sessionId) });
     }
   }
 
@@ -42,7 +42,7 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
   if (shownWorkspaces.length) {
     rows.push({ kind: "group", label: "Workspaces" });
     for (const workspace of shownWorkspaces) {
-      rows.push({ kind: "option", key: `workspace-${workspace.id}`, icon: "folder", label: workspace.name, hint: workspace.displayPath ?? workspace.path, run: () => openWorkspace(workspace.id) });
+      rows.push({ kind: "option", key: `workspace-${workspace.id}`, icon: "folder", label: workspace.name, workspaceId: workspace.id, sub: workspace.displayPath ?? workspace.path, run: () => openWorkspace(workspace.id) });
     }
   }
 
@@ -62,7 +62,8 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
         key: `match-${match.sessionId}-${match.messageId}`,
         icon: match.role === "user" ? "you" : "claude",
         label: match.snippet,
-        hint: `${session?.title ?? "Sesión"} · ${workspaceName(match.workspaceId)} · ${relativeTime(match.at)}`,
+        sub: `${session?.title ?? "Sesión"} · ${workspaceName(match.workspaceId)}`,
+        meta: relativeTime(match.at),
         run: () => openSession(match.workspaceId, match.sessionId, match.messageId),
       });
     }

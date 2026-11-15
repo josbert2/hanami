@@ -2,11 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { workspacesQuery } from "@/api/queries";
+import { useFavicon } from "@/hooks/use-favicon";
 import { PALETTE_SEARCH_DELAY_MS, PALETTE_SEARCH_MIN_CHARS } from "./palette-constants";
 import { PaletteIcon, PaletteSearchIcon } from "./palette-icons";
 import { paletteSessionsQuery, searchConversations } from "./palette-queries";
 import { usePaletteStore } from "./palette-store";
-import type { ConversationMatch, PaletteOptionRow } from "./palette-types";
+import type { ConversationMatch, PaletteOptionRow, PaletteRow } from "./palette-types";
 import { usePaletteActions } from "./use-palette-actions";
 import { usePaletteShortcut } from "./use-palette-shortcut";
 import { buildPaletteRows } from "./utils/build-palette-rows";
@@ -17,6 +18,39 @@ interface FoundMatches {
 }
 
 const isOption = (row: { kind: string }): row is PaletteOptionRow => row.kind === "option";
+
+// The chips over the list (mockup manual-20261115-1200-paleta-variantes, A): which groups each one keeps.
+const FILTERS = [
+  { id: "all", label: "Todo" },
+  { id: "sessions", label: "Sesiones" },
+  { id: "actions", label: "Acciones" },
+  { id: "messages", label: "Mensajes" },
+] as const;
+type PaletteFilter = (typeof FILTERS)[number]["id"];
+const FILTER_GROUPS: Record<Exclude<PaletteFilter, "all">, string[]> = {
+  sessions: ["Recientes", "Sesiones", "Workspaces"],
+  actions: ["Acciones", "Ir a"],
+  messages: ["En las conversaciones"],
+};
+const filterRows = (rows: PaletteRow[], filter: PaletteFilter) => {
+  if (filter === "all") return rows;
+  const groups = FILTER_GROUPS[filter];
+  let isKept = false;
+  return rows.filter((row) => {
+    if (row.kind === "group") isKept = groups.includes(row.label);
+    return isKept;
+  });
+};
+
+// The row's box: the workspace's favicon when it has one, else the row's own icon.
+const PaletteRowIcon = ({ row }: { row: PaletteOptionRow }) => {
+  const favicon = useFavicon(row.workspaceId ?? "");
+  return (
+    <span className={`palette-ic is-${row.icon}`} aria-hidden="true">
+      {row.workspaceId && favicon ? <img src={favicon} alt="" /> : <PaletteIcon name={row.icon} />}
+    </span>
+  );
+};
 
 // Command palette (Ctrl+K, after T3 Code): sessions from every workspace, workspaces, actions and, from two letters
 // on, matches inside the conversations themselves.
@@ -32,6 +66,7 @@ const PaletteDialog = () => {
   const [input, setInput] = useState("");
   const [active, setActive] = useState(0);
   const [found, setFound] = useState<FoundMatches | null>(null);
+  const [filter, setFilter] = useState<PaletteFilter>("all");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const workspaces = useQuery(workspacesQuery).data;
@@ -39,10 +74,11 @@ const PaletteDialog = () => {
   const { actions, openSession, openWorkspace } = usePaletteActions();
 
   const query = input.trim();
-  const rows = useMemo(
+  const allRows = useMemo(
     () => buildPaletteRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], actions, matches: found?.query === query ? found.matches : null, openSession, openWorkspace }),
     [actions, found, openSession, openWorkspace, query, sessions, workspaces],
   );
+  const rows = useMemo(() => filterRows(allRows, filter), [allRows, filter]);
   const options = rows.filter(isOption);
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));
 
@@ -100,6 +136,11 @@ const PaletteDialog = () => {
               } else if (event.key === "Enter") {
                 event.preventDefault();
                 runOption(activeIndex);
+              } else if (event.key === "Tab") {
+                event.preventDefault();
+                const at = FILTERS.findIndex((candidate) => candidate.id === filter);
+                setActive(0);
+                setFilter(FILTERS[(at + (event.shiftKey ? FILTERS.length - 1 : 1)) % FILTERS.length]?.id ?? "all");
               } else if (event.key === "Escape") {
                 event.preventDefault();
                 close();
@@ -107,6 +148,24 @@ const PaletteDialog = () => {
             }}
           />
           <kbd>Esc</kbd>
+        </div>
+        <div className="palette-chips" role="tablist" aria-label="Filtrar">
+          {FILTERS.map((candidate) => (
+            <button
+              key={candidate.id}
+              type="button"
+              role="tab"
+              className="palette-chip"
+              aria-selected={filter === candidate.id}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setActive(0);
+                setFilter(candidate.id);
+              }}
+            >
+              {candidate.label}
+            </button>
+          ))}
         </div>
         <div className="palette-list" role="listbox" ref={listRef}>
           {rows.length ? (
@@ -128,27 +187,38 @@ const PaletteDialog = () => {
               const index = optionIndex;
               return (
                 <button key={row.key} type="button" className="palette-row" role="option" data-palette-index={index} aria-selected={index === activeIndex} onClick={() => runOption(index)} onMouseMove={() => index !== activeIndex && setActive(index)}>
-                  <PaletteIcon name={row.icon} />
-                  <span className="palette-label">{row.label}</span>
-                  {row.hint ? <span className="palette-hint">{row.hint}</span> : null}
+                  <PaletteRowIcon row={row} />
+                  <span className="palette-text">
+                    <span className="palette-label">{row.label}</span>
+                    {row.sub || row.hint ? <span className="palette-sub">{row.sub ?? row.hint}</span> : null}
+                  </span>
+                  {row.meta ? <span className="palette-meta">{row.meta}</span> : null}
+                  <kbd className="palette-go">Enter</kbd>
                 </button>
               );
             })
           ) : (
-            <div className="palette-empty">Nada con eso. Prueba otras palabras.</div>
+            <div className="palette-empty">{filter === "messages" && query.length < PALETTE_SEARCH_MIN_CHARS ? "Escribe algo para buscarlo en las conversaciones." : "Nada con eso. Prueba otras palabras."}</div>
           )}
         </div>
         <div className="palette-foot">
-          <span>
-            <kbd>↑</kbd>
-            <kbd>↓</kbd> moverte
+          <span className="palette-foot-side">
+            <span>
+              <kbd>↑</kbd>
+              <kbd>↓</kbd> moverte
+            </span>
+            <span>
+              <kbd>Tab</kbd> filtro
+            </span>
           </span>
-          <span>
-            <kbd>Enter</kbd> abrir
-          </span>
-          <span>
-            <kbd>Ctrl</kbd>
-            <kbd>K</kbd> cerrar
+          <span className="palette-foot-side">
+            <span>
+              <kbd>Enter</kbd> abrir
+            </span>
+            <span>
+              <kbd>Ctrl</kbd>
+              <kbd>K</kbd> cerrar
+            </span>
           </span>
         </div>
       </div>

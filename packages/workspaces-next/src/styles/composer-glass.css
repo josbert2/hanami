@@ -11,7 +11,7 @@
 /* The card */
 :root:root:not([data-scheme="light"]) #composer .composer-box {
   padding: 0; border: 0; border-radius: 18px; corner-shape: round; background: var(--composer-glass);
-  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+  --glass-blur: blur(14px) saturate(140%); backdrop-filter: var(--glass-blur);
   box-shadow: var(--composer-glass-edge), 0 18px 40px rgb(0 0 0 / 0.35);
 }
 :root:root:not([data-scheme="light"]) #composer .composer-box:focus-within {
@@ -55,7 +55,7 @@
 
 :root:root:not([data-scheme="light"]) #composer .queue:has(.queue-row) {
   gap: 0; padding: 4px; border-radius: 12px; background: var(--composer-glass);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--composer-glass-edge);
+  --glass-blur: blur(14px); backdrop-filter: var(--glass-blur); box-shadow: var(--composer-glass-edge);
 }
 :root:root:not([data-scheme="light"]) #composer .queue-row { min-height: 34px; padding: 0 6px 0 10px; border-radius: 8px; background: transparent; box-shadow: none; }
 :root:root:not([data-scheme="light"]) #composer .queue-row:hover { background: rgb(255 255 255 / 0.04); }

@@ -20,6 +20,10 @@ export interface PaletteOptionRow extends PaletteAction {
   kind: "option";
   key: string;
   icon: PaletteIconName;
+  // Session rows: the workspace's own icon in the box, its name under the title and the time on the right.
+  workspaceId?: string;
+  sub?: string;
+  meta?: string;
 }
 
 export type PaletteRow = PaletteGroupRow | PaletteOptionRow;

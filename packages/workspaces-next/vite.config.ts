@@ -54,7 +54,9 @@ export default defineConfig({
       "@legacy-ui": legacyUiDirectory,
     },
   },
-  build: { target: "es2022" },
+  // cssTarget explicit: with es2022 alone the CSS minifier kept only -webkit-backdrop-filter (dropping the standard
+  // property), so Chrome got no blur anywhere.
+  build: { target: "es2022", cssTarget: ["chrome120", "edge120", "firefox120", "safari17"], cssMinify: "esbuild" },
   server: {
     host: "127.0.0.1",
     port: DEV_PORT,

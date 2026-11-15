@@ -19,6 +19,7 @@ import "./styles/vault.css";
 import "./styles/desktop.css";
 import "./styles/btw-sheet.css";
 import "./styles/composer-glass.css";
+import "./styles/palette-glass.css";
 
 startPrefsMirror();
 
