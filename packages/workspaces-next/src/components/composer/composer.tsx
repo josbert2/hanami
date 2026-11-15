@@ -278,10 +278,10 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}
         <ComposerMenu menu={composerMenu.menu} onPick={pickMenuRow} onHover={composerMenu.hover} onLeave={composerMenu.disengage} />
         <div className="composer-field">
-          {/* Tareas and the run mode, in the box's top-right corner. */}
-          <div className="composer-mode">
-            <TareasPicker workspace={workspace} />
-            <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
+          {/* The branch and the saved drafts, in the box's top-right corner (the row below has no room for them). */}
+          <div className="composer-corner">
+            <BranchChip workspaceId={workspaceId} git={workspace?.git} />
+            <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
           </div>
           <AttachmentList />
           <label className="visually-hidden" htmlFor={PROMPT_ELEMENT_ID}>
@@ -336,8 +336,10 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             describe={(value) => describePickerOption("access", value)}
             onChange={(value) => changeSetting("access", value)}
           />
-          <BranchChip workspaceId={workspaceId} git={workspace?.git} />
-          <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
+          {/* Tareas and the run mode, after the access, past a thin line. */}
+          <i className="composer-row-sep" aria-hidden="true"></i>
+          <TareasPicker workspace={workspace} />
+          <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
           <span className="spacer"></span>
           <ContextMeter usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} />
           <PickerSelect
