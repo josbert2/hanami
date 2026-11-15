@@ -567,3 +567,6 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .settings-nav-tools { display: flex; flex-direction: column; gap: inherit; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); }
 .settings-nav-heading { padding: 0 10px 6px; font-size: 11px; font-weight: 600; color: var(--dim-3); }
 .settings-nav-tools .settings-nav-item svg { width: 15px; height: 15px; }
+
+/* Assistant paragraphs a bit softer than the headings and bold text in dark (from the visual editor) */
+:root:root:not([data-scheme="light"]) .message-assistant p { color: rgba(236, 238, 242, 0.76); }
