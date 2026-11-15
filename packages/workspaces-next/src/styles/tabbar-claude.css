@@ -7,9 +7,9 @@
   & .tabbar-badge { --ring: #08090b; }
 
   & .tabbar-tab, & .tabbar-tab[aria-selected="true"] { flex: 0 1 auto; max-width: 240px; height: 34px; padding: 0 8px 0 12px; gap: 9px; font-size: 13px; }
-  & .tabbar-tab:hover:not([aria-selected="true"]) .tabbar-hover { background: #18181a; }
+  & .tabbar-tab:hover:not([aria-selected="true"]) .tabbar-hover { background: #1d1e20; }
   & .tabbar-tab[aria-selected="true"] {
-    background: linear-gradient(#252528, #1f1f21 60%); color: var(--ink);
+    background: #1d1e20; color: var(--ink);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 0 0 0 1px rgb(255 255 255 / 0.035);
   }
   & .tabbar-tab[aria-selected="true"] .tab-strip-ember { display: none; }
