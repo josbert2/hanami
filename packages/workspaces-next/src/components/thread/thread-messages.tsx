@@ -76,10 +76,18 @@ const flashLabel = (button: Element, doneText: string) => {
 const handleMarkdownClick = async (target: Element) => {
   const codeButton = target.closest("[data-copy-code]");
   if (codeButton) {
-    const code = codeButton.closest(".code-block")?.querySelector("code")?.textContent ?? "";
+    const code = codeButton.closest(".code-block, .mermaid-card")?.querySelector("code")?.textContent ?? "";
     await navigator.clipboard.writeText(code).catch(() => {});
     return flashLabel(codeButton, "Copiado");
   }
+  const mermaidView = target.closest<HTMLElement>("[data-mermaid-show]");
+  const mermaidCard = target.closest<HTMLElement>(".mermaid-card");
+  if (mermaidView && mermaidCard) {
+    mermaidCard.dataset.view = mermaidView.dataset.mermaidShow ?? "diagram";
+    for (const button of mermaidCard.querySelectorAll("[data-mermaid-show]")) button.classList.toggle("is-on", button === mermaidView);
+    return;
+  }
+  if (target.closest("[data-mermaid-zoom]") && mermaidCard) return void mermaidCard.classList.toggle("is-zoomed");
   const urlButton = target.closest<HTMLElement>("[data-copy-url]");
   if (urlButton) {
     await navigator.clipboard.writeText(urlButton.dataset.copyUrl ?? "").catch(() => {});

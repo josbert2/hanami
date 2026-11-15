@@ -673,3 +673,30 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root:root .resume-note svg { width: 13px; height: 13px; }
 :root:root .resume-note b { color: var(--ink-2, #c9c9cc); font-weight: 500; }
 .resume-note small { display: block; margin-top: 2px; color: var(--dim-2, #5c5d63); font-size: 11px; }
+
+/* Mermaid diagram card (mockup manual-20261115-1600-mermaid-ramas 1): type on the left, Diagrama/Código switch, copy and
+   expand; the diagram centered on a quiet panel. Expanded it fills the window (Esc or the button closes it). */
+.mermaid-card { margin: 10px 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--hairline, rgb(255 255 255 / 0.08)); background: rgb(255 255 255 / 0.015); overflow: hidden; }
+.mermaid-head { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 14px; border-bottom: 1px solid rgb(255 255 255 / 0.05); }
+.mermaid-kind { flex: 1; display: flex; align-items: center; gap: 7px; color: var(--dim, #8b8b90); font-size: 12px; }
+.mermaid-kind svg, .mermaid-icon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mermaid-kind svg { color: #ff7ab8; }
+.mermaid-seg { display: flex; padding: 2px; border-radius: 7px; background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px var(--hairline, rgb(255 255 255 / 0.08)); }
+.mermaid-seg button { border: 0; background: none; padding: 2px 9px; border-radius: 5px; color: var(--dim, #8b8b90); font: 500 11.5px var(--font); cursor: pointer; }
+.mermaid-seg button.is-on { background: rgb(255 255 255 / 0.09); color: var(--ink); }
+.mermaid-icon { display: grid; place-items: center; width: 26px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--dim, #8b8b90); cursor: pointer; }
+.mermaid-icon:hover { background: rgb(255 255 255 / 0.06); color: var(--ink); }
+.mermaid-icon.is-done { color: #3dd68c; }
+.mermaid-diagram { display: grid; place-items: center; min-height: 120px; padding: 20px 14px; overflow: auto; }
+.mermaid-diagram svg { max-width: 100%; height: auto; }
+.mermaid-card.is-loading .mermaid-diagram::before { content: "Dibujando el diagrama…"; color: var(--dim, #8b8b90); font-size: 12px; }
+.mermaid-card pre { margin: 0; padding: 14px 16px; font: 12.5px/1.7 var(--mono); color: var(--ink-2, #c9c9cc); white-space: pre; overflow: auto; background: none; }
+.mermaid-card[data-view="diagram"] pre, .mermaid-card[data-view="code"] .mermaid-diagram { display: none; }
+.mermaid-card.is-broken .mermaid-seg { display: none; }
+.mermaid-card.is-zoomed { position: fixed; inset: 24px; z-index: 150; margin: 0; display: flex; flex-direction: column; background: #0b0c0e; box-shadow: 0 0 0 1px var(--hairline, rgb(255 255 255 / 0.08)), 0 0 0 100vmax rgb(0 0 0 / 0.6); }
+.mermaid-card.is-zoomed .mermaid-diagram, .mermaid-card.is-zoomed pre { flex: 1; }
+.mermaid-card.is-zoomed .mermaid-diagram svg { max-height: 100%; width: auto; max-width: 100%; }
+:root[data-scheme="light"] .mermaid-card.is-zoomed { background: #fff; }
+.mermaid-diagram svg :is(.node, .cluster) :is(rect, polygon, circle, path) { filter: none !important; }
+.mermaid-diagram svg .node rect { rx: 9px; ry: 9px; }
+.mermaid-diagram svg .edgeLabel, .mermaid-diagram svg .edgeLabel :is(p, span, rect) { background: #0d0e10 !important; fill: #0d0e10 !important; color: var(--dim, #8b8b90); font-size: 11.5px; }

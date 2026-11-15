@@ -3,6 +3,7 @@ import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
 import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
+import { MermaidDiagrams } from "@/components/mermaid/mermaid-diagrams";
 import { Tooltip } from "@/components/tooltip/tooltip";
 import { NewWorkspaceSplit } from "./new-workspace-split";
 import { SidebarNavFoot, SidebarNavHead, useIsSidebarNav } from "./sidebar-nav";
@@ -31,6 +32,7 @@ export const Sidebar = () => {
       <WorkspaceSettingsDialog />
       <ConfirmDialog />
       <Tooltip />
+      <MermaidDiagrams />
     </aside>
   );
 };
