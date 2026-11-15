@@ -716,3 +716,13 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 
 /* Status line loader: the ERP's MathCurveLoader in the same soft indigo the pixel grid used. */
 .thinking-curve { color: var(--indigo-soft, #a5b4fc); }
+
+/* The rail's working arc sits in its own little container: a dark disc with a hairline and the rail's ring (::before,
+   static), the 10px arc spinning centered on it (::after). */
+:root:root .app > .sidebar #workspace-list .workspace-avatar.is-working::before {
+  content: "" !important; position: absolute; inset: auto -4px -4px auto; width: 18px; height: 18px; margin: 0; border: 0; border-radius: 50%; corner-shape: round;
+  background: #17181b; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09), 0 0 0 2px #08090b; animation: none; z-index: 1;
+}
+:root:root .app > .sidebar #workspace-list .workspace-avatar.is-working::after { right: 0; bottom: 0; width: 10px; height: 10px; border-width: 1.5px; box-shadow: none; z-index: 2; }
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::before { inset: auto -7px -7px auto; }
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after { right: -3px; bottom: -3px; }
