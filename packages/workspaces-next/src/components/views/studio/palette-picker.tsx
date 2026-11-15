@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { notify } from "@/components/notify/notify";
@@ -56,7 +57,7 @@ const PaletteEditor = ({ initial, onDone }: { initial: Palette; onDone: () => vo
           <input className="sx-input sx-mono" value={color.name} onChange={(event) => setColor(index, { name: event.target.value })} aria-label="Nombre del token" />
           <input className="sx-input sx-mono sx-color-value" value={color.value} onChange={(event) => setColor(index, { value: event.target.value })} aria-label="Valor" />
           <button type="button" className="sx-icon-button" aria-label="Quitar color" onClick={() => setPalette({ ...palette, colors: palette.colors.filter((_, position) => position !== index) })}>
-            ×
+            <CloseX />
           </button>
         </div>
       ))}

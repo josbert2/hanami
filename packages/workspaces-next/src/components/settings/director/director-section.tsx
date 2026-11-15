@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { useGoToView } from "@/hooks/use-go-to-view";
@@ -543,7 +544,7 @@ export const DirectorSection = () => {
                       saveTools(next);
                     }}
                   >
-                    ×
+                    <CloseX />
                   </button>
                 </span>
               ))}

@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useEffect, useRef, useState } from "react";
 
 export type OfficeGame = "pong" | "snake";
@@ -162,8 +163,8 @@ export const TeamOfficeGame = ({ game, onClose }: { game: OfficeGame; onClose: (
           <b>{game === "pong" ? "Ping-pong" : "Snake"}</b>
           <span className="tog-score">{game === "pong" ? `Tú ${score.you} · ${score.cpu} Oficina` : `Puntos: ${score.you}`}</span>
           <button type="button" className="toa-icon" aria-label="Cerrar el juego" onClick={onClose}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
+            <svg fill="none" viewBox="0 0 14 14" aria-hidden="true">
+              {CLOSE_X_PATHS}
             </svg>
           </button>
         </header>

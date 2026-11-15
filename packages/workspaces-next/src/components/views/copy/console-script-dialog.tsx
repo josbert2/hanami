@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
@@ -72,7 +73,7 @@ export const ConsoleScriptDialog = ({ open, onClose }: { open: boolean; onClose:
           <small>{meta}</small>
         </div>
         <button type="button" className="cv-x" aria-label="Cerrar" onClick={onClose}>
-          ×
+          <CloseX />
         </button>
       </header>
       <ol className="cv-steps">

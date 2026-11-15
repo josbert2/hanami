@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { CSSProperties } from "react";
 import type { Workspace } from "@/api/types";
 import { CrownIcon } from "@/components/icons/status-icons";
@@ -96,8 +97,8 @@ export const TabTailState = ({ status }: { status: SessionTabStatus }) => {
 };
 
 export const TabCloseIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M18 6 6 18M6 6l12 12" />
+  <svg fill="none" viewBox="0 0 14 14" aria-hidden="true">
+    {CLOSE_X_PATHS}
   </svg>
 );
 

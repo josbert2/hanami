@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { NextLine, ProgressBar } from "./checklist";
 import type { SessionChecklists } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
@@ -40,8 +41,8 @@ export const ChecklistDock = ({ checklists, sessionId }: ChecklistDockProps) => 
           </span>
         ) : null}
         <button type="button" className="cl-dock-action is-icon" aria-label="Ocultar la barra del plan" title="Ocultar (vuelve cuando Claude dé otra lista)" onClick={() => hide(sessionId, list.id)}>
-          <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" />
+          <svg fill="none" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+            {CLOSE_X_PATHS}
           </svg>
         </button>
       </div>

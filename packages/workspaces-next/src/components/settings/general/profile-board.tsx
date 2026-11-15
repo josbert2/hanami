@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useQuery } from "@tanstack/react-query";
 import { type DragEvent, useState } from "react";
@@ -90,8 +91,8 @@ export const ProfileBoard = () => {
           title="Quitar de este perfil"
           onClick={() => void transfer({ workspaceId: workspace.id, from: profileId, to: PRINCIPAL_PROFILE_ID, share: false })}
         >
-          <svg viewBox="0 0 24 24">
-            <path d="M6 6l12 12M18 6 6 18"></path>
+          <svg fill="none" viewBox="0 0 14 14">
+            {CLOSE_X_PATHS}
           </svg>
         </button>
       )}

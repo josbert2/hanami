@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { ItemList, PHASE_STATE_LABEL, PhaseDetails, ProgressBar } from "./checklist";
@@ -43,8 +44,8 @@ export const PlanView = () => {
           </div>
           <ProgressBar done={list.done} total={list.total} />
           <button type="button" className="plan-panel-action is-icon" aria-label="Cerrar el plan" title="Cerrar (Esc)" onClick={closePlanView}>
-            <svg className="env-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
+            <svg fill="none" className="env-icon" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+              {CLOSE_X_PATHS}
             </svg>
           </button>
         </header>

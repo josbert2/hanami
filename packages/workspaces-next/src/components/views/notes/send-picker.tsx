@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useEffect, useRef, useState } from "react";
 import { SEND_FALLBACK_COLOR } from "./notes-constants";
 import { SearchIcon } from "./notes-icons";
@@ -57,7 +58,7 @@ const SendPickerCard = ({ noteLabel, targets, onClose, onPick }: SendPickerCardP
       <header>
         <strong>Enviar a una sesión</strong>
         <button type="button" data-nv-send-close="" aria-label="Cerrar" onClick={onClose}>
-          ×
+          <CloseX />
         </button>
       </header>
       <p className="nv-send-note">{noteLabel}</p>

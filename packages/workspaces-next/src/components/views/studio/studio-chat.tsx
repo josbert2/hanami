@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -197,7 +198,7 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
                 <span>{pin.note.trim() || "Sin nota (no se envía)"}</span>
               </span>
               <button type="button" className="sx-icon-button" aria-label="Quitar marca" onClick={() => useStudioStore.getState().removePin(studio.id, pin.id)}>
-                ×
+                <CloseX />
               </button>
             </li>
           ))}
@@ -210,7 +211,7 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
               <AgentIcon />
               {roundAgent}
               <button type="button" aria-label="Quitar el agente" onClick={() => setRoundAgent("")}>
-                ×
+                <CloseX />
               </button>
             </span>
           )}
@@ -219,7 +220,7 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
               <SkillIcon />
               {skill}
               <button type="button" aria-label={`Quitar ${skill}`} onClick={() => setRoundSkills(roundSkills.filter((name) => name !== skill))}>
-                ×
+                <CloseX />
               </button>
             </span>
           ))}
@@ -231,7 +232,7 @@ export const StudioChat = ({ workspace, studio }: { workspace: Workspace; studio
             <span key={image.id} className="sx-attachment">
               <img src={image.url} alt={image.file.name} />
               <button type="button" aria-label="Quitar la imagen" onClick={() => removeImage(image.id)}>
-                ×
+                <CloseX />
               </button>
             </span>
           ))}

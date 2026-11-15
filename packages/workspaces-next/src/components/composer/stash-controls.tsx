@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { workspacesQuery } from "@/api/queries";
@@ -56,7 +57,7 @@ export const StashMenu = ({ stashes, isOpen, onRestore, onRemove, onClose }: Sta
                   <small>{`${workspaceName} · ${formatWhen(stash.at)}${attachmentCount ? ` · ${plural(attachmentCount, "adjunto", "adjuntos")}` : ""}`}</small>
                 </button>
                 <button type="button" className="stash-delete" data-stash-delete={stash.id} aria-label="Borrar borrador" onClick={() => onRemove(stash.id)}>
-                  ×
+                  <CloseX />
                 </button>
               </div>
             );

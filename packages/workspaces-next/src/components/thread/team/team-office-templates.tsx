@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { gatherUrl } from "@/components/views/office/gather-images";
@@ -53,8 +54,8 @@ export const TeamOfficeTemplates = ({ workspaceId, onClose }: { workspaceId: str
             <span>Elige el plano de la oficina de este workspace. Lo que construyas en el Estudio queda guardado con cada plano.</span>
           </div>
           <button type="button" className="toa-icon" aria-label="Cerrar" onClick={onClose}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
+            <svg fill="none" viewBox="0 0 14 14" aria-hidden="true">
+              {CLOSE_X_PATHS}
             </svg>
           </button>
         </header>

@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery } from "@tanstack/react-query";
 import { type FocusEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -89,7 +90,7 @@ const AgentEditor = ({ workspace, onClose }: { workspace: Workspace; onClose: ()
       <header className="agent-head">
         <h2>{displayName}</h2>
         <button type="button" className="agent-close" data-agent-close="" aria-label="Cerrar" onClick={onClose}>
-          ×
+          <CloseX />
         </button>
       </header>
       <div className="agent-scroll">

@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
@@ -79,7 +80,7 @@ export const WelcomeBgSection = () => {
                         {item.name}
                       </button>
                       <button type="button" className="welcome-bg-mine-delete" aria-label={`Borrar la plantilla ${item.name}`} title="Borrar" onClick={() => deleteTemplate(item.name)}>
-                        ×
+                        <CloseX />
                       </button>
                     </span>
                   ))}

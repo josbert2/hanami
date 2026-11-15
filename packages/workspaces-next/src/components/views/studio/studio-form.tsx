@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { apiRequest } from "@/api/client";
@@ -175,7 +176,7 @@ export const StudioForm = ({ workspaceId, draft, onChange, onSubmit, isSending }
               <span key={skill} className="sx-token">
                 {skill}
                 <button type="button" aria-label={`Quitar ${skill}`} onClick={() => set("skills", draft.skills.filter((name) => name !== skill))}>
-                  ×
+                  <CloseX />
                 </button>
               </span>
             ))}

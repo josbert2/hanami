@@ -21,5 +21,6 @@ body:not([data-view="workspaces"]) .tool-rail { display: none; }
 .workspace-claude { display: grid; place-items: center; width: 62%; height: 62%; }
 .workspace-claude svg { width: 100%; height: 100%; display: block; fill: currentColor; stroke: none; }
 
-/* The content card in the same #08090B: the whole window reads as one dark surface. */
-.app > .main { background: #08090b; }
+/* The content card in the same #08090B: the whole window reads as one dark surface. Bundled before app.css's
+   `.app > .main { background: var(--ground) }`, so it needs the extra :root to win; glass modes keep it transparent. */
+:root:not([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app > .main { background: #08090b; }

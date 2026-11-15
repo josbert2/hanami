@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AppearancePicker } from "@/components/settings/appearance/appearance-picker";
@@ -78,8 +79,8 @@ const TabStripPreview = ({ children }: { children?: React.ReactNode }) => (
           <span className="tabbar-title">{tab.title}</span>
           {tab.isActive ? (
             <span className="tabbar-close" aria-hidden="true">
-              <svg viewBox="0 0 24 24">
-                <path d="M6 6l12 12M18 6 6 18" />
+              <svg fill="none" viewBox="0 0 14 14">
+                {CLOSE_X_PATHS}
               </svg>
             </span>
           ) : null}

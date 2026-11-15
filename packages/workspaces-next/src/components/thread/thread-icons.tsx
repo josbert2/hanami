@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { ChipIconKind } from "./utils/tool-labels";
 
 export const TraceChevron = () => (
@@ -53,8 +54,8 @@ export const TaskCheckIcon = () => (
 );
 
 export const TaskXIcon = () => (
-  <svg viewBox="0 0 24 24" width="12" height="12">
-    <path d="M18 6L6 18M6 6l12 12" />
+  <svg fill="none" viewBox="0 0 14 14" width="12" height="12">
+    {CLOSE_X_PATHS}
   </svg>
 );
 
@@ -166,7 +167,7 @@ export const EyeIcon = () => (
 );
 
 export const CloseIcon = ({ size }: { size: number }) => (
-  <svg viewBox="0 0 24 24" width={size} height={size}>
-    <path d="M18 6 6 18M6 6l12 12" />
+  <svg fill="none" viewBox="0 0 14 14" width={size} height={size}>
+    {CLOSE_X_PATHS}
   </svg>
 );

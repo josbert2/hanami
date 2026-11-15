@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { type ChangeEvent, useRef, useState } from "react";
 import type { EdgeNote, NoteImage } from "@/components/edgenotes/edgenotes-types";
 import { uploadFile } from "@/components/composer/utils/upload-file";
@@ -44,7 +45,7 @@ export const NoteImages = ({ note, isDone, onChange }: NoteImagesProps) => {
           </a>
           {isDone ? null : (
             <button type="button" className="nv-image-x" aria-label={`Quitar ${image.name}`} onClick={() => onChange(images.filter((_, at) => at !== index))}>
-              ×
+              <CloseX />
             </button>
           )}
         </figure>

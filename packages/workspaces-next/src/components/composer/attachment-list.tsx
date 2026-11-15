@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -21,7 +22,7 @@ interface RemoveButtonProps {
 
 const RemoveButton = ({ attachmentId, label }: RemoveButtonProps) => (
   <button type="button" className="attachment-remove" data-remove-attachment={attachmentId} aria-label={label} onClick={() => useComposerStore.getState().removeAttachment(attachmentId)}>
-    ×
+    <CloseX />
   </button>
 );
 

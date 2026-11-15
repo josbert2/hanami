@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import {
   EMOTIONS,
   EMOTION_LABELS,
@@ -111,7 +112,7 @@ const EditorBody = ({ agent }: { agent: Agent }) => {
           aria-label="Cerrar"
           onClick={closeEditor}
         >
-          ×
+          <CloseX />
         </button>
       </header>
       <div className="ale-scroll">

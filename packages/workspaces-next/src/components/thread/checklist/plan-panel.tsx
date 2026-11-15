@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useAssignToTeam } from "@/components/thread/team/task-assign";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -91,8 +92,8 @@ const PickBar = ({ list }: { list: ChecklistView }) => {
         </button>
       ) : null}
       <button type="button" className="plan-pick-btn is-icon" aria-label="Limpiar la selección" title="Limpiar la selección" onClick={() => useTaskPickStore.getState().clear()}>
-        <svg className="env-icon" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-          <path d="M6 6l12 12M18 6 6 18" />
+        <svg fill="none" className="env-icon" viewBox="0 0 14 14" width="12" height="12" aria-hidden="true">
+          {CLOSE_X_PATHS}
         </svg>
       </button>
     </div>
@@ -138,8 +139,8 @@ const PlanPanelBody = ({ list, lists, sessionId, isPinned, onTogglePin, onClose 
         {isPinned ? "Fijado" : "Fijar"}
       </button>
       <button type="button" className="plan-panel-action is-icon" aria-label="Cerrar el panel del plan" title="Cerrar" onClick={onClose}>
-        <svg className="env-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-          <path d="M6 6l12 12M18 6 6 18" />
+        <svg fill="none" className="env-icon" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+          {CLOSE_X_PATHS}
         </svg>
       </button>
     </div>

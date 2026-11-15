@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useLayoutEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SURFACE_TAB_SCROLL_MARGIN_PX, SURFACE_TITLES } from "./side-panel-constants";
@@ -5,8 +6,8 @@ import { useSidePanelStore } from "./side-panel-store";
 import { surfaceOptionOf } from "./surface-options";
 
 const CloseIcon = ({ sizePx }: { sizePx: number }) => (
-  <svg viewBox="0 0 24 24" width={sizePx} height={sizePx}>
-    <path d="M18 6 6 18M6 6l12 12"></path>
+  <svg fill="none" viewBox="0 0 14 14" width={sizePx} height={sizePx}>
+    {CLOSE_X_PATHS}
   </svg>
 );
 

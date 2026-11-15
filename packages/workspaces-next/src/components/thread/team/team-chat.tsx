@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { assignTeamTasks, messageTeamAgent, type TeamAgent, type TeamLogEntry, type TeamSnapshot, teamQueryKey, removeTeamQueued } from "@/api/team";
@@ -189,8 +190,8 @@ const TeamChannel = ({ team, sessionId, workspaceId, title }: { team: TeamSnapsh
               <span className="tc-queue-text">{item.text}</span>
               {item.agent ? <span className="tc-queue-for">{nameOfNumber(team, item.agent)}</span> : null}
               <button type="button" className="tc-icon" aria-label="Sacar de la cola" onClick={() => void removeTeamQueued(sessionId, item.id).then((next) => queryClient.setQueryData(teamQueryKey(sessionId), next))}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M6 6l12 12M18 6 6 18" />
+                <svg fill="none" viewBox="0 0 14 14" aria-hidden="true">
+                  {CLOSE_X_PATHS}
                 </svg>
               </button>
             </div>

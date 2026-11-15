@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { JSX } from "react";
 
 const NODE_ICONS: Record<string, () => JSX.Element> = {
@@ -45,8 +46,8 @@ export const PlusIcon = ({ sizePx }: { sizePx: number }) => (
 );
 
 export const CloseIcon = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14">
-    <path d="M18 6 6 18M6 6l12 12"></path>
+  <svg fill="none" viewBox="0 0 14 14" width="14" height="14">
+    {CLOSE_X_PATHS}
   </svg>
 );
 

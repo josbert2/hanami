@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { ComposerNotice, MenuIcon } from "./composer-types";
 
 export const AttachIcon = () => (
@@ -45,7 +46,7 @@ export const SteerIcon = () => (
 );
 
 export const QueueRemoveIcon = () => (
-  <svg viewBox="0 0 24 24" width="12" height="12"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+  <svg fill="none" viewBox="0 0 14 14" width="12" height="12">{CLOSE_X_PATHS}</svg>
 );
 
 export const QuoteIcon = ({ sizePx }: { sizePx: number }) => (

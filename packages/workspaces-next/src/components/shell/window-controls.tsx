@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useEffect, useState } from "react";
 
 // The Linux desktop app (packages/workspaces-linux) opens Workspaces in a window without a native frame and exposes
@@ -41,8 +42,8 @@ const RestoreIcon = () => (
 );
 
 const CloseIcon = () => (
-  <svg viewBox="0 0 12 12" width="13" height="13" aria-hidden="true">
-    <path d="M3 3l6 6M9 3l-6 6" />
+  <svg fill="none" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+    {CLOSE_X_PATHS}
   </svg>
 );
 

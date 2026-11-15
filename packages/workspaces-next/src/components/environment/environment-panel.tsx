@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Workspace } from "@/api/types";
 import { BRANCH_LABEL_MAX_CHARS } from "./environment-constants";
@@ -215,7 +216,7 @@ export const EnvironmentPanel = ({ workspace, environment, actions, menu, onMenu
           <div className="env-failure-head">
             <b>{actions.failure.title}</b>
             <button type="button" className="env-failure-close" aria-label="Cerrar el error" onClick={actions.clearFailure}>
-              ×
+              <CloseX />
             </button>
           </div>
           <pre>{actions.failure.output}</pre>

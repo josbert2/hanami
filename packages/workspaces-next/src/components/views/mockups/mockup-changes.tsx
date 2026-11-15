@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { QUICK_ACTIONS } from "./mockups-constants";
 import { SkillsPicker } from "./skills-picker";
 import type { MockupNote } from "./mockups-types";
@@ -61,7 +62,7 @@ export const MockupChanges = ({ isPicking, onTogglePicking, notes, onNoteText, o
                   <textarea rows={2} value={note.note} placeholder="Qué cambiar acá" autoFocus={!note.note} onChange={(event) => onNoteText(note.id, event.target.value)} />
                 </div>
                 <button type="button" className="mk-note-remove" aria-label={`Quitar la nota ${index + 1}`} onClick={() => onRemoveNote(note.id)}>
-                  ×
+                  <CloseX />
                 </button>
               </li>
             ))}

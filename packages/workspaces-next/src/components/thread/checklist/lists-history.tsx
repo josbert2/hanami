@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -181,8 +182,8 @@ export const ListsHistoryButton = ({ workspaceId }: { workspaceId: string }) => 
               <div className="plan-panel-head">
                 <span className="plan-panel-title">Listas</span>
                 <button type="button" className="plan-panel-action is-icon" aria-label="Cerrar" title="Cerrar" onClick={() => setIsOpen(false)}>
-                  <svg className="env-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
-                    <path d="M6 6l12 12M18 6 6 18" />
+                  <svg fill="none" className="env-icon" viewBox="0 0 14 14" width="13" height="13" aria-hidden="true">
+                    {CLOSE_X_PATHS}
                   </svg>
                 </button>
               </div>

@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { notify } from "@/components/notify/notify";
 import { type BackgroundTemplate, BUILTIN_TEMPLATES } from "./backgrounds-templates";
@@ -155,7 +156,7 @@ export const BackgroundsView = () => {
                     if (background.id === currentId) setCurrentId("gradiente");
                   }}
                 >
-                  ×
+                  <CloseX />
                 </span>
               )}
             </button>
@@ -182,7 +183,7 @@ export const BackgroundsView = () => {
                       setUserTemplates((current) => current.filter((candidate) => candidate.id !== template.id));
                     }}
                   >
-                    ×
+                    <CloseX />
                   </span>
                 ) : null}
               </button>

@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { TeamAgent, TeamLogEntry, TeamSnapshot } from "@/api/team";
 import { Face } from "./team-chat";
 import { agentFace, agentName } from "./team-names";
@@ -95,8 +96,8 @@ export const TeamMeeting = ({ team, onFocusAgent, onClose }: { team: TeamSnapsho
     <header>
       <b>Reunión del equipo</b>
       <button type="button" className="toa-icon" aria-label="Terminar la reunión" onClick={onClose}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 6l12 12M18 6 6 18" />
+        <svg fill="none" viewBox="0 0 14 14" aria-hidden="true">
+          {CLOSE_X_PATHS}
         </svg>
       </button>
     </header>

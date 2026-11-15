@@ -1,3 +1,4 @@
+import { CloseX } from "@/components/icons/close-x";
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiRequest } from "@/api/client";
@@ -115,7 +116,7 @@ export const CopyView = () => {
           <header>
             <strong>Portar a un workspace</strong>
             <button type="button" className="cv-x" data-cv-close="" aria-label="Cerrar" onClick={() => setPanelOpen(false)}>
-              ×
+              <CloseX />
             </button>
           </header>
           <p className="cv-hint">Elige una sección copiada y el workspace donde va. Armo su PORT.md con los tokens de ese proyecto y queda como pedido en su tablero.</p>

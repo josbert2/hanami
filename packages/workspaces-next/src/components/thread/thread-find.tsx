@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { relativeTime } from "@/utils/relative-time";
 import "@/styles/thread-find.css";
@@ -182,8 +183,8 @@ export const ThreadFind = ({ containerRef, renderVersion, olderCount, timeOfMess
           </>
         ) : null}
         <button type="button" className="thread-find-icon" aria-label="Cerrar (Esc)" onClick={close}>
-          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" />
+          <svg fill="none" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true">
+            {CLOSE_X_PATHS}
           </svg>
         </button>
       </div>

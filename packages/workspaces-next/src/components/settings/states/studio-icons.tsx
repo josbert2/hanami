@@ -1,3 +1,4 @@
+import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 export const CheckIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M20 6 9 17l-5-5"></path>
@@ -31,8 +32,8 @@ export const ArrowIcon = () => (
 );
 
 export const CloseIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M18 6 6 18M6 6l12 12"></path>
+  <svg fill="none" viewBox="0 0 14 14" aria-hidden="true">
+    {CLOSE_X_PATHS}
   </svg>
 );
 
