@@ -71,3 +71,10 @@
 .picker-menu { overflow-x: hidden; }
 .picker-menu .picker-text { min-width: 0; }
 .picker-menu .picker-description { white-space: normal; overflow-wrap: anywhere; }
+
+/* The ASCII clouds behind the conversation, darkened at 65%, so the glass has something to show (same as the mockup).
+   Not with Modo vidrio on: that one brings its own backdrop. */
+:root:root:not([data-scheme="light"]):not([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app > .main {
+  background: linear-gradient(rgb(8 9 11 / 0.65), rgb(8 9 11 / 0.65)), url("/fondos/ascii-magic-4.webp") center 78% / cover no-repeat, #08090b;
+}
+:root:root:not([data-scheme="light"]):not([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app > .main :is(#thread, .thread, .messages, #messages) { background: transparent; }
