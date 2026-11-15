@@ -646,3 +646,19 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root[data-pref-motion="off"] .tabbar-close { animation-duration: 240ms !important; }
 :root[data-pref-motion="off"] .app > .sidebar #workspace-list .workspace-avatar.is-ok::after { animation-duration: 320ms !important; }
 @media (prefers-reduced-motion: reduce) { :root:root :is(.tabbar-tail-state.is-done, .tabbar-close) { animation: none; } }
+
+/* File chips (mockup manual-20261115-1500-chips-archivos A): a light gray chip whose only color is the file-type icon;
+   several files in a row become one card, a file per row with its note in gray and the line on the right. */
+:root:root .file-chip { gap: 6px; height: 22px; padding: 0 8px 0 6px; border-radius: 6px; background: rgb(255 255 255 / 0.045); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); font-weight: 500; }
+:root:root .file-chip:hover { background: rgb(255 255 255 / 0.08); }
+:root:root .file-chip svg.file-chip-icon { width: 13px; height: 13px; fill: currentColor; stroke: none; color: var(--file); }
+:root:root[data-scheme="light"] .file-chip { background: rgb(0 0 0 / 0.04); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+.file-rows { margin: 6px 0 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hairline, rgb(255 255 255 / 0.08)); background: rgb(255 255 255 / 0.02); overflow: hidden; }
+.file-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; font-size: 13px; }
+.file-row + .file-row { border-top: 1px solid rgb(255 255 255 / 0.05); }
+.file-row:hover { background: rgb(255 255 255 / 0.03); }
+:root:root .file-row .file-chip { background: none; box-shadow: none; margin: 0; }
+.file-row-note { min-width: 0; color: var(--dim, #8b8b90); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-row-line { color: var(--dim-2, #6f7076); font: 11.5px var(--mono); }
+:root[data-scheme="light"] .file-rows { background: rgb(0 0 0 / 0.015); }
+:root[data-scheme="light"] .file-row + .file-row { border-top-color: rgb(0 0 0 / 0.06); }

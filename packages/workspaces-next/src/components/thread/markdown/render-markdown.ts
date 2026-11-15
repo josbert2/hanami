@@ -3,6 +3,7 @@ import { escapeHtml } from "../utils/escape-html";
 import { scanChecklists } from "../checklist/checklist-parse";
 import { checklistHtml, checklistListHtml } from "./checklist-html";
 import { codeBlockHtml } from "./code-block-html";
+import { fileRowsHtml, startsWithFileChip } from "./file-chip-html";
 import { inlineMarkdown } from "./inline-markdown";
 import { TABLE_SEPARATOR, tableCells, tableHtml } from "./table-html";
 
@@ -20,13 +21,31 @@ export const renderMarkdown = (source: string, asCards = false) => {
   const checklistAt = new Map(scanChecklists(source).map((block, blockIndex) => [block.start, { block, blockIndex }]));
   let paragraph: string[] = [];
   const openList: { current: OpenList | null } = { current: null };
+  // Two or more lines in a row that each start with a file chip leave the paragraph as a file card.
   const flushParagraph = () => {
-    if (paragraph.length) blocks.push(`<p>${inlineMarkdown(paragraph.join("<br>"))}</p>`);
+    const html = paragraph.map((line) => inlineMarkdown(line));
+    let text: string[] = [];
+    for (let start = 0; start < html.length; ) {
+      let end = start;
+      while (end < html.length && startsWithFileChip(html[end] ?? "")) end++;
+      if (end - start >= 2) {
+        if (text.length) blocks.push(`<p>${text.join("<br>")}</p>`);
+        text = [];
+        blocks.push(fileRowsHtml(html.slice(start, end)));
+        start = end;
+      } else {
+        text.push(...html.slice(start, Math.max(end, start + 1)));
+        start = Math.max(end, start + 1);
+      }
+    }
+    if (text.length) blocks.push(`<p>${text.join("<br>")}</p>`);
     paragraph = [];
   };
   const flushList = () => {
     const list = openList.current;
-    if (list) blocks.push(`<${list.tag}>${list.items.map((item) => `<li>${inlineMarkdown(item)}</li>`).join("")}</${list.tag}>`);
+    const items = list?.items.map((item) => inlineMarkdown(item)) ?? [];
+    if (list && list.tag === "ul" && items.length >= 2 && items.every(startsWithFileChip)) blocks.push(fileRowsHtml(items));
+    else if (list) blocks.push(`<${list.tag}>${items.map((item) => `<li>${item}</li>`).join("")}</${list.tag}>`);
     openList.current = null;
   };
   for (let index = 0; index < lines.length; index++) {
