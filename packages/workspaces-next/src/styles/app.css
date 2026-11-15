@@ -528,7 +528,7 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .app > .main { margin: 0; border-radius: 0; overflow: hidden; background: var(--ground); box-shadow: none; }
 /* The rail is the frame itself, like Wasin's: no background or edge line of its own, its icons sit right on the frame
    and only the content card stands out. Layout only: what's inside the rail stays as it was. */
-.app > .sidebar { background: transparent; box-shadow: none; border-right: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.app > .sidebar { background: transparent; box-shadow: none; border-right: 1px solid var(--hairline); backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Workspace settings → Fondo de su pestaña: the pickers side by side, wrapping when narrow. */
 .wss-row-pick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
