@@ -2276,7 +2276,8 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 
 /* Tooltips (tooltip.js). */
 .ui-tooltip {
-  position: fixed; z-index: 200; max-width: 260px; padding: 6px 10px; border-radius: 8px; pointer-events: none;
+  position: fixed; z-index: 200; max-width: min(420px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 8px; pointer-events: none;
+  overflow-wrap: anywhere; /* long file paths have no spaces: break them instead of spilling out of the bubble */
   background: #f2f2f4; color: #17171a; font-family: var(--font); font-size: 12px; font-weight: 500; line-height: 1.35;
   box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.55); opacity: 0; transform: translateY(3px) scale(0.96);
   transition: opacity 140ms ease, transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
