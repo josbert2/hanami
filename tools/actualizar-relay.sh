@@ -14,12 +14,14 @@ if [ -z "${RELAY_FRONTEND:-}" ]; then
     [ -d "$d" ] && RELAY_FRONTEND="$d" && break
   done
 fi
-if [ -z "${RELAY_FRONTEND:-}" ]; then
-  echo "No encontré el frontend de relay: corre con RELAY_FRONTEND=/ruta/a/relay/frontend." >&2
-  exit 1
-fi
-export RELAY_FRONTEND
-
 [ -d node_modules ] || pnpm install
 pnpm --filter react-scan build
+
+# Sin relay en esta PC queda sólo el build: los proyectos que tienen el lens
+# instalado como dependencia local (file:) lo leen directo de packages/scan.
+if [ -z "${RELAY_FRONTEND:-}" ]; then
+  echo "Lens construido en packages/scan/dist (no hay relay en esta PC, no se copia)."
+  exit 0
+fi
+export RELAY_FRONTEND
 ./tools/sync-to-relay.sh
