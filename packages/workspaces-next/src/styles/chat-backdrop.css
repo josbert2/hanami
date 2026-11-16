@@ -53,3 +53,4 @@
 .chat-backdrop-preview-line { height: 7px; width: 70%; border-radius: 4px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
 .chat-backdrop-preview-line.is-long { width: 100%; }
 .chat-backdrop-preview-line.is-short { width: 40%; }
+.settings-card .welcome-bg-reset:disabled { opacity: 0.45; cursor: default; background: none; color: var(--ink-2); }

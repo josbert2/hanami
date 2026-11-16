@@ -1,7 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
-import { CHAT_BACKDROP_URLS, CHAT_BACKDROPS, CHAT_BG_OVERLAYS } from "./appearance-constants";
+import { APPEARANCE_DEFAULTS, CHAT_BACKDROP_URLS, CHAT_BACKDROPS, CHAT_BG_OVERLAYS } from "./appearance-constants";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearance-store";
 import { RangeInput } from "./range-input";
 import { SettingsRowText } from "./settings-row-text";
@@ -16,6 +16,9 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   const overlay = appearanceText(values, "chatBgOverlay");
   const strength = appearanceNumber(values, "chatBgOverlayStrength");
   const isOn = backdrop !== "off";
+  const isTuned = opacity !== APPEARANCE_DEFAULTS.chatBgOpacity || overlay !== APPEARANCE_DEFAULTS.chatBgOverlay || strength !== APPEARANCE_DEFAULTS.chatBgOverlayStrength;
+  // Keeps the image, puts intensity and overlay back as they came.
+  const reset = () => setAppearance({ chatBgOpacity: APPEARANCE_DEFAULTS.chatBgOpacity, chatBgOverlay: APPEARANCE_DEFAULTS.chatBgOverlay, chatBgOverlayStrength: APPEARANCE_DEFAULTS.chatBgOverlayStrength });
   return (
     <section className="settings-group" data-settings-section="appearance" hidden={!isSectionShown("appearance")}>
       <h2>Fondo del chat</h2>
@@ -56,6 +59,12 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
                 </div>
               </div>
             ) : null}
+            <div className="settings-row">
+              <SettingsRowText label="Restablecer" hint="Intensidad y overlay vuelven a como venían; la imagen se queda." />
+              <button type="button" className="welcome-bg-reset" disabled={!isTuned} onClick={reset}>
+                Restablecer
+              </button>
+            </div>
           </>
         ) : null}
       </div>
