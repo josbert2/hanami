@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { memo } from "react";
 import type { Run } from "@/api/types";
 import { Mochi } from "@/components/mochi/mochi";
-import { TaskRows } from "@/components/thread/task-rows";
+import { SubagentCards } from "@/components/thread/subagent-cards";
 import { agentsQuery } from "@/components/thread/thread-queries";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { LibraryAgent, ThreadItem, ToolItem } from "@/components/thread/thread-types";
-import { subagentRow } from "@/components/thread/utils/subagent-row";
+import { subagentCard } from "@/components/thread/utils/subagent-card";
 import { SUBAGENT_TOOLS } from "@/components/thread/utils/tool-status";
 import { useRunsStore } from "@/live/runs-store";
 import { RUN_STATE_TO_MOCHI } from "./side-panel-constants";
@@ -31,7 +31,7 @@ const AgentCard = memo(({ run, agents }: { run: Run; agents: LibraryAgent[] }) =
         </div>
       </div>
       {subagents.length ? (
-        <TaskRows rows={subagents.map((tool, index) => subagentRow(tool, index, agents))} />
+        <SubagentCards cards={subagents.map((tool) => subagentCard(tool, agents))} />
       ) : null}
     </div>
   );

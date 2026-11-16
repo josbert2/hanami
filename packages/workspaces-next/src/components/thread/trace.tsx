@@ -1,5 +1,6 @@
 import { memo, useCallback } from "react";
 import { ChangesBar } from "./changes-bar";
+import { SubagentCards } from "./subagent-cards";
 import { TaskRows } from "./task-rows";
 import { TraceChevron } from "./thread-icons";
 import type { LibraryAgent, TaskRowData, TraceEntry } from "./thread-types";
@@ -7,7 +8,7 @@ import { useThreadUiStore } from "./thread-ui-store";
 import { TraceRow } from "./trace-row";
 import { useEnterClass } from "./use-enter-class";
 import { fileDiffs } from "./utils/file-diffs";
-import { subagentRow } from "./utils/subagent-row";
+import { subagentCard } from "./utils/subagent-card";
 import { ACTIVE_VERBS, shortSummary } from "./utils/tool-labels";
 import { isFailure, isPlumbing, SUBAGENT_TOOLS, TASK_TOOLS } from "./utils/tool-status";
 
@@ -30,7 +31,7 @@ export const Trace = memo(({ trace, agents, taskRows, onOpenDiff }: TraceProps) 
   const errors = trace.tools.filter(isFailure).length;
   const count = trace.tools.length;
   const files = isWorking ? [] : fileDiffs(trace.tools);
-  const subagentRows = trace.tools.filter((tool) => SUBAGENT_TOOLS.has(tool.name)).map((tool, index) => subagentRow(tool, index, agents));
+  const subagentCards = trace.tools.filter((tool) => SUBAGENT_TOOLS.has(tool.name)).map((tool) => subagentCard(tool, agents));
   return (
     <div className={`trace${enterClass}`} onAnimationEnd={onAnimationEnd} data-trace={trace.id} data-working={isWorking} data-expanded={isExpanded}>
       <button type="button" className="trace-header" data-trace-toggle={trace.id} aria-expanded={isExpanded} onClick={() => setToggle("traceExpanded", trace.id, !isExpanded)}>
@@ -60,7 +61,7 @@ export const Trace = memo(({ trace, agents, taskRows, onOpenDiff }: TraceProps) 
           </div>
         </div>
       </div>
-      <TaskRows rows={subagentRows} />
+      <SubagentCards cards={subagentCards} />
       {taskRows ? <TaskRows rows={taskRows} /> : null}
       {files.length ? <ChangesBar trace={trace} files={files} onOpenDiff={onOpenDiff} /> : null}
     </div>
