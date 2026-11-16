@@ -127,6 +127,7 @@ export const APPEARANCE_DEFAULTS = {
   autoArchiveDays: 0,
   archiveOnMerge: "on",
   readingFont: "inter",
+  composerFont: "ui",
   readingSize: 15,
   stateUnify: "on",
   statePalette: "grafito",
@@ -228,10 +229,21 @@ export const FONT_OPTIONS = [
   { id: "geist", label: "Geist" },
   { id: "manrope", label: "Manrope" },
   { id: "plex", label: "IBM Plex Sans" },
+  { id: "mona", label: "Mona Sans" },
+  { id: "jakarta", label: "Plus Jakarta Sans" },
+  { id: "dmsans", label: "DM Sans" },
+  { id: "hanken", label: "Hanken Grotesk" },
+  { id: "onest", label: "Onest" },
+  { id: "figtree", label: "Figtree" },
+  { id: "instrument", label: "Instrument Sans" },
+  { id: "satoshi", label: "Satoshi" },
   { id: "verdana", label: "Verdana" },
   { id: "sfpro", label: "SF Pro" },
   { id: "system", label: "Del sistema" },
 ];
+
+// The composer can have its own face; "ui" follows the interface font.
+export const COMPOSER_FONT_OPTIONS = [{ id: "ui", label: "Igual que la interfaz" }, ...FONT_OPTIONS.filter((option) => option.id !== "system")];
 
 export const SIZE_OPTIONS = ["12", "13", "14", "15", "16"].map((size) => ({ id: size, label: `${size} px` }));
 

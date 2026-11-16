@@ -2846,6 +2846,39 @@ body[data-view="knowledge"] .sidebar, body[data-view="knowledge"] .main, body[da
 :root:root[data-pref-font="manrope"] { --font: "Manrope", -apple-system, system-ui, sans-serif; }
 :root:root[data-pref-font="plex"] { --font: "IBM Plex Sans", -apple-system, system-ui, sans-serif; }
 :root:root[data-pref-font="verdana"] { --font: Verdana, Geneva, sans-serif; }
+:root:root[data-pref-font="mona"] { --font: "Mona Sans", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="jakarta"] { --font: "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="dmsans"] { --font: "DM Sans", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="hanken"] { --font: "Hanken Grotesk", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="onest"] { --font: "Onest", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="figtree"] { --font: "Figtree", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="instrument"] { --font: "Instrument Sans", -apple-system, system-ui, sans-serif; }
+:root:root[data-pref-font="satoshi"] { --font: "Satoshi", -apple-system, system-ui, sans-serif; }
+/* Composer font (Ajustes → Tipografía): its own face, or the interface's when "ui". */
+:root[data-pref-composer-font="mona"] { --composer-font: "Mona Sans", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="jakarta"] { --composer-font: "Plus Jakarta Sans", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="dmsans"] { --composer-font: "DM Sans", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="hanken"] { --composer-font: "Hanken Grotesk", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="onest"] { --composer-font: "Onest", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="figtree"] { --composer-font: "Figtree", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="instrument"] { --composer-font: "Instrument Sans", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="satoshi"] { --composer-font: "Satoshi", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="inter"] { --composer-font: "Inter", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="geist"] { --composer-font: "Geist", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="manrope"] { --composer-font: "Manrope", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="plex"] { --composer-font: "IBM Plex Sans", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="verdana"] { --composer-font: Verdana, Geneva, -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font="sfpro"] { --composer-font: "SF Pro Text", "SF Pro", -apple-system, system-ui, sans-serif; }
+:root[data-pref-composer-font]:not([data-pref-composer-font="ui"]) :is(.composer, .composer-sample) { --font: var(--composer-font); }
+:root[data-pref-composer-font] .composer, :root[data-pref-composer-font] .composer :is(textarea, input, button, [contenteditable]) { font-family: var(--font); }
+.composer-sample { margin-top: 12px; padding: 12px 12px 10px; border: 1px solid var(--hairline-strong); border-radius: 16px; background: color-mix(in srgb, var(--ink) 3%, transparent); font-family: var(--font); }
+.composer-sample-text { padding: 0 2px 22px; font-size: 13.5px; color: var(--dim); }
+.composer-sample-text span { opacity: 0.7; }
+.composer-sample-bar { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.composer-sample-bar > span { padding: 5px 8px; border-radius: 8px; }
+.composer-sample-bar > .is-on { background: var(--env-hover, color-mix(in srgb, var(--ink) 6%, transparent)); }
+.composer-sample-bar > .composer-sample-grow { flex: 1; padding: 0; }
+.composer-sample-pct { font: 400 11.5px var(--mono); color: var(--dim); }
 :root:root[data-pref-font="sfpro"] { --font: "SF Pro Text", "SF Pro Display", "SF Pro", -apple-system, system-ui, sans-serif; }
 :root:root[data-pref-mono="menlo"] { --mono: Menlo, "SF Mono", ui-monospace, monospace; }
 :root[data-pref-leading="tight"] body { line-height: 1.4; }

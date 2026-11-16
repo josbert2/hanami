@@ -105,3 +105,19 @@ export const TerminalSample = () => (
     <span className="t-red">× 0 failed</span>
   </pre>
 );
+
+// The composer at small scale, in the face picked for it (the .composer-sample shares the .composer font rule).
+export const ComposerSample = () => (
+  <div className="composer-sample" aria-hidden="true">
+    <div className="composer-sample-text">Pídele algo a Mochi en Wasin... <span>( / comandos · @ archivos y apps )</span></div>
+    <div className="composer-sample-bar">
+      <span>Medio</span>
+      <span className="is-on">Acceso completo</span>
+      <span>Wasin</span>
+      <span>Full</span>
+      <span className="composer-sample-grow" />
+      <span className="composer-sample-pct">11%</span>
+      <span>Opus 5.5</span>
+    </div>
+  </div>
+);

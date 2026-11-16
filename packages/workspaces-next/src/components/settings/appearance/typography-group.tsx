@@ -1,11 +1,11 @@
 import { useShallow } from "zustand/react/shallow";
-import { APPEARANCE_DEFAULTS, FONT_OPTIONS, LEADING_OPTIONS, MONO_OPTIONS, MONO_SIZE_OPTIONS, NUMERIC_SELECT_KEYS, READING_FONT_OPTIONS, READING_SIZE_OPTIONS, SIZE_OPTIONS, UI_FONT_RESET_KEYS } from "./appearance-constants";
+import { APPEARANCE_DEFAULTS, COMPOSER_FONT_OPTIONS, FONT_OPTIONS, LEADING_OPTIONS, MONO_OPTIONS, MONO_SIZE_OPTIONS, NUMERIC_SELECT_KEYS, READING_FONT_OPTIONS, READING_SIZE_OPTIONS, SIZE_OPTIONS, UI_FONT_RESET_KEYS } from "./appearance-constants";
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker, type AppearanceOption } from "./appearance-picker";
 import { type AppearanceKey, appearanceText, isAppearanceDefault, useAppearanceStore } from "./appearance-store";
 import { SettingsRowText } from "./settings-row-text";
 import { SwitchButton } from "./switch-button";
-import { DiffSample, InterfaceTypeSample, ReadingSample, TerminalSample } from "./type-samples";
+import { ComposerSample, DiffSample, InterfaceTypeSample, ReadingSample, TerminalSample } from "./type-samples";
 
 interface TypePickerProps {
   appearanceKey: AppearanceKey;
@@ -76,6 +76,15 @@ export const TypographyGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             <TypePicker appearanceKey="leading" title="Interlineado" srLabel="Interlineado" options={LEADING_OPTIONS} />
           </div>
           <InterfaceTypeSample />
+        </div>
+        <div className="settings-row is-stacked">
+          <div className="type-head">
+            <SettingsRowText label="Fuente del composer" hint="Donde escribes los mensajes y su barra de opciones." />
+            <div className="type-controls">
+              <TypePicker appearanceKey="composerFont" title="Fuente del composer" srLabel="Fuente del composer" options={COMPOSER_FONT_OPTIONS} />
+            </div>
+          </div>
+          <ComposerSample />
         </div>
         <div className="settings-row is-stacked">
           <div className="type-head">
