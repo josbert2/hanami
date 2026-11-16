@@ -155,6 +155,8 @@ interface State {
   composerDrafts: Record<string, string>
   /** frames already on the canvas picked as references for the next prompt */
   composerRefs: Record<string, string[]>
+  /** the frame the "Send to a session" modal is open for */
+  sendToLensFrameId: string | null
   composerSend: ComposerSend | null
   /** clientId of the peer whose camera this one is tracking (Figma-style
    *  follow); any camera move of our own lets go */
@@ -223,6 +225,7 @@ interface State {
   addComposerRefs(canvasId: string, frameIds: string[]): void
   removeComposerRef(canvasId: string, frameId: string): void
   clearComposerRefs(canvasId: string): void
+  setSendToLens(frameId: string | null): void
   setComposerSend(send: ComposerSend | null): void
   select(id: string | null): void
   /** ⇧-click: add the frame to the selection, or drop it if already in */
@@ -309,6 +312,7 @@ export const useStore = create<State>((set, get) => ({
   composerFocusAt: 0,
   composerDrafts: {},
   composerRefs: {},
+  sendToLensFrameId: null,
   composerSend: null,
   following: null,
   selectedIds: [],
@@ -613,6 +617,7 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({
       composerRefs: { ...s.composerRefs, [canvasId]: (s.composerRefs[canvasId] ?? []).filter((id) => id !== frameId) },
     })),
+  setSendToLens: (sendToLensFrameId) => set({ sendToLensFrameId }),
   clearComposerRefs: (canvasId) => set((s) => ({ composerRefs: { ...s.composerRefs, [canvasId]: [] } })),
   /* selecting a different frame (or deselecting) closes the Inspector — the
      panel must not follow surface clicks, paste, or undo onto another frame.

@@ -18,6 +18,8 @@ export const inspector = {
     'URL pública de la imagen: siempre muestra el diseño actual; pégala como og:image o imagen destacada de un blog',
   copyImageUrl: 'Copiar URL de la imagen',
   pinReferenceTitle: 'Agregar a la memoria de diseño: se usará como referencia',
+  groupSend: 'Enviar',
+  sendToLens: 'Enviar a una sesión de Lens Workspaces…',
   pinReference: 'Fijar como referencia',
   hideHtmlEditor: 'Ocultar el editor HTML',
   editHtml: 'Editar el HTML',
@@ -231,7 +233,8 @@ export const inspector = {
   layerNotEditable: 'Esta capa no se puede editar ahora',
   interactions: 'Interacciones',
   addInteraction: 'Agregar interacción',
-  scriptMade: 'Este elemento lo crea un script, así que no tiene marcado donde guardar interacciones. Agrégalas en el HTML del frame.',
+  scriptMade:
+    'Este elemento lo crea un script, así que no tiene marcado donde guardar interacciones. Agrégalas en el HTML del frame.',
   unlockToAdd: 'Desbloquea la capa para agregar interacciones.',
   noInteractions: 'Todavía no pasa nada al hacer clic aquí.',
   flow: 'Flujo',

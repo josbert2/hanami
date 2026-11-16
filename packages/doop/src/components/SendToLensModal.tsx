@@ -9,6 +9,33 @@ import { Modal, ModalActions, ModalEyebrow, ModalLede, ModalTitle } from './ui/m
 import { Segmented, SegmentedItem } from './ui/segmented'
 import { Textarea } from './ui/textarea'
 
+/* "Send to a session" shows only when the server has Lens Workspaces
+   (LENS_WORKSPACES_URL); asked once per page load */
+let lensCheck: Promise<boolean> | null = null
+export function useLensEnabled(): boolean {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    lensCheck ??= api
+      .lensWorkspaces()
+      .then((r) => r.enabled)
+      .catch(() => false)
+    let live = true
+    void lensCheck.then((v) => live && setOn(v))
+    return () => {
+      live = false
+    }
+  }, [])
+  return on
+}
+
+/** Mounted once on the canvas page: the frame menu, the element menu and the
+ *  Inspector all open the modal through the store. */
+export function SendToLensHost() {
+  const frame = useStore((s) => s.canvas?.frames.find((f) => f.id === s.sendToLensFrameId) ?? null)
+  if (!frame) return null
+  return <SendToLensModal frame={frame} onClose={() => useStore.getState().setSendToLens(null)} />
+}
+
 type Intent = 'implement' | 'reference' | 'context'
 const LAST_WORKSPACE = 'doop-lens-workspace'
 const NEW_SESSION = ''

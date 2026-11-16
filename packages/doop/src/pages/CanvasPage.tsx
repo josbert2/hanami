@@ -1,5 +1,6 @@
 import { CAPTURE_PREFIX, pasteWebCapture } from '../lib/webCapture'
 import { shellClipboardImage, shouldAskShell } from '../lib/clipboardImage'
+import { SendToLensHost } from '../components/SendToLensModal'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { canEditOpenCanvas, pickedSelectors, roleOf, useStore } from '../lib/store'
 import {
@@ -1280,6 +1281,7 @@ export function CanvasPage({ canvasId }: { canvasId: string }) {
           onClose={() => setExporting(null)}
         />
       )}
+      <SendToLensHost />
       {showImport && (
         <ImportModal
           canvasId={canvasId}

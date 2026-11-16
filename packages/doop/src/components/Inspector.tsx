@@ -7,6 +7,7 @@ import { copyFramePng, downloadFrameExport, downloadFrameHtml } from '../lib/fra
 import { deleteFrameTracked, recordUpdate, trackSave } from '../lib/history'
 import { setFramesLocked } from '../lib/layerEdits'
 import { FrameHistoryModal } from './FrameHistoryModal'
+import { useLensEnabled } from './SendToLensModal'
 import { FrameApprovalControl } from './FrameApproval'
 import { cn } from '@/lib/utils'
 import { Panel, PanelClose, PanelHeader, type PanelSurface } from './ui/panel'
@@ -47,6 +48,7 @@ export function Inspector({
   style?: CSSProperties
 }) {
   const t = useT()
+  const lensOn = useLensEnabled()
   const select = useStore((s) => s.select)
   /* the raw HTML editor is a power tool — collapsed by default so the panel
      reads as frame properties, not a code dump; the choice sticks */
@@ -311,6 +313,17 @@ export function Inspector({
             </Button>
           </div>
         </InspectorGroup>
+        {lensOn && (
+          <InspectorGroup title={t('inspector.groupSend')}>
+            <Button
+              variant="bare"
+              className={cn(fillBtn, 'w-full')}
+              onClick={() => useStore.getState().setSendToLens(frame.id)}
+            >
+              {t('inspector.sendToLens')}
+            </Button>
+          </InspectorGroup>
+        )}
         <InspectorGroup title={t('inspector.groupMemory')}>
           <Button
             variant="bare"

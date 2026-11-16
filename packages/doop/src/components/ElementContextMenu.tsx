@@ -9,6 +9,8 @@ import { deleteLayer, duplicateLayer, setLayerHidden, setLayerLocked, shiftLayer
 import { buildLayerTree, elementHtml, findLayer, isElementHidden, isElementLocked, layerName } from '../lib/layers'
 import { MOD_KEY } from '../lib/keys'
 import { useT } from '../lib/i18n'
+import { useStore } from '../lib/store'
+import { useLensEnabled } from './SendToLensModal'
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from './ui/context-menu'
 import { MenuHint } from './ui/menu'
 
@@ -66,6 +68,7 @@ function ElementMenuItems({ frame, selector, hit, onRename }: ElementMenuProps) 
   /* a copied standalone shape is a frame on the clipboard: its paste lands
      a second element on the canvas, as ⌘V does, not a layer in this frame */
   const frameClip = hasFrameClip()
+  const lensOn = useLensEnabled()
   return (
     <>
       <ContextMenuItem
@@ -127,6 +130,14 @@ function ElementMenuItems({ frame, selector, hit, onRename }: ElementMenuProps) 
           <ContextMenuItem onSelect={() => void copyElementPng(frame, exportTarget(frame, selector))}>
             {t('stage.copyAsPng')}
           </ContextMenuItem>
+          {lensOn && (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuItem onSelect={() => useStore.getState().setSendToLens(frame.id)}>
+                {t('stage.sendFrameToLens', { name: frame.name })}
+              </ContextMenuItem>
+            </>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem disabled={locked} onSelect={() => shiftLayer(frame, selector, -1)}>
             {t('stage.moveUp')}

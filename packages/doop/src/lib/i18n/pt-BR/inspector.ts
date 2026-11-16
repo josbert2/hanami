@@ -17,6 +17,8 @@ export const inspector: Catalog['inspector'] = {
     'URL pública da imagem — sempre mostra o design atual; cole como og:image ou imagem de destaque de um blog',
   copyImageUrl: 'Copiar URL da imagem',
   pinReferenceTitle: 'Adicionar à memória de design — será usado como referência',
+  groupSend: 'Enviar',
+  sendToLens: 'Enviar para uma sessão do Lens Workspaces…',
   pinReference: 'Fixar como referência',
   hideHtmlEditor: 'Ocultar o editor de HTML',
   editHtml: 'Editar o HTML',

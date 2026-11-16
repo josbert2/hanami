@@ -86,6 +86,7 @@ export const stage = {
   framesCount: '{count} frames',
   useAsReference: 'Usar como referencia',
   sendToLens: 'Enviar a una sesión…',
+  sendFrameToLens: 'Enviar «{name}» a una sesión…',
   copyAsPng: 'Copiar como PNG',
   copyImageUrl: 'Copiar URL de la imagen',
   imageUrlCopied: 'URL de la imagen copiada',

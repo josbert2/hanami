@@ -18,6 +18,8 @@ export const inspector = {
     'Public image URL — always renders the current design; paste it as og:image or a blog featured image',
   copyImageUrl: 'Copy image URL',
   pinReferenceTitle: 'Add to design memory — will be used as reference',
+  groupSend: 'Send',
+  sendToLens: 'Send to a Lens Workspaces session…',
   pinReference: 'Pin as reference',
   hideHtmlEditor: 'Hide the HTML editor',
   editHtml: 'Edit the HTML',
