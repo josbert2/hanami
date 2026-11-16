@@ -42,6 +42,12 @@ export const APPEARANCE_DEFAULTS = {
   // The tab bar's dark strip (and the track around the tabs, a shade darker); "" follows the theme.
   tabsBarColor: "",
   // Borde animado del composer (border-beam): "off", "md" (a beam going round), "line" (along the foot) or "pulse-inner".
+  // Fondo del chat: an image behind the whole thread ("off" or a CHAT_BACKDROPS id), how strong it shows and the
+  // overlay on top so the text stays readable.
+  chatBg: "off",
+  chatBgOpacity: 70,
+  chatBgOverlay: "dim",
+  chatBgOverlayStrength: 50,
   composerBeam: "off",
   composerBeamColors: "colorful",
   // "on": the beam follows the run (works, waits, ends well or with an error); "off": always on.
@@ -416,6 +422,20 @@ export const TABS_EMBER_OPTIONS = [
 
 // Solid colors for the active tab (Ajustes → Pestañas and each workspace's own background).
 // Borde animado del composer: border-beam's types and palettes.
+export const CHAT_BACKDROPS = [
+  { id: "off", label: "Ninguno" },
+  { id: "ascii", label: "ASCII oscuro" },
+];
+export const CHAT_BACKDROP_URLS: Record<string, string> = { ascii: "/backdrops/hero-ascii-dark.avif" };
+export const CHAT_BG_OVERLAYS = [
+  { id: "none", label: "Ninguno" },
+  { id: "dim", label: "Oscurecer" },
+  { id: "vignette", label: "Viñeta" },
+  { id: "fade", label: "Degradado arriba y abajo" },
+  { id: "blur", label: "Desenfoque" },
+  { id: "tint", label: "Tinte del acento" },
+  { id: "scanlines", label: "Líneas de monitor" },
+];
 export const COMPOSER_BEAM_STYLES = [
   { id: "off", label: "Apagado" },
   { id: "md", label: "Recorre el borde" },

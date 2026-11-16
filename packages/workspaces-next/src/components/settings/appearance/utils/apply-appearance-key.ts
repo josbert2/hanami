@@ -13,6 +13,8 @@ export const applyAppearanceKey = (key: string, value: string | number) => {
     if (value) root.style.setProperty("--tabbar-strip", String(value));
     else root.style.removeProperty("--tabbar-strip");
   }
+  if (key === "chatBgOpacity") root.style.setProperty("--chat-bg-opacity", String(Number(value) / PERCENT));
+  if (key === "chatBgOverlayStrength") root.style.setProperty("--chat-bg-overlay", String(Number(value) / PERCENT));
   if (key === "panel") root.style.setProperty("--panel-ms", `${value}ms`);
   if (key === "scheme") root.dataset.scheme = resolveScheme(String(value));
 };

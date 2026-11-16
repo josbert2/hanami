@@ -1,4 +1,5 @@
 import { WelcomeBackground } from "./welcome-background";
+import "@/styles/chat-backdrop.css";
 import { forkSessionFrom } from "./utils/fork-session-from";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";

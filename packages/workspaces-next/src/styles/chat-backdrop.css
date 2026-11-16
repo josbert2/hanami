@@ -1,0 +1,55 @@
+/* Ajustes → Apariencia → Fondo del chat: the image behind the whole thread (::before) and the overlay on top of it
+   (::after), both under the messages. The settings preview uses the same layers. */
+:root[data-pref-chat-bg="ascii"] { --chat-bg-url: url("/backdrops/hero-ascii-dark.avif"); }
+
+:root:not([data-pref-chat-bg="off"])[data-pref-chat-bg] #thread,
+.chat-backdrop-preview { isolation: isolate; }
+
+:root:not([data-pref-chat-bg="off"])[data-pref-chat-bg] #thread::before,
+:root:not([data-pref-chat-bg="off"])[data-pref-chat-bg] #thread::after,
+.chat-backdrop-preview::before,
+.chat-backdrop-preview::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
+:root:not([data-pref-chat-bg="off"])[data-pref-chat-bg] #thread::before,
+.chat-backdrop-preview::before { background: var(--chat-bg-url) center / cover no-repeat; opacity: var(--chat-bg-opacity, 0.7); }
+
+/* Overlays; --chat-bg-overlay is their strength, 0 to 1. */
+:root[data-pref-chat-bg-overlay="dim"] #thread::after, .chat-backdrop-preview[data-overlay="dim"]::after,
+:root:not([data-pref-chat-bg-overlay]) #thread::after { background: rgb(0 0 0 / calc(var(--chat-bg-overlay, 0.5) * 0.85)); }
+:root[data-pref-chat-bg-overlay="vignette"] #thread::after, .chat-backdrop-preview[data-overlay="vignette"]::after {
+  background: radial-gradient(ellipse at 50% 45%, transparent 25%, rgb(0 0 0 / calc(var(--chat-bg-overlay, 0.5) + 0.15)) 100%);
+}
+:root[data-pref-chat-bg-overlay="fade"] #thread::after, .chat-backdrop-preview[data-overlay="fade"]::after {
+  background: linear-gradient(to bottom, var(--ground) 0, transparent 22%, transparent 55%, var(--ground) 100%);
+  opacity: calc(0.35 + var(--chat-bg-overlay, 0.5) * 0.65);
+}
+:root[data-pref-chat-bg-overlay="blur"] #thread::after, .chat-backdrop-preview[data-overlay="blur"]::after {
+  backdrop-filter: blur(calc(var(--chat-bg-overlay, 0.5) * 14px));
+  background: rgb(0 0 0 / calc(var(--chat-bg-overlay, 0.5) * 0.35));
+}
+:root[data-pref-chat-bg-overlay="tint"] #thread::after, .chat-backdrop-preview[data-overlay="tint"]::after {
+  background: var(--accent);
+  mix-blend-mode: color;
+  opacity: var(--chat-bg-overlay, 0.5);
+}
+:root[data-pref-chat-bg-overlay="scanlines"] #thread::after, .chat-backdrop-preview[data-overlay="scanlines"]::after {
+  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / calc(var(--chat-bg-overlay, 0.5) * 0.9)) 0 2px, transparent 2px 4px);
+}
+
+.chat-backdrop-preview {
+  position: relative;
+  height: 132px;
+  margin: 4px 14px 10px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ground);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 22%;
+}
+.chat-backdrop-preview-line { height: 7px; width: 70%; border-radius: 4px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.chat-backdrop-preview-line.is-long { width: 100%; }
+.chat-backdrop-preview-line.is-short { width: 40%; }

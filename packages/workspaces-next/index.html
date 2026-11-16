@@ -36,6 +36,8 @@
       document.documentElement.dataset.scheme = scheme;
       document.getElementById("theme-claro").disabled = scheme !== "light";
       if (prefs.panel != null) document.documentElement.style.setProperty("--panel-ms", prefs.panel + "ms");
+      if (prefs.chatBgOpacity != null) document.documentElement.style.setProperty("--chat-bg-opacity", prefs.chatBgOpacity / 100);
+      if (prefs.chatBgOverlayStrength != null) document.documentElement.style.setProperty("--chat-bg-overlay", prefs.chatBgOverlayStrength / 100);
       if (prefs.contrast) document.documentElement.style.setProperty("--pref-contrast", prefs.contrast / 100);
       if (prefs.glass) document.documentElement.style.setProperty("--glass-pct", prefs.glass + "%");
       if (prefs.tabsBarColor) document.documentElement.style.setProperty("--tabbar-strip", prefs.tabsBarColor);

@@ -28,6 +28,7 @@ import { LoaderGroup } from "./appearance/loader-group";
 import { MochiGroup } from "./notifications/mochi-group";
 import { ModelsList } from "./models/models-list";
 import { MotionGroup } from "./appearance/motion-group";
+import { ChatBackdropGroup } from "./appearance/chat-backdrop-group";
 import { LiteGroup } from "./appearance/lite-group";
 import { NewWorkspacesGroup } from "./general/new-workspaces-group";
 import { NotificationsGroup } from "./notifications/notifications-group";
@@ -276,6 +277,7 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
       <ThemesGroup isSectionShown={isSectionShown} />
       <AccentGroup isSectionShown={isSectionShown} />
       <InterfaceGroup isSectionShown={isSectionShown} />
+      <ChatBackdropGroup isSectionShown={isSectionShown} />
       <MotionGroup isSectionShown={isSectionShown} />
       <SidebarGroup isSectionShown={isSectionShown} />
       <TypographyGroup isSectionShown={isSectionShown} />
