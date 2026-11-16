@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { workspacesQuery } from "@/api/queries";
 import { useFavicon } from "@/hooks/use-favicon";
@@ -10,7 +10,7 @@ import { usePaletteStore } from "./palette-store";
 import type { ConversationMatch, PaletteOptionRow, PaletteRow } from "./palette-types";
 import { usePaletteActions } from "./use-palette-actions";
 import { usePaletteShortcut } from "./use-palette-shortcut";
-import { buildPaletteRows } from "./utils/build-palette-rows";
+import { buildPaletteRows, buildProjectRows } from "./utils/build-palette-rows";
 
 interface FoundMatches {
   query: string;
@@ -42,6 +42,12 @@ const filterRows = (rows: PaletteRow[], filter: PaletteFilter) => {
   });
 };
 
+// The project chip: the picked workspace's favicon, else a folder.
+const ProjectChipIcon = ({ workspaceId }: { workspaceId: string }) => {
+  const favicon = useFavicon(workspaceId);
+  return favicon ? <img className="palette-project-favicon" src={favicon} alt="" /> : <PaletteIcon name="folder" />;
+};
+
 // The row's box: the workspace's favicon when it has one, else the row's own icon.
 const PaletteRowIcon = ({ row }: { row: PaletteOptionRow }) => {
   const favicon = useFavicon(row.workspaceId ?? "");
@@ -67,6 +73,9 @@ const PaletteDialog = () => {
   const [active, setActive] = useState(0);
   const [found, setFound] = useState<FoundMatches | null>(null);
   const [filter, setFilter] = useState<PaletteFilter>("all");
+  // Project filter: the list turns into a workspace picker, and once one is picked everything is narrowed to it.
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [isPickingProject, setPickingProject] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const workspaces = useQuery(workspacesQuery).data;
@@ -74,11 +83,23 @@ const PaletteDialog = () => {
   const { actions, openSession, openWorkspace } = usePaletteActions();
 
   const query = input.trim();
+  const pickProject = useCallback((workspaceId: string | null) => {
+    setProjectId(workspaceId);
+    setPickingProject(false);
+    setInput("");
+    setActive(0);
+    inputRef.current?.focus();
+  }, []);
   const allRows = useMemo(
-    () => buildPaletteRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], actions, matches: found?.query === query ? found.matches : null, openSession, openWorkspace }),
-    [actions, found, openSession, openWorkspace, query, sessions, workspaces],
+    () => buildPaletteRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], actions, matches: found?.query === query ? found.matches : null, projectId, openSession, openWorkspace }),
+    [actions, found, openSession, openWorkspace, projectId, query, sessions, workspaces],
   );
-  const rows = useMemo(() => filterRows(allRows, filter), [allRows, filter]);
+  const projectRows = useMemo(
+    () => (isPickingProject ? buildProjectRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], pick: pickProject }) : []),
+    [isPickingProject, pickProject, query, sessions, workspaces],
+  );
+  const rows = useMemo(() => (isPickingProject ? projectRows : filterRows(allRows, filter)), [allRows, filter, isPickingProject, projectRows]);
+  const projectName = workspaces?.find((workspace) => workspace.id === projectId)?.name;
   const options = rows.filter(isOption);
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));
 
@@ -87,7 +108,7 @@ const PaletteDialog = () => {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen || query.length < PALETTE_SEARCH_MIN_CHARS) return;
+    if (!isOpen || isPickingProject || query.length < PALETTE_SEARCH_MIN_CHARS) return;
     let isCurrent = true;
     const timer = window.setTimeout(async () => {
       const matches = await searchConversations(query);
@@ -97,7 +118,7 @@ const PaletteDialog = () => {
       isCurrent = false;
       window.clearTimeout(timer);
     };
-  }, [isOpen, query]);
+  }, [isOpen, isPickingProject, query]);
 
   useLayoutEffect(() => {
     if (isOpen) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
@@ -106,7 +127,7 @@ const PaletteDialog = () => {
   const runOption = (index: number) => {
     const option = options[index];
     if (!option) return;
-    close();
+    if (!isPickingProject) close();
     option.run();
   };
 
@@ -119,7 +140,7 @@ const PaletteDialog = () => {
           <input
             ref={inputRef}
             className="palette-input"
-            placeholder="Busca sesiones, acciones o algo que dijiste…"
+            placeholder={isPickingProject ? "Busca un proyecto…" : projectName ? `Busca en ${projectName}…` : "Busca sesiones, acciones o algo que dijiste…"}
             autoComplete="off"
             spellCheck={false}
             aria-label="Buscar"
@@ -136,6 +157,11 @@ const PaletteDialog = () => {
               } else if (event.key === "Enter") {
                 event.preventDefault();
                 runOption(activeIndex);
+              } else if (event.key === "Backspace" && !input && projectId && !isPickingProject) {
+                event.preventDefault();
+                pickProject(null);
+              } else if (event.key === "Tab" && isPickingProject) {
+                event.preventDefault();
               } else if (event.key === "Tab") {
                 event.preventDefault();
                 const at = FILTERS.findIndex((candidate) => candidate.id === filter);
@@ -143,7 +169,11 @@ const PaletteDialog = () => {
                 setFilter(FILTERS[(at + (event.shiftKey ? FILTERS.length - 1 : 1)) % FILTERS.length]?.id ?? "all");
               } else if (event.key === "Escape") {
                 event.preventDefault();
-                close();
+                if (isPickingProject) {
+                  setPickingProject(false);
+                  setInput("");
+                  setActive(0);
+                } else close();
               }
             }}
           />
@@ -166,6 +196,27 @@ const PaletteDialog = () => {
               {candidate.label}
             </button>
           ))}
+          <span className="palette-chips-gap" />
+          <button
+            type="button"
+            className={projectId ? "palette-chip palette-project is-set" : "palette-chip palette-project"}
+            aria-pressed={isPickingProject}
+            title={projectId ? "Cambiar de proyecto" : "Filtrar por proyecto"}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              setPickingProject(!isPickingProject);
+              setInput("");
+              setActive(0);
+            }}
+          >
+            {projectId ? <ProjectChipIcon workspaceId={projectId} /> : <PaletteIcon name="folder" />}
+            {projectName ?? "Proyecto"}
+          </button>
+          {projectId ? (
+            <button type="button" className="palette-chip palette-project-clear" aria-label="Quitar el filtro de proyecto" title="Quitar el filtro (Retroceso)" onMouseDown={(event) => event.preventDefault()} onClick={() => pickProject(null)}>
+              ×
+            </button>
+          ) : null}
         </div>
         <div className="palette-list" role="listbox" ref={listRef}>
           {rows.length ? (
@@ -198,7 +249,7 @@ const PaletteDialog = () => {
               );
             })
           ) : (
-            <div className="palette-empty">{filter === "messages" && query.length < PALETTE_SEARCH_MIN_CHARS ? "Escribe algo para buscarlo en las conversaciones." : "Nada con eso. Prueba otras palabras."}</div>
+            <div className="palette-empty">{isPickingProject ? "Ningún proyecto con ese nombre." : filter === "messages" && query.length < PALETTE_SEARCH_MIN_CHARS ? "Escribe algo para buscarlo en las conversaciones." : "Nada con eso. Prueba otras palabras."}</div>
           )}
         </div>
         <div className="palette-foot">

@@ -10,6 +10,8 @@ interface PaletteSources {
   workspaces: Workspace[];
   actions: PaletteAction[];
   matches: ConversationMatch[] | null;
+  // Only this workspace's sessions, workspace row and conversation hits; actions stay.
+  projectId: string | null;
   openSession: (workspaceId: string, sessionId: string, messageId?: string) => void;
   openWorkspace: (workspaceId: string) => void;
 }
@@ -17,7 +19,11 @@ interface PaletteSources {
 const matchesWords = (text: string, words: string[]) => words.every((word) => foldText(text).includes(word));
 
 // Recent sessions (or the ones that match), workspaces, actions and, from two letters on, hits inside the conversations.
-export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches, openSession, openWorkspace }: PaletteSources): PaletteRow[] => {
+export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: allWorkspaces, actions, matches: allMatches, projectId, openSession, openWorkspace }: PaletteSources): PaletteRow[] => {
+  const inProject = <T>(list: T[], workspaceOf: (item: T) => string) => (projectId ? list.filter((item) => workspaceOf(item) === projectId) : list);
+  const sessions = inProject(allSessions, (session) => session.workspaceId);
+  const workspaces = allWorkspaces;
+  const matches = allMatches && inProject(allMatches, (match) => match.workspaceId);
   const words = foldText(query).split(/\s+/).filter(Boolean);
   const workspaceName = (workspaceId: string) => workspaces.find((workspace) => workspace.id === workspaceId)?.name ?? "";
   const rows: PaletteRow[] = [];
@@ -32,13 +38,14 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
 
   const shownSessions = sessions.filter((session) => !words.length || matchesWords(`${session.title} ${workspaceName(session.workspaceId)}`, words)).slice(0, words.length ? PALETTE_SESSION_MATCH_LIMIT : PALETTE_RECENT_LIMIT);
   if (shownSessions.length) {
-    rows.push({ kind: "group", label: words.length ? "Sesiones" : "Recientes" });
+    const label = words.length ? "Sesiones" : "Recientes";
+    rows.push({ kind: "group", label: projectId ? `${label} en ${workspaceName(projectId)}` : label });
     for (const session of shownSessions) {
       rows.push({ kind: "option", key: `session-${session.sessionId}`, icon: "chat", label: session.title || "Sesión sin título", workspaceId: session.workspaceId, sub: workspaceName(session.workspaceId), meta: relativeTime(session.lastModified), run: () => openSession(session.workspaceId, session.sessionId) });
     }
   }
 
-  const shownWorkspaces = workspaces.filter((workspace) => words.length && matchesWords(workspace.name, words));
+  const shownWorkspaces = inProject(workspaces, (workspace) => workspace.id).filter((workspace) => words.length && matchesWords(workspace.name, words));
   if (shownWorkspaces.length) {
     rows.push({ kind: "group", label: "Workspaces" });
     for (const workspace of shownWorkspaces) {
@@ -56,7 +63,7 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
   if (matches?.length) {
     rows.push({ kind: "group", label: "En las conversaciones" });
     for (const match of matches) {
-      const session = sessions.find((candidate) => candidate.sessionId === match.sessionId);
+      const session = allSessions.find((candidate) => candidate.sessionId === match.sessionId);
       rows.push({
         kind: "option",
         key: `match-${match.sessionId}-${match.messageId}`,
@@ -69,4 +76,22 @@ export const buildPaletteRows = ({ query, sessions, workspaces, actions, matches
     }
   } else if (query.length >= PALETTE_SEARCH_MIN_CHARS) rows.push({ kind: "group", label: "En las conversaciones", isPending: true });
   return rows;
+};
+
+// The project picker: workspaces that match, the ones with the latest sessions first.
+export const buildProjectRows = ({ query, sessions, workspaces, pick }: { query: string; sessions: PaletteSession[]; workspaces: Workspace[]; pick: (workspaceId: string) => void }): PaletteRow[] => {
+  const words = foldText(query).split(/\s+/).filter(Boolean);
+  const lastUsed = new Map<string, number>();
+  for (const session of sessions) lastUsed.set(session.workspaceId, Math.max(lastUsed.get(session.workspaceId) ?? 0, session.lastModified ?? 0));
+  const shown = workspaces
+    .filter((workspace) => !words.length || matchesWords(workspace.name, words))
+    .toSorted((a, b) => (lastUsed.get(b.id) ?? 0) - (lastUsed.get(a.id) ?? 0));
+  if (!shown.length) return [];
+  return [
+    { kind: "group", label: "Filtrar por proyecto" },
+    ...shown.map((workspace): PaletteRow => {
+      const at = lastUsed.get(workspace.id);
+      return { kind: "option", key: `project-${workspace.id}`, icon: "folder", label: workspace.name, workspaceId: workspace.id, sub: workspace.displayPath ?? workspace.path, meta: at ? relativeTime(at) : undefined, run: () => pick(workspace.id) };
+    }),
+  ];
 };
