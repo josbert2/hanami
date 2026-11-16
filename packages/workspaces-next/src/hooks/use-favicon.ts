@@ -27,3 +27,20 @@ export const useFavicon = (workspaceId: string) => {
   }, [workspaceId]);
   return favicon;
 };
+
+// Which of these workspaces have a favicon (a real project), from the same probes; empty until they answer.
+export const useFaviconIds = (workspaceIds: string[]) => {
+  const key = workspaceIds.join(",");
+  const [withFavicon, setWithFavicon] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    let isCurrent = true;
+    const ids = key ? key.split(",") : [];
+    void Promise.all(ids.map((id) => probe(`/api/workspaces/${id}/favicon`).then((url) => (url ? id : null)))).then(
+      (found) => isCurrent && setWithFavicon(new Set(found.filter((id): id is string => id !== null))),
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [key]);
+  return withFavicon;
+};

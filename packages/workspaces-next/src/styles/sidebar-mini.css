@@ -72,6 +72,9 @@
   & .ws-idle-line { position: relative; display: grid; place-items: center; height: 18px; margin: 4px 0; color: var(--dim-3, var(--dim)); }
   & .ws-idle-line::before { content: ""; position: absolute; inset: 50% 6px auto; height: 1px; background: var(--hairline-strong, var(--hairline)); }
   & .ws-idle-line svg { position: relative; padding: 0 3px; background: var(--raised, #202020); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; box-sizing: content-box; }
+  & .ws-kind-line { height: 1px; width: 20px; margin: 6px auto; background: var(--hairline-strong, var(--hairline)); }
+  & .workspace-row.is-quiet .workspace-avatar :is(.workspace-badge, .workspace-favicon, .workspace-claude) { filter: grayscale(1); opacity: 0.5; transition: filter 150ms ease-out, opacity 150ms ease-out; }
+  & .workspace-row.is-quiet:is(:hover, :focus-visible) .workspace-avatar :is(.workspace-badge, .workspace-favicon, .workspace-claude) { filter: none; opacity: 1; }
   & .ws-idle .workspace-avatar :is(.workspace-badge, .workspace-favicon) { filter: grayscale(1); opacity: 0.6; transition: filter 150ms ease-out, opacity 150ms ease-out; }
   & .ws-idle .workspace-row:is(:hover, :focus-visible) .workspace-avatar :is(.workspace-badge, .workspace-favicon) { filter: none; opacity: 1; }
 }

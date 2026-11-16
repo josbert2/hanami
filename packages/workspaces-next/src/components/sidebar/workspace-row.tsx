@@ -27,19 +27,21 @@ interface WorkspaceRowProps extends WorkspaceLiveInfo {
   sessionCount: number;
   sessionsToggle: { isCollapsed: boolean; onToggle: () => void } | null;
   isPopping: boolean;
+  /** Five minutes without activity: dimmed. */
+  isQuiet: boolean;
   onOpen: (workspaceId: string) => void;
   onTogglePin: (workspaceId: string) => void;
   onSettings: (workspaceId: string) => void;
 }
 
-export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
+export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, isQuiet, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
   const favicon = useFavicon(workspace.id);
   const ring = runState ? WORKSPACE_RING[runState] : undefined;
   const openWorkspaceMenu = useSidebarActionsStore((store) => store.openWorkspaceMenu);
   return (
     <button
       type="button"
-      className="workspace-row"
+      className={isQuiet ? "workspace-row is-quiet" : "workspace-row"}
       data-workspace={workspace.id}
       aria-current={isCurrent}
       data-tip={showTip ? workspace.name : undefined}

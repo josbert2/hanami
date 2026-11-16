@@ -33,6 +33,11 @@ export const categoryOf = (workspace: Workspace, live: LiveRuns, now: number, cu
 export const isIdleWorkspace = (workspace: Workspace, live: LiveRuns, now: number, currentWorkspaceId: string | null) =>
   !workspace.neverPause && workspace.id !== currentWorkspaceId && !runsOfWorkspace(live, workspace.id).length && now - (workspace.lastActivity ?? 0) > AUTO_PAUSE_MS;
 
+// Five minutes with nothing running: still in its place, but dimmed in the narrow bar.
+const QUIET_MS = 5 * 60_000;
+export const isQuietWorkspace = (workspace: Workspace, live: LiveRuns, now: number, currentWorkspaceId: string | null) =>
+  workspace.id !== currentWorkspaceId && !runsOfWorkspace(live, workspace.id).length && now - (workspace.lastActivity ?? 0) > QUIET_MS;
+
 export const isSubagentRun = (run: Run) => run.state === "working" && /^(?:preparando: )?delegando/i.test(run.activity ?? "");
 
 // What a row's subline shows about its live runs, as plain values: rows stay memoized while another workspace's run

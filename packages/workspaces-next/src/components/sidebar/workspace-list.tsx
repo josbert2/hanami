@@ -7,6 +7,7 @@ import { profileWorkspaces } from "@/utils/profile-workspaces";
 import type { Session, Workspace } from "@/api/types";
 import { ARCHIVED_GROUP, ARCHIVED_OPEN_KEY, UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useFaviconIds } from "@/hooks/use-favicon";
 import { useNow } from "@/hooks/use-now";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
@@ -24,7 +25,7 @@ import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
 import { WorkspaceRow } from "./workspace-row";
-import { isIdleWorkspace, workspaceLiveInfo, workspaceRunState } from "./workspace-status";
+import { isIdleWorkspace, isQuietWorkspace, workspaceLiveInfo, workspaceRunState } from "./workspace-status";
 
 // Unread sessions from the summary's newest ones; the open workspace counts from its live list and never counts the
 // open session.
@@ -110,6 +111,8 @@ export const WorkspaceList = () => {
 
   const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: shown, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [shown, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);
 
+  const withFavicon = useFaviconIds(useMemo(() => shown.map((workspace) => workspace.id), [shown]));
+
   const renderRow = (workspace: Workspace) => {
     const isCurrent = workspace.id === currentWorkspaceId;
     const currentSessions = isCurrent ? (sessions.data ?? []) : [];
@@ -128,6 +131,7 @@ export const WorkspaceList = () => {
           sessionCount={isCurrent ? currentSessionCount(workspace, currentSessions) : (workspace.sessionCount ?? 0)}
           sessionsToggle={isCurrent && currentSessions.length ? { isCollapsed: sessionsCollapsed, onToggle: toggleSessions } : null}
           isPopping={justPinnedId === workspace.id}
+          isQuiet={isQuietWorkspace(workspace, live, now, currentWorkspaceId)}
           onOpen={openWorkspace}
           onTogglePin={onTogglePin}
           onSettings={openWorkspaceSettings}
@@ -158,9 +162,21 @@ export const WorkspaceList = () => {
     const ordered = [...top, ...bottom].filter((group) => group.name !== ARCHIVED_GROUP).flatMap((group) => group.workspaces);
     const idle = ordered.filter((workspace) => isIdleWorkspace(workspace, live, now, currentWorkspaceId));
     const active = ordered.filter((workspace) => !idle.includes(workspace));
+    // Real projects (they have a favicon) first, the rest under a thin line.
+    const renderByKind = (list: Workspace[]) => {
+      const projects = list.filter((workspace) => withFavicon.has(workspace.id));
+      const others = list.filter((workspace) => !withFavicon.has(workspace.id));
+      return (
+        <>
+          {projects.map(renderRow)}
+          {projects.length && others.length ? <div className="ws-kind-line" role="separator" aria-label="Sin proyecto" data-tip="Sin proyecto (sin favicon)" /> : null}
+          {others.map(renderRow)}
+        </>
+      );
+    };
     return (
       <nav ref={setMiniList} className="workspace-list" id="workspace-list" aria-label="Workspaces">
-        {active.map(renderRow)}
+        {renderByKind(active)}
         {idle.length ? (
           <>
             <div className="ws-idle-line" role="separator" aria-label="Sin actividad en la última hora" data-tip="Sin actividad en la última hora">
@@ -169,7 +185,7 @@ export const WorkspaceList = () => {
                 <path d="M12 7v5l3 2" />
               </svg>
             </div>
-            <div className="ws-idle">{idle.map(renderRow)}</div>
+            <div className="ws-idle">{renderByKind(idle)}</div>
           </>
         ) : null}
         <SnoozeMenu />
