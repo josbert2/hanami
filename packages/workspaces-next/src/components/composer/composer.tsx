@@ -9,8 +9,8 @@ import { addComposerFiles, addPastedText } from "./add-files";
 import { AttachmentList } from "./attachment-list";
 import { BranchChip } from "./branch-chip";
 import { CiteButton } from "./cite-button";
-import { AUTO_MODEL_OPTION, COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, EFFORT_LABELS, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
-import { AttachIcon } from "./composer-icons";
+import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
+import { AttachIcon, FolderIcon } from "./composer-icons";
 import { continueInNewSession } from "./utils/continue-in-new-session";
 import { ComposerMenu } from "./composer-menu";
 import { reconnectLiveNow } from "@/live/live-events";
@@ -22,6 +22,7 @@ import { composerActions, useComposerStore } from "./composer-store";
 import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
 import { ContextMeter } from "./context-meter";
 import { DictateButton } from "./dictate-button";
+import { ModelPicker } from "./model-picker";
 import { PickerSelect } from "./picker-select";
 import { describePickerOption } from "./picker-details";
 import { QuickActions } from "./quick-actions";
@@ -272,15 +273,16 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       />
       <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
+      {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}
+      <div className="composer-shell">
       <ComposerBeam run={run} isWelcome={!sessionId}>
       <div className="composer-box relative isolate" {...(ownDropTarget ? fileDrop.dropHandlers : {})}>
         <FluidSweep playKey={sweepKey} />
         {ownDropTarget && fileDrop.isShown ? <ComposerDropzone isShown isOn={fileDrop.isOn} /> : null}
         <ComposerMenu menu={composerMenu.menu} onPick={pickMenuRow} onHover={composerMenu.hover} onLeave={composerMenu.disengage} />
         <div className="composer-field">
-          {/* The branch and the saved drafts, in the box's top-right corner (the row below has no room for them). */}
+          {/* The saved drafts, in the box's top-right corner (the branch lives in the strip under the box). */}
           <div className="composer-corner">
-            <BranchChip workspaceId={workspaceId} git={workspace?.git} />
             <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
           </div>
           <AttachmentList />
@@ -319,15 +321,6 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             }}
           />
           <PickerSelect
-            id="effort"
-            label="Esfuerzo"
-            title="Esfuerzo"
-            options={(config?.efforts ?? []).map((effort) => ({ id: effort, label: EFFORT_LABELS[effort] ?? effort }))}
-            value={settings.effort}
-            describe={(value) => describePickerOption("effort", value)}
-            onChange={(value) => changeSetting("effort", value)}
-          />
-          <PickerSelect
             id="access"
             label="Acceso"
             title="Acceso"
@@ -335,21 +328,21 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             value={settings.access}
             describe={(value) => describePickerOption("access", value)}
             onChange={(value) => changeSetting("access", value)}
+            tone={settings.access === "full" ? "warn" : undefined}
           />
-          {/* Tareas and the run mode, after the access, past a thin line. */}
-          <i className="composer-row-sep" aria-hidden="true"></i>
-          <TareasPicker workspace={workspace} />
-          <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
           <span className="spacer"></span>
           <ContextMeter usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} />
-          <PickerSelect
-            id="model"
-            label="Modelo"
-            title="Modelo"
-            options={[AUTO_MODEL_OPTION, ...(config?.models ?? [])]}
-            value={settings.model}
-            describe={(value) => describePickerOption("model", value)}
-            onChange={(value) => changeSetting("model", value)}
+          <ModelPicker
+            models={config?.models ?? []}
+            efforts={config?.efforts ?? []}
+            model={settings.model}
+            effort={settings.effort}
+            usage={usage}
+            contextWindow={contextWindow}
+            onChange={(changes) => {
+              if (changes.effort) changeSetting("effort", changes.effort);
+              if (changes.model) changeSetting("model", changes.model);
+            }}
           />
           <DictateButton
             onTranscript={(transcript) => {
@@ -363,6 +356,18 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         <StashMenu stashes={stash.stashes} isOpen={stash.isMenuOpen} onRestore={stash.restore} onRemove={stash.remove} onClose={() => stash.setIsMenuOpen(false)} />
       </div>
       </ComposerBeam>
+      {/* Under the box, like Claude's composer: where it runs (folder and branch) on the left, Tareas and the run mode on the right. */}
+      <div className="composer-foot">
+        <span className="composer-foot-place" title={workspaceName}>
+          <FolderIcon />
+          <span className="composer-foot-name">{workspaceName}</span>
+        </span>
+        <BranchChip workspaceId={workspaceId} git={workspace?.git} />
+        <span className="spacer"></span>
+        <TareasPicker workspace={workspace} />
+        <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
+      </div>
+      </div>
       <CiteButton />
     </form>
   );

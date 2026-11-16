@@ -13,6 +13,7 @@ interface PickerSelectProps {
   describe: (value: string) => PickerDetail;
   onChange: (value: string) => void;
   isIconOnly?: boolean;
+  tone?: string;
 }
 
 interface MenuPlacement {
@@ -27,7 +28,7 @@ interface GlideBox {
 }
 
 // The legacy picker: a hidden native <select> (still the value holder) plus a glass popover with icon, text and check.
-export const PickerSelect = ({ id, label, title, options, value, describe, onChange, isIconOnly }: PickerSelectProps) => {
+export const PickerSelect = ({ id, label, title, options, value, describe, onChange, isIconOnly, tone }: PickerSelectProps) => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -157,7 +158,7 @@ export const PickerSelect = ({ id, label, title, options, value, describe, onCha
       </select>
       <button
         type="button"
-        className="picker-trigger"
+        className={tone ? `picker-trigger is-${tone}` : "picker-trigger"}
         ref={triggerRef}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
