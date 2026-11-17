@@ -234,3 +234,13 @@
 #composer .composer-foot :is(.branch-chip, .picker-trigger) { height: 28px; padding: 0 8px; border-radius: 8px; background: transparent; box-shadow: none; color: var(--dim); font-size: 12px; }
 #composer .composer-foot :is(.branch-chip, .picker-trigger):hover { background: rgb(255 255 255 / 0.05); }
 :root[data-scheme="light"] #composer .composer-foot :is(.branch-chip, .picker-trigger):hover { background: rgb(0 0 0 / 0.05); }
+
+/* Poteto's «Probar en el navegador» switch, next to the branch. */
+.composer-foot .verify-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); font: 500 12px var(--font); cursor: pointer; }
+.composer-foot .verify-chip:hover { background: rgb(255 255 255 / 0.05); color: var(--ink); }
+:root[data-scheme="light"] .composer-foot .verify-chip:hover { background: rgb(0 0 0 / 0.05); }
+.composer-foot .verify-chip svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.composer-foot .verify-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hairline-strong); transition: background 160ms, box-shadow 160ms; }
+.composer-foot .verify-chip.is-on { color: var(--ink); }
+.composer-foot .verify-chip.is-on .verify-chip-dot { background: var(--state-done, #34d399); box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-done, #34d399) 22%, transparent); }
+@media (prefers-reduced-motion: reduce) { .composer-foot .verify-chip-dot { transition: none; } }

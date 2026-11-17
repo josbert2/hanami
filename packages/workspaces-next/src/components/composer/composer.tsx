@@ -11,6 +11,7 @@ import { BranchChip } from "./branch-chip";
 import { CiteButton } from "./cite-button";
 import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon, FolderIcon } from "./composer-icons";
+import { VerifyChip } from "./verify-chip";
 import { continueInNewSession } from "./utils/continue-in-new-session";
 import { ComposerMenu } from "./composer-menu";
 import { reconnectLiveNow } from "@/live/live-events";
@@ -363,6 +364,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
           <span className="composer-foot-name">{workspaceName}</span>
         </span>
         <BranchChip workspaceId={workspaceId} git={workspace?.git} />
+        <VerifyChip workspaceId={workspaceId} />
         <span className="spacer"></span>
         <TareasPicker workspace={workspace} />
         <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />

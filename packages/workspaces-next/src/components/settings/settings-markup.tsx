@@ -11,6 +11,7 @@ import { ArchivedSessions, ArchivedWorkspaces } from "./archive/archived-session
 import { EnvsSection } from "./vault/envs-section";
 import { VaultSection } from "./vault/vault-section";
 import { DirectorSection } from "@/components/settings/director/director-section";
+import { PotetoSection } from "@/components/settings/poteto/poteto-section";
 import { TabsEmberSection } from "./tabs-ember/tabs-ember-section";
 import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
 import { PhoneSection } from "./phone/phone-section";
@@ -242,6 +243,15 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Director
         </span>
       </button>
+      <button type="button" className="settings-nav-item" data-settings-nav="poteto" aria-current={isNavCurrent("poteto")}>
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <path d="M4 7h16M4 12h10M4 17h6" />
+          <path d="m15 16 2 2 4-4" />
+        </svg>
+        <span>
+          Poteto
+        </span>
+      </button>
       <button type="button" className="settings-nav-item" data-settings-nav="vault" aria-current={isNavCurrent("vault")}>
         <svg viewBox="0 0 24 24" width="15" height="15">
           <rect x="4" y="10" width="16" height="11" rx="2" />
@@ -393,6 +403,12 @@ export const SettingsMarkup = ({ isSectionShown, isNavCurrent }: SettingsMarkupP
           Director
         </h2>
         {isSectionShown("director") ? <DirectorSection /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="poteto" hidden={!isSectionShown("poteto")}>
+        <h2>
+          Poteto
+        </h2>
+        {isSectionShown("poteto") ? <PotetoSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="vault" hidden={!isSectionShown("vault")}>
         <h2>

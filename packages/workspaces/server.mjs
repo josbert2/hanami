@@ -47,6 +47,28 @@ import { isOperatorText, operatorPrompt } from "./operator.mjs";
 import { goalOf, goalPrompt, goalStopHook, isGoalText } from "./goal.mjs";
 import { DIRECTOR_FILES, appendDirectorHistory, newDirectorSteps, trackDirectorStep, directorPrompt, directorState, updateDirectorConfig, writeDirectorFile } from "./director.mjs";
 import { analyzeEccProject } from "./director-ecc.mjs";
+import {
+  addGlobalRule,
+  addPotetoEntry,
+  addQaRound,
+  evidenceFile,
+  isGlobalAutoApply,
+  newReleaseTag,
+  pendingGlobalRules,
+  potetoApplyPrompt,
+  potetoPrompt,
+  potetoState,
+  qaPrompt,
+  removeGlobalRule,
+  removePotetoEntry,
+  runPotetoLint,
+  setGlobalAutoApply,
+  setPotetoCommand,
+  setPotetoPreset,
+  setPotetoQaOnRelease,
+  setPotetoVerify,
+  verifyRules,
+} from "./poteto.mjs";
 import { readVaultNotes, syncDirectorVault } from "./director-vault.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
 import { TEAM_DEFAULT_SIZE, createTeam, editedFileOf } from "./team.mjs";
@@ -2085,7 +2107,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : ""].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -3439,6 +3461,39 @@ const isTrustedRequest = (request) => {
   }
 };
 
+// Poteto: a QA round, by hand or when the repo gets a new release tag (poteto.mjs).
+const startQaRound = (workspace, options = {}) => {
+  const text = qaPrompt(workspace, { tag: options.tag ?? null, hasTareas: Boolean(tareasMcp(workspace)) });
+  const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: options.model, effort: options.effort, access: options.access });
+  addQaRound(workspace.id, { tag: options.tag ?? null, runId: liveRun.id, sessionId: liveRun.sessionId ?? null });
+  broadcast({ type: "poteto", workspaceId: workspace.id });
+  return liveRun;
+};
+
+const RELEASE_WATCH_MS = 5 * 60_000;
+setInterval(() => {
+  for (const workspace of readWorkspaces()) {
+    try {
+      const tag = newReleaseTag(workspace);
+      const isBusy = potetoState(workspace, runs).qa.rounds.some((round) => round.runState === "working" || round.runState === "approval");
+      if (tag && !isBusy) startQaRound(workspace, { tag });
+    } catch (error) {
+      console.error(`Poteto: no pude revisar los releases de ${workspace.name}:`, error);
+    }
+  }
+}, RELEASE_WATCH_MS).unref();
+
+// Poteto: the user's global rules not yet in this repo go to it in one session (poteto.mjs).
+const applyPotetoRules = (workspace, options = {}) => {
+  const rules = pendingGlobalRules(workspace, runs);
+  if (!rules.length) return null;
+  const current = potetoState(workspace, runs);
+  const text = potetoApplyPrompt(workspace, rules, current.command || current.detected.command);
+  const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: options.model, effort: options.effort, access: options.access });
+  for (const rule of rules) addPotetoEntry(workspace.id, { error: rule.error, example: rule.example, runId: liveRun.id, sessionId: liveRun.sessionId ?? null, globalId: rule.id });
+  return liveRun;
+};
+
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
   const parts = url.pathname.split("/").filter(Boolean);
@@ -4716,6 +4771,14 @@ const route = async (request, response) => {
     if (method === "POST") {
       const created = createWorkspace(await readBody(request));
       addWorkspaceToActive(created.id);
+      // A new project starts with the user's Poteto rules when its repo lints with something.
+      if (isGlobalAutoApply() && potetoState(created, runs).detected.tool) {
+        try {
+          applyPotetoRules(created);
+        } catch (error) {
+          console.error("Poteto: no pude aplicar las reglas al workspace nuevo:", error);
+        }
+      }
       return sendJson(response, 201, await workspaceSummary(created));
     }
   }
@@ -4821,6 +4884,84 @@ const route = async (request, response) => {
     if (parts[4] === "files" && DIRECTOR_FILES[parts[5]] && method === "PUT") {
       writeDirectorFile(workspace.id, parts[5], (await readBody(request)).text);
       return sendJson(response, 200, directorState(workspace, agentsForWorkspace(workspace.id)));
+    }
+  }
+
+  // Poteto: errores de agentes convertidos en reglas de lint (poteto.mjs).
+  if (parts[3] === "poteto") {
+    const potetoChanged = () => broadcast({ type: "poteto", workspaceId: workspace.id });
+    if (!parts[4] && method === "GET") return sendJson(response, 200, potetoState(workspace, runs));
+    if (parts[4] === "command" && method === "PUT") {
+      setPotetoCommand(workspace.id, (await readBody(request)).command);
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "lint" && method === "POST") {
+      try {
+        runPotetoLint(workspace, potetoChanged);
+      } catch (error) {
+        throw new HttpError(422, error instanceof Error ? error.message : String(error));
+      }
+      return sendJson(response, 202, potetoState(workspace, runs));
+    }
+    if (parts[4] === "convert" && method === "POST") {
+      const body = await readBody(request);
+      if (!String(body.error ?? "").trim()) throw new HttpError(400, "Describe el error del agente.");
+      const current = potetoState(workspace, runs);
+      const text = potetoPrompt(workspace, body, current.command || current.detected.command);
+      const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
+      const globalRule = body.global ? addGlobalRule(body) : null;
+      addPotetoEntry(workspace.id, { error: String(body.error).trim(), example: String(body.example ?? "").trim(), runId: liveRun.id, sessionId: liveRun.sessionId ?? null, globalId: globalRule?.id ?? null });
+      return sendJson(response, 202, runSnapshot(liveRun));
+    }
+    if (parts[4] === "presets" && parts[5] && method === "PUT") {
+      try {
+        setPotetoPreset(parts[5], (await readBody(request)).isOn);
+      } catch (error) {
+        throw new HttpError(404, error instanceof Error ? error.message : String(error));
+      }
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "verify" && method === "PUT") {
+      setPotetoVerify(workspace.id, await readBody(request));
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "evidence" && parts[5] && parts[6] && method === "GET") {
+      const file = evidenceFile(workspace.id, decodeURIComponent(parts[5]), decodeURIComponent(parts[6]));
+      if (!file) throw new HttpError(404, "No encontré esa evidencia.");
+      response.writeHead(200, { "content-type": file.type, "cache-control": "private, max-age=3600", "x-content-type-options": "nosniff" });
+      return createReadStream(file.path).pipe(response);
+    }
+    if (parts[4] === "qa" && method === "POST") {
+      const body = await readBody(request);
+      return sendJson(response, 202, runSnapshot(startQaRound(workspace, body)));
+    }
+    if (parts[4] === "qa" && method === "PUT") {
+      setPotetoQaOnRelease(workspace, (await readBody(request)).onRelease);
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "apply" && method === "POST") {
+      const body = await readBody(request);
+      const run = applyPotetoRules(workspace, body);
+      if (!run) throw new HttpError(409, "Este proyecto ya tiene todas tus reglas.");
+      return sendJson(response, 202, runSnapshot(run));
+    }
+    if (parts[4] === "global" && !parts[5] && method === "POST") {
+      const body = await readBody(request);
+      if (!String(body.error ?? "").trim()) throw new HttpError(400, "Describe el error del agente.");
+      addGlobalRule(body);
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "global" && parts[5] === "auto" && method === "PUT") {
+      setGlobalAutoApply((await readBody(request)).autoApply);
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "global" && parts[5] && method === "DELETE") {
+      removeGlobalRule(parts[5]);
+      return sendJson(response, 200, potetoState(workspace, runs));
+    }
+    if (parts[4] === "entries" && parts[5] && method === "DELETE") {
+      removePotetoEntry(workspace.id, parts[5]);
+      return sendJson(response, 200, potetoState(workspace, runs));
     }
   }
 
