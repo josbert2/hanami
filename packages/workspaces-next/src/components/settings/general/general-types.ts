@@ -5,6 +5,7 @@ export interface ServerSettings {
   agentationWake?: boolean;
   warmSessions?: boolean;
   chromeBrowser?: boolean;
+  codeSearch?: { agent: boolean; github: boolean };
   disabledConnectors?: string[];
   rebuildUi?: boolean;
   compactAt?: number;
@@ -17,6 +18,7 @@ export interface ServerSettingsChanges {
   agentationWake?: boolean;
   warmSessions?: boolean;
   chromeBrowser?: boolean;
+  codeSearch?: { agent: boolean; github: boolean };
   disabledConnectors?: string[];
   rebuildUi?: boolean;
   compactAt?: number;

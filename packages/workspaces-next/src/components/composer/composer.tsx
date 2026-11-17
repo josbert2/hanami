@@ -8,6 +8,7 @@ import { useRunsStore } from "@/live/runs-store";
 import { addComposerFiles, addPastedText } from "./add-files";
 import { AttachmentList } from "./attachment-list";
 import { BranchChip } from "./branch-chip";
+import { CodeSearchChip } from "@/components/code-search/code-search-chip";
 import { CiteButton } from "./cite-button";
 import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon, FolderIcon } from "./composer-icons";
@@ -366,6 +367,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
           <span className="composer-foot-name">{workspaceName}</span>
         </span>
         <BranchChip workspaceId={workspaceId} git={workspace?.git} />
+        <CodeSearchChip />
         <VerifyChip workspaceId={workspaceId} />
         <span className="spacer"></span>
         <TareasPicker workspace={workspace} />

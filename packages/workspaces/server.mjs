@@ -31,6 +31,7 @@ import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairC
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
+import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
@@ -396,6 +397,7 @@ const DEFAULT_NOTIFICATIONS = { finished: true, approval: true, question: true, 
 const DEFAULT_SETTINGS = {
   defaults: { model: MODELS[0].id, effort: "high", access: "ask" },
   agentationWake: true,
+  codeSearch: { agent: false, github: true },
   warmSessions: false,
   // Ajustes → General → Navegador: runs start with --chrome, so Claude can drive the user's Chrome through Claude in Chrome.
   chromeBrowser: false,
@@ -462,6 +464,9 @@ const updateSettings = (changes) => {
   if (typeof changes.warmSessions === "boolean") next.warmSessions = changes.warmSessions;
   if (typeof changes.chromeBrowser === "boolean") next.chromeBrowser = changes.chromeBrowser;
   if (typeof changes.rebuildUi === "boolean") next.rebuildUi = changes.rebuildUi;
+  // Buscador de código: whether the agent gets buscar_codigo (off by default, its tool costs tokens) and if GitHub is in.
+  if (typeof changes.codeSearch?.agent === "boolean") next.codeSearch = { ...next.codeSearch, agent: changes.codeSearch.agent };
+  if (typeof changes.codeSearch?.github === "boolean") next.codeSearch = { ...next.codeSearch, github: changes.codeSearch.github };
   if (Number.isInteger(changes.compactAt) && (changes.compactAt === 0 || changes.compactAt >= 50000)) next.compactAt = changes.compactAt;
   if (typeof changes.runBudgetUsd === "number" && changes.runBudgetUsd >= 0 && changes.runBudgetUsd <= 100) next.runBudgetUsd = changes.runBudgetUsd;
   if (Number.isInteger(changes.archiveIdleHours) && changes.archiveIdleHours >= 0 && changes.archiveIdleHours <= 720) next.archiveIdleHours = changes.archiveIdleHours;
@@ -2072,6 +2077,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
       // Doop, the design canvas (packages/doop), when connected in Ajustes → Integraciones and on for this workspace
       ...(doopMcp(workspace) ? { doop: doopMcp(workspace) } : {}),
+      // Buscador de código: only when turned on in the composer chip, so it costs nothing otherwise (code-search.mjs)
+      ...(readSettings().codeSearch?.agent ? { codigo: codeSearchServer(() => readWorkspaces(), () => readSettings().codeSearch?.github !== false) } : {}),
     },
     hooks: {
       // An agent of a team waits before editing a file another live run is editing, then claims it.
@@ -4457,6 +4464,14 @@ const route = async (request, response) => {
       }
     } catch (error) {
       throw new HttpError(error.status === 429 ? 429 : 400, error.message);
+    }
+  }
+  // Buscador de código: your workspaces with ripgrep or public GitHub, with the counts per repo and folder.
+  if (parts[1] === "code-search" && method === "GET") {
+    try {
+      return sendJson(response, 200, await searchCode(Object.fromEntries(url.searchParams), readWorkspaces()));
+    } catch (error) {
+      throw new HttpError(error.status ?? 400, error.message);
     }
   }
   if (parts[1] === "settings") {

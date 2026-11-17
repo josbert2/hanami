@@ -4,6 +4,7 @@ import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
 import { MermaidDiagrams } from "@/components/mermaid/mermaid-diagrams";
+import { CodeSearchDialog } from "@/components/code-search/code-search-dialog";
 import { Tooltip } from "@/components/tooltip/tooltip";
 import { NewWorkspaceSplit } from "./new-workspace-split";
 import { SidebarNavFoot, SidebarNavHead, useIsSidebarNav } from "./sidebar-nav";
@@ -33,6 +34,7 @@ export const Sidebar = () => {
       <ConfirmDialog />
       <Tooltip />
       <MermaidDiagrams />
+      <CodeSearchDialog />
     </aside>
   );
 };
