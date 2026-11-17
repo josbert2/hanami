@@ -35,7 +35,8 @@ const LiveStatus = ({ run }: { run: Run }) => {
   const thought = useThreadStore((state) => state.thinkingByRun[run.runId] ?? "");
   const progress = useThreadStore((state) => state.progressByRun[run.runId]);
   const now = useNow(THINKING_TICK_MS);
-  const activity = run.activity || "Pensando";
+  // "/home/jos/.npm/_npx/…/.bin/agent-browser" reads as "agent-browser": the full command stays in the tooltip.
+  const activity = (run.activity || "Pensando").replace(/(?:\/[\w.@-]+){2,}\/([\w.@-]+)/g, "$1");
   const [activitySince, setActivitySince] = useState({ activity, at: now });
   if (activitySince.activity !== activity) setActivitySince({ activity, at: now });
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -67,7 +68,7 @@ const LiveStatus = ({ run }: { run: Run }) => {
     <>
       <span className="thinking-pill">
         <Pixels />
-        <span className="shimmer" id="thinking-label" data-phase={phase} ref={labelRef}>
+        <span className="shimmer" id="thinking-label" data-phase={phase} title={streaming ? undefined : run.activity || undefined} ref={labelRef}>
           {streaming ? `Escribiendo · ${wordCount} ${wordCount === 1 ? "palabra" : "palabras"}` : phase}
         </span>
         <span className="thinking-timer" id="thinking-timer">

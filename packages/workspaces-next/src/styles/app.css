@@ -726,3 +726,13 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root:root .app > .sidebar #workspace-list .workspace-avatar.is-working::after { right: 0; bottom: 0; width: 10px; height: 10px; border-width: 1.5px; box-shadow: none; z-index: 2; }
 :root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::before { inset: auto -7px -7px auto; }
 :root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after { right: -3px; bottom: -3px; }
+
+/* Diff dialog: the cards keep their height (overflow: hidden let them shrink as flex items and clip the lines), so the
+   body is what scrolls. */
+.diff-dialog-body { flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
+.diff-dialog-body .diff-card { flex: none; }
+
+/* Status line: a long activity (a whole shell command) is cut with an ellipsis; the timer and stats never wrap. */
+.thinking .thinking-pill { max-width: 100%; }
+.thinking #thinking-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thinking .thinking-timer { flex: none; white-space: nowrap; }
