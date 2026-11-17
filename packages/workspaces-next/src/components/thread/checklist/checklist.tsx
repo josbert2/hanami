@@ -12,7 +12,7 @@ import { useTaskPickStore } from "./task-pick-store";
 import { openPlanView } from "./plan-view-store";
 
 const percent = (done: number, total: number) => `${total ? Math.round((done / total) * 100) : 0}%`;
-const itemHtml = (text: string) => inlineMarkdown(escapeHtml(text));
+export const itemHtml = (text: string) => inlineMarkdown(escapeHtml(text));
 
 export const ProgressBar = ({ done, total, isMini = false }: { done: number; total: number; isMini?: boolean }) => (
   <span className={`cl-bar${isMini ? " is-mini" : ""}${total && done === total ? " is-complete" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} listos`}>

@@ -317,3 +317,29 @@ li[data-status="running"] > .cl-update-mark { background: var(--state-working); 
 .pv-phase-progress .cl-bar { flex: 1; }
 .pv-phase .cl-phase-meta { margin: 0; }
 .pv-items { max-width: none; background: none; box-shadow: none; overflow-y: auto; }
+
+/* Dock, variante 2 (mockup manual-20261116-1600-barra-lista-tareas): a segment per task, the next three on demand. */
+.cl-dock-segs { flex: none; display: inline-flex; gap: 3px; }
+.cl-dock-segs i { width: 14px; height: 4px; border-radius: 2px; background: var(--hairline-strong); transition: background 200ms ease; }
+.cl-dock-segs i[data-status="done"] { background: var(--state-done); }
+.cl-dock-segs i[data-status="running"] { background: var(--state-working); }
+.cl-dock-spacer { flex: 1; }
+.cl-dock-unsent { height: 22px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--state-approval, var(--amber)) 12%, transparent); color: var(--state-approval, var(--amber)); font-weight: 500; }
+.cl-dock-unsent::before { display: none; }
+.cl-dock-action.is-on { background: var(--tab-on); color: var(--ink); font-weight: 500; }
+.cl-dock-chevron svg { transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1); transform: rotate(180deg); }
+.cl-dock-chevron[aria-expanded="true"] svg { transform: none; }
+.cl-dock[data-open="true"] .cl-dock-bar { border-radius: 12px 12px 0 0; }
+.cl-dock-list {
+  padding: 4px 6px 8px; border-radius: 0 0 12px 12px; background: var(--card-flat);
+  box-shadow: inset 1px 0 0 var(--hairline), inset -1px 0 0 var(--hairline), inset 0 -1px 0 var(--hairline);
+  animation: fade-up 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+[data-theme="grafito"] .cl-dock-list { background: var(--raised, var(--card-flat)); box-shadow: inset 1px 0 0 #2a2a2a, inset -1px 0 0 #2a2a2a, inset 0 -1px 0 #2a2a2a; }
+:root[data-scheme="light"] .cl-dock-list { background: var(--card); }
+.cl-dock-item { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 8px; border-radius: 9px; font-size: 12.5px; cursor: pointer; }
+.cl-dock-item:hover { background: var(--tab-on); }
+.cl-dock-item-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cl-dock-item[data-status="done"] .cl-dock-item-text { color: var(--dim-3); text-decoration: line-through; text-decoration-color: var(--hairline-strong); }
+.cl-dock-item-tag { flex: none; font-size: 11px; font-weight: 500; color: var(--state-working); }
+.cl-dock-more { padding: 4px 8px 0; font-size: 12px; color: var(--dim-3); }
