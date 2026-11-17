@@ -67,6 +67,14 @@ export interface PotetoQaRound {
   runState: Run["state"] | null;
 }
 
+// A message where the user corrected an agent, waiting to be accepted as a rule.
+export interface PotetoSuggestion {
+  id: string;
+  createdAt: number;
+  sessionId: string;
+  text: string;
+}
+
 export interface PotetoState {
   workspaceId: string;
   detected: { tool: string | null; command: string; cwd: string };
@@ -76,6 +84,7 @@ export interface PotetoState {
   entries: PotetoEntry[];
   global: { autoApply: boolean; rules: PotetoGlobalRule[] };
   presets: PotetoPreset[];
+  suggestions: PotetoSuggestion[];
   verify: { enabled: boolean; appUrl: string; folder: string };
   evidence: PotetoEvidence[];
   qa: { onRelease: boolean; lastTag: string | null; rounds: PotetoQaRound[] };
@@ -93,7 +102,7 @@ export const runPotetoLint = (workspaceId: string) => apiRequest<PotetoState>(`/
 
 type RunOptions = { model?: string; effort?: string; access?: string };
 
-export const convertPotetoError = (workspaceId: string, body: { error: string; example: string; global: boolean } & RunOptions) =>
+export const convertPotetoError = (workspaceId: string, body: { error: string; example: string; global: boolean; suggestionId?: string } & RunOptions) =>
   apiRequest<Run>(`/workspaces/${workspaceId}/poteto/convert`, { method: "POST", body });
 
 export const removePotetoEntry = (workspaceId: string, entryId: string) => apiRequest<PotetoState>(`/workspaces/${workspaceId}/poteto/entries/${entryId}`, { method: "DELETE" });
@@ -113,3 +122,5 @@ export const startPotetoQa = (workspaceId: string, body: RunOptions) => apiReque
 export const setPotetoQaOnRelease = (workspaceId: string, onRelease: boolean) => apiRequest<PotetoState>(`/workspaces/${workspaceId}/poteto/qa`, { method: "PUT", body: { onRelease } });
 
 export const evidenceUrl = (workspaceId: string, folder: string, file: string) => `/api/workspaces/${workspaceId}/poteto/evidence/${encodeURIComponent(folder)}/${encodeURIComponent(file)}`;
+
+export const dismissPotetoSuggestion = (workspaceId: string, suggestionId: string) => apiRequest<PotetoState>(`/workspaces/${workspaceId}/poteto/suggestions/${suggestionId}/dismiss`, { method: "POST" });

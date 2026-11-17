@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { Run } from "@/api/types";
 import { notify } from "@/components/notify/notify";
 import { evidenceUrl, type PotetoEvidence, type PotetoQaRound, type PotetoState, savePotetoVerify, setPotetoPreset, setPotetoQaOnRelease, startPotetoQa } from "./poteto-queries";
-import { CardHead, errorText, isLiveState, runOptions, since, SwitchRow } from "./poteto-shared";
+import { CardHead, CloseIcon, errorText, isLiveState, runOptions, since, SwitchRow } from "./poteto-shared";
+import { usePotetoSuggestions } from "./use-poteto-suggestions";
 
 // The rest of the talk next to the rules: ready-made bans for where agents fail most, every change tried in the
 // browser with captures and video, and QA rounds where agents use the app like a person and fix what they find.
@@ -213,6 +214,49 @@ export const QaCard = ({ state, onSaved, onRun, onOpen }: CardProps & { onRun: (
         detail={`Cuando el repo tenga un tag de git nuevo, sale una ronda sola.${qa.lastTag ? ` Último tag: ${qa.lastTag}.` : ""}`}
         onToggle={toggleRelease}
       />
+    </section>
+  );
+};
+
+// Corrections caught in the chat, waiting to be accepted as rules.
+export const SuggestionsCard = ({ state, onOpen }: { state: PotetoState; onOpen: (sessionId: string) => void }) => {
+  const { busyId, accept, dismiss } = usePotetoSuggestions(state.workspaceId);
+  return (
+    <section className="pt-card pt-suggestions">
+      <CardHead
+        isAccent
+        icon={
+          <>
+            <path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5 7.5-9.5V6L12 3Z" />
+            <path d="M12 8v4M12 15.5v.01" />
+          </>
+        }
+        title={`${state.suggestions.length} ${state.suggestions.length === 1 ? "corrección para convertir" : "correcciones para convertir"}`}
+        detail="Mensajes donde corregiste a un agente. Al aceptar, una sesión lee esa conversación y escribe la regla."
+      />
+      <ul className="pt-entries">
+        {state.suggestions.map((suggestion) => (
+          <li key={suggestion.id} className="pt-entry">
+            <div className="pt-entry-main">
+              <p className="pt-entry-error pt-quote">{suggestion.text}</p>
+              <div className="pt-entry-meta">
+                <button type="button" className="pt-link" onClick={() => onOpen(suggestion.sessionId)}>
+                  Ver conversación
+                </button>
+                <span className="pt-when">{since(suggestion.createdAt)}</span>
+              </div>
+            </div>
+            <div className="pt-entry-actions is-shown">
+              <button type="button" className="pt-btn is-sm is-pri" disabled={busyId === suggestion.id} onClick={() => void accept(suggestion)}>
+                {busyId === suggestion.id ? "Abriendo…" : "Convertir"}
+              </button>
+              <button type="button" className="pt-icon" aria-label="Descartar" title="Descartar" onClick={() => dismiss(suggestion)}>
+                <CloseIcon />
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 };

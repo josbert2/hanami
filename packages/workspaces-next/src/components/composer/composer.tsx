@@ -11,6 +11,7 @@ import { BranchChip } from "./branch-chip";
 import { CiteButton } from "./cite-button";
 import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
 import { AttachIcon, FolderIcon } from "./composer-icons";
+import { PotetoSuggestionCard } from "./poteto-suggestion";
 import { VerifyChip } from "./verify-chip";
 import { continueInNewSession } from "./utils/continue-in-new-session";
 import { ComposerMenu } from "./composer-menu";
@@ -273,6 +274,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         onRemove={actions.removeQueued}
       />
       <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
+      <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
       {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}
       <div className="composer-shell">

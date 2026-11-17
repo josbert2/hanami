@@ -17,6 +17,8 @@ const EVIDENCE_DIRECTORY = join(POTETO_DIRECTORY, "evidencia");
 const EVIDENCE_FOLDERS_SHOWN = 6;
 const EVIDENCE_FILES_SHOWN = 8;
 const QA_ROUNDS_SHOWN = 5;
+const SUGGESTIONS_KEPT = 30;
+const SUGGESTION_MAX_CHARS = 1200;
 export const EVIDENCE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", webm: "video/webm", mp4: "video/mp4" };
 
 const statePath = (workspaceId) => join(POTETO_DIRECTORY, `${workspaceId}.json`);
@@ -30,9 +32,10 @@ const readState = (workspaceId) => {
       lastRun: saved.lastRun ?? null,
       appUrl: saved.appUrl ?? "",
       qa: { onRelease: false, lastTag: null, rounds: [], ...saved.qa },
+      suggestions: Array.isArray(saved.suggestions) ? saved.suggestions : [],
     };
   } catch {
-    return { command: "", entries: [], lastRun: null, appUrl: "", qa: { onRelease: false, lastTag: null, rounds: [] } };
+    return { command: "", entries: [], lastRun: null, appUrl: "", qa: { onRelease: false, lastTag: null, rounds: [] }, suggestions: [] };
   }
 };
 
@@ -167,10 +170,11 @@ export const runPotetoLint = (workspace, onDone) => {
   child.on("close", (exitCode) => finish(exitCode, null));
 };
 
+const transcriptPath = (workspace, sessionId) => join(CLAUDE_PROJECTS_DIRECTORY, workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
+
 const transcriptText = (workspace, sessionId) => {
-  const file = join(CLAUDE_PROJECTS_DIRECTORY, workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
   try {
-    return readFileSync(file, "utf8").replaceAll("\\n", "\n");
+    return readFileSync(transcriptPath(workspace, sessionId), "utf8").replaceAll("\\n", "\n");
   } catch {
     return "";
   }
@@ -396,6 +400,7 @@ export const potetoState = (workspace, runs) => {
     presets: POTETO_PRESETS.map(({ id, title, detail }) => ({ id, title, detail, isOn: global.rules.some((rule) => rule.presetId === id) })),
     verify: { enabled: global.verify, appUrl: state.appUrl, folder: evidenceDirectory(workspace.id) },
     evidence: listEvidence(workspace.id),
+    suggestions: state.suggestions.filter((suggestion) => suggestion.status === "open").toReversed(),
     qa: {
       onRelease: state.qa.onRelease,
       lastTag: state.qa.lastTag,
@@ -417,6 +422,34 @@ export const pendingGlobalRules = (workspace, runs) => {
 };
 
 export const isGlobalAutoApply = () => readGlobal().autoApply;
+
+// A follow-up that reads like correcting the agent ("te dije que no…", "eso está mal", "no uses…") becomes a
+// suggestion to accept: Poteto never turns it into a rule on its own, since a rule changes the repo.
+const CORRECTION = /\b(te dije|ya te (dije|ped[ií])|otra vez lo mismo|de nuevo lo mismo|eso (est[aá]|qued[oó]) mal|est[aá] mal|no (era|es) (as[ií]|eso)|no (uses|hagas|pongas|agregues|toques|cambies|inventes|borres|dejes)|nunca (uses|hagas|pongas|dejes)|deja de|no deber[ií]as|por qu[eé] (usaste|pusiste|hiciste|agregaste|cambiaste|borraste|dejaste)|no quiero (que|ese|esa|eso|esos)|no me (gusta|sirve)|incorrecto|te equivocaste|rompiste|sigue (igual|mal|sin)|don'?t|stop (using|doing)|wrong)\b/i;
+
+export const looksLikeCorrection = (text) => {
+  const clean = String(text ?? "").trim();
+  return clean.length >= 8 && clean.length <= 4000 && CORRECTION.test(clean);
+};
+
+export const addPotetoSuggestion = (workspaceId, { sessionId, text }) => {
+  const state = readState(workspaceId);
+  const clean = String(text).trim().slice(0, SUGGESTION_MAX_CHARS);
+  if (state.suggestions.some((suggestion) => suggestion.sessionId === sessionId && suggestion.text === clean)) return null;
+  const suggestion = { id: newId("s"), createdAt: Date.now(), sessionId, text: clean, status: "open" };
+  state.suggestions = [...state.suggestions, suggestion].slice(-SUGGESTIONS_KEPT);
+  writeState(workspaceId, state);
+  return suggestion;
+};
+
+export const closePotetoSuggestion = (workspaceId, suggestionId, status) => {
+  const state = readState(workspaceId);
+  const suggestion = state.suggestions.find((candidate) => candidate.id === suggestionId);
+  if (!suggestion) return null;
+  suggestion.status = status;
+  writeState(workspaceId, state);
+  return suggestion;
+};
 
 export const setPotetoCommand = (workspaceId, command) => {
   const state = readState(workspaceId);
@@ -444,11 +477,11 @@ const HOW_TO = (command) => `Cómo hacerlo:
 5. No agregues comentarios que justifiquen excepciones ni desactives la regla en línea.
 6. Corre el lint y los tests y muestra el resultado.`;
 
-export const potetoPrompt = (workspace, { error, example }, command) => `Poteto: un agente cometió este error en ${workspace.name}. Corrígelo una sola vez y para siempre, como un check determinístico, no como una instrucción más en CLAUDE.md o AGENTS.md.
+export const potetoPrompt = (workspace, { error, example }, command, correction = null) => `Poteto: un agente cometió este error en ${workspace.name}. Corrígelo una sola vez y para siempre, como un check determinístico, no como una instrucción más en CLAUDE.md o AGENTS.md.
 
-El error:
+${correction ? "Lo que dijo el usuario al corregirlo" : "El error"}:
 ${String(error).trim()}
-${example?.trim() ? `\nEjemplo de lo que hizo:\n${example.trim()}\n` : ""}
+${example?.trim() ? `\nEjemplo de lo que hizo:\n${example.trim()}\n` : ""}${correction ? `\nLa corrección viene de la sesión ${correction.sessionId}. Lee su transcript (${transcriptPath(workspace, correction.sessionId)}) alrededor de ese mensaje para entender qué hizo mal el agente exactamente y en qué archivos; la regla sale de eso, no solo de las palabras del usuario. Si en realidad no fue un error que un check pueda frenar (un cambio de gusto, un pedido nuevo), dilo y no escribas ninguna regla.\n` : ""}
 ${HOW_TO(command)}
 
 Termina tu último mensaje con una línea exacta: ${RULE_MARK} <nombre de la regla, test o tipo que agregaste>`;

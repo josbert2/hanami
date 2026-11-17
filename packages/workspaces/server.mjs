@@ -50,9 +50,12 @@ import { analyzeEccProject } from "./director-ecc.mjs";
 import {
   addGlobalRule,
   addPotetoEntry,
+  addPotetoSuggestion,
   addQaRound,
+  closePotetoSuggestion,
   evidenceFile,
   isGlobalAutoApply,
+  looksLikeCorrection,
   newReleaseTag,
   pendingGlobalRules,
   potetoApplyPrompt,
@@ -1974,6 +1977,14 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       Object.assign(stored, { archived: false, autoArchived: false, activeAt: Date.now() });
       writeWorkspaces(workspaces);
       broadcast({ type: "workspaces" });
+    }
+  }
+  // Poteto: a follow-up that corrects the agent turns into a suggestion to make it a lint rule (poteto.mjs).
+  if (sessionId && !source && looksLikeCorrection(text)) {
+    try {
+      if (addPotetoSuggestion(workspace.id, { sessionId, text })) broadcast({ type: "poteto", workspaceId: workspace.id });
+    } catch (error) {
+      console.error("Poteto: no pude guardar la sugerencia:", error);
     }
   }
   // «Automático» (en el composer o como modelo del workspace) se resuelve aquí, para que valga también en las
@@ -4907,11 +4918,17 @@ const route = async (request, response) => {
       const body = await readBody(request);
       if (!String(body.error ?? "").trim()) throw new HttpError(400, "Describe el error del agente.");
       const current = potetoState(workspace, runs);
-      const text = potetoPrompt(workspace, body, current.command || current.detected.command);
+      const suggestion = body.suggestionId ? closePotetoSuggestion(workspace.id, body.suggestionId, "accepted") : null;
+      const text = potetoPrompt(workspace, body, current.command || current.detected.command, suggestion);
       const liveRun = startRun({ workspace, sessionId: null, text, images: [], model: body.model, effort: body.effort, access: body.access });
       const globalRule = body.global ? addGlobalRule(body) : null;
       addPotetoEntry(workspace.id, { error: String(body.error).trim(), example: String(body.example ?? "").trim(), runId: liveRun.id, sessionId: liveRun.sessionId ?? null, globalId: globalRule?.id ?? null });
       return sendJson(response, 202, runSnapshot(liveRun));
+    }
+    if (parts[4] === "suggestions" && parts[5] && parts[6] === "dismiss" && method === "POST") {
+      closePotetoSuggestion(workspace.id, parts[5], "dismissed");
+      potetoChanged();
+      return sendJson(response, 200, potetoState(workspace, runs));
     }
     if (parts[4] === "presets" && parts[5] && method === "PUT") {
       try {

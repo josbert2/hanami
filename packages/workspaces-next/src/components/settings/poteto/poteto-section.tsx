@@ -19,7 +19,7 @@ import {
   savePotetoCommand,
   setPotetoAutoApply,
 } from "./poteto-queries";
-import { PresetsCard, QaCard, VerifyCard } from "./poteto-practices";
+import { PresetsCard, QaCard, SuggestionsCard, VerifyCard } from "./poteto-practices";
 import { CloseIcon, errorText, isLiveState, runOptions, since, SwitchRow } from "./poteto-shared";
 import "@/styles/poteto-section.css";
 
@@ -354,6 +354,8 @@ export const PotetoSection = () => {
         </ol>
         <p className="pt-motto">Escribe las restricciones en el código, no en la documentación.</p>
       </div>
+
+      {state?.suggestions.length ? <SuggestionsCard state={state} onOpen={(sessionId) => void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: state.workspaceId, sessionId } })} /> : null}
 
       <section className="pt-card pt-convert">
         <header className="pt-head">
