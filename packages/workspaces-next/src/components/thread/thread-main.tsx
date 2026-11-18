@@ -27,6 +27,7 @@ import { ThinkingStatus } from "./thinking-status";
 import { type ThreadHeaderActions, ThreadHeader } from "./thread-header";
 import { isThreadPermission } from "./thread-guards";
 import { ThreadMessages } from "./thread-messages";
+import { usePendingPromptStore, withPendingPrompt } from "./pending-prompt-store";
 import { readCachedSession } from "./session-cache";
 import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
 import { useThreadStore } from "./thread-store";
@@ -128,7 +129,9 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   }, [workspaceId, sessionId, isSessionLoaded]);
   const cachedItems = useThreadStore((state) => (sessionId && !isSessionLoaded ? state.cachedByKey[sessionId] : undefined));
   const storeItems = useThreadStore((state) => (displayKey ? (state.itemsByKey[displayKey] ?? NO_ITEMS) : NO_ITEMS));
-  const items = cachedItems ?? storeItems;
+  const pendingPrompt = usePendingPromptStore((state) => state.pending);
+  const shownItems = cachedItems ?? storeItems;
+  const items = useMemo(() => withPendingPrompt(shownItems, pendingPrompt, sessionId), [shownItems, pendingPrompt, sessionId]);
   const checklists = useSessionChecklists(items, sessionId);
   // The header's plan button and panel read the session on screen from the checklist store.
   useEffect(() => {

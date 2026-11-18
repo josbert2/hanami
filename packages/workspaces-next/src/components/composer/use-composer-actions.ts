@@ -11,6 +11,7 @@ import { postMessage } from "./composer-queries";
 import { composerActions, restoredQueueKeys, useComposerStore } from "./composer-store";
 import type { ComposerSettings, LibraryAgent, MessageRequest, QueueItem, SentRun } from "./composer-types";
 import { rememberPrompt } from "./use-prompt-history";
+import { usePendingPromptStore } from "@/components/thread/pending-prompt-store";
 import { attachedImages, composeMessageText, isUploadingAttachments } from "./utils/compose-message-text";
 import { resolveRunSettings } from "./utils/pick-auto-mode";
 
@@ -69,15 +70,25 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     const images = attachedImages(attachments);
     if (!text.trim() && !images.length) return;
     onBeforeSend();
+    const sentText = text.trim() || EMPTY_MESSAGE_TEXT;
+    // In an open session the message leaves the box and shows in the thread right away; a failed send puts it back.
+    if (sessionId) {
+      usePendingPromptStore.getState().show(sessionId, sentText);
+      composerActions().replaceDraft("", []);
+    }
     try {
-      const run = await sendMutation.mutateAsync({ workspaceId, body: { text: text.trim() || EMPTY_MESSAGE_TEXT, images, sessionId, ...runSettings } });
+      const run = await sendMutation.mutateAsync({ workspaceId, body: { text: sentText, images, sessionId, ...runSettings } });
       acceptRun(run);
       if (text !== composed) markChecklistSent(sessionId);
       const imageUrls = attachments.flatMap((attachment) => (attachment.kind === "file" && attachment.isImage && attachment.url ? [attachment.url] : []));
-      composerActions().replaceDraft("", []);
+      if (!sessionId) composerActions().replaceDraft("", []);
       rememberPrompt(rawText);
       onSent?.(run, imageUrls);
+      const pending = usePendingPromptStore.getState().pending;
+      if (pending) usePendingPromptStore.getState().settle(pending.item.id);
     } catch (error) {
+      usePendingPromptStore.getState().clear();
+      if (sessionId && !composerActions().text) composerActions().replaceDraft(rawText, attachments);
       alert(error instanceof Error ? error.message : String(error));
     }
   };
