@@ -1,4 +1,4 @@
-import { MAX_KEYWORD_AGENTS } from "../composer-constants";
+import { AGENTS_PER_QUESTION, MAX_KEYWORD_AGENTS } from "../composer-constants";
 import type { ComposerAttachment, FileAttachment, LibraryAgent, QuoteAttachment } from "../composer-types";
 import { referencesNote } from "./references-note";
 import { escapeRegExp } from "./escape-reg-exp";
@@ -40,12 +40,24 @@ const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments
       if (word) byWord.push({ agent, word });
     }
   }
-  // A word is a guess, not an order: Claude asks which matching agent to use (AskUserQuestion takes 3 + "Sin agente").
+  // A word is a guess, not an order: Claude asks which matching agent to use. Up to 3 fit one question with "Sin agente";
+  // more go in several questions of 4, and picking none means doing it without an agent.
   const guessed = byWord.slice(0, MAX_KEYWORD_AGENTS);
   if (guessed.length) {
-    const options = guessed.map(({ agent, word }) => `  - label "${agent.name}", description "${(agent.description ?? "").replace(/"/g, "'")} (por «${word}»)"`).join("\n");
+    const option = ({ agent, word }: (typeof guessed)[number]) => `  - label "${agent.name}", description "${(agent.description ?? "").replace(/"/g, "'")} (por «${word}»)"`;
+    const noAgent = `  - label "Sin agente", description "Lo haces tú directamente"`;
+    const groups: (typeof guessed)[] = [];
+    if (guessed.length < AGENTS_PER_QUESTION) groups.push(guessed);
+    else for (let index = 0; index < guessed.length; index += AGENTS_PER_QUESTION) groups.push(guessed.slice(index, index + AGENTS_PER_QUESTION));
+    const questions = groups
+      .map((group, index) => {
+        const header = groups.length > 1 ? `Agentes ${index + 1}/${groups.length}` : "Agente";
+        const options = [...group.map(option), ...(groups.length === 1 || group.length < 2 ? [noAgent] : [])].join("\n");
+        return `  Pregunta "${header}" (multiSelect ${guessed.length > 1 ? "true" : "false"}):\n${options}`;
+      })
+      .join("\n");
     lines.push(
-      `- Tu pedido podría ir a ${guessed.length === 1 ? "un agente" : "varios agentes"}. Antes de empezar, pregúntame con la herramienta AskUserQuestion (header "Agente", multiSelect ${guessed.length > 1 ? "true" : "false"}) cuál usar, con estas opciones:\n${options}\n  - label "Sin agente", description "Lo haces tú directamente"\n  Luego pásale el pedido a cada agente que elija con la herramienta Agent y su subagent_type (${guessed.map(({ agent }) => `"${agent.name}" → "${agent.id}"`).join(", ")}); si elijo "Sin agente", hazlo tú.`,
+      `- Tu pedido podría ir a ${guessed.length === 1 ? "un agente" : "varios agentes"}. Antes de empezar, pregúntame con la herramienta AskUserQuestion cuál usar, ${groups.length > 1 ? "en una sola llamada con estas preguntas" : "con estas opciones"}:\n${questions}\n  Luego pásale el pedido a cada agente que elija con la herramienta Agent y su subagent_type (${guessed.map(({ agent }) => `"${agent.name}" → "${agent.id}"`).join(", ")}); si elijo "Sin agente" o no marco ninguno, hazlo tú.`,
     );
   }
   return lines.length ? `Agentes para este pedido:\n${lines.join("\n")}` : "";

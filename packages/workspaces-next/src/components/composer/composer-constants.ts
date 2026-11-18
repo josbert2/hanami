@@ -63,7 +63,9 @@ export const AGENT_AVATAR_SIZE_PX = 20;
 export const STASH_ACTION_ID = "stash";
 export const STASH_DEFAULT_BINDING = "Mod+S";
 export const COST_DECIMALS = 3;
-export const MAX_KEYWORD_AGENTS = 3;
+// AskUserQuestion takes 4 options per question and up to 4 questions: past 3 agents they're split in two questions.
+export const MAX_KEYWORD_AGENTS = 8;
+export const AGENTS_PER_QUESTION = 4;
 export const TOKENS_PER_MILLION = 1_000_000;
 export const TOKENS_PER_THOUSAND = 1000;
 
