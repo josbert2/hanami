@@ -1,0 +1,40 @@
+/* Aviso de actualización (mockup manual-20261118-1000-aviso-actualizacion A): bottom right, above Mochi's corner. */
+.app-update { position: fixed; right: 66px; bottom: 196px; z-index: 8500; width: 340px; padding: 14px 14px 12px; border-radius: 14px; background: #141518; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 20px 50px rgb(0 0 0 / 0.55); color: var(--ink); font-size: 12.5px; animation: app-update-in 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes app-update-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.app-update svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.app-update-head { display: flex; align-items: center; gap: 10px; }
+.app-update-head > span:nth-child(2) { flex: 1; min-width: 0; }
+.app-update-head b { display: block; font-size: 13.5px; font-weight: 600; }
+.app-update-head small { display: block; color: var(--dim-3, #6f7076); font-size: 11.5px; }
+.app-update-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgb(198 244 50 / 0.1); color: #c6f432; font-weight: 700; }
+.app-update-icon.is-done { background: rgb(61 214 140 / 0.12); color: #3dd68c; }
+.app-update-icon.is-error { background: rgb(245 165 36 / 0.12); color: #f5a524; }
+.app-update-x { align-self: flex-start; border: 0; background: none; color: var(--dim-3, #6f7076); font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.app-update-x:hover { color: var(--ink); }
+.app-update-commits { display: flex; flex-direction: column; gap: 5px; margin: 11px 0 12px; }
+.app-update-commits div { display: flex; gap: 8px; min-width: 0; color: var(--dim); font-size: 12px; }
+.app-update-commits span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-update-commits code { flex: none; color: var(--dim-3, #6f7076); font: 500 11px "JetBrains Mono", ui-monospace, monospace; background: none; padding: 0; }
+.app-update-more { color: var(--dim-3, #6f7076) !important; }
+.app-update-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.app-update-tags span { padding: 2px 8px; border-radius: 999px; color: var(--dim); font-size: 11px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); corner-shape: round; }
+.app-update-tags span.is-warn { color: #f5a524; box-shadow: inset 0 0 0 1px rgb(245 165 36 / 0.3); }
+.app-update-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.app-update-btn { height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--dim); font: 600 12px Inter, ui-sans-serif, system-ui, sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.app-update-btn:hover { color: var(--ink); }
+.app-update-btn.is-primary { background: var(--ink); color: #0b0c0e; box-shadow: none; }
+.app-update-btn.is-primary:hover { background: #fff; }
+.app-update-steps { display: flex; flex-direction: column; gap: 7px; margin: 12px 0 4px; }
+.app-update-step { display: flex; align-items: center; gap: 9px; color: var(--dim-3, #6f7076); }
+.app-update-step i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #2a2b30; font-style: normal; font-size: 10px; font-weight: 700; corner-shape: round; }
+.app-update-step i svg { width: 10px; height: 10px; stroke-width: 2.6; }
+.app-update-step.is-done { color: var(--dim); }
+.app-update-step.is-done i { background: #3dd68c; box-shadow: none; color: #0b0c0e; }
+.app-update-step.is-running { color: var(--ink); }
+.app-update-step.is-running i { box-shadow: none; border: 1.5px solid #c6f432; border-top-color: transparent; animation: app-update-spin 0.9s linear infinite; }
+.app-update-step.is-error { color: #f5a524; }
+.app-update-step.is-error i { background: rgb(245 165 36 / 0.15); box-shadow: none; color: #f5a524; }
+@keyframes app-update-spin { to { transform: rotate(1turn); } }
+.app-update-bar { height: 3px; margin-top: 10px; border-radius: 3px; background: #1d1e22; overflow: hidden; }
+.app-update-bar i { display: block; height: 100%; background: #c6f432; transition: width 300ms ease-out; }
+.app-update-error { max-height: 90px; overflow: auto; margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: #0e0f11; color: var(--dim); font: 11px/1.5 "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap; }

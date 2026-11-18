@@ -5,7 +5,7 @@ import { relativeTime } from "@/components/composer/utils/relative-time";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { appUpdateQuery } from "./app-update-queries";
 import type { AppUpdateProgress, AppUpdateStatus } from "./app-update-types";
-import "@/styles/app-update.css";
+import "@/styles/app-update-toast.css";
 
 const DISMISSED_STORAGE_KEY = "lens-ws-update-dismissed";
 const COMMITS_SHOWN = 3;
