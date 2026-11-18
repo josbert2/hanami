@@ -248,20 +248,100 @@
 /* Reduced motion: the working arc stays still (Modo lite keeps it turning, see app.css). */
 @media (prefers-reduced-motion: reduce) { .sidebar.has-nav .workspace-avatar.is-working::after { animation: none; } }
 
-/* Working: instead of a tiny spinning blob on the corner, a thin arc that runs around the whole icon. */
-@property --ws-arc { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-@keyframes ws-arc-run { to { --ws-arc: 360deg; } }
+/* Working: a thin arc with a fading tail (stacked dashes sharing one head) that runs around the whole icon at an even speed. It's an animated SVG mask (not a rotating
+   gradient, which sped up at the corners), so re-renders and the motion setting don't restart or speed it up. */
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-avatar.is-working::after {
-  inset: 2px; width: auto; height: auto; margin: 0; padding: 1.5px; border: 0; border-radius: 11px; corner-shape: round; box-shadow: none; z-index: 2;
-  background: conic-gradient(from var(--ws-arc), transparent 0 55%, color-mix(in srgb, var(--state-working, var(--accent)) 35%, transparent) 75%, var(--state-working, var(--accent)));
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: ws-arc-run 1.4s linear infinite;
+  inset: 2px; width: auto; height: auto; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; z-index: 2; animation: none !important;
+  background: var(--state-working, var(--accent));
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.14'/%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='2 98'%3E%3Canimate attributeName='stroke-dashoffset' from='2' to='-98' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='4 96'%3E%3Canimate attributeName='stroke-dashoffset' from='4' to='-96' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='6 94'%3E%3Canimate attributeName='stroke-dashoffset' from='6' to='-94' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='8 92'%3E%3Canimate attributeName='stroke-dashoffset' from='8' to='-92' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='10 90'%3E%3Canimate attributeName='stroke-dashoffset' from='10' to='-90' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='12 88'%3E%3Canimate attributeName='stroke-dashoffset' from='12' to='-88' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='14 86'%3E%3Canimate attributeName='stroke-dashoffset' from='14' to='-86' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='16 84'%3E%3Canimate attributeName='stroke-dashoffset' from='16' to='-84' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='18 82'%3E%3Canimate attributeName='stroke-dashoffset' from='18' to='-82' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='20 80'%3E%3Canimate attributeName='stroke-dashoffset' from='20' to='-80' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='22 78'%3E%3Canimate attributeName='stroke-dashoffset' from='22' to='-78' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='24 76'%3E%3Canimate attributeName='stroke-dashoffset' from='24' to='-76' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='26 74'%3E%3Canimate attributeName='stroke-dashoffset' from='26' to='-74' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='28 72'%3E%3Canimate attributeName='stroke-dashoffset' from='28' to='-72' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='30 70'%3E%3Canimate attributeName='stroke-dashoffset' from='30' to='-70' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='32 68'%3E%3Canimate attributeName='stroke-dashoffset' from='32' to='-68' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='34 66'%3E%3Canimate attributeName='stroke-dashoffset' from='34' to='-66' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='36 64'%3E%3Canimate attributeName='stroke-dashoffset' from='36' to='-64' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='38 62'%3E%3Canimate attributeName='stroke-dashoffset' from='38' to='-62' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6' stroke-opacity='.15' pathLength='100' stroke-dasharray='40 60'%3E%3Canimate attributeName='stroke-dashoffset' from='40' to='-60' dur='1.6s' repeatCount='indefinite'/%3E%3C/rect%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .ws-idle .workspace-avatar.is-working::after { inset: calc(50% - 15px); border-radius: 10px; }
-@media (prefers-reduced-motion: reduce) { .sidebar.has-nav #workspace-list .workspace-avatar.is-working::after { animation: none; } }
-/* The open workspace's tile is the row itself, so there the arc runs along the tile's own edge. */
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after {
-  inset: -1px; border-radius: 8px; corner-shape: squircle;
-}
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .ws-idle .workspace-avatar.is-working::after { inset: calc(50% - 15px); }
 /* Counts stay above the arc. */
 :root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count) { z-index: 3; }
+/* Agents doing the work (a run only delegating, or subagents left in the background): the same arc in the subagent
+   color of Ajustes → Estados. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-avatar.is-working.is-agents::after { background: var(--state-subagent, #a5b4fc); }
+/* Waiting for you (permission, question, error): a still border in its color around the icon, and its Iconsax glyph (shield,
+   question bubble, alert) in the corner instead of the dot. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list {
+  & .workspace-avatar.is-question { --mini-state: var(--state-question, #22d3ee); }
+  & .workspace-avatar:is(.is-wait, .is-error)::after {
+    inset: 2px; width: auto; height: auto; margin: 0; border-radius: 0; box-shadow: none; transform: none; z-index: 2;
+    background: var(--mini-state);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='.75' y='.75' width='32.5' height='32.5' rx='11' fill='none' stroke='%23000' stroke-width='1.6'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  }
+  & .ws-idle .workspace-avatar:is(.is-wait, .is-error)::after { inset: calc(50% - 15px); }
+  & .workspace-wait-glyph {
+    position: absolute; z-index: 3; right: -3px; bottom: -3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--ground, #1a1a1a); color: var(--mini-state);
+  }
+  & .workspace-row[aria-current="true"] .workspace-wait-glyph { background: var(--tab-on); }
+  & .workspace-wait-glyph svg { width: 12px; height: 12px; fill: currentColor; }
+}
+/* The narrow bar's hover card, to the right of the icon (it lives in <body>), variante 2 of
+   manual-20261118-1500-tarjeta-workspace: the live sessions with their state, the one waiting for you opened with its
+   buttons. State colors only go on the small state squares. */
+.ws-tip {
+  position: fixed; z-index: 1000; display: grid; gap: 8px; width: 340px; padding: 13px 13px 12px; translate: 0 -50%;
+  border: 1px solid var(--hairline-strong, rgb(255 255 255 / 0.1)); border-radius: 20px; corner-shape: squircle; background: rgb(20 21 24);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); color: var(--ink); animation: ws-tip-in 140ms ease-out;
+}
+/* A bridge over the gap to the icon, so the pointer doesn't drop the card on its way in. */
+.ws-tip::before { content: ""; position: absolute; top: 0; bottom: 0; left: -12px; width: 12px; }
+@keyframes ws-tip-in { from { opacity: 0; transform: translateX(-4px) scale(0.98); } }
+.ws-tip-head { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 2px; }
+.ws-tip-name { flex: 1; min-width: 0; overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ws-tip-path { margin-top: -5px; padding: 0 2px; overflow: hidden; color: var(--dim); font: 11px/1.3 var(--mono, ui-monospace, monospace); text-overflow: ellipsis; white-space: nowrap; }
+.ws-tip-list { display: grid; gap: 2px; max-height: 360px; overflow: auto; }
+.ws-tip-session.is-open { border-radius: 12px; background: rgb(255 255 255 / 0.04); }
+.ws-tip-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 12px; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+}
+.ws-tip-session:not(.is-open) .ws-tip-row:hover { background: rgb(255 255 255 / 0.04); }
+.ws-tip-state {
+  --tone: var(--state-working, var(--accent)); flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px;
+  background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--tone);
+}
+.ws-tip-state.is-subagent { --tone: var(--state-subagent, #a5b4fc); }
+.ws-tip-state.is-approval { --tone: var(--state-approval, #f5a524); }
+.ws-tip-state.is-question { --tone: var(--state-question, #22d3ee); }
+.ws-tip-state.is-error { --tone: var(--state-error, #ff8d97); }
+.ws-tip-state svg { width: 13px; height: 13px; fill: currentColor; }
+.ws-tip-ring {
+  width: 11px; height: 11px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--tone) 25%, transparent); border-top-color: var(--tone);
+  border-radius: 50%; corner-shape: round; animation: tabbar-badge-spin 900ms linear infinite;
+}
+.ws-tip-text { display: grid; min-width: 0; }
+.ws-tip-text :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-tip-text b { font-size: 12.5px; font-weight: 500; }
+.ws-tip-text small { color: var(--dim); font-size: 11.5px; }
+.ws-tip-inline { display: grid; gap: 8px; padding: 0 8px 9px; }
+.ws-tip-cmd {
+  margin: 0; max-height: 96px; overflow: auto; padding: 8px 10px; border: 1px solid var(--hairline, rgb(255 255 255 / 0.06)); border-radius: 12px;
+  background: #0d0e10; color: var(--ink-2, var(--ink)); font: 11.5px/1.4 var(--mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.ws-tip-cmd span { color: var(--dim); }
+.ws-tip-opts { display: grid; gap: 5px; }
+.ws-tip-opt {
+  min-height: 32px; padding: 6px 11px; border: 1px solid var(--hairline-strong, rgb(255 255 255 / 0.1)); border-radius: 10px; background: transparent;
+  color: var(--ink-2, var(--ink)); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.ws-tip-opt:hover { border-color: var(--ink-2, var(--ink)); color: var(--ink); }
+.ws-tip-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ws-tip-actions.is-one { grid-template-columns: 1fr; }
+.ws-tip-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; border: 1px solid var(--hairline-strong, rgb(255 255 255 / 0.1));
+  border-radius: 12px; background: rgb(255 255 255 / 0.04); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+}
+.ws-tip-btn:hover { background: rgb(255 255 255 / 0.08); }
+.ws-tip-btn.is-primary { border-color: var(--ink); background: var(--ink); color: #111; }
+.ws-tip-btn.is-primary:hover { opacity: 0.9; }
+.ws-tip-btn svg { width: 13px; height: 13px; fill: currentColor; }
+.ws-tip-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 2px 0; border-top: 1px solid var(--hairline, rgb(255 255 255 / 0.06));
+  color: var(--dim); font-size: 11.5px;
+}
+.ws-tip-branch { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2, var(--ink)); }
+.ws-tip-branch svg { width: 12px; height: 12px; fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { .ws-tip, .ws-tip-ring { animation: none; } }

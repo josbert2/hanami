@@ -581,12 +581,15 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root:root .app > .sidebar #workspace-list .workspace-claude { width: 20px; height: 20px; display: grid; place-items: center; margin: 0; }
 :root:root .app > .sidebar #workspace-list .workspace-claude svg { width: 20px; height: 20px; display: block; }
 :root:root .app > .sidebar #workspace-list { gap: 8px; }
-:root:root .app > .sidebar #workspace-list .workspace-row { width: 40px; min-height: 40px; height: 40px; border-radius: 8px !important; corner-shape: superellipse(2); background: transparent; }
-:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] {
-  /* Same as the active tab on top: flat #1d1e20, a light top edge and a faint outline, 8px squircle. */
-  width: 40px; height: 40px; border-radius: 8px !important; corner-shape: superellipse(2); background: rgb(29 30 32);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), inset 0 0 0 1px rgb(255 255 255 / 0.035);
+:root:root .app > .sidebar #workspace-list .workspace-row { width: 40px; min-height: 40px; height: 40px; border-radius: 21px !important; corner-shape: squircle; background: transparent; }
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] { width: 40px; height: 40px; border-radius: 21px !important; corner-shape: squircle; background: transparent; box-shadow: none; }
+/* The open workspace keeps its icon's size: the bare Claude mark gets the tile (flat #1d1e20, light top edge) at the
+   same 28px as the other icons, and every open icon gets a thin outline around it (the working arc takes its place). */
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-badge:has(.workspace-claude) { background: rgb(29 30 32) !important; }
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar:not(.is-working, .is-wait, .is-error) .workspace-badge {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 0 0 2px #08090b, 0 0 0 3.5px rgb(255 255 255 / 0.22) !important;
 }
+:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar:is(.is-working, .is-wait, .is-error) .workspace-badge { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13) !important; }
 :root:root .app > .sidebar #workspace-list .workspace-row:not([aria-current="true"]):hover { background: rgb(255 255 255 / 0.04); }
 
 /* Scrollbars everywhere: Chrome draws its native bar (with arrow buttons) as soon as scrollbar-width or
@@ -603,18 +606,11 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 :root[data-scheme="light"] ::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.12); }
 :root[data-scheme="light"] :hover::-webkit-scrollbar-thumb { background-color: rgb(0 0 0 / 0.22); }
 
-/* Rail "working" signal: a clean little spinning arc on the mark's corner (was a squarish 9px ring that read as a
-   blob), sized like the unread count badge on the opposite corner (14px), with a ring in the rail's own color so it detaches from the active square. */
-:root:root .app > .sidebar #workspace-list .workspace-avatar.is-working::after {
-  right: -2px; bottom: -2px; width: 14px; height: 14px; border-radius: 50%; corner-shape: round; box-sizing: border-box;
-  border: 2px solid rgb(255 255 255 / 0.12); border-top-color: var(--state-working, var(--accent)); border-right-color: transparent;
-  background: transparent; box-shadow: 0 0 0 2px #08090b;
-}
-:root:root .app > .sidebar #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after { right: -5px; bottom: -5px; }
 
 /* Finished (unread) tab: the green check with a thin ring around it that runs out over 10s, like a timer, then the
    check stays on its own until you open the tab. */
 :root:root .tabbar-tail-state.is-done { position: relative; width: 16px; height: 16px; color: #16a34a; }
+:root:root .tabbar-tab:is(:hover, :focus-visible) .tabbar-tail-state.is-done { position: absolute; visibility: hidden; }
 :root:root .tabbar-tail-state.is-done svg.tabbar-done-check { position: relative; width: 11px; height: 11px; fill: #16a34a; stroke: none; }
 :root:root .tabbar-tail-state.is-done svg.tabbar-done-timer { position: absolute; inset: 0; width: 16px; height: 16px; transform: rotate(-90deg); fill: none; overflow: visible; }
 :root:root .tabbar-tail-state.is-done .tabbar-done-timer circle {

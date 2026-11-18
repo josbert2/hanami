@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Workspace } from "@/api/types";
 import { ChevronDownIcon } from "@/components/icons/session-icons";
 import { CrownIcon } from "@/components/icons/status-icons";
@@ -8,7 +8,11 @@ import { mochiColorFor } from "@/utils/mochi-color-for";
 import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { WorkspaceSubline } from "./workspace-subline";
-import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
+import { WorkspaceTip } from "./workspace-tip";
+import { TOOLTIP_HIDE_EVENTS, TOOLTIP_SHOW_DELAY_MS } from "@/components/tooltip/tooltip-constants";
+
+const TIP_LEAVE_MS = 160;
+import { ClaudeAsterisk, STATE_GLYPHS } from "@/components/thread/session-tab-parts";
 import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
 
 const RUN_STATE_TO_MOCHI: Record<string, string> = { working: "working", approval: "approval", finished: "finished", error: "error" };
@@ -17,6 +21,8 @@ const WORKSPACE_RING: Record<string, string> = { working: "is-working", approval
 interface WorkspaceRowProps extends WorkspaceLiveInfo {
   workspace: Workspace;
   runState: WorkspaceRunState;
+  /** Subagents or agents still working in the background, with or without a run. */
+  hasBackgroundAgents: boolean;
   now: number;
   isCurrent: boolean;
   showTip: boolean;
@@ -34,17 +40,55 @@ interface WorkspaceRowProps extends WorkspaceLiveInfo {
   onSettings: (workspaceId: string) => void;
 }
 
-export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, isQuiet, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
+export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, workingCount, isSubagentOnly, isOnlyQuestions, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, isQuiet, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
   const favicon = useFavicon(workspace.id);
-  const ring = runState ? WORKSPACE_RING[runState] : undefined;
+  // Agents doing the work (a run only delegating, or agents left in the background) spin in their own color; what
+  // waits for you (permission, error) still wins.
+  const isAgentsWork = runState === "working" ? isSubagentOnly : hasBackgroundAgents && runState !== "approval" && runState !== "error";
+  const isQuestion = runState === "approval" && isOnlyQuestions;
+  const ring = isAgentsWork ? "is-working is-agents" : isQuestion ? "is-wait is-question" : runState ? WORKSPACE_RING[runState] : undefined;
+  // Permission, question and error get their own Iconsax glyph (shield, question bubble, alert) like the tabs, over a
+  // border in their color.
+  const waitGlyph = isAgentsWork ? undefined : runState === "approval" ? STATE_GLYPHS[isQuestion ? "question" : "approval"] : runState === "error" ? STATE_GLYPHS.error : undefined;
   const openWorkspaceMenu = useSidebarActionsStore((store) => store.openWorkspaceMenu);
+  // The narrow bar shows only icons: hovering one opens a card to its right with what matters about it.
+  const [tipAnchor, setTipAnchor] = useState<DOMRect | null>(null);
+  const tipTimer = useRef(0);
+  const hideTip = () => {
+    window.clearTimeout(tipTimer.current);
+    setTipAnchor(null);
+  };
+  // Leaving the icon gives the pointer a moment to reach the card (it has buttons); inside the card it stays.
+  const leaveTip = () => {
+    window.clearTimeout(tipTimer.current);
+    tipTimer.current = window.setTimeout(() => setTipAnchor(null), TIP_LEAVE_MS);
+  };
+  useEffect(() => {
+    if (!tipAnchor) return;
+    const onOutside = (event: Event) => {
+      if (!(event.target instanceof Element && event.target.closest(".ws-tip"))) hideTip();
+    };
+    for (const type of TOOLTIP_HIDE_EVENTS) document.addEventListener(type, onOutside, true);
+    return () => {
+      for (const type of TOOLTIP_HIDE_EVENTS) document.removeEventListener(type, onOutside, true);
+    };
+  }, [tipAnchor]);
+  useEffect(() => () => window.clearTimeout(tipTimer.current), []);
   return (
+    <>
     <button
       type="button"
       className={isQuiet ? "workspace-row is-quiet" : "workspace-row"}
       data-workspace={workspace.id}
       aria-current={isCurrent}
-      data-tip={showTip ? workspace.name : undefined}
+      aria-label={showTip ? workspace.name : undefined}
+      onMouseEnter={(event) => {
+        if (!showTip) return;
+        const row = event.currentTarget;
+        window.clearTimeout(tipTimer.current);
+        tipTimer.current = window.setTimeout(() => row.isConnected && setTipAnchor(row.getBoundingClientRect()), tipAnchor ? 0 : TOOLTIP_SHOW_DELAY_MS);
+      }}
+      onMouseLeave={leaveTip}
       onClick={() => onOpen(workspace.id)}
       onContextMenu={(event) => {
         event.preventDefault();
@@ -60,10 +104,8 @@ export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagen
         ) : (
           <span className="workspace-badge" style={{ background: `color-mix(in srgb, ${workspace.color} 22%, #262626)`, color: workspace.color }}>
             {workspace.icon !== "letter" && favicon ? (
-              <>
-                {workspace.name[0]?.toUpperCase() ?? "?"}
-                <img className="workspace-favicon" src={favicon} alt="" />
-              </>
+              // Only the favicon: a letter under it showed through logos with a transparent background.
+              <img className="workspace-favicon" src={favicon} alt="" />
             ) : (
               // Only its letter: Claude's asterisk, like on its tabs.
               <span className="workspace-claude">
@@ -72,6 +114,15 @@ export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagen
             )}
           </span>
         )}
+        {waitGlyph ? (
+          <span className="workspace-wait-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              {waitGlyph.map((path) => (
+                <path key={path.slice(0, 24)} d={path} />
+              ))}
+            </svg>
+          </span>
+        ) : null}
       </span>
       <span className="workspace-text">
         <span className="workspace-name">{workspace.name}</span>
@@ -139,5 +190,14 @@ export const WorkspaceRow = memo(({ workspace, runState, workingCount, isSubagen
       ) : null}
       {sessionCount ? <span className="workspace-count">{sessionCount}</span> : null}
     </button>
+    {showTip && tipAnchor ? (
+      <WorkspaceTip
+        anchor={tipAnchor}
+        info={{ workspace, sessionCount, unread, annotations, now }}
+        onHover={(isInside) => (isInside ? window.clearTimeout(tipTimer.current) : leaveTip())}
+        onDone={hideTip}
+      />
+    ) : null}
+    </>
   );
 });

@@ -11,6 +11,7 @@ import { useFaviconIds } from "@/hooks/use-favicon";
 import { useNow } from "@/hooks/use-now";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
+import { useBackgroundStore } from "@/live/background-store";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
@@ -46,6 +47,8 @@ export const WorkspaceList = () => {
   const workspaces = useQuery(workspacesQuery);
   const profiles = useQuery(profilesQuery);
   const live = useRunsStore(useShallow((store) => ({ runs: store.runs, finishedRuns: store.finishedRuns, permissions: store.permissions })));
+  // Workspaces with agents still working in the background after their session's turn ended.
+  const agentWorkspaceIds = useBackgroundStore(useShallow((store) => [...new Set(Object.values(store.bySession).filter((entry) => entry.tasks.length).map((entry) => entry.workspaceId))].sort()));
   const { appearance, collapsedGroups, groupOrder, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline, markSessionSeen } = useSidebarPrefsStore(
     useShallow((store) => ({
       appearance: store.appearance,
@@ -122,6 +125,7 @@ export const WorkspaceList = () => {
           workspace={workspace}
           runState={workspaceRunState(live, workspace.id)}
           {...workspaceLiveInfo(live, workspace.id)}
+          hasBackgroundAgents={agentWorkspaceIds.includes(workspace.id)}
           now={now}
           isCurrent={isCurrent}
           showTip={isMini || ["rail", "both"].includes(appearance.compact)}
