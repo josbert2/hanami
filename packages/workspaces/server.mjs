@@ -32,6 +32,7 @@ import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
+import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
@@ -4465,6 +4466,12 @@ const route = async (request, response) => {
     } catch (error) {
       throw new HttpError(error.status === 429 ? 429 : 400, error.message);
     }
+  }
+  // Aviso de actualización: new commits for Workspaces itself, and the update in steps (app-update.mjs).
+  if (parts[1] === "app-update") {
+    if (method === "GET") return sendJson(response, 200, await appUpdateStatus({ force: url.searchParams.get("force") === "1" }));
+    if (method === "POST") return sendJson(response, 202, await startAppUpdate(() => broadcast({ type: "app-update" })));
+    if (method === "DELETE") return sendJson(response, 200, clearAppUpdate());
   }
   // Buscador de código: your workspaces with ripgrep or public GitHub, with the counts per repo and folder.
   if (parts[1] === "code-search" && method === "GET") {

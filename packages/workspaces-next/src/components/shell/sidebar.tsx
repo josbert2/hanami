@@ -5,6 +5,7 @@ import { useAgentationStore } from "@/components/settings/integrations/agentatio
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
 import { MermaidDiagrams } from "@/components/mermaid/mermaid-diagrams";
 import { CodeSearchDialog } from "@/components/code-search/code-search-dialog";
+import { AppUpdateToast } from "@/components/app-update/app-update-toast";
 import { Tooltip } from "@/components/tooltip/tooltip";
 import { NewWorkspaceSplit } from "./new-workspace-split";
 import { SidebarNavFoot, SidebarNavHead, useIsSidebarNav } from "./sidebar-nav";
@@ -35,6 +36,7 @@ export const Sidebar = () => {
       <Tooltip />
       <MermaidDiagrams />
       <CodeSearchDialog />
+      <AppUpdateToast />
     </aside>
   );
 };
