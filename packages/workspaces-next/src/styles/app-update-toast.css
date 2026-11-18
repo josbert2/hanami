@@ -1,4 +1,4 @@
-/* Aviso de actualización (mockup manual-20261118-1000-aviso-actualizacion A): bottom right, above Mochi's corner. */
+/* Aviso de actualización (mockup manual-20261118-1000-aviso-actualizacion A): bottom right, above Mochi's corner. */ Prueba del aviso.
 .app-update { position: fixed; right: 66px; bottom: 196px; z-index: 8500; width: 340px; padding: 14px 14px 12px; border-radius: 14px; background: #141518; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1), 0 20px 50px rgb(0 0 0 / 0.55); color: var(--ink); font-size: 12.5px; animation: app-update-in 220ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes app-update-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 .app-update svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
