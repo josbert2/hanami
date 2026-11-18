@@ -56,7 +56,7 @@ interface SessionTabsState {
   closeTabs: (sessionIds: string[]) => void;
   reopenLast: () => SessionTab | null;
   moveTab: (sessionId: string, delta: number) => void;
-  setOrder: (sessionIds: string[]) => void;
+  setOrder: (sessionIds: string[], moved?: { sessionId: string; groupId: string | undefined }) => void;
   keepProfileTabs: (ownerOf: (tab: SessionTab) => string | null) => void;
   markErrored: (sessionId: string) => void;
   showNotice: (text: string, canUndo?: boolean) => void;
@@ -234,9 +234,13 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     set(commit(next, get().groups));
   },
   // A drag drops a new order of the shown tabs; tabs not in it (a workspace that is gone) keep their place at the end.
-  setOrder: (sessionIds) => {
+  // The dragged tab may also have joined or left a group (dropped over its chip or among its tabs, or outside).
+  setOrder: (sessionIds, moved) => {
     const { tabs } = get();
-    const ordered = sessionIds.map((sessionId) => tabs.find((tab) => tab.sessionId === sessionId)).filter((tab): tab is SessionTab => Boolean(tab));
+    const ordered = sessionIds
+      .map((sessionId) => tabs.find((tab) => tab.sessionId === sessionId))
+      .filter((tab): tab is SessionTab => Boolean(tab))
+      .map((tab) => (moved && tab.sessionId === moved.sessionId && tab.groupId !== moved.groupId ? { ...tab, groupId: moved.groupId } : tab));
     const next = [...ordered, ...tabs.filter((tab) => !sessionIds.includes(tab.sessionId))];
     if (next.every((tab, index) => tab === tabs[index])) return;
     set(commit(next, get().groups));

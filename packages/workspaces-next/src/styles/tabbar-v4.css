@@ -3,6 +3,7 @@
    when there's something new. Quiet tabs fold to their icon when the strip runs out of room. Squircle radii grow
    ×1.841 so they read as soft as the round ones; without corner-shape they stay plainly rounded. */
 :root[data-pref-session-tabs="on"] {
+  --tabbar-tab-h: 32px;
   --tabbar-squircle: 1;
   --tabbar-radius: calc(10px * var(--tabbar-squircle));
 }

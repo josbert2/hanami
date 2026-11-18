@@ -8,7 +8,7 @@ const JUST_DONE_SWEEP_MS = 1800;
 // The tab you are on when it finishes shows the green check and its timer ring this long, then goes back to normal.
 const ACTIVE_DONE_MS = 10_000;
 import { useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, type DragEvent, Fragment, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useProfileOwnership } from "@/hooks/use-profile-ownership";
@@ -77,6 +77,8 @@ const EDGE_SLACK_PX = 4;
 const SCROLL_SLACK_PX = 10;
 const CARD_GAP_PX = 6;
 const CARD_EDGE_PX = 8;
+const TAB_MOVE_MS = 240;
+const TAB_MOVE_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 const CLOSING_STYLE: CSSProperties = { flexBasis: 0, minWidth: 0, paddingLeft: 0, paddingRight: 0 };
 
 // A group's chip and menu entries: its name, or its color's name when it has none.
@@ -124,6 +126,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo } = useSessionTabsStore.getState();
   const groups = useSessionTabsStore((state) => state.groups);
   const [groupEditor, setGroupEditor] = useState<{ id: string; x: number; y: number } | null>(null);
+  // While dragging: the group the tab would join if dropped now (the pointer over its chip or its tabs).
+  const [dropGroupId, setDropGroupId] = useState<string | null>(null);
   const hasClosed = useSessionTabsStore((state) => state.closed.length > 0);
   const ownership = useProfileOwnership();
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
@@ -184,6 +188,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     const byKey = new Map(shown.map((tab) => [tab.key, tab]));
     shown = [...dragOrder.map((key) => byKey.get(key)).filter((tab): tab is ShownTab => Boolean(tab)), ...shown.filter((tab) => !dragOrder.includes(tab.key))];
   }
+  if (dragKey) shown = shown.map((tab) => (tab.key === dragKey ? { ...tab, groupId: dropGroupId ?? undefined } : tab));
   const activeTab = shown.find((tab) => tab.isActive);
   const rovingKey = focusKey && shown.some((tab) => tab.key === focusKey) ? focusKey : (activeTab?.key ?? null);
   // A tab without a session yet is only "working" when it's the open one starting its run: hasViewRun belongs to the
@@ -282,6 +287,13 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     if (evicted) showNotice(`Se cerró «${shortTitle(evicted.title, SESSION_TAB_TITLE_CHARS)}» para dejar espacio (máximo ${MAX_SESSION_TABS}).`);
   }, [rememberTab, showNotice, workspaceId, sessionId, title, ownership.isReady, isForeignView]);
 
+  // Opening a tab of a folded group (from the sidebar, a link or a shortcut) unfolds it.
+  const activeGroupId = known.find((tab) => tab.sessionId === sessionId)?.groupId;
+  const isActiveGroupFolded = Boolean(activeGroupId && groups.find((group) => group.id === activeGroupId)?.isCollapsed);
+  useEffect(() => {
+    if (activeGroupId && isActiveGroupFolded) updateGroup(activeGroupId, { isCollapsed: false });
+  }, [activeGroupId, isActiveGroupFolded, updateGroup]);
+
   // Tabs saved before they were per profile (or whose workspace moved to another profile) go to their profile's list.
   useEffect(() => {
     if (ownership.isReady) keepProfileTabs((tab) => ownership.ownerOf(tab.workspaceId)?.id ?? null);
@@ -318,6 +330,30 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     setOverflow((current) => (sameOverflow(current, next) ? current : next));
   }, []);
   useLayoutEffect(measure);
+
+  // Motion: when tabs change places (a drag, a move, joining or leaving a group) each slides from where it was to where
+  // it lands instead of jumping. Positions are read after every render; only a new order animates.
+  const positionsRef = useRef(new Map<string, number>());
+  const orderRef = useRef("");
+  const orderSignature = shown.map((tab) => `${tab.key}:${tab.groupId ?? ""}`).join("|");
+  useLayoutEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const items = [...strip.querySelectorAll<HTMLElement>("[data-tab-key], [data-group-head]")];
+    const keyOf = (element: HTMLElement) => element.dataset.tabKey ?? `group:${element.dataset.groupHead ?? ""}`;
+    const before = positionsRef.current;
+    const after = new Map(items.map((element) => [keyOf(element), element.offsetLeft]));
+    positionsRef.current = after;
+    const isNewOrder = orderRef.current !== orderSignature;
+    orderRef.current = orderSignature;
+    if (!isNewOrder || !before.size || prefersReducedMotion()) return;
+    for (const element of items) {
+      const from = before.get(keyOf(element));
+      const to = after.get(keyOf(element));
+      if (from === undefined || to === undefined || Math.abs(from - to) < 1 || element.classList.contains("is-drag-source")) continue;
+      element.animate([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], { duration: TAB_MOVE_MS, easing: TAB_MOVE_EASE });
+    }
+  });
 
   const hideCard = useCallback(() => {
     window.clearTimeout(cardTimerRef.current);
@@ -430,6 +466,18 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   };
 
   const groupOf = (tab: SessionTab) => (tab.groupId ? groups.find((group) => group.id === tab.groupId) : undefined);
+  // Like Chrome: folding the group you're in takes you to the nearest tab outside it.
+  const toggleGroup = (group: TabGroup) => {
+    if (group.isCollapsed) return updateGroup(group.id, { isCollapsed: false });
+    if (activeTab?.groupId === group.id) {
+      const at = shown.indexOf(activeTab);
+      const outside = shown.filter((tab) => tab.groupId !== group.id && !tab.isDraft);
+      const landing = outside.find((tab) => shown.indexOf(tab) > at) ?? outside.at(-1);
+      if (!landing) return showNotice("Abre otra pestaña para poder plegar este grupo.");
+      openTab(landing);
+    }
+    updateGroup(group.id, { isCollapsed: true });
+  };
   const openGroupEditor = (groupId: string, anchor: Element | undefined) => {
     const rect = anchor?.getBoundingClientRect();
     if (rect) setGroupEditor({ id: groupId, x: rect.left, y: rect.bottom + CARD_GAP_PX });
@@ -574,6 +622,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", tab.title);
     setDragOrder(shown.map((candidate) => candidate.key));
+    setDropGroupId(tab.groupId ?? null);
     requestAnimationFrame(() => setDragKey(tab.key));
   };
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -590,6 +639,15 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     const next = [...others];
     next.splice(before ? next.indexOf(before) : next.length, 0, dragging);
     if (next.join() !== dragOrder.join()) setDragOrder(next);
+    // Over a group's chip or between its first and last tab (not counting the dragged one), the tab joins that group.
+    const over = groups.find((group) => {
+      const head = strip.querySelector(`[data-group-head="${group.id}"]`)?.getBoundingClientRect();
+      if (!head) return false;
+      const members = shown.filter((tab) => tab.groupId === group.id && tab.key !== dragging);
+      const right = Math.max(head.right, ...members.map((tab) => tabRefs.current.get(tab.key)?.getBoundingClientRect().right ?? 0));
+      return event.clientX >= head.left && event.clientX <= right;
+    });
+    if ((over?.id ?? null) !== dropGroupId) setDropGroupId(over?.id ?? null);
     const stripRect = strip.getBoundingClientRect();
     if (event.clientX < stripRect.left + SESSION_TAB_DRAG_EDGE_PX) strip.scrollLeft -= SESSION_TAB_DRAG_SCROLL_PX;
     else if (event.clientX > stripRect.right - SESSION_TAB_DRAG_EDGE_PX) strip.scrollLeft += SESSION_TAB_DRAG_SCROLL_PX;
@@ -597,12 +655,14 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const onDragEnd = () => {
     const dragging = draggingRef.current;
     const order = dragOrder;
+    const joined = dropGroupId;
     draggingRef.current = null;
     setDragOrder(null);
     setDragKey(null);
+    setDropGroupId(null);
     if (!droppedRef.current || !order || !dragging) return;
     const saved = order.filter((key) => known.some((tab) => tab.sessionId === key));
-    setOrder(saved);
+    setOrder(saved, { sessionId: dragging, groupId: joined ?? undefined });
     const moved = known.find((tab) => tab.sessionId === dragging);
     if (moved) setAnnouncement(`${moved.title}: posición ${saved.indexOf(dragging) + 1} de ${saved.length}`);
   };
@@ -663,37 +723,45 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setFocusKey(null);
         }}
       >
-        {shown.map((tab, index) => {
+        {/* Flat and keyed (the chip by its group): a chip that moves with its group keeps its node, so a drop on it lands. */}
+        {shown.flatMap((tab, index) => {
           const group = groupOf(tab);
           const isGroupStart = Boolean(group) && shown[index - 1]?.groupId !== tab.groupId;
           const isGroupEnd = Boolean(group) && shown[index + 1]?.groupId !== tab.groupId;
           const groupCount = group ? shown.filter((candidate) => candidate.groupId === group.id).length : 0;
           const firstOfGroup = group ? shown.find((candidate) => candidate.groupId === group.id) : undefined;
           // Chrome's chip before the group's first tab: click folds the group, right click opens its editor.
+          const isDropTarget = Boolean(dragKey && group && dropGroupId === group.id);
+          // Chrome's chip before the group's first tab, inside the group's outline: click folds the group, right click
+          // opens its editor. Tabs can be dropped on it to join.
           const chip =
             group && isGroupStart ? (
-              <button
-                type="button"
-                className={`tabbar-group${group.isCollapsed ? " is-collapsed" : ""}${group.useFavicon ? " has-icon" : ""}${group.name.trim() ? "" : " is-unnamed"}`}
-                style={groupStyle(group)}
-                data-group-chip={group.id}
-                aria-expanded={!group.isCollapsed}
-                aria-label={`${groupLabel(group)}, ${groupCount === 1 ? "1 pestaña" : `${groupCount} pestañas`}. ${group.isCollapsed ? "Mostrar" : "Plegar"}; clic derecho para editar`}
-                data-tip={group.isCollapsed ? "Mostrar el grupo" : "Plegar el grupo"}
-                onClick={() => updateGroup(group.id, { isCollapsed: !group.isCollapsed })}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  hideCard();
-                  openGroupEditor(group.id, event.currentTarget);
-                }}
-              >
-                {group.useFavicon ? <SessionTabIcon workspace={firstOfGroup ? workspaceOf(firstOfGroup) : undefined} /> : null}
-                {group.name.trim() ? <span className="tabbar-group-label">{group.name}</span> : null}
-                {group.isCollapsed ? <span className="tabbar-group-count">{groupCount}</span> : null}
-              </button>
+              <span key={`group:${group.id}`} className={`tabbar-group-head${group.isCollapsed ? " is-collapsed" : ""}${isDropTarget ? " is-drop-target" : ""}`} style={groupStyle(group)} data-group-head={group.id}>
+                <span className="tabbar-group-ring" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={`tabbar-group${group.isCollapsed ? " is-collapsed" : ""}${group.useFavicon ? " has-icon" : ""}${group.name.trim() ? "" : " is-unnamed"}`}
+                  data-group-chip={group.id}
+                  aria-expanded={!group.isCollapsed}
+                  aria-label={`${groupLabel(group)}, ${groupCount === 1 ? "1 pestaña" : `${groupCount} pestañas`}. ${group.isCollapsed ? "Mostrar" : "Plegar"}; clic derecho para editar`}
+                  data-tip={group.isCollapsed ? "Mostrar el grupo" : "Plegar el grupo"}
+                  onClick={() => toggleGroup(group)}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    hideCard();
+                    openGroupEditor(group.id, event.currentTarget);
+                  }}
+                >
+                  {group.useFavicon ? <SessionTabIcon workspace={firstOfGroup ? workspaceOf(firstOfGroup) : undefined} /> : null}
+                  {group.name.trim() ? <span className="tabbar-group-label">{group.name}</span> : null}
+                  <span className="tabbar-group-count" aria-hidden={!group.isCollapsed}>
+                    {groupCount}
+                  </span>
+                </button>
+              </span>
             ) : null;
-          // A folded group keeps only the open tab in view.
-          if (group?.isCollapsed && !tab.isActive) return <Fragment key={tab.key}>{chip}</Fragment>;
+          // A folded group's tabs shrink away (and grow back) instead of vanishing.
+          const isFolded = Boolean(group?.isCollapsed) && !tab.isActive;
           const workspace = workspaceOf(tab);
           const status = statusFor(tab);
           const isClosing = closingKey === tab.key;
@@ -701,11 +769,11 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
           const isCompact = shown.length * TAB_NAMED_MIN_PX > stripWidth - TAB_STRIP_EXTRA_PX && status === "idle" && !tab.isActive && !tab.isDraft;
           const isCalm = isCalmUnread(tab, status);
-          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : "", group ? "in-group" : "", splitTab && sessionId && splitTab.sessionId === tab.sessionId && splitTab.sessionId !== sessionId ? "is-split" : "", isGroupStart ? "is-group-start" : "", isGroupEnd ? "is-group-end" : ""].filter(Boolean).join(" ");
-          return (
-            <Fragment key={tab.key}>
-            {chip}
+          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : "", group ? "in-group" : "", splitTab && sessionId && splitTab.sessionId === tab.sessionId && splitTab.sessionId !== sessionId ? "is-split" : "", isGroupStart ? "is-group-start" : "", isGroupEnd ? "is-group-end" : "", isFolded ? "is-folded" : "", isDropTarget ? "is-drop-target" : ""].filter(Boolean).join(" ");
+          return [
+            chip,
             <div
+              key={tab.key}
               ref={(element) => {
                 if (element) tabRefs.current.set(tab.key, element);
                 else tabRefs.current.delete(tab.key);
@@ -716,7 +784,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               aria-selected={tab.isActive}
               aria-label={label}
               aria-keyshortcuts="Delete"
-              tabIndex={tab.key === rovingKey ? 0 : -1}
+              tabIndex={tab.key === rovingKey && !isFolded ? 0 : -1}
+              aria-hidden={isFolded || undefined}
               draggable={!tab.isDraft}
               style={isClosing ? CLOSING_STYLE : group ? groupStyle(group) : undefined}
               onClick={(event) => {
@@ -748,7 +817,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />
-              {group ? <span className="tabbar-group-line" aria-hidden="true" /> : null}
+              {group ? <span className="tabbar-group-ring" aria-hidden="true" /> : null}
               {unreadAge(tab, status) >= UNREAD_GONE_MS ? null : <TabBeam status={status} isCalm={isCalm} />}
               {tab.isActive ? <TabStripEmber override={workspace?.tabBackground ?? null} /> : null}
               <span className="tabbar-flare is-left" aria-hidden="true" />
@@ -787,9 +856,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                   </button>
                 ) : null}
               </span>
-            </div>
-            </Fragment>
-          );
+            </div>,
+          ];
         })}
       </div>
       <button type="button" className="tabbar-new" id="tab-new" aria-label={newLabel} data-tip={newTip} disabled={isForeignView && !activeWorkspace} onClick={newSession}>

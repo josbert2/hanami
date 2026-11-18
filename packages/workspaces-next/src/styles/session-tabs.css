@@ -334,9 +334,50 @@
 .tabbar-group.has-icon .tabbar-icon { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
 .tabbar-group.has-icon .tabbar-icon img { width: 16px; height: 16px; }
 .tabbar-group-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
-.tabbar-group-line { position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; background: var(--group); pointer-events: none; }
-.tabbar-tab.is-group-start .tabbar-group-line { left: 6px; border-radius: 2px 0 0 2px; }
-.tabbar-tab.is-group-end .tabbar-group-line { right: 6px; border-radius: 0 2px 2px 0; }
+/* The group's outline (Chrome's): a line under the chip and its tabs; the open tab, when it's in the group, gets the
+   group's color around it, flaring out at the bottom into that line. Folded, the chip goes alone, no line. */
+.tabbar-group-head {
+  position: relative; flex: none; align-self: center; display: flex; align-items: center; height: var(--tabbar-tab-h, 40px);
+  padding: 0 5px 0 6px; margin-left: 6px;
+}
+.tabbar-group-ring {
+  --line: 2px; --flare: 8px;
+  position: absolute; left: -2px; right: 0; bottom: -3px; height: var(--line); z-index: 2; box-sizing: border-box; background: var(--group);
+  pointer-events: none; transition: opacity 160ms ease;
+}
+.tabbar-group-head > .tabbar-group-ring { left: 4px; right: -2px; border-radius: 99px 0 0 99px; }
+.tabbar-group-head.is-collapsed > .tabbar-group-ring { opacity: 0; }
+.tabbar-tab.is-group-end > .tabbar-group-ring { right: 2px; border-radius: 0 99px 99px 0; }
+.tabbar-tab.is-folded > .tabbar-group-ring { opacity: 0; }
+.tabbar-tab[aria-selected="true"] > .tabbar-group-ring {
+  top: 0; bottom: calc(var(--flare) - 3px); left: 0; right: 0; height: auto; background: none;
+  border: var(--line) solid var(--group); border-bottom: 0; border-radius: var(--flare) var(--flare) 0 0;
+}
+.tabbar-tab[aria-selected="true"] > .tabbar-group-ring::before, .tabbar-tab[aria-selected="true"] > .tabbar-group-ring::after {
+  content: ""; position: absolute; top: 100%; width: var(--flare); height: var(--flare); box-sizing: border-box;
+  border: 0 solid var(--group); border-bottom-width: var(--line);
+}
+.tabbar-tab[aria-selected="true"] > .tabbar-group-ring::before { right: calc(100% - var(--line)); border-right-width: var(--line); border-bottom-right-radius: var(--flare); }
+.tabbar-tab[aria-selected="true"] > .tabbar-group-ring::after { left: calc(100% - var(--line)); border-left-width: var(--line); border-bottom-left-radius: var(--flare); }
+/* The open tab reaches down to the line, so the outline closes around it. */
+.tabbar-tab.in-group[aria-selected="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+:root[data-pref-session-tabs="on"] .tabbar-tab.in-group[aria-selected="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 3px 0 #1d1e20; }
+.tabbar-group { margin: 0; }
+.tabbar-group .tabbar-group-count { display: none; }
+.tabbar-group.is-collapsed .tabbar-group-count { display: inline; }
+/* Dragging a tab over a group: its outline fills in lightly, so it's clear the tab will join. */
+:is(.tabbar-group-head, .tabbar-tab).is-drop-target { background-color: color-mix(in srgb, var(--group) 10%, transparent); }
+:is(.tabbar-group-head, .tabbar-tab).is-drop-target > .tabbar-group-ring { height: 3px; }
+
+/* Folding: the group's tabs shrink into the chip (and grow back out of it). */
+:root .tabbar-tabs > .tabbar-tab.in-group, :root[data-pref-session-tabs="on"] .tabbar-tabs > .tabbar-tab.in-group {
+  transition: color 120ms ease, background-color 120ms ease, flex-basis 240ms var(--tabbar-ease, ease), max-width 240ms var(--tabbar-ease, ease),
+    min-width 240ms var(--tabbar-ease, ease), width 240ms var(--tabbar-ease, ease), padding 240ms var(--tabbar-ease, ease), opacity 160ms ease;
+}
+:root .tabbar-tabs > .tabbar-tab.is-folded, :root[data-pref-session-tabs="on"] .tabbar-tabs > .tabbar-tab.is-folded {
+  flex-basis: 0; width: 0; max-width: 0; min-width: 0; padding-inline: 0; gap: 0; opacity: 0; overflow: hidden; pointer-events: none;
+}
+.tabbar-tab.is-folded::before { opacity: 0; }
 .tabbar-ctx-dot { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 99px; background: var(--group); }
 
 /* The group's editor: the name, its colors, the icon switch and the actions on the whole group. */
@@ -357,3 +398,8 @@
 .tabbar-group-toggle input:checked { background: var(--accent); }
 .tabbar-group-toggle input:checked::after { transform: translateX(12px); }
 .tabbar-group-toggle input:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }
+/* Modo lite turns transitions off everywhere; folding a group keeps its short slide unless the system asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-pref-motion="off"] .tabbar-tabs > .tabbar-tab.in-group { transition-duration: 120ms, 120ms, 240ms, 240ms, 240ms, 240ms, 240ms, 160ms !important; }
+  :root[data-pref-motion="off"] .tabbar-group-ring { transition-duration: 160ms !important; }
+}

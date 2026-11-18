@@ -2,6 +2,7 @@
    #08090B, the workspace's icon then the title, the state at the end (blue dot unread, a ring while working, the waiting
    glyphs), the open tab a grey 8px rectangle with a fine light edge on top and its ×. */
 :root[data-pref-session-tabs="on"] {
+  --tabbar-tab-h: 34px;
   --tabbar-radius: 8px;
 
   & .tabbar-badge { --ring: #08090b; }
