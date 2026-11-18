@@ -110,7 +110,8 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
       });
       acceptRun(run);
       log("info", "cola", "enviado desde la cola", { key, pending: rest.length });
-      onSent?.(run, next.images.map((image) => `data:${image.mediaType};base64,${image.data}`));
+      // A queue from another conversation goes out in the background: only the one on screen follows its new run.
+      if (key === queueKeyOf(viewKey)) onSent?.(run, next.images.map((image) => `data:${image.mediaType};base64,${image.data}`));
     } catch (error) {
       log("warn", "cola", "no se pudo enviar; vuelve a la cola", { key, error: error instanceof Error ? error.message : String(error) });
       setQueue(key, [next, ...(composerActions().queues[key] ?? [])]);
