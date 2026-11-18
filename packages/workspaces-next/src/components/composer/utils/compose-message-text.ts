@@ -41,7 +41,7 @@ const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments
     }
   }
   // A word is a guess, not an order: Claude asks which matching agent to use. Up to 3 fit one question with "Sin agente";
-  // more go in several questions of 4, and picking none means doing it without an agent.
+  // more go in questions of 4 ("Sin agente" only where it fits), and picking none means doing it without an agent.
   const guessed = byWord.slice(0, MAX_KEYWORD_AGENTS);
   if (guessed.length) {
     const option = ({ agent, word }: (typeof guessed)[number]) => `  - label "${agent.name}", description "${(agent.description ?? "").replace(/"/g, "'")} (por «${word}»)"`;
@@ -52,7 +52,7 @@ const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments
     const questions = groups
       .map((group, index) => {
         const header = groups.length > 1 ? `Agentes ${index + 1}/${groups.length}` : "Agente";
-        const options = [...group.map(option), ...(groups.length === 1 || group.length < 2 ? [noAgent] : [])].join("\n");
+        const options = [...group.map(option), ...(group.length < AGENTS_PER_QUESTION ? [noAgent] : [])].join("\n");
         return `  Pregunta "${header}" (multiSelect ${guessed.length > 1 ? "true" : "false"}):\n${options}`;
       })
       .join("\n");
