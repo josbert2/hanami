@@ -247,3 +247,21 @@
 
 /* Reduced motion: the working arc stays still (Modo lite keeps it turning, see app.css). */
 @media (prefers-reduced-motion: reduce) { .sidebar.has-nav .workspace-avatar.is-working::after { animation: none; } }
+
+/* Working: instead of a tiny spinning blob on the corner, a thin arc that runs around the whole icon. */
+@property --ws-arc { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes ws-arc-run { to { --ws-arc: 360deg; } }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-avatar.is-working::after {
+  inset: 2px; width: auto; height: auto; margin: 0; padding: 1.5px; border: 0; border-radius: 11px; corner-shape: round; box-shadow: none; z-index: 2;
+  background: conic-gradient(from var(--ws-arc), transparent 0 55%, color-mix(in srgb, var(--state-working, var(--accent)) 35%, transparent) 75%, var(--state-working, var(--accent)));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: ws-arc-run 1.4s linear infinite;
+}
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .ws-idle .workspace-avatar.is-working::after { inset: calc(50% - 15px); border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .sidebar.has-nav #workspace-list .workspace-avatar.is-working::after { animation: none; } }
+/* The open workspace's tile is the row itself, so there the arc runs along the tile's own edge. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-row[aria-current="true"] .workspace-avatar.is-working::after {
+  inset: -1px; border-radius: 8px; corner-shape: squircle;
+}
+/* Counts stay above the arc. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count) { z-index: 3; }
