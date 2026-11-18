@@ -20,12 +20,12 @@ export const MotionGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <SwitchButton id="pref-motion" label="Animaciones de la interfaz" isOn={values.motion === "on"} onToggle={() => setAppearance({ motion: values.motion === "on" ? "off" : "on" })} />
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Borde animado del composer" hint="Un brillo que recorre el borde de la caja donde escribes. Se apaga con el Modo lite." />
+          <SettingsRowText label="Borde animado del composer" hint="Un brillo que recorre el borde. Se apaga con el Modo lite." />
           <AppearancePicker id="pref-composer-beam" title="Borde animado del composer" srLabel="Borde animado del composer" options={COMPOSER_BEAM_STYLES} value={String(values.composerBeam ?? "off")} onChange={(value) => setAppearance({ composerBeam: value })} />
         </div>
         {values.composerBeam && values.composerBeam !== "off" ? (
           <div className="settings-row">
-            <SettingsRowText label="Colores del borde" hint="La paleta del brillo." />
+            <SettingsRowText label="Colores del borde" />
             <AppearancePicker id="pref-composer-beam-colors" title="Colores del borde" srLabel="Colores del borde" options={COMPOSER_BEAM_COLORS} value={String(values.composerBeamColors ?? "colorful")} onChange={(value) => setAppearance({ composerBeamColors: value })} />
           </div>
         ) : null}

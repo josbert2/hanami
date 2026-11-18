@@ -88,7 +88,7 @@ export const TypographyGroup = ({ isSectionShown }: AppearanceGroupProps) => {
         </div>
         <div className="settings-row is-stacked">
           <div className="type-head">
-            <SettingsRowText label="Fuente de las respuestas" hint="Lo que escribe Claude. Aparte de la interfaz, pensada para leer." />
+            <SettingsRowText label="Fuente de las respuestas" hint="Lo que escribe Claude." />
             <div className="type-controls">
               <TypePicker appearanceKey="readingFont" title="Fuente de las respuestas" srLabel="Fuente de las respuestas" options={READING_FONT_OPTIONS} />
               <TypePicker appearanceKey="readingSize" title="Tamaño de las respuestas" srLabel="Tamaño de las respuestas" options={READING_SIZE_OPTIONS} />

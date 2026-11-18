@@ -29,7 +29,7 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
       <h2>Interfaz</h2>
       <div className="settings-card">
         <div className="settings-row">
-          <SettingsRowText label="Contraste" hint="Ajusta el contraste de colores y bordes en toda la interfaz." />
+          <SettingsRowText label="Contraste" hint="Colores y bordes de toda la interfaz." />
           <div className="range-field">
             <output id="out-contrast">{`${contrast}%`}</output>
             <RangeInput id="pref-contrast" min={50} max={200} step={5} value={contrast} onValue={(value) => setAppearance({ contrast: value })} />
@@ -70,7 +70,7 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <AppearancePicker id="pref-diff" title="Colores del diff" srLabel="Colores del diff" options={DIFF_OPTIONS} value={appearanceText(values, "diff")} describe={describeDiff} onChange={(value) => setAppearance({ diff: value })} />
         </div>
         <div className="settings-row">
-          <SettingsRowText label="Respuestas nuevas" hint="Cómo se marcan las sesiones con una respuesta que no viste: cada sesión y un número en su workspace, solo un punto en el workspace, o nada." />
+          <SettingsRowText label="Respuestas nuevas" hint="Cómo se marcan las sesiones con una respuesta que no viste." />
           <PressedOptions label="Respuestas nuevas" dataKey="data-unread-mode" options={UNREAD_MODES} value={appearanceText(values, "unreadMode")} onPick={(value) => setAppearance({ unreadMode: value })} />
         </div>
         <div className="settings-row">

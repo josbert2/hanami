@@ -132,7 +132,7 @@ export const LiveTextGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           </div>
         </div>
         <div className="settings-row" data-stream-tuning="" hidden={isClassic}>
-          <SettingsRowText label="Unidad" hint="Entra de a palabras o de a letras." />
+          <SettingsRowText label="Unidad" />
           <div className="loader-families stream-units" id="stream-units" role="tablist" aria-label="Unidad">
             {STREAM_UNITS.map((option) => (
               <button key={option.id} type="button" className="loader-family" data-stream-unit={option.id} aria-selected={unit === option.id} onClick={() => changeAndReplay({ streamUnit: option.id })}>

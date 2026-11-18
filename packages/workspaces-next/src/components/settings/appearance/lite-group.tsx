@@ -13,7 +13,7 @@ export const LiteGroup = ({ isSectionShown }: AppearanceGroupProps) => {
       <h2>Rendimiento</h2>
       <div className="settings-card">
         <div className="settings-row">
-          <SettingsRowText label="Modo lite" hint="Apaga lo que dibuja o se anima mientras solo lees: animaciones, blur, el fondo animado del vidrio, minimapa, sonidos, el gradiente del compositor, el modo AFK y el baile de Mochi, que queda casi quieto. Al apagarlo vuelve todo como estaba. Atajo: Alt + L." />
+          <SettingsRowText label="Modo lite" hint="Apaga lo que se anima mientras lees: animaciones, blur, el fondo animado del vidrio, minimapa, sonidos, el gradiente del compositor, el modo AFK y el baile de Mochi. Atajo: Alt + L." />
           <SwitchButton id="pref-lite" label="Modo lite" isOn={values.lite === "on"} onToggle={() => setAppearance(liteModeChanges(values))} />
         </div>
       </div>

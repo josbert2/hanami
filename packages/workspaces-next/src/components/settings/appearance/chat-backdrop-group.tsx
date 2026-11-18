@@ -24,7 +24,7 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
       <h2>Fondo del chat</h2>
       <div className="settings-card">
         <div className="settings-row">
-          <SettingsRowText label="Imagen de fondo" hint="Va detrás de toda la conversación." />
+          <SettingsRowText label="Imagen de fondo" />
           <AppearancePicker id="pref-chat-bg" title="Imagen de fondo" srLabel="Imagen de fondo del chat" options={CHAT_BACKDROPS} value={backdrop} onChange={(value) => setAppearance({ chatBg: value })} />
         </div>
         {isOn ? (
@@ -40,7 +40,7 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
               <span className="chat-backdrop-preview-line is-short" />
             </div>
             <div className="settings-row">
-              <SettingsRowText label="Intensidad de la imagen" hint="Qué tanto se ve. Bájala si distrae al leer." />
+              <SettingsRowText label="Intensidad de la imagen" hint="Bájala si distrae al leer." />
               <div className="range-field">
                 <output>{`${opacity}%`}</output>
                 <RangeInput id="pref-chat-bg-opacity" min={10} max={100} step={5} value={opacity} onValue={(value) => setAppearance({ chatBgOpacity: value })} />
@@ -52,7 +52,7 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             </div>
             {overlay !== "none" ? (
               <div className="settings-row">
-                <SettingsRowText label="Fuerza del overlay" hint="Cuánto cubre la capa." />
+                <SettingsRowText label="Fuerza del overlay" />
                 <div className="range-field">
                   <output>{`${strength}%`}</output>
                   <RangeInput id="pref-chat-bg-overlay-strength" min={0} max={100} step={5} value={strength} onValue={(value) => setAppearance({ chatBgOverlayStrength: value })} />
