@@ -16,7 +16,8 @@ import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
-import { SessionTabIcon, shortTitle, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
+import { CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, LinkIcon, MoveLeftIcon, MoveRightIcon, NewSessionIcon, ReopenIcon, RenameIcon } from "./session-tab-menu-icons";
+import { SessionTabIcon, shortTitle, TAB_SHORTCUT_KEYS, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
 import { useSessionTabsStore } from "./session-tabs-store";
@@ -67,6 +68,8 @@ interface Overflow {
 }
 
 const DRAFT_KEY = "draft";
+// Ctrl+Shift+arrows (⌘ on Mac) move the tab; the menu shows the same keys.
+const MOVE_MOD = TAB_SHORTCUT_KEYS[0] ?? "Ctrl";
 const NO_OVERFLOW: Overflow = { isOverflowing: false, fadeLeft: false, fadeRight: false, hiddenKeys: [] };
 const EDGE_SLACK_PX = 4;
 const SCROLL_SLACK_PX = 10;
@@ -426,33 +429,34 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     };
     return [
       [
-        { label: tab.isActive ? "Es la pestaña abierta" : "Abrir", isDisabled: tab.isActive, onSelect: () => openTab(tab) },
-        { label: "Copiar enlace", isDisabled: !link, onSelect: () => copyText(link, "Enlace copiado.") },
-        { label: "Copiar título", onSelect: () => copyText(tab.title, "Título copiado.") },
-        { label: "Cambiar nombre", isDisabled: tab.isDraft || !tab.sessionId, onSelect: () => setRenamingKey(tab.key) },
+        // The open one says so in the menu's head; another tab can be opened from here.
+        ...(tab.isActive ? [] : [{ label: "Abrir", onSelect: () => openTab(tab) }]),
+        { label: "Copiar enlace", icon: <LinkIcon />, isDisabled: !link, onSelect: () => copyText(link, "Enlace copiado.") },
+        { label: "Copiar título", icon: <CopyIcon />, onSelect: () => copyText(tab.title, "Título copiado.") },
+        { label: "Cambiar nombre", icon: <RenameIcon />, isDisabled: tab.isDraft || !tab.sessionId, onSelect: () => setRenamingKey(tab.key) },
       ],
       // Codex picks up the thread in a terminal at the project, with what was asked, the last answers and the files.
       tab.isDraft || !tab.sessionId
         ? []
         : [
-            { label: "Seguir en sesión nueva", hint: "Gasta menos", onSelect: () => {
+            { label: "Seguir en sesión nueva", icon: <NewSessionIcon />, hint: "Gasta menos", onSelect: () => {
                 showNotice("Abriendo una sesión nueva con el resumen de esta…");
                 void continueInNewSession(tab.workspaceId, tab.sessionId, navigate);
               },
             },
-            { label: "Pasar a Codex", hint: "Terminal", onSelect: () => void handOffToCodex(tab) },
+            { label: "Pasar a Codex", icon: <CodexIcon />, hint: "Terminal", onSelect: () => void handOffToCodex(tab) },
           ],
       tab.isDraft
         ? []
         : [
-            { label: "Mover a la izquierda", hint: "Ctrl ⇧ ←", isDisabled: savedAt <= 0, onSelect: () => move(-1) },
-            { label: "Mover a la derecha", hint: "Ctrl ⇧ →", isDisabled: savedAt < 0 || savedAt >= known.length - 1, onSelect: () => move(1) },
+            { label: "Mover a la izquierda", icon: <MoveLeftIcon />, keys: [MOVE_MOD, "⇧", "←"], isDisabled: savedAt <= 0, onSelect: () => move(-1) },
+            { label: "Mover a la derecha", icon: <MoveRightIcon />, keys: [MOVE_MOD, "⇧", "→"], isDisabled: savedAt < 0 || savedAt >= known.length - 1, onSelect: () => move(1) },
           ],
-      [{ label: "Reabrir pestaña cerrada", isDisabled: !hasClosed, onSelect: undoClose }],
+      [{ label: "Reabrir pestaña cerrada", icon: <ReopenIcon />, isDisabled: !hasClosed, onSelect: undoClose }],
       [
-        { label: "Cerrar", hint: "Supr", isDisabled: tab.isDraft && shown.length < 2, onSelect: () => close(tab) },
-        { label: "Cerrar otras", isDisabled: !others.length, onSelect: () => closeMany(tab, others) },
-        { label: "Cerrar las de la derecha", isDisabled: !toTheRight.length, onSelect: () => closeMany(tab, toTheRight) },
+        { label: "Cerrar", icon: <CloseTabIcon />, keys: ["Supr"], isDanger: true, isDisabled: tab.isDraft && shown.length < 2, onSelect: () => close(tab) },
+        { label: "Cerrar otras", icon: <CloseOthersIcon />, isDanger: true, isDisabled: !others.length, onSelect: () => closeMany(tab, others) },
+        { label: "Cerrar las de la derecha", icon: <MoveRightIcon />, isDanger: true, isDisabled: !toTheRight.length, onSelect: () => closeMany(tab, toTheRight) },
       ],
     ];
   };
@@ -681,7 +685,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                 <span className="tabbar-title" onDoubleClick={() => !tab.isDraft && tab.sessionId && setRenamingKey(tab.key)}>{tab.title}</span>
               )}
               <span className="tabbar-end">
-                <TabTailState status={activeDoneKeys.includes(tab.key) && !isBusyStatus(status) ? "unread" : status} />
+                <TabTailState status={activeDoneKeys.includes(tab.key) && !isBusyStatus(status) ? "unread" : status} busyKind={busyKindOf(tab)} />
                 {canClose ? (
                   <button type="button" className="tabbar-close" data-tab-close="" tabIndex={-1} aria-hidden="true">
                     <TabCloseIcon />
@@ -726,7 +730,18 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           onClose={closeMenu}
         />
       ) : null}
-      {tabMenu && menuTab ? <SessionTabContextMenu x={tabMenu.x} y={tabMenu.y} title={shortTitle(menuTab.title, SESSION_TAB_TITLE_CHARS)} groups={menuGroupsFor(menuTab)} onClose={closeTabMenu} /> : null}
+      {tabMenu && menuTab ? (
+        <SessionTabContextMenu
+          x={tabMenu.x}
+          y={tabMenu.y}
+          title={shortTitle(menuTab.title, SESSION_TAB_TITLE_CHARS)}
+          icon={<SessionTabIcon workspace={workspaceOf(menuTab)} isLarge asClaude />}
+          subtitle={workspaceOf(menuTab)?.name}
+          isOpen={menuTab.isActive}
+          groups={menuGroupsFor(menuTab)}
+          onClose={closeTabMenu}
+        />
+      ) : null}
       <SessionTabCard
         card={
           card && cardTab

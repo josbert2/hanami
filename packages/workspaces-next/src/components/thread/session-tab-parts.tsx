@@ -61,7 +61,7 @@ export const SessionTabIcon = ({ workspace, isLarge = false, asClaude = false }:
 export const DONE_CHECK_PATH =
   "M19.9295 5.64928C20.2224 5.35644 20.6972 5.35654 20.9901 5.64928C21.283 5.94217 21.283 6.41693 20.9901 6.70983L9.35043 18.3495C9.05754 18.6424 8.58278 18.6424 8.28988 18.3495L2.99985 13.0594C2.70715 12.7665 2.70702 12.2917 2.99985 11.9989C3.29269 11.7063 3.76755 11.7063 4.06039 11.9989L8.82016 16.7587L19.9295 5.64928Z";
 
-const STATE_GLYPHS: Partial<Record<SessionTabStatus, string[]>> = {
+export const STATE_GLYPHS: Partial<Record<SessionTabStatus, string[]>> = {
   approval: [
     "M11.9999 22.7595C10.9099 22.7595 9.8299 22.4395 8.9799 21.8095L4.6799 18.5995C3.5399 17.7495 2.6499 15.9695 2.6499 14.5595V7.11945C2.6499 5.57945 3.7799 3.93945 5.2299 3.39945L10.2199 1.52945C11.2099 1.15945 12.7699 1.15945 13.7599 1.52945L18.7499 3.39945C20.1999 3.93945 21.3299 5.57945 21.3299 7.11945V14.5495C21.3299 15.9695 20.4399 17.7395 19.2999 18.5895L14.9999 21.7995C14.1699 22.4395 13.0899 22.7595 11.9999 22.7595ZM10.7499 2.93945L5.7599 4.80945C4.9099 5.12945 4.1599 6.20945 4.1599 7.12945V14.5595C4.1599 15.5095 4.8299 16.8395 5.5799 17.3995L9.8799 20.6095C11.0299 21.4695 12.9699 21.4695 14.1299 20.6095L18.4299 17.3995C19.1899 16.8295 19.8499 15.5095 19.8499 14.5595V7.11945C19.8499 6.20945 19.0999 5.12945 18.2499 4.79945L13.2599 2.92945C12.5799 2.68945 11.4199 2.68945 10.7499 2.93945Z",
   ],
@@ -83,8 +83,16 @@ export const SessionTabState = ({ status }: { status: SessionTabStatus }) => {
 };
 
 // The tab's own tail (Variante 4 of the states): a glyph for what waits for you, a dot for unread, nothing otherwise.
-export const TabTailState = ({ status }: { status: SessionTabStatus }) => {
+// Agents working where the tab doesn't show a run of its own (subagents in the background, another agent in the
+// workspace) spin in their own color, unless something waits for you.
+export const TabTailState = ({ status, busyKind = null }: { status: SessionTabStatus; busyKind?: "subagents" | "agents" | null }) => {
   if (status === "working") return <span className="tabbar-tail-state is-working"><i className="tabbar-ring" aria-hidden="true" /></span>;
+  if (busyKind && (status === "idle" || status === "unread"))
+    return (
+      <span className={`tabbar-tail-state is-working is-${busyKind}`} title={busyKind === "subagents" ? "Subagentes trabajando en segundo plano" : "Hay agentes trabajando en este workspace"}>
+        <i className="tabbar-ring" aria-hidden="true" />
+      </span>
+    );
   // Finished and not seen yet: the green check, with a ring that runs out like a timer once it lands.
   if (status === "unread") {
     return (

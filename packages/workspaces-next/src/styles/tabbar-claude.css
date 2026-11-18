@@ -35,3 +35,8 @@
 /* A workspace with only its letter: Claude's asterisk on the tab, no tile behind it. */
 :root[data-pref-session-tabs="on"] .tabbar-icon.is-claude { background: none; box-shadow: none; color: #e8825a; }
 :root[data-pref-session-tabs="on"] .tabbar-icon.is-claude svg { width: 16px; height: 16px; display: block; fill: currentColor; stroke: none; }
+
+/* Agents working with no run of the tab's own: the ring in the subagent color, or blue for another agent of the
+   workspace (same colors as the folded tabs' corner spinner). */
+:root[data-pref-session-tabs="on"] .tabbar-tail-state.is-subagents .tabbar-ring { border-color: color-mix(in srgb, var(--state-subagent, #a5b4fc) 25%, transparent); border-top-color: var(--state-subagent, #a5b4fc); }
+:root[data-pref-session-tabs="on"] .tabbar-tail-state.is-agents .tabbar-ring { border-color: color-mix(in srgb, #3b82f6 25%, transparent); border-top-color: #3b82f6; }

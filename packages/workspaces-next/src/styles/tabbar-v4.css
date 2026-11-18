@@ -63,7 +63,8 @@
   & .tabbar-tail-state.is-error { --tone: var(--state-error, #f2555a); }
   & .tabbar-unread-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--state-unread, #3ddcff); }
   & .tabbar-tab:has(.tabbar-tail-state):not(:hover, :focus-visible) .tabbar-close { display: none; }
-  & .tabbar-tab:is(:hover, :focus-visible) .tabbar-tail-state { display: none; }
+  /* Hidden, not removed: display none would restart the done timer and the working ring on every hover. */
+  & .tabbar-tab:is(:hover, :focus-visible) .tabbar-tail-state { position: absolute; visibility: hidden; pointer-events: none; }
   & .tabbar-tab.is-unread:not([aria-selected="true"]) .tabbar-title { color: var(--ink); font-weight: 600; }
   & .tabbar-num { left: 4px; top: 4px; }
 
