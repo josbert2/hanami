@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { type CSSProperties, memo, useEffect, useRef, useState } from "react";
 import type { Workspace } from "@/api/types";
 import { ChevronDownIcon } from "@/components/icons/session-icons";
 import { CrownIcon } from "@/components/icons/status-icons";
@@ -7,6 +7,7 @@ import { useFavicon } from "@/hooks/use-favicon";
 import { mochiColorFor } from "@/utils/mochi-color-for";
 import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
+import { DONE_RING_MS, useDoneRing } from "./use-done-ring";
 import { WorkspaceSubline } from "./workspace-subline";
 import { WorkspaceTip } from "./workspace-tip";
 import { TOOLTIP_HIDE_EVENTS, TOOLTIP_SHOW_DELAY_MS } from "@/components/tooltip/tooltip-constants";
@@ -50,6 +51,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
   // Permission, question and error get their own Iconsax glyph (shield, question bubble, alert) like the tabs, over a
   // border in their color.
   const waitGlyph = isAgentsWork ? undefined : runState === "approval" ? STATE_GLYPHS[isQuestion ? "question" : "approval"] : runState === "error" ? STATE_GLYPHS.error : undefined;
+  const doneRing = useDoneRing(workspace.id, runState);
   const openWorkspaceMenu = useSidebarActionsStore((store) => store.openWorkspaceMenu);
   // The narrow bar shows only icons: hovering one opens a card to its right with what matters about it.
   const [tipAnchor, setTipAnchor] = useState<DOMRect | null>(null);
@@ -119,6 +121,12 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
             )}
           </span>
         )}
+        {doneRing ? (
+          // Finished: a green border around the icon that closes over three minutes.
+          <svg key={doneRing.at} className="workspace-done-ring" viewBox="0 0 34 34" aria-hidden="true" style={{ "--done-ms": `${DONE_RING_MS}ms`, "--done-delay": `${doneRing.delayMs}ms` } as CSSProperties}>
+            <rect x=".75" y=".75" width="32.5" height="32.5" rx="11" pathLength={100} />
+          </svg>
+        ) : null}
         {waitGlyph ? (
           <span className="workspace-wait-glyph" aria-hidden="true">
             <svg viewBox="0 0 24 24">

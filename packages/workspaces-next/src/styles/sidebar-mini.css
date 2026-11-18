@@ -345,3 +345,18 @@
 .ws-tip-branch { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2, var(--ink)); }
 .ws-tip-branch svg { width: 12px; height: 12px; fill: currentColor; }
 @media (prefers-reduced-motion: reduce) { .ws-tip, .ws-tip-ring { animation: none; } }
+
+/* Finished: a green border around the icon that closes like a timer over three minutes (useDoneRing), the same line
+   as the working arc. Only in the narrow bar, where the icon is the project's. */
+.workspace-done-ring { display: none; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .workspace-done-ring {
+  display: block; position: absolute; top: 2px; left: 2px; z-index: 2; width: calc(100% - 4px); height: calc(100% - 4px); overflow: visible; pointer-events: none;
+}
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav #workspace-list .ws-idle .workspace-done-ring { top: calc(50% - 15px); left: calc(50% - 15px); width: 30px; height: 30px; }
+.workspace-done-ring rect {
+  fill: none; stroke: var(--state-done, #16a34a); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 100 100;
+  animation: workspace-done-ring-close var(--done-ms, 180s) linear var(--done-delay, 0s) both;
+}
+@keyframes workspace-done-ring-close { from { stroke-dashoffset: 0; } 92% { opacity: 1; } to { stroke-dashoffset: 100; opacity: 0.3; } }
+/* A timer, not decoration: it keeps its three minutes even with Movimiento off (that rule zeroes every animation). */
+:root[data-pref-motion="off"] #workspace-list .workspace-done-ring rect { animation-duration: var(--done-ms, 180s) !important; animation-delay: var(--done-delay, 0s) !important; }
