@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import type { Permission } from "@/api/types";
 import { notify } from "@/components/notify/notify";
 import type { RichPermission } from "@/components/notify/notify-types";
@@ -7,6 +8,11 @@ import { apiRequest } from "@/api/client";
 import { useIslandExtrasStore } from "./island-extras-store";
 import type { IslandModel } from "./utils/build-island-model";
 import { stateColor } from "./utils/state-color";
+import { runSteps } from "./utils/run-steps";
+import { DONE_CHECK_PATH, STATE_GLYPHS } from "@/components/thread/session-tab-parts";
+import { useThreadStore } from "@/components/thread/thread-store";
+import { prefetchSession } from "@/components/thread/thread-queries";
+import { formatTook } from "./utils/format-took";
 
 interface IslandGlobeProps {
   model: IslandModel | null;
@@ -27,6 +33,10 @@ interface GlobeContent {
 const PERMISSION_LABELS = { allow: "Permitir", always: "Permitir siempre", deny: "Rechazar" } as const;
 type PermissionChoice = keyof typeof PERMISSION_LABELS;
 const IN_THREAD_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
+// The run's states that read as steps (variante 2 of manual-20261118-1600-globo-mochi); water and music keep their line.
+const STEP_STATES = new Set(["working", "approval", "finished", "error", "stopped"]);
+const DONE_STEPS = 2;
+const NO_ITEMS: never[] = [];
 const GLOBE_ACTION_SELECTOR = "[data-globe-permission], [data-globe-open-run], [data-globe-water], [data-globe-music]";
 
 const globeContent = (model: IslandModel, permissions: Record<string, Permission>): GlobeContent => {
@@ -50,6 +60,19 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
   const [isAnswering, setIsAnswering] = useState(false);
   const isMusicPlaying = useIslandExtrasStore((state) => state.music.isPlaying);
   const content = model && isShown ? globeContent(model, permissions) : null;
+  const featured = model?.featured;
+  const itemsKey = featured?.runId ? (featured.sessionId ?? `run:${featured.runId}`) : "";
+  const items = useThreadStore((state) => (itemsKey ? (state.itemsByKey[itemsKey] ?? NO_ITEMS) : NO_ITEMS));
+  const isSteps = Boolean(model && content && featured?.runId && STEP_STATES.has(model.state));
+  const steps = isSteps && featured ? runSteps(items, featured.runId, DONE_STEPS) : [];
+  const startedAt = featured ? model?.liveStarts[featured.runId] : undefined;
+  // A tab opened mid-run only has the steps it saw live: the session's recent transcript fills in the ones before.
+  const queryClient = useQueryClient();
+  const prefetchKey = isSteps && featured?.sessionId ? `${featured.workspaceId}/${featured.sessionId}` : "";
+  useEffect(() => {
+    const [workspaceId, sessionId] = prefetchKey.split("/");
+    if (workspaceId && sessionId) prefetchSession(queryClient, workspaceId, sessionId);
+  }, [prefetchKey, queryClient]);
   const answer = (permissionId: string, choice: PermissionChoice) => {
     setIsAnswering(true);
     apiRequest(`/permissions/${permissionId}`, { method: "POST", body: { choice } })
@@ -98,6 +121,43 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
         if (!(event.target instanceof Element) || !event.target.closest(GLOBE_ACTION_SELECTOR)) onExpand();
       }}
     >
+      {isSteps && model && content ? (
+        // A list and a command can't sit in a button: the globe's own click opens the detail, the hidden button keeps it on Tab.
+        <div className="island-globe-open is-steps">
+          <strong className="island-globe-head">
+            <span id="island-globe-title">{`${profileName ? `Perfil ${profileName} · ` : ""}${model.panelWorkspace}`}</span>
+            {startedAt && model.isFeaturedLive ? <small>{formatTook(Date.now() - startedAt)}</small> : null}
+          </strong>
+          <ul className="island-globe-steps">
+            {steps.map((step, index) => (
+              // Labels repeat ("Leyó 1 archivo" twice), so the position keys them.
+              // eslint-disable-next-line react/no-array-index-key
+              <li key={`${index}-${step}`} className="is-done">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={DONE_CHECK_PATH} />
+                </svg>
+                <span>{step}</span>
+              </li>
+            ))}
+            <li className={`is-now is-${model.attention || (model.isSub ? "subagent" : model.state)}`}>
+              {model.state === "working" ? (
+                <i className="island-globe-ring" aria-hidden="true" />
+              ) : (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  {(STATE_GLYPHS[model.attention === "question" ? "question" : model.state === "approval" ? "approval" : model.state === "finished" ? "unread" : "error"] ?? [DONE_CHECK_PATH]).map((path) => (
+                    <path key={path.slice(0, 24)} d={path} />
+                  ))}
+                </svg>
+              )}
+              <span id="island-globe-activity">{content.isCommand ? "Quiere ejecutar" : content.activity || model.title}</span>
+            </li>
+          </ul>
+          {content.isCommand ? <pre className="island-globe-cmd">{content.activity}</pre> : null}
+          <button type="button" className="visually-hidden">
+            Abrir el detalle
+          </button>
+        </div>
+      ) : (
       <button type="button" className="island-globe-open">
         <strong className="island-globe-title">
           <i aria-hidden="true"></i>
@@ -108,6 +168,7 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
         </span>
         <span className="visually-hidden">. Abrir el detalle</span>
       </button>
+      )}
       <div className="island-globe-actions" id="island-globe-actions" hidden={!actions}>
         {actions}
       </div>

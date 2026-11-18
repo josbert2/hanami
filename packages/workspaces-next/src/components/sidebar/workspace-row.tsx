@@ -54,6 +54,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
   // The narrow bar shows only icons: hovering one opens a card to its right with what matters about it.
   const [tipAnchor, setTipAnchor] = useState<DOMRect | null>(null);
   const tipTimer = useRef(0);
+  const rowRef = useRef<HTMLButtonElement>(null);
   const hideTip = () => {
     window.clearTimeout(tipTimer.current);
     setTipAnchor(null);
@@ -66,7 +67,10 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
   useEffect(() => {
     if (!tipAnchor) return;
     const onOutside = (event: Event) => {
-      if (!(event.target instanceof Element && event.target.closest(".ws-tip"))) hideTip();
+      const target = event.target instanceof Node ? event.target : null;
+      // Only the bar's own scroll moves the icon: the thread scrolling by itself while Claude writes used to close it.
+      if (event.type === "scroll" && !(target && target.contains(rowRef.current))) return;
+      if (!(target instanceof Element && target.closest(".ws-tip"))) hideTip();
     };
     for (const type of TOOLTIP_HIDE_EVENTS) document.addEventListener(type, onOutside, true);
     return () => {
@@ -77,6 +81,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
   return (
     <>
     <button
+      ref={rowRef}
       type="button"
       className={isQuiet ? "workspace-row is-quiet" : "workspace-row"}
       data-workspace={workspace.id}
