@@ -3,10 +3,10 @@ import { Mochi } from "@/components/mochi/mochi";
 import { renderMarkdown } from "./markdown/render-markdown";
 import { PermissionActions } from "./permission-actions";
 import { PERMISSION_MOCHI_PX } from "./thread-constants";
-import { EyeIcon } from "./thread-icons";
+import { EyeIcon, PermFolderIcon, ShieldTickIcon } from "./thread-icons";
 import type { ShellToken, ThreadPermission } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
-import { highlightShell, isReadOnlyStep, splitShellSteps } from "./utils/shell-steps";
+import { highlightShell, isReadOnlyStep, outputTarget, splitShellSteps } from "./utils/shell-steps";
 
 interface PermissionCardProps {
   permission: ThreadPermission;
@@ -56,47 +56,81 @@ const PlanCard = ({ permission, onChoose, enterClass, onAnimationEnd }: Permissi
   );
 };
 
-// The command split in its steps, numbered and colored, "Solo lectura" when every step only reads, and the folder.
+const homeShort = (path: string) => path.replace(/^\/home\/[^/]+/, "~");
+
+// Reads like a terminal window: the folder and the risk on top, the command as the biggest thing, and where its output goes. Rechazar and Permitir share the width; "always" sits apart below so it is not pressed by accident.
 const BashPermission = ({ permission, onChoose, enterClass, onAnimationEnd }: PermissionCardProps & { enterClass: string; onAnimationEnd: (event: AnimationEvent) => void }) => {
   let steps = splitShellSteps(String(permission.input?.command ?? ""));
-  let cwd = "";
+  let cwd = permission.cwd ? homeShort(permission.cwd) : "";
   const leadingCd = steps[0]?.match(/^cd\s+(.+)$/);
   if (leadingCd && steps.length > 1) {
-    cwd = (leadingCd[1] ?? "").replace(/^["']|["']$/g, "").replace(/^\/home\/[^/]+/, "~");
+    cwd = homeShort((leadingCd[1] ?? "").replace(/^["']|["']$/g, ""));
     steps = steps.slice(1);
   }
   const isReadOnly = steps.every(isReadOnlyStep);
+  const output = outputTarget(steps);
   const description = permission.input?.description;
+  const choose = (choice: string) => onChoose(permission.id, choice);
   return (
-    <div className={`permission perm-card${enterClass}`} onAnimationEnd={onAnimationEnd} data-permission={permission.id}>
-      <div className="perm-head">
-        <PermissionMochi />
-        <div className="perm-what">
-          <b>{description || "Mochi quiere ejecutar un comando"}</b>
-          <span>
-            {steps.length === 1 ? "1 paso" : `${steps.length} pasos`}
-            {cwd ? ` en ${cwd.split("/").pop()}` : ""}
-          </span>
-        </div>
-        {isReadOnly ? (
-          <span className="perm-chip is-read">
-            <EyeIcon />
-            Solo lectura
-          </span>
+    <div className={`permission perm-card perm-term${enterClass}`} onAnimationEnd={onAnimationEnd} data-permission={permission.id}>
+      <div className="perm-bar">
+        {cwd ? (
+          <>
+            <PermFolderIcon />
+            <span title={cwd}>{cwd}</span>
+          </>
         ) : (
-          <span className="perm-chip is-write">Puede cambiar archivos</span>
+          <span>Terminal</span>
         )}
+        {isReadOnly ? (
+            <span className="perm-chip is-read">
+              <EyeIcon />
+              Solo lectura
+            </span>
+          ) : (
+            <span className="perm-chip is-write">Puede cambiar archivos</span>
+          )}
         <span className="perm-chip is-tool">Bash</span>
       </div>
-      <div className="perm-steps">
-        {steps.map((step, index) => (
-          <div key={index} className="perm-step">
-            <span className="perm-n">{index + 1}</span>
-            <ShellStep step={step} />
-          </div>
-        ))}
+      <div className="perm-body">
+        <div className="perm-what">
+          <span>{steps.length === 1 ? "Mochi quiere ejecutar" : `Mochi quiere ejecutar ${steps.length} pasos`}</span>
+          <b>{description || (steps.length === 1 ? "Un comando" : `${steps.length} comandos`)}</b>
+        </div>
+        <div className="perm-steps">
+          {steps.map((step, index) => (
+            <div key={index} className="perm-step">
+              <span className={steps.length === 1 ? "perm-n is-prompt" : "perm-n"}>{steps.length === 1 ? "$" : index + 1}</span>
+              <ShellStep step={step} />
+            </div>
+          ))}
+          {output ? (
+            <div className="perm-out">
+              salida → <span>{output}</span>
+            </div>
+          ) : null}
+        </div>
       </div>
-      <PermissionActions cwd={cwd} canAlwaysAllow={Boolean(permission.canAlwaysAllow)} alwaysLabel={permission.alwaysLabel} hasKeys onChoose={(choice) => onChoose(permission.id, choice)} />
+      <div className="perm-foot">
+        <button type="button" className="perm-btn is-quiet deny" data-choice="deny" onClick={() => choose("deny")}>
+          Rechazar <kbd>Esc</kbd>
+        </button>
+        <button type="button" className="perm-btn is-primary allow" data-choice="allow" onClick={() => choose("allow")}>
+          Permitir <kbd>↵</kbd>
+        </button>
+      </div>
+      {permission.canAlwaysAllow ? (
+        <button type="button" className="perm-always always" data-choice="always" onClick={() => choose("always")}>
+          <ShieldTickIcon />
+          {permission.alwaysLabel ? (
+            <span>
+              Permitir siempre <code>{permission.alwaysLabel}</code> en esta sesión
+            </span>
+          ) : (
+            <span>Permitir siempre en esta sesión</span>
+          )}
+        </button>
+      ) : null}
     </div>
   );
 };

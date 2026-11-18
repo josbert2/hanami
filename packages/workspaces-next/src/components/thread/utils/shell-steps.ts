@@ -73,3 +73,13 @@ export const highlightShell = (step: string): ShellToken[] => {
     return { text: token, kind: "" };
   });
 };
+
+// Where the command sends its output, when it writes it to a file instead of the screen.
+export const outputTarget = (steps: string[]) => {
+  for (const step of steps) {
+    const unquoted = step.replace(/'[^']*'|"(?:\\.|[^"])*"/g, "");
+    const target = unquoted.match(/(?:^|\s)(?:1|&)?>>?\s*([^\s&|;]+)/)?.[1];
+    if (target && target !== "/dev/null") return target.replace(/^\/home\/[^/]+/, "~");
+  }
+  return "";
+};

@@ -1,0 +1,26 @@
+/* Bash permission card as a terminal window: folder bar, command first, full-width answers, "always" apart. */
+.perm-term { gap: 0; }
+.perm-term .perm-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--hairline, #262626); color: var(--dim); font: 500 11.5px/1 var(--mono); }
+.perm-term .perm-bar .perm-icon { width: 14px; height: 14px; color: var(--dim-3); }
+.perm-term .perm-bar > span:not(.perm-chip) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perm-term .perm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 14px; }
+.perm-term .perm-what { flex: none; gap: 3px; }
+.perm-term .perm-what span { font-size: 12px; }
+.perm-term .perm-what b { white-space: normal; }
+.perm-term .perm-steps { flex: none; min-height: 0; max-height: 220px; margin: 0; padding: 10px 0; border-radius: 16px; background: var(--ground, #121212); font-size: 13px; }
+.perm-term .perm-step { grid-template-columns: 16px minmax(0, 1fr); gap: 10px; padding: 3px 16px; }
+.perm-term .perm-step + .perm-step { border-top: 0; }
+.perm-term .perm-n { text-align: left; color: var(--dim-3); }
+.perm-term .perm-n.is-prompt { color: #3dd68c; }
+.perm-term .perm-step code { word-break: normal; overflow-wrap: anywhere; color: var(--ink); }
+.perm-term .perm-out { margin: 8px 16px 0; padding-top: 9px; border-top: 1px dashed var(--hairline-strong, #333); color: var(--dim-3); font: 11.5px/1.5 var(--mono); overflow-wrap: anywhere; }
+.perm-term .perm-out span { color: var(--dim); }
+.perm-term .perm-foot { display: grid; grid-template-columns: 1fr 1fr; padding: 0 18px 16px; box-shadow: none; }
+.perm-term .perm-foot .perm-btn { justify-content: center; }
+.perm-term .perm-foot .perm-btn.is-quiet:hover { color: #ff8d97; }
+.perm-term .perm-always { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 18px; border: 0; border-top: 1px solid var(--hairline, #262626); background: transparent; color: var(--dim); font: 12px/1.4 var(--font); text-align: left; cursor: pointer; transition: color 140ms ease, background 140ms ease; }
+.perm-term .perm-always:hover { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
+.perm-term .perm-always .perm-icon { width: 15px; height: 15px; color: var(--dim-3); }
+.perm-term .perm-always span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perm-term .perm-always code { display: inline; margin: 0; border: 0; font: 500 11.5px var(--mono); color: var(--ink); background: none; padding: 0; }
+.perm-term .perm-bar .perm-chip:not(.is-tool) { font-family: var(--font); }
