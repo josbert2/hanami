@@ -19,6 +19,8 @@ import { SidePanel } from "@/components/side-panel/side-panel";
 import { useSidePanel } from "@/components/side-panel/side-panel-store";
 import { useOpenFileInPanel } from "@/components/side-panel/use-open-file-in-panel";
 import { ImageZoom } from "@/components/thread/image-zoom";
+import { SplitPane } from "@/components/thread/split-pane";
+import { useSplitViewStore } from "@/components/thread/split-view-store";
 import { ThreadMain } from "@/components/thread/thread-main";
 import { useThreadStore } from "@/components/thread/thread-store";
 import type { ThreadItem } from "@/components/thread/thread-types";
@@ -57,6 +59,9 @@ export const Conversation = () => {
   const workspaces = useQuery(workspacesQuery);
   const viewRun = useViewRun(workspaceId, sessionId);
   const [zoomSource, setZoomSource] = useState<string | null>(null);
+  // Vista dividida: the second session, unless it is the one already open on the left.
+  const splitTab = useSplitViewStore((store) => store.other);
+  const isSplit = Boolean(splitTab && sessionId && splitTab.sessionId !== sessionId);
   const closeZoom = useCallback(() => setZoomSource(null), []);
   const rewind = useRewind(workspaceId);
   const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
@@ -102,6 +107,7 @@ export const Conversation = () => {
         onNewWorkspace={openNewWorkspace}
         onZoomImage={setZoomSource}
         onRewind={rewindTo}
+        splitPane={isSplit && splitTab ? <SplitPane key={splitTab.sessionId} tab={splitTab} onOpenFile={openFileInPanel} onZoomImage={setZoomSource} /> : null}
         island={
           <>
             <Island />

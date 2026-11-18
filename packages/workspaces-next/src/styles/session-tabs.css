@@ -315,3 +315,45 @@
 .tabbar-ctx-hint { flex: none; color: var(--dim-3); font-size: 11.5px; }
 .tabbar-ctx-keys { flex: none; display: inline-flex; gap: 3px; }
 .tabbar-ctx-keys kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; background: rgb(255 255 255 / 0.06); color: var(--dim); font: 500 10.5px/1 var(--mono); }
+
+/* Tab groups, like Chrome's: a chip in the group's color before its first tab and a line in that color under its tabs. */
+.tabbar-group {
+  flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 22px; max-width: 160px; margin: 0 4px 0 6px;
+  padding: 0 9px; border: 0; border-radius: 7px; background: var(--group); color: rgb(20 21 24); font: 600 12px/1 inherit; cursor: pointer;
+  transition: filter 120ms ease, transform 120ms ease;
+}
+.tabbar-group:hover { filter: brightness(1.08); }
+.tabbar-group:active { transform: scale(0.96); }
+.tabbar-group:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }
+.tabbar-group-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabbar-group.is-unnamed:not(.has-icon) { width: 14px; height: 14px; padding: 0; border-radius: 99px; }
+.tabbar-group.is-unnamed.is-collapsed:not(.has-icon) { width: auto; height: 20px; padding: 0 7px; }
+/* With the workspace's icon the chip turns into a tinted pill with a ring in the group's color. */
+.tabbar-group.has-icon { padding: 0 8px 0 3px; background: color-mix(in srgb, var(--group) 18%, transparent); box-shadow: inset 0 0 0 1.5px var(--group); color: var(--group); }
+.tabbar-group.has-icon.is-unnamed:not(.is-collapsed) { padding: 0 3px; }
+.tabbar-group.has-icon .tabbar-icon { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+.tabbar-group.has-icon .tabbar-icon img { width: 16px; height: 16px; }
+.tabbar-group-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
+.tabbar-group-line { position: absolute; left: 0; right: 0; bottom: 1px; height: 2px; background: var(--group); pointer-events: none; }
+.tabbar-tab.is-group-start .tabbar-group-line { left: 6px; border-radius: 2px 0 0 2px; }
+.tabbar-tab.is-group-end .tabbar-group-line { right: 6px; border-radius: 0 2px 2px 0; }
+.tabbar-ctx-dot { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 99px; background: var(--group); }
+
+/* The group's editor: the name, its colors, the icon switch and the actions on the whole group. */
+.ctx-menu.tabbar-group-editor { width: 300px; }
+.tabbar-group-name {
+  width: 100%; height: 36px; margin: 4px 0 2px; padding: 0 12px; border: 0; border-radius: 12px; background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--ink); font: 500 13px inherit; outline: none;
+}
+.tabbar-group-name:focus { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 45%, transparent); }
+.tabbar-group-name::placeholder { color: var(--dim-3); }
+.tabbar-group-colors { display: flex; justify-content: space-between; padding: 10px 6px 6px; }
+.tabbar-group-swatch { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: var(--group); cursor: pointer; transition: transform 120ms ease; }
+.tabbar-group-swatch:hover { transform: scale(1.12); }
+.tabbar-group-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px rgb(20 21 24), 0 0 0 3.5px var(--group); }
+.tabbar-group-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; padding: 0 8px 0 10px; color: var(--ink-2, var(--ink)); font-size: 13px; cursor: pointer; }
+.tabbar-group-toggle input { appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0; border-radius: 99px; background: rgb(255 255 255 / 0.14); cursor: pointer; transition: background 140ms ease; }
+.tabbar-group-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 99px; background: var(--ink); transition: transform 140ms ease; }
+.tabbar-group-toggle input:checked { background: var(--accent); }
+.tabbar-group-toggle input:checked::after { transform: translateX(12px); }
+.tabbar-group-toggle input:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }

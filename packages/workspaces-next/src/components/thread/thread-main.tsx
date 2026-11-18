@@ -9,7 +9,7 @@ import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import type { Run } from "@/api/types";
 import { ComposerDropzone } from "@/components/composer/composer-dropzone";
 import { useComposerDropTarget } from "@/components/composer/use-file-drop";
-import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useCurrentSessionId, useCurrentWorkspaceId, useIsSplitPane } from "@/hooks/use-current-workspace";
 import { isRun } from "@/live/event-guards";
 import { useRunsStore } from "@/live/runs-store";
 import { useAppCommand } from "@/stores/app-commands-store";
@@ -29,6 +29,7 @@ import { isThreadPermission } from "./thread-guards";
 import { ThreadMessages } from "./thread-messages";
 import { usePendingPromptStore, withPendingPrompt } from "./pending-prompt-store";
 import { readCachedSession } from "./session-cache";
+import { SplitPaneHeader } from "./split-pane-header";
 import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
 import { useThreadStore } from "./thread-store";
 import type { Checkpoint, ThreadItem, TraceEntry } from "./thread-types";
@@ -46,12 +47,15 @@ export interface ThreadMainProps extends ThreadHeaderActions {
   onOpenFile?: (path: string) => void;
   onZoomImage?: (source: string) => void;
   onRewind?: (checkpointId: string, userItemId: string, text: string) => void;
+  // Vista dividida: the second thread, drawn next to this one inside <main>.
+  splitPane?: ReactNode;
 }
 
 const NO_ITEMS: ThreadItem[] = [];
 const SKELETON_DELAY_MS = 180;
 const DOCK_HIDDEN_TOOLS = ["AskUserQuestion", "ExitPlanMode"];
 const NO_CHECKPOINTS: Checkpoint[] = [];
+const NO_COMMAND = () => {};
 // One function per (checkpoints, session): going back to a recent tab hands its kept thread the same context.
 const checkpointLookups = new WeakMap<Checkpoint[], Map<string | null, (text: string) => Checkpoint | null>>();
 const checkpointLookup = (checkpoints: Checkpoint[], sessionId: string | null) => {
@@ -64,7 +68,10 @@ const checkpointLookup = (checkpoints: Checkpoint[], sessionId: string | null) =
 
 // The open session's thread inside <main>: the empty screen without a workspace, the header, the conversation with its
 // live answer, the status line and the permission and question docks. The composer goes in its slot below the docks.
-export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpenBoard, onOpenFile, onZoomImage, onRewind, onNewSession, ...headerActions }: ThreadMainProps) => {
+export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorkspace, onOpenBoard, onOpenFile, onZoomImage, onRewind, onNewSession, ...headerActions }: ThreadMainProps) => {
+  // The split view's second thread: its own header, no composer, and none of the things the open session owns (the
+  // plan button, the lists history, the new-session command).
+  const isSplit = useIsSplitPane();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const workspaceId = useCurrentWorkspaceId();
@@ -135,14 +142,14 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
   const checklists = useSessionChecklists(items, sessionId);
   // The header's plan button and panel read the session on screen from the checklist store.
   useEffect(() => {
-    useChecklistStore.getState().setCurrent(sessionId, checklists);
-  }, [sessionId, checklists]);
+    if (!isSplit) useChecklistStore.getState().setCurrent(sessionId, checklists);
+  }, [isSplit, sessionId, checklists]);
   // Every list also goes into the workspace's history (the header's Listas), so a finished one is still there after
   // the next starts. Only once the thread on screen is this session's, not the one kept while it loads.
   const sessionTitle = sessions.data?.find((session) => session.sessionId === sessionId)?.title ?? "";
   useEffect(() => {
-    if (workspaceId && sessionId && isSessionLoaded && displayKey === sessionId) archiveSessionLists(workspaceId, sessionId, sessionTitle, checklists);
-  }, [workspaceId, sessionId, isSessionLoaded, displayKey, sessionTitle, checklists]);
+    if (!isSplit && workspaceId && sessionId && isSessionLoaded && displayKey === sessionId) archiveSessionLists(workspaceId, sessionId, sessionTitle, checklists);
+  }, [isSplit, workspaceId, sessionId, isSessionLoaded, displayKey, sessionTitle, checklists]);
   // Only whether text is streaming: the text itself is read by the live answer and the status line, so a token never
   // re-renders the thread.
   const hasStreaming = useThreadStore((state) => Boolean(run && state.streamingByRun[run.runId]));
@@ -153,9 +160,9 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
 
   // A new session started over a running one lasts while you stay in the workspace; coming back shows that run again.
   useEffect(() => {
-    if (!workspaceId) return;
+    if (!workspaceId || isSplit) return;
     return () => useThreadStore.getState().forgetNewSession(workspaceId);
-  }, [workspaceId]);
+  }, [workspaceId, isSplit]);
 
   // A run started without a session gets its id a moment later: the view follows it to the session's route.
   const viewRunIdRef = useRef<string | null>(null);
@@ -170,6 +177,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
 
   // Source chips ("GitHub +1") open their list; a click anywhere else closes the open ones.
   useEffect(() => {
+    if (isSplit) return;
     const onClick = (event: MouseEvent) => {
       const button = event.target instanceof Element ? event.target.closest("[data-source-chip]") : null;
       for (const open of document.querySelectorAll(".source-chip.is-open")) {
@@ -185,13 +193,14 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
     };
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
-  }, []);
+  }, [isSplit]);
 
   const threadPermissions = Object.values(permissions).filter(isThreadPermission);
   const runPermissions = run ? threadPermissions.filter((permission) => permission.runId === run.runId) : [];
   const planPermissions = runPermissions.filter((permission) => permission.toolName === "ExitPlanMode");
   const questionPermissions = runPermissions.filter((permission) => permission.toolName === "AskUserQuestion");
-  const dockPermissions = threadPermissions.filter((permission) => permission.workspaceId === workspaceId && !DOCK_HIDDEN_TOOLS.includes(permission.toolName));
+  // The second thread only asks for its own run: the workspace's other permissions already show in the open one.
+  const dockPermissions = (isSplit ? runPermissions : threadPermissions.filter((permission) => permission.workspaceId === workspaceId)).filter((permission) => !DOCK_HIDDEN_TOOLS.includes(permission.toolName));
   const isEmpty = isSessionLoaded && !items.some((item) => item.kind !== "usage") && !run && !hasStreaming;
   const session = sessions.data?.find((candidate) => candidate.sessionId === sessionId);
   const title = session?.title ?? run?.title ?? "Nueva sesión";
@@ -217,7 +226,7 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
     if (workspaceId) void navigate({ to: "/w/$workspaceId", params: { workspaceId } });
     document.getElementById("prompt")?.focus();
   }, [navigate, onNewSession, workspaceId, run]);
-  useAppCommand("newSession", startNewSession);
+  useAppCommand("newSession", isSplit ? NO_COMMAND : startNewSession);
 
   const context = useMemo(
     () => ({
@@ -238,15 +247,15 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
     [workspace?.color, workspaceId, sessionId, sentImages, checkpointFor, expandedMessages, toggleMessage, onRewind, navigate, onOpenBoard, agents.data, openDiffSheet, checklists],
   );
 
-  return (
-    <main className="main" id="main">
-      {/* La bienvenida «Sin workspace» solo cuando la lista llegó de verdad; cargando o sin servidor no se muestra. */}
-      <EmptyState isHidden={Boolean(workspace) || !workspaces.isSuccess} onNewWorkspace={onNewWorkspace} />
-      <section className={`thread${isEmpty ? " is-empty" : ""}`} id="thread" hidden={!workspace} ref={threadRef} {...fileDrop.dropHandlers}>
-        {isEmpty && workspace ? <WelcomeBackground /> : null}
-        <ComposerDropzone isShown={fileDrop.isShown} isOn={fileDrop.isOn} />
-        {workspace ? (
-          <>
+  const thread = (
+    <section className={`thread${isEmpty ? " is-empty" : ""}${isSplit ? " is-split-pane" : ""}`} id={isSplit ? undefined : "thread"} hidden={!workspace} ref={threadRef} {...(isSplit ? {} : fileDrop.dropHandlers)}>
+      {isEmpty && workspace ? <WelcomeBackground /> : null}
+      {isSplit ? null : <ComposerDropzone isShown={fileDrop.isShown} isOn={fileDrop.isOn} />}
+      {workspace ? (
+        <>
+          {isSplit ? (
+            <SplitPaneHeader workspace={workspace} title={title} />
+          ) : (
             <ThreadHeader
               workspace={workspace}
               workspaces={workspaces.data ?? []}
@@ -259,32 +268,42 @@ export const ThreadMain = ({ composer, island, sidePanel, onNewWorkspace, onOpen
               onNewSession={startNewSession}
               {...headerActions}
             />
-            <ThreadMessages
-              workspace={workspace}
-              sessionId={sessionId}
-              viewKey={cachedItems ? viewKey : displayKey}
-              items={items}
-              run={run}
-              hasStreaming={hasStreaming}
-              planPermissions={planPermissions}
-              isEmpty={isEmpty}
-              isLoading={isSlowLoad && !isSessionLoaded && !cachedItems}
-              context={context}
-              threadRef={threadRef}
-              thinkingRef={thinkingRef}
-              onChoosePermission={choosePermission}
-              onOpenFile={onOpenFile}
-              onZoomImage={onZoomImage}
-            />
-          </>
-        ) : null}
-        <ThinkingStatus ref={thinkingRef} run={run} />
-        <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
-        <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
-        {workspace && !isEmpty ? <ChecklistDock checklists={checklists} sessionId={sessionId} /> : null}
-        <PlanView />
-        {composer ?? <div data-composer-slot="" />}
-      </section>
+          )}
+          <ThreadMessages
+            workspace={workspace}
+            sessionId={sessionId}
+            viewKey={cachedItems ? viewKey : displayKey}
+            items={items}
+            run={run}
+            hasStreaming={hasStreaming}
+            planPermissions={planPermissions}
+            isEmpty={isEmpty}
+            isLoading={isSlowLoad && !isSessionLoaded && !cachedItems}
+            context={context}
+            threadRef={threadRef}
+            thinkingRef={thinkingRef}
+            onChoosePermission={choosePermission}
+            onOpenFile={onOpenFile}
+            onZoomImage={onZoomImage}
+          />
+        </>
+      ) : null}
+      <ThinkingStatus ref={thinkingRef} run={run} />
+      <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
+      <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
+      {workspace && !isEmpty ? <ChecklistDock checklists={checklists} sessionId={sessionId} /> : null}
+      {isSplit ? null : <PlanView />}
+      {composer ?? <div data-composer-slot="" />}
+    </section>
+  );
+  if (isSplit) return thread;
+
+  return (
+    <main className={`main${splitPane ? " has-split" : ""}`} id="main">
+      {/* La bienvenida «Sin workspace» solo cuando la lista llegó de verdad; cargando o sin servidor no se muestra. */}
+      <EmptyState isHidden={Boolean(workspace) || !workspaces.isSuccess} onNewWorkspace={onNewWorkspace} />
+      {thread}
+      {workspace ? splitPane : null}
       {sidePanel}
       <DiffDialog openDiff={openDiff} onClose={() => setOpenDiff(null)} />
     </main>

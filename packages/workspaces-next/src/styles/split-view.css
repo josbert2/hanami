@@ -1,0 +1,39 @@
+/* Vista dividida (components/thread/split-pane.tsx): the open session on the left, a second one on the right, sharing
+   the width in the divider's ratio. The side panel, if open, stays at its width on the far right. */
+.main.has-split { flex-direction: row; }
+.main.has-split > #thread { flex: var(--split-a, 50) 1 0; min-width: 320px; border-right: 0; }
+.main.has-split > .thread.is-split-pane { flex: var(--split-b, 50) 1 0; min-width: 320px; min-height: 0; }
+.main.has-split.has-dev > .thread.is-split-pane { border-right: 1px solid var(--hairline); }
+.main.has-split .messages { padding-inline: 22px; }
+
+/* The divider: a hairline with a wide grab area; the pill shows on hover and while dragging. */
+.split-resizer { position: relative; flex: none; width: 9px; margin: 0 -4px; z-index: 5; cursor: col-resize; touch-action: none; outline: none; }
+.split-resizer::before { content: ""; position: absolute; inset: 0 4px; background: var(--hairline); transition: background 120ms ease; }
+.split-resizer::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 36px; border-radius: 99px; background: var(--dim);
+  transform: translate(-50%, -50%); opacity: 0; transition: opacity 120ms ease;
+}
+.split-resizer:is(:hover, :focus-visible)::after, html.is-split-dragging .split-resizer::after { opacity: 1; }
+.split-resizer:focus-visible::before { background: var(--accent); }
+html.is-split-dragging, html.is-split-dragging * { cursor: col-resize !important; user-select: none !important; }
+html.is-split-dragging iframe { pointer-events: none; }
+
+/* The second thread's header: its icon, title and workspace, and the close button. */
+.split-pane-head { flex: none; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--hairline); }
+.split-pane-what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.split-pane-what b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-size: 13px; font-weight: 600; }
+.split-pane-what span { flex: none; color: var(--dim); font-size: 12px; }
+.split-pane-btn { flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--dim); cursor: pointer; transition: background 120ms ease, color 120ms ease; }
+.split-pane-btn:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.split-pane-btn svg { width: 14px; height: 14px; }
+
+/* Where the composer would be: one click and this becomes the open session. */
+.split-pane-write {
+  flex: none; height: 48px; margin: 8px 22px 16px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--ink) 4%, transparent);
+  box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); font: 500 13px inherit; text-align: left; padding: 0 16px; cursor: text;
+  transition: background 120ms ease, color 120ms ease;
+}
+.split-pane-write:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+
+/* Its tab in the strip: an outline, so it's clear which tab is on the right. */
+.tabbar-tab.is-split { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 9px; }

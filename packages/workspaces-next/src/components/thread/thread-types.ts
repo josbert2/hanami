@@ -261,6 +261,8 @@ export interface SessionTab {
   workspaceId: string;
   sessionId: string;
   title: string;
+  // The tab group it belongs to (session-tabs-store.ts); its tabs always sit next to each other.
+  groupId?: string;
 }
 
 export interface GithubRun {

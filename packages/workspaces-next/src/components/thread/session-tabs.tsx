@@ -8,7 +8,7 @@ const JUST_DONE_SWEEP_MS = 1800;
 // The tab you are on when it finishes shows the green check and its timer ring this long, then goes back to normal.
 const ACTIVE_DONE_MS = 10_000;
 import { useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type DragEvent, Fragment, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useProfileOwnership } from "@/hooks/use-profile-ownership";
@@ -16,11 +16,13 @@ import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
-import { CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, LinkIcon, MoveLeftIcon, MoveRightIcon, NewSessionIcon, ReopenIcon, RenameIcon } from "./session-tab-menu-icons";
+import { SessionTabGroupEditor } from "./session-tab-group-editor";
+import { useSplitViewStore } from "./split-view-store";
+import { CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, GroupLeaveIcon, GroupNewIcon, LinkIcon, SplitIcon, UnsplitIcon, MoveLeftIcon, MoveRightIcon, NewSessionIcon, ReopenIcon, RenameIcon } from "./session-tab-menu-icons";
 import { SessionTabIcon, shortTitle, TAB_SHORTCUT_KEYS, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
-import { useSessionTabsStore } from "./session-tabs-store";
+import { groupColorValue, TAB_GROUP_COLORS, type TabGroup, useSessionTabsStore } from "./session-tabs-store";
 import {
   MAX_SESSION_TABS,
   SESSION_TAB_CARD_DELAY_MS,
@@ -77,6 +79,10 @@ const CARD_GAP_PX = 6;
 const CARD_EDGE_PX = 8;
 const CLOSING_STYLE: CSSProperties = { flexBasis: 0, minWidth: 0, paddingLeft: 0, paddingRight: 0 };
 
+// A group's chip and menu entries: its name, or its color's name when it has none.
+const groupLabel = (group: TabGroup) => group.name.trim() || `Grupo ${TAB_GROUP_COLORS.find((color) => color.id === group.color)?.label.toLowerCase() ?? ""}`.trim();
+const groupStyle = (group: TabGroup) => ({ "--group": groupColorValue(group.color) }) as CSSProperties;
+
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sameOverflow = (first: Overflow, second: Overflow) =>
   first.isOverflowing === second.isOverflowing && first.fadeLeft === second.fadeLeft && first.fadeRight === second.fadeRight && first.hiddenKeys.join() === second.hiddenKeys.join();
@@ -115,7 +121,9 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const moreRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
   const { tabs, lastActiveSessionId } = useSessionTabsStore(useShallow((state) => ({ tabs: state.tabs, lastActiveSessionId: state.lastActiveSessionId })));
-  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs } = useSessionTabsStore.getState();
+  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo } = useSessionTabsStore.getState();
+  const groups = useSessionTabsStore((state) => state.groups);
+  const [groupEditor, setGroupEditor] = useState<{ id: string; x: number; y: number } | null>(null);
   const hasClosed = useSessionTabsStore((state) => state.closed.length > 0);
   const ownership = useProfileOwnership();
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
@@ -241,12 +249,16 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusSignature]);
 
+  // Opening the tab that sits on the right of the split view swaps the two: the one you leave takes its place.
+  const splitTab = useSplitViewStore((state) => state.other);
   const openTab = useCallback(
     (tab: SessionTab) => {
+      const split = useSplitViewStore.getState();
+      if (split.other && tab.sessionId === split.other.sessionId && sessionId) split.open({ workspaceId, sessionId, title });
       if (tab.sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: tab.workspaceId, sessionId: tab.sessionId } });
       else void navigate({ to: "/w/$workspaceId", params: { workspaceId: tab.workspaceId } });
     },
-    [navigate],
+    [navigate, workspaceId, sessionId, title],
   );
 
   // The open session becomes a tab; over the cap the calmest old tab goes (never one working or waiting on you).
@@ -417,6 +429,39 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     });
   };
 
+  const groupOf = (tab: SessionTab) => (tab.groupId ? groups.find((group) => group.id === tab.groupId) : undefined);
+  const openGroupEditor = (groupId: string, anchor: Element | undefined) => {
+    const rect = anchor?.getBoundingClientRect();
+    if (rect) setGroupEditor({ id: groupId, x: rect.left, y: rect.bottom + CARD_GAP_PX });
+  };
+  const newGroupFor = (tab: ShownTab) => {
+    const groupId = groupTab(tab.sessionId);
+    // The editor opens under the tab once the chip is drawn, with the name field ready.
+    if (groupId) requestAnimationFrame(() => openGroupEditor(groupId, stripRef.current?.querySelector(`[data-group-chip="${groupId}"]`) ?? tabRefs.current.get(tab.key)));
+  };
+  // Cerrar grupo: its tabs go like «Cerrar otras» (one undo brings them all back); the sessions keep going.
+  const closeGroup = (groupId: string) => {
+    const inGroup = shown.filter((tab) => tab.groupId === groupId && !tab.isDraft);
+    if (!inGroup.length) return;
+    const outside = shown.filter((tab) => tab.groupId !== groupId);
+    const firstAt = shown.indexOf(inGroup[0] as ShownTab);
+    const landing = outside.find((tab) => shown.indexOf(tab) > firstAt) ?? outside.at(-1);
+    closeTabs(inGroup.map((tab) => tab.sessionId));
+    if (inGroup.some((tab) => tab.isActive)) {
+      if (landing) openTab(landing);
+      else void navigate({ to: "/w/$workspaceId", params: { workspaceId: inGroup[0]?.workspaceId ?? workspaceId } });
+    }
+    undoCountRef.current = inGroup.length;
+    showNotice(`Cerraste el grupo (${inGroup.length === 1 ? "1 pestaña" : `${inGroup.length} pestañas`}); las sesiones siguen en la barra lateral.`, true);
+  };
+  // Nueva pestaña en el grupo: a new session in the workspace of the group's first tab, which lands in the group.
+  const newTabInGroup = (groupId: string) => {
+    const first = shown.find((tab) => tab.groupId === groupId);
+    if (!first) return;
+    joinNextTo(groupId);
+    void navigate({ to: "/w/$workspaceId", params: { workspaceId: first.workspaceId } });
+  };
+
   const menuGroupsFor = (tab: ShownTab): SessionTabMenuItem[][] => {
     const index = shown.indexOf(tab);
     const savedAt = known.findIndex((candidate) => candidate.sessionId === tab.sessionId);
@@ -451,6 +496,23 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         : [
             { label: "Mover a la izquierda", icon: <MoveLeftIcon />, keys: [MOVE_MOD, "⇧", "←"], isDisabled: savedAt <= 0, onSelect: () => move(-1) },
             { label: "Mover a la derecha", icon: <MoveRightIcon />, keys: [MOVE_MOD, "⇧", "→"], isDisabled: savedAt < 0 || savedAt >= known.length - 1, onSelect: () => move(1) },
+          ],
+      tab.isDraft || !tab.sessionId
+        ? []
+        : [
+            { label: "Agregar a grupo nuevo", icon: <GroupNewIcon />, onSelect: () => newGroupFor(tab) },
+            ...groups
+              .filter((group) => group.id !== tab.groupId && known.some((candidate) => candidate.groupId === group.id))
+              .map((group) => ({ label: `Agregar a «${groupLabel(group)}»`, icon: <i className="tabbar-ctx-dot" style={groupStyle(group)} aria-hidden="true" />, onSelect: () => groupTab(tab.sessionId, group.id) })),
+            ...(tab.groupId ? [{ label: "Quitar del grupo", icon: <GroupLeaveIcon />, onSelect: () => leaveGroup(tab.sessionId) }] : []),
+          ],
+      // Vista dividida, like Chrome's: this tab on the right of the open one.
+      tab.isDraft || !tab.sessionId
+        ? []
+        : [
+            splitTab?.sessionId === tab.sessionId
+              ? { label: "Cerrar la vista dividida", icon: <UnsplitIcon />, onSelect: () => useSplitViewStore.getState().close() }
+              : { label: "Abrir en vista dividida", icon: <SplitIcon />, isDisabled: tab.isActive || !sessionId, onSelect: () => useSplitViewStore.getState().open(tab) },
           ],
       [{ label: "Reabrir pestaña cerrada", icon: <ReopenIcon />, isDisabled: !hasClosed, onSelect: undoClose }],
       [
@@ -567,6 +629,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const cardTab = card ? shown.find((tab) => tab.key === card.key) : undefined;
   const menuTab = tabMenu ? shown.find((tab) => tab.key === tabMenu.key) : undefined;
   const closeTabMenu = useCallback(() => setTabMenu(null), []);
+  const closeGroupEditor = useCallback(() => setGroupEditor(null), []);
   const hiddenCount = overflow.hiddenKeys.length;
   // "+" opens a new session in the active tab's workspace; on another profile's session, in this profile's last tab's.
   const ownHome = isForeignView ? (known.find((tab) => tab.sessionId === lastActiveSessionId) ?? known.at(-1)) : undefined;
@@ -601,6 +664,36 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         }}
       >
         {shown.map((tab, index) => {
+          const group = groupOf(tab);
+          const isGroupStart = Boolean(group) && shown[index - 1]?.groupId !== tab.groupId;
+          const isGroupEnd = Boolean(group) && shown[index + 1]?.groupId !== tab.groupId;
+          const groupCount = group ? shown.filter((candidate) => candidate.groupId === group.id).length : 0;
+          const firstOfGroup = group ? shown.find((candidate) => candidate.groupId === group.id) : undefined;
+          // Chrome's chip before the group's first tab: click folds the group, right click opens its editor.
+          const chip =
+            group && isGroupStart ? (
+              <button
+                type="button"
+                className={`tabbar-group${group.isCollapsed ? " is-collapsed" : ""}${group.useFavicon ? " has-icon" : ""}${group.name.trim() ? "" : " is-unnamed"}`}
+                style={groupStyle(group)}
+                data-group-chip={group.id}
+                aria-expanded={!group.isCollapsed}
+                aria-label={`${groupLabel(group)}, ${groupCount === 1 ? "1 pestaña" : `${groupCount} pestañas`}. ${group.isCollapsed ? "Mostrar" : "Plegar"}; clic derecho para editar`}
+                data-tip={group.isCollapsed ? "Mostrar el grupo" : "Plegar el grupo"}
+                onClick={() => updateGroup(group.id, { isCollapsed: !group.isCollapsed })}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  hideCard();
+                  openGroupEditor(group.id, event.currentTarget);
+                }}
+              >
+                {group.useFavicon ? <SessionTabIcon workspace={firstOfGroup ? workspaceOf(firstOfGroup) : undefined} /> : null}
+                {group.name.trim() ? <span className="tabbar-group-label">{group.name}</span> : null}
+                {group.isCollapsed ? <span className="tabbar-group-count">{groupCount}</span> : null}
+              </button>
+            ) : null;
+          // A folded group keeps only the open tab in view.
+          if (group?.isCollapsed && !tab.isActive) return <Fragment key={tab.key}>{chip}</Fragment>;
           const workspace = workspaceOf(tab);
           const status = statusFor(tab);
           const isClosing = closingKey === tab.key;
@@ -608,10 +701,11 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
           const isCompact = shown.length * TAB_NAMED_MIN_PX > stripWidth - TAB_STRIP_EXTRA_PX && status === "idle" && !tab.isActive && !tab.isDraft;
           const isCalm = isCalmUnread(tab, status);
-          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : ""].filter(Boolean).join(" ");
+          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : "", group ? "in-group" : "", splitTab && sessionId && splitTab.sessionId === tab.sessionId && splitTab.sessionId !== sessionId ? "is-split" : "", isGroupStart ? "is-group-start" : "", isGroupEnd ? "is-group-end" : ""].filter(Boolean).join(" ");
           return (
+            <Fragment key={tab.key}>
+            {chip}
             <div
-              key={tab.key}
               ref={(element) => {
                 if (element) tabRefs.current.set(tab.key, element);
                 else tabRefs.current.delete(tab.key);
@@ -624,7 +718,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               aria-keyshortcuts="Delete"
               tabIndex={tab.key === rovingKey ? 0 : -1}
               draggable={!tab.isDraft}
-              style={isClosing ? CLOSING_STYLE : undefined}
+              style={isClosing ? CLOSING_STYLE : group ? groupStyle(group) : undefined}
               onClick={(event) => {
                 if (event.target instanceof Element && event.target.closest("[data-tab-close]")) return close(tab);
                 if (!tab.isActive) openTab(tab);
@@ -654,6 +748,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />
+              {group ? <span className="tabbar-group-line" aria-hidden="true" /> : null}
               {unreadAge(tab, status) >= UNREAD_GONE_MS ? null : <TabBeam status={status} isCalm={isCalm} />}
               {tab.isActive ? <TabStripEmber override={workspace?.tabBackground ?? null} /> : null}
               <span className="tabbar-flare is-left" aria-hidden="true" />
@@ -693,6 +788,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                 ) : null}
               </span>
             </div>
+            </Fragment>
           );
         })}
       </div>
@@ -740,6 +836,17 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           isOpen={menuTab.isActive}
           groups={menuGroupsFor(menuTab)}
           onClose={closeTabMenu}
+        />
+      ) : null}
+      {groupEditor && groups.some((group) => group.id === groupEditor.id) ? (
+        <SessionTabGroupEditor
+          group={groups.find((group) => group.id === groupEditor.id) as TabGroup}
+          x={groupEditor.x}
+          y={groupEditor.y}
+          tabCount={shown.filter((tab) => tab.groupId === groupEditor.id).length}
+          onNewTab={() => newTabInGroup(groupEditor.id)}
+          onCloseGroup={() => closeGroup(groupEditor.id)}
+          onClose={closeGroupEditor}
         />
       ) : null}
       <SessionTabCard

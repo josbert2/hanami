@@ -4,6 +4,31 @@ import { MAX_SESSION_TABS } from "./thread-constants";
 import type { SessionTab } from "./thread-types";
 
 const SESSION_TABS_KEY = "lens-ws-session-tabs";
+const TAB_GROUPS_KEY = "lens-ws-tab-groups";
+
+// Chrome's group colors (its dark theme): a group without a name shows only its color.
+export const TAB_GROUP_COLORS = [
+  { id: "grey", label: "Gris", value: "#dadce0" },
+  { id: "blue", label: "Azul", value: "#8ab4f8" },
+  { id: "red", label: "Rojo", value: "#f28b82" },
+  { id: "yellow", label: "Amarillo", value: "#fdd663" },
+  { id: "green", label: "Verde", value: "#81c995" },
+  { id: "pink", label: "Rosa", value: "#ff8bcb" },
+  { id: "purple", label: "Morado", value: "#c58af9" },
+  { id: "cyan", label: "Celeste", value: "#78d9ec" },
+  { id: "orange", label: "Naranja", value: "#fcad70" },
+] as const;
+
+export const groupColorValue = (colorId: string) => (TAB_GROUP_COLORS.find((color) => color.id === colorId) ?? TAB_GROUP_COLORS[0]).value;
+
+// A group of tabs, like Chrome's: a name, a color, and whether its chip shows the workspace's icon instead of the name.
+export interface TabGroup {
+  id: string;
+  name: string;
+  color: string;
+  useFavicon: boolean;
+  isCollapsed: boolean;
+}
 
 // How willing a tab is to go when there are too many: lower goes first; null never goes (working or waiting on you).
 export type EvictRank = (tab: SessionTab) => number | null;
@@ -21,6 +46,7 @@ export interface SessionTabsNotice {
 
 interface SessionTabsState {
   tabs: SessionTab[];
+  groups: TabGroup[];
   lastActiveSessionId: string | null;
   closed: ClosedTab[];
   erroredSessionIds: string[];
@@ -35,6 +61,12 @@ interface SessionTabsState {
   markErrored: (sessionId: string) => void;
   showNotice: (text: string, canUndo?: boolean) => void;
   hideNotice: () => void;
+  groupTab: (sessionId: string, groupId?: string) => string | null;
+  leaveGroup: (sessionId: string) => void;
+  updateGroup: (groupId: string, patch: Partial<Omit<TabGroup, "id">>) => void;
+  ungroup: (groupId: string) => void;
+  // The next tab that opens joins this group («Nueva pestaña en el grupo»).
+  joinNextTo: (groupId: string | null) => void;
 }
 
 const isSessionTab = (value: unknown): value is SessionTab =>
@@ -60,6 +92,49 @@ const saveTabs = (tabs: SessionTab[]) => {
   } catch {}
 };
 
+const isTabGroup = (value: unknown): value is TabGroup => typeof value === "object" && value !== null && "id" in value && "color" in value && typeof value.id === "string";
+const readGroups = (): TabGroup[] => {
+  try {
+    const saved: unknown = JSON.parse(readRaw(keyForProfile(TAB_GROUPS_KEY, currentProfileId())) ?? "[]");
+    return Array.isArray(saved) ? saved.filter(isTabGroup) : [];
+  } catch {
+    return [];
+  }
+};
+const saveGroups = (groups: TabGroup[]) => {
+  try {
+    localStorage.setItem(TAB_GROUPS_KEY, JSON.stringify(groups));
+  } catch {}
+};
+
+// A group's tabs stay together: a tab dropped between two tabs of a group joins it, and a grouped tab left apart from
+// the rest of its group (dragged out) leaves it. Groups with no tabs left are dropped.
+const tidyGroups = (tabs: SessionTab[], groups: TabGroup[]) => {
+  const seen = new Set<string>();
+  let previous: string | undefined;
+  const next = tabs.map((tab, index) => {
+    let groupId = tab.groupId && groups.some((group) => group.id === tab.groupId) ? tab.groupId : undefined;
+    const after = tabs[index + 1]?.groupId;
+    if (!groupId && previous && previous === after) groupId = previous;
+    if (groupId && seen.has(groupId) && previous !== groupId) groupId = undefined;
+    if (groupId) seen.add(groupId);
+    previous = groupId;
+    return groupId === tab.groupId ? tab : { ...tab, groupId };
+  });
+  return { tabs: next, groups: groups.filter((group) => seen.has(group.id)) };
+};
+
+// Saves both and returns them for set(); `tabs` keep their identity when nothing changed.
+const commit = (tabs: SessionTab[], groups: TabGroup[]) => {
+  const tidy = tidyGroups(tabs, groups);
+  saveTabs(tidy.tabs);
+  saveGroups(tidy.groups);
+  return tidy;
+};
+
+const nextGroupColor = (groups: TabGroup[]) => TAB_GROUP_COLORS.find((color) => color.id !== "grey" && !groups.some((group) => group.color === color.id))?.id ?? "blue";
+let joiningGroupId: string | null = null;
+
 // Over the cap, the oldest calm tab goes; a tab that is working or waiting on you never does, even if that means
 // keeping one more than the cap for a while.
 const trimToCap = (tabs: SessionTab[], keep: Set<string>, evictRank?: EvictRank) => {
@@ -83,6 +158,7 @@ let noticeKey = 0;
 
 export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
   tabs: readTabs(),
+  groups: readGroups(),
   lastActiveSessionId: null,
   closed: [],
   erroredSessionIds: [],
@@ -101,12 +177,15 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
       } else if (lastActiveSessionId !== tab.sessionId || "erroredSessionIds" in errored) set({ lastActiveSessionId: tab.sessionId, ...errored });
       return null;
     }
-    const fromIndex = tabs.findIndex((candidate) => candidate.sessionId === lastActiveSessionId);
+    // Opened from a grouped tab (or from «Nueva pestaña en el grupo»), it lands at the end of that group, like Chrome.
+    const groupId = joiningGroupId ?? tabs.find((candidate) => candidate.sessionId === lastActiveSessionId)?.groupId;
+    joiningGroupId = null;
+    const lastOfGroup = groupId ? tabs.findLastIndex((candidate) => candidate.groupId === groupId) : -1;
+    const fromIndex = lastOfGroup >= 0 ? lastOfGroup : tabs.findIndex((candidate) => candidate.sessionId === lastActiveSessionId);
     const inserted = [...tabs];
-    inserted.splice(fromIndex < 0 ? inserted.length : fromIndex + 1, 0, tab);
+    inserted.splice(fromIndex < 0 ? inserted.length : fromIndex + 1, 0, lastOfGroup >= 0 ? { ...tab, groupId } : tab);
     const { next, evicted } = trimToCap(inserted, new Set([tab.sessionId, lastActiveSessionId ?? ""]), evictRank);
-    saveTabs(next);
-    set({ tabs: next, lastActiveSessionId: tab.sessionId, ...errored });
+    set({ ...commit(next, get().groups), lastActiveSessionId: tab.sessionId, ...errored });
     return evicted[0] ?? null;
   },
   // Closing only takes the tab off the strip: the session keeps running and stays in its workspace. Returns the tab
@@ -117,8 +196,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     const closing = tabs[index];
     if (!closing) return null;
     const next = tabs.filter((tab) => tab.sessionId !== sessionId);
-    saveTabs(next);
-    set({ tabs: next, closed: [...closed, { tab: closing, index }].slice(-MAX_SESSION_TABS) });
+    set({ ...commit(next, get().groups), closed: [...closed, { tab: closing, index }].slice(-MAX_SESSION_TABS) });
     return next[index] ?? next[index - 1] ?? null;
   },
   // Several at once (Cerrar otras / a la derecha): each goes to the closed list, so the undo brings them back one by one.
@@ -127,9 +205,9 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     const closing = tabs.flatMap((tab, index) => (sessionIds.includes(tab.sessionId) ? [{ tab, index }] : []));
     if (!closing.length) return;
     const next = tabs.filter((tab) => !sessionIds.includes(tab.sessionId));
-    saveTabs(next);
+    set(commit(next, get().groups));
     // Right to left, so undoing puts back the leftmost first and each one lands in its old place.
-    set({ tabs: next, closed: [...closed, ...closing.reverse()].slice(-MAX_SESSION_TABS) });
+    set({ closed: [...closed, ...closing.reverse()].slice(-MAX_SESSION_TABS) });
   },
   reopenLast: () => {
     const { tabs, closed } = get();
@@ -143,8 +221,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     const inserted = [...tabs];
     inserted.splice(Math.min(last.index, inserted.length), 0, last.tab);
     const { next } = trimToCap(inserted, new Set([last.tab.sessionId]));
-    saveTabs(next);
-    set({ tabs: next, closed: rest });
+    set({ ...commit(next, get().groups), closed: rest });
     return last.tab;
   },
   moveTab: (sessionId, delta) => {
@@ -154,8 +231,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     if (from < 0 || from === to) return;
     const next = [...tabs];
     next.splice(to, 0, ...next.splice(from, 1));
-    saveTabs(next);
-    set({ tabs: next });
+    set(commit(next, get().groups));
   },
   // A drag drops a new order of the shown tabs; tabs not in it (a workspace that is gone) keep their place at the end.
   setOrder: (sessionIds) => {
@@ -163,8 +239,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     const ordered = sessionIds.map((sessionId) => tabs.find((tab) => tab.sessionId === sessionId)).filter((tab): tab is SessionTab => Boolean(tab));
     const next = [...ordered, ...tabs.filter((tab) => !sessionIds.includes(tab.sessionId))];
     if (next.every((tab, index) => tab === tabs[index])) return;
-    saveTabs(next);
-    set({ tabs: next });
+    set(commit(next, get().groups));
   },
   // A tab whose workspace belongs to another profile goes to that profile's own list (at its end, if under the cap):
   // this sorts out lists saved before tabs were per profile, and follows a workspace moved to another profile.
@@ -188,8 +263,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
       writeRaw(key, JSON.stringify([...theirs, ...added].slice(0, Math.max(theirs.length, MAX_SESSION_TABS))));
     }
     const next = tabs.filter((tab) => !foreign.includes(tab));
-    saveTabs(next);
-    set({ tabs: next, closed: closed.filter((entry) => !foreign.includes(entry.tab)) });
+    set({ ...commit(next, get().groups), closed: closed.filter((entry) => !foreign.includes(entry.tab)) });
   },
   markErrored: (sessionId) => {
     const { erroredSessionIds } = get();
@@ -200,4 +274,48 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     set({ notice: { key: noticeKey, text, canUndo } });
   },
   hideNotice: () => set({ notice: null }),
+  // Into an existing group (it moves to that group's end) or into a new one that starts where the tab is. Returns the
+  // group's id, so the new one can open its editor.
+  groupTab: (sessionId, groupId) => {
+    const { tabs, groups } = get();
+    const tab = tabs.find((candidate) => candidate.sessionId === sessionId);
+    if (!tab) return null;
+    if (!groupId) {
+      const group: TabGroup = { id: crypto.randomUUID(), name: "", color: nextGroupColor(groups), useFavicon: false, isCollapsed: false };
+      const next = tabs.map((candidate) => (candidate === tab ? { ...candidate, groupId: group.id } : candidate));
+      // Not tidied first: a lone tab between two of another group would join that one instead.
+      const kept = { tabs: next, groups: [...groups, group] };
+      saveTabs(kept.tabs);
+      saveGroups(kept.groups);
+      set(kept);
+      return group.id;
+    }
+    const rest = tabs.filter((candidate) => candidate !== tab);
+    const at = rest.findLastIndex((candidate) => candidate.groupId === groupId);
+    rest.splice(at < 0 ? rest.length : at + 1, 0, { ...tab, groupId });
+    set(commit(rest, groups.map((group) => (group.id === groupId ? { ...group, isCollapsed: false } : group))));
+    return groupId;
+  },
+  // Out of its group: it goes right after the group, so the group stays together.
+  leaveGroup: (sessionId) => {
+    const { tabs, groups } = get();
+    const tab = tabs.find((candidate) => candidate.sessionId === sessionId);
+    if (!tab?.groupId) return;
+    const rest = tabs.filter((candidate) => candidate !== tab);
+    const at = rest.findLastIndex((candidate) => candidate.groupId === tab.groupId);
+    rest.splice(at < 0 ? tabs.indexOf(tab) : at + 1, 0, { ...tab, groupId: undefined });
+    set(commit(rest, groups));
+  },
+  updateGroup: (groupId, patch) => {
+    const groups = get().groups.map((group) => (group.id === groupId ? { ...group, ...patch } : group));
+    saveGroups(groups);
+    set({ groups });
+  },
+  ungroup: (groupId) => {
+    const { tabs, groups } = get();
+    set(commit(tabs.map((tab) => (tab.groupId === groupId ? { ...tab, groupId: undefined } : tab)), groups.filter((group) => group.id !== groupId)));
+  },
+  joinNextTo: (groupId) => {
+    joiningGroupId = groupId;
+  },
 }));
