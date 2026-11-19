@@ -350,10 +350,13 @@ const findKit = (annotation) => {
 };
 
 const formatKit = (kit, annotation) => {
-  const extraSkills = (annotation && projectSkills.get(originOf(annotation.url))) ?? [];
-  if (!kit && !extraSkills.length) return null;
+  const extraSkills = annotation?.attributes?.skillsProyecto === "no" ? [] : ((annotation && projectSkills.get(originOf(annotation.url))) ?? []);
+  // Skills picked by hand when sending (Extraer feature): they replace the kit's own list.
+  const chosenSkills = annotation?.attributes?.skills;
+  const kitSkills = typeof chosenSkills === "string" ? chosenSkills.split(",").filter(Boolean) : (kit?.skills ?? []);
+  if (!kit && !extraSkills.length && !kitSkills.length) return null;
   kit ??= { nombre: "Proyecto", skills: [], comandos: [], agente: "", prompt: "" };
-  const skills = [...new Set([...kit.skills, ...extraSkills])];
+  const skills = [...new Set([...kitSkills, ...extraSkills])];
   const lines = [
     skills.length &&
       `- Antes de empezar, carga estas skills con la herramienta Skill: ${skills.map((skill) => `\`${skill}\``).join(", ")}.${extraSkills.length ? ` (${extraSkills.map((skill) => `\`${skill}\``).join(", ")} ${extraSkills.length === 1 ? "es del" : "son del"} proyecto.)` : ""}`,

@@ -1,11 +1,13 @@
 import { signal, useSignal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 import { createPortal } from "preact/compat";
+import { Icon } from "~web/components/icon";
 import { COMPANION_ATTACHMENT_ENDPOINT, OUTPUT_PREVIEW_Z_INDEX, REACT_SCAN_ROOT_ID } from "~web/constants";
 import { createAnnotation } from "~web/utils/agentation-server";
 import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import { captureElement } from "~web/utils/capture-element";
 import { buildFeaturePack, type FeaturePack, featurePackMarkdown } from "~web/utils/extract-feature";
+import { fetchKitCatalog, fetchProjectSkills, loadKits, signalKits } from "~web/utils/lens-kits";
 import { CAPTURE_OVERLAY_SELECTOR } from "~web/utils/page-capture";
 import { readSavedDestination } from "./agentation-send-bar";
 
@@ -215,11 +217,54 @@ const closeDialog = () => {
   signalFeatureTarget.value = null;
 };
 
+// Same choices as an annotation's prompt: how much of the pack goes in, which kit, which skills the session loads.
+type PackDetail = "Compact" | "Standard" | "Detailed" | "Forensic";
+
+const PACK_DETAILS: Array<{ id: PackDetail; label: string; hint: string }> = [
+  { id: "Compact", label: "Compacto", hint: "Solo HTML y CSS" },
+  { id: "Standard", label: "Estándar", hint: "Más variables, props, hooks y manejadores, sin código" },
+  { id: "Detailed", label: "Detallado", hint: "Con el código de cada componente: el original si hay source map" },
+  { id: "Forensic", label: "Forense", hint: "Todo: código original y compilado" },
+];
+
+const PACK_DETAIL_KEY = "react-scan-feature-detail-v1";
+
+const readPackDetail = (): PackDetail => {
+  const saved = localStorage.getItem(PACK_DETAIL_KEY);
+  return PACK_DETAILS.some((detail) => detail.id === saved) ? (saved as PackDetail) : "Detailed";
+};
+
+const trimPack = (pack: FeaturePack, detail: PackDetail): FeaturePack => {
+  if (detail === "Forensic") return pack;
+  if (detail === "Compact") return { ...pack, variables: [], components: [], handlers: [] };
+  if (detail === "Standard")
+    return {
+      ...pack,
+      components: pack.components.map((component) => ({ ...component, code: "/* omitido en nivel Estándar */", original: null })),
+      handlers: pack.handlers.map((handler) => ({ ...handler, code: "/* omitido en nivel Estándar */" })),
+    };
+  return { ...pack, components: pack.components.map((component) => (component.original ? { ...component, code: "/* ver el código original arriba */" } : component)) };
+};
+
+const SKILL_SUGGESTIONS = ["frontend-design", "baseline-ui", "impeccable", "rea"];
+
 const Stat = ({ value, label }: { value: number | string; label: string }) => (
-  <div className="flex flex-col gap-0.5 px-3 py-2 rounded-lg" style={{ border: "1px solid #1c1c1c" }}>
-    <span className="text-[15px] text-white tabular-nums">{value}</span>
-    <span className="text-[10.5px] text-[#888]">{label}</span>
+  <div className="flex flex-col px-3 py-2.5 rounded-2xl bg-[#1c1c1c]">
+    <span className={`text-[18px] leading-6 font-semibold tabular-nums ${value === 0 ? "text-[#f5f5f4]/35" : "text-[#f5f5f4]"}`}>{value}</span>
+    <span className="text-[12px] text-[#f5f5f4]/55">{label}</span>
   </div>
+);
+
+const SkillChip = ({ name, isOn, onClick }: { name: string; isOn: boolean; onClick: () => void }) => (
+  <button
+    type="button"
+    aria-pressed={isOn}
+    onClick={onClick}
+    className={`inline-flex items-center gap-1.5 h-7 pl-2 pr-2.5 rounded-full text-[12.5px] font-medium ${isOn ? "bg-[#262626] text-[#f5f5f4]" : "bg-[#1c1c1c] text-[#f5f5f4]/55 hover:text-[#f5f5f4]"}`}
+  >
+    <Icon name="icon-tick-circle" size={14} style={{ color: isOn ? "#d4f36b" : undefined }} />
+    {name}
+  </button>
 );
 
 const FeatureDialog = ({ element }: { element: Element }) => {
@@ -230,6 +275,13 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   const isSending = useSignal(false);
   const note = useSignal("");
   const mode = useSignal(EMULATE_MODES[0]);
+  const detail = useSignal<PackDetail>(readPackDetail());
+  const kitId = useSignal("");
+  const skills = useSignal<Array<string>>([]);
+  const catalog = useSignal<Array<string>>([]);
+  const projectSkills = useSignal<Array<string>>([]);
+  const withProjectSkills = useSignal(true);
+  const skillQuery = useSignal<string | null>(null);
 
   useEffect(() => {
     let isCancelled = false;
@@ -245,13 +297,32 @@ const FeatureDialog = ({ element }: { element: Element }) => {
       .catch((error: unknown) => {
         if (!isCancelled) progress.value = `No pude extraerla: ${error instanceof Error ? error.message : String(error)}`;
       });
+    if (!signalKits.peek().length) void loadKits();
+    fetchKitCatalog()
+      .then((result) => {
+        if (!isCancelled) catalog.value = (result.skills ?? []).map((skill) => skill.name);
+      })
+      .catch(() => undefined);
+    fetchProjectSkills(location.origin)
+      .then((result) => {
+        if (!isCancelled) projectSkills.value = result.skills;
+      })
+      .catch(() => undefined);
     return () => {
       isCancelled = true;
     };
   }, [element]);
 
-  const markdown = pack.value ? featurePackMarkdown(pack.value) : "";
+  const markdown = pack.value ? featurePackMarkdown(trimPack(pack.value, detail.value)) : "";
   const fileName = pack.value ? `feature-${slugOf(pack.value.name)}.md` : "feature.md";
+
+  const toggleSkill = (name: string) => {
+    skills.value = skills.value.includes(name) ? skills.value.filter((skill) => skill !== name) : [...skills.value, name];
+  };
+  const chooseKit = (id: string) => {
+    kitId.value = id;
+    skills.value = signalKits.value.find((kit) => kit.id === id)?.skills ?? [];
+  };
 
   const copy = async () => {
     await navigator.clipboard.writeText(markdown);
@@ -284,7 +355,16 @@ const FeatureDialog = ({ element }: { element: Element }) => {
         ].join("\n"),
         element: `Feature extraída (${mode.value.label}): ${pack.value.name}`,
         elementPath: pack.value.selector,
-        attributes: { destino: readSavedDestination(), enviadoEn: new Date().toISOString(), modoEnvio: "ahora", tipo: "pedido" },
+        attributes: {
+          destino: readSavedDestination(),
+          enviadoEn: new Date().toISOString(),
+          modoEnvio: "ahora",
+          tipo: "pedido",
+          ...(kitId.value && { kitId: kitId.value }),
+          // The presence script loads exactly these instead of the kit's own list.
+          skills: skills.value.join(","),
+          ...(!withProjectSkills.value && { skillsProyecto: "no" }),
+        },
       });
       status.value = `Enviado a Claude (${mode.value.label}): lo ves en la isla`;
     } catch (error) {
@@ -295,6 +375,9 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   };
 
   const result = pack.value;
+  const query = skillQuery.value?.trim().toLowerCase() ?? "";
+  const skillMatches = skillQuery.value === null ? [] : catalog.value.filter((name) => !skills.value.includes(name) && name.includes(query)).slice(0, 6);
+  const suggestions = [...new Set([...skills.value, ...SKILL_SUGGESTIONS])];
   return (
     <div
       className="fixed inset-0 flex items-center justify-center p-4 bg-black/60"
@@ -307,97 +390,236 @@ const FeatureDialog = ({ element }: { element: Element }) => {
         role="dialog"
         aria-modal="true"
         aria-label="Extraer feature"
-        className="box-border flex flex-col gap-3 w-full max-w-[680px] max-h-[90vh] overflow-hidden p-4 rounded-xl bg-[#0a0a0a] text-white text-[12px] font-mono shadow-2xl"
-        style={{ border: "1px solid #262626" }}
+        className="box-border grid grid-cols-[minmax(0,1fr)_360px] gap-4 w-full max-w-[980px] max-h-[90vh] overflow-hidden p-4 rounded-3xl bg-[#121212] text-[#f5f5f4] text-[13px] shadow-2xl"
+        style={{ border: "1px solid rgba(255,255,255,0.08)", fontFamily: "Inter, system-ui, sans-serif" }}
       >
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-[13px]">Extraer feature</span>
-          {result && <span className="text-[#888] truncate">&lt;{result.name}&gt; · {result.size}</span>}
-          <button type="button" aria-label="Cerrar" onClick={closeDialog} className="ml-auto w-7 h-7 rounded text-[#999] hover:text-white hover:bg-[#1e1e1e]">
-            ✕
-          </button>
-        </div>
-
-        {!result ? (
-          <div className="flex items-center justify-center h-[200px] rounded-lg text-[#888]" style={{ border: "1px solid #1c1c1c" }}>
-            <span className="lens-shimmer-text">{progress.value}…</span>
+        <div className="flex flex-col gap-2.5 min-w-0 min-h-0">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[#d4f36b] flex">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.00002 13C8.34002 13.33 7.79002 13.82 7.38002 14.43C7.15002 14.78 7.15002 15.22 7.38002 15.57C7.79002 16.18 8.34002 16.67 9.00002 17" />
+                <path d="M15.21 13C15.87 13.33 16.42 13.82 16.83 14.43C17.06 14.78 17.06 15.22 16.83 15.57C16.42 16.18 15.87 16.67 15.21 17" />
+                <path d="M9 22H15C20 22 22 20 22 15V9C22 4 20 2 15 2H9C4 2 2 4 2 9V15C2 20 4 22 9 22Z" />
+                <path d="M2.22998 8.01L21.45 8" />
+              </svg>
+            </span>
+            <span className="text-[15px] font-semibold whitespace-nowrap">Extraer feature</span>
+            {result && (
+              <>
+                <span className="h-6 px-2 inline-flex items-center rounded-full bg-[#1c1c1c] text-[#f5f5f4]/55 text-[11.5px] font-mono truncate">{result.name}</span>
+                <span className="h-6 px-2 inline-flex items-center rounded-full bg-[#1c1c1c] text-[#f5f5f4]/55 text-[12px] tabular-nums whitespace-nowrap">{result.size}</span>
+              </>
+            )}
           </div>
-        ) : (
-          <>
-            <div className="flex gap-3">
+
+          {!result ? (
+            <div className="flex items-center justify-center h-[320px] rounded-2xl bg-[#1c1c1c] text-[#f5f5f4]/55">
+              <span className="lens-shimmer-text">{progress.value}…</span>
+            </div>
+          ) : (
+            <>
               <div
-                className="flex items-center justify-center w-[200px] h-[120px] flex-none p-2 rounded-lg overflow-hidden"
-                style={{ border: "1px solid #1c1c1c", background: "repeating-conic-gradient(#161616 0 25%, #121212 0 50%) 0 0 / 16px 16px" }}
+                className="flex items-center justify-center h-[120px] flex-none p-2 rounded-2xl overflow-hidden"
+                style={{ border: "1px solid rgba(255,255,255,0.08)", background: "repeating-conic-gradient(#1a1a1a 0 25%, #151515 0 50%) 0 0 / 16px 16px" }}
               >
-                {capture.value ? <img src={capture.value} alt="" className="max-w-full max-h-full object-contain rounded" /> : <span className="text-[#666]">Sin captura</span>}
+                {capture.value ? <img src={capture.value} alt="" className="max-w-full max-h-full object-contain rounded" /> : <span className="text-[#f5f5f4]/35">Sin captura</span>}
               </div>
-              <div className="grid grid-cols-3 gap-2 flex-1 content-start">
-                <Stat value={result.components.length} label="componentes" />
-                <Stat value={result.components.filter((component) => component.original).length} label="con código original" />
-                <Stat value={result.handlers.length} label="manejadores" />
+              <div className="grid grid-cols-3 gap-1.5">
                 <Stat value={result.css.split("\n\n").filter(Boolean).length} label="reglas CSS" />
                 <Stat value={result.variables.length} label="variables" />
                 <Stat value={`${Math.round(markdown.length / 1024)} KB`} label="paquete" />
+                <Stat value={result.components.length} label="componentes" />
+                <Stat value={result.components.filter((component) => component.original).length} label="con código original" />
+                <Stat value={result.handlers.length} label="manejadores" />
               </div>
-            </div>
-            <div className="text-[11px] text-[#888] truncate">
-              {result.frameworks.join(" · ") || "Sin frameworks detectados"} · {result.selector}
-            </div>
-            <pre
-              className="flex-1 min-h-[120px] max-h-[280px] m-0 p-3 overflow-auto rounded-lg bg-[#0f0f0f] text-[11px] leading-[1.5] text-[#bbb] whitespace-pre-wrap break-words"
-              style={{ border: "1px solid #1c1c1c" }}
-            >
-              {markdown.slice(0, 12_000)}
-              {markdown.length > 12_000 ? "\n…" : ""}
-            </pre>
-            <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Cómo emularla">
-              <span className="mr-1 text-[11px] text-[#888]">Cómo</span>
-              {EMULATE_MODES.map((option) => (
+              <div className="text-[12px] text-[#f5f5f4]/35 truncate">
+                {result.frameworks.join(" · ") || "Sin frameworks detectados"} · {result.selector}
+              </div>
+              <pre
+                className="flex-1 min-h-[100px] m-0 px-3.5 py-3 overflow-auto rounded-2xl bg-[#0d0d0d] text-[11.5px] leading-[1.6] text-[#f5f5f4]/75 whitespace-pre-wrap break-words"
+                style={{ border: "1px solid rgba(255,255,255,0.08)", fontFamily: "ui-monospace, 'JetBrains Mono', Menlo, monospace" }}
+              >
+                {markdown.slice(0, 12_000)}
+                {markdown.length > 12_000 ? "\n…" : ""}
+              </pre>
+              <div className="flex items-center gap-1.5">
+                <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#1c1c1c] font-medium hover:bg-[#262626]">
+                  <Icon name="icon-copy-2" size={16} />
+                  Copiar
+                </button>
+                <button type="button" onClick={download} className="inline-flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#1c1c1c] font-medium hover:bg-[#262626]">
+                  <Icon name="icon-document-download" size={16} />
+                  Descargar .md
+                </button>
+                <span className="ml-1 text-[12px] text-[#f5f5f4]/55 truncate">{status.value}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-2 min-h-0 overflow-y-auto">
+          <div className="flex items-center">
+            <span className="text-[12px] font-medium text-[#f5f5f4]/55">¿Qué hace Claude con esto?</span>
+            <button type="button" aria-label="Cerrar" onClick={closeDialog} className="ml-auto flex items-center justify-center w-8 h-8 rounded-full text-[#f5f5f4]/55 hover:text-[#f5f5f4] hover:bg-white/10">
+              <Icon name="icon-close-circle" size={18} />
+            </button>
+          </div>
+          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Cómo emularla">
+            {EMULATE_MODES.map((option) => {
+              const isOn = mode.value.id === option.id;
+              const [command, description] = option.hint.startsWith("/") ? option.hint.split(": ") : ["", option.hint];
+              return (
                 <button
                   key={option.id}
                   type="button"
                   role="radio"
-                  aria-checked={mode.value.id === option.id}
-                  title={option.hint}
+                  aria-checked={isOn}
                   onClick={() => {
                     mode.value = option;
                   }}
-                  className={`h-7 px-2.5 rounded-full text-[11px] ${mode.value.id === option.id ? "bg-[#8e61e3] text-white" : "text-[#aaa] hover:text-white hover:bg-[#1e1e1e]"}`}
-                  style={mode.value.id === option.id ? undefined : { border: "1px solid #262626" }}
+                  className={`flex items-center gap-2.5 px-3 py-2 rounded-2xl text-left ${isOn ? "bg-[#262626]" : "bg-[#1c1c1c] hover:bg-[#262626]"}`}
+                  style={isOn ? { outline: "1px solid rgba(212,243,107,0.5)" } : undefined}
                 >
-                  {option.label}
+                  <span className="w-4 h-4 flex-none rounded-full box-border" style={{ border: isOn ? "5px solid #d4f36b" : "1.5px solid rgba(245,245,244,0.35)" }} />
+                  <span className="flex flex-col min-w-0">
+                    <span className="font-medium">{option.label}</span>
+                    <span className="text-[12px] text-[#f5f5f4]/55 truncate">{description.charAt(0).toUpperCase() + description.slice(1)}</span>
+                  </span>
+                  {command && <code className="ml-auto font-mono text-[11px] text-[#f5f5f4]/35">{command}</code>}
                 </button>
-              ))}
-              <span className="ml-auto text-[10.5px] text-[#666] truncate">{mode.value.hint}</span>
-            </div>
-            <input
-              value={note.value}
-              onInput={(event) => {
-                note.value = event.currentTarget.value;
-              }}
-              placeholder="Para Claude (opcional): dónde ponerla, qué cambiar…"
-              className="box-border w-full h-8 px-2 rounded bg-[#141414] text-white outline-none"
-              style={{ border: "1px solid #262626" }}
-            />
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[#7ee2b8] truncate">{status.value}</span>
-              <button type="button" onClick={() => void copy()} className="ml-auto h-8 px-3 rounded text-[#ccc] hover:text-white hover:bg-[#1e1e1e]">
-                Copiar
+              );
+            })}
+          </div>
+
+          <span className="mt-1 text-[12px] font-medium text-[#f5f5f4]/55">Prompt</span>
+          <div className="flex gap-0.5 p-0.5 rounded-full bg-[#1c1c1c]" role="radiogroup" aria-label="Nivel de detalle">
+            {PACK_DETAILS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={detail.value === option.id}
+                title={option.hint}
+                onClick={() => {
+                  detail.value = option.id;
+                  localStorage.setItem(PACK_DETAIL_KEY, option.id);
+                }}
+                className={`flex-1 h-7 rounded-full text-[12.5px] font-medium ${detail.value === option.id ? "bg-[#f5f5f4] text-[#121212]" : "text-[#f5f5f4]/55 hover:text-[#f5f5f4]"}`}
+              >
+                {option.label}
               </button>
-              <button type="button" onClick={download} className="h-8 px-3 rounded text-[#ccc] hover:text-white hover:bg-[#1e1e1e]">
-                Descargar .md
-              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Kit"
+            value={kitId.value}
+            onChange={(event) => chooseKit(event.currentTarget.value)}
+            className="h-8 px-3 rounded-full bg-[#1c1c1c] text-[12.5px] font-medium text-[#f5f5f4] outline-none"
+          >
+            <option value="">Kit: el de los pedidos</option>
+            {signalKits.value.map((kit) => (
+              <option key={kit.id} value={kit.id}>
+                Kit: {kit.nombre}
+              </option>
+            ))}
+          </select>
+          <div className="flex flex-wrap gap-1">
+            {suggestions.map((name) => (
+              <SkillChip key={name} name={name} isOn={skills.value.includes(name)} onClick={() => toggleSkill(name)} />
+            ))}
+            {skillQuery.value === null ? (
               <button
                 type="button"
-                disabled={isSending.value}
-                onClick={() => void sendToClaude()}
-                className="h-8 px-4 rounded bg-[#8e61e3] text-white hover:opacity-90 disabled:opacity-50"
+                onClick={() => {
+                  skillQuery.value = "";
+                }}
+                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12.5px] font-medium text-[#f5f5f4]/55 hover:text-[#f5f5f4]"
+                style={{ border: "1px dashed rgba(255,255,255,0.15)" }}
               >
-                {isSending.value ? "Enviando…" : mode.value.action}
+                <Icon name="icon-add" size={14} />
+                Skill
               </button>
+            ) : (
+              <input
+                ref={(input) => input?.focus()}
+                value={skillQuery.value}
+                onInput={(event) => {
+                  skillQuery.value = event.currentTarget.value;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") skillQuery.value = null;
+                  if (event.key === "Enter" && skillMatches[0]) {
+                    toggleSkill(skillMatches[0]);
+                    skillQuery.value = null;
+                  }
+                }}
+                onBlur={() => {
+                  window.setTimeout(() => {
+                    skillQuery.value = null;
+                  }, 150);
+                }}
+                placeholder="Buscar skill…"
+                className="h-7 w-[140px] px-2.5 rounded-full bg-[#1c1c1c] text-[12.5px] text-[#f5f5f4] outline-none"
+              />
+            )}
+          </div>
+          {skillMatches.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {skillMatches.map((name) => (
+                <SkillChip
+                  key={name}
+                  name={name}
+                  isOn={false}
+                  onClick={() => {
+                    toggleSkill(name);
+                    skillQuery.value = null;
+                  }}
+                />
+              ))}
             </div>
-          </>
-        )}
+          )}
+          {projectSkills.value.length > 0 && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={withProjectSkills.value}
+              title={projectSkills.value.join(", ")}
+              onClick={() => {
+                withProjectSkills.value = !withProjectSkills.value;
+              }}
+              className="flex items-center gap-2 text-left"
+            >
+              <span className={`relative w-[30px] h-[18px] flex-none rounded-full ${withProjectSkills.value ? "bg-[#d4f36b]" : "bg-[#262626]"}`}>
+                <span
+                  className={`absolute top-0.5 w-3.5 h-3.5 rounded-full ${withProjectSkills.value ? "right-0.5 bg-[#1a1f05]" : "left-0.5 bg-[#f5f5f4]/35"}`}
+                />
+              </span>
+              <span className="text-[12.5px] text-[#f5f5f4]/55">Sumar las skills de este proyecto</span>
+              <span className="ml-auto text-[12px] text-[#f5f5f4]/35 tabular-nums">+{projectSkills.value.length}</span>
+            </button>
+          )}
+          <textarea
+            value={note.value}
+            onInput={(event) => {
+              note.value = event.currentTarget.value;
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void sendToClaude();
+            }}
+            rows={3}
+            placeholder="Para Claude (opcional): dónde ponerla, qué cambiar…"
+            className="box-border w-full min-h-[72px] px-3.5 py-2.5 rounded-2xl bg-[#1c1c1c] text-[13px] text-[#f5f5f4] placeholder:text-[#f5f5f4]/35 outline-none resize-none"
+          />
+          <button
+            type="button"
+            disabled={isSending.value || !result}
+            onClick={() => void sendToClaude()}
+            className="flex-none inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683] disabled:opacity-50"
+          >
+            <Icon name="icon-magic-star" size={16} />
+            {isSending.value ? "Enviando…" : mode.value.action}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -428,7 +650,7 @@ export const FeatureButton = (props: { isCompact?: boolean }) => (
           ? "flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
           : "button flex items-center justify-center h-full pl-2.5 pr-2.5"
       }
-      style={{ color: signalFeaturePicker.value || signalFeatureTarget.value ? "#8e61e3" : props.isCompact ? undefined : "#999" }}
+      style={{ color: signalFeaturePicker.value || signalFeatureTarget.value ? "#d4f36b" : props.isCompact ? undefined : "#999" }}
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M9.00002 13C8.34002 13.33 7.79002 13.82 7.38002 14.43C7.15002 14.78 7.15002 15.22 7.38002 15.57C7.79002 16.18 8.34002 16.67 9.00002 17" />
