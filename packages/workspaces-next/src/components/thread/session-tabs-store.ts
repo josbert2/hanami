@@ -22,12 +22,19 @@ export const TAB_GROUP_COLORS = [
 export const groupColorValue = (colorId: string) => (TAB_GROUP_COLORS.find((color) => color.id === colorId) ?? TAB_GROUP_COLORS[0]).value;
 
 // A group of tabs, like Chrome's: a name, a color, and whether its chip shows the workspace's icon instead of the name.
+/** An Iconsax icon for a group's chip: its name and paths (drawn in the group's color). */
+export interface TabGroupIcon {
+  name: string;
+  paths: string[];
+}
+
 export interface TabGroup {
   id: string;
   name: string;
   color: string;
   useFavicon: boolean;
   isCollapsed: boolean;
+  icon?: TabGroupIcon;
 }
 
 // How willing a tab is to go when there are too many: lower goes first; null never goes (working or waiting on you).
@@ -134,6 +141,8 @@ const commit = (tabs: SessionTab[], groups: TabGroup[]) => {
 
 const nextGroupColor = (groups: TabGroup[]) => TAB_GROUP_COLORS.find((color) => color.id !== "grey" && !groups.some((group) => group.color === color.id))?.id ?? "blue";
 let joiningGroupId: string | null = null;
+/** The group a tab opened now would join (from «Nueva pestaña en el grupo», or else the open tab's group). */
+export const joiningGroupOf = (tabs: SessionTab[], lastActiveSessionId: string | null) => joiningGroupId ?? tabs.find((candidate) => candidate.sessionId === lastActiveSessionId)?.groupId;
 
 // Over the cap, the oldest calm tab goes; a tab that is working or waiting on you never does, even if that means
 // keeping one more than the cap for a while.
@@ -178,7 +187,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
       return null;
     }
     // Opened from a grouped tab (or from «Nueva pestaña en el grupo»), it lands at the end of that group, like Chrome.
-    const groupId = joiningGroupId ?? tabs.find((candidate) => candidate.sessionId === lastActiveSessionId)?.groupId;
+    const groupId = joiningGroupOf(tabs, lastActiveSessionId);
     joiningGroupId = null;
     const lastOfGroup = groupId ? tabs.findLastIndex((candidate) => candidate.groupId === groupId) : -1;
     const fromIndex = lastOfGroup >= 0 ? lastOfGroup : tabs.findIndex((candidate) => candidate.sessionId === lastActiveSessionId);

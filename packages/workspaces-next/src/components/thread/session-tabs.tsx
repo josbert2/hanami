@@ -17,12 +17,13 @@ import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
 import { SessionTabGroupEditor } from "./session-tab-group-editor";
+import { GroupIconGlyph } from "./session-tab-group-icons";
 import { useSplitViewStore } from "./split-view-store";
 import { CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, GroupLeaveIcon, GroupNewIcon, LinkIcon, SplitIcon, UnsplitIcon, MoveLeftIcon, MoveRightIcon, NewSessionIcon, ReopenIcon, RenameIcon } from "./session-tab-menu-icons";
 import { SessionTabIcon, shortTitle, TAB_SHORTCUT_KEYS, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
-import { groupColorValue, TAB_GROUP_COLORS, type TabGroup, useSessionTabsStore } from "./session-tabs-store";
+import { groupColorValue, joiningGroupOf, TAB_GROUP_COLORS, type TabGroup, useSessionTabsStore } from "./session-tabs-store";
 import {
   MAX_SESSION_TABS,
   SESSION_TAB_CARD_DELAY_MS,
@@ -181,8 +182,12 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   let shown: ShownTab[] = known.map((tab) => ({ ...tab, key: tab.sessionId, isActive: tab.sessionId === sessionId && tab.workspaceId === workspaceId, isDraft: false }));
   // A view that is not a saved tab yet (a new session) shows as the active tab, right after the one you came from.
   if (!shown.some((tab) => tab.isActive)) {
-    const from = shown.findIndex((tab) => tab.sessionId === lastActiveSessionId);
-    shown.splice(from < 0 ? shown.length : from + 1, 0, { workspaceId, sessionId: sessionId ?? "", title, key: sessionId ?? DRAFT_KEY, isActive: true, isDraft: !sessionId || isForeignView, foreignProfile });
+    // Opened from a grouped tab, it goes at the end of that group and joins it (where rememberTab will save it):
+    // dropped in the middle of the group without it, it split the group in two.
+    const groupId = joiningGroupOf(known, lastActiveSessionId);
+    const lastOfGroup = groupId ? shown.findLastIndex((tab) => tab.groupId === groupId) : -1;
+    const from = lastOfGroup >= 0 ? lastOfGroup : shown.findIndex((tab) => tab.sessionId === lastActiveSessionId);
+    shown.splice(from < 0 ? shown.length : from + 1, 0, { workspaceId, sessionId: sessionId ?? "", title, key: sessionId ?? DRAFT_KEY, isActive: true, isDraft: !sessionId || isForeignView, foreignProfile, groupId: lastOfGroup >= 0 ? groupId : undefined });
   }
   if (dragOrder) {
     const byKey = new Map(shown.map((tab) => [tab.key, tab]));
@@ -290,9 +295,17 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // Opening a tab of a folded group (from the sidebar, a link or a shortcut) unfolds it.
   const activeGroupId = known.find((tab) => tab.sessionId === sessionId)?.groupId;
   const isActiveGroupFolded = Boolean(activeGroupId && groups.find((group) => group.id === activeGroupId)?.isCollapsed);
+  // Folding the group you're in moves you out first; it folds once you've landed outside (opening the other tab takes
+  // a moment, and in between the rule above would unfold it again: it took two clicks).
+  const [foldingGroupId, setFoldingGroupId] = useState<string | null>(null);
   useEffect(() => {
-    if (activeGroupId && isActiveGroupFolded) updateGroup(activeGroupId, { isCollapsed: false });
-  }, [activeGroupId, isActiveGroupFolded, updateGroup]);
+    if (foldingGroupId && activeGroupId !== foldingGroupId) {
+      updateGroup(foldingGroupId, { isCollapsed: true });
+      setFoldingGroupId(null);
+      return;
+    }
+    if (activeGroupId && isActiveGroupFolded && activeGroupId !== foldingGroupId) updateGroup(activeGroupId, { isCollapsed: false });
+  }, [activeGroupId, isActiveGroupFolded, foldingGroupId, updateGroup]);
 
   // Tabs saved before they were per profile (or whose workspace moved to another profile) go to their profile's list.
   useEffect(() => {
@@ -474,7 +487,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       const outside = shown.filter((tab) => tab.groupId !== group.id && !tab.isDraft);
       const landing = outside.find((tab) => shown.indexOf(tab) > at) ?? outside.at(-1);
       if (!landing) return showNotice("Abre otra pestaña para poder plegar este grupo.");
-      openTab(landing);
+      setFoldingGroupId(group.id);
+      return openTab(landing);
     }
     updateGroup(group.id, { isCollapsed: true });
   };
@@ -726,11 +740,12 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         {/* Flat and keyed (the chip by its group): a chip that moves with its group keeps its node, so a drop on it lands. */}
         {shown.flatMap((tab, index) => {
           const group = groupOf(tab);
-          const isGroupStart = Boolean(group) && shown[index - 1]?.groupId !== tab.groupId;
+          // Only the group's first tab opens it: a group split for a moment (dragging, a tab being placed) doesn't get a
+          // second chip with the same key.
+          const isGroupStart = Boolean(group) && shown.findIndex((candidate) => candidate.groupId === tab.groupId) === index;
           const isGroupEnd = Boolean(group) && shown[index + 1]?.groupId !== tab.groupId;
           const groupCount = group ? shown.filter((candidate) => candidate.groupId === group.id).length : 0;
           const firstOfGroup = group ? shown.find((candidate) => candidate.groupId === group.id) : undefined;
-          // Chrome's chip before the group's first tab: click folds the group, right click opens its editor.
           const isDropTarget = Boolean(dragKey && group && dropGroupId === group.id);
           // Chrome's chip before the group's first tab, inside the group's outline: click folds the group, right click
           // opens its editor. Tabs can be dropped on it to join.
@@ -752,7 +767,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
                     openGroupEditor(group.id, event.currentTarget);
                   }}
                 >
-                  {group.useFavicon ? <SessionTabIcon workspace={firstOfGroup ? workspaceOf(firstOfGroup) : undefined} /> : null}
+                  {group.useFavicon ? <SessionTabIcon workspace={firstOfGroup ? workspaceOf(firstOfGroup) : undefined} /> : group.icon ? <GroupIconGlyph icon={group.icon} /> : <i className="tabbar-group-dot" />}
                   {group.name.trim() ? <span className="tabbar-group-label">{group.name}</span> : null}
                   <span className="tabbar-group-count" aria-hidden={!group.isCollapsed}>
                     {groupCount}

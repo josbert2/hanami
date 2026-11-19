@@ -316,58 +316,45 @@
 .tabbar-ctx-keys { flex: none; display: inline-flex; gap: 3px; }
 .tabbar-ctx-keys kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; background: rgb(255 255 255 / 0.06); color: var(--dim); font: 500 10.5px/1 var(--mono); }
 
-/* Tab groups, like Chrome's: a chip in the group's color before its first tab and a line in that color under its tabs. */
+/* Tab groups (mockup manual-20261119-grupo-pestanas, Variante 3): no box and no outline. The chip is a dot (or the
+   workspace's icon) and the group's name in its color; each tab of the group carries a short bar of that color on its
+   top edge, full on the open one; a thin divider closes the group. Folded, the name with how many tabs it holds. */
+.tabbar-group-head { position: relative; flex: none; align-self: center; display: flex; align-items: center; height: var(--tabbar-tab-h, 40px); margin-left: 4px; }
 .tabbar-group {
-  flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; height: 22px; max-width: 160px; margin: 0 4px 0 6px;
-  padding: 0 9px; border: 0; border-radius: 7px; background: var(--group); color: rgb(20 21 24); font: 600 12px/1 inherit; cursor: pointer;
-  transition: filter 120ms ease, transform 120ms ease;
+  flex: none; display: inline-flex; align-items: center; gap: 7px; height: 28px; max-width: 160px; margin: 0; padding: 0 9px 0 8px;
+  border: 0; border-radius: 8px; background: none; color: var(--group); font: 600 12.5px/1 inherit; cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
 }
-.tabbar-group:hover { filter: brightness(1.08); }
-.tabbar-group:active { transform: scale(0.96); }
-.tabbar-group:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: 2px; }
+.tabbar-group:hover { background: var(--tabbar-hover); }
+.tabbar-group:active { transform: scale(0.97); }
+.tabbar-group:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: -2px; }
+.tabbar-group-dot { flex: none; width: 8px; height: 8px; border-radius: 99px; background: var(--group); }
 .tabbar-group-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabbar-group.is-unnamed:not(.has-icon) { width: 14px; height: 14px; padding: 0; border-radius: 99px; }
-.tabbar-group.is-unnamed.is-collapsed:not(.has-icon) { width: auto; height: 20px; padding: 0 7px; }
-/* With the workspace's icon the chip turns into a tinted pill with a ring in the group's color. */
-.tabbar-group.has-icon { padding: 0 8px 0 3px; background: color-mix(in srgb, var(--group) 18%, transparent); box-shadow: inset 0 0 0 1.5px var(--group); color: var(--group); }
-.tabbar-group.has-icon.is-unnamed:not(.is-collapsed) { padding: 0 3px; }
-.tabbar-group.has-icon .tabbar-icon { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
-.tabbar-group.has-icon .tabbar-icon img { width: 16px; height: 16px; }
-.tabbar-group-count { font-variant-numeric: tabular-nums; opacity: 0.75; }
-/* The group's outline (Chrome's): a line under the chip and its tabs; the open tab, when it's in the group, gets the
-   group's color around it, flaring out at the bottom into that line. Folded, the chip goes alone, no line. */
-.tabbar-group-head {
-  position: relative; flex: none; align-self: center; display: flex; align-items: center; height: var(--tabbar-tab-h, 40px);
-  padding: 0 5px 0 6px; margin-left: 6px;
-}
-.tabbar-group-ring {
-  --line: 2px; --flare: 8px;
-  position: absolute; left: -2px; right: 0; bottom: -3px; height: var(--line); z-index: 2; box-sizing: border-box; background: var(--group);
-  pointer-events: none; transition: opacity 160ms ease;
-}
-.tabbar-group-head > .tabbar-group-ring { left: 4px; right: -2px; border-radius: 99px 0 0 99px; }
-.tabbar-group-head.is-collapsed > .tabbar-group-ring { opacity: 0; }
-.tabbar-tab.is-group-end > .tabbar-group-ring { right: 2px; border-radius: 0 99px 99px 0; }
-.tabbar-tab.is-folded > .tabbar-group-ring { opacity: 0; }
-.tabbar-tab[aria-selected="true"] > .tabbar-group-ring {
-  top: 0; bottom: calc(var(--flare) - 3px); left: 0; right: 0; height: auto; background: none;
-  border: var(--line) solid var(--group); border-bottom: 0; border-radius: var(--flare) var(--flare) 0 0;
-}
-.tabbar-tab[aria-selected="true"] > .tabbar-group-ring::before, .tabbar-tab[aria-selected="true"] > .tabbar-group-ring::after {
-  content: ""; position: absolute; top: 100%; width: var(--flare); height: var(--flare); box-sizing: border-box;
-  border: 0 solid var(--group); border-bottom-width: var(--line);
-}
-.tabbar-tab[aria-selected="true"] > .tabbar-group-ring::before { right: calc(100% - var(--line)); border-right-width: var(--line); border-bottom-right-radius: var(--flare); }
-.tabbar-tab[aria-selected="true"] > .tabbar-group-ring::after { left: calc(100% - var(--line)); border-left-width: var(--line); border-bottom-left-radius: var(--flare); }
-/* The open tab reaches down to the line, so the outline closes around it. */
-.tabbar-tab.in-group[aria-selected="true"] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-:root[data-pref-session-tabs="on"] .tabbar-tab.in-group[aria-selected="true"] { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.13), 0 3px 0 #1d1e20; }
-.tabbar-group { margin: 0; }
-.tabbar-group .tabbar-group-count { display: none; }
+.tabbar-group.is-unnamed { padding: 0 8px; }
+.tabbar-group .tabbar-icon { width: 16px; height: 16px; border-radius: 5px; font-size: 9px; }
+.tabbar-group .tabbar-icon img { width: 16px; height: 16px; }
+.tabbar-group-count { display: none; color: var(--dim); font-weight: 500; font-variant-numeric: tabular-nums; }
 .tabbar-group.is-collapsed .tabbar-group-count { display: inline; }
-/* Dragging a tab over a group: its outline fills in lightly, so it's clear the tab will join. */
-:is(.tabbar-group-head, .tabbar-tab).is-drop-target { background-color: color-mix(in srgb, var(--group) 10%, transparent); }
-:is(.tabbar-group-head, .tabbar-tab).is-drop-target > .tabbar-group-ring { height: 3px; }
+/* The bar on top of each grouped tab; the chip's own piece only draws the divider when the group is folded. */
+.tabbar-group-ring {
+  position: absolute; top: 0; left: 12px; right: 12px; height: 2px; z-index: 2; border-radius: 0 0 2px 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--group) 55%, transparent); transition: opacity 160ms ease, background-color 120ms ease, left 160ms ease, right 160ms ease;
+}
+.tabbar-tab[aria-selected="true"] > .tabbar-group-ring { left: 8px; right: 8px; background: var(--group); }
+.tabbar-tab.is-folded > .tabbar-group-ring { opacity: 0; }
+.tabbar-group-head > .tabbar-group-ring { display: none; }
+/* The divider that closes the group: after its last tab, or after the chip when folded. */
+.tabbar-tab.is-group-end { margin-right: 13px; }
+.tabbar-group-head.is-collapsed { margin-right: 13px; }
+.tabbar-tab.is-group-end > .tabbar-group-ring::after, .tabbar-group-head.is-collapsed::after {
+  content: ""; position: absolute; top: 50%; right: -7px; width: 1px; height: 16px; margin-top: -8px; background: var(--hairline-strong, rgb(255 255 255 / 0.1)); pointer-events: none;
+}
+.tabbar-tab.is-group-end > .tabbar-group-ring::after { top: 17px; right: -19px; }
+.tabbar-tab.is-group-end[aria-selected="true"] > .tabbar-group-ring::after { right: -15px; }
+.tabbar-tab.is-group-end.is-folded { margin-right: 0; }
+/* Dragging a tab over a group: its tabs light up, so it's clear the tab will join. */
+:is(.tabbar-group-head, .tabbar-tab).is-drop-target { background-color: color-mix(in srgb, var(--group) 8%, transparent); border-radius: 8px; }
+.tabbar-tab.is-drop-target > .tabbar-group-ring { background: var(--group); }
 
 /* Folding: the group's tabs shrink into the chip (and grow back out of it). */
 :root .tabbar-tabs > .tabbar-tab.in-group, :root[data-pref-session-tabs="on"] .tabbar-tabs > .tabbar-tab.in-group {
@@ -392,6 +379,19 @@
 .tabbar-group-swatch { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 99px; background: var(--group); cursor: pointer; transition: transform 120ms ease; }
 .tabbar-group-swatch:hover { transform: scale(1.12); }
 .tabbar-group-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px rgb(20 21 24), 0 0 0 3.5px var(--group); }
+/* The group's icon (Iconsax): a search and a grid in the group's color; the chosen cell gets a fine ring. */
+.tabbar-group-glyph, .tabbar-group-glyph path { flex: none; width: 15px; height: 15px; fill: currentColor; stroke: none; }
+.tabbar-group-glyph path { width: auto; height: auto; }
+.tabbar-group-icons { padding: 2px 0 4px; }
+.tabbar-group-name.tabbar-group-icon-search { height: 32px; margin: 0 0 6px; font-size: 12.5px; }
+.tabbar-group-icon-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 108px; overflow-y: auto; scrollbar-width: thin; }
+.tabbar-group-icon-cell { display: grid; place-items: center; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; transition: background-color 120ms ease; }
+.tabbar-group-icon-cell:hover { background: rgb(255 255 255 / 0.06); }
+.tabbar-group-icon-cell[aria-checked="true"] { background: rgb(255 255 255 / 0.08); box-shadow: inset 0 0 0 1.5px currentColor; }
+.tabbar-group-icon-cell:focus-visible { outline: 2px solid var(--tabbar-focus); outline-offset: -2px; }
+.tabbar-group-icon-cell .tabbar-group-glyph { width: 17px; height: 17px; }
+.tabbar-group-icon-cell .tabbar-group-dot { background: currentColor; }
+.tabbar-group-icon-note { grid-column: 1 / -1; margin: 6px 4px; color: var(--dim); font-size: 12px; }
 .tabbar-group-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 36px; padding: 0 8px 0 10px; color: var(--ink-2, var(--ink)); font-size: 13px; cursor: pointer; }
 .tabbar-group-toggle input { appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0; border-radius: 99px; background: rgb(255 255 255 / 0.14); cursor: pointer; transition: background 140ms ease; }
 .tabbar-group-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 99px; background: var(--ink); transition: transform 140ms ease; }
@@ -401,5 +401,5 @@
 /* Modo lite turns transitions off everywhere; folding a group keeps its short slide unless the system asks for less motion. */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-pref-motion="off"] .tabbar-tabs > .tabbar-tab.in-group { transition-duration: 120ms, 120ms, 240ms, 240ms, 240ms, 240ms, 240ms, 160ms !important; }
-  :root[data-pref-motion="off"] .tabbar-group-ring { transition-duration: 160ms !important; }
+  :root[data-pref-motion="off"] .tabbar-group-ring { transition-duration: 160ms, 120ms, 160ms, 160ms !important; }
 }

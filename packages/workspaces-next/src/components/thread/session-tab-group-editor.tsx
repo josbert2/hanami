@@ -1,8 +1,9 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { CONTEXT_MENU_EDGE_PX } from "@/components/sidebar/sidebar-constants";
+import { GroupIconPicker } from "./session-tab-group-icons";
 import { GroupCloseIcon, GroupTabIcon, UngroupIcon } from "./session-tab-menu-icons";
-import { TAB_GROUP_COLORS, type TabGroup, useSessionTabsStore } from "./session-tabs-store";
+import { groupColorValue, TAB_GROUP_COLORS, type TabGroup, useSessionTabsStore } from "./session-tabs-store";
 
 interface SessionTabGroupEditorProps {
   group: TabGroup;
@@ -32,7 +33,7 @@ export const SessionTabGroupEditor = ({ group, x, y, tabCount, onNewTab, onClose
       if (!(event.target instanceof Node && ref.current?.contains(event.target))) onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" || (event.key === "Enter" && event.target instanceof HTMLInputElement)) onClose();
+      if (event.key === "Escape" || (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.classList.contains("tabbar-group-name") && !event.target.classList.contains("tabbar-group-icon-search"))) onClose();
     };
     document.addEventListener("pointerdown", closeOnOutside);
     document.addEventListener("keydown", onKeyDown);
@@ -74,6 +75,7 @@ export const SessionTabGroupEditor = ({ group, x, y, tabCount, onNewTab, onClose
           />
         ))}
       </div>
+      <GroupIconPicker value={group.icon} color={groupColorValue(group.color)} onPick={(icon) => updateGroup(group.id, { icon, useFavicon: icon ? false : group.useFavicon })} />
       <label className="tabbar-group-toggle">
         <span>Usar el ícono del workspace</span>
         <input type="checkbox" role="switch" checked={group.useFavicon} onChange={(event) => updateGroup(group.id, { useFavicon: event.currentTarget.checked })} />

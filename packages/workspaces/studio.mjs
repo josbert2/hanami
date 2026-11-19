@@ -155,6 +155,32 @@ export const listIconSets = async () => {
   };
 };
 
+// Iconsax for the tab groups' icon (outline rounded, the style of the rest of the app): a search, each result with its
+// paths only (the editor draws them in currentColor, never the raw SVG). Fetched icons are kept for the session.
+const GROUP_ICON_SET = "iconsax";
+const GROUP_ICON_STYLE = "outline-rounded";
+const GROUP_ICON_LIMIT = 40;
+const GROUP_ICON_STARTERS = ["folder", "briefcase", "code", "home", "star", "heart", "flash", "rocket", "book", "message-bubble", "brush", "chart", "shop", "music", "camera", "global", "setting", "user", "lamp-on", "cup", "game", "monitor", "mobile", "car"];
+const groupIcons = new Map();
+const iconPaths = (svg) => [...String(svg ?? "").matchAll(/<path\b[^>]*?\sd="([^"]+)"/g)].map((match) => match[1]);
+const groupIcon = (name) => {
+  if (!groupIcons.has(name)) {
+    groupIcons.set(name, callTool("get_icon", { name, set: GROUP_ICON_SET, style: GROUP_ICON_STYLE })
+      .then((icon) => ({ name, paths: iconPaths(icon.svg) }))
+      .catch(() => {
+        groupIcons.delete(name);
+        return null;
+      }));
+  }
+  return groupIcons.get(name);
+};
+export const searchGroupIcons = async (text) => {
+  const query = String(text ?? "").trim().slice(0, 60);
+  const names = query ? ((await callTool("search_icons", { query, set: GROUP_ICON_SET, style: GROUP_ICON_STYLE, limit: GROUP_ICON_LIMIT })).icons ?? []).map((icon) => icon.name) : GROUP_ICON_STARTERS;
+  const icons = await Promise.all(names.map(groupIcon));
+  return { icons: icons.filter((icon) => icon && icon.paths.length) };
+};
+
 // ── Estudios ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const studioDirectory = (studioId) => {
