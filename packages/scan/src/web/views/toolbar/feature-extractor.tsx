@@ -147,12 +147,17 @@ const uploadToLens = async (name: string, body: Blob) => {
 };
 
 // How Claude should take the pack: straight into the project, or through one of the Replica skills (clean-room).
+type PackDetail = "Compact" | "Standard" | "Detailed" | "Forensic";
+
 interface EmulateMode {
   id: string;
   label: string;
   hint: string;
   action: string;
   lines: (name: string, url: string) => Array<string>;
+  // Picking the mode also turns these on: Full wants every byte of the pack and the REA skill.
+  skills?: Array<string>;
+  detail?: PackDetail;
 }
 
 const CLEAN_ROOM = "No copies textos, marca ni recursos del original: solo cómo funciona.";
@@ -167,6 +172,19 @@ const EMULATE_MODES: Array<EmulateMode> = [
       `Emula en este proyecto la feature «${name}» que extraje de ${url}.`,
       "Lee el paquete completo: trae su HTML, el CSS que la afecta, sus componentes con su código compilado y, si había source map, el original.",
       `Recrea cómo funciona (estructura, estados, interacciones y animaciones) con nuestro stack, nuestros componentes y nuestros tokens. ${CLEAN_ROOM} Verifícalo con una captura al terminar.`,
+    ],
+  },
+  {
+    id: "full",
+    action: "Sacarla entera con /rea",
+    label: "Full",
+    hint: "/rea: la saca entera y crea el componente igual",
+    skills: ["rea"],
+    detail: "Forensic",
+    lines: (name, url) => [
+      `/rea la feature «${name}» de ${url}: sácala entera y créala como componente en este proyecto, con el mismo diseño.`,
+      "El paquete adjunto es la copia completa (como una de Mochi REA): HTML, todo el CSS que la afecta con sus variables, sus componentes con props, hooks y código (original y compilado) y sus manejadores de eventos. La captura es la referencia visual.",
+      "Créala como un componente propio que se vea y se comporte igual: misma estructura, medidas, colores, tipografía, estados, interacciones y animaciones, con nuestro stack. Separa los datos en props. Al terminar, compárala con la captura lado a lado (/replica-diff) y corrige hasta que coincida.",
     ],
   },
   {
@@ -218,7 +236,6 @@ const closeDialog = () => {
 };
 
 // Same choices as an annotation's prompt: how much of the pack goes in, which kit, which skills the session loads.
-type PackDetail = "Compact" | "Standard" | "Detailed" | "Forensic";
 
 const PACK_DETAILS: Array<{ id: PackDetail; label: string; hint: string }> = [
   { id: "Compact", label: "Compacto", hint: "Solo HTML y CSS" },
@@ -246,7 +263,7 @@ const trimPack = (pack: FeaturePack, detail: PackDetail): FeaturePack => {
   return { ...pack, components: pack.components.map((component) => (component.original ? { ...component, code: "/* ver el código original arriba */" } : component)) };
 };
 
-const SKILL_SUGGESTIONS = ["frontend-design", "baseline-ui", "impeccable", "rea"];
+const SKILL_SUGGESTIONS = ["rea", "frontend-design", "baseline-ui", "impeccable"];
 
 const Stat = ({ value, label }: { value: number | string; label: string }) => (
   <div className="flex flex-col px-3 py-2.5 rounded-2xl bg-[#1c1c1c]">
@@ -476,8 +493,10 @@ const FeatureDialog = ({ element }: { element: Element }) => {
                   aria-checked={isOn}
                   onClick={() => {
                     mode.value = option;
+                    if (option.detail) detail.value = option.detail;
+                    if (option.skills) skills.value = [...new Set([...skills.value, ...option.skills])];
                   }}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-2xl text-left ${isOn ? "bg-[#262626]" : "bg-[#1c1c1c] hover:bg-[#262626]"}`}
+                  className={`flex items-center gap-2.5 px-3 py-1.5 rounded-2xl text-left ${isOn ? "bg-[#262626]" : "bg-[#1c1c1c] hover:bg-[#262626]"}`}
                   style={isOn ? { outline: "1px solid rgba(212,243,107,0.5)" } : undefined}
                 >
                   <span className="w-4 h-4 flex-none rounded-full box-border" style={{ border: isOn ? "5px solid #d4f36b" : "1.5px solid rgba(245,245,244,0.35)" }} />
@@ -606,15 +625,15 @@ const FeatureDialog = ({ element }: { element: Element }) => {
             onKeyDown={(event) => {
               if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) void sendToClaude();
             }}
-            rows={3}
+            rows={2}
             placeholder="Para Claude (opcional): dónde ponerla, qué cambiar…"
-            className="box-border w-full min-h-[72px] px-3.5 py-2.5 rounded-2xl bg-[#1c1c1c] text-[13px] text-[#f5f5f4] placeholder:text-[#f5f5f4]/35 outline-none resize-none"
+            className="box-border w-full min-h-[56px] px-3.5 py-2.5 rounded-2xl bg-[#1c1c1c] text-[13px] text-[#f5f5f4] placeholder:text-[#f5f5f4]/35 outline-none resize-none"
           />
           <button
             type="button"
             disabled={isSending.value || !result}
             onClick={() => void sendToClaude()}
-            className="flex-none inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683] disabled:opacity-50"
+            className="sticky bottom-0 flex-none inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683] disabled:opacity-50"
           >
             <Icon name="icon-magic-star" size={16} />
             {isSending.value ? "Enviando…" : mode.value.action}
