@@ -31,6 +31,7 @@ import {
 } from "~web/utils/screen-drawing";
 import { canvasToPngBlob, uploadCapture } from "~web/utils/upload-capture";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
+import { LensSelect } from "./lens-select";
 
 interface ToolOption {
   id: DrawTool;
@@ -312,19 +313,17 @@ const DrawSurface = () => {
                 {priorityOption.label}
               </button>
             ))}
-            <select
-              value={destination.value}
-              onChange={(event) => {
-                destination.value = event.currentTarget.value;
-              }}
-              className="ml-auto min-w-0 max-w-[160px] h-7 px-2 rounded-full bg-[#1c1c1c] text-[12px] text-[#f5f5f4] outline-none cursor-pointer"
-            >
-              {destinationOptions.map((destinationOption) => (
-                <option key={destinationOption} value={destinationOption}>
-                  {getDestinationLabel(destinationOption)}
-                </option>
-              ))}
-            </select>
+            <div className="ml-auto min-w-0 max-w-[180px] flex">
+              <LensSelect
+                ariaLabel="Sesión de destino"
+                value={destination.value}
+                onChange={(value) => {
+                  destination.value = value;
+                }}
+                options={destinationOptions.map((destinationOption) => ({ value: destinationOption, label: getDestinationLabel(destinationOption) }))}
+                className="h-7 pl-2.5 pr-1.5 rounded-full bg-[#1c1c1c] hover:bg-[#262626]"
+              />
+            </div>
           </div>
           <div className="flex items-center gap-1.5">
             <button

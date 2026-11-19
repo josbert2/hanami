@@ -23,6 +23,7 @@ import {
   signalScreenRecording,
 } from "~web/utils/screen-recording";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
+import { LensSelect } from "./lens-select";
 import { signalVideoEditorRecording } from "./video-editor";
 
 interface RecordingReadyProps {
@@ -179,22 +180,16 @@ const RecordingReady = ({ result }: RecordingReadyProps) => {
           className="box-border w-full px-1 bg-transparent text-[13px] leading-5 text-[#f5f5f4] placeholder:text-[#f5f5f4]/35 resize-none outline-none border-0"
         />
         <div className="flex items-center gap-1.5">
-          <label className="flex items-center gap-2 min-w-0 h-8 pl-3 pr-2 rounded-full bg-[#262626]">
-            <span className="shrink-0 text-[12px] text-[#f5f5f4]/55">Para</span>
-            <select
-              value={destination.value}
-              onChange={(event) => {
-                destination.value = event.currentTarget.value;
-              }}
-              className="min-w-0 max-w-[180px] h-full bg-transparent text-[13px] text-[#f5f5f4] outline-none cursor-pointer"
-            >
-              {destinationOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LensSelect
+            ariaLabel="Sesión de destino"
+            prefix="Para"
+            value={destination.value}
+            onChange={(value) => {
+              destination.value = value;
+            }}
+            options={destinationOptions}
+            className="max-w-[240px] h-8 pl-3 pr-2 rounded-full bg-[#262626] hover:bg-[#303030]"
+          />
           {result.framePaths.length > 0 && (
             <span className="shrink-0 flex items-center h-8 px-3 rounded-full bg-[#262626] text-[12px] text-[#f5f5f4]/55 tabular-nums">
               {result.framePaths.length} {result.framePaths.length === 1 ? "fotograma" : "fotogramas"}

@@ -4,6 +4,7 @@ import type { AgentationAnnotation } from "~web/utils/agentation-server";
 import { COMPANION_STUCK_AFTER_MS } from "~web/constants";
 import { cn } from "~web/utils/helpers";
 import { readClaudeDesignLink } from "~web/utils/send-to-claude-design";
+import { LensSelect } from "./lens-select";
 
 export type IslandView =
   | "overview"
@@ -538,20 +539,15 @@ export const IslandViewContent = (props: IslandViewsProps) => {
             <i className="w-1.5 h-1.5 shrink-0 rounded-full bg-[#a78bfa]" />
             <b className="shrink-0 font-semibold text-[#F5F6F8]">Nueva anotación</b>
             <span className="text-[#9398A1]">para</span>
-            <select
-              value={props.offer.destination}
-              onClick={(event) => event.stopPropagation()}
-              onChange={(event) => props.onChangeOfferDestination(event.currentTarget.value)}
-              aria-label="Sesión que la recibe"
-              className="min-w-0 max-w-[180px] h-6 px-2 rounded-full bg-white/[0.09] text-[12px] text-[#F1F2F4] outline-none"
-              style={{ border: "1px solid rgba(255, 255, 255, 0.1)" }}
-            >
-              {props.offer.destinations.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <span className="min-w-0 max-w-[200px] flex" onClick={(event) => event.stopPropagation()}>
+              <LensSelect
+                ariaLabel="Sesión que la recibe"
+                value={props.offer.destination}
+                onChange={props.onChangeOfferDestination}
+                options={props.offer.destinations}
+                className="h-6 pl-2.5 pr-1.5 rounded-full bg-white/[0.09] text-[12px] hover:bg-white/[0.14]"
+              />
+            </span>
             <button
               type="button"
               onClick={(event) => {

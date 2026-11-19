@@ -68,6 +68,7 @@ import {
   simulateIslandView,
 } from "~web/utils/companion-settings";
 import { cn, readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
+import { isInLensPopover } from "./lens-select";
 import type { IrisMood } from "~web/utils/iris-character";
 import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 import {
@@ -674,7 +675,7 @@ export const CompanionIsland = () => {
       const isInPopupMenu = eventPath.some(
         (pathTarget) => pathTarget instanceof Element && pathTarget.getAttribute("role") === "menu",
       );
-      if (!isInPopupMenu) collapse();
+      if (!isInPopupMenu && !isInLensPopover(event)) collapse();
     };
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("pointerdown", handlePointerDown, true);

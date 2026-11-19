@@ -10,6 +10,7 @@ import {
   RECORDING_TIMER_TICK_MS,
 } from "~web/constants";
 import { readLocalStorage, saveLocalStorage } from "~web/utils/helpers";
+import { isInLensPopover, LensSelect } from "./lens-select";
 import {
   createWorkspace,
   fetchWorkspaces,
@@ -114,14 +115,14 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
     if (!isMenuOpen.value) return;
     const handlePointerDown = (event: PointerEvent) => {
       const eventPath = event.composedPath();
-      const isInside = [refContainer.current, refMenu.current].some(
-        (insideElement) => insideElement && eventPath.includes(insideElement),
-      );
+      const isInside =
+        isInLensPopover(event) ||
+        [refContainer.current, refMenu.current].some((insideElement) => insideElement && eventPath.includes(insideElement));
       if (!isInside) isMenuOpen.value = false;
     };
     // With the menu open (and not typing a new workspace), T and O start each recording and Escape closes it.
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || newWorkspaceName.value !== null) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || newWorkspaceName.value !== null || isInLensPopover(event)) return;
       if (event.key === "Escape") {
         isMenuOpen.value = false;
         return;
@@ -207,23 +208,22 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
               <span className="px-1 text-[11px] font-medium text-[#f5f5f4]/55">Espacio de trabajo</span>
               {newWorkspaceName.value === null ? (
                 <div className="flex gap-1.5">
-                  <label className="flex flex-1 min-w-0 items-center gap-2 h-9 pl-3 pr-2 rounded-2xl bg-[#1c1c1c] text-[#f5f5f4]/55 hover:bg-[#262626]">
+                  <div className="flex flex-1 min-w-0 items-center gap-2 h-9 pl-3 pr-1 rounded-2xl bg-[#1c1c1c] text-[#f5f5f4]/55 hover:bg-[#262626]">
                     <Icon name="icon-folder-2" size={16} />
-                    <select
+                    <LensSelect
+                      ariaLabel="Espacio de trabajo"
                       value={signalActiveWorkspace.value}
-                      onChange={(event) => setActiveWorkspace(event.currentTarget.value)}
-                      className="flex-1 min-w-0 h-full bg-transparent text-[13px] text-[#f5f5f4] outline-none cursor-pointer"
-                    >
-                      <option value="">Sin espacio</option>
-                      {Array.from(new Set([...workspaces.value, signalActiveWorkspace.value].filter(Boolean))).map(
-                        (workspaceName) => (
-                          <option key={workspaceName} value={workspaceName}>
-                            {workspaceName}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </label>
+                      onChange={setActiveWorkspace}
+                      options={[
+                        { value: "", label: "Sin espacio" },
+                        ...Array.from(new Set([...workspaces.value, signalActiveWorkspace.value].filter(Boolean))).map((workspaceName) => ({
+                          value: workspaceName,
+                          label: workspaceName,
+                        })),
+                      ]}
+                      className="flex-1 h-full pr-1.5 text-[13px]"
+                    />
+                  </div>
                   <button
                     type="button"
                     title="Nuevo espacio"

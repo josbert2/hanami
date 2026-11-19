@@ -10,6 +10,7 @@ import { buildFeaturePack, type FeaturePack, featurePackMarkdown, type FeatureSe
 import { fetchKitCatalog, fetchProjectSkills, loadKits, signalKits } from "~web/utils/lens-kits";
 import { CAPTURE_OVERLAY_SELECTOR } from "~web/utils/page-capture";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
+import { LensSelect } from "./lens-select";
 
 // "Extraer feature" in the toolbar: pick a part of any page, like Lens' inspector, and get it as one pack — HTML,
 // the CSS that touches it, its React components with their compiled (and, with a source map, original) code — to
@@ -598,19 +599,13 @@ const FeatureDialog = ({ element }: { element: Element }) => {
             ))}
           </div>
           <span className="text-[11px] text-[#f5f5f4]/35">Kit y skills</span>
-          <select
-            aria-label="Kit"
+          <LensSelect
+            ariaLabel="Kit"
+            prefix="Kit"
             value={kitId.value}
-            onChange={(event) => chooseKit(event.currentTarget.value)}
-            className="h-8 px-3 rounded-full bg-[#1c1c1c] text-[12.5px] font-medium text-[#f5f5f4] outline-none"
-          >
-            <option value="">Kit: el de los pedidos</option>
-            {signalKits.value.map((kit) => (
-              <option key={kit.id} value={kit.id}>
-                Kit: {kit.nombre}
-              </option>
-            ))}
-          </select>
+            onChange={chooseKit}
+            options={[{ value: "", label: "El de los pedidos" }, ...signalKits.value.map((kit) => ({ value: kit.id, label: kit.nombre }))]}
+          />
           <div className="flex flex-wrap gap-1">
             {suggestions.map((name) => (
               <SkillChip key={name} name={name} isOn={skills.value.includes(name)} onClick={() => toggleSkill(name)} />
@@ -686,22 +681,15 @@ const FeatureDialog = ({ element }: { element: Element }) => {
               <span className="ml-auto text-[12px] text-[#f5f5f4]/35 tabular-nums">+{projectSkills.value.length}</span>
             </button>
           )}
-          <label className="flex items-center gap-2 h-8 pl-3 pr-2 rounded-full bg-[#1c1c1c]">
-            <span className="shrink-0 text-[12px] text-[#f5f5f4]/55">Para</span>
-            <select
-              value={destination.value}
-              onChange={(event) => {
-                destination.value = event.currentTarget.value;
-              }}
-              className="flex-1 min-w-0 h-full bg-transparent text-[12.5px] font-medium text-[#f5f5f4] outline-none cursor-pointer"
-            >
-              {destinationOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LensSelect
+            ariaLabel="Sesión de destino"
+            prefix="Para"
+            value={destination.value}
+            onChange={(value) => {
+              destination.value = value;
+            }}
+            options={destinationOptions}
+          />
           <textarea
             value={note.value}
             onInput={(event) => {
