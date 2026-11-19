@@ -33,7 +33,10 @@ const ensureLocalServer = () => {
   try {
     mkdirSync(join(homedir(), ".cache", "agentation"), { recursive: true });
     const log = openSync(SERVER_LOG, "a");
-    const child = spawn("npx", ["-y", "agentation-mcp", "server", "--port", port || "4747"], { detached: true, stdio: ["ignore", log, log] });
+    // Desde la 1.3 el servidor solo acepta páginas de localhost; Lens se inyecta en cualquier sitio, así que se abre a
+    // todos los orígenes (sigue escuchando solo en loopback).
+    const env = { ...process.env, AGENTATION_CORS_ORIGINS: process.env.AGENTATION_CORS_ORIGINS ?? "*" };
+    const child = spawn("npx", ["-y", "agentation-mcp", "server", "--port", port || "4747"], { detached: true, stdio: ["ignore", log, log], env });
     child.on("error", () => {});
     child.unref();
   } catch {
