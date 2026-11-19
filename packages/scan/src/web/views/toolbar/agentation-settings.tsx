@@ -656,7 +656,7 @@ const buildSearchEntries = (): Array<SearchEntry> => {
 const foldText = (text: string) =>
   text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
 // Marks the first match; folding accents keeps the string length, so indices line up.

@@ -18,6 +18,7 @@ import { WorkBoardModal } from './toolbar/work-board-modal';
 import { ThreadModal } from './toolbar/thread-modal';
 import { RecordingModal } from './toolbar/recording-modal';
 import { CapturePicker } from './toolbar/capture-picker';
+import { FeatureExtractor } from './toolbar/feature-extractor';
 import { CaptureEditor } from './toolbar/capture-editor';
 import { VideoEditor } from './toolbar/video-editor';
 import { WorkingElementOverlays } from './toolbar/working-element-overlays';
@@ -110,6 +111,7 @@ export const Content = () => {
       <ThreadModal />
       <RecordingModal />
       <CapturePicker />
+      <FeatureExtractor />
       <CaptureEditor />
       <VideoEditor />
       <WorkingElementOverlays />
