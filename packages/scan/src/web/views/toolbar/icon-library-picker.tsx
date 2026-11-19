@@ -9,6 +9,7 @@ import {
   signalIconLibrary,
 } from "~web/utils/icon-library";
 import { SettingStack, SettingsNotice } from "./agentation-settings";
+import { LensSelect } from "./lens-select";
 
 interface IconSample {
   name: string;
@@ -101,21 +102,18 @@ export const IconLibraryPicker = () => {
       </div>
       <div className="ws-card">
         <SettingStack hint="Claude la usa en los mockups y al mejorar la interfaz">
-          <select
+          <LensSelect
+            ariaLabel="Librería de iconos"
             value={choice?.set ?? NO_LIBRARY}
-            onChange={(event) => {
-              const nextSet = sets.find((iconSet) => iconSet.set === event.currentTarget.value);
+            onChange={(value) => {
+              const nextSet = sets.find((iconSet) => iconSet.set === value);
               save(nextSet?.set ?? NO_LIBRARY, nextSet?.default_style ?? "");
             }}
-            className="ws-select"
-          >
-            <option value={NO_LIBRARY}>Sin librería fija</option>
-            {sets.map((iconSet) => (
-              <option key={iconSet.set} value={iconSet.set}>
-                {iconSet.name} · {iconSet.icons.toLocaleString("es")}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: NO_LIBRARY, label: "Sin librería fija" },
+              ...sets.map((iconSet) => ({ value: iconSet.set, label: `${iconSet.name} · ${iconSet.icons.toLocaleString("es")}` })),
+            ]}
+          />
           {selectedSet && (
             <>
               <div className="ws-chips">

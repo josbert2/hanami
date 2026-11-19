@@ -44,6 +44,7 @@ import {
 } from "~web/state";
 import { CodeEditor } from "./code-editor";
 import { CodeRules } from "./code-rules";
+import { LensSelect } from "../toolbar/lens-select";
 import { getDestinationLabel, readSavedDestination } from "../toolbar/agentation-send-bar";
 import { LENGTH_UNITS, SPACING_UNITS, convertLength } from "~web/utils/convert-length";
 import { ColorSwatchButton } from "./color-swatch-button";
@@ -566,40 +567,24 @@ export const DesignPanel = ({
           <div>
             <StyleTemplateBar element={element} />
             <div className="lens-design-scope">
-              <label>
-                <span>Media</span>
-                <b className={cn(!isSelectedMediaActive && "is-off")}>{selectedMedia.value ?? "Siempre"}</b>
-                <Icon name="icon-chevron-right" size={12} className="rotate-90" />
-                <select
-                  value={selectedMedia.value ?? ""}
-                  onChange={(event) => {
-                    selectedMedia.value = event.currentTarget.value || null;
-                  }}
-                >
-                  <option value="">Siempre</option>
-                  {mediaConditions.map((mediaCondition) => (
-                    <option key={mediaCondition} value={mediaCondition}>
-                      {mediaCondition}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Estado</span>
-                <b>{selectedState.value ?? "Ninguno"}</b>
-                <Icon name="icon-chevron-right" size={12} className="rotate-90" />
-                <select
-                  value={selectedState.value ?? ""}
-                  onChange={(event) => selectState(event.currentTarget.value || null)}
-                >
-                  <option value="">Ninguno</option>
-                  {STATE_OPTIONS.map((stateOption) => (
-                    <option key={stateOption} value={stateOption}>
-                      {stateOption}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <LensSelect
+                ariaLabel="Media"
+                prefix="Media"
+                value={selectedMedia.value ?? ""}
+                onChange={(value) => {
+                  selectedMedia.value = value || null;
+                }}
+                options={[{ value: "", label: "Siempre" }, ...mediaConditions.map((mediaCondition) => ({ value: mediaCondition, label: mediaCondition }))]}
+                className="h-8 pl-2.5 pr-2 rounded-[10px] bg-white/[0.04] hover:bg-white/[0.07]"
+              />
+              <LensSelect
+                ariaLabel="Estado"
+                prefix="Estado"
+                value={selectedState.value ?? ""}
+                onChange={(value) => selectState(value || null)}
+                options={[{ value: "", label: "Ninguno" }, ...STATE_OPTIONS.map((stateOption) => ({ value: stateOption, label: stateOption }))]}
+                className="h-8 pl-2.5 pr-2 rounded-[10px] bg-white/[0.04] hover:bg-white/[0.07]"
+              />
             </div>
             {!isSelectedMediaActive && (
               <div className="lens-design-note">Esta media no aplica al ancho actual: verás el cambio al llegar a ese ancho.</div>

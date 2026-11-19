@@ -11,6 +11,7 @@ import {
   signalQuickSend,
 } from "~web/utils/quick-send";
 import { getDestinationLabel } from "./agentation-send-bar";
+import { LensSelect } from "./lens-select";
 import { signalIslandMode } from "~web/utils/companion-settings";
 import { isEmbeddedInMobileLab } from "~web/utils/is-embedded-in-mobile-lab";
 
@@ -51,19 +52,16 @@ export const QuickSendStrip = () => {
         <span className="flex-1 min-w-0 truncate text-[#bbb]">
           “{offer.annotation.comment ?? ""}”
         </span>
-        <select
-          value={offer.destination}
-          onChange={(event) => setQuickSendDestination(event.currentTarget.value)}
-          onFocus={pauseQuickSend}
-          className="shrink-0 max-w-[120px] h-6 px-1 rounded bg-[#141414] text-white outline-none"
-          style={{ border: "1px solid #222" }}
-        >
-          {destinationOptions.map((destination) => (
-            <option key={destination} value={destination}>
-              {getDestinationLabel(destination)}
-            </option>
-          ))}
-        </select>
+        <span className="shrink-0 max-w-[160px] flex">
+          <LensSelect
+            ariaLabel="Sesión que la recibe"
+            value={offer.destination}
+            onChange={setQuickSendDestination}
+            onOpen={pauseQuickSend}
+            options={destinationOptions.map((destination) => ({ value: destination, label: getDestinationLabel(destination) }))}
+            className="h-6 pl-2.5 pr-1.5 rounded-full bg-[#1c1c1c] hover:bg-[#262626] text-[12px]"
+          />
+        </span>
       </div>
       <div className="flex items-center gap-1.5">
         <button

@@ -4,6 +4,7 @@ import { BACKGROUND_PRESETS, type BackgroundPreset } from "~web/utils/background
 import { cn } from "~web/utils/helpers";
 import { createLayerId, splitShadowLayers } from "~web/utils/text-shadow";
 import { EditableValue } from "./editable-value";
+import { LensSelect } from "../toolbar/lens-select";
 
 interface BackgroundSectionProps {
   backgroundImage: string;
@@ -278,23 +279,18 @@ export const BackgroundSection = (props: BackgroundSectionProps) => {
                         className="truncate font-normal"
                       />
                     </div>
-                    <label className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[#999]">Mezcla</span>
-                      <select
-                        value={layer.blendMode}
-                        onChange={(event) =>
-                          updateLayer({ ...layer, blendMode: event.currentTarget.value })
-                        }
-                        className="h-7 px-2 rounded bg-[#141414] text-white outline-none"
-                        style={{ border: PANEL_BORDER }}
-                      >
-                        {BLEND_MODES.map((blendMode) => (
-                          <option key={blendMode} value={blendMode}>
-                            {blendMode}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                      <span className="min-w-0 max-w-[160px] flex">
+                        <LensSelect
+                          ariaLabel="Mezcla"
+                          value={layer.blendMode}
+                          onChange={(blendMode) => updateLayer({ ...layer, blendMode })}
+                          options={BLEND_MODES.map((blendMode) => ({ value: blendMode, label: blendMode }))}
+                          className="h-7 pl-2.5 pr-1.5 rounded-full bg-[#1c1c1c] hover:bg-[#262626] text-[12px]"
+                        />
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>

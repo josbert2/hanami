@@ -24,6 +24,7 @@ import {
 import type { RecordingResult } from "~web/utils/screen-recording";
 import { readVideoZoomState, type VideoZoomPoint } from "~web/utils/video-zoom";
 import { ChoiceButton, RangeField, SectionTitle } from "./editor-controls";
+import { LensSelect } from "./lens-select";
 
 interface SubtitleCue {
   id: string;
@@ -820,18 +821,12 @@ const VideoEditorDialog = ({ recording }: VideoEditorDialogProps) => {
               ))}
               <label className="flex flex-col gap-1">
                 <span className="text-[11px] text-[#bbb]">Fuente</span>
-                <select
+                <LensSelect
+                  ariaLabel="Fuente de los subtítulos"
                   value={subtitleStyle.value.font}
-                  onChange={(event) => updateSubtitleStyle({ font: event.currentTarget.value })}
-                  className="box-border h-8 px-2 rounded bg-[#141414] text-white outline-none"
-                  style={{ border: "1px solid #262626", fontFamily: subtitleStyle.value.font }}
-                >
-                  {fonts.value.map((fontFamily) => (
-                    <option key={fontFamily} value={fontFamily}>
-                      {fontFamily}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(font) => updateSubtitleStyle({ font })}
+                  options={fonts.value.map((fontFamily) => ({ value: fontFamily, label: fontFamily }))}
+                />
               </label>
               <RangeField
                 label="Tamaño"

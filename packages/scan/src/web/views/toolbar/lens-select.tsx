@@ -49,6 +49,8 @@ export const LensSelect = (props: {
   prefix?: string;
   ariaLabel: string;
   className?: string;
+  disabled?: boolean;
+  onOpen?: () => void;
 }) => {
   const place = useSignal<MenuPlace | null>(null);
   const query = useSignal("");
@@ -68,6 +70,7 @@ export const LensSelect = (props: {
     refTrigger.current?.focus();
   };
   const open = () => {
+    props.onOpen?.();
     const rect = refTrigger.current?.getBoundingClientRect();
     if (!rect) return;
     const roomBelow = window.innerHeight - rect.bottom;
@@ -124,6 +127,7 @@ export const LensSelect = (props: {
         aria-label={props.ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={Boolean(place.value)}
+        disabled={props.disabled}
         onClick={() => (place.value ? close() : open())}
         onKeyDown={(event) => {
           if (!place.value && (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ")) {

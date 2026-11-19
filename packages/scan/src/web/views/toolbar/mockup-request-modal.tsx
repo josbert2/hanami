@@ -22,6 +22,7 @@ import {
 } from "~web/utils/mockup-modes";
 import { requestMockup } from "~web/utils/request-mockup";
 import { getDestinationLabel } from "./agentation-send-bar";
+import { LensSelect } from "./lens-select";
 
 const closeMockupRequest = () => {
   signalMockupRequestTarget.value = null;
@@ -175,23 +176,15 @@ const MockupRequestDialog = ({ element }: { element: Element }) => {
           />
         </label>
 
-        <label className="flex items-center gap-2">
-          <span className="shrink-0 text-[10.5px] text-[#888]">Enviar a</span>
-          <select
-            value={destination.value}
-            onChange={(event) => {
-              destination.value = event.currentTarget.value;
-            }}
-            className="flex-1 h-8 px-2 rounded bg-[#141414] text-white outline-none"
-            style={{ border: "1px solid #222" }}
-          >
-            {destinationOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LensSelect
+          ariaLabel="Sesión de destino"
+          prefix="Enviar a"
+          value={destination.value}
+          onChange={(value) => {
+            destination.value = value;
+          }}
+          options={destinationOptions}
+        />
 
         {errorMessage.value && (
           <div className="text-[11px] text-[#f87171]">{errorMessage.value}</div>

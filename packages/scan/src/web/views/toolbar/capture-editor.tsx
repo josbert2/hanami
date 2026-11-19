@@ -31,6 +31,7 @@ import {
 } from "~web/utils/render-capture-composition";
 import { canvasToPngBlob, uploadCapture } from "~web/utils/upload-capture";
 import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
+import { LensSelect } from "./lens-select";
 import { ChoiceButton, RangeField, SectionTitle } from "./editor-controls";
 
 interface CaptureEditorDialogProps {
@@ -468,20 +469,15 @@ const CaptureEditorDialog = ({ capture }: CaptureEditorDialogProps) => {
                 className="box-border w-full p-2 rounded bg-[#141414] text-[12px] leading-5 text-white resize-none outline-none focus:border-[#8e61e3]"
                 style={{ border: "1px solid #262626" }}
               />
-              <select
+              <LensSelect
+                ariaLabel="Sesión de destino"
+                prefix="Para"
                 value={destination.value}
-                onChange={(event) => {
-                  destination.value = event.currentTarget.value;
+                onChange={(value) => {
+                  destination.value = value;
                 }}
-                className="box-border h-8 px-2 rounded bg-[#141414] text-white outline-none"
-                style={{ border: "1px solid #262626" }}
-              >
-                {destinationOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                options={destinationOptions}
+              />
               <div className="flex">
                 <button
                   type="button"

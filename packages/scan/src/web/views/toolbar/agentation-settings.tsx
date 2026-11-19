@@ -48,6 +48,7 @@ import {
 } from "./dot-matrix-loader";
 import { CompanionSettingsPanel } from "./companion-settings-panel";
 import { KitsSettings } from "./kits-settings";
+import { LensSelect } from "./lens-select";
 
 interface AgentationSettingsProps {
   isServerAvailable: boolean;
@@ -390,29 +391,19 @@ const SoundPanel = () => {
         {SOUND_EVENT_OPTIONS.map((soundEvent) => (
           <SettingRow key={soundEvent.id} title={soundEvent.title} hint={soundEvent.hint}>
             <div className="flex items-center gap-1 shrink-0">
-              <label className="ws-picker">
-                {cues[soundEvent.id]}
-                <WsIcon name="down" size={13} />
-                <select
-                  value={cues[soundEvent.id]}
-                  aria-label={`Sonido de ${soundEvent.title}`}
-                  disabled={!isEnabled}
-                  onChange={(event) => {
-                    const soundName = SOUND_NAMES.find(
-                      (name) => name === event.currentTarget.value,
-                    );
-                    if (!soundName) return;
-                    setSoundCue(soundEvent.id, soundName);
-                    previewSound(soundName);
-                  }}
-                >
-                  {SOUND_NAMES.map((soundName) => (
-                    <option key={soundName} value={soundName}>
-                      {soundName}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <LensSelect
+                ariaLabel={`Sonido de ${soundEvent.title}`}
+                disabled={!isEnabled}
+                value={cues[soundEvent.id]}
+                onChange={(value) => {
+                  const soundName = SOUND_NAMES.find((name) => name === value);
+                  if (!soundName) return;
+                  setSoundCue(soundEvent.id, soundName);
+                  previewSound(soundName);
+                }}
+                options={SOUND_NAMES.map((soundName) => ({ value: soundName, label: soundName }))}
+                className="h-7 pl-2.5 pr-1.5 rounded-full bg-[#1c1c1c] hover:bg-[#262626] text-[12px]"
+              />
               <button
                 type="button"
                 title={`Reproducir ${cues[soundEvent.id]}`}
