@@ -71,6 +71,13 @@ div.cl-phase-head:hover { background: none; }
 .cl.is-static .cl-send { display: none; }
 .cl-pick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -1px 0 -1px auto; padding: 0; border: 1px dashed var(--hairline-strong); border-radius: 7px; background: none; color: var(--dim); cursor: pointer; opacity: 0; transition: opacity 150ms ease-out; }
 .cl-pick + .cl-send { margin-left: 0; }
+/* Copy the task's text: first of the row's buttons, also on finished tasks. */
+.cl-copy { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -1px 0 -1px auto; padding: 0; border: 1px solid var(--hairline-strong); border-radius: 7px; background: var(--raised); color: var(--ink-2); cursor: pointer; opacity: 0; transition: opacity 150ms ease-out; }
+.cl-copy svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cl-item:hover .cl-copy, .cl-copy:focus-visible, .cl-copy[data-copied] { opacity: 1; }
+.cl-copy:hover { color: var(--ink); border-color: var(--dim); }
+.cl-copy[data-copied] { color: var(--state-done, #16a34a); }
+.cl-copy ~ :is(.cl-pick, .cl-send) { margin-left: 0; }
 .cl-pick svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cl-item:hover .cl-pick, .cl-pick:focus-visible, .cl-pick[aria-pressed="true"] { opacity: 1; }
 .cl-pick:hover { color: var(--ink); border-color: var(--dim); }

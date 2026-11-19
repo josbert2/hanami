@@ -94,6 +94,26 @@ interface ItemProps {
   sessionId: string | null;
 }
 
+// Copies the task as you read it (notes under it included), without the markdown marks.
+const CopyButton = ({ item }: { item: ChecklistItemView }) => {
+  const [isCopied, setIsCopied] = useState(false);
+  const copy = (event: MouseEvent<HTMLButtonElement>) => {
+    const body = event.currentTarget.closest(".cl-item")?.querySelector<HTMLElement>(".cl-body, .cl-text");
+    const text = body?.innerText.trim() || [item.text, ...(item.notes ?? [])].join("\n");
+    void navigator.clipboard.writeText(text).then(() => {
+      setIsCopied(true);
+      window.setTimeout(() => setIsCopied(false), 1200);
+    });
+  };
+  return (
+    <button type="button" className="cl-copy" data-copied={isCopied || undefined} title={isCopied ? "Copiado" : "Copiar el texto"} aria-label={isCopied ? "Copiado" : "Copiar el texto"} onClick={copy}>
+      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+        {isCopied ? <path d="m5 12 4.5 4.5L19 7" /> : <><rect x="8" y="8" width="12" height="12" rx="3" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>}
+      </svg>
+    </button>
+  );
+};
+
 const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   const id = useId();
   const toggle = useChecklistStore((state) => state.toggle);
@@ -102,9 +122,10 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   const setDone = (done: boolean) => {
     if (sessionId) toggle(sessionId, listId, item.key, item.text, done, item.claudeStatus === "done");
   };
-  // The text toggles too, except where it holds its own link or chip.
+  // The text toggles too, except where it holds its own link or chip, or when you were selecting it to copy.
   const onTextClick = (event: MouseEvent<HTMLSpanElement>) => {
     if (event.target instanceof Element && event.target.closest("a, button, .file-chip, .local-file")) return;
+    if (window.getSelection()?.toString().trim()) return;
     setDone(!isDone);
   };
   const who = item.by === "user" ? "Lo marcaste tú" : "Según Claude";
@@ -144,6 +165,7 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
       </span>
       {item.status === "running" ? <PixelLoader className="cl-loader" ariaLabel="En curso" /> : null}
       {item.isUnsent ? <span className="cl-unsent" title="Se le avisa a Claude con tu próximo mensaje" aria-hidden="true" /> : null}
+      <CopyButton item={item} />
       {sessionId && !isDone ? (
         <button type="button" className="cl-pick" aria-pressed={isPicked} title={isPicked ? "Quitar de la selección" : "Seleccionar para enviar junto con otras"} aria-label={isPicked ? "Quitar de la selección" : "Seleccionar esta tarea"} onClick={() => useTaskPickStore.getState().toggle(listId, item.key, item.text)}>
           <PickGlyph isOn={isPicked} />
