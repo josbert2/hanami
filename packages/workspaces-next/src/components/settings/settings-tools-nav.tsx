@@ -2,7 +2,7 @@ import { RAIL_ITEMS } from "@/components/shell/rail-items";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import type { View } from "@/views";
 
-const TOOL_VIEWS: View[] = ["ecosistema", "mockups", "doop", "riser", "notes", "tabs", "copy"];
+const TOOL_VIEWS: View[] = ["ecosistema", "mockups", "doop", "riser", "bunker", "notes", "tabs", "copy"];
 const TOOL_ITEMS = TOOL_VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 // «Herramientas» at the foot of the settings menu: these open their own view, they aren't settings sections.

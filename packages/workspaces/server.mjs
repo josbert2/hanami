@@ -121,7 +121,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
-import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
+import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 // A second instance to try server changes while the real one keeps its runs: no Agentation wake-ups, MySQL, sync,
@@ -1214,6 +1214,28 @@ const compactNote = (id, at, before, after) => ({
   text: before && after ? `Se compactó la conversación: ${Math.round(before / 1000)}k → ${Math.round(after / 1000)}k tokens` : "Se compactó la conversación",
 });
 
+// A slash command you typed (/replica-recon https://…) lands in the transcript as <command-name> and <command-args>
+// tags; read back, it's the command as you wrote it, instead of being dropped with the other tagged messages.
+// The folder name of a clone: the site's name for a URL (www.ultramock.io/editor → ultramock), the app's slug for an
+// App Store link, or the name you typed, in kebab-case ASCII.
+const bunkerSlug = (app) => {
+  const kebab = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  try {
+    const url = new URL(/^https?:\/\//.test(app) ? app : /^[\w-]+(\.[\w-]+)+(\/|$)/.test(app) ? `https://${app}` : "");
+    const storeName = /apps\.apple\.com$/.test(url.hostname) ? /\/app\/([^/]+)\//.exec(url.pathname)?.[1] : "";
+    return kebab(storeName || url.hostname.replace(/^www\./, "").split(".")[0] || "");
+  } catch {
+    return kebab(app);
+  }
+};
+
+const slashCommandText = (text) => {
+  const name = /<command-name>\s*(\/[^<\s]+)\s*<\/command-name>/.exec(text)?.[1];
+  if (!name) return "";
+  const args = /<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1]?.trim() ?? "";
+  return args ? `${name} ${args}` : name;
+};
+
 const normalizeMessage = (message, at) => {
   if (message.type === "system" && message.subtype === "compact_boundary") {
     return [compactNote(message.uuid, at, message.compact_metadata?.pre_tokens, message.compact_metadata?.post_tokens)];
@@ -1253,6 +1275,8 @@ const normalizeMessage = (message, at) => {
   if (message.type === "user") {
     const content = message.message?.content;
     if (typeof content === "string") {
+      const command = slashCommandText(content);
+      if (command && !message.isSynthetic) return [{ kind: "text", role: "user", id: message.uuid, text: command, at }];
       if (message.isSynthetic || content.startsWith("<")) return [];
       return [{ kind: "text", role: "user", id: message.uuid, text: content, at }];
     }
@@ -1272,8 +1296,9 @@ const normalizeMessage = (message, at) => {
           background: !block.is_error && BACKGROUND_LAUNCH.test(output),
         });
       } else if (block.type === "text" && !message.isSynthetic && !message.parent_tool_use_id) {
-        if (block.text.startsWith("<")) continue;
-        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: block.text, at, ...(imageCount ? { images: imageCount, imageMessage: message.uuid } : {}) });
+        const command = slashCommandText(block.text);
+        if (block.text.startsWith("<") && !command) continue;
+        items.push({ kind: "text", role: "user", id: `${message.uuid}-${items.length}`, text: command || block.text, at, ...(imageCount ? { images: imageCount, imageMessage: message.uuid } : {}) });
       }
     }
     if (imageCount && !items.some((item) => item.kind === "text") && !message.isSynthetic && !message.parent_tool_use_id) {
@@ -3961,6 +3986,22 @@ const route = async (request, response) => {
       throw new HttpError(400, error.message);
     }
   }
+  // Bunker: each clone gets its own folder, ~/bunker/<app>, and its own workspace, so two clones never share replica/.
+  // The app (URL or name) is kept in bunker.json for the session's guided steps. Found again if it already exists.
+  if (parts[1] === "bunker" && parts[2] === "clones" && method === "POST") {
+    const app = String((await readBody(request)).app ?? "").trim();
+    const slug = bunkerSlug(app);
+    if (!slug) throw new HttpError(400, "Escribe una URL o un nombre de app");
+    const folder = join(homedir(), "bunker", slug);
+    mkdirSync(join(folder, "replica"), { recursive: true });
+    const manifest = join(folder, "bunker.json");
+    if (!existsSync(manifest)) writeFileSync(manifest, `${JSON.stringify({ app, createdAt: new Date().toISOString() }, null, 2)}\n`);
+    const workspace =
+      readWorkspaces().find((candidate) => resolve(candidate.path) === resolve(folder)) ??
+      createWorkspace({ path: folder, name: `${slug.charAt(0).toUpperCase()}${slug.slice(1)} · clon`, group: "Bunker" });
+    addWorkspaceToActive(workspace.id);
+    return sendJson(response, 201, await workspaceSummary(workspace));
+  }
   // Consultas: a workspace of its own (a quiet folder, no project) to ask Claude anything; made the first time.
   if (parts[1] === "consultas" && method === "POST") {
     const folder = join(homedir(), ".local", "share", "lens-workspaces", "consultas");
@@ -4098,6 +4139,7 @@ const route = async (request, response) => {
         return sendJson(response, 200, { ok: true });
       }
       if (parts[2] === "icon-sets" && method === "GET") return sendJson(response, 200, await listIconSets());
+      if (parts[2] === "group-icons" && method === "GET") return sendJson(response, 200, await searchGroupIcons(url.searchParams.get("q")));
       if (parts[2] === "files" && parts[3] && parts[4] && method === "GET") {
         const filePath = studioFile(parts[3], parts.slice(4).map(decodeURIComponent).join("/"));
         response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });

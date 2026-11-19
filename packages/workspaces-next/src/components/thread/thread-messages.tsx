@@ -1,3 +1,5 @@
+import { isBunkerPath } from "@/components/views/bunker/bunker-constants";
+import { BunkerHero } from "./bunker-hero";
 import { useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, createRef, memo, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Run, Workspace } from "@/api/types";
@@ -301,7 +303,7 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
         {isLoading ? (
           <ThreadSkeleton />
         ) : isEmpty ? (
-          <HeroEmpty workspace={workspace} />
+          isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
         ) : (
           <>
             {olderCount ? (

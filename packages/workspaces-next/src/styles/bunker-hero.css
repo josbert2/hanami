@@ -1,0 +1,142 @@
+/* A fresh session in the Bunker workspace (bunker-hero.tsx): the Replica pipeline as a board above the composer. */
+.bunker-hero { width: min(760px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 22px; padding-bottom: 18px; text-align: left; }
+.bunker-hero-head { display: flex; flex-direction: column; gap: 8px; }
+.bunker-hero-tag {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px;
+  border: 1px solid var(--hairline); color: var(--dim); font: 500 11px/1 ui-monospace, "Geist Mono", monospace; letter-spacing: 0.02em; text-transform: uppercase;
+}
+.bunker-hero-tag svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.bunker-hero h2 { margin: 4px 0 0; font: 500 clamp(24px, 3vw, 32px)/1.15 "Geist", var(--font); letter-spacing: -0.03em; color: var(--ink); text-wrap: balance; }
+.bunker-hero p { margin: 0; max-width: 62ch; font-size: 13.5px; line-height: 1.55; color: var(--dim); text-wrap: pretty; }
+.bunker-hero-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.bunker-hero-link {
+  height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline); background: none; color: var(--ink);
+  font: 500 12.5px/1 var(--font); cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.bunker-hero-link:hover { background: #18181a; }
+.bunker-hero-link.is-main { background: var(--ink); border-color: var(--ink); color: #08090b; }
+.bunker-hero-link.is-main:hover { background: color-mix(in srgb, var(--ink) 86%, transparent); }
+
+.bunker-hero-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 6px; }
+.bunker-hero-step {
+  width: 100%; height: 100%; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 3px; align-content: start;
+  padding: 11px 12px 12px; border-radius: 14px; border: 1px solid var(--hairline); background: rgb(255 255 255 / 0.015);
+  color: var(--ink); text-align: left; cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease;
+}
+.bunker-hero-step:hover { background: #141416; border-color: rgb(255 255 255 / 0.14); }
+.bunker-hero-step:focus-visible { outline: 2px solid color-mix(in srgb, var(--ink) 50%, transparent); outline-offset: 1px; }
+.bunker-hero-num { grid-row: span 2; padding-top: 1px; font: 500 11px/1.4 ui-monospace, "Geist Mono", monospace; color: var(--dim); font-variant-numeric: tabular-nums; }
+.bunker-hero-title { font-size: 13px; font-weight: 600; line-height: 1.3; }
+.bunker-hero-summary { font-size: 11.5px; line-height: 1.4; color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* Mode switch: Etapas sueltas / Clonar una app. */
+.bunker-hero-modes { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; border: 1px solid var(--hairline); }
+.bunker-hero-modes button { height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--dim); font: 500 12.5px/1 var(--font); cursor: pointer; }
+.bunker-hero-modes button:hover { color: var(--ink); }
+.bunker-hero-modes button[aria-selected="true"] { background: var(--ink); color: #08090b; }
+
+/* Guided clone: the app, then its 11 steps as a list. */
+.bunker-clone { display: flex; flex-direction: column; gap: 12px; }
+.bunker-clone-form { display: flex; gap: 8px; }
+.bunker-clone-input {
+  flex: 1; min-width: 0; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hairline); background: rgb(255 255 255 / 0.02);
+  color: var(--ink); font: 13px/1 var(--font); outline: none;
+}
+.bunker-clone-input:focus { border-color: rgb(255 255 255 / 0.22); }
+.bunker-clone-form .bunker-hero-link { height: 36px; }
+.bunker-hero-link:disabled { opacity: 0.4; cursor: default; }
+.bunker-clone-meta { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.bunker-clone-meta strong { color: var(--ink); font-weight: 600; }
+.bunker-clone-reset { border: 0; background: none; padding: 0; color: var(--dim); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.bunker-clone-reset:disabled { opacity: 0.4; cursor: default; }
+.bunker-clone-empty { font-size: 12.5px !important; }
+.bunker-clone-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: min(32vh, 300px); overflow-y: auto; border-radius: 14px; border: 1px solid var(--hairline); }
+.bunker-clone-step { display: grid; grid-template-columns: 24px 1fr auto; align-items: center; gap: 12px; padding: 9px 10px 9px 12px; }
+.bunker-clone-step + .bunker-clone-step { border-top: 1px solid var(--hairline); }
+.bunker-clone-step.is-next { background: rgb(255 255 255 / 0.03); }
+.bunker-clone-mark {
+  width: 22px; height: 22px; display: grid; place-items: center; border-radius: 999px; border: 1px solid var(--hairline);
+  color: var(--dim); font: 500 10.5px/1 ui-monospace, "Geist Mono", monospace; font-variant-numeric: tabular-nums;
+}
+.bunker-clone-step.is-next .bunker-clone-mark { border-color: var(--ink); color: var(--ink); }
+.bunker-clone-step.is-used .bunker-clone-mark { border-color: transparent; background: rgb(255 255 255 / 0.08); color: var(--ink); }
+.bunker-clone-mark svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bunker-clone-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bunker-clone-step.is-used .bunker-hero-title { color: var(--dim); }
+.bunker-clone-body code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px/1.4 ui-monospace, "Geist Mono", monospace; color: var(--dim); }
+.bunker-clone-go {
+  height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--hairline); background: none; color: var(--ink);
+  font: 500 12px/1 var(--font); cursor: pointer; white-space: nowrap;
+}
+.bunker-clone-go:hover { background: #18181a; }
+.bunker-clone-step.is-next .bunker-clone-go { background: var(--ink); border-color: var(--ink); color: #08090b; }
+.bunker-clone-step.is-used .bunker-clone-go { color: var(--dim); }
+
+/* A Bunker session in progress (bunker-dock.tsx): the 11 stages pinned above the composer. */
+.bunker-dock { padding: 0 max(28px, calc((100% - 780px) / 2)) 10px; animation: fade-up 300ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.bunker-dock-card { border-radius: 18px; background: var(--card-flat, #101012); box-shadow: inset 0 0 0 1px var(--hairline); overflow: hidden; }
+.bunker-dock-head { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.bunker-dock-badge { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: rgb(255 255 255 / 0.06); color: var(--ink); }
+.bunker-dock-badge svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.bunker-dock-heading { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bunker-dock-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.bunker-dock-heading span { font-size: 11.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.bunker-dock-mini { display: flex; gap: 3px; }
+.bunker-dock[data-open] .bunker-dock-mini { display: none; }
+.bunker-dock-mini i { width: 10px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.1); }
+.bunker-dock-mini i[data-status="done"] { background: var(--ink); }
+.bunker-dock-mini i[data-status="running"] { background: var(--ink); animation: bunker-pulse 1.4s ease-in-out infinite; }
+.bunker-dock-chevron { flex: none; width: 24px; height: 24px; display: grid; place-items: center; color: var(--dim); }
+.bunker-dock-chevron svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 160ms ease-out; }
+.bunker-dock:not([data-open]) .bunker-dock-chevron svg { transform: rotate(180deg); }
+
+/* The track: 11 nodes on a line, the line filled up to the last stage sent. */
+.bunker-dock-track { list-style: none; margin: 0; padding: 4px 8px 10px; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); }
+.bunker-dock-track li { position: relative; min-width: 0; }
+.bunker-dock-track li + li::before { content: ""; position: absolute; top: 14px; right: calc(50% + 13px); left: calc(-50% + 13px); height: 1px; background: rgb(255 255 255 / 0.1); }
+.bunker-dock-track li:is([data-status="done"], [data-status="running"]) + li::before { background: rgb(255 255 255 / 0.4); }
+.bunker-dock-track button { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: var(--dim); cursor: pointer; }
+.bunker-dock-node {
+  width: 26px; height: 26px; display: grid; place-items: center; border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  font: 500 10.5px/1 ui-monospace, "Geist Mono", monospace; font-variant-numeric: tabular-nums; transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.bunker-dock-node svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bunker-dock-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; }
+.bunker-dock-track button:hover .bunker-dock-node { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); color: var(--ink); }
+.bunker-dock-track button:hover .bunker-dock-label { color: var(--ink); }
+[data-status="done"] .bunker-dock-node { background: rgb(255 255 255 / 0.1); box-shadow: none; color: var(--ink); }
+[data-status="done"] .bunker-dock-label { color: var(--ink); }
+[data-status="running"] .bunker-dock-node { background: var(--ink); box-shadow: 0 0 0 4px rgb(255 255 255 / 0.08); color: #08090b; animation: bunker-ring 1.6s ease-out infinite; }
+[data-status="running"] .bunker-dock-label { color: var(--ink); font-weight: 600; }
+[data-status="next"] .bunker-dock-node { box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+[data-status="next"] .bunker-dock-label { color: var(--ink); }
+@keyframes bunker-ring { 0% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.25); } 100% { box-shadow: 0 0 0 7px rgb(255 255 255 / 0); } }
+@keyframes bunker-pulse { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { [data-status="running"] .bunker-dock-node, .bunker-dock-mini i { animation: none; } }
+
+.bunker-dock-next { display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 14px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--dim); }
+.bunker-dock-next > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bunker-dock-next em { margin-right: 6px; font-style: normal; font-weight: 600; color: var(--ink); }
+.bunker-dock-go { flex: none; height: 28px; padding: 0 12px; border-radius: 999px; border: 0; background: var(--ink); color: #08090b; font: 500 12px/1 var(--font); cursor: pointer; }
+.bunker-dock-go:disabled { background: rgb(255 255 255 / 0.08); color: var(--dim); cursor: default; }
+
+/* Header: the toggle on the left, the two browsers (the original in a new tab, your clone in the panel) on the right. */
+.bunker-dock-head { display: flex; align-items: center; padding-right: 8px; }
+.bunker-dock-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 6px 8px 8px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.bunker-dock-browse { flex: none; display: flex; gap: 6px; }
+.bunker-dock-browse button {
+  height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 11px 0 9px; border-radius: 999px; border: 1px solid var(--hairline);
+  background: none; color: var(--ink); font: 500 12px/1 var(--font); cursor: pointer; white-space: nowrap;
+}
+.bunker-dock-browse button:hover { background: #18181a; }
+.bunker-dock-browse svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+
+/* ~/bunker: the clones already started, one per folder. */
+.bunker-clone-error { margin: 0; font-size: 12.5px; color: var(--danger, #f87171); }
+.bunker-clone-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.bunker-clone-list button {
+  width: 100%; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--hairline);
+  background: rgb(255 255 255 / 0.015); color: var(--ink); text-align: left; cursor: pointer;
+}
+.bunker-clone-list button:hover { background: #141416; border-color: rgb(255 255 255 / 0.14); }
+.bunker-clone-list code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 11.5px/1.4 ui-monospace, "Geist Mono", monospace; color: var(--dim); }

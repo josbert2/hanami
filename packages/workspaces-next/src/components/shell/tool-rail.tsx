@@ -3,6 +3,7 @@ import { composerWorkspaceQuery } from "@/components/composer/composer-queries";
 import { useSidePanel, type SurfaceId } from "@/components/side-panel";
 import { SURFACE_TITLES } from "@/components/side-panel/side-panel-constants";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { ToolRailBunker } from "./tool-rail-bunker";
 import { RAIL_SLOTS } from "./tool-rail-slot";
 import "@/styles/tool-rail.css";
 
@@ -50,6 +51,7 @@ export const ToolRail = () => {
       <span className="tool-rail-sep" aria-hidden="true" />
       {BOTTOM.map(button)}
       <div className="tool-rail-slot" id={RAIL_SLOTS.run} />
+      <ToolRailBunker />
     </nav>
   );
 };

@@ -10,7 +10,7 @@ import { AttachmentList } from "./attachment-list";
 import { BranchChip } from "./branch-chip";
 import { CodeSearchChip } from "@/components/code-search/code-search-chip";
 import { CiteButton } from "./cite-button";
-import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS } from "./composer-constants";
+import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS, QUICK_ACTIONS } from "./composer-constants";
 import { AttachIcon, FolderIcon } from "./composer-icons";
 import { PotetoSuggestionCard } from "./poteto-suggestion";
 import { VerifyChip } from "./verify-chip";
@@ -29,6 +29,7 @@ import { ModelPicker } from "./model-picker";
 import { PickerSelect } from "./picker-select";
 import { describePickerOption } from "./picker-details";
 import { QuickActions } from "./quick-actions";
+import { BUNKER_QUICK_ACTIONS, isBunkerPath } from "@/components/views/bunker/bunker-constants";
 import { SendButton } from "./send-button";
 import { StashBadge, StashMenu } from "./stash-controls";
 import { ModePicker } from "./mode-picker";
@@ -83,6 +84,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const { data: agentLibrary = [] } = useQuery(agentLibraryQuery);
   const agents = agentLibrary.filter((agent) => agentAppliesTo(agent, workspaceId));
   const workspaceName = workspace?.name ?? workspaces?.find((candidate) => candidate.id === workspaceId)?.name ?? "";
+  const isBunker = isBunkerPath(workspaces?.find((candidate) => candidate.id === workspaceId)?.path);
 
   const rememberedRunId = useComposerStore((state) => state.runIdByWorkspace[workspaceId] ?? null);
   const busySend = useComposerStore((state) => state.busySend);
@@ -274,7 +276,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         }}
         onRemove={actions.removeQueued}
       />
-      <QuickActions isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
+      <QuickActions actions={isBunker ? BUNKER_QUICK_ACTIONS : QUICK_ACTIONS} isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
       {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}
