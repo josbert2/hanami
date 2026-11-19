@@ -26,7 +26,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "mochi-lens": "npm:@josbert2/mochi-lens@^1.0.17",
+    "mochi-lens": "npm:@josbert2/mochi-lens@^1.0.18",
     "pixelmatch": "^7.2.0",
     "pngjs": "^7.0.0",
     "tailwindcss": "^4.2.4",
