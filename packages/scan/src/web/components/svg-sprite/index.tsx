@@ -191,6 +191,34 @@ export const SvgSprite = () => {
         <path d="M12 19C15.31 19 18 16.31 18 13V8C18 4.69 15.31 2 12 2C8.69 2 6 4.69 6 8V13C6 16.31 8.69 19 12 19Z" /><path d="M3 11V13C3 17.97 7.03 22 12 22C16.97 22 21 17.97 21 13V11" /><path d="M9.10999 7.47969C10.89 6.82969 12.83 6.82969 14.61 7.47969" /><path d="M10.03 10.4799C11.23 10.1499 12.5 10.1499 13.7 10.4799" />
       </symbol>
 
+      <symbol id="icon-diagonal-up-right" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.43 21.5697L21.57 2.42969" /><path d="M14.21 2.42969H21.57V9.78969" />
+      </symbol>
+
+      <symbol id="icon-stop" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9.3 21H14.7C19.2 21 21 19.2 21 14.7V9.3C21 4.8 19.2 3 14.7 3H9.3C4.8 3 3 4.8 3 9.3V14.7C3 19.2 4.8 21 9.3 21Z" />
+      </symbol>
+
+      <symbol id="icon-circle" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" />
+      </symbol>
+
+      <symbol id="icon-edit-2" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.26 3.59924L5.04997 12.2892C4.73997 12.6192 4.43997 13.2692 4.37997 13.7192L4.00997 16.9592C3.87997 18.1292 4.71997 18.9292 5.87997 18.7292L9.09997 18.1792C9.54997 18.0992 10.18 17.7692 10.49 17.4292L18.7 8.73924C20.12 7.23924 20.76 5.52924 18.55 3.43924C16.35 1.36924 14.68 2.09924 13.26 3.59924Z" /><path d="M11.89 5.05078C12.32 7.81078 14.56 9.92078 17.34 10.2008" /><path d="M3 22H21" />
+      </symbol>
+
+      <symbol id="icon-text" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2.67004 7.17027V5.35027C2.67004 4.20027 3.60004 3.28027 4.74004 3.28027H19.26C20.41 3.28027 21.33 4.21027 21.33 5.35027V7.17027" /><path d="M12 20.7204V4.11035" /><path d="M8.06006 20.7197H15.9401" />
+      </symbol>
+
+      <symbol id="icon-reverse-left" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.62 3.53906L2 8.14906L6.62 12.7691" /><path d="M2 8.14844H15.85C17.48 8.14844 19.05 8.79844 20.2 9.94844C21.35 11.0984 22 12.6684 22 14.2984C22 15.9284 21.35 17.4984 20.2 18.6484C19.05 19.7984 17.48 20.4484 15.85 20.4484H8.16" />
+      </symbol>
+
+      <symbol id="icon-tick-circle" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22C17.5 22 22 17.5 22 12C22 6.5 17.5 2 12 2C6.5 2 2 6.5 2 12C2 17.5 6.5 22 12 22Z" /><path d="M7.75 11.9999L10.58 14.8299L16.25 9.16992" />
+      </symbol>
+
       <symbol id="icon-annotate" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
         <path d="M22 7.43v6c0 1.5-.5 2.75-1.38 3.63-.87.87-2.12 1.37-3.62 1.37v2.13c0 .8-.89 1.28-1.55.84L11 18.43H8.88c.08-.3.12-.61.12-.93a3.98 3.98 0 0 0-1.03-2.67A3.99 3.99 0 0 0 5 13.5c-1.12 0-2.14.46-2.87 1.21-.09-.4-.13-.83-.13-1.28v-6c0-3 2-5 5-5h10c3 0 5 2 5 5Z" /><path d="M9 17.5c0 .32-.04.63-.12.93-.09.4-.25.79-.46 1.13A3.97 3.97 0 0 1 5 21.5a3.92 3.92 0 0 1-2.66-1.03c-.3-.26-.56-.57-.76-.91A3.92 3.92 0 0 1 1 17.5c0-1.08.43-2.07 1.13-2.79A3.99 3.99 0 0 1 5 13.5c1.18 0 2.25.51 2.97 1.33.64.71 1.03 1.65 1.03 2.67Z" /><path d="M6.49 17.48H3.51" /><path d="M5 16.02v2.99" /><path d="M8.5 10.5h7" />
       </symbol>

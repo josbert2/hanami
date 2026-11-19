@@ -35,15 +35,21 @@ import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar
 interface ToolOption {
   id: DrawTool;
   label: string;
+  icon: string;
 }
 
 const TOOL_OPTIONS: Array<ToolOption> = [
-  { id: "flecha", label: "Flecha" },
-  { id: "rectangulo", label: "Recuadro" },
-  { id: "circulo", label: "Círculo" },
-  { id: "lapiz", label: "Lápiz" },
-  { id: "texto", label: "Texto" },
+  { id: "flecha", label: "Flecha", icon: "icon-diagonal-up-right" },
+  { id: "rectangulo", label: "Recuadro", icon: "icon-stop" },
+  { id: "circulo", label: "Círculo", icon: "icon-circle" },
+  { id: "lapiz", label: "Lápiz", icon: "icon-edit-2" },
+  { id: "texto", label: "Texto", icon: "icon-text" },
 ];
+
+const PANEL_STYLE = {
+  border: "1px solid rgba(255,255,255,0.08)",
+  fontFamily: "Inter, system-ui, sans-serif",
+};
 
 const DRAW_COLORS = ["#ef4444", "#8e61e3", "#f59e0b", "#22c55e", "#ffffff"];
 
@@ -167,7 +173,7 @@ const DrawSurface = () => {
   if (!destinationOptions.includes(destination.value)) destinationOptions.push(destination.value);
 
   return (
-    <div className="fixed inset-0 font-mono text-[11px]" style={{ zIndex: DRAW_OVERLAY_Z_INDEX }}>
+    <div className="fixed inset-0 text-[13px]" style={{ zIndex: DRAW_OVERLAY_Z_INDEX }}>
       <canvas
         ref={refCanvas}
         onPointerDown={startShape}
@@ -188,14 +194,19 @@ const DrawSurface = () => {
           }}
           onBlur={commitText}
           placeholder="Escribe y Enter"
-          className="absolute h-7 px-2 rounded bg-[#0a0a0a] text-[14px] text-white outline-none"
-          style={{ left: textDraft.value.point.x - 6, top: textDraft.value.point.y - 22, border: `1px solid ${color.value}` }}
+          className="absolute h-8 px-2.5 rounded-xl bg-[#121212] text-[14px] text-[#f5f5f4] outline-none"
+          style={{
+            left: textDraft.value.point.x - 6,
+            top: textDraft.value.point.y - 22,
+            border: `1px solid ${color.value}`,
+            fontFamily: PANEL_STYLE.fontFamily,
+          }}
         />
       )}
 
       <div
-        className="absolute left-1/2 top-4 -translate-x-1/2 flex items-center gap-1 p-1.5 rounded-lg bg-[#0a0a0a] text-white shadow-2xl"
-        style={{ border: "1px solid #222" }}
+        className="absolute left-1/2 top-4 flex items-center gap-0.5 p-1.5 rounded-full bg-[#121212] text-[#f5f5f4] shadow-2xl"
+        style={{ ...PANEL_STYLE, transform: "translateX(-50%)" }}
       >
         {TOOL_OPTIONS.map((toolOption) => (
           <button
@@ -206,46 +217,52 @@ const DrawSurface = () => {
               tool.value = toolOption.id;
             }}
             className={cn(
-              "h-7 px-2 rounded",
-              tool.value === toolOption.id ? "bg-[#8e61e3]/25 text-[#cdb8ff]" : "text-[#999] hover:text-white hover:bg-[#1e1e1e]",
+              "flex items-center gap-2 h-9 px-3 rounded-full font-medium whitespace-nowrap",
+              tool.value === toolOption.id
+                ? "bg-[#262626] text-[#f5f5f4]"
+                : "text-[#f5f5f4]/55 hover:text-[#f5f5f4] hover:bg-[#1c1c1c]",
             )}
           >
+            <Icon name={toolOption.icon} size={16} />
             {toolOption.label}
           </button>
         ))}
-        <span className="w-px h-5 mx-1 bg-[#222]" />
-        {DRAW_COLORS.map((drawColor) => (
-          <button
-            key={drawColor}
-            type="button"
-            aria-label={`Color ${drawColor}`}
-            aria-pressed={color.value === drawColor}
-            onClick={() => {
-              color.value = drawColor;
-            }}
-            className="w-5 h-5 rounded-full"
-            style={{
-              background: drawColor,
-              boxShadow: color.value === drawColor ? `0 0 0 2px #0a0a0a, 0 0 0 3.5px ${drawColor}` : "none",
-            }}
-          />
-        ))}
-        <span className="w-px h-5 mx-1 bg-[#222]" />
+        <span className="w-px h-5 mx-1.5 bg-white/10" />
+        <div className="flex items-center gap-2 px-1">
+          {DRAW_COLORS.map((drawColor) => (
+            <button
+              key={drawColor}
+              type="button"
+              aria-label={`Color ${drawColor}`}
+              aria-pressed={color.value === drawColor}
+              onClick={() => {
+                color.value = drawColor;
+              }}
+              className="w-5 h-5 rounded-full"
+              style={{
+                background: drawColor,
+                boxShadow: color.value === drawColor ? `0 0 0 2px #121212, 0 0 0 3.5px ${drawColor}` : "none",
+              }}
+            />
+          ))}
+        </div>
+        <span className="w-px h-5 mx-1.5 bg-white/10" />
         <button
           type="button"
           title="Deshacer (Ctrl+Z)"
+          aria-label="Deshacer"
           disabled={!shapes.value.length}
           onClick={() => {
             shapes.value = shapes.value.slice(0, -1);
           }}
-          className="h-7 px-2 rounded text-[#999] hover:text-white hover:bg-[#1e1e1e] disabled:opacity-40"
+          className="flex items-center justify-center w-9 h-9 rounded-full text-[#f5f5f4]/55 hover:text-[#f5f5f4] hover:bg-[#1c1c1c] disabled:opacity-40 disabled:hover:bg-transparent"
         >
-          Deshacer
+          <Icon name="icon-reverse-left" size={16} />
         </button>
         <button
           type="button"
           onClick={stopScreenDrawing}
-          className="h-7 px-2 rounded text-[#999] hover:text-white hover:bg-[#1e1e1e]"
+          className="h-9 px-3 rounded-full font-medium text-[#f5f5f4]/55 hover:text-[#f5f5f4] hover:bg-[#1c1c1c]"
         >
           Cancelar
         </button>
@@ -255,16 +272,17 @@ const DrawSurface = () => {
           onClick={() => {
             isComposing.value = true;
           }}
-          className="h-7 px-3 rounded bg-[#8e61e3] text-white hover:opacity-90 disabled:opacity-40"
+          className="flex items-center gap-2 h-9 pl-3 pr-4 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683] disabled:opacity-40"
         >
+          <Icon name="icon-tick-circle" size={16} />
           Listo
         </button>
       </div>
 
       {isComposing.value && (
         <div
-          className="absolute left-1/2 top-16 -translate-x-1/2 flex flex-col gap-2 w-[380px] p-3 rounded-lg bg-[#0a0a0a] text-white shadow-2xl"
-          style={{ border: "1px solid #222" }}
+          className="absolute left-1/2 top-[72px] flex flex-col gap-2 w-[400px] p-2 rounded-3xl bg-[#121212] text-[#f5f5f4] shadow-2xl"
+          style={{ ...PANEL_STYLE, transform: "translateX(-50%)" }}
         >
           <textarea
             autoFocus
@@ -274,10 +292,9 @@ const DrawSurface = () => {
             }}
             rows={3}
             placeholder="¿Qué tiene que hacer Claude con lo que marcaste?"
-            className="box-border w-full p-2 rounded bg-[#141414] text-[12px] leading-5 text-white resize-none outline-none focus:border-[#8e61e3]"
-            style={{ border: "1px solid #222" }}
+            className="box-border w-full px-3 py-2.5 rounded-2xl bg-[#1c1c1c] text-[13px] leading-5 text-[#f5f5f4] placeholder:text-[#f5f5f4]/35 resize-none outline-none border border-transparent focus:border-[#d4f36b]/60"
           />
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 px-1">
             {PRIORITY_OPTIONS.map((priorityOption) => (
               <button
                 key={priorityOption.id}
@@ -285,11 +302,11 @@ const DrawSurface = () => {
                 onClick={() => {
                   priority.value = priorityOption.id;
                 }}
-                className="h-6 px-2 rounded text-[10.5px]"
+                className="h-7 px-2.5 rounded-full text-[12px] font-medium"
                 style={{
-                  color: priority.value === priorityOption.id ? priorityOption.color : "#888",
-                  background: priority.value === priorityOption.id ? `${priorityOption.color}26` : "#141414",
-                  border: `1px solid ${priority.value === priorityOption.id ? `${priorityOption.color}99` : "#222"}`,
+                  color: priority.value === priorityOption.id ? priorityOption.color : "rgba(245,245,244,0.55)",
+                  background: priority.value === priorityOption.id ? `${priorityOption.color}26` : "#1c1c1c",
+                  border: `1px solid ${priority.value === priorityOption.id ? `${priorityOption.color}99` : "transparent"}`,
                 }}
               >
                 {priorityOption.label}
@@ -300,8 +317,7 @@ const DrawSurface = () => {
               onChange={(event) => {
                 destination.value = event.currentTarget.value;
               }}
-              className="ml-auto h-6 px-1 rounded bg-[#141414] text-white outline-none"
-              style={{ border: "1px solid #222" }}
+              className="ml-auto min-w-0 max-w-[160px] h-7 px-2 rounded-full bg-[#1c1c1c] text-[12px] text-[#f5f5f4] outline-none cursor-pointer"
             >
               {destinationOptions.map((destinationOption) => (
                 <option key={destinationOption} value={destinationOption}>
@@ -316,28 +332,27 @@ const DrawSurface = () => {
               onClick={() => {
                 isComposing.value = false;
               }}
-              className="h-7 px-2.5 rounded text-[#999] hover:text-white hover:bg-[#1e1e1e]"
+              className="h-9 px-3 rounded-full font-medium text-[#f5f5f4]/55 hover:text-[#f5f5f4] hover:bg-[#1c1c1c]"
             >
               Seguir dibujando
             </button>
             <button
               type="button"
               onClick={() => void send("cola")}
-              className="ml-auto flex items-center gap-1 h-7 px-2.5 rounded bg-[#1a1426] text-[#cdb8ff] hover:bg-[#221a33]"
-              style={{ border: "1px solid #3a2a5c" }}
+              className="ml-auto flex items-center gap-2 h-9 px-3.5 rounded-full bg-[#1c1c1c] font-medium hover:bg-[#262626]"
             >
-              <Icon name="icon-history" size={12} />A la cola
+              <Icon name="icon-history" size={14} />A la cola
             </button>
             <button
               type="button"
               onClick={() => void send("ahora")}
-              className="flex items-center gap-1 h-7 px-3 rounded bg-[#8e61e3] text-white hover:opacity-90"
+              className="flex items-center gap-2 h-9 pl-3.5 pr-4 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683]"
             >
-              <Icon name="icon-send" size={12} />
+              <Icon name="icon-send" size={14} />
               Enviar
             </button>
           </div>
-          {status.value && <div className="text-[10.5px] text-[#aaa]">{status.value}</div>}
+          {status.value && <div className="px-1 pb-0.5 text-[12px] text-[#f5f5f4]/55">{status.value}</div>}
         </div>
       )}
     </div>
