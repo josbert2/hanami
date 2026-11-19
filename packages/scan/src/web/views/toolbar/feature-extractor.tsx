@@ -3,13 +3,13 @@ import { useEffect } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { Icon } from "~web/components/icon";
 import { COMPANION_ATTACHMENT_ENDPOINT, OUTPUT_PREVIEW_Z_INDEX, REACT_SCAN_ROOT_ID } from "~web/constants";
-import { createAnnotation } from "~web/utils/agentation-server";
+import { ANY_AGENT, type ClaudeAgent, createAnnotation, fetchClaudeAgents } from "~web/utils/agentation-server";
 import { buildLensApiUrl } from "~web/utils/build-lens-api-url";
 import { captureElement } from "~web/utils/capture-element";
-import { buildFeaturePack, type FeaturePack, featurePackMarkdown } from "~web/utils/extract-feature";
+import { buildFeaturePack, type FeaturePack, featurePackMarkdown, type FeatureSection } from "~web/utils/extract-feature";
 import { fetchKitCatalog, fetchProjectSkills, loadKits, signalKits } from "~web/utils/lens-kits";
 import { CAPTURE_OVERLAY_SELECTOR } from "~web/utils/page-capture";
-import { readSavedDestination } from "./agentation-send-bar";
+import { getDestinationLabel, readSavedDestination } from "./agentation-send-bar";
 
 // "Extraer feature" in the toolbar: pick a part of any page, like Lens' inspector, and get it as one pack — HTML,
 // the CSS that touches it, its React components with their compiled (and, with a source map, original) code — to
@@ -263,6 +263,22 @@ const trimPack = (pack: FeaturePack, detail: PackDetail): FeaturePack => {
   return { ...pack, components: pack.components.map((component) => (component.original ? { ...component, code: "/* ver el código original arriba */" } : component)) };
 };
 
+// Sections the "Incluye" checks can leave out; the capture travels as its own file.
+const PACK_SECTIONS: Array<{ id: FeatureSection | "capture"; label: string }> = [
+  { id: "html", label: "HTML" },
+  { id: "css", label: "CSS" },
+  { id: "variables", label: "Variables" },
+  { id: "components", label: "Componentes" },
+  { id: "handlers", label: "Manejadores" },
+  { id: "capture", label: "Captura" },
+];
+
+// "Solo enviar": the pack goes to a session as context, without asking it to build anything yet.
+const CONTEXT_LINES = (name: string, url: string) => [
+  `Te paso como contexto la feature «${name}» que extraje de ${url}.`,
+  "Léela entera (el paquete y la captura adjuntos) y quédate con cómo está hecha. No construyas ni cambies nada todavía: respóndeme en dos líneas qué es y espera mis instrucciones.",
+];
+
 const SKILL_SUGGESTIONS = ["rea", "frontend-design", "baseline-ui", "impeccable"];
 
 const Stat = ({ value, label }: { value: number | string; label: string }) => (
@@ -299,6 +315,10 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   const projectSkills = useSignal<Array<string>>([]);
   const withProjectSkills = useSignal(true);
   const skillQuery = useSignal<string | null>(null);
+  const omitted = useSignal<Array<FeatureSection | "capture">>([]);
+  const isBuild = useSignal(true);
+  const destination = useSignal(readSavedDestination());
+  const agents = useSignal<Array<ClaudeAgent>>([]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -320,6 +340,11 @@ const FeatureDialog = ({ element }: { element: Element }) => {
         if (!isCancelled) catalog.value = (result.skills ?? []).map((skill) => skill.name);
       })
       .catch(() => undefined);
+    fetchClaudeAgents()
+      .then((claudeAgents) => {
+        if (!isCancelled) agents.value = claudeAgents;
+      })
+      .catch(() => undefined);
     fetchProjectSkills(location.origin)
       .then((result) => {
         if (!isCancelled) projectSkills.value = result.skills;
@@ -330,7 +355,9 @@ const FeatureDialog = ({ element }: { element: Element }) => {
     };
   }, [element]);
 
-  const markdown = pack.value ? featurePackMarkdown(trimPack(pack.value, detail.value)) : "";
+  const omittedSections = new Set(omitted.value.filter((section): section is FeatureSection => section !== "capture"));
+  const withCapture = !omitted.value.includes("capture");
+  const markdown = pack.value ? featurePackMarkdown(trimPack(pack.value, detail.value), omittedSections) : "";
   const fileName = pack.value ? `feature-${slugOf(pack.value.name)}.md` : "feature.md";
 
   const toggleSkill = (name: string) => {
@@ -359,21 +386,21 @@ const FeatureDialog = ({ element }: { element: Element }) => {
     status.value = "Subiendo el paquete…";
     try {
       const packPath = await uploadToLens(fileName, new Blob([markdown], { type: "text/markdown" }));
-      const capturePath = capture.value ? await uploadToLens(fileName.replace(/\.md$/, ".webp"), await dataUrlToBlob(capture.value)).catch(() => "") : "";
+      const capturePath = capture.value && withCapture ? await uploadToLens(fileName.replace(/\.md$/, ".webp"), await dataUrlToBlob(capture.value)).catch(() => "") : "";
       const extra = note.value.trim();
       await createAnnotation({
         comment: [
-          ...mode.value.lines(pack.value.name, pack.value.url),
+          ...(isBuild.value ? mode.value.lines(pack.value.name, pack.value.url) : CONTEXT_LINES(pack.value.name, pack.value.url)),
           ...(extra ? ["", `Además: ${extra}`] : []),
           "",
           "Archivos adjuntos (léelos desde el disco):",
           `- ${packPath}`,
           ...(capturePath ? [`- ${capturePath} (captura del original)`] : []),
         ].join("\n"),
-        element: `Feature extraída (${mode.value.label}): ${pack.value.name}`,
+        element: `Feature extraída (${isBuild.value ? mode.value.label : "contexto"}): ${pack.value.name}`,
         elementPath: pack.value.selector,
         attributes: {
-          destino: readSavedDestination(),
+          destino: destination.value,
           enviadoEn: new Date().toISOString(),
           modoEnvio: "ahora",
           tipo: "pedido",
@@ -383,7 +410,7 @@ const FeatureDialog = ({ element }: { element: Element }) => {
           ...(!withProjectSkills.value && { skillsProyecto: "no" }),
         },
       });
-      status.value = `Enviado a Claude (${mode.value.label}): lo ves en la isla`;
+      status.value = `Enviado a ${getDestinationLabel(destination.value)}: lo ves en la isla`;
     } catch (error) {
       status.value = `No se pudo enviar: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
@@ -394,6 +421,11 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   const result = pack.value;
   const query = skillQuery.value?.trim().toLowerCase() ?? "";
   const skillMatches = skillQuery.value === null ? [] : catalog.value.filter((name) => !skills.value.includes(name) && name.includes(query)).slice(0, 6);
+  const destinationOptions = [
+    { value: ANY_AGENT, label: getDestinationLabel(ANY_AGENT) },
+    ...agents.value.map((agent) => ({ value: agent.name, label: agent.name })),
+  ];
+  if (!destinationOptions.some((option) => option.value === destination.value)) destinationOptions.push({ value: destination.value, label: destination.value });
   const suggestions = [...new Set([...skills.value, ...SKILL_SUGGESTIONS])];
   return (
     <div
@@ -476,12 +508,35 @@ const FeatureDialog = ({ element }: { element: Element }) => {
 
         <div className="flex flex-col gap-2 min-h-0 overflow-y-auto">
           <div className="flex items-center">
-            <span className="text-[12px] font-medium text-[#f5f5f4]/55">¿Qué hace Claude con esto?</span>
+            <div className="flex gap-0.5 p-0.5 rounded-full bg-[#1c1c1c]" role="radiogroup" aria-label="Qué hacer">
+              {[
+                { value: true, label: "Construir" },
+                { value: false, label: "Solo enviar" },
+              ].map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={isBuild.value === option.value}
+                  onClick={() => {
+                    isBuild.value = option.value;
+                  }}
+                  className={`h-7 px-3 rounded-full text-[12.5px] font-medium ${isBuild.value === option.value ? "bg-[#f5f5f4] text-[#121212]" : "text-[#f5f5f4]/55 hover:text-[#f5f5f4]"}`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
             <button type="button" aria-label="Cerrar" onClick={closeDialog} className="ml-auto flex items-center justify-center w-8 h-8 rounded-full text-[#f5f5f4]/55 hover:text-[#f5f5f4] hover:bg-white/10">
               <Icon name="icon-close-circle" size={18} />
             </button>
           </div>
-          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Cómo emularla">
+          {!isBuild.value && (
+            <p className="m-0 px-3 py-2.5 rounded-2xl bg-[#1c1c1c] text-[12.5px] leading-5 text-[#f5f5f4]/55 text-pretty">
+              La sesión recibe el paquete como contexto y espera tus instrucciones: no construye nada.
+            </p>
+          )}
+          <div className={isBuild.value ? "flex flex-col gap-1.5" : "hidden"} role="radiogroup" aria-label="Cómo emularla">
             {EMULATE_MODES.map((option) => {
               const isOn = mode.value.id === option.id;
               const [command, description] = option.hint.startsWith("/") ? option.hint.split(": ") : ["", option.hint];
@@ -529,6 +584,20 @@ const FeatureDialog = ({ element }: { element: Element }) => {
               </button>
             ))}
           </div>
+          <span className="text-[11px] text-[#f5f5f4]/35">Incluye</span>
+          <div className="flex flex-wrap gap-1" aria-label="Incluye">
+            {PACK_SECTIONS.map((section) => (
+              <SkillChip
+                key={section.id}
+                name={section.label}
+                isOn={!omitted.value.includes(section.id)}
+                onClick={() => {
+                  omitted.value = omitted.value.includes(section.id) ? omitted.value.filter((id) => id !== section.id) : [...omitted.value, section.id];
+                }}
+              />
+            ))}
+          </div>
+          <span className="text-[11px] text-[#f5f5f4]/35">Kit y skills</span>
           <select
             aria-label="Kit"
             value={kitId.value}
@@ -617,6 +686,22 @@ const FeatureDialog = ({ element }: { element: Element }) => {
               <span className="ml-auto text-[12px] text-[#f5f5f4]/35 tabular-nums">+{projectSkills.value.length}</span>
             </button>
           )}
+          <label className="flex items-center gap-2 h-8 pl-3 pr-2 rounded-full bg-[#1c1c1c]">
+            <span className="shrink-0 text-[12px] text-[#f5f5f4]/55">Para</span>
+            <select
+              value={destination.value}
+              onChange={(event) => {
+                destination.value = event.currentTarget.value;
+              }}
+              className="flex-1 min-w-0 h-full bg-transparent text-[12.5px] font-medium text-[#f5f5f4] outline-none cursor-pointer"
+            >
+              {destinationOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <textarea
             value={note.value}
             onInput={(event) => {
@@ -635,8 +720,8 @@ const FeatureDialog = ({ element }: { element: Element }) => {
             onClick={() => void sendToClaude()}
             className="sticky bottom-0 flex-none inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683] disabled:opacity-50"
           >
-            <Icon name="icon-magic-star" size={16} />
-            {isSending.value ? "Enviando…" : mode.value.action}
+            <Icon name={isBuild.value ? "icon-magic-star" : "icon-send-2"} size={16} />
+            {isSending.value ? "Enviando…" : isBuild.value ? mode.value.action : "Enviar a la sesión"}
           </button>
         </div>
       </div>

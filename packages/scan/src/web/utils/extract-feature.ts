@@ -416,7 +416,10 @@ export const buildFeaturePack = async (root: Element, onProgress?: (step: string
 
 const fence = (language: string, text: string) => `\`\`\`${language}\n${text.replace(/```/g, "ʼʼʼ")}\n\`\`\``;
 
-export const featurePackMarkdown = (pack: FeaturePack) =>
+export type FeatureSection = "html" | "css" | "variables" | "components" | "handlers";
+
+// `omit` leaves whole sections out of the pack (the dialog's "Incluye" checks).
+export const featurePackMarkdown = (pack: FeaturePack, omit: ReadonlySet<FeatureSection> = new Set()) =>
   [
     `# Feature extraída: ${pack.name}`,
     "",
@@ -424,29 +427,30 @@ export const featurePackMarkdown = (pack: FeaturePack) =>
     `- Elemento: \`${pack.selector}\` (${pack.size})`,
     `- Tecnologías: ${pack.frameworks.join(", ") || "no detectadas"}`,
     `- Componentes: ${pack.components.length} · manejadores: ${pack.handlers.length} · con código original (source map): ${pack.components.filter((component) => component.original).length}`,
+    ...(omit.size ? [`- Secciones que no van en este paquete: ${[...omit].join(", ")}`] : []),
     "",
     "Es material de referencia para recrear cómo funciona esta parte en limpio: reconstruye la función y el comportamiento con tu propio código y diseño; no copies textos, marca ni recursos del original.",
-    "",
-    "## HTML",
-    fence("html", pack.html),
-    "",
-    "## CSS que lo afecta",
-    fence("css", pack.css || "/* sin reglas legibles */"),
-    ...(pack.variables.length ? ["", "### Variables CSS (valor en el elemento)", fence("css", pack.variables.join("\n"))] : []),
-    "",
-    "## Componentes de React",
-    ...(pack.components.length
-      ? pack.components.flatMap((component) => [
+    ...(omit.has("html") ? [] : ["", "## HTML", fence("html", pack.html)]),
+    ...(omit.has("css") ? [] : ["", "## CSS que lo afecta", fence("css", pack.css || "/* sin reglas legibles */")]),
+    ...(omit.has("variables") || !pack.variables.length ? [] : ["", "### Variables CSS (valor en el elemento)", fence("css", pack.variables.join("\n"))]),
+    ...(omit.has("components")
+      ? []
+      : [
           "",
-          `### ${component.name}${component.location ? ` · \`${component.location}\`` : ""}`,
-          ...(component.props.length ? ["Props:", ...component.props.map((prop) => `- ${prop}`)] : []),
-          ...(component.hooks.length ? ["Hooks (valor actual):", ...component.hooks.map((hook) => `- ${hook}`)] : []),
-          ...(component.original ? [`Código original (${component.original.file}):`, fence("tsx", component.original.code)] : []),
-          "Código compilado:",
-          fence("js", component.code),
-        ])
-      : ["", "No encontré componentes de React (la página no usa React o lo esconde)."]),
-    ...(pack.handlers.length
-      ? ["", "## Manejadores de eventos", ...pack.handlers.flatMap((handler) => ["", `### ${handler.element} · ${handler.event}`, fence("js", handler.code)])]
-      : []),
+          "## Componentes de React",
+          ...(pack.components.length
+            ? pack.components.flatMap((component) => [
+                "",
+                `### ${component.name}${component.location ? ` · \`${component.location}\`` : ""}`,
+                ...(component.props.length ? ["Props:", ...component.props.map((prop) => `- ${prop}`)] : []),
+                ...(component.hooks.length ? ["Hooks (valor actual):", ...component.hooks.map((hook) => `- ${hook}`)] : []),
+                ...(component.original ? [`Código original (${component.original.file}):`, fence("tsx", component.original.code)] : []),
+                "Código compilado:",
+                fence("js", component.code),
+              ])
+            : ["", "No encontré componentes de React (la página no usa React o lo esconde)."]),
+        ]),
+    ...(omit.has("handlers") || !pack.handlers.length
+      ? []
+      : ["", "## Manejadores de eventos", ...pack.handlers.flatMap((handler) => ["", `### ${handler.element} · ${handler.event}`, fence("js", handler.code)])]),
   ].join("\n");
