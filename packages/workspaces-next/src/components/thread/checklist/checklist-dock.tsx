@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CLOSE_X_PATHS } from "@/components/icons/close-x";
-import { itemHtml, NextLine, ProgressBar } from "./checklist";
+import { composerActions } from "@/components/composer/composer-store";
+import { CopyButton, itemHtml, NextLine, ProgressBar, SendGlyph, taskPrompt } from "./checklist";
 import type { ChecklistItemView, ChecklistView, SessionChecklists } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
 
@@ -42,6 +43,21 @@ const UpcomingItem = ({ item, listId, sessionId, onCheck }: { item: ChecklistIte
       />
       <span className="cl-dock-item-text" dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
       {item.status === "running" ? <span className="cl-dock-item-tag">En curso</span> : null}
+      <CopyButton item={item} />
+      {isDone ? null : (
+        <button
+          type="button"
+          className="cl-send"
+          title="Enviar esta tarea a Claude"
+          aria-label="Enviar esta tarea a Claude"
+          onClick={(event) => {
+            event.preventDefault();
+            composerActions().requestTaskSend([taskPrompt(item.text)]);
+          }}
+        >
+          <SendGlyph />
+        </button>
+      )}
     </label>
   );
 };

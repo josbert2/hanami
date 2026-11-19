@@ -38,7 +38,7 @@ const PhaseMark = ({ state }: { state: ChecklistPhaseView["state"] }) => (
   </span>
 );
 
-const SendGlyph = () => (
+export const SendGlyph = () => (
   <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
     <path d="M12 19V5M5 12l7-7 7 7" />
   </svg>
@@ -95,10 +95,12 @@ interface ItemProps {
 }
 
 // Copies the task as you read it (notes under it included), without the markdown marks.
-const CopyButton = ({ item }: { item: ChecklistItemView }) => {
+export const CopyButton = ({ item }: { item: ChecklistItemView }) => {
   const [isCopied, setIsCopied] = useState(false);
   const copy = (event: MouseEvent<HTMLButtonElement>) => {
-    const body = event.currentTarget.closest(".cl-item")?.querySelector<HTMLElement>(".cl-body, .cl-text");
+    // Inside the dock's label a click would also check the task.
+    event.preventDefault();
+    const body = event.currentTarget.closest(".cl-item, .cl-dock-item")?.querySelector<HTMLElement>(".cl-body, .cl-text, .cl-dock-item-text");
     const text = body?.innerText.trim() || [item.text, ...(item.notes ?? [])].join("\n");
     void navigator.clipboard.writeText(text).then(() => {
       setIsCopied(true);
