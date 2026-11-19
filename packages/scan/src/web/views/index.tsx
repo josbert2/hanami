@@ -27,6 +27,7 @@ import { CompanionIsland } from './toolbar/companion-island';
 import { QuickSendStrip } from './toolbar/quick-send-strip';
 import { SaveComponentModal } from './toolbar/save-component-modal';
 import { DrawOverlay } from './toolbar/draw-overlay';
+import { LensTooltip } from './toolbar/lens-tooltip';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -120,6 +121,7 @@ export const Content = () => {
       <CompanionIsland />
       <MusicMiniStatus />
       <Toolbar />
+      <LensTooltip />
     </div>
   );
 };
