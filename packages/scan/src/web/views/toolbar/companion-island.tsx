@@ -1030,12 +1030,12 @@ export const CompanionIsland = () => {
     {
       id: "music",
       label: "Música",
-      icon: "M6 3.4l7-1.6v8.4a2 2 0 11-1.4-1.9V4.5L7.4 5.5v6.3a2 2 0 11-1.4-1.9z",
+      icon: "icon-music",
     },
     {
       id: "settings",
       label: "Ajustes",
-      icon: "M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.5 1.5-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.5 1.5-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.5-1.5 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.5-1.5 1.6 1 1.2-.5zM8 5.6a2.4 2.4 0 100 4.8 2.4 2.4 0 000-4.8z",
+      icon: "icon-settings",
     },
   ];
   const pendingCount = annotations.filter((annotation) => annotation.status === "pending" && !annotation.attributes?.[BOARD_ATTRIBUTE]).length;
@@ -1197,16 +1197,7 @@ export const CompanionIsland = () => {
                       : "text-[#8b9099] hover:text-white hover:bg-white/10",
                   )}
                 >
-                  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d={tab.icon}
-                      fill={tab.id === "upload" ? "none" : "currentColor"}
-                      fillRule="evenodd"
-                      stroke={tab.id === "upload" ? "currentColor" : "none"}
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <Icon name={tab.icon} size={15} />
                 </button>
               );
             })}

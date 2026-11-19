@@ -498,6 +498,17 @@ export const start = () => {
     });
 
     if (IS_CLIENT) {
+      // Injected into any site (the «Lens · Nueva pestaña» extension sets the flag): a page without React still gets
+      // the bar for its DOM tools (island, captures, annotations, «Extraer feature») once it has loaded.
+      if (window.__REACT_SCAN_WITHOUT_REACT__) {
+        const showWithoutReact = () =>
+          setTimeout(() => {
+            if (!isInstrumentationActive()) initToolbar(!!options.value.showToolbar);
+          }, 1500);
+        if (document.readyState === "complete") showWithoutReact();
+        else window.addEventListener("load", showWithoutReact, { once: true });
+        return;
+      }
       setTimeout(() => {
         if (isInstrumentationActive()) return;
         // oxlint-disable-next-line no-console

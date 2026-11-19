@@ -3,6 +3,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { mockupStatuses } from "./mockups-db.mjs";
+import { normalizeOrigin } from "./page-origin.mjs";
 import { join, normalize } from "node:path";
 
 const MOCKUPS_DIRECTORY = join(homedir(), ".cache", "agentation", "mockups");
@@ -43,13 +44,8 @@ const readJson = (filePath, fallback) => {
   }
 };
 const expandHome = (path) => String(path ?? "").replace(/^~(?=\/|$)/, homedir()).replace(/\/+$/, "");
-const originOf = (url) => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
-};
+// localhost and 127.0.0.1 count as the same page, like the toolbar's workspace match in server.mjs.
+const originOf = (url) => normalizeOrigin(url) || null;
 
 const mockupDirectory = (mockupId) => {
   if (!MOCKUP_ID_PATTERN.test(mockupId)) throw new Error("Mockup inválido");

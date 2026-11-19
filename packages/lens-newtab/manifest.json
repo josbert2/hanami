@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Lens · Nueva pestaña",
   "description": "Tus workspaces de Lens en cada pestaña nueva: qué está trabajando, qué espera tu permiso y dónde quedaste.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
@@ -13,7 +13,8 @@
     "nativeMessaging",
     "tabs",
     "contextMenus",
-    "declarativeNetRequest"
+    "declarativeNetRequest",
+    "scripting"
   ],
   "host_permissions": [
     "http://localhost:4360/*",

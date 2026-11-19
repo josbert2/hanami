@@ -25,6 +25,7 @@ import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevi
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
 import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
 import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus } from "./doop.mjs";
+import { normalizeOrigin } from "./page-origin.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
 import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvFile, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
@@ -3106,25 +3107,32 @@ const askClaudeOnce = async (prompt, model = "claude-haiku-4-5") => {
 };
 
 const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+// Sites where you turned Mochi Lens on with the «Lens · Nueva pestaña» extension: their pages may talk to Workspaces
+// and to the lens server (lens-cors.ts reads the same file). Only the extension writes the list.
+const LENS_SITES_FILE = join(CONFIG_DIRECTORY, "lens-sitios.json");
+const lensSiteOrigins = () => {
+  try {
+    const sites = JSON.parse(readFileSync(LENS_SITES_FILE, "utf8"));
+    return new Set(Array.isArray(sites) ? sites.filter((site) => typeof site === "string") : []);
+  } catch {
+    return new Set();
+  }
+};
+const isLensPageOrigin = (origin) => LOCAL_ORIGIN.test(origin) || lensSiteOrigins().has(origin);
 const LENS_RECENT_MS = 2 * 60 * 1000;
 // Which workspace a page belongs to: the Agentation name its toolbar sends to, else the page's origin matched
-// against each workspace's dev URL (its own, or the one proyectos.json lists for its folder).
+// against each workspace's dev URL (its own, or the one proyectos.json lists for its folder); 127.0.0.1 and localhost
+// count as the same (normalizeOrigin).
 const lensWorkspaceFor = (agent, origin) => {
   const workspaces = readWorkspaces();
   if (agent && agent !== "*") {
     const byName = workspaces.find((workspace) => agentNameFor(workspace).toLowerCase() === agent.toLowerCase());
     if (byName) return byName;
   }
-  const originOf = (value) => {
-    try {
-      return new URL(value).origin;
-    } catch {
-      return "";
-    }
-  };
+  const pageOrigin = normalizeOrigin(origin);
   const projects = readJson(join(homedir(), ".config", "agentation", "proyectos.json"));
   const listedUrl = (workspace) => (Array.isArray(projects) ? projects : []).find((project) => project?.ruta && resolve(expandHome(project.ruta)) === workspace.path)?.url ?? "";
-  return workspaces.find((workspace) => origin && [workspace.devUrl, listedUrl(workspace)].some((value) => value && originOf(value) === origin)) ?? null;
+  return workspaces.find((workspace) => pageOrigin && [workspace.devUrl, listedUrl(workspace)].some((value) => value && normalizeOrigin(value) === pageOrigin)) ?? null;
 };
 // Where a project runs in dev when nobody said so: a local APP_URL in its .env (Laravel and friends), the port its
 // Vite config pins, a --port in its dev script, or the default port of the dev server that script starts.
@@ -3495,7 +3503,7 @@ const isTrustedRequest = (request) => {
   const host = request.headers.host;
   if (host && !isLocalHostname(host.replace(/:\d+$/, ""))) return false;
   const origin = request.headers.origin;
-  if (!origin || EXTRA_ALLOWED_ORIGINS.has(origin)) return true;
+  if (!origin || EXTRA_ALLOWED_ORIGINS.has(origin) || lensSiteOrigins().has(origin)) return true;
   try {
     const parsed = new URL(origin);
     if (["chrome-extension:", "moz-extension:", "tauri:"].includes(parsed.protocol)) return true;
@@ -3574,11 +3582,12 @@ const route = async (request, response) => {
   // answers its permissions. Only local pages get CORS; everything else stays same-origin.
   if (parts[1] === "lens") {
     const origin = request.headers.origin ?? "";
-    if (!LOCAL_ORIGIN.test(origin)) throw new HttpError(403, "Solo para páginas locales");
+    if (!isLensPageOrigin(origin)) throw new HttpError(403, "Solo para páginas locales o sitios con Mochi Lens");
     response.setHeader("Access-Control-Allow-Origin", origin);
     response.setHeader("Vary", "Origin");
     if (method === "OPTIONS") {
-      response.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "600" });
+      // A public site asking for localhost: Chrome's private-network preflight wants this header too.
+      response.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Allow-Private-Network": "true", "Access-Control-Max-Age": "600" });
       return response.end();
     }
     // Mochi (the character kept in ~/.config/react-scan-lens), so the island has it even when the lens server is down.
@@ -3985,6 +3994,23 @@ const route = async (request, response) => {
     } catch (error) {
       throw new HttpError(400, error.message);
     }
+  }
+  // The extension's list of sites with Mochi Lens, replaced whole each time it changes. Only the extension sets it.
+  if (parts[1] === "mochi-lens" && parts[2] === "sitios" && method === "POST") {
+    if (!String(request.headers.origin ?? "").startsWith("chrome-extension://")) throw new HttpError(403, "Solo la extensión");
+    const sites = (await readBody(request)).sitios;
+    const clean = (Array.isArray(sites) ? sites : []).filter((site) => typeof site === "string" && /^https?:\/\/[^/]+$/.test(site)).slice(0, 200);
+    mkdirSync(CONFIG_DIRECTORY, { recursive: true });
+    writeFileSync(LENS_SITES_FILE, `${JSON.stringify(clean, null, 2)}\n`);
+    return sendJson(response, 200, { sitios: clean });
+  }
+  // Mochi Lens on any site: Workspaces opens this URL and the «Lens · Nueva pestaña» extension catches it before it
+  // loads, turns the bar on for the site and goes there. Showing this page means the extension didn't catch it.
+  if (parts[1] === "mochi-lens" && parts[2] === "abrir" && method === "GET") {
+    const target = String(url.searchParams.get("url") ?? "");
+    const safe = /^https?:\/\//.test(target) ? target.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`) : "";
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    return response.end(`<!doctype html><meta charset="utf-8"><title>Mochi Lens</title><body style="font:14px system-ui;background:#0b0b0c;color:#ddd;display:grid;place-items:center;height:100vh;margin:0"><div style="max-width:440px;line-height:1.5"><h2 style="margin:0 0 8px;color:#fff">La extensión no tomó el pedido</h2><p>Para inyectar Mochi Lens hace falta la extensión «Lens · Nueva pestaña» 0.9 o más nueva. Si recién la actualizaste, recárgala en chrome://extensions.</p>${safe ? `<p><a style="color:#b8a2f0" href="${safe}">Abrir el sitio sin Mochi Lens</a></p>` : ""}</div></body>`);
   }
   // Bunker: each clone gets its own folder, ~/bunker/<app>, and its own workspace, so two clones never share replica/.
   // The app (URL or name) is kept in bunker.json for the session's guided steps. Found again if it already exists.

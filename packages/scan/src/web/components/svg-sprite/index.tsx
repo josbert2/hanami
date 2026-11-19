@@ -33,13 +33,12 @@ export const SvgSprite = () => {
         <line x1="6" y1="6" x2="18" y2="18" />
       </symbol>
 
-      <symbol id="icon-play" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polygon points="6 3 20 12 6 21 6 3" />
+      <symbol id="icon-play" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12V8.44c0-4.42 3.13-6.23 6.96-4.02l3.09 1.78 3.09 1.78c3.83 2.21 3.83 5.83 0 8.04l-3.09 1.78-3.09 1.78C7.13 21.79 4 19.98 4 15.56V12Z" />
       </symbol>
 
-      <symbol id="icon-pause" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="14" y="4" width="4" height="16" rx="1" />
-        <rect x="6" y="4" width="4" height="16" rx="1" />
+      <symbol id="icon-pause" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10.65 19.11V4.89C10.65 3.54 10.08 3 8.64 3H5.01C3.57 3 3 3.54 3 4.89v14.22C3 20.46 3.57 21 5.01 21h3.63c1.44 0 2.01-.54 2.01-1.89Z" /><path d="M21 19.11V4.89C21 3.54 20.43 3 18.99 3h-3.63c-1.43 0-2.01.54-2.01 1.89v14.22c0 1.35.57 1.89 2.01 1.89h3.63c1.44 0 2.01-.54 2.01-1.89Z" />
       </symbol>
 
       <symbol id="icon-sparkles" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -148,21 +147,48 @@ export const SvgSprite = () => {
         <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
       </symbol>
 
-      <symbol id="icon-annotate" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />
-        <path d="M12 7v6" />
-        <path d="M9 10h6" />
+      <symbol id="icon-camera" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.76 22h10.48c2.76 0 3.86-1.69 3.99-3.75l.52-8.26A3.753 3.753 0 0 0 18 6c-.61 0-1.17-.35-1.45-.89l-.72-1.45C15.37 2.75 14.17 2 13.15 2h-2.29c-1.03 0-2.23.75-2.69 1.66l-.72 1.45C7.17 5.65 6.61 6 6 6 3.83 6 2.11 7.83 2.25 9.99l.52 8.26C2.89 20.31 4 22 6.76 22Z" /><path d="M10.5 8h3" /><path d="M12 18c1.79 0 3.25-1.46 3.25-3.25S13.79 11.5 12 11.5s-3.25 1.46-3.25 3.25S10.21 18 12 18Z" />
       </symbol>
 
-      <symbol id="icon-smartphone" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
-        <path d="M12 18h.01" />
+      <symbol id="icon-record" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11.97 22c5.52 0 10-4.48 10-10s-4.48-10-10-10-10 4.48-10 10 4.48 10 10 10Z" /><path d="M12 16.23a4.23 4.23 0 1 0 0-8.46 4.23 4.23 0 0 0 0 8.46Z" />
       </symbol>
 
-      <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9 18V5l12-2v13" />
-        <circle cx="6" cy="18" r="3" />
-        <circle cx="18" cy="16" r="3" />
+      <symbol id="icon-pen-brush" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15.7402 20.0102L20.0102 15.7402" /><path d="M3.85986 8.29986L8.29986 3.85986" /><path d="M12.3198 7.87L7.09977 2.65C6.67977 2.23 6.11977 2 5.52977 2C4.93977 2 4.36977 2.23 3.95977 2.65L2.65977 3.95C2.23977 4.37 2.00977 4.93 2.00977 5.52C2.00977 6.11 2.23977 6.67 2.65977 7.09L8.10977 12.54" /><path d="M16.1302 11.6899L19.3602 14.9199C19.8502 15.4099 20.2202 15.9999 20.4302 16.6599L21.9702 21.2799C22.0402 21.4799 21.9802 21.6999 21.8402 21.8499C21.7002 21.9999 21.4702 22.0499 21.2702 21.9799L16.6502 20.4399C15.9902 20.2199 15.4002 19.8499 14.9102 19.3699L11.4502 15.9099" /><path d="M6.2002 15.3799C7.7402 12.8299 9.6102 10.4899 11.7602 8.4199C16.2302 3.9399 20.7202 1.1699 21.7802 2.2299C22.8402 3.2899 20.0602 7.7699 15.5802 12.2499C13.5102 14.3999 11.1802 16.2599 8.6202 17.8099" /><path d="M6.41018 21.2099L3.39018 21.9699C3.01018 22.0599 2.61018 21.9499 2.33018 21.6799C2.05018 21.3999 1.94018 20.9999 2.04018 20.6199L2.80018 17.5899C3.13018 16.2599 4.32018 15.3299 5.69018 15.3399C7.33018 15.3399 8.67018 16.6799 8.66018 18.3199C8.66018 19.6899 7.73018 20.8799 6.40018 21.2099H6.41018Z" />
+      </symbol>
+
+      <symbol id="icon-mouse-cursor" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13.0699 16.2798L16.2799 13.0698C16.4199 12.9298 16.4699 12.7298 16.4199 12.5398C16.3699 12.3498 16.2199 12.1998 16.0299 12.1498L11.5899 10.9198C11.3999 10.8698 11.1899 10.9198 11.0499 11.0598C10.9099 11.1998 10.8499 11.4098 10.9099 11.5998L12.1399 16.0398C12.1899 16.2298 12.3399 16.3798 12.5299 16.4298C12.7199 16.4798 12.9199 16.4298 13.0599 16.2898L13.0699 16.2798Z" /><path d="M16.1701 16.1701L15.0601 15.0601" /><path d="M8.03988 15.7601C5.90988 13.6301 5.90988 10.1801 8.03988 8.05014C10.1699 5.92014 13.6199 5.92014 15.7499 8.05014" /><path d="M16.44 2H7.56C4.4893 2 2 4.4893 2 7.56V16.44C2 19.5107 4.4893 22 7.56 22H16.44C19.5107 22 22 19.5107 22 16.44V7.56C22 4.4893 19.5107 2 16.44 2Z" />
+      </symbol>
+
+      <symbol id="icon-frame-select" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17.5599 4.22021H6.43994" /><path d="M6.44 4.22C6.44 5.45 5.45 6.44 4.22 6.44C2.99 6.44 2 5.45 2 4.22C2 2.99 2.99 2 4.22 2C5.45 2 6.44 2.99 6.44 4.22Z" /><path d="M21.2199 16.6502L18.4899 17.8002C18.1799 17.9302 17.9399 18.1702 17.8099 18.4802L16.6599 21.2202C16.4499 21.7202 15.9499 22.0302 15.4099 22.0002C14.8699 21.9702 14.4099 21.6002 14.2599 21.0802L12.0699 13.6402C11.9399 13.1902 12.0699 12.7102 12.3899 12.3802C12.7199 12.0502 13.2099 11.9302 13.6499 12.0602L21.0899 14.2502C21.6099 14.4002 21.9699 14.8602 21.9999 15.4002C22.0299 15.9402 21.7199 16.4402 21.2199 16.6502Z" /><path d="M4.22021 6.43994V17.5499" /><path d="M19.7798 9.7802V6.4502" /><path d="M17.5601 4.22C17.5601 2.99 18.5501 2 19.7801 2C21.0101 2 22.0001 2.99 22.0001 4.22C22.0001 5.45 21.0101 6.44 19.7801 6.44C18.5501 6.44 17.5601 5.45 17.5601 4.22Z" /><path d="M9.7802 19.7798H6.4502" /><path d="M4.22 22.0001C2.99 22.0001 2 21.0101 2 19.7801C2 18.5501 2.99 17.5601 4.22 17.5601C5.45 17.5601 6.44 18.5501 6.44 19.7801C6.44 21.0101 5.45 22.0001 4.22 22.0001Z" />
+      </symbol>
+
+      <symbol id="icon-monitor" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.44 2H17.55C21.11 2 22 2.89 22 6.44V12.77C22 16.33 21.11 17.21 17.56 17.21H6.44C2.89 17.22 2 16.33 2 12.78V6.44C2 2.89 2.89 2 6.44 2Z" /><path d="M12 17.2207V22.0007" /><path d="M2 13H22" /><path d="M7.5 22H16.5" />
+      </symbol>
+
+      <symbol id="icon-document-text" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 7V17C21 20 19.5 22 16 22H8C4.5 22 3 20 3 17V7C3 4 4.5 2 8 2H16C19.5 2 21 4 21 7Z" /><path d="M14.5 4.5V6.5C14.5 7.6 15.4 8.5 16.5 8.5H18.5" /><path d="M8 13H12" /><path d="M8 17H16" />
+      </symbol>
+
+      <symbol id="icon-gallery" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 22H15C20 22 22 20 22 15V9C22 4 20 2 15 2H9C4 2 2 4 2 9V15C2 20 4 22 9 22Z" /><path d="M9 10C10.1046 10 11 9.10457 11 8C11 6.89543 10.1046 6 9 6C7.89543 6 7 6.89543 7 8C7 9.10457 7.89543 10 9 10Z" /><path d="M2.67004 18.9496L7.60004 15.6396C8.39004 15.1096 9.53004 15.1696 10.24 15.7796L10.57 16.0696C11.35 16.7396 12.61 16.7396 13.39 16.0696L17.55 12.4996C18.33 11.8296 19.59 11.8296 20.37 12.4996L22 13.8996" />
+      </symbol>
+
+      <symbol id="icon-annotate" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 7.43v6c0 1.5-.5 2.75-1.38 3.63-.87.87-2.12 1.37-3.62 1.37v2.13c0 .8-.89 1.28-1.55.84L11 18.43H8.88c.08-.3.12-.61.12-.93a3.98 3.98 0 0 0-1.03-2.67A3.99 3.99 0 0 0 5 13.5c-1.12 0-2.14.46-2.87 1.21-.09-.4-.13-.83-.13-1.28v-6c0-3 2-5 5-5h10c3 0 5 2 5 5Z" /><path d="M9 17.5c0 .32-.04.63-.12.93-.09.4-.25.79-.46 1.13A3.97 3.97 0 0 1 5 21.5a3.92 3.92 0 0 1-2.66-1.03c-.3-.26-.56-.57-.76-.91A3.92 3.92 0 0 1 1 17.5c0-1.08.43-2.07 1.13-2.79A3.99 3.99 0 0 1 5 13.5c1.18 0 2.25.51 2.97 1.33.64.71 1.03 1.65 1.03 2.67Z" /><path d="M6.49 17.48H3.51" /><path d="M5 16.02v2.99" /><path d="M8.5 10.5h7" />
+      </symbol>
+
+      <symbol id="icon-smartphone" viewBox="-4 -2 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M16 5v10c0 4-1 5-5 5H5c-4 0-5-1-5-5V5c0-4 1-5 5-5h6c4 0 5 1 5 5Z" /><path d="M10 3.5H6" /><path d="M8 17.1a1.55 1.55 0 1 0 0-3.1 1.55 1.55 0 0 0 0 3.1Z" />
+      </symbol>
+
+      <symbol id="icon-music" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6.28 22a3.12 3.12 0 1 0 0-6.24 3.12 3.12 0 0 0 0 6.24Z" /><path d="M20.84 16.8V4.6c0-2.6-1.63-2.96-3.28-2.51l-6.24 1.7C10.18 4.1 9.4 5 9.4 6.3v12.57" /><path d="M17.72 19.92a3.12 3.12 0 1 0 0-6.24 3.12 3.12 0 0 0 0 6.24Z" /><path d="M9.4 9.52 20.84 6.4" />
       </symbol>
 
       <symbol id="icon-skip-back" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -251,8 +277,8 @@ export const SvgSprite = () => {
         <path d="m9 18 6-6-6-6" />
       </symbol>
 
-      <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />
+      <symbol id="icon-settings" viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 9.11v5.77c0 2.12 0 2.12 2 3.47l5.5 3.18c.83.48 2.18.48 3 0l5.5-3.18c2-1.35 2-1.35 2-3.46V9.11c0-2.11 0-2.11-2-3.46l-5.5-3.18c-.82-.48-2.17-.48-3 0L5 5.65C3 7 3 7 3 9.11Z" /><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" />
       </symbol>
 
       <symbol id="icon-flame" viewBox="0 0 24 24">

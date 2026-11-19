@@ -1,3 +1,4 @@
+import { Icon } from "~web/components/icon";
 import { placePopupMenu, type PopupMenuPosition } from "~web/utils/place-popup-menu";
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
@@ -147,10 +148,7 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
             <RecordingTimer startedAt={recordingState.startedAt} />
           </>
         ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />
-          </svg>
+          <Icon name="icon-record" size={16} />
         )}
       </button>
       {isMenuOpen.value &&

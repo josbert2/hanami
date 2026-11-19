@@ -29,6 +29,8 @@ declare global {
   interface Window {
     reactScan: Scan;
     __REACT_SCAN_TOOLBAR_CONTAINER__?: HTMLDivElement;
+    /** Set by whoever injects the bar into any site: show it even if the page has no React. */
+    __REACT_SCAN_WITHOUT_REACT__?: boolean;
     __REACT_SCAN_VERSION__?: string;
     __REACT_SCAN_EXTENSION__?: boolean;
     __REACT_GRAB__?: unknown;
