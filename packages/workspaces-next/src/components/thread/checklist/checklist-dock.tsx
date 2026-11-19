@@ -7,7 +7,6 @@ import { useIsTaskSent, useSentTaskStore } from "./sent-task-store";
 
 // Past this many items the per-task segments get too thin to read: the plain bar takes over.
 const MAX_SEGMENTS = 12;
-const UPCOMING_LIMIT = 3;
 
 const ListIcon = () => (
   <svg className="cl-dock-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
@@ -69,7 +68,7 @@ interface ChecklistDockProps {
 }
 
 // The session's active plan over the composer (mockup manual-20261116-1600-barra-lista-tareas, variante 2): one line
-// with a segment per task and what's next; the chevron drops the next three, checkable right there. With the panel
+// with a segment per task and what's next; the chevron drops what's left to do, scrollable and checkable right there. With the panel
 // pinned it's redundant and steps aside. Hiding it lasts until Claude gives another list.
 export const ChecklistDock = ({ checklists, sessionId }: ChecklistDockProps) => {
   const doc = useChecklistDoc(sessionId);
@@ -87,8 +86,6 @@ export const ChecklistDock = ({ checklists, sessionId }: ChecklistDockProps) => 
   const isComplete = list.total > 0 && list.done === list.total;
   // While open, what was just checked here stays in place (struck through) instead of jumping out from under the cursor.
   const upcoming = items.filter((item) => item.status !== "done" || checkedHere.includes(item.key)).toSorted((a, b) => Number(b.status === "running") - Number(a.status === "running"));
-  const shown = upcoming.slice(0, UPCOMING_LIMIT);
-  const later = items.length - list.done - shown.filter((item) => item.status !== "done").length;
   const canOpen = items.length > 0 && !isComplete;
   return (
     <div className="cl-dock" data-open={(isOpen && canOpen) || undefined} data-complete={isComplete || undefined}>
@@ -125,12 +122,14 @@ export const ChecklistDock = ({ checklists, sessionId }: ChecklistDockProps) => 
       </div>
       {isOpen && canOpen ? (
         <div className="cl-dock-list">
-          {shown.map((item) => (
-            <UpcomingItem key={item.key} item={item} listId={list.id} sessionId={sessionId} onCheck={(key) => setCheckedHere((current) => (current.includes(key) ? current : [...current, key]))} />
-          ))}
+          {/* Every task still to do, about four in view and the rest a scroll away. */}
+          <div className="cl-dock-scroll">
+            {upcoming.map((item) => (
+              <UpcomingItem key={item.key} item={item} listId={list.id} sessionId={sessionId} onCheck={(key) => setCheckedHere((current) => (current.includes(key) ? current : [...current, key]))} />
+            ))}
+          </div>
           <div className="cl-dock-more">
-            {list.done} {list.done === 1 ? "hecha" : "hechas"}
-            {later > 0 ? ` · ${later} más después` : ""}
+            {list.done} {list.done === 1 ? "hecha" : "hechas"} · {list.total - list.done} por hacer
           </div>
         </div>
       ) : null}
