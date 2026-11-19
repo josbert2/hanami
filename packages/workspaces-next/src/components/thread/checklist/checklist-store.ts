@@ -76,6 +76,8 @@ interface ChecklistStoreState {
   openSessionId: string | null;
   setCurrent: (sessionId: string | null, checklists: SessionChecklists) => void;
   toggle: (sessionId: string, listId: string, itemKey: string, text: string, done: boolean, isClaudeDone: boolean) => void;
+  /** Claude did the task you sent it: done, and nothing to tell it. */
+  resolve: (sessionId: string, listId: string, itemKey: string, text: string) => void;
   hide: (sessionId: string, listId: string) => void;
   openPanel: (sessionId: string, listId?: string | null) => void;
   closePanel: () => void;
@@ -101,6 +103,8 @@ export const useChecklistStore = create<ChecklistStoreState>((set) => {
         else listMarks[itemKey] = { done, at: Date.now(), sent: false, text };
         return { ...doc, marks: { ...doc.marks, [listId]: listMarks } };
       }),
+    resolve: (sessionId, listId, itemKey, text) =>
+      update(sessionId, (doc) => ({ ...doc, marks: { ...doc.marks, [listId]: { ...doc.marks[listId], [itemKey]: { done: true, at: Date.now(), sent: true, text } } } })),
     hide: (sessionId, listId) => update(sessionId, (doc) => ({ ...doc, hidden: [...doc.hidden.filter((id) => id !== listId), listId] })),
     openPanel: (sessionId, listId = null) => {
       update(sessionId, (doc) => ({ ...doc, panelListId: listId, hidden: listId ? doc.hidden.filter((id) => id !== listId) : doc.hidden }));

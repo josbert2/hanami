@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { CLOSE_X_PATHS } from "@/components/icons/close-x";
-import { composerActions } from "@/components/composer/composer-store";
 import { CopyButton, itemHtml, NextLine, ProgressBar, SendGlyph, taskPrompt } from "./checklist";
 import type { ChecklistItemView, ChecklistView, SessionChecklists } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
+import { useIsTaskSent, useSentTaskStore } from "./sent-task-store";
 
 // Past this many items the per-task segments get too thin to read: the plain bar takes over.
 const MAX_SEGMENTS = 12;
@@ -34,17 +34,18 @@ const Segments = ({ items }: { items: ChecklistItemView[] }) => (
 const UpcomingItem = ({ item, listId, sessionId, onCheck }: { item: ChecklistItemView; listId: string; sessionId: string; onCheck: (key: string) => void }) => {
   const toggle = useChecklistStore((state) => state.toggle);
   const isDone = item.status === "done";
+  const isSent = useIsTaskSent(sessionId, listId, item.key) && !isDone;
   return (
-    <label className="cl-dock-item" data-status={item.status}>
+    <label className="cl-dock-item" data-status={isSent ? "running" : item.status}>
       <input type="checkbox" className="cl-box" checked={isDone} onChange={(event) => {
           onCheck(item.key);
           toggle(sessionId, listId, item.key, item.text, event.target.checked, item.claudeStatus === "done");
         }}
       />
       <span className="cl-dock-item-text" dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
-      {item.status === "running" ? <span className="cl-dock-item-tag">En curso</span> : null}
+      {isSent ? <span className="cl-dock-item-tag">Procesando</span> : item.status === "running" ? <span className="cl-dock-item-tag">En curso</span> : null}
       <CopyButton item={item} />
-      {isDone ? null : (
+      {isDone || isSent ? null : (
         <button
           type="button"
           className="cl-send"
@@ -52,7 +53,7 @@ const UpcomingItem = ({ item, listId, sessionId, onCheck }: { item: ChecklistIte
           aria-label="Enviar esta tarea a Claude"
           onClick={(event) => {
             event.preventDefault();
-            composerActions().requestTaskSend([taskPrompt(item.text)]);
+            useSentTaskStore.getState().send({ sessionId, listId, key: item.key, text: item.text }, taskPrompt(item.text));
           }}
         >
           <SendGlyph />

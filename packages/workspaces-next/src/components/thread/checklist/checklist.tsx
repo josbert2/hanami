@@ -7,7 +7,7 @@ import { escapeHtml } from "../utils/escape-html";
 import type { ChecklistChange, ChecklistItemView, ChecklistPhaseView, ChecklistView } from "./checklist-model";
 import type { ChecklistStatus } from "./checklist-parse";
 import { useChecklistStore } from "./checklist-store";
-import { composerActions } from "@/components/composer/composer-store";
+import { useIsTaskSent, useSentTaskStore } from "./sent-task-store";
 import { useTaskPickStore } from "./task-pick-store";
 import { openPlanView } from "./plan-view-store";
 
@@ -121,6 +121,8 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   const toggle = useChecklistStore((state) => state.toggle);
   const isPicked = useTaskPickStore((state) => state.listId === listId && Boolean(state.picked[item.key]));
   const isDone = item.status === "done";
+  const isSent = useIsTaskSent(sessionId, listId, item.key) && !isDone;
+  const status = isSent ? "running" : item.status;
   const setDone = (done: boolean) => {
     if (sessionId) toggle(sessionId, listId, item.key, item.text, done, item.claudeStatus === "done");
   };
@@ -132,7 +134,7 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
   };
   const who = item.by === "user" ? "Lo marcaste tú" : "Según Claude";
   return (
-    <li className="cl-item" data-picked={isPicked || undefined} data-status={item.status} data-depth={item.depth || undefined} data-by={item.by}>
+    <li className="cl-item" data-picked={isPicked || undefined} data-status={status} data-depth={item.depth || undefined} data-by={item.by}>
       <input
         id={id}
         type="checkbox"
@@ -165,7 +167,7 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
         {STATUS_LABEL[item.status]}. {who}
         {item.isUnsent ? ". Se le avisa a Claude con tu próximo mensaje" : ""}
       </span>
-      {item.status === "running" ? <PixelLoader className="cl-loader" ariaLabel="En curso" /> : null}
+      {status === "running" ? <PixelLoader className="cl-loader" ariaLabel={isSent ? "Procesando" : "En curso"} /> : null}
       {item.isUnsent ? <span className="cl-unsent" title="Se le avisa a Claude con tu próximo mensaje" aria-hidden="true" /> : null}
       <CopyButton item={item} />
       {sessionId && !isDone ? (
@@ -176,8 +178,8 @@ const ChecklistItem = memo(({ item, listId, sessionId }: ItemProps) => {
       {sessionId && !isDone ? (
         <TaskAssign sessionId={sessionId} text={item.text} />
       ) : null}
-      {sessionId && !isDone ? (
-        <button type="button" className="cl-send" title="Enviar esta tarea a Claude" aria-label="Enviar esta tarea a Claude" onClick={() => composerActions().requestTaskSend([taskPrompt(item.text)])}>
+      {sessionId && !isDone && !isSent ? (
+        <button type="button" className="cl-send" title="Enviar esta tarea a Claude" aria-label="Enviar esta tarea a Claude" onClick={() => useSentTaskStore.getState().send({ sessionId, listId, key: item.key, text: item.text }, taskPrompt(item.text))}>
           <SendGlyph />
         </button>
       ) : null}
