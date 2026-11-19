@@ -412,19 +412,23 @@ export const FeatureExtractor = () => {
   return null;
 };
 
-// Toolbar button: Iconsax "code" (linear), like the other tools' strokes.
-export const FeatureButton = () => (
+// Toolbar button: Iconsax "code" (linear), like the other tools' strokes. `isCompact` is the island's round one.
+export const FeatureButton = (props: { isCompact?: boolean }) => (
   <div className="h-full flex items-center justify-center">
     <button
       type="button"
-      id="react-scan-extract-feature"
+      id={props.isCompact ? undefined : "react-scan-extract-feature"}
       title="Extraer feature: su HTML, CSS y código para copiarla o emularla"
       aria-label="Extraer feature"
       onClick={() => {
         signalFeaturePicker.value = !signalFeaturePicker.value;
       }}
-      className="button flex items-center justify-center h-full pl-2.5 pr-2.5"
-      style={{ color: signalFeaturePicker.value || signalFeatureTarget.value ? "#8e61e3" : "#999" }}
+      className={
+        props.isCompact
+          ? "flex items-center justify-center w-7 h-7 rounded-full hover:bg-white/10"
+          : "button flex items-center justify-center h-full pl-2.5 pr-2.5"
+      }
+      style={{ color: signalFeaturePicker.value || signalFeatureTarget.value ? "#8e61e3" : props.isCompact ? undefined : "#999" }}
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M9.00002 13C8.34002 13.33 7.79002 13.82 7.38002 14.43C7.15002 14.78 7.15002 15.22 7.38002 15.57C7.79002 16.18 8.34002 16.67 9.00002 17" />
