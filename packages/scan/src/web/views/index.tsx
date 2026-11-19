@@ -4,6 +4,7 @@ import type { ReactNode } from 'preact/compat';
 import { Store } from '~core/index';
 import { signalWidgetViews } from '~web/state';
 import { cn } from '~web/utils/helpers';
+import { signalIsBottomBarHidden } from '~web/utils/companion-settings';
 import { Header } from '~web/widget/header';
 import { ViewInspector } from './inspector';
 import { Toolbar } from './toolbar';
@@ -120,7 +121,10 @@ export const Content = () => {
       <MobileStage />
       <CompanionIsland />
       <MusicMiniStatus />
-      <Toolbar />
+      {/* With the island on, its row of tools is the toolbar: a view opened from it shows without this one. */}
+      <div className={signalIsBottomBarHidden.value ? 'hidden' : 'contents'}>
+        <Toolbar />
+      </div>
       <LensTooltip />
     </div>
   );
