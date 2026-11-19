@@ -48,14 +48,24 @@ interface SourceOption {
   value: RecordingSource;
   label: string;
   description: string;
+  icon: string;
+  shortcut: string;
 }
 
+// «Esta pestaña» is the main action (lime, like «Dibujar encima» in the capture menu).
 const SOURCE_OPTIONS: Array<SourceOption> = [
-  { value: "esta", label: "Esta pestaña", description: "Con pasos y zoom en los clics" },
-  { value: "otra", label: "Otra pestaña o ventana", description: "Elige cualquier pestaña, ventana o pantalla" },
+  { value: "esta", label: "Esta pestaña", description: "Con pasos y zoom en los clics", icon: "icon-record", shortcut: "T" },
+  {
+    value: "otra",
+    label: "Otra pestaña o ventana",
+    description: "Pestaña, ventana o pantalla",
+    icon: "icon-monitor",
+    shortcut: "O",
+  },
 ];
 
 const MENU_GAP_PX = 8;
+const MENU_WIDTH_PX = 300;
 
 // `isCompact` is the island's round button; the toolbar keeps the full-height one.
 export const RecordButton = (props: { isCompact?: boolean }) => {
@@ -109,9 +119,31 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
       );
       if (!isInside) isMenuOpen.value = false;
     };
+    // With the menu open (and not typing a new workspace), T and O start each recording and Escape closes it.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || newWorkspaceName.value !== null) return;
+      if (event.key === "Escape") {
+        isMenuOpen.value = false;
+        return;
+      }
+      const option = SOURCE_OPTIONS.find((sourceOption) => sourceOption.shortcut === event.key.toUpperCase());
+      if (!option) return;
+      event.preventDefault();
+      event.stopPropagation();
+      startRecording(option);
+    };
     document.addEventListener("pointerdown", handlePointerDown, true);
-    return () => document.removeEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown, true);
+      document.removeEventListener("keydown", handleKeyDown, true);
+    };
   }, [isMenuOpen.value]);
+
+  const startRecording = (sourceOption: SourceOption) => {
+    isMenuOpen.value = false;
+    void startScreenRecording(sourceOption.value, isMicrophoneOn.value);
+  };
 
   const shadowRoot = document.getElementById(REACT_SCAN_ROOT_ID)?.shadowRoot;
   return (
@@ -128,7 +160,7 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
             return;
           }
           const buttonRect = event.currentTarget.getBoundingClientRect();
-          menuPosition.value = placePopupMenu(buttonRect, MENU_GAP_PX);
+          menuPosition.value = placePopupMenu(buttonRect, MENU_GAP_PX, MENU_WIDTH_PX);
           isMenuOpen.value = !isMenuOpen.value;
         }}
         className={
@@ -159,34 +191,39 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
           <div
             ref={refMenu}
             role="menu"
-            className="fixed -translate-x-1/2 flex flex-col w-[230px] py-1 rounded-lg bg-[#0a0a0a] font-mono text-[11.5px] shadow-2xl"
+            className="fixed flex flex-col gap-1.5 p-2 rounded-3xl bg-[#121212] text-[#f5f5f4] shadow-2xl"
             style={{
               left: `${menuPosition.value.left}px`,
               top: menuPosition.value.top,
-            bottom: menuPosition.value.bottom,
+              bottom: menuPosition.value.bottom,
+              width: MENU_WIDTH_PX,
+              transform: "translateX(-50%)",
               zIndex: OUTPUT_PREVIEW_Z_INDEX,
-              border: "1px solid #2a2a2a",
+              border: "1px solid rgba(255,255,255,0.08)",
+              fontFamily: "Inter, system-ui, sans-serif",
             }}
           >
-            <div className="flex flex-col gap-1.5 px-3 pt-1.5 pb-2" style={{ borderBottom: "1px solid #1f1f1f" }}>
-              <span className="text-[10px] uppercase tracking-wide text-[#777]">Espacio de trabajo</span>
+            <div className="flex flex-col gap-1.5 px-1 pt-1 pb-0.5">
+              <span className="px-1 text-[11px] font-medium text-[#f5f5f4]/55">Espacio de trabajo</span>
               {newWorkspaceName.value === null ? (
-                <div className="flex gap-1">
-                  <select
-                    value={signalActiveWorkspace.value}
-                    onChange={(event) => setActiveWorkspace(event.currentTarget.value)}
-                    className="box-border flex-1 min-w-0 h-7 px-1.5 rounded bg-[#141414] text-white outline-none"
-                    style={{ border: "1px solid #262626" }}
-                  >
-                    <option value="">Sin espacio</option>
-                    {Array.from(new Set([...workspaces.value, signalActiveWorkspace.value].filter(Boolean))).map(
-                      (workspaceName) => (
-                        <option key={workspaceName} value={workspaceName}>
-                          {workspaceName}
-                        </option>
-                      ),
-                    )}
-                  </select>
+                <div className="flex gap-1.5">
+                  <label className="flex flex-1 min-w-0 items-center gap-2 h-9 pl-3 pr-2 rounded-2xl bg-[#1c1c1c] text-[#f5f5f4]/55 hover:bg-[#262626]">
+                    <Icon name="icon-folder-2" size={16} />
+                    <select
+                      value={signalActiveWorkspace.value}
+                      onChange={(event) => setActiveWorkspace(event.currentTarget.value)}
+                      className="flex-1 min-w-0 h-full bg-transparent text-[13px] text-[#f5f5f4] outline-none cursor-pointer"
+                    >
+                      <option value="">Sin espacio</option>
+                      {Array.from(new Set([...workspaces.value, signalActiveWorkspace.value].filter(Boolean))).map(
+                        (workspaceName) => (
+                          <option key={workspaceName} value={workspaceName}>
+                            {workspaceName}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
                   <button
                     type="button"
                     title="Nuevo espacio"
@@ -194,16 +231,16 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
                     onClick={() => {
                       newWorkspaceName.value = "";
                     }}
-                    className="flex items-center justify-center w-7 h-7 shrink-0 rounded bg-[#141414] text-[#cdb8ff] hover:bg-[#1e1e1e]"
-                    style={{ border: "1px solid #262626" }}
+                    className="flex items-center justify-center w-9 h-9 shrink-0 rounded-2xl bg-[#1c1c1c] text-[#f5f5f4]/55 hover:bg-[#262626] hover:text-[#f5f5f4]"
                   >
-                    +
+                    <Icon name="icon-add" size={18} />
                   </button>
                 </div>
               ) : (
-                <div className="flex gap-1">
+                <div className="flex gap-1.5">
                   <input
                     type="text"
+                    autoFocus
                     value={newWorkspaceName.value}
                     onInput={(event) => {
                       newWorkspaceName.value = event.currentTarget.value;
@@ -216,33 +253,51 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
                       }
                     }}
                     placeholder="Meta review"
-                    className="box-border flex-1 min-w-0 h-7 px-1.5 rounded bg-[#141414] text-white outline-none focus:border-[#8e61e3]"
-                    style={{ border: "1px solid #262626" }}
+                    className="box-border flex-1 min-w-0 h-9 px-3 rounded-2xl bg-[#1c1c1c] text-[13px] text-[#f5f5f4] placeholder:text-[#f5f5f4]/35 outline-none border border-transparent focus:border-[#d4f36b]/60"
                   />
                   <button
                     type="button"
                     onClick={saveNewWorkspace}
-                    className="h-7 px-2 shrink-0 rounded bg-[#8e61e3] text-white hover:opacity-90"
+                    className="h-9 px-3.5 shrink-0 rounded-2xl bg-[#d4f36b] text-[#1a1f05] text-[13px] font-semibold hover:bg-[#ddf683]"
                   >
                     Crear
                   </button>
                 </div>
               )}
-              {workspaceError.value && <span className="text-[10px] text-[#f87171]">{workspaceError.value}</span>}
+              {workspaceError.value && <span className="px-1 text-[11px] text-[#f87171]">{workspaceError.value}</span>}
             </div>
-            {SOURCE_OPTIONS.map((sourceOption) => (
+            {SOURCE_OPTIONS.map((sourceOption, index) => (
               <button
                 key={sourceOption.value}
                 type="button"
                 role="menuitem"
-                onClick={() => {
-                  isMenuOpen.value = false;
-                  void startScreenRecording(sourceOption.value, isMicrophoneOn.value);
-                }}
-                className="flex flex-col items-start gap-0.5 px-3 py-1.5 text-left hover:bg-[#1a1a1a]"
+                onClick={() => startRecording(sourceOption)}
+                className={
+                  index === 0
+                    ? "flex items-center gap-2.5 min-h-11 px-3.5 py-2 rounded-2xl bg-[#d4f36b] text-[#1a1f05] text-left hover:bg-[#ddf683]"
+                    : "group flex items-center gap-2.5 min-h-11 px-3.5 py-2 rounded-2xl bg-[#1c1c1c] text-left hover:bg-[#262626]"
+                }
               >
-                <span className="text-white">{sourceOption.label}</span>
-                <span className="text-[10px] text-[#777]">{sourceOption.description}</span>
+                <span className={index === 0 ? "" : "text-[#f5f5f4]/55 group-hover:text-[#f5f5f4]"}>
+                  <Icon name={sourceOption.icon} size={18} />
+                </span>
+                <span className="flex flex-col gap-0.5 min-w-0">
+                  <span className={index === 0 ? "text-[14px] font-semibold" : "text-[13px] font-medium"}>
+                    {sourceOption.label}
+                  </span>
+                  <span className={index === 0 ? "text-[11px] text-[#1a1f05]/65" : "text-[11px] text-[#f5f5f4]/55"}>
+                    {sourceOption.description}
+                  </span>
+                </span>
+                <kbd
+                  className={
+                    index === 0
+                      ? "ml-auto px-1.5 rounded-md border border-[#1a1f05]/20 text-[11px] font-medium font-sans"
+                      : "ml-auto px-1.5 rounded-md border border-white/10 text-[11px] font-medium font-sans text-[#f5f5f4]/55"
+                  }
+                >
+                  {sourceOption.shortcut}
+                </kbd>
               </button>
             ))}
             <button
@@ -253,23 +308,28 @@ export const RecordButton = (props: { isCompact?: boolean }) => {
                 isMicrophoneOn.value = !isMicrophoneOn.value;
                 saveLocalStorage(RECORDING_MICROPHONE_KEY, isMicrophoneOn.value);
               }}
-              className="flex items-center gap-2 mt-1 px-3 pt-2 pb-1.5 text-left hover:bg-[#1a1a1a]"
-              style={{ borderTop: "1px solid #1f1f1f" }}
+              className="flex items-center gap-2.5 px-3.5 py-2 rounded-2xl text-left hover:bg-[#1c1c1c]"
             >
-              <span
-                className="flex items-center w-7 h-4 shrink-0 rounded-full transition-colors"
-                style={{ background: isMicrophoneOn.value ? "#8e61e3" : "#333", padding: "2px" }}
-              >
-                <span
-                  className="w-3 h-3 rounded-full bg-white transition-transform"
-                  style={{ transform: isMicrophoneOn.value ? "translateX(12px)" : "none" }}
-                />
+              <span style={{ color: isMicrophoneOn.value ? "#d4f36b" : "rgba(245,245,244,0.55)" }}>
+                <Icon name="icon-microphone-2" size={18} />
               </span>
-              <span className="flex flex-col">
-                <span className="text-white">Micrófono</span>
-                <span className="text-[10px] text-[#777]">
+              <span className="flex flex-col gap-0.5">
+                <span className="text-[13px] font-medium">Micrófono</span>
+                <span className="text-[11px] text-[#f5f5f4]/55">
                   {isMicrophoneOn.value ? "Graba tu voz y queda en el MP4" : "Sin audio"}
                 </span>
+              </span>
+              <span
+                className="ml-auto flex items-center w-8 h-5 shrink-0 rounded-full transition-colors"
+                style={{ background: isMicrophoneOn.value ? "#d4f36b" : "#333", padding: "2px" }}
+              >
+                <span
+                  className="w-4 h-4 rounded-full transition-transform"
+                  style={{
+                    background: isMicrophoneOn.value ? "#1a1f05" : "#f5f5f4",
+                    transform: isMicrophoneOn.value ? "translateX(12px)" : "none",
+                  }}
+                />
               </span>
             </button>
           </div>,
