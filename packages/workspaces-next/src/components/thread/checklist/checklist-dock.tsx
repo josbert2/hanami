@@ -43,7 +43,7 @@ const UpcomingItem = ({ item, listId, sessionId, onCheck }: { item: ChecklistIte
         }}
       />
       <span className="cl-dock-item-text" dangerouslySetInnerHTML={{ __html: itemHtml(item.text) }} />
-      {isSent ? <span className="cl-dock-item-tag">Procesando</span> : item.status === "running" ? <span className="cl-dock-item-tag">En curso</span> : null}
+      {isSent ? <span className="cl-dock-item-tag shimmer">Procesando</span> : item.status === "running" ? <span className="cl-dock-item-tag">En curso</span> : null}
       <CopyButton item={item} />
       {isDone || isSent ? null : (
         <button
