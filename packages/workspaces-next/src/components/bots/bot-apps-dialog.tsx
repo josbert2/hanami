@@ -2,12 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiRequest } from "@/api/client";
-import { ActivityIcon, AddIcon, BriefcaseIcon, CategoryIcon, ChatIcon, CloseIcon, CodeIcon, DocumentIcon, LinkIcon, MailIcon, SearchIcon, TickIcon } from "./bot-icons";
+import { ActivityIcon, AddIcon, BriefcaseIcon, CategoryIcon, ChatIcon, CloseIcon, CodeIcon, DocumentIcon, FlashIcon, LinkIcon, MailIcon, SearchIcon, TickIcon } from "./bot-icons";
 import { APP_CATEGORIES, type AppCategory, appLogo, BOT_APPS, type BotApp, botConnectorsKey, type BotConnectorsResponse, COMPOSIO_APPS } from "./bot-apps";
+import { BotHooks } from "./bot-hooks";
 import type { Bot } from "./bots-query";
 
 // «Agregar a <bot>» (el diálogo de Orca): a la izquierda las categorías con su cantidad, Composio y «Agregar por
-// URL»; a la derecha la búsqueda y las apps por categoría. Cada app MCP queda en el .mcp.json de la carpeta del bot.
+// URL», y Webhooks; a la derecha la búsqueda y las apps por categoría. Cada app MCP queda en el .mcp.json de la carpeta del bot.
 
 const CATEGORY_ICONS: Record<AppCategory, () => ReactNode> = { coding: CodeIcon, chat: ChatIcon, monitoring: ActivityIcon, docs: DocumentIcon, mail: MailIcon, sales: BriefcaseIcon };
 
@@ -26,6 +27,7 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [isByUrl, setIsByUrl] = useState(false);
+  const [isHooks, setIsHooks] = useState(false);
   const [urlName, setUrlName] = useState("");
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -54,7 +56,11 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
   const words = query.trim().toLocaleLowerCase();
   const sections = APP_CATEGORIES.map((category) => ({ ...category, apps: BOT_APPS.filter((app) => app.category === category.id && matches(words, app.name, app.line)) })).filter((section) => section.apps.length);
   const composio = COMPOSIO_APPS.filter((app) => matches(words, app.name, app.line));
-  const jumpTo = (id: string) => listRef.current?.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const jumpTo = (id: string) => {
+    setIsHooks(false);
+    // Al volver de Webhooks la lista recién se monta: espera un cuadro.
+    requestAnimationFrame(() => listRef.current?.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   const action = (app: BotApp) => {
     if (app.route === "gh")
@@ -108,7 +114,7 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
       </header>
       <div className="bot-apps-body">
         <nav className="bot-apps-nav" aria-label="Categorías">
-          <button type="button" className={words ? "" : "is-on"} onClick={() => listRef.current?.scrollTo({ top: 0, behavior: "smooth" })}>
+          <button type="button" className={words || isHooks ? "" : "is-on"} onClick={() => (isHooks ? setIsHooks(false) : listRef.current?.scrollTo({ top: 0, behavior: "smooth" }))}>
             <CategoryIcon />
             Todas las apps
           </button>
@@ -128,12 +134,28 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
             <img src={appLogo("composio")} alt="" />
             Con Composio
           </button>
-          <button type="button" className="bot-apps-by-url" onClick={() => setIsByUrl(true)}>
+          <button
+            type="button"
+            className="bot-apps-by-url"
+            onClick={() => {
+              setIsHooks(false);
+              setIsByUrl(true);
+            }}
+          >
             <AddIcon />
             Agregar por URL
           </button>
+          <button type="button" className={isHooks ? "is-on" : ""} onClick={() => setIsHooks(true)}>
+            <FlashIcon />
+            Webhooks
+          </button>
         </nav>
 
+        {isHooks ? (
+          <div className="bot-apps-main">
+            <BotHooks bot={bot} />
+          </div>
+        ) : (
         <div className="bot-apps-main">
           <label className="bot-apps-search">
             <SearchIcon />
@@ -217,6 +239,7 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
             ) : null}
           </div>
         </div>
+        )}
       </div>
     </dialog>,
     document.body,

@@ -1,6 +1,7 @@
 // Bots: compañeros con nombre, mascota, memoria y automatizaciones que viven en una carpeta (como los de Orca). La lista
 // va en bots.json; cada bot tiene su carpeta en ~/bots/<slug>, igual que en Orca: SOUL.md (quién es), MEMORY.md y
 // memory/ (lo que aprende), y AGENTS.md, CLAUDE.md y bot.json, que escribe Workspaces.
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -356,4 +357,77 @@ export const removeBotConnector = (id, connectorId) => {
   const { [connectorId]: _removed, ...rest } = readConnectors(bot);
   writeConnectors(bot, rest);
   return listBotConnectors(id);
+};
+
+// Webhooks del bot (como en Orca): cada hook tiene una URL con su clave y, cuando alguien le hace POST, despierta al
+// bot con lo que le pidió el dueño y el cuerpo recibido. Se guardan en bots.json con las últimas llamadas.
+const HOOK_CALLS_KEPT = 20;
+const HOOK_OLD_KEY_MS = 24 * 3600_000;
+
+const newHookKey = () => randomBytes(24).toString("base64url");
+
+const sameKey = (given, expected) => {
+  if (!given || !expected) return false;
+  const a = Buffer.from(String(given));
+  const b = Buffer.from(String(expected));
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const publicHook = (hook) => ({ id: hook.id, name: hook.name, prompt: hook.prompt, key: hook.key, paused: Boolean(hook.paused), createdAt: hook.createdAt, oldKeyUntil: hook.oldKey && hook.oldKeyUntil > Date.now() ? hook.oldKeyUntil : null, calls: hook.calls ?? [] });
+
+const saveHooks = (bot, hooks) => updateBot(bot.id, { hooks });
+
+export const listBotHooks = (id) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return null;
+  return (bot.hooks ?? []).map(publicHook);
+};
+
+export const createBotHook = (id, { name, prompt }) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return { error: "Ese bot no existe" };
+  const cleanName = String(name ?? "").trim().slice(0, 60);
+  const cleanPrompt = String(prompt ?? "").trim().slice(0, 4000);
+  if (!cleanName) return { error: "Ponle un nombre al hook." };
+  if (!cleanPrompt) return { error: "Dile al bot qué hacer cuando llegue una llamada." };
+  const hook = { id: randomBytes(6).toString("hex"), name: cleanName, prompt: cleanPrompt, key: newHookKey(), paused: false, createdAt: Date.now(), calls: [] };
+  saveHooks(bot, [...(bot.hooks ?? []), hook]);
+  return { hooks: listBotHooks(id) };
+};
+
+const changeHook = (id, hookId, change) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot || !(bot.hooks ?? []).some((hook) => hook.id === hookId)) return null;
+  saveHooks(bot, (bot.hooks ?? []).map((hook) => (hook.id === hookId ? change(hook) : hook)));
+  return listBotHooks(id);
+};
+
+export const updateBotHook = (id, hookId, body) =>
+  changeHook(id, hookId, (hook) => ({
+    ...hook,
+    ...(typeof body.paused === "boolean" ? { paused: body.paused } : {}),
+    ...(String(body.name ?? "").trim() ? { name: String(body.name).trim().slice(0, 60) } : {}),
+    ...(String(body.prompt ?? "").trim() ? { prompt: String(body.prompt).trim().slice(0, 4000) } : {}),
+  }));
+
+// Rotar: clave nueva; la vieja sigue sirviendo 24 horas si se pide, para cambiarla sin cortar nada.
+export const rotateBotHook = (id, hookId, keepOld) => changeHook(id, hookId, (hook) => ({ ...hook, key: newHookKey(), oldKey: keepOld ? hook.key : null, oldKeyUntil: keepOld ? Date.now() + HOOK_OLD_KEY_MS : 0 }));
+
+export const removeBotHook = (id, hookId) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return null;
+  saveHooks(bot, (bot.hooks ?? []).filter((hook) => hook.id !== hookId));
+  return listBotHooks(id);
+};
+
+// Una llamada que llega: dice si pasa y la anota en las recientes. status: delivered | rejected | paused | duplicate.
+export const receiveHookCall = (hookId, { key, deliveryId, test }) => {
+  const bot = listBots().find((entry) => (entry.hooks ?? []).some((hook) => hook.id === hookId));
+  const hook = bot?.hooks.find((entry) => entry.id === hookId);
+  if (!hook) return { status: "missing" };
+  const keyOk = test || sameKey(key, hook.key) || (hook.oldKeyUntil > Date.now() && sameKey(key, hook.oldKey));
+  const status = !keyOk ? "rejected" : hook.paused ? "paused" : deliveryId && (hook.calls ?? []).some((call) => call.deliveryId === deliveryId) ? "duplicate" : "delivered";
+  const call = { at: Date.now(), status, ...(deliveryId ? { deliveryId: String(deliveryId).slice(0, 80) } : {}), ...(test ? { test: true } : {}) };
+  changeHook(bot.id, hookId, (entry) => ({ ...entry, calls: [call, ...(entry.calls ?? [])].slice(0, HOOK_CALLS_KEPT) }));
+  return { status, bot, hook };
 };
