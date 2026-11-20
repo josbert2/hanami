@@ -70,6 +70,7 @@ interface SessionTabsState {
   hideNotice: () => void;
   groupTab: (sessionId: string, groupId?: string) => string | null;
   ensureBotGroups: (entries: { sessionId: string; group: Omit<TabGroup, "isCollapsed"> }[]) => void;
+  pruneBotTabs: (workspaceIds: Set<string>, groupIds: Set<string>) => void;
   leaveGroup: (sessionId: string) => void;
   updateGroup: (groupId: string, patch: Partial<Omit<TabGroup, "id">>) => void;
   ungroup: (groupId: string) => void;
@@ -335,6 +336,13 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
       isChanged = true;
     }
     if (isChanged) set(commit(nextTabs, nextGroups));
+  },
+  // Un bot o una sala que se borró se lleva sus pestañas y su grupo: si no, el grupo viejo seguía en la barra.
+  pruneBotTabs: (workspaceIds, groupIds) => {
+    const { tabs, groups } = get();
+    const nextTabs = tabs.filter((tab) => !workspaceIds.has(tab.workspaceId) && !(tab.groupId && groupIds.has(tab.groupId)));
+    const nextGroups = groups.filter((group) => !groupIds.has(group.id));
+    if (nextTabs.length !== tabs.length || nextGroups.length !== groups.length) set(commit(nextTabs, nextGroups));
   },
   // Out of its group: it goes right after the group, so the group stays together.
   leaveGroup: (sessionId) => {

@@ -136,7 +136,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const moreRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
   const { tabs, lastActiveSessionId } = useSessionTabsStore(useShallow((state) => ({ tabs: state.tabs, lastActiveSessionId: state.lastActiveSessionId })));
-  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo, ensureBotGroups } = useSessionTabsStore.getState();
+  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo, ensureBotGroups, pruneBotTabs } = useSessionTabsStore.getState();
   const groups = useSessionTabsStore((state) => state.groups);
   const [groupEditor, setGroupEditor] = useState<{ id: string; x: number; y: number } | null>(null);
   // While dragging: the group the tab would join if dropped now (the pointer over its chip or its tabs).
@@ -195,6 +195,18 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const botList = useQuery(botsQuery).data?.bots;
   const groupList = useQuery({ ...botGroupsQuery, enabled: isBotView }).data?.groups;
   const botTabsSignature = known.map((tab) => `${tab.sessionId}:${tab.groupId ?? ""}`).join("|");
+  // Las pestañas y los grupos de bots y salas que ya no existen se van de la barra (al borrar uno y crear otro,
+  // las del viejo seguían ahí).
+  const botRefsSignature = workspaces.filter((workspace) => workspace.bot).map((workspace) => `${workspace.id}:${workspace.bot}`).join("|");
+  useEffect(() => {
+    if (!botList) return;
+    const isRoomListReady = Boolean(groupList);
+    const isGone = (ref: string) => (isGroupRef(ref) ? isRoomListReady && !groupList?.some((room) => `${GROUP_PREFIX}${room.id}` === ref) : !botList.some((bot) => bot.id === ref));
+    const staleWorkspaces = new Set(workspaces.filter((workspace) => workspace.bot && isGone(workspace.bot)).map((workspace) => workspace.id));
+    const staleGroups = new Set(groups.map((group) => group.id).filter((id) => (id.startsWith("bot:") ? isGone(id.slice(4)) : id.startsWith(GROUP_PREFIX) && isGone(id))));
+    if (staleWorkspaces.size || staleGroups.size) pruneBotTabs(staleWorkspaces, staleGroups);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la firma resume qué workspace es de qué bot
+  }, [botList, groupList, botRefsSignature, groups.length]);
   useEffect(() => {
     if (!isBotView || !botList) return;
     const entries = known.flatMap((tab) => {
