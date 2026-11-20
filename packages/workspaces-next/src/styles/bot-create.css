@@ -1,0 +1,77 @@
+/* Modal «Nuevo bot» (components/bots/bot-create-dialog.tsx), como el de Orca. Vive dentro de la barra lateral pero se
+   abre en la capa superior, así que todo va prefijado con dialog.bot-create para que no lo pisen sus reglas. */
+dialog.bot-create {
+  width: min(440px, calc(100vw - 32px));
+  padding: 28px 28px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  background: #161616;
+  color: #f5f5f4;
+  font-family: Inter, system-ui, sans-serif;
+  text-align: center;
+  overflow: visible;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+
+  &::backdrop { background: rgba(0, 0, 0, 0.55); }
+  & svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+  & button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+
+  & h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  & .bot-create-lead { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: rgba(245, 245, 244, 0.55); text-wrap: balance; }
+
+  & .bot-create-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; color: rgba(245, 245, 244, 0.5); }
+  & .bot-create-close:hover { color: #f5f5f4; background: rgba(255, 255, 255, 0.06); }
+
+  & .bot-create-carousel { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; }
+  & .bot-create-arrow { display: grid; place-items: center; width: 24px; height: 24px; color: rgba(245, 245, 244, 0.35); }
+  & .bot-create-arrow:hover { color: #f5f5f4; }
+  & .bot-create-arrow.is-prev svg { transform: scaleX(-1); }
+  & .bot-create-side, & .bot-create-main { display: block; overflow: hidden; flex: none; }
+  & .bot-create-side { width: 64px; height: 64px; border-radius: 18px; opacity: 0.7; }
+  & .bot-create-side:hover { opacity: 1; }
+  & .bot-create-main { width: 104px; height: 104px; border-radius: 28px; }
+  & .bot-create-side img, & .bot-create-main img { width: 100%; height: 100%; display: block; }
+  & .bot-create-main img.is-photo { object-fit: cover; }
+
+  & .bot-create-colors { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+  & .bot-create-swatch { width: 16px; height: 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+  & .bot-create-swatch[aria-checked="true"] { box-shadow: 0 0 0 2px #161616, 0 0 0 3.5px #f5f5f4; }
+
+  & .bot-create-hint { margin: 10px 0 0; font-size: 11.5px; color: rgba(245, 245, 244, 0.45); }
+  & .bot-create-hint button, & .bot-create-runs button { text-decoration: underline; text-underline-offset: 2px; }
+  & .bot-create-hint button { color: rgba(245, 245, 244, 0.75); }
+  & .bot-create-hint button:hover, & .bot-create-runs button:hover { color: #f5f5f4; }
+
+  & .bot-create-name, & .bot-create-desc { display: block; width: 100%; border: 0; outline: 0; background: transparent; color: #f5f5f4; text-align: center; font-family: inherit; }
+  & .bot-create-name { margin-top: 22px; font-size: 22px; font-weight: 600; }
+  & .bot-create-name::placeholder { color: rgba(245, 245, 244, 0.3); }
+  & .bot-create-desc { margin-top: 6px; font-size: 13px; }
+  & .bot-create-desc::placeholder { color: rgba(245, 245, 244, 0.35); }
+
+  & .bot-create-runs { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 18px 0 0; font-size: 12.5px; color: rgba(245, 245, 244, 0.55); }
+  & .bot-create-pc { display: inline-flex; align-items: center; gap: 5px; color: #f5f5f4; font-weight: 500; }
+  & .bot-create-pc svg { width: 15px; height: 15px; }
+  & .bot-create-agent { font-weight: 500; }
+  & .bot-create-agent.is-claude { color: #d97757; }
+  & .bot-create-agent.is-codex { color: #f5f5f4; }
+  & .bot-create-runs button { color: #f5f5f4; font-weight: 500; }
+
+  & .bot-create-error { margin: 10px 0 0; font-size: 12px; color: #f87171; }
+
+  & .bot-create-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+  & .bot-create-templates { position: relative; }
+  & .bot-create-template-btn { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: rgba(245, 245, 244, 0.8); }
+  & .bot-create-template-btn:hover { color: #f5f5f4; }
+  & .bot-create-template-menu { position: absolute; left: -8px; bottom: calc(100% + 10px); width: 280px; padding: 6px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 18px; background: #1c1c1c; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); text-align: left; z-index: 1; }
+  & .bot-create-template-menu button { display: flex; align-items: center; text-align: left; gap: 10px; width: 100%; padding: 8px; border-radius: 12px; }
+  & .bot-create-template-menu button:hover { background: rgba(255, 255, 255, 0.06); }
+  & .bot-create-template-mascot { width: 32px; height: 32px; border-radius: 10px; overflow: hidden; flex: none; }
+  & .bot-create-template-mascot img { width: 100%; height: 100%; display: block; }
+  & .bot-create-template-menu strong { display: block; font-size: 13px; font-weight: 500; }
+  & .bot-create-template-menu em { display: block; font-style: normal; font-size: 11.5px; color: rgba(245, 245, 244, 0.5); }
+
+  & .bot-create-submit { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 16px; border-radius: 999px; background: #d4f36b; color: #1a1f05; font-size: 14px; font-weight: 600; }
+  & .bot-create-submit:hover { background: #dcf683; }
+  & .bot-create-submit:disabled { opacity: 0.6; cursor: default; }
+  & .bot-create-submit kbd { padding: 3px 7px; border-radius: 8px; background: rgba(26, 31, 5, 0.12); font: 500 11px Inter, system-ui, sans-serif; }
+}

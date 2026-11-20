@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { apiRequest } from "@/api/client";
+import { BotCreateDialog } from "./bot-create-dialog";
 
 // Barra lateral, variante 3 del mockup manual-20261120-barra: los bots como una fila de mascotas arriba, con un anillo
 // de estado (ámbar te necesita, lima trabajando), y debajo la lista de workspaces. Son dos cosas separadas.
@@ -12,6 +14,7 @@ interface Bot {
   name: string;
   mascot: string;
   color?: string;
+  avatar?: string;
   state?: BotState;
 }
 
@@ -27,6 +30,7 @@ const AddIcon = () => (
 export const BotsStrip = () => {
   const bots = useQuery({ queryKey: ["bots"], queryFn: () => apiRequest<{ bots: Bot[] }>("/bots"), refetchInterval: 30_000 });
   const list = bots.data?.bots ?? [];
+  const [isCreating, setCreating] = useState(false);
   const waiting = list.filter((bot) => bot.state === "wait").length;
   return (
     <>
@@ -38,12 +42,12 @@ export const BotsStrip = () => {
         {list.map((bot) => (
           <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={bot.state ?? "idle"} title={bot.name}>
             <span className="bots-strip-mascot" style={{ background: bot.color ?? DEFAULT_COLOR }}>
-              <img src={`/mascotas/${bot.mascot}.webp`} alt="" />
+              <img src={bot.avatar ? `/api/bots/${bot.id}/avatar` : `/mascotas/${bot.mascot}.webp`} alt="" />
             </span>
             <span className="bots-strip-name">{bot.name}</span>
           </button>
         ))}
-        <button type="button" className="bots-strip-item is-new" title="Crear bots llega con la pantalla de Bots" aria-label="Nuevo bot">
+        <button type="button" className="bots-strip-item is-new" title="Nuevo bot" aria-label="Nuevo bot" onClick={() => setCreating(true)}>
           <span className="bots-strip-add">
             <AddIcon />
           </span>
@@ -53,6 +57,7 @@ export const BotsStrip = () => {
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
       </div>
+      {isCreating && <BotCreateDialog onClose={() => setCreating(false)} />}
     </>
   );
 };

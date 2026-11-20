@@ -10,6 +10,7 @@
 @import "./nala-corner.css";
 @import "./usage-bar.css";
 @import "./sidebar-v3.css";
+@import "./bot-create.css";
 @import "./nala-view.css";
 
 /* The legacy root font is 14px, so Tailwind's rem scale would come out 12% small: spacing, text and radii in px. */
