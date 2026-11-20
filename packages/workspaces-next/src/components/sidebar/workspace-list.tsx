@@ -109,7 +109,8 @@ export const WorkspaceList = () => {
 
   const shown = useMemo(() => {
     const list = profiles.data?.profiles ?? [];
-    return profileWorkspaces(list.find((profile) => profile.id === profiles.data?.activeId), list, workspaces.data ?? []);
+    // Los workspaces de los bots no van acá: los bots tienen su fila de mascotas arriba.
+    return profileWorkspaces(list.find((profile) => profile.id === profiles.data?.activeId), list, workspaces.data ?? []).filter((workspace) => !workspace.bot);
   }, [workspaces.data, profiles.data]);
 
   // Emular workspaces (temporal) live apart, under their own line at the end; the rest groups as usual.

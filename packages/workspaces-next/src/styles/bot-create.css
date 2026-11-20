@@ -63,7 +63,7 @@ dialog.bot-create {
   & .bot-create-pc svg { width: 15px; height: 15px; }
   & .bot-create-agent { font-weight: 500; }
   & .bot-create-agent.is-claude { color: #d97757; }
-  & .bot-create-agent.is-codex { color: #f5f5f4; }
+  & .bot-create-model { color: rgba(245, 245, 244, 0.75); }
   & .bot-create-runs button { color: #f5f5f4; font-weight: 500; }
 
   & .bot-create-error { margin: 10px 0 0; font-size: 12px; color: #f87171; }

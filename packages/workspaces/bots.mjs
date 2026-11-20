@@ -119,6 +119,8 @@ export const createBot = (body) => {
   const template = body.template && typeof body.template === "object" ? body.template : null;
   if (template?.id) bot.template = String(template.id).slice(0, 60);
   writeFileSync(join(folder, "BOT.md"), botMarkdown({ name, description, agent, template }));
+  // Claude Code lee CLAUDE.md al abrir el chat del bot: así sabe quién es y guarda lo que aprende en MEMORIA.md.
+  writeFileSync(join(folder, "CLAUDE.md"), `Eres ${name}, un bot de Workspaces. Quién eres y qué haces está en BOT.md: léelo al empezar.\n\nTu memoria es MEMORIA.md. Léela al empezar y, cuando aprendas algo que valga la pena recordar (una preferencia, una decisión, un dato de un proyecto), agrégalo ahí en una línea con la fecha. Habla en español.\n`);
   if (!existsSync(join(folder, "MEMORIA.md"))) writeFileSync(join(folder, "MEMORIA.md"), `# Memoria de ${name}\n\nLo que este bot aprende de los workspaces que lo llaman.\n`);
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
   writeFileSync(BOTS_FILE, `${JSON.stringify([...bots, bot], null, 2)}\n`);
@@ -129,4 +131,14 @@ export const createBot = (body) => {
 export const botAvatarPath = (id) => {
   const bot = listBots().find((entry) => entry.id === id);
   return bot?.avatar ? join(bot.folder, bot.avatar) : null;
+};
+
+// Guarda campos sueltos de un bot (por ahora, el workspace donde corre su chat).
+export const updateBot = (id, changes) => {
+  const bots = listBots();
+  const index = bots.findIndex((bot) => bot.id === id);
+  if (index === -1) return null;
+  bots[index] = { ...bots[index], ...changes };
+  writeFileSync(BOTS_FILE, `${JSON.stringify(bots, null, 2)}\n`);
+  return bots[index];
 };

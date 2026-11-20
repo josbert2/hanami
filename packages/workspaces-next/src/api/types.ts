@@ -98,6 +98,8 @@ export interface Workspace {
   scratch?: boolean;
   // A throwaway workspace for an «Emular con Claude» from Lens: shown apart, deleted a day after its last activity.
   temporal?: boolean;
+  /** Id del bot cuyo chat corre en este workspace (lo deja fuera de la lista de workspaces). */
+  bot?: string;
   // The page the emulated feature came from.
   origin?: string;
   git?: { branch?: string };

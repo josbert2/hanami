@@ -10,9 +10,12 @@ import type { BotDraft } from "./bot-templates";
 export const BOT_MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1"];
 export const BOT_COLORS = ["#7dd3fc", "#f5f5f4", "#c4b5fd", "#f9a8d4", "#fdba74", "#a78bfa", "#fde047", "#86efac", "#5eead4", "#94a3b8", "#262626"];
 
-type Agent = "claude" | "codex";
-
-const AGENT_LABEL: Record<Agent, string> = { claude: "Claude Code", codex: "Codex" };
+// Workspaces corre los chats con Claude Code, así que «Cambiar» elige el modelo con el que corre el bot.
+const BOT_MODELS = [
+  { id: "claude-opus-5-5", label: "Opus 5.5" },
+  { id: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  { id: "claude-haiku-4-5", label: "Haiku 4.5" },
+];
 
 const colorOf = (index: number) => BOT_COLORS[index % (BOT_COLORS.length - 1)];
 const wrap = (index: number) => (index + BOT_MASCOTS.length) % BOT_MASCOTS.length;
@@ -46,7 +49,7 @@ const ChevronIcon = () => (
   </svg>
 );
 
-export const BotCreateDialog = ({ initial, onClose, onTemplates }: { initial?: BotDraft | null; onClose: () => void; onTemplates: () => void }) => {
+export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { initial?: BotDraft | null; onClose: () => void; onTemplates: () => void; onCreated: (workspaceId: string) => void }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -57,7 +60,8 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates }: { initial?: B
   const [image, setImage] = useState<string | null>(null);
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [agent, setAgent] = useState<Agent>("claude");
+  const [modelIndex, setModelIndex] = useState(0);
+  const model = BOT_MODELS[modelIndex] ?? BOT_MODELS[0];
   const [imageError, setImageError] = useState("");
   // Cada paso del carrusel remonta las fichas con una clave nueva, así la animación de entrada vuelve a correr.
   const [slide, setSlide] = useState({ dir: 1, key: 0 });
@@ -69,13 +73,15 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates }: { initial?: B
 
   const create = useMutation({
     mutationFn: () =>
-      apiRequest<{ bot: { id: string } }>("/bots", {
+      apiRequest<{ bot: { id: string; workspaceId: string } }>("/bots", {
         method: "POST",
-        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent, image: image ?? undefined, template: initial?.template },
+        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template },
       }),
-    onSuccess: () => {
+    onSuccess: ({ bot }) => {
       queryClient.invalidateQueries({ queryKey: ["bots"] });
+      queryClient.invalidateQueries({ queryKey: ["workspaces"] });
       close();
+      onCreated(bot.workspaceId);
     },
   });
 
@@ -212,9 +218,10 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates }: { initial?: B
           <MonitorIcon />
           Este PC
         </span>
-        con <span className={`bot-create-agent is-${agent}`}>{AGENT_LABEL[agent]}</span>
+        con <span className="bot-create-agent is-claude">Claude Code</span>
+        <span className="bot-create-model">{model?.label}</span>
         {" · "}
-        <button type="button" onClick={() => setAgent(agent === "claude" ? "codex" : "claude")}>
+        <button type="button" onClick={() => setModelIndex((modelIndex + 1) % BOT_MODELS.length)} aria-label={`Cambiar el modelo (ahora ${model?.label})`}>
           Cambiar
         </button>
       </p>

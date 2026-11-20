@@ -34,7 +34,7 @@ import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
-import { botAvatarPath, createBot, draftFromLink, listBots } from "./bots.mjs";
+import { botAvatarPath, createBot, draftFromLink, listBots, updateBot } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -568,6 +568,23 @@ const createWorkspace = (input) => {
   };
   writeWorkspaces([...workspaces, workspace]);
   return workspace;
+};
+
+// Cada bot chatea en un workspace propio, en su carpeta y marcado con bot: <id> para que la lista de workspaces lo
+// deje fuera (los bots van en su fila de mascotas). Devuelve el id del workspace.
+const botWorkspace = (bot, model) => {
+  const workspaces = readWorkspaces();
+  const existing = workspaces.find((workspace) => workspace.bot === bot.id || workspace.path === bot.folder);
+  if (existing) {
+    if (existing.bot !== bot.id) writeWorkspaces(workspaces.map((workspace) => (workspace.id === existing.id ? { ...workspace, bot: bot.id } : workspace)));
+    if (bot.workspaceId !== existing.id) updateBot(bot.id, { workspaceId: existing.id });
+    return existing.id;
+  }
+  const created = createWorkspace({ path: bot.folder, name: bot.name, group: "Bots", model });
+  writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === created.id ? { ...workspace, bot: bot.id } : workspace)));
+  addWorkspaceToActive(created.id);
+  updateBot(bot.id, { workspaceId: created.id });
+  return created.id;
 };
 
 const updateWorkspace = (workspaceId, changes) => {
@@ -4797,9 +4814,17 @@ const route = async (request, response) => {
   // Bots de la barra lateral (fila de mascotas).
   if (parts[1] === "bots" && !parts[2] && method === "GET") return sendJson(response, 200, { bots: listBots() });
   if (parts[1] === "bots" && !parts[2] && method === "POST") {
-    const created = createBot(await readBody(request));
+    const body = await readBody(request);
+    const created = createBot(body);
     if (created.error) throw new HttpError(400, created.error);
-    return sendJson(response, 201, created);
+    const workspaceId = botWorkspace(created.bot, body.model);
+    return sendJson(response, 201, { bot: { ...created.bot, workspaceId } });
+  }
+  // Abrir el chat de un bot: su workspace, que se crea si todavía no existe (bots de antes o borrado a mano).
+  if (parts[1] === "bots" && parts[2] && parts[3] === "abrir" && method === "POST") {
+    const bot = listBots().find((entry) => entry.id === parts[2]);
+    if (!bot) throw new HttpError(404, "Ese bot no existe");
+    return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
   }
   if (parts[1] === "bots" && parts[2] === "desde-link" && method === "POST") {
     const result = await draftFromLink((await readBody(request)).url);
