@@ -50,3 +50,11 @@
 :root:root:root .app > .sidebar.has-nav .nav-foot-icon { fill: currentColor; stroke: none; width: 17px; height: 17px; }
 :root:root:root .app > .sidebar.has-nav .nav-foot-item { color: rgba(245, 245, 244, 0.55); }
 :root:root:root .app > .sidebar.has-nav .nav-foot-item:hover, :root:root:root .app > .sidebar.has-nav .nav-foot-item[aria-current="true"] { color: #f5f5f4; }
+
+/* Projects with their own icon: only the icon, no Mochi behind it (the Mochi stays when there is no icon). */
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon > canvas { display: none; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon .workspace-badge { position: absolute; inset: 0; width: auto; height: auto; margin: auto; border-radius: 10px; background: transparent !important; box-shadow: none !important; display: grid; place-items: center; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon .workspace-favicon { position: static; inset: auto; width: 22px; height: 22px; border-radius: 6px; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon { position: relative; display: grid; place-items: center; }
+/* The rail lines measure from their sublist: make it their containing block so they don't run up the whole bar. */
+:root:root:root .app > .sidebar.has-nav #workspace-list .session-sublist { position: relative; }

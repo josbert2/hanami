@@ -60,6 +60,8 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
   const waitGlyph = isAgentsWork ? undefined : runState === "approval" ? STATE_GLYPHS[isQuestion ? "question" : "approval"] : runState === "error" ? STATE_GLYPHS.error : undefined;
   // Agents still working in the background count as working: the green border waits until they're done too.
   const doneRing = useDoneRing(workspace.id, isAgentsWork ? "working" : runState);
+  // A project with its own icon (favicon) shows only that icon in the wide sidebar; the Mochi stays for the rest.
+  const hasProjectIcon = workspace.icon !== "crown" && workspace.icon !== "letter" && Boolean(favicon);
   const openWorkspaceMenu = useSidebarActionsStore((store) => store.openWorkspaceMenu);
   // The narrow bar shows only icons: hovering one opens a card to its right with what matters about it.
   const [tipAnchor, setTipAnchor] = useState<DOMRect | null>(null);
@@ -110,7 +112,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
         openWorkspaceMenu({ workspaceId: workspace.id, x: event.clientX, y: event.clientY });
       }}
     >
-      <span className={ring ? `workspace-avatar ${ring}` : "workspace-avatar"}>
+      <span className={["workspace-avatar", ring, hasProjectIcon && "has-project-icon"].filter(Boolean).join(" ")}>
         <Mochi sizePx={24} resolutionPx={56} state={(runState && RUN_STATE_TO_MOCHI[runState]) || "sleeping"} color={mochiColorFor(workspace)} emote={workspace.mochiEmote ?? ""} outfit={mochiOutfitFor(workspace)} />
         {workspace.icon === "crown" ? (
           <span className="workspace-badge is-crown" title="Workspace principal">
