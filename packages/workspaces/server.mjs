@@ -35,7 +35,7 @@ import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
-import { addBotConnector, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { addBotConnector, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -4939,6 +4939,7 @@ const route = async (request, response) => {
 
   // Bots de la barra lateral (fila de mascotas).
   if (parts[1] === "bots" && !parts[2] && method === "GET") return sendJson(response, 200, { bots: listBots() });
+  if (parts[1] === "bots" && parts[2] === "orden" && !parts[3] && method === "PUT") return sendJson(response, 200, { bots: reorderBots((await readBody(request)).ids) });
   if (parts[1] === "bots" && !parts[2] && method === "POST") {
     const body = await readBody(request);
     const created = createBot(body);

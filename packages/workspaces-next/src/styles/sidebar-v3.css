@@ -137,3 +137,10 @@
 .bots-list-chat-row:hover .bots-list-chat time { opacity: 0; }
 .bots-list-chat-row:hover .bots-list-chat span { padding-right: 34px; }
 @media (prefers-reduced-motion: reduce) { .bots-list-chat-archive { transition: none; } }
+
+/* Orden «Manual» arrastrando: los demás se corren con transform; el que arrastras sigue al mouse, un poco más grande. */
+.bots-strip.is-sorting > [data-drag-id], .bots-list.is-sorting > [data-drag-id] { transition: transform 180ms ease-out; }
+.bots-strip > [data-drag-id].is-dragging, .bots-list > [data-drag-id].is-dragging { position: relative; z-index: 2; transition: none; cursor: grabbing; }
+.bots-list > [data-drag-id].is-dragging { background: #1c1c1c; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.bots-strip.is-sorting, .bots-list.is-sorting { cursor: grabbing; user-select: none; }
+@media (prefers-reduced-motion: reduce) { .bots-strip.is-sorting > [data-drag-id], .bots-list.is-sorting > [data-drag-id] { transition: none; } }

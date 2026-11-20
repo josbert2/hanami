@@ -15,6 +15,7 @@ import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
 import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
 import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
+import { useDragOrder } from "./use-drag-order";
 import type { BotDraft } from "./bot-templates";
 import { BotTemplatesDialog } from "./bot-templates-dialog";
 
@@ -194,7 +195,7 @@ const liveOf = (runs: Run[], bot: Bot) => {
 
 export const BotsStrip = () => {
   const bots = useQuery(botsQuery);
-  const prefs = useBotsViewStore(useShallow((state) => ({ view: state.view, sort: state.sort, hidePaused: state.hidePaused, hideSleeping: state.hideSleeping })));
+  const prefs = useBotsViewStore(useShallow((state) => ({ view: state.view, sort: state.sort, hidePaused: state.hidePaused, hideSleeping: state.hideSleeping, set: state.set })));
   const runs = useRunsStore(useShallow((state) => Object.values(state.runs).filter((run) => run.state === "working" || run.state === "approval")));
   const currentSessionId = useCurrentSessionId();
   const currentWorkspaceId = useCurrentWorkspaceId();
@@ -240,7 +241,16 @@ export const BotsStrip = () => {
   const lastActive = (bot: Bot) => sessionsOf(bot)[0]?.lastModified ?? (Date.parse(bot.createdAt ?? "") || 0);
   const activityRank = (bot: Bot) => ({ approval: 0, working: 1 })[liveOf(runs, bot)?.state as "approval" | "working"] ?? (bot.active === false ? 3 : 2);
   const visible = all.filter((bot) => !(prefs.hidePaused && bot.active === false));
+  // Arrastrar un bot lo deja en ese lugar y pasa el orden a «Manual» (se guarda en bots.json, el orden de siempre).
+  const reorder = (ids: string[]) => {
+    queryClient.setQueryData(botsQuery.queryKey, (data) => (data ? { ...data, bots: [...ids.flatMap((id) => data.bots.filter((bot) => bot.id === id)), ...data.bots.filter((bot) => !ids.includes(bot.id))] } : data));
+    if (prefs.sort !== "manual") prefs.set({ sort: "manual" });
+    apiRequest("/bots/orden", { method: "PUT", body: { ids } }).catch(() => void queryClient.invalidateQueries({ queryKey: botsQuery.queryKey }));
+  };
   const list = prefs.sort === "nombre" ? visible.toSorted((a, b) => a.name.localeCompare(b.name, "es")) : prefs.sort === "reciente" ? visible.toSorted((a, b) => lastActive(b) - lastActive(a)) : prefs.sort === "actividad" ? visible.toSorted((a, b) => activityRank(a) - activityRank(b)) : visible;
+  const listIds = list.map((bot) => bot.id);
+  const stripDrag = useDragOrder(listIds, reorder);
+  const listDrag = useDragOrder(listIds, reorder, { handle: ".bots-list-head" });
   // Un solo modal a la vez: «Nuevo bot» o la galería de plantillas, que vuelve a «Nuevo bot» con lo elegido.
   const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | { kind: "group" } | null>(null);
   const groups = useQuery(botGroupsQuery).data?.groups ?? [];
@@ -297,7 +307,7 @@ export const BotsStrip = () => {
             const staleMs = (bot.staleDays ?? 5) * DAY_MS;
             const chats = sessionsOf(bot).filter((session) => !(prefs.hideSleeping && Date.now() - session.lastModified > staleMs)).slice(0, LIST_CHATS);
             return (
-              <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)}>
+              <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)} {...listDrag(bot.id)}>
                 <button type="button" className="bots-list-head" onClick={() => open.mutate(bot.id)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`}>
                   <span className="bots-list-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
                     <img src={botImage(bot)} alt="" />
@@ -358,7 +368,7 @@ export const BotsStrip = () => {
       ) : (
         <div className="bots-strip" role="list" aria-label="Bots">
           {list.map((bot) => (
-            <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
+            <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} {...stripDrag(bot.id)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
               <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
                 <img src={botImage(bot)} alt="" />
               </span>

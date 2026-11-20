@@ -431,3 +431,13 @@ export const receiveHookCall = (hookId, { key, deliveryId, test }) => {
   changeHook(bot.id, hookId, (entry) => ({ ...entry, calls: [call, ...(entry.calls ?? [])].slice(0, HOOK_CALLS_KEPT) }));
   return { status, bot, hook };
 };
+
+// El orden «Manual» de la barra: los que llegan primero y en ese orden; los que no vienen (por ejemplo, ocultos por
+// estar en pausa) quedan detrás, como estaban.
+export const reorderBots = (ids) => {
+  const bots = listBots();
+  const wanted = (Array.isArray(ids) ? ids : []).map(String);
+  const ordered = [...wanted.flatMap((id) => bots.filter((bot) => bot.id === id)), ...bots.filter((bot) => !wanted.includes(bot.id))];
+  writeFileSync(BOTS_FILE, `${JSON.stringify(ordered, null, 2)}\n`);
+  return ordered;
+};
