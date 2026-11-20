@@ -35,6 +35,7 @@ import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
+import { roomServer } from "./bot-room.mjs";
 import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { addBotConnector, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
@@ -1856,7 +1857,7 @@ const allowAlways = (liveRun, toolName, input) => {
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
   // The board tools only touch the pedidos list, never the project: no need to ask.
-  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__")) return { behavior: "allow", updatedInput: input };
+  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__") || toolName.startsWith("mcp__sala__")) return { behavior: "allow", updatedInput: input };
   if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
@@ -2305,6 +2306,22 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       // Buscador de código: only when turned on in the composer chip, so it costs nothing otherwise (code-search.mjs)
       // Los conectores que el dueño le agregó al bot en su pestaña Conectores (bots.mjs).
       ...(workspace.bot && !String(workspace.bot).startsWith("grupo:") ? botMcpServers(workspace.bot) : {}),
+      // En la sala de un grupo, el moderador les da el turno a los miembros: cada uno contesta con su Claude (bot-room.mjs).
+      ...(String(workspace.bot ?? "").startsWith("grupo:")
+        ? {
+            sala: roomServer({
+              groupId: String(workspace.bot).slice("grupo:".length),
+              roomSessionId: () => runRef.current.sessionId,
+              modelOf: (bot) => {
+                const botModel = findWorkspace(bot.workspaceId ?? "")?.model;
+                return botModel && botModel !== AUTO_MODEL ? botModel : undefined;
+              },
+              envOf: () => ({ ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv() }),
+              signal: abortController.signal,
+              onTurn: (bot, step) => setRunState(runRef.current, "working", step === "start" ? `${bot.name} está escribiendo` : "Moderando la sala"),
+            }),
+          }
+        : {}),
       ...(readSettings().codeSearch?.agent ? { codigo: codeSearchServer(() => readWorkspaces(), () => readSettings().codeSearch?.github !== false) } : {}),
     },
     hooks: {
