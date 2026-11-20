@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { sessionsQuery } from "@/api/queries";
+import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import type { Session } from "@/api/types";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
@@ -47,11 +47,12 @@ export const BotBoard = ({ botId }: { botId: string }) => {
   const navigate = useNavigate();
   const sessions = useQuery({ ...sessionsQuery(bot?.workspaceId ?? ""), enabled: Boolean(bot?.workspaceId) });
   const runs = useRunsStore(useShallow((state) => Object.values(state.runs).filter((run) => run.workspaceId === bot?.workspaceId && (run.state === "working" || run.state === "approval"))));
+  const archived = new Set(useQuery(workspacesQuery).data?.find((workspace) => workspace.id === bot?.workspaceId)?.archivedSessions ?? []);
   const [kind, setKind] = useState<ChatKind>("todos");
   const [period, setPeriod] = useState<Period>("hoy");
   const [query, setQuery] = useState("");
   if (!bot) return null;
-  const all = [...(sessions.data ?? [])].sort((a, b) => b.lastModified - a.lastModified);
+  const all = [...(sessions.data ?? [])].filter((session) => !archived.has(session.sessionId)).sort((a, b) => b.lastModified - a.lastModified);
   if (!sessions.isLoading && !all.length && !runs.length) return <BotIntro botId={botId} />;
 
   const words = query.trim().toLowerCase();

@@ -3,14 +3,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
-import { sessionsQuery } from "@/api/queries";
+import { sessionsQuery, workspacesQuery } from "@/api/queries";
+import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
 import { BotCreateDialog } from "./bot-create-dialog";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
-import { AddIcon as PlusIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon } from "./bot-icons";
+import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon } from "./bot-icons";
 import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import type { BotDraft } from "./bot-templates";
@@ -199,7 +200,19 @@ export const BotsStrip = () => {
   const all = bots.data?.bots ?? [];
   const needsSessions = prefs.view === "lista" || prefs.sort === "reciente";
   const sessionLists = useQueries({ queries: all.map((bot) => ({ ...sessionsQuery(bot.workspaceId ?? ""), enabled: needsSessions && Boolean(bot.workspaceId) })) });
-  const sessionsOf = (bot: Bot): Session[] => [...(sessionLists[all.indexOf(bot)]?.data ?? [])].sort((a, b) => b.lastModified - a.lastModified);
+  const workspaces = useQuery(workspacesQuery).data;
+  const { mutate: saveField } = useSaveWorkspaceField();
+  const archivedOf = (bot: Bot) => new Set(workspaces?.find((workspace) => workspace.id === bot.workspaceId)?.archivedSessions ?? []);
+  const sessionsOf = (bot: Bot): Session[] => {
+    const archived = archivedOf(bot);
+    return [...(sessionLists[all.indexOf(bot)]?.data ?? [])].filter((session) => !archived.has(session.sessionId)).sort((a, b) => b.lastModified - a.lastModified);
+  };
+  // Archivar un chat (se recupera en Ajustes → Archivo); si es el abierto, vuelve al inicio del bot.
+  const archiveChat = (bot: Bot, session: Session) => {
+    if (!bot.workspaceId) return;
+    saveField({ workspaceId: bot.workspaceId, changes: { archivedSessions: [...archivedOf(bot), session.sessionId] } });
+    if (session.sessionId === currentSessionId) open.mutate(bot.id);
+  };
   const lastActive = (bot: Bot) => sessionsOf(bot)[0]?.lastModified ?? (Date.parse(bot.createdAt ?? "") || 0);
   const activityRank = (bot: Bot) => ({ approval: 0, working: 1 })[liveOf(runs, bot)?.state as "approval" | "working"] ?? (bot.active === false ? 3 : 2);
   const visible = all.filter((bot) => !(prefs.hidePaused && bot.active === false));
@@ -275,11 +288,18 @@ export const BotsStrip = () => {
                   <span>Inicio</span>
                 </button>
                 {chats.map((session) => (
-                  <button key={session.sessionId} type="button" className="bots-list-chat" aria-current={session.sessionId === currentSessionId ? "page" : undefined} data-live={live?.sessionId === session.sessionId ? live.state : undefined} onClick={() => openSession(bot, session)}>
-                    <ChatIcon />
-                    <span>{session.title || "Chat sin título"}</span>
-                    <time>{relativeTime(session.lastModified).replace("hace ", "")}</time>
-                  </button>
+                  <div key={session.sessionId} className="bots-list-chat-row">
+                    <button type="button" className="bots-list-chat" aria-current={session.sessionId === currentSessionId ? "page" : undefined} data-live={live?.sessionId === session.sessionId ? live.state : undefined} onClick={() => openSession(bot, session)}>
+                      <ChatIcon />
+                      <span>{session.title || "Chat sin título"}</span>
+                      <time>{relativeTime(session.lastModified).replace("hace ", "")}</time>
+                    </button>
+                    {live?.sessionId === session.sessionId ? null : (
+                      <button type="button" className="bots-list-chat-archive" onClick={() => archiveChat(bot, session)} aria-label={`Archivar «${session.title || "Chat sin título"}»`} title="Archivar chat">
+                        <ArchiveIcon />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             );
