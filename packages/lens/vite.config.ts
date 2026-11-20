@@ -16,5 +16,7 @@ import { screenRecorder } from "./screen-recorder";
 export default defineConfig({
   root: "playground",
   plugins: [react(), lensCors(), requirementAssistant(), mockupGenerator(), screenRecorder(), captureLibrary(), iconLibrary(), designReferences(), componentGallery(), localCompanion(), companionAttachments(), permissionRequests(), lensKits()],
-  server: { port: 4330 },
+  // lensCors answers cross-origin itself (localhost + the sites in lens-sitios.json); Vite's own cors would end
+  // the preflight first with only localhost allowed, so external sites could never upload.
+  server: { port: 4330, cors: false },
 });
