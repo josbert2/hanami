@@ -42,3 +42,6 @@
 :root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line span { flex: 1; }
 :root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line svg { color: #d4f36b; }
 :root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line em { font-style: normal; font-size: 11px; }
+
+/* The rail's dashed guide ran the whole height of the bar (its sublist is not its containing block here). */
+:root:root:root .app > .sidebar.has-nav #workspace-list .session-rail-guide { display: none; }
