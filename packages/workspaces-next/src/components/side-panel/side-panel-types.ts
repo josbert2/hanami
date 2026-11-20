@@ -13,7 +13,8 @@ export type SurfaceId =
   | "history"
   | "music"
   | "water"
-  | "video";
+  | "video"
+  | "bot";
 export type Surface = SurfaceId | "menu";
 
 export interface Terminal {

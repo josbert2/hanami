@@ -25,6 +25,7 @@ export const SURFACE_TITLES: Record<SurfaceId | "menu", string> = {
   music: "Música",
   water: "Agua",
   video: "Video",
+  bot: "Bot",
 };
 
 export const SURFACE_KEYS: Record<string, SurfaceId> = {

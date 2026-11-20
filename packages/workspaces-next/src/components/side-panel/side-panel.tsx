@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { AgentsSurface } from "./agents-surface";
+import { BotSurface } from "@/components/bots/bot-surface";
 import { BrowserPreview } from "./browser-preview";
 import { DevResizer } from "./dev-resizer";
 import { DeviceSurface } from "./device-surface";
@@ -111,6 +112,7 @@ export const SidePanel = ({
         <WaterSurface />
         <VideoSurface />
         <DeviceSurface isActive={isActive("device")} />
+        <BotSurface isActive={isActive("bot")} />
         <BrowserPreview />
         <TerminalPanel workspaceId={workspaceId} />
       </section>

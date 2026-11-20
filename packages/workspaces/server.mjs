@@ -34,7 +34,7 @@ import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
-import { botAvatarPath, createBot, draftFromLink, listBots, updateBot } from "./bots.mjs";
+import { botAvatarPath, botFiles, createBot, draftFromLink, listBots, patchBot, readBotFile, removeBot, updateBot, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -4819,6 +4819,35 @@ const route = async (request, response) => {
     if (created.error) throw new HttpError(400, created.error);
     const workspaceId = botWorkspace(created.bot, body.model);
     return sendJson(response, 201, { bot: { ...created.bot, workspaceId } });
+  }
+  if (parts[1] === "bots" && parts[2] && !parts[3] && method === "PATCH") {
+    const result = patchBot(parts[2], await readBody(request));
+    if (result.error) throw new HttpError(result.status, result.error);
+    return sendJson(response, 200, result);
+  }
+  // Borrar un bot: sale de la lista y su workspace se archiva; la carpeta queda en disco.
+  if (parts[1] === "bots" && parts[2] && !parts[3] && method === "DELETE") {
+    const bot = removeBot(parts[2]);
+    if (!bot) throw new HttpError(404, "Ese bot no existe");
+    writeWorkspaces(readWorkspaces().map((workspace) => (workspace.bot === bot.id ? { ...workspace, archived: true } : workspace)));
+    return sendJson(response, 200, { ok: true, folder: bot.folder });
+  }
+  if (parts[1] === "bots" && parts[2] && parts[3] === "archivos" && !parts[4] && method === "GET") {
+    const files = botFiles(parts[2]);
+    if (!files) throw new HttpError(404, "Ese bot no existe");
+    return sendJson(response, 200, { files });
+  }
+  if (parts[1] === "bots" && parts[2] && parts[3] === "archivos" && parts[4]) {
+    const name = decodeURIComponent(parts[4]);
+    if (method === "GET") {
+      const text = readBotFile(parts[2], name);
+      if (text === null) throw new HttpError(404, "Ese archivo no se puede abrir desde acá");
+      return sendJson(response, 200, { name, text });
+    }
+    if (method === "PUT") {
+      if (!writeBotFile(parts[2], name, (await readBody(request)).text)) throw new HttpError(400, "Ese archivo no se puede editar desde acá");
+      return sendJson(response, 200, { ok: true });
+    }
   }
   // Abrir el chat de un bot: su workspace, que se crea si todavía no existe (bots de antes o borrado a mano).
   if (parts[1] === "bots" && parts[2] && parts[3] === "abrir" && method === "POST") {

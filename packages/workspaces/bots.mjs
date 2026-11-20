@@ -1,12 +1,19 @@
 // Bots: compañeros con nombre, mascota, memoria y automatizaciones que viven en una carpeta (como los de Orca). La lista
 // va en bots.json; cada bot tiene su carpeta en ~/bots/<slug> con BOT.md (quién es) y MEMORIA.md (lo que aprende).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const BOTS_FILE = join(homedir(), ".config", "react-scan-lens", "bots.json");
 const BOTS_DIR = join(homedir(), "bots");
 const AGENTS = new Set(["claude", "codex"]);
+// Las dos de siempre (como en Orca): mirar alrededor por la mañana y ordenar la memoria una vez por semana.
+const DEFAULT_AUTOMATIONS = [
+  { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Revisa qué cambió en los workspaces que lo llaman", when: "Cada mañana, 9:00", active: true },
+  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Junta, corrige y resume MEMORIA.md", when: "Domingos, 23:00", active: true },
+];
+// Los archivos de su carpeta que se pueden leer y editar desde el panel.
+const EDITABLE_FILES = new Set(["BOT.md", "MEMORIA.md", "CLAUDE.md"]);
 const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 export const listBots = () => {
@@ -118,6 +125,13 @@ export const createBot = (body) => {
   }
   const template = body.template && typeof body.template === "object" ? body.template : null;
   if (template?.id) bot.template = String(template.id).slice(0, 60);
+  bot.active = true;
+  bot.staleDays = 5;
+  bot.notifications = { permission: true, done: true, failed: true };
+  bot.automations = [
+    ...listOf(template?.triggers).map((trigger, index) => ({ id: `plantilla-${index + 1}`, kind: "trigger", name: String(trigger.name).slice(0, 100), detail: String(trigger.detail ?? "").slice(0, 200), when: String(trigger.when ?? "").slice(0, 40), active: true })),
+    ...DEFAULT_AUTOMATIONS.map((automation) => ({ ...automation })),
+  ];
   writeFileSync(join(folder, "BOT.md"), botMarkdown({ name, description, agent, template }));
   // Claude Code lee CLAUDE.md al abrir el chat del bot: así sabe quién es y guarda lo que aprende en MEMORIA.md.
   writeFileSync(join(folder, "CLAUDE.md"), `Eres ${name}, un bot de Workspaces. Quién eres y qué haces está en BOT.md: léelo al empezar.\n\nTu memoria es MEMORIA.md. Léela al empezar y, cuando aprendas algo que valga la pena recordar (una preferencia, una decisión, un dato de un proyecto), agrégalo ahí en una línea con la fecha. Habla en español.\n`);
@@ -141,4 +155,72 @@ export const updateBot = (id, changes) => {
   bots[index] = { ...bots[index], ...changes };
   writeFileSync(BOTS_FILE, `${JSON.stringify(bots, null, 2)}\n`);
   return bots[index];
+};
+
+// Lo que el panel del bot puede cambiar, validado campo por campo.
+export const patchBot = (id, body) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return { error: "Ese bot no existe", status: 404 };
+  const changes = {};
+  if (body.name !== undefined) {
+    const name = String(body.name).trim().slice(0, 60);
+    if (!name) return { error: "Ponle un nombre al bot", status: 400 };
+    changes.name = name;
+  }
+  if (body.description !== undefined) changes.description = String(body.description).trim().slice(0, 500);
+  if (body.mascot !== undefined && /^[A-Z]\d$/.test(body.mascot)) changes.mascot = body.mascot;
+  if (body.color !== undefined && /^#[0-9a-f]{6}$/i.test(body.color)) changes.color = body.color;
+  if (body.active !== undefined) changes.active = Boolean(body.active);
+  if (body.staleDays !== undefined && [1, 3, 5, 7, 14, 30].includes(Number(body.staleDays))) changes.staleDays = Number(body.staleDays);
+  if (body.notifications && typeof body.notifications === "object") {
+    const current = bot.notifications ?? { permission: true, done: true, failed: true };
+    changes.notifications = Object.fromEntries(Object.keys(current).map((key) => [key, body.notifications[key] === undefined ? current[key] : Boolean(body.notifications[key])]));
+  }
+  if (Array.isArray(body.automations)) {
+    changes.automations = body.automations.slice(0, 20).filter((entry) => entry && typeof entry === "object" && entry.name).map((entry, index) => ({
+      id: String(entry.id ?? `propia-${Date.now()}-${index}`).slice(0, 60),
+      kind: ["trigger", "look", "memory", "schedule"].includes(entry.kind) ? entry.kind : "schedule",
+      name: String(entry.name).trim().slice(0, 100),
+      detail: String(entry.detail ?? "").trim().slice(0, 200),
+      when: String(entry.when ?? "").trim().slice(0, 40),
+      active: entry.active !== false,
+    }));
+  }
+  return { bot: updateBot(id, changes) };
+};
+
+// Quita el bot de la lista. Su carpeta (memoria incluida) queda en disco por si quieres recuperarlo.
+export const removeBot = (id) => {
+  const bots = listBots();
+  const bot = bots.find((entry) => entry.id === id);
+  if (!bot) return null;
+  writeFileSync(BOTS_FILE, `${JSON.stringify(bots.filter((entry) => entry.id !== id), null, 2)}\n`);
+  return bot;
+};
+
+// Los archivos de la carpeta del bot (sin entrar en subcarpetas ocultas), para la pestaña Archivos.
+export const botFiles = (id) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot || !existsSync(bot.folder)) return null;
+  return readdirSync(bot.folder, { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith("."))
+    .map((entry) => {
+      const stats = statSync(join(bot.folder, entry.name));
+      return { name: entry.name, isFolder: entry.isDirectory(), size: stats.size, mtime: stats.mtimeMs, isEditable: EDITABLE_FILES.has(entry.name) };
+    })
+    .sort((left, right) => Number(right.isEditable) - Number(left.isEditable) || right.mtime - left.mtime);
+};
+
+export const readBotFile = (id, name) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot || !EDITABLE_FILES.has(name)) return null;
+  const file = join(bot.folder, name);
+  return existsSync(file) ? readFileSync(file, "utf8") : "";
+};
+
+export const writeBotFile = (id, name, text) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot || !EDITABLE_FILES.has(name)) return false;
+  writeFileSync(join(bot.folder, name), String(text ?? "").slice(0, 200_000));
+  return true;
 };

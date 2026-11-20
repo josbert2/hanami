@@ -1,5 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { create } from "zustand";
 import { apiRequest } from "@/api/client";
+import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 
 // Los bots (~/.config/react-scan-lens/bots.json), para la fila de mascotas, su chat y sus pestañas.
 
@@ -14,7 +16,52 @@ export interface Bot {
   avatar?: string;
   state?: BotState;
   workspaceId?: string;
+  folder?: string;
+  active?: boolean;
+  staleDays?: number;
+  notifications?: BotNotifications;
+  automations?: BotAutomation[];
 }
+
+export interface BotNotifications {
+  permission: boolean;
+  done: boolean;
+  failed: boolean;
+}
+
+export interface BotAutomation {
+  id: string;
+  kind: "trigger" | "look" | "memory" | "schedule";
+  name: string;
+  detail: string;
+  when: string;
+  active: boolean;
+}
+
+// Los bots de antes de las automatizaciones muestran las dos de siempre (el servidor las guarda al primer cambio).
+export const DEFAULT_AUTOMATIONS: BotAutomation[] = [
+  { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Revisa qué cambió en los workspaces que lo llaman", when: "Cada mañana, 9:00", active: true },
+  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Junta, corrige y resume MEMORIA.md", when: "Domingos, 23:00", active: true },
+];
+export const DEFAULT_NOTIFICATIONS: BotNotifications = { permission: true, done: true, failed: true };
+
+export type BotPanelView = "inicio" | "conectores" | "chats" | "archivos" | "ajustes" | { file: string };
+
+interface BotPanelState {
+  botId: string | null;
+  view: BotPanelView;
+  setView: (view: BotPanelView) => void;
+}
+
+// Qué bot muestra el panel lateral (superficie «bot») y en qué pestaña.
+export const useBotPanelStore = create<BotPanelState>((set) => ({ botId: null, view: "inicio", setView: (view) => set({ view }) }));
+
+export const openBotPanel = (botId: string, view: BotPanelView = "inicio") => {
+  useBotPanelStore.setState({ botId, view });
+  const panel = useSidePanelStore.getState();
+  panel.setSurface("bot");
+  if (!panel.isOpen) panel.setOpen(true);
+};
 
 export const BOT_DEFAULT_COLOR = "#7dd3fc";
 

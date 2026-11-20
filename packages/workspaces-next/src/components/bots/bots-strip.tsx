@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { apiRequest } from "@/api/client";
 import { BotCreateDialog } from "./bot-create-dialog";
-import { BOT_DEFAULT_COLOR, botImage, botsQuery } from "./bots-query";
+import { BOT_DEFAULT_COLOR, botImage, botsQuery, openBotPanel } from "./bots-query";
 import type { BotDraft } from "./bot-templates";
 import { BotTemplatesDialog } from "./bot-templates-dialog";
 
@@ -32,7 +32,10 @@ export const BotsStrip = () => {
   };
   const open = useMutation({
     mutationFn: (botId: string) => apiRequest<{ workspaceId: string }>(`/bots/${botId}/abrir`, { method: "POST" }),
-    onSuccess: ({ workspaceId }) => goTo(workspaceId),
+    onSuccess: ({ workspaceId }, botId) => {
+      void goTo(workspaceId);
+      openBotPanel(botId);
+    },
   });
   const waiting = list.filter((bot) => bot.state === "wait").length;
   return (
@@ -43,7 +46,7 @@ export const BotsStrip = () => {
       </div>
       <div className="bots-strip" role="list" aria-label="Bots">
         {list.map((bot) => (
-          <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={bot.state ?? "idle"} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir el chat de ${bot.name}`} onClick={() => open.mutate(bot.id)}>
+          <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={bot.state ?? "idle"} title={`${bot.name}: abrir su panel (doble clic, su chat)`} onClick={() => openBotPanel(bot.id)} onDoubleClick={() => open.mutate(bot.id)}>
             <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
               <img src={botImage(bot)} alt="" />
             </span>
