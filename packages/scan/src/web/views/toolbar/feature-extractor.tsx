@@ -311,6 +311,7 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   const capture = useSignal<string | null>(null);
   const status = useSignal("");
   const isSending = useSignal(false);
+  const sentAt = useSignal(0);
   const note = useSignal("");
   const mode = useSignal(EMULATE_MODES[0]);
   const detail = useSignal<PackDetail>(readPackDetail());
@@ -415,6 +416,10 @@ const FeatureDialog = ({ element }: { element: Element }) => {
           ...(!withProjectSkills.value && { skillsProyecto: "no" }),
         },
       });
+      sentAt.value = Date.now();
+      window.setTimeout(() => {
+        if (Date.now() - sentAt.peek() >= 4000) sentAt.value = 0;
+      }, 4000);
       status.value = destination.value === TEMPORARY_SESSION ? "Enviado: se abre una sesión temporal en el rail, bajo «Emular»" : `Enviado a ${getDestinationLabel(destination.value)}: lo ves en la isla`;
     } catch (error) {
       status.value = `No se pudo enviar: ${error instanceof Error ? error.message : String(error)}`;
@@ -506,7 +511,6 @@ const FeatureDialog = ({ element }: { element: Element }) => {
                   <Icon name="icon-document-download" size={16} />
                   Descargar .md
                 </button>
-                <span className="ml-1 text-[12px] text-[#f5f5f4]/55 truncate">{status.value}</span>
               </div>
             </>
           )}
@@ -716,9 +720,17 @@ const FeatureDialog = ({ element }: { element: Element }) => {
             onClick={() => void sendToClaude()}
             className="sticky bottom-0 flex-none inline-flex items-center justify-center gap-2 h-11 rounded-full bg-[#d4f36b] text-[#1a1f05] font-semibold hover:bg-[#ddf683] disabled:opacity-50"
           >
-            <Icon name={isBuild.value ? "icon-magic-star" : "icon-send-2"} size={16} />
-            {isSending.value ? "Enviando…" : isBuild.value ? mode.value.action : "Enviar a la sesión"}
+            <Icon name={sentAt.value ? "icon-tick-circle" : isBuild.value ? "icon-magic-star" : "icon-send-2"} size={16} />
+            {isSending.value ? "Enviando…" : sentAt.value ? "Enviado" : isBuild.value ? mode.value.action : "Enviar a la sesión"}
           </button>
+          {status.value && (
+            <span
+              role="status"
+              className={`px-1 text-[12px] leading-4 text-pretty ${status.value.startsWith("No se pudo") ? "text-[#f87171]" : "text-[#f5f5f4]/55"}`}
+            >
+              {status.value}
+            </span>
+          )}
         </div>
       </div>
     </div>
