@@ -443,6 +443,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       const at = shown.indexOf(tab);
       const neighbor = shown[at + 1] ?? shown[at - 1];
       if (neighbor) openTab(neighbor);
+      // El chat nuevo de un bot sin otras pestañas: cerrarlo es salir del bot, a la última pestaña de un workspace.
+      else if (isBotView) leaveBot();
       return;
     }
     const hadFocus = Boolean(tabRefs.current.get(tab.key)?.contains(document.activeElement));
@@ -450,6 +452,15 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     if (prefersReducedMotion()) return finishClose(tab, status, hadFocus);
     setClosingKey(tab.key);
     window.setTimeout(() => finishClose(tab, status, hadFocus), SESSION_TAB_CLOSE_MS);
+  };
+
+  const leaveBot = () => {
+    const back = tabs.findLast((tab) => {
+      const owner = workspaces.find((workspace) => workspace.id === tab.workspaceId);
+      return owner && !owner.bot && ownership.isOwnWorkspace(tab.workspaceId);
+    });
+    if (back) openTab(back);
+    else void navigate({ to: "/" });
   };
 
   const undoClose = () => {
@@ -785,7 +796,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const workspace = workspaceOf(tab);
           const status = statusFor(tab);
           const isClosing = closingKey === tab.key;
-          const canClose = !tab.isDraft || shown.length > 1;
+          const canClose = !tab.isDraft || shown.length > 1 || isBotView;
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
           const isCompact = shown.length * TAB_NAMED_MIN_PX > stripWidth - TAB_STRIP_EXTRA_PX && status === "idle" && !tab.isActive && !tab.isDraft;
           const isCalm = isCalmUnread(tab, status);
