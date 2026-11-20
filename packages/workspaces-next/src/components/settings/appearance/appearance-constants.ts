@@ -94,6 +94,7 @@ export const APPEARANCE_DEFAULTS = {
   soundSend: "off",
   soundHidden: "off",
   minimap: "on",
+  usageBar: "off",
   islandOthers: "on",
   islandCompact: "off",
   islandPlace: "header",

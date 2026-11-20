@@ -33,6 +33,7 @@ import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
+import { planUsage } from "./plan-usage.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -4790,6 +4791,11 @@ const route = async (request, response) => {
     const type = DESKTOP_WALLPAPER_TYPES[extname(file).slice(1).toLowerCase()] ?? "image/jpeg";
     response.writeHead(200, { "content-type": type, "cache-control": "private, max-age=300" });
     return createReadStream(file).pipe(response);
+  }
+
+  // Límites de uso de los planes (Claude y Codex) para la barra de uso de abajo; ?fresco=1 se salta el minuto de cache.
+  if (parts[1] === "uso-planes" && !parts[2] && method === "GET") {
+    return sendJson(response, 200, await planUsage({ isFresh: url.searchParams.get("fresco") === "1" }));
   }
 
   // Fondos animados del modo ausente: los videos de AFK_WALLPAPERS_DIRECTORY (cada subcarpeta es una categoria),

@@ -20,6 +20,8 @@ import { CurrentView } from "./current-view";
 import { ProfileDialog } from "@/components/dialogs/profile-dialog";
 import { useProfileShortcuts } from "./use-profile-shortcuts";
 import { useSidebarToggleShortcut } from "./use-sidebar-toggle";
+import { UsageBar } from "@/components/usage-bar/usage-bar";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 
 export const AppShell = () => {
   const currentView = useCurrentView();
@@ -33,19 +35,23 @@ export const AppShell = () => {
   useProfileShortcuts();
   useSidebarToggleShortcut();
   const isSidebarNav = useIsSidebarNav();
+  const isUsageBarOn = useAppearanceStore((state) => state.values.usageBar === "on");
   return (
-    <div className="app">
-      {isSidebarNav ? null : <Rail currentView={currentView} />}
-      <Sidebar />
-      <Conversation />
-      <ToolRail />
-      <CurrentView view={currentView} />
-      <EdgeNotes />
-      <GlassBackdrop />
-      <AfkLayer />
-      <CommandPalette />
-      <ProfileDialog />
-      <NalaCorner />
-    </div>
+    <>
+      <div className="app">
+        {isSidebarNav ? null : <Rail currentView={currentView} />}
+        <Sidebar />
+        <Conversation />
+        <ToolRail />
+        <CurrentView view={currentView} />
+        <EdgeNotes />
+        <GlassBackdrop />
+        <AfkLayer />
+        <CommandPalette />
+        <ProfileDialog />
+        <NalaCorner />
+      </div>
+      {isUsageBarOn ? <UsageBar /> : null}
+    </>
   );
 };

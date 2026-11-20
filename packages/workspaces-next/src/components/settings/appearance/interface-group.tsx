@@ -96,6 +96,10 @@ export const InterfaceGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           <SwitchButton id="pref-sidebarHidden" label="Ocultar la barra lateral" isOn={values.sidebarHidden === "on"} onToggle={() => setAppearance({ sidebarHidden: values.sidebarHidden === "on" ? "off" : "on" })} />
         </div>
         <div className="settings-row">
+          <SettingsRowText label="Barra de uso" hint="Abajo de todo, cuánto llevas de los límites de Claude y Codex y cuándo se reinician." />
+          <SwitchButton id="pref-usageBar" label="Barra de uso" isOn={values.usageBar === "on"} onToggle={() => setAppearance({ usageBar: values.usageBar === "on" ? "off" : "on" })} />
+        </div>
+        <div className="settings-row">
           <SettingsRowText label="Línea de tiempo de la conversación" hint="Marcas de tus mensajes a la izquierda; aparece al pasar el mouse por la conversación." />
           <SwitchButton id="pref-minimap" label="Línea de tiempo de la conversación" isOn={values.minimap !== "off"} onToggle={() => setAppearance({ minimap: values.minimap === "off" ? "on" : "off" })} />
         </div>
