@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
+import type { BotDraft } from "./bot-templates";
 
 // Modal «Nuevo bot» (como el de Orca): mascota en carrusel con color de fondo, o una imagen propia (subir, arrastrar o
 // pegar), nombre, descripción y con qué agente corre. Crea la carpeta del bot en ~/bots y lo suma a la fila de la barra.
@@ -12,13 +13,6 @@ export const BOT_COLORS = ["#7dd3fc", "#f5f5f4", "#c4b5fd", "#f9a8d4", "#fdba74"
 type Agent = "claude" | "codex";
 
 const AGENT_LABEL: Record<Agent, string> = { claude: "Claude Code", codex: "Codex" };
-
-const TEMPLATES = [
-  { name: "Revisor de código", description: "Revisa los cambios de cada workspace antes de subirlos.", mascot: "E1", color: "#86efac" },
-  { name: "Investigador", description: "Busca, lee y resume lo que necesitas para decidir.", mascot: "B1", color: "#7dd3fc" },
-  { name: "Organizador", description: "Ordena los pendientes y avisa lo que se atrasa.", mascot: "G1", color: "#fdba74" },
-  { name: "Diseñador", description: "Revisa las pantallas contra el estilo de la casa.", mascot: "K2", color: "#f9a8d4" },
-];
 
 const colorOf = (index: number) => BOT_COLORS[index % (BOT_COLORS.length - 1)];
 const wrap = (index: number) => (index + BOT_MASCOTS.length) % BOT_MASCOTS.length;
@@ -52,18 +46,18 @@ const ChevronIcon = () => (
   </svg>
 );
 
-export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
+export const BotCreateDialog = ({ initial, onClose, onTemplates }: { initial?: BotDraft | null; onClose: () => void; onTemplates: () => void }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
-  const [mascotIndex, setMascotIndex] = useState(5);
-  const [color, setColor] = useState(BOT_COLORS[5]);
+  const initialIndex = initial ? Math.max(0, BOT_MASCOTS.indexOf(initial.mascot)) : 5;
+  const [mascotIndex, setMascotIndex] = useState(initialIndex);
+  const [color, setColor] = useState(initial?.color ?? BOT_COLORS[5]);
   const [image, setImage] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [agent, setAgent] = useState<Agent>("claude");
-  const [isTemplatesOpen, setTemplatesOpen] = useState(false);
   const [imageError, setImageError] = useState("");
   // Cada paso del carrusel remonta las fichas con una clave nueva, así la animación de entrada vuelve a correr.
   const [slide, setSlide] = useState({ dir: 1, key: 0 });
@@ -77,7 +71,7 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
     mutationFn: () =>
       apiRequest<{ bot: { id: string } }>("/bots", {
         method: "POST",
-        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent, image: image ?? undefined },
+        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent, image: image ?? undefined, template: initial?.template },
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -89,6 +83,11 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
     dialogRef.current?.close();
     onClose();
   };
+  // Si viene de una plantilla, el cursor queda al final del nombre para retocarlo directo.
+  useEffect(() => {
+    const input = nameRef.current;
+    if (initial?.name && input) input.setSelectionRange(input.value.length, input.value.length);
+  }, [initial]);
   const submit = () => {
     if (!name.trim()) {
       nameRef.current?.focus();
@@ -120,16 +119,6 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
     event.preventDefault();
     takeImage(file);
   };
-  const applyTemplate = (template: (typeof TEMPLATES)[number]) => {
-    setName(template.name);
-    setDescription(template.description);
-    setMascotIndex(BOT_MASCOTS.indexOf(template.mascot));
-    setColor(template.color);
-    setImage(null);
-    setTemplatesOpen(false);
-    nameRef.current?.focus();
-  };
-
   const side = (delta: number) => {
     const index = wrap(mascotIndex + delta);
     return (
@@ -156,7 +145,7 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
           event.preventDefault();
           submit();
         }
-        const isTyping = event.target instanceof HTMLInputElement;
+        const isTyping = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement;
         if (!isTyping && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
           event.preventDefault();
           step(event.key === "ArrowLeft" ? -1 : 1);
@@ -215,7 +204,7 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
       <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(event) => takeImage(event.target.files?.[0])} />
 
       <input ref={nameRef} className="bot-create-name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Nombre del bot" maxLength={60} aria-label="Nombre del bot" />
-      <input className="bot-create-desc" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe su trabajo (opcional)" maxLength={500} aria-label="Descripción" />
+      <textarea className="bot-create-desc" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe su trabajo (opcional)" maxLength={500} rows={description.length > 60 ? 2 : 1} aria-label="Descripción" />
 
       <p className="bot-create-runs">
         Corre en
@@ -233,27 +222,10 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
       {create.error && <p className="bot-create-error">{create.error.message}</p>}
 
       <div className="bot-create-foot">
-        <div className="bot-create-templates">
-          <button type="button" className="bot-create-template-btn" onClick={() => setTemplatesOpen(!isTemplatesOpen)} aria-expanded={isTemplatesOpen}>
-            <BoxIcon />
-            Empezar desde una plantilla
-          </button>
-          {isTemplatesOpen && (
-            <div className="bot-create-template-menu" role="menu">
-              {TEMPLATES.map((template) => (
-                <button key={template.name} type="button" role="menuitem" onClick={() => applyTemplate(template)}>
-                  <span className="bot-create-template-mascot" style={{ background: template.color }}>
-                    <img src={`/mascotas/${template.mascot}.webp`} alt="" />
-                  </span>
-                  <span>
-                    <strong>{template.name}</strong>
-                    <em>{template.description}</em>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <button type="button" className="bot-create-template-btn" onClick={onTemplates}>
+          <BoxIcon />
+          {initial?.template ? "Elegir otra plantilla" : "Empezar desde una plantilla"}
+        </button>
         <button type="button" className="bot-create-submit" onClick={submit} disabled={create.isPending}>
           {create.isPending ? "Creando…" : "Crear bot"}
           <kbd>Ctrl ↵</kbd>

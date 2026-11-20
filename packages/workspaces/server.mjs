@@ -34,7 +34,7 @@ import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
-import { botAvatarPath, createBot, listBots } from "./bots.mjs";
+import { botAvatarPath, createBot, draftFromLink, listBots } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -4800,6 +4800,11 @@ const route = async (request, response) => {
     const created = createBot(await readBody(request));
     if (created.error) throw new HttpError(400, created.error);
     return sendJson(response, 201, created);
+  }
+  if (parts[1] === "bots" && parts[2] === "desde-link" && method === "POST") {
+    const result = await draftFromLink((await readBody(request)).url);
+    if (result.error) throw new HttpError(400, result.error);
+    return sendJson(response, 200, result);
   }
   if (parts[1] === "bots" && parts[2] && parts[3] === "avatar" && method === "GET") {
     const file = botAvatarPath(parts[2]);

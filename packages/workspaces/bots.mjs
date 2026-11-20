@@ -33,7 +33,63 @@ const freeSlug = (base, bots) => {
   return slug;
 };
 
-// body: { name, description?, mascot?, color?, agent?, image? (data URL) }. Devuelve el bot creado.
+const listOf = (value) => (Array.isArray(value) ? value.slice(0, 10).filter((entry) => entry && typeof entry === "object") : []);
+
+// BOT.md: quién es, con qué corre y, si salió de una plantilla, qué hace primero, sus habilidades y cuándo se activa.
+const botMarkdown = ({ name, description, agent, template }) => {
+  const lines = [`# ${name}`, "", description || "Sin descripción todavía.", "", `Corre con ${agent === "codex" ? "Codex" : "Claude Code"} en este equipo.`];
+  if (template?.firstSteps) lines.push("", "## Qué hace primero", "", String(template.firstSteps).slice(0, 1000));
+  const skills = listOf(template?.skills);
+  if (skills.length) lines.push("", "## Habilidades", "", ...skills.map((skill) => `- \`${String(skill.name).slice(0, 60)}\`: ${String(skill.detail ?? "").slice(0, 300)}`));
+  const triggers = listOf(template?.triggers);
+  if (triggers.length) lines.push("", "## Cuándo se activa", "", ...triggers.map((trigger) => `- ${String(trigger.name).slice(0, 100)} (${String(trigger.when ?? "").slice(0, 40)}): ${String(trigger.detail ?? "").slice(0, 300)}`));
+  return `${lines.join("\n")}\n`;
+};
+
+// «Desde un link»: lee un BOT.md (título y primer párrafo) o un JSON { name, description, mascot, color } de una URL
+// http(s) y lo devuelve como borrador para el modal «Nuevo bot». No crea nada.
+export const draftFromLink = async (rawUrl) => {
+  let url;
+  try {
+    url = new URL(String(rawUrl ?? ""));
+  } catch {
+    return { error: "Ese link no es válido" };
+  }
+  if (!["http:", "https:"].includes(url.protocol)) return { error: "El link tiene que empezar con http o https" };
+  // Los links de GitHub a un archivo se leen en crudo.
+  if (url.hostname === "github.com" && url.pathname.includes("/blob/")) url = new URL(`https://raw.githubusercontent.com${url.pathname.replace("/blob/", "/")}`);
+  let text;
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(10_000), headers: { accept: "application/json, text/markdown, text/plain" } });
+    if (!response.ok) return { error: `El link respondió ${response.status}` };
+    text = (await response.text()).slice(0, 200_000);
+  } catch {
+    return { error: "No pude leer ese link" };
+  }
+  let draft;
+  try {
+    const data = JSON.parse(text);
+    draft = { name: data.name, description: data.description, mascot: data.mascot, color: data.color };
+  } catch {
+    const titleMatch = /^#\s+(.+)$/m.exec(text);
+    const afterTitle = titleMatch ? text.slice(titleMatch.index + titleMatch[0].length) : text.replace(/^---[\s\S]*?---/, "");
+    const paragraph = afterTitle.split(/\n\s*\n/).map((block) => block.trim()).find((block) => block && !/^[#<!`|>\[-]/.test(block));
+    const title = titleMatch?.[1];
+    draft = { name: title, description: paragraph };
+  }
+  const name = String(draft.name ?? "").trim().slice(0, 60);
+  if (!name) return { error: "No encontré un nombre de bot en ese link" };
+  return {
+    draft: {
+      name,
+      description: String(draft.description ?? "").replace(/\s+/g, " ").trim().slice(0, 500),
+      mascot: /^[A-Z]\d$/.test(draft.mascot ?? "") ? draft.mascot : "A1",
+      color: /^#[0-9a-f]{6}$/i.test(draft.color ?? "") ? draft.color : "#7dd3fc",
+    },
+  };
+};
+
+// body: { name, description?, mascot?, color?, agent?, image? (data URL), template? }. Devuelve el bot creado.
 export const createBot = (body) => {
   const name = String(body.name ?? "").trim().slice(0, 60);
   if (!name) return { error: "Ponle un nombre al bot" };
@@ -60,7 +116,9 @@ export const createBot = (body) => {
     writeFileSync(join(folder, file), Buffer.from(image[2], "base64"));
     bot.avatar = file;
   }
-  writeFileSync(join(folder, "BOT.md"), `# ${name}\n\n${description || "Sin descripción todavía."}\n\nCorre con ${agent === "codex" ? "Codex" : "Claude Code"} en este equipo.\n`);
+  const template = body.template && typeof body.template === "object" ? body.template : null;
+  if (template?.id) bot.template = String(template.id).slice(0, 60);
+  writeFileSync(join(folder, "BOT.md"), botMarkdown({ name, description, agent, template }));
   if (!existsSync(join(folder, "MEMORIA.md"))) writeFileSync(join(folder, "MEMORIA.md"), `# Memoria de ${name}\n\nLo que este bot aprende de los workspaces que lo llaman.\n`);
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
   writeFileSync(BOTS_FILE, `${JSON.stringify([...bots, bot], null, 2)}\n`);

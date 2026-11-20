@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiRequest } from "@/api/client";
 import { BotCreateDialog } from "./bot-create-dialog";
+import type { BotDraft } from "./bot-templates";
+import { BotTemplatesDialog } from "./bot-templates-dialog";
 
 // Barra lateral, variante 3 del mockup manual-20261120-barra: los bots como una fila de mascotas arriba, con un anillo
 // de estado (ámbar te necesita, lima trabajando), y debajo la lista de workspaces. Son dos cosas separadas.
@@ -30,7 +32,8 @@ const AddIcon = () => (
 export const BotsStrip = () => {
   const bots = useQuery({ queryKey: ["bots"], queryFn: () => apiRequest<{ bots: Bot[] }>("/bots"), refetchInterval: 30_000 });
   const list = bots.data?.bots ?? [];
-  const [isCreating, setCreating] = useState(false);
+  // Un solo modal a la vez: «Nuevo bot» o la galería de plantillas, que vuelve a «Nuevo bot» con lo elegido.
+  const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | null>(null);
   const waiting = list.filter((bot) => bot.state === "wait").length;
   return (
     <>
@@ -47,7 +50,7 @@ export const BotsStrip = () => {
             <span className="bots-strip-name">{bot.name}</span>
           </button>
         ))}
-        <button type="button" className="bots-strip-item is-new" title="Nuevo bot" aria-label="Nuevo bot" onClick={() => setCreating(true)}>
+        <button type="button" className="bots-strip-item is-new" title="Nuevo bot" aria-label="Nuevo bot" onClick={() => setModal({ kind: "create", draft: null })}>
           <span className="bots-strip-add">
             <AddIcon />
           </span>
@@ -57,7 +60,8 @@ export const BotsStrip = () => {
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
       </div>
-      {isCreating && <BotCreateDialog onClose={() => setCreating(false)} />}
+      {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} />}
+      {modal?.kind === "templates" && <BotTemplatesDialog onClose={() => setModal(null)} onPick={(draft) => setModal({ kind: "create", draft })} />}
     </>
   );
 };
