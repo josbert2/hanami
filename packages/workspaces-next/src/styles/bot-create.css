@@ -297,3 +297,92 @@ dialog.bot-tpl {
 }
 .bot-group-member-face .bot-group-check { width: 17px; height: 17px; border-radius: 999px !important; overflow: hidden; padding: 0; }
 .bot-group-member[aria-checked="true"] { border-color: rgba(212, 243, 107, 0.35); background: rgba(212, 243, 107, 0.06); }
+
+/* Conectores del bot (como Orca): estado vacío con cuatro logos, lista y el diálogo «Agregar a <bot>». */
+.bot-app-logo { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #f5f5f4; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
+.bot-app-logo img { width: 22px; height: 22px; object-fit: contain; }
+.bot-app-logo.is-sm { width: 28px; height: 28px; border-radius: 8px; }
+.bot-app-logo.is-sm img { width: 17px; height: 17px; }
+.bot-app-logo.is-blank { background: #262626; color: rgba(245, 245, 244, 0.7); }
+.bot-app-logo.is-blank svg { width: 15px; height: 15px; fill: currentColor; }
+.bot-connectors-empty { display: grid; justify-items: center; align-content: start; gap: 14px; padding-top: 64px; text-align: center; }
+.bot-connectors-logos { display: flex; gap: 8px; }
+.bot-connectors-logos .bot-app-logo { animation: bot-face-pop 360ms cubic-bezier(0.34, 1.5, 0.64, 1) both; }
+.bot-connectors-logos .bot-app-logo:nth-child(2) { animation-delay: 50ms; }
+.bot-connectors-logos .bot-app-logo:nth-child(3) { animation-delay: 100ms; }
+.bot-connectors-logos .bot-app-logo:nth-child(4) { animation-delay: 150ms; }
+.surface-bot .bot-connectors-empty p { max-width: 280px; margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(245, 245, 244, 0.6); text-wrap: pretty; }
+.bot-connectors-gh { font-size: 12px; font-style: normal; color: rgba(245, 245, 244, 0.45); }
+.surface-bot .bot-connectors-add { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: #e7e5e4; color: #141414; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
+.surface-bot .bot-connectors-add:hover { background: #f5f5f4; }
+.surface-bot .bot-connectors-add:active { transform: scale(0.97); }
+.surface-bot .bot-connectors-add svg { width: 15px; height: 15px; fill: currentColor; }
+.surface-bot .bot-connectors-add.is-inline { margin-top: 12px; height: 32px; padding: 0 12px; font-size: 13px; background: #262626; color: #f5f5f4; }
+.surface-bot .bot-connectors-add.is-inline:hover { background: #2e2e2e; }
+.bot-connector-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.bot-connector-row + .bot-connector-row { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.surface-bot .bot-connector-remove { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border: 0; border-radius: 8px; background: transparent; color: rgba(245, 245, 244, 0.4); cursor: pointer; opacity: 0; transition: opacity 150ms ease-out, background-color 150ms ease-out; }
+.bot-connector-row:hover .bot-connector-remove, .surface-bot .bot-connector-remove:focus-visible { opacity: 1; }
+.surface-bot .bot-connector-remove:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
+.surface-bot .bot-connector-remove svg { width: 15px; height: 15px; fill: currentColor; }
+
+.bot-apps-dialog { width: min(760px, calc(100vw - 32px)); height: min(600px, calc(100dvh - 48px)); padding: 0; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 20px; background: #1a1a1a; color: #f5f5f4; font-family: Inter, system-ui, sans-serif; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.bot-apps-dialog[open] { display: flex; flex-direction: column; animation: bot-group-in 180ms ease-out; }
+.bot-apps-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.bot-apps-head { position: relative; display: flex; align-items: center; height: 52px; padding: 0 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.bot-apps-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.bot-apps-head .bot-group-close { top: 11px; right: 11px; }
+.bot-apps-body { display: flex; flex: 1; min-height: 0; }
+.bot-apps-nav { display: flex; flex-direction: column; gap: 2px; width: 200px; flex: none; padding: 8px; border-right: 1px solid rgba(255, 255, 255, 0.07); }
+.bot-apps-nav button { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: rgba(245, 245, 244, 0.72); font: 500 13.5px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
+.bot-apps-nav button:hover, .bot-apps-nav button.is-on { background: #262626; color: #f5f5f4; }
+.bot-apps-nav button svg { width: 15px; height: 15px; flex: none; fill: currentColor; }
+.bot-apps-nav button img { width: 15px; height: 15px; border-radius: 4px; }
+.bot-apps-nav button span { margin-left: auto; font-size: 12px; color: rgba(245, 245, 244, 0.4); font-variant-numeric: tabular-nums; }
+.bot-apps-nav hr { width: 100%; height: 1px; margin: 6px 0; border: 0; background: rgba(255, 255, 255, 0.07); }
+.bot-apps-nav .bot-apps-by-url { margin-top: auto; border-top: 1px solid rgba(255, 255, 255, 0.07); border-radius: 0 0 8px 8px; padding-top: 2px; height: 40px; }
+.bot-apps-main { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 12px 12px 0; }
+.bot-apps-search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: #141414; transition: border-color 150ms ease-out; }
+.bot-apps-search:focus-within { border-color: rgba(255, 255, 255, 0.28); }
+.bot-apps-search svg { width: 15px; height: 15px; flex: none; fill: rgba(245, 245, 244, 0.45); }
+.bot-apps-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #f5f5f4; font: 14px Inter, system-ui, sans-serif; }
+.bot-apps-url { margin-top: 10px; padding: 12px; border-radius: 12px; background: #222; animation: bots-sub-in 160ms ease-out both; }
+.bot-apps-url p { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: rgba(245, 245, 244, 0.7); }
+.bot-apps-url p svg { width: 15px; height: 15px; fill: currentColor; }
+.bot-apps-url div { display: flex; gap: 8px; }
+.bot-apps-url input { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; outline: 0; background: #141414; color: #f5f5f4; font: 13px Inter, system-ui, sans-serif; }
+.bot-apps-url input:first-child { width: 120px; }
+.bot-apps-url input:nth-child(2) { flex: 1; }
+.bot-apps-url input:focus { border-color: rgba(255, 255, 255, 0.28); }
+.bot-apps-url-cancel { border: 0; background: transparent; color: rgba(245, 245, 244, 0.6); font: 500 13px Inter, system-ui, sans-serif; cursor: pointer; }
+.bot-apps-error { margin: 8px 2px 0; font-size: 12.5px; color: #f87171; }
+.bot-apps-list { flex: 1; min-height: 0; margin: 0 -12px; padding: 0 12px 16px; overflow-y: auto; }
+.bot-apps-list section { scroll-margin-top: 4px; }
+.bot-apps-list h3 { display: flex; align-items: center; gap: 6px; margin: 0; padding: 14px 4px 4px; font-size: 12px; font-weight: 600; color: rgba(245, 245, 244, 0.6); }
+.bot-apps-list h3 svg { width: 13px; height: 13px; fill: currentColor; }
+.bot-apps-list ul { margin: 0; padding: 0; list-style: none; }
+.bot-apps-composio { margin-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.bot-apps-composio > p { margin: 2px 4px 6px; font-size: 12.5px; color: rgba(245, 245, 244, 0.45); }
+.bot-app-row { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-radius: 10px; transition: background-color 120ms ease-out; }
+.bot-app-row:hover { background: rgba(255, 255, 255, 0.03); }
+.bot-app-text { display: grid; flex: 1; min-width: 0; }
+.bot-app-text strong { font-size: 14px; font-weight: 600; }
+.bot-app-text em { overflow: hidden; font-size: 12.5px; font-style: normal; color: rgba(245, 245, 244, 0.5); text-overflow: ellipsis; white-space: nowrap; }
+.bot-app-add { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: #262626; color: #f5f5f4; font: 600 12.5px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
+.bot-app-add:hover:not(:disabled) { background: #303030; }
+.bot-app-add:active:not(:disabled) { transform: scale(0.96); }
+.bot-app-add:disabled { opacity: 0.5; cursor: default; }
+.bot-app-add svg { width: 14px; height: 14px; fill: #d4f36b; }
+.bot-app-add.is-added { border-color: rgba(212, 243, 107, 0.3); background: rgba(212, 243, 107, 0.08); animation: bot-check-pop 260ms cubic-bezier(0.34, 1.5, 0.64, 1); }
+.bot-app-add.is-added em { display: none; font-style: normal; }
+.bot-app-add.is-added:hover { border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.08); }
+.bot-app-add.is-added:hover svg, .bot-app-add.is-added:hover span { display: none; }
+.bot-app-add.is-added:hover em { display: inline; color: #fca5a5; }
+.bot-app-state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: rgba(245, 245, 244, 0.4); }
+.bot-app-state.is-on { color: rgba(245, 245, 244, 0.7); }
+.bot-app-state svg { width: 14px; height: 14px; fill: #d4f36b; }
+.bot-apps-empty { margin: 32px 4px; font-size: 13.5px; color: rgba(245, 245, 244, 0.55); }
+.bot-apps-empty button { border: 0; padding: 0; background: none; color: #f5f5f4; font: inherit; text-decoration: underline; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) {
+  .bot-apps-dialog[open], .bot-connectors-logos .bot-app-logo, .bot-app-add.is-added, .bot-apps-url { animation: none; }
+}

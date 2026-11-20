@@ -1,5 +1,5 @@
 // Catálogo de plantillas de bots (como las de Orca, adaptadas a Workspaces). Cada una llena el modal «Nuevo bot» y deja
-// en BOT.md qué hace primero, con qué habilidades viene y cuándo se activa.
+// en SOUL.md qué hace primero, con qué habilidades viene y cuándo se activa.
 
 export type TemplateCategory = "codigo" | "publicaciones" | "soporte" | "planificacion";
 

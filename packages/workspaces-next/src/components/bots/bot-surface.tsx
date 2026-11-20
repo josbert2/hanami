@@ -10,8 +10,9 @@ import type { SentRun } from "@/components/composer/composer-types";
 import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
-import { useGoToView } from "@/hooks/use-go-to-view";
 import { useRunsStore } from "@/live/runs-store";
+import { BOT_APPS, botConnectorsKey, type BotConnectorsResponse } from "./bot-apps";
+import { AppLogo, BotAppsDialog } from "./bot-apps-dialog";
 import { formatWhen } from "@/utils/format-when";
 import {
   ActivityIcon,
@@ -68,7 +69,7 @@ const TABS: { id: Exclude<BotPanelView, "ajustes" | { file: string }>; label: st
 
 const AUTOMATION_ICONS: Record<BotAutomation["kind"], () => ReactNode> = { trigger: FlashIcon, look: EyeIcon, memory: MoonIcon, schedule: TimerIcon };
 const STALE_OPTIONS = [1, 3, 5, 7, 14, 30];
-const FILE_LABELS: Record<string, string> = { "BOT.md": "Alma", "MEMORIA.md": "Memoria", "CLAUDE.md": "Instrucciones" };
+const FILE_LABELS: Record<string, string> = { "SOUL.md": "Alma", "MEMORY.md": "Memoria" };
 const MODEL_LABELS: Record<string, string> = { "claude-opus-5-5": "Opus 5.5", "claude-fable-5-1": "Fable 5.1", "claude-sonnet-5-5": "Sonnet 5.5", "claude-haiku-4-5": "Haiku 4.5" };
 const ACCESS_LABELS: Record<string, string> = { ask: "Pide permiso", edits: "Acepta ediciones", sandbox: "Autónomo en sandbox", full: "Acceso total" };
 
@@ -325,19 +326,76 @@ const BotHome = ({ bot }: { bot: Bot }) => {
   );
 };
 
+const EMPTY_LOGOS = ["slack", "google", "linear", "github"];
+
+// Conectores (como en Orca): sin ninguno, los cuatro logos y «Agregar conector»; con alguno, la lista para quitarlos.
 const BotConnectors = ({ bot }: { bot: Bot }) => {
-  const goToView = useGoToView();
+  const queryClient = useQueryClient();
+  const [isAdding, setIsAdding] = useState(false);
+  const connectors = useQuery({ queryKey: botConnectorsKey(bot.id), queryFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores`) });
+  const remove = useMutation({
+    mutationFn: (id: string) => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${id}`, { method: "DELETE" }),
+    onSuccess: (result) => queryClient.setQueryData(botConnectorsKey(bot.id), result),
+  });
+  const list = connectors.data?.connectors ?? [];
+  const dialog = isAdding ? <BotAppsDialog bot={bot} data={connectors.data} onClose={() => setIsAdding(false)} /> : null;
+  if (connectors.isLoading) return <div className="bot-panel-scroll" />;
+  if (!list.length)
+    return (
+      <div className="bot-panel-scroll bot-connectors-empty">
+        <div className="bot-connectors-logos">
+          {EMPTY_LOGOS.map((logo) => (
+            <AppLogo key={logo} logo={logo} />
+          ))}
+        </div>
+        <p>
+          Deja que la gente llegue a {bot.name} desde Slack, GitHub y Linear, y que trabaje en tu Google y otras apps.
+        </p>
+        <button type="button" className="bot-connectors-add" onClick={() => setIsAdding(true)}>
+          <AddIcon />
+          Agregar conector
+        </button>
+        {connectors.data?.github ? <em className="bot-connectors-gh">GitHub ya funciona con tu cuenta @{connectors.data.github}.</em> : null}
+        {dialog}
+      </div>
+    );
   return (
     <div className="bot-panel-scroll">
-      <p className="bot-panel-label">Conectores</p>
+      <p className="bot-panel-label">
+        Conectores
+        <span>{list.length}</span>
+      </p>
       <div className="bot-panel-card">
-        <Row Icon={LinkIcon} title="Los de Claude Code" detail={`${bot.name} usa los mismos conectores (MCP) que Claude Code en este equipo.`} />
-        <Row Icon={SlidersIcon} title="Administrar conectores" detail="Ajustes → Integraciones" onClick={() => {
-            void goToView("settings");
-            window.setTimeout(() => document.querySelector<HTMLElement>('[data-settings-nav="integrations"]')?.click(), 300);
-          }}
-        />
+        {connectors.data?.github ? (
+          <div className="bot-connector-row">
+            <AppLogo logo="github" size="sm" />
+            <span className="bot-panel-row-text">
+              <strong>GitHub</strong>
+              <em>Como @{connectors.data.github}, con gh</em>
+            </span>
+          </div>
+        ) : null}
+        {list.map((connector) => {
+          const app = BOT_APPS.find((entry) => entry.id === connector.id);
+          return (
+            <div key={connector.id} className="bot-connector-row">
+              {app ? <AppLogo logo={app.logo} size="sm" /> : <span className="bot-app-logo is-sm is-blank"><LinkIcon /></span>}
+              <span className="bot-panel-row-text">
+                <strong>{app?.name ?? connector.id}</strong>
+                <em>{app?.signIn === "none" ? app.line : `${app?.line ?? new URL(connector.url).host} · Inicia sesión la primera vez que lo use`}</em>
+              </span>
+              <button type="button" className="bot-connector-remove" onClick={() => remove.mutate(connector.id)} aria-label={`Quitar ${app?.name ?? connector.id}`} disabled={remove.isPending}>
+                <TrashIcon />
+              </button>
+            </div>
+          );
+        })}
       </div>
+      <button type="button" className="bot-connectors-add is-inline" onClick={() => setIsAdding(true)}>
+        <AddIcon />
+        Agregar conector
+      </button>
+      {dialog}
     </div>
   );
 };
@@ -398,7 +456,7 @@ const BotFiles = ({ bot }: { bot: Bot }) => {
   );
 };
 
-// Leer y editar BOT.md, MEMORIA.md o CLAUDE.md: lo que el bot es y lo que aprendió.
+// Leer y editar SOUL.md o MEMORY.md: lo que el bot es y lo que aprendió.
 const BotFile = ({ bot, name }: { bot: Bot; name: string }) => {
   const setView = useBotPanelStore((state) => state.setView);
   const queryClient = useQueryClient();
@@ -438,7 +496,7 @@ const BotFile = ({ bot, name }: { bot: Bot; name: string }) => {
 
 interface BotPrompt {
   id: string;
-  group: "Siempre" | "Automatizaciones" | "Habilidades";
+  group: "Siempre" | "Automatizaciones" | "Habilidades" | "Aprendido";
   title: string;
   detail: string;
   file: string;
@@ -464,10 +522,10 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
       void (sessionId ? navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } }) : navigate({ to: "/w/$workspaceId", params: { workspaceId } }));
     },
   });
-  const groups = (["Siempre", "Automatizaciones", "Habilidades"] as const).map((group) => ({ group, items: prompts.data?.prompts.filter((prompt) => prompt.group === group) ?? [] }));
+  const groups = (["Siempre", "Automatizaciones", "Habilidades", "Aprendido"] as const).map((group) => ({ group, items: prompts.data?.prompts.filter((prompt) => prompt.group === group) ?? [] }));
   return (
     <div className="bot-panel-scroll bot-panel-prompts">
-      <p className="bot-panel-hint">Vienen de Orca. Workspaces los guarda en la carpeta del bot y los actualiza al abrirlo; lo tuyo va en Alma, Memoria e Instrucciones.</p>
+      <p className="bot-panel-hint">Vienen de Orca. Workspaces los guarda en la carpeta del bot y los actualiza al abrirlo; lo tuyo va en Alma y Memoria.</p>
       {prompts.isLoading ? <p className="bot-panel-card-empty">Cargando…</p> : null}
       {prompts.error ? <p className="bot-panel-error">{prompts.error.message}</p> : null}
       {groups.map(({ group, items }) =>
@@ -497,7 +555,7 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
                     {isOpen ? (
                       <div className="bot-panel-prompt-body">
                         <div className="bot-panel-prompt-meta">
-                          <code>{prompt.file}</code>
+                          {prompt.file ? <code>{prompt.file}</code> : <code>Lo guarda Workspaces</code>}
                           {automation ? (
                             <>
                               <em>{automation.lastRunAt ? `Última vez ${new Date(automation.lastRunAt).toLocaleString("es", { dateStyle: "short", timeStyle: "short" })}` : `${automation.when} · todavía no corrió`}</em>
@@ -620,9 +678,8 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
 
         <p className="bot-panel-label">Alma y memoria</p>
         <div className="bot-panel-card">
-          <Row Icon={SmileIcon} title="Alma" detail="BOT.md" onClick={() => setView({ file: "BOT.md" })} />
-          <Row Icon={BookIcon} title="Memoria" detail="MEMORIA.md" onClick={() => setView({ file: "MEMORIA.md" })} />
-          <Row Icon={DocumentIcon} title="Instrucciones" detail="CLAUDE.md" onClick={() => setView({ file: "CLAUDE.md" })} />
+          <Row Icon={SmileIcon} title="Alma" detail="SOUL.md" onClick={() => setView({ file: "SOUL.md" })} />
+          <Row Icon={BookIcon} title="Memoria" detail="MEMORY.md" onClick={() => setView({ file: "MEMORY.md" })} />
           <Row Icon={CodeIcon} title="Prompts" detail="Reglas, primera vez, automatizaciones y habilidades" onClick={() => setView("prompts")} />
         </div>
 

@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { BOT_DEFAULT_COLOR, botImage, useBot } from "./bots-query";
 
 // Arriba del chat de un bot (como en Orca): su ficha (mascota, nombre, qué hace) y su saludo, que es suyo y no de un
-// workspace. No es un mensaje guardado: se arma con lo que dice BOT.md al crearlo.
+// workspace. No es un mensaje guardado: se arma con lo que dice SOUL.md al crearlo.
 export const BotIntro = ({ botId }: { botId: string }) => {
   const bot = useBot(botId);
   if (!bot) return null;

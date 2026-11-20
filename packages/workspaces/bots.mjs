@@ -1,5 +1,6 @@
 // Bots: compañeros con nombre, mascota, memoria y automatizaciones que viven en una carpeta (como los de Orca). La lista
-// va en bots.json; cada bot tiene su carpeta en ~/bots/<slug> con BOT.md (quién es) y MEMORIA.md (lo que aprende).
+// va en bots.json; cada bot tiene su carpeta en ~/bots/<slug>, igual que en Orca: SOUL.md (quién es), MEMORY.md y
+// memory/ (lo que aprende), y AGENTS.md, CLAUDE.md y bot.json, que escribe Workspaces.
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -11,10 +12,10 @@ const AGENTS = new Set(["claude", "codex"]);
 // Las dos de siempre (como en Orca): mirar alrededor por la mañana y ordenar la memoria una vez por semana.
 const DEFAULT_AUTOMATIONS = [
   { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Solo lee y te deja hasta 3 sugerencias", when: "Cada mañana, 9:00", active: true },
-  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Deja MEMORIA.md como índice y pasa detalles a memoria/", when: "Domingos, 23:00", active: true },
+  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Deja MEMORY.md como índice y pasa detalles a memory/", when: "Domingos, 23:00", active: true },
 ];
 // Los archivos de su carpeta que se pueden leer y editar desde el panel.
-const EDITABLE_FILES = new Set(["BOT.md", "MEMORIA.md", "CLAUDE.md"]);
+const EDITABLE_FILES = new Set(["SOUL.md", "MEMORY.md"]);
 const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 export const listBots = () => {
@@ -43,7 +44,7 @@ const freeSlug = (base, bots) => {
 
 const listOf = (value) => (Array.isArray(value) ? value.slice(0, 10).filter((entry) => entry && typeof entry === "object") : []);
 
-// BOT.md: quién es, con qué corre y, si salió de una plantilla, qué hace primero, sus habilidades y cuándo se activa.
+// SOUL.md: quién es, con qué corre y, si salió de una plantilla, qué hace primero, sus habilidades y cuándo se activa.
 const botMarkdown = ({ name, description, agent, template }) => {
   const lines = [`# ${name}`, "", description || "Sin descripción todavía.", "", `Corre con ${agent === "codex" ? "Codex" : "Claude Code"} en este equipo.`];
   if (template?.firstSteps) lines.push("", "## Qué hace primero", "", String(template.firstSteps).slice(0, 1000));
@@ -54,7 +55,7 @@ const botMarkdown = ({ name, description, agent, template }) => {
   return `${lines.join("\n")}\n`;
 };
 
-// «Desde un link»: lee un BOT.md (título y primer párrafo) o un JSON { name, description, mascot, color } de una URL
+// «Desde un link»: lee un SOUL.md (título y primer párrafo) o un JSON { name, description, mascot, color } de una URL
 // http(s) y lo devuelve como borrador para el modal «Nuevo bot». No crea nada.
 export const draftFromLink = async (rawUrl) => {
   let url;
@@ -133,11 +134,8 @@ export const createBot = (body) => {
     ...listOf(template?.triggers).map((trigger, index) => ({ id: `plantilla-${index + 1}`, kind: "trigger", name: String(trigger.name).slice(0, 100), detail: String(trigger.detail ?? "").slice(0, 200), when: String(trigger.when ?? "").slice(0, 40), active: true })),
     ...DEFAULT_AUTOMATIONS.map((automation) => ({ ...automation })),
   ];
-  writeFileSync(join(folder, "BOT.md"), botMarkdown({ name, description, agent, template }));
-  // Claude Code lee CLAUDE.md al abrir el chat del bot: importa REGLAS.md (las reglas de Orca, que escribe
-  // syncBotPrompts) y suma lo que el dueño quiera agregar.
-  writeFileSync(join(folder, "CLAUDE.md"), `@REGLAS.md\n\n# Notas para ${name}\n\nLo que escribas aquí se suma a REGLAS.md. Quién es y qué hace está en BOT.md; lo que aprende, en MEMORIA.md.\n`);
-  if (!existsSync(join(folder, "MEMORIA.md"))) writeFileSync(join(folder, "MEMORIA.md"), `# Memoria\n\nUna línea por hecho, la más nueva arriba. Los detalles van en memoria/<tema>.md.\n`);
+  writeFileSync(join(folder, "SOUL.md"), botMarkdown({ name, description, agent, template }));
+  if (!existsSync(join(folder, "MEMORY.md"))) writeFileSync(join(folder, "MEMORY.md"), `# Memoria\n\nUna línea por hecho, la más nueva arriba. Lo largo va en memory/<tema>.md.\n`);
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
   writeFileSync(BOTS_FILE, `${JSON.stringify([...bots, bot], null, 2)}\n`);
   syncBotPrompts(bot);
@@ -259,14 +257,14 @@ export const roomMarkdown = (group, bots = listBots()) => {
     "",
     "## Quiénes son",
     "",
-    ...members.map((bot) => `- **${bot.name}**: ${bot.description || "sin descripción"}. Su carpeta es ${bot.folder}: ahí están su BOT.md (quién es), su MEMORIA.md y sus REGLAS.md.`),
+    ...members.map((bot) => `- **${bot.name}**: ${bot.description || "sin descripción"}. Su carpeta es ${bot.folder}: ahí están su SOUL.md (quién es), su MEMORY.md y sus AGENTS.md.`),
     "",
     "## Cómo responden",
     "",
-    "- Al empezar el chat, lee BOT.md y MEMORIA.md de cada miembro. Cada uno sigue sus REGLAS.md.",
+    "- Al empezar el chat, lee SOUL.md y MEMORY.md de cada miembro. Cada uno sigue sus AGENTS.md.",
     "- Responde el miembro al que le toca por lo que hace, o el que nombren con @. Si les toca a varios, cada uno habla en su propio párrafo, que empieza con su nombre en negrita (**Nombre:**).",
     "- Si ninguno es el indicado, dilo en una línea y sugiere a quién pedírselo.",
-    "- Lo que aprende un miembro va en su propia MEMORIA.md (con fecha), no en esta carpeta.",
+    "- Lo que aprende un miembro va en su propia MEMORY.md (con fecha), no en esta carpeta.",
     "- Habla en español neutro, corto y directo.",
     "",
   ].join("\n");
@@ -305,4 +303,57 @@ export const removeBotGroup = (id) => {
   if (!group) return null;
   writeGroups(groups.filter((entry) => entry.id !== id));
   return group;
+};
+
+// Conectores del bot (el «Add to bot» de Orca): servidores MCP remotos en el .mcp.json de su carpeta, el formato de
+// Claude Code, así que `claude` abierto ahí los ve y puede iniciar sesión con /mcp. Workspaces se los pasa en cada chat.
+const CONNECTOR_ID = /^[a-z0-9][a-z0-9-]{0,40}$/;
+
+const connectorsFile = (bot) => join(bot.folder, ".mcp.json");
+
+const readConnectors = (bot) => {
+  try {
+    return JSON.parse(readFileSync(connectorsFile(bot), "utf8")).mcpServers ?? {};
+  } catch {
+    return {};
+  }
+};
+
+const writeConnectors = (bot, servers) => writeFileSync(connectorsFile(bot), `${JSON.stringify({ mcpServers: servers }, null, 2)}\n`);
+
+export const listBotConnectors = (id) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return null;
+  return Object.entries(readConnectors(bot)).map(([connectorId, server]) => ({ id: connectorId, url: server.url ?? "" }));
+};
+
+// Los que el chat del bot recibe como mcpServers.
+export const botMcpServers = (botId) => {
+  const bot = listBots().find((entry) => entry.id === botId);
+  if (!bot?.folder) return {};
+  return Object.fromEntries(Object.entries(readConnectors(bot)).filter(([, server]) => server?.url).map(([connectorId, server]) => [connectorId, { type: server.type === "sse" ? "sse" : "http", url: server.url }]));
+};
+
+export const addBotConnector = (id, { connectorId, url }) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return { error: "Ese bot no existe" };
+  const cleanId = String(connectorId ?? "").trim().toLowerCase();
+  if (!CONNECTOR_ID.test(cleanId)) return { error: "El nombre va en minúscula, con letras, números o «-»." };
+  let parsed;
+  try {
+    parsed = new URL(String(url ?? "").trim());
+  } catch {
+    return { error: "Esa URL no es válida." };
+  }
+  if (parsed.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(parsed.hostname)) return { error: "La URL tiene que ser https." };
+  writeConnectors(bot, { ...readConnectors(bot), [cleanId]: { type: parsed.pathname.endsWith("/sse") ? "sse" : "http", url: parsed.href } });
+  return { connectors: listBotConnectors(id) };
+};
+
+export const removeBotConnector = (id, connectorId) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot) return null;
+  const { [connectorId]: _removed, ...rest } = readConnectors(bot);
+  writeConnectors(bot, rest);
+  return listBotConnectors(id);
 };

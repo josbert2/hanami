@@ -6,7 +6,7 @@ import { BOT_TEMPLATES, type BotDraft, type BotTemplate, draftOf, TEMPLATE_CATEG
 
 // Modal «Plantillas de bots» (como el de Orca): a la izquierda buscar, filtrar por categoría y elegir; a la derecha el
 // detalle de la plantilla, con un ejemplo de lo que dice en su chat, qué hace primero y con qué viene. «Usar plantilla»
-// abre «Nuevo bot» lleno; «Bot en blanco» lo abre vacío; «Desde un link» lee un BOT.md o un JSON de una URL.
+// abre «Nuevo bot» lleno; «Bot en blanco» lo abre vacío; «Desde un link» lee un SOUL.md o un JSON de una URL.
 
 const CATEGORY_ICONS: Record<TemplateCategory, () => ReactNode> = { codigo: CodeIcon, publicaciones: RocketIcon, soporte: SupportIcon, planificacion: CalendarIcon };
 const CATEGORY_LABEL = Object.fromEntries(TEMPLATE_CATEGORIES.map((category) => [category.id, category.label])) as Record<TemplateCategory, string>;
@@ -100,7 +100,7 @@ export const BotTemplatesDialog = ({ onClose, onPick }: { onClose: () => void; o
               if (link.trim() && !fromLink.isPending) fromLink.mutate();
             }}
           >
-            <input autoFocus type="url" value={link} onChange={(event) => setLink(event.target.value)} placeholder="Pega el link de un BOT.md o un JSON" aria-label="Link de la plantilla" />
+            <input autoFocus type="url" value={link} onChange={(event) => setLink(event.target.value)} placeholder="Pega el link de un SOUL.md o un JSON" aria-label="Link de la plantilla" />
             <button type="submit" disabled={!link.trim() || fromLink.isPending}>
               {fromLink.isPending ? "Leyendo…" : "Abrir"}
             </button>

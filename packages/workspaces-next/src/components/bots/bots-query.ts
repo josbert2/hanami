@@ -44,7 +44,7 @@ export interface BotAutomation {
 // Los bots de antes de las automatizaciones muestran las dos de siempre (el servidor las guarda al primer cambio).
 export const DEFAULT_AUTOMATIONS: BotAutomation[] = [
   { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Solo lee y te deja hasta 3 sugerencias", when: "Cada mañana, 9:00", active: true },
-  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Deja MEMORIA.md como índice y pasa detalles a memoria/", when: "Domingos, 23:00", active: true },
+  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Deja MEMORY.md como índice y pasa detalles a memory/", when: "Domingos, 23:00", active: true },
 ];
 export const DEFAULT_NOTIFICATIONS: BotNotifications = { permission: true, done: true, failed: true };
 

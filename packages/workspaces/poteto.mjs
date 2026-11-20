@@ -442,6 +442,12 @@ export const addPotetoSuggestion = (workspaceId, { sessionId, text }) => {
   return suggestion;
 };
 
+// Las correcciones que el usuario le hizo a un agente desde una fecha: el repaso semanal de un bot aprende de ellas.
+export const recentCorrections = (workspaceId, since) =>
+  readState(workspaceId)
+    .suggestions.filter((suggestion) => suggestion.createdAt >= since)
+    .map((suggestion) => suggestion.text);
+
 export const closePotetoSuggestion = (workspaceId, suggestionId, status) => {
   const state = readState(workspaceId);
   const suggestion = state.suggestions.find((candidate) => candidate.id === suggestionId);

@@ -35,7 +35,7 @@ import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
-import { botAvatarPath, botFiles, createBot, createBotGroup, draftFromLink, listBotGroups, listBots, patchBot, readBotFile, removeBot, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { addBotConnector, botAvatarPath, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -67,6 +67,7 @@ import {
   potetoApplyPrompt,
   potetoPrompt,
   potetoState,
+  recentCorrections,
   qaPrompt,
   removeGlobalRule,
   removePotetoEntry,
@@ -612,9 +613,21 @@ const botGroupWorkspace = (group) => {
 // su carpeta. Las de las plantillas son eventos y todavía no se disparan solas.
 const BOT_AUTOMATION_RUNS = {
   look: { access: "plan", hour: 9, prompt: (bot, automation) => lookAroundPrompt(bot, automation.focus) },
-  memory: { access: "edits", hour: 23, weekday: 0, prompt: (bot) => tidyMemoryPrompt(bot) },
+  memory: { access: "edits", hour: 23, weekday: 0, prompt: (bot) => tidyMemoryPrompt(bot, undefined, recentCorrections(botWorkspace(bot), Date.now() - BOT_LEARN_WINDOW_MS)) },
 };
 const BOT_AUTOMATION_LATE_MS = 6 * 3600_000;
+const BOT_LEARN_WINDOW_MS = 7 * 86_400_000;
+
+// Con qué cuenta de GitHub trabajan los bots (los de `gh`); null si no hay sesión. Se guarda un minuto.
+let githubLoginCache = { at: 0, login: null };
+const githubLogin = async () => {
+  if (Date.now() - githubLoginCache.at < 60_000) return githubLoginCache.login;
+  const login = await run("gh", ["api", "user", "--jq", ".login"], { timeout: 8000 })
+    .then(({ stdout }) => stdout.trim() || null)
+    .catch(() => null);
+  githubLoginCache = { at: Date.now(), login };
+  return login;
+};
 
 const runBotAutomation = (bot, automation) => {
   const run = BOT_AUTOMATION_RUNS[automation.kind];
@@ -2224,6 +2237,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       // Doop, the design canvas (packages/doop), when connected in Ajustes → Integraciones and on for this workspace
       ...(doopMcp(workspace) ? { doop: doopMcp(workspace) } : {}),
       // Buscador de código: only when turned on in the composer chip, so it costs nothing otherwise (code-search.mjs)
+      // Los conectores que el dueño le agregó al bot en su pestaña Conectores (bots.mjs).
+      ...(workspace.bot && !String(workspace.bot).startsWith("grupo:") ? botMcpServers(workspace.bot) : {}),
       ...(readSettings().codeSearch?.agent ? { codigo: codeSearchServer(() => readWorkspaces(), () => readSettings().codeSearch?.github !== false) } : {}),
     },
     hooks: {
@@ -4946,6 +4961,23 @@ const route = async (request, response) => {
     if (!group) throw new HttpError(404, "Ese grupo no existe");
     writeWorkspaces(readWorkspaces().map((workspace) => (workspace.bot === `grupo:${group.id}` ? { ...workspace, archived: true } : workspace)));
     return sendJson(response, 200, { ok: true });
+  }
+  // Conectores del bot: GitHub va por `gh`; el resto son servidores MCP en su .mcp.json.
+  if (parts[1] === "bots" && parts[2] && parts[3] === "conectores" && !parts[4] && method === "GET") {
+    const connectors = listBotConnectors(parts[2]);
+    if (!connectors) throw new HttpError(404, "Ese bot no existe");
+    return sendJson(response, 200, { connectors, github: await githubLogin() });
+  }
+  if (parts[1] === "bots" && parts[2] && parts[3] === "conectores" && !parts[4] && method === "POST") {
+    const body = await readBody(request);
+    const result = addBotConnector(parts[2], { connectorId: body.id, url: body.url });
+    if (result.error) throw new HttpError(400, result.error);
+    return sendJson(response, 200, { connectors: result.connectors, github: await githubLogin() });
+  }
+  if (parts[1] === "bots" && parts[2] && parts[3] === "conectores" && parts[4] && method === "DELETE") {
+    const connectors = removeBotConnector(parts[2], parts[4]);
+    if (!connectors) throw new HttpError(404, "Ese bot no existe");
+    return sendJson(response, 200, { connectors, github: await githubLogin() });
   }
   // Los prompts del bot (reglas, primera vez, automatizaciones y habilidades) para el panel «Prompts».
   if (parts[1] === "bots" && parts[2] && parts[3] === "prompts" && method === "GET") {

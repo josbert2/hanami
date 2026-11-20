@@ -17,7 +17,7 @@ import { type Bot, BOT_DEFAULT_COLOR, DEFAULT_AUTOMATIONS, botImage, openBotPane
 type ChatKind = "todos" | "mios" | "automatizaciones";
 type Period = "hoy" | "semana" | "todo";
 
-const AUTOMATION_TITLES = [/^Mirar alrededor/i, /^Ordenar la memoria/i];
+const AUTOMATION_TITLES = [/^Mirar alrededor/i, /^Ordenar la memory/i];
 const isAutomation = (session: Session) => AUTOMATION_TITLES.some((pattern) => pattern.test(session.title));
 const DAY_MS = 86_400_000;
 const PERIOD_LABEL: Record<Period, string> = { hoy: "Hecho hoy", semana: "Hecho esta semana", todo: "Hecho" };
