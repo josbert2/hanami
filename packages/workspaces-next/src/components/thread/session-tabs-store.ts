@@ -78,6 +78,16 @@ interface SessionTabsState {
   joinNextTo: (groupId: string | null) => void;
 }
 
+// El último chat abierto de cada workspace, para volver a él al recargar (utils/session-to-open.ts).
+export const LAST_SESSIONS_KEY = "lens-ws-last-sessions";
+const rememberLastSession = (workspaceId: string, sessionId: string) => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(LAST_SESSIONS_KEY) ?? "{}");
+    const map = saved && typeof saved === "object" ? (saved as Record<string, string>) : {};
+    if (map[workspaceId] !== sessionId) localStorage.setItem(LAST_SESSIONS_KEY, JSON.stringify({ ...map, [workspaceId]: sessionId }));
+  } catch {}
+};
+
 const isSessionTab = (value: unknown): value is SessionTab =>
   typeof value === "object" && value !== null && "workspaceId" in value && "sessionId" in value && Boolean(value.workspaceId) && Boolean(value.sessionId);
 
@@ -177,6 +187,7 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
   // The open session becomes a tab (next to the one you came from); seeing it clears its error mark. Returns the tab
   // that had to go to stay under the cap, if any.
   rememberTab: (tab, evictRank) => {
+    rememberLastSession(tab.workspaceId, tab.sessionId);
     const { tabs, lastActiveSessionId, erroredSessionIds } = get();
     const errored = erroredSessionIds.includes(tab.sessionId) ? { erroredSessionIds: erroredSessionIds.filter((sessionId) => sessionId !== tab.sessionId) } : {};
     const existing = tabs.find((candidate) => candidate.sessionId === tab.sessionId);
