@@ -636,6 +636,23 @@ const updateWorkspace = (workspaceId, changes) => {
 const removeWorkspace = (workspaceId) =>
   writeWorkspaces(readWorkspaces().filter((workspace) => workspace.id !== workspaceId));
 
+// Emular: a feature sent from Lens's «Extraer feature» (a build mode, to «Cualquier sesión») gets a workspace of its
+// own in a throwaway folder, so it never lands in whatever project happened to be open. It shows apart in the sidebar
+// and goes away by itself a day after its last activity, folder included; pinning it keeps it.
+const EMULATION_ROOT = join(homedir(), ".local", "share", "lens-workspaces", "emular");
+const EMULATION_IDLE_MS = 24 * 3_600_000;
+const createEmulationWorkspace = (annotation) => {
+  const feature = String(annotation.element ?? "").replace(/^Feature extraída \([^)]*\):\s*/, "").trim() || "feature";
+  const slug = feature.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "feature";
+  const folder = join(EMULATION_ROOT, `${slug}-${String(annotation.id).slice(0, 6)}`);
+  mkdirSync(folder, { recursive: true });
+  const workspace = { ...createWorkspace({ path: folder, name: `Emular · ${feature}`, group: "Emular" }), temporal: true, boardAuto: false, color: "#d4f36b", origin: annotation.url ?? "" };
+  writeWorkspaces(readWorkspaces().map((candidate) => (candidate.id === workspace.id ? workspace : candidate)));
+  addWorkspaceToActive(workspace.id);
+  broadcast({ type: "workspaces" });
+  return workspace;
+};
+
 // ── Folder inspection ────────────────────────────────────────────────────────────────────────────
 
 const detectStack = (path) => {
@@ -3275,7 +3292,7 @@ const archiveIdleWorkspaces = () => {
   const workspaces = readWorkspaces();
   let changed = false;
   for (const workspace of workspaces) {
-    if (workspace.archived || workspace.pinned || workspace.scratch || live.has(workspace.id)) continue;
+    if (workspace.archived || workspace.pinned || workspace.scratch || workspace.temporal || live.has(workspace.id)) continue;
     const lastSeen = Math.max(sessionActivity(workspace.path).lastActivity, workspace.activeAt ?? 0, Date.parse(workspace.createdAt ?? "") || 0);
     if (lastSeen > cutoff) continue;
     Object.assign(workspace, { archived: true, autoArchived: true });
@@ -3287,6 +3304,21 @@ const archiveIdleWorkspaces = () => {
 };
 setTimeout(archiveIdleWorkspaces, 60_000).unref();
 setInterval(archiveIdleWorkspaces, ARCHIVE_IDLE_CHECK_MS).unref();
+const sweepEmulationWorkspaces = () => {
+  const live = new Set([...runs.values()].map((liveRun) => liveRun.workspaceId));
+  const cutoff = Date.now() - EMULATION_IDLE_MS;
+  const stale = readWorkspaces().filter(
+    (workspace) => workspace.temporal && !workspace.pinned && !live.has(workspace.id) && Math.max(sessionActivity(workspace.path).lastActivity, workspace.activeAt ?? 0, Date.parse(workspace.createdAt ?? "") || 0) < cutoff,
+  );
+  if (!stale.length) return;
+  for (const workspace of stale) {
+    removeWorkspace(workspace.id);
+    if (workspace.path.startsWith(`${EMULATION_ROOT}/`)) rmSync(workspace.path, { recursive: true, force: true });
+  }
+  broadcast({ type: "workspaces" });
+};
+setTimeout(sweepEmulationWorkspaces, 60_000).unref();
+setInterval(sweepEmulationWorkspaces, ARCHIVE_IDLE_CHECK_MS).unref();
 // A pedido sent to Claude while nothing runs in its workspace starts a run of its own, in the last session.
 const startPedidoRun = async (workspace, pedido) => {
   const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
@@ -3372,7 +3404,7 @@ const lensDestinations = (agent, origin, chosenId) => {
     return live ? (live.state === "approval" ? "approval" : "working") : "free";
   };
   const workspaces = readWorkspaces()
-    .filter((workspace) => !workspace.archived && !workspace.scratch)
+    .filter((workspace) => !workspace.archived && !workspace.scratch && !workspace.temporal)
     .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id, tareas: Boolean(tareasSpaceOf(workspace)) }));
   const chosen = workspaces.find((workspace) => workspace.id === chosenId) ?? workspaces.find((workspace) => workspace.match) ?? null;
   // El equipo de la sesión que tienes abierta en ese workspace (su última sesión): es la Oficina que ves.
@@ -5602,6 +5634,7 @@ const agentation = startAgentationBridge({
     }
   },
   // The agents of each workspace's latest team (one team per workspace, so "Enviar a" stays short).
+  routeEmulation: createEmulationWorkspace,
   teamAgents: () => {
     const latestByWorkspace = new Map();
     for (const entry of team.all()) {

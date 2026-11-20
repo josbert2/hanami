@@ -96,6 +96,10 @@ export interface Workspace {
   autoArchived?: boolean;
   // The "Consultas" workspace (loose sessions, no project): the server marks it when it creates it.
   scratch?: boolean;
+  // A throwaway workspace for an «Emular con Claude» from Lens: shown apart, deleted a day after its last activity.
+  temporal?: boolean;
+  // The page the emulated feature came from.
+  origin?: string;
   git?: { branch?: string };
   // Its own background for its session tab; without it, Ajustes → Pestañas.
   tabBackground?: TabBackground | null;

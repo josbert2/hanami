@@ -112,7 +112,10 @@ export const WorkspaceList = () => {
     return profileWorkspaces(list.find((profile) => profile.id === profiles.data?.activeId), list, workspaces.data ?? []);
   }, [workspaces.data, profiles.data]);
 
-  const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: shown, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [shown, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);
+  // Emular workspaces (temporal) live apart, under their own line at the end; the rest groups as usual.
+  const temporal = useMemo(() => shown.filter((workspace) => workspace.temporal && !workspace.archived), [shown]);
+  const regular = useMemo(() => shown.filter((workspace) => !workspace.temporal), [shown]);
+  const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: regular, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [regular, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);
 
   const withFavicon = useFaviconIds(useMemo(() => shown.map((workspace) => workspace.id), [shown]));
 
@@ -156,6 +159,19 @@ export const WorkspaceList = () => {
     );
   };
 
+  const temporalSection = temporal.length ? (
+    <div className="ws-temp" role="group" aria-label="Emular: se borran solos">
+      <div className="ws-temp-line" role="separator" data-tip="Emular: workspaces temporales, se borran solos al día sin uso">
+        <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+          <path d="m2.5 13.5 7-7" />
+          <path d="M9.5 1.5v2M9.5 7.5v2M6.5 4.5h-2M14.5 4.5h-2M11.6 2.4l-1.2 1.2M8.6 5.4 7.4 6.6" />
+        </svg>
+        <span>Emular</span>
+      </div>
+      {temporal.map(renderRow)}
+    </div>
+  ) : null;
+
   // The narrow bar has no group headers: what moved in the last hour on top, the rest under a line with a clock, grey
   // until hovered. Archived ones stay out, like their group's header.
   if (isMini) {
@@ -192,6 +208,7 @@ export const WorkspaceList = () => {
             <div className="ws-idle">{renderByKind(idle)}</div>
           </>
         ) : null}
+        {temporalSection}
         <SnoozeMenu />
         <WorkspaceContextMenu />
       </nav>
@@ -201,6 +218,7 @@ export const WorkspaceList = () => {
   return (
     <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces" onPointerDown={groupSort.onPointerDown} onKeyDown={groupSort.onKeyDown}>
       {top.map(renderGroup)}
+      {temporalSection}
       {bottom.length ? <div className="sidebar-bottom-groups">{bottom.map((group) => (group.name === ARCHIVED_GROUP ? <div key={group.name} className="sidebar-archived">{renderGroup(group)}</div> : renderGroup(group)))}</div> : null}
       <SnoozeMenu />
       <WorkspaceContextMenu />

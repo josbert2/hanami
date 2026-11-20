@@ -41,6 +41,13 @@ interface WorkspaceRowProps extends WorkspaceLiveInfo {
   onSettings: (workspaceId: string) => void;
 }
 
+const EmulateGlyph = () => (
+  <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="m2.5 13.5 7-7" />
+    <path d="M9.5 1.5v2M9.5 7.5v2M6.5 4.5h-2M14.5 4.5h-2M11.6 2.4l-1.2 1.2M8.6 5.4 7.4 6.6" />
+  </svg>
+);
+
 export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, workingCount, isSubagentOnly, isOnlyQuestions, now, isCurrent, showTip, unread, unreadAsDot, annotations, sessionCount, sessionsToggle, isPopping, isQuiet, onOpen, onTogglePin, onSettings }: WorkspaceRowProps) => {
   const favicon = useFavicon(workspace.id);
   // Agents doing the work (a run only delegating, or agents left in the background) spin in their own color; what
@@ -86,7 +93,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
     <button
       ref={rowRef}
       type="button"
-      className={isQuiet ? "workspace-row is-quiet" : "workspace-row"}
+      className={["workspace-row", isQuiet && "is-quiet", workspace.temporal && "is-temporal"].filter(Boolean).join(" ")}
       data-workspace={workspace.id}
       aria-current={isCurrent}
       aria-label={showTip ? workspace.name : undefined}
@@ -114,6 +121,11 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
             {workspace.icon !== "letter" && favicon ? (
               // Only the favicon: a letter under it showed through logos with a transparent background.
               <img className="workspace-favicon" src={favicon} alt="" />
+            ) : workspace.temporal ? (
+              // Emular: a magic wand instead of Claude's asterisk, so it reads as the throwaway one.
+              <span className="workspace-claude">
+                <EmulateGlyph />
+              </span>
             ) : (
               // Only its letter: Claude's asterisk, like on its tabs.
               <span className="workspace-claude">

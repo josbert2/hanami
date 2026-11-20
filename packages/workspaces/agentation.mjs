@@ -128,6 +128,15 @@ const claim = async (annotation, agentName) => {
   return claimed.attributes?.tomadoPor === agentName;
 };
 
+// A build from Lens's «Extraer feature» sent to «Cualquier sesión»: it gets its own throwaway workspace (routeEmulation)
+// instead of landing in whichever session claims first. «Solo enviar» (contexto) still goes to any session.
+const ANY_AGENT = "*";
+const isUnroutedEmulation = (annotation) =>
+  annotation.comment !== PRESENCE_COMMENT &&
+  annotation.attributes?.destino === ANY_AGENT &&
+  !annotation.attributes?.tomadoPor &&
+  /^Feature extraída \((?!contexto\))/.test(annotation.element ?? "");
+
 const isWaitingFor = (agentName) => (annotation) =>
   annotation.comment !== PRESENCE_COMMENT &&
   annotation.attributes?.destino === agentName &&
@@ -138,11 +147,12 @@ const isWaitingFor = (agentName) => (annotation) =>
  *   readWorkspaces: () => any[],
  *   isBusy: (workspaceId: string) => boolean,
  *   wake: (workspace: any) => void,
+ *   routeEmulation: (annotation: any) => any,
  *   teamAgents: () => { name: string, sessionId: string | null, deliver: (text: string) => void }[],
  *   onStatus: (status: { connected: boolean, pending: Record<string, number> }) => void,
  * }} hooks
  */
-export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, teamAgents, onStatus }) => {
+export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, routeEmulation, teamAgents, onStatus }) => {
   let lastPresenceAt = 0;
   let lastStatusKey = "";
   // Each annotation wakes a workspace once: if the hook can't claim it, we must not keep starting paid runs.
@@ -159,13 +169,20 @@ export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, teamAgents
   };
 
   const tick = async () => {
-    const workspaces = readWorkspaces();
+    let workspaces = readWorkspaces();
     try {
       if (Date.now() - lastPresenceAt >= PRESENCE_EVERY_MS) {
         await Promise.all([...workspaces.map((workspace) => touchPresence(agentNameFor(workspace), workspace.lastSessionId)), ...teamAgents().map((agent) => touchPresence(agent.name, agent.sessionId))]);
         lastPresenceAt = Date.now();
       }
       const { annotations = [] } = await request("/pending");
+      const unrouted = annotations.filter(isUnroutedEmulation);
+      for (const annotation of unrouted) {
+        const workspace = routeEmulation(annotation);
+        annotation.attributes = { ...annotation.attributes, destino: agentNameFor(workspace), emular: workspace.id };
+        await request(`/annotations/${annotation.id}`, { method: "PATCH", body: JSON.stringify({ attributes: annotation.attributes }) });
+      }
+      if (unrouted.length) workspaces = readWorkspaces();
       const pending = {};
       for (const workspace of workspaces) {
         const waiting = annotations.filter(isWaitingFor(agentNameFor(workspace)));

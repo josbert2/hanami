@@ -360,3 +360,16 @@
 @keyframes workspace-done-ring-close { from { stroke-dashoffset: 0; } 92% { opacity: 1; } to { stroke-dashoffset: 100; opacity: 0.3; } }
 /* A timer, not decoration: it keeps its three minutes even with Movimiento off (that rule zeroes every animation). */
 :root[data-pref-motion="off"] #workspace-list .workspace-done-ring rect { animation-duration: var(--done-ms, 180s) !important; animation-delay: var(--done-delay, 0s) !important; }
+
+/* Emular: the throwaway workspaces from Lens, under their own line with a wand, in lime with a dashed ring. */
+.ws-temp-line { position: relative; display: flex; align-items: center; gap: 6px; margin: 10px 10px 4px; color: #d4f36b; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.ws-temp-line::after { content: ""; flex: 1; height: 1px; border-top: 1px dashed color-mix(in srgb, #d4f36b 40%, transparent); }
+.ws-temp-line svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.workspace-row.is-temporal .workspace-badge { background: color-mix(in srgb, #d4f36b 16%, #1a1a1a) !important; color: #d4f36b !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #d4f36b 55%, transparent); outline: 1px dashed color-mix(in srgb, #d4f36b 45%, transparent); outline-offset: 2px; }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+  & .ws-temp-line { justify-content: center; margin: 6px 0; height: 18px; }
+  & .ws-temp-line span { display: none; }
+  & .ws-temp-line::before { content: ""; position: absolute; inset: 50% 6px auto; border-top: 1px dashed color-mix(in srgb, #d4f36b 45%, transparent); }
+  & .ws-temp-line::after { display: none; }
+  & .ws-temp-line svg { position: relative; padding: 0 3px; background: var(--raised, #202020); box-sizing: content-box; }
+}
