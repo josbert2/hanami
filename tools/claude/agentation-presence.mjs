@@ -429,18 +429,48 @@ const readActivityLog = (annotation) => {
   }
 };
 
-const buildActivityAttributes = (annotation, activityText) => {
+const countLines = (text) => (typeof text === "string" && text ? text.split("\n").length : 0);
+
+// Lines added and removed by an edit, so the island can show "+12 −3" next to the file.
+const describeLineChange = (hookInput) => {
+  const toolInput = hookInput.tool_input ?? {};
+  if (hookInput.tool_name === "Edit")
+    return { mas: countLines(toolInput.new_string), menos: countLines(toolInput.old_string) };
+  if (hookInput.tool_name === "MultiEdit")
+    return (toolInput.edits ?? []).reduce(
+      (total, edit) => ({
+        mas: total.mas + countLines(edit.new_string),
+        menos: total.menos + countLines(edit.old_string),
+      }),
+      { mas: 0, menos: 0 },
+    );
+  if (hookInput.tool_name === "Write") return { mas: countLines(toolInput.content), menos: 0 };
+  return null;
+};
+
+const buildActivityAttributes = (annotation, activityText, change = null) => {
   const text =
     activityText.length > ACTIVITY_TEXT_MAX_CHARS
       ? `${activityText.slice(0, ACTIVITY_TEXT_MAX_CHARS)}…`
       : activityText;
   const previousLog = readActivityLog(annotation);
+  const lastEntry = previousLog.at(-1);
+  const entry = { texto: text, en: new Date().toISOString() };
+  if (change) Object.assign(entry, change);
+  // Repeated edits of one file stay one step and add up their lines.
   const activityLog =
-    previousLog.at(-1)?.texto === text
-      ? previousLog
-      : [...previousLog, { texto: text, en: new Date().toISOString() }].slice(
-          -ACTIVITY_LOG_MAX_ENTRIES,
-        );
+    lastEntry?.texto === text
+      ? change
+        ? [
+            ...previousLog.slice(0, -1),
+            {
+              ...lastEntry,
+              mas: (lastEntry.mas ?? 0) + change.mas,
+              menos: (lastEntry.menos ?? 0) + change.menos,
+            },
+          ]
+        : previousLog
+      : [...previousLog, entry].slice(-ACTIVITY_LOG_MAX_ENTRIES);
   return {
     actividad: text,
     actividadEn: new Date().toISOString(),
@@ -471,7 +501,7 @@ const describeToolUse = (hookInput) => {
   return toolName ? `Usando ${toolName}` : null;
 };
 
-const recordActivity = async (agentName, activityText) => {
+const recordActivity = async (agentName, activityText, change = null) => {
   const { annotations = [] } = await request("/pending");
   const myAnnotations = annotations.filter(
     (annotation) =>
@@ -485,7 +515,7 @@ const recordActivity = async (agentName, activityText) => {
           attributes: {
             ...annotation.attributes,
             estado: "trabajando",
-            ...buildActivityAttributes(annotation, activityText),
+            ...buildActivityAttributes(annotation, activityText, change),
           },
         }),
       }),
@@ -815,7 +845,8 @@ const deliverWhileWorking = async (hookInput) => {
   const agentName = readSessionName(hookInput.session_id);
   if (!agentName) return;
   const activityText = describeToolUse(hookInput);
-  if (activityText) await recordActivity(agentName, activityText).catch(() => {});
+  if (activityText)
+    await recordActivity(agentName, activityText, describeLineChange(hookInput)).catch(() => {});
   const claimed = await claimAnnotations(agentName);
   if (!claimed.length) return;
   process.stdout.write(

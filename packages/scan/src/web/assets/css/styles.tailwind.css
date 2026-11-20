@@ -1448,6 +1448,20 @@ textarea.ws-input { height: auto; padding: 7px 9px; line-height: 1.45; resize: n
 .lens-wk-log li span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lens-wk-log li.is-now { color: var(--lh-ink-2); }
 .lens-wk-log li .lens-wk-ico { color: var(--lh-done); }
+.lens-wk-log li { height: 26px; padding: 0 8px; margin: 0 -8px; border-radius: 9px; }
+.lens-wk-log li.is-now { background: rgba(255, 255, 255, 0.05); }
+.lens-wk-log li .lens-wk-ico { color: rgba(212, 243, 107, 0.7); }
+.lens-wk-log li .lens-wk-spin.is-small { border-top-color: #d4f36b; }
+.lens-wk-verb { flex: none; width: 58px; color: var(--lh-dim); }
+.lens-wk-log li.is-now .lens-wk-verb { color: var(--lh-ink); }
+.lens-wk-log li span.lens-wk-file,
+.lens-wk-log li span.lens-wk-rest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lens-wk-file { color: var(--lh-ink); font: 500 11.5px var(--dock-mono, ui-monospace, monospace); }
+.lens-wk-path { color: var(--lh-dim); font-weight: 400; }
+.lens-wk-lines { flex: none; display: inline-flex; gap: 5px; font: 500 11px var(--dock-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.lens-wk-lines .is-add { color: #86efac; }
+.lens-wk-lines .is-del { color: #fca5a5; }
+.lens-wk-now-dot { flex: none; width: 6px; height: 6px; border-radius: 99px; background: #d4f36b; }
 
 .lens-wk-opts { display: flex; flex-wrap: wrap; gap: 6px; }
 .lens-wk-opt {

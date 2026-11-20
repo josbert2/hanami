@@ -60,7 +60,7 @@ interface OverlayBox {
   queuePosition: number;
   agentName: string;
   comment: string;
-  activities: Array<string>;
+  activities: Array<ActivityStep>;
   startedAt: number;
   mockupUrl: string;
   pendingQuestion: string;
@@ -76,6 +76,15 @@ interface CardPlacement {
 interface ActivityEntry {
   texto?: string;
   en?: string;
+  // Lines added and removed, for edits (the presence hook counts them).
+  mas?: number;
+  menos?: number;
+}
+
+interface ActivityStep {
+  texto: string;
+  mas?: number;
+  menos?: number;
 }
 
 const MAX_ACTIVITIES = 4;
@@ -92,15 +101,64 @@ const readActivityLog = (annotation: AgentationAnnotation): Array<ActivityEntry>
 };
 
 const readActivities = (annotation: AgentationAnnotation, activityLog: Array<ActivityEntry>) => {
-  const activities = activityLog
-    .map((entry) => entry.texto ?? "")
-    .filter(Boolean)
+  const activities: Array<ActivityStep> = activityLog
+    .filter((entry) => Boolean(entry.texto))
+    .map((entry) => ({ texto: entry.texto ?? "", mas: entry.mas, menos: entry.menos }))
     .slice(-MAX_ACTIVITIES);
   const currentActivity = annotation.attributes?.actividad;
-  if (currentActivity && activities[activities.length - 1] !== currentActivity) {
-    activities.push(currentActivity);
+  if (currentActivity && activities[activities.length - 1]?.texto !== currentActivity) {
+    activities.push({ texto: currentActivity });
   }
   return activities.slice(-MAX_ACTIVITIES);
+};
+
+const stepKey = (step: ActivityStep) => `${step.texto}|${step.mas ?? ""}|${step.menos ?? ""}`;
+
+// "Editando ui/chip-group.tsx" → verb, folder and file, so the file is what reads; done steps go to the past tense.
+const PAST_TENSE: Record<string, string> = {
+  Editando: "Editó",
+  Leyendo: "Leyó",
+  Ejecutando: "Ejecutó",
+  Buscando: "Buscó",
+  Usando: "Usó",
+  Delegando: "Delegó",
+  Publicando: "Publicó",
+};
+
+const splitStep = (text: string) => {
+  const match = text.match(/^(\S+?):?\s+(.*)$/);
+  if (!match) return { verb: text, folder: "", file: "", rest: "" };
+  const [, verb, target] = match;
+  const isPath = /^[\w.@~-]+(\/[\w.@~-]+)*\.\w+$/.test(target);
+  if (!isPath) return { verb, folder: "", file: "", rest: target };
+  const slash = target.lastIndexOf("/");
+  return { verb, folder: slash === -1 ? "" : target.slice(0, slash + 1), file: target.slice(slash + 1), rest: "" };
+};
+
+const ActivityRow = ({ step, isNow }: { step: ActivityStep; isNow: boolean }) => {
+  const { verb, folder, file, rest } = splitStep(step.texto);
+  const hasLines = Boolean(step.mas || step.menos);
+  return (
+    <li className={isNow ? "is-now" : undefined}>
+      {isNow ? <span className="lens-wk-spin is-small" /> : <CheckIcon />}
+      <span className="lens-wk-verb">{isNow ? verb : (PAST_TENSE[verb] ?? verb)}</span>
+      {file ? (
+        <span className="lens-wk-file">
+          <span className="lens-wk-path">{folder}</span>
+          {file}
+        </span>
+      ) : (
+        <span className="lens-wk-rest">{rest}</span>
+      )}
+      {hasLines && (
+        <span className="lens-wk-lines">
+          {step.mas ? <span className="is-add">+{step.mas}</span> : null}
+          {step.menos ? <span className="is-del">−{step.menos}</span> : null}
+        </span>
+      )}
+      {isNow && !hasLines && <span className="lens-wk-now-dot" />}
+    </li>
+  );
 };
 
 const readOverlayKind = (
@@ -157,7 +215,7 @@ const isSameBoxes = (first: Array<OverlayBox>, second: Array<OverlayBox>) =>
       Math.round(box.height) === Math.round(second[boxIndex].height) &&
       box.kind === second[boxIndex].kind &&
       box.queuePosition === second[boxIndex].queuePosition &&
-      box.activities.join("\n") === second[boxIndex].activities.join("\n") &&
+      box.activities.map(stepKey).join("\n") === second[boxIndex].activities.map(stepKey).join("\n") &&
       box.pendingQuestion === second[boxIndex].pendingQuestion,
   );
 
@@ -200,7 +258,7 @@ const CHIP_INSET_PX = 8;
 const CHIP_MAX_WIDTH_PX = 320;
 const TRAY_MIN_WIDTH_PX = 260;
 const TRAY_MAX_WIDTH_PX = 380;
-const TRAY_WORKING_HEIGHT_PX = 96;
+const TRAY_WORKING_HEIGHT_PX = 152;
 const TRAY_QUESTION_HEIGHT_PX = 150;
 const FACE_PX = 16;
 const CLASSIC_AVATAR_COUNT = 4;
@@ -409,19 +467,9 @@ const WorkTray = ({ box }: { box: OverlayBox }) => {
       )}
       <ul className="lens-wk-log">
         {box.activities.length ? (
-          box.activities.map((activity, activityIndex) =>
-            activityIndex === box.activities.length - 1 ? (
-              <li key={`${activityIndex}-${activity}`} className="is-now">
-                <span className="lens-wk-spin is-small" />
-                <span>{activity}</span>
-              </li>
-            ) : (
-              <li key={`${activityIndex}-${activity}`}>
-                <CheckIcon />
-                <span>{activity}</span>
-              </li>
-            ),
-          )
+          box.activities.map((step, stepIndex) => (
+            <ActivityRow key={`${stepIndex}-${step.texto}`} step={step} isNow={stepIndex === box.activities.length - 1} />
+          ))
         ) : (
           <li className="is-now">
             <span className="lens-wk-spin is-small" />
