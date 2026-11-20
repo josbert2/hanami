@@ -8,6 +8,7 @@ const JUST_DONE_SWEEP_MS = 1800;
 // The tab you are on when it finishes shows the green check and its timer ring this long, then goes back to normal.
 const ACTIVE_DONE_MS = 10_000;
 import { useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
@@ -16,6 +17,7 @@ import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
+import { BOT_DEFAULT_COLOR, botsQuery } from "@/components/bots/bots-query";
 import { SessionTabGroupEditor } from "./session-tab-group-editor";
 import { GroupIconGlyph } from "./session-tab-group-icons";
 import { useSplitViewStore } from "./split-view-store";
@@ -82,6 +84,16 @@ const TAB_MOVE_MS = 240;
 const TAB_MOVE_EASE = "cubic-bezier(0.2, 0, 0, 1)";
 const CLOSING_STYLE: CSSProperties = { flexBasis: 0, minWidth: 0, paddingLeft: 0, paddingRight: 0 };
 
+// El color de grupo más parecido al de un bot (los grupos usan la paleta de Chrome).
+const nearestGroupColor = (hex: string) => {
+  const rgb = (value: string) => [1, 3, 5].map((index) => Number.parseInt(value.slice(index, index + 2), 16) || 0);
+  const [r, g, b] = rgb(hex);
+  return TAB_GROUP_COLORS.toSorted((one, two) => {
+    const distance = (value: string) => rgb(value).reduce((sum, channel, index) => sum + (channel - [r, g, b][index]!) ** 2, 0);
+    return distance(one.value) - distance(two.value);
+  })[0]!.id;
+};
+
 // A group's chip and menu entries: its name, or its color's name when it has none.
 const groupLabel = (group: TabGroup) => group.name.trim() || `Grupo ${TAB_GROUP_COLORS.find((color) => color.id === group.color)?.label.toLowerCase() ?? ""}`.trim();
 const groupStyle = (group: TabGroup) => ({ "--group": groupColorValue(group.color) }) as CSSProperties;
@@ -124,7 +136,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const moreRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
   const { tabs, lastActiveSessionId } = useSessionTabsStore(useShallow((state) => ({ tabs: state.tabs, lastActiveSessionId: state.lastActiveSessionId })));
-  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo } = useSessionTabsStore.getState();
+  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo, ensureBotGroups } = useSessionTabsStore.getState();
   const groups = useSessionTabsStore((state) => state.groups);
   const [groupEditor, setGroupEditor] = useState<{ id: string; x: number; y: number } | null>(null);
   // While dragging: the group the tab would join if dropped now (the pointer over its chip or its tabs).
@@ -179,6 +191,18 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     const owner = workspaces.find((workspace) => workspace.id === tab.workspaceId);
     return owner && ownership.isOwnWorkspace(tab.workspaceId) && Boolean(owner.bot) === isBotView;
   });
+  // Las pestañas de cada bot van en su grupo (el bot es el grupo; sus chats, las pestañas).
+  const botList = useQuery(botsQuery).data?.bots;
+  const botTabsSignature = known.map((tab) => `${tab.sessionId}:${tab.groupId ?? ""}`).join("|");
+  useEffect(() => {
+    if (!isBotView || !botList) return;
+    const entries = known.flatMap((tab) => {
+      const bot = botList.find((entry) => entry.id === workspaces.find((workspace) => workspace.id === tab.workspaceId)?.bot);
+      return bot ? [{ sessionId: tab.sessionId, group: { id: `bot:${bot.id}`, name: bot.name, color: nearestGroupColor(bot.color ?? BOT_DEFAULT_COLOR), useFavicon: true } }] : [];
+    });
+    if (entries.length) ensureBotGroups(entries);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la firma resume las pestañas y sus grupos
+  }, [isBotView, botList, botTabsSignature]);
   const isForeignView = ownership.isReady && !ownership.isOwnWorkspace(workspaceId);
   const foreignProfile = isForeignView ? (ownership.ownerOf(workspaceId)?.name ?? "otro perfil") : undefined;
   const { statusOf, activityOf, lastModifiedOf } = useSessionTabStatuses({ tabs: known, workspaces, activeSessionId: sessionId, runs, permissions });

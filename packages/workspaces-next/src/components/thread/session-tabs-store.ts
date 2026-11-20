@@ -69,6 +69,7 @@ interface SessionTabsState {
   showNotice: (text: string, canUndo?: boolean) => void;
   hideNotice: () => void;
   groupTab: (sessionId: string, groupId?: string) => string | null;
+  ensureBotGroups: (entries: { sessionId: string; group: Omit<TabGroup, "isCollapsed"> }[]) => void;
   leaveGroup: (sessionId: string) => void;
   updateGroup: (groupId: string, patch: Partial<Omit<TabGroup, "id">>) => void;
   ungroup: (groupId: string) => void;
@@ -308,6 +309,32 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     rest.splice(at < 0 ? rest.length : at + 1, 0, { ...tab, groupId });
     set(commit(rest, groups.map((group) => (group.id === groupId ? { ...group, isCollapsed: false } : group))));
     return groupId;
+  },
+  // Cada bot es un grupo de pestañas con sus chats (id «bot:<id>», su nombre, su color y su mascota en el chip): crea
+  // el grupo si falta, le pone nombre y color al día y mete en él las pestañas de ese bot que estén sueltas.
+  ensureBotGroups: (entries) => {
+    const { tabs, groups } = get();
+    let nextGroups = groups;
+    let nextTabs = tabs;
+    let isChanged = false;
+    for (const { sessionId, group } of entries) {
+      const existing = nextGroups.find((candidate) => candidate.id === group.id);
+      if (!existing) {
+        nextGroups = [...nextGroups, { ...group, isCollapsed: false }];
+        isChanged = true;
+      } else if (existing.name !== group.name || existing.color !== group.color || !existing.useFavicon) {
+        nextGroups = nextGroups.map((candidate) => (candidate.id === group.id ? { ...candidate, name: group.name, color: group.color, useFavicon: true } : candidate));
+        isChanged = true;
+      }
+      const tab = nextTabs.find((candidate) => candidate.sessionId === sessionId);
+      if (!tab || tab.groupId === group.id) continue;
+      const rest = nextTabs.filter((candidate) => candidate !== tab);
+      const at = rest.findLastIndex((candidate) => candidate.groupId === group.id);
+      rest.splice(at < 0 ? rest.length : at + 1, 0, { ...tab, groupId: group.id });
+      nextTabs = rest;
+      isChanged = true;
+    }
+    if (isChanged) set(commit(nextTabs, nextGroups));
   },
   // Out of its group: it goes right after the group, so the group stays together.
   leaveGroup: (sessionId) => {
