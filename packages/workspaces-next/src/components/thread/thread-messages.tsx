@@ -7,6 +7,8 @@ import { useAppearanceStore } from "@/components/settings/appearance/appearance-
 import { formatWhen } from "@/utils/format-when";
 import { BackgroundAgentsNote } from "./background-agents-note";
 import { HeroEmpty } from "./hero-empty";
+import { BotIntro } from "@/components/bots/bot-intro";
+import { botImage, useBot } from "@/components/bots/bots-query";
 import { LiveAnswer } from "./live-answer";
 import { PermissionCard } from "./permission-card";
 import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX, THINKING_PLACE_INTERVAL_MS, THINKING_ROOM_PX, TURN_WINDOW } from "./thread-constants";
@@ -280,15 +282,18 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
   }, [containerRef, isActive, isEmpty, isJumpVisible, jumpToLatest, olderCount, releaseFollow, renderVersion, timeOfMessage, tools, workspace.color]);
 
   const paneInfo = useMemo(() => ({ isActive, workspaceId: workspace.id }), [isActive, workspace.id]);
+  // En el chat de un bot, su mascota acompaña cada respuesta (CSS lee --bot-img).
+  const bot = useBot(workspace.bot);
+  const botStyle = bot ? ({ "--bot-img": `url("${botImage(bot)}")` } as CSSProperties) : undefined;
 
   return (
     <ThreadPaneContext.Provider value={paneInfo}>
       <div
-        className="messages"
+        className={workspace.bot ? "messages is-bot" : "messages"}
         id={isActive ? "messages" : undefined}
         aria-live={isActive ? "polite" : undefined}
         inert={!isActive}
-        style={isActive ? undefined : HIDDEN_STYLE}
+        style={isActive ? botStyle : { ...HIDDEN_STYLE, ...botStyle }}
         data-view={viewKey ?? undefined}
         ref={containerRef}
         onClick={(event) => {
@@ -303,9 +308,10 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
         {isLoading ? (
           <ThreadSkeleton />
         ) : isEmpty ? (
-          isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
+          workspace.bot ? <BotIntro botId={workspace.bot} /> : isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
         ) : (
           <>
+            {workspace.bot && !olderCount ? <BotIntro botId={workspace.bot} /> : null}
             {olderCount ? (
               <div className="older-messages">
                 <button type="button" className="older-button" data-load-older="" onClick={() => void loadOlderTurns()}>

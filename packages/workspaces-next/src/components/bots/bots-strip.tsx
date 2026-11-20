@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { apiRequest } from "@/api/client";
 import { BotCreateDialog } from "./bot-create-dialog";
+import { BOT_DEFAULT_COLOR, botImage, botsQuery } from "./bots-query";
 import type { BotDraft } from "./bot-templates";
 import { BotTemplatesDialog } from "./bot-templates-dialog";
 
@@ -10,18 +11,6 @@ import { BotTemplatesDialog } from "./bot-templates-dialog";
 // de estado (ámbar te necesita, lima trabajando), y debajo la lista de workspaces. Son dos cosas separadas.
 // Mascotas: Orca (stablyai/orca), licencia MIT, en /mascotas.
 
-type BotState = "wait" | "work" | "idle";
-
-interface Bot {
-  id: string;
-  name: string;
-  mascot: string;
-  color?: string;
-  avatar?: string;
-  state?: BotState;
-}
-
-const DEFAULT_COLOR = "#7dd3fc";
 
 const AddIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -31,7 +20,7 @@ const AddIcon = () => (
 );
 
 export const BotsStrip = () => {
-  const bots = useQuery({ queryKey: ["bots"], queryFn: () => apiRequest<{ bots: Bot[] }>("/bots"), refetchInterval: 30_000 });
+  const bots = useQuery(botsQuery);
   const list = bots.data?.bots ?? [];
   // Un solo modal a la vez: «Nuevo bot» o la galería de plantillas, que vuelve a «Nuevo bot» con lo elegido.
   const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | null>(null);
@@ -55,8 +44,8 @@ export const BotsStrip = () => {
       <div className="bots-strip" role="list" aria-label="Bots">
         {list.map((bot) => (
           <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={bot.state ?? "idle"} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir el chat de ${bot.name}`} onClick={() => open.mutate(bot.id)}>
-            <span className="bots-strip-mascot" style={{ background: bot.color ?? DEFAULT_COLOR }}>
-              <img src={bot.avatar ? `/api/bots/${bot.id}/avatar` : `/mascotas/${bot.mascot}.webp`} alt="" />
+            <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
+              <img src={botImage(bot)} alt="" />
             </span>
             <span className="bots-strip-name">{bot.name}</span>
           </button>

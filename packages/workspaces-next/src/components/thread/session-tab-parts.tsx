@@ -4,6 +4,7 @@ import type { Workspace } from "@/api/types";
 import { CrownIcon } from "@/components/icons/status-icons";
 import { PixelLoader } from "@/components/loaders";
 import { useFavicon } from "@/hooks/use-favicon";
+import { botImage, useBot } from "@/components/bots/bots-query";
 import type { SessionTabStatus } from "./use-session-tab-statuses";
 
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -22,6 +23,14 @@ export const ClaudeAsterisk = () => (
 export const SessionTabIcon = ({ workspace, isLarge = false, asClaude = false }: { workspace: Workspace | undefined; isLarge?: boolean; asClaude?: boolean }) => {
   const favicon = useFavicon(workspace?.id ?? "");
   const size = isLarge ? " is-large" : "";
+  const bot = useBot(workspace?.bot);
+  // Las pestañas de un bot llevan su mascota: se distinguen de las de un workspace.
+  if (workspace?.bot)
+    return (
+      <span className={`tabbar-icon is-bot${size}`} aria-hidden="true">
+        {bot ? <img src={botImage(bot)} alt="" /> : null}
+      </span>
+    );
   if (workspace?.scratch)
     return (
       <span className={`tabbar-icon is-consulta${size}`} aria-hidden="true">
