@@ -19,6 +19,7 @@ import {
   BookIcon,
   ChatsIcon,
   ChevronIcon,
+  CloseIcon,
   CpuIcon,
   DocumentIcon,
   EyeIcon,
@@ -121,6 +122,9 @@ export const BotSurface = ({ isActive }: { isActive: boolean }) => {
                   {label}
                 </button>
               ))}
+              <button type="button" className="bot-panel-close" onClick={() => useSidePanelStore.getState().setOpen(false)} aria-label="Cerrar el panel del bot">
+                <CloseIcon />
+              </button>
             </nav>
           ) : null}
           <div className="bot-panel-body" key={typeof view === "string" ? view : view.file}>

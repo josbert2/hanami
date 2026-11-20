@@ -101,3 +101,12 @@
 @media (prefers-reduced-motion: reduce) {
   .surface-bot * { animation: none !important; transition: none !important; }
 }
+
+/* Como en Orca: el panel del bot es una columna angosta, sus pestañas van arriba del todo (sin la fila de superficies)
+   y el chat del bot tiene fondo liso, sin la decoración de los workspaces. */
+.main.has-dev > .dev-pane[data-surface="bot"] { flex-basis: clamp(420px, 34vw, 580px); }
+.dev-pane[data-surface="bot"] > .surface-head { display: none; }
+.surface-bot .bot-panel-close { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border-radius: 999px; color: rgba(245, 245, 244, 0.5); flex: none; }
+.surface-bot .bot-panel-close:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
+.thread.is-bot { background: #141414; }
+:root:root .thread.is-bot::before { display: none; }
