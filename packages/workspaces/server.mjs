@@ -638,7 +638,8 @@ const removeWorkspace = (workspaceId) =>
 
 // Emular: a feature sent from Lens's «Extraer feature» (a build mode, to «Cualquier sesión») gets a workspace of its
 // own in a throwaway folder, so it never lands in whatever project happened to be open. It shows apart in the sidebar
-// and goes away by itself a day after its last activity, folder included; pinning it keeps it.
+// and goes away by itself a day after its last activity, folder included; pinning it keeps it. It runs with full
+// access (no permission prompts): the folder is a throwaway one made for the job.
 const EMULATION_ROOT = join(homedir(), ".local", "share", "lens-workspaces", "emular");
 const EMULATION_IDLE_MS = 24 * 3_600_000;
 const createEmulationWorkspace = (annotation) => {
@@ -646,7 +647,7 @@ const createEmulationWorkspace = (annotation) => {
   const slug = feature.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "feature";
   const folder = join(EMULATION_ROOT, `${slug}-${String(annotation.id).slice(0, 6)}`);
   mkdirSync(folder, { recursive: true });
-  const workspace = { ...createWorkspace({ path: folder, name: `Emular · ${feature}`, group: "Emular" }), temporal: true, boardAuto: false, color: "#d4f36b", origin: annotation.url ?? "" };
+  const workspace = { ...createWorkspace({ path: folder, name: `Emular · ${feature}`, group: "Emular" }), temporal: true, boardAuto: false, color: "#d4f36b", origin: annotation.url ?? "", access: "full" };
   writeWorkspaces(readWorkspaces().map((candidate) => (candidate.id === workspace.id ? workspace : candidate)));
   addWorkspaceToActive(workspace.id);
   broadcast({ type: "workspaces" });
