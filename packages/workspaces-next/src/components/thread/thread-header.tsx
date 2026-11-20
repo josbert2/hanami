@@ -2,7 +2,6 @@ import "@/styles/team.css";
 import { TeamButton } from "./team/team-button";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { SidebarToggleButton } from "./sidebar-toggle-button";
-import { VideoSplitButton } from "./video-split-button";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { EnvironmentButton } from "@/components/environment/environment-button";
@@ -198,7 +197,6 @@ const TabbedHeader = ({ workspace, workspaces, sessionId, title, runs, permissio
   return (
     <header className="thread-header has-tabbar" ref={headerRef}>
       <SidebarToggleButton />
-      <VideoSplitButton />
       <SessionTabs workspaces={workspaces} workspaceId={workspace.id} sessionId={sessionId} title={title} runs={runs} permissions={permissions} hasViewRun={hasViewRun} onNewSession={onNewSession} />
       <h1 id="thread-title" className="sr-only-title">
         {title}
@@ -238,7 +236,6 @@ export const ThreadHeader = (props: ThreadHeaderProps) => {
   return (
     <header className="thread-header">
       <SidebarToggleButton />
-      <VideoSplitButton />
       <h1 id="thread-title" className="sr-only-title" data-tip={title}>
         {title}
       </h1>

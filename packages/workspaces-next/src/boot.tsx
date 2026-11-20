@@ -14,7 +14,6 @@ import "./styles/squircles.css";
 import "./styles/sidebar-nav.css";
 import "./styles/composer-notices.css";
 import "./styles/sidebar-mini.css";
-import "./styles/video-split.css";
 import "./styles/vault.css";
 import "./styles/desktop.css";
 import "./styles/btw-sheet.css";
