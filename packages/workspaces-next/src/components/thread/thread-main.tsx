@@ -250,8 +250,9 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
   );
 
   const thread = (
-    <section className={`thread${isEmpty ? " is-empty" : ""}${isSplit ? " is-split-pane" : ""}`} id={isSplit ? undefined : "thread"} hidden={!workspace} ref={threadRef} {...(isSplit ? {} : fileDrop.dropHandlers)}>
-      {isEmpty && workspace ? <WelcomeBackground /> : null}
+    <section className={`thread${isEmpty && !workspace?.bot ? " is-empty" : ""}${workspace?.bot ? " is-bot" : ""}${isSplit ? " is-split-pane" : ""}`} id={isSplit ? undefined : "thread"} hidden={!workspace} ref={threadRef} {...(isSplit ? {} : fileDrop.dropHandlers)}>
+      {/* A bot's chat starts as a conversation already under way: no welcome backdrop, the composer at the bottom. */}
+      {isEmpty && workspace && !workspace.bot ? <WelcomeBackground /> : null}
       {isSplit ? null : <ComposerDropzone isShown={fileDrop.isShown} isOn={fileDrop.isOn} />}
       {workspace ? (
         <>

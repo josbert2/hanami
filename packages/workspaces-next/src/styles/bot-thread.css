@@ -36,3 +36,6 @@
 .tabbar-tabs .tabbar-tab:not(.is-bot) + .tabbar-tab.is-bot { margin-left: 13px; }
 .tabbar-tabs .tabbar-tab:not(.is-bot) + .tabbar-tab.is-bot::after { content: ""; position: absolute; left: -8px; top: 25%; bottom: 25%; width: 1px; background: rgba(255, 255, 255, 0.12); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .messages .bot-intro-hello { animation: none; } }
+
+/* En el chat de un bot, el pie del compositor (carpeta, repos, probar, tareas) es de workspaces: fuera. */
+.composer.is-bot .composer-foot { display: none; }

@@ -85,6 +85,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const agents = agentLibrary.filter((agent) => agentAppliesTo(agent, workspaceId));
   const workspaceName = workspace?.name ?? workspaces?.find((candidate) => candidate.id === workspaceId)?.name ?? "";
   const isBunker = isBunkerPath(workspaces?.find((candidate) => candidate.id === workspaceId)?.path);
+  // A bot's chat: no workspace shortcuts (quick actions, folder, repos, tests) and it talks to the bot by name.
+  const isBot = Boolean(workspaces?.find((candidate) => candidate.id === workspaceId)?.bot);
 
   const rememberedRunId = useComposerStore((state) => state.runIdByWorkspace[workspaceId] ?? null);
   const busySend = useComposerStore((state) => state.busySend);
@@ -250,13 +252,15 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     ? busySend === "steer"
       ? "Claude está trabajando · Enter le pasa tu corrección sin cortarlo"
       : `Claude está trabajando · Enter ${busySend === "now" ? "corta y envía" : "encola"} tu mensaje`
-    : isSidePanelOpen
+    : isBot
+      ? `Escríbele a ${workspaceName}…`
+      : isSidePanelOpen
       ? `Pídele algo en ${workspaceName}…`
       : `Pídele algo a Mochi en ${workspaceName}…  ( / comandos · @ archivos y apps )`;
 
   return (
     <form
-      className="composer"
+      className={isBot ? "composer is-bot" : "composer"}
       id="composer"
       onSubmit={(event) => {
         event.preventDefault();
@@ -276,7 +280,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         }}
         onRemove={actions.removeQueued}
       />
-      <QuickActions actions={isBunker ? BUNKER_QUICK_ACTIONS : QUICK_ACTIONS} isHidden={Boolean(run)} onPick={(prompt) => void actions.sendPrompt(prompt)} />
+      <QuickActions actions={isBunker ? BUNKER_QUICK_ACTIONS : QUICK_ACTIONS} isHidden={Boolean(run) || isBot} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
       {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}

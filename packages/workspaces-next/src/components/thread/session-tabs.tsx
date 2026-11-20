@@ -173,7 +173,12 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const previousSessionIdRef = useRef(sessionId);
 
   // Only this profile's tabs: a session of another profile's workspace never shows (or stays) in this strip.
-  const known = tabs.filter((tab) => workspaces.some((workspace) => workspace.id === tab.workspaceId) && ownership.isOwnWorkspace(tab.workspaceId));
+  // Bots and workspaces are two strips: in a bot's chat only bot tabs show, in a workspace only workspace tabs.
+  const isBotView = Boolean(workspaces.find((workspace) => workspace.id === workspaceId)?.bot);
+  const known = tabs.filter((tab) => {
+    const owner = workspaces.find((workspace) => workspace.id === tab.workspaceId);
+    return owner && ownership.isOwnWorkspace(tab.workspaceId) && Boolean(owner.bot) === isBotView;
+  });
   const isForeignView = ownership.isReady && !ownership.isOwnWorkspace(workspaceId);
   const foreignProfile = isForeignView ? (ownership.ownerOf(workspaceId)?.name ?? "otro perfil") : undefined;
   const { statusOf, activityOf, lastModifiedOf } = useSessionTabStatuses({ tabs: known, workspaces, activeSessionId: sessionId, runs, permissions });
