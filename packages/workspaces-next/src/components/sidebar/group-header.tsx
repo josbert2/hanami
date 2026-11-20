@@ -6,9 +6,8 @@ export const GroupHeader = ({ group, count, isExpanded, onToggle }: { group: str
   const isPinned = group === PINNED_GROUP;
   return (
     <button type="button" className="group-header" data-group-toggle={group} aria-expanded={isExpanded} data-group-drag={isPinned ? undefined : group} aria-keyshortcuts={isPinned ? undefined : "Alt+ArrowUp Alt+ArrowDown"} onClick={onToggle}>
-      <span>
-        {group} <em>({count})</em>
-      </span>
+      <span>{group}</span>
+      <em>{count}</em>
       <i />
       {isPinned ? null : (
         <b className="group-grip" aria-hidden="true">

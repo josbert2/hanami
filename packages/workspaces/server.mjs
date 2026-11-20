@@ -34,6 +34,7 @@ import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
+import { listBots } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -4792,6 +4793,9 @@ const route = async (request, response) => {
     response.writeHead(200, { "content-type": type, "cache-control": "private, max-age=300" });
     return createReadStream(file).pipe(response);
   }
+
+  // Bots de la barra lateral (fila de mascotas).
+  if (parts[1] === "bots" && !parts[2] && method === "GET") return sendJson(response, 200, { bots: listBots() });
 
   // Límites de uso de los planes (Claude y Codex) para la barra de uso de abajo; ?fresco=1 se salta el minuto de cache.
   if (parts[1] === "uso-planes" && !parts[2] && method === "GET") {

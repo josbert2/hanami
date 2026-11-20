@@ -3,6 +3,7 @@ import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
 import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
+import { BotsStrip } from "@/components/bots/bots-strip";
 import { MermaidDiagrams } from "@/components/mermaid/mermaid-diagrams";
 import { CodeSearchDialog } from "@/components/code-search/code-search-dialog";
 import { AppUpdateToast } from "@/components/app-update/app-update-toast";
@@ -26,6 +27,7 @@ export const Sidebar = () => {
   return (
     <aside className={isSidebarNav ? "sidebar has-nav" : "sidebar"}>
       {isSidebarNav ? <SidebarNavHead /> : <NewWorkspaceSplit />}
+      {isSidebarNav ? <BotsStrip /> : null}
       <WorkspaceList />
       <div className="sidebar-footer">
         <AgentationStatus />

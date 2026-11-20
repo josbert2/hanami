@@ -152,7 +152,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
       </span>
       <span className="workspace-text">
         <span className="workspace-name">{workspace.name}</span>
-        <WorkspaceSubline workspace={workspace} runState={runState} workingCount={workingCount} isSubagentOnly={isSubagentOnly} isOnlyQuestions={isOnlyQuestions} now={now} />
+        <WorkspaceSubline workspace={workspace} runState={runState} workingCount={workingCount} isSubagentOnly={isSubagentOnly} isOnlyQuestions={isOnlyQuestions} now={now} sessionCount={sessionCount} />
       </span>
       {sessionsToggle ? (
         <span

@@ -6,7 +6,10 @@ import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
 
 const ATTENTION_LABEL = { approval: "Esperando tu permiso", question: "Te pregunta" };
 
-export const WorkspaceSubline = ({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions: onlyQuestions, now }: { workspace: Workspace; runState: WorkspaceRunState; now: number } & WorkspaceLiveInfo) => {
+// How many sessions it has, in words: the sidebar shows it under the name instead of a loose number by its side.
+const sessionsLabel = (count: number) => (count === 1 ? "1 sesión" : `${count} sesiones`);
+
+export const WorkspaceSubline = ({ workspace, runState, workingCount, isSubagentOnly, isOnlyQuestions: onlyQuestions, now, sessionCount = 0 }: { workspace: Workspace; runState: WorkspaceRunState; now: number; sessionCount?: number } & WorkspaceLiveInfo) => {
   if (runState === "approval") {
     return (
       <span className="workspace-sub is-approval">
@@ -33,5 +36,12 @@ export const WorkspaceSubline = ({ workspace, runState, workingCount, isSubagent
     );
   }
   if (runState === "error") return <span className="workspace-sub is-error">Se detuvo con un error</span>;
-  return <span className="workspace-sub">{workspace.lastActivity ? relativeTime(workspace.lastActivity, now).replace(/^h/, "H") : "Sin sesiones todavía"}</span>;
+  const when = workspace.lastActivity ? relativeTime(workspace.lastActivity, now).replace(/^h/, "H") : "";
+  if (!sessionCount) return <span className="workspace-sub">{when || "Sin sesiones todavía"}</span>;
+  return (
+    <span className="workspace-sub">
+      <span className="workspace-sub-count">{sessionsLabel(sessionCount)}</span>
+      {when ? <span className="workspace-sub-when">{when}</span> : null}
+    </span>
+  );
 };

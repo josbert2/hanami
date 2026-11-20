@@ -1,0 +1,44 @@
+/* Barra lateral con navegación, variante 3 (mockup manual-20261120-barra): bots arriba como fila de mascotas y la
+   lista de workspaces ordenada debajo. Pisa las reglas del rail (filas de 40px) que se colaban en este modo. */
+.bots-strip-label { display: flex; justify-content: space-between; padding: 4px 18px 8px; font-size: 11px; color: rgba(245, 245, 244, 0.35); }
+.bots-strip-label .is-wait { color: #f5b94a; }
+.bots-strip-label.is-workspaces { padding-top: 12px; padding-bottom: 2px; border-top: 1px solid rgba(255, 255, 255, 0.06); margin: 0 10px; padding-inline: 8px; }
+.bots-strip { display: flex; gap: 10px; padding: 2px 16px 12px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.bots-strip-item { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 52px; flex: none; padding: 0; border: 0; background: transparent; color: rgba(245, 245, 244, 0.55); font: 400 10.5px Inter, system-ui, sans-serif; cursor: pointer; }
+.bots-strip-item:hover { color: #f5f5f4; }
+.bots-strip-mascot { width: 44px; height: 44px; border-radius: 15px; overflow: hidden; display: block; }
+.bots-strip-mascot img { width: 100%; height: 100%; display: block; }
+.bots-strip-item[data-state="wait"] .bots-strip-mascot { box-shadow: 0 0 0 2px #0d0d0d, 0 0 0 3.5px #f5b94a; }
+.bots-strip-item[data-state="work"] .bots-strip-mascot { box-shadow: 0 0 0 2px #0d0d0d, 0 0 0 3.5px #d4f36b; }
+.bots-strip-add { width: 44px; height: 44px; border-radius: 15px; border: 1.5px dashed rgba(255, 255, 255, 0.18); display: grid; place-items: center; color: rgba(245, 245, 244, 0.55); }
+.bots-strip-item:hover .bots-strip-add { border-color: rgba(255, 255, 255, 0.35); color: #f5f5f4; }
+.bots-strip-add svg { width: 16px; height: 16px; fill: currentColor; }
+.bots-strip-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Workspace rows: full width, name and subtitle (sessions · when), the unread count as a pill on the right. */
+:root:root:root .app > .sidebar.has-nav #workspace-list { gap: 0; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-row { width: auto; height: auto; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 6px 8px; margin: 0 2px; border-radius: 14px !important; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-row[aria-current="true"] { width: auto; height: auto; background: rgba(255, 255, 255, 0.06); }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-text { display: flex; flex-direction: column; flex: 1; min-width: 0; gap: 1px; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-sub-when::before { content: "·"; margin-right: 6px; color: rgba(245, 245, 244, 0.25); }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-sub { color: rgba(245, 245, 244, 0.5); }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-sub:is(.is-live, .is-approval, .is-done) { color: revert-layer; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .workspace-count { display: none; }
+:root:root:root .app > .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count) { position: static; flex: none; order: 98; }
+:root:root:root .app > .sidebar.has-nav #workspace-list :is(.workspace-pin, .workspace-gear) { order: 97; }
+
+/* Group headers: chevron, name, count on the right; no line. */
+:root:root:root .app > .sidebar.has-nav #workspace-list .group-header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px; margin: 0; font-size: 11.5px; color: rgba(245, 245, 244, 0.35); }
+:root:root:root .app > .sidebar.has-nav #workspace-list .group-header > svg:last-child { order: -1; width: 12px; height: 12px; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .group-header > span { flex: 1; text-align: left; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .group-header > i { display: none; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .group-header > em { order: 99; color: rgba(245, 245, 244, 0.35); font-size: 11px; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .group-header:hover { color: rgba(245, 245, 244, 0.7); }
+
+/* Emular: same header as the groups, the wand in lime. */
+:root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line { margin: 0; padding: 12px 10px 6px; font-size: 11.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: rgba(245, 245, 244, 0.35); }
+:root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line::after { display: none; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line span { flex: 1; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line svg { color: #d4f36b; }
+:root:root:root .app > .sidebar.has-nav #workspace-list .ws-temp-line em { font-style: normal; font-size: 11px; }

@@ -167,6 +167,7 @@ export const WorkspaceList = () => {
           <path d="M9.5 1.5v2M9.5 7.5v2M6.5 4.5h-2M14.5 4.5h-2M11.6 2.4l-1.2 1.2M8.6 5.4 7.4 6.6" />
         </svg>
         <span>Emular</span>
+        <em>{temporal.length}</em>
       </div>
       {temporal.map(renderRow)}
     </div>
