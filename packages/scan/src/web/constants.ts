@@ -105,6 +105,7 @@ export const RECORDING_MODAL_MAX_WIDTH_PX = 680;
 export const RECORDING_TIMER_TICK_MS = 500;
 export const CAPTURE_MIN_AREA_PX = 8;
 export const CAPTURE_UPLOAD_ENDPOINT = "/__react-scan/captura";
+export const LENS_HISTORY_ENDPOINT = "/__react-scan/historial";
 export const LIBRARY_URL = "/__react-scan/biblioteca";
 export const CAPTURE_EDITOR_MAX_WIDTH_PX = 1240;
 export const VIDEO_ZOOM_LEAD_SECONDS = 0.35;

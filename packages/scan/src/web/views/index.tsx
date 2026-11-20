@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks';
 import { type ReadonlySignal, computed } from '@preact/signals';
 import { MobileStage } from "./toolbar/mobile-stage";
 import type { ReactNode } from 'preact/compat';
@@ -16,6 +17,8 @@ import { AgentationMiniStatus } from './toolbar/agentation-mini-status';
 import { OutputPreviewModal } from './toolbar/output-preview-modal';
 import { MockupRequestModal } from './toolbar/mockup-request-modal';
 import { WorkBoardModal } from './toolbar/work-board-modal';
+import { LensHistoryModal } from './toolbar/lens-history-panel';
+import { installLensClipboardHistory } from '~web/utils/lens-history';
 import { ThreadModal } from './toolbar/thread-modal';
 import { RecordingModal } from './toolbar/recording-modal';
 import { CapturePicker } from './toolbar/capture-picker';
@@ -58,6 +61,7 @@ const isEditorViewOpen = computed(() => signalWidgetViews.value.view === 'editor
 const isMusicViewOpen = computed(() => signalWidgetViews.value.view === 'music');
 
 export const Content = () => {
+  useEffect(installLensClipboardHistory, []);
   return (
     <div
       className={cn(
@@ -110,6 +114,7 @@ export const Content = () => {
       <SaveComponentModal />
       <DrawOverlay />
       <WorkBoardModal />
+      <LensHistoryModal />
       <ThreadModal />
       <RecordingModal />
       <CapturePicker />

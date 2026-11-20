@@ -113,6 +113,7 @@ import {
 import { CaptureButton } from "./capture-button";
 import { RecordButton } from "./record-button";
 import { FeatureButton } from "./feature-extractor";
+import { LensHistoryButton } from "./lens-history-panel";
 import { RequestPreviewModal, signalRequestPreview } from "./request-preview-modal";
 import { IslandMockupPanel } from "./companion-island-mockup";
 import {
@@ -1225,6 +1226,7 @@ export const CompanionIsland = () => {
             <CaptureButton isCompact />
             <RecordButton isCompact />
             <FeatureButton isCompact />
+            <LensHistoryButton isCompact />
             <button
               type="button"
               aria-label="Vista móvil"

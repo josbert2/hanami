@@ -6,6 +6,7 @@ import {
   RECORDING_UPLOAD_ENDPOINT,
 } from "~web/constants";
 import { buildLensApiUrl } from "./build-lens-api-url";
+import { recordLensHistory } from "./lens-history";
 import { buildWorkspaceQuery } from "./recording-workspaces";
 import { describeElement } from "./describe-element";
 
@@ -159,6 +160,14 @@ const finishRecording = () => {
   uploadRecording(recordingBlob, durationSeconds).then(
     (result) => {
       signalScreenRecording.value = { status: "ready", result };
+      const minutes = Math.floor(result.durationSeconds / 60);
+      const seconds = String(Math.round(result.durationSeconds % 60)).padStart(2, "0");
+      recordLensHistory({
+        kind: "creado",
+        title: `Grabación · ${document.title || window.location.pathname}`,
+        link: result.videoUrl,
+        meta: `Grabación · ${minutes}:${seconds}`,
+      });
     },
     (error: unknown) => {
       signalScreenRecording.value = {

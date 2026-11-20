@@ -27,6 +27,7 @@ import { AgentationQueueBadge } from "./agentation-queue-badge";
 import { RecordButton } from "./record-button";
 import { signalScreenRecording } from "~web/utils/screen-recording";
 import { CaptureButton } from "./capture-button";
+import { LensHistoryButton } from "./lens-history-panel";
 import { FeatureButton } from "./feature-extractor";
 import { signalIsMusicPlaying } from "~web/utils/music-player";
 import { startAgentationStatusPolling } from "~web/utils/agentation-status";
@@ -306,6 +307,7 @@ export const Toolbar = constant(() => {
       <CaptureButton />
       <FeatureButton />
       <RecordButton />
+      <LensHistoryButton />
 
       <div className="h-full flex items-center justify-center">
         <button

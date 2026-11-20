@@ -1462,6 +1462,16 @@ const listConnectors = () => {
     .sort((first, second) => first.source.localeCompare(second.source) || first.name.localeCompare(second.name));
 };
 
+const RUN_LOG_CHANGED_FILES = 6;
+const RUN_SUMMARY_MAX_CHARS = 160;
+
+// First paragraph of the run's last answer, without markdown, short enough for a notification card.
+const runSummary = (text) => {
+  const firstParagraph = String(text ?? "").split(/\n\s*\n/).find((paragraph) => paragraph.trim()) ?? "";
+  const plain = firstParagraph.replace(/[`*_#>]/g, "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ").trim();
+  return plain.length > RUN_SUMMARY_MAX_CHARS ? `${plain.slice(0, RUN_SUMMARY_MAX_CHARS - 1)}…` : plain;
+};
+
 const handleRunMessage = (liveRun, message) => {
   if (message.type === "system" && message.subtype === "init" && Array.isArray(message.mcp_servers)) rememberConnectors(message.mcp_servers);
   // The agents this run delegated to: when it ends, the Mentor may offer to train them with it.
@@ -2329,6 +2339,11 @@ const endRun = (liveRun, finalState) => {
       files: changes.length,
       add: changes.reduce((total, change) => total + change.add, 0),
       del: changes.reduce((total, change) => total + change.del, 0),
+      // For the «terminó» card in the extension's corner: what it said at the end and which files it touched.
+      summary: runSummary(liveRun.lastText),
+      changed: [...liveRun.changes.entries()]
+        .slice(0, RUN_LOG_CHANGED_FILES)
+        .map(([path, change]) => ({ path: path.split("/").slice(-2).join("/"), add: change.add, del: change.del })),
       costUsd: liveRun.usage?.costUsd ?? null,
       usageModel: liveRun.usage?.model ?? null,
       errorText: liveRun.errorText ?? null,

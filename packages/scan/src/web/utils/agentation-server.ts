@@ -4,6 +4,7 @@ import {
   AGENTATION_ENDPOINT,
   AGENTATION_RECENT_PAGE_SESSIONS,
 } from "~web/constants";
+import { recordLensHistory, titleFromText } from "./lens-history";
 
 export interface AgentationBoundingBox {
   x: number;
@@ -309,9 +310,17 @@ export interface NewAnnotation {
 
 export const createAnnotation = async (newAnnotation: NewAnnotation) => {
   const pageSession = await findOrCreatePageSession();
-  return fetchJson<AgentationAnnotation>(`/sessions/${pageSession.id}/annotations`, {
+  const annotation = await fetchJson<AgentationAnnotation>(`/sessions/${pageSession.id}/annotations`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...newAnnotation, x: 0, y: 0, timestamp: Date.now() }),
   });
+  const destination = newAnnotation.attributes.destino;
+  recordLensHistory({
+    kind: "enviado",
+    title: titleFromText(newAnnotation.comment),
+    text: newAnnotation.comment,
+    meta: destination ? `A ${destination === ANY_AGENT ? "cualquier sesión" : destination}` : "A Agentation",
+  });
+  return annotation;
 };

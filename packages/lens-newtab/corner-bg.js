@@ -15,11 +15,12 @@ const readCorner = async () => {
       const list = Array.isArray(workspaces) ? workspaces : workspaces?.workspaces ?? [];
       const nameOf = (id) => list.find((ws) => ws.id === id)?.name ?? "Workspaces";
       const colorOf = (id) => list.find((ws) => ws.id === id)?.mochiColor ?? null;
+      const pathOf = (id) => list.find((ws) => ws.id === id)?.path ?? "";
       const value = {
         ok: true,
         live: (runs.live ?? []).map((run) => ({ runId: run.runId, workspaceId: run.workspaceId, sessionId: run.sessionId, name: nameOf(run.workspaceId), color: colorOf(run.workspaceId), state: run.state, activity: run.activity ?? "", title: run.title ?? "", link: wsUrl(run.workspaceId, run.sessionId) })),
-        finished: (runs.recent ?? []).filter((run) => run.state === "finished" && run.endedAt).slice(0, 5).map((run) => ({ runId: run.runId, name: nameOf(run.workspaceId), title: run.title ?? "", endedAt: run.endedAt, link: wsUrl(run.workspaceId, run.sessionId) })),
-        permissions: (waiting.permissions ?? []).map((permission) => ({ id: permission.id, runId: permission.runId, name: nameOf(permission.workspaceId), toolName: permission.toolName, canAlwaysAllow: permission.canAlwaysAllow === true, detail: permission.toolName === "AskUserQuestion" ? permission.input?.questions?.[0]?.question ?? "" : permissionDetail(permission), link: wsUrl(permission.workspaceId, permission.sessionId) })),
+        finished: (runs.recent ?? []).filter((run) => run.state === "finished" && run.endedAt).slice(0, 5).map((run) => ({ runId: run.runId, name: nameOf(run.workspaceId), title: run.title ?? "", summary: run.summary ?? "", changed: run.changed ?? [], files: run.files ?? 0, add: run.add ?? 0, del: run.del ?? 0, startedAt: run.startedAt ?? 0, endedAt: run.endedAt, link: wsUrl(run.workspaceId, run.sessionId) })),
+        permissions: (waiting.permissions ?? []).map((permission) => ({ id: permission.id, runId: permission.runId, name: nameOf(permission.workspaceId), toolName: permission.toolName, canAlwaysAllow: permission.canAlwaysAllow === true, alwaysLabel: permission.alwaysLabel ?? "", command: permission.toolName === "Bash" ? String(permission.input?.command ?? "") : "", description: String(permission.input?.description ?? ""), cwd: pathOf(permission.workspaceId), detail: permission.toolName === "AskUserQuestion" ? permission.input?.questions?.[0]?.question ?? "" : permissionDetail(permission), link: wsUrl(permission.workspaceId, permission.sessionId) })),
       };
       cornerCache = { at: Date.now(), value, pending: null };
       return value;

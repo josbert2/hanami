@@ -1,5 +1,6 @@
 import { CAPTURE_UPLOAD_ENDPOINT } from "~web/constants";
 import { buildLensApiUrl } from "./build-lens-api-url";
+import { recordLensHistory } from "./lens-history";
 import { buildWorkspaceQuery } from "./recording-workspaces";
 
 export interface UploadedCapture {
@@ -21,5 +22,13 @@ export const uploadCapture = async (captureBlob: Blob, captureType: string): Pro
     { method: "POST", headers: { "Content-Type": "image/png" }, body: captureBlob },
   );
   if (!response.ok) throw new Error(`No se pudo guardar la captura (${response.status})`);
-  return response.json();
+  const uploadedCapture: UploadedCapture = await response.json();
+  recordLensHistory({
+    kind: "creado",
+    title: `Captura · ${captureType || "pantalla"}`,
+    previewUrl: uploadedCapture.imageUrl,
+    link: uploadedCapture.imageUrl,
+    meta: "Captura",
+  });
+  return uploadedCapture;
 };
