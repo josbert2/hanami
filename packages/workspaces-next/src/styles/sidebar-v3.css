@@ -144,3 +144,17 @@
 .bots-list > [data-drag-id].is-dragging { background: #1c1c1c; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
 .bots-strip.is-sorting, .bots-list.is-sorting { cursor: grabbing; user-select: none; }
 @media (prefers-reduced-motion: reduce) { .bots-strip.is-sorting > [data-drag-id], .bots-list.is-sorting > [data-drag-id] { transition: none; } }
+
+/* Menú de un bot: clic derecho en la barra o la flecha de su cabecera en la vista lista. */
+.bots-list-bot { position: relative; }
+.bots-list-menu { position: absolute; top: 12px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: rgba(245, 245, 244, 0.45); cursor: pointer; opacity: 0; transition: opacity 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out; }
+.bots-list-menu svg { width: 13px; height: 13px; fill: currentColor; transform: rotate(90deg); }
+.bots-list-bot:hover .bots-list-menu, .bots-list-menu:focus-visible, .bots-list-menu[aria-expanded="true"] { opacity: 1; }
+.bots-list-menu:hover, .bots-list-menu[aria-expanded="true"] { background: #262626; color: #f5f5f4; }
+.bot-context-menu .bots-menu-item { cursor: pointer; transition: background-color 120ms ease-out; }
+.bot-context-menu .bots-menu-item > svg { fill: currentColor; }
+.bot-context-menu .bots-menu-item:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.bot-context-menu .bots-menu-item.is-danger, .bot-context-menu .bots-menu-item.is-danger > svg { color: #f87171; }
+.bot-context-menu .bots-menu-item.is-danger:hover { background: rgba(248, 113, 113, 0.1); }
+.bot-context-menu .bots-menu-item:focus-visible { outline: 0; background: #262626; }
+@media (prefers-reduced-motion: reduce) { .bots-list-menu { transition: none; } }

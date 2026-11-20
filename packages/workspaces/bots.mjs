@@ -173,6 +173,8 @@ export const patchBot = (id, body) => {
   if (body.mascot !== undefined && /^[A-Z]\d$/.test(body.mascot)) changes.mascot = body.mascot;
   if (body.color !== undefined && /^#[0-9a-f]{6}$/i.test(body.color)) changes.color = body.color;
   if (body.active !== undefined) changes.active = Boolean(body.active);
+  // «Marcar como leído» desde el menú del bot: deja de esperarte.
+  if (body.state === "idle") changes.state = "idle";
   if (body.staleDays !== undefined && [1, 3, 5, 7, 14, 30].includes(Number(body.staleDays))) changes.staleDays = Number(body.staleDays);
   if (body.notifications && typeof body.notifications === "object") {
     const current = bot.notifications ?? { permission: true, done: true, failed: true };

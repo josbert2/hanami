@@ -10,6 +10,7 @@ import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
+import { type BotMenuAnchor, BotContextMenu } from "./bot-context-menu";
 import { BotCreateDialog } from "./bot-create-dialog";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
 import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
@@ -254,6 +255,11 @@ export const BotsStrip = () => {
   // Un solo modal a la vez: «Nuevo bot» o la galería de plantillas, que vuelve a «Nuevo bot» con lo elegido.
   const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | { kind: "group" } | null>(null);
   const groups = useQuery(botGroupsQuery).data?.groups ?? [];
+  const [menu, setMenu] = useState<BotMenuAnchor | null>(null);
+  const openMenu = (bot: Bot) => (event: { preventDefault: () => void; clientX: number; clientY: number }) => {
+    event.preventDefault();
+    setMenu({ bot, x: event.clientX, y: event.clientY });
+  };
   const membersOf = (group: BotGroup) => group.members.flatMap((id) => all.filter((bot) => bot.id === id));
   const openGroup = useMutation({
     mutationFn: (groupId: string) => apiRequest<{ workspaceId: string }>(`/bot-grupos/${groupId}/abrir`, { method: "POST" }),
@@ -307,7 +313,7 @@ export const BotsStrip = () => {
             const staleMs = (bot.staleDays ?? 5) * DAY_MS;
             const chats = sessionsOf(bot).filter((session) => !(prefs.hideSleeping && Date.now() - session.lastModified > staleMs)).slice(0, LIST_CHATS);
             return (
-              <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)} {...listDrag(bot.id)}>
+              <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)} {...listDrag(bot.id)} onContextMenu={openMenu(bot)}>
                 <button type="button" className="bots-list-head" onClick={() => open.mutate(bot.id)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`}>
                   <span className="bots-list-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
                     <img src={botImage(bot)} alt="" />
@@ -316,6 +322,19 @@ export const BotsStrip = () => {
                     <strong>{bot.name}</strong>
                     <em>{status}</em>
                   </span>
+                </button>
+                <button
+                  type="button"
+                  className="bots-list-menu"
+                  aria-label={`Opciones de ${bot.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={menu?.bot.id === bot.id}
+                  onClick={(event) => {
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    setMenu(menu?.bot.id === bot.id ? null : { bot, x: rect.left, y: rect.bottom + 6 });
+                  }}
+                >
+                  <ChevronIcon />
                 </button>
                 <button type="button" className="bots-list-chat is-home" onClick={() => open.mutate(bot.id)}>
                   <HomeChatIcon />
@@ -368,7 +387,7 @@ export const BotsStrip = () => {
       ) : (
         <div className="bots-strip" role="list" aria-label="Bots">
           {list.map((bot) => (
-            <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} {...stripDrag(bot.id)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
+            <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} {...stripDrag(bot.id)} onContextMenu={openMenu(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
               <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
                 <img src={botImage(bot)} alt="" />
               </span>
@@ -387,6 +406,7 @@ export const BotsStrip = () => {
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
       </div>
+      {menu ? <BotContextMenu anchor={menu} onClose={() => setMenu(null)} /> : null}
       {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "group" && <BotGroupDialog onClose={() => setModal(null)} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "templates" && <BotTemplatesDialog onClose={() => setModal(null)} onPick={(draft) => setModal({ kind: "create", draft })} />}
