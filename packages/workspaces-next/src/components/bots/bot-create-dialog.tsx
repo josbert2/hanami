@@ -1,6 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
+import { workspacesQuery } from "@/api/queries";
+import { FolderIcon, TickIcon } from "./bot-icons";
 import type { BotDraft } from "./bot-templates";
 
 // Modal «Nuevo bot» (como el de Orca): mascota en carrusel con color de fondo, o una imagen propia (subir, arrastrar o
@@ -61,6 +63,14 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
   const [name, setName] = useState(initial?.name ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [modelIndex, setModelIndex] = useState(0);
+  // «Aprender de tus workspaces»: su primer chat lee el contexto de los elegidos y lo pasa a su memoria.
+  const [learnFrom, setLearnFrom] = useState<string[]>([]);
+  const [isLearnOpen, setLearnOpen] = useState(false);
+  const [learnQuery, setLearnQuery] = useState("");
+  const workspaces = (useQuery(workspacesQuery).data ?? []).filter((workspace) => !workspace.bot && !workspace.archived && !workspace.temporal);
+  const learnWords = learnQuery.trim().toLocaleLowerCase();
+  const learnOptions = workspaces.filter((workspace) => !learnWords || `${workspace.name} ${workspace.path}`.toLocaleLowerCase().includes(learnWords));
+  const toggleLearn = (id: string) => setLearnFrom((current) => (current.includes(id) ? current.filter((entry) => entry !== id) : current.length < 6 ? [...current, id] : current));
   const model = BOT_MODELS[modelIndex] ?? BOT_MODELS[0];
   const [imageError, setImageError] = useState("");
   // Cada paso del carrusel remonta las fichas con una clave nueva, así la animación de entrada vuelve a correr.
@@ -75,7 +85,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     mutationFn: () =>
       apiRequest<{ bot: { id: string; workspaceId: string } }>("/bots", {
         method: "POST",
-        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template },
+        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom },
       }),
     onSuccess: ({ bot }) => {
       queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -225,6 +235,35 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
           Cambiar
         </button>
       </p>
+
+      <div className="bot-create-learn">
+        <button type="button" className="bot-create-learn-toggle" aria-expanded={isLearnOpen} onClick={() => setLearnOpen(!isLearnOpen)}>
+          <FolderIcon />
+          {learnFrom.length ? `Aprende de ${learnFrom.length === 1 ? workspaces.find((workspace) => workspace.id === learnFrom[0])?.name : `${learnFrom.length} workspaces`}` : "Aprender de tus workspaces"}
+          <ChevronIcon />
+        </button>
+        {isLearnOpen ? (
+          <div className="bot-create-learn-panel">
+            <p>Su primer chat lee las instrucciones, el README, los commits y los chats recientes de cada uno, y arma su memoria con eso. Hasta 6.</p>
+            {workspaces.length > 6 ? <input value={learnQuery} onChange={(event) => setLearnQuery(event.target.value)} placeholder="Buscar workspace" aria-label="Buscar workspace" /> : null}
+            <ul>
+              {learnOptions.map((workspace) => {
+                const isOn = learnFrom.includes(workspace.id);
+                return (
+                  <li key={workspace.id}>
+                    <button type="button" role="checkbox" aria-checked={isOn} className={isOn ? "is-on" : ""} onClick={() => toggleLearn(workspace.id)} disabled={!isOn && learnFrom.length >= 6}>
+                      <span className="bot-create-learn-check">{isOn ? <TickIcon /> : null}</span>
+                      <strong>{workspace.name}</strong>
+                      <em>{workspace.path.replace(/^\/home\/[^/]+/, "~")}</em>
+                    </button>
+                  </li>
+                );
+              })}
+              {!learnOptions.length ? <li className="bot-create-learn-empty">{workspaces.length ? "Ninguno se llama así." : "Todavía no tienes workspaces."}</li> : null}
+            </ul>
+          </div>
+        ) : null}
+      </div>
 
       {create.error && <p className="bot-create-error">{create.error.message}</p>}
 

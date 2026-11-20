@@ -74,6 +74,8 @@ export const rulesMarkdown = (bot) =>
     "",
     "Workspaces escribe este archivo, CLAUDE.md y bot.json, y los reemplaza: no los edites. Lo tuyo va en SOUL.md, MEMORY.md y memory/.",
     "",
+    // Los workspaces con que lo alimentaron al crearlo (server.mjs, feedBot): sus carpetas y su archivo de memoria.
+    ...(bot.projects?.length ? ["## Tus proyectos", "", ...bot.projects.map((project) => `- ${project.name}: ${project.path}`), "", "Lo que sabes de cada uno está en memory/. Cuando te pidan algo de uno, léelo primero y trabaja en su carpeta.", ""] : []),
     "## Herramientas",
     "",
     ...TOOLS,

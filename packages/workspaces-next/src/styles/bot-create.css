@@ -446,3 +446,30 @@ dialog.bot-tpl {
 @media (prefers-reduced-motion: reduce) {
   .bot-apps-dialog[open], .bot-connectors-logos .bot-app-logo, .bot-app-add.is-added, .bot-apps-url, .bot-hooks-form, .bot-hook, .bot-hook-confirm, .bot-hook-calls li { animation: none; }
 }
+
+/* «Aprender de tus workspaces» en Nuevo bot: un botón que abre la lista para elegir de cuáles aprende. */
+@keyframes bot-learn-in { from { opacity: 0; transform: translateY(-4px); } }
+dialog.bot-create .bot-create-learn { margin-top: 14px; text-align: left; }
+dialog.bot-create .bot-create-learn-toggle { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 34px; padding: 0 12px; border: 1px dashed rgba(255, 255, 255, 0.14); border-radius: 12px; background: transparent; color: rgba(245, 245, 244, 0.75); font: 500 12.5px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out; }
+dialog.bot-create .bot-create-learn-toggle:hover { border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.03); color: #f5f5f4; }
+dialog.bot-create .bot-create-learn-toggle svg { width: 14px; height: 14px; flex: none; fill: currentColor; }
+dialog.bot-create .bot-create-learn-toggle svg:last-child { width: 12px; height: 12px; transition: transform 160ms ease-out; }
+dialog.bot-create .bot-create-learn-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+dialog.bot-create .bot-create-learn-panel { margin-top: 8px; padding: 10px; border-radius: 14px; background: #1c1c1c; animation: bot-learn-in 160ms ease-out both; }
+dialog.bot-create .bot-create-learn-panel > p { margin: 0 2px 8px; font-size: 12px; line-height: 1.45; color: rgba(245, 245, 244, 0.5); text-wrap: pretty; }
+dialog.bot-create .bot-create-learn-panel > input { width: 100%; height: 30px; margin-bottom: 6px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; outline: 0; background: #141414; color: #f5f5f4; font: 12.5px Inter, system-ui, sans-serif; }
+dialog.bot-create .bot-create-learn-panel > input:focus { border-color: rgba(255, 255, 255, 0.26); }
+dialog.bot-create .bot-create-learn-panel ul { display: flex; flex-direction: column; gap: 2px; max-height: 176px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; }
+dialog.bot-create .bot-create-learn-panel li button { display: grid; grid-template-columns: 18px minmax(0, auto) minmax(0, 1fr); align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border: 0; border-radius: 9px; background: transparent; text-align: left; cursor: pointer; transition: background-color 120ms ease-out; }
+dialog.bot-create .bot-create-learn-panel li button:hover:not(:disabled) { background: #262626; }
+dialog.bot-create .bot-create-learn-panel li button:disabled { opacity: 0.4; cursor: default; }
+dialog.bot-create .bot-create-learn-panel li strong { overflow: hidden; font: 500 12.5px Inter, system-ui, sans-serif; color: #f5f5f4; white-space: nowrap; text-overflow: ellipsis; }
+dialog.bot-create .bot-create-learn-panel li em { overflow: hidden; font-size: 11.5px; font-style: normal; color: rgba(245, 245, 244, 0.4); white-space: nowrap; text-overflow: ellipsis; }
+dialog.bot-create .bot-create-learn-check { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 5px; transition: background-color 120ms ease-out, border-color 120ms ease-out; }
+dialog.bot-create .is-on .bot-create-learn-check { border-color: #d4f36b; background: #d4f36b; }
+dialog.bot-create .bot-create-learn-check svg { width: 11px; height: 11px; fill: #141414; stroke: none; animation: bot-check-pop 220ms ease-out; }
+dialog.bot-create .bot-create-learn-empty { padding: 8px; font-size: 12px; color: rgba(245, 245, 244, 0.45); }
+@media (prefers-reduced-motion: reduce) {
+  dialog.bot-create .bot-create-learn-panel, dialog.bot-create .bot-create-learn-check svg { animation: none; }
+  dialog.bot-create .bot-create-learn-toggle svg:last-child { transition: none; }
+}
