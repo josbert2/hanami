@@ -45,3 +45,8 @@
 
 /* The rail's dashed guide ran the whole height of the bar (its sublist is not its containing block here). */
 :root:root:root .app > .sidebar.has-nav #workspace-list .session-rail-guide { display: none; }
+
+/* Footer: Iconsax outline-rounded (filled paths), muted, evenly spread. */
+:root:root:root .app > .sidebar.has-nav .nav-foot-icon { fill: currentColor; stroke: none; width: 17px; height: 17px; }
+:root:root:root .app > .sidebar.has-nav .nav-foot-item { color: rgba(245, 245, 244, 0.55); }
+:root:root:root .app > .sidebar.has-nav .nav-foot-item:hover, :root:root:root .app > .sidebar.has-nav .nav-foot-item[aria-current="true"] { color: #f5f5f4; }

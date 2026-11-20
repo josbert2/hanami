@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { NAV_FOOT_ICONS } from "./nav-foot-icons";
 import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
 import { doopQuery } from "@/components/settings/integrations/doop-group";
 import { Mochi } from "@/components/mochi/mochi";
@@ -80,11 +81,11 @@ export const SidebarNavFoot = () => {
         {FOOT_ITEMS.map((item) =>
           item.view === "doop" ? (
             <a key={item.view} className="nav-foot-item" data-view={item.view} href={doopUrl} target="doop" rel="noopener" aria-label={item.label} data-tip={`${item.title} · ${doopUrl}`}>
-              {item.icon}
+              {NAV_FOOT_ICONS[item.view] ?? item.icon}
             </a>
           ) : (
           <button key={item.view} type="button" className="nav-foot-item" data-view={item.view} aria-current={item.view === currentView} aria-label={item.label} data-tip={item.title} onClick={() => void goToView(item.view)}>
-            {item.icon}
+            {NAV_FOOT_ICONS[item.view] ?? item.icon}
           </button>
           ),
         )}
@@ -92,7 +93,7 @@ export const SidebarNavFoot = () => {
       <span className="nav-foot-sep" aria-hidden="true" />
       <div className="nav-foot-group is-account">
         <button type="button" className="nav-foot-item" data-view="settings" aria-current={currentView === "settings"} aria-label={RAIL_SETTINGS_ITEM.label} data-tip={RAIL_SETTINGS_ITEM.title} onClick={() => void goToView("settings")}>
-          {RAIL_SETTINGS_ITEM.icon}
+          {NAV_FOOT_ICONS.settings}
         </button>
         <span className="nav-foot-spacer" />
         <SyncDot />
