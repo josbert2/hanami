@@ -34,6 +34,7 @@ import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
+import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { botAvatarPath, botFiles, createBot, draftFromLink, listBots, patchBot, readBotFile, removeBot, updateBot, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
@@ -573,6 +574,7 @@ const createWorkspace = (input) => {
 // Cada bot chatea en un workspace propio, en su carpeta y marcado con bot: <id> para que la lista de workspaces lo
 // deje fuera (los bots van en su fila de mascotas). Devuelve el id del workspace.
 const botWorkspace = (bot, model) => {
+  syncBotPrompts(bot);
   const workspaces = readWorkspaces();
   const existing = workspaces.find((workspace) => workspace.bot === bot.id || workspace.path === bot.folder);
   if (existing) {
@@ -586,6 +588,58 @@ const botWorkspace = (bot, model) => {
   updateBot(bot.id, { workspaceId: created.id });
   return created.id;
 };
+
+// Las dos automatizaciones de siempre de cada bot (los prompts de Orca, bot-prompts.mjs) corren como un chat nuevo en
+// su workspace: «Mirar alrededor» en modo solo planear (no edita nada) y «Ordenar la memoria» con permiso para editar
+// su carpeta. Las de las plantillas son eventos y todavía no se disparan solas.
+const BOT_AUTOMATION_RUNS = {
+  look: { access: "plan", hour: 9, prompt: (bot, automation) => lookAroundPrompt(bot, automation.focus) },
+  memory: { access: "edits", hour: 23, weekday: 0, prompt: (bot) => tidyMemoryPrompt(bot) },
+};
+const BOT_AUTOMATION_LATE_MS = 6 * 3600_000;
+
+const runBotAutomation = (bot, automation) => {
+  const run = BOT_AUTOMATION_RUNS[automation.kind];
+  if (!run) throw new HttpError(400, "Esa automatización se dispara con un evento, no se puede correr a mano todavía");
+  const workspace = findWorkspace(botWorkspace(bot));
+  if (!workspace) throw new HttpError(404, "No encontré el workspace del bot");
+  const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], access: run.access, source: "bot" });
+  updateBot(bot.id, { automations: (listBots().find((entry) => entry.id === bot.id)?.automations ?? []).map((entry) => (entry.id === automation.id ? { ...entry, lastRunAt: Date.now() } : entry)) });
+  broadcast({ type: "workspaces" });
+  return liveRun;
+};
+
+// La hora de hoy (o del último día que toca) en que le correspondía correr.
+const lastBotSlot = (run, now) => {
+  const slot = new Date(now);
+  slot.setHours(run.hour, 0, 0, 0);
+  while (slot.getTime() > now || (run.weekday !== undefined && slot.getDay() !== run.weekday)) slot.setDate(slot.getDate() - 1);
+  return slot.getTime();
+};
+
+const runDueBotAutomations = () => {
+  const now = Date.now();
+  for (const bot of listBots()) {
+    if (bot.active === false) continue;
+    for (const automation of bot.automations ?? []) {
+      const run = BOT_AUTOMATION_RUNS[automation.kind];
+      if (!run || automation.active === false) continue;
+      const slot = lastBotSlot(run, now);
+      // Una por turno; si el equipo estuvo apagado más de 6 horas, se salta esa y espera la siguiente.
+      if ((automation.lastRunAt ?? 0) >= slot || now - slot > BOT_AUTOMATION_LATE_MS) continue;
+      try {
+        runBotAutomation(bot, automation);
+      } catch (error) {
+        console.error(`Bot ${bot.id}: no pude correr «${automation.name}»:`, error);
+      }
+    }
+  }
+};
+setTimeout(() => {
+  for (const bot of listBots()) syncBotPrompts(bot);
+  runDueBotAutomations();
+  setInterval(runDueBotAutomations, 60_000).unref();
+}, 30_000).unref();
 
 const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
@@ -4854,6 +4908,22 @@ const route = async (request, response) => {
     const bot = listBots().find((entry) => entry.id === parts[2]);
     if (!bot) throw new HttpError(404, "Ese bot no existe");
     return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
+  }
+  // Los prompts del bot (reglas, primera vez, automatizaciones y habilidades) para el panel «Prompts».
+  if (parts[1] === "bots" && parts[2] && parts[3] === "prompts" && method === "GET") {
+    const bot = listBots().find((entry) => entry.id === parts[2]);
+    if (!bot) throw new HttpError(404, "Ese bot no existe");
+    syncBotPrompts(bot);
+    return sendJson(response, 200, { prompts: botPrompts(bot) });
+  }
+  // «Correr ahora» de una automatización: un chat nuevo del bot con su prompt.
+  if (parts[1] === "bots" && parts[2] && parts[3] === "automatizaciones" && parts[4] && parts[5] === "correr" && method === "POST") {
+    const bot = listBots().find((entry) => entry.id === parts[2]);
+    const automation = bot?.automations?.find((entry) => entry.id === parts[4]);
+    if (!bot || !automation) throw new HttpError(404, "Esa automatización no existe");
+    const liveRun = runBotAutomation(bot, automation);
+    for (let waited = 0; !liveRun.sessionId && waited < HANDOFF_SESSION_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
+    return sendJson(response, 200, { workspaceId: listBots().find((entry) => entry.id === bot.id)?.workspaceId, sessionId: liveRun.sessionId ?? null });
   }
   if (parts[1] === "bots" && parts[2] === "desde-link" && method === "POST") {
     const result = await draftFromLink((await readBody(request)).url);

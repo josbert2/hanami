@@ -3,14 +3,15 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { syncBotPrompts } from "./bot-prompts.mjs";
 
 const BOTS_FILE = join(homedir(), ".config", "react-scan-lens", "bots.json");
 const BOTS_DIR = join(homedir(), "bots");
 const AGENTS = new Set(["claude", "codex"]);
 // Las dos de siempre (como en Orca): mirar alrededor por la mañana y ordenar la memoria una vez por semana.
 const DEFAULT_AUTOMATIONS = [
-  { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Revisa qué cambió en los workspaces que lo llaman", when: "Cada mañana, 9:00", active: true },
-  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Junta, corrige y resume MEMORIA.md", when: "Domingos, 23:00", active: true },
+  { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Solo lee y te deja hasta 3 sugerencias", when: "Cada mañana, 9:00", active: true },
+  { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Deja MEMORIA.md como índice y pasa detalles a memoria/", when: "Domingos, 23:00", active: true },
 ];
 // Los archivos de su carpeta que se pueden leer y editar desde el panel.
 const EDITABLE_FILES = new Set(["BOT.md", "MEMORIA.md", "CLAUDE.md"]);
@@ -133,11 +134,13 @@ export const createBot = (body) => {
     ...DEFAULT_AUTOMATIONS.map((automation) => ({ ...automation })),
   ];
   writeFileSync(join(folder, "BOT.md"), botMarkdown({ name, description, agent, template }));
-  // Claude Code lee CLAUDE.md al abrir el chat del bot: así sabe quién es y guarda lo que aprende en MEMORIA.md.
-  writeFileSync(join(folder, "CLAUDE.md"), `Eres ${name}, un bot de Workspaces. Quién eres y qué haces está en BOT.md: léelo al empezar.\n\nTu memoria es MEMORIA.md. Léela al empezar y, cuando aprendas algo que valga la pena recordar (una preferencia, una decisión, un dato de un proyecto), agrégalo ahí en una línea con la fecha. Habla en español.\n`);
-  if (!existsSync(join(folder, "MEMORIA.md"))) writeFileSync(join(folder, "MEMORIA.md"), `# Memoria de ${name}\n\nLo que este bot aprende de los workspaces que lo llaman.\n`);
+  // Claude Code lee CLAUDE.md al abrir el chat del bot: importa REGLAS.md (las reglas de Orca, que escribe
+  // syncBotPrompts) y suma lo que el dueño quiera agregar.
+  writeFileSync(join(folder, "CLAUDE.md"), `@REGLAS.md\n\n# Notas para ${name}\n\nLo que escribas acá se suma a REGLAS.md. Quién es y qué hace está en BOT.md; lo que aprende, en MEMORIA.md.\n`);
+  if (!existsSync(join(folder, "MEMORIA.md"))) writeFileSync(join(folder, "MEMORIA.md"), `# Memoria\n\nUna línea por hecho, la más nueva arriba. Los detalles van en memoria/<tema>.md.\n`);
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
   writeFileSync(BOTS_FILE, `${JSON.stringify([...bots, bot], null, 2)}\n`);
+  syncBotPrompts(bot);
   return { bot };
 };
 
@@ -184,6 +187,9 @@ export const patchBot = (id, body) => {
       detail: String(entry.detail ?? "").trim().slice(0, 200),
       when: String(entry.when ?? "").trim().slice(0, 40),
       active: entry.active !== false,
+      ...(entry.focus ? { focus: String(entry.focus).trim().slice(0, 300) } : {}),
+      // La última corrida la guarda el servidor, no el panel.
+      ...(bot.automations?.find((saved) => saved.id === entry.id)?.lastRunAt ? { lastRunAt: bot.automations.find((saved) => saved.id === entry.id).lastRunAt } : {}),
     }));
   }
   return { bot: updateBot(id, changes) };

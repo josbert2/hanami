@@ -20,6 +20,7 @@ import {
   BookIcon,
   ChatsIcon,
   ChevronIcon,
+  CodeIcon,
   CloseIcon,
   CpuIcon,
   DocumentIcon,
@@ -61,6 +62,7 @@ const TABS: { id: Exclude<BotPanelView, "ajustes" | { file: string }>; label: st
   { id: "conectores", label: "Conectores", Icon: LinkIcon },
   { id: "chats", label: "Chats", Icon: ChatsIcon },
   { id: "archivos", label: "Archivos", Icon: FolderIcon },
+  { id: "prompts", label: "Prompts", Icon: CodeIcon },
 ];
 
 const AUTOMATION_ICONS: Record<BotAutomation["kind"], () => ReactNode> = { trigger: FlashIcon, look: EyeIcon, memory: MoonIcon, schedule: TimerIcon };
@@ -154,6 +156,7 @@ export const BotSurface = ({ isActive }: { isActive: boolean }) => {
             {view === "conectores" ? <BotConnectors bot={bot} /> : null}
             {view === "chats" ? <BotChats bot={bot} /> : null}
             {view === "archivos" ? <BotFiles bot={bot} /> : null}
+            {view === "prompts" ? <BotPrompts bot={bot} /> : null}
             {view === "ajustes" ? <BotSettings bot={bot} /> : null}
             {typeof view === "object" ? <BotFile bot={bot} name={view.file} /> : null}
           </div>
@@ -430,6 +433,92 @@ const BotFile = ({ bot, name }: { bot: Bot; name: string }) => {
   );
 };
 
+interface BotPrompt {
+  id: string;
+  group: "Siempre" | "Automatizaciones" | "Habilidades";
+  title: string;
+  detail: string;
+  file: string;
+  text: string;
+  isFromTemplate?: boolean;
+}
+
+const PROMPT_ICONS: Record<string, () => ReactNode> = { reglas: ShieldIcon, "primera-vez": SmileIcon, "mirar-alrededor": EyeIcon, "ordenar-memoria": MoonIcon };
+const PROMPT_AUTOMATION_KIND: Record<string, BotAutomation["kind"]> = { "mirar-alrededor": "look", "ordenar-memoria": "memory" };
+
+// Prompts: lo que el bot lee además de sus archivos (las reglas de Orca en español). Cada uno se abre para leerlo;
+// las dos automatizaciones se pueden correr ahora.
+const BotPrompts = ({ bot }: { bot: Bot }) => {
+  const prompts = useQuery({ queryKey: ["bots", bot.id, "prompts"], queryFn: () => apiRequest<{ prompts: BotPrompt[] }>(`/bots/${bot.id}/prompts`) });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const automations = bot.automations ?? DEFAULT_AUTOMATIONS;
+  const runNow = useMutation({
+    mutationFn: (automationId: string) => apiRequest<{ workspaceId: string; sessionId: string | null }>(`/bots/${bot.id}/automatizaciones/${automationId}/correr`, { method: "POST" }),
+    onSuccess: ({ workspaceId, sessionId }) => {
+      void queryClient.invalidateQueries({ queryKey: botsQuery.queryKey });
+      void (sessionId ? navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } }) : navigate({ to: "/w/$workspaceId", params: { workspaceId } }));
+    },
+  });
+  const groups = (["Siempre", "Automatizaciones", "Habilidades"] as const).map((group) => ({ group, items: prompts.data?.prompts.filter((prompt) => prompt.group === group) ?? [] }));
+  return (
+    <div className="bot-panel-scroll bot-panel-prompts">
+      <p className="bot-panel-hint">Vienen de Orca. Workspaces los guarda en la carpeta del bot y los actualiza al abrirlo; lo tuyo va en Alma, Memoria e Instrucciones.</p>
+      {prompts.isLoading ? <p className="bot-panel-card-empty">Cargando…</p> : null}
+      {prompts.error ? <p className="bot-panel-error">{prompts.error.message}</p> : null}
+      {groups.map(({ group, items }) =>
+        items.length ? (
+          <div key={group}>
+            <p className="bot-panel-label">
+              {group}
+              <span>{items.length}</span>
+            </p>
+            <div className="bot-panel-card">
+              {items.map((prompt) => {
+                const isOpen = openId === prompt.id;
+                const automation = automations.find((entry) => entry.kind === PROMPT_AUTOMATION_KIND[prompt.id]);
+                return (
+                  <div key={prompt.id} className={`bot-panel-prompt${isOpen ? " is-open" : ""}`}>
+                    <button type="button" className="bot-panel-row is-link" onClick={() => setOpenId(isOpen ? null : prompt.id)} aria-expanded={isOpen}>
+                      <span className="bot-panel-row-icon">{(PROMPT_ICONS[prompt.id] ?? DocumentIcon)()}</span>
+                      <span className="bot-panel-row-text">
+                        <strong>
+                          {prompt.title}
+                          {prompt.isFromTemplate ? <span className="bot-panel-badge">De su plantilla</span> : null}
+                        </strong>
+                        <em>{prompt.detail}</em>
+                      </span>
+                      <ChevronIcon />
+                    </button>
+                    {isOpen ? (
+                      <div className="bot-panel-prompt-body">
+                        <div className="bot-panel-prompt-meta">
+                          <code>{prompt.file}</code>
+                          {automation ? (
+                            <>
+                              <em>{automation.lastRunAt ? `Última vez ${new Date(automation.lastRunAt).toLocaleString("es", { dateStyle: "short", timeStyle: "short" })}` : `${automation.when} · todavía no corrió`}</em>
+                              <button type="button" className="bot-panel-share" disabled={runNow.isPending} onClick={() => runNow.mutate(automation.id)}>
+                                {runNow.isPending && runNow.variables === automation.id ? "Abriendo…" : "Correr ahora"}
+                              </button>
+                            </>
+                          ) : null}
+                        </div>
+                        {runNow.error && automation && runNow.variables === automation.id ? <p className="bot-panel-error">{runNow.error.message}</p> : null}
+                        <pre>{prompt.text}</pre>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null,
+      )}
+    </div>
+  );
+};
+
 const BotSettings = ({ bot }: { bot: Bot }) => {
   const setView = useBotPanelStore((state) => state.setView);
   const patch = usePatchBot(bot);
@@ -531,6 +620,7 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
           <Row Icon={SmileIcon} title="Alma" detail="BOT.md" onClick={() => setView({ file: "BOT.md" })} />
           <Row Icon={BookIcon} title="Memoria" detail="MEMORIA.md" onClick={() => setView({ file: "MEMORIA.md" })} />
           <Row Icon={DocumentIcon} title="Instrucciones" detail="CLAUDE.md" onClick={() => setView({ file: "CLAUDE.md" })} />
+          <Row Icon={CodeIcon} title="Prompts" detail="Reglas, primera vez, automatizaciones y habilidades" onClick={() => setView("prompts")} />
         </div>
 
         <p className="bot-panel-label">Acceso</p>
