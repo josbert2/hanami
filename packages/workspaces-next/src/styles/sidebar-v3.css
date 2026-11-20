@@ -124,11 +124,16 @@
 .bots-strip-options:hover, .bots-strip-options[aria-expanded="true"] { background: rgba(255, 255, 255, 0.06); }
 .bots-list-head { color: inherit; }
 
-/* Archivar un chat del bot: el botón aparece sobre la hora al pasar el mouse. */
+/* Archivar o borrar un chat del bot: los botones aparecen sobre la hora al pasar el mouse. */
 .bots-list-chat-row { position: relative; }
-.bots-list-chat-archive { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: #262626; color: rgba(245, 245, 244, 0.6); cursor: pointer; opacity: 0; transform: translateY(-50%) scale(0.9); transition: opacity 120ms ease-out, transform 120ms ease-out, color 120ms ease-out; }
+.bots-list-chat-actions { position: absolute; top: 50%; right: 6px; display: flex; gap: 2px; transform: translateY(-50%); }
+.bots-list-chat-archive { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: #262626; color: rgba(245, 245, 244, 0.6); cursor: pointer; opacity: 0; transform: scale(0.9); transition: opacity 120ms ease-out, transform 120ms ease-out, color 120ms ease-out; }
 .bots-list-chat-archive svg { width: 14px; height: 14px; fill: currentColor; }
-.bots-list-chat-row:hover .bots-list-chat-archive, .bots-list-chat-archive:focus-visible { opacity: 1; transform: translateY(-50%) scale(1); }
+.bots-list-chat-row:hover .bots-list-chat-archive, .bots-list-chat-row:focus-within .bots-list-chat-archive { opacity: 1; transform: scale(1); }
+.bots-list-chat-archive.is-delete { transition-delay: 30ms; }
 .bots-list-chat-archive:hover { color: #f5f5f4; background: #2e2e2e; }
+.bots-list-chat-archive.is-delete:hover { color: #fca5a5; background: rgba(248, 113, 113, 0.12); }
+.bots-list-chat-archive:active { transform: scale(0.92); }
 .bots-list-chat-row:hover .bots-list-chat time { opacity: 0; }
+.bots-list-chat-row:hover .bots-list-chat span { padding-right: 34px; }
 @media (prefers-reduced-motion: reduce) { .bots-list-chat-archive { transition: none; } }

@@ -1,9 +1,10 @@
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, workspacesQuery } from "@/api/queries";
+import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -11,7 +12,7 @@ import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
 import { BotCreateDialog } from "./bot-create-dialog";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
-import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon } from "./bot-icons";
+import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
 import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import type { BotDraft } from "./bot-templates";
@@ -213,6 +214,29 @@ export const BotsStrip = () => {
     saveField({ workspaceId: bot.workspaceId, changes: { archivedSessions: [...archivedOf(bot), session.sessionId] } });
     if (session.sessionId === currentSessionId) open.mutate(bot.id);
   };
+  // Borrar un chat del todo, después de confirmar: se va su historial y no se puede retomar. Sale de la lista al toque
+  // y vuelve si el servidor no pudo.
+  const queryClient = useQueryClient();
+  const deleteChat = async (bot: Bot, session: Session) => {
+    const workspaceId = bot.workspaceId;
+    if (!workspaceId) return;
+    const isConfirmed = await confirmAction({
+      title: "¿Borrar este chat?",
+      detail: `«${session.title || "Chat sin título"}» se borra con todo su historial y ya no se puede retomar. Si solo quieres sacarlo de la lista, archívalo.`,
+      confirmLabel: "Borrar chat",
+    });
+    if (!isConfirmed) return;
+    const key = sessionsQuery(workspaceId).queryKey;
+    const previous = queryClient.getQueryData(key);
+    queryClient.setQueryData(key, (sessions) => sessions?.filter((entry) => entry.sessionId !== session.sessionId));
+    if (session.sessionId === currentSessionId) open.mutate(bot.id);
+    apiRequest(`/workspaces/${workspaceId}/sessions/${session.sessionId}`, { method: "DELETE" })
+      .then(() => queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey }))
+      .catch((error: Error) => {
+        queryClient.setQueryData(key, previous);
+        window.alert(error.message);
+      });
+  };
   const lastActive = (bot: Bot) => sessionsOf(bot)[0]?.lastModified ?? (Date.parse(bot.createdAt ?? "") || 0);
   const activityRank = (bot: Bot) => ({ approval: 0, working: 1 })[liveOf(runs, bot)?.state as "approval" | "working"] ?? (bot.active === false ? 3 : 2);
   const visible = all.filter((bot) => !(prefs.hidePaused && bot.active === false));
@@ -295,9 +319,14 @@ export const BotsStrip = () => {
                       <time>{relativeTime(session.lastModified).replace("hace ", "")}</time>
                     </button>
                     {live?.sessionId === session.sessionId ? null : (
-                      <button type="button" className="bots-list-chat-archive" onClick={() => archiveChat(bot, session)} aria-label={`Archivar «${session.title || "Chat sin título"}»`} title="Archivar chat">
-                        <ArchiveIcon />
-                      </button>
+                      <span className="bots-list-chat-actions">
+                        <button type="button" className="bots-list-chat-archive" onClick={() => archiveChat(bot, session)} aria-label={`Archivar «${session.title || "Chat sin título"}»`} title="Archivar chat">
+                          <ArchiveIcon />
+                        </button>
+                        <button type="button" className="bots-list-chat-archive is-delete" onClick={() => void deleteChat(bot, session)} aria-label={`Borrar «${session.title || "Chat sin título"}»`} title="Borrar chat">
+                          <TrashIcon />
+                        </button>
+                      </span>
                     )}
                   </div>
                 ))}
