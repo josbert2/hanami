@@ -7,6 +7,7 @@ import { useAppearanceStore } from "@/components/settings/appearance/appearance-
 import { formatWhen } from "@/utils/format-when";
 import { BackgroundAgentsNote } from "./background-agents-note";
 import { HeroEmpty } from "./hero-empty";
+import { BotBoard } from "@/components/bots/bot-board";
 import { BotIntro } from "@/components/bots/bot-intro";
 import { botImage, useBot } from "@/components/bots/bots-query";
 import { LiveAnswer } from "./live-answer";
@@ -308,7 +309,7 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
         {isLoading ? (
           <ThreadSkeleton />
         ) : isEmpty ? (
-          workspace.bot ? <BotIntro botId={workspace.bot} /> : isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
+          workspace.bot ? <BotBoard botId={workspace.bot} /> : isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
         ) : (
           <>
             {workspace.bot && !olderCount ? <BotIntro botId={workspace.bot} /> : null}
