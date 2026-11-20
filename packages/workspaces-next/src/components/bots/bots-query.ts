@@ -8,6 +8,7 @@ import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 export type BotState = "wait" | "work" | "idle";
 
 export interface Bot {
+  createdAt?: string;
   id: string;
   name: string;
   description?: string;
