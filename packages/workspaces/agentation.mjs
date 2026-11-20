@@ -128,14 +128,13 @@ const claim = async (annotation, agentName) => {
   return claimed.attributes?.tomadoPor === agentName;
 };
 
-// A build from Lens's «Extraer feature» sent to «Cualquier sesión»: it gets its own throwaway workspace (routeEmulation)
-// instead of landing in whichever session claims first. «Solo enviar» (contexto) still goes to any session.
-const ANY_AGENT = "*";
+// «Sesión temporal» in Lens's «Extraer feature»: the request gets its own throwaway workspace (routeEmulation). No
+// session claims this destination by itself, so it waits here for the bridge instead of racing the first free one.
+const TEMPORARY_SESSION = "~temporal";
 const isUnroutedEmulation = (annotation) =>
   annotation.comment !== PRESENCE_COMMENT &&
-  annotation.attributes?.destino === ANY_AGENT &&
-  !annotation.attributes?.tomadoPor &&
-  /^Feature extraída \((?!contexto\))/.test(annotation.element ?? "");
+  annotation.attributes?.destino === TEMPORARY_SESSION &&
+  !annotation.attributes?.tomadoPor;
 
 const isWaitingFor = (agentName) => (annotation) =>
   annotation.comment !== PRESENCE_COMMENT &&

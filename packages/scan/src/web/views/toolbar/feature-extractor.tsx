@@ -280,6 +280,10 @@ const CONTEXT_LINES = (name: string, url: string) => [
   "Léela entera (el paquete y la captura adjuntos) y quédate con cómo está hecha. No construyas ni cambies nada todavía: respóndeme en dos líneas qué es y espera mis instrucciones.",
 ];
 
+// «Sesión temporal»: Workspaces crea un workspace propio para el pedido (bajo «Emular» en el rail) y se lo pasa.
+// Ninguna sesión toma este destino por su cuenta, así que no hay carrera con la primera libre.
+const TEMPORARY_SESSION = "~temporal";
+
 const SKILL_SUGGESTIONS = ["rea", "frontend-design", "baseline-ui", "impeccable"];
 
 const Stat = ({ value, label }: { value: number | string; label: string }) => (
@@ -318,7 +322,7 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   const skillQuery = useSignal<string | null>(null);
   const omitted = useSignal<Array<FeatureSection | "capture">>([]);
   const isBuild = useSignal(true);
-  const destination = useSignal(readSavedDestination());
+  const destination = useSignal(TEMPORARY_SESSION);
   const agents = useSignal<Array<ClaudeAgent>>([]);
 
   useEffect(() => {
@@ -411,7 +415,7 @@ const FeatureDialog = ({ element }: { element: Element }) => {
           ...(!withProjectSkills.value && { skillsProyecto: "no" }),
         },
       });
-      status.value = `Enviado a ${getDestinationLabel(destination.value)}: lo ves en la isla`;
+      status.value = destination.value === TEMPORARY_SESSION ? "Enviado: se abre una sesión temporal en el rail, bajo «Emular»" : `Enviado a ${getDestinationLabel(destination.value)}: lo ves en la isla`;
     } catch (error) {
       status.value = `No se pudo enviar: ${error instanceof Error ? error.message : String(error)}`;
     } finally {
@@ -423,6 +427,7 @@ const FeatureDialog = ({ element }: { element: Element }) => {
   const query = skillQuery.value?.trim().toLowerCase() ?? "";
   const skillMatches = skillQuery.value === null ? [] : catalog.value.filter((name) => !skills.value.includes(name) && name.includes(query)).slice(0, 6);
   const destinationOptions = [
+    { value: TEMPORARY_SESSION, label: "Sesión temporal · nueva" },
     { value: ANY_AGENT, label: getDestinationLabel(ANY_AGENT) },
     ...agents.value.map((agent) => ({ value: agent.name, label: agent.name })),
   ];
@@ -521,6 +526,9 @@ const FeatureDialog = ({ element }: { element: Element }) => {
                   aria-checked={isBuild.value === option.value}
                   onClick={() => {
                     isBuild.value = option.value;
+                    // Construir va por defecto a una sesión temporal; el contexto, a la sesión de siempre.
+                    if (option.value) destination.value = TEMPORARY_SESSION;
+                    else if (destination.value === TEMPORARY_SESSION) destination.value = readSavedDestination();
                   }}
                   className={`h-7 px-3 rounded-full text-[12.5px] font-medium ${isBuild.value === option.value ? "bg-[#f5f5f4] text-[#121212]" : "text-[#f5f5f4]/55 hover:text-[#f5f5f4]"}`}
                 >
