@@ -23,15 +23,26 @@ dialog.bot-create {
   & .bot-create-close:hover { color: #f5f5f4; background: rgba(255, 255, 255, 0.06); }
 
   & .bot-create-carousel { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 22px; }
+  & .bot-create-track { display: flex; align-items: center; gap: 12px; }
   & .bot-create-arrow { display: grid; place-items: center; width: 24px; height: 24px; color: rgba(245, 245, 244, 0.35); }
   & .bot-create-arrow:hover { color: #f5f5f4; }
   & .bot-create-arrow.is-prev svg { transform: scaleX(-1); }
   & .bot-create-side, & .bot-create-main { display: block; overflow: hidden; flex: none; }
-  & .bot-create-side { width: 64px; height: 64px; border-radius: 18px; opacity: 0.7; }
+  & .bot-create-side { width: 64px; height: 64px; border-radius: 18px; opacity: 0.7; transition: opacity 150ms ease-out, transform 150ms ease-out; }
+  & .bot-create-side:active, & .bot-create-arrow:active { transform: scale(0.94); }
   & .bot-create-side:hover { opacity: 1; }
-  & .bot-create-main { width: 104px; height: 104px; border-radius: 28px; }
+  & .bot-create-main { width: 104px; height: 104px; border-radius: 28px; transition: background-color 180ms ease-out; }
+  /* Al pasar de mascota, las fichas entran desde el lado del que vienen; la del centro además crece un poco. */
+  & .bot-create-track[data-dir] > * { animation: bot-create-slide 200ms ease-out both; }
+  & .bot-create-track[data-dir] > .bot-create-main { animation-name: bot-create-slide-main; }
+  & .bot-create-track[data-dir="prev"] { --bot-create-from: -28px; }
+  & .bot-create-track[data-dir="next"] { --bot-create-from: 28px; }
+  & .bot-create-swatch { transition: transform 150ms ease-out; }
+  & .bot-create-swatch:hover { transform: scale(1.15); }
+  & .bot-create-template-menu { animation: bot-create-pop 150ms ease-out both; transform-origin: bottom left; }
   & .bot-create-side img, & .bot-create-main img { width: 100%; height: 100%; display: block; }
   & .bot-create-main img.is-photo { object-fit: cover; }
+  &[open] { animation: bot-create-pop 180ms ease-out both; }
 
   & .bot-create-colors { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
   & .bot-create-swatch { width: 16px; height: 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
@@ -74,4 +85,11 @@ dialog.bot-create {
   & .bot-create-submit:hover { background: #dcf683; }
   & .bot-create-submit:disabled { opacity: 0.6; cursor: default; }
   & .bot-create-submit kbd { padding: 3px 7px; border-radius: 8px; background: rgba(26, 31, 5, 0.12); font: 500 11px Inter, system-ui, sans-serif; }
+}
+
+@keyframes bot-create-slide { from { opacity: 0; transform: translateX(var(--bot-create-from, 0)); } }
+@keyframes bot-create-slide-main { from { opacity: 0.4; transform: translateX(var(--bot-create-from, 0)) scale(0.9); } }
+@keyframes bot-create-pop { from { opacity: 0; transform: scale(0.96); } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.bot-create, dialog.bot-create * { animation: none !important; transition: none !important; }
 }

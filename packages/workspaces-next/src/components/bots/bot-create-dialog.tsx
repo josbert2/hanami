@@ -65,6 +65,8 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
   const [agent, setAgent] = useState<Agent>("claude");
   const [isTemplatesOpen, setTemplatesOpen] = useState(false);
   const [imageError, setImageError] = useState("");
+  // Cada paso del carrusel remonta las fichas con una clave nueva, así la animación de entrada vuelve a correr.
+  const [slide, setSlide] = useState({ dir: 1, key: 0 });
 
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -96,6 +98,7 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
   };
   const step = (delta: number) => {
     const next = wrap(mascotIndex + delta);
+    setSlide((current) => ({ dir: delta, key: current.key + 1 }));
     setMascotIndex(next);
     setColor(colorOf(next));
     setImage(null);
@@ -153,6 +156,11 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
           event.preventDefault();
           submit();
         }
+        const isTyping = event.target instanceof HTMLInputElement;
+        if (!isTyping && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+          event.preventDefault();
+          step(event.key === "ArrowLeft" ? -1 : 1);
+        }
       }}
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
@@ -172,11 +180,13 @@ export const BotCreateDialog = ({ onClose }: { onClose: () => void }) => {
         <button type="button" className="bot-create-arrow is-prev" onClick={() => step(-1)} aria-label="Mascota anterior">
           <ChevronIcon />
         </button>
-        {side(-1)}
-        <span className="bot-create-main" style={{ background: color }}>
-          <img src={image ?? `/mascotas/${BOT_MASCOTS[mascotIndex]}.webp`} alt="" className={image ? "is-photo" : undefined} />
-        </span>
-        {side(1)}
+        <div key={slide.key} className="bot-create-track" data-dir={slide.key ? (slide.dir < 0 ? "prev" : "next") : undefined}>
+          {side(-1)}
+          <span className="bot-create-main" style={{ background: color }}>
+            <img src={image ?? `/mascotas/${BOT_MASCOTS[mascotIndex]}.webp`} alt="" className={image ? "is-photo" : undefined} />
+          </span>
+          {side(1)}
+        </div>
         <button type="button" className="bot-create-arrow" onClick={() => step(1)} aria-label="Mascota siguiente">
           <ChevronIcon />
         </button>
