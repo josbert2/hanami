@@ -9,6 +9,7 @@ import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import type { SentRun } from "@/components/composer/composer-types";
 import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
+import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { useRunsStore } from "@/live/runs-store";
 import { formatWhen } from "@/utils/format-when";
@@ -31,6 +32,7 @@ import {
   MoonIcon,
   PeopleIcon,
   SendIcon,
+  ShareIcon,
   ShieldIcon,
   SlidersIcon,
   SmileIcon,
@@ -47,6 +49,7 @@ import {
   botsQuery,
   DEFAULT_AUTOMATIONS,
   DEFAULT_NOTIFICATIONS,
+  openBotPanel,
   useBotPanelStore,
 } from "./bots-query";
 
@@ -102,7 +105,26 @@ const Row = ({ Icon, title, detail, end, onClick }: { Icon: () => ReactNode; tit
   );
 };
 
+// El panel es del chat del bot: al entrar a un bot se abre con ese bot, al volver a un workspace se cierra.
+export const useBotPanelFollowsRoute = () => {
+  const workspaceId = useCurrentWorkspaceId();
+  const workspaces = useQuery(workspacesQuery);
+  const botId = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.bot;
+  const isLoaded = workspaces.isSuccess;
+  useEffect(() => {
+    if (!isLoaded) return;
+    const panel = useSidePanelStore.getState();
+    if (botId) {
+      if (useBotPanelStore.getState().botId !== botId || panel.surface !== "bot" || !panel.isOpen) openBotPanel(botId);
+    } else if (panel.surface === "bot") {
+      panel.setSurface("menu");
+      panel.setOpen(false);
+    }
+  }, [botId, isLoaded, workspaceId]);
+};
+
 export const BotSurface = ({ isActive }: { isActive: boolean }) => {
+  useBotPanelFollowsRoute();
   const { botId, view, setView } = useBotPanelStore(useShallow((state) => ({ botId: state.botId, view: state.view, setView: state.setView })));
   const bots = useQuery({ ...botsQuery, enabled: isActive });
   const bot = bots.data?.bots.find((entry) => entry.id === botId);
@@ -437,6 +459,16 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
     closePanel();
   };
 
+  // Compartir: su ficha (nombre, qué hace, mascota, color) como JSON en el portapapeles, el formato de «Desde un link».
+  const [isShared, setShared] = useState(false);
+  const share = async () => {
+    const card = { name: bot.name, description: bot.description ?? "", mascot: bot.mascot, color: bot.color ?? BOT_DEFAULT_COLOR };
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(card, null, 2));
+      setShared(true);
+      window.setTimeout(() => setShared(false), 1600);
+    } catch {}
+  };
   const look = automationOf("look");
   const memory = automationOf("memory");
   return (
@@ -455,6 +487,10 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
             <strong>{bot.name}</strong>
             <em>Claude Code · {isActive ? "Activo" : "Pausado"} · Este PC</em>
           </span>
+          <button type="button" className="bot-panel-share" onClick={() => void share()} data-tip="Copia su ficha: otro equipo la abre con «Desde un link» o pegándola">
+            <ShareIcon />
+            {isShared ? "Copiado" : "Compartir…"}
+          </button>
         </div>
 
         <p className="bot-panel-label">Agente</p>

@@ -110,3 +110,7 @@
 .surface-bot .bot-panel-close:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
 .thread.is-bot { background: #141414; }
 :root:root .thread.is-bot::before { display: none; }
+.surface-bot .bot-panel-share { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; font-size: 13px; font-weight: 500; transition: background-color 150ms ease-out; }
+.surface-bot .bot-panel-share:hover { background: rgba(255, 255, 255, 0.05); }
+.surface-bot .bot-panel-crumbs { padding-block: 14px; }
+.surface-bot .bot-panel-id { padding: 12px 12px 12px 14px; }
