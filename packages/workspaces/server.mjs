@@ -35,6 +35,7 @@ import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
+import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { addBotConnector, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
@@ -629,6 +630,29 @@ const githubLogin = async () => {
   return login;
 };
 
+// Memoria protegida (bot-memory.mjs): cada turno de un bot guarda cómo estaba MEMORY.md y, al terminar, devuelve
+// las líneas que se fueron sin pasar por «olvidar» (el comando del bot o una edición del dueño desde el panel).
+const memoryForgets = new Map();
+const noteForgotten = (botId, keys) => memoryForgets.set(botId, [...(memoryForgets.get(botId) ?? []).filter((entry) => Date.now() - entry.at < 86_400_000), ...keys.map((key) => ({ key, at: Date.now() }))]);
+
+const watchBotMemory = (liveRun, workspace) => {
+  if (!workspace.bot || String(workspace.bot).startsWith("grupo:")) return;
+  const bot = listBots().find((entry) => entry.id === workspace.bot);
+  if (bot?.folder) liveRun.memory = { botId: bot.id, before: readMemory(bot) };
+};
+
+const protectBotMemory = (liveRun) => {
+  if (!liveRun.memory) return;
+  const bot = listBots().find((entry) => entry.id === liveRun.memory.botId);
+  if (!bot?.folder) return;
+  const forgotten = new Set((memoryForgets.get(bot.id) ?? []).filter((entry) => entry.at >= liveRun.startedAt).map((entry) => entry.key));
+  const now = readMemory(bot);
+  const lost = removedFacts(liveRun.memory.before, now).filter(({ line }) => !forgotten.has(factKey(line)));
+  if (!lost.length) return;
+  writeFileSync(join(bot.folder, "MEMORY.md"), restoreFacts(now, lost));
+  console.log(`[bots] ${bot.name}: volvieron ${lost.length} línea(s) de MEMORY.md que se borraron sin «olvidar»`);
+};
+
 // Una llamada a un webhook del bot: si la clave sirve, corre un chat nuevo en su workspace con lo que pidió el dueño y
 // el cuerpo recibido, marcado como datos. Con permiso para editar, nunca acceso total: el cuerpo viene de afuera.
 const HOOK_BODY_MAX = 64 * 1024;
@@ -674,6 +698,8 @@ const runBotAutomation = (bot, automation) => {
   const workspace = findWorkspace(botWorkspace(bot));
   if (!workspace) throw new HttpError(404, "No encontré el workspace del bot");
   const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], access: run.access, source: "bot" });
+  // Ordenar la memoria es justamente mover líneas de MEMORY.md a memory/: esa corrida no se vigila.
+  if (automation.kind === "memory") liveRun.memory = null;
   updateBot(bot.id, { automations: (listBots().find((entry) => entry.id === bot.id)?.automations ?? []).map((entry) => (entry.id === automation.id ? { ...entry, lastRunAt: Date.now() } : entry)) });
   broadcast({ type: "workspaces" });
   return liveRun;
@@ -2232,6 +2258,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     costBefore: sessionId ? (readRunLog().findLast((entry) => entry.sessionId === sessionId && typeof entry.costUsd === "number")?.costUsd ?? null) : 0,
   };
   runs.set(liveRun.id, liveRun);
+  watchBotMemory(liveRun, workspace);
   liveRun.resumeWith = { model, effort, access, mode };
   saveLiveRuns();
   broadcast({ type: "run", run: runSnapshot(liveRun) });
@@ -2465,6 +2492,11 @@ const endRun = (liveRun, finalState) => {
     }
     runs.delete(liveRun.id);
     saveLiveRuns();
+    try {
+      protectBotMemory(liveRun);
+    } catch (error) {
+      console.error("No pude revisar la memoria del bot:", error);
+    }
     setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
     // A mockup the run registered without a folder or page goes to this run's workspace, not «Sin workspace».
     try {
@@ -4972,9 +5004,22 @@ const route = async (request, response) => {
       return sendJson(response, 200, { name, text });
     }
     if (method === "PUT") {
-      if (!writeBotFile(parts[2], name, (await readBody(request)).text)) throw new HttpError(400, "Ese archivo no se puede editar desde acá");
+      const body = await readBody(request);
+      // Lo que el dueño saca a mano desde el panel cuenta como olvidado: no vuelve al terminar el turno del bot.
+      const bot = name === "MEMORY.md" ? listBots().find((entry) => entry.id === parts[2]) : null;
+      if (bot?.folder) noteForgotten(bot.id, removedFacts(readMemory(bot), String(body.text ?? "")).map(({ line }) => factKey(line)));
+      if (!writeBotFile(parts[2], name, body.text)) throw new HttpError(400, "Ese archivo no se puede editar desde acá");
       return sendJson(response, 200, { ok: true });
     }
+  }
+  // «Olvidar»: la única forma en que un bot saca o cambia una línea de MEMORY.md sin que vuelva al terminar su turno.
+  if (parts[1] === "bots" && parts[2] && parts[3] === "memoria" && parts[4] === "olvidar" && method === "POST") {
+    const bot = listBots().find((entry) => entry.id === parts[2]);
+    if (!bot?.folder) throw new HttpError(404, "Ese bot no existe");
+    const result = forgetFact(bot, (await readBody(request)).fact);
+    if (result.error) throw new HttpError(400, result.error);
+    noteForgotten(bot.id, result.keys);
+    return sendJson(response, 200, { ok: true, dropped: result.dropped });
   }
   // Abrir el chat de un bot: su workspace, que se crea si todavía no existe (bots de antes o borrado a mano).
   if (parts[1] === "bots" && parts[2] && parts[3] === "abrir" && method === "POST") {
