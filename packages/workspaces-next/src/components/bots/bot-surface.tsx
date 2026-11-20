@@ -50,6 +50,7 @@ import {
   botsQuery,
   DEFAULT_AUTOMATIONS,
   DEFAULT_NOTIFICATIONS,
+  isGroupRef,
   openBotPanel,
   useBotPanelStore,
 } from "./bots-query";
@@ -111,7 +112,9 @@ const Row = ({ Icon, title, detail, end, onClick }: { Icon: () => ReactNode; tit
 export const useBotPanelFollowsRoute = () => {
   const workspaceId = useCurrentWorkspaceId();
   const workspaces = useQuery(workspacesQuery);
-  const botId = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.bot;
+  // La sala de un grupo no es un bot: no lleva panel.
+  const ref = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.bot;
+  const botId = ref && !isGroupRef(ref) ? ref : undefined;
   const isLoaded = workspaces.isSuccess;
   useEffect(() => {
     if (!isLoaded) return;

@@ -30,7 +30,7 @@ const MeetingCard = ({ team, sessionId, workspaceId }: { team: TeamSnapshot; ses
   };
   return (
     <>
-      <p className="tc-room-text">Lo que escribas acá les llega a los {team.agents.length} agentes: a los que trabajan como corrección, a los libres como tarea.</p>
+      <p className="tc-room-text">Lo que escribas aquí les llega a los {team.agents.length} agentes: a los que trabajan como corrección, a los libres como tarea.</p>
       <div className="tc-room-row">
         <input className="tc-room-input" value={text} placeholder="Algo para todo el equipo…" onChange={(event) => setText(event.target.value)} onKeyDown={(event) => event.key === "Enter" && void sendToAll()} />
         <button type="button" className="tc-btn is-main" disabled={!text.trim() || isSending} onClick={() => void sendToAll()}>

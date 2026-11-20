@@ -9,7 +9,8 @@ import { BackgroundAgentsNote } from "./background-agents-note";
 import { HeroEmpty } from "./hero-empty";
 import { BotBoard } from "@/components/bots/bot-board";
 import { BotIntro } from "@/components/bots/bot-intro";
-import { botImage, useBot } from "@/components/bots/bots-query";
+import { BotGroupIntro } from "@/components/bots/bot-group-intro";
+import { botImage, isGroupRef, useBot } from "@/components/bots/bots-query";
 import { LiveAnswer } from "./live-answer";
 import { PermissionCard } from "./permission-card";
 import { COPY_FEEDBACK_MS, OLDER_ROOT_MARGIN_PX, RESUME_GAP_MS, THINKING_GAP_PX, THINKING_PLACE_INTERVAL_MS, THINKING_ROOM_PX, TURN_WINDOW } from "./thread-constants";
@@ -309,10 +310,10 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
         {isLoading ? (
           <ThreadSkeleton />
         ) : isEmpty ? (
-          workspace.bot ? <BotBoard botId={workspace.bot} /> : isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
+          workspace.bot ? (isGroupRef(workspace.bot) ? <BotGroupIntro groupRef={workspace.bot} /> : <BotBoard botId={workspace.bot} />) : isBunkerPath(workspace.path) ? <BunkerHero workspace={workspace} /> : <HeroEmpty workspace={workspace} />
         ) : (
           <>
-            {workspace.bot && !olderCount ? <BotIntro botId={workspace.bot} /> : null}
+            {workspace.bot && !olderCount ? isGroupRef(workspace.bot) ? <BotGroupIntro groupRef={workspace.bot} /> : <BotIntro botId={workspace.bot} /> : null}
             {olderCount ? (
               <div className="older-messages">
                 <button type="button" className="older-button" data-load-older="" onClick={() => void loadOlderTurns()}>

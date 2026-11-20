@@ -77,3 +77,30 @@ export const useBot = (botId: string | undefined) => {
   const bots = useQuery({ ...botsQuery, enabled: Boolean(botId) });
   return botId ? bots.data?.bots.find((bot) => bot.id === botId) : undefined;
 };
+
+// Grupos de bots: comparten una sala (un workspace marcado bot: «grupo:<id>»).
+export interface BotGroup {
+  id: string;
+  name: string;
+  members: string[];
+  folder?: string;
+  workspaceId?: string;
+  createdAt?: string;
+}
+
+export const GROUP_PREFIX = "grupo:";
+export const isGroupRef = (ref: string | undefined) => Boolean(ref?.startsWith(GROUP_PREFIX));
+
+export const botGroupsQuery = queryOptions({
+  queryKey: ["bot-grupos"],
+  queryFn: ({ signal }) => apiRequest<{ groups: BotGroup[] }>("/bot-grupos", { signal }),
+});
+
+// El grupo de una sala (por su ref «grupo:<id>») con sus bots, en el orden en que se eligieron.
+export const useBotGroup = (ref: string | undefined) => {
+  const isGroup = isGroupRef(ref);
+  const groups = useQuery({ ...botGroupsQuery, enabled: isGroup });
+  const bots = useQuery({ ...botsQuery, enabled: isGroup });
+  const group = isGroup ? groups.data?.groups.find((entry) => entry.id === ref!.slice(GROUP_PREFIX.length)) : undefined;
+  return group ? { ...group, bots: group.members.flatMap((id) => bots.data?.bots.filter((bot) => bot.id === id) ?? []) } : undefined;
+};

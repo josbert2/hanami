@@ -5,12 +5,13 @@ import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery } from "@/api/queries";
 import type { Run, Session } from "@/api/types";
-import { useCurrentSessionId } from "@/hooks/use-current-workspace";
+import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
 import { BotCreateDialog } from "./bot-create-dialog";
-import { CategoryIcon, ChatIcon, ChevronIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon } from "./bot-icons";
-import { type Bot, BOT_DEFAULT_COLOR, botImage, botsQuery, openBotPanel } from "./bots-query";
+import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
+import { AddIcon as PlusIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon } from "./bot-icons";
+import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import type { BotDraft } from "./bot-templates";
 import { BotTemplatesDialog } from "./bot-templates-dialog";
@@ -118,6 +119,71 @@ const BotsOptionsMenu = () => {
   );
 };
 
+// El «+» de Bots (como en Orca): un bot nuevo (en blanco o desde una plantilla) o un grupo.
+const BotsAddMenu = ({ onBlank, onTemplates, onGroup }: { onBlank: () => void; onTemplates: () => void; onGroup: () => void }) => {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [isBotOpen, setBotOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    setAnchor(null);
+    setBotOpen(false);
+  };
+  useEffect(() => {
+    if (!anchor) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node && rootRef.current?.contains(event.target))) close();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [anchor]);
+  const pick = (action: () => void) => {
+    close();
+    action();
+  };
+  return (
+    <div className="bots-menu-root" ref={rootRef}>
+      <button ref={buttonRef} type="button" className="bots-strip-options" aria-label="Nuevo bot o grupo" aria-haspopup="menu" aria-expanded={Boolean(anchor)} data-tip="Nuevo bot o grupo" onClick={() => (anchor ? close() : setAnchor(buttonRef.current?.getBoundingClientRect() ?? null))}>
+        <PlusIcon />
+      </button>
+      {anchor ? (
+        <div className="bots-menu is-add" role="menu" aria-label="Nuevo" style={{ top: anchor.bottom + 6, left: anchor.left } as CSSProperties}>
+          <div className="bots-menu-sub">
+            <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={isBotOpen} className="bots-menu-item" onClick={() => setBotOpen(!isBotOpen)} onPointerEnter={() => setBotOpen(true)}>
+              <BotIcon />
+              <span>Nuevo bot</span>
+              <ChevronIcon />
+            </button>
+            {isBotOpen ? (
+              <div className="bots-menu is-sub" role="menu" aria-label="Nuevo bot">
+                <button type="button" role="menuitem" className="bots-menu-item" onClick={() => pick(onBlank)}>
+                  <PlusIcon />
+                  <span>En blanco</span>
+                </button>
+                <button type="button" role="menuitem" className="bots-menu-item" onClick={() => pick(onTemplates)}>
+                  <DocumentIcon />
+                  <span>Desde una plantilla</span>
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <button type="button" role="menuitem" className="bots-menu-item" onPointerEnter={() => setBotOpen(false)} onClick={() => pick(onGroup)}>
+            <GroupIcon />
+            <span>Nuevo grupo</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 // Lo que el bot hace ahora, de sus corridas en vivo: te necesita gana a trabajando.
 const liveOf = (runs: Run[], bot: Bot) => {
   const own = runs.filter((run) => bot.workspaceId && run.workspaceId === bot.workspaceId);
@@ -129,6 +195,7 @@ export const BotsStrip = () => {
   const prefs = useBotsViewStore(useShallow((state) => ({ view: state.view, sort: state.sort, hidePaused: state.hidePaused, hideSleeping: state.hideSleeping })));
   const runs = useRunsStore(useShallow((state) => Object.values(state.runs).filter((run) => run.state === "working" || run.state === "approval")));
   const currentSessionId = useCurrentSessionId();
+  const currentWorkspaceId = useCurrentWorkspaceId();
   const all = bots.data?.bots ?? [];
   const needsSessions = prefs.view === "lista" || prefs.sort === "reciente";
   const sessionLists = useQueries({ queries: all.map((bot) => ({ ...sessionsQuery(bot.workspaceId ?? ""), enabled: needsSessions && Boolean(bot.workspaceId) })) });
@@ -138,7 +205,13 @@ export const BotsStrip = () => {
   const visible = all.filter((bot) => !(prefs.hidePaused && bot.active === false));
   const list = prefs.sort === "nombre" ? visible.toSorted((a, b) => a.name.localeCompare(b.name, "es")) : prefs.sort === "reciente" ? visible.toSorted((a, b) => lastActive(b) - lastActive(a)) : prefs.sort === "actividad" ? visible.toSorted((a, b) => activityRank(a) - activityRank(b)) : visible;
   // Un solo modal a la vez: «Nuevo bot» o la galería de plantillas, que vuelve a «Nuevo bot» con lo elegido.
-  const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | null>(null);
+  const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | { kind: "group" } | null>(null);
+  const groups = useQuery(botGroupsQuery).data?.groups ?? [];
+  const membersOf = (group: BotGroup) => group.members.flatMap((id) => all.filter((bot) => bot.id === id));
+  const openGroup = useMutation({
+    mutationFn: (groupId: string) => apiRequest<{ workspaceId: string }>(`/bot-grupos/${groupId}/abrir`, { method: "POST" }),
+    onSuccess: ({ workspaceId }) => void goTo(workspaceId),
+  });
   const navigate = useNavigate();
   // Abrir el chat del bot: su workspace (el servidor lo crea si falta) y el cursor en el compositor.
   const goTo = async (workspaceId: string) => {
@@ -176,6 +249,7 @@ export const BotsStrip = () => {
         <span>Bots</span>
         <span className={waiting ? "is-wait" : undefined}>{waiting ? `${waiting} te necesita${waiting > 1 ? "n" : ""}` : all.length ? String(all.length) : ""}</span>
         <BotsOptionsMenu />
+        <BotsAddMenu onBlank={() => setModal({ kind: "create", draft: null })} onTemplates={() => setModal({ kind: "templates" })} onGroup={() => setModal({ kind: "group" })} />
       </div>
       {prefs.view === "lista" ? (
         <div className="bots-list" role="list" aria-label="Bots">
@@ -210,10 +284,27 @@ export const BotsStrip = () => {
               </div>
             );
           })}
-          <button type="button" className="bots-list-new" onClick={() => setModal({ kind: "create", draft: null })}>
-            <AddIcon />
-            {all.length ? "Nuevo bot" : "Crear bot"}
-          </button>
+          {groups.map((group) => {
+            const members = membersOf(group);
+            const isOpen = group.workspaceId === currentWorkspaceId;
+            return (
+              <div key={group.id} role="listitem" className="bots-list-bot is-group" aria-current={isOpen ? "page" : undefined}>
+                <button type="button" className="bots-list-head" onClick={() => openGroup.mutate(group.id)} title={openGroup.error && openGroup.variables === group.id ? `${group.name}: ${openGroup.error.message}` : `Abrir la sala de ${group.name}`}>
+                  <GroupFaces bots={members} size="sm" />
+                  <span className="bots-list-text">
+                    <strong>{group.name}</strong>
+                    <em>{members.map((bot) => bot.name).join(", ")}</em>
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+          {!all.length && !groups.length ? (
+            <button type="button" className="bots-list-new" onClick={() => setModal({ kind: "create", draft: null })}>
+              <AddIcon />
+              Crear bot
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="bots-strip" role="list" aria-label="Bots">
@@ -225,6 +316,12 @@ export const BotsStrip = () => {
               <span className="bots-strip-name">{bot.name}</span>
             </button>
           ))}
+          {groups.map((group) => (
+            <button key={group.id} type="button" role="listitem" className="bots-strip-item is-group" title={`Abrir la sala de ${group.name}`} onClick={() => openGroup.mutate(group.id)}>
+              <GroupFaces bots={membersOf(group)} size="md" />
+              <span className="bots-strip-name">{group.name}</span>
+            </button>
+          ))}
           {newButton}
         </div>
       )}
@@ -232,6 +329,7 @@ export const BotsStrip = () => {
         <span>Workspaces</span>
       </div>
       {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} onCreated={(workspaceId) => void goTo(workspaceId)} />}
+      {modal?.kind === "group" && <BotGroupDialog onClose={() => setModal(null)} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "templates" && <BotTemplatesDialog onClose={() => setModal(null)} onPick={(draft) => setModal({ kind: "create", draft })} />}
     </>
   );

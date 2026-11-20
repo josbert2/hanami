@@ -35,7 +35,7 @@ import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
-import { botAvatarPath, botFiles, createBot, draftFromLink, listBots, patchBot, readBotFile, removeBot, updateBot, writeBotFile } from "./bots.mjs";
+import { botAvatarPath, botFiles, createBot, createBotGroup, draftFromLink, listBotGroups, listBots, patchBot, readBotFile, removeBot, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -586,6 +586,24 @@ const botWorkspace = (bot, model) => {
   writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === created.id ? { ...workspace, bot: bot.id } : workspace)));
   addWorkspaceToActive(created.id);
   updateBot(bot.id, { workspaceId: created.id });
+  return created.id;
+};
+
+// La sala de un grupo de bots: su workspace, marcado bot: «grupo:<id>» para que quede fuera de la lista de
+// workspaces. Su CLAUDE.md se rehace al abrirla, por si cambió un miembro.
+const botGroupWorkspace = (group) => {
+  if (existsSync(group.folder)) writeFileSync(join(group.folder, "CLAUDE.md"), roomMarkdown(group));
+  const ref = `grupo:${group.id}`;
+  const existing = readWorkspaces().find((workspace) => workspace.bot === ref || workspace.path === group.folder);
+  if (existing) {
+    if (existing.bot !== ref) writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === existing.id ? { ...workspace, bot: ref } : workspace)));
+    if (group.workspaceId !== existing.id) updateBotGroup(group.id, { workspaceId: existing.id });
+    return existing.id;
+  }
+  const created = createWorkspace({ path: group.folder, name: group.name, group: "Bots" });
+  writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === created.id ? { ...workspace, bot: ref } : workspace)));
+  addWorkspaceToActive(created.id);
+  updateBotGroup(group.id, { workspaceId: created.id });
   return created.id;
 };
 
@@ -4908,6 +4926,26 @@ const route = async (request, response) => {
     const bot = listBots().find((entry) => entry.id === parts[2]);
     if (!bot) throw new HttpError(404, "Ese bot no existe");
     return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
+  }
+  // Grupos de bots: comparten una sala.
+  if (parts[1] === "bot-grupos" && !parts[2] && method === "GET") return sendJson(response, 200, { groups: listBotGroups() });
+  if (parts[1] === "bot-grupos" && !parts[2] && method === "POST") {
+    const created = createBotGroup(await readBody(request));
+    if (created.error) throw new HttpError(400, created.error);
+    const workspaceId = botGroupWorkspace(created.group);
+    broadcast({ type: "workspaces" });
+    return sendJson(response, 201, { group: { ...created.group, workspaceId } });
+  }
+  if (parts[1] === "bot-grupos" && parts[2] && parts[3] === "abrir" && method === "POST") {
+    const group = listBotGroups().find((entry) => entry.id === parts[2]);
+    if (!group) throw new HttpError(404, "Ese grupo no existe");
+    return sendJson(response, 200, { workspaceId: botGroupWorkspace(group) });
+  }
+  if (parts[1] === "bot-grupos" && parts[2] && !parts[3] && method === "DELETE") {
+    const group = removeBotGroup(parts[2]);
+    if (!group) throw new HttpError(404, "Ese grupo no existe");
+    writeWorkspaces(readWorkspaces().map((workspace) => (workspace.bot === `grupo:${group.id}` ? { ...workspace, archived: true } : workspace)));
+    return sendJson(response, 200, { ok: true });
   }
   // Los prompts del bot (reglas, primera vez, automatizaciones y habilidades) para el panel «Prompts».
   if (parts[1] === "bots" && parts[2] && parts[3] === "prompts" && method === "GET") {

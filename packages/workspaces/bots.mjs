@@ -136,7 +136,7 @@ export const createBot = (body) => {
   writeFileSync(join(folder, "BOT.md"), botMarkdown({ name, description, agent, template }));
   // Claude Code lee CLAUDE.md al abrir el chat del bot: importa REGLAS.md (las reglas de Orca, que escribe
   // syncBotPrompts) y suma lo que el dueño quiera agregar.
-  writeFileSync(join(folder, "CLAUDE.md"), `@REGLAS.md\n\n# Notas para ${name}\n\nLo que escribas acá se suma a REGLAS.md. Quién es y qué hace está en BOT.md; lo que aprende, en MEMORIA.md.\n`);
+  writeFileSync(join(folder, "CLAUDE.md"), `@REGLAS.md\n\n# Notas para ${name}\n\nLo que escribas aquí se suma a REGLAS.md. Quién es y qué hace está en BOT.md; lo que aprende, en MEMORIA.md.\n`);
   if (!existsSync(join(folder, "MEMORIA.md"))) writeFileSync(join(folder, "MEMORIA.md"), `# Memoria\n\nUna línea por hecho, la más nueva arriba. Los detalles van en memoria/<tema>.md.\n`);
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
   writeFileSync(BOTS_FILE, `${JSON.stringify([...bots, bot], null, 2)}\n`);
@@ -229,4 +229,80 @@ export const writeBotFile = (id, name, text) => {
   if (!bot || !EDITABLE_FILES.has(name)) return false;
   writeFileSync(join(bot.folder, name), String(text ?? "").slice(0, 200_000));
   return true;
+};
+
+// Grupos de bots (como en Orca): varios bots comparten una sala, que es un workspace propio en ~/bots/grupos/<slug>.
+// Su CLAUDE.md le dice a Claude quiénes son los miembros y cómo se reparten la respuesta.
+const GROUPS_FILE = join(homedir(), ".config", "react-scan-lens", "bot-grupos.json");
+const GROUPS_DIR = join(BOTS_DIR, "grupos");
+
+export const listBotGroups = () => {
+  try {
+    const groups = JSON.parse(readFileSync(GROUPS_FILE, "utf8"));
+    return Array.isArray(groups) ? groups : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeGroups = (groups) => {
+  mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
+  writeFileSync(GROUPS_FILE, `${JSON.stringify(groups, null, 2)}\n`);
+};
+
+export const roomMarkdown = (group, bots = listBots()) => {
+  const members = group.members.map((id) => bots.find((bot) => bot.id === id)).filter(Boolean);
+  return [
+    `# Sala de ${group.name}`,
+    "",
+    `Esta es la sala compartida de un grupo de bots de Workspaces. Miembros: ${members.map((bot) => bot.name).join(", ")}. Lo que escribe el dueño acá lo leen todos.`,
+    "",
+    "## Quiénes son",
+    "",
+    ...members.map((bot) => `- **${bot.name}**: ${bot.description || "sin descripción"}. Su carpeta es ${bot.folder}: ahí están su BOT.md (quién es), su MEMORIA.md y sus REGLAS.md.`),
+    "",
+    "## Cómo responden",
+    "",
+    "- Al empezar el chat, lee BOT.md y MEMORIA.md de cada miembro. Cada uno sigue sus REGLAS.md.",
+    "- Responde el miembro al que le toca por lo que hace, o el que nombren con @. Si les toca a varios, cada uno habla en su propio párrafo, que empieza con su nombre en negrita (**Nombre:**).",
+    "- Si ninguno es el indicado, dilo en una línea y sugiere a quién pedírselo.",
+    "- Lo que aprende un miembro va en su propia MEMORIA.md (con fecha), no en esta carpeta.",
+    "- Habla en español neutro, corto y directo.",
+    "",
+  ].join("\n");
+};
+
+// body: { name, members: [botId, ...] }. Pide 2 o más bots que existan.
+export const createBotGroup = (body) => {
+  const name = String(body.name ?? "").trim().slice(0, 60);
+  if (!name) return { error: "Ponle nombre al grupo" };
+  const bots = listBots();
+  const members = [...new Set(Array.isArray(body.members) ? body.members.map(String) : [])].filter((id) => bots.some((bot) => bot.id === id));
+  if (members.length < 2) return { error: "Elige 2 o más bots" };
+  const groups = listBotGroups();
+  let id = slugOf(name);
+  for (let index = 2; groups.some((group) => group.id === id) || existsSync(join(GROUPS_DIR, id)); index += 1) id = `${slugOf(name)}-${index}`;
+  const folder = join(GROUPS_DIR, id);
+  mkdirSync(folder, { recursive: true });
+  const group = { id, name, members, folder, createdAt: new Date().toISOString() };
+  writeFileSync(join(folder, "CLAUDE.md"), roomMarkdown(group, bots));
+  writeGroups([...groups, group]);
+  return { group };
+};
+
+export const updateBotGroup = (id, changes) => {
+  const groups = listBotGroups();
+  const index = groups.findIndex((group) => group.id === id);
+  if (index === -1) return null;
+  groups[index] = { ...groups[index], ...changes };
+  writeGroups(groups);
+  return groups[index];
+};
+
+export const removeBotGroup = (id) => {
+  const groups = listBotGroups();
+  const group = groups.find((entry) => entry.id === id);
+  if (!group) return null;
+  writeGroups(groups.filter((entry) => entry.id !== id));
+  return group;
 };

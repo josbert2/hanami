@@ -17,7 +17,7 @@ import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
-import { BOT_DEFAULT_COLOR, botsQuery } from "@/components/bots/bots-query";
+import { BOT_DEFAULT_COLOR, botGroupsQuery, botsQuery, GROUP_PREFIX, isGroupRef } from "@/components/bots/bots-query";
 import { SessionTabGroupEditor } from "./session-tab-group-editor";
 import { GroupIconGlyph } from "./session-tab-group-icons";
 import { useSplitViewStore } from "./split-view-store";
@@ -193,16 +193,20 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   });
   // Las pestañas de cada bot van en su grupo (el bot es el grupo; sus chats, las pestañas).
   const botList = useQuery(botsQuery).data?.bots;
+  const groupList = useQuery({ ...botGroupsQuery, enabled: isBotView }).data?.groups;
   const botTabsSignature = known.map((tab) => `${tab.sessionId}:${tab.groupId ?? ""}`).join("|");
   useEffect(() => {
     if (!isBotView || !botList) return;
     const entries = known.flatMap((tab) => {
-      const bot = botList.find((entry) => entry.id === workspaces.find((workspace) => workspace.id === tab.workspaceId)?.bot);
-      return bot ? [{ sessionId: tab.sessionId, group: { id: `bot:${bot.id}`, name: bot.name, color: nearestGroupColor(bot.color ?? BOT_DEFAULT_COLOR), useFavicon: true } }] : [];
+      const ref = workspaces.find((workspace) => workspace.id === tab.workspaceId)?.bot;
+      const bot = botList.find((entry) => entry.id === ref);
+      if (bot) return [{ sessionId: tab.sessionId, group: { id: `bot:${bot.id}`, name: bot.name, color: nearestGroupColor(bot.color ?? BOT_DEFAULT_COLOR), useFavicon: true } }];
+      const room = isGroupRef(ref) ? groupList?.find((entry) => `${GROUP_PREFIX}${entry.id}` === ref) : undefined;
+      return room ? [{ sessionId: tab.sessionId, group: { id: `grupo:${room.id}`, name: room.name, color: "purple", useFavicon: true } }] : [];
     });
     if (entries.length) ensureBotGroups(entries);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- la firma resume las pestañas y sus grupos
-  }, [isBotView, botList, botTabsSignature]);
+  }, [isBotView, botList, groupList, botTabsSignature]);
   const isForeignView = ownership.isReady && !ownership.isOwnWorkspace(workspaceId);
   const foreignProfile = isForeignView ? (ownership.ownerOf(workspaceId)?.name ?? "otro perfil") : undefined;
   const { statusOf, activityOf, lastModifiedOf } = useSessionTabStatuses({ tabs: known, workspaces, activeSessionId: sessionId, runs, permissions });
