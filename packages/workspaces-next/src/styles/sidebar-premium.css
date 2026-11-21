@@ -51,4 +51,20 @@
 /* Bots: menos aire entre el título, las mascotas y el separador de Workspaces. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip-label:not(.is-workspaces) { padding-bottom: 2px; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip { margin-top: -6px; padding-bottom: 0; }
-:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip + .bots-strip-label.is-workspaces { margin-top: -6px; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip-wrap + .bots-strip-label.is-workspaces { margin-top: -6px; }
+
+/* Flechas para desplazar la tira de bots cuando no caben todos. */
+.bots-strip-wrap { position: relative; flex: none; }
+.bots-strip-arrow {
+  position: absolute; top: 12px; z-index: 4;
+  display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 999px; corner-shape: round;
+  background: rgba(24, 24, 27, 0.92); color: rgba(245, 245, 244, 0.85);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); cursor: pointer;
+}
+.bots-strip-arrow:hover { background: #27272a; color: #fff; }
+.bots-strip-arrow svg { width: 12px; height: 12px; }
+.bots-strip-arrow.is-right { right: 6px; }
+.bots-strip-arrow.is-left { left: 6px; }
+.bots-strip-arrow.is-left svg { transform: scaleX(-1); }
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .bots-strip-arrow { display: none; }

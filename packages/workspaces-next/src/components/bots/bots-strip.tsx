@@ -294,6 +294,7 @@ export const BotsStrip = () => {
     const live = liveOf(runs, bot);
     return live?.state === "approval" ? "wait" : live?.state === "working" ? "work" : (bot.state ?? "idle");
   };
+  const scroller = useStripScroll(`${prefs.view}:${list.length + groups.length}`);
   const newButton = (
     <button type="button" className="bots-strip-item is-new" title="Nuevo bot" aria-label="Nuevo bot" onClick={() => setModal({ kind: "create", draft: null })}>
       <span className="bots-strip-add">
@@ -391,7 +392,8 @@ export const BotsStrip = () => {
           ) : null}
         </div>
       ) : (
-        <div className="bots-strip" role="list" aria-label="Bots">
+        <div className="bots-strip-wrap">
+        <div className="bots-strip" role="list" aria-label="Bots" ref={scroller.ref} onScroll={scroller.update}>
           {list.map((bot) => (
             <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} data-paused={bot.active === false || undefined} {...stripDrag(bot.id)} onContextMenu={openMenu(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
               <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
@@ -408,6 +410,17 @@ export const BotsStrip = () => {
           ))}
           {newButton}
         </div>
+        {scroller.canLeft ? (
+          <button type="button" className="bots-strip-arrow is-left" aria-label="Ver bots anteriores" onClick={() => scroller.scroll(-1)}>
+            <ChevronIcon />
+          </button>
+        ) : null}
+        {scroller.canRight ? (
+          <button type="button" className="bots-strip-arrow is-right" aria-label="Ver más bots" onClick={() => scroller.scroll(1)}>
+            <ChevronIcon />
+          </button>
+        ) : null}
+        </div>
       )}
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
@@ -419,3 +432,26 @@ export const BotsStrip = () => {
     </>
   );
 };
+
+/** Flechas de la tira de bots: aparecen solo cuando hay bots fuera de la vista a ese lado. */
+function useStripScroll(key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ canLeft: false, canRight: false });
+  const update = () => {
+    const el = ref.current;
+    if (!el) return;
+    const canLeft = el.scrollLeft > 2;
+    const canRight = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setEdges((prev) => (prev.canLeft === canLeft && prev.canRight === canRight ? prev : { canLeft, canRight }));
+  };
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [key]);
+  const scroll = (direction: 1 | -1) => ref.current?.scrollBy({ left: direction * ref.current.clientWidth * 0.8, behavior: "smooth" });
+  return { ref, update, scroll, ...edges };
+}
