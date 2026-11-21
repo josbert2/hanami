@@ -44,3 +44,6 @@
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-row .workspace-collapse:hover { opacity: 1 !important; background: rgba(255, 255, 255, 0.08); color: #fafafa; }
 /* Sin la línea «Trabajando» bajo el nombre: el trazo del ícono ya lo dice. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-row .workspace-sub.is-live { display: none !important; }
+/* En pausa, Terminados y Archivados al fondo de la barra; los workspaces en uso quedan arriba. */
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list { display: flex; flex-direction: column; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list > .sidebar-bottom-groups { margin-top: auto !important; }
