@@ -201,7 +201,7 @@ export interface SentRun {
 
 export interface ComposerNotice {
   id: string;
-  icon: "offline" | "agentation" | "archived" | "compact";
+  icon: "offline" | "agentation" | "archived" | "compact" | "bot";
   title: string;
   text: string;
   action?: string;

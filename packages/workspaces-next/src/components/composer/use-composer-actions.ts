@@ -24,6 +24,15 @@ interface ComposerActionsOptions {
   agents: LibraryAgent[];
   onBeforeSend: () => void;
   onSent?: (run: SentRun, imageUrls: string[]) => void;
+  delegateBot?: string;
+  onBotResult?: (result: BotTaskResult) => void;
+}
+
+export interface BotTaskResult {
+  ok: boolean;
+  reason: string;
+  bot?: { id: string; name: string };
+  workspaceId?: string;
 }
 
 interface SendVariables {
@@ -38,7 +47,7 @@ const withChecklistNote = (text: string, sessionId: string | null) => {
   return note ? `${text.trim()}\n\n${note}` : text;
 };
 
-export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunId, settings, agents, onBeforeSend, onSent }: ComposerActionsOptions) => {
+export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunId, settings, agents, onBeforeSend, onSent, delegateBot, onBotResult }: ComposerActionsOptions) => {
   const queryClient = useQueryClient();
   const sendMutation = useMutation({ mutationFn: ({ workspaceId: targetId, body }: SendVariables) => postMessage(targetId, body) });
 
@@ -61,7 +70,26 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     return { runSettings, runAgents: runSettings.mode === "full" || runSettings.mode === "director" ? agents : [] };
   };
 
+  // Con un bot elegido en el composer, la tarea no corre aquí: el servidor ve si le toca a ese bot (o al indicado)
+  // y la corre en su chat. Si no le toca a ninguno, el texto se queda en la caja y vuelve el motivo.
+  const delegatePrompt = async (rawText: string) => {
+    const text = rawText.trim();
+    if (!text) return;
+    onBotResult?.({ ok: true, reason: "Viendo a qué bot le toca…" });
+    try {
+      const result = await apiRequest<BotTaskResult>(`/workspaces/${workspaceId}/bot-tarea`, { method: "POST", body: { text, bot: delegateBot, access: settings.access, model: settings.model } });
+      onBotResult?.(result);
+      if (!result.ok) return;
+      rememberPrompt(rawText);
+      composerActions().replaceDraft("", []);
+      void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
+    } catch (error) {
+      onBotResult?.({ ok: false, reason: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
   const sendPrompt = async (rawText: string) => {
+    if (delegateBot && !rawText.trim().startsWith("/")) return delegatePrompt(rawText);
     if (holdForUploads()) return;
     const { attachments } = composerActions();
     const { runSettings, runAgents } = runFor(rawText, attachedImages(attachments).length);

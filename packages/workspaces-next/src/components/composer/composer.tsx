@@ -35,7 +35,9 @@ import { StashBadge, StashMenu } from "./stash-controls";
 import { ModePicker } from "./mode-picker";
 import { TareasPicker } from "./tareas-picker";
 import { FluidSweep } from "./fluid-sweep";
-import { useComposerActions } from "./use-composer-actions";
+import { type BotTaskResult, useComposerActions } from "./use-composer-actions";
+import { botImage, botsQuery } from "@/components/bots/bots-query";
+import { BotIcon } from "@/components/bots/bot-icons";
 import { useComposerLiveEvents } from "./use-composer-live-events";
 import { useComposerMenu } from "./use-composer-menu";
 import { rememberPrompt, usePromptHistory } from "./use-prompt-history";
@@ -120,7 +122,12 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey });
   };
 
-  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents, onBeforeSend: () => void unarchiveCurrent(), onSent });
+  // «Bot»: a quién le pasas la tarea. Sin bot corre aquí; con uno (o «El indicado») el servidor ve si le toca.
+  const bots = useQuery({ ...botsQuery, enabled: !isBot }).data?.bots.filter((bot) => bot.active !== false) ?? [];
+  const [delegateBot, setDelegateBot] = useState("");
+  const [botResult, setBotResult] = useState<BotTaskResult | null>(null);
+  const chosenBot = delegateBot && delegateBot !== "auto" && !bots.some((bot) => bot.id === delegateBot) ? "" : delegateBot;
+  const actions = useComposerActions({ workspaceId, sessionId, viewKey, viewedRunId: run?.runId ?? null, settings, agents, onBeforeSend: () => void unarchiveCurrent(), onSent, delegateBot: chosenBot, onBotResult: setBotResult });
   useComposerLiveEvents(workspaceId, actions.onRunEnded);
   const taskRequest = useComposerStore((state) => state.taskRequest);
   useEffect(() => {
@@ -155,6 +162,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   if (connectionStatus !== "open" && hasConnectedRef.current) notices.push({ id: "offline", icon: "offline", title: "Sin conexión con Lens", text: connectionStatus === "connecting" ? "conectando…" : "reintentando…", action: "Reconectar" });
   if (agentationPending) notices.push({ id: "agentation", icon: "agentation", title: `${agentationPending} anotación${agentationPending === 1 ? "" : "es"} de Agentation`, text: "Claude las toma en cuanto esté libre" });
   if (isArchived) notices.push({ id: "archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" });
+  if (botResult) notices.push({ id: "bot", icon: "bot", title: botResult.ok ? (botResult.bot ? `Se lo pasé a ${botResult.bot.name}` : "Bot") : "Ningún bot la toma", text: botResult.reason, ...(botResult.ok && botResult.workspaceId ? { action: "Ver" } : {}), dismiss: true });
   if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", ...(sessionId ? { secondaryAction: "Sesión nueva" } : {}), dismiss: true });
 
   const setPromptText = (nextText: string) => {
@@ -218,7 +226,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (openBtw(event.currentTarget.value)) return;
-      if (run && busySend === "now") actions.interruptWithPrompt();
+      if (chosenBot) void actions.sendPrompt(event.currentTarget.value);
+      else if (run && busySend === "now") actions.interruptWithPrompt();
       else if (run && busySend === "steer") void actions.steerWithPrompt();
       else if (run) actions.enqueuePrompt();
       else void actions.sendPrompt(event.currentTarget.value);
@@ -238,6 +247,11 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const onNoticeAction = (noticeId: string, isSecondary = false) => {
     if (noticeId === "compact" && isSecondary && sessionId) {
       void continueInNewSession(workspaceId, sessionId, navigate);
+      return;
+    }
+    if (noticeId === "bot" && botResult?.workspaceId) {
+      setBotResult(null);
+      void navigate({ to: "/w/$workspaceId", params: { workspaceId: botResult.workspaceId } });
       return;
     }
     if (noticeId === "offline") reconnectLiveNow();
@@ -265,7 +279,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       onSubmit={(event) => {
         event.preventDefault();
         if (openBtw(composerActions().text)) return;
-        if (run) void stopRun(run.runId);
+        if (run && !chosenBot) void stopRun(run.runId);
         else void actions.sendPrompt(composerActions().text);
       }}
     >
@@ -282,7 +296,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       />
       <QuickActions actions={isBunker ? BUNKER_QUICK_ACTIONS : QUICK_ACTIONS} isHidden={Boolean(run) || isBot} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
-      <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey)} />
+      <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => (noticeId === "bot" ? setBotResult(null) : noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey))} />
       {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}
       <div className="composer-shell">
       <ComposerBeam run={run} isWelcome={!sessionId}>
@@ -340,6 +354,25 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             onChange={(value) => changeSetting("access", value)}
             tone={settings.access === "full" ? "warn" : undefined}
           />
+          {!isBot && bots.length ? (
+            <PickerSelect
+              id="bot"
+              label="Bot"
+              title="Pasar la tarea a un bot"
+              options={[{ id: "", label: "Sin bot" }, { id: "auto", label: "El indicado" }, ...bots.map((bot) => ({ id: bot.id, label: bot.name }))]}
+              value={chosenBot}
+              describe={(value) => {
+                const bot = bots.find((entry) => entry.id === value);
+                if (bot) return { icon: <img className="picker-bot-face" src={botImage(bot)} alt="" />, description: bot.description || "Sin descripción" };
+                return { icon: <BotIcon />, description: value === "auto" ? "Workspaces elige el bot que sabe de esto. Si ninguno encaja, no se manda." : "La tarea corre aquí, en este workspace." };
+              }}
+              onChange={(value) => {
+                setDelegateBot(value);
+                setBotResult(null);
+              }}
+              tone={chosenBot ? "bot" : undefined}
+            />
+          ) : null}
           <span className="spacer"></span>
           <ContextMeter usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} />
           <ModelPicker

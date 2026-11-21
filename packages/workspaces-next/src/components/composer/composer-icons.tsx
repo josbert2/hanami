@@ -1,3 +1,4 @@
+import { BotIcon } from "@/components/bots/bot-icons";
 import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { ComposerNotice, MenuIcon } from "./composer-types";
 
@@ -81,6 +82,7 @@ export const MENU_ICONS: Record<MenuIcon, React.ReactNode> = {
 };
 
 export const NOTICE_ICONS: Record<ComposerNotice["icon"], React.ReactNode> = {
+  bot: <BotIcon />,
   archived: <svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>,
   compact: <svg viewBox="0 0 24 24" width="14" height="14"><path d="m4 14 6 0 0 6M20 10l-6 0 0-6M14 10l7-7M3 21l7-7"></path></svg>,
   agentation: <svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"></path></svg>,
