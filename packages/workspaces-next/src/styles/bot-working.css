@@ -42,3 +42,11 @@
 .workspace-avatar.is-working .workspace-badge { z-index: 3; }
 /* La barra angosta ya trae su propio trazo (sidebar-mini.css): ahí no va este, o quedan dos. */
 :root:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .workspace-avatar.is-working::before { content: none !important; }
+
+/* Bot pausado: mascota, fondo y nombre en gris. */
+.bots-strip-item[data-paused] .bots-strip-mascot,
+.bots-list-bot[data-paused] .bots-list-mascot { background: #3f3f46 !important; }
+.bots-strip-item[data-paused] .bots-strip-mascot img,
+.bots-list-bot[data-paused] .bots-list-mascot img { filter: grayscale(1) brightness(.8); opacity: .7; }
+.bots-strip-item[data-paused] .bots-strip-name,
+.bots-list-bot[data-paused] .bots-list-text { opacity: .5; }

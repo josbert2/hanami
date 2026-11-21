@@ -319,7 +319,7 @@ export const BotsStrip = () => {
             const staleMs = (bot.staleDays ?? 5) * DAY_MS;
             const chats = sessionsOf(bot).filter((session) => !(prefs.hideSleeping && Date.now() - session.lastModified > staleMs)).slice(0, LIST_CHATS);
             return (
-              <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)} {...listDrag(bot.id)} onContextMenu={openMenu(bot)}>
+              <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)} data-paused={bot.active === false || undefined} {...listDrag(bot.id)} onContextMenu={openMenu(bot)}>
                 <button type="button" className="bots-list-head" onClick={() => open.mutate(bot.id)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`}>
                   <span className="bots-list-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
                     <img src={botImage(bot)} alt="" />
@@ -393,7 +393,7 @@ export const BotsStrip = () => {
       ) : (
         <div className="bots-strip" role="list" aria-label="Bots">
           {list.map((bot) => (
-            <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} {...stripDrag(bot.id)} onContextMenu={openMenu(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
+            <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} data-paused={bot.active === false || undefined} {...stripDrag(bot.id)} onContextMenu={openMenu(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
               <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
                 <img src={botImage(bot)} alt="" />
               </span>
