@@ -343,14 +343,17 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // Folding the group you're in moves you out first; it folds once you've landed outside (opening the other tab takes
   // a moment, and in between the rule above would unfold it again: it took two clicks).
   const [foldingGroupId, setFoldingGroupId] = useState<string | null>(null);
+  const unfoldedFor = useRef<string | null | undefined>(sessionId);
   useEffect(() => {
     if (foldingGroupId && activeGroupId !== foldingGroupId) {
       updateGroup(foldingGroupId, { isCollapsed: true });
       setFoldingGroupId(null);
       return;
     }
-    if (activeGroupId && isActiveGroupFolded && activeGroupId !== foldingGroupId) updateGroup(activeGroupId, { isCollapsed: false });
-  }, [activeGroupId, isActiveGroupFolded, foldingGroupId, updateGroup]);
+    // Solo al llegar a otra pestaña: un grupo que plegaste estando dentro (un bot sin otras pestañas) se queda plegado.
+    if (activeGroupId && isActiveGroupFolded && activeGroupId !== foldingGroupId && unfoldedFor.current !== sessionId) updateGroup(activeGroupId, { isCollapsed: false });
+    unfoldedFor.current = sessionId;
+  }, [activeGroupId, isActiveGroupFolded, foldingGroupId, updateGroup, sessionId]);
 
   // Tabs saved before they were per profile (or whose workspace moved to another profile) go to their profile's list.
   useEffect(() => {
@@ -542,7 +545,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       const at = shown.indexOf(activeTab);
       const outside = shown.filter((tab) => tab.groupId !== group.id && !tab.isDraft);
       const landing = outside.find((tab) => shown.indexOf(tab) > at) ?? outside.at(-1);
-      if (!landing) return showNotice("Abre otra pestaña para poder plegar este grupo.");
+      // Sin otra pestaña adonde ir (los chats de un bot): se pliega igual y queda a la vista solo la que tienes abierta.
+      if (!landing) return updateGroup(group.id, { isCollapsed: true });
       setFoldingGroupId(group.id);
       return openTab(landing);
     }
