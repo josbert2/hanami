@@ -1,4 +1,4 @@
-import { BotDelegationCards } from "./bot-delegation-cards";
+import { useDelegationsAfterTurn } from "./bot-delegation-cards";
 import { isBunkerPath } from "@/components/views/bunker/bunker-constants";
 import { BunkerHero } from "./bunker-hero";
 import { useQueryClient } from "@tanstack/react-query";
@@ -287,6 +287,7 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
   const paneInfo = useMemo(() => ({ isActive, workspaceId: workspace.id }), [isActive, workspace.id]);
   // En el chat de un bot, su mascota acompaña cada respuesta (CSS lee --bot-img).
   const bot = useBot(workspace.bot);
+  const delegationsAfter = useDelegationsAfterTurn(sessionId, turns.map((turn) => turn.user?.item.at));
   const botStyle = bot ? ({ "--bot-img": `url("${botImage(bot)}")` } as CSSProperties) : undefined;
 
   return (
@@ -322,10 +323,9 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
                 </button>
               </div>
             ) : null}
-            <ThreadTurns turns={turns} hasLiveRun={Boolean(run)} context={turnsContext} />
+            <ThreadTurns turns={turns} hasLiveRun={Boolean(run)} context={turnsContext} afterTurn={delegationsAfter} />
             {run ? null : <LastActivityNote items={items} />}
             {run ? null : <BackgroundAgentsNote sessionId={sessionId} />}
-            <BotDelegationCards sessionId={sessionId} />
             {hasStreaming && run ? <LiveAnswer runId={run.runId} workspaceColor={workspace.color} onGrow={onLiveGrow} /> : null}
             {planPermissions.map((permission) => (
               <PermissionCard key={permission.id} permission={permission} onChoose={onChoosePermission} />

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { botImage, botsQuery } from "@/components/bots/bots-query";
 import { useRunsStore } from "@/live/runs-store";
 import { type BotDelegation, useBotDelegationsStore } from "./bot-delegations-store";
@@ -129,7 +129,14 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
   );
 };
 
-export const BotDelegationCards = ({ sessionId }: { sessionId: string | null }) => {
+// Cada tarea queda en el hilo donde la pediste: después del último turno que empezó antes, no pegada al final.
+export const useDelegationsAfterTurn = (sessionId: string | null, turnStarts: (number | undefined)[]) => {
   const delegations = useBotDelegationsStore((state) => (sessionId ? (state.bySession[sessionId] ?? NO_DELEGATIONS) : NO_DELEGATIONS));
-  return delegations.map((delegation) => <DelegationCard key={delegation.key} delegation={delegation} />);
+  return (turnIndex: number): ReactNode[] =>
+    delegations
+      .filter((delegation) => {
+        const before = turnStarts.findLastIndex((start) => start !== undefined && start <= delegation.at);
+        return turnIndex === -1 ? before === -1 : before === turnIndex;
+      })
+      .map((delegation) => <DelegationCard key={delegation.key} delegation={delegation} />);
 };

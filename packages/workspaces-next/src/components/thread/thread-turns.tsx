@@ -23,6 +23,8 @@ interface ThreadTurnsProps {
   turns: ThreadTurn[];
   hasLiveRun: boolean;
   context: TurnsContext;
+  /** Lo que va justo después de un turno (las tareas que pasaste a un bot en ese momento); -1 es antes del primero. */
+  afterTurn?: (turnIndex: number) => ReactNode[];
 }
 
 const ResumeDivider = ({ gap, at, label }: { gap: number; at: number; label: string }) => (
@@ -50,7 +52,7 @@ const entryAt = (entry: ThreadEntry) => (entry.type === "item" ? entry.item.at :
 
 // Turns: once a turn is over its tool calls fold into one "Trabajó 1 m 12 s · 8 herramientas" row above the answer,
 // the files it changed stay visible below the row, and a long pause gets a divider. The running turn never folds.
-export const ThreadTurns = ({ turns, hasLiveRun, context }: ThreadTurnsProps) => {
+export const ThreadTurns = ({ turns, hasLiveRun, context, afterTurn }: ThreadTurnsProps) => {
   // A thread kept hidden doesn't render for the folds you open in the one on screen.
   const isActive = useIsPaneActive();
   const shownFoldsRef = useRef<Record<string, boolean> | null>(null);
@@ -75,7 +77,9 @@ export const ThreadTurns = ({ turns, hasLiveRun, context }: ThreadTurnsProps) =>
       );
     return divider ? [divider, body] : [body];
   };
-  return turns.flatMap((turn, index): ReactNode[] => {
+  const before = afterTurn?.(-1) ?? [];
+  return [...before, ...turns.flatMap((turn, index): ReactNode[] => [...turnNodes(turn, index), ...(afterTurn?.(index) ?? [])])];
+  function turnNodes(turn: ThreadTurn, index: number): ReactNode[] {
     const head = turn.user ? renderEntry(turn.user) : [];
     const traces = turn.rest.filter((entry): entry is TraceEntry => entry.type === "trace");
     const isLive = hasLiveRun && index === turns.length - 1;
@@ -117,5 +121,5 @@ export const ThreadTurns = ({ turns, hasLiveRun, context }: ThreadTurnsProps) =>
       return files.length ? <ChangesBar key={`changes-${trace.id}`} trace={trace} files={files} onOpenDiff={context.onOpenDiff} /> : null;
     });
     return [...head, fold, ...changes, ...turn.rest.filter((entry) => entry.type === "item").flatMap(renderEntry)];
-  });
+  }
 };
