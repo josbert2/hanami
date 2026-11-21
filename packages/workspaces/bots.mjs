@@ -2,7 +2,7 @@
 // va en bots.json; cada bot tiene su carpeta en ~/bots/<slug>, igual que en Orca: SOUL.md (quién es), MEMORY.md y
 // memory/ (lo que aprende), y AGENTS.md, CLAUDE.md y bot.json, que escribe Workspaces.
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { syncBotPrompts } from "./bot-prompts.mjs";
@@ -361,14 +361,22 @@ const readJson = (path) => {
   }
 };
 
-export const linkBotToProject = (id, project) => {
-  const bot = listBots().find((entry) => entry.id === id);
-  if (!bot?.folder || !existsSync(project.path)) return null;
+// Enlaza lo del proyecto en la carpeta del bot: agrega lo nuevo y saca los enlaces que quedaron rotos porque el
+// proyecto borró o renombró esa skill, agente o comando. Lo que el bot tenga propio (no enlaces al proyecto) no se toca.
+const linkProjectParts = (bot, project) => {
   const linked = { skills: [], agents: [], commands: [], mcp: [] };
   for (const part of PROJECT_PARTS) {
     const from = join(project.path, ".claude", part);
-    if (!existsSync(from)) continue;
     const to = join(bot.folder, ".claude", part);
+    if (existsSync(to)) {
+      for (const name of readdirSync(to)) {
+        const target = join(to, name);
+        try {
+          if (lstatSync(target).isSymbolicLink() && readlinkSync(target).startsWith(`${from}/`) && !existsSync(target)) unlinkSync(target);
+        } catch {}
+      }
+    }
+    if (!existsSync(from)) continue;
     mkdirSync(to, { recursive: true });
     for (const name of readdirSync(from)) {
       if (name.startsWith(".")) continue;
@@ -384,17 +392,35 @@ export const linkBotToProject = (id, project) => {
   }
   const projectServers = { ...(readJson(join(homedir(), ".claude.json"))?.projects?.[project.path]?.mcpServers ?? {}), ...(readJson(join(project.path, ".mcp.json"))?.mcpServers ?? {}) };
   const servers = readConnectors(bot);
+  let isChanged = false;
   for (const [name, server] of Object.entries(projectServers)) {
     // Un MCP local con rutas relativas al proyecto («apps/mcp/src/index.ts») corre desde la carpeta del bot: van absolutas.
     const absolute = (arg) => (typeof arg === "string" && !arg.startsWith("/") && !arg.startsWith("-") && existsSync(join(project.path, arg)) ? join(project.path, arg) : arg);
-    if (!servers[name]) servers[name] = server?.command ? { ...server, command: absolute(server.command), args: (server.args ?? []).map(absolute) } : server;
+    if (!servers[name]) {
+      servers[name] = server?.command ? { ...server, command: absolute(server.command), args: (server.args ?? []).map(absolute) } : server;
+      isChanged = true;
+    }
     linked.mcp.push(name);
   }
-  if (linked.mcp.length) writeConnectors(bot, servers);
+  if (isChanged) writeConnectors(bot, servers);
+  return linked;
+};
+
+export const linkBotToProject = (id, project) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot?.folder || !existsSync(project.path)) return null;
+  const linked = linkProjectParts(bot, project);
   const projects = [{ ...project, linked: true }, ...(bot.projects ?? []).filter((entry) => entry.workspaceId !== project.workspaceId)];
   const updated = updateBot(id, { projects, linkedTo: project.workspaceId });
   syncBotPrompts(updated);
   return linked;
+};
+
+// Cada vez que se abre el bot o le llega un mensaje: vuelve a enlazar su proyecto combinado, así una skill que el
+// proyecto agregó después también le llega (y una que borró deja de aparecer).
+export const relinkBotProjects = (bot) => {
+  if (!bot?.folder || !existsSync(bot.folder)) return;
+  for (const project of bot.projects ?? []) if (project.linked && project.path && existsSync(project.path)) linkProjectParts(bot, project);
 };
 
 // Los que el chat del bot recibe como mcpServers.

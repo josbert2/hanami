@@ -38,7 +38,7 @@ import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "
 import { roomServer } from "./bot-room.mjs";
 import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
-import { addBotConnector, linkBotToProject, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { addBotConnector, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -578,6 +578,7 @@ const createWorkspace = (input) => {
 // Cada bot chatea en un workspace propio, en su carpeta y marcado con bot: <id> para que la lista de workspaces lo
 // deje fuera (los bots van en su fila de mascotas). Devuelve el id del workspace.
 const botWorkspace = (bot, model) => {
+  relinkBotProjects(bot);
   syncBotPrompts(bot);
   const workspaces = readWorkspaces();
   const existing = workspaces.find((workspace) => workspace.bot === bot.id || workspace.path === bot.folder);
@@ -765,6 +766,7 @@ const noteForgotten = (botId, keys) => memoryForgets.set(botId, [...(memoryForge
 const watchBotMemory = (liveRun, workspace) => {
   if (!workspace.bot || String(workspace.bot).startsWith("grupo:")) return;
   const bot = listBots().find((entry) => entry.id === workspace.bot);
+  relinkBotProjects(bot);
   if (bot?.folder) liveRun.memory = { botId: bot.id, before: readMemory(bot) };
 };
 
@@ -859,7 +861,10 @@ const runDueBotAutomations = () => {
   }
 };
 setTimeout(() => {
-  for (const bot of listBots()) syncBotPrompts(bot);
+  for (const bot of listBots()) {
+    relinkBotProjects(bot);
+    syncBotPrompts(bot);
+  }
   runDueBotAutomations();
   setInterval(runDueBotAutomations, 60_000).unref();
 }, 30_000).unref();
