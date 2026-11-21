@@ -7,7 +7,8 @@ export const LEGACY_PROXIED_PATHS = ["/api", "/vendor", "/gather", "/sounds", "/
 
 export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_RECONNECT_MIN_MS = 1000;
-export const LIVE_RECONNECT_MAX_MS = 15_000;
+// El servidor es local: tras un reinicio vuelve en segundos, así que no se espera más de 3 s entre intentos.
+export const LIVE_RECONNECT_MAX_MS = 3000;
 
 export const MOCHI_CALM_FRAME_MS = 50;
 // Modo lite: every Mochi, calm or not, is drawn about once a second.

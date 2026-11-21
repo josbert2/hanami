@@ -1,5 +1,5 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
-import { apiRequest } from "@/api/client";
+import { ApiError, apiRequest } from "@/api/client";
 import { isLiteMode } from "@/utils/lite-mode";
 import type { Checkpoint, EmptySuggestion, GithubSummary, LibraryAgent, ThreadItem } from "./thread-types";
 import { saveCachedSession } from "./session-cache";
@@ -11,12 +11,19 @@ export const sessionItemsQuery = (workspaceId: string, sessionId: string, isFull
     queryKey: ["workspaces", workspaceId, "sessions", sessionId, "items", isFull ? "all" : isLiteMode() ? "lite" : "recent"],
     queryFn: async ({ signal }) => {
       const range = isFull ? "?all=1" : isLiteMode() ? `?limit=${LITE_HISTORY_LIMIT}` : "";
-      const items = await apiRequest<ThreadItem[]>(`/workspaces/${workspaceId}/sessions/${sessionId}${range}`, { signal }).catch(() => []);
+      // Solo un chat que no existe (4xx) queda vacío. Si el servidor se está reiniciando, el error sube y se reintenta:
+      // antes quedaba marcado como cargado y vacío, y los mensajes no aparecían hasta que algo lo volvía a leer.
+      const items = await apiRequest<ThreadItem[]>(`/workspaces/${workspaceId}/sessions/${sessionId}${range}`, { signal }).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500) return [];
+        throw error;
+      });
       useThreadStore.getState().receiveSession(sessionId, items, { replace: isFull });
       void saveCachedSession(workspaceId, sessionId, items);
       return items;
     },
     staleTime: Infinity,
+    retry: true,
+    retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
   });
 
 // Reads a session's transcript ahead of opening it; one already in the store (loaded or live) is left alone.

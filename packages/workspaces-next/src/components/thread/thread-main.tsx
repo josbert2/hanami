@@ -12,6 +12,7 @@ import { useComposerDropTarget } from "@/components/composer/use-file-drop";
 import { useCurrentSessionId, useCurrentWorkspaceId, useIsSplitPane } from "@/hooks/use-current-workspace";
 import { isRun } from "@/live/event-guards";
 import { useRunsStore } from "@/live/runs-store";
+import { useLiveConnectionStore } from "@/live/live-connection-store";
 import { useAppCommand } from "@/stores/app-commands-store";
 import { useLiveEvent } from "@/live/use-live-event";
 import { ChecklistDock } from "./checklist/checklist-dock";
@@ -30,6 +31,7 @@ import { type ThreadHeaderActions, ThreadHeader } from "./thread-header";
 import { isThreadPermission } from "./thread-guards";
 import { ThreadMessages } from "./thread-messages";
 import { usePendingPromptStore, withPendingPrompt } from "./pending-prompt-store";
+import { SyncToast } from "./sync-toast";
 import { readCachedSession } from "./session-cache";
 import { SplitPaneHeader } from "./split-pane-header";
 import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
@@ -98,7 +100,25 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
   if (sessionId || runKeyRef.current?.workspaceId !== workspaceId) runKeyRef.current = null;
   const viewKey = sessionId ?? runKeyRef.current?.key ?? null;
   const isSessionLoaded = useThreadStore((state) => (sessionId ? Boolean(state.loadedKeys[sessionId]) : true));
-  useQuery({ ...sessionItemsQuery(workspaceId ?? "", sessionId ?? ""), enabled: Boolean(workspace && sessionId && !isSessionLoaded) });
+  const itemsLoad = useQuery({ ...sessionItemsQuery(workspaceId ?? "", sessionId ?? ""), enabled: Boolean(workspace && sessionId && !isSessionLoaded) });
+  // Al volver la conexión tras un corte (un reinicio del servidor), el chat abierto se relee entero: lo que pasó
+  // mientras tanto no llega por el stream, porque el servidor reiniciado ya no guarda esos eventos.
+  const liveStatus = useLiveConnectionStore((state) => state.status);
+  const hasOpenedRef = useRef(liveStatus === "open");
+  const wasDroppedRef = useRef(false);
+  const [isResyncing, setIsResyncing] = useState(false);
+  useEffect(() => {
+    if (liveStatus !== "open") {
+      if (hasOpenedRef.current) wasDroppedRef.current = true;
+      return;
+    }
+    hasOpenedRef.current = true;
+    if (!wasDroppedRef.current) return;
+    wasDroppedRef.current = false;
+    if (!workspace || !sessionId || !useThreadStore.getState().loadedKeys[sessionId]) return;
+    setIsResyncing(true);
+    void queryClient.fetchQuery({ ...sessionItemsQuery(workspace.id, sessionId, true), staleTime: 0 }).finally(() => setIsResyncing(false));
+  }, [liveStatus]);
   // Opening a session whose run is still going: its transcript is read again in full, so whatever happened while the
   // live stream couldn't reach this tab (a dropped connection, the tab asleep) shows up instead of a frozen turn.
   // Only on opening: a run you start here is already followed live, and re-reading the whole session right then made
@@ -291,6 +311,7 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
           />
         </>
       ) : null}
+      <SyncToast isShown={Boolean(sessionId) && (isResyncing || (liveStatus !== "open" && hasOpenedRef.current) || (!isSessionLoaded && (isSlowLoad || itemsLoad.failureCount > 0)))} isOffline={(liveStatus !== "open" && hasOpenedRef.current) || itemsLoad.failureCount > 0} />
       <ThinkingStatus ref={thinkingRef} run={run} />
       <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
       <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
