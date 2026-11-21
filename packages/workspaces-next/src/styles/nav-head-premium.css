@@ -27,7 +27,7 @@
   & .nav-head-action:hover, & .nav-head-action[aria-expanded="true"] { background: none; color: #f5f5f4; }
   & .nav-head-action:active { scale: 0.92; }
   & .nav-head-actions > .nav-head-action:hover svg { translate: 0 -1px; }
-  & .ws-split.is-compact > .nav-head-action { height: 26px; }
+  & .ws-split.is-compact > .nav-head-action { height: 26px; display: grid; place-items: center; }
   & .ws-split.is-compact > .nav-head-action:hover, & .ws-split.is-compact > .nav-head-action[aria-expanded="true"] { color: var(--nh-lime); }
 
   /* La pastilla sigue al botón bajo el puntero */
@@ -38,7 +38,7 @@
   }
   & .nav-head-actions:has(.nav-head-action:hover, .nav-head-action:focus-visible, .nav-head-action[aria-expanded="true"]) .nav-head-pill { opacity: 1; }
   & .nav-head-actions:has(.nav-head-action:hover, .nav-head-action:focus-visible, .nav-head-action[aria-expanded="true"]) .nav-head-actions-sep { opacity: 0; }
-  & .nav-head-actions:has(.ws-split .nav-head-action:hover, .ws-split .nav-head-action:focus-visible, .ws-split .nav-head-action[aria-expanded="true"]) .nav-head-pill { translate: 31px 0; }
+  & .nav-head-actions:has(.ws-split .nav-head-action:hover, .ws-split .nav-head-action:focus-visible, .ws-split .nav-head-action[aria-expanded="true"]) .nav-head-pill { translate: 33px 0; }
 
   /* Buscador de vidrio con luz de borde que sigue al puntero */
   & .nav-search {
