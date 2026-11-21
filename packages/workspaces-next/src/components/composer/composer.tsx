@@ -35,7 +35,7 @@ import { StashBadge, StashMenu } from "./stash-controls";
 import { ModePicker } from "./mode-picker";
 import { TareasPicker } from "./tareas-picker";
 import { FluidSweep } from "./fluid-sweep";
-import { type BotTaskResult, useComposerActions } from "./use-composer-actions";
+import { BOT_MENTION, type BotTaskResult, useComposerActions } from "./use-composer-actions";
 import { botImage, botsQuery } from "@/components/bots/bots-query";
 import { BotIcon } from "@/components/bots/bot-icons";
 import { useComposerLiveEvents } from "./use-composer-live-events";
@@ -226,7 +226,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       if (openBtw(event.currentTarget.value)) return;
-      if (chosenBot) void actions.sendPrompt(event.currentTarget.value);
+      // «@bot:id» va al bot aunque Claude esté trabajando aquí: no entra a la cola ni corrige el rumbo.
+      if (chosenBot || BOT_MENTION.test(event.currentTarget.value)) void actions.sendPrompt(event.currentTarget.value);
       else if (run && busySend === "now") actions.interruptWithPrompt();
       else if (run && busySend === "steer") void actions.steerWithPrompt();
       else if (run) actions.enqueuePrompt();
@@ -283,7 +284,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       onSubmit={(event) => {
         event.preventDefault();
         if (openBtw(composerActions().text)) return;
-        if (run && !chosenBot) void stopRun(run.runId);
+        if (run && !chosenBot && !BOT_MENTION.test(composerActions().text)) void stopRun(run.runId);
         else void actions.sendPrompt(composerActions().text);
       }}
     >

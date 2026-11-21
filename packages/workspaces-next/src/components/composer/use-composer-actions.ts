@@ -48,7 +48,7 @@ const withChecklistNote = (text: string, sessionId: string | null) => {
   return note ? `${text.trim()}\n\n${note}` : text;
 };
 
-const BOT_MENTION = /(^|\s)@bot:([\w-]+)/;
+export const BOT_MENTION = /(^|\s)@bot:([\w-]+)/;
 
 export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunId, settings, agents, onBeforeSend, onSent, delegateBot, onBotResult }: ComposerActionsOptions) => {
   const queryClient = useQueryClient();
