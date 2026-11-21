@@ -1,0 +1,74 @@
+/* Chip de archivo local en el chat (mockup manual-20261121-1420-chip-disenador): un solo color de texto,
+   borde suave, en línea con el párrafo; el lima solo en hover y foco. */
+:root:root a.local-file {
+  --chip-fg: #fafafa;
+  --chip-bg: rgba(250, 250, 250, .05);
+  --chip-bg-hover: rgba(250, 250, 250, .09);
+  --chip-border: rgba(250, 250, 250, .12);
+  --chip-border-hover: rgba(250, 250, 250, .24);
+  --chip-accent: #d4f36b;
+
+  display: inline;
+  padding: .14em .5em .16em .42em;
+  margin: 0 .08em;
+  border: 1px solid var(--chip-border);
+  border-radius: 6px;
+  background: var(--chip-bg);
+  color: var(--chip-fg);
+  font: inherit;
+  font-size: .9375em;           /* 15px en párrafo de 16, 13px en 14 */
+  line-height: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: baseline;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color .12s, border-color .12s;
+}
+:root:root a.local-file svg {
+  width: .95em;
+  height: .95em;
+  margin-right: .35em;
+  vertical-align: -.12em;       /* asienta el ícono en la línea base */
+  color: var(--chip-fg);
+  opacity: .55;
+  transition: opacity .12s, color .12s;
+}
+:root:root a.local-file b {
+  font-weight: 500;
+  color: var(--chip-fg);
+}
+:root:root a.local-file span {
+  display: inline-block;
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  margin-left: .45em;
+  padding-left: .5em;
+  border-left: 1px solid var(--chip-border);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: .92em;
+  color: var(--chip-fg);
+  opacity: .62;
+}
+:root:root a.local-file:hover {
+  background: var(--chip-bg-hover);
+  border-color: var(--chip-border-hover);
+}
+:root:root a.local-file:hover svg { opacity: 1; color: var(--chip-accent); }
+:root:root a.local-file:focus-visible {
+  outline: 2px solid var(--chip-accent);
+  outline-offset: 2px;
+}
+:root:root a.local-file:focus-visible svg { opacity: 1; color: var(--chip-accent); }
+:root:root a.local-file:active { background: rgba(250, 250, 250, .03); }
+@media (prefers-reduced-motion: reduce) {
+  :root:root a.local-file, :root:root a.local-file svg { transition: none; }
+}
+/* Pisa el estilo viejo del chip (anillo lima interior, ícono lima). */
+:root:root a.local-file:not(:hover, :focus-visible) { box-shadow: none; }
+:root:root a.local-file:not(:hover, :focus-visible) svg { color: var(--chip-fg); opacity: .55; }
+:root:root a.local-file:hover, :root:root a.local-file:focus-visible { box-shadow: none; }
+:root:root a.local-file svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root:root a.local-file > span { border-left: 1px solid var(--chip-border); margin-left: .45em; padding-left: .5em; }
