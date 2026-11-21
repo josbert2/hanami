@@ -4,12 +4,15 @@ import { apiRequest } from "@/api/client";
 import { workspacesQuery } from "@/api/queries";
 import { FolderIcon, TickIcon } from "./bot-icons";
 import type { BotDraft } from "./bot-templates";
+import { mascotSrc } from "./bots-query";
 
 // Modal «Nuevo bot» (como el de Orca): mascota en carrusel con color de fondo, o una imagen propia (subir, arrastrar o
 // pegar), nombre, descripción y con qué agente corre. Crea la carpeta del bot en ~/bots y lo suma a la fila de la barra.
 // Iconos: Iconsax outline-rounded.
 
-export const BOT_MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1"];
+export const BOT_MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1",
+  // Stickers de trazo-stickers (MIT, trazo.akoder.xyz): dibujos a crayón, servidos como SVG.
+  "trazo-baby-squid", "trazo-blue-minnow", "trazo-bowtie-cat", "trazo-cheering-cat", "trazo-conch-shell", "trazo-daisy-cat", "trazo-dolphin", "trazo-double-hearts", "trazo-earth", "trazo-flapjack-octopus", "trazo-flower-cat", "trazo-flower-red", "trazo-flower-yellow", "trazo-heart-burst", "trazo-heart-cat", "trazo-heart-hug", "trazo-hugging-cats", "trazo-lightning-bolt", "trazo-little-green-alien", "trazo-pearl-clam", "trazo-pink-dino", "trazo-pink-jellyfish", "trazo-puffy-cloud", "trazo-red-crab", "trazo-red-octopus", "trazo-scallop-shell", "trazo-sea-turtle", "trazo-seahorse", "trazo-shrimp", "trazo-solid-star", "trazo-sparkle-four", "trazo-stacked-cats", "trazo-star-outline", "trazo-starfish", "trazo-striped-fish", "trazo-sun-burst"];
 export const BOT_COLORS = ["#7dd3fc", "#f5f5f4", "#c4b5fd", "#f9a8d4", "#fdba74", "#a78bfa", "#fde047", "#86efac", "#5eead4", "#94a3b8", "#262626"];
 
 // Workspaces corre los chats con Claude Code, así que «Cambiar» elige el modelo con el que corre el bot.
@@ -139,7 +142,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     const index = wrap(mascotIndex + delta);
     return (
       <button type="button" className="bot-create-side" style={{ background: colorOf(index) }} onClick={() => step(delta)} aria-label={delta < 0 ? "Mascota anterior" : "Mascota siguiente"} tabIndex={-1}>
-        <img src={`/mascotas/${BOT_MASCOTS[index]}.webp`} alt="" />
+        <img src={mascotSrc(BOT_MASCOTS[index] ?? "A1")} alt="" />
       </button>
     );
   };
@@ -188,7 +191,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
         <div key={slide.key} className="bot-create-track" data-dir={slide.key ? (slide.dir < 0 ? "prev" : "next") : undefined}>
           {side(-1)}
           <span className="bot-create-main" style={{ background: color }}>
-            <img src={image ?? `/mascotas/${BOT_MASCOTS[mascotIndex]}.webp`} alt="" className={image ? "is-photo" : undefined} />
+            <img src={image ?? mascotSrc(BOT_MASCOTS[mascotIndex] ?? "A1")} alt="" className={image ? "is-photo" : undefined} />
           </span>
           {side(1)}
         </div>

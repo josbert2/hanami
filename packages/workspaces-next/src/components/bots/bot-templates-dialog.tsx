@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
 import { AddIcon, CalendarIcon, CategoryIcon, CloseIcon, CodeIcon, CopyIcon, DocumentIcon, FlashIcon, LinkIcon, RocketIcon, SearchIcon, SupportIcon } from "./bot-icons";
+import { mascotSrc } from "./bots-query";
 import { BOT_TEMPLATES, type BotDraft, type BotTemplate, draftOf, TEMPLATE_CATEGORIES, type TemplateCategory } from "./bot-templates";
 
 // Modal «Plantillas de bots» (como el de Orca): a la izquierda buscar, filtrar por categoría y elegir; a la derecha el
@@ -15,7 +16,7 @@ const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, ""
 
 const Mascot = ({ template, size }: { template: Pick<BotTemplate, "mascot" | "color">; size: "row" | "head" | "chat" }) => (
   <span className={`bot-tpl-mascot is-${size}`} style={{ background: template.color }}>
-    <img src={`/mascotas/${template.mascot}.webp`} alt="" />
+    <img src={mascotSrc(template.mascot)} alt="" />
   </span>
 );
 

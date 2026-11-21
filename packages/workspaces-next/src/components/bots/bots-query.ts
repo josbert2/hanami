@@ -77,7 +77,10 @@ export const BOT_DEFAULT_COLOR = "#7dd3fc";
 
 export const botsQuery = queryOptions({ queryKey: ["bots"], queryFn: () => apiRequest<{ bots: Bot[] }>("/bots"), refetchInterval: 30_000 });
 
-export const botImage = (bot: Pick<Bot, "id" | "mascot" | "avatar">) => (bot.avatar ? `/api/bots/${bot.id}/avatar` : `/mascotas/${bot.mascot}.webp`);
+// Las mascotas «trazo-…» son SVG en /mascotas/trazo; las de siempre, webp.
+export const mascotSrc = (mascot: string) => (mascot.startsWith("trazo-") ? `/mascotas/trazo/${mascot.slice(6)}.svg` : `/mascotas/${mascot}.webp`);
+
+export const botImage = (bot: Pick<Bot, "id" | "mascot" | "avatar">) => (bot.avatar ? `/api/bots/${bot.id}/avatar` : mascotSrc(bot.mascot));
 
 // El bot de un workspace (workspace.bot), o undefined si no es de un bot o la lista no llegó todavía.
 export const useBot = (botId: string | undefined) => {

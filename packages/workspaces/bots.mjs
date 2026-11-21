@@ -113,7 +113,7 @@ export const draftFromLink = async (rawUrl) => {
     draft: {
       name,
       description: String(draft.description ?? "").replace(/\s+/g, " ").trim().slice(0, 500),
-      mascot: /^[A-Z]\d$/.test(draft.mascot ?? "") ? draft.mascot : "A1",
+      mascot: /^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(draft.mascot ?? "") ? draft.mascot : "A1",
       color: /^#[0-9a-f]{6}$/i.test(draft.color ?? "") ? draft.color : "#7dd3fc",
     },
   };
@@ -133,7 +133,7 @@ export const createBot = (body) => {
     id,
     name,
     description,
-    mascot: /^[A-Z]\d$/.test(body.mascot ?? "") ? body.mascot : "A1",
+    mascot: /^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(body.mascot ?? "") ? body.mascot : "A1",
     color: /^#[0-9a-f]{6}$/i.test(body.color ?? "") ? body.color : "#7dd3fc",
     agent,
     folder,
@@ -190,7 +190,7 @@ export const patchBot = (id, body) => {
     changes.name = name;
   }
   if (body.description !== undefined) changes.description = String(body.description).trim().slice(0, 500);
-  if (body.mascot !== undefined && /^[A-Z]\d$/.test(body.mascot)) changes.mascot = body.mascot;
+  if (body.mascot !== undefined && /^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(body.mascot)) changes.mascot = body.mascot;
   if (body.color !== undefined && /^#[0-9a-f]{6}$/i.test(body.color)) changes.color = body.color;
   if (body.active !== undefined) changes.active = Boolean(body.active);
   // «Marcar como leído» desde el menú del bot: deja de esperarte.
