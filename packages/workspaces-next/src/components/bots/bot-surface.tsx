@@ -3,13 +3,16 @@ import { useNavigate } from "@tanstack/react-router";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
-import { sessionsQuery, workspacesQuery } from "@/api/queries";
+import { sessionsQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import type { SentRun } from "@/components/composer/composer-types";
 import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { useGoToView } from "@/hooks/use-go-to-view";
+import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
+import { savePref } from "@/utils/save-pref";
 import { useRunsStore } from "@/live/runs-store";
 import { BOT_APPS, type BotConnector, botConnectorsKey, type BotConnectorsResponse, connectorLine } from "./bot-apps";
 import { AppLogo, BotAppsDialog } from "./bot-apps-dialog";
@@ -347,6 +350,7 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
   const [isWaiting, setIsWaiting] = useState(false);
   const [error, setError] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: botConnectorsKey(bot.id) });
+  const goToView = useGoToView();
   useEffect(() => {
     if (!isWaiting) return;
     const timer = window.setInterval(async () => {
@@ -358,8 +362,30 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
     }, 2000);
     return () => window.clearInterval(timer);
   }, [isWaiting]);
+  // Como el «Add … to GitHub» de Orca: los logins de conectores viajan con tu cuenta de Lens Sync a tus otras PCs, así
+  // que sin cuenta primero te lleva a iniciar sesión (Ajustes → General → Sync).
+  const askForAccount = async () => {
+    const sync = await queryClient.fetchQuery(syncStatusQuery).catch(() => null);
+    if (sync?.configured) return true;
+    const label = BOT_APPS.find((app) => app.id === connector.id)?.name ?? connector.id;
+    const isConfirmed = await confirmAction({
+      title: `Conectar ${bot.name} a ${label}`,
+      detail: `${label} se guarda en tu cuenta de Lens Sync para usarlo en todas tus PCs. Inicia sesión para seguir.`,
+      confirmLabel: "Iniciar sesión",
+    });
+    if (!isConfirmed) return false;
+    savePref(SETTINGS_SECTION_STORAGE_KEY, "general");
+    void goToView("settings").then(() =>
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[data-settings-nav="general"]')?.click();
+        requestAnimationFrame(() => document.getElementById("settings-sync")?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      }),
+    );
+    return false;
+  };
   const signIn = async () => {
     setError("");
+    if (!(await askForAccount())) return;
     const tab = window.open("about:blank", "_blank");
     try {
       const { url } = await apiRequest<{ url: string }>(`/bots/${bot.id}/conectores/${connector.id}/login`, { method: "POST" });
