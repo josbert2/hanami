@@ -74,12 +74,12 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
 
   // Con un bot elegido en el composer, la tarea no corre aquí: el servidor ve si le toca a ese bot (o al indicado)
   // y la corre en su chat. Si no le toca a ninguno, el texto se queda en la caja y vuelve el motivo.
-  const delegatePrompt = async (rawText: string, bot = delegateBot) => {
+  const delegatePrompt = async (rawText: string, bot = delegateBot, force = false) => {
     const text = rawText.replace(BOT_MENTION, "$1").trim();
     if (!text) return;
     onBotResult?.({ ok: true, reason: "Viendo a qué bot le toca…" });
     try {
-      const result = await apiRequest<BotTaskResult>(`/workspaces/${workspaceId}/bot-tarea`, { method: "POST", body: { text, bot, access: settings.access, model: settings.model } });
+      const result = await apiRequest<BotTaskResult>(`/workspaces/${workspaceId}/bot-tarea`, { method: "POST", body: { text, bot, force, access: settings.access, model: settings.model } });
       onBotResult?.(result);
       if (!result.ok) return;
       rememberPrompt(rawText);
@@ -93,7 +93,7 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
   const sendPrompt = async (rawText: string) => {
     // «@bot:id» en el texto se la pasa a ese bot, igual que elegirlo en el selector «Bot».
     const mentioned = rawText.trim().startsWith("/") ? undefined : BOT_MENTION.exec(rawText)?.[2];
-    if (mentioned) return delegatePrompt(rawText, mentioned);
+    if (mentioned) return delegatePrompt(rawText, mentioned, true);
     if (delegateBot && !rawText.trim().startsWith("/")) return delegatePrompt(rawText);
     if (holdForUploads()) return;
     const { attachments } = composerActions();
