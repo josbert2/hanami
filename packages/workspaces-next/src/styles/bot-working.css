@@ -40,3 +40,5 @@
 :root:root:root[data-pref-motion="off"] .workspace-avatar.is-working::before { animation-duration: 1.6s !important; }
 /* El trazo pasa por detrás de la insignia de Claude. */
 .workspace-avatar.is-working .workspace-badge { z-index: 3; }
+/* La barra angosta ya trae su propio trazo (sidebar-mini.css): ahí no va este, o quedan dos. */
+:root:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav .workspace-avatar.is-working::before { content: none !important; }
