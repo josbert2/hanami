@@ -10,9 +10,12 @@ import { mascotSrc } from "./bots-query";
 // pegar), nombre, descripción y con qué agente corre. Crea la carpeta del bot en ~/bots y lo suma a la fila de la barra.
 // Iconos: Iconsax outline-rounded.
 
-export const BOT_MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1",
-  // Stickers de trazo-stickers (MIT, trazo.akoder.xyz): dibujos a crayón, servidos como SVG.
-  "trazo-baby-squid", "trazo-blue-minnow", "trazo-bowtie-cat", "trazo-cheering-cat", "trazo-conch-shell", "trazo-daisy-cat", "trazo-dolphin", "trazo-double-hearts", "trazo-earth", "trazo-flapjack-octopus", "trazo-flower-cat", "trazo-flower-red", "trazo-flower-yellow", "trazo-heart-burst", "trazo-heart-cat", "trazo-heart-hug", "trazo-hugging-cats", "trazo-lightning-bolt", "trazo-little-green-alien", "trazo-pearl-clam", "trazo-pink-dino", "trazo-pink-jellyfish", "trazo-puffy-cloud", "trazo-red-crab", "trazo-red-octopus", "trazo-scallop-shell", "trazo-sea-turtle", "trazo-seahorse", "trazo-shrimp", "trazo-solid-star", "trazo-sparkle-four", "trazo-stacked-cats", "trazo-star-outline", "trazo-starfish", "trazo-striped-fish", "trazo-sun-burst"];
+const PIXEL_MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1"];
+// Stickers de trazo-stickers (MIT, trazo.akoder.xyz): dibujos a crayón, servidos como SVG. Van en su propia pestaña.
+const TRAZO_MASCOTS = ["trazo-baby-squid", "trazo-blue-minnow", "trazo-bowtie-cat", "trazo-cheering-cat", "trazo-conch-shell", "trazo-daisy-cat", "trazo-dolphin", "trazo-double-hearts", "trazo-earth", "trazo-flapjack-octopus", "trazo-flower-cat", "trazo-flower-red", "trazo-flower-yellow", "trazo-heart-burst", "trazo-heart-cat", "trazo-heart-hug", "trazo-hugging-cats", "trazo-lightning-bolt", "trazo-little-green-alien", "trazo-pearl-clam", "trazo-pink-dino", "trazo-pink-jellyfish", "trazo-puffy-cloud", "trazo-red-crab", "trazo-red-octopus", "trazo-scallop-shell", "trazo-sea-turtle", "trazo-seahorse", "trazo-shrimp", "trazo-solid-star", "trazo-sparkle-four", "trazo-stacked-cats", "trazo-star-outline", "trazo-starfish", "trazo-striped-fish", "trazo-sun-burst"];
+const MASCOT_SETS = { mascotas: PIXEL_MASCOTS, trazo: TRAZO_MASCOTS } as const;
+type MascotSet = keyof typeof MASCOT_SETS;
+export const BOT_MASCOTS = [...PIXEL_MASCOTS, ...TRAZO_MASCOTS];
 export const BOT_COLORS = ["#7dd3fc", "#f5f5f4", "#c4b5fd", "#f9a8d4", "#fdba74", "#a78bfa", "#fde047", "#86efac", "#5eead4", "#94a3b8", "#262626"];
 
 // Workspaces corre los chats con Claude Code, así que «Cambiar» elige el modelo con el que corre el bot.
@@ -23,7 +26,7 @@ const BOT_MODELS = [
 ];
 
 const colorOf = (index: number) => BOT_COLORS[index % (BOT_COLORS.length - 1)];
-const wrap = (index: number) => (index + BOT_MASCOTS.length) % BOT_MASCOTS.length;
+const wrap = (index: number, length: number) => (index + length) % length;
 
 const readImage = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -59,7 +62,10 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
-  const initialIndex = initial ? Math.max(0, BOT_MASCOTS.indexOf(initial.mascot)) : 5;
+  const initialSet: MascotSet = initial?.mascot.startsWith("trazo-") ? "trazo" : "mascotas";
+  const [mascotSet, setMascotSet] = useState<MascotSet>(initialSet);
+  const mascots: readonly string[] = MASCOT_SETS[mascotSet];
+  const initialIndex = initial ? Math.max(0, MASCOT_SETS[initialSet].indexOf(initial.mascot)) : 5;
   const [mascotIndex, setMascotIndex] = useState(initialIndex);
   const [color, setColor] = useState(initial?.color ?? BOT_COLORS[5]);
   const [image, setImage] = useState<string | null>(null);
@@ -88,7 +94,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     mutationFn: () =>
       apiRequest<{ bot: { id: string; workspaceId: string } }>("/bots", {
         method: "POST",
-        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom, fromWorkspace: initial?.fromWorkspace?.id },
+        body: { name, description, mascot: mascots[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom, fromWorkspace: initial?.fromWorkspace?.id },
       }),
     onSuccess: ({ bot }) => {
       queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -115,10 +121,17 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     if (!create.isPending) create.mutate();
   };
   const step = (delta: number) => {
-    const next = wrap(mascotIndex + delta);
+    const next = wrap(mascotIndex + delta, mascots.length);
     setSlide((current) => ({ dir: delta, key: current.key + 1 }));
     setMascotIndex(next);
     setColor(colorOf(next));
+    setImage(null);
+  };
+  const pickSet = (next: MascotSet) => {
+    if (next === mascotSet) return;
+    setMascotSet(next);
+    setMascotIndex(0);
+    setColor(colorOf(0));
     setImage(null);
   };
   const takeImage = async (file: File | undefined) => {
@@ -139,10 +152,10 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     takeImage(file);
   };
   const side = (delta: number) => {
-    const index = wrap(mascotIndex + delta);
+    const index = wrap(mascotIndex + delta, mascots.length);
     return (
       <button type="button" className="bot-create-side" style={{ background: colorOf(index) }} onClick={() => step(delta)} aria-label={delta < 0 ? "Mascota anterior" : "Mascota siguiente"} tabIndex={-1}>
-        <img src={mascotSrc(BOT_MASCOTS[index] ?? "A1")} alt="" />
+        <img src={mascotSrc(mascots[index] ?? "A1")} alt="" />
       </button>
     );
   };
@@ -184,6 +197,14 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
         Vive en una carpeta de este equipo.
       </p>
 
+      <div className="bot-create-sets" role="tablist" aria-label="Tipo de mascota">
+        {([["mascotas", "Mascotas"], ["trazo", "Dibujos"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={mascotSet === id} className="bot-create-set" onClick={() => pickSet(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="bot-create-carousel">
         <button type="button" className="bot-create-arrow is-prev" onClick={() => step(-1)} aria-label="Mascota anterior">
           <ChevronIcon />
@@ -191,7 +212,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
         <div key={slide.key} className="bot-create-track" data-dir={slide.key ? (slide.dir < 0 ? "prev" : "next") : undefined}>
           {side(-1)}
           <span className="bot-create-main" style={{ background: color }}>
-            <img src={image ?? mascotSrc(BOT_MASCOTS[mascotIndex] ?? "A1")} alt="" className={image ? "is-photo" : undefined} />
+            <img src={image ?? mascotSrc(mascots[mascotIndex] ?? "A1")} alt="" className={image ? "is-photo" : undefined} />
           </span>
           {side(1)}
         </div>
