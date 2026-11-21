@@ -66,8 +66,22 @@
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon .workspace-favicon { width: 24px; height: 24px; border-radius: 7px; }
 /* The rail lines measure from their sublist: make it their containing block so they don't run up the whole bar. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .session-sublist { position: relative; }
-/* La barra angosta conserva su propio diseño: sin fila de bots ni rótulos. */
-:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav :is(.bots-strip, .bots-strip-label, .bots-list) { display: none; }
+/* La barra angosta: los bots en su propia tarjeta de vidrio, solo mascotas en columna (sin rótulos, nombres ni «Nuevo»,
+   que ya está en el «+»). En vista lista quedan solo las cabeceras con la mascota. */
+:root[data-pref-session-tabs="on"]:not([data-pref-sidebar-mini="off"]) .sidebar.has-nav {
+  & .bots-strip-label, & .bots-strip-item.is-new, & .bots-strip-name, & .bots-list-text, & .bots-list-bot > :not(.bots-list-head) { display: none; }
+  & :is(.bots-strip, .bots-list) {
+    width: var(--mini-card-width); margin: 0 auto; padding: 5px 0; box-sizing: border-box; flex: none;
+    display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: visible;
+    border-radius: 18px; background: var(--glass); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%); box-shadow: var(--glass-edge);
+  }
+  & :is(.bots-strip, .bots-list):not(:has(.bots-strip-item:not(.is-new), .bots-list-bot)) { display: none; }
+  & .bots-strip-item { width: 42px; gap: 0; }
+  & .bots-strip-item .bots-strip-mascot, & .bots-list-mascot { width: 32px; height: 32px; border-radius: 10px; }
+  & .bots-list-bot { padding: 0; }
+  & .bots-list-head { width: 42px; padding: 4px; justify-content: center; }
+  & .bots-strip-item[data-state="work"]::after { left: 25px; top: 20px; width: 14px; height: 14px; }
+}
 
 /* Opciones de bots (como el menú de Orca) y la vista en lista con sus chats. */
 .bots-strip-label { align-items: center; gap: 6px; }
