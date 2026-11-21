@@ -9,7 +9,8 @@
 // credentials (encrypted with this machine's key). Envs do travel, encrypted with your passphrase (envs.mjs). Workspace folders are per PC: a workspace made on another PC shows
 // up here once you pick its folder on this one (sync-paths.json). Bots and bot groups travel whole: their record, their
 // workspace (its folder is always ~/bots/…, so it needs no picking) and every file of their folder (SOUL, MEMORY,
-// memory/, skills, connectors, avatar). Connector logins don't: Claude Code keeps them next to your Claude login.
+// memory/, skills, connectors, avatar). Connector logins travel too (only those: your Claude login, in the same file,
+// stays), encrypted with the credentials key.
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { Resolver, lookup as systemLookup } from "node:dns";
@@ -20,7 +21,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { PREFS_NOT_SEEDED } from "./db.mjs";
 import { ACCOUNTS_DIR, prepareAccountDir } from "./profiles.mjs";
-import { adoptCredentialsKey, credentialsKeyText } from "./credentials.mjs";
+import { adoptCredentialsKey, credentialsKeyText, decryptSecret, encryptSecret } from "./credentials.mjs";
 import { openWithEnvsKey, sealWithEnvsKey } from "./envs.mjs";
 
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
@@ -461,6 +462,59 @@ const removeFolderFile = (store, id) => {
   }
 };
 
+// ── Logins de conectores: la parte mcpOAuth de ~/.claude/.credentials.json, un registro por conector ──────────
+// Viajan cifrados con la llave de las credenciales; claudeAiOauth (tu login de Claude) no se toca. Cifrar cambia el
+// resultado cada vez, así que el sellado se guarda y se reusa mientras el login no cambie. Lo que llega y esta PC
+// todavía no puede abrir (le falta la llave compartida) espera en state.mcpInbox hasta que pueda.
+const CLAUDE_CREDENTIALS_FILE = join(homedir(), ".claude", ".credentials.json");
+const mcpLoginsOnDisk = () => {
+  const records = new Map();
+  const logins = readJson(CLAUDE_CREDENTIALS_FILE, {})?.mcpOAuth ?? {};
+  state.mcpSeals ??= {};
+  // Con la llave en el resumen: si esta PC adopta la llave compartida, todo se vuelve a sellar con ella.
+  const keyDigest = hashOf(credentialsKeyText());
+  for (const [id, login] of Object.entries(logins)) {
+    const digest = hashOf([login, keyDigest]);
+    if (state.mcpSeals[id]?.digest !== digest) {
+      state.mcpSeals[id] = { digest, sealed: encryptSecret(JSON.stringify(login)) };
+      stateDirty = true;
+    }
+    records.set(id, { sealed: state.mcpSeals[id].sealed });
+  }
+  return records;
+};
+const writeMcpLogins = (changes) => {
+  const current = readJson(CLAUDE_CREDENTIALS_FILE, null);
+  if (!current) return;
+  const logins = { ...(current.mcpOAuth ?? {}) };
+  let isChanged = false;
+  for (const { id, deleted, data } of changes) {
+    if (deleted) {
+      if (logins[id]) delete logins[id], (isChanged = true);
+      continue;
+    }
+    const plain = decryptSecret(data.sealed);
+    if (plain === null) {
+      state.mcpInbox = { ...(state.mcpInbox ?? {}), [id]: data };
+      // Sin abrir no queda como sabido: si no, el escaneo lo vería faltar y lo borraría en las demás PCs.
+      delete state.known[`mcp-logins/${id}`];
+      stateDirty = true;
+      continue;
+    }
+    const login = JSON.parse(plain);
+    logins[id] = login;
+    // Lo que se acaba de escribir ya está sellado con eso: así el próximo escaneo no lo ve como cambio.
+    state.mcpSeals = { ...(state.mcpSeals ?? {}), [id]: { digest: hashOf([login, hashOf(credentialsKeyText())]), sealed: data.sealed } };
+    if (state.mcpInbox?.[id]) delete state.mcpInbox[id];
+    stateDirty = true;
+    isChanged = true;
+  }
+  if (!isChanged) return;
+  const temporary = `${CLAUDE_CREDENTIALS_FILE}.${process.pid}.sync.tmp`;
+  writeFileSync(temporary, JSON.stringify({ ...readJson(CLAUDE_CREDENTIALS_FILE, current), mcpOAuth: logins }), { mode: 0o600 });
+  renameSync(temporary, CLAUDE_CREDENTIALS_FILE);
+};
+
 // La llave de las credenciales (también cifra el token de Tareas y la llave de Doop) viaja en credentials-key.json,
 // cifrada con la frase de los envs. La primera PC la sube; las demás la adoptan y recifran lo suyo con ella. Sin la
 // frase en esta PC, las credenciales viajan igual pero acá no se pueden abrir hasta escribirla.
@@ -482,6 +536,7 @@ const syncCredentialsKey = () => {
 const localRecords = (store) => {
   if (store === "uploads") return uploadsOnDisk();
   if (FOLDER_STORES[store]) return folderFilesOnDisk(store);
+  if (store === "mcp-logins") return existsSync(CLAUDE_CREDENTIALS_FILE) ? mcpLoginsOnDisk() : null;
   if (!existsSync(fileOf(store))) return null;
   return STORES[store].adapter.extract(readJson(fileOf(store), undefined));
 };
@@ -493,7 +548,9 @@ const scan = () => {
   } catch (error) {
     status.lastError = `Llave de credenciales: ${error.message}`;
   }
-  for (const store of [...Object.keys(STORES), "uploads", ...Object.keys(FOLDER_STORES)]) {
+  // Los logins que llegaron antes que la llave: ahora que quizás se puede, se abren.
+  if (Object.keys(state.mcpInbox ?? {}).length) writeMcpLogins(Object.entries(state.mcpInbox).map(([id, data]) => ({ id, data })));
+  for (const store of [...Object.keys(STORES), "uploads", "mcp-logins", ...Object.keys(FOLDER_STORES)]) {
     const records = localRecords(store);
     if (!records) continue;
     const editedAt = STORES[store] ? Math.round(statSync(fileOf(store)).mtimeMs) : Date.now();
@@ -526,6 +583,7 @@ const scan = () => {
 
 const applyRemote = async (changes) => {
   const incoming = new Map();
+  const mcpIncoming = new Map();
   for (const change of changes) {
     const key = `${change.store}/${change.id}`;
     const known = state.known[key];
@@ -546,6 +604,10 @@ const applyRemote = async (changes) => {
       } else await downloadUpload(change.id, change.data.sha256).catch((error) => (status.lastError = `Adjunto ${change.id}: ${error.message}`));
       continue;
     }
+    if (change.store === "mcp-logins") {
+      groupInto(mcpIncoming, change.id).set(change.id, change);
+      continue;
+    }
     if (FOLDER_STORES[change.store]) {
       try {
         if (change.deleted) removeFolderFile(change.store, change.id);
@@ -559,6 +621,7 @@ const applyRemote = async (changes) => {
     }
     if (STORES[change.store]) groupInto(incoming, change.store).set(change.id, change);
   }
+  if (mcpIncoming.size) writeMcpLogins([...mcpIncoming.values()].flatMap((entries) => [...entries.values()]));
   const changedPrefs = {};
   for (const [store, storeChanges] of incoming) {
     const current = readJson(fileOf(store), undefined);
