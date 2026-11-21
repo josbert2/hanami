@@ -1,7 +1,7 @@
 /* Open workspace + its sessions as one card (Variante 2 «Tarjeta sin conector»): no rail, one-line 30px rows,
    a status dot only when the session is running, waiting or unread. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list {
-  & .ws-open-card { background: #161616; border-radius: 12px; padding: 4px; margin: 0 -4px 2px; }
+  & .ws-open-card { background: #161616; border-radius: 12px; padding: 4px; margin: 2px 0 4px; }
   & .ws-open-card > .workspace-row { padding: 6px; border-radius: 8px; background: transparent; }
   & .ws-open-card .session-rail, & .ws-open-card .session-rail-guide { display: none; }
   & .ws-open-card .session-sublist { padding: 0 0 2px; margin: 0; }
