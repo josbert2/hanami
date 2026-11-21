@@ -146,8 +146,10 @@ const MoreActions = ({ workspace, canLearn, onLearnSession }: { workspace: Works
       {isOpen ? (
         <div className="tabbar-more-menu" role="menu">
           <button type="button" role="menuitem" onClick={openPx0}>
-            <span className="tabbar-more-mono">px0</span>
-            Abrir px0
+            <span className="tabbar-more-ic">
+              <span className="tabbar-more-mono">px0</span>
+            </span>
+            <span>Abrir px0</span>
           </button>
           <button
             type="button"
@@ -159,8 +161,10 @@ const MoreActions = ({ workspace, canLearn, onLearnSession }: { workspace: Works
               onLearnSession?.();
             }}
           >
-            <LearnIcon />
-            Guardar lo aprendido
+            <span className="tabbar-more-ic">
+              <LearnIcon />
+            </span>
+            <span>Guardar lo aprendido</span>
           </button>
         </div>
       ) : null}
