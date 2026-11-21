@@ -59,6 +59,11 @@
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon .workspace-badge { position: absolute; inset: 0; width: auto; height: auto; margin: auto; border-radius: 10px; background: transparent !important; box-shadow: none !important; display: grid; place-items: center; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon .workspace-favicon { position: static; inset: auto; width: 22px; height: 22px; border-radius: 6px; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon { position: relative; display: grid; place-items: center; }
+/* El contenedor del ícono, igual que en la barra colapsada: un cuadrado relleno de esquinas suaves en vez del aro claro.
+   Con estado (trabajando, esperando, error, listo) sigue mostrando su aro. */
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon { border-radius: 12px; corner-shape: squircle; background: var(--tab-on); }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon:not(.is-ok, .is-wait, .is-error, .is-working) { box-shadow: none; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-avatar.has-project-icon .workspace-favicon { width: 24px; height: 24px; border-radius: 7px; }
 /* The rail lines measure from their sublist: make it their containing block so they don't run up the whole bar. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .session-sublist { position: relative; }
 /* La barra angosta conserva su propio diseño: sin fila de bots ni rótulos. */
