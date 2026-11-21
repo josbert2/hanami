@@ -1,0 +1,88 @@
+/* Pedido pasado a un bot (mockup tarjeta-bot-variantes, variante 2): no es tarjeta, es un evento del hilo que se lee
+   como frase. Mascota a la izquierda, titular de estado, «Ir a su chat» arriba a la derecha y la línea de estado debajo. */
+.bot-deleg {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px;
+  width: 100%; max-width: 640px; margin-top: 10px; padding: 12px 0;
+  border-block: 1px solid rgba(245, 245, 244, 0.08);
+  font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: rgba(245, 245, 244, 0.92);
+}
+.bot-deleg + .bot-deleg { margin-top: 0; border-top: 0; }
+.bot-deleg p { margin: 0; }
+
+.bot-deleg-mascot {
+  grid-row: span 2; align-self: start; margin-top: 2px;
+  width: 32px; height: 32px; border-radius: 8px; overflow: hidden; display: grid; place-items: center;
+  background: var(--bot-deleg-color, #262626);
+}
+.bot-deleg-mascot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bot-deleg-mascot img[src*="/mascotas/trazo/"] { padding: 4px; box-sizing: border-box; object-fit: contain; }
+
+.bot-deleg-title {
+  font-weight: 500; min-width: 0; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.bot-deleg-title q { color: rgba(245, 245, 244, 0.62); font-weight: 400; quotes: "«" "»"; }
+
+.bot-deleg-icon { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+.bot-deleg-link {
+  grid-row: 1; grid-column: 3; align-self: start;
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; margin-top: -4px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; color: rgba(245, 245, 244, 0.62);
+}
+.bot-deleg-link:hover { color: rgba(245, 245, 244, 0.92); background: rgba(245, 245, 244, 0.06); }
+.bot-deleg-link:focus-visible,
+.bot-deleg-answer > summary:focus-visible { outline: 2px solid #d4f36b; outline-offset: 2px; }
+
+/* Línea de estado mientras trabaja: spinner, actividad real y tiempo desde que se lo pasaste. */
+.bot-deleg-sub { grid-column: 2 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; color: rgba(245, 245, 244, 0.62); }
+.bot-deleg-activity { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-deleg-sep, .bot-deleg-time { color: rgba(245, 245, 244, 0.4); flex: none; }
+.bot-deleg-time { font-variant-numeric: tabular-nums; }
+
+.bot-deleg-spin {
+  width: 12px; height: 12px; box-sizing: border-box; flex: none; border-radius: 50%; corner-shape: round;
+  border: 1.75px solid rgba(245, 245, 244, 0.16); border-top-color: #d4f36b;
+  animation: bot-deleg-spin 0.9s linear infinite;
+}
+@keyframes bot-deleg-spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .bot-deleg-spin { animation-duration: 3s; } }
+/* Es un indicador de estado, no adorno: gira aunque el movimiento esté apagado en Preferencias. */
+:root[data-pref-motion="off"] .bot-deleg-spin { animation-duration: 0.9s !important; animation-iteration-count: infinite !important; }
+
+/* Te necesita: punto ámbar fijo en lugar del spinner. */
+.bot-deleg-dot-warn { width: 8px; height: 8px; margin-inline: 2px; flex: none; border-radius: 50%; corner-shape: round; background: #f2c063; }
+.bot-deleg[data-status="approval"] .bot-deleg-activity { color: rgba(245, 245, 244, 0.92); }
+
+/* Terminado: resumen en dos líneas y la respuesta completa a un clic. */
+.bot-deleg-done { grid-column: 2 / -1; display: grid; gap: 6px; min-width: 0; }
+.bot-deleg-summary { color: rgba(245, 245, 244, 0.92); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.bot-deleg-empty { font-size: 13px; color: rgba(245, 245, 244, 0.62); }
+.bot-deleg[data-status="failed"] .bot-deleg-empty { color: #f07a6e; }
+
+.bot-deleg-answer > summary {
+  list-style: none; display: inline-flex; align-items: center; gap: 6px; width: fit-content; cursor: pointer;
+  font-size: 13px; font-weight: 500; color: rgba(245, 245, 244, 0.62); border-radius: 6px; padding: 2px 4px; margin-left: -4px;
+}
+.bot-deleg-answer > summary::-webkit-details-marker { display: none; }
+.bot-deleg-answer > summary:hover { color: rgba(245, 245, 244, 0.92); }
+.bot-deleg-chev { rotate: -90deg; }
+.bot-deleg-answer[open] .bot-deleg-chev { rotate: 0deg; }
+.bot-deleg-lbl-close { display: none; }
+.bot-deleg-answer[open] .bot-deleg-lbl-open { display: none; }
+.bot-deleg-answer[open] .bot-deleg-lbl-close { display: inline; }
+
+/* Apertura animada nativa donde exista ::details-content; si no, abre sin transición. */
+.bot-deleg-answer::details-content { interpolate-size: allow-keywords; overflow: clip; contain: layout; }
+.bot-deleg-answer:not([open])::details-content { block-size: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .bot-deleg-chev { transition: rotate 0.2s; }
+  .bot-deleg-answer::details-content { transition: block-size 0.25s ease-in-out, content-visibility 0.25s allow-discrete; }
+}
+
+.bot-deleg-answer-body {
+  margin-top: 10px; padding: 12px 14px; border-radius: 8px;
+  background: #0d0d0d; border: 1px solid rgba(245, 245, 244, 0.08); color: rgba(245, 245, 244, 0.92);
+  max-height: 420px; overflow: auto;
+}
