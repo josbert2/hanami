@@ -51,8 +51,10 @@ export const ToolRail = () => {
       <span className="tool-rail-gap" />
       <span className="tool-rail-sep" aria-hidden="true" />
       {BOTTOM.map(button)}
+      <span className="tool-rail-sep" aria-hidden="true" />
       <div className="tool-rail-slot" id={RAIL_SLOTS.run} />
       <ToolRailLens />
+      <span className="tool-rail-sep" aria-hidden="true" />
       <ToolRailBunker />
     </nav>
   );
