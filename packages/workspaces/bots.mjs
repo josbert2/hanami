@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { syncBotPrompts } from "./bot-prompts.mjs";
+import { mcpAuthState } from "./mcp-login.mjs";
 
 const BOTS_FILE = join(homedir(), ".config", "react-scan-lens", "bots.json");
 const BOTS_DIR = join(homedir(), "bots");
@@ -335,7 +336,14 @@ export const listBotConnectors = (id) => {
   // Los MCP locales (los que corren con un comando, como los que trae un proyecto combinado) no tienen URL: van con
   // su comando, con la carpeta de tu casa abreviada en «~».
   const shortPath = (text) => String(text).replaceAll(homedir(), "~");
-  return Object.entries(readConnectors(bot)).map(([connectorId, server]) => ({ id: connectorId, url: server.url ?? "", ...(server.command ? { command: shortPath([server.command, ...(server.args ?? [])].join(" ")) } : {}) }));
+  // Los de URL dicen si Claude Code ya tiene su sesión iniciada (mcp-login.mjs): «ok» o «needed».
+  return Object.entries(readConnectors(bot)).map(([connectorId, server]) => ({ id: connectorId, url: server.url ?? "", ...(server.command ? { command: shortPath([server.command, ...(server.args ?? [])].join(" ")) } : {}), ...(server.url ? { auth: mcpAuthState(connectorId, server) } : {}) }));
+};
+
+// La configuración de un conector del bot (para iniciar o cerrar su sesión).
+export const botConnectorServer = (id, connectorId) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  return bot?.folder ? (readConnectors(bot)[connectorId] ?? null) : null;
 };
 
 // Fija (o saca, con server null) un conector del bot sin pasar por la validación de «Agregar por URL»: lo usan

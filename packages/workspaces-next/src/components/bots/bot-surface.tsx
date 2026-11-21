@@ -11,7 +11,7 @@ import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
-import { BOT_APPS, botConnectorsKey, type BotConnectorsResponse, connectorLine } from "./bot-apps";
+import { BOT_APPS, type BotConnector, botConnectorsKey, type BotConnectorsResponse, connectorLine } from "./bot-apps";
 import { AppLogo, BotAppsDialog } from "./bot-apps-dialog";
 import { formatWhen } from "@/utils/format-when";
 import {
@@ -41,6 +41,7 @@ import {
   TaskIcon,
   TimerIcon,
   TrashIcon,
+  TickIcon,
 } from "./bot-icons";
 import {
   BOT_DEFAULT_COLOR,
@@ -329,6 +330,59 @@ const BotHome = ({ bot }: { bot: Bot }) => {
 const EMPTY_LOGOS = ["slack", "google", "linear", "github"];
 
 // Conectores (como en Orca): sin ninguno, los cuatro logos y «Agregar conector»; con alguno, la lista para quitarlos.
+// Iniciar sesión en un conector desde aquí (server: mcp-login.mjs): abre la autorización en otra pestaña y pregunta
+// cada 2 s hasta que Claude Code guarda la sesión. Con sesión, el mismo botón la cierra.
+const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector }) => {
+  const queryClient = useQueryClient();
+  const [isWaiting, setIsWaiting] = useState(false);
+  const [error, setError] = useState("");
+  const refresh = () => queryClient.invalidateQueries({ queryKey: botConnectorsKey(bot.id) });
+  useEffect(() => {
+    if (!isWaiting) return;
+    const timer = window.setInterval(async () => {
+      const login = await apiRequest<{ name: string | null; status: string; error: string | null }>("/mcp-login").catch(() => null);
+      if (!login || login.name !== connector.id || login.status === "pending") return;
+      setIsWaiting(false);
+      if (login.status === "failed") setError(login.error ?? "No se completó el inicio de sesión.");
+      void refresh();
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [isWaiting]);
+  const signIn = async () => {
+    setError("");
+    const tab = window.open("about:blank", "_blank");
+    try {
+      const { url } = await apiRequest<{ url: string }>(`/bots/${bot.id}/conectores/${connector.id}/login`, { method: "POST" });
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank");
+      setIsWaiting(true);
+    } catch (caught) {
+      tab?.close();
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
+  const signOut = useMutation({
+    mutationFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${connector.id}/logout`, { method: "POST" }),
+    onSuccess: (result) => queryClient.setQueryData(botConnectorsKey(bot.id), result),
+  });
+  if (connector.auth === "ok")
+    return (
+      <button type="button" className="bot-connector-auth is-on" onClick={() => signOut.mutate()} disabled={signOut.isPending} title="Cerrar la sesión de este conector">
+        <TickIcon />
+        <span>Conectado</span>
+        <em>Cerrar sesión</em>
+      </button>
+    );
+  return (
+    <span className="bot-connector-auth-wrap">
+      <button type="button" className="bot-connector-auth" onClick={() => void signIn()} disabled={isWaiting}>
+        {isWaiting ? "Esperando…" : "Iniciar sesión"}
+      </button>
+      {error ? <em className="bot-connector-auth-error" title={error}>{error}</em> : null}
+    </span>
+  );
+};
+
 const BotConnectors = ({ bot }: { bot: Bot }) => {
   const queryClient = useQueryClient();
   const [isAdding, setIsAdding] = useState(false);
@@ -384,6 +438,7 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
                 <strong>{app?.name ?? (connector.id === "composio" ? "Composio" : connector.id)}</strong>
                 <em title={connector.command}>{connectorLine(connector, app)}</em>
               </span>
+              {connector.auth && connector.id !== "composio" && app?.signIn !== "none" ? <ConnectorSignIn bot={bot} connector={connector} /> : null}
               <button type="button" className="bot-connector-remove" onClick={() => remove.mutate(connector.id)} aria-label={`Quitar ${app?.name ?? connector.id}`} disabled={remove.isPending}>
                 <TrashIcon />
               </button>

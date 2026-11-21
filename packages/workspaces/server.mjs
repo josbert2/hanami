@@ -38,7 +38,8 @@ import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "
 import { roomServer } from "./bot-room.mjs";
 import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
-import { addBotConnector, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
+import { addBotConnector, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -5251,6 +5252,22 @@ const route = async (request, response) => {
     const result = addBotConnector(parts[2], { connectorId: body.id, url: body.url });
     if (result.error) throw new HttpError(400, result.error);
     return sendJson(response, 200, { connectors: result.connectors, github: await githubLogin() });
+  }
+  // Iniciar o cerrar la sesión de un conector desde la UI (mcp-login.mjs). La UI abre la URL y pregunta el estado.
+  if (parts[1] === "mcp-login" && !parts[2] && method === "GET") return sendJson(response, 200, mcpLoginStatus());
+  if (parts[1] === "bots" && parts[2] && parts[3] === "conectores" && parts[4] && (parts[5] === "login" || parts[5] === "logout") && method === "POST") {
+    const server = botConnectorServer(parts[2], parts[4]);
+    if (!server) throw new HttpError(404, "Ese conector no existe");
+    if (parts[5] === "logout") {
+      await mcpLogout(parts[4], server);
+      return sendJson(response, 200, { connectors: listBotConnectors(parts[2]), github: await githubLogin() });
+    }
+    try {
+      return sendJson(response, 200, await startMcpLogin(parts[4], server));
+    } catch (error) {
+      if (error instanceof McpLoginError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
   }
   if (parts[1] === "bots" && parts[2] && parts[3] === "conectores" && parts[4] && method === "DELETE") {
     const connectors = removeBotConnector(parts[2], parts[4]);

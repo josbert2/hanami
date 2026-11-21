@@ -492,3 +492,19 @@ dialog.bot-create .bot-create-linked strong { display: block; margin-bottom: 2px
 .bot-composio-wait a { color: rgba(245, 245, 244, 0.7); text-decoration: none; }
 .bot-composio-wait a:hover { color: #f5f5f4; }
 .bot-composio-wait button { border: 0; padding: 0; background: none; color: rgba(245, 245, 244, 0.45); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
+
+/* Iniciar sesión en un conector (Linear, Vercel…) desde su fila. */
+.bot-connector-auth-wrap { display: inline-flex; align-items: center; gap: 8px; min-width: 0; margin-left: auto; }
+.bot-connector-auth { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; height: 28px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: #262626; color: #f5f5f4; font: 600 12.5px Inter, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
+.bot-connector-row > .bot-connector-auth { margin-left: auto; }
+.bot-connector-auth:hover:not(:disabled) { background: #303030; }
+.bot-connector-auth:active:not(:disabled) { transform: scale(0.96); }
+.bot-connector-auth:disabled { opacity: 0.6; cursor: default; }
+.bot-connector-auth svg { width: 14px; height: 14px; color: #d4f36b; }
+.bot-connector-auth.is-on { border-color: rgba(212, 243, 107, 0.3); background: rgba(212, 243, 107, 0.08); }
+.bot-connector-auth.is-on em { display: none; font-style: normal; }
+.bot-connector-auth.is-on:hover:not(:disabled) { border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.08); }
+.bot-connector-auth.is-on:hover svg, .bot-connector-auth.is-on:hover span { display: none; }
+.bot-connector-auth.is-on:hover em { display: inline; color: #fca5a5; }
+.bot-connector-auth-error { overflow: hidden; max-width: 180px; color: #fca5a5; font: 500 12px Inter, system-ui, sans-serif; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.surface-bot .bot-connector-auth-wrap + .bot-connector-remove, .surface-bot .bot-connector-auth + .bot-connector-remove { margin-left: 0; }
