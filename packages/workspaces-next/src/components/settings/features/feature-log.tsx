@@ -1,6 +1,5 @@
 import { FEATURES } from "@legacy-ui/features/data.js";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 
 const ALL_AREAS = "Todo";
 const NEW_DATE_MARK = "4 oct";
@@ -12,14 +11,7 @@ const shotUrl = (image: string) => `/features/img/${image}.jpg`;
 export const FeatureLog = () => {
   const [area, setArea] = useState(ALL_AREAS);
   const [missingShots, setMissingShots] = useState<ReadonlySet<string>>(new Set());
-  const [zoomUrl, setZoomUrl] = useState<string | null>(null);
   const shown = FEATURES.filter((feature) => area === ALL_AREAS || feature.area === area);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && setZoomUrl(null);
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
 
   return (
     <div id="settings-features">
@@ -39,7 +31,6 @@ export const FeatureLog = () => {
                 className={`feature-shot${missingShots.has(feature.img) ? " is-missing" : ""}`}
                 data-feature-zoom={shotUrl(feature.img)}
                 aria-label={`Ver captura de ${feature.title}`}
-                onClick={() => feature.img && setZoomUrl(shotUrl(feature.img))}
               >
                 {missingShots.has(feature.img) ? null : <img src={shotUrl(feature.img)} alt="" loading="lazy" onError={() => feature.img && setMissingShots((current) => new Set(current).add(feature.img ?? ""))} />}
               </button>
@@ -56,12 +47,6 @@ export const FeatureLog = () => {
           </article>
         ))}
       </div>
-      {createPortal(
-        <div className="feature-zoom" hidden={!zoomUrl} onClick={() => setZoomUrl(null)}>
-          <img alt="" src={zoomUrl ?? undefined} />
-        </div>,
-        document.body,
-      )}
     </div>
   );
 };

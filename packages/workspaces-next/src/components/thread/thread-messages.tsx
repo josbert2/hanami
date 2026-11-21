@@ -48,7 +48,6 @@ interface ThreadMessagesProps {
   thinkingRef: RefObject<HTMLDivElement | null>;
   onChoosePermission: (permissionId: string, choice: string) => void;
   onOpenFile?: (path: string) => void;
-  onZoomImage?: (source: string) => void;
 }
 
 const LastActivityNote = ({ items }: { items: ThreadItem[] }) => {
@@ -172,7 +171,7 @@ const HIDDEN_STYLE: CSSProperties = { display: "none" };
 
 // One session's conversation. Several stay mounted (see ThreadMessages): only the active one has the #messages id,
 // takes keys and places the status line; a hidden one keeps its last props, so it doesn't render until it's back.
-const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, isLoading, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, onZoomImage, isActive, containerRef, tools }: ThreadPaneProps) => {
+const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreaming, planPermissions, isEmpty, isLoading, context, threadRef, thinkingRef, onChoosePermission, onOpenFile, isActive, containerRef, tools }: ThreadPaneProps) => {
   const queryClient = useQueryClient();
   const isLoadingOlderRef = useRef(false);
   const isActiveRef = useRef(isActive);
@@ -304,8 +303,6 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
           if (!(event.target instanceof Element)) return;
           const fileChip = event.target.closest<HTMLElement>("[data-file-chip]");
           if (fileChip) return onOpenFile?.(fileChip.dataset.fileChip ?? "");
-          const zoom = event.target.closest<HTMLElement>("[data-feature-zoom]");
-          if (zoom) return onZoomImage?.(zoom.dataset.featureZoom ?? "");
           void handleMarkdownClick(event.target);
         }}
       >

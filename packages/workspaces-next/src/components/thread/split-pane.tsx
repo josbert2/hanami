@@ -11,12 +11,11 @@ const KEY_STEP_PERCENT = 2;
 interface SplitPaneProps {
   tab: SessionTab;
   onOpenFile?: (path: string) => void;
-  onZoomImage?: (source: string) => void;
 }
 
 // Vista dividida: the divider and the second session's thread, next to the open one inside <main>. The divider drags
 // (or moves with the arrows) and both threads share the width in that ratio.
-export const SplitPane = ({ tab, onOpenFile, onZoomImage }: SplitPaneProps) => {
+export const SplitPane = ({ tab, onOpenFile }: SplitPaneProps) => {
   const percent = useSplitViewStore((state) => state.percent);
   const setPercent = useSplitViewStore((state) => state.setPercent);
   const ref = useRef<HTMLDivElement>(null);
@@ -80,7 +79,7 @@ export const SplitPane = ({ tab, onOpenFile, onZoomImage }: SplitPaneProps) => {
         onKeyDown={onKeyDown}
       />
       <PaneScopeContext.Provider value={{ workspaceId: tab.workspaceId, sessionId: tab.sessionId }}>
-        <ThreadMain composer={<SplitPaneWriteBar />} onOpenFile={onOpenFile} onZoomImage={onZoomImage} />
+        <ThreadMain composer={<SplitPaneWriteBar />} onOpenFile={onOpenFile} />
       </PaneScopeContext.Provider>
     </>
   );

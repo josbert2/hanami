@@ -49,7 +49,7 @@ export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOp
   const hasChips = Boolean(annotationPage) || parsed.fromBoard || parsed.files.length > 0 || parsed.references.length > 0 || parsed.snippets.length > 0 || parsed.checklist.length > 0;
   const hasContent = Boolean(parsed.text) || parsed.quotes.length > 0 || hasChips;
   const thumbs = images.length ? (
-    <div className="message-user-images">
+    <div className="message-user-images" data-zoom-gallery={images.join("\n")}>
       {images.slice(0, USER_IMAGES_SHOWN).map((source, index) => (
         <button key={source} type="button" className="message-user-image" data-feature-zoom={source} aria-label={`Ver imagen ${index + 1}`}>
           <img src={source} alt="" loading="lazy" />

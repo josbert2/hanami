@@ -49,7 +49,6 @@ export interface ThreadMainProps extends ThreadHeaderActions {
   onNewWorkspace?: () => void;
   onOpenBoard?: () => void;
   onOpenFile?: (path: string) => void;
-  onZoomImage?: (source: string) => void;
   onRewind?: (checkpointId: string, userItemId: string, text: string) => void;
   // Vista dividida: the second thread, drawn next to this one inside <main>.
   splitPane?: ReactNode;
@@ -72,7 +71,7 @@ const checkpointLookup = (checkpoints: Checkpoint[], sessionId: string | null) =
 
 // The open session's thread inside <main>: the empty screen without a workspace, the header, the conversation with its
 // live answer, the status line and the permission and question docks. The composer goes in its slot below the docks.
-export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorkspace, onOpenBoard, onOpenFile, onZoomImage, onRewind, onNewSession, ...headerActions }: ThreadMainProps) => {
+export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorkspace, onOpenBoard, onOpenFile, onRewind, onNewSession, ...headerActions }: ThreadMainProps) => {
   // The split view's second thread: its own header, no composer, and none of the things the open session owns (the
   // plan button, the lists history, the new-session command).
   const isSplit = useIsSplitPane();
@@ -307,7 +306,6 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
             thinkingRef={thinkingRef}
             onChoosePermission={choosePermission}
             onOpenFile={onOpenFile}
-            onZoomImage={onZoomImage}
           />
         </>
       ) : null}

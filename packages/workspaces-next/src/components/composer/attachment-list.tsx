@@ -97,7 +97,7 @@ const FileCard = ({ attachment }: { attachment: FileAttachment }) => {
   if (attachment.isImage) {
     return (
       <div className={`attachment is-image${stateClass}`} data-attachment={attachment.id} title={attachment.name}>
-        <span className="attachment-thumb">
+        <span className="attachment-thumb" data-feature-zoom={attachment.status === "uploading" ? undefined : attachment.url}>
           <img src={attachment.url} alt={attachment.name} />
           {ring}
         </span>
@@ -140,7 +140,7 @@ export const AttachmentList = () => {
   }, [uploadWaitPulse]);
 
   return (
-    <div className="attachments" id="attachments" ref={containerRef} hidden={!attachments.length}>
+    <div className="attachments" id="attachments" ref={containerRef} hidden={!attachments.length} data-zoom-gallery={attachments.flatMap((attachment) => (attachment.kind === "file" && attachment.isImage ? [attachment.url] : [])).join("\n")}>
       {attachments.map((attachment) => (
         <AttachmentCard key={attachment.id} attachment={attachment} />
       ))}

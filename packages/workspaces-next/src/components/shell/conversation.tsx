@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import { addComposerReference } from "@/components/composer/add-files";
@@ -18,7 +18,6 @@ import { playCue } from "@/components/notify/utils/play-cue";
 import { SidePanel } from "@/components/side-panel/side-panel";
 import { useSidePanel } from "@/components/side-panel/side-panel-store";
 import { useOpenFileInPanel } from "@/components/side-panel/use-open-file-in-panel";
-import { ImageZoom } from "@/components/thread/image-zoom";
 import { SplitPane } from "@/components/thread/split-pane";
 import { useSplitViewStore } from "@/components/thread/split-view-store";
 import { ThreadMain } from "@/components/thread/thread-main";
@@ -58,11 +57,9 @@ export const Conversation = () => {
   const goToView = useGoToView();
   const workspaces = useQuery(workspacesQuery);
   const viewRun = useViewRun(workspaceId, sessionId);
-  const [zoomSource, setZoomSource] = useState<string | null>(null);
   // Vista dividida: the second session, unless it is the one already open on the left.
   const splitTab = useSplitViewStore((store) => store.other);
   const isSplit = Boolean(splitTab && sessionId && splitTab.sessionId !== sessionId);
-  const closeZoom = useCallback(() => setZoomSource(null), []);
   const rewind = useRewind(workspaceId);
   const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
   // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage. Selected
@@ -105,9 +102,8 @@ export const Conversation = () => {
         onLearnSession={learnSession}
         onOpenBoard={openBoard}
         onNewWorkspace={openNewWorkspace}
-        onZoomImage={setZoomSource}
         onRewind={rewindTo}
-        splitPane={isSplit && splitTab ? <SplitPane key={splitTab.sessionId} tab={splitTab} onOpenFile={openFileInPanel} onZoomImage={setZoomSource} /> : null}
+        splitPane={isSplit && splitTab ? <SplitPane key={splitTab.sessionId} tab={splitTab} onOpenFile={openFileInPanel} /> : null}
         island={
           <>
             <Island />
@@ -120,7 +116,6 @@ export const Conversation = () => {
           ) : null
         }
       />
-      <ImageZoom source={zoomSource} onClose={closeZoom} />
       <MemoryDialog />
       <AgentProfileDialog />
       <BtwSheet workspaceId={workspaceId} sessionId={sessionId} />

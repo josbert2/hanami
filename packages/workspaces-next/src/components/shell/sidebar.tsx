@@ -7,6 +7,7 @@ import { BotsStrip } from "@/components/bots/bots-strip";
 import { MermaidDiagrams } from "@/components/mermaid/mermaid-diagrams";
 import { CodeSearchDialog } from "@/components/code-search/code-search-dialog";
 import { AppUpdateToast } from "@/components/app-update/app-update-toast";
+import { ImageZoom } from "@/components/thread/image-zoom";
 import { SentTasksWatcher } from "@/components/thread/checklist/sent-task-store";
 import { Tooltip } from "@/components/tooltip/tooltip";
 import { NewWorkspaceSplit } from "./new-workspace-split";
@@ -40,6 +41,7 @@ export const Sidebar = () => {
       <MermaidDiagrams />
       <CodeSearchDialog />
       <AppUpdateToast />
+      <ImageZoom />
       <SentTasksWatcher />
     </aside>
   );
