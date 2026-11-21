@@ -5752,6 +5752,22 @@ const route = async (request, response) => {
     const body = await readBody(request);
     const items = await loadSessionItems(workspace, parts[4], { all: true });
     const title = (await listWorkspaceSessions(workspace)).find((session) => session.sessionId === parts[4])?.title ?? "";
+    // «Pasar a un bot…» (como el «Hand to bot» de Orca): el resumen y lo que tiene que hacer van a una sesión nueva en
+    // el workspace del bot, que trabaja sobre la carpeta de este proyecto.
+    if (body.to === "bot") {
+      const bot = listBots().find((entry) => entry.id === body.botId);
+      if (!bot) throw new HttpError(404, "Ese bot no existe");
+      const botSpace = findWorkspace(botWorkspace(bot));
+      if (!botSpace) throw new HttpError(404, "No encontré el workspace del bot");
+      // El proyecto queda entre los del bot (sin enlazar sus skills): así puede trabajar en esa carpeta en este turno y
+      // en los siguientes.
+      if (!(bot.projects ?? []).some((project) => project.path === workspace.path)) updateBot(bot.id, { projects: [...(bot.projects ?? []), { workspaceId: workspace.id, name: workspace.name, path: workspace.path, linked: false }] });
+      const prompt = await buildHandoff({ workspace, title, items, target: "bot", instruction: String(body.instruction ?? "") });
+      const liveRun = startRun({ workspace: botSpace, sessionId: null, text: prompt, images: [], access: "edits", source: "bot" });
+      broadcast({ type: "workspaces" });
+      for (let waited = 0; !liveRun.sessionId && waited < HANDOFF_SESSION_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
+      return sendJson(response, 200, { workspaceId: botSpace.id, sessionId: liveRun.sessionId ?? null, chars: prompt.length });
+    }
     if (body.to === "claude") {
       const prompt = await buildHandoff({ workspace, title, items, target: "claude" });
       const previous = [...runs.values()].filter((liveRun) => liveRun.sessionId === parts[4]).at(-1)?.resumeWith ?? {};

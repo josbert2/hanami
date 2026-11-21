@@ -1,0 +1,38 @@
+/* «Pasar a un bot…» (hand-to-bot-dialog.tsx): tarjeta #1c1c1c, opciones en #262626, lima solo en «Pasar a …». */
+.hand-bot { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 24px; background: #1c1c1c; color: #f5f5f4; font: 13px/1.45 Inter, system-ui, sans-serif; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.hand-bot::backdrop { background: rgba(0, 0, 0, 0.55); }
+.hand-bot[open] { animation: hand-bot-in 180ms ease-out; }
+@keyframes hand-bot-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+.hand-bot form { display: grid; padding: 22px; }
+.hand-bot-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+.hand-bot-head div { flex: 1; min-width: 0; }
+.hand-bot-head h2 { margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
+.hand-bot-head p { margin: 2px 0 0; overflow: hidden; color: rgba(245, 245, 244, 0.55); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.hand-bot-x { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 9px; background: none; color: rgba(245, 245, 244, 0.4); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.hand-bot-x:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
+.hand-bot-x svg { width: 16px; height: 16px; fill: currentColor; }
+.hand-bot-label { margin: 0 0 8px; color: rgba(245, 245, 244, 0.55); font-size: 12.5px; font-weight: 500; }
+.hand-bot-list { display: flex; flex-direction: column; gap: 4px; max-height: 232px; margin-bottom: 18px; overflow-y: auto; }
+.hand-bot-option { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border: 1px solid transparent; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
+.hand-bot-option:hover { background: rgba(255, 255, 255, 0.04); }
+.hand-bot-option[aria-checked="true"] { border-color: rgba(255, 255, 255, 0.1); background: #262626; }
+.hand-bot-face { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; overflow: hidden; }
+.hand-bot-face img { width: 30px; height: 30px; object-fit: contain; }
+.hand-bot-text { display: flex; flex-direction: column; min-width: 0; }
+.hand-bot-text b { font-size: 13.5px; font-weight: 600; }
+.hand-bot-text small { overflow: hidden; color: rgba(245, 245, 244, 0.55); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.hand-bot-input { width: 100%; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: #141414; color: #f5f5f4; font: inherit; font-size: 13.5px; resize: vertical; outline: none; }
+.hand-bot-input:focus { border-color: rgba(255, 255, 255, 0.2); }
+.hand-bot-input::placeholder { color: rgba(245, 245, 244, 0.35); }
+.hand-bot-hint { margin: 8px 0 0; color: rgba(245, 245, 244, 0.4); font-size: 12px; text-wrap: pretty; }
+.hand-bot-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.hand-bot-error { flex: 1; margin: 0; color: #f5a524; font-size: 12.5px; }
+.hand-bot-btn { height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #262626; color: #f5f5f4; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
+.hand-bot-btn:hover { background: #303030; }
+.hand-bot-btn:active { transform: scale(0.97); }
+.hand-bot-btn.is-primary { border-color: transparent; background: #d4f36b; color: #141414; }
+.hand-bot-btn.is-primary:hover { background: #ddf583; }
+.hand-bot-btn:disabled { opacity: 0.5; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .hand-bot[open] { animation: none; }
+}

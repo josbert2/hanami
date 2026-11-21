@@ -21,7 +21,7 @@ import { BOT_DEFAULT_COLOR, botGroupsQuery, botsQuery, GROUP_PREFIX, isGroupRef 
 import { SessionTabGroupEditor } from "./session-tab-group-editor";
 import { GroupIconGlyph } from "./session-tab-group-icons";
 import { useSplitViewStore } from "./split-view-store";
-import { CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, GroupLeaveIcon, GroupNewIcon, LinkIcon, SplitIcon, UnsplitIcon, MoveLeftIcon, MoveRightIcon, NewSessionIcon, ReopenIcon, RenameIcon } from "./session-tab-menu-icons";
+import { BotIcon, CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, GroupLeaveIcon, GroupNewIcon, LinkIcon, SplitIcon, UnsplitIcon, MoveLeftIcon, MoveRightIcon, NewSessionIcon, ReopenIcon, RenameIcon } from "./session-tab-menu-icons";
 import { SessionTabIcon, shortTitle, TAB_SHORTCUT_KEYS, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
@@ -45,6 +45,7 @@ import { TabBeam } from "./tab-beam";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { notify } from "@/components/notify/notify";
 import { continueInNewSession } from "@/components/composer/utils/continue-in-new-session";
+import { HandToBotDialog } from "./hand-to-bot-dialog";
 
 interface SessionTabsProps {
   workspaces: Workspace[];
@@ -167,6 +168,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   // «Cambiar nombre» (menu or double click): the tab's title turns into a field; Enter saves it as the session's title.
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const [handTab, setHandTab] = useState<ShownTab | null>(null);
   const saveTitle = async (tab: ShownTab, title: string) => {
     setRenamingKey(null);
     const next = title.trim();
@@ -612,6 +614,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               },
             },
             { label: "Pasar a Codex", icon: <CodexIcon />, hint: "Terminal", onSelect: () => void handOffToCodex(tab) },
+            { label: "Pasar a un bot…", icon: <BotIcon />, onSelect: () => setHandTab(tab) },
           ],
       tab.isDraft
         ? []
@@ -1014,6 +1017,18 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         {announcement}
       </span>
       <SessionTabsNotice onUndo={undoClose} />
+      {handTab?.sessionId ? (
+        <HandToBotDialog
+          workspaceId={handTab.workspaceId}
+          sessionId={handTab.sessionId}
+          title={handTab.title}
+          onClose={() => setHandTab(null)}
+          onDone={({ botName, workspaceId, sessionId }) => {
+            const open = () => (sessionId ? void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } }) : void navigate({ to: "/w/$workspaceId", params: { workspaceId } }));
+            notify({ kind: "finished", title: `${botName} se hizo cargo`, body: "Trabaja en una sesión suya con el resumen de esta.", actions: [{ label: "Ver", tone: "primary", run: open }], onOpen: open });
+          }}
+        />
+      ) : null}
     </div>
   );
 };
