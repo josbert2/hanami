@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { memo, useMemo } from "react";
+import { botImage, botsQuery } from "@/components/bots/bots-query";
 import { AgentAvatarCanvas } from "./agent-avatar-canvas";
 import { renderMarkdown } from "./markdown/render-markdown";
 import { TASK_AGENT_AVATAR_PX, TASK_DETAIL_DELAY_BASE_MS, TASK_DETAIL_DELAY_STEP_MS, TASK_STAGGER_MS } from "./thread-constants";
@@ -27,14 +29,19 @@ const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: num
   const isRunning = card.status === "running" || card.status === "pending";
   const canOpen = card.steps.length > 0 || Boolean(card.output);
   const pill = PILLS[card.status];
+  const bots = useQuery({ ...botsQuery, enabled: card.bot !== undefined }).data?.bots;
+  const wanted = card.bot?.trim().toLocaleLowerCase();
+  const bot = wanted ? bots?.find((candidate) => candidate.id === wanted || candidate.name.toLocaleLowerCase() === wanted) : undefined;
   const outputHtml = useMemo(() => (isOpen && card.output ? renderMarkdown(card.output) : ""), [isOpen, card.output]);
   return (
     <div className={`subagent-card${enterClass}`} onAnimationEnd={onAnimationEnd} data-open={isOpen} data-status={card.status} style={{ "--stagger": `${index * TASK_STAGGER_MS}ms` }}>
       <div className="subagent-top">
         <span className="subagent-avatar">
-          {card.agent ? <AgentAvatarCanvas avatar={card.agent.avatar ?? {}} sizePx={TASK_AGENT_AVATAR_PX} hasInlineSize={false} className={`task-agent${isRunning ? " is-working" : ""}`} title={card.agent.name} /> : <span className="subagent-avatar-blank" />}
+          {bot ? (
+            <img className={`subagent-bot${isRunning ? " is-working" : ""}`} src={botImage(bot)} alt="" style={{ background: bot.color ?? "#262626" }} />
+          ) : card.agent ? <AgentAvatarCanvas avatar={card.agent.avatar ?? {}} sizePx={TASK_AGENT_AVATAR_PX} hasInlineSize={false} className={`task-agent${isRunning ? " is-working" : ""}`} title={card.agent.name} /> : <span className="subagent-avatar-blank" />}
         </span>
-        <span className="subagent-name">{card.name}</span>
+        <span className="subagent-name">{bot?.name ?? card.name}</span>
         <span className={pill.className}>
           {isRunning ? <i className="subagent-spin" aria-hidden="true" /> : null}
           {pill.label}
@@ -65,7 +72,7 @@ const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: num
         </div>
       ) : null}
       <div className="subagent-foot">
-        <span className="subagent-meta">{isRunning ? `Paso ${card.stepCount + 1} · ${card.current}` : stepsLabel(card.stepCount)}</span>
+        <span className="subagent-meta">{card.bot !== undefined ? (isRunning ? card.current : "Turno en la sala") : isRunning ? `Paso ${card.stepCount + 1} · ${card.current}` : stepsLabel(card.stepCount)}</span>
         {canOpen && !isRunning ? (
           <button type="button" className={isOpen ? "subagent-toggle is-on" : "subagent-toggle"} aria-expanded={isOpen} onClick={() => setToggle("openTaskRows", card.key, !isOpen)}>
             {isOpen ? "Ocultar" : card.steps.length ? "Ver pasos" : "Ver respuesta"}

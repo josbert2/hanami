@@ -10,4 +10,6 @@ export const softExit = (tool: ToolItem) => {
 export const isFailure = (tool: ToolItem) => tool.status === "error" && !softExit(tool);
 export const isPlumbing = (tool: ToolItem) => tool.name === "ToolSearch" && String(tool.input?.query ?? "").startsWith("select:");
 export const TASK_TOOLS = new Set(["TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "TodoWrite"]);
-export const SUBAGENT_TOOLS = new Set(["Task", "Agent"]);
+// mcp__sala__turno_de: el moderador de una sala le da el turno a un bot; sale como tarjeta, con la mascota del bot.
+export const BOT_TURN_TOOL = "mcp__sala__turno_de";
+export const SUBAGENT_TOOLS = new Set(["Task", "Agent", BOT_TURN_TOOL]);

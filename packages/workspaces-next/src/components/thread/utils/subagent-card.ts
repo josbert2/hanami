@@ -1,6 +1,7 @@
 import { SUBAGENT_DETAIL_STEPS } from "../thread-constants";
 import type { LibraryAgent, TaskDetail, TaskRowStatus, ToolItem } from "../thread-types";
 import { chipLabel, chipText } from "./tool-labels";
+import { BOT_TURN_TOOL } from "./tool-status";
 
 export interface SubagentStep extends TaskDetail {
   isFailed: boolean;
@@ -9,6 +10,8 @@ export interface SubagentStep extends TaskDetail {
 export interface SubagentCardData {
   key: string;
   agent?: LibraryAgent;
+  // Turno de un bot en la sala: su nombre o id, para buscar su mascota.
+  bot?: string;
   name: string;
   task: string;
   status: TaskRowStatus;
@@ -43,7 +46,26 @@ const plainText = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+const botTurnCard = (tool: ToolItem): SubagentCardData => {
+  const bot = String(tool.input?.bot ?? "");
+  // La respuesta llega como «**Nombre:** texto»; el nombre ya está en la tarjeta.
+  const output = tool.status === "running" ? "" : String(tool.output ?? "").replace(/^\*\*[^*]+:\*\*\s*/, "").trim();
+  return {
+    key: tool.id,
+    bot,
+    name: bot || "Bot",
+    task: String(tool.input?.mensaje ?? "") || "Su turno en la sala",
+    status: tool.status === "running" ? "running" : tool.status === "error" ? "failed" : "done",
+    stepCount: 0,
+    current: "Pensando su respuesta",
+    summary: plainText(output),
+    output,
+    steps: [],
+  };
+};
+
 export const subagentCard = (tool: ToolItem, agents: LibraryAgent[]): SubagentCardData => {
+  if (tool.name === BOT_TURN_TOOL) return botTurnCard(tool);
   const children = tool.children ?? [];
   const agent = agents.find((candidate) => candidate.id === tool.input?.subagent_type);
   const last = children.at(-1);

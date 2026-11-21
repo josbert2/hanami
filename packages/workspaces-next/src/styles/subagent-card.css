@@ -52,3 +52,10 @@
 .subagent-output > :last-child { margin-bottom: 0; }
 .subagent-output :is(p, li) { font-size: 12.5px; line-height: 1.5; }
 .subagent-output :is(h1, h2, h3, h4) { font-size: 13px; margin: 10px 0 4px; }
+
+/* Turno de un bot: su mascota en una ficha de su color; respira mientras contesta. */
+.subagent-bot { width: 22px; height: 22px; border-radius: 7px; object-fit: cover; }
+.subagent-bot[src*="/mascotas/trazo/"] { padding: 3px; object-fit: contain; }
+.subagent-bot.is-working { animation: subagent-bot-breathe 1.6s ease-in-out infinite; }
+@keyframes subagent-bot-breathe { 50% { transform: scale(0.9); } }
+@media (prefers-reduced-motion: reduce) { .subagent-bot.is-working { animation: none; } }
