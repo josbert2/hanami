@@ -26,6 +26,7 @@ import "./styles/local-file-chip.css";
 import "./styles/sidebar-premium.css";
 import "./styles/bot-working.css";
 import "./styles/bot-delegation.css";
+import "./styles/nav-head-premium.css";
 
 startPrefsMirror();
 

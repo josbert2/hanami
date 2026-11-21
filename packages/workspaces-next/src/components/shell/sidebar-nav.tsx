@@ -47,6 +47,7 @@ export const SidebarNavHead = () => {
           <span>Workspaces</span>
         </button>
         <div className="nav-head-actions">
+          <span className="nav-head-pill" aria-hidden="true" />
           <button type="button" className="nav-head-action" aria-label="Archivados" data-tip="Sesiones archivadas" onClick={openArchive}>
             {/* Iconsax "box", linear */}
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -59,10 +60,13 @@ export const SidebarNavHead = () => {
           <NewWorkspaceSplit isCompact />
         </div>
       </div>
-      <button type="button" className="nav-search" aria-label="Buscar o ir a una sección" data-tip="Buscar o ir a… (Ctrl K)" onClick={openPalette}>
+      <button type="button" className="nav-search" aria-label="Buscar o ir a una sección" data-tip="Buscar o ir a… (Ctrl K)" onClick={openPalette} onPointerMove={(event) => event.currentTarget.style.setProperty("--glow-x", `${event.clientX - event.currentTarget.getBoundingClientRect().left}px`)}>
         <SearchIcon />
         <span>Buscar o ir a…</span>
-        <kbd>Ctrl K</kbd>
+        <span className="nav-search-keys">
+          <kbd>Ctrl</kbd>
+          <kbd>K</kbd>
+        </span>
       </button>
     </div>
   );
