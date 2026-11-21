@@ -36,7 +36,7 @@ import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, scheduledAutomationPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
-import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
+import { addedFacts, factKey, forgetFact, logLearning, memoryFilesSince, readLearning, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
@@ -787,7 +787,10 @@ const protectBotMemory = (liveRun) => {
   if (!bot?.folder) return;
   const forgotten = new Set((memoryForgets.get(bot.id) ?? []).filter((entry) => entry.at >= liveRun.startedAt).map((entry) => entry.key));
   const now = readMemory(bot);
-  const lost = removedFacts(liveRun.memory.before, now).filter(({ line }) => !forgotten.has(factKey(line)));
+  const removed = removedFacts(liveRun.memory.before, now);
+  const learned = { added: addedFacts(liveRun.memory.before, now), forgotten: removed.filter(({ line }) => forgotten.has(factKey(line))).map(({ line }) => line), files: memoryFilesSince(bot, liveRun.startedAt) };
+  if (learned.added.length || learned.forgotten.length || learned.files.length) logLearning(bot, { at: Date.now(), runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, title: liveRun.title, ...learned });
+  const lost = removed.filter(({ line }) => !forgotten.has(factKey(line)));
   if (!lost.length) return;
   writeFileSync(join(bot.folder, "MEMORY.md"), restoreFacts(now, lost));
   console.log(`[bots] ${bot.name}: volvieron ${lost.length} línea(s) de MEMORY.md que se borraron sin «olvidar»`);
@@ -5209,6 +5212,11 @@ const route = async (request, response) => {
       if (!writeBotFile(parts[2], name, body.text)) throw new HttpError(400, "Ese archivo no se puede editar desde acá");
       return sendJson(response, 200, { ok: true });
     }
+  }
+  if (parts[1] === "bots" && parts[2] && parts[3] === "aprendizaje" && method === "GET") {
+    const bot = listBots().find((entry) => entry.id === parts[2]);
+    if (!bot?.folder) throw new HttpError(404, "Ese bot no existe");
+    return sendJson(response, 200, { entries: readLearning(bot) });
   }
   // «Olvidar»: la única forma en que un bot saca o cambia una línea de MEMORY.md sin que vuelva al terminar su turno.
   if (parts[1] === "bots" && parts[2] && parts[3] === "memoria" && parts[4] === "olvidar" && method === "POST") {

@@ -51,7 +51,7 @@ export const DEFAULT_AUTOMATIONS: BotAutomation[] = [
 ];
 export const DEFAULT_NOTIFICATIONS: BotNotifications = { permission: true, done: true, failed: true };
 
-export type BotPanelView = "inicio" | "conectores" | "chats" | "archivos" | "prompts" | "ajustes" | { file: string };
+export type BotPanelView = "inicio" | "conectores" | "chats" | "archivos" | "prompts" | "ajustes" | "aprendizaje" | { file: string };
 
 interface BotPanelState {
   botId: string | null;

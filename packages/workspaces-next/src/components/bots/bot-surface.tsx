@@ -60,7 +60,7 @@ import {
 // El panel de un bot (como en Orca): vive en el panel lateral, al lado del chat que estés mirando. Inicio (qué tiene
 // en curso, sus automatizaciones y un compositor para pedirle algo), Conectores, Chats, Archivos y sus Ajustes.
 
-const TABS: { id: Exclude<BotPanelView, "ajustes" | { file: string }>; label: string; Icon: () => ReactNode }[] = [
+const TABS: { id: Exclude<BotPanelView, "ajustes" | "aprendizaje" | { file: string }>; label: string; Icon: () => ReactNode }[] = [
   { id: "inicio", label: "Inicio", Icon: HomeIcon },
   { id: "conectores", label: "Conectores", Icon: LinkIcon },
   { id: "chats", label: "Chats", Icon: ChatsIcon },
@@ -144,7 +144,7 @@ export const BotSurface = ({ isActive }: { isActive: boolean }) => {
   const { botId, view, setView } = useBotPanelStore(useShallow((state) => ({ botId: state.botId, view: state.view, setView: state.setView })));
   const bots = useQuery({ ...botsQuery, enabled: isActive });
   const bot = bots.data?.bots.find((entry) => entry.id === botId);
-  const isTab = typeof view === "string" && view !== "ajustes";
+  const isTab = typeof view === "string" && view !== "ajustes" && view !== "aprendizaje";
 
   return (
     <div className="surface-bot" id="surface-bot">
@@ -172,6 +172,7 @@ export const BotSurface = ({ isActive }: { isActive: boolean }) => {
             {view === "archivos" ? <BotFiles bot={bot} /> : null}
             {view === "prompts" ? <BotPrompts bot={bot} /> : null}
             {view === "ajustes" ? <BotSettings bot={bot} /> : null}
+            {view === "aprendizaje" ? <BotLearning bot={bot} /> : null}
             {typeof view === "object" ? <BotFile bot={bot} name={view.file} /> : null}
           </div>
         </>
@@ -487,6 +488,102 @@ const BotChats = ({ bot }: { bot: Bot }) => {
   );
 };
 
+interface LearningEntry {
+  at: number;
+  sessionId: string | null;
+  title: string;
+  added: string[];
+  forgotten: string[];
+  files: string[];
+  isFromMemory?: boolean;
+}
+
+const DATED_FACT = /^\s*[-*]\s+(\d{4}-\d{2}-\d{2})(?:\s*[:–—-]\s*|\s+)(.+)$/;
+const dayLabel = (at: number) => new Date(at).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+
+// Historial de aprendizaje: lo que el bot sumó u olvidó de su memoria en cada chat, del más nuevo al más viejo. Las
+// líneas fechadas de MEMORY.md de antes de que existiera el historial salen como «Ya lo sabía».
+const BotLearning = ({ bot }: { bot: Bot }) => {
+  const setView = useBotPanelStore((state) => state.setView);
+  const openChat = useOpenBotChat(bot);
+  const log = useQuery({ queryKey: ["bots", bot.id, "aprendizaje"], queryFn: () => apiRequest<{ entries: LearningEntry[] }>(`/bots/${bot.id}/aprendizaje`) });
+  const memory = useQuery({ queryKey: ["bots", bot.id, "archivo", "MEMORY.md"], queryFn: () => apiRequest<{ text: string }>(`/bots/${bot.id}/archivos/MEMORY.md`) });
+  const logged = log.data?.entries ?? [];
+  const firstLogged = logged.at(-1)?.at ?? Infinity;
+  const fromMemory = new Map<string, string[]>();
+  for (const line of (memory.data?.text ?? "").split(/\r?\n/)) {
+    const match = DATED_FACT.exec(line);
+    if (match && new Date(`${match[1]}T12:00`).getTime() < firstLogged) fromMemory.set(match[1]!, [...(fromMemory.get(match[1]!) ?? []), match[2]!]);
+  }
+  const entries: LearningEntry[] = [
+    ...logged,
+    ...[...fromMemory].sort(([a], [b]) => b.localeCompare(a)).map(([day, added]) => ({ at: new Date(`${day}T12:00`).getTime(), sessionId: null, title: "Ya estaba en su memoria", added, forgotten: [], files: [], isFromMemory: true })),
+  ];
+  const days = entries.reduce<{ day: string; entries: LearningEntry[] }[]>((list, entry) => {
+    const day = dayLabel(entry.at);
+    if (list.at(-1)?.day === day) list.at(-1)!.entries.push(entry);
+    else list.push({ day, entries: [entry] });
+    return list;
+  }, []);
+  return (
+    <div className="bot-panel-file">
+      <header className="bot-panel-crumbs">
+        <button type="button" onClick={() => setView("ajustes")} aria-label="Volver a Ajustes">
+          <ChevronIcon />
+        </button>
+        <span>{bot.name} /</span>
+        <strong>Historial de aprendizaje</strong>
+      </header>
+      <div className="bot-panel-scroll bot-learning">
+        {!entries.length ? (
+          <p className="bot-panel-card-empty">{log.isLoading || memory.isLoading ? "Cargando…" : `${bot.name} todavía no guardó nada en su memoria. Cuando sume u olvide algo en un chat, sale acá.`}</p>
+        ) : (
+          days.map(({ day, entries: dayEntries }) => (
+            <section key={day} className="bot-learning-day">
+              <p className="bot-panel-label">{day}</p>
+              {dayEntries.map((entry) => (
+                <article key={`${entry.at}-${entry.title}`} className="bot-learning-entry">
+                  <header>
+                    {entry.sessionId ? (
+                      <button type="button" onClick={() => void openChat(entry.sessionId!)} title="Abrir ese chat">
+                        {entry.title || "Chat sin título"}
+                      </button>
+                    ) : (
+                      <span>{entry.title}</span>
+                    )}
+                    {entry.isFromMemory ? null : <time>{new Date(entry.at).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</time>}
+                  </header>
+                  {entry.added.length ? (
+                    <ul>
+                      {entry.added.map((line) => (
+                        <li key={line} className="is-added">{line.replace(/^\s*[-*]\s+/, "")}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {entry.forgotten.length ? (
+                    <ul>
+                      {entry.forgotten.map((line) => (
+                        <li key={line} className="is-forgotten">{line.replace(/^\s*[-*]\s+/, "")}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {entry.files.length ? (
+                    <p className="bot-learning-files">
+                      {entry.files.map((file) => (
+                        <span key={file}>{file}</span>
+                      ))}
+                    </p>
+                  ) : null}
+                </article>
+              ))}
+            </section>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
 interface BotFileEntry {
   name: string;
   isFolder: boolean;
@@ -744,6 +841,7 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
         <div className="bot-panel-card">
           <Row Icon={SmileIcon} title="Alma" detail="SOUL.md" onClick={() => setView({ file: "SOUL.md" })} />
           <Row Icon={BookIcon} title="Memoria" detail="MEMORY.md" onClick={() => setView({ file: "MEMORY.md" })} />
+          <Row Icon={TimerIcon} title="Historial de aprendizaje" detail="Qué sumó y qué olvidó en cada chat" onClick={() => setView("aprendizaje")} />
           <Row Icon={CodeIcon} title="Prompts" detail="Reglas, primera vez, automatizaciones y habilidades" onClick={() => setView("prompts")} />
         </div>
 
