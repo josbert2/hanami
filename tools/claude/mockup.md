@@ -18,7 +18,8 @@ Arma un mockup siguiendo mi forma de diseñar. Pedido: $ARGUMENTS
 2. Su primera línea (`skills: …`) lista skills de diseño: cárgalas con la herramienta Skill y úsalas como criterio de calidad, siempre por debajo de mis reglas.
 3. Usa los tokens de la página tal cual, con sus nombres de variable (`var(--primary)`, `var(--border)`…). No inventes paleta.
 4. Usa los textos y datos reales del componente, no lorem ipsum.
-5. Iconos: si existe `~/.config/agentation/diseno.json` con `iconos`, todos salen de esa librería y estilo. Búscalos con `mcp__mobbin-pro__search_icons` (set y style de ese archivo) y pega el SVG de `mcp__mobbin-pro__get_icon` con `currentColor`. Nada de emojis ni iconos dibujados a mano.
+5. Antes de escribir el HTML/CSS/JS, consulta Modern Web Guidance (skill `modern-web-guidance`, o `npx modern-web-guidance@latest search "<tema>"`) y usa la solución nativa que recomiende: popover, dialog, anchor positioning, container queries, view transitions… en vez de JS o librerías viejas.
+6. Iconos: si existe `~/.config/agentation/diseno.json` con `iconos`, todos salen de esa librería y estilo. Búscalos con `mcp__mobbin-pro__search_icons` (set y style de ese archivo) y pega el SVG de `mcp__mobbin-pro__get_icon` con `currentColor`. Nada de emojis ni iconos dibujados a mano.
 
 ## 3. Referencia
 

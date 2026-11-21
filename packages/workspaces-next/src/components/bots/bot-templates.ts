@@ -123,6 +123,25 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     triggers: [{ name: "Cuando la réplica pasa la paridad", detail: "Te propone el lanzamiento", when: "Al momento" }],
   },
   {
+    id: "frontend-guidance",
+    name: "Frontend Guidance",
+    category: "codigo",
+    mascot: "Q1",
+    color: "#d4f36b",
+    summary: "Hace mockups y arreglos de front con lo nativo del navegador, según Modern Web Guidance.",
+    description: "Arma mockups y arregla front (HTML, CSS y JS de cliente) consultando primero Modern Web Guidance de Chrome, para usar popover, dialog, anchor positioning, container queries o view transitions en vez de JS y librerías viejas.",
+    sample: ["El tooltip del chip ahora usa anchor positioning: borré 40 líneas de cálculo de posición en JS.", "legacy-scan encontró 3 modales hechos a mano: ¿los paso a <dialog>?"],
+    firstSteps: "Pregunta qué pantalla o componente tocar (mockup nuevo o arreglo). Busca la guía con modern-web-guidance antes de escribir código, aplica la solución nativa con un fallback liviano y muestra una captura del resultado. Con un repo, puede correr legacy-scan para listar patrones viejos, sin cambiar nada hasta que lo autorices.",
+    skills: [
+      { name: "modern-web-guidance", detail: "Busca y trae la guía de la API moderna del navegador para lo que va a construir, con su compatibilidad." },
+      { name: "frontend-design", detail: "Cuida jerarquía, espaciado y estados del diseño." },
+    ],
+    triggers: [
+      { name: "Cuando pides un mockup", detail: "Consulta la guía y arma el mockup con lo nativo", when: "Al momento" },
+      { name: "Cuando hay un arreglo de front", detail: "Revisa si hay una solución nativa antes de parchar con JS", when: "Al momento" },
+    ],
+  },
+  {
     id: "revision-pr",
     name: "Revisión de PR",
     category: "codigo",
