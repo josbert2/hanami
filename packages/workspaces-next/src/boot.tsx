@@ -21,6 +21,7 @@ import "./styles/composer-glass.css";
 import "./styles/palette-glass.css";
 import "./styles/subagent-card.css";
 import "./styles/permission-term.css";
+import "./styles/sidebar-session-card.css";
 
 startPrefsMirror();
 

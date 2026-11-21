@@ -123,8 +123,11 @@ export const WorkspaceList = () => {
   const renderRow = (workspace: Workspace) => {
     const isCurrent = workspace.id === currentWorkspaceId;
     const currentSessions = isCurrent ? (sessions.data ?? []) : [];
+    const hasSublist = Boolean(isCurrent && currentSessions.length && !sessionsCollapsed);
+    // The open workspace and its sessions read as one card (no connector lines), see sidebar-session-card.css.
+    const Wrap = hasSublist ? "div" : Fragment;
     return (
-      <Fragment key={workspace.id}>
+      <Wrap key={workspace.id} {...(hasSublist && { className: "ws-open-card" })}>
         <WorkspaceRow
           workspace={workspace}
           runState={workspaceRunState(live, workspace.id)}
@@ -144,8 +147,8 @@ export const WorkspaceList = () => {
           onTogglePin={onTogglePin}
           onSettings={openWorkspaceSettings}
         />
-        {isCurrent && currentSessions.length && !sessionsCollapsed ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
-      </Fragment>
+        {hasSublist ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
+      </Wrap>
     );
   };
 
