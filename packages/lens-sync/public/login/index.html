@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inicia sesión · Lens</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#141414">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/login/login.css?v=1">
+<script src="/login/login.js?v=1" defer></script>
+</head>
+<body>
+<main class="login">
+  <img class="login-logo" src="/assets/icon-128.png" alt="" width="64" height="64">
+  <h1>Inicia sesión en Lens</h1>
+  <p class="login-sub" id="sub">Tu cuenta guarda tus bots, conectores y ajustes en todas tus PCs.</p>
+
+  <form class="login-card" id="form" novalidate>
+    <label for="email">Correo</label>
+    <input id="email" name="email" type="email" autocomplete="username" required autofocus>
+    <label for="password">Contraseña</label>
+    <span class="login-pass">
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="button" id="peek" aria-label="Mostrar la contraseña" title="Mostrar la contraseña">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.0001 16.3299C9.61008 16.3299 7.67008 14.3899 7.67008 11.9999C7.67008 9.60992 9.61008 7.66992 12.0001 7.66992C14.3901 7.66992 16.3301 9.60992 16.3301 11.9999C16.3301 14.3899 14.3901 16.3299 12.0001 16.3299ZM12.0001 9.16992C10.4401 9.16992 9.17008 10.4399 9.17008 11.9999C9.17008 13.5599 10.4401 14.8299 12.0001 14.8299C13.5601 14.8299 14.8301 13.5599 14.8301 11.9999C14.8301 10.4399 13.5601 9.16992 12.0001 9.16992Z"/><path d="M12.0001 21.0205C8.24008 21.0205 4.69008 18.8205 2.25008 15.0005C1.19008 13.3505 1.19008 10.6605 2.25008 9.00047C4.70008 5.18047 8.25008 2.98047 12.0001 2.98047C15.7501 2.98047 19.3001 5.18047 21.7401 9.00047C22.8001 10.6505 22.8001 13.3405 21.7401 15.0005C19.3001 18.8205 15.7501 21.0205 12.0001 21.0205ZM12.0001 4.48047C8.77008 4.48047 5.68008 6.42047 3.52008 9.81047C2.77008 10.9805 2.77008 13.0205 3.52008 14.1905C5.68008 17.5805 8.77008 19.5205 12.0001 19.5205C15.2301 19.5205 18.3201 17.5805 20.4801 14.1905C21.2301 13.0205 21.2301 10.9805 20.4801 9.81047C18.3201 6.42047 15.2301 4.48047 12.0001 4.48047Z"/></svg>
+      </button>
+    </span>
+    <p class="login-error" id="error" role="alert" hidden></p>
+    <button type="submit" class="login-submit" id="submit">Iniciar sesión</button>
+  </form>
+  <p class="login-foot" id="foot">¿No tienes cuenta? Pídesela a quien administra tu Lens Sync.</p>
+</main>
+</body>
+</html>

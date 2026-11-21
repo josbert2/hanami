@@ -99,6 +99,21 @@ const createDevice = async (userId, name) => {
   return { id, name, token };
 };
 
+// Códigos del login web: de un solo uso y por 2 minutos.
+const WEB_LOGIN_CODE_MS = 2 * 60_000;
+const webLoginCodes = new Map();
+setInterval(() => {
+  for (const [code, entry] of webLoginCodes) if (entry.expiresAt < Date.now()) webLoginCodes.delete(code);
+}, 60_000).unref();
+const loopbackRedirect = (value) => {
+  try {
+    const target = new URL(String(value ?? ""));
+    return target.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(target.hostname) ? target : null;
+  } catch {
+    return null;
+  }
+};
+
 // Login attempts per address: after too many failures in a window, that address waits.
 const loginFailures = new Map();
 const isLockedOut = (address) => {
@@ -274,6 +289,36 @@ const route = async (request, response) => {
     loginFailures.delete(address);
     const device = await createDevice(user.id, String(deviceName ?? "").trim() || "PC");
     return sendJson(response, 200, { token: device.token, device: { id: device.id, name: device.name }, user: { email: user.email } });
+  }
+
+  // Login web (public/login, como el de Orca): la página manda correo y contraseña, se crea la sesión de esa PC y el
+  // navegador vuelve a la app local con un código de un solo uso; la app lo canjea por el token. El token nunca pasa por
+  // la URL, y solo se vuelve a una dirección de esta misma PC (127.0.0.1 o localhost), como las apps nativas en OAuth.
+  if (parts[1] === "auth" && parts[2] === "web-login" && method === "POST") {
+    const address = clientAddress(request);
+    if (isLockedOut(address)) throw new HttpError(429, "Demasiados intentos. Espera unos minutos.");
+    const { email, password, device: deviceName, redirect, state } = await readJson(request);
+    const back = loopbackRedirect(redirect);
+    if (!back) throw new HttpError(400, "La app tiene que abrir esta página desde la misma PC");
+    const [[user]] = await pool.query("SELECT id, email, password_hash FROM users WHERE email = ?", [normalizeEmail(email)]);
+    if (!user || !(await verifyPassword(password ?? "", user.password_hash))) {
+      noteFailure(address);
+      throw new HttpError(401, "Correo o contraseña incorrectos");
+    }
+    loginFailures.delete(address);
+    const device = await createDevice(user.id, String(deviceName ?? "").trim() || "PC");
+    const code = randomBytes(24).toString("base64url");
+    webLoginCodes.set(code, { expiresAt: Date.now() + WEB_LOGIN_CODE_MS, session: { token: device.token, device: { id: device.id, name: device.name }, user: { email: user.email } } });
+    back.searchParams.set("code", code);
+    if (state) back.searchParams.set("state", String(state));
+    return sendJson(response, 200, { redirect: back.toString() });
+  }
+  if (parts[1] === "auth" && parts[2] === "exchange" && method === "POST") {
+    const { code } = await readJson(request);
+    const entry = webLoginCodes.get(String(code ?? ""));
+    webLoginCodes.delete(String(code ?? ""));
+    if (!entry || entry.expiresAt < Date.now()) throw new HttpError(400, "El código venció. Inicia sesión de nuevo.");
+    return sendJson(response, 200, entry.session);
   }
 
   // The phone app follows the account's PCs live through here (relay.mjs).

@@ -41,7 +41,7 @@ import { ComposioError, botComposio, composioConnection, composioStatus, connect
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
-import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
+import { changeSyncPassword, checkSync, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
@@ -5009,6 +5009,25 @@ const route = async (request, response) => {
       const status = await configureSync(await readBody(request));
       phoneRelay.restart();
       return sendJson(response, 200, status);
+    }
+    // Login web: abre la página de Lens Sync, que vuelve acá (callback) con un código de un solo uso.
+    if (parts[2] === "web-login" && method === "POST") {
+      return sendJson(response, 200, startWebLogin({ url: (await readBody(request)).url, callback: `http://127.0.0.1:${PORT}/api/sync/callback` }));
+    }
+    if (parts[2] === "callback" && method === "GET") {
+      let title = "Listo, ya entraste";
+      let detail = "Tus bots, conectores y ajustes se están sincronizando. Puedes cerrar esta pestaña y volver a Workspaces.";
+      try {
+        await finishWebLogin({ code: url.searchParams.get("code"), state: url.searchParams.get("state") });
+        phoneRelay.restart();
+        broadcast({ type: "sync", status: syncStatus() });
+      } catch (error) {
+        title = "No se pudo iniciar sesión";
+        detail = error.message;
+      }
+      const escape = (text) => String(text).replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      return response.end(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)} · Lens</title><body style="margin:0;min-height:100dvh;display:grid;place-items:center;background:#141414;color:#f5f5f4;font:14px/1.5 Inter,system-ui,sans-serif"><main style="width:min(400px,calc(100vw - 32px));padding:24px;border:1px solid rgba(255,255,255,.08);border-radius:24px;background:#1c1c1c;text-align:center"><h1 style="margin:0 0 6px;font-size:20px;font-weight:600">${escape(title)}</h1><p style="margin:0;color:rgba(245,245,244,.55)">${escape(detail)}</p></main></body></html>`);
     }
     if (parts[2] === "login" && method === "POST") {
       const status = await loginSync(await readBody(request));

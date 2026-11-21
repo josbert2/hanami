@@ -4,15 +4,12 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
-import type { Workspace } from "@/api/types";
+import type { SyncStatus, Workspace } from "@/api/types";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import type { SentRun } from "@/components/composer/composer-types";
 import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
-import { useGoToView } from "@/hooks/use-go-to-view";
-import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
-import { savePref } from "@/utils/save-pref";
 import { useRunsStore } from "@/live/runs-store";
 import { BOT_APPS, type BotConnector, botConnectorsKey, type BotConnectorsResponse, connectorLine } from "./bot-apps";
 import { AppLogo, BotAppsDialog } from "./bot-apps-dialog";
@@ -341,6 +338,7 @@ const BotHome = ({ bot }: { bot: Bot }) => {
 };
 
 const EMPTY_LOGOS = ["slack", "google", "linear", "github"];
+const ACCOUNT_WAIT_MS = 5 * 60_000;
 
 // Conectores (como en Orca): sin ninguno, los cuatro logos y «Agregar conector»; con alguno, la lista para quitarlos.
 // Iniciar sesión en un conector desde aquí (server: mcp-login.mjs): abre la autorización en otra pestaña y pregunta
@@ -350,7 +348,7 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
   const [isWaiting, setIsWaiting] = useState(false);
   const [error, setError] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: botConnectorsKey(bot.id) });
-  const goToView = useGoToView();
+  const [isWaitingAccount, setIsWaitingAccount] = useState(false);
   useEffect(() => {
     if (!isWaiting) return;
     const timer = window.setInterval(async () => {
@@ -363,7 +361,8 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
     return () => window.clearInterval(timer);
   }, [isWaiting]);
   // Como el «Add … to GitHub» de Orca: los logins de conectores viajan con tu cuenta de Lens Sync a tus otras PCs, así
-  // que sin cuenta primero te lleva a iniciar sesión (Ajustes → General → Sync).
+  // que sin cuenta primero abre el login de Lens Sync en el navegador (su página /login, que vuelve a esta PC) y
+  // espera a que la cuenta quede puesta.
   const askForAccount = async () => {
     const sync = await queryClient.fetchQuery(syncStatusQuery).catch(() => null);
     if (sync?.configured) return true;
@@ -374,13 +373,21 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
       confirmLabel: "Iniciar sesión",
     });
     if (!isConfirmed) return false;
-    savePref(SETTINGS_SECTION_STORAGE_KEY, "general");
-    void goToView("settings").then(() =>
-      requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>('[data-settings-nav="general"]')?.click();
-        requestAnimationFrame(() => document.getElementById("settings-sync")?.scrollIntoView({ block: "center", behavior: "smooth" }));
-      }),
-    );
+    const { url } = await apiRequest<{ url: string }>("/sync/web-login", { method: "POST", body: {} });
+    window.open(url, "_blank", "noopener");
+    setIsWaitingAccount(true);
+    for (const deadline = Date.now() + ACCOUNT_WAIT_MS; Date.now() < deadline; ) {
+      await new Promise((resolveWait) => window.setTimeout(resolveWait, 2000));
+      const next = await apiRequest<SyncStatus>("/sync").catch(() => null);
+      if (!next?.configured) continue;
+      queryClient.setQueryData(syncStatusQuery.queryKey, next);
+      setIsWaitingAccount(false);
+      // El navegador no deja abrir otra pestaña tanto rato después del clic: el login del conector va con el próximo.
+      setError(`Cuenta lista. Toca «Iniciar sesión» para conectar ${label}.`);
+      return false;
+    }
+    setIsWaitingAccount(false);
+    setError("No terminaste de iniciar sesión. Vuelve a intentarlo.");
     return false;
   };
   const signIn = async () => {
@@ -411,8 +418,8 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
     );
   return (
     <span className="bot-connector-auth-wrap">
-      <button type="button" className="bot-connector-auth" onClick={() => void signIn()} disabled={isWaiting}>
-        {isWaiting ? "Esperando…" : "Iniciar sesión"}
+      <button type="button" className="bot-connector-auth" onClick={() => void signIn().catch((caught: Error) => setError(caught.message))} disabled={isWaiting || isWaitingAccount}>
+        {isWaitingAccount ? "Esperando tu cuenta…" : isWaiting ? "Esperando…" : "Iniciar sesión"}
       </button>
       {error ? <em className="bot-connector-auth-error" title={error}>{error}</em> : null}
     </span>

@@ -11,7 +11,7 @@
 // workspace (its folder is always ~/bots/…, so it needs no picking) and every file of their folder (SOUL, MEMORY,
 // memory/, skills, connectors, avatar). Connector logins travel too (only those: your Claude login, in the same file,
 // stays), encrypted with the credentials key.
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { Resolver, lookup as systemLookup } from "node:dns";
 import { request as httpRequest } from "node:http";
@@ -847,6 +847,35 @@ export const loginSync = async ({ url, email, password, deviceName }) => {
   void syncNow();
   return publicStatus();
 };
+// Login web (la página /login de Lens Sync, como el de Orca): la app la abre en el navegador con una dirección de
+// vuelta a esta PC y un state al azar; al volver con el código, lo canjea por la sesión y queda igual que loginSync.
+const DEFAULT_SYNC_URL = "https://sync.josbert.dev";
+const webLogins = new Map();
+export const startWebLogin = ({ url, callback }) => {
+  const base = String(url || config.url || DEFAULT_SYNC_URL).trim().replace(/\/+$/, "");
+  const loginState = randomBytes(16).toString("base64url");
+  webLogins.set(loginState, { url: base, expiresAt: Date.now() + 10 * 60_000 });
+  const target = new URL(`${base}/login/`);
+  target.searchParams.set("device", config.deviceName || hostname());
+  target.searchParams.set("redirect", callback);
+  target.searchParams.set("state", loginState);
+  return { url: target.toString() };
+};
+export const finishWebLogin = async ({ code, state: loginState }) => {
+  const pending = webLogins.get(String(loginState ?? ""));
+  webLogins.delete(String(loginState ?? ""));
+  if (!pending || pending.expiresAt < Date.now()) throw new Error("Este inicio de sesión venció o no salió de esta PC. Vuelve a intentarlo desde Workspaces.");
+  const session = await requestJson("/auth/exchange", { method: "POST", url: pending.url, token: "", body: { code } });
+  if (pending.url !== config.url || session.user.email !== config.email) Object.assign(state, { initialized: false, cursor: 0, known: {} });
+  Object.assign(config, { url: pending.url, token: session.token, email: session.user.email, deviceId: session.device.id, deviceName: session.device.name, enabled: true });
+  saveConfig();
+  stateDirty = true;
+  saveState();
+  reschedule();
+  void syncNow();
+  return publicStatus();
+};
+
 // Logging out: what's pending goes up first, then this PC's session is closed on the server. The files stay as they are.
 export const logoutSync = async () => {
   await flushSync();
