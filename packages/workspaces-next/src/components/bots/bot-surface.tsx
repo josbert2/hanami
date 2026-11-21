@@ -11,7 +11,7 @@ import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
-import { BOT_APPS, botConnectorsKey, type BotConnectorsResponse } from "./bot-apps";
+import { BOT_APPS, botConnectorsKey, type BotConnectorsResponse, connectorLine } from "./bot-apps";
 import { AppLogo, BotAppsDialog } from "./bot-apps-dialog";
 import { formatWhen } from "@/utils/format-when";
 import {
@@ -379,10 +379,10 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
           const app = BOT_APPS.find((entry) => entry.id === connector.id);
           return (
             <div key={connector.id} className="bot-connector-row">
-              {app ? <AppLogo logo={app.logo} size="sm" /> : <span className="bot-app-logo is-sm is-blank"><LinkIcon /></span>}
+              {app || connector.id === "composio" ? <AppLogo logo={app?.logo ?? "composio"} size="sm" /> : <span className="bot-app-logo is-sm is-blank"><LinkIcon /></span>}
               <span className="bot-panel-row-text">
-                <strong>{app?.name ?? connector.id}</strong>
-                <em>{app?.signIn === "none" ? app.line : `${app?.line ?? new URL(connector.url).host} · Inicia sesión la primera vez que lo use`}</em>
+                <strong>{app?.name ?? (connector.id === "composio" ? "Composio" : connector.id)}</strong>
+                <em title={connector.command}>{connectorLine(connector, app)}</em>
               </span>
               <button type="button" className="bot-connector-remove" onClick={() => remove.mutate(connector.id)} aria-label={`Quitar ${app?.name ?? connector.id}`} disabled={remove.isPending}>
                 <TrashIcon />

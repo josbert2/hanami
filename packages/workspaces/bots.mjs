@@ -332,7 +332,10 @@ const writeConnectors = (bot, servers) => writeFileSync(connectorsFile(bot), `${
 export const listBotConnectors = (id) => {
   const bot = listBots().find((entry) => entry.id === id);
   if (!bot) return null;
-  return Object.entries(readConnectors(bot)).map(([connectorId, server]) => ({ id: connectorId, url: server.url ?? "" }));
+  // Los MCP locales (los que corren con un comando, como los que trae un proyecto combinado) no tienen URL: van con
+  // su comando, con la carpeta de tu casa abreviada en «~».
+  const shortPath = (text) => String(text).replaceAll(homedir(), "~");
+  return Object.entries(readConnectors(bot)).map(([connectorId, server]) => ({ id: connectorId, url: server.url ?? "", ...(server.command ? { command: shortPath([server.command, ...(server.args ?? [])].join(" ")) } : {}) }));
 };
 
 // Fija (o saca, con server null) un conector del bot sin pasar por la validación de «Agregar por URL»: lo usan

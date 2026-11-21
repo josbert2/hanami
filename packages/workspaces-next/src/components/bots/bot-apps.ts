@@ -77,7 +77,21 @@ export const appLogo = (logo: string) => `/apps/${logo}.svg`;
 export interface BotConnector {
   id: string;
   url: string;
+  // Solo los MCP locales: el comando con que corren (no tienen URL).
+  command?: string;
 }
+
+// Qué dice la fila de un conector en el panel: la app conocida, Composio, un MCP local o el host de su URL.
+export const connectorLine = (connector: BotConnector, app: BotApp | undefined) => {
+  if (app) return app.signIn === "none" ? app.line : `${app.line} · Inicia sesión la primera vez que lo use`;
+  if (connector.id === "composio") return "Las apps que conectaste en Composio";
+  if (connector.command) return `Local · ${connector.command}`;
+  try {
+    return `${new URL(connector.url).host} · Inicia sesión la primera vez que lo use`;
+  } catch {
+    return connector.url || "Sin dirección";
+  }
+};
 
 export interface BotConnectorsResponse {
   connectors: BotConnector[];
