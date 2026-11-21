@@ -38,6 +38,38 @@ const decrypt = (secret) => {
     return null;
   }
 };
+// Sync: todas las PCs usan la misma llave. Al adoptar la que llegó de otra PC, lo cifrado acá con la anterior
+// (credenciales, el token de Tareas, la llave de Doop) se vuelve a cifrar con la nueva antes de cambiarla.
+const SEALED_FILES = ["credentials.json", "tareas.json", "doop.json"].map((name) => join(CONFIG_DIRECTORY, name));
+const isSealed = (value) => value && typeof value === "object" && typeof value.iv === "string" && typeof value.tag === "string" && typeof value.data === "string";
+export const credentialsKeyText = () => readKey().toString("base64");
+export const adoptCredentialsKey = (text) => {
+  const next = Buffer.from(String(text), "base64");
+  if (next.length !== 32 || next.equals(readKey())) return false;
+  const reseal = (value) => {
+    if (Array.isArray(value)) return value.map(reseal);
+    if (!value || typeof value !== "object") return value;
+    if (isSealed(value)) {
+      const plain = decrypt(value);
+      if (plain === null) return value;
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", next, iv);
+      const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
+      return { ...value, iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") };
+    }
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, reseal(entry)]));
+  };
+  const resealed = SEALED_FILES.filter((file) => existsSync(file)).map((file) => [file, reseal(JSON.parse(readFileSync(file, "utf8")))]);
+  for (const [file, value] of resealed) {
+    const temporary = `${file}.${process.pid}.tmp`;
+    writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+    renameSync(temporary, file);
+  }
+  writeFileSync(KEY_FILE, text, { mode: 0o600 });
+  chmodSync(KEY_FILE, 0o600);
+  return true;
+};
+
 // other integrations (Tareas) keep their tokens with the same key
 export const encryptSecret = encrypt;
 export const decryptSecret = decrypt;

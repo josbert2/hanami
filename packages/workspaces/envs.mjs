@@ -136,6 +136,16 @@ const publicEntry = (entry) => ({
   updatedAt: entry.updatedAt ?? 0,
 });
 
+// Para el sync: la llave de las credenciales viaja cifrada con la de los envs (null si esta PC no tiene la frase).
+export const sealWithEnvsKey = (plain) => {
+  const key = localKey();
+  return key ? encryptWith(key, plain) : null;
+};
+export const openWithEnvsKey = (secret) => {
+  const key = localKey();
+  return key && secret ? decryptWith(key, secret) : null;
+};
+
 export const envsStatus = () => {
   const hasPassphrase = Boolean(keyRecord());
   return { hasPassphrase, isUnlocked: hasPassphrase && Boolean(localKey()), envs: envEntries().map(publicEntry) };

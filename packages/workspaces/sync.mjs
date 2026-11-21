@@ -7,23 +7,30 @@
 // What never leaves this PC: sync.json (the session), checkpoints (git SHAs of local repos), each profile's Claude login
 // folder (the profile itself syncs), the active profile, Mochi's licensed companion files, the per-device prefs (current view, last seen…) and, for now,
 // credentials (encrypted with this machine's key). Envs do travel, encrypted with your passphrase (envs.mjs). Workspace folders are per PC: a workspace made on another PC shows
-// up here once you pick its folder on this one (sync-paths.json).
+// up here once you pick its folder on this one (sync-paths.json). Bots and bot groups travel whole: their record, their
+// workspace (its folder is always ~/bots/…, so it needs no picking) and every file of their folder (SOUL, MEMORY,
+// memory/, skills, connectors, avatar). Connector logins don't: Claude Code keeps them next to your Claude login.
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { Resolver, lookup as systemLookup } from "node:dns";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { homedir, hostname } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { PREFS_NOT_SEEDED } from "./db.mjs";
 import { ACCOUNTS_DIR, prepareAccountDir } from "./profiles.mjs";
+import { adoptCredentialsKey, credentialsKeyText } from "./credentials.mjs";
+import { openWithEnvsKey, sealWithEnvsKey } from "./envs.mjs";
 
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 const SYNC_CONFIG_FILE = join(CONFIG_DIRECTORY, "sync.json");
 const SYNC_STATE_FILE = join(CONFIG_DIRECTORY, "sync-state.json");
 const SYNC_PATHS_FILE = join(CONFIG_DIRECTORY, "sync-paths.json");
 const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
+const BOTS_DIRECTORY = join(homedir(), "bots");
+const FOLDER_SKIP = new Set([".git", "node_modules"]);
+const FOLDER_FILE_MAX = 5 * 1024 * 1024;
 export const SYNC_INTERVALS = { realtime: 0, "5m": 5 * 60_000, "10m": 10 * 60_000, "30m": 30 * 60_000, manual: null };
 const REALTIME_DEBOUNCE_MS = 3000;
 const REALTIME_PULL_MS = 60_000;
@@ -41,10 +48,12 @@ const readJson = (file, fallback) => {
     return fallback;
   }
 };
+// Los que guardan secretos (aunque vayan cifrados) quedan solo para tu usuario, como los escriben sus módulos.
+const PRIVATE_FILES = new Set(["credentials.json", "credentials-key.json", "tareas.json", "doop.json", "envs.json"]);
 const writeJson = (file, value) => {
   mkdirSync(CONFIG_DIRECTORY, { recursive: true });
   const temporary = `${file}.${process.pid}.sync.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`);
+  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, PRIVATE_FILES.has(file.split("/").pop()) ? { mode: 0o600 } : undefined);
   renameSync(temporary, file);
 };
 // Key order doesn't count: the same record must hash the same however it was serialized on the way.
@@ -95,7 +104,7 @@ const workspacesAdapter = {
   keepDeletes: true,
   extract: (value) => {
     const records = new Map();
-    (Array.isArray(value) ? value : []).forEach(({ path, ...workspace }, position) => records.set(workspace.id, { position, item: workspace }));
+    (Array.isArray(value) ? value : []).forEach(({ path, ...workspace }, position) => records.set(workspace.id, { position, item: workspace, ...(workspace.bot ? { botPath: botRelative(path) } : {}) }));
     return records;
   },
   build: (records, current) => {
@@ -104,7 +113,7 @@ const workspacesAdapter = {
     const skipped = new Set();
     const list = [];
     for (const [id, record] of [...records].sort((a, b) => (a[1].position ?? 0) - (b[1].position ?? 0))) {
-      const path = localPaths.get(id) ?? chosenPaths[id];
+      const path = localPaths.get(id) ?? chosenPaths[id] ?? (record.botPath ? join(BOTS_DIRECTORY, record.botPath) : undefined);
       if (path) list.push({ ...record.item, path });
       else skipped.add(id);
     }
@@ -192,6 +201,45 @@ const profilesAdapter = {
   },
 };
 
+// Un archivo que no es una lista con id ni un objeto (una lista de URLs, por ejemplo): un solo registro.
+const wholeAdapter = {
+  keepDeletes: true,
+  extract: (value) => new Map(value === undefined ? [] : [["valor", value]]),
+  build: (records) => ({ value: records.get("valor") ?? [], skipped: new Set() }),
+};
+
+// La carpeta de un bot relativa a ~/bots («copy», «grupos/equipo»): el home cambia de PC en PC.
+const botRelative = (path) => (path && path.startsWith(`${BOTS_DIRECTORY}${sep}`) ? relative(BOTS_DIRECTORY, path) : undefined);
+
+// Bots y grupos de bots: todo viaja menos lo que es de esta PC (la ruta de su carpeta, su workspace local, si está
+// trabajando ahora y las rutas de sus proyectos); al bajar, se rearma con lo de acá.
+const botsAdapter = {
+  keepDeletes: true,
+  extract: (value) => {
+    const records = new Map();
+    (Array.isArray(value) ? value : []).forEach(({ folder, workspaceId, state, projects, ...bot }, position) =>
+      records.set(String(bot.id), { position, item: { ...bot, ...(projects ? { projects: projects.map(({ path, ...project }) => project) } : {}) }, folder: botRelative(folder) ?? null }),
+    );
+    return records;
+  },
+  build: (records, current) => {
+    const locals = new Map((Array.isArray(current) ? current : []).map((bot) => [String(bot.id), bot]));
+    const workspacePaths = new Map((readJson(join(CONFIG_DIRECTORY, "workspaces.json"), []) ?? []).map((workspace) => [workspace.id, workspace.path]));
+    const value = [...records.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(({ item, folder }) => {
+      const local = locals.get(String(item.id));
+      const localProjects = new Map((local?.projects ?? []).map((project) => [project.workspaceId, project.path]));
+      return {
+        ...item,
+        ...(folder ? { folder: join(BOTS_DIRECTORY, folder) } : local?.folder ? { folder: local.folder } : {}),
+        ...(local?.workspaceId ? { workspaceId: local.workspaceId } : {}),
+        ...(local?.state ? { state: local.state } : {}),
+        ...(item.projects ? { projects: item.projects.map((project) => ({ ...project, path: localProjects.get(project.workspaceId) ?? workspacePaths.get(project.workspaceId) ?? "" })) } : {}),
+      };
+    });
+    return { value, skipped: new Set() };
+  },
+};
+
 const STORES = {
   agents: { file: "agents.json", adapter: autoAdapter() },
   profiles: { file: "profiles.json", adapter: profilesAdapter },
@@ -211,6 +259,19 @@ const STORES = {
   envs: { file: "envs.json", adapter: autoAdapter() },
   // The workspace logos for the web (logos.mjs).
   logos: { file: "logos.json", adapter: autoAdapter() },
+  bots: { file: "bots.json", adapter: botsAdapter },
+  "bot-groups": { file: "bot-grupos.json", adapter: botsAdapter },
+  // Cifradas con la llave de credentials-key.json (más abajo), que viaja cifrada con la frase de los envs.
+  credentials: { file: "credentials.json", adapter: autoAdapter() },
+  "credentials-key": { file: "credentials-key.json", adapter: autoAdapter() },
+  tareas: { file: "tareas.json", adapter: autoAdapter() },
+  doop: { file: "doop.json", adapter: autoAdapter() },
+  "connectors-seen": { file: "connectors-seen.json", adapter: autoAdapter() },
+  team: { file: "team.json", adapter: autoAdapter() },
+  office: { file: "office-store.json", adapter: autoAdapter() },
+  "lens-sites": { file: "lens-sitios.json", adapter: wholeAdapter },
+  "lens-history": { file: "lens-historial.json", adapter: wholeAdapter },
+  waitlist: { file: "waitlist.json", adapter: wholeAdapter },
 };
 const fileOf = (store) => join(CONFIG_DIRECTORY, STORES[store].file);
 const SYNCED_FILES = new Set(Object.values(STORES).map((entry) => entry.file));
@@ -327,20 +388,115 @@ const downloadUpload = async (name, sha256) => {
   stateDirty = true;
 };
 
+// ── Carpetas: un registro por archivo, con su texto (o en base64 si es binario) ─────────────────────────────
+// Las de los bots y grupos (~/bots/<bot>/…: SOUL, MEMORY, memory/, skills, conectores, avatar), las reglas del
+// Director y de Poteto y las fotos de perfil. Los enlaces simbólicos (las skills de un proyecto enlazado) se rehacen en
+// cada PC y no viajan; tampoco repos, dependencias ni lo que pase de 5 MB.
+const listOf = (file) => {
+  const value = readJson(file, []);
+  return Array.isArray(value) ? value : [];
+};
+const botFolders = () =>
+  [...listOf(join(CONFIG_DIRECTORY, "bots.json")), ...listOf(join(CONFIG_DIRECTORY, "bot-grupos.json"))].map((bot) => botRelative(bot.folder)).filter(Boolean);
+const FOLDER_STORES = {
+  "bot-files": { root: BOTS_DIRECTORY, folders: botFolders },
+  "director-files": { root: join(CONFIG_DIRECTORY, "director"), folders: () => ["."] },
+  "poteto-files": { root: join(CONFIG_DIRECTORY, "poteto"), folders: () => ["."] },
+  "profile-photos": { root: join(CONFIG_DIRECTORY, "profile-photos"), folders: () => ["."] },
+};
+const folderMtimes = new Map();
+const folderFilesOnDisk = (store) => {
+  const { root, folders } = FOLDER_STORES[store];
+  const records = new Map();
+  const walk = (directory) => {
+    let names = [];
+    try {
+      names = readdirSync(directory);
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (FOLDER_SKIP.has(name) || name.includes(".sync.tmp")) continue;
+      const file = join(directory, name);
+      const stat = lstatSync(file);
+      if (stat.isSymbolicLink()) continue;
+      if (stat.isDirectory()) walk(file);
+      else if (stat.isFile() && stat.size <= FOLDER_FILE_MAX) {
+        const id = relative(root, file);
+        const bytes = readFileSync(file);
+        const text = bytes.toString("utf8");
+        records.set(id, Buffer.from(text, "utf8").equals(bytes) ? { text } : { base64: bytes.toString("base64") });
+        folderMtimes.set(`${store}/${id}`, Math.round(stat.mtimeMs));
+      }
+    }
+  };
+  for (const folder of folders()) walk(join(root, folder));
+  return records;
+};
+const insideRoot = (store, id) => {
+  const { root } = FOLDER_STORES[store];
+  const target = join(root, id);
+  return target.startsWith(`${root}${sep}`) ? target : null;
+};
+const writeFolderFile = (store, id, data) => {
+  const target = insideRoot(store, id);
+  if (!target) return;
+  mkdirSync(dirname(target), { recursive: true });
+  const temporary = `${target}.${process.pid}.sync.tmp`;
+  writeFileSync(temporary, data.base64 !== undefined ? Buffer.from(data.base64, "base64") : data.text ?? "");
+  renameSync(temporary, target);
+};
+const removeFolderFile = (store, id) => {
+  const target = insideRoot(store, id);
+  if (!target || !existsSync(target)) return;
+  unlinkSync(target);
+  // Las carpetas que quedan vacías se van también (la de un bot borrado, por ejemplo).
+  const { root } = FOLDER_STORES[store];
+  for (let directory = dirname(target); directory.startsWith(`${root}${sep}`); directory = dirname(directory)) {
+    try {
+      rmdirSync(directory);
+    } catch {
+      break;
+    }
+  }
+};
+
+// La llave de las credenciales (también cifra el token de Tareas y la llave de Doop) viaja en credentials-key.json,
+// cifrada con la frase de los envs. La primera PC la sube; las demás la adoptan y recifran lo suyo con ella. Sin la
+// frase en esta PC, las credenciales viajan igual pero acá no se pueden abrir hasta escribirla.
+const CREDENTIALS_KEY_FILE = join(CONFIG_DIRECTORY, "credentials-key.json");
+const syncCredentialsKey = () => {
+  const local = credentialsKeyText();
+  const record = readJson(CREDENTIALS_KEY_FILE, {})?.llave;
+  if (record?.sealed) {
+    const shared = openWithEnvsKey(record.sealed);
+    if (shared && shared !== local) adoptCredentialsKey(shared);
+    return;
+  }
+  const sealed = sealWithEnvsKey(local);
+  if (sealed) writeJson(CREDENTIALS_KEY_FILE, { llave: { sealed } });
+};
+
 // ── Scan: what changed locally since the last agreement with the server ───────────────────────────
 
 const localRecords = (store) => {
   if (store === "uploads") return uploadsOnDisk();
+  if (FOLDER_STORES[store]) return folderFilesOnDisk(store);
   if (!existsSync(fileOf(store))) return null;
   return STORES[store].adapter.extract(readJson(fileOf(store), undefined));
 };
 // A change is dated by when its file was last written (not when it was noticed), so with a 10-minute interval an
 // older edit found late still loses to a newer one from another PC.
 const scan = () => {
-  for (const store of [...Object.keys(STORES), "uploads"]) {
+  try {
+    syncCredentialsKey();
+  } catch (error) {
+    status.lastError = `Llave de credenciales: ${error.message}`;
+  }
+  for (const store of [...Object.keys(STORES), "uploads", ...Object.keys(FOLDER_STORES)]) {
     const records = localRecords(store);
     if (!records) continue;
-    const editedAt = store === "uploads" ? Date.now() : Math.round(statSync(fileOf(store)).mtimeMs);
+    const editedAt = STORES[store] ? Math.round(statSync(fileOf(store)).mtimeMs) : Date.now();
     for (const [id, data] of records) {
       const key = `${store}/${id}`;
       const hash = hashOf(data);
@@ -352,11 +508,11 @@ const scan = () => {
         }
         continue;
       }
-      const updatedAt = store === "uploads" ? Math.round(state.uploadHashes[id]?.mtime ?? editedAt) : editedAt;
+      const updatedAt = store === "uploads" ? Math.round(state.uploadHashes[id]?.mtime ?? editedAt) : FOLDER_STORES[store] ? (folderMtimes.get(key) ?? editedAt) : editedAt;
       state.known[key] = { hash, updatedAt: Math.max(updatedAt, (known?.updatedAt ?? 0) + 1), pending: true, ...(store === "workspaces" ? { name: data.item?.name } : {}) };
       stateDirty = true;
     }
-    if (store !== "uploads" && !STORES[store].adapter.keepDeletes) continue;
+    if (STORES[store] && !STORES[store].adapter.keepDeletes) continue;
     for (const [key, known] of Object.entries(state.known)) {
       if (!key.startsWith(`${store}/`) || known.deleted || known.materialized === false) continue;
       if (records.has(key.slice(store.length + 1))) continue;
@@ -388,6 +544,17 @@ const applyRemote = async (changes) => {
         if (existsSync(join(UPLOADS_DIRECTORY, change.id))) unlinkSync(join(UPLOADS_DIRECTORY, change.id));
         delete state.uploadHashes[change.id];
       } else await downloadUpload(change.id, change.data.sha256).catch((error) => (status.lastError = `Adjunto ${change.id}: ${error.message}`));
+      continue;
+    }
+    if (FOLDER_STORES[change.store]) {
+      try {
+        if (change.deleted) removeFolderFile(change.store, change.id);
+        else writeFolderFile(change.store, change.id, change.data);
+      } catch (error) {
+        // Sin escribir no queda como sabido: si no, el próximo escaneo lo vería faltar y lo borraría en las demás PCs.
+        delete state.known[key];
+        status.lastError = `Archivo ${change.store}/${change.id}: ${error.message}`;
+      }
       continue;
     }
     if (STORES[change.store]) groupInto(incoming, change.store).set(change.id, change);
