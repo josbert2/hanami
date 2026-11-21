@@ -142,6 +142,25 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     ],
   },
   {
+    id: "oil-ui",
+    name: "Oil UI",
+    category: "codigo",
+    mascot: "trazo-flower-cat",
+    color: "#f9a8d4",
+    summary: "Diseña y pule interfaces con una dirección visual clara, revisada con capturas reales.",
+    description: "Diseña, pule y revisa pantallas, apps, dashboards y componentes con la skill oil-ui: propone una dirección visual (o tres lado a lado si las pides), la afina mirando capturas del navegador y entrega código que corre.",
+    sample: ["Propuse una dirección para la página de reservas y la ajusté con 3 capturas: subí el contraste de los precios y junté los filtros.", "¿Quieres comparar 3 direcciones antes de seguir? Te armo la página con las tres."],
+    firstSteps: "Pregunta qué pantalla diseñar, pulir o revisar y si quieres una dirección o comparar tres. Lee el DESIGN.md o los tokens del proyecto si existen, sigue la skill oil-ui y muestra capturas reales antes de dar algo por listo. En una revisión no toca archivos.",
+    skills: [
+      { name: "oil-ui", detail: "Dirección visual, comparación de 3 estilos, revisión con capturas y pulido de jerarquía." },
+      { name: "modern-web-guidance", detail: "Usa lo nativo del navegador (popover, dialog, anchor positioning) en vez de JS viejo." },
+    ],
+    triggers: [
+      { name: "Cuando pides diseñar o rediseñar una pantalla", detail: "Propone la dirección y la arma", when: "Al momento" },
+      { name: "Cuando pides revisar una UI", detail: "Revisa con capturas y explica qué cambiar, sin tocar archivos", when: "Al momento" },
+    ],
+  },
+  {
     id: "revision-pr",
     name: "Revisión de PR",
     category: "codigo",
