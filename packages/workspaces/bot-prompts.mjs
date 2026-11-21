@@ -3,6 +3,7 @@
 // `git` y las herramientas que tenga Claude Code. Workspaces los escribe en la carpeta del bot y los reescribe al abrirlo:
 // AGENTS.md (que CLAUDE.md importa) y .claude/skills/<habilidad>/SKILL.md, como la carpeta de un bot de Orca.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 // La línea que pone el bot cuando no hay nada que contar (Orca usa la suya): Workspaces no avisa de esa corrida.
@@ -613,11 +614,35 @@ export const syncBotPrompts = (bot) => {
   writeIfChanged(join(bot.folder, "CLAUDE.md"), "@AGENTS.md\n");
   writeIfChanged(join(bot.folder, "bot.json"), botJson(bot));
   mkdirSync(join(bot.folder, "memory"), { recursive: true });
+  // Cada bot lleva solo las de base y las de su plantilla; las genéricas que antes se copiaban a todos se quitan si
+  // siguen tal como las escribió Workspaces (si el bot o el dueño las cambió, quedan).
+  const own = botSkillNames(bot);
   for (const name of Object.keys(SKILLS)) {
     const folder = join(bot.folder, ".claude", "skills", name);
-    mkdirSync(folder, { recursive: true });
-    writeIfChanged(join(folder, "SKILL.md"), skillMarkdown(name));
+    if (own.has(name)) {
+      mkdirSync(folder, { recursive: true });
+      writeIfChanged(join(folder, "SKILL.md"), skillMarkdown(name));
+    } else if (existsSync(join(folder, "SKILL.md")) && readFileSync(join(folder, "SKILL.md"), "utf8") === skillMarkdown(name) && readdirSync(folder).length === 1) {
+      rmSync(folder, { recursive: true });
+    }
   }
+};
+
+// Las de base (las que nombran sus reglas) más las de su plantilla.
+const BASE_SKILLS = ["aprender-de-errores", "crear-habilidad"];
+const botSkillNames = (bot) => new Set([...BASE_SKILLS, ...(TEMPLATE_SKILLS[bot.template] ?? [])]);
+
+// Las habilidades propias que nombra su SOUL.md (las de la plantilla, como oil-ui): si están instaladas en Claude
+// Code, con su descripción y su texto.
+const soulSkills = (bot) => {
+  const soul = bot?.folder ? join(bot.folder, "SOUL.md") : "";
+  if (!soul || !existsSync(soul)) return [];
+  const section = /^## Habilidades\s*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(readFileSync(soul, "utf8"))?.[1] ?? "";
+  return [...section.matchAll(/^- `([a-z0-9:-]+)`[^:]*:\s*(.*)$/gm)].filter(([, name]) => !SKILLS[name]).map(([, name, detail]) => {
+    const file = join(homedir(), ".claude", "skills", name, "SKILL.md");
+    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+    return { name, description: (text.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? detail).replace(/^["']|["']$/g, ""), body: text ? text.replace(/^---[\s\S]*?---\s*/, "") : detail, file: text ? file.replace(homedir(), "~") : "SOUL.md" };
+  });
 };
 
 // Las habilidades que el bot escribió solo (las que no son de Workspaces), con su descripción y su texto.
@@ -642,7 +667,9 @@ export const botPrompts = (bot) => {
     { id: "primera-vez", group: "Siempre", title: "Primera vez", detail: "Hasta que su memoria tenga el primer hecho", file: "AGENTS.md", text: FIRST_RUN.join("\n") },
     { id: "mirar-alrededor", group: "Automatizaciones", title: "Mirar alrededor", detail: "Solo lee y te deja hasta 3 sugerencias", file: "", text: lookAroundPrompt(bot, bot.automations?.find((automation) => automation.kind === "look")?.focus) },
     { id: "ordenar-memoria", group: "Automatizaciones", title: "Ordenar la memoria", detail: "Deja MEMORY.md como índice y pasa detalles a memory/", file: "", text: tidyMemoryPrompt(bot) },
+    ...soulSkills(bot).map((skill) => ({ id: `propia-${skill.name}`, group: "Habilidades", title: skill.name, detail: skill.description, file: skill.file, text: skill.body, isFromTemplate: true })),
     ...Object.entries(SKILLS)
+      .filter(([name]) => botSkillNames(bot).has(name))
       .toSorted(([a], [b]) => Number(fromTemplate.has(b)) - Number(fromTemplate.has(a)))
       .map(([name, skill]) => ({ id: `skill-${name}`, group: "Habilidades", title: name, detail: skill.description, file: `.claude/skills/${name}/SKILL.md`, text: skill.body, isFromTemplate: fromTemplate.has(name) })),
     ...(errors ? [{ id: "errores", group: "Aprendido", title: "Errores", detail: "Lo que ya le pasó y qué lo frena ahora", file: "memory/errores.md", text: errors }] : []),
