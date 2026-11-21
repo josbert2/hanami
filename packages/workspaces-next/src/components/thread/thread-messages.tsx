@@ -1,3 +1,4 @@
+import { BotDelegationCards } from "./bot-delegation-cards";
 import { isBunkerPath } from "@/components/views/bunker/bunker-constants";
 import { BunkerHero } from "./bunker-hero";
 import { useQueryClient } from "@tanstack/react-query";
@@ -324,6 +325,7 @@ const ThreadPane = memo(({ workspace, sessionId, viewKey, items, run, hasStreami
             <ThreadTurns turns={turns} hasLiveRun={Boolean(run)} context={turnsContext} />
             {run ? null : <LastActivityNote items={items} />}
             {run ? null : <BackgroundAgentsNote sessionId={sessionId} />}
+            <BotDelegationCards sessionId={sessionId} />
             {hasStreaming && run ? <LiveAnswer runId={run.runId} workspaceColor={workspace.color} onGrow={onLiveGrow} /> : null}
             {planPermissions.map((permission) => (
               <PermissionCard key={permission.id} permission={permission} onChoose={onChoosePermission} />

@@ -20,6 +20,8 @@ export interface SubagentCardData {
   summary: string;
   output: string;
   steps: SubagentStep[];
+  /** Pie al terminar, en lugar del de la sala (un bot al que le pasaste algo desde este chat). */
+  foot?: string;
 }
 
 // The Agent tool's result comes wrapped: a hand-back preamble from the harness ("… The report follows:"), every line

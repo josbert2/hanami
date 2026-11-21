@@ -72,7 +72,7 @@ const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: num
         </div>
       ) : null}
       <div className="subagent-foot">
-        <span className="subagent-meta">{card.bot !== undefined ? (isRunning ? card.current : "Turno en la sala") : isRunning ? `Paso ${card.stepCount + 1} · ${card.current}` : stepsLabel(card.stepCount)}</span>
+        <span className="subagent-meta">{card.bot !== undefined ? (isRunning ? card.current : (card.foot ?? "Turno en la sala")) : isRunning ? `Paso ${card.stepCount + 1} · ${card.current}` : stepsLabel(card.stepCount)}</span>
         {canOpen && !isRunning ? (
           <button type="button" className={isOpen ? "subagent-toggle is-on" : "subagent-toggle"} aria-expanded={isOpen} onClick={() => setToggle("openTaskRows", card.key, !isOpen)}>
             {isOpen ? "Ocultar" : card.steps.length ? "Ver pasos" : "Ver respuesta"}

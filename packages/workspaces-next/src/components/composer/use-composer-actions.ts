@@ -1,3 +1,4 @@
+import { useBotDelegationsStore } from "@/components/thread/bot-delegations-store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { log } from "@/utils/log";
@@ -83,6 +84,8 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
       const result = await apiRequest<BotTaskResult>(`/workspaces/${workspaceId}/bot-tarea`, { method: "POST", body: { text, bot, force, access: settings.access, model: settings.model } });
       onBotResult?.(result);
       if (!result.ok) return;
+      // En el chat donde lo pediste queda la tarjeta del bot trabajando, como la de un subagente.
+      if (sessionId && result.bot && result.workspaceId && result.runId) useBotDelegationsStore.getState().add(sessionId, { key: crypto.randomUUID(), botId: result.bot.id, workspaceId: result.workspaceId, runId: result.runId, text, at: Date.now() });
       rememberPrompt(rawText);
       composerActions().replaceDraft("", []);
       void queryClient.invalidateQueries({ queryKey: ["workspaces"] });
