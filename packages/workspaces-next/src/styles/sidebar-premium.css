@@ -47,3 +47,8 @@
 /* En pausa, Terminados y Archivados al fondo de la barra; los workspaces en uso quedan arriba. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list { display: flex; flex-direction: column; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list > .sidebar-bottom-groups { margin-top: auto !important; }
+
+/* Bots: menos aire entre el título, las mascotas y el separador de Workspaces. */
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip-label:not(.is-workspaces) { padding-bottom: 2px; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip { margin-top: -6px; padding-bottom: 0; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip + .bots-strip-label.is-workspaces { margin-top: -6px; }
