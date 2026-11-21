@@ -1,0 +1,54 @@
+/* Barra superior, menú «…» y Listas (mockup manual-20261121-2047-barra-listas-premium): vidrio oscuro con luz de borde,
+   el botón de Listas abierto en vidrio con el reloj lima, y filas con barrita lima. Sin aristas de color a un lado:
+   lo activo se marca con fondo y la etiqueta «Activa». */
+
+/* Botón de Listas */
+.thread-header .lh-trigger .plan-trigger-count { color: var(--ink); font-weight: 600; }
+:root:root .thread-header .lh-trigger.is-open {
+  color: var(--state-working, #d4f36b);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.03));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 1px 2px rgb(0 0 0 / 0.6);
+}
+.thread-header .lh-trigger.is-open .plan-trigger-count { color: var(--ink); }
+
+/* Menú «…»: px0 en tesela clara y la bombilla en lima al pasar */
+.tabbar-more-menu button { height: 38px; font-weight: 500; }
+.tabbar-more-ic { width: 26px; height: 26px; background: linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.02)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.075); }
+.tabbar-more-ic:has(.tabbar-more-mono) { background: #f4f4f2; box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.15); }
+.tabbar-more-ic .tabbar-more-mono { color: #0b0c0e; font-size: 9.5px; letter-spacing: -0.04em; }
+.tabbar-more-menu button:hover:not(:disabled) { background: rgb(255 255 255 / 0.06); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05); }
+
+/* Popover Listas */
+.env-panel.lh-panel {
+  padding: 0; border-radius: 12px;
+  background: radial-gradient(120% 80px at 70% 0, rgb(255 255 255 / 0.045), transparent 70%), linear-gradient(180deg, #18191d, #101114);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 0 rgb(0 0 0 / 0.6), 0 18px 40px -12px rgb(0 0 0 / 0.85), 0 40px 80px -30px rgb(0 0 0 / 0.7);
+  transform-origin: top right;
+}
+@supports (corner-shape: squircle) { .env-panel.lh-panel { corner-shape: squircle; border-radius: 20px; } }
+.lh-panel .plan-panel-head { height: 48px; padding: 0 8px 0 16px; box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.075); }
+.lh-panel .plan-panel-title { font-size: 14px; letter-spacing: -0.012em; }
+.lh-panel .plan-panel-action.is-icon { width: 30px; height: 30px; border-radius: 9px; color: rgb(245 245 244 / 0.45); }
+.lh-panel .plan-panel-action.is-icon:hover { color: var(--ink); background: rgb(255 255 255 / 0.06); }
+.lh-panel .lh-scroll {
+  padding: 6px 6px 10px; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 28px), transparent);
+}
+.lh-panel .lh-heading { margin: 0; padding: 12px 10px 6px; color: rgb(245 245 244 / 0.42); font-size: 10.5px; letter-spacing: 0.08em; }
+.lh-panel .lh-list { gap: 1px; }
+.lh-panel .lh-row-main { gap: 12px; padding: 8px 12px 8px 10px; border-radius: 11px; transition: background-color 120ms ease; }
+.lh-panel .lh-row-main:hover, .lh-panel .lh-row-main[aria-expanded="true"] { background: rgb(255 255 255 / 0.045); }
+.lh-panel .lh-row-main:focus-visible { outline: 2px solid var(--state-working, #d4f36b); outline-offset: -2px; }
+.lh-panel .lh-row-text { gap: 2px; }
+.lh-panel .lh-row-text b { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 13px; letter-spacing: -0.005em; }
+.lh-panel .lh-row-text span { color: rgb(245 245 244 / 0.42); }
+.lh-panel .lh-row[data-active] .lh-row-main { background: rgb(212 243 107 / 0.05); }
+.lh-panel .lh-active {
+  flex: none; margin: 0; height: 18px; padding: 0 6px; display: inline-grid; place-items: center; border-radius: 6px;
+  background: rgb(212 243 107 / 0.1); box-shadow: inset 0 0 0 1px rgb(212 243 107 / 0.22); color: var(--state-working, #d4f36b); font: 600 10.5px/1 var(--font);
+}
+.lh-panel .cl-count { min-width: 30px; text-align: right; color: rgb(245 245 244 / 0.42); font: 500 11.5px/1 "JetBrains Mono", ui-monospace, monospace; }
+.lh-panel .lh-row-main:has(.cl-bar > i:not([style*="width: 0"])) .cl-count { color: rgb(245 245 244 / 0.66); }
+.lh-panel .lh-row .cl-bar.is-mini { width: 40px; height: 2px; border-radius: 1px; background: rgb(255 255 255 / 0.08); }
+.lh-panel .cl-bar > i { background: var(--state-working, #d4f36b); box-shadow: 0 0 6px rgb(212 243 107 / 0.5); }
