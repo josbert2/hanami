@@ -46,3 +46,5 @@
   .app-update, .app-update-step.is-running i { animation: none; }
   .app-update-bar i { transition: none; }
 }
+/* Con «Movimiento» apagado todo se congela, pero el paso en curso sigue girando: es lo que dice que nada se colgó. */
+:root:root:root[data-pref-motion="off"] .app-update-step.is-running i { animation-duration: 900ms !important; animation-iteration-count: infinite !important; }
