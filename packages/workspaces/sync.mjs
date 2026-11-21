@@ -610,6 +610,11 @@ const push = async () => {
     if (!localByStore.has(store)) localByStore.set(store, localRecords(store) ?? new Map());
     const data = localByStore.get(store).get(id);
     if (data !== undefined) changes.push({ store, id, updatedAt: known.updatedAt, data });
+    // Ya no está acá y su store no anota borrados (lo que se cae del run-log de 500): no hay nada que subir.
+    else if (STORES[store] && !STORES[store].adapter.keepDeletes) {
+      delete state.known[key];
+      stateDirty = true;
+    }
   }
   await uploadBlobs(changes.filter((change) => change.store === "uploads" && !change.deleted));
   for (let index = 0; index < changes.length; index += PUSH_BATCH) {
