@@ -5759,7 +5759,13 @@ const route = async (request, response) => {
 
   if (parts[3] === "sessions" && method === "GET") {
     if (parts[4]) return sendJson(response, 200, await loadSessionItems(workspace, parts[4], { all: url.searchParams.get("all") === "1", limit: Math.min(HISTORY_LIMIT_RANGE[1], Math.max(HISTORY_LIMIT_RANGE[0], Number(url.searchParams.get("limit")) || HISTORY_LIMIT)) }));
-    return sendJson(response, 200, await listWorkspaceSessions(workspace));
+    const sessions = await listWorkspaceSessions(workspace);
+    // Los turnos de un bot en una sala de grupo (bot-room.mjs) son sesiones en su carpeta: no van en su lista de chats.
+    if (workspace.bot && !String(workspace.bot).startsWith("grupo:")) {
+      const roomTurns = new Set(listBotGroups().flatMap((group) => Object.entries(group.sessions ?? {}).filter(([key]) => key.endsWith(`:${workspace.bot}`)).map(([, sessionId]) => sessionId)));
+      if (roomTurns.size) return sendJson(response, 200, sessions.filter((session) => !roomTurns.has(session.sessionId)));
+    }
+    return sendJson(response, 200, sessions);
   }
 
   if (parts[3] === "remote" && method === "GET") return sendJson(response, 200, await readRemote(workspace.path, { fresh: url.searchParams.has("fresh") }));
