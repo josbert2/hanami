@@ -76,6 +76,14 @@ export const rulesMarkdown = (bot) =>
     "",
     // Los workspaces con que lo alimentaron al crearlo (server.mjs, feedBot): sus carpetas y su archivo de memoria.
     ...(bot.projects?.length ? ["## Tus proyectos", "", ...bot.projects.map((project) => `- ${project.name}: ${project.path}`), "", "Lo que sabes de cada uno está en memory/. Cuando te pidan algo de uno, léelo primero y trabaja en su carpeta.", ""] : []),
+    // El proyecto con que lo combinaron (bots.mjs, linkBotToProject): su CLAUDE.md entra entero con el import de Claude Code.
+    ...bot.projects?.filter((project) => project.linked).flatMap((project) => [
+      `## Tu proyecto: ${project.name}`,
+      "",
+      `Naciste combinado con este workspace: ${project.path}. Ahí trabajas por defecto. Sus habilidades, agentes, comandos y MCP están cargados aquí también. Sus instrucciones de proyecto, tal cual:`,
+      "",
+      ...["CLAUDE.md", "AGENTS.md", "README.md"].filter((name) => existsSync(join(project.path, name))).slice(0, 2).flatMap((name) => [`@${join(project.path, name)}`, ""]),
+    ]) ?? [],
     "## Herramientas",
     "",
     ...TOOLS,

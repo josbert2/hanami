@@ -7,6 +7,7 @@ import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
 import { DEFAULT_CATEGORIES } from "@/constants";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
+import { requestBotCreate } from "@/components/bots/bots-query";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { useRunsStore } from "@/live/runs-store";
@@ -70,6 +71,11 @@ export const WorkspaceContextMenu = () => {
     closeMenu();
     saveField({ workspaceId: target.id, changes: { pinned: !target.pinned } });
   };
+  // Un bot que nace combinado con este workspace: sus skills, agentes, MCP, CLAUDE.md y memoria (bots.mjs, linkBotToProject).
+  const createBot = (target: Workspace) => {
+    closeMenu();
+    requestBotCreate({ name: target.name, description: `Sabe todo de ${target.name}: su código, sus skills y cómo se trabaja ahí.`, mascot: "H1", color: /^#[0-9a-f]{6}$/i.test(target.color ?? "") ? target.color! : "#a78bfa", fromWorkspace: { id: target.id, name: target.name } });
+  };
   const configure = (target: Workspace) => {
     closeMenu();
     openWorkspaceSettings(target.id);
@@ -129,6 +135,11 @@ export const WorkspaceContextMenu = () => {
           <button type="button" role="menuitem" className="ctx-item" data-ctx-settings="" onClick={() => configure(workspace)}>
             Configurar…
           </button>
+          {workspace.bot ? null : (
+            <button type="button" role="menuitem" className="ctx-item" data-ctx-bot="" onClick={() => createBot(workspace)}>
+              Crear bot de este workspace…
+            </button>
+          )}
           <i className="ctx-sep" />
           <button type="button" role="menuitem" className="ctx-item" data-ctx-archive-sessions="" onClick={() => void archiveAllSessions(workspace)}>
             Archivar todas sus sesiones…

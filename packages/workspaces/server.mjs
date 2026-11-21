@@ -37,7 +37,7 @@ import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
 import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
-import { addBotConnector, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { addBotConnector, linkBotToProject, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -643,9 +643,31 @@ const readHead = (path, chars = FEED_FILE_CHARS) => {
   }
 };
 
-const workspaceDigest = async (workspace) => {
-  const files = ["CLAUDE.md", "AGENTS.md", "README.md"].flatMap((name) => {
-    const text = readHead(join(workspace.path, name));
+// Qué dice el frontmatter de una skill o un agente (su description), para listarlos sin leerlos enteros.
+const descriptionOf = (path) => /^description:\s*(.+)$/m.exec(readHead(path, 3000) ?? "")?.[1]?.replace(/^["']|["']$/g, "").slice(0, 220) ?? "";
+
+// Lo que el bot combinado tiene cargado del proyecto, con la memoria que Claude Code fue guardando de esa carpeta.
+const linkedDigest = (workspace, linked) => {
+  const skills = linked.skills.map((name) => `- ${name}: ${descriptionOf(join(workspace.path, ".claude", "skills", name, "SKILL.md"))}`);
+  const agents = linked.agents.map((name) => `- ${name}: ${descriptionOf(join(workspace.path, ".claude", "agents", `${name}.md`))}`);
+  const memoryDir = join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), "memory");
+  let memory = [];
+  try {
+    memory = readdirSync(memoryDir).filter((name) => name.endsWith(".md")).slice(0, 30).map((name) => `#### ${name}\n\n${(readHead(join(memoryDir, name), 2500) ?? "").trim()}`);
+  } catch {}
+  return [
+    "\n### Lo que tienes cargado de este proyecto",
+    skills.length ? `\nSkills (en tu .claude/skills, enlazadas):\n${skills.join("\n")}` : "\nSkills: el proyecto no tiene propias.",
+    agents.length ? `\nAgentes:\n${agents.join("\n")}` : "",
+    linked.commands.length ? `\nComandos: ${linked.commands.map((name) => `/${name}`).join(", ")}` : "",
+    linked.mcp.length ? `\nMCP del proyecto: ${linked.mcp.join(", ")}` : "",
+    memory.length ? `\n### La memoria que Claude Code guardó de esta carpeta\n\n${memory.join("\n\n")}` : "",
+  ].join("\n");
+};
+
+const workspaceDigest = async (workspace, linked) => {
+  const files = ["CLAUDE.md", "AGENTS.md", "README.md", ...(linked ? ["package.json", "composer.json", "pyproject.toml", "Cargo.toml", "go.mod"] : [])].flatMap((name) => {
+    const text = readHead(join(workspace.path, name), linked ? 16000 : FEED_FILE_CHARS);
     return text ? [`### ${name}\n\n${text.trim()}`] : [];
   });
   const commits = await run("git", ["-C", workspace.path, "log", "--oneline", "-25"], { timeout: 5000 }).then((result) => result.stdout.trim()).catch(() => "");
@@ -662,6 +684,7 @@ const workspaceDigest = async (workspace) => {
     commits ? `\n### Commits recientes\n\n${commits}` : "",
     chats.length ? `\n### Sus últimos chats\n\n${chats.map((chat) => `- ${new Date(chat.lastModified).toISOString().slice(0, 10)} ${chat.customTitle || chat.summary || "sin título"}`).join("\n")}` : "",
     files.length ? `\n${files.join("\n\n")}` : "",
+    linked ? linkedDigest(workspace, linked) : "",
   ].join("\n");
 };
 
@@ -708,22 +731,29 @@ const feedBotPrompt = (bot, digests) =>
     "",
     "Haz esto, sin preguntar:",
     "1. Lee lo de abajo y, si te falta algo para entender un proyecto, abre con Read los archivos que nombra (docs, package.json, la carpeta principal). No corras comandos ni cambies nada fuera de tu carpeta.",
-    `2. Por cada proyecto, escribe ${join(bot.folder, "memory")}/<proyecto>.md (esa carpeta, la de tu casa, no otra memoria; nombre en minúscula, palabras unidas con «-»), que empiece con «# <proyecto>»: qué es, el stack, cómo se corre y se prueba, en qué se está trabajando según los commits y chats recientes, y las reglas o gustos que se repiten.`,
+    `2. Por cada proyecto, escribe ${join(bot.folder, "memory")}/<proyecto>.md (esa carpeta, la de tu casa, no otra memoria; nombre en minúscula, palabras unidas con «-»), que empiece con «# <proyecto>»: qué es, el stack, cómo se corre y se prueba, en qué se está trabajando según los commits y chats recientes, y las reglas o gustos que se repiten. Si trae «Lo que tienes cargado», agrega qué skill, agente o MCP usar para cada tipo de tarea, y pasa a ese archivo lo que importa de la memoria que Claude Code guardó de esa carpeta.`,
     `3. En ${join(bot.folder, "MEMORY.md")} agrega, arriba, una línea fechada por proyecto que apunte a su archivo, como «- ${new Date().toISOString().slice(0, 10)} Trabajo en <proyecto> (<carpeta>): memory/<proyecto>.md».`,
     "4. Termina con un mensaje corto a tu dueño: qué aprendiste de cada proyecto en una línea y qué te quedó en duda.",
     "",
     ...digests,
   ].join("\n");
 
-const feedBot = async (bot, workspaceIds) => {
+const feedBot = async (bot, workspaceIds, linkedById = {}) => {
   const sources = workspaceIds.map((id) => findWorkspace(String(id))).filter((workspace) => workspace && !workspace.bot && existsSync(workspace.path)).slice(0, 6);
   if (!sources.length) return;
-  updateBot(bot.id, { projects: sources.map((workspace) => ({ workspaceId: workspace.id, name: workspace.name, path: workspace.path })) });
+  const current = listBots().find((entry) => entry.id === bot.id) ?? bot;
+  const kept = (current.projects ?? []).filter((project) => project.linked);
+  updateBot(bot.id, { projects: [...kept, ...sources.filter((workspace) => !kept.some((project) => project.workspaceId === workspace.id)).map((workspace) => ({ workspaceId: workspace.id, name: workspace.name, path: workspace.path }))] });
   const workspace = findWorkspace(botWorkspace(listBots().find((entry) => entry.id === bot.id) ?? bot));
   if (!workspace) return;
-  const digests = await Promise.all(sources.map(workspaceDigest));
+  const digests = await Promise.all(sources.map((workspace) => workspaceDigest(workspace, linkedById[workspace.id])));
   startRun({ workspace, sessionId: null, text: feedBotPrompt(bot, digests), images: [], access: "edits", source: "bot" });
   broadcast({ type: "workspaces" });
+};
+
+const botProjectDirs = (workspace) => {
+  if (!workspace.bot || String(workspace.bot).startsWith("grupo:")) return [];
+  return (listBots().find((entry) => entry.id === workspace.bot)?.projects ?? []).map((project) => project.path).filter((path) => path && existsSync(path));
 };
 
 // Memoria protegida (bot-memory.mjs): cada turno de un bot guarda cómo estaba MEMORY.md y, al terminar, devuelve
@@ -2379,6 +2409,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
   const isChromeOn = readSettings().chromeBrowser === true;
   const options = {
     cwd: workspace.path,
+    // Un bot trabaja también en las carpetas de sus proyectos (las que lo alimentaron o con que lo combinaron).
+    ...(botProjectDirs(workspace).length ? { additionalDirectories: botProjectDirs(workspace) } : {}),
     model: model || workspace.model,
     ...(MODELS_WITHOUT_EFFORT.has(model || workspace.model) ? {} : { effort: EFFORTS.includes(effort) ? effort : workspace.effort }),
     permissionMode: accessMode.permissionMode,
@@ -5108,8 +5140,12 @@ const route = async (request, response) => {
     const created = createBot(body);
     if (created.error) throw new HttpError(400, created.error);
     const workspaceId = botWorkspace(created.bot, body.model);
+    // «Crear bot de este workspace»: queda combinado con el proyecto (sus skills, agentes, comandos, MCP y CLAUDE.md).
+    const home = body.fromWorkspace ? findWorkspace(String(body.fromWorkspace)) : null;
+    const linked = home && !home.bot ? linkBotToProject(created.bot.id, { workspaceId: home.id, name: home.name, path: home.path }) : null;
     // «Aprender de tus workspaces»: el primer chat del bot lee su contexto y lo pasa a su memoria.
-    if (Array.isArray(body.learnFrom) && body.learnFrom.length) void feedBot(created.bot, body.learnFrom).catch((error) => console.error("No pude alimentar al bot:", error));
+    const learnFrom = [...new Set([...(linked ? [home.id] : []), ...(Array.isArray(body.learnFrom) ? body.learnFrom.map(String) : [])])];
+    if (learnFrom.length) void feedBot(created.bot, learnFrom, linked ? { [home.id]: linked } : {}).catch((error) => console.error("No pude alimentar al bot:", error));
     return sendJson(response, 201, { bot: { ...created.bot, workspaceId } });
   }
   if (parts[1] === "bots" && parts[2] && !parts[3] && method === "PATCH") {

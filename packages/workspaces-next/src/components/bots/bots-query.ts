@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 import { apiRequest } from "@/api/client";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
+import type { BotDraft } from "./bot-templates";
 
 // Los bots (~/.config/react-scan-lens/bots.json), para la fila de mascotas, su chat y sus pestañas.
 
@@ -65,6 +66,10 @@ export const openBotPanel = (botId: string, view: BotPanelView = "inicio") => {
   panel.setSurface("bot");
   if (!panel.isOpen) panel.setOpen(true);
 };
+
+// Pedir el diálogo «Nuevo bot» desde fuera de la barra de bots (el menú de un workspace); bots-strip lo abre.
+export const useBotCreateRequest = create<{ draft: BotDraft | null }>(() => ({ draft: null }));
+export const requestBotCreate = (draft: BotDraft) => useBotCreateRequest.setState({ draft });
 
 export const BOT_DEFAULT_COLOR = "#7dd3fc";
 

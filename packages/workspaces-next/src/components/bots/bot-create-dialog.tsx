@@ -85,7 +85,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     mutationFn: () =>
       apiRequest<{ bot: { id: string; workspaceId: string } }>("/bots", {
         method: "POST",
-        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom },
+        body: { name, description, mascot: BOT_MASCOTS[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom, fromWorkspace: initial?.fromWorkspace?.id },
       }),
     onSuccess: ({ bot }) => {
       queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -236,6 +236,15 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
         </button>
       </p>
 
+      {initial?.fromWorkspace ? (
+        <p className="bot-create-linked">
+          <FolderIcon />
+          <span>
+            <strong>Combinado con {initial.fromWorkspace.name}</strong>
+            Carga sus skills, agentes, comandos, MCP y CLAUDE.md, y su primer chat lee la memoria y los últimos chats del proyecto.
+          </span>
+        </p>
+      ) : null}
       <div className="bot-create-learn">
         <button type="button" className="bot-create-learn-toggle" aria-expanded={isLearnOpen} onClick={() => setLearnOpen(!isLearnOpen)}>
           <FolderIcon />

@@ -23,6 +23,8 @@ export interface BotDraft {
   mascot: string;
   color: string;
   template?: Pick<BotTemplate, "id" | "firstSteps" | "skills" | "triggers">;
+  // «Crear bot de este workspace» (menú del workspace): el bot nace combinado con ese proyecto.
+  fromWorkspace?: { id: string; name: string };
 }
 
 export const TEMPLATE_CATEGORIES: { id: TemplateCategory; label: string }[] = [

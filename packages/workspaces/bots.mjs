@@ -2,7 +2,7 @@
 // va en bots.json; cada bot tiene su carpeta en ~/bots/<slug>, igual que en Orca: SOUL.md (quién es), MEMORY.md y
 // memory/ (lo que aprende), y AGENTS.md, CLAUDE.md y bot.json, que escribe Workspaces.
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { syncBotPrompts } from "./bot-prompts.mjs";
@@ -336,6 +336,56 @@ export const listBotConnectors = (id) => {
 };
 
 // Los que el chat del bot recibe como mcpServers.
+// «Crear bot de este workspace»: el bot queda combinado con el proyecto. Sus habilidades, agentes y comandos
+// (.claude/ del proyecto) se enlazan en la carpeta del bot, así Claude Code los carga igual que allá; sus MCP (los del
+// .mcp.json y los que ~/.claude.json guarda para esa carpeta) se suman a los del bot, y su CLAUDE.md se importa en
+// AGENTS.md (bot-prompts.mjs). Nada se copia: si el proyecto cambia una skill, el bot ve la nueva.
+const PROJECT_PARTS = ["skills", "agents", "commands"];
+
+const readJson = (path) => {
+  try {
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+};
+
+export const linkBotToProject = (id, project) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot?.folder || !existsSync(project.path)) return null;
+  const linked = { skills: [], agents: [], commands: [], mcp: [] };
+  for (const part of PROJECT_PARTS) {
+    const from = join(project.path, ".claude", part);
+    if (!existsSync(from)) continue;
+    const to = join(bot.folder, ".claude", part);
+    mkdirSync(to, { recursive: true });
+    for (const name of readdirSync(from)) {
+      if (name.startsWith(".")) continue;
+      const target = join(to, name);
+      let isTaken = false;
+      try {
+        lstatSync(target);
+        isTaken = true;
+      } catch {}
+      if (!isTaken) symlinkSync(join(from, name), target);
+      linked[part].push(name.replace(/\.md$/, ""));
+    }
+  }
+  const projectServers = { ...(readJson(join(homedir(), ".claude.json"))?.projects?.[project.path]?.mcpServers ?? {}), ...(readJson(join(project.path, ".mcp.json"))?.mcpServers ?? {}) };
+  const servers = readConnectors(bot);
+  for (const [name, server] of Object.entries(projectServers)) {
+    // Un MCP local con rutas relativas al proyecto («apps/mcp/src/index.ts») corre desde la carpeta del bot: van absolutas.
+    const absolute = (arg) => (typeof arg === "string" && !arg.startsWith("/") && !arg.startsWith("-") && existsSync(join(project.path, arg)) ? join(project.path, arg) : arg);
+    if (!servers[name]) servers[name] = server?.command ? { ...server, command: absolute(server.command), args: (server.args ?? []).map(absolute) } : server;
+    linked.mcp.push(name);
+  }
+  if (linked.mcp.length) writeConnectors(bot, servers);
+  const projects = [{ ...project, linked: true }, ...(bot.projects ?? []).filter((entry) => entry.workspaceId !== project.workspaceId)];
+  const updated = updateBot(id, { projects, linkedTo: project.workspaceId });
+  syncBotPrompts(updated);
+  return linked;
+};
+
 export const botMcpServers = (botId) => {
   const bot = listBots().find((entry) => entry.id === botId);
   if (!bot?.folder) return {};

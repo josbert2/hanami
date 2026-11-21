@@ -14,7 +14,7 @@ import { type BotMenuAnchor, BotContextMenu } from "./bot-context-menu";
 import { BotCreateDialog } from "./bot-create-dialog";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
 import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
-import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel } from "./bots-query";
+import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel, useBotCreateRequest } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import { useDragOrder } from "./use-drag-order";
 import type { BotDraft } from "./bot-templates";
@@ -255,6 +255,12 @@ export const BotsStrip = () => {
   // Un solo modal a la vez: «Nuevo bot» o la galería de plantillas, que vuelve a «Nuevo bot» con lo elegido.
   const [modal, setModal] = useState<{ kind: "create"; draft: BotDraft | null } | { kind: "templates" } | { kind: "group" } | null>(null);
   const groups = useQuery(botGroupsQuery).data?.groups ?? [];
+  const requestedDraft = useBotCreateRequest((state) => state.draft);
+  useEffect(() => {
+    if (!requestedDraft) return;
+    setModal({ kind: "create", draft: requestedDraft });
+    useBotCreateRequest.setState({ draft: null });
+  }, [requestedDraft]);
   const [menu, setMenu] = useState<BotMenuAnchor | null>(null);
   const openMenu = (bot: Bot) => (event: { preventDefault: () => void; clientX: number; clientY: number }) => {
     event.preventDefault();
@@ -407,7 +413,7 @@ export const BotsStrip = () => {
         <span>Workspaces</span>
       </div>
       {menu ? <BotContextMenu anchor={menu} onClose={() => setMenu(null)} /> : null}
-      {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} onCreated={(workspaceId) => void goTo(workspaceId)} />}
+      {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.fromWorkspace?.id ?? modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "group" && <BotGroupDialog onClose={() => setModal(null)} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "templates" && <BotTemplatesDialog onClose={() => setModal(null)} onPick={(draft) => setModal({ kind: "create", draft })} />}
     </>
