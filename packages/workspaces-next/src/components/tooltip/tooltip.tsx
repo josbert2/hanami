@@ -23,7 +23,15 @@ const place = (bubble: HTMLDivElement, target: HTMLElement) => {
   const rect = target.getBoundingClientRect();
   const width = bubble.offsetWidth;
   const height = bubble.offsetHeight;
-  if (target.dataset.tipSide === "right") {
+  // The side can come from the element or from a container (the right rail asks for «left» for all its buttons).
+  const side = target.closest<HTMLElement>("[data-tip-side]")?.dataset.tipSide;
+  if (side === "left") {
+    bubble.style.left = `${Math.max(TOOLTIP_EDGE_PX, rect.left - TOOLTIP_GAP_PX - width)}px`;
+    bubble.style.top = `${rect.top + rect.height / 2 - height / 2}px`;
+    bubble.dataset.side = "left";
+    return;
+  }
+  if (side === "right") {
     bubble.style.left = `${rect.right + TOOLTIP_GAP_PX}px`;
     bubble.style.top = `${rect.top + rect.height / 2 - height / 2}px`;
     bubble.dataset.side = "right";

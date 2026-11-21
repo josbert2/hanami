@@ -85,3 +85,7 @@ body:not([data-view="workspaces"]) .tool-rail { display: none; }
   top: -3px; right: -5px; background: var(--ink, #ededee); color: #08090b;
   font: 600 9.5px/16px "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px #08090b;
 }
+/* Tooltips del rail hacia la izquierda, hacia el contenido. */
+.ui-tooltip[data-side="left"] { transform: translateX(3px) scale(0.96); }
+.ui-tooltip[data-side="left"].is-in { transform: none; }
+.ui-tooltip[data-side="left"]::after { left: auto; right: -3px; top: 50%; margin: -4px 0 0; }

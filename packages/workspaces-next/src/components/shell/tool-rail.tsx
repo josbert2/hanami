@@ -44,7 +44,7 @@ export const ToolRail = () => {
   // and the Entorno panel) and Ejecutar (terminal, browser, device and Lens' eye). The header portals its pieces into
   // the slots (tool-rail-slot.tsx).
   return (
-    <nav className="tool-rail" aria-label="Herramientas del workspace">
+    <nav className="tool-rail" aria-label="Herramientas del workspace" data-tip-side="left">
       <div className="tool-rail-slot is-agents" id={RAIL_SLOTS.agents} />
       {TOP.map(button)}
       <div className="tool-rail-slot" id={RAIL_SLOTS.code} />
