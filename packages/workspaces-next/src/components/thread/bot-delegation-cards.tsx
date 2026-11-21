@@ -2,12 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useRunsStore } from "@/live/runs-store";
 import { type BotDelegation, useBotDelegationsStore } from "./bot-delegations-store";
+import { useSessionTabsStore } from "./session-tabs-store";
 import { SubagentCards } from "./subagent-cards";
 import { sessionItemsQuery } from "./thread-queries";
 import type { SubagentCardData } from "./utils/subagent-card";
 
 const NO_DELEGATIONS: BotDelegation[] = [];
 const SUMMARY_CHARS = 220;
+const TAB_TITLE_CHARS = 60;
 // Sin corrida a la vista pasado este rato (se recargó la página), se da por terminada.
 const RUN_ARRIVAL_MS = 15_000;
 
@@ -17,8 +19,11 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
   const isLive = run?.state === "working" || run?.state === "approval";
   const botSessionId = run?.sessionId ?? delegation.botSessionId ?? null;
   useEffect(() => {
-    if (botSessionId && botSessionId !== delegation.botSessionId) useBotDelegationsStore.getState().setBotSession(delegation.key, botSessionId);
-  }, [botSessionId, delegation.botSessionId, delegation.key]);
+    if (!botSessionId || botSessionId === delegation.botSessionId) return;
+    useBotDelegationsStore.getState().setBotSession(delegation.key, botSessionId);
+    // Cada tarea que le pasas llega como una pestaña nueva del bot, con lo que le pediste de título.
+    useSessionTabsStore.getState().rememberTab({ workspaceId: delegation.workspaceId, sessionId: botSessionId, title: delegation.text.slice(0, TAB_TITLE_CHARS) });
+  }, [botSessionId, delegation.botSessionId, delegation.key, delegation.workspaceId, delegation.text]);
   const items = useQuery({ ...sessionItemsQuery(delegation.workspaceId, botSessionId ?? ""), enabled: Boolean(botSessionId) && !isLive }).data;
   const answer = [...(items ?? [])].reverse().find((item) => item.kind === "text" && item.role === "assistant");
   const output = answer?.kind === "text" ? answer.text : "";

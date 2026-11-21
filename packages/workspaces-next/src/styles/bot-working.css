@@ -10,7 +10,7 @@
   box-shadow: 0 0 0 2px #0d0d0d;
   animation: bot-working-spin 0.8s linear infinite;
 }
-.bots-strip-item[data-state="work"]::after { left: 37px; top: 31px; }
+.bots-strip-item[data-state="work"]::after { left: 32px; top: 27px; }
 .bots-list-bot[data-state="work"] .bots-list-head::after { left: 29px; top: 29px; width: 14px; height: 14px; }
 
 @keyframes bot-working-spin { to { rotate: 360deg; } }
