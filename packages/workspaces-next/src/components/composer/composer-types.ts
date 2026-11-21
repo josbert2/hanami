@@ -74,13 +74,16 @@ export type MenuKind = "at" | "slash";
 export type MenuIcon = "attach" | "app" | "file" | "command" | "skill";
 
 export interface MenuRow {
-  kind: "command" | "agent" | "attach" | "app" | "file";
+  kind: "command" | "agent" | "bot" | "attach" | "app" | "file";
   name: string;
   insert?: string;
   description?: string;
   tag?: string;
   icon?: MenuIcon;
   avatar?: AgentAvatarSpec;
+  // Bots: su mascota sobre su color.
+  image?: string;
+  color?: string;
 }
 
 export interface MenuToken {

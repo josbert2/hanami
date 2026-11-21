@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { MENU_LIMIT } from "./composer-constants";
+import { botImage, botsQuery } from "@/components/bots/bots-query";
 import { agentLibraryQuery, mentionsQuery, slashCommandsQuery } from "./composer-queries";
 import type { MenuKind, MenuRow, MenuToken } from "./composer-types";
 import { agentAppliesTo } from "./utils/compose-message-text";
@@ -40,10 +41,20 @@ export const useComposerMenu = (workspaceId: string) => {
         tag: command.source,
       }));
     }
-    const [found, library] = await Promise.all([queryClient.fetchQuery(mentionsQuery(workspaceId, token.query)), queryClient.fetchQuery(agentLibraryQuery).catch(() => [])]);
+    const [found, library, botList] = await Promise.all([
+      queryClient.fetchQuery(mentionsQuery(workspaceId, token.query)),
+      queryClient.fetchQuery(agentLibraryQuery).catch(() => []),
+      queryClient.fetchQuery(botsQuery).then((result) => result.bots).catch(() => []),
+    ]);
+    // Bots van con «@bot:» para no chocar con los agentes, que usan «@id». «@bot:» solo lista bots.
+    const botNeedle = needle.replace(/^bot:?/, "");
+    const bots = botList.filter((bot) => bot.active !== false && bot.workspaceId !== workspaceId && `bot:${bot.id} ${bot.name} ${bot.description ?? ""}`.toLowerCase().includes(botNeedle));
+    const botRows = bots.map((bot): MenuRow => ({ kind: "bot", image: botImage(bot), color: bot.color, name: bot.name, insert: `@bot:${bot.id} `, description: bot.description || "Le pasa la tarea a este bot", tag: "Bot" }));
+    if (needle.startsWith("bot:")) return botRows;
     const agents = library.filter((agent) => agentAppliesTo(agent, workspaceId) && `${agent.id} ${agent.name} ${agent.label ?? ""}`.toLowerCase().includes(needle));
     return [
       ...agents.map((agent): MenuRow => ({ kind: "agent", avatar: agent.avatar, name: agent.name, insert: `@${agent.id} `, description: agent.label || agent.description, tag: "Agente" })),
+      ...botRows,
       ...("adjuntar imagen".includes(needle) ? [{ kind: "attach", icon: "attach", name: "Adjuntar imagen", description: "Desde tu computador" } satisfies MenuRow] : []),
       ...found.apps.map((app): MenuRow => ({ kind: "app", icon: "app", name: app.name, insert: `@${app.name} `, description: "App conectada (MCP)", tag: app.scope })),
       ...found.files.map((file): MenuRow => ({

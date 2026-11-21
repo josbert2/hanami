@@ -516,3 +516,7 @@ dialog.bot-create .bot-create-linked strong { display: block; margin-bottom: 2px
 
 /* Los dibujos de trazo vienen sin margen: un poco de aire dentro de la ficha, en el modal y en la fila de bots. */
 img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit: contain; }
+
+/* Bots en el menú «@» del composer: su mascota sobre su color, del tamaño de los avatares de agente. */
+.menu-icon .menu-bot { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; }
+.menu-icon .menu-bot[src*="/mascotas/trazo/"] { padding: 2px; object-fit: contain; }

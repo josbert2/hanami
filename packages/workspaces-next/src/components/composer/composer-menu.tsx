@@ -48,7 +48,7 @@ export const ComposerMenu = ({ menu, onPick, onHover, onLeave }: ComposerMenuPro
                 }}
                 onMouseOver={() => onHover(rowIndex)}
               >
-                <span className="menu-icon">{row.avatar ? <AgentAvatarCanvas avatar={row.avatar} /> : row.icon ? MENU_ICONS[row.icon] : null}</span>
+                <span className="menu-icon">{row.image ? <img className="menu-bot" src={row.image} alt="" style={{ background: row.color ?? "#262626" }} /> : row.avatar ? <AgentAvatarCanvas avatar={row.avatar} /> : row.icon ? MENU_ICONS[row.icon] : null}</span>
                 <span className="slash-name">{row.name}</span>
                 <span className="slash-description">{row.description ?? ""}</span>
                 {row.tag ? <span className="slash-source">{row.tag}</span> : null}
@@ -57,7 +57,7 @@ export const ComposerMenu = ({ menu, onPick, onHover, onLeave }: ComposerMenuPro
           ) : (
             <div className="menu-empty">Nada coincide con “{menu.query}”</div>
           )}
-          <div className="menu-hint">{menu.kind === "at" ? "Escribe para buscar agentes, archivos y apps" : "Escribe para buscar comandos y skills"}</div>
+          <div className="menu-hint">{menu.kind === "at" ? "Escribe para buscar agentes, bots (@bot:), archivos y apps" : "Escribe para buscar comandos y skills"}</div>
         </>
       ) : null}
     </div>

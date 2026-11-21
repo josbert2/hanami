@@ -47,6 +47,8 @@ const withChecklistNote = (text: string, sessionId: string | null) => {
   return note ? `${text.trim()}\n\n${note}` : text;
 };
 
+const BOT_MENTION = /(^|\s)@bot:([\w-]+)/;
+
 export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunId, settings, agents, onBeforeSend, onSent, delegateBot, onBotResult }: ComposerActionsOptions) => {
   const queryClient = useQueryClient();
   const sendMutation = useMutation({ mutationFn: ({ workspaceId: targetId, body }: SendVariables) => postMessage(targetId, body) });
@@ -72,12 +74,12 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
 
   // Con un bot elegido en el composer, la tarea no corre aquí: el servidor ve si le toca a ese bot (o al indicado)
   // y la corre en su chat. Si no le toca a ninguno, el texto se queda en la caja y vuelve el motivo.
-  const delegatePrompt = async (rawText: string) => {
-    const text = rawText.trim();
+  const delegatePrompt = async (rawText: string, bot = delegateBot) => {
+    const text = rawText.replace(BOT_MENTION, "$1").trim();
     if (!text) return;
     onBotResult?.({ ok: true, reason: "Viendo a qué bot le toca…" });
     try {
-      const result = await apiRequest<BotTaskResult>(`/workspaces/${workspaceId}/bot-tarea`, { method: "POST", body: { text, bot: delegateBot, access: settings.access, model: settings.model } });
+      const result = await apiRequest<BotTaskResult>(`/workspaces/${workspaceId}/bot-tarea`, { method: "POST", body: { text, bot, access: settings.access, model: settings.model } });
       onBotResult?.(result);
       if (!result.ok) return;
       rememberPrompt(rawText);
@@ -89,6 +91,9 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
   };
 
   const sendPrompt = async (rawText: string) => {
+    // «@bot:id» en el texto se la pasa a ese bot, igual que elegirlo en el selector «Bot».
+    const mentioned = rawText.trim().startsWith("/") ? undefined : BOT_MENTION.exec(rawText)?.[2];
+    if (mentioned) return delegatePrompt(rawText, mentioned);
     if (delegateBot && !rawText.trim().startsWith("/")) return delegatePrompt(rawText);
     if (holdForUploads()) return;
     const { attachments } = composerActions();

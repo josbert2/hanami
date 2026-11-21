@@ -6,7 +6,7 @@ import { foldText } from "./fold-text";
 
 const fileAttachments = (attachments: ComposerAttachment[]) => attachments.filter((attachment): attachment is FileAttachment => attachment.kind === "file");
 
-const mentionPattern = (agentId: string) => new RegExp(`(^|\\s)@${escapeRegExp(agentId)}(?![\\w-])`);
+const mentionPattern = (agentId: string) => new RegExp(`(^|\\s)@${escapeRegExp(agentId)}(?![\\w:-])`);
 
 const quoteText = (attachment: QuoteAttachment) => {
   if (!attachment.source) return attachment.text.split("\n").map((line) => `> ${line}`).join("\n");
