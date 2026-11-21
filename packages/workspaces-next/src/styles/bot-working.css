@@ -1,0 +1,30 @@
+/* Bot trabajando: un arco lima da vueltas alrededor de la mascota y la mascota flota un poco. */
+@property --bot-spin { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+.bots-strip-item, .bots-list-mascot { position: relative; }
+.bots-strip-item[data-state="work"] .bots-strip-mascot,
+.bots-list-bot[data-state="work"] .bots-list-mascot { box-shadow: none; animation: bot-working-float 1.4s ease-in-out infinite; }
+
+.bots-strip-item[data-state="work"]::before,
+.bots-list-bot[data-state="work"] .bots-list-mascot::after {
+  content: ""; position: absolute; pointer-events: none; padding: 2.5px;
+  background: conic-gradient(from var(--bot-spin), rgba(212, 243, 107, 0.14) 0 45%, rgba(212, 243, 107, 0.5) 72%, #d4f36b 100%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: bot-working-spin 1s linear infinite;
+}
+.bots-strip-item[data-state="work"]::before { top: -3.5px; left: 0.5px; width: 51px; height: 51px; border-radius: 18.5px; box-sizing: border-box; }
+.bots-list-bot[data-state="work"] .bots-list-mascot::after { inset: 0; border-radius: inherit; }
+
+@keyframes bot-working-spin { to { --bot-spin: 360deg; } }
+@keyframes bot-working-float { 50% { translate: 0 -1.5px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .bots-strip-item[data-state="work"] .bots-strip-mascot, .bots-list-bot[data-state="work"] .bots-list-mascot { animation: none; }
+  .bots-strip-item[data-state="work"]::before, .bots-list-bot[data-state="work"] .bots-list-mascot::after { animation: none; background: #d4f36b; }
+}
+
+/* Es un indicador de estado, no adorno: gira aunque el movimiento esté apagado en Preferencias. */
+:root[data-pref-motion="off"] .bots-strip-item[data-state="work"]::before,
+:root[data-pref-motion="off"] .bots-list-bot[data-state="work"] .bots-list-mascot::after { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+:root[data-pref-motion="off"] .bots-strip-item[data-state="work"] .bots-strip-mascot,
+:root[data-pref-motion="off"] .bots-list-bot[data-state="work"] .bots-list-mascot { animation-duration: 1.4s !important; animation-iteration-count: infinite !important; }

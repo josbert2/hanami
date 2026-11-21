@@ -24,6 +24,7 @@ import "./styles/permission-term.css";
 import "./styles/sidebar-session-card.css";
 import "./styles/local-file-chip.css";
 import "./styles/sidebar-premium.css";
+import "./styles/bot-working.css";
 
 startPrefsMirror();
 
