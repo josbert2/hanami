@@ -21,3 +21,12 @@
 @media (prefers-reduced-motion: reduce) {
   .bots-strip-item[data-state="work"]::after, .bots-list-bot[data-state="work"] .bots-list-head::after { animation-duration: 2.4s; }
 }
+
+/* Workspace trabajando en la barra lateral: anillo fino con un arco que gira, en vez del borde rayado de la UI vieja. */
+.workspace-avatar.is-working::before {
+  inset: -3px; box-sizing: border-box; border-radius: 50%; corner-shape: round;
+  border: 2px solid color-mix(in srgb, var(--state-working, #d4f36b) 18%, transparent);
+  border-top-color: var(--state-working, #d4f36b); border-right-color: var(--state-working, #d4f36b);
+  animation: bot-working-spin 0.9s linear infinite;
+}
+:root[data-pref-motion="off"] .workspace-avatar.is-working::before { animation-duration: 0.9s !important; }
