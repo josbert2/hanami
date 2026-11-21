@@ -1097,7 +1097,8 @@ svg {
 .lens-ws,
 .lens-wk-chip,
 .lens-wk-tray,
-.lens-dock {
+.lens-dock,
+.lens-isle {
   --lh-ink: #f5f6f8;
   --lh-ink-2: #e4e6ea;
   --lh-dim: #9398a1;
@@ -1326,6 +1327,42 @@ textarea.ws-input { height: auto; padding: 7px 9px; line-height: 1.45; resize: n
 @keyframes wsShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 .lens-ws mark { background: color-mix(in srgb, var(--lh-accent) 22%, transparent); color: var(--lh-ink); border-radius: 3px; padding: 0 1px; }
 @media (prefers-reduced-motion: reduce) { .ws-sk, .lens-ws [data-ws-title].is-flash { animation: none; } .ws-switch i { transition: none; } }
+
+/* Isla compacta (mockup isla-compacta-ws, variante 3): chip del workspace, lo que pasa y caritas del equipo. Ancho al
+   contenido: la isla mide esta fila (max-content) para su ancho compacto. */
+.lens-isle {
+  --lh-panel: #1e1f24;
+  position: absolute;
+  left: 54px;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  white-space: nowrap;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 12.5px;
+  line-height: 16px;
+  color: var(--lh-ink-2);
+}
+.lens-isle-chip { flex: none; height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px 0 8px; margin-right: 8px; border-radius: 999px; background: var(--lh-panel); box-shadow: var(--lh-glass-edge); font-size: 11.5px; }
+.lens-isle-chip b { font-weight: 500; color: var(--lh-ink-2); }
+.lens-isle-chip b.is-muted { color: var(--lh-dim); }
+.lens-isle-dot { position: relative; flex: none; width: 7px; height: 7px; border-radius: 999px; }
+.lens-isle-dot.is-ping::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; animation: lensIslePing 1.4s ease-out infinite; }
+@keyframes lensIslePing { to { transform: scale(2.6); opacity: 0; } }
+.lens-isle-text { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.lens-isle-main { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--lh-dim); }
+.lens-isle-main.is-approval { flex: none; color: var(--lh-approval); }
+.lens-isle-main.is-done { flex: none; color: var(--lh-done); }
+.lens-isle-main.is-error { flex: none; color: var(--lh-red-text); }
+.lens-isle-mut { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--lh-dim); }
+.lens-isle-num { flex: none; margin-left: 3px; font-variant-numeric: tabular-nums; color: var(--lh-dim-3); }
+.lens-isle-team { flex: none; display: flex; align-items: center; margin-left: 10px; padding-left: 2px; }
+.lens-isle-av { position: relative; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-left: -5px; border-radius: 999px; background-color: #2a2b30; background-repeat: no-repeat; image-rendering: pixelated; box-shadow: 0 0 0 2px #000; font-size: 10px; font-weight: 500; color: var(--lh-dim); }
+.lens-isle-av:first-child { margin-left: 0; }
+.lens-isle-av i { position: absolute; right: -1px; bottom: -1px; width: 7px; height: 7px; border-radius: 999px; box-shadow: 0 0 0 2px #000; }
+@media (prefers-reduced-motion: reduce) { .lens-isle-dot.is-ping::after { animation: none; } }
 
 /* Chip y bandeja de la anotación en curso (van después del bloque de tokens --lh-* para que su tipografía gane). */
 .lens-wk-chip,

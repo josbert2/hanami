@@ -1,7 +1,9 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, Ref } from "preact";
+import { useEffect } from "preact/hooks";
 import { useSignal } from "@preact/signals";
 import type { AgentationAnnotation } from "~web/utils/agentation-server";
-import { COMPANION_STUCK_AFTER_MS } from "~web/constants";
+import { COMPANION_STUCK_AFTER_MS, WORKSPACES_UI_URL } from "~web/constants";
+import type { WorkspaceTeamAgent } from "~web/utils/workspaces-bridge";
 import { cn } from "~web/utils/helpers";
 import { readClaudeDesignLink } from "~web/utils/send-to-claude-design";
 import { LensSelect } from "./lens-select";
@@ -166,6 +168,125 @@ export const Who = ({
     <span className="min-w-0 truncate text-[#9398A1]">{action}</span>
   </div>
 );
+
+const EQUALIZER_BAR_DELAYS_MS = [0, 180, 360];
+
+export const MusicEqualizer = () => (
+  <span className="flex items-end gap-[2px] h-2.5 shrink-0" aria-hidden="true">
+    {EQUALIZER_BAR_DELAYS_MS.map((delayMs) => (
+      <span
+        key={delayMs}
+        className="music-equalizer-bar w-[2px] h-full rounded-[1px] bg-[#8e61e3]"
+        style={{ animationDelay: `${delayMs}ms` }}
+      />
+    ))}
+  </span>
+);
+
+// Isla compacta (mockup isla-compacta-ws, variante 3): el chip del workspace con su punto de estado, lo que pasa en
+// segundo plano y las caritas del equipo a la derecha.
+export interface IslandCompactLine {
+  text: string;
+  tone?: "approval" | "done" | "error";
+  detail?: string;
+  startedAt?: number;
+  isMusic?: boolean;
+}
+
+export interface IslandCompactRowProps {
+  refRow: Ref<HTMLSpanElement>;
+  chip: { name: string; isMuted: boolean; dotColor: string; isPing: boolean } | null;
+  line: IslandCompactLine | null;
+  team: Array<WorkspaceTeamAgent>;
+  maxWidth: number;
+}
+
+const TEAM_SHOWN = 3;
+const TEAM_AVATAR_PX = 22;
+const TEAM_STATE_COLORS = { free: "#3dd68c", working: "#3b9eff" } as const;
+const TEAM_STATE_LABELS = { free: "libre", working: "trabajando" } as const;
+
+// La cara del personaje de la Oficina de Workspaces, recortada del sprite (igual que en board-delivery).
+const readTeamFace = (agent: WorkspaceTeamAgent) => {
+  const who = agent.who ?? agent.number;
+  const sheet = TEAM_AVATAR_PX * 2;
+  const isGather = typeof who === "string" && who.startsWith("avatars/");
+  const classic = typeof who === "number" ? who : agent.number;
+  const url = isGather
+    ? `${WORKSPACES_UI_URL}/gather/${who.split("/").map(encodeURIComponent).join("/")}`
+    : `${WORKSPACES_UI_URL}/team/office/av-a${((classic - 1) % 4) + 1}.png`;
+  return {
+    backgroundImage: `url('${url}')`,
+    backgroundSize: `${sheet * (isGather ? 16 : 1)}px ${sheet}px`,
+    backgroundPosition: `-${TEAM_AVATAR_PX / 2}px -${Math.round(TEAM_AVATAR_PX / 9)}px`,
+  };
+};
+
+const formatElapsed = (startedAt: number) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+};
+
+// Cuenta sola cada segundo: solo este texto se vuelve a pintar.
+const ElapsedTime = ({ startedAt }: { startedAt: number }) => {
+  const tick = useSignal(0);
+  useEffect(() => {
+    const tickIntervalId = window.setInterval(() => {
+      tick.value += 1;
+    }, 1000);
+    return () => window.clearInterval(tickIntervalId);
+  }, []);
+  void tick.value;
+  return <span className="lens-isle-num">{formatElapsed(startedAt)}</span>;
+};
+
+export const IslandCompactRow = ({ refRow, chip, line, team, maxWidth }: IslandCompactRowProps) => {
+  const shownTeam = team.slice(0, TEAM_SHOWN);
+  const hiddenCount = team.length - shownTeam.length;
+  return (
+    <span ref={refRow} className="lens-isle" style={{ maxWidth }}>
+      {chip && (
+        <span className="lens-isle-chip">
+          <span className={cn("lens-isle-dot", chip.isPing && "is-ping")} style={{ background: chip.dotColor }} />
+          <b className={cn(chip.isMuted && "is-muted")}>{chip.name}</b>
+        </span>
+      )}
+      {line && (
+        <span className="lens-isle-text">
+          {line.isMusic && <MusicEqualizer />}
+          <span className={cn("lens-isle-main", line.tone && `is-${line.tone}`)}>{line.text}</span>
+          {line.detail && <span className="lens-isle-mut">· {line.detail}</span>}
+          {line.startedAt ? <ElapsedTime startedAt={line.startedAt} /> : null}
+        </span>
+      )}
+      {shownTeam.length > 0 && (
+        <span className="lens-isle-team" aria-label="Equipo">
+          {shownTeam.map((agent, index) => (
+            <span
+              key={agent.number}
+              className="lens-isle-av"
+              title={`${agent.label} · ${TEAM_STATE_LABELS[agent.state] ?? agent.state}`}
+              style={{ ...readTeamFace(agent), zIndex: TEAM_SHOWN + 1 - index }}
+            >
+              <i style={{ background: TEAM_STATE_COLORS[agent.state] ?? TEAM_STATE_COLORS.free }} />
+            </span>
+          ))}
+          {hiddenCount > 0 && (
+            <span
+              className="lens-isle-av is-more"
+              title={team.slice(TEAM_SHOWN).map((agent) => `${agent.label} · ${TEAM_STATE_LABELS[agent.state] ?? agent.state}`).join("\n")}
+            >
+              +{hiddenCount}
+            </span>
+          )}
+        </span>
+      )}
+    </span>
+  );
+};
 
 const PaperclipIcon = () => (
   <svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true">

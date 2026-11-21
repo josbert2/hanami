@@ -3588,10 +3588,10 @@ const sweepEmulationWorkspaces = () => {
 setTimeout(sweepEmulationWorkspaces, 60_000).unref();
 setInterval(sweepEmulationWorkspaces, ARCHIVE_IDLE_CHECK_MS).unref();
 // A pedido sent to Claude while nothing runs in its workspace starts a run of its own, in the last session.
-const startPedidoRun = async (workspace, pedido) => {
+const startPedidoRun = async (workspace, pedido, access) => {
   const sessionId = workspace.lastSessionId ?? (await listWorkspaceSessions(workspace))[0]?.sessionId ?? null;
   const text = `Pedido del tablero #${pedido.number ?? pedido.id}: ${pedido.title}${pedido.detail ? `\n\n${pedido.detail}` : ""}\n\nYa está anotado: márcalo "trabajando" con actualizar_pedido al empezar y "revisar" al terminar.`;
-  const run = startRun({ workspace, sessionId, text, images: [], source: "board" });
+  const run = startRun({ workspace, sessionId, text, images: [], access, source: "board" });
   updatePedido(workspace.id, pedido.id, { state: "trabajando", runId: run.id });
   // Si vino de una anotación de Lens, al terminar se cierra (se busca por «tablero: #N» si no se sabe el id).
   run.lensFollow = { annotationId: null, workspaceId: workspace.id, pedidoId: pedido.id, number: pedido.number };
@@ -3653,14 +3653,14 @@ const tareasSpaceOf = (workspace) => (workspace?.tareas?.on !== false && workspa
 
 // The annotation popup's "Solo a Tareas" and "Tarea y ejecutar": a task in the workspace's Tareas space; with run,
 // also a pedido that starts now (or goes to the agent/team chosen), linked both ways so Tareas shows its loader.
-const createLensTarea = async ({ agent, origin, title, detail, workspaceId, delegate, annotationId, run, list, newList, note }) => {
+const createLensTarea = async ({ agent, origin, title, detail, workspaceId, delegate, annotationId, run, list, newList, note, access }) => {
   const workspace = (workspaceId && findWorkspace(String(workspaceId))) || lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
   if (!workspace) throw new HttpError(404, "Esta página no está ligada a ningún workspace");
   const space = tareasSpaceOf(workspace);
   if (!space) throw new HttpError(400, `${workspace.name} no tiene un espacio en Tareas.`);
   const { task } = await tareasCreateTask(space, String(title ?? "").trim().slice(0, 300), String(detail ?? ""), { list, newList, note });
   if (!run) return { task, workspace: workspace.name };
-  const result = await createLensPedido({ agent, origin, title, detail: tareasTaskDetail([String(note ?? "").trim(), String(detail ?? "")].filter(Boolean).join("\n\n"), task.id, task.url), mode: "now", workspaceId: workspace.id, delegate, annotationId });
+  const result = await createLensPedido({ agent, origin, title, detail: tareasTaskDetail([String(note ?? "").trim(), String(detail ?? "")].filter(Boolean).join("\n\n"), task.id, task.url), mode: "now", workspaceId: workspace.id, delegate, annotationId, access });
   await tareasLinkTask(task.id, { workspace: workspace.name, workspaceId: workspace.id, pedidoId: result.pedido.id, pedido: result.pedido.number, url: `http://localhost:5180/w/${workspace.id}`, startedRun: result.startedRun || Boolean(result.delegated), busy: result.busy }).catch(() => null);
   return { ...result, task };
 };
@@ -3673,7 +3673,7 @@ const lensDestinations = (agent, origin, chosenId) => {
   };
   const workspaces = readWorkspaces()
     .filter((workspace) => !workspace.archived && !workspace.scratch && !workspace.temporal)
-    .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id, tareas: Boolean(tareasSpaceOf(workspace)) }));
+    .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id, tareas: Boolean(tareasSpaceOf(workspace)), access: ACCESS_MODES[workspace.access] ? workspace.access : readSettings().defaults.access }));
   const chosen = workspaces.find((workspace) => workspace.id === chosenId) ?? workspaces.find((workspace) => workspace.match) ?? null;
   // El equipo de la sesión que tienes abierta en ese workspace (su última sesión): es la Oficina que ves.
   const sessionId = chosen ? (findWorkspace(chosen.id)?.lastSessionId ?? latestTeamOf(chosen.id)?.parentSessionId ?? null) : null;
@@ -3683,6 +3683,7 @@ const lensDestinations = (agent, origin, chosenId) => {
     chosenId: chosen?.id ?? null,
     sessionId,
     workspaces,
+    accessModes: Object.entries(ACCESS_MODES).map(([id, accessMode]) => ({ id, label: accessMode.label })),
     team: members.map((member) => ({
       number: member.number,
       label: member.profile?.name ?? `Agente ${member.number}`,
@@ -3725,7 +3726,7 @@ const findAnnotationByBoard = async (board) => {
   return null;
 };
 
-const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceId, delegate, annotationId }) => {
+const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceId, delegate, annotationId, access }) => {
   const workspace = (workspaceId && findWorkspace(String(workspaceId))) || lensWorkspaceFor(String(agent ?? ""), String(origin ?? ""));
   if (!workspace) throw new HttpError(404, "Esta página no está ligada a ningún workspace");
   const delivery = mode === "now" ? "now" : mode === "queue" ? "queue" : "hold";
@@ -3755,7 +3756,8 @@ const createLensPedido = async ({ agent, origin, title, detail, mode, workspaceI
     }
   }
   let started = null;
-  if (delivery !== "hold" && !liveRun) started = await startPedidoRun(workspace, pedido);
+  // «Permiso» de la tarjeta de Lens: solo esta corrida, el workspace se queda con el suyo.
+  if (delivery !== "hold" && !liveRun) started = await startPedidoRun(workspace, pedido, ACCESS_MODES[access] ? access : undefined);
   if (started) {
     started.lensFollow = { annotationId: annotationId ? String(annotationId) : null, workspaceId: workspace.id, pedidoId: pedido.id };
     if (annotationId) void setAnnotationStatus(String(annotationId), "acknowledged");

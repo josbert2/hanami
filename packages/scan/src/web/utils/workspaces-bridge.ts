@@ -60,6 +60,42 @@ export interface WorkspaceLensState {
 export const signalWorkspaceLens = /* @__PURE__ */ signal<WorkspaceLensState | null>(null);
 export const signalIsWorkspacesUnreachable = /* @__PURE__ */ signal(false);
 
+// El equipo de la sesión abierta del workspace (la Oficina de Workspaces), como lo da /api/lens/destinations.
+export interface WorkspaceTeamAgent {
+  number: number;
+  label: string;
+  state: "free" | "working";
+  /** Un sprite clásico (número) o un personaje de Gather ("avatars/…"). */
+  who?: number | string;
+}
+export const signalWorkspaceTeam = /* @__PURE__ */ signal<Array<WorkspaceTeamAgent>>([]);
+let isTeamLoading = false;
+
+// Se pide en el mismo sondeo que el estado, solo si la página tiene workspace y sin encimar pedidos.
+const refreshWorkspaceTeam = async (workspaceId: string | null) => {
+  if (!workspaceId) {
+    if (signalWorkspaceTeam.peek().length) signalWorkspaceTeam.value = [];
+    return;
+  }
+  if (isTeamLoading) return;
+  isTeamLoading = true;
+  try {
+    const query = new URLSearchParams({ origin: window.location.origin, agent: readSavedDestination(), workspace: workspaceId });
+    const response = await fetch(`${WORKSPACES_URL}/api/lens/destinations?${query}`, {
+      signal: AbortSignal.timeout(WORKSPACES_REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Workspaces ${response.status}`);
+    const destinations: { chosenId?: string | null; team?: Array<WorkspaceTeamAgent> } = await response.json();
+    const team = destinations.chosenId === workspaceId ? (destinations.team ?? []) : [];
+    // Mismo equipo, misma referencia: la isla no se vuelve a pintar por nada.
+    if (JSON.stringify(team) !== JSON.stringify(signalWorkspaceTeam.peek())) signalWorkspaceTeam.value = team;
+  } catch {
+    if (signalWorkspaceTeam.peek().length) signalWorkspaceTeam.value = [];
+  } finally {
+    isTeamLoading = false;
+  }
+};
+
 const fetchWorkspaceLens = async (): Promise<WorkspaceLensState> => {
   const query = new URLSearchParams({ agent: readSavedDestination(), origin: window.location.origin });
   const response = await fetch(`${WORKSPACES_URL}/api/lens/state?${query}`, {
@@ -71,11 +107,14 @@ const fetchWorkspaceLens = async (): Promise<WorkspaceLensState> => {
 
 export const refreshWorkspaceLens = async () => {
   try {
-    signalWorkspaceLens.value = await fetchWorkspaceLens();
+    const lens = await fetchWorkspaceLens();
+    signalWorkspaceLens.value = lens;
     signalIsWorkspacesUnreachable.value = false;
+    void refreshWorkspaceTeam(lens.workspace?.id ?? null);
   } catch {
     signalWorkspaceLens.value = null;
     signalIsWorkspacesUnreachable.value = true;
+    void refreshWorkspaceTeam(null);
   }
 };
 

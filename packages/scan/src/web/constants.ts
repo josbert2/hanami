@@ -219,7 +219,8 @@ export const COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX = 54;
 export const COMPANION_MOOD_MIN_GAP_MS = 9000;
 export const COMPANION_MOOD_MAX_GAP_MS = 18000;
 export const COMPANION_ABSENCE_MS = 180000;
-export const COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX = 380;
+// Tope del ancho compacto: la isla compacta se ajusta a su contenido (chip, texto, equipo) hasta este ancho.
+export const COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX = 460;
 export const COMPANION_CHARACTER_RESOLUTION_PX = 120;
 export const COMPANION_SEARCHING_MAX_MS = 15000;
 export const COMPANION_SOUND_MAX_VOLUME = 0.2;

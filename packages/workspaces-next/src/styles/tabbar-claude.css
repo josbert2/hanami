@@ -23,6 +23,8 @@
   & .tabbar-tab:not([aria-selected="true"], :hover, :focus-visible):not(:has(.tabbar-tail-state)) :is(.tabbar-icw, .tabbar-title) { opacity: 0.45; }
   & .tabbar-icw, & .tabbar-title { transition: opacity 120ms ease; }
   & .tabbar-tab:has(.tabbar-tail-state.is-working) .tabbar-title { color: var(--ink); }
+  /* The bright titles (open, working, unread) sit at 58% of the ink: present without glaring on #08090B. */
+  & .tabbar-tab:is([aria-selected="true"], .is-unread, :has(.tabbar-tail-state.is-working)) .tabbar-title { color: color-mix(in srgb, var(--ink) 58%, transparent); }
 
   & .tabbar-end { margin-left: 4px; }
   & .tabbar-tail-state.is-working { --tone: var(--dim); }

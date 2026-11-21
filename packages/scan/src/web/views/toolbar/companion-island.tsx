@@ -125,10 +125,8 @@ import { ReactScanInternals } from "~core/index";
 import { FPSMeter } from "~web/widget/fps-meter";
 import { IslandMusicPanel } from "./companion-island-music";
 import { IslandSettingsPanel } from "./companion-island-settings";
-import { DotMatrixCheck } from "./dot-matrix-check";
-import { DotMatrixLoader } from "./dot-matrix-loader";
 import { WorkspaceIslandPanel, type WorkspaceIslandMode, readWorkspaceIslandMode } from "./companion-island-workspace";
-import { signalWorkspaceLens, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
+import { signalWorkspaceLens, signalWorkspaceTeam, startWorkspacesPolling } from "~web/utils/workspaces-bridge";
 import { signalIsMobileStageOpen } from "./mobile-stage";
 import { startLoginAutofill } from "~web/utils/login-autofill";
 import { startLoginSavePrompt } from "~web/utils/login-save-prompt";
@@ -137,8 +135,12 @@ import { AgentationControlsRow, useAgentationControls } from "./agentation-menu"
 import {
   ISLAND_VIEW_LAYOUTS,
   type IslandAttachment,
+  type IslandCompactLine,
+  IslandCompactRow,
   type IslandView,
   IslandViewContent,
+  MusicEqualizer,
+  readActivityLines,
 } from "./companion-island-views";
 
 const SAMPLE_ANNOTATION: AgentationAnnotation = {
@@ -257,19 +259,6 @@ const GLOW_COLORS: Partial<Record<IslandView, string>> = {
   choose: "rgba(167, 139, 250, 0.55)",
 };
 
-const STATUS_LABELS: Record<AgentationStatusSummary["kind"], string> = {
-  working: "trabajando",
-  waiting: "te preguntó algo",
-  queued: "en cola",
-  done: "terminó",
-};
-
-const STATUS_COLORS: Record<AgentationStatusSummary["kind"], string> = {
-  working: "text-[#cdb8ff]",
-  waiting: "text-[#fbbf24]",
-  queued: "text-[#999]",
-  done: "text-[#7ee2b8]",
-};
 
 // Dónde se pega la isla: 8 imanes (3 por borde, compartiendo esquinas; el centro de la pantalla no).
 type IslandDockH = "left" | "center" | "right";
@@ -364,19 +353,26 @@ const markMockupOpened = (annotationId: string) => {
   return true;
 };
 
-const EQUALIZER_BAR_DELAYS_MS = [0, 180, 360];
-
-const MusicEqualizer = () => (
-  <span className="flex items-end gap-[2px] h-2.5 shrink-0" aria-hidden="true">
-    {EQUALIZER_BAR_DELAYS_MS.map((delayMs) => (
-      <span
-        key={delayMs}
-        className="music-equalizer-bar w-[2px] h-full rounded-[1px] bg-[#8e61e3]"
-        style={{ animationDelay: `${delayMs}ms` }}
-      />
-    ))}
-  </span>
-);
+// Ancho compacto al contenido: se mide la fila (max-content) y la isla anima hasta ese ancho.
+const COMPACT_ROW_LEFT_PX = 54;
+const COMPACT_ROW_RIGHT_PX = 12;
+const COMPACT_MUSIC_CONTROLS_PX = 64;
+const signalCompactRowWidth = /* @__PURE__ */ signal(0);
+let compactRowObserver: ResizeObserver | null = null;
+const observeCompactRow = (element: HTMLSpanElement | null) => {
+  compactRowObserver?.disconnect();
+  compactRowObserver = null;
+  if (!element) {
+    signalCompactRowWidth.value = 0;
+    return;
+  }
+  const measure = () => {
+    signalCompactRowWidth.value = Math.ceil(element.getBoundingClientRect().width);
+  };
+  compactRowObserver = new ResizeObserver(measure);
+  compactRowObserver.observe(element);
+  measure();
+};
 
 // El imán que toca según dónde se soltó el centro de la isla: tercios de la pantalla, y si cae en el centro
 // manda el borde de arriba o el de abajo, el más cercano.
@@ -414,12 +410,6 @@ const dockedRadius = (dock: IslandDock, radius: number) => {
     corner(flatBottom || flatRight),
     corner(flatBottom || flatLeft),
   ].join(" ");
-};
-
-const describeStatus = (status: AgentationStatusSummary) => {
-  if (status.kind === "queued") return `${status.queuedCount} en cola`;
-  const agent = status.agentName ? ` · ${status.agentName}` : "";
-  return `${STATUS_LABELS[status.kind]}${agent}`;
 };
 
 const deriveView = (status: AgentationStatusSummary | null, isUnreachable: boolean): IslandView => {
@@ -994,14 +984,95 @@ export const CompanionIsland = () => {
         }
       : ISLAND_VIEW_LAYOUTS[viewName];
   const layout = readViewLayout(view);
+  // Compacta: Mochi a la izquierda, el chip del workspace con su punto de estado, lo que pasa en segundo plano y las
+  // caritas del equipo a la derecha (mockup isla-compacta-ws, variante 3).
+  const compactRightPx = isMusicPlaying ? COMPACT_MUSIC_CONTROLS_PX : COMPACT_ROW_RIGHT_PX;
+  const isWorkspaceOffline = workspaceMode === "offline";
+  const workspacePermission = workspaceLens?.permissions?.[0];
+  const workspaceQuestion = workspacePermission?.questions?.[0]?.question;
+  const workspaceRun = workspaceLens?.run && workspaceLens.run.state !== "idle" ? workspaceLens.run : null;
+  const workspaceLastRun = workspaceLens?.lastRun;
+  const workspacePending = workspaceLens?.pedidos?.pending ?? 0;
+  const statusActivity = status ? readActivityLines(focusAnnotation).at(-1)?.texto : undefined;
+  const statusQuestion = focusAnnotation ? readPendingQuestion(focusAnnotation) : "";
+  const pluralQueue = (count: number) => (count === 1 ? "1 pedido en cola" : `${count} pedidos en cola`);
+  const compactTone: WorkspaceIslandMode | "idle" =
+    workspaceMode === "permission" || status?.kind === "waiting"
+      ? "permission"
+      : workspaceRun || status?.kind === "working"
+        ? "working"
+        : readyMockup || status?.kind === "done"
+          ? "finished"
+          : workspaceMode ?? "idle";
+  const compactLine: IslandCompactLine | null = workspaceMode === "permission"
+    ? workspaceQuestion
+      ? { text: workspaceQuestion }
+      : { text: "espera tu permiso", tone: "approval", detail: workspacePermission?.summary || undefined }
+    : status?.kind === "waiting"
+      ? { text: statusQuestion || "te preguntó algo", detail: status.agentName }
+      : workspaceRun
+        ? { text: workspaceRun.activity || workspaceRun.title || "trabajando", startedAt: workspaceRun.startedAt }
+        : status?.kind === "working"
+          ? {
+              text: statusActivity || status.comment || "trabajando",
+              detail: [status.agentName, status.queuedCount > 0 ? `+${status.queuedCount} en cola` : ""]
+                .filter(Boolean)
+                .join(" · ") || undefined,
+            }
+          : readyMockup && (!status || status.kind === "done")
+            ? { text: "mockup listo", tone: "done", detail: readyMockup.comment || undefined }
+            : status?.kind === "done"
+              ? { text: "listo", tone: "done", detail: status.comment || undefined }
+              : workspaceMode === "finished"
+                ? {
+                    text: "listo",
+                    tone: "done",
+                    detail: workspaceLastRun?.files
+                      ? `${workspaceLastRun.files} ${workspaceLastRun.files === 1 ? "archivo" : "archivos"}`
+                      : workspaceLastRun?.title || undefined,
+                  }
+                : workspaceMode === "error"
+                  ? { text: "se detuvo", tone: "error", detail: workspaceLastRun?.errorText || workspaceLastRun?.title || undefined }
+                  : status?.kind === "queued"
+                    ? { text: pluralQueue(status.queuedCount) }
+                    : workspacePending > 0 && workspaceLens?.workspace
+                      ? { text: pluralQueue(workspacePending) }
+                      : isMusicPlaying
+                        ? {
+                            text: getCurrentStation().name,
+                            detail: signalIsMusicLoading.value ? "conectando…" : undefined,
+                            isMusic: true,
+                          }
+                        : isWorkspaceOffline
+                          ? { text: "sin conexión", tone: "error" }
+                          : workspaceLens?.workspace
+                            ? { text: "libre" }
+                            : null;
+  const compactChip = workspaceLens?.workspace
+    ? {
+        name: workspaceLens.workspace.name,
+        isMuted: false,
+        dotColor: WORKSPACE_RING_COLORS[compactTone],
+        isPing: compactTone === "permission",
+      }
+    : isWorkspaceOffline
+      ? { name: "Workspaces", isMuted: true, dotColor: WORKSPACE_RING_COLORS.offline, isPing: false }
+      : null;
+  // En cola, el punto queda gris (nada corre todavía); sin workspace no hay equipo.
+  if (compactChip && !isWorkspaceOffline && compactTone === "idle" && (status?.kind === "queued" || workspacePending > 0))
+    compactChip.dotColor = WORKSPACE_RING_COLORS.offline;
+  const compactTeam = workspaceLens?.workspace ? signalWorkspaceTeam.value : [];
+  const compactRowWidth = signalCompactRowWidth.value;
   const viewportWidth = signalViewport.value.width;
   const isNarrowViewport = viewportWidth > 0 && viewportWidth < COMPANION_ISLAND_NARROW_VIEWPORT_PX;
   const islandWidth = fitIslandWidth(
     isOpen
       ? COMPANION_ISLAND_EXPANDED_WIDTH_PX
-      : status || readyMockup || isMusicPlaying
-        ? COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX
-        : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX,
+      : compactRowWidth > 0
+        ? Math.min(COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX, COMPACT_ROW_LEFT_PX + compactRowWidth + compactRightPx)
+        : isMusicPlaying
+          ? COMPACT_ROW_LEFT_PX + compactRightPx
+          : COMPANION_ISLAND_COMPACT_IDLE_WIDTH_PX,
     viewportWidth,
   );
   const annotationBarHeight = isOpen && isAnnotating ? ANNOTATION_BAR_PX - ANNOTATION_BAR_OVERLAP_PX : 0;
@@ -1337,56 +1408,21 @@ export const CompanionIsland = () => {
           title="Abrir la isla · arrástrala para moverla"
           className="absolute inset-0 flex items-center font-mono text-[11px] text-left"
           style={{
-            paddingLeft: 54,
-            paddingRight: isMusicPlaying ? 64 : 14,
+            paddingLeft: COMPACT_ROW_LEFT_PX,
+            paddingRight: compactRightPx,
             opacity: isOpen ? 0 : 1,
             pointerEvents: isOpen ? "none" : "auto",
             transition: `opacity ${isOpen ? 120 : 260}ms ease ${isOpen ? 0 : 160}ms`,
           }}
         >
-          {!status && !readyMockup && isMusicPlaying && (
-            <span className="flex items-center gap-2 min-w-0">
-              <MusicEqualizer />
-              <span className="shrink-0 text-[#cdb8ff]">{getCurrentStation().name}</span>
-              <span className="min-w-0 truncate text-[#777]">
-                · {signalIsMusicLoading.value ? "conectando…" : getCurrentStation().description}
-              </span>
-            </span>
-          )}
-          {!status && readyMockup && (
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span className="flex items-center shrink-0 w-[18px] h-[18px]" aria-hidden="true">
-                <DotMatrixCheck />
-              </span>
-              <span className="shrink-0 text-[#7ee2b8]">mockup listo</span>
-              {readyMockup.comment && (
-                <span className="min-w-0 truncate text-[#b3b3b3]">— {readyMockup.comment}</span>
-              )}
-            </span>
-          )}
-          {status && (
-            <span className="flex items-center gap-1.5 min-w-0">
-              <span className="flex items-center shrink-0 w-[18px] h-[18px]" aria-hidden="true">
-                {status.kind === "waiting" ? (
-                  <span className="w-2 h-2 rounded-full bg-[#f59e0b] lens-working-ping" />
-                ) : status.kind === "done" ? (
-                  <DotMatrixCheck />
-                ) : (
-                  <DotMatrixLoader size={18} dotSize={3.2} animated={status.kind === "working"} />
-                )}
-              </span>
-              <span className={cn("shrink-0", STATUS_COLORS[status.kind])}>
-                {describeStatus(status)}
-              </span>
-              {status.comment && (
-                <span className="min-w-0 truncate text-[#b3b3b3]">— {status.comment}</span>
-              )}
-              {status.queuedCount > 0 && status.kind !== "queued" && (
-                <span className="shrink-0 px-1.5 rounded bg-[#1e1e1e] text-[10px] text-[#999]">
-                  +{status.queuedCount} en cola
-                </span>
-              )}
-            </span>
+          {(compactChip || compactLine || compactTeam.length > 0) && (
+            <IslandCompactRow
+              refRow={observeCompactRow}
+              chip={compactChip}
+              line={compactLine}
+              team={compactTeam}
+              maxWidth={COMPANION_ISLAND_COMPACT_STATUS_WIDTH_PX - COMPACT_ROW_LEFT_PX - compactRightPx}
+            />
           )}
         </button>
 
