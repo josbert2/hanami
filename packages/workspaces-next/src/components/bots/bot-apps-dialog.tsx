@@ -5,6 +5,7 @@ import { apiRequest } from "@/api/client";
 import { ActivityIcon, AddIcon, BriefcaseIcon, CategoryIcon, ChatIcon, CloseIcon, CodeIcon, DocumentIcon, FlashIcon, LinkIcon, MailIcon, SearchIcon, TickIcon } from "./bot-icons";
 import { APP_CATEGORIES, type AppCategory, appLogo, BOT_APPS, type BotApp, botConnectorsKey, type BotConnectorsResponse, COMPOSIO_APPS } from "./bot-apps";
 import { BotHooks } from "./bot-hooks";
+import { ComposioSection } from "./bot-composio";
 import type { Bot } from "./bots-query";
 
 // «Agregar a <bot>» (el diálogo de Orca): a la izquierda las categorías con su cantidad, Composio y «Agregar por
@@ -211,24 +212,7 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
                 </section>
               );
             })}
-            {composio.length ? (
-              <section data-section="composio" className="bot-apps-composio">
-                <h3 className="is-plain">Más apps con Composio</h3>
-                <p>Se conectan con tu cuenta de Composio. Todavía no está en Workspaces.</p>
-                <ul>
-                  {composio.map((app) => (
-                    <li key={app.id} className="bot-app-row">
-                      <AppLogo logo={app.id} />
-                      <span className="bot-app-text">
-                        <strong>{app.name}</strong>
-                        <em>{app.line}</em>
-                      </span>
-                      <span className="bot-app-state">Pronto</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+            {composio.length ? <ComposioSection bot={bot} apps={composio} /> : null}
             {!sections.length && !composio.length ? (
               <p className="bot-apps-empty">
                 Ninguna app se llama «{query.trim()}».{" "}

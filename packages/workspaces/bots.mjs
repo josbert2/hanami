@@ -335,7 +335,18 @@ export const listBotConnectors = (id) => {
   return Object.entries(readConnectors(bot)).map(([connectorId, server]) => ({ id: connectorId, url: server.url ?? "" }));
 };
 
-// Los que el chat del bot recibe como mcpServers.
+// Fija (o saca, con server null) un conector del bot sin pasar por la validación de «Agregar por URL»: lo usan
+// Composio (bot-composio.mjs), que guarda ahí la URL MCP de la sesión del bot.
+export const setBotConnector = (id, connectorId, server) => {
+  const bot = listBots().find((entry) => entry.id === id);
+  if (!bot?.folder) return false;
+  const servers = readConnectors(bot);
+  if (server) servers[connectorId] = server;
+  else delete servers[connectorId];
+  writeConnectors(bot, servers);
+  return true;
+};
+
 // «Crear bot de este workspace»: el bot queda combinado con el proyecto. Sus habilidades, agentes y comandos
 // (.claude/ del proyecto) se enlazan en la carpeta del bot, así Claude Code los carga igual que allá; sus MCP (los del
 // .mcp.json y los que ~/.claude.json guarda para esa carpeta) se suman a los del bot, y su CLAUDE.md se importa en
@@ -386,6 +397,7 @@ export const linkBotToProject = (id, project) => {
   return linked;
 };
 
+// Los que el chat del bot recibe como mcpServers.
 export const botMcpServers = (botId) => {
   const bot = listBots().find((entry) => entry.id === botId);
   if (!bot?.folder) return {};

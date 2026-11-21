@@ -37,6 +37,7 @@ import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
 import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
+import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { addBotConnector, linkBotToProject, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
@@ -5215,6 +5216,24 @@ const route = async (request, response) => {
     if (!group) throw new HttpError(404, "Ese grupo no existe");
     writeWorkspaces(readWorkspaces().map((workspace) => (workspace.bot === `grupo:${group.id}` ? { ...workspace, archived: true } : workspace)));
     return sendJson(response, 200, { ok: true });
+  }
+  // Composio (bot-composio.mjs): tu clave, y por bot las apps conectadas, el link para conectar una y quitarla.
+  if (parts[1] === "composio" && !parts[2]) {
+    const asHttp = (error) => {
+      throw error instanceof ComposioError ? new HttpError(error.status, error.message) : error;
+    };
+    if (method === "GET") return sendJson(response, 200, composioStatus());
+    if (method === "PUT") return sendJson(response, 200, await saveComposioKey((await readBody(request)).key).catch(asHttp));
+    if (method === "DELETE") return sendJson(response, 200, removeComposioKey());
+  }
+  if (parts[1] === "bots" && parts[2] && parts[3] === "composio") {
+    const asHttp = (error) => {
+      throw error instanceof ComposioError ? new HttpError(error.status, error.message) : error;
+    };
+    if (!parts[4] && method === "GET") return sendJson(response, 200, await botComposio(parts[2]).catch(asHttp));
+    if (parts[4] === "conectar" && !parts[5] && method === "POST") return sendJson(response, 200, await connectComposioApp(parts[2], (await readBody(request)).app).catch(asHttp));
+    if (parts[4] === "cuentas" && parts[5] && method === "GET") return sendJson(response, 200, await composioConnection(parts[2], parts[5]).catch(asHttp));
+    if (parts[4] === "cuentas" && parts[5] && method === "DELETE") return sendJson(response, 200, await disconnectComposioApp(parts[2], parts[5]).catch(asHttp));
   }
   // Conectores del bot: GitHub va por `gh`; el resto son servidores MCP en su .mcp.json.
   if (parts[1] === "bots" && parts[2] && parts[3] === "conectores" && !parts[4] && method === "GET") {

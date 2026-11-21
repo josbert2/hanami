@@ -478,3 +478,17 @@ dialog.bot-create .bot-create-learn-empty { padding: 8px; font-size: 12px; color
 dialog.bot-create .bot-create-linked { display: flex; gap: 10px; margin: 14px 0 0; padding: 10px 12px; border-radius: 14px; background: #1c1c1c; text-align: left; font: 12px/1.45 Inter, system-ui, sans-serif; color: rgba(245, 245, 244, 0.55); text-wrap: pretty; }
 dialog.bot-create .bot-create-linked svg { width: 15px; height: 15px; flex: none; margin-top: 1px; fill: #d4f36b; }
 dialog.bot-create .bot-create-linked strong { display: block; margin-bottom: 2px; font-weight: 500; font-size: 12.5px; color: #f5f5f4; }
+
+/* Composio (bots/bot-composio.tsx): la clave del proyecto y la espera del inicio de sesión de cada app. */
+.bot-apps-composio > p a, .bot-composio-key p a, .bot-composio-link { border: 0; padding: 0; background: none; color: #f5f5f4; font: inherit; text-decoration: underline; text-decoration-color: rgba(245, 245, 244, 0.3); text-underline-offset: 2px; cursor: pointer; }
+.bot-composio-key { margin: 2px 4px 10px; padding: 12px; border-radius: 12px; background: #222; }
+.bot-composio-key p { margin: 0 0 10px; font-size: 12.5px; line-height: 1.45; color: rgba(245, 245, 244, 0.6); text-wrap: pretty; }
+.bot-composio-key div { display: flex; gap: 8px; }
+.bot-composio-key input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; outline: 0; background: #141414; color: #f5f5f4; font: 13px Inter, system-ui, sans-serif; }
+.bot-composio-key input:focus { border-color: rgba(255, 255, 255, 0.28); }
+.bot-composio-key .bot-app-add:not(:disabled) { border-color: transparent; background: #d4f36b; color: #141414; }
+.bot-composio-key .bot-app-add:not(:disabled):hover { background: #ddf583; }
+.bot-composio-wait { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; white-space: nowrap; }
+.bot-composio-wait a { color: rgba(245, 245, 244, 0.7); text-decoration: none; }
+.bot-composio-wait a:hover { color: #f5f5f4; }
+.bot-composio-wait button { border: 0; padding: 0; background: none; color: rgba(245, 245, 244, 0.45); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
