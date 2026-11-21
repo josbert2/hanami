@@ -30,7 +30,72 @@ let fetchedAt = 0;
 // The update in progress (or the last one): what the toast shows while it runs and once it ends.
 let progress = { state: "idle", steps: [], error: "", conflicts: [] };
 
+// Actualización simulada, para ver el aviso de punta a punta sin tocar git ni reiniciar: finge que llegaron tus
+// últimos 3 commits y, al actualizar, recorre los 4 pasos con pausas.
+const SIMULATED_STEP_MS = 1800;
+const SIMULATED_RESTART_MS = 3000;
+let simulation = null;
+
+export const startAppUpdateSimulation = async () => {
+  if (progress.state === "running" || progress.state === "restarting") return appUpdateStatus();
+  const log = await git(["log", "-3", "--format=%h%x09%ct%x09%an%x09%s"]);
+  simulation = {
+    head: await git(["rev-parse", "--short", "HEAD~3"]),
+    remoteHead: `simulada-${Date.now()}`,
+    commits: lines(log).map((line) => {
+      const [sha, at, author, subject] = line.split("\t");
+      return { sha, at: Number(at) * 1000, author, subject };
+    }),
+  };
+  progress = { state: "idle", steps: [], error: "", conflicts: [] };
+  return appUpdateStatus();
+};
+
+const simulatedStatus = () => ({
+  behind: simulation.commits.length,
+  head: simulation.head,
+  remoteHead: simulation.remoteHead,
+  upstream: "origin/main",
+  commits: simulation.commits,
+  changes: { ui: true, server: true, dependencies: false },
+  conflicts: [],
+  progress,
+  simulated: true,
+});
+
+const runSimulation = (onChange) => {
+  const behind = simulation.commits.length;
+  const steps = [
+    { id: "pull", label: `Bajando ${behind} cambio${behind === 1 ? "" : "s"}`, state: "pending" },
+    { id: "install", label: "Dependencias al día", state: "done" },
+    { id: "build", label: "Compilando la interfaz", state: "pending" },
+    { id: "restart", label: "Reiniciando el servidor", state: "pending" },
+  ];
+  progress = { state: "running", steps, error: "", conflicts: [], applied: behind, from: simulation.head };
+  onChange();
+  const wait = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
+  const mark = (id, state, extra = {}) => {
+    progress = { ...progress, ...extra, steps: progress.steps.map((step) => (step.id === id ? { ...step, state } : step)) };
+    onChange();
+  };
+  void (async () => {
+    for (const id of ["pull", "build"]) {
+      mark(id, "running");
+      await wait(SIMULATED_STEP_MS);
+      mark(id, "done");
+    }
+    const head = await git(["rev-parse", "--short", "HEAD"]);
+    mark("restart", "running", { state: "restarting", head });
+    await wait(SIMULATED_RESTART_MS);
+    simulation = null;
+    progress = { ...progress, state: "done", head, steps: progress.steps.map((step) => ({ ...step, state: "done" })) };
+    onChange();
+  })();
+  return progress;
+};
+
 export const appUpdateStatus = async ({ force = false } = {}) => {
+  if (simulation) return simulatedStatus();
   if (force || Date.now() - fetchedAt > FETCH_EVERY_MS) {
     fetchedAt = Date.now();
     try {
@@ -100,7 +165,8 @@ const restartServer = () => {
 };
 
 export const startAppUpdate = async (onChange = () => {}) => {
-  if (progress.state === "running") return progress;
+  if (progress.state === "running" || progress.state === "restarting") return progress;
+  if (simulation) return runSimulation(onChange);
   const status = await appUpdateStatus({ force: true });
   if (!status.behind) {
     progress = { state: "done", steps: [], error: "", conflicts: [], head: status.head, applied: 0 };

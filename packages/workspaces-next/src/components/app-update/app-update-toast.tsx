@@ -73,6 +73,15 @@ export const AppUpdateToast = () => {
   const status = useQuery(appUpdateQuery(phase === "updating"));
   const data = status.data;
 
+  // Una actualización que arrancó en otra pestaña (o la simulada desde la API): el aviso la sigue igual.
+  useEffect(() => {
+    if (phase !== "idle" || !data) return;
+    if (data.progress.state === "running" || data.progress.state === "restarting") {
+      setLastProgress(data.progress);
+      setPhase("updating");
+    }
+  }, [phase, data]);
+
   // While updating, follow the server's steps; a restarted server comes back idle and up to date, which means done.
   useEffect(() => {
     if (phase !== "updating" || !data) return;
@@ -183,7 +192,7 @@ export const AppUpdateToast = () => {
           </span>
           <span>
             <b>Workspaces tiene versión nueva</b>
-            <small>{`${data.behind} cambio${plural(data.behind)}${newest ? ` · ${relativeTime(newest.at)}` : ""}`}</small>
+            <small>{`${data.behind} cambio${plural(data.behind)}${newest ? ` · ${relativeTime(newest.at)}` : ""}${data.simulated ? " · simulada" : ""}`}</small>
           </span>
           <button type="button" className="app-update-x" aria-label="Después" onClick={later}>
             <CloseIcon />

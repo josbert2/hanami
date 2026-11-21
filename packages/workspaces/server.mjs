@@ -40,7 +40,7 @@ import { addedFacts, factKey, forgetFact, logLearning, memoryFilesSince, readLea
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
-import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
+import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
@@ -4956,7 +4956,13 @@ const route = async (request, response) => {
     }
   }
   // Aviso de actualización: new commits for Workspaces itself, and the update in steps (app-update.mjs).
-  if (parts[1] === "app-update") {
+  // «Probar el aviso»: una actualización simulada (no toca git ni reinicia) para verlo de punta a punta.
+  if (parts[1] === "app-update" && parts[2] === "simular" && method === "POST") {
+    const status = await startAppUpdateSimulation();
+    broadcast({ type: "app-update" });
+    return sendJson(response, 200, status);
+  }
+  if (parts[1] === "app-update" && !parts[2]) {
     if (method === "GET") return sendJson(response, 200, await appUpdateStatus({ force: url.searchParams.get("force") === "1" }));
     if (method === "POST") return sendJson(response, 202, await startAppUpdate(() => broadcast({ type: "app-update" })));
     if (method === "DELETE") return sendJson(response, 200, clearAppUpdate());

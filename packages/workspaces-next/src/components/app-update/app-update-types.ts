@@ -22,4 +22,6 @@ export interface AppUpdateStatus {
   changes: { ui: boolean; server: boolean; dependencies: boolean };
   conflicts: string[];
   progress: AppUpdateProgress;
+  // La de «probar el aviso»: no toca git ni reinicia.
+  simulated?: boolean;
 }
