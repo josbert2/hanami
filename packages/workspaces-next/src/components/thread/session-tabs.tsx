@@ -136,7 +136,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const moreRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
   const { tabs, lastActiveSessionId } = useSessionTabsStore(useShallow((state) => ({ tabs: state.tabs, lastActiveSessionId: state.lastActiveSessionId })));
-  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, joinNextTo, ensureBotGroups, pruneBotTabs } = useSessionTabsStore.getState();
+  const { rememberTab, closeTab, closeTabs, reopenLast, moveTab, setOrder, showNotice, keepProfileTabs, groupTab, leaveGroup, updateGroup, setTabColor, joinNextTo, ensureBotGroups, pruneBotTabs } = useSessionTabsStore.getState();
   const groups = useSessionTabsStore((state) => state.groups);
   const [groupEditor, setGroupEditor] = useState<{ id: string; x: number; y: number } | null>(null);
   // While dragging: the group the tab would join if dropped now (the pointer over its chip or its tabs).
@@ -844,7 +844,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
           const isCompact = shown.length * TAB_NAMED_MIN_PX > stripWidth - TAB_STRIP_EXTRA_PX && status === "idle" && !tab.isActive && !tab.isDraft;
           const isCalm = isCalmUnread(tab, status);
-          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : "", group ? "in-group" : "", splitTab && sessionId && splitTab.sessionId === tab.sessionId && splitTab.sessionId !== sessionId ? "is-split" : "", isGroupStart ? "is-group-start" : "", isGroupEnd ? "is-group-end" : "", isFolded ? "is-folded" : "", isDropTarget ? "is-drop-target" : "", workspace?.bot ? "is-bot" : ""].filter(Boolean).join(" ");
+          const classes = ["tabbar-tab", isCompact ? "is-compact" : "", status === "unread" ? "is-unread" : "", isCalm ? "is-unread-calm" : "", justDoneKeys.includes(tab.key) ? "is-just-done" : "", tab.isDraft ? "is-draft" : "", tab.foreignProfile ? "is-foreign" : "", openingKey === tab.key ? "is-opening" : "", isClosing ? "is-closing" : "", dragKey === tab.key ? "is-drag-source" : "", group ? "in-group" : "", splitTab && sessionId && splitTab.sessionId === tab.sessionId && splitTab.sessionId !== sessionId ? "is-split" : "", isGroupStart ? "is-group-start" : "", isGroupEnd ? "is-group-end" : "", isFolded ? "is-folded" : "", isDropTarget ? "is-drop-target" : "", workspace?.bot ? "is-bot" : "", tab.color && !group ? "has-color" : ""].filter(Boolean).join(" ");
           return [
             chip,
             <div
@@ -862,7 +862,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               tabIndex={tab.key === rovingKey && !isFolded ? 0 : -1}
               aria-hidden={isFolded || undefined}
               draggable={!tab.isDraft}
-              style={isClosing ? CLOSING_STYLE : group ? groupStyle(group) : undefined}
+              style={isClosing ? CLOSING_STYLE : group ? groupStyle(group) : tab.color ? ({ "--group": groupColorValue(tab.color) } as CSSProperties) : undefined}
               onClick={(event) => {
                 if (event.target instanceof Element && event.target.closest("[data-tab-close]")) return close(tab);
                 if (!tab.isActive) openTab(tab);
@@ -892,7 +892,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />
-              {group ? <span className="tabbar-group-ring" aria-hidden="true" /> : null}
+              {group || tab.color ? <span className="tabbar-group-ring" aria-hidden="true" /> : null}
               {unreadAge(tab, status) >= UNREAD_GONE_MS ? null : <TabBeam status={status} isCalm={isCalm} />}
               {tab.isActive ? <TabStripEmber override={workspace?.tabBackground ?? null} /> : null}
               <span className="tabbar-flare is-left" aria-hidden="true" />
@@ -978,6 +978,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           subtitle={workspaceOf(menuTab)?.name}
           isOpen={menuTab.isActive}
           groups={menuGroupsFor(menuTab)}
+          colorRow={menuTab.isDraft || !menuTab.sessionId ? undefined : { colors: TAB_GROUP_COLORS, current: menuTab.color, onPick: (color) => setTabColor(menuTab.sessionId, color) }}
           onClose={closeTabMenu}
         />
       ) : null}

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { CONTEXT_MENU_EDGE_PX } from "@/components/sidebar/sidebar-constants";
 
@@ -13,6 +13,13 @@ export interface SessionTabMenuItem {
   keys?: string[];
 }
 
+// «Color» de la pestaña: una fila de puntos bajo las primeras acciones; el elegido lleva un anillo.
+export interface SessionTabColorRow {
+  colors: readonly { id: string; label: string; value: string }[];
+  current: string | undefined;
+  onPick: (color: string | undefined) => void;
+}
+
 interface SessionTabContextMenuProps {
   x: number;
   y: number;
@@ -21,13 +28,14 @@ interface SessionTabContextMenuProps {
   subtitle?: string;
   isOpen: boolean;
   groups: SessionTabMenuItem[][];
+  colorRow?: SessionTabColorRow;
   onClose: () => void;
 }
 
 // Right click on a tab (mockup manual-20261118-1213-menu-pestana, Variante 1): the tab on top with its project and
 // whether it is the open one, then each action with its icon and its shortcut as keys. Kept inside the window, closed
 // by Esc or a click outside. Arrow keys move between the items.
-export const SessionTabContextMenu = ({ x, y, title, icon, subtitle, isOpen, groups, onClose }: SessionTabContextMenuProps) => {
+export const SessionTabContextMenu = ({ x, y, title, icon, subtitle, isOpen, groups, colorRow, onClose }: SessionTabContextMenuProps) => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -104,6 +112,39 @@ export const SessionTabContextMenu = ({ x, y, title, icon, subtitle, isOpen, gro
               ) : null}
             </button>
           ))}
+          {groupIndex === 0 && colorRow ? (
+            <div className="tabbar-ctx-colors" role="radiogroup" aria-label="Color de la pestaña">
+              <span className="tabbar-ctx-colors-label">Color</span>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!colorRow.current}
+                aria-label="Sin color"
+                title="Sin color"
+                className="tabbar-ctx-swatch is-none"
+                onClick={() => {
+                  onClose();
+                  colorRow.onPick(undefined);
+                }}
+              />
+              {colorRow.colors.map((color) => (
+                <button
+                  key={color.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={colorRow.current === color.id}
+                  aria-label={color.label}
+                  title={color.label}
+                  className="tabbar-ctx-swatch"
+                  style={{ "--group": color.value } as CSSProperties}
+                  onClick={() => {
+                    onClose();
+                    colorRow.onPick(color.id);
+                  }}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       ))}
     </div>,

@@ -263,6 +263,8 @@ export interface SessionTab {
   title: string;
   // The tab group it belongs to (session-tabs-store.ts); its tabs always sit next to each other.
   groupId?: string;
+  // Su color, elegido en el menú de la pestaña (uno de TAB_GROUP_COLORS); sin él, la de siempre.
+  color?: string;
 }
 
 export interface GithubRun {

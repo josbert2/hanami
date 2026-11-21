@@ -73,6 +73,7 @@ interface SessionTabsState {
   pruneBotTabs: (workspaceIds: Set<string>, groupIds: Set<string>) => void;
   leaveGroup: (sessionId: string) => void;
   updateGroup: (groupId: string, patch: Partial<Omit<TabGroup, "id">>) => void;
+  setTabColor: (sessionId: string, color: string | undefined) => void;
   ungroup: (groupId: string) => void;
   // The next tab that opens joins this group («Nueva pestaña en el grupo»).
   joinNextTo: (groupId: string | null) => void;
@@ -364,6 +365,10 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     const at = rest.findLastIndex((candidate) => candidate.groupId === tab.groupId);
     rest.splice(at < 0 ? tabs.indexOf(tab) : at + 1, 0, { ...tab, groupId: undefined });
     set(commit(rest, groups));
+  },
+  setTabColor: (sessionId, color) => {
+    const { tabs, groups } = get();
+    set(commit(tabs.map((tab) => (tab.sessionId === sessionId ? { ...tab, color } : tab)), groups));
   },
   updateGroup: (groupId, patch) => {
     const groups = get().groups.map((group) => (group.id === groupId ? { ...group, ...patch } : group));
