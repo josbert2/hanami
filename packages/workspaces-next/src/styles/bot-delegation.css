@@ -49,7 +49,7 @@
 @keyframes bot-deleg-spin { to { rotate: 1turn; } }
 @media (prefers-reduced-motion: reduce) { .bot-deleg-spin { animation-duration: 3s; } }
 /* Es un indicador de estado, no adorno: gira aunque el movimiento esté apagado en Preferencias. */
-:root[data-pref-motion="off"] .bot-deleg-spin { animation-duration: 0.9s !important; animation-iteration-count: infinite !important; }
+:root:root:root[data-pref-motion="off"] .bot-deleg .bot-deleg-spin { animation-duration: 0.9s !important; animation-iteration-count: infinite !important; }
 
 /* Te necesita: punto ámbar fijo en lugar del spinner. */
 .bot-deleg-dot-warn { width: 8px; height: 8px; margin-inline: 2px; flex: none; border-radius: 50%; corner-shape: round; background: #f2c063; }

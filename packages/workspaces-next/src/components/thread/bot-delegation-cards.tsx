@@ -100,7 +100,7 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
       {view === "running" || view === "approval" ? (
         <p className="bot-deleg-sub" role="status">
           {isWorking ? <span className="bot-deleg-spin" aria-hidden="true" /> : <span className="bot-deleg-dot-warn" aria-hidden="true" />}
-          <span className="bot-deleg-activity">{current}</span>
+          <span className={isWorking && run?.state !== "approval" ? "bot-deleg-activity shimmer" : "bot-deleg-activity"}>{current}</span>
           {isWorking ? (
             <>
               <span className="bot-deleg-sep" aria-hidden="true">
