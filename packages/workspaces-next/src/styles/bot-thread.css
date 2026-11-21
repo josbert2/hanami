@@ -41,17 +41,20 @@
 .composer.is-bot .composer-foot { display: none; }
 
 /* Tablero del bot (components/bots/bot-board.tsx): su inicio, con cada chat como tarjeta. */
-.messages .bot-board { display: grid; gap: 14px; font-family: Inter, system-ui, sans-serif; }
-.bot-board-head { display: flex; align-items: center; gap: 12px; }
+/* Mismo ancho y centrado que el compositor (780px, ver .composer en workspaces/ui/styles.css). La pista única es
+   minmax(0, 1fr): con la implícita `auto`, el min-content de la descripción empujaba todo fuera de la columna. */
+.messages .bot-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; width: 100%; max-width: 780px; min-width: 0; margin-inline: auto; container: bot-board / inline-size; font-family: Inter, system-ui, sans-serif; }
+.bot-board > * { min-width: 0; }
+.bot-board-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .bot-board-mascot { width: 44px; height: 44px; flex: none; border-radius: 13px; overflow: hidden; background: var(--bot-color, #7dd3fc); }
 .bot-board-mascot img { width: 100%; height: 100%; display: block; }
 .bot-board-title { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .bot-board-title strong { font-size: 15px; font-weight: 600; color: #f5f5f4; }
-.bot-board-title em { font-style: normal; font-size: 13px; color: rgba(245, 245, 244, 0.55); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bot-board-title em { font-style: normal; font-size: 13px; color: rgba(245, 245, 244, 0.55); line-height: 1.45; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; text-wrap: pretty; }
 .bot-board-next { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; flex: none; border-radius: 999px; background: #1c1c1c; border: 1px solid rgba(255, 255, 255, 0.06); font-size: 12.5px; color: rgba(245, 245, 244, 0.8); }
 .bot-board-next svg { width: 14px; height: 14px; }
 .bot-board-filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.bot-board-chips { display: flex; gap: 4px; }
+.bot-board-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .bot-board-chips button { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; font: 400 13px Inter, system-ui, sans-serif; color: rgba(245, 245, 244, 0.6); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
 .bot-board-chips button:hover { color: #f5f5f4; }
 .bot-board-chips button[aria-checked="true"] { background: #262626; color: #f5f5f4; }
@@ -60,12 +63,14 @@
 .bot-board-search svg { width: 14px; height: 14px; flex: none; }
 .bot-board-search input { width: 130px; border: 0; background: transparent; outline: none; font: 400 13px Inter, system-ui, sans-serif; color: #f5f5f4; }
 .bot-board-period { height: 30px; padding: 0 10px; border-radius: 999px; background: #1c1c1c; border: 1px solid rgba(255, 255, 255, 0.06); font: 400 13px Inter, system-ui, sans-serif; color: rgba(245, 245, 244, 0.8); }
-.bot-board-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; align-items: start; }
-.bot-board-column { display: grid; gap: 8px; min-height: 160px; padding: 12px 10px 10px; border-radius: 22px; background: #1c1c1c; align-content: start; }
+.bot-board-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; min-width: 0; }
+/* Cuando el tablero (no la ventana) es angosto, las columnas se apilan dentro de él. */
+@container bot-board (max-width: 560px) { .bot-board-columns { grid-template-columns: minmax(0, 1fr); } .bot-board-column { min-height: 0; } }
+.bot-board-column { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; min-height: 160px; padding: 12px 10px 10px; border-radius: 22px; background: #1c1c1c; align-content: start; }
 .bot-board-column-head { display: flex; justify-content: space-between; margin: 0 4px 2px; font-size: 13px; font-weight: 500; color: rgba(245, 245, 244, 0.75); }
 .bot-board-column-head span { color: rgba(245, 245, 244, 0.45); font-variant-numeric: tabular-nums; }
-.bot-board-card { border-radius: 14px; background: #262626; }
-.bot-board-card-main { display: grid; gap: 4px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: transparent; text-align: left; cursor: pointer; font-family: Inter, system-ui, sans-serif; transition: background-color 150ms ease-out; }
+.bot-board-card { min-width: 0; border-radius: 14px; background: #262626; }
+.bot-board-card-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 10px 12px; border: 0; border-radius: 14px; background: transparent; text-align: left; cursor: pointer; font-family: Inter, system-ui, sans-serif; transition: background-color 150ms ease-out; }
 .bot-board-card-main:hover { background: rgba(255, 255, 255, 0.04); }
 .bot-board-card-main strong { font-size: 13.5px; font-weight: 500; color: #f5f5f4; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .bot-board-card-main em { display: flex; align-items: center; gap: 6px; font-style: normal; font-size: 12px; color: rgba(245, 245, 244, 0.5); }
