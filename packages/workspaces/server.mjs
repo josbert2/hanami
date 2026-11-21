@@ -4105,7 +4105,7 @@ const route = async (request, response) => {
     if (!bots.length) return sendJson(response, 200, { ok: false, reason: "No hay bots activos." });
     // «@bot:id» es una orden directa: va a ese bot sin preguntarle a Haiku si le toca.
     const named = body.force ? bots.find((bot) => bot.id === body.bot) : undefined;
-    const picked = named ? { ok: true, bot: named, reason: `Se la pasaste a ${named.name}.` } : await pickBotFor(text, bots, String(body.bot ?? "auto"));
+    const picked = named ? { ok: true, bot: named, reason: text.length > 90 ? `«${text.slice(0, 90)}…»` : `«${text}»` } : await pickBotFor(text, bots, String(body.bot ?? "auto"));
     if (!picked.ok) return sendJson(response, 200, picked);
     const workspace = findWorkspace(botWorkspace(picked.bot));
     if (!workspace) return sendJson(response, 200, { ok: false, reason: `${picked.bot.name} no tiene su chat listo.` });

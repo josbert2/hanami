@@ -33,6 +33,7 @@ export interface BotTaskResult {
   reason: string;
   bot?: { id: string; name: string };
   workspaceId?: string;
+  runId?: string;
 }
 
 interface SendVariables {

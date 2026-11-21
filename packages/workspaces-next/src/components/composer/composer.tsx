@@ -251,7 +251,11 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     }
     if (noticeId === "bot" && botResult?.workspaceId) {
       setBotResult(null);
-      void navigate({ to: "/w/$workspaceId", params: { workspaceId: botResult.workspaceId } });
+      // «Ver» abre el chat donde el bot hace la tarea; si todavía no tiene sesión, su página.
+      const { runs, finishedRuns } = useRunsStore.getState();
+      const sessionOfRun = botResult.runId ? (runs[botResult.runId] ?? finishedRuns[botResult.runId])?.sessionId : null;
+      if (sessionOfRun) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: botResult.workspaceId, sessionId: sessionOfRun } });
+      else void navigate({ to: "/w/$workspaceId", params: { workspaceId: botResult.workspaceId } });
       return;
     }
     if (noticeId === "offline") reconnectLiveNow();
