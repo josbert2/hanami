@@ -5,6 +5,7 @@ import { relativeTime } from "@/components/composer/utils/relative-time";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { appUpdateQuery } from "./app-update-queries";
 import type { AppUpdateProgress, AppUpdateStatus } from "./app-update-types";
+import { BoxIcon, CloseIcon, ImportIcon, MonitorIcon, RefreshIcon, TickCircleIcon } from "@/components/bots/bot-icons";
 import "@/styles/app-update-toast.css";
 
 const DISMISSED_STORAGE_KEY = "lens-ws-update-dismissed";
@@ -12,16 +13,6 @@ const COMMITS_SHOWN = 3;
 
 const plural = (count: number) => (count === 1 ? "" : "s");
 
-const DownloadIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-  </svg>
-);
-const CheckIcon = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d="m5 12 4.5 4.5L19 7" />
-  </svg>
-);
 
 const readDismissed = () => {
   try {
@@ -38,13 +29,13 @@ const Steps = ({ progress }: { progress: AppUpdateProgress }) => {
       <div className="app-update-steps">
         {progress.steps.map((step) => (
           <div key={step.id} className={`app-update-step is-${step.state}`}>
-            <i>{step.state === "done" ? <CheckIcon /> : step.state === "error" ? "!" : null}</i>
+            <i>{step.state === "done" ? <TickCircleIcon /> : step.state === "error" ? "!" : null}</i>
             {step.label}
           </div>
         ))}
       </div>
       <div className="app-update-bar">
-        <i style={{ width: `${(done / Math.max(1, progress.steps.length)) * 100}%` }} />
+        <i style={{ transform: `scaleX(${done / Math.max(1, progress.steps.length)})` }} />
       </div>
     </>
   );
@@ -52,14 +43,27 @@ const Steps = ({ progress }: { progress: AppUpdateProgress }) => {
 
 const Tags = ({ status }: { status: AppUpdateStatus }) => (
   <div className="app-update-tags">
-    {status.changes.ui ? <span>Interfaz</span> : null}
-    {status.changes.server || status.changes.dependencies ? <span className="is-warn">Reinicia el servidor</span> : null}
-    <span className={status.changes.dependencies ? "is-warn" : undefined}>{status.changes.dependencies ? "Instala dependencias" : "Sin dependencias nuevas"}</span>
+    {status.changes.ui ? (
+      <span>
+        <MonitorIcon />
+        Interfaz
+      </span>
+    ) : null}
+    {status.changes.server || status.changes.dependencies ? (
+      <span className="is-warn">
+        <RefreshIcon />
+        Reinicia el servidor
+      </span>
+    ) : null}
+    <span className={status.changes.dependencies ? "is-warn" : undefined}>
+      <BoxIcon />
+      {status.changes.dependencies ? "Instala dependencias" : "Sin dependencias nuevas"}
+    </span>
     {status.conflicts.length ? <span className="is-warn" title={status.conflicts.join("\n")}>{`Choca con ${status.conflicts.length} archivo${plural(status.conflicts.length)} tuyo${plural(status.conflicts.length)}`}</span> : null}
   </div>
 );
 
-// Aviso de actualización (mockup manual-20261118-1000-aviso-actualizacion A): bottom right, the new commits of
+// Aviso de actualización (mockup manual-20261121-1701-aviso-actualizacion, variante 1): bottom right, the new commits of
 // Workspaces itself and what updating will do; «Actualizar» runs it in steps (app-update.mjs) and the same card shows
 // the steps, then «Listo» with Recargar, or what went wrong. «Después» hides it until there are newer commits.
 export const AppUpdateToast = () => {
@@ -112,13 +116,12 @@ export const AppUpdateToast = () => {
     card = (
       <>
         <div className="app-update-head">
-          <span className="app-update-icon">
-            <DownloadIcon />
-          </span>
+          <span className="app-update-icon">{lastProgress.state === "restarting" ? <RefreshIcon /> : <ImportIcon />}</span>
           <span>
             <b>{lastProgress.state === "restarting" ? "Reiniciando el servidor…" : "Actualizando…"}</b>
             <small>No cierres Workspaces</small>
           </span>
+          {lastProgress.steps.length ? <span className="app-update-count">{`${Math.min(lastProgress.steps.length, lastProgress.steps.filter((step) => step.state === "done").length + 1)} de ${lastProgress.steps.length}`}</span> : null}
         </div>
         <Steps progress={lastProgress} />
       </>
@@ -128,14 +131,14 @@ export const AppUpdateToast = () => {
       <>
         <div className="app-update-head">
           <span className="app-update-icon is-done">
-            <CheckIcon />
+            <TickCircleIcon />
           </span>
           <span>
             <b>Listo, estás al día</b>
             <small>{`${lastProgress.head ?? ""}${lastProgress.applied ? ` · ${lastProgress.applied} cambio${plural(lastProgress.applied)} aplicado${plural(lastProgress.applied)}` : ""}`}</small>
           </span>
           <button type="button" className="app-update-x" aria-label="Cerrar" onClick={close}>
-            ✕
+            <CloseIcon />
           </button>
         </div>
         <div className="app-update-foot">
@@ -155,7 +158,7 @@ export const AppUpdateToast = () => {
             <small>{lastProgress.conflicts.length ? "Tienes cambios sin commit que chocan con los nuevos" : "Algo falló en un paso; tus archivos quedaron como estaban"}</small>
           </span>
           <button type="button" className="app-update-x" aria-label="Cerrar" onClick={close}>
-            ✕
+            <CloseIcon />
           </button>
         </div>
         {lastProgress.steps.length ? <Steps progress={lastProgress} /> : null}
@@ -176,14 +179,14 @@ export const AppUpdateToast = () => {
       <>
         <div className="app-update-head">
           <span className="app-update-icon">
-            <DownloadIcon />
+            <ImportIcon />
           </span>
           <span>
             <b>Workspaces tiene versión nueva</b>
             <small>{`${data.behind} cambio${plural(data.behind)}${newest ? ` · ${relativeTime(newest.at)}` : ""}`}</small>
           </span>
           <button type="button" className="app-update-x" aria-label="Después" onClick={later}>
-            ✕
+            <CloseIcon />
           </button>
         </div>
         <div className="app-update-commits">
