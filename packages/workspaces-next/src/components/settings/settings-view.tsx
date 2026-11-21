@@ -55,8 +55,8 @@ export const SettingsView = () => {
   }, []);
 
   const pickSection = (event: MouseEvent<HTMLElement>) => {
-    const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-nav]") : null;
-    const next = item?.dataset.settingsNav;
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-nav], [data-settings-jump]") : null;
+    const next = item?.dataset.settingsNav ?? item?.dataset.settingsJump;
     if (!next) return;
     setSection(next);
     setQuery("");
@@ -73,7 +73,7 @@ export const SettingsView = () => {
       onClick={pickSection}
       onInput={(event) => event.target instanceof HTMLInputElement && event.target.id === "settings-search" && setQuery(event.target.value.trim().toLowerCase())}
     >
-      <SettingsMarkup isSectionShown={(key) => Boolean(query) || key === section} isNavCurrent={(key) => !query && key === section} />
+      <SettingsMarkup section={section} isSectionShown={(key) => Boolean(query) || key === section} isNavCurrent={(key) => !query && key === section} />
       <SettingsBack settingsRef={containerRef} />
     </section>
   );
