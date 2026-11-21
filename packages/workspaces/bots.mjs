@@ -50,7 +50,9 @@ const botMarkdown = ({ name, description, agent, template }) => {
   const lines = [`# ${name}`, "", description || "Sin descripción todavía.", "", `Corre con ${agent === "codex" ? "Codex" : "Claude Code"} en este equipo.`];
   if (template?.firstSteps) lines.push("", "## Qué hace primero", "", String(template.firstSteps).slice(0, 1000));
   const skills = listOf(template?.skills);
-  if (skills.length) lines.push("", "## Habilidades", "", ...skills.map((skill) => `- \`${String(skill.name).slice(0, 60)}\`: ${String(skill.detail ?? "").slice(0, 300)}`));
+  // Las que ya están instaladas en Claude Code (como rea o replica-*) se usan con su herramienta Skill.
+  const isInstalled = (skillName) => /^[a-z0-9-]+$/.test(skillName) && existsSync(join(homedir(), ".claude", "skills", skillName, "SKILL.md"));
+  if (skills.length) lines.push("", "## Habilidades", "", ...skills.map((skill) => `- \`${String(skill.name).slice(0, 60)}\`${isInstalled(String(skill.name)) ? " (instalada: úsala con la herramienta Skill y sigue su SKILL.md)" : ""}: ${String(skill.detail ?? "").slice(0, 300)}`));
   const triggers = listOf(template?.triggers);
   if (triggers.length) lines.push("", "## Cuándo se activa", "", ...triggers.map((trigger) => `- ${String(trigger.name).slice(0, 100)} (${String(trigger.when ?? "").slice(0, 40)}): ${String(trigger.detail ?? "").slice(0, 300)}`));
   return `${lines.join("\n")}\n`;

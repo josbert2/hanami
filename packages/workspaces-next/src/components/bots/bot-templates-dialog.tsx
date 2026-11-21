@@ -1,14 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
-import { AddIcon, CalendarIcon, CategoryIcon, CloseIcon, CodeIcon, DocumentIcon, FlashIcon, LinkIcon, RocketIcon, SearchIcon, SupportIcon } from "./bot-icons";
+import { AddIcon, CalendarIcon, CategoryIcon, CloseIcon, CodeIcon, CopyIcon, DocumentIcon, FlashIcon, LinkIcon, RocketIcon, SearchIcon, SupportIcon } from "./bot-icons";
 import { BOT_TEMPLATES, type BotDraft, type BotTemplate, draftOf, TEMPLATE_CATEGORIES, type TemplateCategory } from "./bot-templates";
 
 // Modal «Plantillas de bots» (como el de Orca): a la izquierda buscar, filtrar por categoría y elegir; a la derecha el
 // detalle de la plantilla, con un ejemplo de lo que dice en su chat, qué hace primero y con qué viene. «Usar plantilla»
 // abre «Nuevo bot» lleno; «Bot en blanco» lo abre vacío; «Desde un link» lee un SOUL.md o un JSON de una URL.
 
-const CATEGORY_ICONS: Record<TemplateCategory, () => ReactNode> = { codigo: CodeIcon, publicaciones: RocketIcon, soporte: SupportIcon, planificacion: CalendarIcon };
+const CATEGORY_ICONS: Record<TemplateCategory, () => ReactNode> = { codigo: CodeIcon, replica: CopyIcon, publicaciones: RocketIcon, soporte: SupportIcon, planificacion: CalendarIcon };
 const CATEGORY_LABEL = Object.fromEntries(TEMPLATE_CATEGORIES.map((category) => [category.id, category.label])) as Record<TemplateCategory, string>;
 
 const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

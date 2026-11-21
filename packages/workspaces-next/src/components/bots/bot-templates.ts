@@ -1,7 +1,7 @@
 // Catálogo de plantillas de bots (como las de Orca, adaptadas a Workspaces). Cada una llena el modal «Nuevo bot» y deja
 // en SOUL.md qué hace primero, con qué habilidades viene y cuándo se activa.
 
-export type TemplateCategory = "codigo" | "publicaciones" | "soporte" | "planificacion";
+export type TemplateCategory = "codigo" | "replica" | "publicaciones" | "soporte" | "planificacion";
 
 export interface BotTemplate {
   id: string;
@@ -27,12 +27,99 @@ export interface BotDraft {
 
 export const TEMPLATE_CATEGORIES: { id: TemplateCategory; label: string }[] = [
   { id: "codigo", label: "Código" },
+  { id: "replica", label: "Réplica" },
   { id: "publicaciones", label: "Publicaciones" },
   { id: "soporte", label: "Soporte" },
   { id: "planificacion", label: "Planificación" },
 ];
 
 export const BOT_TEMPLATES: BotTemplate[] = [
+  // Réplica: bots que trabajan con las skills instaladas rea y replica-* (las usan con su herramienta Skill, siguiendo
+  // el SKILL.md de cada fase).
+  {
+    id: "rea-mochi",
+    name: "REA desde Mochi",
+    category: "replica",
+    mascot: "Q1",
+    color: "#d4f36b",
+    summary: "Rehace lo que copias con Mochi REA: un componente, una página o la app entera.",
+    description: "Toma lo que copias con Mochi en modo REA y lo rehace con la skill rea, fase por fase del pack Replica, hasta donde le pidas.",
+    sample: ["Tomé ~/Mochi REA/linear.app/pagina-inbox: armé el mapa, los tokens y la pantalla en React.", "Me falta el estado vacío: ¿lo miro en vivo con Mochi?"],
+    firstSteps: "Pregunta qué carpeta de ~/Mochi REA tomar y hasta dónde llegar (solo el componente, la pantalla o la app entera). Sigue la skill rea y te muestra cada fase antes de pasar a la siguiente. No hace clics que envíen, compren o borren.",
+    skills: [
+      { name: "rea", detail: "Convierte la copia de Mochi en el material del pack Replica y lo lleva hasta la fase que pidas." },
+      { name: "replica-build", detail: "Rehace la pantalla de cero, con código y textos propios." },
+    ],
+    triggers: [{ name: "Cuando copias algo con Mochi REA", detail: "Lo toma y arranca por el mapa", when: "Al momento" }],
+  },
+  {
+    id: "replica-app",
+    name: "Réplica de una app",
+    category: "replica",
+    mascot: "R3",
+    color: "#7dd3fc",
+    summary: "Clona una app en limpio: mapa, arquitectura, diseño, pantallas y backend.",
+    description: "Clona una app en limpio con el pack Replica: mapa de pantallas, arquitectura, sistema de diseño, pantallas y backend, sin copiar su código ni sus assets.",
+    sample: ["El mapa tiene 24 pantallas y 6 flujos; el núcleo es reservar un turno.", "Propongo Next.js y Postgres; el primer corte es el flujo de reserva completo."],
+    firstSteps: "Pide la URL o el link de la tienda de la app y arranca con replica-recon. Te muestra el mapa y la arquitectura antes de escribir código, y construye el flujo principal primero.",
+    skills: [
+      { name: "replica-recon", detail: "Arma el mapa: pantallas, flujos, componentes, modelo de datos y matriz de funciones." },
+      { name: "replica-architect", detail: "Elige el stack, escribe el esquema de la base y lista las rutas por flujo." },
+      { name: "replica-design", detail: "Rehace el sistema de diseño con tokens y componentes, con assets propios." },
+      { name: "replica-build", detail: "Construye pantalla por pantalla, empezando por el flujo principal." },
+      { name: "replica-backend", detail: "Login, base, pagos, correos y tareas de fondo con APIs oficiales." },
+    ],
+    triggers: [{ name: "Cuando le pasas una app", detail: "Arma el mapa y te propone el plan", when: "Primer chat" }],
+  },
+  {
+    id: "replica-mapa",
+    name: "Mapa de una app",
+    category: "replica",
+    mascot: "S2",
+    color: "#c4b5fd",
+    summary: "Desarma una app: pantallas, flujos y lo que sus usuarios piden.",
+    description: "Desarma cualquier app en un mapa de pantallas, flujos y datos, y cruza lo que sus usuarios reales se quejan en las reseñas.",
+    sample: ["Mapeé 18 pantallas; el onboarding tiene 5 pasos y 2 son opcionales.", "Lo que más piden en las reseñas: exportar a CSV y modo sin conexión."],
+    firstSteps: "Pide la app que quieres entender y arma el mapa con replica-recon. Después lee las reseñas públicas con replica-entrepreneur y te deja lo que conviene hacer distinto.",
+    skills: [
+      { name: "replica-recon", detail: "Inventario de pantallas, flujos, componentes y modelo de datos." },
+      { name: "replica-entrepreneur", detail: "Lee reseñas públicas y ordena lo que odian, lo que falta y lo que nadie resolvió." },
+    ],
+    triggers: [{ name: "Cuando le nombras una app", detail: "Te deja el mapa y las oportunidades", when: "Primer chat" }],
+  },
+  {
+    id: "replica-paridad",
+    name: "Paridad con el original",
+    category: "replica",
+    mascot: "T1",
+    color: "#86efac",
+    summary: "Compara tu réplica con el original y prueba cada flujo.",
+    description: "Mide cuánto le falta a tu réplica frente al original y recorre cada flujo buscando bugs, con un informe ordenado por prioridad.",
+    sample: ["Paridad 82%: faltan 3 funciones obligatorias, en este orden.", "2 bugs nuevos en el checkout; el primero bloquea pagar con cupón."],
+    firstSteps: "Pregunta dónde está la réplica y cuál es el original. Corre replica-diff para el puntaje y la lista de faltantes, y replica-test para los bugs. No arregla nada sin tu OK.",
+    skills: [
+      { name: "replica-diff", detail: "Puntaje de paridad por la matriz de funciones y diferencias de layout." },
+      { name: "replica-test", detail: "Plan de pruebas por flujo, tests con Playwright y reportes de bugs." },
+    ],
+    triggers: [{ name: "Cada viernes", detail: "Vuelve a medir y te dice qué cambió", when: "Semanal" }],
+  },
+  {
+    id: "replica-lanzar",
+    name: "Lanzar la réplica",
+    category: "replica",
+    mascot: "P3",
+    color: "#fdba74",
+    summary: "Le da marca propia a tu réplica, arma el lanzamiento y la publica.",
+    description: "Le pone nombre y marca propia a tu réplica, escribe la landing, los precios y la ficha de tienda, y la publica en tu dominio cuando lo apruebes.",
+    sample: ["3 nombres con dominio libre; el primero no choca con marcas registradas.", "La landing y los precios están listos; falta tu OK para publicar."],
+    firstSteps: "Revisa que no quede nada del original con replica-brand, arma la landing y la ficha con replica-launch y te muestra todo. Publica con replica-deploy solo cuando lo apruebes.",
+    skills: [
+      { name: "replica-brand", detail: "Nombre, paleta, logo, voz y un barrido de restos del original." },
+      { name: "replica-launch", detail: "Landing, precios y ficha de App Store y Google Play." },
+      { name: "replica-deploy", detail: "Chequeo previo, base y variables de producción, dominio y DNS." },
+    ],
+    triggers: [{ name: "Cuando la réplica pasa la paridad", detail: "Te propone el lanzamiento", when: "Al momento" }],
+  },
   {
     id: "revision-pr",
     name: "Revisión de PR",
