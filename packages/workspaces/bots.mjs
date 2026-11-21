@@ -16,6 +16,23 @@ const DEFAULT_AUTOMATIONS = [
   { id: "mirar-alrededor", kind: "look", name: "Mirar alrededor", detail: "Solo lee y te deja hasta 3 sugerencias", when: "Cada mañana, 9:00", active: true },
   { id: "ordenar-memoria", kind: "memory", name: "Ordenar la memoria", detail: "Deja MEMORY.md como índice y pasa detalles a memory/", when: "Domingos, 23:00", active: true },
 ];
+
+// Cuándo corre sola una automatización de plantilla o propia, leído de su nombre y su «cuándo» («Cada lunes», «Cada
+// mañana», «Cada día, 18:00»…). Sin hora, a las 8:00 (antes de «Mirar alrededor»). null si se dispara con un evento
+// («Al momento», «Primer chat») o a mano: esas no tienen horario.
+const WEEKDAYS = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 };
+export const automationSchedule = (automation) => {
+  if (automation.kind !== "trigger" && automation.kind !== "schedule") return null;
+  const text = `${automation.name} ${automation.when}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const day = Object.keys(WEEKDAYS).find((name) => new RegExp(`\\b${name}s?\\b`).test(text));
+  const isDaily = /\b(cada (dia|manana|tarde|noche)|diari[oa]|todos los dias)\b/.test(text);
+  const isWeekly = /\b(cada semana|semanal)\b/.test(text);
+  if (day === undefined && !isDaily && !isWeekly) return null;
+  const time = /\b([01]?\d|2[0-3])[:.h]([0-5]\d)\b/.exec(text);
+  const hour = time ? Number(time[1]) : /\b(tarde)\b/.test(text) ? 18 : /\b(noche)\b/.test(text) ? 21 : 8;
+  return { hour, minute: time ? Number(time[2]) : 0, ...(day !== undefined ? { weekday: WEEKDAYS[day] } : isWeekly ? { weekday: 1 } : {}) };
+};
+
 // Los archivos de su carpeta que se pueden leer y editar desde el panel.
 const EDITABLE_FILES = new Set(["SOUL.md", "MEMORY.md"]);
 const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };

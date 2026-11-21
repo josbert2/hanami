@@ -17,18 +17,20 @@ import { type Bot, BOT_DEFAULT_COLOR, DEFAULT_AUTOMATIONS, botImage, openBotPane
 type ChatKind = "todos" | "mios" | "automatizaciones";
 type Period = "hoy" | "semana" | "todo";
 
-const AUTOMATION_TITLES = [/^Mirar alrededor/i, /^Ordenar la memory/i];
+const AUTOMATION_TITLES = [/^Mirar alrededor/i, /^Ordenar la memoria/i, /^Automatización «/i];
 const isAutomation = (session: Session) => AUTOMATION_TITLES.some((pattern) => pattern.test(session.title));
 const DAY_MS = 86_400_000;
 const PERIOD_LABEL: Record<Period, string> = { hoy: "Hecho hoy", semana: "Hecho esta semana", todo: "Hecho" };
 const startOfToday = () => new Date().setHours(0, 0, 0, 0);
 
-// La próxima vez que corre una de sus dos automatizaciones (mismos horarios que el servidor).
+// La próxima vez que corre una de sus automatizaciones: la que manda el servidor o, en los bots sin guardar, las dos de
+// siempre con sus horarios.
 const nextAutomation = (bot: Bot) => {
   const now = new Date();
   const slots = (bot.automations ?? DEFAULT_AUTOMATIONS)
-    .filter((automation) => automation.active && (automation.kind === "look" || automation.kind === "memory"))
+    .filter((automation) => automation.active && (automation.nextRunAt || automation.kind === "look" || automation.kind === "memory"))
     .map((automation) => {
+      if (automation.nextRunAt) return new Date(automation.nextRunAt);
       const slot = new Date(now);
       slot.setHours(automation.kind === "look" ? 9 : 23, 0, 0, 0);
       while (slot <= now || (automation.kind === "memory" && slot.getDay() !== 0)) slot.setDate(slot.getDate() + 1);

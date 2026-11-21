@@ -34,12 +34,12 @@ import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { planUsage } from "./plan-usage.mjs";
-import { botPrompts, lookAroundPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
+import { botPrompts, lookAroundPrompt, scheduledAutomationPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
 import { factKey, forgetFact, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
-import { addBotConnector, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, flushSync, loginSync, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -615,10 +615,20 @@ const botGroupWorkspace = (group) => {
 
 // Las dos automatizaciones de siempre de cada bot (los prompts de Orca, bot-prompts.mjs) corren como un chat nuevo en
 // su workspace: «Mirar alrededor» en modo solo planear (no edita nada) y «Ordenar la memoria» con permiso para editar
-// su carpeta. Las de las plantillas son eventos y todavía no se disparan solas.
+// su carpeta. Las de su plantilla y las propias corren solas si su «cuándo» tiene horario («Cada lunes», «Cada mañana»,
+// «Cada día, 18:00»: automationSchedule en bots.mjs), en modo solo planear; las de evento («Al momento») solo a mano.
 const BOT_AUTOMATION_RUNS = {
   look: { access: "plan", hour: 9, prompt: (bot, automation) => lookAroundPrompt(bot, automation.focus) },
   memory: { access: "edits", hour: 23, weekday: 0, prompt: (bot) => tidyMemoryPrompt(bot, undefined, recentCorrections(botWorkspace(bot), Date.now() - BOT_LEARN_WINDOW_MS)) },
+};
+const SCHEDULED_RUN = { access: "plan", prompt: scheduledAutomationPrompt };
+// Cómo corre una automatización y, si tiene, su horario (hour, minute, weekday). null si no se puede correr.
+const botAutomationRun = (automation) => {
+  const run = BOT_AUTOMATION_RUNS[automation.kind];
+  if (run) return run;
+  if (automation.kind !== "trigger" && automation.kind !== "schedule") return null;
+  const schedule = automationSchedule(automation);
+  return { ...SCHEDULED_RUN, ...(schedule ?? { hour: null }) };
 };
 const BOT_AUTOMATION_LATE_MS = 6 * 3600_000;
 const BOT_LEARN_WINDOW_MS = 7 * 86_400_000;
@@ -823,8 +833,8 @@ const deliverBotHook = ({ hookId, key, deliveryId, body, test }) => {
 };
 
 const runBotAutomation = (bot, automation) => {
-  const run = BOT_AUTOMATION_RUNS[automation.kind];
-  if (!run) throw new HttpError(400, "Esa automatización se dispara con un evento, no se puede correr a mano todavía");
+  const run = botAutomationRun(automation);
+  if (!run) throw new HttpError(400, "Esa automatización no se puede correr a mano");
   const workspace = findWorkspace(botWorkspace(bot));
   if (!workspace) throw new HttpError(404, "No encontré el workspace del bot");
   const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], access: run.access, source: "bot" });
@@ -838,18 +848,28 @@ const runBotAutomation = (bot, automation) => {
 // La hora de hoy (o del último día que toca) en que le correspondía correr.
 const lastBotSlot = (run, now) => {
   const slot = new Date(now);
-  slot.setHours(run.hour, 0, 0, 0);
+  slot.setHours(run.hour, run.minute ?? 0, 0, 0);
   while (slot.getTime() > now || (run.weekday !== undefined && slot.getDay() !== run.weekday)) slot.setDate(slot.getDate() - 1);
   return slot.getTime();
 };
+// La próxima vez que le toca (para el panel); null si no tiene horario.
+const nextBotSlot = (automation, now = Date.now()) => {
+  const run = botAutomationRun(automation);
+  if (!run || run.hour == null) return null;
+  const slot = new Date(now);
+  slot.setHours(run.hour, run.minute ?? 0, 0, 0);
+  while (slot.getTime() <= now || (run.weekday !== undefined && slot.getDay() !== run.weekday)) slot.setDate(slot.getDate() + 1);
+  return slot.getTime();
+};
+const withNextRuns = (bot) => (bot.automations ? { ...bot, automations: bot.automations.map((automation) => ({ ...automation, nextRunAt: automation.active === false ? null : nextBotSlot(automation) })) } : bot);
 
 const runDueBotAutomations = () => {
   const now = Date.now();
   for (const bot of listBots()) {
     if (bot.active === false) continue;
     for (const automation of bot.automations ?? []) {
-      const run = BOT_AUTOMATION_RUNS[automation.kind];
-      if (!run || automation.active === false) continue;
+      const run = botAutomationRun(automation);
+      if (!run || run.hour == null || automation.active === false) continue;
       const slot = lastBotSlot(run, now);
       // Una por turno; si el equipo estuvo apagado más de 6 horas, se salta esa y espera la siguiente.
       if ((automation.lastRunAt ?? 0) >= slot || now - slot > BOT_AUTOMATION_LATE_MS) continue;
@@ -5140,7 +5160,7 @@ const route = async (request, response) => {
   }
 
   // Bots de la barra lateral (fila de mascotas).
-  if (parts[1] === "bots" && !parts[2] && method === "GET") return sendJson(response, 200, { bots: listBots() });
+  if (parts[1] === "bots" && !parts[2] && method === "GET") return sendJson(response, 200, { bots: listBots().map(withNextRuns) });
   if (parts[1] === "bots" && parts[2] === "orden" && !parts[3] && method === "PUT") return sendJson(response, 200, { bots: reorderBots((await readBody(request)).ids) });
   if (parts[1] === "bots" && !parts[2] && method === "POST") {
     const body = await readBody(request);

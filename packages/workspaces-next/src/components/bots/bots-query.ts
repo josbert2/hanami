@@ -40,6 +40,8 @@ export interface BotAutomation {
   active: boolean;
   focus?: string;
   lastRunAt?: number;
+  // La próxima corrida sola (la calcula el servidor); null si va por evento, a mano o está pausada.
+  nextRunAt?: number | null;
 }
 
 // Los bots de antes de las automatizaciones muestran las dos de siempre (el servidor las guarda al primer cambio).

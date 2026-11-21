@@ -88,6 +88,15 @@ const Switch = ({ label, isOn, onToggle }: { label: string; isOn: boolean; onTog
   </button>
 );
 
+// «Cada lunes» se lee igual, pero con la próxima corrida al lado: así se ve que corre sola.
+const automationWhen = (automation: BotAutomation) => {
+  if (!automation.nextRunAt) return automation.when;
+  const next = new Date(automation.nextRunAt);
+  const isToday = next.toDateString() === new Date().toDateString();
+  const time = next.toLocaleTimeString("es", { hour: "numeric", minute: "2-digit" });
+  return `${automation.when} · próxima ${isToday ? `hoy ${time}` : `${next.toLocaleDateString("es", { weekday: "short" })} ${time}`}`;
+};
+
 const Row = ({ Icon, title, detail, end, onClick }: { Icon: () => ReactNode; title: ReactNode; detail?: ReactNode; end?: ReactNode; onClick?: () => void }) => {
   const body = (
     <>
@@ -282,7 +291,7 @@ const BotHome = ({ bot }: { bot: Bot }) => {
               key={automation.id}
               Icon={AUTOMATION_ICONS[automation.kind]}
               title={automation.name}
-              detail={automation.detail ? `${automation.when} · ${automation.detail}` : automation.when}
+              detail={[automationWhen(automation), automation.detail].filter(Boolean).join(" · ")}
               end={
                 <button type="button" className={`bot-panel-badge is-toggle${automation.active ? " is-on" : ""}`} onClick={() => toggle(automation.id)} aria-pressed={automation.active}>
                   {automation.active ? "Activa" : "Pausada"}

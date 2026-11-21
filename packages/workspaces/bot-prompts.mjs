@@ -127,6 +127,21 @@ export const lookAroundPrompt = (bot, focus = "") =>
     `Sugiere solo cosas con un próximo paso concreto. Si nada vale la pena, no sugieras nada y termina con ${QUIET_MARK}.`,
   ].join("\n");
 
+// Las automatizaciones de su plantilla (y las propias) con horario: corren solas, sin tu dueño mirando, y solo leen.
+// El mensaje final es lo que le dejan (resumen, lista o borrador).
+export const scheduledAutomationPrompt = (bot, automation) =>
+  [
+    `Automatización «${automation.name}»${automation.detail ? `: ${automation.detail}` : ""}.`,
+    "",
+    "Corre sola, a su hora, sin tu dueño mirando. Hazla como la harías si te la pidiera: con tu alma, tu memoria y tus habilidades.",
+    "",
+    "Esta corrida solo lee. Lee archivos y corre comandos de lectura (`git log|show|diff|status`, `gh pr|issue|run view|list`, los MCP de tus conectores en modo lectura). No edites archivos ni MEMORY.md, no publiques ni mandes nada: lo que haría falta hacer, sugiérelo.",
+    "",
+    "No llames a ExitPlanMode ni armes un plan: tu mensaje final es lo que le dejas a tu dueño, corto y listo para usar. Si hay algo que él tendría que pedirte, escribe el pedido tal como te lo mandaría.",
+    "",
+    `Si no hay nada que valga la pena, no inventes: termina con ${QUIET_MARK}.`,
+  ].join("\n");
+
 // «Ordenar la memoria» (el tidy-up de Orca). En Orca corre sin herramientas y Orca escribe los archivos; acá edita
 // MEMORY.md y memory/*.md él mismo, con permiso solo para editar.
 export const tidyMemoryPrompt = (bot, today = new Date().toISOString().slice(0, 10), corrections = []) =>
