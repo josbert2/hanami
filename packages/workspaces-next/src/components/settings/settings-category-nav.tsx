@@ -46,7 +46,7 @@ interface Category {
 
 // Mockup manual-20261121-1820-ajustes-orden, variante 2: seis categorías en un riel y, al lado, solo las secciones de
 // la elegida. Las claves son las de data-settings-section: la paleta, el menú de perfil y Archivo las siguen usando.
-const CATEGORIES: Category[] = [
+export const SETTINGS_CATEGORIES: Category[] = [
   {
     key: "account",
     label: "Cuenta",
@@ -122,7 +122,7 @@ const CATEGORIES: Category[] = [
 ];
 
 // Novedades y Acerca de no son ajustes: van al pie del riel.
-const FOOTER: NavEntry[] = [
+export const SETTINGS_FOOTER: NavEntry[] = [
   { key: "features", label: "Novedades", Icon: StarIcon },
   { key: "about", label: "Acerca de", Icon: InfoCircleIcon },
 ];
@@ -134,17 +134,18 @@ interface SettingsCategoryNavProps {
 
 export const SettingsCategoryNav = ({ isNavCurrent }: SettingsCategoryNavProps) => (
   <nav className="settings-nav is-list" aria-label="Secciones de ajustes">
-    <label className="settings-search">
+    {/* Abre el buscador de opciones (settings-search-dialog.tsx); ya no filtra el contenido. */}
+    <button type="button" className="settings-search" id="settings-search" data-settings-search>
       <svg viewBox="0 0 24 24" width="15" height="15">
         <circle cx="11" cy="11" r="7" />
         <path d="m21 21-4.3-4.3" />
       </svg>
-      <input id="settings-search" placeholder="Buscar" autoComplete="off" />
+      <span>Buscar</span>
       <kbd>/</kbd>
-    </label>
+    </button>
     {/* Variante 1 del mockup manual-20261121-2308-ajustes-orden: todas las secciones en una sola lista, agrupadas
         por categoría. La paleta, el menú de perfil y Archivo abren una sección con clic en su [data-settings-nav]. */}
-    {[...CATEGORIES, { key: "more", label: "", items: FOOTER }].map((category) => (
+    {[...SETTINGS_CATEGORIES, { key: "more", label: "", items: SETTINGS_FOOTER }].map((category) => (
       <div className="settings-nav-group" key={category.key}>
         {category.label ? <p className="settings-nav-group-label">{category.label}</p> : null}
         {category.items.map(({ key, label, Icon }) => (

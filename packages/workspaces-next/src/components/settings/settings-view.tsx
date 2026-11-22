@@ -4,65 +4,47 @@ import { SettingsBack } from "@/components/shell/settings-back";
 import { readStoredText } from "@/utils/read-stored-text";
 import { savePref } from "@/utils/save-pref";
 import { SettingsMarkup } from "./settings-markup";
-
-const ROW_SELECTOR = ".settings-row, .settings-workspace";
-
-// While searching, every group is a candidate: one stays if its title or any of its rows matches, and only the
-// matching rows show (a title match keeps all of its rows). Only rows the search hid come back when it's cleared, so
-// rows a setting keeps hidden (like the live-text tuning in "Clásico") stay hidden.
-const applySearch = (container: HTMLElement, query: string) => {
-  for (const group of container.querySelectorAll<HTMLElement>("[data-settings-section]")) {
-    const rows = [...group.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
-    if (!query) {
-      for (const row of rows) {
-        if (row.dataset.searchHidden === undefined) continue;
-        row.hidden = false;
-        delete row.dataset.searchHidden;
-      }
-      continue;
-    }
-    const titleMatches = (group.querySelector("h2")?.textContent ?? "").toLowerCase().includes(query);
-    let anyRow = false;
-    for (const row of rows) {
-      if (row.hidden && row.dataset.searchHidden === undefined) continue;
-      const rowMatches = titleMatches || (row.textContent ?? "").toLowerCase().includes(query);
-      row.hidden = !rowMatches;
-      if (rowMatches) delete row.dataset.searchHidden;
-      else row.dataset.searchHidden = "";
-      anyRow ||= rowMatches;
-    }
-    group.hidden = !(titleMatches || anyRow);
-  }
-};
+import { SettingsSearchDialog } from "./settings-search-dialog";
 
 export const SettingsView = () => {
   const [section, setSection] = useState(() => readStoredText(SETTINGS_SECTION_STORAGE_KEY) || "general");
-  const [query, setQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const containerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (containerRef.current) applySearch(containerRef.current, query);
-  }, [query, section]);
-
-  useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
-      if (event.key !== "/" || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (event.key !== "/" || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || !containerRef.current?.offsetParent) return;
       event.preventDefault();
-      containerRef.current?.querySelector<HTMLInputElement>("#settings-search")?.focus();
+      setIsSearchOpen(true);
     };
     document.addEventListener("keydown", focusSearch);
     return () => document.removeEventListener("keydown", focusSearch);
   }, []);
 
-  const pickSection = (event: MouseEvent<HTMLElement>) => {
-    const item = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-settings-nav], [data-settings-jump]") : null;
-    const next = item?.dataset.settingsNav ?? item?.dataset.settingsJump;
-    if (!next) return;
+  const openSection = (next: string) => {
     setSection(next);
-    setQuery("");
-    const search = containerRef.current?.querySelector<HTMLInputElement>("#settings-search");
-    if (search) search.value = "";
     savePref(SETTINGS_SECTION_STORAGE_KEY, next);
+  };
+
+  const pickSection = (event: MouseEvent<HTMLElement>) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest("[data-settings-search]")) return setIsSearchOpen(true);
+    const item = event.target.closest<HTMLElement>("[data-settings-nav], [data-settings-jump]");
+    const next = item?.dataset.settingsNav ?? item?.dataset.settingsJump;
+    if (next) openSection(next);
+  };
+
+  // Desde el buscador: abre la sección y deja la fila resaltada con fondo unos segundos.
+  const goTo = (next: string, row?: HTMLElement) => {
+    openSection(next);
+    if (!row) return;
+    requestAnimationFrame(() => {
+      row.scrollIntoView({ block: "center", behavior: "smooth" });
+      row.classList.remove("is-search-hit");
+      void row.offsetWidth;
+      row.classList.add("is-search-hit");
+      window.setTimeout(() => row.classList.remove("is-search-hit"), 2400);
+    });
   };
 
   return (
@@ -71,9 +53,9 @@ export const SettingsView = () => {
       id="settings"
       ref={containerRef}
       onClick={pickSection}
-      onInput={(event) => event.target instanceof HTMLInputElement && event.target.id === "settings-search" && setQuery(event.target.value.trim().toLowerCase())}
     >
-      <SettingsMarkup section={section} isSectionShown={(key) => Boolean(query) || key === section} isNavCurrent={(key) => !query && key === section} />
+      <SettingsMarkup section={section} isSectionShown={(key) => key === section} isNavCurrent={(key) => key === section} />
+      <SettingsSearchDialog isOpen={isSearchOpen} containerRef={containerRef} onClose={() => setIsSearchOpen(false)} onGo={goTo} />
       <SettingsBack settingsRef={containerRef} />
     </section>
   );
