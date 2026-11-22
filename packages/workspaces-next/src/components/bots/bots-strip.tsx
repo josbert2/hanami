@@ -392,7 +392,7 @@ export const BotsStrip = () => {
           ) : null}
         </div>
       ) : (
-        <div className="bots-strip-wrap">
+        <div className="bots-strip-wrap" data-fade-left={scroller.canLeft || undefined} data-fade-right={scroller.canRight || undefined}>
         <div className="bots-strip" role="list" aria-label="Bots" ref={scroller.ref} onScroll={scroller.update}>
           {list.map((bot) => (
             <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} data-paused={bot.active === false || undefined} {...stripDrag(bot.id)} onContextMenu={openMenu(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>

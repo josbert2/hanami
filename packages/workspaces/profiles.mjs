@@ -44,7 +44,13 @@ const accountOf = (profile) => {
   const account = readJson(file, {})?.oauthAccount;
   return account?.emailAddress ? { email: account.emailAddress, name: account.displayName || account.fullName || "", organization: account.organizationName || "", plan: account.billingType || "" } : null;
 };
-const withAccount = (profile) => ({ ...profile, signedIn: accountOf(profile), loginCommand: profile.configDir ? `CLAUDE_CONFIG_DIR="${profile.configDir}" claude` : null });
+// Una foto que ya no está en disco no se anuncia: el avatar vuelve a la inicial en vez de mostrar una imagen rota.
+const withPhotoOnDisk = (profile) => {
+  if (!profile.photo || existsSync(join(PHOTOS_DIR, profile.photo))) return profile;
+  const { photo: _missing, ...rest } = profile;
+  return rest;
+};
+const withAccount = (profile) => ({ ...withPhotoOnDisk(profile), signedIn: accountOf(profile), loginCommand: profile.configDir ? `CLAUDE_CONFIG_DIR="${profile.configDir}" claude` : null });
 
 export const listProfiles = () => {
   const store = readStore();
