@@ -1,3 +1,4 @@
+import { useProyectosStore } from "@/components/views/proyectos/proyectos-store";
 import { TabStripEmber } from "./tab-strip-ember";
 import { useBackgroundStore } from "@/live/background-store";
 import "@/styles/tabbar-v4.css";
@@ -187,11 +188,15 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const previousSessionIdRef = useRef(sessionId);
 
   // Only this profile's tabs: a session of another profile's workspace never shows (or stays) in this strip.
-  // Bots and workspaces are two strips: in a bot's chat only bot tabs show, in a workspace only workspace tabs.
-  const isBotView = Boolean(workspaces.find((workspace) => workspace.id === workspaceId)?.bot);
+  // Bots, proyectos y workspaces son tres barras: en el chat de un bot solo salen pestañas de bots, en un proyecto
+  // solo las de proyectos (agrupadas por proyecto) y en un workspace solo las de workspaces.
+  const stripOf = (workspace: { bot?: string; project?: unknown } | undefined) => (workspace?.bot ? "bot" : workspace?.project ? "project" : "workspace");
+  const currentStrip = stripOf(workspaces.find((workspace) => workspace.id === workspaceId));
+  const isBotView = currentStrip === "bot";
+  const isProjectView = currentStrip === "project";
   const known = tabs.filter((tab) => {
     const owner = workspaces.find((workspace) => workspace.id === tab.workspaceId);
-    return owner && ownership.isOwnWorkspace(tab.workspaceId) && Boolean(owner.bot) === isBotView;
+    return owner && ownership.isOwnWorkspace(tab.workspaceId) && stripOf(owner) === currentStrip;
   });
   // Las pestañas de cada bot van en su grupo (el bot es el grupo; sus chats, las pestañas).
   const botList = useQuery(botsQuery).data?.bots;
@@ -221,6 +226,16 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     if (entries.length) ensureBotGroups(entries);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- la firma resume las pestañas y sus grupos
   }, [isBotView, botList, groupList, botTabsSignature]);
+  // Las pestañas de cada proyecto van en su grupo, con el nombre del proyecto: sus chats son las pestañas.
+  useEffect(() => {
+    if (!isProjectView) return;
+    const entries = known.flatMap((tab) => {
+      const project = workspaces.find((workspace) => workspace.id === tab.workspaceId && workspace.project);
+      return project ? [{ sessionId: tab.sessionId, group: { id: `proyecto:${project.id}`, name: project.name, color: nearestGroupColor(project.color ?? BOT_DEFAULT_COLOR), useFavicon: false } }] : [];
+    });
+    if (entries.length) ensureBotGroups(entries);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- la firma resume las pestañas y sus grupos
+  }, [isProjectView, botTabsSignature]);
   const isForeignView = ownership.isReady && !ownership.isOwnWorkspace(workspaceId);
   const foreignProfile = isForeignView ? (ownership.ownerOf(workspaceId)?.name ?? "otro perfil") : undefined;
   const { statusOf, activityOf, lastModifiedOf } = useSessionTabStatuses({ tabs: known, workspaces, activeSessionId: sessionId, runs, permissions });
@@ -490,6 +505,11 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       if (neighbor) openTab(neighbor);
       // El chat nuevo de un bot sin otras pestañas: cerrarlo es salir del bot, a la última pestaña de un workspace.
       else if (isBotView) leaveBot();
+      // El chat nuevo de un proyecto sin otras pestañas: cerrarlo vuelve a la página del proyecto.
+      else if (isProjectView) {
+        useProyectosStore.getState().setOpenId(workspaceId);
+        void navigate({ to: "/$view", params: { view: "proyectos" } });
+      }
       return;
     }
     const hadFocus = Boolean(tabRefs.current.get(tab.key)?.contains(document.activeElement));
@@ -502,7 +522,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const leaveBot = () => {
     const back = tabs.findLast((tab) => {
       const owner = workspaces.find((workspace) => workspace.id === tab.workspaceId);
-      return owner && !owner.bot && ownership.isOwnWorkspace(tab.workspaceId);
+      return owner && !owner.bot && !owner.project && ownership.isOwnWorkspace(tab.workspaceId);
     });
     if (back) openTab(back);
     else void navigate({ to: "/" });
@@ -843,7 +863,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           const workspace = workspaceOf(tab);
           const status = statusFor(tab);
           const isClosing = closingKey === tab.key;
-          const canClose = !tab.isDraft || shown.length > 1 || isBotView;
+          const canClose = !tab.isDraft || shown.length > 1 || isBotView || isProjectView;
           const label = [tab.title, workspace?.name, SESSION_TAB_STATUS_LABEL[status], tab.foreignProfile ? `del perfil ${tab.foreignProfile}` : ""].filter(Boolean).join(", ");
           const isCompact = shown.length * TAB_NAMED_MIN_PX > stripWidth - TAB_STRIP_EXTRA_PX && status === "idle" && !tab.isActive && !tab.isDraft;
           const isCalm = isCalmUnread(tab, status);

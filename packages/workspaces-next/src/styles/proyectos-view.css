@@ -119,3 +119,7 @@
   .proyectos-detail-grid { grid-template-columns: 1fr; gap: 28px; }
   .proyectos-list-page, .proyectos-detail { padding-inline: 20px; }
 }
+
+.proyectos-pill { flex: none; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); color: var(--pv-dim); font: 500 11.5px Inter, system-ui, sans-serif; font-style: normal; letter-spacing: 0; white-space: nowrap; }
+.proyectos-title .proyectos-pill { margin-left: 12px; vertical-align: 6px; }
+.proyectos-card-foot > span { display: inline-flex; align-items: center; gap: 8px; }

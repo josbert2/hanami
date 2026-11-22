@@ -151,7 +151,7 @@ const CreateDialog = ({ initial, onClose, onCreated }: { initial: Draft; onClose
 };
 
 const Instructions = ({ project }: { project: Workspace }) => {
-  const path = `${project.path}/CLAUDE.md`;
+  const path = `${project.displayPath ?? project.path}/CLAUDE.md`;
   const queryKey = ["proyectos", project.id, "claude-md"];
   const file = useQuery({ queryKey, queryFn: ({ signal }) => apiRequest<{ text: string }>(`/workspaces/${project.id}/knowledge/file?path=${encodeURIComponent(path)}`, { signal }).then((result) => result.text) });
   const queryClient = useQueryClient();
@@ -226,7 +226,10 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
       </button>
       <div className="proyectos-detail-grid">
         <div className="proyectos-detail-main">
-          <h1 className="proyectos-title">{project.name}</h1>
+          <h1 className="proyectos-title">
+            {project.name}
+            {project.project?.example ? <em className="proyectos-pill">Proyecto de ejemplo</em> : null}
+          </h1>
           {goal ? <p className="proyectos-goal">{goal}</p> : null}
           <form className="proyectos-composer" onSubmit={(event) => void start(event)}>
             <textarea
@@ -366,7 +369,10 @@ export const ProyectosView = () => {
                 </span>
                 <span className="proyectos-card-goal">{project.project?.goal || "Sin objetivo escrito todavía."}</span>
                 <span className="proyectos-card-foot">
-                  <span>{project.sessionCount === 1 ? "1 chat" : `${project.sessionCount ?? 0} chats`}</span>
+                  <span>
+                    {project.sessionCount === 1 ? "1 chat" : `${project.sessionCount ?? 0} chats`}
+                    {project.project?.example ? <em className="proyectos-pill">Proyecto de ejemplo</em> : null}
+                  </span>
                   <span>{project.lastActivity ? relativeTime(project.lastActivity) : projectDate(project)}</span>
                 </span>
               </button>

@@ -5290,7 +5290,7 @@ const route = async (request, response) => {
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "CLAUDE.md"), `# ${name}\n\n${goal ? `${goal}\n` : ""}`);
     const created = createWorkspace({ path: folder, name, group: "Proyectos" });
-    writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === created.id ? { ...workspace, project: { goal } } : workspace)));
+    writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === created.id ? { ...workspace, project: { goal, ...(body.example === true ? { example: true } : {}) } } : workspace)));
     addWorkspaceToActive(created.id);
     broadcast({ type: "workspaces" });
     return sendJson(response, 201, { workspaceId: created.id });

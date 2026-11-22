@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { workspacesQuery } from "@/api/queries";
 import { useProyectosStore } from "@/components/views/proyectos/proyectos-store";
+import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import "@/styles/sidebar-proyectos.css";
@@ -8,8 +9,12 @@ import "@/styles/sidebar-proyectos.css";
 // «Proyectos» en la barra lateral, arriba de Workspaces (como en Claude): abre la lista de proyectos.
 export const ProyectosLink = () => {
   const goToView = useGoToView();
-  const isCurrent = useCurrentView() === "proyectos";
-  const count = useQuery(workspacesQuery).data?.filter((workspace) => workspace.project && !workspace.archived).length ?? 0;
+  const view = useCurrentView();
+  const currentWorkspaceId = useCurrentWorkspaceId();
+  const workspaces = useQuery(workspacesQuery).data;
+  // También queda marcado mientras estás en un chat de un proyecto (sus pestañas son la barra de proyectos).
+  const isCurrent = view === "proyectos" || (view === "workspaces" && Boolean(workspaces?.find((workspace) => workspace.id === currentWorkspaceId)?.project));
+  const count = workspaces?.filter((workspace) => workspace.project && !workspace.archived).length ?? 0;
   return (
     <button
       type="button"
