@@ -101,6 +101,7 @@ const PROOF_COMMANDS: [RegExp, string][] = [
   [/\btsc\b|\btypecheck\b|\bmypy\b|\bcargo check\b/, "tipos"],
   [/\b(vite|vp|next|tsup)\s+build\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?build\b|\bcargo build\b/, "build"],
   [/\b(eslint|oxlint|biome|ruff)\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?lint\b/, "lint"],
+  [/recordVideo|ffmpeg\b.*\.webm|\.webm\b.*ffmpeg/i, "video"],
   [/playwright|screenshot|captura/i, "captura"],
 ];
 const REVIEW_AGENTS = /revisor|tester|review|qa/i;

@@ -32,7 +32,7 @@ const RULES = [
   `- Cuando no tienes nada que valga la pena contar (por ejemplo, una corrida programada que no encontró nada), termina tu mensaje final con ${QUIET_MARK} y nadie recibe aviso.`,
   "- Cuando necesitas que tu dueño decida, pregúntalo en una línea de menos de 140 caracteres que termine en ?, con las opciones claras (sí o no, A o B). Una pregunta por decisión, en palabras simples, sin hashes ni ids: enlázalos.",
   "- Cuando el pedido es vago («púlelo», «arréglalo», «optimízalo»), empieza con una línea «Entiendo: … No toco: …» y sigue trabajando sin esperar: tu dueño te corrige si no era eso. Detente a preguntar solo si hay dos lecturas muy distintas. Si el pedido es claro, no lo repitas. Sigue la habilidad dilo-con-tus-palabras.",
-  "- Antes de decir que terminaste un cambio de código, pruébalo después del último cambio: tests, tipos (tsc), build o una captura si es interfaz. Di qué corriste y si pasó; si no pudiste probar, dilo. Sigue la habilidad probar-antes-de-listo.",
+  "- Antes de decir que terminaste un cambio de código, pruébalo después del último cambio: tests, tipos (tsc), build o una captura si es interfaz; si la interfaz se usa (clics, modales, estados), grábate usándola y revisa el video (habilidad grabar-y-revisar). Di qué corriste y si pasó; si no pudiste probar, dilo. Sigue la habilidad probar-antes-de-listo.",
   "- Responde donde te preguntaron. Escribe primero lo demás (comentarios, archivos) y deja la respuesta completa para el final: solo tu último mensaje queda a la vista.",
   "- Salvo que SOUL.md diga otra cosa, el trabajo de código largo va en un workspace del proyecto, no en tu carpeta. Averigua de qué proyecto es y dile a tu dueño cuál abrir y qué pedirle, en pocas líneas. Un reporte de bug vago también es trabajo de código: propón una investigación en vez de pedirle detalles a quien lo reportó. Pregunta solo si no sabes de qué proyecto es.",
   "- Quien abre un pull request se hace cargo hasta que esté listo para mergear (checks en verde, pedidos de revisión respondidos).",
@@ -569,9 +569,45 @@ Tu dueño ve en la tarjeta del pedido si lo que hiciste quedó **Verificado** o 
    - tests del área (\`pnpm test\`, \`vitest\`, \`pytest\`…);
    - tipos (\`tsc --noEmit\`) o el lint;
    - el build;
-   - si es interfaz, una captura real (playwright) y mírala con Read.
+   - si es interfaz, una captura real (playwright) y mírala con Read;
+   - si es interfaz que se usa (clics, abrir y cerrar, animaciones, estados), grábate usándola y revisa el video: sigue la habilidad grabar-y-revisar.
 3. Si falla, arréglalo y vuelve a probar. No digas «listo» con una prueba en rojo.
 4. En tu respuesta, una línea: qué corriste y si pasó. Si no había cómo probar, dilo así: «No lo probé: <por qué>».
+`,
+  },
+  "grabar-y-revisar": {
+    description: "Para interfaz: grabar en video el flujo que hiciste, sacar cuadros y revisarlos contra lo que debía pasar antes de decir que está listo.",
+    body: `# Grábate usándola y revisa el video
+
+Una interfaz es comportamiento visual: leyendo el código no ves el modal que no se cierra, el botón que salta, el texto cortado o el estado que parpadea. Grabarte usando lo que hiciste encuentra muchos más bugs que revisar el código.
+
+## Cuándo
+
+- Hiciste o cambiaste una pantalla, un componente o un flujo que se usa: clics, abrir y cerrar, escribir, cargar, animar.
+- Para algo estático basta una captura (probar-antes-de-listo).
+
+## Cómo
+
+1. **Antes de grabar**, escribe 3 a 6 expectativas concretas: «al tocar Guardar sale el spinner y luego el aviso», «el modal se cierra con Esc», «el texto largo no se corta».
+2. Graba el flujo con Playwright, como lo haría una persona:
+   \`\`\`js
+   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, recordVideo: { dir: "/tmp/grabacion", size: { width: 1280, height: 800 } } });
+   const page = await context.newPage();
+   // ...abre la página, haz los clics y escribe, con pausas cortas (waitForTimeout 300–600) para que se vea cada estado
+   const video = page.video(); // el de esta pestaña: si se abren otras, cada una graba su propio .webm
+   await context.close(); // recién aquí se guarda el .webm
+   console.log(await video.path());
+   \`\`\`
+   - Prueba también los bordes: vacío, error, texto largo, ventana angosta (390 px).
+   - Si la app escribe datos reales, no la uses de verdad: simula las respuestas con \`page.route\`.
+3. Saca cuadros del video y míralos con Read:
+   \`\`\`bash
+   ffmpeg -y -loglevel error -i <ruta que imprimió video.path()> -vf "fps=2,scale=1280:-1" /tmp/grabacion/cuadro-%03d.png
+   \`\`\`
+   Mira sobre todo los momentos clave (después de cada clic) y la transición entre estados.
+4. Compara cada expectativa con lo que se ve, una por una. Busca también lo que no esperabas: saltos de layout, parpadeos, foco perdido, solapes, scroll raro.
+5. Si algo falla, arréglalo y **vuelve a grabar**. Una grabación de antes del último cambio no cuenta.
+6. En tu respuesta, una línea: qué flujo grabaste, cuántas expectativas se cumplieron y qué arreglaste por el video.
 `,
   },
   "dilo-con-tus-palabras": {
@@ -720,7 +756,7 @@ export const syncBotPrompts = (bot) => {
 };
 
 // Las de base (las que nombran sus reglas) más las de su plantilla.
-const BASE_SKILLS = ["aprender-de-errores", "crear-habilidad", "dilo-con-tus-palabras", "probar-antes-de-listo"];
+const BASE_SKILLS = ["aprender-de-errores", "crear-habilidad", "dilo-con-tus-palabras", "grabar-y-revisar", "probar-antes-de-listo"];
 const botSkillNames = (bot) => new Set([...BASE_SKILLS, ...(TEMPLATE_SKILLS[bot.template] ?? [])]);
 
 // Las habilidades propias que nombra su SOUL.md (las de la plantilla, como oil-ui): si están instaladas en Claude
