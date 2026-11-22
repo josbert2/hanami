@@ -39,6 +39,7 @@ import { roomServer } from "./bot-room.mjs";
 import { addedFacts, factKey, forgetFact, logLearning, memoryFilesSince, readLearning, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
+import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
@@ -5322,6 +5323,12 @@ const route = async (request, response) => {
     const result = addBotConnector(parts[2], { connectorId: body.id, url: body.url });
     if (result.error) throw new HttpError(400, result.error);
     return sendJson(response, 200, { connectors: result.connectors, github: await githubLogin() });
+  }
+  // El regreso del login propio de un conector (mcp-oauth.mjs): el navegador vuelve aquí con el código.
+  if (parts[1] === "mcp-oauth" && parts[2] === "callback" && method === "GET") {
+    const { ok, message } = await finishOwnLogin(new URL(request.url, "http://localhost").searchParams);
+    response.writeHead(ok ? 200 : 400, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+    return response.end(`<!doctype html><meta charset="utf-8"><title>Workspaces</title><body style="margin:0;height:100vh;display:grid;place-items:center;background:#0b0b0d;color:#f5f5f4;font:15px Inter,system-ui,sans-serif"><p>${message}</p>${ok ? "<script>setTimeout(()=>window.close(),1200)</script>" : ""}</body>`);
   }
   // Iniciar o cerrar la sesión de un conector desde la UI (mcp-login.mjs). La UI abre la URL y pregunta el estado.
   if (parts[1] === "mcp-login" && !parts[2] && method === "GET") return sendJson(response, 200, mcpLoginStatus());

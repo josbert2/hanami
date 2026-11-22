@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
+import { NoOwnLogin, startOwnLogin } from "./mcp-oauth.mjs";
 import { profileEnv } from "./profiles.mjs";
 
 const run = promisify(execFile);
@@ -18,6 +19,7 @@ const LOGIN_DIR = join(homedir(), ".config", "react-scan-lens", "mcp-login");
 const NAME = /^[a-z0-9][a-z0-9_-]{0,40}$/i;
 const URL_WAIT_MS = 20_000;
 const LOGIN_LIMIT_MS = 10 * 60_000;
+const OWN_REDIRECT = `http://localhost:${Number(process.env.LENS_WORKSPACES_PORT ?? 4360)}/api/mcp-oauth/callback`;
 
 export class McpLoginError extends Error {
   constructor(message, status = 400) {
@@ -64,7 +66,27 @@ const ANSI = /\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-9;?]*[a-zA-Z]/g;
 export const startMcpLogin = async (name, server) => {
   if (!NAME.test(name)) throw new McpLoginError("Ese conector no tiene un nombre válido.");
   if (!server?.url) throw new McpLoginError("Este conector corre en local y no necesita iniciar sesión.");
-  if (current?.status === "pending") current.child.kill();
+  if (current?.status === "pending") current.child?.kill();
+  // Primero el login propio (mcp-oauth.mjs), para que la app pida permiso a nombre de «Workspaces».
+  try {
+    const login = { name, child: null, status: "pending", output: "" };
+    const result = await startOwnLogin({
+      name,
+      server,
+      key: keyOf(name, server),
+      credentialsFile: join(configDir(), ".credentials.json"),
+      redirectUri: OWN_REDIRECT,
+      onDone: (ok, error) => {
+        if (current !== login) return;
+        login.status = ok ? "ok" : "failed";
+        if (error) login.error = error;
+      },
+    });
+    current = login;
+    return result;
+  } catch (error) {
+    if (!(error instanceof NoOwnLogin)) console.warn(`[mcp-login] login propio de ${name} falló, sigue con Claude Code:`, error);
+  }
   await register(name, server);
   const child = spawn("script", ["-qfc", `"${claudeBin()}" mcp login --no-browser ${name}`, "/dev/null"], { cwd: LOGIN_DIR, env: env(), stdio: ["pipe", "pipe", "pipe"] });
   const login = { name, child, status: "pending", output: "" };
