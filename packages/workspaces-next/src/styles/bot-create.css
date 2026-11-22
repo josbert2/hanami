@@ -563,3 +563,9 @@ img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit:
 /* Sin sesión, como Orca: punto y aviso en ámbar; el botón para entrar está en el detalle. */
 .surface-bot .bot-panel-row-text em.bot-connector-warn { display: inline-flex; align-items: center; gap: 6px; color: #e0a526; }
 .bot-connector-warn::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #f5b100; }
+/* Cabecera del detalle como Orca: botón y «⋯» en píldora con borde; la tabla, tarjeta con borde. */
+.bot-connector-detail-head .bot-connector-auth-wrap { flex-direction: column; align-items: flex-end; gap: 4px; }
+.surface-bot .bot-connector-detail-head .bot-connector-auth:not(.is-on) { height: 28px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: transparent; font-weight: 500; }
+.surface-bot .bot-connector-detail-head .bot-connector-auth:not(.is-on):hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
+.surface-bot .bot-connector-detail-head .bot-connector-dots { width: 32px; height: 28px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; }
+.bot-connector-facts { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; }

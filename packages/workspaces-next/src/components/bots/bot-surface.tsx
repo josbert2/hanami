@@ -343,9 +343,12 @@ const ACCOUNT_WAIT_MS = 5 * 60_000;
 // Conectores (como en Orca): sin ninguno, los cuatro logos y «Agregar conector»; con alguno, la lista para quitarlos.
 // Iniciar sesión en un conector desde aquí (server: mcp-login.mjs): abre la autorización en otra pestaña y pregunta
 // cada 2 s hasta que Claude Code guarda la sesión. Con sesión, el mismo botón la cierra.
-const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector }) => {
+const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: BotConnector; onWaiting?: (isWaiting: boolean) => void }) => {
   const queryClient = useQueryClient();
   const [isWaiting, setIsWaiting] = useState(false);
+  // La página de login que se abrió, para «Abrir la página otra vez» como en Orca si cerraste la pestaña.
+  const [pageUrl, setPageUrl] = useState("");
+  useEffect(() => onWaiting?.(isWaiting), [isWaiting]);
   const [error, setError] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: botConnectorsKey(bot.id) });
   const [isWaitingAccount, setIsWaitingAccount] = useState(false);
@@ -396,6 +399,7 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
     // Sin pestaña previa en «about:blank»: en Windows esa URL la abre el sistema y sale «Obtener una aplicación…».
     try {
       const { url } = await apiRequest<{ url: string }>(`/bots/${bot.id}/conectores/${connector.id}/login`, { method: "POST" });
+      setPageUrl(url);
       const tab = window.open(url, "_blank");
       if (tab) tab.opener = null;
       else setError("El navegador bloqueó la ventana. Permite ventanas emergentes y vuelve a tocar «Iniciar sesión».");
@@ -418,9 +422,15 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
     );
   return (
     <span className="bot-connector-auth-wrap">
-      <button type="button" className="bot-connector-auth" onClick={() => void signIn().catch((caught: Error) => setError(caught.message))} disabled={isWaiting || isWaitingAccount}>
-        {isWaitingAccount ? "Esperando tu cuenta…" : isWaiting ? "Esperando…" : "Iniciar sesión"}
-      </button>
+      {isWaiting && pageUrl ? (
+        <button type="button" className="bot-connector-auth" onClick={() => { const tab = window.open(pageUrl, "_blank"); if (tab) tab.opener = null; }}>
+          Abrir la página otra vez
+        </button>
+      ) : (
+        <button type="button" className="bot-connector-auth" onClick={() => void signIn().catch((caught: Error) => setError(caught.message))} disabled={isWaiting || isWaitingAccount}>
+          {isWaitingAccount ? "Esperando tu cuenta…" : isWaiting ? "Esperando…" : "Iniciar sesión"}
+        </button>
+      )}
       {error ? <em className="bot-connector-auth-error" title={error}>{error}</em> : null}
     </span>
   );
@@ -431,6 +441,7 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
   const [isAdding, setIsAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isWaitingLogin, setIsWaitingLogin] = useState(false);
   const connectors = useQuery({ queryKey: botConnectorsKey(bot.id), queryFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores`) });
   const remove = useMutation({
     mutationFn: (id: string) => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${id}`, { method: "DELETE" }),
@@ -473,7 +484,7 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
     if (canSignIn) rows.push(["Sesión", signedIn ? "La guarda Claude Code" : "Claude Code no tiene la sesión iniciada"]);
     return (
       <div className="bot-panel-scroll">
-        <button type="button" className="bot-connector-back" onClick={() => { setOpenId(null); setIsMenuOpen(false); }}>
+        <button type="button" className="bot-connector-back" onClick={() => { setOpenId(null); setIsMenuOpen(false); setIsWaitingLogin(false); }}>
           <ChevronIcon />
           Conectores
         </button>
@@ -481,9 +492,9 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
           {app || open.id === "composio" ? <AppLogo logo={app?.logo ?? "composio"} /> : <span className="bot-app-logo is-md is-blank"><LinkIcon /></span>}
           <span className="bot-panel-row-text">
             <strong>{name}</strong>
-            {canSignIn && !signedIn ? <em className="bot-connector-warn">Falta iniciar sesión</em> : <em>{signedIn ? "Sesión iniciada" : "Conectado"}</em>}
+            {canSignIn && !signedIn && isWaitingLogin ? <em>Termina en el navegador</em> : canSignIn && !signedIn ? <em className="bot-connector-warn">Falta iniciar sesión</em> : <em>{signedIn ? "Sesión iniciada" : "Conectado"}</em>}
           </span>
-          {canSignIn && !signedIn ? <ConnectorSignIn bot={bot} connector={open} /> : null}
+          {canSignIn && !signedIn ? <ConnectorSignIn bot={bot} connector={open} onWaiting={setIsWaitingLogin} /> : null}
           <div className="bot-connector-menu-wrap">
             <button type="button" className="bot-connector-dots" aria-label={`Opciones de ${name}`} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
