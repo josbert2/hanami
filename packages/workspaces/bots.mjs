@@ -213,7 +213,13 @@ export const patchBot = (id, body) => {
       ...(bot.automations?.find((saved) => saved.id === entry.id)?.lastRunAt ? { lastRunAt: bot.automations.find((saved) => saved.id === entry.id).lastRunAt } : {}),
     }));
   }
-  return { bot: updateBot(id, changes) };
+  // Tus skills de Claude Code (~/.claude/skills) que le diste: solo nombres que existan ahí.
+  if (Array.isArray(body.skills)) {
+    changes.skills = [...new Set(body.skills.map(String))].filter((name) => /^[\w:-]+$/.test(name) && existsSync(join(homedir(), ".claude", "skills", name, "SKILL.md"))).slice(0, 40);
+  }
+  const updated = updateBot(id, changes);
+  if (changes.skills) syncBotPrompts(updated);
+  return { bot: updated };
 };
 
 // Quita el bot de la lista. Su carpeta (memoria incluida) queda en disco por si quieres recuperarlo.

@@ -696,7 +696,39 @@ interface BotPrompt {
   file: string;
   text: string;
   isFromTemplate?: boolean;
+  isUserSkill?: boolean;
 }
+
+interface UserSkill {
+  name: string;
+  folder: string;
+  description: string;
+}
+
+// Tus skills de Claude Code (~/.claude/skills) para dárselas al bot: las que ya tiene salen marcadas y se quitan igual.
+const SkillPicker = ({ bot, onToggle }: { bot: Bot; onToggle: (folder: string) => void }) => {
+  const skills = useQuery({ queryKey: ["agents", "skills"], queryFn: () => apiRequest<UserSkill[]>("/agents/skills") });
+  const given = new Set(bot.skills ?? []);
+  if (skills.isLoading) return <p className="bot-panel-card-empty">Cargando tus skills…</p>;
+  if (!skills.data?.length) return <p className="bot-panel-card-empty">No tienes skills en ~/.claude/skills.</p>;
+  return (
+    <div className="bot-panel-card bot-skill-picker">
+      {skills.data.map((skill) => {
+        const isGiven = given.has(skill.folder);
+        return (
+          <Row
+            key={skill.folder}
+            Icon={isGiven ? TickIcon : DocumentIcon}
+            title={skill.name}
+            detail={skill.description}
+            end={<span className={`bot-skill-pick${isGiven ? " is-given" : ""}`}>{isGiven ? "Quitar" : "Añadir"}</span>}
+            onClick={() => onToggle(skill.folder)}
+          />
+        );
+      })}
+    </div>
+  );
+};
 
 const PROMPT_ICONS: Record<string, () => ReactNode> = { reglas: ShieldIcon, "primera-vez": SmileIcon, "mirar-alrededor": EyeIcon, "ordenar-memoria": MoonIcon };
 const PROMPT_AUTOMATION_KIND: Record<string, BotAutomation["kind"]> = { "mirar-alrededor": "look", "ordenar-memoria": "memory" };
@@ -709,6 +741,13 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const automations = bot.automations ?? DEFAULT_AUTOMATIONS;
+  const [isPicking, setPicking] = useState(false);
+  const patch = usePatchBot(bot);
+  const toggleSkill = (folder: string) => {
+    const current = bot.skills ?? [];
+    const skills = current.includes(folder) ? current.filter((name) => name !== folder) : [...current, folder];
+    patch.mutate({ skills }, { onSettled: () => void queryClient.invalidateQueries({ queryKey: ["bots", bot.id, "prompts"] }) });
+  };
   const runNow = useMutation({
     mutationFn: (automationId: string) => apiRequest<{ workspaceId: string; sessionId: string | null }>(`/bots/${bot.id}/automatizaciones/${automationId}/correr`, { method: "POST" }),
     onSuccess: ({ workspaceId, sessionId }) => {
@@ -728,7 +767,14 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
             <p className="bot-panel-label">
               {group}
               <span>{items.length}</span>
+              {group === "Habilidades" ? (
+                <button type="button" className="bot-panel-icon-btn is-small" onClick={() => setPicking(!isPicking)} aria-label="Añadir tus skills" data-tip="Añadir tus skills" aria-expanded={isPicking}>
+                  <AddIcon />
+                </button>
+              ) : null}
             </p>
+            {group === "Habilidades" && isPicking ? <SkillPicker bot={bot} onToggle={toggleSkill} /> : null}
+            {group === "Habilidades" && patch.error ? <p className="bot-panel-error">{patch.error.message}</p> : null}
             <div className="bot-panel-card">
               {items.map((prompt) => {
                 const isOpen = openId === prompt.id;
@@ -741,6 +787,7 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
                         <strong>
                           {prompt.title}
                           {prompt.isFromTemplate ? <span className="bot-panel-badge">De su plantilla</span> : null}
+                          {prompt.isUserSkill ? <span className="bot-panel-badge">Tuya</span> : null}
                         </strong>
                         <em>{prompt.detail}</em>
                       </span>
@@ -750,6 +797,11 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
                       <div className="bot-panel-prompt-body">
                         <div className="bot-panel-prompt-meta">
                           {prompt.file ? <code>{prompt.file}</code> : <code>Lo guarda Workspaces</code>}
+                          {prompt.isUserSkill ? (
+                            <button type="button" className="bot-panel-share" disabled={patch.isPending} onClick={() => toggleSkill(prompt.title)}>
+                              Quitar
+                            </button>
+                          ) : null}
                           {automation ? (
                             <>
                               <em>{automation.lastRunAt ? `Última vez ${new Date(automation.lastRunAt).toLocaleString("es", { dateStyle: "short", timeStyle: "short" })}` : `${automation.when} · todavía no corrió`}</em>

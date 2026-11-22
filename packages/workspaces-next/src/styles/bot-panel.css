@@ -145,3 +145,8 @@
 .bot-learning-entry li.is-forgotten::before { content: "−"; color: #f87171; text-decoration: none; }
 .bot-learning-files { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
 .bot-learning-files span { padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 11.5px; color: rgba(245, 245, 244, 0.6); }
+
+/* Elegir tus skills para el bot: la lista se abre bajo «Habilidades»; la acción va a la derecha de cada fila. */
+.surface-bot .bot-skill-picker { margin-bottom: 10px; max-height: 320px; overflow-y: auto; }
+.surface-bot .bot-skill-pick { flex: none; padding: 3px 10px; border-radius: 8px; corner-shape: squircle; border: 1px solid rgba(255, 255, 255, 0.12); font-size: 12px; font-weight: 500; color: rgba(245, 245, 244, 0.85); }
+.surface-bot .bot-skill-pick.is-given { border-color: transparent; color: rgba(245, 245, 244, 0.5); }

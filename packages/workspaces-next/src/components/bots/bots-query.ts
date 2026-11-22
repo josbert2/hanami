@@ -23,6 +23,8 @@ export interface Bot {
   staleDays?: number;
   notifications?: BotNotifications;
   automations?: BotAutomation[];
+  /** Tus skills de ~/.claude/skills que le diste desde su panel. */
+  skills?: string[];
 }
 
 export interface BotNotifications {
