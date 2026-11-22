@@ -7,9 +7,9 @@
 // de una carpeta propia (~/.config/react-scan-lens/mcp-login), fuera de tus proyectos.
 import { spawn, execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { profileEnv } from "./profiles.mjs";
 
@@ -25,6 +25,13 @@ export class McpLoginError extends Error {
     this.status = status;
   }
 }
+
+// El servidor no siempre arranca con ~/.local/bin en el PATH (ahí instala Claude Code): sin esto, «spawn claude ENOENT».
+const claudeBin = () => {
+  const folders = [...(process.env.PATH ?? "").split(delimiter), join(homedir(), ".local/bin"), "/usr/local/bin"];
+  for (const folder of folders) if (folder && existsSync(join(folder, "claude"))) return join(folder, "claude");
+  return "claude";
+};
 
 const env = () => ({ ...process.env, ...profileEnv() });
 const configDir = () => profileEnv().CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
@@ -43,8 +50,8 @@ export const mcpAuthState = (name, server) => {
 
 const register = async (name, server) => {
   mkdirSync(LOGIN_DIR, { recursive: true });
-  await run("claude", ["mcp", "remove", "-s", "local", name], { cwd: LOGIN_DIR, env: env(), timeout: 20_000 }).catch(() => {});
-  await run("claude", ["mcp", "add-json", "-s", "local", name, JSON.stringify({ type: server.type ?? "http", url: server.url, ...(server.headers ? { headers: server.headers } : {}) })], { cwd: LOGIN_DIR, env: env(), timeout: 20_000 });
+  await run(claudeBin(), ["mcp", "remove", "-s", "local", name], { cwd: LOGIN_DIR, env: env(), timeout: 20_000 }).catch(() => {});
+  await run(claudeBin(), ["mcp", "add-json", "-s", "local", name, JSON.stringify({ type: server.type ?? "http", url: server.url, ...(server.headers ? { headers: server.headers } : {}) })], { cwd: LOGIN_DIR, env: env(), timeout: 20_000 });
 };
 
 // Un login a la vez: Claude Code espera el regreso siempre en el mismo puerto.
@@ -59,7 +66,7 @@ export const startMcpLogin = async (name, server) => {
   if (!server?.url) throw new McpLoginError("Este conector corre en local y no necesita iniciar sesión.");
   if (current?.status === "pending") current.child.kill();
   await register(name, server);
-  const child = spawn("script", ["-qfc", `claude mcp login --no-browser ${name}`, "/dev/null"], { cwd: LOGIN_DIR, env: env(), stdio: ["pipe", "pipe", "pipe"] });
+  const child = spawn("script", ["-qfc", `"${claudeBin()}" mcp login --no-browser ${name}`, "/dev/null"], { cwd: LOGIN_DIR, env: env(), stdio: ["pipe", "pipe", "pipe"] });
   const login = { name, child, status: "pending", output: "" };
   current = login;
   const limit = setTimeout(() => child.kill(), LOGIN_LIMIT_MS);
@@ -101,5 +108,5 @@ export const startMcpLogin = async (name, server) => {
 export const mcpLogout = async (name, server) => {
   if (!NAME.test(name) || !server?.url) return;
   await register(name, server);
-  await run("claude", ["mcp", "logout", name], { cwd: LOGIN_DIR, env: env(), timeout: 20_000 }).catch(() => {});
+  await run(claudeBin(), ["mcp", "logout", name], { cwd: LOGIN_DIR, env: env(), timeout: 20_000 }).catch(() => {});
 };

@@ -393,14 +393,14 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
   const signIn = async () => {
     setError("");
     if (!(await askForAccount())) return;
-    const tab = window.open("about:blank", "_blank");
+    // Sin pestaña previa en «about:blank»: en Windows esa URL la abre el sistema y sale «Obtener una aplicación…».
     try {
       const { url } = await apiRequest<{ url: string }>(`/bots/${bot.id}/conectores/${connector.id}/login`, { method: "POST" });
-      if (tab) tab.location.href = url;
-      else window.open(url, "_blank");
+      const tab = window.open(url, "_blank");
+      if (tab) tab.opener = null;
+      else setError("El navegador bloqueó la ventana. Permite ventanas emergentes y vuelve a tocar «Iniciar sesión».");
       setIsWaiting(true);
     } catch (caught) {
-      tab?.close();
       setError(caught instanceof Error ? caught.message : String(caught));
     }
   };
