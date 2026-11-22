@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
+import { ProyectosLink } from "@/components/sidebar/proyectos-link";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -444,6 +445,7 @@ export const BotsStrip = () => {
         ) : null}
         </div>
       )}
+      <ProyectosLink />
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
       </div>

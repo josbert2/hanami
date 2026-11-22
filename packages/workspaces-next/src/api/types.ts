@@ -100,6 +100,8 @@ export interface Workspace {
   temporal?: boolean;
   /** Id del bot cuyo chat corre en este workspace (lo deja fuera de la lista de workspaces). */
   bot?: string;
+  /** Un proyecto (vista Proyectos): lo que quieres lograr; también lo deja fuera de la lista de workspaces. */
+  project?: { goal: string };
   // The page the emulated feature came from.
   origin?: string;
   git?: { branch?: string };

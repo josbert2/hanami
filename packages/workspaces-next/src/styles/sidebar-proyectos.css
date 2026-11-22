@@ -1,0 +1,8 @@
+/* «Proyectos» en la barra lateral (proyectos-link.tsx), arriba del rótulo Workspaces. Lo activo va con fondo. */
+.sidebar-proyectos { display: flex; align-items: center; gap: 10px; width: calc(100% - 20px); height: 32px; margin: 2px 10px 8px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: rgba(245, 245, 244, 0.72); font: 500 13px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.sidebar-proyectos:hover { background: rgba(255, 255, 255, 0.05); color: #f5f5f4; }
+.sidebar-proyectos[aria-current="page"] { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; }
+.sidebar-proyectos svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sidebar-proyectos span { flex: 1; min-width: 0; }
+.sidebar-proyectos em { color: rgba(245, 245, 244, 0.4); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
+.sidebar.has-nav[data-mini] .sidebar-proyectos span, .sidebar.has-nav[data-mini] .sidebar-proyectos em { display: none; }

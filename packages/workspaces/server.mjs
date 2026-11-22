@@ -5275,6 +5275,26 @@ const route = async (request, response) => {
     if (!bot) throw new HttpError(404, "Ese bot no existe");
     return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
   }
+  // Proyectos (como en Claude): un workspace con carpeta propia en ~/.local/share/lens-workspaces/proyectos y un CLAUDE.md
+  // con lo que quieres lograr, así cada chat del proyecto parte del mismo conocimiento. project: {...} lo deja fuera de la
+  // lista de workspaces: los proyectos tienen su propia vista.
+  if (parts[1] === "proyectos" && !parts[2] && method === "POST") {
+    const body = await readBody(request);
+    const name = String(body.name ?? "").trim().slice(0, 80);
+    if (!name) throw new HttpError(400, "Ponle un nombre al proyecto");
+    const goal = String(body.goal ?? "").trim().slice(0, 4000);
+    const base = join(homedir(), ".local", "share", "lens-workspaces", "proyectos");
+    const slug = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "proyecto";
+    let folder = join(base, slug);
+    for (let copy = 2; existsSync(folder); copy += 1) folder = join(base, `${slug}-${copy}`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, "CLAUDE.md"), `# ${name}\n\n${goal ? `${goal}\n` : ""}`);
+    const created = createWorkspace({ path: folder, name, group: "Proyectos" });
+    writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === created.id ? { ...workspace, project: { goal } } : workspace)));
+    addWorkspaceToActive(created.id);
+    broadcast({ type: "workspaces" });
+    return sendJson(response, 201, { workspaceId: created.id });
+  }
   // Grupos de bots: comparten una sala.
   if (parts[1] === "bot-grupos" && !parts[2] && method === "GET") return sendJson(response, 200, { groups: listBotGroups() });
   if (parts[1] === "bot-grupos" && !parts[2] && method === "POST") {
