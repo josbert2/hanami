@@ -27,10 +27,19 @@ process.on("uncaughtException", (error) => {
 
 const UI_URL = "http://localhost:5180/";
 const UI_ORIGINS = new Set(["http://localhost:5180", "http://127.0.0.1:5180"]);
+const IS_MAC = process.platform === "darwin";
+// On Linux these are systemd user units; macOS has no systemd, so the app runs the same scripts from the repo itself.
 const SERVICES = [
-  { unit: "lens-workspaces", port: 4360 },
-  { unit: "workspaces-next", port: 5180 },
+  { unit: "lens-workspaces", port: 4360, script: path.join("packages", "workspaces", "server.mjs") },
+  { unit: "workspaces-next", port: 5180, script: path.join("packages", "workspaces-next", "scripts", "serve-app.mjs") },
 ];
+const NODE_CANDIDATES = [
+  path.join(app.getPath("home"), ".local", "node", "bin", "node"),
+  "/opt/homebrew/bin/node",
+  "/usr/local/bin/node",
+  path.join(app.getPath("home"), ".volta", "bin", "node"),
+];
+const SERVICE_LOG_DIR = path.join(app.getPath("home"), "Library", "Logs", "Workspaces");
 const TOGGLE_SHORTCUT = "Control+Alt+W";
 // GNOME on Wayland doesn't hand global shortcuts to apps (no GlobalShortcuts portal before GNOME 48), so
 // scripts/install-desktop.sh binds the same keys in GNOME to `workspaces-lens --toggle`, which lands in second-instance.
@@ -39,6 +48,9 @@ const TOGGLE_ARG = "--toggle";
 // (Win+Impr Pant, Recortes) use "Screenshots" unless they were told otherwise, which screenshotFolders() reads.
 const SCREENSHOT_FOLDER_NAMES = ["Capturas de pantalla", "Screenshots"];
 const SCREENSHOT_EXTENSIONS = [".png", ".jpg", ".jpeg"];
+// macOS saves captures to the Desktop (or `defaults write com.apple.screencapture location`) next to everything else,
+// so only files named like the system names its captures count there.
+const MAC_SCREENSHOT_PREFIXES = ["Captura de pantalla", "Screenshot", "Bildschirmfoto", "Capture d’écran", "Schermata"];
 const SPECTACLE_CONFIG = path.join(app.getPath("home"), ".config", "spectaclerc");
 // Windows' known folder for screenshots (it moves with OneDrive or by hand).
 const WINDOWS_SCREENSHOTS_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders";
@@ -74,11 +86,13 @@ const RESTORED_SHARE = 0.8;
 const UNMAXIMIZE_SETTLE_MS = 150;
 
 app.setName("Workspaces");
-// Before ready, so the window's WM class / app_id matches the launcher (StartupWMClass) and the dock groups it.
-app.commandLine.appendSwitch("class", "workspaces-lens");
-// Native Wayland (sharp text, fractional scaling) and the portal for global shortcuts under Wayland.
-app.commandLine.appendSwitch("ozone-platform-hint", "auto");
-app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
+if (process.platform === "linux") {
+  // Before ready, so the window's WM class / app_id matches the launcher (StartupWMClass) and the dock groups it.
+  app.commandLine.appendSwitch("class", "workspaces-lens");
+  // Native Wayland (sharp text, fractional scaling) and the portal for global shortcuts under Wayland.
+  app.commandLine.appendSwitch("ozone-platform-hint", "auto");
+  app.commandLine.appendSwitch("enable-features", "GlobalShortcutsPortal");
+}
 app.commandLine.appendSwitch("enable-gpu-rasterization");
 app.commandLine.appendSwitch("enable-zero-copy");
 // WORKSPACES_DEBUG_PORT=9333: DevTools protocol on localhost, to profile the UI from a script.
@@ -145,10 +159,70 @@ const isUp = (port) =>
     socket.once("error", () => done(false));
   });
 
+// ── macOS: the services run as children of the app ─────────────────────────────────────────────────────────────────
+const isRepoDir = (folder) => Boolean(folder) && SERVICES.every((service) => fs.existsSync(path.join(folder, service.script)));
+
+const findRepoDir = async () => {
+  const candidates = [process.env.WORKSPACES_REPO, readSettings().repoDir, app.isPackaged ? null : path.resolve(__dirname, "..", "..", ".."), path.join(app.getPath("home"), "react-scan-lens")];
+  const found = candidates.find(isRepoDir);
+  if (found) return found;
+  const { canceled, filePaths } = await dialog.showOpenDialog({ title: "¿Dónde está el repo react-scan-lens?", properties: ["openDirectory"] });
+  if (canceled || !isRepoDir(filePaths[0])) return null;
+  writeSettings({ repoDir: filePaths[0] });
+  return filePaths[0];
+};
+
+// Opened from Finder the app gets launchd's bare PATH; the login shell's PATH is what finds node, claude, git, pnpm.
+let loginShellPath = null;
+const servicePath = () => {
+  if (loginShellPath === null) {
+    try {
+      loginShellPath = execFileSync(process.env.SHELL || "/bin/zsh", ["-ilc", "printf %s \"$PATH\""], { encoding: "utf8", timeout: 5000 }).trim();
+    } catch {
+      loginShellPath = "";
+    }
+  }
+  const extra = [...NODE_CANDIDATES.map((candidate) => path.dirname(candidate)), path.join(app.getPath("home"), ".local", "bin")];
+  return [loginShellPath, process.env.PATH, ...extra].filter(Boolean).join(":");
+};
+
+const findNode = (searchPath) =>
+  [readSettings().nodePath, ...searchPath.split(":").map((folder) => path.join(folder, "node")), ...NODE_CANDIDATES].find((candidate) => candidate && fs.existsSync(candidate)) ?? null;
+
+const startedServices = [];
+const startServicesHere = async (units) => {
+  const repoDir = await findRepoDir();
+  if (!repoDir) return;
+  const searchPath = servicePath();
+  const node = findNode(searchPath);
+  if (!node) {
+    dialog.showErrorBox("Workspaces", "No encontré Node (>= 22). Instálalo o pon su ruta en nodePath de " + SETTINGS_FILE);
+    return;
+  }
+  fs.mkdirSync(SERVICE_LOG_DIR, { recursive: true });
+  for (const service of SERVICES.filter((candidate) => units.includes(candidate.unit))) {
+    const log = fs.openSync(path.join(SERVICE_LOG_DIR, `${service.unit}.log`), "a");
+    // Its own process group, so quitting also stops what it spawned (vite preview and the build watch).
+    const child = spawn(node, [path.join(repoDir, service.script)], { cwd: repoDir, detached: true, stdio: ["ignore", log, log], env: { ...process.env, PATH: searchPath } });
+    fs.closeSync(log);
+    child.on("error", () => {});
+    startedServices.push(child);
+  }
+};
+// Only what the app started is stopped; services that were already running are left alone.
+const stopStartedServices = () => {
+  for (const child of startedServices.splice(0)) {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {}
+  }
+};
+
 const ensureServices = async () => {
   const down = [];
   for (const service of SERVICES) if (!(await isUp(service.port))) down.push(service.unit);
-  if (down.length) execFile("systemctl", ["--user", "start", ...down], () => {});
+  if (down.length && IS_MAC) await startServicesHere(down);
+  else if (down.length) execFile("systemctl", ["--user", "start", ...down], () => {});
   const startedAt = Date.now();
   while (Date.now() - startedAt < STARTUP_TIMEOUT_MS) {
     const states = await Promise.all(SERVICES.map((service) => isUp(service.port)));
@@ -308,7 +382,8 @@ const createWindow = () => {
 
 const buildTray = () => {
   try {
-    tray = new Tray(nativeImage.createFromPath(TRAY_ICON));
+    const trayIcon = nativeImage.createFromPath(TRAY_ICON);
+    tray = new Tray(IS_MAC ? trayImageOf(trayIcon) : trayIcon);
   } catch {
     tray = null;
     return;
@@ -364,7 +439,8 @@ ipcMain.on("window:quit", () => {
 });
 // Mochi is drawn with room around it for the tab; on the panel it would look tiny, so it's cut to what's drawn
 // (alpha > 0) and scaled up to fill the tray slot.
-const TRAY_PX = 64;
+// The macOS menu bar is 22 pt tall and scales the image itself; anything bigger overflows it.
+const TRAY_PX = IS_MAC ? 18 : 64;
 const trayImageOf = (image) => {
   const { width, height } = image.getSize();
   const pixels = image.toBitmap();
@@ -414,7 +490,12 @@ app.on("before-quit", () => {
   isQuitting = true;
   saveState();
 });
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  stopStartedServices();
+});
+// Clicking the Dock icon brings back a window that was closed to the menu bar.
+app.on("activate", showMain);
 
 // ── Capture ───────────────────────────────────────────────────────────────────────────────────────────────────────
 // The system's own screenshot tool (GNOME's Impr Pant, KDE's Spectacle, Windows' Win+Impr Pant or Recortes) saves the
@@ -437,7 +518,8 @@ const writeSettings = (changes) => {
 };
 const isEditingCaptures = () => readSettings().editCaptures !== false;
 
-const isScreenshotFile = (name) => SCREENSHOT_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
+const isScreenshotFile = (name) =>
+  SCREENSHOT_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension)) && (!IS_MAC || MAC_SCREENSHOT_PREFIXES.some((prefix) => name.normalize("NFC").startsWith(prefix)));
 
 // Where Spectacle saves, when it was set in its options (Plasma 5 saved straight into Pictures by default).
 const spectacleFolder = () => {
@@ -459,10 +541,20 @@ const windowsFolder = () => {
   }
 };
 
+const macFolder = () => {
+  try {
+    const location = execFileSync("defaults", ["read", "com.apple.screencapture", "location"], { encoding: "utf8" }).trim();
+    return location ? location.replace(/^~(?=\/|$)/, app.getPath("home")) : app.getPath("desktop");
+  } catch {
+    return app.getPath("desktop");
+  }
+};
+
 const isKde = () => /kde/i.test(process.env.XDG_CURRENT_DESKTOP ?? "");
 
 // Every folder the system's own screenshot tool may save into, most specific first; only the existing ones count.
 const screenshotFolders = () => {
+  if (IS_MAC) return [macFolder()].filter((folder) => fs.existsSync(folder));
   const pictures = app.getPath("pictures");
   const candidates = [
     process.platform === "win32" ? windowsFolder() : null,
@@ -739,7 +831,8 @@ const downloadUpdate = () => {
   });
 };
 const watchForUpdates = () => {
-  if (!app.isPackaged) return;
+  // Squirrel.Mac only installs signed builds, and the Mac build isn't signed: it's updated by rebuilding it.
+  if (!app.isPackaged || IS_MAC) return;
   try {
     ({ autoUpdater } = require("electron-updater"));
   } catch {
@@ -789,7 +882,8 @@ ipcMain.on("app:install-update", () => {
 });
 
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(null);
+  // macOS needs an app menu for Cmd+C/V/X/A/Z, Cmd+Q and Cmd+W (which closes to the menu bar like the close button).
+  Menu.setApplicationMenu(IS_MAC ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null);
   buildTray();
   createWindow();
   // Another app may own the shortcut (or the portal may say no); Workspaces works without it.

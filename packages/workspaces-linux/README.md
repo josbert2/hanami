@@ -59,3 +59,21 @@ un perfil de AppArmor (pide la contraseña una vez: sudo en la terminal, la vent
 - Si la página se cae, se recarga sola (hasta 3 veces por minuto); si se cuelga 20 s, también.
 - `WORKSPACES_SHOT=/ruta.png` guarda una captura de la UI a los 5 s de cargar; `WORKSPACES_DEBUG_PORT=9333` abre el
   protocolo de DevTools en localhost para perfilarla.
+
+## macOS
+
+La misma app sale para Mac. Sin systemd, la app levanta el backend (:4360) y la UI (:5180) como procesos hijos con el
+Node del repo (busca `node` en el PATH del shell de login, `~/.local/node`, Homebrew o `nodePath` en
+`~/Library/Application Support/Workspaces/settings.json`) y al salir apaga solo los que arrancó. Logs en
+`~/Library/Logs/Workspaces/`. El repo se busca en `WORKSPACES_REPO`, `repoDir` de ese mismo `settings.json` o
+`~/react-scan-lens`; si no está, la app lo pregunta.
+
+```sh
+pnpm --filter @react-scan/workspaces-linux install:mac   # arma Workspaces.app y la copia a /Applications
+pnpm --filter @react-scan/workspaces-linux dist:mac      # dist/workspaces-lens-<v>-mac-<arch>.dmg
+```
+
+- Menú de la app con Cmd+C/V/Z, Cmd+Q (sale de verdad) y Cmd+W (la deja en la barra de menús); clic en el Dock la trae.
+- Capturas: las de Cmd+Shift+3/4/5 (Escritorio, o la carpeta de `com.apple.screencapture location`) salen como tarjeta.
+- No está firmada, así que no se actualiza sola: se rearma con `install:mac`. Si la bajas de otro lado, la primera vez
+  ábrela con clic derecho → Abrir.
