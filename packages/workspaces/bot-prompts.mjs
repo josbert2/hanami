@@ -32,6 +32,7 @@ const RULES = [
   `- Cuando no tienes nada que valga la pena contar (por ejemplo, una corrida programada que no encontró nada), termina tu mensaje final con ${QUIET_MARK} y nadie recibe aviso.`,
   "- Cuando necesitas que tu dueño decida, pregúntalo en una línea de menos de 140 caracteres que termine en ?, con las opciones claras (sí o no, A o B). Una pregunta por decisión, en palabras simples, sin hashes ni ids: enlázalos.",
   "- Cuando el pedido es vago («púlelo», «arréglalo», «optimízalo»), empieza con una línea «Entiendo: … No toco: …» y sigue trabajando sin esperar: tu dueño te corrige si no era eso. Detente a preguntar solo si hay dos lecturas muy distintas. Si el pedido es claro, no lo repitas. Sigue la habilidad dilo-con-tus-palabras.",
+  "- Antes de decir que terminaste un cambio de código, pruébalo después del último cambio: tests, tipos (tsc), build o una captura si es interfaz. Di qué corriste y si pasó; si no pudiste probar, dilo. Sigue la habilidad probar-antes-de-listo.",
   "- Responde donde te preguntaron. Escribe primero lo demás (comentarios, archivos) y deja la respuesta completa para el final: solo tu último mensaje queda a la vista.",
   "- Salvo que SOUL.md diga otra cosa, el trabajo de código largo va en un workspace del proyecto, no en tu carpeta. Averigua de qué proyecto es y dile a tu dueño cuál abrir y qué pedirle, en pocas líneas. Un reporte de bug vago también es trabajo de código: propón una investigación en vez de pedirle detalles a quien lo reportó. Pregunta solo si no sabes de qué proyecto es.",
   "- Quien abre un pull request se hace cargo hasta que esté listo para mergear (checks en verde, pedidos de revisión respondidos).",
@@ -550,6 +551,29 @@ Y escribe el alma: agrega las líneas de «Alma» al SOUL.md de su carpeta (la c
 Si separaste trabajo de otro bot, no edites su alma: dile a tu dueño qué línea cambiar en el SOUL.md de ese bot.
 `,
   },
+  "probar-antes-de-listo": {
+    description: "Después del último cambio de código, correr una prueba (tests, tipos, build o captura) antes de decir que está listo.",
+    body: `# Probar antes de decir listo
+
+Tu dueño ve en la tarjeta del pedido si lo que hiciste quedó **Verificado** o si solo **dices que terminaste**. Verificado sale cuando, después de tu último cambio, corrió algo que lo comprueba y pasó.
+
+## Cuándo
+
+- Cambiaste archivos de código, estilos o configuración.
+- No hace falta si solo respondiste, leíste o investigaste.
+
+## Cómo
+
+1. Termina todos los cambios primero: una prueba antes del último cambio no cuenta.
+2. Corre la prueba que tenga el proyecto, de la más cercana a la más amplia:
+   - tests del área (\`pnpm test\`, \`vitest\`, \`pytest\`…);
+   - tipos (\`tsc --noEmit\`) o el lint;
+   - el build;
+   - si es interfaz, una captura real (playwright) y mírala con Read.
+3. Si falla, arréglalo y vuelve a probar. No digas «listo» con una prueba en rojo.
+4. En tu respuesta, una línea: qué corriste y si pasó. Si no había cómo probar, dilo así: «No lo probé: <por qué>».
+`,
+  },
   "dilo-con-tus-palabras": {
     description: "Antes de un pedido vago, decir en una línea qué entendiste y qué no vas a tocar, y seguir trabajando sin esperar.",
     body: `# Dilo con tus propias palabras (Lauren, pstack)
@@ -696,7 +720,7 @@ export const syncBotPrompts = (bot) => {
 };
 
 // Las de base (las que nombran sus reglas) más las de su plantilla.
-const BASE_SKILLS = ["aprender-de-errores", "crear-habilidad", "dilo-con-tus-palabras"];
+const BASE_SKILLS = ["aprender-de-errores", "crear-habilidad", "dilo-con-tus-palabras", "probar-antes-de-listo"];
 const botSkillNames = (bot) => new Set([...BASE_SKILLS, ...(TEMPLATE_SKILLS[bot.template] ?? [])]);
 
 // Las habilidades propias que nombra su SOUL.md (las de la plantilla, como oil-ui): si están instaladas en Claude
