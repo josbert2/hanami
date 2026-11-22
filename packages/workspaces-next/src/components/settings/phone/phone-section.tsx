@@ -34,7 +34,18 @@ interface AccountCode {
   email: string | null;
 }
 
+interface SyncDevice {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastSeen: number;
+  isYou: boolean;
+}
+
 const SECONDS_TICK_MS = 1000;
+const DEVICES_POLL_MS = 3000;
+// Lo que la app de iOS pone de nombre al entrar con el QR.
+const PHONE_NAME = /iphone|ipad|ios|tel[eé]fono|m[oó]vil/i;
 
 const seenLabel = (time: number) => {
   const minutes = Math.round((Date.now() - time) / 60_000);
@@ -52,6 +63,15 @@ export const PhoneSection = () => {
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
   const [accountCode, setAccountCode] = useState<AccountCode | null>(null);
+  // Teléfonos con la cuenta de Sincronizar; al mostrar el QR se anotan los que ya estaban y el que aparezca después es
+  // el que lo escaneó: la tarjeta pasa a «Conectado».
+  const [phones, setPhones] = useState<SyncDevice[]>([]);
+  const [knownIds, setKnownIds] = useState<Set<string> | null>(null);
+  const [connected, setConnected] = useState<SyncDevice | null>(null);
+  const loadDevices = () =>
+    apiRequest<{ devices: SyncDevice[] }>("/sync/devices")
+      .then(({ devices }) => devices)
+      .catch(() => null);
 
   const load = () =>
     apiRequest<PhoneStatus>("/mobile")
@@ -59,7 +79,19 @@ export const PhoneSection = () => {
       .catch((problem: Error) => setError(problem.message));
   useEffect(() => {
     void load();
+    void loadDevices().then((devices) => devices && setPhones(devices.filter((device) => !device.isYou && PHONE_NAME.test(device.name))));
   }, []);
+  useEffect(() => {
+    if (!accountCode || !knownIds || connected) return;
+    const timer = window.setInterval(async () => {
+      const devices = await loadDevices();
+      const fresh = devices?.find((device) => !device.isYou && !knownIds.has(device.id));
+      if (!devices || !fresh) return;
+      setConnected(fresh);
+      setPhones(devices.filter((device) => !device.isYou && (PHONE_NAME.test(device.name) || device.id === fresh.id)));
+    }, DEVICES_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [accountCode, knownIds, connected]);
   useEffect(() => {
     if (!accountCode) return;
     const tick = window.setInterval(() => setNow(Date.now()), SECONDS_TICK_MS);
@@ -100,7 +132,10 @@ export const PhoneSection = () => {
   const showAccountCode = async () => {
     setError("");
     try {
+      const before = await loadDevices();
       setAccountCode(await apiRequest<AccountCode>("/sync/phone-code", { method: "POST" }));
+      setKnownIds(before ? new Set(before.map((device) => device.id)) : null);
+      setConnected(null);
       setNow(Date.now());
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "No se pudo generar el código");
@@ -126,19 +161,38 @@ export const PhoneSection = () => {
             {accountCode ? "QR nuevo" : "Mostrar QR"}
           </button>
         </div>
-        {accountCode && accountSecondsLeft > 0 ? (
+        {connected ? (
+          <div className="phone-pair">
+            <div className="phone-done" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            </div>
+            <div className="phone-pair-text">
+              <span className="phone-connected">
+                <i /> Conectado · {connected.name}
+              </span>
+              <span className="settings-hint">Ya entró con {accountCode?.email ?? "tu cuenta"}. Ves todas tus PCs desde el teléfono; para sacarlo, ve a Sincronizar → dispositivos.</span>
+            </div>
+          </div>
+        ) : accountCode && accountSecondsLeft > 0 ? (
           <div className="phone-pair">
             <div className="phone-qr" aria-label="Código QR para entrar con tu cuenta" dangerouslySetInnerHTML={{ __html: accountCode.qr }} />
             <div className="phone-pair-text">
               {accountCode.email ? <span className="phone-url">{accountCode.email}</span> : null}
               <span className="settings-hint">
-                Vence en {Math.floor(accountSecondsLeft / 60)}:{String(accountSecondsLeft % 60).padStart(2, "0")} · sirve para un solo teléfono, que queda en
+                Esperando al teléfono… · vence en {Math.floor(accountSecondsLeft / 60)}:{String(accountSecondsLeft % 60).padStart(2, "0")} · sirve para un solo teléfono, que queda en
                 Sincronizar → dispositivos
               </span>
             </div>
           </div>
         ) : accountCode ? (
           <p className="phone-warn">El QR venció. Pide uno nuevo.</p>
+        ) : null}
+        {!connected && accountCode && accountSecondsLeft > 0 ? null : !connected && phones.length ? (
+          <p className="phone-linked">
+            <i /> {phones.length === 1 ? `Conectado: ${phones[0]!.name} · ${seenLabel(phones[0]!.lastSeen)}` : `${phones.length} teléfonos conectados · el último ${seenLabel(Math.max(...phones.map((phone) => phone.lastSeen)))}`}
+          </p>
         ) : null}
       </div>
 
