@@ -43,6 +43,7 @@ import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
 import { UsageCard } from "./usage/usage-card";
 import { SkillsList } from "./skills/skills-list";
+import { PluginsSection } from "./plugins/plugins-section";
 import { SettingsOpenTabs } from "./settings-open-tabs";
 import { AgentsView } from "@/components/views/agents/agents-view";
 import { SettingsCategoryNav } from "./settings-category-nav";
@@ -189,6 +190,9 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
           Skills
         </h2>
         {isSectionShown("skills") ? <SkillsList /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="plugins" hidden={!isSectionShown("plugins")}>
+        {isSectionShown("plugins") ? <PluginsSection /> : null}
       </section>
       <section className="settings-group" data-settings-section="poteto" hidden={!isSectionShown("poteto")}>
         <h2>

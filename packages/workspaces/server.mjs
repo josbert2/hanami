@@ -130,6 +130,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
+import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
@@ -4459,6 +4460,18 @@ const route = async (request, response) => {
     const workspace = { ...createWorkspace({ path: folder, name: "Consultas", group: "Consultas" }), scratch: true, boardAuto: false, color: "#a3a3a3" };
     writeWorkspaces(readWorkspaces().map((candidate) => (candidate.id === workspace.id ? workspace : candidate)));
     return sendJson(response, 201, await workspaceSummary(workspace));
+  }
+  // Ajustes → Plugins: el catálogo con lo instalado, instalar (los que corren código, solo revisados), prender y quitar.
+  if (parts[1] === "plugins") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listPlugins());
+      if (parts[2] && parts[3] === "install" && method === "POST") return sendJson(response, 200, installPlugin(parts[2], { reviewed: (await readBody(request)).reviewed === true }));
+      if (parts[2] && !parts[3] && method === "PATCH") return sendJson(response, 200, setPluginEnabled(parts[2], (await readBody(request)).enabled));
+      if (parts[2] && !parts[3] && method === "DELETE") return sendJson(response, 200, uninstallPlugin(parts[2]));
+    } catch (error) {
+      if (error instanceof PluginsError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
   }
   // Agent pages: skills, 7-day usage, prompt versions, the Mentor's suggestions and comments, and the Mentor itself.
   if (parts[1] === "agents" && parts[2] === "skills" && method === "GET") return sendJson(response, 200, listSkills());
