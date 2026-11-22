@@ -43,6 +43,7 @@ import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
 import { UsageCard } from "./usage/usage-card";
 import { SkillsList } from "./skills/skills-list";
+import { SettingsOpenTabs } from "./settings-open-tabs";
 import { AgentsView } from "@/components/views/agents/agents-view";
 import { SettingsCategoryNav } from "./settings-category-nav";
 
@@ -57,6 +58,7 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
     {" "}
     <SettingsCategoryNav section={section} isNavCurrent={isNavCurrent} />
     <div className="settings-inner">
+      <SettingsOpenTabs />
       <LiteGroup isSectionShown={isSectionShown} />
       <SchemeGroup isSectionShown={isSectionShown} />
       <ThemesGroup isSectionShown={isSectionShown} />

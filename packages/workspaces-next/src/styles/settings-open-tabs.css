@@ -1,0 +1,9 @@
+.settings .settings-inner:has(> .settings-open-tabs) { padding-top: 0; }
+.settings-open-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; margin: 0 -48px 28px; padding: 10px 48px; overflow-x: auto; scrollbar-width: none; background: var(--bg, #0a0b0c); border-bottom: 1px solid var(--hairline); }
+.settings-open-tab { flex: none; max-width: 200px; height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--dim); font: 500 12.5px var(--font, Inter, system-ui, sans-serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.settings-open-tab:hover { background: rgba(255, 255, 255, 0.04); color: var(--ink); }
+.settings-open-tab[aria-current="true"] { background: var(--tab-on); color: var(--ink); }
+.settings-open-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Agentes dentro de Ajustes ocupa todo el ancho, como en su vista. */
+.settings .settings-inner > .settings-group[data-settings-section="agents-list"] { max-width: none; }
+.settings .settings-inner > .settings-group[data-settings-section="agents-list"] .agents-view { padding: 0; overflow: visible; }
