@@ -481,7 +481,7 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
           {app || open.id === "composio" ? <AppLogo logo={app?.logo ?? "composio"} /> : <span className="bot-app-logo is-md is-blank"><LinkIcon /></span>}
           <span className="bot-panel-row-text">
             <strong>{name}</strong>
-            <em>{signedIn ? "Sesión iniciada" : canSignIn ? "Sin sesión" : "Conectado"}</em>
+            {canSignIn && !signedIn ? <em className="bot-connector-warn">Falta iniciar sesión</em> : <em>{signedIn ? "Sesión iniciada" : "Conectado"}</em>}
           </span>
           {canSignIn && !signedIn ? <ConnectorSignIn bot={bot} connector={open} /> : null}
           <div className="bot-connector-menu-wrap">
@@ -543,10 +543,13 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
                   {app || connector.id === "composio" ? <AppLogo logo={app?.logo ?? "composio"} size="sm" /> : <span className="bot-app-logo is-sm is-blank"><LinkIcon /></span>}
                   <span className="bot-panel-row-text">
                     <strong>{name}</strong>
-                    <em title={connector.command}>{connector.auth === "ok" ? "Sesión iniciada" : connectorLine(connector, app)}</em>
+                    {canSignIn && connector.auth !== "ok" ? (
+                      <em className="bot-connector-warn">Falta iniciar sesión</em>
+                    ) : (
+                      <em title={connector.command}>{connector.auth === "ok" ? "Sesión iniciada" : connectorLine(connector, app)}</em>
+                    )}
                   </span>
                 </button>
-                {canSignIn && connector.auth !== "ok" ? <ConnectorSignIn bot={bot} connector={connector} /> : null}
                 <button type="button" className="bot-connector-more" aria-label={`Ver ${name}`} onClick={() => setOpenId(connector.id)}>
                   <ChevronIcon />
                 </button>

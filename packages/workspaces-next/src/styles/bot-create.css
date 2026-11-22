@@ -560,3 +560,6 @@ img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit:
 .bot-connector-facts dt { color: rgba(245, 245, 244, 0.5); font-size: 13px; }
 .bot-connector-facts dd { min-width: 0; margin: 0; color: #f5f5f4; font-size: 13px; overflow-wrap: anywhere; }
 .bot-connector-facts code { font: 600 12.5px ui-monospace, "JetBrains Mono", monospace; }
+/* Sin sesión, como Orca: punto y aviso en ámbar; el botón para entrar está en el detalle. */
+.surface-bot .bot-panel-row-text em.bot-connector-warn { display: inline-flex; align-items: center; gap: 6px; color: #e0a526; }
+.bot-connector-warn::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #f5b100; }
