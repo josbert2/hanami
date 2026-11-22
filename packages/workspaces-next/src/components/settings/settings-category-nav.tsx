@@ -87,6 +87,7 @@ const CATEGORIES: Category[] = [
     hint: "Cómo piensan y trabajan tus sesiones",
     Icon: CpuIcon,
     items: [
+      { key: "agents-list", label: "Agentes", Icon: ProfileCircleIcon },
       { key: "models", label: "Modelos", Icon: CpuIcon },
       { key: "connectors", label: "Conectores MCP", Icon: CloudConnectionIcon },
       { key: "director", label: "Director", Icon: RoutingIcon },

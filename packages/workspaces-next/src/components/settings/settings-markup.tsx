@@ -43,6 +43,7 @@ import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
 import { UsageCard } from "./usage/usage-card";
 import { SkillsList } from "./skills/skills-list";
+import { AgentsList } from "./agents/agents-list";
 import { SettingsCategoryNav } from "./settings-category-nav";
 
 interface SettingsMarkupProps {
@@ -129,6 +130,12 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
           Uso · últimos 30 días
         </h2>
         <UsageCard />
+      </section>
+      <section className="settings-group" data-settings-section="agents-list" hidden={!isSectionShown("agents-list")}>
+        <h2>
+          Agentes
+        </h2>
+        {isSectionShown("agents-list") ? <AgentsList /> : null}
       </section>
       <section className="settings-group" data-settings-section="models" hidden={!isSectionShown("models")}>
         <h2>
