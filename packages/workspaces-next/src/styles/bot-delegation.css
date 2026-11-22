@@ -135,6 +135,14 @@
 .bot-run-step[data-current] { background: rgba(245, 245, 244, 0.035); }
 .bot-run-step[data-current] > .bot-deleg-icon { color: #d4f36b; }
 .bot-run-step-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* El paso en curso: un brillo que recorre el texto. Es estado, así que corre aunque el movimiento esté apagado. */
+.bot-run-step-text.is-live {
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(90deg, rgba(245, 245, 244, 0.45) 0%, rgba(245, 245, 244, 0.45) 35%, rgba(245, 245, 244, 0.98) 50%, rgba(245, 245, 244, 0.45) 65%, rgba(245, 245, 244, 0.45) 100%);
+  background-size: 250% 100%; animation: bot-run-shimmer 1.6s linear infinite;
+}
+@keyframes bot-run-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+:root:root:root[data-pref-motion="off"] .bot-run .bot-run-step-text.is-live { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 .bot-run-step-time { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: rgba(245, 245, 244, 0.4); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) { .bot-run-step:last-child { animation: bot-run-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); } }
 @keyframes bot-run-in { from { opacity: 0; translate: 0 4px; } }

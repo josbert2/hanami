@@ -62,7 +62,8 @@ const STEP_ICONS: Record<ChipIconKind, ReactNode> = {
   ),
   write: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" />,
   run: <path d="m5 7 5 5-5 5M12 19h7" />,
-  think: <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />,
+  // Herramientas sin ícono propio (MCP, skills): un bloque, para que no se confunda con un spinner.
+  think: <rect x="5" y="5" width="14" height="14" rx="3" />,
 };
 
 const StepIcon = ({ kind }: { kind: ChipIconKind }) => (
@@ -100,7 +101,7 @@ const StepList = ({ steps, end, isLive, from = 0 }: { steps: RunStep[]; end: num
       return (
         <li key={step.id} className="bot-run-step" data-current={isCurrent || undefined}>
           <StepIcon kind={step.icon} />
-          <span className={isCurrent ? "bot-run-step-text shimmer" : "bot-run-step-text"}>{isCurrent ? `${step.doing}…` : step.done}</span>
+          <span className={isCurrent ? "bot-run-step-text is-live" : "bot-run-step-text"}>{isCurrent ? `${step.doing}…` : step.done}</span>
           <span className="bot-run-step-time">{stepDuration(steps, index, end)}</span>
         </li>
       );
