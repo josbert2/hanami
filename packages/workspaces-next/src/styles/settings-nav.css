@@ -23,3 +23,9 @@
 @media (prefers-reduced-motion: reduce) {
   .settings-rail-item, .settings-rail-mini { transition: none; }
 }
+
+/* Variante 1 (manual-20261121-2308-ajustes-orden): una sola lista agrupada, sin riel. */
+.settings-nav.is-list { overflow-y: auto; }
+.settings-nav-group { display: flex; flex-direction: column; }
+.settings-nav-group + .settings-nav-group { margin-top: 10px; }
+.settings-nav-group-label { margin: 0; padding: 4px 10px; color: var(--dim); font-size: 11.5px; font-weight: 500; }

@@ -124,55 +124,33 @@ const FOOTER: NavEntry[] = [
   { key: "about", label: "Acerca de", Icon: InfoCircleIcon },
 ];
 
-const categoryOf = (section: string) => CATEGORIES.find((category) => category.items.some((item) => item.key === section));
-
 interface SettingsCategoryNavProps {
   section: string;
   isNavCurrent: (key: string) => boolean;
 }
 
-export const SettingsCategoryNav = ({ section, isNavCurrent }: SettingsCategoryNavProps) => {
-  const footer = FOOTER.find((item) => item.key === section);
-  const current = categoryOf(section);
-  return (
-    <>
-      <nav className="settings-rail" aria-label="Categorías de ajustes">
-        {CATEGORIES.map(({ key, label, Icon, items }) => (
-          <button key={key} type="button" className="settings-rail-item" data-settings-jump={items[0]?.key} aria-current={current?.key === key}>
+export const SettingsCategoryNav = ({ isNavCurrent }: SettingsCategoryNavProps) => (
+  <nav className="settings-nav is-list" aria-label="Secciones de ajustes">
+    <label className="settings-search">
+      <svg viewBox="0 0 24 24" width="15" height="15">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m21 21-4.3-4.3" />
+      </svg>
+      <input id="settings-search" placeholder="Buscar" autoComplete="off" />
+      <kbd>/</kbd>
+    </label>
+    {/* Variante 1 del mockup manual-20261121-2308-ajustes-orden: todas las secciones en una sola lista, agrupadas
+        por categoría. La paleta, el menú de perfil y Archivo abren una sección con clic en su [data-settings-nav]. */}
+    {[...CATEGORIES, { key: "more", label: "", items: FOOTER }].map((category) => (
+      <div className="settings-nav-group" key={category.key}>
+        {category.label ? <p className="settings-nav-group-label">{category.label}</p> : null}
+        {category.items.map(({ key, label, Icon }) => (
+          <button key={key} type="button" className="settings-nav-item" data-settings-nav={key} aria-current={isNavCurrent(key)}>
             <Icon />
             <span>{label}</span>
           </button>
         ))}
-        <div className="settings-rail-foot">
-          {FOOTER.map(({ key, label, Icon }) => (
-            <button key={key} type="button" className="settings-rail-mini" data-settings-nav={key} aria-current={isNavCurrent(key)} aria-label={label} title={label}>
-              <Icon />
-            </button>
-          ))}
-        </div>
-      </nav>
-      <nav className="settings-nav" aria-label="Secciones de ajustes">
-        <label className="settings-search">
-          <svg viewBox="0 0 24 24" width="15" height="15">
-            <circle cx="11" cy="11" r="7" />
-            <path d="m21 21-4.3-4.3" />
-          </svg>
-          <input id="settings-search" placeholder="Buscar" autoComplete="off" />
-          <kbd>/</kbd>
-        </label>
-        <p className="settings-nav-title">{current?.label ?? footer?.label}</p>
-        <p className="settings-nav-hint">{current?.hint ?? (footer?.key === "about" ? "Versión y créditos" : "Lo último que llegó")}</p>
-        {/* Todas las secciones quedan en el DOM (las de otras categorías, ocultas): la paleta, el menú de perfil y
-            Archivo abren una sección haciendo clic en su [data-settings-nav]. */}
-        {CATEGORIES.flatMap((category) =>
-          category.items.map(({ key, label, Icon }) => (
-            <button key={key} type="button" className="settings-nav-item" data-settings-nav={key} aria-current={isNavCurrent(key)} hidden={category !== current}>
-              <Icon />
-              <span>{label}</span>
-            </button>
-          )),
-        )}
-      </nav>
-    </>
-  );
-};
+      </div>
+    ))}
+  </nav>
+);
