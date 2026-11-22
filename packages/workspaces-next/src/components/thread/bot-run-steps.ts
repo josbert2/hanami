@@ -87,3 +87,44 @@ export const changedFiles = (items: ThreadItem[], since: number): ChangedFile[] 
   }
   return [...byPath.values()];
 };
+
+// Estados con prueba (idea de omher): «Listo» solo pasa a «Verificado» si después del último cambio corrió algo que
+// lo comprueba —tests, tipos, build, una captura o un revisor— y no falló.
+export interface RunProof {
+  /** «con tipos y captura», «falló: tests»… */
+  label: string;
+  isOk: boolean;
+}
+
+const PROOF_COMMANDS: [RegExp, string][] = [
+  [/\b(vitest|jest|pytest|mocha|playwright test|cargo test|go test)\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?test\b/, "tests"],
+  [/\btsc\b|\btypecheck\b|\bmypy\b|\bcargo check\b/, "tipos"],
+  [/\b(vite|vp|next|tsup)\s+build\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?build\b|\bcargo build\b/, "build"],
+  [/\b(eslint|oxlint|biome|ruff)\b|\b(npm|pnpm|yarn|bun)\s+(run\s+)?lint\b/, "lint"],
+  [/playwright|screenshot|captura/i, "captura"],
+];
+const REVIEW_AGENTS = /revisor|tester|review|qa/i;
+
+const proofOf = (tool: ToolItem): string | null => {
+  if (tool.name === "Bash") {
+    const text = `${String(tool.input?.command ?? "")} ${String(tool.input?.description ?? "")}`;
+    return PROOF_COMMANDS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+  }
+  if (tool.name === "Read" && /\.(png|jpe?g|webp)$/i.test(String(tool.input?.file_path ?? ""))) return "captura";
+  if ((tool.name === "Agent" || tool.name === "Task") && REVIEW_AGENTS.test(String(tool.input?.subagent_type ?? ""))) return "revisión";
+  return null;
+};
+
+export const runProof = (items: ThreadItem[], since: number): RunProof | null => {
+  const tools = toolsOf(items, since);
+  const lastWrite = tools.findLastIndex((tool) => WRITE_TOOLS.has(tool.name));
+  const checks = tools.slice(lastWrite + 1).flatMap((tool) => {
+    const what = proofOf(tool);
+    return what && tool.status !== "running" ? [{ what, isOk: tool.status !== "error" }] : [];
+  });
+  if (!checks.length) return null;
+  const failed = checks.find((check) => !check.isOk);
+  if (failed) return { label: `falló: ${failed.what}`, isOk: false };
+  const names = [...new Set(checks.map((check) => check.what))];
+  return { label: `con ${names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names.at(-1)}` : names[0]}`, isOk: true };
+};

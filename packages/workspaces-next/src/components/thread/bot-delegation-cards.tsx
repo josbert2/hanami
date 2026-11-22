@@ -5,7 +5,7 @@ import { stopRun } from "@/api/stop-run";
 import { botImage, botsQuery } from "@/components/bots/bots-query";
 import { useRunsStore } from "@/live/runs-store";
 import { type BotDelegation, useBotDelegationsStore } from "./bot-delegations-store";
-import { changedFiles, type RunStep, runSteps } from "./bot-run-steps";
+import { changedFiles, runProof, type RunStep, runSteps } from "./bot-run-steps";
 import { renderMarkdown } from "./markdown/render-markdown";
 import { useSessionTabsStore } from "./session-tabs-store";
 import { answerPermission, sessionItemsQuery } from "./thread-queries";
@@ -14,6 +14,8 @@ import type { ThreadItem } from "./thread-types";
 import { modelLabel } from "./utils/auto-choice-label";
 import type { ChipIconKind } from "./utils/tool-labels";
 
+// Los cuatro estados de un pedido; «Verificado» solo con una prueba que pasó después del último cambio.
+const STAGES = ["Plan", "Corriendo", "Terminó", "Verificado"];
 const NO_DELEGATIONS: BotDelegation[] = [];
 const SUMMARY_CHARS = 220;
 const TAB_TITLE_CHARS = 60;
@@ -161,6 +163,7 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
   if (isLive) for (const item of items) if (item.kind === "tool" && !seenAt.has(item.id)) seenAt.set(item.id, Date.now());
   const steps = useMemo(() => runSteps(items, delegation.at, seenAt), [items, delegation.at, seenAt]);
   const files = useMemo(() => (isLive ? [] : changedFiles(items, delegation.at)), [items, delegation.at, isLive]);
+  const proof = useMemo(() => (isLive ? null : runProof(items, delegation.at)), [items, delegation.at, isLive]);
   const permission = useRunsStore((state) => Object.values(state.permissions).find((candidate) => candidate.runId === delegation.runId));
   const pendingTool = [...steps].reverse().find((step) => step.isRunning);
 
@@ -182,6 +185,10 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
   const hasTime = !isDone || Boolean(run?.endedAt);
   const doneSteps = isDone ? steps.length : Math.max(steps.length - 1, 0);
   const model = run?.model ? modelLabel(run.model) : "";
+  // Con cambios hace falta una prueba para decir «Verificado»; sin ella, el bot solo dice que terminó.
+  const isVerified = view === "done" && Boolean(proof?.isOk);
+  const doneWord = isVerified ? `Verificado ${proof?.label}` : proof ? `Terminó, pero ${proof.label}` : files.length ? "Dice que terminó" : "Listo";
+  const stage = view === "running" && !steps.length ? 0 : isWorking || view === "approval" ? 1 : isVerified ? 3 : 2;
   const filesLabel = files.length === 1 ? "1 archivo cambiado" : `${files.length} archivos cambiados`;
   const headline =
     view === "approval"
@@ -189,7 +196,7 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
       : view === "failed"
         ? "Se detuvo antes de terminar"
         : view === "done"
-          ? [hasTime ? `Listo en ${formatSince(endedAt - startedAt)}` : "Listo", files.length ? filesLabel : ""].filter(Boolean).join(" · ")
+          ? [doneWord, hasTime ? `en ${formatSince(endedAt - startedAt)}` : "", files.length ? filesLabel : ""].filter(Boolean).join(" · ")
           : (pendingTool?.doing ?? run?.activity ?? "Pensando su respuesta");
   const openLink = (
     <button type="button" className="bot-deleg-link" onClick={openBotChat}>
@@ -212,7 +219,7 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
           </p>
           <p className="bot-run-now" role="status">
             {isWorking ? <span className="bot-deleg-spin" aria-hidden="true" /> : null}
-            {view === "done" ? (
+            {view === "done" && (isVerified || (!files.length && !proof)) ? (
               <span className="bot-run-ok" aria-hidden="true">
                 <CheckIcon />
               </span>
@@ -222,6 +229,16 @@ const DelegationCard = ({ delegation }: { delegation: BotDelegation }) => {
         </div>
         {hasTime ? <span className="bot-run-clock">{formatClock(endedAt - startedAt)}</span> : null}
       </header>
+
+      {files.length || proof || !isDone ? (
+        <ol className="bot-run-stages" aria-label="Estado del pedido">
+          {STAGES.map((label, index) => (
+            <li key={label} data-reached={index <= stage} aria-current={index === stage ? "step" : undefined} data-failed={index === 3 && proof && !proof.isOk ? "" : undefined}>
+              {label}
+            </li>
+          ))}
+        </ol>
+      ) : null}
 
       <div className="bot-run-progress">
         {isDone ? null : (
