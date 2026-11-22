@@ -767,6 +767,40 @@ const feedBot = async (bot, workspaceIds, linkedById = {}) => {
   broadcast({ type: "workspaces" });
 };
 
+// Proyectos: lo que el usuario sube va en <carpeta>/contexto; el CLAUDE.md termina con un bloque (entre las marcas) que
+// lo importa con @, junto a MEMORY.md y las carpetas extra. Lo que está fuera del bloque es del usuario y no se toca.
+const PROJECT_FILES_DIR = "contexto";
+const PROJECT_BLOCK_START = "<!-- contexto del proyecto: lo escribe Workspaces -->";
+const PROJECT_BLOCK_END = "<!-- fin del contexto del proyecto -->";
+const TEXT_FILE = /\.(md|mdx|txt|csv|tsv|json|ya?ml|toml|xml|html?|css|js|jsx|ts|tsx|mjs|py|rb|go|rs|java|php|sql|sh|env\.example)$/i;
+const projectFiles = (project) => {
+  const dir = join(project.path, PROJECT_FILES_DIR);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile() && !entry.name.startsWith(".")).map((entry) => { const stat = statSync(join(dir, entry.name)); return { name: entry.name, size: stat.size, modifiedAt: stat.mtimeMs }; }).sort((a, b) => a.name.localeCompare(b.name, "es"));
+};
+const projectContext = (project) => {
+  const memoryPath = join(project.path, "MEMORY.md");
+  return { files: projectFiles(project), folders: (project.project?.folders ?? []).map((path) => ({ path, display: path.replace(homedir(), "~"), exists: existsSync(path) })), memory: existsSync(memoryPath) ? readFileSync(memoryPath, "utf8") : "" };
+};
+const syncProjectContext = (project) => {
+  const claudePath = join(project.path, "CLAUDE.md");
+  const current = existsSync(claudePath) ? readFileSync(claudePath, "utf8") : `# ${project.name}\n`;
+  const start = current.indexOf(PROJECT_BLOCK_START);
+  const end = current.indexOf(PROJECT_BLOCK_END);
+  const own = (start >= 0 && end > start ? current.slice(0, start) + current.slice(end + PROJECT_BLOCK_END.length) : current).trimEnd();
+  const files = projectFiles(project);
+  const folders = (project.project?.folders ?? []).filter((path) => existsSync(path));
+  const hasMemory = existsSync(join(project.path, "MEMORY.md")) && readFileSync(join(project.path, "MEMORY.md"), "utf8").trim();
+  const lines = [
+    ...(hasMemory ? ["## Memoria del proyecto", "@MEMORY.md", "Si aprendes algo que valga para los próximos chats, agrégalo a MEMORY.md (una línea por dato).", ""] : []),
+    ...(files.length ? ["## Archivos del proyecto", ...files.map((file) => (TEXT_FILE.test(file.name) ? `@${PROJECT_FILES_DIR}/${file.name}` : `- ${PROJECT_FILES_DIR}/${file.name} (ábrelo con Read cuando haga falta)`)), ""] : []),
+    ...(folders.length ? ["## Carpetas del proyecto", "También puedes leer y trabajar en estas carpetas:", ...folders.map((path) => `- ${path}`), ""] : []),
+  ];
+  const block = lines.length ? `\n\n${PROJECT_BLOCK_START}\n${lines.join("\n").trimEnd()}\n${PROJECT_BLOCK_END}\n` : "\n";
+  writeFileSync(claudePath, own + block);
+};
+const projectDirs = (workspace) => (workspace.project?.folders ?? []).filter((path) => existsSync(path));
+
 const botProjectDirs = (workspace) => {
   if (!workspace.bot || String(workspace.bot).startsWith("grupo:")) return [];
   return (listBots().find((entry) => entry.id === workspace.bot)?.projects ?? []).map((project) => project.path).filter((path) => path && existsSync(path));
@@ -2443,7 +2477,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
   const options = {
     cwd: workspace.path,
     // Un bot trabaja también en las carpetas de sus proyectos (las que lo alimentaron o con que lo combinaron).
-    ...(botProjectDirs(workspace).length ? { additionalDirectories: botProjectDirs(workspace) } : {}),
+    // Un proyecto, en las carpetas que le agregaste.
+    ...(botProjectDirs(workspace).length || projectDirs(workspace).length ? { additionalDirectories: [...botProjectDirs(workspace), ...projectDirs(workspace)] } : {}),
     model: model || workspace.model,
     ...(MODELS_WITHOUT_EFFORT.has(model || workspace.model) ? {} : { effort: EFFORTS.includes(effort) ? effort : workspace.effort }),
     permissionMode: accessMode.permissionMode,
@@ -5295,6 +5330,55 @@ const route = async (request, response) => {
     addWorkspaceToActive(created.id);
     broadcast({ type: "workspaces" });
     return sendJson(response, 201, { workspaceId: created.id });
+  }
+  // Contexto de un proyecto, como en Claude: archivos (en su carpeta contexto/), carpetas extra (la corrida las ve como
+  // additionalDirectories) y su memoria (MEMORY.md). El CLAUDE.md lleva un bloque que los importa con @ para que cada
+  // chat los lea.
+  if (parts[1] === "proyectos" && parts[2] && parts[3]) {
+    const project = readWorkspaces().find((workspace) => workspace.id === parts[2] && workspace.project);
+    if (!project) throw new HttpError(404, "Ese proyecto no existe");
+    if (parts[3] === "contexto" && method === "GET") return sendJson(response, 200, projectContext(project));
+    if (parts[3] === "archivos" && !parts[4] && method === "POST") {
+      const body = await readBody(request);
+      const name = basename(String(body.name ?? "")).replace(/[^\p{L}\p{N}._ -]/gu, "_").replace(/\s+/g, "-").slice(0, 120);
+      if (!name || name.startsWith(".")) throw new HttpError(400, "Ese nombre de archivo no sirve");
+      mkdirSync(join(project.path, PROJECT_FILES_DIR), { recursive: true });
+      writeFileSync(join(project.path, PROJECT_FILES_DIR, name), Buffer.from(String(body.data ?? ""), "base64"));
+      syncProjectContext(project);
+      return sendJson(response, 201, projectContext(project));
+    }
+    if (parts[3] === "archivos" && parts[4] && method === "GET") {
+      const name = basename(decodeURIComponent(parts[4]));
+      const file = join(project.path, PROJECT_FILES_DIR, name);
+      if (!existsSync(file)) throw new HttpError(404, "Ese archivo ya no está");
+      const stat = statSync(file);
+      const text = TEXT_FILE.test(name) && stat.size <= 2 * 1024 * 1024 ? readFileSync(file, "utf8") : null;
+      return sendJson(response, 200, { name, size: stat.size, modifiedAt: stat.mtimeMs, text });
+    }
+    if (parts[3] === "archivos" && parts[4] && method === "DELETE") {
+      const name = basename(decodeURIComponent(parts[4]));
+      rmSync(join(project.path, PROJECT_FILES_DIR, name), { force: true });
+      syncProjectContext(project);
+      return sendJson(response, 200, projectContext(project));
+    }
+    if (parts[3] === "carpetas" && (method === "POST" || method === "DELETE")) {
+      const body = method === "POST" ? await readBody(request) : {};
+      const asked = String((method === "POST" ? body.path : url.searchParams.get("path")) ?? "").trim();
+      if (!asked) throw new HttpError(400, "Falta la carpeta");
+      const target = resolve(expandHome(asked));
+      if (method === "POST" && (!existsSync(target) || !statSync(target).isDirectory())) throw new HttpError(400, "Esa carpeta no existe");
+      const folders = (project.project.folders ?? []).filter((folder) => folder !== target);
+      const next = { ...project, project: { ...project.project, folders: method === "POST" ? [...folders, target] : folders } };
+      writeWorkspaces(readWorkspaces().map((workspace) => (workspace.id === project.id ? next : workspace)));
+      syncProjectContext(next);
+      broadcast({ type: "workspaces" });
+      return sendJson(response, 200, projectContext(next));
+    }
+    if (parts[3] === "memoria" && method === "PUT") {
+      writeFileSync(join(project.path, "MEMORY.md"), String((await readBody(request)).text ?? ""));
+      syncProjectContext(project);
+      return sendJson(response, 200, projectContext(project));
+    }
   }
   // Grupos de bots: comparten una sala.
   if (parts[1] === "bot-grupos" && !parts[2] && method === "GET") return sendJson(response, 200, { groups: listBotGroups() });

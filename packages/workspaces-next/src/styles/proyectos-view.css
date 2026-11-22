@@ -123,3 +123,76 @@
 .proyectos-pill { flex: none; padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, 0.07); color: var(--pv-dim); font: 500 11.5px Inter, system-ui, sans-serif; font-style: normal; letter-spacing: 0; white-space: nowrap; }
 .proyectos-title .proyectos-pill { margin-left: 12px; vertical-align: 6px; }
 .proyectos-card-foot > span { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Contexto del proyecto (project-context.tsx): memoria, archivos y carpetas, como en Claude. */
+.proyectos-side-count { margin: 6px 0 0; color: var(--pv-dim); font-size: 12px; }
+.proyectos-items { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 0; padding: 0; list-style: none; }
+.proyectos-items li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px 0 8px; border-radius: 8px; color: var(--pv-ink-2); }
+.proyectos-items li:hover { background: rgba(255, 255, 255, 0.05); }
+.proyectos-items li > svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; color: var(--pv-dim); }
+.proyectos-items li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proyectos-items li > em { flex: none; color: var(--pv-dim); font-size: 12px; font-style: normal; }
+.proyectos-items li[data-missing] > span { color: var(--pv-dim); text-decoration: line-through; }
+.proyectos-item-remove { display: grid; flex: none; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--pv-dim); cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; }
+.proyectos-items li:hover .proyectos-item-remove, .proyectos-item-remove:focus-visible { opacity: 1; }
+.proyectos-item-remove:hover { background: rgba(255, 255, 255, 0.08); color: var(--pv-ink); }
+.proyectos-item-remove svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.proyectos-notice { margin: 10px 0 0; color: var(--pv-ink-2); font-size: 12.5px; }
+.proyectos-folder-dialog { width: min(640px, calc(100vw - 32px)); }
+.proyectos-folder-body { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.proyectos-folder-body .proyectos-create-note { margin: -4px 0 0; }
+.proyectos-folder-browser { height: min(380px, 52vh); min-height: 0; overflow: auto; }
+.proyectos-folder-body footer { align-items: center; }
+.proyectos-folder-path { flex: 1; min-width: 0; overflow: hidden; color: rgba(245, 245, 244, 0.5); font: 12px var(--mono, ui-monospace, monospace); text-overflow: ellipsis; white-space: nowrap; }
+.proyectos-item-name { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.proyectos-item-name:hover { color: var(--pv-ink); }
+
+/* Modal «Contexto» (project-context-modal.tsx), como el de Claude: lista a la izquierda, documento a la derecha. */
+.proyectos-ctx { width: min(1150px, calc(100vw - 48px)); height: min(820px, calc(100dvh - 32px)); max-width: none; max-height: none; margin: auto; padding: 0; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 14px; background: #262626; color: #f2f2f2; font: 14px/1.4 Inter, system-ui, sans-serif; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); overflow: hidden; overscroll-behavior: contain; }
+.proyectos-ctx[open] { display: grid; grid-template-columns: minmax(260px, 36%) 1fr; }
+.proyectos-ctx::backdrop { background: rgba(0, 0, 0, 0.6); }
+@media (prefers-reduced-motion: no-preference) { .proyectos-ctx[open] { animation: proyectos-in 180ms cubic-bezier(0.32, 0.72, 0, 1); } }
+.proyectos-ctx svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.proyectos-ctx .proyectos-icon-btn { color: rgba(242, 242, 242, 0.75); }
+.proyectos-ctx-files { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgba(255, 255, 255, 0.07); background: #2e2e2e; }
+.proyectos-ctx-files > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 46px; padding: 8px 8px 0 16px; }
+.proyectos-ctx-files > header strong { font-size: 15px; font-weight: 600; }
+.proyectos-ctx-files > header input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; outline: none; background: #262626; color: #f2f2f2; font: inherit; }
+.proyectos-ctx-label { margin: 0; padding: 14px 16px 6px; color: rgba(242, 242, 242, 0.5); font-size: 13px; }
+.proyectos-ctx-files ul { display: flex; flex: 1; flex-direction: column; gap: 2px; min-height: 0; margin: 0; padding: 0 4px; list-style: none; overflow-y: auto; }
+.proyectos-ctx-files li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: #f2f2f2; font: 14.5px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; transition: background-color 120ms ease-out; }
+.proyectos-ctx-files li button:hover { background: rgba(255, 255, 255, 0.05); }
+.proyectos-ctx-files li button[aria-current] { background: #444; }
+.proyectos-ctx-files li button svg { width: 16px; height: 16px; color: rgba(242, 242, 242, 0.8); }
+.proyectos-ctx-files li button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proyectos-ctx-files li button em { flex: none; color: rgba(242, 242, 242, 0.5); font-size: 13px; font-style: normal; }
+.proyectos-ctx-none { padding: 10px 12px; color: rgba(242, 242, 242, 0.5); }
+.proyectos-ctx-files > footer { padding: 12px 16px 14px; }
+.proyectos-ctx-meter { height: 3px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.proyectos-ctx-meter i { display: block; height: 100%; border-radius: inherit; background: #4a90e2; }
+.proyectos-ctx-files > footer p { margin: 8px 0 0; color: rgba(242, 242, 242, 0.55); font-size: 12px; }
+.proyectos-ctx-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.proyectos-ctx-view > header { display: flex; align-items: center; gap: 8px; height: 46px; padding: 8px 10px 0 16px; }
+.proyectos-ctx-title { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
+.proyectos-ctx-title strong { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.proyectos-ctx-title span { flex: none; color: rgba(242, 242, 242, 0.5); font-size: 13px; }
+.proyectos-ctx-modes { display: flex; gap: 2px; }
+.proyectos-ctx-modes button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: none; color: rgba(242, 242, 242, 0.7); cursor: pointer; }
+.proyectos-ctx-modes button svg { width: 16px; height: 16px; }
+.proyectos-ctx-modes button[aria-pressed="true"] { background: #4a4a4a; color: #f2f2f2; }
+.proyectos-ctx-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.proyectos-ctx-empty { margin: 0; padding: 24px 44px; color: rgba(242, 242, 242, 0.55); }
+.proyectos-ctx-doc { max-width: 680px; padding: 20px 44px 48px; font: 16px/1.35 "Source Serif 4", "Tiempos Text", Georgia, serif; color: #f2f2f2; }
+.proyectos-ctx-doc :is(h1, h2, h3, h4) { margin: 22px 0 10px; font-weight: 600; line-height: 1.25; }
+/* renderMarkdown pinta todo título como h3 con data-level. */
+.proyectos-ctx-doc h3[data-level="1"] { margin-top: 4px; font-size: 24px; }
+.proyectos-ctx-doc h3[data-level="2"] { font-size: 19px; }
+.proyectos-ctx-doc :is(h3, h4) { font-size: 16.5px; }
+.proyectos-ctx-doc p { margin: 0 0 11px; }
+.proyectos-ctx-doc :is(ul, ol) { margin: 0 0 14px; padding-left: 40px; }
+.proyectos-ctx-doc li { margin: 4px 0; }
+.proyectos-ctx-doc code { font: 13.5px var(--mono, ui-monospace, monospace); }
+.proyectos-ctx-doc pre { padding: 12px 14px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); overflow-x: auto; }
+.proyectos-ctx-doc a { color: #8ab4f8; }
+.proyectos-ctx-code { margin: 0; padding: 20px 44px 48px; color: #e6e6e6; font: 13px/1.6 var(--mono, ui-monospace, monospace); white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 720px) { .proyectos-ctx[open] { grid-template-columns: 1fr; } .proyectos-ctx-files { display: none; } }

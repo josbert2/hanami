@@ -100,7 +100,7 @@ export const renderMarkdown = (source: string, asCards = false) => {
     } else if (heading) {
       flushParagraph();
       flushList();
-      blocks.push(`<h3>${inlineMarkdown(heading[2] ?? "")}</h3>`);
+      blocks.push(`<h3 data-level="${heading[1]?.length ?? 3}">${inlineMarkdown(heading[2] ?? "")}</h3>`);
     } else if (bullet || numbered) {
       flushParagraph();
       const tag = bullet ? "ul" : "ol";

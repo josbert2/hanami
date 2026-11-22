@@ -8,6 +8,7 @@ import { composerActions } from "@/components/composer/composer-store";
 import { PROMPT_ELEMENT_ID } from "@/components/composer/utils/prompt-element";
 import { relativeTime } from "@/utils/relative-time";
 import "@/styles/proyectos-view.css";
+import { ProjectContext } from "./project-context";
 import { useProyectosStore } from "./proyectos-store";
 
 // Proyectos, como en Claude: cada uno es un workspace con carpeta propia y un CLAUDE.md con lo que quieres lograr
@@ -272,6 +273,7 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
         </div>
         <aside className="proyectos-side">
           <Instructions project={project} />
+          <ProjectContext projectId={project.id} />
           <section className="proyectos-side-row">
             <div className="proyectos-side-head">
               <strong>Carpeta</strong>
