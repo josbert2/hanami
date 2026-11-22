@@ -405,6 +405,13 @@ const FOLDER_STORES = {
   "poteto-files": { root: join(CONFIG_DIRECTORY, "poteto"), folders: () => ["."] },
   "profile-photos": { root: join(CONFIG_DIRECTORY, "profile-photos"), folders: () => ["."] },
 };
+// Un archivo de carpeta que falta solo cuenta como borrado si su carpeta se recorrió: si el bot salió de la lista,
+// sus archivos no se borran en las otras PCs. Un bot o grupo, solo si lo quitaste a mano (bots-quitados.json).
+const deleteGoesUp = (store, id) => {
+  if (FOLDER_STORES[store]) return FOLDER_STORES[store].folders().some((folder) => folder === "." || id.startsWith(`${folder}${sep}`));
+  if (store === "bots" || store === "bot-groups") return listOf(join(CONFIG_DIRECTORY, "bots-quitados.json")).includes(id);
+  return true;
+};
 const folderMtimes = new Map();
 const folderFilesOnDisk = (store) => {
   const { root, folders } = FOLDER_STORES[store];
@@ -572,7 +579,7 @@ const scan = () => {
     if (STORES[store] && !STORES[store].adapter.keepDeletes) continue;
     for (const [key, known] of Object.entries(state.known)) {
       if (!key.startsWith(`${store}/`) || known.deleted || known.materialized === false) continue;
-      if (records.has(key.slice(store.length + 1))) continue;
+      if (records.has(key.slice(store.length + 1)) || !deleteGoesUp(store, key.slice(store.length + 1))) continue;
       state.known[key] = { hash: "deleted", updatedAt: Math.max(editedAt, known.updatedAt + 1), pending: true, deleted: true };
       stateDirty = true;
     }

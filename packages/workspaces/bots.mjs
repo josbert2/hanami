@@ -9,6 +9,16 @@ import { syncBotPrompts } from "./bot-prompts.mjs";
 import { mcpAuthState } from "./mcp-login.mjs";
 
 const BOTS_FILE = join(homedir(), ".config", "react-scan-lens", "bots.json");
+// Los bots y grupos que quitaste a mano: el sync solo borra en las otras PCs los que están acá. Si un bot desaparece
+// de bots.json por otra cosa (una copia vieja restaurada), no se toma como borrado.
+const REMOVED_FILE = join(homedir(), ".config", "react-scan-lens", "bots-quitados.json");
+const markRemoved = (id) => {
+  let removed = [];
+  try {
+    removed = JSON.parse(readFileSync(REMOVED_FILE, "utf8"));
+  } catch {}
+  if (!removed.includes(id)) writeFileSync(REMOVED_FILE, `${JSON.stringify([...removed, id], null, 2)}\n`);
+};
 const BOTS_DIR = join(homedir(), "bots");
 const AGENTS = new Set(["claude", "codex"]);
 // Las dos de siempre (como en Orca): mirar alrededor por la mañana y ordenar la memoria una vez por semana.
@@ -228,6 +238,7 @@ export const removeBot = (id) => {
   const bot = bots.find((entry) => entry.id === id);
   if (!bot) return null;
   writeFileSync(BOTS_FILE, `${JSON.stringify(bots.filter((entry) => entry.id !== id), null, 2)}\n`);
+  markRemoved(id);
   return bot;
 };
 
@@ -334,6 +345,7 @@ export const removeBotGroup = (id) => {
   const group = groups.find((entry) => entry.id === id);
   if (!group) return null;
   writeGroups(groups.filter((entry) => entry.id !== id));
+  markRemoved(id);
   return group;
 };
 
