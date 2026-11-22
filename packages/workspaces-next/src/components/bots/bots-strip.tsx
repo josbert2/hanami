@@ -8,6 +8,7 @@ import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
+import { LAST_SESSIONS_KEY, useSessionTabsStore } from "@/components/thread/session-tabs-store";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
 import { type BotMenuAnchor, BotContextMenu } from "./bot-context-menu";
@@ -194,6 +195,15 @@ const liveOf = (runs: Run[], bot: Bot) => {
   return own.find((run) => run.state === "approval") ?? own.find((run) => run.state === "working") ?? null;
 };
 
+const readLastSessions = (): Record<string, string> => {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(LAST_SESSIONS_KEY) ?? "{}");
+    return saved && typeof saved === "object" ? (saved as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+};
+
 export const BotsStrip = () => {
   const bots = useQuery(botsQuery);
   const prefs = useBotsViewStore(useShallow((state) => ({ view: state.view, sort: state.sort, hidePaused: state.hidePaused, hideSleeping: state.hideSleeping, set: state.set })));
@@ -277,10 +287,22 @@ export const BotsStrip = () => {
     await navigate({ to: "/w/$workspaceId", params: { workspaceId } });
     document.getElementById("prompt")?.focus();
   };
+  // Si el bot tiene chats abiertos en pestañas, el clic va al último que abriste; si ese ya no está, al último escrito.
+  const openChatOf = (workspaceId: string) => {
+    const tabs = useSessionTabsStore.getState().tabs.filter((tab) => tab.workspaceId === workspaceId);
+    if (!tabs.length) return null;
+    const last = readLastSessions()[workspaceId];
+    if (last && tabs.some((tab) => tab.sessionId === last)) return last;
+    const sessions = queryClient.getQueryData(sessionsQuery(workspaceId).queryKey) ?? [];
+    const written = (sessionId: string) => sessions.find((session) => session.sessionId === sessionId)?.lastModified ?? 0;
+    return [...tabs].sort((a, b) => written(b.sessionId) - written(a.sessionId))[0]?.sessionId ?? null;
+  };
   const open = useMutation({
     mutationFn: (botId: string) => apiRequest<{ workspaceId: string }>(`/bots/${botId}/abrir`, { method: "POST" }),
     onSuccess: ({ workspaceId }, botId) => {
-      void goTo(workspaceId);
+      const sessionId = openChatOf(workspaceId);
+      if (sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } });
+      else void goTo(workspaceId);
       openBotPanel(botId);
     },
   });
