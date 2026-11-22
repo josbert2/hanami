@@ -90,6 +90,7 @@ const CATEGORIES: Category[] = [
       { key: "models", label: "Modelos", Icon: CpuIcon },
       { key: "connectors", label: "Conectores MCP", Icon: CloudConnectionIcon },
       { key: "director", label: "Director", Icon: RoutingIcon },
+      { key: "skills", label: "Skills", Icon: BoxIcon },
       { key: "poteto", label: "Poteto", Icon: ShieldTickIcon },
       { key: "usage", label: "Uso", Icon: Chart2Icon },
     ],

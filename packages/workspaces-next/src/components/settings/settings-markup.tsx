@@ -42,6 +42,7 @@ import { StatesGroup } from "./states/states-group";
 import { ThemesGroup } from "./appearance/themes-group";
 import { TypographyGroup } from "./appearance/typography-group";
 import { UsageCard } from "./usage/usage-card";
+import { SkillsList } from "./skills/skills-list";
 import { SettingsCategoryNav } from "./settings-category-nav";
 
 interface SettingsMarkupProps {
@@ -176,6 +177,12 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
           Director
         </h2>
         {isSectionShown("director") ? <DirectorSection /> : null}
+      </section>
+      <section className="settings-group" data-settings-section="skills" hidden={!isSectionShown("skills")}>
+        <h2>
+          Skills
+        </h2>
+        {isSectionShown("skills") ? <SkillsList /> : null}
       </section>
       <section className="settings-group" data-settings-section="poteto" hidden={!isSectionShown("poteto")}>
         <h2>
