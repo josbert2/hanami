@@ -1,7 +1,7 @@
 const MODE_LABELS: Record<string, string> = { fast: "Rápido", normal: "Normal", full: "Full", director: "Director" };
 
 // "claude-haiku-4-5-20251001" → "Haiku 4.5".
-const modelLabel = (model: string) => {
+export const modelLabel = (model: string) => {
   const match = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/.exec(model);
   if (!match) return model;
   const [, family = "", major, minor] = match;
