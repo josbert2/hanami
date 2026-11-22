@@ -729,3 +729,7 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .thinking .thinking-pill { max-width: 100%; }
 .thinking #thinking-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thinking .thinking-timer { flex: none; white-space: nowrap; }
+
+/* Fondo de la app en negro liso (antes: brillos violeta arriba a la derecha y teal abajo a la izquierda). Para una
+   imagen detrás de todo está Apariencia → Modo vidrio. */
+:root:not([data-scheme="light"]) body { background: #0b0b0d; }
