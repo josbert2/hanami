@@ -114,6 +114,14 @@ const loopbackRedirect = (value) => {
   }
 };
 
+// Códigos para que el teléfono entre a la cuenta sin contraseña: una PC con sesión pide uno y lo muestra como QR; el
+// teléfono lo canjea por su propia sesión (un dispositivo más, que se cierra como cualquier otro). Un solo uso, 2 minutos.
+const PHONE_CODE_MS = 2 * 60_000;
+const phoneCodes = new Map();
+setInterval(() => {
+  for (const [code, entry] of phoneCodes) if (entry.expiresAt < Date.now()) phoneCodes.delete(code);
+}, 60_000).unref();
+
 // Login attempts per address: after too many failures in a window, that address waits.
 const loginFailures = new Map();
 const isLockedOut = (address) => {
@@ -321,6 +329,16 @@ const route = async (request, response) => {
     return sendJson(response, 200, entry.session);
   }
 
+  // El teléfono canjea el código del QR de una PC por su propia sesión (sin token: el código es la prueba).
+  if (parts[1] === "auth" && parts[2] === "phone-claim" && method === "POST") {
+    const { code, device: deviceName } = await readJson(request);
+    const entry = phoneCodes.get(String(code ?? ""));
+    phoneCodes.delete(String(code ?? ""));
+    if (!entry || entry.expiresAt < Date.now()) throw new HttpError(400, "Ese código venció o ya se usó. Muestra uno nuevo en la PC.");
+    const device = await createDevice(entry.userId, String(deviceName ?? "").trim() || "iPhone");
+    return sendJson(response, 200, { token: device.token, device: { id: device.id, name: device.name }, user: { email: entry.email } });
+  }
+
   // The phone app follows the account's PCs live through here (relay.mjs).
   notifications ??= createPush({ db: createMysqlPushStore(pool), readJson, sendJson, HttpError });
   relay ??= createRelay({ authenticate, readJson, sendJson, HttpError, push: notifications });
@@ -330,6 +348,14 @@ const route = async (request, response) => {
 
   // The iOS app's notifications: registering its tokens (push.mjs).
   if (await notifications.handle(request, response, parts, device)) return;
+
+  // Una PC con sesión pide un código para que un teléfono entre a la misma cuenta.
+  if (parts[1] === "auth" && parts[2] === "phone-code" && method === "POST") {
+    const code = randomBytes(24).toString("base64url");
+    const expiresAt = Date.now() + PHONE_CODE_MS;
+    phoneCodes.set(code, { userId: device.user_id, email: device.email, expiresAt });
+    return sendJson(response, 200, { code, expiresAt });
+  }
 
   if (parts[1] === "me" && method === "GET") return sendJson(response, 200, { device: { id: device.id, name: device.name }, user: { email: device.email }, cursor: lastSeq });
 

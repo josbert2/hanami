@@ -43,7 +43,7 @@ import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
-import { changeSyncPassword, checkSync, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
+import { changeSyncPassword, checkSync, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
@@ -5057,6 +5057,7 @@ const route = async (request, response) => {
       return sendJson(response, 200, status);
     }
     if (parts[2] === "password" && method === "POST") return sendJson(response, 200, await changeSyncPassword(await readBody(request)));
+    if (parts[2] === "phone-code" && method === "POST") return sendJson(response, 200, await phoneLoginCode());
     if (parts[2] === "now" && method === "POST") return sendJson(response, 200, await syncNow());
     if (parts[2] === "check" && method === "GET") {
       const check = await checkSync();

@@ -27,6 +27,13 @@ interface PhonePairing {
   qr: string | null;
 }
 
+interface AccountCode {
+  expiresAt: number;
+  link: string;
+  qr: string;
+  email: string | null;
+}
+
 const SECONDS_TICK_MS = 1000;
 
 const seenLabel = (time: number) => {
@@ -44,6 +51,7 @@ export const PhoneSection = () => {
   const [pairing, setPairing] = useState<PhonePairing | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
+  const [accountCode, setAccountCode] = useState<AccountCode | null>(null);
 
   const load = () =>
     apiRequest<PhoneStatus>("/mobile")
@@ -52,6 +60,11 @@ export const PhoneSection = () => {
   useEffect(() => {
     void load();
   }, []);
+  useEffect(() => {
+    if (!accountCode) return;
+    const tick = window.setInterval(() => setNow(Date.now()), SECONDS_TICK_MS);
+    return () => window.clearInterval(tick);
+  }, [accountCode]);
   useEffect(() => {
     if (!pairing) return;
     const timer = window.setInterval(() => {
@@ -84,15 +97,51 @@ export const PhoneSection = () => {
       setError(problem instanceof Error ? problem.message : "No se pudo generar el código");
     }
   };
+  const showAccountCode = async () => {
+    setError("");
+    try {
+      setAccountCode(await apiRequest<AccountCode>("/sync/phone-code", { method: "POST" }));
+      setNow(Date.now());
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "No se pudo generar el código");
+    }
+  };
   const forget = async (deviceId: string) => {
     setStatus(await apiRequest<PhoneStatus>(`/mobile/devices/${deviceId}`, { method: "DELETE" }));
   };
 
   const secondsLeft = pairing ? Math.max(0, Math.round((pairing.expiresAt - now) / 1000)) : 0;
   const isOn = Boolean(status?.enabled);
+  const accountSecondsLeft = accountCode ? Math.max(0, Math.round((accountCode.expiresAt - now) / 1000)) : 0;
 
   return (
     <>
+      <div className="settings-card">
+        <div className="settings-row">
+          <SettingsRowText
+            label="Entrar en la app de iOS con tu cuenta"
+            hint="Escanea el QR con la cámara del iPhone o desde la app Workspaces. Entra a tu cuenta de Sincronizar sin contraseña y ve todas tus PCs, desde cualquier red."
+          />
+          <button type="button" className="settings-button" onClick={() => void showAccountCode()}>
+            {accountCode ? "QR nuevo" : "Mostrar QR"}
+          </button>
+        </div>
+        {accountCode && accountSecondsLeft > 0 ? (
+          <div className="phone-pair">
+            <div className="phone-qr" aria-label="Código QR para entrar con tu cuenta" dangerouslySetInnerHTML={{ __html: accountCode.qr }} />
+            <div className="phone-pair-text">
+              {accountCode.email ? <span className="phone-url">{accountCode.email}</span> : null}
+              <span className="settings-hint">
+                Vence en {Math.floor(accountSecondsLeft / 60)}:{String(accountSecondsLeft % 60).padStart(2, "0")} · sirve para un solo teléfono, que queda en
+                Sincronizar → dispositivos
+              </span>
+            </div>
+          </div>
+        ) : accountCode ? (
+          <p className="phone-warn">El QR venció. Pide uno nuevo.</p>
+        ) : null}
+      </div>
+
       <div className="settings-card">
         <div className="settings-row">
           <SettingsRowText label="Usar Workspaces desde el teléfono" hint="Abre una página en tu red local para ver las sesiones, contestarlas, detener una corrida y responder permisos. Solo entra un teléfono emparejado." />

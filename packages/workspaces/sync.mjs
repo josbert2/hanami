@@ -11,6 +11,7 @@
 // workspace (its folder is always ~/bots/…, so it needs no picking) and every file of their folder (SOUL, MEMORY,
 // memory/, skills, connectors, avatar). Connector logins travel too (only those: your Claude login, in the same file,
 // stays), encrypted with the credentials key.
+import QRCode from "qrcode";
 import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, statSync, unlinkSync, watch, writeFileSync } from "node:fs";
 import { Resolver, lookup as systemLookup } from "node:dns";
@@ -895,6 +896,15 @@ export const logoutSync = async () => {
   reschedule();
   notify();
   return publicStatus();
+};
+// Un QR para que el teléfono entre a esta misma cuenta sin contraseña: Lens Sync da un código de un solo uso (2 min) y
+// la app de iOS lo abre con workspaces://entrar (desde su lector o desde la cámara del iPhone).
+export const phoneLoginCode = async () => {
+  if (!isActive()) throw new Error("Primero inicia sesión en Sincronizar.");
+  const { code, expiresAt } = await requestJson("/auth/phone-code", { method: "POST" });
+  const link = `workspaces://entrar?servidor=${encodeURIComponent(config.url)}&codigo=${encodeURIComponent(code)}`;
+  const qr = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  return { expiresAt, link, qr, email: config.email };
 };
 export const changeSyncPassword = ({ current, next }) => requestJson("/auth/password", { method: "POST", body: { current, next } });
 export const syncDevices = async () => (await requestJson("/devices")).devices;
