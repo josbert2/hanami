@@ -33,6 +33,18 @@ const ALLOWED = [
   ["POST", /^\/api\/runs\/[\w-]+\/stop$/],
   ["GET", /^\/api\/permissions$/],
   ["POST", /^\/api\/permissions\/[\w-]+$/],
+  // Bots y sus salas de grupo: verlos, abrir su chat (un workspace más), leer su alma y memoria, editar la memoria,
+  // olvidar una línea, pausarlos y ver qué aprendió cada chat.
+  ["GET", /^\/api\/bots$/],
+  ["PATCH", /^\/api\/bots\/[\w-]+$/],
+  ["GET", /^\/api\/bots\/[\w-]+\/avatar$/],
+  ["POST", /^\/api\/bots\/[\w-]+\/abrir$/],
+  ["GET", /^\/api\/bots\/[\w-]+\/aprendizaje$/],
+  ["GET", /^\/api\/bots\/[\w-]+\/archivos\/(SOUL|MEMORY)\.md$/],
+  ["PUT", /^\/api\/bots\/[\w-]+\/archivos\/MEMORY\.md$/],
+  ["POST", /^\/api\/bots\/[\w-]+\/memoria\/olvidar$/],
+  ["GET", /^\/api\/bot-grupos$/],
+  ["POST", /^\/api\/bot-grupos\/[\w-]+\/abrir$/],
 ];
 
 // The account relay (phone-relay.mjs) answers phones with this same list.
