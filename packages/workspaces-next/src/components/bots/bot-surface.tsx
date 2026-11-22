@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
@@ -343,12 +343,49 @@ const ACCOUNT_WAIT_MS = 5 * 60_000;
 // Conectores (como en Orca): sin ninguno, los cuatro logos y «Agregar conector»; con alguno, la lista para quitarlos.
 // Iniciar sesión en un conector desde aquí (server: mcp-login.mjs): abre la autorización en otra pestaña y pregunta
 // cada 2 s hasta que Claude Code guarda la sesión. Con sesión, el mismo botón la cierra.
+// Como el «Finish in your browser» de Orca: mientras el login del conector sigue abierto en el navegador.
+const LoginWaitDialog = ({ connector, onOpenPage, onClose }: { connector: BotConnector; onOpenPage: () => void; onClose: () => void }) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialogRef.current?.showModal();
+  }, []);
+  const app = BOT_APPS.find((entry) => entry.id === connector.id);
+  const name = app?.name ?? connector.id;
+  return (
+    <dialog ref={dialogRef} className="bot-login-dialog" onCancel={onClose} onClick={(event) => event.target === dialogRef.current && onClose()} aria-label={`Iniciar sesión en ${name}`}>
+      <button type="button" className="bot-login-dialog-x" onClick={onClose} aria-label="Cerrar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+      </button>
+      {app ? <AppLogo logo={app.logo} /> : <span className="bot-app-logo is-md is-blank"><LinkIcon /></span>}
+      <strong>Termina en tu navegador</strong>
+      <p>
+        <svg className="bot-login-spin" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.6" /><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+        Inicia sesión en {name} y permite el acceso.
+      </p>
+      <div className="bot-login-dialog-actions">
+        <button type="button" className="bot-login-dialog-close" onClick={onClose}>
+          Cerrar
+        </button>
+        <button type="button" className="bot-login-dialog-open" onClick={onOpenPage}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          Abrir la página otra vez
+        </button>
+      </div>
+    </dialog>
+  );
+};
+
 const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: BotConnector; onWaiting?: (isWaiting: boolean) => void }) => {
   const queryClient = useQueryClient();
   const [isWaiting, setIsWaiting] = useState(false);
   // La página de login que se abrió, para «Abrir la página otra vez» como en Orca si cerraste la pestaña.
   const [pageUrl, setPageUrl] = useState("");
   useEffect(() => onWaiting?.(isWaiting), [isWaiting]);
+  const [isDialogClosed, setIsDialogClosed] = useState(false);
+  const openPage = () => {
+    const tab = window.open(pageUrl, "_blank");
+    if (tab) tab.opener = null;
+  };
   const [error, setError] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: botConnectorsKey(bot.id) });
   const [isWaitingAccount, setIsWaitingAccount] = useState(false);
@@ -400,6 +437,7 @@ const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: B
     try {
       const { url } = await apiRequest<{ url: string }>(`/bots/${bot.id}/conectores/${connector.id}/login`, { method: "POST" });
       setPageUrl(url);
+      setIsDialogClosed(false);
       const tab = window.open(url, "_blank");
       if (tab) tab.opener = null;
       else setError("El navegador bloqueó la ventana. Permite ventanas emergentes y vuelve a tocar «Iniciar sesión».");
@@ -423,7 +461,7 @@ const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: B
   return (
     <span className="bot-connector-auth-wrap">
       {isWaiting && pageUrl ? (
-        <button type="button" className="bot-connector-auth" onClick={() => { const tab = window.open(pageUrl, "_blank"); if (tab) tab.opener = null; }}>
+        <button type="button" className="bot-connector-auth" onClick={openPage}>
           Abrir la página otra vez
         </button>
       ) : (
@@ -432,6 +470,7 @@ const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: B
         </button>
       )}
       {error ? <em className="bot-connector-auth-error" title={error}>{error}</em> : null}
+      {isWaiting && pageUrl && !isDialogClosed ? <LoginWaitDialog connector={connector} onOpenPage={openPage} onClose={() => setIsDialogClosed(true)} /> : null}
     </span>
   );
 };

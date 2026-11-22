@@ -569,3 +569,23 @@ img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit:
 .surface-bot .bot-connector-detail-head .bot-connector-auth:not(.is-on):hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
 .surface-bot .bot-connector-detail-head .bot-connector-dots { width: 32px; height: 28px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; }
 .bot-connector-facts { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; }
+
+/* Modal «Termina en tu navegador» mientras el login del conector sigue abierto, como Orca. */
+.surface-bot .bot-login-dialog { width: min(440px, calc(100vw - 32px)); padding: 36px 28px 24px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; background: #171717; color: #f5f5f4; font-family: Inter, system-ui, sans-serif; text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.surface-bot .bot-login-dialog[open] { display: flex; flex-direction: column; align-items: center; animation: bot-group-in 180ms ease-out; }
+.surface-bot .bot-login-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+.surface-bot .bot-login-dialog .bot-app-logo { width: 44px; height: 44px; border-radius: 12px; }
+.surface-bot .bot-login-dialog strong { margin-top: 16px; font-size: 15px; font-weight: 600; }
+.surface-bot .bot-login-dialog p { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0; color: rgba(245, 245, 244, 0.55); font-size: 13px; }
+.surface-bot .bot-login-spin { flex: none; width: 13px; height: 13px; color: rgba(245, 245, 244, 0.8); animation: bot-deleg-spin 900ms linear infinite; }
+.surface-bot .bot-login-dialog-x { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: rgba(245, 245, 244, 0.6); cursor: pointer; }
+.surface-bot .bot-login-dialog-x:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
+.surface-bot .bot-login-dialog-x svg { width: 15px; height: 15px; }
+.surface-bot .bot-login-dialog-actions { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+.surface-bot .bot-login-dialog-actions button { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 8px; color: #f5f5f4; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
+.surface-bot .bot-login-dialog-actions button:active { transform: scale(0.97); }
+.surface-bot .bot-login-dialog-close { border: 0; background: none; }
+.surface-bot .bot-login-dialog-close:hover { background: rgba(255, 255, 255, 0.06); }
+.surface-bot .bot-login-dialog-open { border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); }
+.surface-bot .bot-login-dialog-open:hover { background: rgba(255, 255, 255, 0.08); }
+.surface-bot .bot-login-dialog-open svg { width: 14px; height: 14px; }
