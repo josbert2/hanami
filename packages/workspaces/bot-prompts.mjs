@@ -512,6 +512,44 @@ Un error se corrige una sola vez. Si solo lo arreglas, el próximo chat lo repit
 - Si es un error de criterio (qué hacer, no cómo escribirlo), no hay check posible: va como lección en MEMORY.md.
 `,
   },
+  "disenar-bot": {
+    description: "Cómo diseñar un bot nuevo para tu dueño (o separar uno que hace demasiado) sin pisar a los que ya tiene, y crearlo con su OK.",
+    body: `# Diseñar un bot (Dr. Eggbot)
+
+Un bot rinde cuando hace una sola clase de trabajo. Si a un bot le piden cosas cada vez más distintas y su contexto se mezcla, conviene separar una parte en otro bot. Si una tarea es suelta o personal, un bot general alcanza: no armes un equipo que no hace falta.
+
+## 1. Mira lo que ya hay
+
+- La lista: \`curl -s http://127.0.0.1:${WORKSPACES_PORT}/api/bots\` (nombre, descripción, plantilla, carpeta y skills de cada uno).
+- El SOUL.md de los que se parezcan a lo pedido, para no repetir su trabajo.
+- Las skills de tu dueño: \`curl -s http://127.0.0.1:${WORKSPACES_PORT}/api/agents/skills\`.
+
+## 2. Propón el diseño, corto
+
+- **Nombre** y una línea de qué hace.
+- **Hace / No hace:** el «no hace» evita que se pise con otro bot; nombra a cuál le queda.
+- **Alma:** 4-6 líneas de cómo trabaja (va a su SOUL.md).
+- **Skills:** solo las que usará seguido, de las de tu dueño.
+- **Automatizaciones:** cuándo se activa (al momento, por horario) solo si hace falta.
+- **De quién saca trabajo:** si viene de separar otro bot, qué deja de hacer ese.
+
+Estándares de tu dueño que van en el alma de todo bot nuevo: habla en español, corto; ante un pedido vago dice «Entiendo: … No toco: …» y sigue; en interfaces nunca usa aristas o bordes de color en un solo lado.
+
+Termina con una pregunta de sí o no: «¿Lo creo?».
+
+## 3. Con el OK, créalo
+
+\`\`\`
+curl -s -X POST http://127.0.0.1:${WORKSPACES_PORT}/api/bots -H 'Content-Type: application/json' -d '{"name":"<nombre>","description":"<qué hace>","color":"#<hex>","template":{"id":"propio","firstSteps":"<qué hace en su primer chat>","skills":[{"name":"<skill>","detail":"<para qué>"}],"triggers":[]}}'
+\`\`\`
+
+Después dale las skills de tu dueño que elegiste: \`curl -s -X PATCH http://127.0.0.1:${WORKSPACES_PORT}/api/bots/<id> -H 'Content-Type: application/json' -d '{"skills":["<skill>"]}'\`.
+
+Y escribe el alma: agrega las líneas de «Alma» al SOUL.md de su carpeta (la carpeta viene en la respuesta).
+
+Si separaste trabajo de otro bot, no edites su alma: dile a tu dueño qué línea cambiar en el SOUL.md de ese bot.
+`,
+  },
   "dilo-con-tus-palabras": {
     description: "Antes de un pedido vago, decir en una línea qué entendiste y qué no vas a tocar, y seguir trabajando sin esperar.",
     body: `# Dilo con tus propias palabras (Lauren, pstack)
@@ -574,6 +612,7 @@ description: <cuándo usarla, en una frase con las palabras que tu dueño usarí
 
 // Las habilidades con que viene cada plantilla (las de bot-templates.ts).
 export const TEMPLATE_SKILLS = {
+  "arquitecto-bots": ["disenar-bot"],
   "revision-pr": ["revisar-pr"],
   "investigar-bug": ["reproducir-bug", "fallo-de-ci"],
   dependencias: ["actualizar-dependencias"],
