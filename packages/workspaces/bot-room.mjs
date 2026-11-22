@@ -50,7 +50,7 @@ const runTurn = async ({ bot, prompt, resume, model, signal, env }) => {
   try {
     for await (const message of query({
       prompt,
-      options: { cwd: bot.folder, ...(resume ? { resume } : {}), ...(model ? { model } : {}), permissionMode: "default", canUseTool: botPermission(bot), mcpServers: botMcpServers(bot.id), abortController, settingSources: ["user", "project", "local"], env, stderr: (data) => process.stderr.write(`[sala · ${bot.name}] ${data}`) },
+      options: { cwd: bot.folder, ...(resume ? { resume } : {}), ...(model ? { model } : {}), permissionMode: "default", canUseTool: botPermission(bot), mcpServers: botMcpServers(bot.id), abortController, settingSources: ["project", "local"], env, stderr: (data) => process.stderr.write(`[sala · ${bot.name}] ${data}`) },
     })) {
       if (message.session_id) sessionId = message.session_id;
       if (message.type === "result") reply = message.subtype === "success" ? String(message.result ?? "").trim() : "";

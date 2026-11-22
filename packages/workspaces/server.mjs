@@ -2512,7 +2512,9 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       }],
     },
     }),
-    settingSources: ["user", "project", "local"],
+    // Un bot solo carga lo de su carpeta: tu CLAUDE.md global, tus carpetas extra y tus skills de usuario son tuyos y
+    // le meterían proyectos ajenos (ERP, el vault, Kaneo) en la cabeza.
+    settingSources: workspace.bot ? ["project", "local"] : ["user", "project", "local"],
     ...(isChromeOn ? { extraArgs: { chrome: null } } : {}),
     ...(deniedConnectorsFor(studioDirectory).length ? { managedSettings: { deniedMcpServers: deniedConnectorsFor(studioDirectory).map((serverName) => ({ serverName })) } } : {}),
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
