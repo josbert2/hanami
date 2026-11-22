@@ -40,6 +40,7 @@ import { addedFacts, factKey, forgetFact, logLearning, memoryFilesSince, readLea
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
 import { finishOwnLogin } from "./mcp-oauth.mjs";
+import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
@@ -5323,6 +5324,13 @@ const route = async (request, response) => {
     const result = addBotConnector(parts[2], { connectorId: body.id, url: body.url });
     if (result.error) throw new HttpError(400, result.error);
     return sendJson(response, 200, { connectors: result.connectors, github: await githubLogin() });
+  }
+  // Refero (refero.mjs): la lista de fichas de estilo y el markdown de cada una.
+  if (parts[1] === "refero" && !parts[2] && method === "GET") return sendJson(response, 200, { items: listRefero() });
+  if (parts[1] === "refero" && parts[2] && !parts[3] && method === "GET") {
+    const markdown = readRefero(parts[2]);
+    if (markdown === null) throw new HttpError(404, "Esa ficha no existe");
+    return sendJson(response, 200, { markdown });
   }
   // El regreso del login propio de un conector (mcp-oauth.mjs): el navegador vuelve aquí con el código.
   if (parts[1] === "mcp-oauth" && parts[2] === "callback" && method === "GET") {
