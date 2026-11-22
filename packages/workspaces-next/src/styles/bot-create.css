@@ -587,5 +587,6 @@ img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit:
 .surface-bot .bot-login-dialog-close { border: 0; background: none; }
 .surface-bot .bot-login-dialog-close:hover { background: rgba(255, 255, 255, 0.06); }
 .surface-bot .bot-login-dialog-open { border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); }
-.surface-bot .bot-login-dialog-open:hover { background: rgba(255, 255, 255, 0.08); }
+.surface-bot .bot-login-dialog-open:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.surface-bot .bot-login-dialog-open:disabled { opacity: 0.5; cursor: default; }
 .surface-bot .bot-login-dialog-open svg { width: 14px; height: 14px; }

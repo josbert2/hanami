@@ -344,7 +344,7 @@ const ACCOUNT_WAIT_MS = 5 * 60_000;
 // Iniciar sesión en un conector desde aquí (server: mcp-login.mjs): abre la autorización en otra pestaña y pregunta
 // cada 2 s hasta que Claude Code guarda la sesión. Con sesión, el mismo botón la cierra.
 // Como el «Finish in your browser» de Orca: mientras el login del conector sigue abierto en el navegador.
-const LoginWaitDialog = ({ connector, onOpenPage, onClose }: { connector: BotConnector; onOpenPage: () => void; onClose: () => void }) => {
+const LoginWaitDialog = ({ connector, onOpenPage, onClose }: { connector: BotConnector; onOpenPage?: () => void; onClose: () => void }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -366,7 +366,7 @@ const LoginWaitDialog = ({ connector, onOpenPage, onClose }: { connector: BotCon
         <button type="button" className="bot-login-dialog-close" onClick={onClose}>
           Cerrar
         </button>
-        <button type="button" className="bot-login-dialog-open" onClick={onOpenPage}>
+        <button type="button" className="bot-login-dialog-open" onClick={onOpenPage} disabled={!onOpenPage}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           Abrir la página otra vez
         </button>
@@ -375,13 +375,14 @@ const LoginWaitDialog = ({ connector, onOpenPage, onClose }: { connector: BotCon
   );
 };
 
-const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: BotConnector; onWaiting?: (isWaiting: boolean) => void }) => {
+const ConnectorSignIn = ({ bot, connector, onWaiting, autoStart }: { bot: Bot; connector: BotConnector; onWaiting?: (isWaiting: boolean) => void; autoStart?: boolean }) => {
   const queryClient = useQueryClient();
   const [isWaiting, setIsWaiting] = useState(false);
   // La página de login que se abrió, para «Abrir la página otra vez» como en Orca si cerraste la pestaña.
   const [pageUrl, setPageUrl] = useState("");
   useEffect(() => onWaiting?.(isWaiting), [isWaiting]);
   const [isDialogClosed, setIsDialogClosed] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const openPage = () => {
     const tab = window.open(pageUrl, "_blank");
     if (tab) tab.opener = null;
@@ -432,6 +433,15 @@ const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: B
   };
   const signIn = async () => {
     setError("");
+    setIsDialogClosed(false);
+    setIsStarting(true);
+    try {
+      await startSignIn();
+    } finally {
+      setIsStarting(false);
+    }
+  };
+  const startSignIn = async () => {
     if (!(await askForAccount())) return;
     // Sin pestaña previa en «about:blank»: en Windows esa URL la abre el sistema y sale «Obtener una aplicación…».
     try {
@@ -446,6 +456,9 @@ const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: B
       setError(caught instanceof Error ? caught.message : String(caught));
     }
   };
+  useEffect(() => {
+    if (autoStart) void signIn().catch((caught: Error) => setError(caught.message));
+  }, []);
   const signOut = useMutation({
     mutationFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${connector.id}/logout`, { method: "POST" }),
     onSuccess: (result) => queryClient.setQueryData(botConnectorsKey(bot.id), result),
@@ -470,7 +483,7 @@ const ConnectorSignIn = ({ bot, connector, onWaiting }: { bot: Bot; connector: B
         </button>
       )}
       {error ? <em className="bot-connector-auth-error" title={error}>{error}</em> : null}
-      {isWaiting && pageUrl && !isDialogClosed ? <LoginWaitDialog connector={connector} onOpenPage={openPage} onClose={() => setIsDialogClosed(true)} /> : null}
+      {(isStarting || (isWaiting && pageUrl)) && !isDialogClosed ? <LoginWaitDialog connector={connector} onOpenPage={pageUrl ? openPage : undefined} onClose={() => setIsDialogClosed(true)} /> : null}
     </span>
   );
 };
@@ -481,13 +494,26 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
   const [openId, setOpenId] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isWaitingLogin, setIsWaitingLogin] = useState(false);
+  // La app recién agregada desde el catálogo que pide sesión: su detalle arranca el login solo.
+  const [autoSignInId, setAutoSignInId] = useState<string | null>(null);
   const connectors = useQuery({ queryKey: botConnectorsKey(bot.id), queryFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores`) });
   const remove = useMutation({
     mutationFn: (id: string) => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${id}`, { method: "DELETE" }),
     onSuccess: (result) => queryClient.setQueryData(botConnectorsKey(bot.id), result),
   });
   const list = connectors.data?.connectors ?? [];
-  const dialog = isAdding ? <BotAppsDialog bot={bot} data={connectors.data} onClose={() => setIsAdding(false)} /> : null;
+  const dialog = isAdding ? <BotAppsDialog
+        bot={bot}
+        data={connectors.data}
+        onClose={() => setIsAdding(false)}
+        onAdded={(connector) => {
+          const app = BOT_APPS.find((entry) => entry.id === connector.id);
+          if (!connector.auth || connector.auth === "ok" || app?.signIn === "none") return;
+          setIsAdding(false);
+          setOpenId(connector.id);
+          setAutoSignInId(connector.id);
+        }}
+      /> : null;
   if (connectors.isLoading) return <div className="bot-panel-scroll" />;
   if (!list.length)
     return (
@@ -533,7 +559,7 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
             <strong>{name}</strong>
             {canSignIn && !signedIn && isWaitingLogin ? <em>Termina en el navegador</em> : canSignIn && !signedIn ? <em className="bot-connector-warn">Falta iniciar sesión</em> : <em>{signedIn ? "Sesión iniciada" : "Conectado"}</em>}
           </span>
-          {canSignIn && !signedIn ? <ConnectorSignIn bot={bot} connector={open} onWaiting={setIsWaitingLogin} /> : null}
+          {canSignIn && !signedIn ? <ConnectorSignIn bot={bot} connector={open} onWaiting={setIsWaitingLogin} autoStart={autoSignInId === open.id} /> : null}
           <div className="bot-connector-menu-wrap">
             <button type="button" className="bot-connector-dots" aria-label={`Opciones de ${name}`} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>

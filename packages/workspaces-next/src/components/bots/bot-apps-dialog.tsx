@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { apiRequest } from "@/api/client";
 import { ActivityIcon, AddIcon, BriefcaseIcon, CategoryIcon, ChatIcon, CloseIcon, CodeIcon, DocumentIcon, FlashIcon, LinkIcon, MailIcon, SearchIcon, TickIcon } from "./bot-icons";
-import { APP_CATEGORIES, type AppCategory, appLogo, BOT_APPS, type BotApp, botConnectorsKey, type BotConnectorsResponse, COMPOSIO_APPS } from "./bot-apps";
+import { APP_CATEGORIES, type AppCategory, appLogo, BOT_APPS, type BotApp, botConnectorsKey, type BotConnector, type BotConnectorsResponse, COMPOSIO_APPS } from "./bot-apps";
 import { BotHooks } from "./bot-hooks";
 import { ComposioSection } from "./bot-composio";
 import type { Bot } from "./bots-query";
@@ -21,7 +21,7 @@ export const AppLogo = ({ logo, size = "md" }: { logo: string; size?: "sm" | "md
   </span>
 );
 
-export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConnectorsResponse | undefined; onClose: () => void }) => {
+export const BotAppsDialog = ({ bot, data, onClose, onAdded }: { bot: Bot; data: BotConnectorsResponse | undefined; onClose: () => void; onAdded?: (connector: BotConnector) => void }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -42,8 +42,11 @@ export const BotAppsDialog = ({ bot, data, onClose }: { bot: Bot; data: BotConne
   const save = (result: BotConnectorsResponse) => queryClient.setQueryData(botConnectorsKey(bot.id), result);
   const add = useMutation({
     mutationFn: (body: { id: string; url: string }) => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores`, { method: "POST", body }),
-    onSuccess: (result) => {
+    onSuccess: (result, body) => {
       save(result);
+      // Si la app pide sesión, el panel sigue con su login (el modal «Termina en tu navegador») en vez de dejarla a medias.
+      const added = result.connectors.find((connector) => connector.id === body.id);
+      if (added && onAdded) onAdded(added);
       setIsByUrl(false);
       setUrlName("");
       setUrl("");
