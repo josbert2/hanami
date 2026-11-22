@@ -429,6 +429,7 @@ const ConnectorSignIn = ({ bot, connector }: { bot: Bot; connector: BotConnector
 const BotConnectors = ({ bot }: { bot: Bot }) => {
   const queryClient = useQueryClient();
   const [isAdding, setIsAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
   const connectors = useQuery({ queryKey: botConnectorsKey(bot.id), queryFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores`) });
   const remove = useMutation({
     mutationFn: (id: string) => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${id}`, { method: "DELETE" }),
@@ -458,41 +459,56 @@ const BotConnectors = ({ bot }: { bot: Bot }) => {
     );
   return (
     <div className="bot-panel-scroll">
-      <p className="bot-panel-label">
-        Conectores
-        <span>{list.length}</span>
-      </p>
-      <div className="bot-panel-card">
+      <div className="bot-connectors-head">
+        <p>Conectores</p>
+        <button type="button" className="bot-connectors-head-add" onClick={() => setIsAdding(true)}>
+          <AddIcon />
+          Agregar
+        </button>
+      </div>
+      <div className="bot-connector-list">
         {connectors.data?.github ? (
-          <div className="bot-connector-row">
-            <AppLogo logo="github" size="sm" />
-            <span className="bot-panel-row-text">
-              <strong>GitHub</strong>
-              <em>Como @{connectors.data.github}, con gh</em>
-            </span>
+          <div className="bot-connector-card">
+            <div className="bot-connector-row">
+              <AppLogo logo="github" size="sm" />
+              <span className="bot-panel-row-text">
+                <strong>GitHub</strong>
+                <em>Como @{connectors.data.github}, con gh</em>
+              </span>
+            </div>
           </div>
         ) : null}
         {list.map((connector) => {
           const app = BOT_APPS.find((entry) => entry.id === connector.id);
+          const name = app?.name ?? (connector.id === "composio" ? "Composio" : connector.id);
+          const canSignIn = Boolean(connector.auth) && connector.id !== "composio" && app?.signIn !== "none";
+          const isOpen = openId === connector.id;
           return (
-            <div key={connector.id} className="bot-connector-row">
-              {app || connector.id === "composio" ? <AppLogo logo={app?.logo ?? "composio"} size="sm" /> : <span className="bot-app-logo is-sm is-blank"><LinkIcon /></span>}
-              <span className="bot-panel-row-text">
-                <strong>{app?.name ?? (connector.id === "composio" ? "Composio" : connector.id)}</strong>
-                <em title={connector.command}>{connectorLine(connector, app)}</em>
-              </span>
-              {connector.auth && connector.id !== "composio" && app?.signIn !== "none" ? <ConnectorSignIn bot={bot} connector={connector} /> : null}
-              <button type="button" className="bot-connector-remove" onClick={() => remove.mutate(connector.id)} aria-label={`Quitar ${app?.name ?? connector.id}`} disabled={remove.isPending}>
-                <TrashIcon />
-              </button>
+            <div key={connector.id} className="bot-connector-card" data-open={isOpen}>
+              <div className="bot-connector-row">
+                {app || connector.id === "composio" ? <AppLogo logo={app?.logo ?? "composio"} size="sm" /> : <span className="bot-app-logo is-sm is-blank"><LinkIcon /></span>}
+                <span className="bot-panel-row-text">
+                  <strong>{name}</strong>
+                  <em title={connector.command}>{connector.auth === "ok" ? "Sesión iniciada" : connectorLine(connector, app)}</em>
+                </span>
+                {canSignIn && connector.auth !== "ok" ? <ConnectorSignIn bot={bot} connector={connector} /> : null}
+                <button type="button" className="bot-connector-more" aria-expanded={isOpen} aria-label={`Opciones de ${name}`} onClick={() => setOpenId(isOpen ? null : connector.id)}>
+                  <ChevronIcon />
+                </button>
+              </div>
+              {isOpen ? (
+                <div className="bot-connector-actions">
+                  {canSignIn && connector.auth === "ok" ? <ConnectorSignIn bot={bot} connector={connector} /> : null}
+                  <button type="button" className="bot-connector-remove" onClick={() => remove.mutate(connector.id)} disabled={remove.isPending}>
+                    <TrashIcon />
+                    Quitar
+                  </button>
+                </div>
+              ) : null}
             </div>
           );
         })}
       </div>
-      <button type="button" className="bot-connectors-add is-inline" onClick={() => setIsAdding(true)}>
-        <AddIcon />
-        Agregar conector
-      </button>
       {dialog}
     </div>
   );

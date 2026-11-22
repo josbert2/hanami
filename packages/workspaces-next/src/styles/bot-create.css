@@ -520,3 +520,21 @@ img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit:
 /* Bots en el menú «@» del composer: su mascota sobre su color, del tamaño de los avatares de agente. */
 .menu-icon .menu-bot { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; }
 .menu-icon .menu-bot[src*="/mascotas/trazo/"] { padding: 2px; object-fit: contain; }
+
+/* Conectores en tarjetas: título con «+ Agregar» a la derecha y una tarjeta por conector con su estado y chevron. */
+.bot-connectors-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 4px 10px; }
+.bot-connectors-head p { margin: 0; font-size: 14px; font-weight: 600; color: #f5f5f4; }
+.surface-bot .bot-connectors-head-add { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: #f5f5f4; font: 500 13px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out; }
+.surface-bot .bot-connectors-head-add:hover { background: rgba(255, 255, 255, 0.06); }
+.surface-bot .bot-connectors-head-add svg { width: 13px; height: 13px; fill: currentColor; }
+.bot-connector-list { display: flex; flex-direction: column; gap: 8px; }
+.bot-connector-card { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: #161616; }
+.bot-connector-card .bot-connector-row { padding: 12px; }
+.bot-connector-card .bot-panel-row-text strong { font-size: 14px; }
+.surface-bot .bot-connector-more { display: grid; place-items: center; width: 28px; height: 28px; margin-left: auto; border: 0; border-radius: 8px; background: none; color: rgba(245, 245, 244, 0.5); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.surface-bot .bot-connector-more:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
+.surface-bot .bot-connector-more svg { width: 14px; height: 14px; fill: currentColor; transition: transform 160ms ease-out; }
+.surface-bot .bot-connector-more[aria-expanded="true"] svg { transform: rotate(90deg); }
+.bot-connector-card .bot-connector-auth-wrap + .bot-connector-more { margin-left: 0; }
+.bot-connector-actions { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 52px; }
+.surface-bot .bot-connector-actions .bot-connector-remove { width: auto; height: 28px; margin: 0; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; opacity: 1; font: 500 12.5px Inter, system-ui, sans-serif; }
