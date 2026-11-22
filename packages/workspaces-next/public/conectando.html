@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Abriendo el inicio de sesión…</title>
+<!-- Pestaña de espera para el login de un conector: se abre en el mismo clic (así el navegador no la bloquea) y Workspaces la lleva a la página de la app cuando tiene la URL. -->
+<style>
+  html, body { height: 100%; margin: 0; background: #0b0b0d; color: rgba(245, 245, 244, 0.6); font: 14px Inter, system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  p { display: inline-flex; align-items: center; gap: 10px; margin: 0; }
+  svg { width: 14px; height: 14px; animation: spin 900ms linear infinite; }
+  @keyframes spin { to { rotate: 1turn; } }
+</style>
+</head>
+<body>
+<p><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity="0.25" stroke-width="1.6"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>Abriendo el inicio de sesión…</p>
+</body>
+</html>

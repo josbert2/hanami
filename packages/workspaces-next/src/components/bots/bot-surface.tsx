@@ -11,7 +11,7 @@ import { composerActions } from "@/components/composer/composer-store";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
-import { BOT_APPS, type BotConnector, botConnectorsKey, type BotConnectorsResponse, connectorLine } from "./bot-apps";
+import { BOT_APPS, type BotConnector, botConnectorsKey, type BotConnectorsResponse, connectorLine, dropLoginTab, openLoginTab, takeLoginTab } from "./bot-apps";
 import { AppLogo, BotAppsDialog } from "./bot-apps-dialog";
 import { formatWhen } from "@/utils/format-when";
 import {
@@ -408,6 +408,8 @@ const ConnectorSignIn = ({ bot, connector, onWaiting, autoStart }: { bot: Bot; c
     const sync = await queryClient.fetchQuery(syncStatusQuery).catch(() => null);
     if (sync?.configured) return true;
     const label = BOT_APPS.find((app) => app.id === connector.id)?.name ?? connector.id;
+    // Sin cuenta, la pestaña de espera sobra: primero va el login de Lens Sync.
+    dropLoginTab();
     const isConfirmed = await confirmAction({
       title: `Conectar ${bot.name} a ${label}`,
       detail: `${label} se guarda en tu cuenta de Lens Sync para usarlo en todas tus PCs. Inicia sesión para seguir.`,
@@ -431,7 +433,9 @@ const ConnectorSignIn = ({ bot, connector, onWaiting, autoStart }: { bot: Bot; c
     setError("No terminaste de iniciar sesión. Vuelve a intentarlo.");
     return false;
   };
-  const signIn = async () => {
+  // Con un clic propio abre ya la pestaña de espera; si viene de «Agregar», esa pestaña ya la abrió el catálogo.
+  const signIn = async (isClick = true) => {
+    if (isClick) openLoginTab();
     setError("");
     setIsDialogClosed(false);
     setIsStarting(true);
@@ -439,16 +443,18 @@ const ConnectorSignIn = ({ bot, connector, onWaiting, autoStart }: { bot: Bot; c
       await startSignIn();
     } finally {
       setIsStarting(false);
+      dropLoginTab();
     }
   };
   const startSignIn = async () => {
     if (!(await askForAccount())) return;
-    // Sin pestaña previa en «about:blank»: en Windows esa URL la abre el sistema y sale «Obtener una aplicación…».
     try {
       const { url } = await apiRequest<{ url: string }>(`/bots/${bot.id}/conectores/${connector.id}/login`, { method: "POST" });
       setPageUrl(url);
       setIsDialogClosed(false);
-      const tab = window.open(url, "_blank");
+      const waiting = takeLoginTab();
+      if (waiting) waiting.location.href = url;
+      const tab = waiting ?? window.open(url, "_blank");
       if (tab) tab.opener = null;
       else setError("El navegador bloqueó la ventana. Permite ventanas emergentes y vuelve a tocar «Iniciar sesión».");
       setIsWaiting(true);
@@ -457,7 +463,7 @@ const ConnectorSignIn = ({ bot, connector, onWaiting, autoStart }: { bot: Bot; c
     }
   };
   useEffect(() => {
-    if (autoStart) void signIn().catch((caught: Error) => setError(caught.message));
+    if (autoStart) void signIn(false).catch((caught: Error) => setError(caught.message));
   }, []);
   const signOut = useMutation({
     mutationFn: () => apiRequest<BotConnectorsResponse>(`/bots/${bot.id}/conectores/${connector.id}/logout`, { method: "POST" }),

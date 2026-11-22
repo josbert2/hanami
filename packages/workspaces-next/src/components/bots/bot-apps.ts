@@ -74,6 +74,22 @@ export const COMPOSIO_APPS: ComposioApp[] = [
 
 export const appLogo = (logo: string) => `/apps/${logo}.svg`;
 
+// El navegador solo deja abrir pestañas en el mismo clic, y la URL del login tarda (Claude Code la arma): la pestaña se
+// abre al tocar, en una página de espera nuestra, y después se lleva al login. Sin «about:blank»: en Windows esa URL la
+// abre el sistema y sale «Obtener una aplicación…».
+let pendingLoginTab: Window | null = null;
+export const openLoginTab = () => {
+  pendingLoginTab?.close();
+  pendingLoginTab = window.open("/conectando.html", "_blank");
+  if (pendingLoginTab) pendingLoginTab.opener = null;
+};
+export const takeLoginTab = () => {
+  const tab = pendingLoginTab && !pendingLoginTab.closed ? pendingLoginTab : null;
+  pendingLoginTab = null;
+  return tab;
+};
+export const dropLoginTab = () => takeLoginTab()?.close();
+
 export interface BotConnector {
   id: string;
   url: string;
