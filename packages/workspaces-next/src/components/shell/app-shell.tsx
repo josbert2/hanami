@@ -42,8 +42,9 @@ export const AppShell = () => {
         {isSidebarNav ? null : <Rail currentView={currentView} />}
         <Sidebar />
         <Conversation />
-        <ToolRail />
         <CurrentView view={currentView} />
+        {/* Después de la vista: fuera de Workspaces el riel sigue a la derecha, solo con el grupo Vistas. */}
+        <ToolRail />
         <EdgeNotes />
         <GlassBackdrop />
         <AfkLayer />

@@ -53,6 +53,75 @@
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip { margin-top: -6px; padding-bottom: 0; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .bots-strip-wrap + .bots-strip-label.is-workspaces { margin-top: -6px; }
 
+/* Pie (mockup manual-20261121-2200-pie-riel-disenador): Resumen, Tablero, Agentes | Ajustes … Perfil, a 34px. El punto
+   de sincronización (el mismo SyncDot, con su panel al pasar o hacer clic) queda sobre la esquina del avatar. */
+.nav-foot-profile { display: contents; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav {
+  & .nav-foot-item { width: 34px; height: 34px; border-radius: 11px; }
+  & .nav-foot-profile { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; }
+  & .nav-foot-profile .rail-profile { margin: 0; }
+  & .nav-foot-profile .rail-status {
+    position: absolute; z-index: 1; right: -2px; bottom: -2px; width: 14px; height: 14px; margin: 0;
+    display: grid; place-items: center; border-radius: 50%; corner-shape: round;
+  }
+  & .nav-foot-profile .rail-status:hover { background: none; }
+  & .nav-foot-profile .rail-status i { width: 8px; height: 8px; border-radius: 50%; corner-shape: round; box-shadow: 0 0 0 2px var(--ground, #1a1a1a); }
+}
+@supports (corner-shape: squircle) {
+  :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-foot-item { corner-shape: squircle; border-radius: 15px; }
+}
+
+/* Pie, pulido: los mismos estados que el riel derecho (ícono #6F7076, hover .045, activo .075 con brillo arriba, foco
+   lima), el perfil al borde derecho (como en el mockup) y el punto de sync recortado sobre la esquina del avatar. Con
+   `.nav-foot` delante para ganarle al color de sidebar-v3.css sin !important. */
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-foot {
+  gap: 2px;
+  & .nav-foot-item {
+    color: #6f7076; border-radius: 11px;
+    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+  }
+  & .nav-foot-item:hover { background: rgb(255 255 255 / 0.045); color: var(--ink, #ededee); }
+  & .nav-foot-item[aria-current="true"] {
+    background: rgb(255 255 255 / 0.075); color: var(--ink, #ededee);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.04);
+  }
+  /* Al apretar se hunde un poco: respuesta inmediata, sin rebote. */
+  & .nav-foot-item:active { transform: scale(0.94); transition-duration: 60ms; }
+  & .nav-foot-item:focus-visible { outline: 2px solid var(--state-working, #d4f36b); outline-offset: 2px; }
+
+  /* Separador como los del riel: más corto y más tenue; 6px de aire a cada lado. */
+  & .nav-foot-sep { height: 16px; margin: 0 4px; background: rgb(255 255 255 / 0.09); }
+  /* El hueco empuja el perfil al borde derecho (las envolturas son display: contents, así que el hueco es hijo del pie). */
+  & .nav-foot-spacer { flex: 1 1 auto; }
+
+  /* Avatar: 28px, anillo fino del color del perfil separado del fondo, en vez del halo de 3.5px. */
+  & .nav-foot-profile .rail-profile {
+    width: 28px; height: 28px; border-radius: 10px;
+    box-shadow: 0 0 0 2px #08090b, 0 0 0 3px color-mix(in srgb, var(--profile, #a78bfa) 45%, transparent);
+    transition: box-shadow 140ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+  }
+  & .nav-foot-profile .rail-profile:hover { transform: none; box-shadow: 0 0 0 2px #08090b, 0 0 0 3px color-mix(in srgb, var(--profile, #a78bfa) 80%, transparent); }
+  & .nav-foot-profile .rail-profile:active { transform: scale(0.94); transition-duration: 60ms; }
+  & .nav-foot-profile .rail-profile:focus-visible { outline: 2px solid var(--state-working, #d4f36b); outline-offset: 4px; }
+  & .nav-foot-profile .rail-profile img { border-radius: inherit; }
+
+  /* Punto de sync: 8px con su centro sobre la curva de la esquina (a 4px del borde del avatar) y recortado con el
+     color del marco, así se lee encima del avatar y no pegado. La zona de 14px sigue siendo la del panel. */
+  & .nav-foot-profile .rail-status { right: -1px; bottom: -1px; cursor: pointer; }
+  & .nav-foot-profile .rail-status i { width: 8px; height: 8px; box-shadow: 0 0 0 2px #08090b; transition: background-color 300ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1); }
+  & .nav-foot-profile .rail-status:hover i { transform: scale(1.25); }
+  & .nav-foot-profile .rail-status:focus-visible { outline: 2px solid var(--state-working, #d4f36b); outline-offset: 1px; }
+}
+@supports (corner-shape: squircle) {
+  :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-foot .nav-foot-item { corner-shape: squircle; border-radius: 15px; }
+  :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-foot .nav-foot-profile .rail-profile { corner-shape: squircle; border-radius: 13px; }
+}
+/* Sin movimiento: los estados cambian de golpe y nada escala. */
+@media (prefers-reduced-motion: reduce) {
+  :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-foot :is(.nav-foot-item, .rail-profile, .rail-status i) { transition: none; transform: none !important; }
+}
+:root:root[data-pref-motion="off"]:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-foot :is(.nav-foot-item, .rail-profile, .rail-status i) { transition: none; transform: none !important; }
+
 /* Flechas para desplazar la tira de bots cuando no caben todos. */
 .bots-strip-wrap { position: relative; flex: none; }
 .bots-strip-arrow {

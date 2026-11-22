@@ -6,6 +6,7 @@ import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { ToolRailBunker } from "./tool-rail-bunker";
 import { ToolRailLens } from "./tool-rail-lens";
 import { RAIL_SLOTS } from "./tool-rail-slot";
+import { ToolRailViews } from "./tool-rail-views";
 import "@/styles/tool-rail.css";
 
 // The right-hand bar (like the Code tab of Claude's app): the side panel's surfaces one click away, the uncommitted
@@ -25,7 +26,15 @@ export const ToolRail = () => {
   const workspaceId = useCurrentWorkspaceId();
   const { isOpen, surface, setOpen, setSurface } = useSidePanel();
   const dirty = useQuery({ ...composerWorkspaceQuery(workspaceId ?? ""), enabled: Boolean(workspaceId) }).data?.git?.dirtyFiles ?? 0;
-  if (!workspaceId) return null;
+  // Sin workspace abierto el riel queda solo con Vistas, abajo (el hueco lo empuja), para no perder Oficina, Director
+  // y Diseño, que ya no están en el pie.
+  if (!workspaceId)
+    return (
+      <nav className="tool-rail is-views-only" aria-label="Vistas" data-tip-side="left">
+        <span className="tool-rail-gap" />
+        <ToolRailViews />
+      </nav>
+    );
 
   const open = (id: SurfaceId) => {
     if (isOpen && surface === id) return setOpen(false);
@@ -56,6 +65,8 @@ export const ToolRail = () => {
       <ToolRailLens />
       <span className="tool-rail-sep" aria-hidden="true" />
       <ToolRailBunker />
+      <span className="tool-rail-sep" aria-hidden="true" />
+      <ToolRailViews />
     </nav>
   );
 };

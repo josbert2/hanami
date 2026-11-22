@@ -1,7 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { NAV_FOOT_ICONS } from "./nav-foot-icons";
 import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
-import { doopQuery } from "@/components/settings/integrations/doop-group";
 import { Mochi } from "@/components/mochi/mochi";
 import { usePaletteStore } from "@/components/palette/palette-store";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
@@ -19,8 +17,9 @@ import { NewWorkspaceSplit } from "./new-workspace-split";
 export const useIsSidebarNav = () => useAppearanceStore((state) => state.values.navStyle !== "rail");
 
 const ARCHIVE_SECTION = "archive";
-// Mockups, Riser, Notas, Pestañas and Copiar live in Ajustes → Herramientas (and Ctrl K).
-const FOOT_VIEWS: View[] = ["summary", "board", "agents", "office", "director", "doop"];
+// Mockups, Riser, Notas, Pestañas and Copiar live in Ajustes → Herramientas (and Ctrl K). Oficina, Director y Diseño,
+// en el riel derecho, grupo Vistas (tool-rail-views.tsx).
+const FOOT_VIEWS: View[] = ["summary", "board", "agents"];
 const FOOT_ITEMS = FOOT_VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 const SearchIcon = () => (
@@ -75,24 +74,16 @@ export const SidebarNavHead = () => {
 export const SidebarNavFoot = () => {
   const currentView = useCurrentView();
   const goToView = useGoToView();
-  // Diseño opens Doop on its own URL (a window named "doop", so clicking again brings the same one back).
-  const doopUrl = useQuery(doopQuery).data?.webUrl ?? "http://localhost:4300";
   return (
     <div className="nav-foot">
       {/* Two groups: the views, then the account (settings, sync, profile). The narrow bar shows each as its own card;
           the wide one lays them out as before (the groups don't box anything there). */}
       <div className="nav-foot-group is-tools">
-        {FOOT_ITEMS.map((item) =>
-          item.view === "doop" ? (
-            <a key={item.view} className="nav-foot-item" data-view={item.view} href={doopUrl} target="doop" rel="noopener" aria-label={item.label} data-tip={`${item.title} · ${doopUrl}`}>
-              {NAV_FOOT_ICONS[item.view] ?? item.icon}
-            </a>
-          ) : (
+        {FOOT_ITEMS.map((item) => (
           <button key={item.view} type="button" className="nav-foot-item" data-view={item.view} aria-current={item.view === currentView} aria-label={item.label} data-tip={item.title} onClick={() => void goToView(item.view)}>
             {NAV_FOOT_ICONS[item.view] ?? item.icon}
           </button>
-          ),
-        )}
+        ))}
       </div>
       <span className="nav-foot-sep" aria-hidden="true" />
       <div className="nav-foot-group is-account">
@@ -100,8 +91,12 @@ export const SidebarNavFoot = () => {
           {NAV_FOOT_ICONS.settings}
         </button>
         <span className="nav-foot-spacer" />
-        <SyncDot />
-        <ProfileButton />
+        {/* El punto de sincronización va sobre el avatar en la barra ancha; en la angosta la envoltura no existe
+            (display: contents) y todo queda como estaba. */}
+        <span className="nav-foot-profile">
+          <SyncDot />
+          <ProfileButton />
+        </span>
       </div>
     </div>
   );

@@ -1,7 +1,9 @@
 /* The right-hand bar and the frame in #08090B, the color of the tab bar, so rail, tabs and this bar read as one frame. */
 .app { background: #08090b; }
 .tool-rail { flex: none; width: 52px; box-sizing: border-box; padding-right: 8px !important; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 14px; background: #08090b; border-left: 1px solid var(--hairline); }
-body:not([data-view="workspaces"]) .tool-rail { display: none; }
+/* Fuera de Workspaces el riel queda solo con Vistas, abajo: el hueco lo empuja. Los slots siguen montados (el header
+   los vuelve a usar al volver), solo ocultos. */
+body:not([data-view="workspaces"]) .tool-rail > :not(.tool-rail-gap, .tool-rail-views) { display: none; }
 .tool-rail-gap { flex: 1; }
 .tool-rail-btn {
   position: relative; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;
@@ -81,6 +83,28 @@ body:not([data-view="workspaces"]) .tool-rail { display: none; }
   top: -3px; right: -5px; background: var(--ink, #ededee); color: #08090b;
   font: 600 9.5px/16px "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px #08090b;
 }
+/* Grupo Vistas al final (mockup manual-20261121-2200-pie-riel-disenador): Oficina, Director y Diseño, que salieron del
+   pie de la barra lateral. Sus íconos son los del pie (rellenos); activo = fondo, sin aristas. */
+.tool-rail-views { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tool-rail a.tool-rail-btn { text-decoration: none; }
+.tool-rail .tool-rail-btn svg.nav-foot-icon { fill: currentColor; stroke: none; }
+.tool-rail .tool-rail-btn[aria-current="true"] {
+  background: rgb(255 255 255 / 0.075); color: var(--ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.04);
+}
+/* Misma línea base que el pie de la barra lateral: el centro del último botón a 29px del borde de abajo, como los
+   ítems de 34px del pie (12px de relleno + 17). El riel tiene 14px + 16, así que baja 1px. */
+.tool-rail-views { margin-bottom: -1px; }
+/* Mismo motion que el pie: el fondo y el color entran en 140ms y al apretar se hunde un poco. */
+.tool-rail :is(.tool-rail-btn, #env-trigger, #open-lens) {
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 160ms cubic-bezier(.2, .8, .2, 1);
+}
+.tool-rail :is(.tool-rail-btn, #env-trigger, #open-lens):active { transform: scale(0.94); transition-duration: 60ms; }
+@media (prefers-reduced-motion: reduce) {
+  .tool-rail :is(.tool-rail-btn, #env-trigger, #open-lens) { transition: none; transform: none !important; }
+}
+:root[data-pref-motion="off"] .tool-rail :is(.tool-rail-btn, #env-trigger, #open-lens) { transition: none; transform: none !important; }
+
 /* Tooltips del rail hacia la izquierda, hacia el contenido. */
 .ui-tooltip[data-side="left"] { transform: translateX(3px) scale(0.96); }
 .ui-tooltip[data-side="left"].is-in { transform: none; }
