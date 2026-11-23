@@ -9,6 +9,9 @@
     "add-device": "node server.mjs add-device"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1175.0",
+    "@aws-sdk/lib-storage": "^3.1175.0",
+    "@aws-sdk/s3-request-presigner": "^3.1175.0",
     "mysql2": "^3.24.5"
   }
 }

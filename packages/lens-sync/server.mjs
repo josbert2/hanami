@@ -2,7 +2,8 @@
 // Lens Sync: the backend that keeps Workspaces the same on every PC. Each PC works on its own files and pushes what
 // changed (one record per agent, note, profile, pedido, preference…); this server keeps the latest version of each
 // record in MySQL and hands every PC whatever changed since it last asked. The newest edit of a record wins (ties go
-// to the device id). Files (attachments) are kept on disk by their SHA-256, so the same file is never stored twice.
+// to the device id). Files (attachments) are kept by their SHA-256, so the same file is never stored twice: in a
+// Cloudflare R2 bucket with R2_* set, on disk otherwise (blobs.mjs).
 //
 // Accounts: email + password (scrypt). There's no sign-up: accounts are made here, from the command line. Logging in
 // from a PC creates a session for that PC (a device with its own token, which can be closed from any other PC); only
@@ -13,13 +14,14 @@
 //   node server.mjs reset-password correo@x.com new temporary password
 //   node server.mjs users | devices             list them
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createWriteStream, mkdirSync, renameSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import mysql from "mysql2/promise";
 import { createMysqlPushStore, createPush, PUSH_TOKENS_TABLE } from "./push.mjs";
 import { createRelay } from "./relay.mjs";
+import { createBlobStore } from "./blobs.mjs";
 
 const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
 const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
@@ -51,7 +53,8 @@ const SCHEMA = [
   PUSH_TOKENS_TABLE,
 ];
 
-mkdirSync(BLOBS_DIRECTORY, { recursive: true });
+const blobStore = createBlobStore(BLOBS_DIRECTORY);
+console.log(`Archivos: ${blobStore.kind === "r2" ? "en R2" : `en disco (${BLOBS_DIRECTORY})`}`);
 const pool = mysql.createPool({ uri: DATABASE_URL, connectionLimit: 8, charset: "utf8mb4", supportBigNumbers: true, bigNumberStrings: false });
 const hasColumn = async (table, column) => Boolean((await pool.query("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", [table, column]))[0].length);
 // Before accounts existed, devices and records had no owner: they get a user_id column (empty until the first account
@@ -224,14 +227,15 @@ const authenticate = async (request) => {
   void pool.query("UPDATE devices SET last_seen = ? WHERE id = ?", [Date.now(), device.id]);
   return device;
 };
-const blobPath = (hash) => join(BLOBS_DIRECTORY, hash.slice(0, 2), hash);
-const hasBlob = async (hash) => Boolean((await pool.query("SELECT 1 FROM blobs WHERE sha256 = ?", [hash]))[0].length) && existsSync(blobPath(hash));
+// With R2 the row is enough (it's only written once the file is up): asking R2 about every hash would make a big
+// «which are missing» check slow. On disk, the file has to be there too.
+const hasBlob = async (hash) => Boolean((await pool.query("SELECT 1 FROM blobs WHERE sha256 = ?", [hash]))[0].length) && (blobStore.kind === "r2" || (await blobStore.exists(hash)));
 
 // Streams an upload to disk while hashing it; it only lands under its name if the hash matches the URL.
 const receiveBlob = (request, hash) =>
   new Promise((resolveBlob, rejectBlob) => {
-    const target = blobPath(hash);
-    mkdirSync(join(BLOBS_DIRECTORY, hash.slice(0, 2)), { recursive: true });
+    const target = blobStore.diskPath(hash);
+    mkdirSync(blobStore.folder(hash), { recursive: true });
     const partial = `${target}.${process.pid}.${Date.now()}.part`;
     const output = createWriteStream(partial);
     const hasher = createHash("sha256");
@@ -413,15 +417,26 @@ const route = async (request, response) => {
         return sendJson(response, 200, { ok: true, existed: true });
       }
       const size = await receiveBlob(request, hash);
+      await blobStore.commit(hash);
       await pool.query("INSERT IGNORE INTO blobs (sha256, size, created_at, device) VALUES (?, ?, ?, ?)", [hash, size, Date.now(), device.id]);
       return sendJson(response, 200, { ok: true, size });
     }
     if (method === "GET" || method === "HEAD") {
-      if (!existsSync(blobPath(hash))) throw new HttpError(404, "No existe");
-      response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": statSync(blobPath(hash)).size, "Cache-Control": "private, max-age=31536000, immutable" });
+      const blob = await blobStore.open(hash, { withBody: method === "GET" });
+      if (!blob) throw new HttpError(404, "No existe");
+      response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": blob.size, "Cache-Control": "private, max-age=31536000, immutable" });
       if (method === "HEAD") return response.end();
-      return void createReadStream(blobPath(hash)).pipe(response);
+      return void blob.stream.pipe(response);
     }
+  }
+  // A link that opens one file straight from R2 for an hour, for sharing it; only for files this account uploaded.
+  if (parts[1] === "blobs" && /^[0-9a-f]{64}$/.test(parts[2] ?? "") && parts[3] === "link" && method === "POST") {
+    const [owned] = await pool.query("SELECT 1 FROM blobs b JOIN devices d ON d.id = b.device WHERE b.sha256 = ? AND d.user_id = ?", [parts[2], device.user_id]);
+    if (!owned.length) throw new HttpError(404, "No existe");
+    const { name } = await readJson(request);
+    const url = await blobStore.signedUrl(parts[2], typeof name === "string" ? name.slice(0, 200) : "");
+    if (!url) throw new HttpError(501, "Los links necesitan R2");
+    return sendJson(response, 200, { url, expiresIn: 3600 });
   }
 
   // This account's PCs: the list, and closing one's session (closing your own is logging out).

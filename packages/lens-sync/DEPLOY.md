@@ -29,6 +29,18 @@ rsync -a --exclude node_modules --exclude .env packages/lens-sync/ root@169.58.2
 ssh root@169.58.238.12 'cd /opt/lens-sync && docker compose up -d --build api'
 ```
 
+## Archivos en R2
+
+Con `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` en `/opt/lens-sync/.env` (una clave S3 que solo abra
+el bucket `lens-sync`), los archivos nuevos van a R2 en vez del volumen `blobs`. Los viejos se siguen sirviendo desde
+disco hasta moverlos:
+
+```sh
+# después de actualizar con R2_* en el .env
+ssh root@169.58.238.12 'cd /opt/lens-sync && docker compose exec api node migrate-blobs-r2.mjs'          # sube lo que falta
+ssh root@169.58.238.12 'cd /opt/lens-sync && docker compose exec api node migrate-blobs-r2.mjs --borrar' # y libera el disco
+```
+
 ## Landing
 
 La raíz de `sync.josbert.dev` es una página estática (`public/`) para descargar la extensión de nueva pestaña. nginx
