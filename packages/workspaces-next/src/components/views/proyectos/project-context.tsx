@@ -84,16 +84,11 @@ const FolderDialog = ({ onClose, onPick }: { onClose: () => void; onPick: (path:
   );
 };
 
-export const ProjectContext = ({ projectId }: { projectId: string }) => {
+// Subir archivos al proyecto: lo usa el detalle entero (soltar en cualquier parte) y el botón «Agregar» de la columna.
+export const useProjectUpload = (projectId: string) => {
   const queryClient = useQueryClient();
-  const context = useQuery(contextQuery(projectId));
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [memoryDraft, setMemoryDraft] = useState<string | null>(null);
-  const [isPickingFolder, setIsPickingFolder] = useState(false);
   const [notice, setNotice] = useState("");
-  const [viewing, setViewing] = useState<string | null>(null);
   const store = (data: ProjectContextData) => queryClient.setQueryData(contextQuery(projectId).queryKey, data);
-
   const upload = useMutation({
     mutationFn: async (files: File[]) => {
       let last: ProjectContextData | null = null;
@@ -106,6 +101,24 @@ export const ProjectContext = ({ projectId }: { projectId: string }) => {
     },
     onSuccess: (_, files) => setNotice(files.length === 1 ? "Archivo agregado" : `${files.length} archivos agregados`),
   });
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 2400);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+  return { upload, notice };
+};
+export type ProjectUpload = ReturnType<typeof useProjectUpload>;
+
+export const ProjectContext = ({ projectId, uploader }: { projectId: string; uploader: ProjectUpload }) => {
+  const queryClient = useQueryClient();
+  const context = useQuery(contextQuery(projectId));
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [memoryDraft, setMemoryDraft] = useState<string | null>(null);
+  const [isPickingFolder, setIsPickingFolder] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const { upload, notice } = uploader;
+  const store = (data: ProjectContextData) => queryClient.setQueryData(contextQuery(projectId).queryKey, data);
   const removeFile = useMutation({ mutationFn: (name: string) => apiRequest<ProjectContextData>(`/proyectos/${projectId}/archivos/${encodeURIComponent(name)}`, { method: "DELETE" }), onSuccess: store });
   const addFolder = useMutation({ mutationFn: (path: string) => apiRequest<ProjectContextData>(`/proyectos/${projectId}/carpetas`, { method: "POST", body: { path } }), onSuccess: store });
   const removeFolder = useMutation({ mutationFn: (path: string) => apiRequest<ProjectContextData>(`/proyectos/${projectId}/carpetas?path=${encodeURIComponent(path)}`, { method: "DELETE" }), onSuccess: store });
@@ -116,12 +129,6 @@ export const ProjectContext = ({ projectId }: { projectId: string }) => {
       setMemoryDraft(null);
     },
   });
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 2400);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const data = context.data;
   const memoryLines = data?.memory.split("\n").filter((line) => line.trim()).length ?? 0;
@@ -157,17 +164,7 @@ export const ProjectContext = ({ projectId }: { projectId: string }) => {
         {memoryDraft === null && memoryLines ? <p className="proyectos-side-count">{memoryLines === 1 ? "1 dato" : `${memoryLines} datos`}</p> : null}
       </section>
 
-      <section
-        className="proyectos-side-row"
-        onDragOver={(event) => {
-          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          const files = [...event.dataTransfer.files];
-          if (files.length) upload.mutate(files);
-        }}
-      >
+      <section className="proyectos-side-row">
         <div className="proyectos-side-head">
           <strong>Archivos</strong>
           <button type="button" className="proyectos-link" disabled={upload.isPending} onClick={() => fileInputRef.current?.click()}>
@@ -201,7 +198,7 @@ export const ProjectContext = ({ projectId }: { projectId: string }) => {
             ))}
           </ul>
         ) : (
-          <p className="proyectos-side-text">{data ? "Documentos, notas o código que Claude lee en cada chat. Suelta archivos aquí." : "Cargando…"}</p>
+          <p className="proyectos-side-text">{data ? "Documentos, notas o código que Claude lee en cada chat. Suéltalos en cualquier parte del proyecto." : "Cargando…"}</p>
         )}
       </section>
 

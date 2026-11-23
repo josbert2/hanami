@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type ComponentType, type FormEvent, useEffect, useRef, useState } from "react";
+import { type ComponentType, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
@@ -8,7 +8,7 @@ import { composerActions } from "@/components/composer/composer-store";
 import { PROMPT_ELEMENT_ID } from "@/components/composer/utils/prompt-element";
 import { relativeTime } from "@/utils/relative-time";
 import "@/styles/proyectos-view.css";
-import { ProjectContext } from "./project-context";
+import { ProjectContext, useProjectUpload } from "./project-context";
 import { useProyectosStore } from "./proyectos-store";
 
 // Proyectos, como en Claude: cada uno es un workspace con carpeta propia y un CLAUDE.md con lo que quieres lograr
@@ -199,6 +199,13 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
   const sessions = useQuery(sessionsQuery(project.id));
   const [text, setText] = useState("");
   const goal = project.project?.goal ?? "";
+  // Soltar archivos en cualquier parte del detalle los agrega al proyecto; mientras se arrastra, un aviso lo dice.
+  // dragenter/dragleave saltan en cada hijo, así que se cuenta la profundidad.
+  const uploader = useProjectUpload(project.id);
+  const dragDepth = useRef(0);
+  // La vista tiene su propio scroll: el velo se fija a su caja visible.
+  const [dropBox, setDropBox] = useState<DOMRect | null>(null);
+  const hasFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
   // Un chat nuevo del proyecto: abre su página de sesión nueva con el texto en el composer y lo envía.
   const start = async (event: FormEvent) => {
@@ -220,7 +227,49 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
 
   const list = sessions.data ?? [];
   return (
-    <div className="proyectos-detail">
+    <div
+      className="proyectos-detail"
+      onDragEnter={(event) => {
+        if (!hasFiles(event)) return;
+        dragDepth.current += 1;
+        if (!dropBox) setDropBox(event.currentTarget.closest(".proyectos-view")?.getBoundingClientRect() ?? null);
+      }}
+      onDragOver={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={(event) => {
+        if (!hasFiles(event)) return;
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (!dragDepth.current) setDropBox(null);
+      }}
+      onDrop={(event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        dragDepth.current = 0;
+        setDropBox(null);
+        const files = [...event.dataTransfer.files];
+        if (files.length) uploader.upload.mutate(files);
+      }}
+    >
+      {dropBox ? (
+        <div className="proyectos-drop" aria-hidden="true" style={{ left: dropBox.left, top: dropBox.top, width: dropBox.width, height: dropBox.height }}>
+          <div className="proyectos-drop-card">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" />
+              <path d="M5 14v3a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-3" />
+            </svg>
+            <strong>Suelta para agregar a «{project.name}»</strong>
+            <span>Claude los leerá en cada chat del proyecto</span>
+          </div>
+        </div>
+      ) : null}
+      {uploader.upload.isPending ? (
+        <p className="proyectos-uploading" role="status">
+          Subiendo archivos…
+        </p>
+      ) : null}
       <button type="button" className="proyectos-back" onClick={onBack}>
         <BackIcon />
         Proyectos
@@ -273,7 +322,7 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
         </div>
         <aside className="proyectos-side">
           <Instructions project={project} />
-          <ProjectContext projectId={project.id} />
+          <ProjectContext projectId={project.id} uploader={uploader} />
           <section className="proyectos-side-row">
             <div className="proyectos-side-head">
               <strong>Carpeta</strong>

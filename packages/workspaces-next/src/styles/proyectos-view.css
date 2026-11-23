@@ -196,3 +196,13 @@
 .proyectos-ctx-doc a { color: #8ab4f8; }
 .proyectos-ctx-code { margin: 0; padding: 20px 44px 48px; color: #e6e6e6; font: 13px/1.6 var(--mono, ui-monospace, monospace); white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 720px) { .proyectos-ctx[open] { grid-template-columns: 1fr; } .proyectos-ctx-files { display: none; } }
+
+/* Soltar archivos en el detalle del proyecto: velo sobre toda la vista mientras se arrastra. */
+.proyectos-drop { position: fixed; z-index: 20; display: grid; place-items: center; padding: 24px; background: rgba(10, 10, 11, 0.72); backdrop-filter: blur(3px); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) { .proyectos-drop { animation: proyectos-drop-in 140ms ease-out; } }
+@keyframes proyectos-drop-in { from { opacity: 0; } }
+.proyectos-drop-card { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(460px, 100%); padding: 40px 28px; border: 1px solid var(--pv-line); border-radius: 18px; background: var(--pv-s1); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); text-align: center; }
+.proyectos-drop-card svg { width: 30px; height: 30px; padding: 12px; box-sizing: content-box; border-radius: 14px; background: var(--pv-s3); color: var(--pv-ink); }
+.proyectos-drop-card strong { color: var(--pv-ink); font-size: 16px; font-weight: 600; }
+.proyectos-drop-card span { color: var(--pv-dim); font-size: 13px; }
+.proyectos-uploading { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; margin: 0; padding: 8px 14px; border: 1px solid var(--pv-line); border-radius: 99px; background: var(--pv-s2); color: var(--pv-ink-2); font-size: 12.5px; }
