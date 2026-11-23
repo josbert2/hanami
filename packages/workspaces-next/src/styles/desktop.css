@@ -35,6 +35,15 @@ html:not(.is-win32) .window-controls { -webkit-app-region: no-drag; app-region: 
 /* The other views (Resumen, Tablero, Ajustes…) have no header to carry the controls: they start 40px lower, so the
    floating controls sit in that strip instead of over their top-right corner. */
 html.is-desktop body:not([data-view="workspaces"]) .app > section { margin-top: 40px; }
+/* Ajustes no baja: su contenido arranca 48 px más abajo y la franja de los controles queda libre a lo ancho. */
+html.is-desktop body[data-view="settings"] .app > section { margin-top: 0; }
+html.is-desktop body[data-view="settings"] .settings .settings-inner { padding-top: 48px; }
+/* Con migas, ellas ocupan la franja de los controles y se arrastra la ventana desde ahí. */
+html.is-desktop body[data-view="settings"] .settings .settings-inner:has(> .settings-crumbs) { padding-top: 0; }
+html.is-desktop body[data-view="settings"] .settings-crumbs { margin-bottom: 24px; --desktop-region: drag; }
+html.is-desktop body[data-view="settings"] .settings-crumbs :is(button, span) { --desktop-region: no-drag; }
+html.is-desktop:not(.is-win32) body[data-view="settings"] .settings-crumbs { -webkit-app-region: drag; app-region: drag; }
+html.is-desktop:not(.is-win32) body[data-view="settings"] .settings-crumbs button { -webkit-app-region: no-drag; app-region: no-drag; }
 html:has(body[data-view="workspaces"] #thread .thread-header .window-controls) .window-controls.is-floating { display: none; }
 .window-control {
   width: var(--wc-size); height: var(--wc-size); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px;

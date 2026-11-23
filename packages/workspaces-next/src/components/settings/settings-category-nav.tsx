@@ -158,3 +158,33 @@ export const SettingsCategoryNav = ({ isNavCurrent }: SettingsCategoryNavProps) 
     ))}
   </nav>
 );
+
+/** Migas de Ajustes: Ajustes › categoría › sección. Cada miga abre su sección con data-settings-jump (settings-view). */
+export const SettingsCrumbs = ({ section }: { section: string }) => {
+  const category = SETTINGS_CATEGORIES.find((entry) => entry.items.some((item) => item.key === section));
+  const current = [...SETTINGS_CATEGORIES.flatMap((entry) => entry.items), ...SETTINGS_FOOTER].find((item) => item.key === section);
+  const first = SETTINGS_CATEGORIES[0]?.items[0]?.key;
+  return (
+    <nav className="settings-crumbs" aria-label="Ruta">
+      <ol>
+        <li>
+          <button type="button" data-settings-jump={first}>
+            Ajustes
+          </button>
+        </li>
+        {category ? (
+          <li>
+            <button type="button" data-settings-jump={category.items[0]?.key} title={category.hint}>
+              {category.label}
+            </button>
+          </li>
+        ) : null}
+        {current ? (
+          <li>
+            <span aria-current="page">{current.label}</span>
+          </li>
+        ) : null}
+      </ol>
+    </nav>
+  );
+};

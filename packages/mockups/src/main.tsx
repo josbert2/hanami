@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ReferenciasView } from "./referencias-view";
 import { loadPrefs } from "./prefs-store";
 import "./styles.css";
 
@@ -10,7 +11,7 @@ if (root)
   void loadPrefs().then(() =>
     createRoot(root).render(
     <StrictMode>
-      <App />
+      {new URLSearchParams(location.search).get("vista") === "referencias" ? <ReferenciasView /> : <App />}
     </StrictMode>,
     ),
   );

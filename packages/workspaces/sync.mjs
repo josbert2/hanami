@@ -827,6 +827,24 @@ export const checkSync = async () => {
 
 export const syncStatus = () => publicStatus();
 // The signed-in session, for the phone relay (phone-relay.mjs); null while signed out or paused.
+// Enviar (links cifrados con vencimiento, como Bitwarden Send): Workspaces cifra en el navegador y esto solo pasa el
+// texto cifrado a Lens Sync con la sesión de esta PC. El link se arma con la dirección pública del sync.
+export const sendShares = {
+  base: () => (isActive() ? config.url : null),
+  create: (body) => requestJson("/shares", { method: "POST", body }),
+  attach: (id, file) => requestJson(`/shares/${encodeURIComponent(id)}/file`, { method: "PUT", file }),
+  list: () => requestJson("/shares"),
+  revoke: (id) => requestJson(`/shares/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};
+// Espacio → Compartir: sube el adjunto a Sync si todavía no está y devuelve un link de R2 que vale una hora.
+export const shareUploadLink = async (name, title) => {
+  if (!isActive()) throw Object.assign(new Error("Activa Lens Sync para compartir archivos"), { status: 409 });
+  const file = join(UPLOADS_DIRECTORY, name);
+  const sha256 = createHash("sha256").update(readFileSync(file)).digest("hex");
+  const { missing } = await requestJson("/blobs/missing", { method: "POST", body: { hashes: [sha256] } });
+  if (missing.includes(sha256)) await request(`/blobs/${sha256}`, { method: "PUT", file });
+  return requestJson(`/blobs/${sha256}/link`, { method: "POST", body: { name: title } });
+};
 export const syncSession = () => (isActive() ? { url: config.url, token: config.token } : null);
 export const configureSync = async ({ interval, enabled, deviceName }) => {
   if (interval !== undefined) {

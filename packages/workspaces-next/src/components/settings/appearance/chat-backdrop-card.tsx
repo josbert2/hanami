@@ -1,5 +1,4 @@
 import { useShallow } from "zustand/react/shallow";
-import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
 import { APPEARANCE_DEFAULTS, CHAT_BACKDROP_URLS, CHAT_BACKDROPS, CHAT_BACKDROPS_MINECRAFT, CHAT_BG_EVERY, CHAT_BG_OVERLAYS } from "./appearance-constants";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearance-store";
@@ -19,7 +18,7 @@ const ShuffleIcon = () => (
 
 // Fondo del chat: an image behind the whole thread with an overlay on top (styles/chat-backdrop.css). The preview is
 // the same layers in miniature, so the strength sliders show their effect here too.
-export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
+export const ChatBackdropCard = () => {
   const { values, setAppearance } = useAppearanceStore(useShallow((state) => ({ values: state.values, setAppearance: state.setAppearance })));
   const backdrop = appearanceText(values, "chatBg");
   const opacity = appearanceNumber(values, "chatBgOpacity");
@@ -37,8 +36,6 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   // Keeps the image, puts intensity and overlay back as they came.
   const reset = () => setAppearance({ chatBgOpacity: APPEARANCE_DEFAULTS.chatBgOpacity, chatBgOverlay: APPEARANCE_DEFAULTS.chatBgOverlay, chatBgOverlayStrength: APPEARANCE_DEFAULTS.chatBgOverlayStrength });
   return (
-    <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-      <h2>Fondo</h2>
       <div className="settings-card">
         <div className="settings-row">
           <SettingsRowText label="Bienvenida Spaces" hint="Al abrir la app, un cielo de estrellas con tus workspaces flotando." />
@@ -119,6 +116,5 @@ export const ChatBackdropGroup = ({ isSectionShown }: AppearanceGroupProps) => {
           </>
         ) : null}
       </div>
-    </section>
   );
 };

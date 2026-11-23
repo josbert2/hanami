@@ -1,3 +1,4 @@
+import { TabbarSkeleton } from "@/components/shell/app-skeletons";
 import { WelcomeBackground } from "./welcome-background";
 import "@/styles/chat-backdrop.css";
 import { forkSessionFrom } from "./utils/fork-session-from";
@@ -325,6 +326,11 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
     <main className={`main${splitPane ? " has-split" : ""}`} id="main">
       {/* La bienvenida «Sin workspace» solo cuando la lista llegó de verdad; cargando o sin servidor no se muestra. */}
       <EmptyState isHidden={Boolean(workspace) || !workspaces.isSuccess} onNewWorkspace={onNewWorkspace} />
+      {workspaces.isPending ? (
+        <section className="thread is-loading">
+          <TabbarSkeleton />
+        </section>
+      ) : null}
       {thread}
       {workspace ? splitPane : null}
       {sidePanel}

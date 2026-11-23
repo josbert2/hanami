@@ -733,3 +733,7 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 /* Fondo de la app en negro liso (antes: brillos violeta arriba a la derecha y teal abajo a la izquierda). Para una
    imagen detrás de todo está Apariencia → Modo vidrio. */
 :root:not([data-scheme="light"]) body { background: #0b0b0d; }
+
+/* Esqueleto de Skullet al cambiar de sesión (thread/thread-skeleton.tsx): los colores salen del tema. */
+.thread-skeleton, .app-skeleton { display: block; --skullet-base: var(--card); --skullet-highlight: color-mix(in srgb, var(--fg, #fff) 18%, transparent); --skullet-radius: 6px; --skullet-speed: fast; animation: fade-in 200ms ease-out; }
+.app-skeleton.is-tabbar { flex: 1; min-width: 0; }

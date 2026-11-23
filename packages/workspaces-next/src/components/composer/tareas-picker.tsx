@@ -16,12 +16,19 @@ interface TareasSpace {
   name: string;
   color: string | null;
   lists: string[];
+  listItems?: { id: string; name: string }[];
   folder?: string | null;
+  /** tasks not in a "done" status */
+  open?: number;
 }
 
 interface TareasSpaces {
   connected: boolean;
+  /** where Tareas runs, to open it */
+  url?: string;
   spaces: TareasSpace[];
+  /** what this workspace is linked to now */
+  current?: { on: boolean; space: string } | null;
   /** set when this workspace had no choice yet and got linked to the space with its folder or name */
   linked?: { on: boolean; space: string };
 }
@@ -30,7 +37,7 @@ const OFF = "off";
 const OWN = "own";
 const SPACE_PREFIX = "space:";
 
-const tareasSpacesQuery = (workspaceId: string | undefined) =>
+export const tareasSpacesQuery = (workspaceId: string | undefined) =>
   queryOptions({
     queryKey: ["tareas", "spaces", workspaceId ?? ""],
     queryFn: ({ signal }) =>

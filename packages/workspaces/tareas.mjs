@@ -118,7 +118,7 @@ export const tareasSpaces = async () => {
   const connection = tareasConnection();
   if (!connection) return { connected: false, spaces: [] };
   const { spaces } = await call(connection.url, "/api/integrations/me/spaces", { token: connection.token });
-  return { connected: true, spaces };
+  return { connected: true, url: connection.url, spaces };
 };
 
 // "Wasin App", "wasin-app" and "Wasin  app" are the same project

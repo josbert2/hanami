@@ -175,6 +175,7 @@ export const App = () => {
       isArchived={item.archived}
       className={className}
       onError={(text) => say("error", text)}
+      onNotice={(text) => say("info", text)}
       onChanged={(change) => {
         list.reload();
         if (change !== "restored" && item.id === current?.id) setPref(SELECTED_KEY, null);
@@ -583,6 +584,9 @@ export const App = () => {
         <button type="button" className="btn ghost" onClick={() => setPref(HOME_KEY, true)}>
           Inicio
         </button>
+        <a className="btn ghost" href="/?vista=referencias">
+          Referencias
+        </a>
         <a className="btn ghost" href={WORKSPACES_URL} target="_blank" rel="noreferrer">
           Workspaces
         </a>

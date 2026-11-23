@@ -1,3 +1,5 @@
+import { readStoredText } from "@/utils/read-stored-text";
+import { savePref } from "@/utils/save-pref";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
@@ -11,10 +13,18 @@ import "@/styles/spaces-welcome.css";
 // tarjetas con quién anda en cada una (tú, Claude, tus bots) y «Continuar al espacio». Sale una vez al abrir la app
 // con Ajustes → General → Fondo → «Bienvenida Spaces», o a pedido con «Ver ahora».
 
+// Se ve sola una sola vez en este navegador: al cerrarla queda guardado. Después sale solo a pedido («Ver ahora» o el
+// título de Espacio).
+const SEEN_KEY = "lens-spaces-welcome-seen";
+export const hasSeenSpacesWelcome = () => readStoredText(SEEN_KEY) === "1";
+
 export const useSpacesWelcome = create<{ isOpen: boolean; open: () => void; close: () => void }>((set) => ({
   isOpen: false,
   open: () => set({ isOpen: true }),
-  close: () => set({ isOpen: false }),
+  close: () => {
+    savePref(SEEN_KEY, "1");
+    set({ isOpen: false });
+  },
 }));
 
 // Una vez por carga de la página, aunque el ajuste se prenda y apague.
@@ -87,7 +97,7 @@ export const SpacesWelcome = () => {
   };
 
   useEffect(() => {
-    if (!isOn || hasShownThisLoad) return;
+    if (!isOn || hasShownThisLoad || hasSeenSpacesWelcome()) return;
     hasShownThisLoad = true;
     open();
   }, [isOn, open]);

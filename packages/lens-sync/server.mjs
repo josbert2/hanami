@@ -21,7 +21,7 @@ import { promisify } from "node:util";
 import mysql from "mysql2/promise";
 import { createMysqlPushStore, createPush, PUSH_TOKENS_TABLE } from "./push.mjs";
 import { createRelay } from "./relay.mjs";
-import { createBlobStore } from "./blobs.mjs";
+import { createBlobStore, createShareFiles } from "./blobs.mjs";
 
 const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
 const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
@@ -30,6 +30,12 @@ const BLOBS_DIRECTORY = process.env.LENS_SYNC_BLOBS ?? join(process.cwd(), "blob
 const MAX_JSON_BYTES = 32 * 1024 * 1024;
 const MAX_SHARE_BYTES = 512 * 1024;
 const MAX_SHARE_MS = 30 * 24 * 60 * 60 * 1000;
+// Enviar: a file in a share link (already encrypted), how long its download ticket lasts after opening, and how long
+// a dead link's file waits before it goes (so the last opener can still download it).
+const MAX_SHARE_FILE_BYTES = 200 * 1024 * 1024;
+const SHARE_TICKET_MS = 15 * 60 * 1000;
+const SHARE_FILE_GRACE_MS = 60 * 60 * 1000;
+const SHARE_KINDS = new Set(["env", "text", "url", "secret", "file"]);
 const SHARE_ID = /^[A-Za-z0-9_-]{22}$/;
 const MAX_BLOB_BYTES = 2 * 1024 * 1024 * 1024;
 const PULL_PAGE = 500;
@@ -54,6 +60,7 @@ const SCHEMA = [
 ];
 
 const blobStore = createBlobStore(BLOBS_DIRECTORY);
+const shareFiles = createShareFiles(join(BLOBS_DIRECTORY, "envios"));
 console.log(`Archivos: ${blobStore.kind === "r2" ? "en R2" : `en disco (${BLOBS_DIRECTORY})`}`);
 const pool = mysql.createPool({ uri: DATABASE_URL, connectionLimit: 8, charset: "utf8mb4", supportBigNumbers: true, bigNumberStrings: false });
 const hasColumn = async (table, column) => Boolean((await pool.query("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", [table, column]))[0].length);
@@ -61,6 +68,11 @@ const hasColumn = async (table, column) => Boolean((await pool.query("SELECT 1 F
 // is created, which adopts them) and records are keyed by account.
 const migrate = async () => {
   if (!(await hasColumn("devices", "user_id"))) await pool.query("ALTER TABLE devices ADD COLUMN user_id VARCHAR(16) NOT NULL DEFAULT '' AFTER id, ADD INDEX devices_user (user_id)");
+  // Enviar: what kind of thing it is, an optional password, how long it stays visible once open and its file.
+  if (!(await hasColumn("shares", "kind")))
+    await pool.query(
+      "ALTER TABLE shares ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT 'env', ADD COLUMN password_hash VARCHAR(200) NULL, ADD COLUMN view_seconds INT NULL, ADD COLUMN file_size BIGINT NULL, ADD COLUMN opened_at BIGINT NULL",
+    );
   if (!(await hasColumn("records", "user_id"))) await pool.query("ALTER TABLE records ADD COLUMN user_id VARCHAR(16) NOT NULL DEFAULT '' FIRST, DROP PRIMARY KEY, ADD PRIMARY KEY (user_id, store, id)");
 };
 // MySQL may still be starting when the container comes up.
@@ -267,6 +279,26 @@ const receiveBlob = (request, hash) =>
     request.pipe(output);
   });
 
+// Download tickets handed out when a link with a file is opened (id → until), and the sweep that drops the files of
+// dead links once their grace hour is over.
+const shareTickets = new Map();
+setInterval(async () => {
+  for (const [ticket, entry] of shareTickets) if (entry.until < Date.now()) shareTickets.delete(ticket);
+  try {
+    const now = Date.now();
+    const [dead] = await pool.query(
+      "SELECT id FROM shares WHERE file_size IS NOT NULL AND (revoked = 1 OR expires_at < ? OR (max_views IS NOT NULL AND views >= max_views AND opened_at < ?))",
+      [now - SHARE_FILE_GRACE_MS, now - SHARE_FILE_GRACE_MS],
+    );
+    for (const row of dead) {
+      await shareFiles.remove(row.id);
+      await pool.query("UPDATE shares SET file_size = NULL WHERE id = ?", [row.id]);
+    }
+  } catch (error) {
+    console.error("Limpieza de envíos:", error.message);
+  }
+}, 10 * 60_000).unref();
+
 let relay = null;
 let notifications = null;
 
@@ -280,12 +312,48 @@ const route = async (request, response) => {
 
   // Opening a share link (public: whoever has the link). Each open counts a view; past its date, its views or revoked,
   // it's gone. The server only returns ciphertext: the key is in the link's #fragment, which browsers don't send.
-  if (parts[1] === "shares" && parts[2] && parts[3] === "open" && method === "POST") {
-    if (!SHARE_ID.test(parts[2])) throw new HttpError(404, "Este link no existe o ya venció");
-    const [result] = await pool.query("UPDATE shares SET views = views + 1 WHERE id = ? AND revoked = 0 AND expires_at > ? AND (max_views IS NULL OR views < max_views)", [parts[2], Date.now()]);
-    if (!result.affectedRows) throw new HttpError(404, "Este link no existe o ya venció");
-    const [[share]] = await pool.query("SELECT name, data, expires_at, max_views, views FROM shares WHERE id = ?", [parts[2]]);
-    return sendJson(response, 200, { name: share.name, data: JSON.parse(share.data), expiresAt: Number(share.expires_at), viewsLeft: share.max_views === null ? null : share.max_views - share.views });
+  // «peek» says what it is and whether it asks for a password without spending a view; a wrong password doesn't
+  // spend one either, and too many wrong ones lock that address out for a while.
+  if (parts[1] === "shares" && parts[2] && ["open", "peek"].includes(parts[3]) && method === "POST") {
+    const gone = new HttpError(404, "Este link no existe o ya venció");
+    if (!SHARE_ID.test(parts[2])) throw gone;
+    const alive = "id = ? AND revoked = 0 AND expires_at > ? AND (max_views IS NULL OR views < max_views)";
+    const [[found]] = await pool.query(`SELECT kind, password_hash, view_seconds, file_size FROM shares WHERE ${alive}`, [parts[2], Date.now()]);
+    if (!found) throw gone;
+    if (parts[3] === "peek") return sendJson(response, 200, { kind: found.kind, needsPassword: Boolean(found.password_hash), viewSeconds: found.view_seconds, fileSize: found.file_size === null ? null : Number(found.file_size) });
+    if (found.password_hash) {
+      const address = clientAddress(request);
+      if (isLockedOut(address)) throw new HttpError(429, "Demasiados intentos. Espera unos minutos.");
+      const { password } = await readJson(request);
+      if (!(await verifyPassword(String(password ?? ""), found.password_hash))) {
+        noteFailure(address);
+        throw new HttpError(403, password ? "Esa contraseña no es" : "Este link pide contraseña");
+      }
+    }
+    const [result] = await pool.query(`UPDATE shares SET views = views + 1, opened_at = ? WHERE ${alive}`, [Date.now(), parts[2], Date.now()]);
+    if (!result.affectedRows) throw gone;
+    const [[share]] = await pool.query("SELECT name, kind, data, expires_at, max_views, views, view_seconds, file_size FROM shares WHERE id = ?", [parts[2]]);
+    const ticket = share.file_size === null ? null : randomBytes(18).toString("base64url");
+    if (ticket) shareTickets.set(ticket, { id: parts[2], until: Date.now() + SHARE_TICKET_MS });
+    return sendJson(response, 200, {
+      name: share.name,
+      kind: share.kind,
+      data: JSON.parse(share.data),
+      expiresAt: Number(share.expires_at),
+      viewsLeft: share.max_views === null ? null : share.max_views - share.views,
+      viewSeconds: share.view_seconds,
+      fileSize: share.file_size === null ? null : Number(share.file_size),
+      fileTicket: ticket,
+    });
+  }
+  // The encrypted file of an opened link, with the ticket that opening gave.
+  if (parts[1] === "shares" && parts[2] && parts[3] === "file" && method === "GET") {
+    const ticket = shareTickets.get(url.searchParams.get("t") ?? "");
+    if (!ticket || ticket.id !== parts[2] || ticket.until < Date.now()) throw new HttpError(404, "El link venció: ábrelo de nuevo");
+    const file = await shareFiles.open(parts[2]);
+    if (!file) throw new HttpError(404, "El archivo ya no está");
+    response.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Length": file.size, "Cache-Control": "no-store" });
+    return void file.stream.pipe(response);
   }
 
   // Logging in from a PC: a session (device + token) for that PC.
@@ -443,26 +511,76 @@ const route = async (request, response) => {
   // The account's share links: create (already encrypted by the browser), list, revoke.
   if (parts[1] === "shares") {
     if (!parts[2] && method === "POST") {
-      const { name, data, expiresIn, maxViews } = await readJson(request);
+      const { name, data, expiresIn, maxViews, kind, password, viewSeconds } = await readJson(request);
       const text = JSON.stringify(data ?? null);
       if (!data?.iv || !data?.ciphertext) throw new HttpError(400, "Falta el contenido cifrado");
       if (text.length > MAX_SHARE_BYTES) throw new HttpError(413, "Es demasiado grande para compartir");
       const lifetime = Math.min(MAX_SHARE_MS, Math.max(60_000, Number(expiresIn) || 0));
       const views = maxViews === null || maxViews === undefined ? null : Math.max(1, Math.min(1000, Math.floor(Number(maxViews)) || 1));
+      const seconds = viewSeconds ? Math.max(5, Math.min(86_400, Math.floor(Number(viewSeconds)) || 0)) : null;
+      const passwordHash = password ? await hashPassword(String(password).slice(0, 200)) : null;
       const id = randomBytes(16).toString("base64url");
       const createdAt = Date.now();
-      await pool.query("INSERT INTO shares (id, user_id, name, data, created_at, expires_at, max_views) VALUES (?, ?, ?, ?, ?, ?, ?)", [id, device.user_id, String(name ?? "env").slice(0, 300), text, createdAt, createdAt + lifetime, views]);
+      await pool.query("INSERT INTO shares (id, user_id, name, kind, data, created_at, expires_at, max_views, password_hash, view_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+        id,
+        device.user_id,
+        String(name ?? "env").slice(0, 300),
+        SHARE_KINDS.has(kind) ? kind : "env",
+        text,
+        createdAt,
+        createdAt + lifetime,
+        views,
+        passwordHash,
+        seconds,
+      ]);
       return sendJson(response, 201, { id, expiresAt: createdAt + lifetime, maxViews: views });
+    }
+    // The link's file, encrypted by the browser: streamed to disk with a size cap, then to R2. Only its owner, once.
+    if (parts[2] && parts[3] === "file" && method === "PUT") {
+      const [[share]] = await pool.query("SELECT file_size FROM shares WHERE id = ? AND user_id = ? AND revoked = 0", [parts[2], device.user_id]);
+      if (!share) throw new HttpError(404, "No existe");
+      if (share.file_size !== null) throw new HttpError(409, "Este link ya tiene su archivo");
+      if (Number(request.headers["content-length"] ?? 0) > MAX_SHARE_FILE_BYTES) throw new HttpError(413, "El archivo pesa más de 200 MB");
+      const partial = shareFiles.partialPath(parts[2]);
+      const size = await new Promise((resolveFile, rejectFile) => {
+        let total = 0;
+        const output = createWriteStream(partial);
+        const fail = (error) => {
+          output.destroy();
+          rmSync(partial, { force: true });
+          rejectFile(error);
+        };
+        request.on("data", (chunk) => {
+          total += chunk.length;
+          if (total > MAX_SHARE_FILE_BYTES) {
+            request.destroy();
+            fail(new HttpError(413, "El archivo pesa más de 200 MB"));
+          }
+        });
+        request.on("aborted", () => fail(new HttpError(400, "Se cortó la subida")));
+        output.on("error", fail);
+        output.on("finish", () => resolveFile(total));
+        request.pipe(output);
+      });
+      await shareFiles.save(parts[2], partial);
+      await pool.query("UPDATE shares SET file_size = ? WHERE id = ?", [size, parts[2]]);
+      return sendJson(response, 200, { ok: true, size });
     }
     if (!parts[2] && method === "GET") {
       // Expired or revoked ones older than a week are swept here, so the table doesn't grow forever.
-      await pool.query("DELETE FROM shares WHERE user_id = ? AND (revoked = 1 OR expires_at < ?) AND created_at < ?", [device.user_id, Date.now(), Date.now() - 7 * 86_400_000]);
-      const [rows] = await pool.query("SELECT id, name, created_at, expires_at, max_views, views, revoked FROM shares WHERE user_id = ? ORDER BY created_at DESC", [device.user_id]);
+      const [old] = await pool.query("SELECT id, file_size FROM shares WHERE user_id = ? AND (revoked = 1 OR expires_at < ?) AND created_at < ?", [device.user_id, Date.now(), Date.now() - 7 * 86_400_000]);
+      for (const row of old) if (row.file_size !== null) await shareFiles.remove(row.id);
+      if (old.length) await pool.query("DELETE FROM shares WHERE id IN (?)", [old.map((row) => row.id)]);
+      const [rows] = await pool.query("SELECT id, name, kind, created_at, expires_at, max_views, views, revoked, password_hash, view_seconds, file_size FROM shares WHERE user_id = ? ORDER BY created_at DESC", [device.user_id]);
       const now = Date.now();
       return sendJson(response, 200, {
         shares: rows.map((row) => ({
           id: row.id,
           name: row.name,
+          kind: row.kind,
+          hasPassword: Boolean(row.password_hash),
+          viewSeconds: row.view_seconds,
+          fileSize: row.file_size === null ? null : Number(row.file_size),
           createdAt: Number(row.created_at),
           expiresAt: Number(row.expires_at),
           maxViews: row.max_views,
@@ -472,7 +590,8 @@ const route = async (request, response) => {
       });
     }
     if (parts[2] && method === "DELETE") {
-      await pool.query("UPDATE shares SET revoked = 1 WHERE id = ? AND user_id = ?", [parts[2], device.user_id]);
+      const [result] = await pool.query("UPDATE shares SET revoked = 1 WHERE id = ? AND user_id = ?", [parts[2], device.user_id]);
+      if (result.affectedRows) await shareFiles.remove(parts[2]);
       return sendJson(response, 200, { ok: true });
     }
     throw new HttpError(404, "No existe");

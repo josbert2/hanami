@@ -1,18 +1,17 @@
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useGoToView } from "@/hooks/use-go-to-view";
-import { useSpacesWelcome } from "@/components/spaces/spaces-welcome";
+import { hasSeenSpacesWelcome, useSpacesWelcome } from "@/components/spaces/spaces-welcome";
 import "@/styles/sidebar-proyectos.css";
 
 // «Espacio» en la barra lateral, arriba de Proyectos: todos tus archivos en un solo lugar (views/espacio). La primera
-// vez que lo abres en cada carga sale la bienvenida Spaces, y su «Continuar al espacio» te deja en la vista.
-let hasWelcomed = false;
+// vez que lo abres (una sola vez en este navegador) sale la bienvenida Spaces, y su «Continuar al espacio» te deja en
+// la vista.
 export const EspacioLink = () => {
   const goToView = useGoToView();
   const isCurrent = useCurrentView() === "espacio";
   const openWelcome = useSpacesWelcome((state) => state.open);
   const enter = () => {
-    if (hasWelcomed) return void goToView("espacio");
-    hasWelcomed = true;
+    if (hasSeenSpacesWelcome()) return void goToView("espacio");
     openWelcome();
   };
   return (

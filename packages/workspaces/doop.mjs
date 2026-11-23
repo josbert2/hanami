@@ -66,11 +66,14 @@ export const doopConnection = () => {
   return key ? { url: connection.url, key } : null;
 };
 
+// a local Doop draws its canvas on the web app's port; doop.design serves both on the same address
+const webUrlFor = (url) => (/^https?:\/\/(127\.0\.0\.1|localhost)(:|$)/.test(url ?? "") ? DOOP_WEB_URL : url);
+
 /** What Ajustes shows: connected or not, and whether Doop answers right now. */
 export const doopStatus = async () => {
   const connection = readConnection();
   if (!connection) return { connected: false, url: DOOP_DEFAULT_URL, webUrl: DOOP_WEB_URL };
-  const base = { connected: true, url: connection.url, webUrl: DOOP_WEB_URL, keyStart: connection.keyStart, connectedAt: connection.connectedAt };
+  const base = { connected: true, url: connection.url, webUrl: webUrlFor(connection.url), keyStart: connection.keyStart, connectedAt: connection.connectedAt };
   const key = decryptSecret(connection.key);
   if (!key) return { ...base, error: "No pude leer la key guardada. Desconecta y vuelve a conectar." };
   try {
@@ -80,6 +83,18 @@ export const doopStatus = async () => {
     if (error.status === 401) return { ...base, revoked: true, error: "La key ya no sirve: la revocaron en Doop. Crea otra y vuelve a conectar." };
     return { ...base, reachable: false, error: error.message };
   }
+};
+
+/** The user's canvases in Doop (list_canvases), for the bottom bar's count. */
+export const doopCanvases = async () => {
+  const connection = doopConnection();
+  if (!connection) return { connected: false, canvases: [] };
+  const reply = await mcp(connection.url, connection.key, { method: "tools/call", params: { name: "list_canvases", arguments: {} } });
+  let canvases = [];
+  try {
+    canvases = JSON.parse(reply.result?.content?.[0]?.text ?? "[]");
+  } catch {}
+  return { connected: true, webUrl: webUrlFor(connection.url), canvases: Array.isArray(canvases) ? canvases.map(({ id, name, frameCount }) => ({ id, name, frameCount })) : [] };
 };
 
 /** checks the key against Doop's MCP and keeps it */

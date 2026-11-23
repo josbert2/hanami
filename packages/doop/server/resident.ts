@@ -688,7 +688,10 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
         finished = result.success
         crashed = !result.success
         messages.push({ role: 'assistant', content: [{ type: 'text', text: result.text }] })
-        if (!result.success) actions.agentSummary(canvasId, actor, result.text)
+        if (!result.success) {
+          console.error(`[resident] local run failed canvas=${canvasId} ${String(result.text).replace(/\s+/g, ' ').slice(0, 800)}`)
+          actions.agentSummary(canvasId, actor, result.text)
+        }
       } else
         for (let turn = 0; turn < maxTurns; turn++) {
           if (canceled()) return 'ran'
@@ -888,7 +891,17 @@ async function runAgent(canvasId: string, agentName: string, stalled: Set<string
       }
     }
     if (canceled()) return 'ran'
-    if (finished && !blockedWebsiteAccess && !noMutation && !unverifiedMutation) {
+    /* a card that was only talk ("hola", a question): the agent answered in
+       words and had nothing to draw, so its reply closes the card instead of
+       failing it as "nothing changed" */
+    const answeredOnly = noMutation && !unverifiedMutation && summary.trim().length > 0
+    if (answeredOnly) {
+      /* the panel shows the last status line: make it the reply, not "Nothing changed" */
+      actions.setAgentStatus(canvasId, actor, summary.replace(/\s+/g, ' ').trim().slice(0, 280))
+      for (const f of claimed) actions.completeTaskFeedback(f.id)
+      settleComments(canvasId, comments, actor, { ok: true, summary }, runState)
+      for (const c of cards) actions.completeCard(canvasId, c.id)
+    } else if (finished && !blockedWebsiteAccess && !noMutation && !unverifiedMutation) {
       for (const f of claimed) actions.completeTaskFeedback(f.id)
       settleComments(canvasId, comments, actor, { ok: true, summary }, runState)
       /* a card moves to the next agent in its pipeline, or finishes here */

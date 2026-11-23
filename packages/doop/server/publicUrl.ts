@@ -53,7 +53,12 @@ for (const [network, prefix] of [
   blockedIpv6.addSubnet(network, prefix, 'ipv6')
 }
 
+/** A self-hosted Doop on your own machine may read your own local pages
+ *  (DOOP_ALLOW_LOCAL_URLS=1 in .env). Never set it on a shared server. */
+const allowLocal = process.env.DOOP_ALLOW_LOCAL_URLS === '1'
+
 function isPrivateIp(rawIp: string): boolean {
+  if (allowLocal) return false
   const ip = rawIp.replace(/^\[|\]$/g, '')
   const family = net.isIP(ip)
   if (family === 0) return true
@@ -74,12 +79,13 @@ export function parsePublicHttpUrl(raw: string): URL {
   const ipHost = host.replace(/^\[|\]$/g, '')
   const isIp = net.isIP(ipHost) !== 0
   if (
-    host === 'localhost' ||
+    !allowLocal &&
+    (host === 'localhost' ||
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
     (!isIp && !host.includes('.')) ||
-    (isIp && isPrivateIp(ipHost))
+    (isIp && isPrivateIp(ipHost)))
   ) {
     throw new Error('that host is not reachable from here')
   }

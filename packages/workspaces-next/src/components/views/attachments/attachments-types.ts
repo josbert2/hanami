@@ -16,6 +16,10 @@ export interface Attachment {
   kind: "image" | "pdf" | "file";
   path: string;
   inDatabase: boolean | null;
+  // Espacio: el nombre que le pusiste, favorito y carpeta (el archivo en disco no cambia).
+  title?: string | null;
+  favorite?: boolean;
+  folder?: string | null;
 }
 
 export interface AttachmentGroup {

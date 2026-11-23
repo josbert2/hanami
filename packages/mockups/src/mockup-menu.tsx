@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { deleteMockupForever, setMockupArchived } from "./api";
+import { api } from "./api";
 import { Popover, usePopover } from "./popover";
 
 interface MockupMenuProps {
@@ -10,11 +11,13 @@ interface MockupMenuProps {
   /** After archiving, restoring or deleting: reload the list and leave the mockup if it was open. */
   onChanged: (change: "archived" | "restored" | "deleted") => void;
   onError: (text: string) => void;
+  /** A message that is not an error (the mockup went to Referencias). */
+  onNotice?: (text: string) => void;
 }
 
 // «⋯» on a mockup: archive it (out of the lists, back from «Archivados») or delete it, which moves its folder to the
 // trash next to the mockups after asking once.
-export const MockupMenu = ({ mockupId, title, isArchived = false, className, onChanged, onError }: MockupMenuProps) => {
+export const MockupMenu = ({ mockupId, title, isArchived = false, className, onChanged, onError, onNotice }: MockupMenuProps) => {
   const control = usePopover();
   const [isConfirming, setIsConfirming] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
@@ -74,6 +77,22 @@ export const MockupMenu = ({ mockupId, title, isArchived = false, className, onC
                 <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
               </svg>
               {isArchived ? "Sacar del archivo" : "Archivar"}
+            </button>
+            <button
+              type="button"
+              className="mockup-menu-item"
+              disabled={isBusy}
+              onClick={() => {
+                control.close(false);
+                api("/referencias/extraer", { method: "POST", body: { mockupIds: [mockupId] } })
+                  .then(() => onNotice?.("Extrayendo sus variantes y estados a Referencias (toma un minuto)"))
+                  .catch((error: unknown) => onError(error instanceof Error ? error.message : "No se pudo agregar"));
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                <path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16l-8-4-8 4Z" />
+              </svg>
+              Agregar a referencias
             </button>
             <button type="button" className="mockup-menu-item is-danger" onClick={() => setIsConfirming(true)}>
               <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">

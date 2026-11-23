@@ -5,13 +5,8 @@ import { confirmAction } from "@/components/side-panel/confirm-dialog";
 import { sendJson } from "@/components/sidebar/sidebar-api";
 import { escapeHtml } from "@/components/thread/utils/escape-html";
 import { relativeTime } from "@/utils/relative-time";
-import { SyncSettingsCard } from "../sync-settings-card";
 import { dbStatusQuery } from "./general-queries";
 import type { DbStatus, SeedsExport, SeedsSync } from "./general-types";
-
-interface DatabaseGroupProps {
-  isSectionShown: (key: string) => boolean;
-}
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -63,50 +58,47 @@ const syncSeeds = async () => {
   notify({ kind: "info", title: "Seeds subidos", body: `${result.agents} agentes y ${result.prefs} preferencias · commit ${escapeHtml(result.commit)} en ${escapeHtml(result.branch)}.` });
 };
 
-// Ajustes → General → Base de datos: whether MySQL is connected and what it holds, the seeds, and Lens Sync below.
-export const DatabaseGroup = ({ isSectionShown }: DatabaseGroupProps) => {
-  const db = useQuery({ ...dbStatusQuery, staleTime: 0, refetchOnMount: "always" });
+export const useDbStatus = () => useQuery({ ...dbStatusQuery, staleTime: 0, refetchOnMount: "always" });
+
+// Detalle de la base y los seeds (capítulo «Datos y sincronización»).
+export const DatabaseCard = () => {
+  const db = useDbStatus();
   const [isSyncing, setIsSyncing] = useState(false);
 
   return (
-    <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-      <h2>Base de datos</h2>
-      <div className="settings-card">
-        <div className="settings-row">
-          <div>
-            <div className="settings-label">MySQL</div>
-            <div className="settings-hint" id="db-status">
-              {db.data ? statusText(db.data) : "Revisando…"}
-            </div>
+    <div className="settings-card gp-rows">
+      <div className="settings-row">
+        <div>
+          <div className="settings-label">MySQL</div>
+          <div className="settings-hint" id="db-status">
+            {db.data ? statusText(db.data) : "Revisando…"}
           </div>
-          <span className="db-dot" id="db-dot" data-on={db.data ? String(db.data.connected) : undefined}></span>
         </div>
-        <div className="settings-row">
-          <div>
-            <div className="settings-label">Guardar como seeds</div>
-            <div className="settings-hint">Copia tus agentes y tus preferencias al repo (packages/workspaces/seeds). En otra PC, Workspaces arranca con ellos.</div>
-          </div>
-          <div className="settings-actions">
-            <button type="button" className="settings-button" id="db-export-seeds" onClick={() => void exportSeeds()}>
-              Guardar seeds
-            </button>
-            <button
-              type="button"
-              className="settings-button"
-              id="db-sync-seeds"
-              disabled={isSyncing}
-              onClick={() => {
-                setIsSyncing(true);
-                void syncSeeds().finally(() => setIsSyncing(false));
-              }}
-            >
-              Sincronizar y subir
-            </button>
-          </div>
+        <span className="db-dot" id="db-dot" data-on={db.data ? String(db.data.connected) : undefined}></span>
+      </div>
+      <div className="settings-row">
+        <div>
+          <div className="settings-label">Guardar como seeds</div>
+          <div className="settings-hint">Copia tus agentes y tus preferencias al repo (packages/workspaces/seeds). En otra PC, Workspaces arranca con ellos.</div>
+        </div>
+        <div className="settings-actions">
+          <button type="button" className="settings-button is-ghost" id="db-export-seeds" onClick={() => void exportSeeds()}>
+            Guardar seeds
+          </button>
+          <button
+            type="button"
+            className="settings-button"
+            id="db-sync-seeds"
+            disabled={isSyncing}
+            onClick={() => {
+              setIsSyncing(true);
+              void syncSeeds().finally(() => setIsSyncing(false));
+            }}
+          >
+            Sincronizar y subir
+          </button>
         </div>
       </div>
-      <h3 className="settings-subhead">Sincronizar entre PCs</h3>
-      <SyncSettingsCard />
-    </section>
+    </div>
   );
 };

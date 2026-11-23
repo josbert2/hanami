@@ -2,10 +2,10 @@
 // a Cloudflare R2 bucket; without them, to the BLOBS_DIRECTORY folder as before. Every upload lands on disk first
 // (so its hash is checked before anything is stored) and, with R2, goes up from there and the local copy is dropped.
 // While the old disk files are being moved (migrate-blobs-r2.mjs), a file not yet in R2 is still served from disk.
-import { GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { createReadStream, existsSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
@@ -88,5 +88,44 @@ export const createBlobStore = (directory) => {
             { expiresIn: SIGNED_URL_SECONDS },
           )
         : null,
+  };
+};
+
+// Files of share links (Enviar): already encrypted by the browser, kept under "shares/<id>" in R2 (or a disk folder),
+// served back only to whoever opened the link, and dropped when the link dies.
+export const createShareFiles = (directory) => {
+  mkdirSync(directory, { recursive: true });
+  const diskPath = (id) => join(directory, id);
+  const key = (id) => `shares/${id}`;
+  return {
+    // A finished upload sitting at partialPath goes to R2 (or stays on disk under its id).
+    save: async (id, partialPath) => {
+      if (!r2) return renameSync(partialPath, diskPath(id));
+      try {
+        await new Upload({
+          client: r2,
+          params: { Bucket: R2_BUCKET, Key: key(id), Body: createReadStream(partialPath), ContentLength: statSync(partialPath).size, ContentType: "application/octet-stream" },
+          partSize: UPLOAD_PART_BYTES,
+        }).done();
+      } finally {
+        rmSync(partialPath, { force: true });
+      }
+    },
+    open: async (id) => {
+      if (existsSync(diskPath(id))) return { size: statSync(diskPath(id)).size, stream: createReadStream(diskPath(id)) };
+      if (!r2) return null;
+      try {
+        const object = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key(id) }));
+        return { size: object.ContentLength ?? 0, stream: object.Body };
+      } catch (error) {
+        if (isMissing(error)) return null;
+        throw error;
+      }
+    },
+    remove: async (id) => {
+      rmSync(diskPath(id), { force: true });
+      if (r2) await r2.send(new DeleteObjectCommand({ Bucket: R2_BUCKET, Key: key(id) })).catch(() => {});
+    },
+    partialPath: (id) => join(directory, `${id}.${process.pid}.${Date.now()}.part`),
   };
 };

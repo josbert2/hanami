@@ -7,7 +7,8 @@ import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
+import { pipeline } from "node:stream/promises";
 import * as fsPromises from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,7 +25,7 @@ import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.m
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
 import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
-import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus } from "./doop.mjs";
+import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus, doopCanvases } from "./doop.mjs";
 import { normalizeOrigin } from "./page-origin.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
 import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv, saveEnvFile, saveEnvText, saveWorkspaceEnv, scanWorkspaceEnvs, setEnvsPassphrase } from "./envs.mjs";
@@ -43,7 +44,7 @@ import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
-import { changeSyncPassword, checkSync, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
+import { changeSyncPassword, checkSync, sendShares, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
@@ -88,6 +89,7 @@ import {
 import { readVaultNotes, syncDirectorVault } from "./director-vault.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
 import { TEAM_DEFAULT_SIZE, createTeam, editedFileOf } from "./team.mjs";
+import { extractReferencias, listReferencias, referenciaFile, referenciasStatus, removeReferencia } from "./referencias.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentPromptFor, agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -239,7 +241,7 @@ const afkWallpaperPoster = async (file) => {
   return ok && existsSync(poster) ? poster : null;
 };
 const ATTACHMENT_IMAGE = /^(png|jpe?g|gif|webp|avif|svg)$/;
-const ATTACHMENT_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", pdf: "application/pdf", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json", csv: "text/csv; charset=utf-8" };
+const ATTACHMENT_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml", pdf: "application/pdf", txt: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8", json: "application/json", csv: "text/csv; charset=utf-8", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4" };
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const WORKSPACES_FILE = join(CONFIG_DIRECTORY, "workspaces.json");
 const TOOL_OUTPUT_MAX_CHARS = 4000;
@@ -1737,6 +1739,7 @@ const sendToolInput = (liveRun, input) => {
 // connectors show up), plus the ones in ~/.claude.json even if no run has started with them yet. Turning one off
 // keeps every Workspaces run from loading it (managedSettings.deniedMcpServers); terminal sessions are untouched.
 const CONNECTORS_SEEN_FILE = join(CONFIG_DIRECTORY, "connectors-seen.json");
+const ESPACIO_FILE = join(CONFIG_DIRECTORY, "espacio.json");
 // ── Ecosistema ───────────────────────────────────────────────────────────────────────────────────
 // Your apps with their site and repo (Mochi Herdr, the browser, Workspaces…), in one list that Workspaces and the
 // Mochi mods for Herdr both show. The first read seeds it.
@@ -4650,6 +4653,51 @@ const route = async (request, response) => {
   }
 
   // Sorting the made mockups (Estudio → Hechos): which workspace they belong to and their category.
+  // Referencias: the mockups taken apart into fichas (capture, pattern, anatomy, decision) that agents look at before
+  // designing (referencias.mjs). Extracting runs in the background; the list polls /referencias/estado.
+  if (parts[1] === "referencias") {
+    const id = parts[2] ? decodeURIComponent(parts[2]) : "";
+    if (!parts[2] && method === "GET") {
+      const search = url.searchParams;
+      return sendJson(response, 200, listReferencias({ texto: search.get("texto"), proyecto: search.get("proyecto"), tipo: search.get("tipo"), limite: search.get("limite"), variadas: search.get("variadas") === "1" }));
+    }
+    if (id === "estado" && method === "GET") return sendJson(response, 200, referenciasStatus());
+    if (id === "extraer" && method === "POST") {
+      const ids = [].concat((await readBody(request)).mockupIds ?? []).map(String).slice(0, 50);
+      if (!ids.length) throw new HttpError(400, "Falta qué mockups extraer");
+      // one after the other: each opens its own Chrome
+      void (async () => {
+        for (const mockupId of ids) {
+          try {
+            const added = await extractReferencias(mockupId, (prompt) => askClaudeOnce(prompt));
+            console.log(`[referencias] ${mockupId}: ${added.length} fichas`);
+          } catch (error) {
+            console.warn(`[referencias] ${mockupId}: ${error.message}`);
+          }
+          broadcast({ type: "referencias" });
+        }
+      })();
+      return sendJson(response, 202, { queued: ids.length });
+    }
+    if (id && (parts[3] === "captura" || parts[3] === "html") && method === "GET") {
+      let file;
+      try {
+        file = referenciaFile(id, parts[3] === "captura" ? "webp" : "html");
+      } catch (error) {
+        throw new HttpError(404, error.message);
+      }
+      response.writeHead(200, { "Content-Type": parts[3] === "captura" ? "image/webp" : "text/plain; charset=utf-8", "Cache-Control": "no-cache" });
+      return createReadStream(file).pipe(response);
+    }
+    if (id && !parts[3] && method === "DELETE") {
+      try {
+        removeReferencia(id);
+      } catch (error) {
+        throw new HttpError(404, error.message);
+      }
+      return sendJson(response, 200, { ok: true });
+    }
+  }
   if (parts[1] === "mockups" && !parts[2] && method === "PATCH") {
     const body = await readBody(request);
     if (body.workspaceId && !readWorkspaces().some((candidate) => candidate.id === body.workspaceId)) throw new HttpError(404, "No existe ese workspace");
@@ -4725,9 +4773,47 @@ const route = async (request, response) => {
       if (!name || name.startsWith(".") || !existsSync(join(UPLOADS_DIRECTORY, name))) throw new HttpError(404, "Ese adjunto ya no está");
       return name;
     };
+    // Espacio guarda aparte el nombre que le pusiste, si es favorito y su carpeta: el archivo no se toca, así los chats
+    // que lo citan siguen andando.
+    const meta = () => ({ files: {}, folders: [], ...readJson(ESPACIO_FILE) });
+    const saveMeta = (value) => writeFileAtomic(ESPACIO_FILE, `${JSON.stringify(value, null, 2)}\n`);
+    if (parts[2] === "folders" && method === "GET") return sendJson(response, 200, meta().folders);
+    if (parts[2] === "folders" && method === "POST") {
+      const name = String((await readBody(request)).name ?? "").trim().slice(0, 80);
+      if (!name) throw new HttpError(400, "Ponle un nombre a la carpeta");
+      const value = meta();
+      if (!value.folders.includes(name)) value.folders.push(name);
+      saveMeta(value);
+      return sendJson(response, 200, value.folders);
+    }
+    if (parts[2] && !parts[3] && method === "PATCH") {
+      const name = safeName(parts[2]);
+      const body = await readBody(request);
+      const value = meta();
+      const entry = { ...value.files[name] };
+      if ("title" in body) entry.title = String(body.title ?? "").trim().slice(0, 200) || undefined;
+      if ("favorite" in body) entry.favorite = Boolean(body.favorite) || undefined;
+      if ("folder" in body) {
+        entry.folder = String(body.folder ?? "").trim().slice(0, 80) || undefined;
+        if (entry.folder && !value.folders.includes(entry.folder)) value.folders.push(entry.folder);
+      }
+      value.files[name] = entry;
+      saveMeta(value);
+      return sendJson(response, 200, { ok: true });
+    }
+    if (parts[2] && parts[3] === "share" && method === "POST") {
+      const name = safeName(parts[2]);
+      const title = meta().files[name]?.title ?? name.replace(/^\d{13}-/, "");
+      try {
+        return sendJson(response, 200, await shareUploadLink(name, title));
+      } catch (error) {
+        throw new HttpError(error.status === 409 ? 409 : 502, error.message);
+      }
+    }
     if (!parts[2] && method === "GET") {
       mkdirSync(UPLOADS_DIRECTORY, { recursive: true });
       const inDatabase = await uploadsInDatabase().catch(() => null);
+      const { files: extra = {} } = readJson(ESPACIO_FILE);
       const list = readdirSync(UPLOADS_DIRECTORY)
         .filter((name) => !name.startsWith(".") && !name.includes(".tmp"))
         .map((name) => {
@@ -4743,6 +4829,9 @@ const route = async (request, response) => {
             kind: ATTACHMENT_IMAGE.test(extension) ? "image" : extension === "pdf" ? "pdf" : "file",
             path: join(UPLOADS_DIRECTORY, name),
             inDatabase: inDatabase ? inDatabase.has(name) : null,
+            title: extra[name]?.title ?? null,
+            favorite: Boolean(extra[name]?.favorite),
+            folder: extra[name]?.folder ?? null,
           };
         })
         .sort((first, second) => second.at - first.at);
@@ -4752,7 +4841,9 @@ const route = async (request, response) => {
       const name = safeName(parts[2]);
       const extension = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? "").toLowerCase();
       // An SVG can carry scripts: served from the app's own origin it gets a policy that blocks them.
+      const download = url.searchParams.get("descargar");
       response.writeHead(200, {
+        ...(download ? { "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(download)}` } : {}),
         "content-type": ATTACHMENT_TYPES[extension] ?? "application/octet-stream",
         "cache-control": "private, max-age=3600",
         "x-content-type-options": "nosniff",
@@ -4764,6 +4855,11 @@ const route = async (request, response) => {
       const name = safeName(parts[2]);
       unlinkSync(join(UPLOADS_DIRECTORY, name));
       await forgetUpload(name).catch(() => {});
+      const value = meta();
+      if (value.files[name]) {
+        delete value.files[name];
+        saveMeta(value);
+      }
       return sendJson(response, 200, { ok: true });
     }
   }
@@ -4957,6 +5053,15 @@ const route = async (request, response) => {
   // Doop, the design canvas: connect with an agent key minted in Doop
   if (parts[1] === "doop") {
     if (method === "GET" && !parts[2]) return sendJson(response, 200, await doopStatus());
+    // the installed desktop app (a window over doop.design): the bottom bar opens it
+    if (method === "POST" && parts[2] === "open") {
+      // the official install first: ~/.local/bin may hold a dev build that points at localhost:4300
+      const app = ["/usr/bin/doop-desktop", join(homedir(), ".local/bin/doop-desktop")].find((candidate) => existsSync(candidate));
+      if (!app) throw new HttpError(404, "La app de Doop no está instalada.");
+      spawn(app, [], { detached: true, stdio: "ignore" }).unref();
+      return sendJson(response, 200, { opened: true });
+    }
+    if (method === "GET" && parts[2] === "canvases") return sendJson(response, 200, await doopCanvases().catch(() => ({ connected: true, unreachable: true, canvases: [] })));
     try {
       if (parts[2] === "connect" && method === "POST") return sendJson(response, 200, await connectDoop(await readBody(request)));
       if (parts[2] === "disconnect" && method === "POST") return sendJson(response, 200, await disconnectDoop());
@@ -4999,9 +5104,10 @@ const route = async (request, response) => {
         if (match) {
           const tareas = { on: true, space: match.id };
           updateWorkspace(workspace.id, { tareas });
-          return sendJson(response, 200, { ...result, linked: tareas });
+          return sendJson(response, 200, { ...result, linked: tareas, current: tareas });
         }
-        return sendJson(response, 200, result);
+        // what this workspace is linked to now (the bottom bar counts that space's open tasks)
+        return sendJson(response, 200, { ...result, current: workspace?.tareas ?? null });
       }
     } catch (error) {
       throw new HttpError(error.status === 429 ? 429 : 400, error.message);
@@ -5055,6 +5161,31 @@ const route = async (request, response) => {
   }
 
   // Sincronizar entre PCs (sync.mjs, against Lens Sync on the VPS).
+  // Enviar: crear, listar y anular links cifrados en Lens Sync. El archivo llega ya cifrado y pasa por un temporal.
+  if (parts[1] === "send") {
+    const base = sendShares.base();
+    if (!base) throw new HttpError(409, "Activa Lens Sync para crear links");
+    const relay = async (work) => {
+      try {
+        return await work();
+      } catch (error) {
+        throw new HttpError(error.status && error.status < 500 ? error.status : 502, error.message);
+      }
+    };
+    if (!parts[2] && method === "GET") return sendJson(response, 200, { base, ...(await relay(() => sendShares.list())) });
+    if (!parts[2] && method === "POST") return sendJson(response, 200, { base, ...(await relay(async () => sendShares.create(await readBody(request)))) });
+    if (parts[2] && parts[3] === "file" && method === "PUT") {
+      const temporary = join(tmpdir(), `lens-envio-${randomUUID()}.bin`);
+      try {
+        await pipeline(request, createWriteStream(temporary));
+        return sendJson(response, 200, await relay(() => sendShares.attach(parts[2], temporary)));
+      } finally {
+        rmSync(temporary, { force: true });
+      }
+    }
+    if (parts[2] && method === "DELETE") return sendJson(response, 200, await relay(() => sendShares.revoke(parts[2])));
+  }
+
   if (parts[1] === "sync") {
     if (parts.length === 2 && method === "GET") return sendJson(response, 200, syncStatus());
     if (parts.length === 2 && method === "PUT") {

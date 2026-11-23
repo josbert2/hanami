@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { WorkspaceListSkeleton } from "@/components/shell/app-skeletons";
 import { useNavigate } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -162,6 +163,9 @@ export const WorkspaceList = () => {
       </Fragment>
     );
   };
+
+  // First load: Skullet draws the list's shape until the workspaces arrive.
+  if (workspaces.isPending) return <WorkspaceListSkeleton />;
 
   const temporalSection = temporal.length ? (
     <div className="ws-temp" role="group" aria-label="Emular: se borran solos">

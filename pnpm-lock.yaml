@@ -548,6 +548,9 @@ importers:
       border-beam:
         specifier: ^1.4.1
         version: 1.4.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
+      kubai-icons-react:
+        specifier: ^0.15.0
+        version: 0.15.0(react@19.2.5)
       mermaid:
         specifier: ^12.3.0
         version: 12.3.0
@@ -563,6 +566,9 @@ importers:
       react-dom:
         specifier: ^19.2.5
         version: 19.2.5(react@19.2.5)
+      skullet:
+        specifier: 0.0.3
+        version: 0.0.3(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       zustand:
         specifier: ^5.0.15
         version: 5.0.15(@types/react@19.2.14)(react@19.2.5)(use-sync-external-store@1.7.0(react@19.2.5))
@@ -5572,6 +5578,14 @@ packages:
     resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
     engines: {node: '>=6'}
 
+  kubai-icons-react@0.15.0:
+    resolution: {integrity: sha512-ROCuphbA7kXT0KWJDbBPq32G+9qPCe1Wm6FNiiSyHOwg5D3uYUiRz+zeEQieWRM10brCyHEWPKZLOp5q6FIM3Q==}
+    peerDependencies:
+      react: '>=18'
+
+  kubai-icons@0.15.0:
+    resolution: {integrity: sha512-qBnt+/hUwfA3Q//ECZMitcWbA3740Zdte3QH+858rOIQmDz/aGUlPAAllCx+dFBPnP7jeszErKiaUmhHfUopYQ==}
+
   ky@1.8.1:
     resolution: {integrity: sha512-7Bp3TpsE+L+TARSnnDpk3xg8Idi8RwSLdj6CMbNWoOARIrGrbuLGusV0dYwbZOm4bB3jHNxSw8Wk/ByDqJEnDw==}
     engines: {node: '>=18'}
@@ -6848,6 +6862,23 @@ packages:
 
   sisteransi@1.0.5:
     resolution: {integrity: sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==}
+
+  skullet@0.0.3:
+    resolution: {integrity: sha512-YPKHasYQxuZTQ6Tf6ap61lseIjdAklQlScg48HMKJW/AiGg8HaVdbfzg5XW/j6OdRuJbITpwsG5vJ8LAapmMJA==}
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
+      svelte: '>=5'
+      vue: '>=3'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
+      svelte:
+        optional: true
+      vue:
+        optional: true
 
   slash@3.0.0:
     resolution: {integrity: sha512-g9Q1haeby36OSStwb4ntCGGGaKsaVSjQ68fBxoQcutl5fS1vuY18H3wSt3jFyFtrkx+Kz0V1G85A4MyAdDMi2Q==}
@@ -12379,6 +12410,13 @@ snapshots:
 
   kleur@3.0.3: {}
 
+  kubai-icons-react@0.15.0(react@19.2.5):
+    dependencies:
+      kubai-icons: 0.15.0
+      react: 19.2.5
+
+  kubai-icons@0.15.0: {}
+
   ky@1.8.1: {}
 
   latest-version@9.0.0:
@@ -13818,6 +13856,11 @@ snapshots:
       totalist: 3.0.1
 
   sisteransi@1.0.5: {}
+
+  skullet@0.0.3(react-dom@19.2.5(react@19.2.5))(react@19.2.5):
+    optionalDependencies:
+      react: 19.2.5
+      react-dom: 19.2.5(react@19.2.5)
 
   slash@3.0.0: {}
 

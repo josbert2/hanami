@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enviar · Lens</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1a1a1a">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="/envs/envs.css?v=send2">
+<link rel="stylesheet" href="/send/send.css?v=send2">
+<script src="/send/send.js?v=send2" defer></script>
+</head>
+<body>
+<main class="envs-page">
+  <header class="envs-top">
+    <a class="envs-brand" href="/"><img src="/assets/icon-128.png" alt="" width="28" height="28">Lens</a>
+    <span class="envs-who" id="who" hidden></span>
+    <button type="button" class="envs-ghost" id="logout" hidden>Salir</button>
+  </header>
+
+  <section class="envs-card" id="step-login">
+    <h1>Enviar</h1>
+    <p class="envs-sub">Comparte un texto, un link, una clave, un env o un archivo con un link que se cifra aquí y vence solo. Entra con tu cuenta del sync.</p>
+    <form id="login-form" class="envs-form">
+      <label><span>Correo</span><input type="email" name="email" autocomplete="username" required></label>
+      <label><span>Contraseña de la cuenta</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <p class="envs-error" id="login-error" role="alert"></p>
+      <button type="submit" class="envs-button">Entrar</button>
+    </form>
+  </section>
+
+  <section id="step-send" hidden>
+    <form class="send-compose" id="compose" autocomplete="off">
+      <div class="send-compose-head">
+        <h1>Nuevo envío</h1>
+        <div class="send-kinds" role="radiogroup" aria-label="Qué compartes">
+          <label><input type="radio" name="kind" value="text" checked><span>Texto</span></label>
+          <label><input type="radio" name="kind" value="url"><span>Link</span></label>
+          <label><input type="radio" name="kind" value="secret"><span>Clave</span></label>
+          <label><input type="radio" name="kind" value="env"><span>Env</span></label>
+          <label><input type="radio" name="kind" value="file"><span>Archivo</span></label>
+        </div>
+      </div>
+      <label class="send-input"><span>Nombre</span><input name="title" maxlength="120" placeholder="Para reconocerlo en tu lista" required></label>
+
+      <div class="send-kind" data-kind="text"><label class="send-input"><span>Texto</span><textarea name="text" rows="6" placeholder="Lo que quieras mandar"></textarea></label></div>
+      <div class="send-kind" data-kind="url" hidden><label class="send-input"><span>Link</span><input name="url" type="url" placeholder="https://"></label></div>
+      <div class="send-kind send-grid" data-kind="secret" hidden>
+        <label class="send-input"><span>Sitio</span><input name="site" placeholder="github.com"></label>
+        <label class="send-input"><span>Usuario</span><input name="username"></label>
+        <label class="send-input is-wide"><span>Contraseña</span><input name="secret" type="password"></label>
+      </div>
+      <div class="send-kind" data-kind="env" hidden><label class="send-input"><span>Env</span><textarea name="env" rows="8" class="is-mono" placeholder="API_KEY=…"></textarea></label></div>
+      <div class="send-kind" data-kind="file" hidden>
+        <label class="send-drop" id="drop">
+          <input type="file" name="file" id="file">
+          <b id="drop-title">Arrastra un archivo o una imagen</b>
+          <span id="drop-sub">Hasta 200 MB. Se cifra en tu navegador antes de subir.</span>
+        </label>
+      </div>
+      <label class="send-input" data-note><span>Nota (opcional)</span><input name="note" maxlength="500"></label>
+
+      <fieldset class="send-options">
+        <legend>Opciones</legend>
+        <label class="send-input"><span>Vence en</span><select name="expires" class="envs-select">
+          <option value="600000">10 minutos</option><option value="3600000">1 hora</option><option value="86400000" selected>1 día</option><option value="604800000">7 días</option><option value="2592000000">30 días</option>
+        </select></label>
+        <label class="send-input"><span>Se puede abrir</span><select name="views" class="envs-select">
+          <option value="1" selected>1 vez</option><option value="3">3 veces</option><option value="10">10 veces</option><option value="">Sin límite</option>
+        </select></label>
+        <label class="send-input"><span>Se ve durante</span><select name="seconds" class="envs-select">
+          <option value="" selected>Sin límite</option><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="300">5 minutos</option><option value="1800">30 minutos</option>
+        </select></label>
+        <label class="send-input"><span>Contraseña (opcional)</span><input name="password" type="password" autocomplete="new-password" placeholder="Pídela al abrir"></label>
+      </fieldset>
+      <p class="envs-error" id="compose-error" role="alert"></p>
+      <div class="send-result" id="result" hidden>
+        <input id="link" readonly aria-label="Link">
+        <button type="button" class="envs-ghost" id="copy-link">Copiar</button>
+      </div>
+      <button type="submit" class="envs-button" id="create">Crear link</button>
+    </form>
+
+    <div class="envs-shares" id="shares"></div>
+  </section>
+
+  <p class="envs-foot">Se cifra en este navegador; la llave va solo en el link. El servidor guarda únicamente texto cifrado.</p>
+</main>
+</body>
+</html>

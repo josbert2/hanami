@@ -1,0 +1,79 @@
+/* Ajustes → General (general-page.tsx), con el estilo de las referencias Plugins y Routines: título con ícono, filtro
+   segmentado con cantidades, franja de estado en chips y capítulos donde cada ajuste simple es su propia tarjeta. */
+.settings .settings-inner > .gp { container: gp / inline-size; }
+
+.gp-head { display: flex; align-items: center; gap: 12px; margin: 6px 0 20px; }
+.gp-head-icon { display: grid; place-items: center; color: var(--ink-2); }
+.gp-head-icon svg { width: 22px; height: 22px; fill: currentColor; }
+.gp-head h1 { margin: 0; color: var(--ink); font-size: 24px; font-weight: 500; line-height: 1.2; text-wrap: balance; }
+
+/* Filtro segmentado. */
+.gp-segments { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+.gp-segments button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--dim); font: inherit; font-size: 13.5px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.gp-segments button:hover { color: var(--ink); }
+.gp-segments button[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 12%, transparent); color: var(--ink); }
+.gp-segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gp-segments small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+/* Franja de estado. */
+.gp-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; padding: 10px 12px 10px 16px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
+.gp-strip-label { margin-right: 6px; color: var(--dim); font-size: 12.5px; }
+.gp-chip { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--tab-on); color: var(--dim); font: inherit; font-size: 12.5px; cursor: pointer; transition: background-color 150ms ease-out; }
+.gp-chip:hover { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.gp-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gp-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--dim-3); }
+.gp-chip[data-tone="ok"] i { background: var(--state-done, #34d399); }
+.gp-chip[data-tone="warn"] i { background: var(--amber, #f5a524); }
+.gp-chip[data-tone="error"] i { background: var(--state-error, #ff8d97); }
+.gp-chip b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+.gp > .update-panel { margin-top: 12px; }
+
+/* Capítulos: título simple con su ícono, como «Popular» y «Categories». */
+.gp-chapter { margin-top: 36px; scroll-margin-top: 16px; }
+.gp-chapter-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.gp-chapter-icon { flex: none; display: grid; place-items: center; width: 20px; height: 22px; color: var(--dim); }
+.gp-chapter-icon svg { width: 17px; height: 17px; fill: currentColor; }
+.settings .gp .gp-chapter-head h2 { margin: 0; padding: 0; color: var(--ink); font-size: 15.5px; font-weight: 500; line-height: 22px; text-wrap: balance; }
+.gp-chapter-head p { margin: 2px 0 0; color: var(--dim); font-size: 12.5px; text-wrap: pretty; }
+.gp-chapter > .settings-card + .settings-card { margin-top: 10px; }
+
+.gp .settings-card { border-radius: 18px; box-shadow: inset 0 0 0 1px var(--hairline); }
+.gp .settings-row { min-height: 64px; padding: 14px 20px; gap: 28px; }
+.gp .settings-label { color: var(--ink); font-size: 14px; font-weight: 500; }
+.gp .settings-hint { max-width: 62ch; color: var(--dim); font-size: 12.5px; line-height: 1.45; text-wrap: pretty; }
+
+/* Ajustes simples: cada fila es su propia tarjeta, como las rutinas. */
+.gp .gp-rows, .gp .gp-defaults { display: flex; flex-direction: column; gap: 8px; background: none; box-shadow: none; border-radius: 0; }
+.gp :is(.gp-rows, .gp-defaults) > .settings-row { border: 0; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); transition: background-color 150ms ease-out; }
+.gp :is(.gp-rows, .gp-defaults) > .settings-row:hover { background: color-mix(in srgb, var(--ink) 7.5%, transparent); }
+
+/* Workspaces nuevos: tres tarjetas lado a lado, cada selector a lo ancho de la suya. */
+.gp .gp-defaults { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gp .gp-defaults > .settings-row { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 14px; padding: 16px 18px 18px; }
+.gp-defaults .settings-row > .select { display: flex; width: 100%; }
+.gp .gp-defaults .picker-trigger { width: 100%; max-width: none; height: 36px; padding-inline: 12px 10px; border-radius: 10px; background: var(--tab-on); }
+.gp .gp-defaults .picker-trigger:hover { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.gp-defaults .picker-trigger > :last-child { margin-left: auto; }
+
+/* Índice a la derecha, como el «On This Page» de la referencia: una línea fina a la izquierda y un tramo más grueso
+   en el capítulo donde estás. */
+.gp-layout { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 48px; align-items: start; }
+.gp-main { min-width: 0; }
+.gp-toc { position: sticky; top: 24px; margin-top: 36px; }
+.gp-toc p { margin: 0 0 12px; color: var(--ink); font-size: 13px; font-weight: 500; }
+.gp-toc ol { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--hairline-strong); }
+.gp-toc a { position: relative; display: block; padding: 5px 0 5px 14px; color: var(--dim); font-size: 13px; line-height: 1.4; text-decoration: none; text-wrap: pretty; transition: color 150ms ease-out; }
+.gp-toc a::before { content: ""; position: absolute; left: -1.5px; top: 4px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 150ms ease-out; }
+.gp-toc a:hover { color: var(--ink-2); }
+.gp-toc a[aria-current] { color: var(--ink); }
+.gp-toc a[aria-current]::before { opacity: 1; }
+.gp-toc a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+@container gp (max-width: 980px) {
+  .gp-layout { grid-template-columns: minmax(0, 1fr); }
+  .gp-toc { display: none; }
+}
+@container gp (max-width: 760px) {
+  .gp .gp-defaults { grid-template-columns: minmax(0, 1fr); }
+  .gp-segments { display: flex; overflow-x: auto; scrollbar-width: none; }
+}

@@ -24,7 +24,11 @@
 .usage-strip-status { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .usage-strip-item { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: rgba(245, 245, 244, 0.55); font: inherit; white-space: nowrap; cursor: pointer; }
 button.usage-strip-item:hover { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; }
-.usage-strip-item > svg { width: 13px; height: 13px; fill: currentColor; flex: none; }
+.usage-strip-item > svg:not(.kubai-icon) { width: 13px; height: 13px; fill: currentColor; flex: none; }
+.usage-strip-item > .kubai-icon { flex: none; }
+.usage-strip-item.is-mockups { position: relative; }
+.usage-strip-item[data-level="new"] { color: var(--ink, #f5f5f4); }
+.usage-strip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #c6f432); }
 .usage-strip-item.is-update { color: #c7f6dc; }
 .usage-strip-item[data-level="warn"] { color: #f5b94a; }
 .usage-strip-item.is-bots { cursor: default; }

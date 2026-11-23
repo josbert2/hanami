@@ -168,7 +168,8 @@ export const createBot = (body) => {
   writeFileSync(join(folder, "SOUL.md"), botMarkdown({ name, description, agent, template }));
   if (!existsSync(join(folder, "MEMORY.md"))) writeFileSync(join(folder, "MEMORY.md"), `# Memoria\n\nUna línea por hecho, la más nueva arriba. Lo largo va en memory/<tema>.md.\n`);
   mkdirSync(join(homedir(), ".config", "react-scan-lens"), { recursive: true });
-  writeFileSync(BOTS_FILE, `${JSON.stringify([...bots, bot], null, 2)}\n`);
+  // El nuevo va primero: en la tira de la barra, con orden «Manual», los últimos creados quedan a la izquierda.
+  writeFileSync(BOTS_FILE, `${JSON.stringify([bot, ...bots], null, 2)}\n`);
   syncBotPrompts(bot);
   return { bot };
 };

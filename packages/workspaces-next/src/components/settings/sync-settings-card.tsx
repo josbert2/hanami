@@ -8,7 +8,7 @@ import { SyncCheckList } from "./sync-check-list";
 
 const INTERVAL_LABELS: Record<string, string> = { realtime: "En tiempo real", "5m": "Cada 5 minutos", "10m": "Cada 10 minutos", "30m": "Cada 30 minutos", manual: "Solo cuando lo pida" };
 
-const stateLine = (status: SyncStatus) => {
+export const syncStateLine = (status: SyncStatus) => {
   if (status.running) return { tone: "busy", text: "Sincronizando…" };
   if (status.lastError) return { tone: "error", text: status.lastError };
   if (!status.enabled) return { tone: "off", text: "En pausa: los cambios se guardan aquí y suben cuando la actives" };
@@ -64,7 +64,7 @@ export const SyncSettingsCard = () => {
     );
   }
   const current = status.data;
-  const line = stateLine(current);
+  const line = syncStateLine(current);
   const submitPassword = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

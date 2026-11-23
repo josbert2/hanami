@@ -9,6 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { listMockups, mockupFile, mockupInfo } from "../workspaces/mockups.mjs";
+import { listReferencias, referenciaFile } from "../workspaces/referencias.mjs";
 
 const WORKSPACES_FILE = join(homedir(), ".config", "react-scan-lens", "workspaces.json");
 const WORKSPACES_URL = process.env.LENS_WORKSPACES_URL ?? "http://localhost:4360";
@@ -245,11 +246,47 @@ const TOOLS = [
       return { content: [{ type: "image", data: screenshot(info.id, { ancho, alto, variante }), mimeType: "image/png" }, { type: "text", text: linkOf(info.id, variante) }] };
     },
   },
+  {
+    name: "buscar_referencias",
+    description:
+      "Antes de diseñar un mockup: referencias de cómo ya se resolvió un patrón (tabla densa, vacío de lista, cabecera de detalle…). Devuelve hasta 3 fichas de mockups distintos con su captura, el patrón, la anatomía y la decisión de diseño. Son criterio, no plantilla: míralas, combínalas y diseña de nuevo; ningún bloque puede salir igual. Para un detalle exacto (una medida, una sombra) usa leer_referencia.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        texto: { type: "string", description: "El patrón o la pieza que vas a diseñar, ej. «tabla de leads con acciones», «vacío con filtros»" },
+        proyecto: { type: "string", description: "Solo de este proyecto (ej. relay). Sin esto busca en todos, que da más variedad" },
+        tipo: { type: "string", description: "pantalla, tabla, lista, tarjeta, formulario, detalle, vacío, cargando, error, navegación, cabecera, modal, panel, gráfico" },
+        limite: { type: "number", description: "Por defecto 3, máximo 5" },
+        capturas: { type: "boolean", description: "Incluir las capturas (por defecto sí)" },
+      },
+    },
+    run: ({ texto, proyecto, tipo, limite = 3, capturas = true }) => {
+      const fichas = listReferencias({ texto, proyecto, tipo, limite: Math.min(Number(limite) || 3, 5), variadas: true });
+      if (!fichas.length) return text("No hay referencias para eso todavía. Diseña desde cero con las reglas de siempre.");
+      const content = [];
+      for (const ficha of fichas) {
+        content.push({ type: "text", text: [`## ${ficha.patron} (${ficha.tipo})`, `id: ${ficha.id} · proyecto: ${ficha.proyecto} · frame: «${ficha.frame}»${ficha.variante ? ` de «${ficha.variante}»` : ""}`, ficha.anatomia.length ? `Anatomía:\n${ficha.anatomia.map((parte) => `- ${parte}`).join("\n")}` : "", ficha.decision ? `Decisión: ${ficha.decision}` : ""].filter(Boolean).join("\n") });
+        if (capturas) content.push({ type: "image", data: readFileSync(referenciaFile(ficha.id, "webp")).toString("base64"), mimeType: "image/webp" });
+      }
+      content.push({ type: "text", text: "Recuerda: son referencias. Toma el criterio (jerarquía, densidad, cómo se resuelven los estados) y diseña la pieza de nuevo para este caso, con los tokens y textos reales de este proyecto." });
+      return { content };
+    },
+  },
+  {
+    name: "leer_referencia",
+    description: "El HTML de una ficha de referencia (el frame tal cual estaba en su mockup), solo para consultar un detalle exacto. No lo copies entero.",
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+    run: ({ id }) => {
+      const html = readFileSync(referenciaFile(String(id), "html"), "utf8");
+      return text(html.length > HTML_PAGE ? `${html.slice(0, HTML_PAGE)}\n<!-- recortado: ${Math.round(html.length / 1024)} KB -->` : html);
+    },
+  },
 ];
 
 const INSTRUCTIONS =
   "Mockups de Lens Workspaces. Antes de implementar una pantalla que tiene mockup: buscar_mockups para encontrarlo, " +
   "ver_mockup (con captura=true) para entender cómo está armado, leer_html con elemento para el detalle exacto. " +
+  "Antes de diseñar un mockup nuevo: buscar_referencias con el patrón que vas a armar, para tomar criterio (no para copiar). " +
   "Al usuario se le entrega siempre el link http del mockup, nunca una ruta de archivo.";
 
 const handle = async (message) => {

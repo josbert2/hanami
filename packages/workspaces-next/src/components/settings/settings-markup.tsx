@@ -1,6 +1,5 @@
 // Generated from the legacy index.html by scripts/html-to-jsx.mjs — same markup as the legacy UI. Regenerate, don't edit by hand.
 import { AccentGroup } from "./appearance/accent-group";
-import { AfkSettingsCard } from "./general/afk/afk-settings-card";
 import { AgentationGroup } from "./integrations/agentation-group";
 import { MicroAppsGroup } from "./micro-apps/micro-apps-group";
 import { ConnectorsGroup } from "./integrations/connectors-group";
@@ -17,9 +16,6 @@ import { WelcomeBgSection } from "./welcome-bg/welcome-bg-section";
 import { PhoneSection } from "./phone/phone-section";
 import { BrainMochiSection } from "./brain-mochi/brain-mochi-section";
 import { WorkspacesOverview } from "./workspaces/workspaces-overview";
-import { AppGroup } from "./general/app-group";
-import { DatabaseGroup } from "./general/database-group";
-import { EdgeNotesSettingsCard } from "./edge-notes-settings-card";
 import { FeatureLog } from "./features/feature-log";
 import { GitList } from "./git/git-list";
 import { InterfaceGroup } from "./appearance/interface-group";
@@ -29,13 +25,9 @@ import { LoaderGroup } from "./appearance/loader-group";
 import { MochiGroup } from "./notifications/mochi-group";
 import { ModelsList } from "./models/models-list";
 import { MotionGroup } from "./appearance/motion-group";
-import { ChatBackdropGroup } from "./appearance/chat-backdrop-group";
 import { LiteGroup } from "./appearance/lite-group";
-import { NewWorkspacesGroup } from "./general/new-workspaces-group";
 import { NotificationsGroup } from "./notifications/notifications-group";
-import { ProfileBoard } from "./general/profile-board";
 import { SchemeGroup } from "./appearance/scheme-group";
-import { SettingsWorkspaces } from "./general/settings-workspaces";
 import { SidebarGroup } from "./appearance/sidebar-group";
 import { SoundsGroup } from "./notifications/sounds-group";
 import { StatesGroup } from "./states/states-group";
@@ -44,9 +36,10 @@ import { TypographyGroup } from "./appearance/typography-group";
 import { UsageCard } from "./usage/usage-card";
 import { SkillsList } from "./skills/skills-list";
 import { PluginsSection } from "./plugins/plugins-section";
-import { SettingsOpenTabs } from "./settings-open-tabs";
+import "@/styles/settings-open-tabs.css";
+import { GeneralPage } from "./general/general-page";
 import { AgentsView } from "@/components/views/agents/agents-view";
-import { SettingsCategoryNav } from "./settings-category-nav";
+import { SettingsCategoryNav, SettingsCrumbs } from "./settings-category-nav";
 
 interface SettingsMarkupProps {
   section: string;
@@ -59,7 +52,7 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
     {" "}
     <SettingsCategoryNav section={section} isNavCurrent={isNavCurrent} />
     <div className="settings-inner">
-      <SettingsOpenTabs />
+      <SettingsCrumbs section={section} />
       <LiteGroup isSectionShown={isSectionShown} />
       <SchemeGroup isSectionShown={isSectionShown} />
       <ThemesGroup isSectionShown={isSectionShown} />
@@ -71,37 +64,7 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
       <LoaderGroup isSectionShown={isSectionShown} />
       <LiveTextGroup isSectionShown={isSectionShown} />
       <StatesGroup isSectionShown={isSectionShown} />
-      <AppGroup isSectionShown={isSectionShown} />
-      <ChatBackdropGroup isSectionShown={isSectionShown} />
-      <DatabaseGroup isSectionShown={isSectionShown} />
-      <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-        <h2>
-          Notas del borde
-        </h2>
-        <EdgeNotesSettingsCard />
-      </section>
-      <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-        <h2>
-          Modo ausente
-        </h2>
-        <AfkSettingsCard />
-      </section>
-      <NewWorkspacesGroup isSectionShown={isSectionShown} />
-      <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
-        <h2>
-          Tus workspaces
-        </h2>
-        <SettingsWorkspaces />
-      </section>
-      <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")} id="profile-board-section">
-        <h2>
-          Workspaces por perfil
-        </h2>
-        <p className="settings-hint pb-hint">
-          Arrastra un workspace a otro perfil para moverlo. Con Alt lo compartes y queda en los dos.
-        </p>
-        <ProfileBoard />
-      </section>
+      <GeneralPage isShown={isSectionShown("general")} />
       <NotificationsGroup isSectionShown={isSectionShown} />
       <SoundsGroup isSectionShown={isSectionShown} />
       <MochiGroup isSectionShown={isSectionShown} />
