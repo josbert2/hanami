@@ -48,6 +48,10 @@ export const APPEARANCE_DEFAULTS = {
   chatBgOpacity: 70,
   chatBgOverlay: "dim",
   chatBgOverlayStrength: 50,
+  // With chatBg "random": every how many minutes the backdrop changes.
+  chatBgEvery: 10,
+  // Bienvenida «Spaces» al abrir la app: "on" or "off".
+  spacesWelcome: "off",
   composerBeam: "off",
   composerBeamColors: "colorful",
   // "on": the beam follows the run (works, waits, ends well or with an error); "off": always on.
@@ -423,11 +427,34 @@ export const TABS_EMBER_OPTIONS = [
 
 // Solid colors for the active tab (Ajustes → Pestañas and each workspace's own background).
 // Borde animado del composer: border-beam's types and palettes.
+// The Minecraft wallpapers (fondos/Minecraft) turned into ASCII by tools/ascii-fondos.py: public/backdrops/<id>.avif.
+export const CHAT_BACKDROPS_MINECRAFT = [
+  { id: "minecraft-autumn-mountains", label: "Autumn mountains" },
+  { id: "minecraft-cerezos-lago", label: "Cerezos lago" },
+  { id: "minecraft-fireflies-forest", label: "Fireflies forest" },
+  { id: "minecraft-garden-lake", label: "Garden lake" },
+  { id: "minecraft-lake-night", label: "Lake night" },
+  { id: "minecraft-lakeside-morning", label: "Lakeside morning" },
+  { id: "minecraft-lilac-field-at-night", label: "Lilac field at night" },
+  { id: "minecraft-lilac-field", label: "Lilac field" },
+  { id: "minecraft-morning-garden", label: "Morning garden" },
+  { id: "minecraft-oasis", label: "Oasis" },
+  { id: "minecraft-sakura-field", label: "Sakura field" },
+  { id: "minecraft-sakura-oasis", label: "Sakura oasis" },
+  { id: "minecraft-sakura-picnic", label: "Sakura picnic" },
+  { id: "minecraft-wisteria-lake-at-night", label: "Wisteria lake at night" },
+];
 export const CHAT_BACKDROPS = [
   { id: "off", label: "Ninguno" },
+  { id: "random", label: "Aleatorio" },
   { id: "ascii", label: "ASCII oscuro" },
+  ...CHAT_BACKDROPS_MINECRAFT,
 ];
-export const CHAT_BACKDROP_URLS: Record<string, string> = { ascii: "/backdrops/hero-ascii-dark.avif" };
+export const CHAT_BACKDROP_URLS: Record<string, string> = {
+  ascii: "/backdrops/hero-ascii-dark.avif",
+  ...Object.fromEntries(CHAT_BACKDROPS_MINECRAFT.map(({ id }) => [id, `/backdrops/${id}.avif`])),
+};
+export const CHAT_BG_EVERY = [1, 5, 10, 15, 30, 60].map((minutes) => ({ id: String(minutes), label: minutes === 60 ? "1 hora" : `${minutes} min` }));
 export const CHAT_BG_OVERLAYS = [
   { id: "none", label: "Ninguno" },
   { id: "dim", label: "Oscurecer" },

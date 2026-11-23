@@ -21,6 +21,8 @@ import { ProfileDialog } from "@/components/dialogs/profile-dialog";
 import { useProfileShortcuts } from "./use-profile-shortcuts";
 import { useSidebarToggleShortcut } from "./use-sidebar-toggle";
 import { UsageBar } from "@/components/usage-bar/usage-bar";
+import { SpacesWelcome } from "@/components/spaces/spaces-welcome";
+import { useChatBackdropRotation } from "@/components/settings/appearance/use-chat-backdrop-rotation";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 
 export const AppShell = () => {
@@ -34,6 +36,7 @@ export const AppShell = () => {
   useActivityRefresh();
   useProfileShortcuts();
   useSidebarToggleShortcut();
+  useChatBackdropRotation();
   const isSidebarNav = useIsSidebarNav();
   const isUsageBarOn = useAppearanceStore((state) => state.values.usageBar === "on");
   return (
@@ -53,6 +56,7 @@ export const AppShell = () => {
         <NalaCorner />
       </div>
       {isUsageBarOn ? <UsageBar /> : null}
+      <SpacesWelcome />
     </>
   );
 };

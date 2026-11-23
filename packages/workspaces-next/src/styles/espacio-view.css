@@ -1,0 +1,85 @@
+/* Espacio (components/views/espacio/espacio-view.tsx): menú propio a la izquierda y los archivos por tipo. */
+.espacio-view { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: 228px minmax(0, 1fr); overflow: hidden; background: #0d0d0d; color: #f5f5f4; font: 400 13px Inter, system-ui, sans-serif; }
+.espacio-view svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.esp-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.esp-side { display: flex; flex-direction: column; gap: 1px; min-height: 0; padding: 10px 6px; overflow: auto; border-right: 1px solid rgba(255, 255, 255, 0.06); }
+.esp-side-title { align-self: start; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
+.esp-side-title:hover { background: rgba(255, 255, 255, 0.05); }
+.esp-side-label { padding: 18px 8px 6px; color: rgba(245, 245, 244, 0.55); font-size: 12px; }
+.esp-nav { display: flex; align-items: center; gap: 9px; height: 29px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: rgba(245, 245, 244, 0.82); font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease-out; }
+.esp-nav:hover { background: rgba(255, 255, 255, 0.05); }
+.esp-nav[aria-current="page"] { background: rgba(255, 255, 255, 0.09); color: #fff; }
+.esp-nav.is-file { color: rgba(245, 245, 244, 0.7); font-size: 12.5px; }
+.esp-dot { flex: none; width: 10px; height: 10px; margin: 0 3px; border-radius: 3px; }
+
+.esp-main { min-height: 0; overflow: auto; padding: 14px max(24px, calc((100% - 1080px) / 2)) 40px; }
+.esp-head { display: flex; align-items: center; gap: 10px; }
+.esp-head h1 { flex: 1; margin: 0; font-size: 19px; font-weight: 500; }
+.esp-search { display: flex; align-items: center; gap: 8px; width: 192px; height: 29px; padding: 0 10px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; color: rgba(245, 245, 244, 0.55); }
+.esp-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: #f5f5f4; font: inherit; font-size: 12px; outline: none; }
+.esp-create { height: 29px; padding: 0 14px; border: 0; border-radius: 999px; background: #fff; color: #0d0d0d; font: 500 12.5px Inter, system-ui, sans-serif; cursor: pointer; }
+.esp-create { display: inline-flex; align-items: center; gap: 4px; anchor-name: --esp-create; }
+.esp-create svg { width: 13px; height: 13px; stroke-width: 2; }
+.esp-create:active { transform: scale(0.97); }
+.esp-create:disabled { opacity: 0.6; cursor: default; }
+/* Menú «Crear» (espacio-create-menu.tsx): popover anclado al botón, abre hacia abajo a la derecha. */
+.esp-menu {
+  position: fixed; position-anchor: --esp-create; inset: auto; top: anchor(bottom); right: anchor(right); margin: 6px 0 0;
+  width: 236px; padding: 6px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 16px; background: #212121; color: #f5f5f4;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5); font: 400 13px Inter, system-ui, sans-serif;
+  opacity: 0; transform: translateY(-4px) scale(0.98); transform-origin: top right;
+  transition: opacity 150ms ease-out, transform 150ms ease-out, display 150ms allow-discrete, overlay 150ms allow-discrete;
+}
+.esp-menu:popover-open { opacity: 1; transform: none; }
+@starting-style { .esp-menu:popover-open { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.esp-menu hr { margin: 5px 6px; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.esp-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.esp-menu button:hover:not(:disabled), .esp-menu button:focus-visible { background: rgba(255, 255, 255, 0.07); outline: none; }
+.esp-menu button:disabled { color: rgba(245, 245, 244, 0.4); cursor: default; }
+.esp-menu button span { flex: 1; }
+.esp-menu em { color: rgba(245, 245, 244, 0.4); font-size: 12px; font-style: normal; }
+.esp-menu svg { width: 17px; height: 17px; }
+@media (prefers-reduced-motion: reduce) { .esp-menu { transition: none; } }
+
+.esp-bar { display: flex; align-items: center; gap: 12px; margin: 16px 0 22px; }
+.esp-tabs { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.esp-tabs button, .esp-layout button { flex: none; height: 29px; padding: 0 13px; border: 0; border-radius: 999px; background: transparent; color: rgba(245, 245, 244, 0.75); font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.esp-tabs button:hover, .esp-layout button:hover { color: #fff; }
+.esp-tabs button[aria-selected="true"], .esp-layout button[aria-checked="true"] { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.esp-layout { display: flex; gap: 2px; }
+.esp-layout button { display: grid; place-items: center; width: 29px; padding: 0; }
+
+.esp-suggested-title { margin-bottom: 10px; color: rgba(245, 245, 244, 0.75); font-size: 12px; font-weight: 500; }
+.esp-suggested-row { display: grid; grid-template-columns: repeat(3, 200px); gap: 18px; margin-bottom: 26px; }
+.esp-card { display: grid; justify-items: center; gap: 3px; min-width: 0; padding: 0; border: 0; background: none; color: #f5f5f4; font: inherit; cursor: pointer; }
+.esp-card-art { display: grid; place-items: center; width: 200px; height: 142px; margin-bottom: 8px; overflow: hidden; border-radius: 18px; background: #1c1c1c; transition: background-color 150ms ease-out; }
+.esp-card:hover .esp-card-art { background: #242424; }
+.esp-card-art img { max-width: 78%; max-height: 80%; border-radius: 6px; box-shadow: 0 10px 26px rgb(0 0 0 / 0.45); object-fit: cover; }
+.esp-card b { max-width: 100%; font-size: 12px; font-weight: 500; }
+.esp-card small { color: rgba(245, 245, 244, 0.55); font-size: 10.5px; }
+
+.esp-list { display: flex; flex-direction: column; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.esp-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) 120px; align-items: center; gap: 12px; height: 51px; padding: 0 16px; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: transparent; color: #f5f5f4; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease-out; }
+.esp-row:hover { background: rgba(255, 255, 255, 0.035); }
+.esp-thumb { width: 28px; height: 28px; border-radius: 5px; object-fit: cover; background: #1c1c1c; }
+.esp-thumb.is-file { display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, 0.16); color: rgba(245, 245, 244, 0.75); }
+.esp-thumb.is-file svg { width: 14px; height: 14px; }
+.esp-row-text { display: grid; gap: 2px; min-width: 0; }
+.esp-row-text b { font-size: 12.5px; font-weight: 400; }
+.esp-row-text small { color: rgba(245, 245, 244, 0.5); font-size: 10.5px; }
+.esp-owner { display: flex; align-items: center; gap: 7px; color: rgba(245, 245, 244, 0.8); font-size: 12px; }
+.esp-owner i { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 99px; background: #0a84ff; color: #fff; font-size: 8.5px; font-style: normal; font-weight: 600; }
+
+.esp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.esp-grid .esp-row { grid-template-columns: 1fr; height: auto; gap: 8px; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 14px; }
+.esp-grid .esp-thumb { width: 100%; height: 110px; border-radius: 8px; }
+.esp-grid .esp-thumb.is-file svg { width: 26px; height: 26px; }
+.esp-grid .esp-owner { display: none; }
+
+.esp-empty { margin: 24px 0; color: rgba(245, 245, 244, 0.55); }
+.esp-more { display: block; margin: 18px auto 0; height: 29px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; background: transparent; color: #f5f5f4; font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; }
+.esp-more:hover { background: rgba(255, 255, 255, 0.05); }
+
+@container (max-width: 760px) { .espacio-view { grid-template-columns: 1fr; } .esp-side { display: none; } }
+@media (max-width: 900px) { .espacio-view { grid-template-columns: 1fr; } .esp-side { display: none; } .esp-suggested-row { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }

@@ -1,6 +1,20 @@
 /* Ajustes → Apariencia → Fondo del chat: the image behind the whole thread (::before) and the overlay on top of it
    (::after), both under the messages. The settings preview uses the same layers. */
 :root[data-pref-chat-bg="ascii"] { --chat-bg-url: url("/backdrops/hero-ascii-dark.avif"); }
+:root[data-pref-chat-bg="minecraft-autumn-mountains"] { --chat-bg-url: url("/backdrops/minecraft-autumn-mountains.avif"); }
+:root[data-pref-chat-bg="minecraft-cerezos-lago"] { --chat-bg-url: url("/backdrops/minecraft-cerezos-lago.avif"); }
+:root[data-pref-chat-bg="minecraft-fireflies-forest"] { --chat-bg-url: url("/backdrops/minecraft-fireflies-forest.avif"); }
+:root[data-pref-chat-bg="minecraft-garden-lake"] { --chat-bg-url: url("/backdrops/minecraft-garden-lake.avif"); }
+:root[data-pref-chat-bg="minecraft-lake-night"] { --chat-bg-url: url("/backdrops/minecraft-lake-night.avif"); }
+:root[data-pref-chat-bg="minecraft-lakeside-morning"] { --chat-bg-url: url("/backdrops/minecraft-lakeside-morning.avif"); }
+:root[data-pref-chat-bg="minecraft-lilac-field-at-night"] { --chat-bg-url: url("/backdrops/minecraft-lilac-field-at-night.avif"); }
+:root[data-pref-chat-bg="minecraft-lilac-field"] { --chat-bg-url: url("/backdrops/minecraft-lilac-field.avif"); }
+:root[data-pref-chat-bg="minecraft-morning-garden"] { --chat-bg-url: url("/backdrops/minecraft-morning-garden.avif"); }
+:root[data-pref-chat-bg="minecraft-oasis"] { --chat-bg-url: url("/backdrops/minecraft-oasis.avif"); }
+:root[data-pref-chat-bg="minecraft-sakura-field"] { --chat-bg-url: url("/backdrops/minecraft-sakura-field.avif"); }
+:root[data-pref-chat-bg="minecraft-sakura-oasis"] { --chat-bg-url: url("/backdrops/minecraft-sakura-oasis.avif"); }
+:root[data-pref-chat-bg="minecraft-sakura-picnic"] { --chat-bg-url: url("/backdrops/minecraft-sakura-picnic.avif"); }
+:root[data-pref-chat-bg="minecraft-wisteria-lake-at-night"] { --chat-bg-url: url("/backdrops/minecraft-wisteria-lake-at-night.avif"); }
 
 :root:not([data-pref-chat-bg="off"])[data-pref-chat-bg] #thread,
 .chat-backdrop-preview { isolation: isolate; }
@@ -54,3 +68,9 @@
 .chat-backdrop-preview-line.is-long { width: 100%; }
 .chat-backdrop-preview-line.is-short { width: 40%; }
 .settings-card .welcome-bg-reset:disabled { opacity: 0.45; cursor: default; background: none; color: var(--ink-2); }
+
+/* The Minecraft ASCII backdrops as a grid of thumbnails, like the AFK wallpapers. */
+.chat-backdrop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; padding: 4px 14px 12px; }
+.chat-backdrop-grid .afk-wall-thumb { background-size: cover; background-position: center; }
+.chat-backdrop-random { display: grid; place-items: center; background: rgb(255 255 255 / 0.05); color: var(--ink-2, var(--ink)); }
+.chat-backdrop-every { display: flex; align-items: center; gap: 8px; }

@@ -13,3 +13,5 @@
 .sidebar-proyectos-pinned button[aria-current="page"] { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; }
 .sidebar-proyectos-pinned span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar.has-nav[data-mini] .sidebar-proyectos-pinned { display: none; }
+/* «Espacio» va pegado arriba de «Proyectos». */
+.sidebar-proyectos.is-espacio { margin-bottom: 0; }

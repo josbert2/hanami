@@ -65,7 +65,6 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
       <ThemesGroup isSectionShown={isSectionShown} />
       <AccentGroup isSectionShown={isSectionShown} />
       <InterfaceGroup isSectionShown={isSectionShown} />
-      <ChatBackdropGroup isSectionShown={isSectionShown} />
       <MotionGroup isSectionShown={isSectionShown} />
       <SidebarGroup isSectionShown={isSectionShown} />
       <TypographyGroup isSectionShown={isSectionShown} />
@@ -73,6 +72,7 @@ export const SettingsMarkup = ({ section, isSectionShown, isNavCurrent }: Settin
       <LiveTextGroup isSectionShown={isSectionShown} />
       <StatesGroup isSectionShown={isSectionShown} />
       <AppGroup isSectionShown={isSectionShown} />
+      <ChatBackdropGroup isSectionShown={isSectionShown} />
       <DatabaseGroup isSectionShown={isSectionShown} />
       <section className="settings-group" data-settings-section="general" hidden={!isSectionShown("general")}>
         <h2>

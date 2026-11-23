@@ -27,6 +27,7 @@ const VIEW_COMPONENTS: Record<Exclude<View, "workspaces">, ComponentType> = {
   backgrounds: lazyView(() => import("@/components/views/backgrounds/backgrounds-view").then((module) => module.BackgroundsView)),
   fluent: lazyView(() => import("@/components/views/fluent/fluent-view").then((module) => module.FluentView)),
   studio: lazyView(() => import("@/components/views/studio/studio-view").then((module) => module.StudioView)),
+  espacio: lazyView(() => import("@/components/views/espacio/espacio-view").then((module) => module.EspacioView)),
   proyectos: lazyView(() => import("@/components/views/proyectos/proyectos-view").then((module) => module.ProyectosView)),
   refero: lazyView(() => import("@/components/views/refero/refero-view").then((module) => module.ReferoView)),
   mockups: lazyView(() => import("@/components/views/mockups/mockups-view").then((module) => module.MockupsView)),

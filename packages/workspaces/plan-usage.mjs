@@ -58,12 +58,18 @@ const settle = async (read) => {
   }
 };
 
+// La cuenta con la que entró Claude Code (~/.claude.json), para el sobre de la barra.
+const claudeAccount = () => {
+  const account = readJson(join(homedir(), ".claude.json"))?.oauthAccount;
+  return account?.emailAddress ? { email: account.emailAddress, name: account.displayName ?? "", plan: account.planDisplayName ?? "", organization: account.organizationName ?? "" } : null;
+};
+
 export const planUsage = async ({ isFresh = false } = {}) => {
   if (!isFresh && cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
   if (cache.running) return cache.running;
   cache.running = (async () => {
     const [claude, codex] = await Promise.all([settle(claudeUsage), settle(codexUsage)]);
-    cache.value = { at: Date.now(), claude, codex };
+    cache.value = { at: Date.now(), claude, codex, account: claudeAccount() };
     cache.at = Date.now();
     return cache.value;
   })().finally(() => {

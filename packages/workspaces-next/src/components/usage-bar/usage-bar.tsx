@@ -3,9 +3,10 @@ import { useState } from "react";
 import { apiRequest } from "@/api/client";
 import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import { CodexIcon } from "@/components/thread/session-tab-menu-icons";
+import { UsageStripStatus } from "./usage-strip-status";
 
 // Barra de uso de abajo, como la de Orca: cuánto llevas de cada límite de Claude y de Codex y cuándo se reinicia.
-// Se activa en Ajustes → Apariencia → Interfaz.
+// A la derecha, actualizaciones, conectores y bots. Se activa en Ajustes → Apariencia → Interfaz.
 
 interface UsageWindow {
   id: string;
@@ -24,6 +25,7 @@ interface PlanUsage {
   at: number;
   claude: ProviderUsage | null;
   codex: ProviderUsage | null;
+  account?: { email: string; name: string; plan: string; organization: string } | null;
 }
 
 const REFRESH_MS = 120_000;
@@ -57,28 +59,28 @@ const ProviderGroup = ({ name, icon, usage }: { name: string; icon: React.ReactN
   const main = windows.find((window) => !window.isScoped && window.id === "5h") ?? windows.find((window) => !window.isScoped);
   const rest = windows.filter((window) => window !== main);
   return (
-    <div className="usage-bar-group" title={usage.error ? `${name}: ${usage.error}` : name}>
-      <span className="usage-bar-logo" aria-label={name}>
+    <div className="usage-strip-group" title={usage.error ? `${name}: ${usage.error}` : name}>
+      <span className="usage-strip-logo" aria-label={name}>
         {icon}
       </span>
       {usage.error ? (
-        <span className="usage-bar-muted">Sin datos</span>
+        <span className="usage-strip-muted">Sin datos</span>
       ) : main ? (
         <>
-          <span className="usage-bar-meter" data-level={levelOf(main.percent)} aria-hidden="true">
+          <span className="usage-strip-meter" data-level={levelOf(main.percent)} aria-hidden="true">
             <i style={{ width: `${Math.min(100, main.percent)}%` }} />
           </span>
-          <span className="usage-bar-value" title={`${main.label}: ${main.percent}% · se reinicia en ${timeLeft(main.resetsAt)}`}>
+          <span className="usage-strip-value" title={`${main.label}: ${main.percent}% · se reinicia en ${timeLeft(main.resetsAt)}`}>
             {`${main.percent}% ${timeLeft(main.resetsAt)}`}
           </span>
           {rest.map((window) => (
-            <span key={window.id} className="usage-bar-extra" title={`${window.label}: ${window.percent}% · se reinicia en ${timeLeft(window.resetsAt)}`}>
+            <span key={window.id} className="usage-strip-extra" title={`${window.label}: ${window.percent}% · se reinicia en ${timeLeft(window.resetsAt)}`}>
               {window.isScoped ? `${window.percent}% ${window.label}` : `${window.percent}% ${timeLeft(window.resetsAt)}`}
             </span>
           ))}
         </>
       ) : (
-        <span className="usage-bar-muted">Sin límites</span>
+        <span className="usage-strip-muted">Sin límites</span>
       )}
     </div>
   );
@@ -97,19 +99,20 @@ export const UsageBar = () => {
     void usage.refetch();
   };
   return (
-    <footer className="usage-bar" aria-label="Uso de los planes">
-      <span className="usage-bar-title">Usado</span>
+    <footer className="usage-strip" aria-label="Uso de los planes">
+      <span className="usage-strip-title">Usado</span>
       {usage.data ? (
         <>
           <ProviderGroup name="Claude" icon={<ClaudeAsterisk />} usage={usage.data.claude} />
           <ProviderGroup name="Codex" icon={<CodexIcon />} usage={usage.data.codex} />
         </>
       ) : (
-        <span className="usage-bar-muted">{usage.isError ? "No se pudo leer el uso" : "Cargando…"}</span>
+        <span className="usage-strip-muted">{usage.isError ? "No se pudo leer el uso" : "Cargando…"}</span>
       )}
-      <button type="button" className="usage-bar-refresh" aria-label="Actualizar el uso" data-busy={usage.isFetching || undefined} onClick={refresh}>
+      <button type="button" className="usage-strip-refresh" aria-label="Actualizar el uso" data-busy={usage.isFetching || undefined} onClick={refresh}>
         <RefreshIcon />
       </button>
+      <UsageStripStatus account={usage.data?.account ?? null} />
     </footer>
   );
 };
