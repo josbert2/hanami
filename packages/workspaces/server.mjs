@@ -5331,6 +5331,20 @@ const route = async (request, response) => {
     broadcast({ type: "workspaces" });
     return sendJson(response, 201, { workspaceId: created.id });
   }
+  // Las instrucciones de un proyecto (su CLAUDE.md), sin pasar por el lector general de conocimiento: es lo único que
+  // la app del teléfono lee y edita de un proyecto.
+  if (parts[1] === "proyectos" && parts[2] && parts[3] === "instrucciones" && !parts[4]) {
+    const project = findWorkspace(parts[2]);
+    if (!project?.project) throw new HttpError(404, "Ese proyecto no existe");
+    const file = join(project.path, "CLAUDE.md");
+    if (method === "GET") return sendJson(response, 200, { text: existsSync(file) ? readFileSync(file, "utf8") : "" });
+    if (method === "PUT") {
+      writeFileSync(file, String((await readBody(request)).text ?? "").slice(0, 100_000));
+      // Vuelve a poner el bloque que importa el contexto del proyecto (archivos, carpetas y memoria) si se borró.
+      syncProjectContext(project);
+      return sendJson(response, 200, { ok: true });
+    }
+  }
   // Contexto de un proyecto, como en Claude: archivos (en su carpeta contexto/), carpetas extra (la corrida las ve como
   // additionalDirectories) y su memoria (MEMORY.md). El CLAUDE.md lleva un bloque que los importa con @ para que cada
   // chat los lea.

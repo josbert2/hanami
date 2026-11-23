@@ -45,6 +45,12 @@ const ALLOWED = [
   ["POST", /^\/api\/bots\/[\w-]+\/memoria\/olvidar$/],
   ["GET", /^\/api\/bot-grupos$/],
   ["POST", /^\/api\/bot-grupos\/[\w-]+\/abrir$/],
+  // «Pedir a un bot» desde un workspace: el escritorio elige el bot que encaja y le pasa la tarea.
+  ["POST", /^\/api\/workspaces\/[\w-]+\/bot-tarea$/],
+  // Proyectos (como en Claude): crear uno y leer o editar sus instrucciones (su CLAUDE.md).
+  ["POST", /^\/api\/proyectos$/],
+  ["GET", /^\/api\/proyectos\/[\w-]+\/instrucciones$/],
+  ["PUT", /^\/api\/proyectos\/[\w-]+\/instrucciones$/],
 ];
 
 // The account relay (phone-relay.mjs) answers phones with this same list.
