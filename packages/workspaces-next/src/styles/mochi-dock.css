@@ -38,4 +38,31 @@
   margin: 0; max-height: 84px; overflow: auto; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 12px; background: #0d0e10;
   color: var(--ink-2, var(--ink)); font: 11.5px/1.4 var(--mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere;
 }
+/* A permission's command read as steps (variante 2 of manual-20261123-0005): the folder it starts in, then each piece
+   with what it does and its code; a pill when every step only reads. */
+.island-globe-pill {
+  flex: none; margin-left: auto; padding: 2px 8px; border-radius: 999px; background: #c7f6dc; color: #1a6b43;
+  font-size: 10.5px; font-style: normal; font-weight: 600; white-space: nowrap;
+}
+.island-globe-plan { display: grid; gap: 6px; min-width: 0; }
+.island-globe-folder {
+  overflow: hidden; padding: 6px 10px; border-radius: 10px; background: rgb(255 255 255 / 0.04); color: var(--ink-2, var(--ink));
+  font: 11.5px/1.3 var(--mono, ui-monospace, monospace); text-overflow: ellipsis; white-space: nowrap;
+}
+.island-globe-cmd-steps {
+  display: grid; max-height: 172px; margin: 0; padding: 0 0 0 2px; overflow: auto; list-style: none; counter-reset: cmd-step;
+  border-block: 1px solid var(--hairline);
+}
+.island-globe-cmd-steps li {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px; padding: 7px 4px; counter-increment: cmd-step;
+}
+.island-globe-cmd-steps li + li { border-top: 1px solid var(--hairline); }
+.island-globe-cmd-steps li::before {
+  content: counter(cmd-step); grid-row: span 2; color: var(--dim-3, var(--dim)); font: 11px/1.6 var(--mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+}
+.island-globe-cmd-steps b { min-width: 0; overflow: hidden; color: var(--ink); font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.island-globe-cmd-steps code {
+  min-width: 0; overflow: hidden; color: var(--dim); font: 11px/1.4 var(--mono, ui-monospace, monospace); text-overflow: ellipsis; white-space: nowrap;
+}
 @media (prefers-reduced-motion: reduce) { .island-globe-ring { animation: none; } }

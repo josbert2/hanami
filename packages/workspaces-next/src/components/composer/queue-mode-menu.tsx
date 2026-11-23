@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronIcon, QueueIcon, SendNowIcon, SteerIcon } from "./composer-icons";
+import { QueueIcon, SendNowIcon, SteerIcon } from "./composer-icons";
 import { useComposerStore } from "./composer-store";
 import type { BusySendMode } from "./composer-types";
 
@@ -9,60 +8,25 @@ const MODES: { mode: BusySendMode; label: string; hint: string; icon: React.Reac
   { mode: "now", label: "Enviar ya", hint: "Corta la corrida y lo envía al instante", icon: <SendNowIcon /> },
 ];
 
-// What Enter does while Claude works, chosen above the queue and kept for every session.
+// What Enter does while Claude works, kept for every session. The three modes stay in sight as a segmented control,
+// with the chosen one explained beside it (variante 2 of manual-20261123-0010). Native radios give the arrow keys.
 export const QueueModeMenu = () => {
   const busySend = useComposerStore((state) => state.busySend);
   const setBusySend = useComposerStore((state) => state.setBusySend);
-  const [isOpen, setIsOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
   const current = MODES.find((candidate) => candidate.mode === busySend) ?? MODES[0];
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const closeOnOutside = (event: PointerEvent) => {
-      if (!(event.target instanceof Node && rootRef.current?.contains(event.target))) setIsOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsOpen(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [isOpen]);
-
   return (
-    <div className="queue-mode" ref={rootRef}>
-      <button type="button" className="queue-mode-button" aria-haspopup="menu" aria-expanded={isOpen} data-tip="Qué hace Enter mientras Claude trabaja" onClick={() => setIsOpen((wasOpen) => !wasOpen)}>
-        {current?.icon}
-        <span>Enter: {current?.label}</span>
-        <ChevronIcon />
-      </button>
-      {isOpen ? (
-        <div className="queue-mode-menu" role="menu" aria-label="Mientras Claude trabaja">
-          {MODES.map((option) => (
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={option.mode === busySend}
-              className="queue-mode-option"
-              key={option.mode}
-              onClick={() => {
-                setBusySend(option.mode);
-                setIsOpen(false);
-              }}
-            >
-              {option.icon}
-              <span>
-                <b>{option.label}</b>
-                <small>{option.hint}</small>
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+    <div className="queue-mode">
+      <div className="queue-mode-seg" role="radiogroup" aria-label="Qué hace Enter mientras Claude trabaja">
+        {MODES.map((option) => (
+          <label key={option.mode} className="queue-mode-option" data-tip={option.hint}>
+            <input type="radio" name="queue-mode" value={option.mode} checked={option.mode === busySend} onChange={() => setBusySend(option.mode)} />
+            {option.icon}
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+      <span className="queue-mode-hint">{current?.hint}</span>
     </div>
   );
 };

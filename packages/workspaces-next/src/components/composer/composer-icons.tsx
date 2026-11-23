@@ -50,6 +50,10 @@ export const SteerIcon = () => (
   <svg viewBox="0 0 24 24" width="13" height="13" className="queue-icon"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg>
 );
 
+export const QueueEditIcon = () => (
+  <svg viewBox="0 0 24 24" width="13" height="13" className="queue-icon"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="m13.5 6.5 4 4"></path></svg>
+);
+
 export const QueueRemoveIcon = () => (
   <svg fill="none" viewBox="0 0 14 14" width="12" height="12">{CLOSE_X_PATHS}</svg>
 );

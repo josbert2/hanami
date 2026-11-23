@@ -1,5 +1,5 @@
 import { QUEUE_STAGGER_MS } from "./composer-constants";
-import { QueueIcon, QueueRemoveIcon } from "./composer-icons";
+import { QueueEditIcon, QueueIcon, QueueRemoveIcon } from "./composer-icons";
 import type { QueueItem } from "./composer-types";
 import { QueueModeMenu } from "./queue-mode-menu";
 
@@ -17,26 +17,29 @@ export const ComposerQueue = ({ queue, isRunning, onSendNow, onEdit, onRemove }:
   <div className="queue" id="queue" hidden={!queue.length && !isRunning}>
     {isRunning || queue.length ? <QueueModeMenu /> : null}
     {queue.map((item, itemIndex) => (
-      <div className="queue-row" key={item.id} data-queue={item.id} style={{ "--stagger": `${itemIndex * QUEUE_STAGGER_MS}ms` }}>
-        <QueueIcon />
-        <span className="queue-text">
-          {item.text || "(imagen)"}
-          {item.images.length ? (
-            <>
-              {" "}
-              <span className="queue-images">📎 {item.images.length}</span>
-            </>
-          ) : null}
+      // Variante 2 of manual-20261123-0010: what's waiting and where it stands, «Enviar ya» the one strong action.
+      <div className="queue-item" key={item.id} data-queue={item.id} style={{ "--stagger": `${itemIndex * QUEUE_STAGGER_MS}ms` }}>
+        <span className="queue-item-ico" aria-hidden="true">
+          <QueueIcon />
         </span>
-        <button type="button" className="queue-action" data-queue-now={item.id} onClick={() => onSendNow(item)}>
-          Enviar ya
-        </button>
-        <button type="button" className="queue-action" data-queue-edit={item.id} onClick={() => onEdit(item)}>
-          Editar
-        </button>
-        <button type="button" className="queue-remove" data-queue-remove={item.id} aria-label="Quitar de la cola" onClick={() => onRemove(item)}>
-          <QueueRemoveIcon />
-        </button>
+        <span className="queue-item-meta">
+          <small>
+            {queue.length > 1 ? `${itemIndex + 1} de ${queue.length} en cola` : "En cola"}
+            {item.images.length ? ` · ${item.images.length} ${item.images.length === 1 ? "imagen" : "imágenes"}` : ""}
+          </small>
+          <span className="queue-item-text">{item.text || "(imagen)"}</span>
+        </span>
+        <span className="queue-item-acts">
+          <button type="button" className="queue-item-icon" data-queue-edit={item.id} aria-label="Editar" data-tip="Editar" onClick={() => onEdit(item)}>
+            <QueueEditIcon />
+          </button>
+          <button type="button" className="queue-item-icon" data-queue-remove={item.id} aria-label="Quitar de la cola" data-tip="Quitar de la cola" onClick={() => onRemove(item)}>
+            <QueueRemoveIcon />
+          </button>
+          <button type="button" className="queue-item-now" data-queue-now={item.id} onClick={() => onSendNow(item)}>
+            Enviar ya
+          </button>
+        </span>
       </div>
     ))}
   </div>

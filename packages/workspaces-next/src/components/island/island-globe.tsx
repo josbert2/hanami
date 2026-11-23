@@ -9,6 +9,7 @@ import { useIslandExtrasStore } from "./island-extras-store";
 import type { IslandModel } from "./utils/build-island-model";
 import { stateColor } from "./utils/state-color";
 import { runSteps } from "./utils/run-steps";
+import { commandPlan } from "./utils/command-steps";
 import { DONE_CHECK_PATH, STATE_GLYPHS } from "@/components/thread/session-tab-parts";
 import { useThreadStore } from "@/components/thread/thread-store";
 import { prefetchSession } from "@/components/thread/thread-queries";
@@ -80,6 +81,7 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
       .finally(() => setIsAnswering(false));
   };
   const permission = content?.permission;
+  const plan = content?.isCommand ? commandPlan(content.activity) : null;
   const actions = !model || !content ? null : model.state === "approval" && permission ? (
     permission.toolName === "AskUserQuestion" || permission.toolName === "ExitPlanMode" ? (
       <button type="button" className="toast-action is-primary" data-globe-open-run={permission.id} onClick={() => onOpenPermission(permission)}>
@@ -149,10 +151,26 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
                   ))}
                 </svg>
               )}
-              <span id="island-globe-activity">{content.isCommand ? "Quiere ejecutar" : content.activity || model.title}</span>
+              <span id="island-globe-activity">{content.isCommand ? (plan && plan.steps.length > 1 ? `Quiere ejecutar ${plan.steps.length} pasos` : "Quiere ejecutar") : content.activity || model.title}</span>
+              {plan?.isReadOnly ? <em className="island-globe-pill">Solo lectura</em> : null}
             </li>
           </ul>
-          {content.isCommand ? <pre className="island-globe-cmd">{content.activity}</pre> : null}
+          {plan && plan.steps.length > 1 ? (
+            <div className="island-globe-plan">
+              {plan.folder ? <span className="island-globe-folder">{plan.folder}</span> : null}
+              <ol className="island-globe-cmd-steps">
+                {plan.steps.map((step, index) => (
+                  // eslint-disable-next-line react/no-array-index-key
+                  <li key={`${index}-${step.code}`}>
+                    <b>{step.label}</b>
+                    <code>{step.code}</code>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : content.isCommand ? (
+            <pre className="island-globe-cmd">{content.activity}</pre>
+          ) : null}
           <button type="button" className="visually-hidden">
             Abrir el detalle
           </button>
