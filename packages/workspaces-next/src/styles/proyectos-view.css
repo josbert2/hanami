@@ -206,3 +206,21 @@
 .proyectos-drop-card strong { color: var(--pv-ink); font-size: 16px; font-weight: 600; }
 .proyectos-drop-card span { color: var(--pv-dim); font-size: 13px; }
 .proyectos-uploading { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; margin: 0; padding: 8px 14px; border: 1px solid var(--pv-line); border-radius: 99px; background: var(--pv-s2); color: var(--pv-ink-2); font-size: 12.5px; }
+/* Vista previa de imágenes y PDF en el modal «Contexto». */
+.proyectos-ctx-body:has(.proyectos-ctx-pdf) { display: flex; overflow: hidden; }
+.proyectos-ctx-media { display: grid; place-items: center; min-height: 100%; padding: 20px 32px 32px; box-sizing: border-box; }
+.proyectos-ctx-media img { display: block; max-width: 100%; max-height: calc(100dvh - 180px); border-radius: 8px; background: repeating-conic-gradient(#2e2e2e 0 25%, #262626 0 50%) 0 0 / 16px 16px; object-fit: contain; }
+.proyectos-ctx-pdf { flex: 1; width: 100%; min-height: 0; border: 0; border-top: 1px solid rgba(255, 255, 255, 0.06); background: #525659; }
+a.proyectos-icon-btn { text-decoration: none; }
+
+/* Fijar un proyecto: en la tarjeta aparece al pasar (o siempre si está fijado); en el detalle, junto al título. */
+.proyectos-card-wrap { position: relative; display: flex; min-width: 0; }
+.proyectos-card-wrap > .proyectos-card { flex: 1; }
+.proyectos-pin { position: absolute; top: 14px; right: 14px; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--pv-dim); cursor: pointer; opacity: 0; transition: opacity 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out; }
+.proyectos-card-wrap:hover .proyectos-pin, .proyectos-pin:focus-visible, .proyectos-pin[aria-pressed="true"] { opacity: 1; }
+.proyectos-pin:hover { background: rgba(255, 255, 255, 0.08); color: var(--pv-ink); }
+.proyectos-pin[aria-pressed="true"] { color: var(--pv-ink); }
+.proyectos-pin[aria-pressed="true"] svg { fill: currentColor; }
+.proyectos-pin svg { width: 15px; height: 15px; transform: rotate(35deg); }
+.proyectos-pin.is-title { position: static; display: inline-grid; margin-left: 8px; vertical-align: 4px; opacity: 1; }
+.proyectos-card-wrap .proyectos-card-top { padding-right: 28px; }

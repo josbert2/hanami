@@ -8,6 +8,8 @@ import { composerActions } from "@/components/composer/composer-store";
 import { PROMPT_ELEMENT_ID } from "@/components/composer/utils/prompt-element";
 import { relativeTime } from "@/utils/relative-time";
 import "@/styles/proyectos-view.css";
+import { PinIcon } from "@/components/icons/session-icons";
+import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import { ProjectContext, useProjectUpload } from "./project-context";
 import { useProyectosStore } from "./proyectos-store";
 
@@ -194,6 +196,26 @@ const Instructions = ({ project }: { project: Workspace }) => {
   );
 };
 
+// Fijar un proyecto (como en Claude): va primero en la lista y queda debajo de «Proyectos» en la barra lateral.
+const PinButton = ({ project, className }: { project: Workspace; className: string }) => {
+  const { mutate: saveField } = useSaveWorkspaceField();
+  return (
+    <button
+      type="button"
+      className={className}
+      aria-pressed={Boolean(project.pinned)}
+      aria-label={project.pinned ? `Desfijar ${project.name}` : `Fijar ${project.name}`}
+      title={project.pinned ? "Desfijar" : "Fijar en la barra lateral"}
+      onClick={(event) => {
+        event.stopPropagation();
+        saveField({ workspaceId: project.id, changes: { pinned: !project.pinned } });
+      }}
+    >
+      <PinIcon />
+    </button>
+  );
+};
+
 const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => void }) => {
   const navigate = useNavigate();
   const sessions = useQuery(sessionsQuery(project.id));
@@ -279,6 +301,7 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
           <h1 className="proyectos-title">
             {project.name}
             {project.project?.example ? <em className="proyectos-pill">Proyecto de ejemplo</em> : null}
+            <PinButton project={project} className="proyectos-pin is-title" />
           </h1>
           {goal ? <p className="proyectos-goal">{goal}</p> : null}
           <form className="proyectos-composer" onSubmit={(event) => void start(event)}>
@@ -355,7 +378,7 @@ export const ProyectosView = () => {
   const words = query.trim().toLocaleLowerCase();
   const shown = projects
     .filter((project) => !words || `${project.name} ${project.project?.goal ?? ""}`.toLocaleLowerCase().includes(words))
-    .sort((left, right) => (sort === "name" ? left.name.localeCompare(right.name, "es") : activityOf(right) - activityOf(left)));
+    .sort((left, right) => Number(Boolean(right.pinned)) - Number(Boolean(left.pinned)) || (sort === "name" ? left.name.localeCompare(right.name, "es") : activityOf(right) - activityOf(left)));
 
   return (
     <section className="proyectos-view">
@@ -411,7 +434,9 @@ export const ProyectosView = () => {
           {projects.length && !shown.length ? <p className="proyectos-state">Ningún proyecto coincide con «{query.trim()}».</p> : null}
           <div className="proyectos-grid">
             {shown.map((project) => (
-              <button key={project.id} type="button" className="proyectos-card" onClick={() => setOpenId(project.id)}>
+              <div key={project.id} className="proyectos-card-wrap">
+              <PinButton project={project} className="proyectos-pin" />
+              <button type="button" className="proyectos-card" onClick={() => setOpenId(project.id)}>
                 <span className="proyectos-card-top">
                   <span className="proyectos-card-icon">
                     <BoxIcon />
@@ -427,6 +452,7 @@ export const ProyectosView = () => {
                   <span>{project.lastActivity ? relativeTime(project.lastActivity) : projectDate(project)}</span>
                 </span>
               </button>
+              </div>
             ))}
           </div>
         </div>

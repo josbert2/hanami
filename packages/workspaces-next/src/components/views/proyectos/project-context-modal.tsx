@@ -19,6 +19,9 @@ interface FileContent extends ProjectFile {
 // Lo que cabe en el contexto de un chat (tokens), con ~4 bytes por token.
 const PROJECT_CAPACITY_TOKENS = 200_000;
 
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
+const PDF_FILE = /\.pdf$/i;
+
 const kindOf = (name: string) => (name.includes(".") ? name.split(".").pop()!.toUpperCase() : "");
 // El servidor guarda los espacios como guiones (el @import del CLAUDE.md se corta en un espacio); aquí vuelven.
 const titleOf = (name: string) => (name.includes(".") ? name.slice(0, name.lastIndexOf(".")) : name).replace(/-/g, " ");
@@ -55,6 +58,9 @@ export const ProjectContextModal = ({ projectId, files, initial, onClose }: { pr
   const usedPercent = Math.min(100, Math.max(totalBytes ? 1 : 0, Math.round((totalBytes / 4 / PROJECT_CAPACITY_TOKENS) * 100)));
   const isMarkdown = /\.mdx?$/i.test(selected);
   const text = content.data?.text;
+  // Imágenes y PDF se ven tal cual; el modificado va en la URL para no mostrar una copia vieja si se reemplaza.
+  const rawUrl = `/api/proyectos/${projectId}/archivos/${encodeURIComponent(selected)}?raw=1&v=${current?.modifiedAt ?? 0}`;
+  const media = IMAGE_FILE.test(selected) ? "image" : PDF_FILE.test(selected) ? "pdf" : null;
 
   return (
     <dialog ref={dialogRef} className="proyectos-ctx" aria-label="Contexto del proyecto" onClose={onClose}>
@@ -100,7 +106,7 @@ export const ProjectContextModal = ({ projectId, files, initial, onClose }: { pr
             <strong>{current ? titleOf(current.name) : "Sin archivo"}</strong>
             {current ? <span>{[kindOf(current.name), sizeKb(current.size), dateEs(current.modifiedAt)].filter(Boolean).join(" · ")}</span> : null}
           </div>
-          <div className="proyectos-ctx-modes" role="group" aria-label="Cómo verlo">
+          <div className="proyectos-ctx-modes" role="group" aria-label="Cómo verlo" hidden={Boolean(media)}>
             <button type="button" aria-pressed={mode === "preview"} aria-label="Vista previa" onClick={() => setMode("preview")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" />
@@ -113,6 +119,13 @@ export const ProjectContextModal = ({ projectId, files, initial, onClose }: { pr
               </svg>
             </button>
           </div>
+          {media && selected ? (
+            <a className="proyectos-icon-btn" href={rawUrl} target="_blank" rel="noreferrer" aria-label="Abrir en otra pestaña" title="Abrir en otra pestaña">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+              </svg>
+            </a>
+          ) : null}
           <button type="button" className="proyectos-icon-btn" aria-label="Cerrar" onClick={onClose}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
@@ -122,6 +135,12 @@ export const ProjectContextModal = ({ projectId, files, initial, onClose }: { pr
         <div className="proyectos-ctx-body">
           {!selected ? (
             <p className="proyectos-ctx-empty">Agrega archivos al proyecto y aparecerán aquí.</p>
+          ) : media === "image" ? (
+            <div className="proyectos-ctx-media">
+              <img src={rawUrl} alt={selected} />
+            </div>
+          ) : media === "pdf" ? (
+            <iframe className="proyectos-ctx-pdf" src={rawUrl} title={selected} />
           ) : content.isLoading ? (
             <p className="proyectos-ctx-empty">Cargando…</p>
           ) : content.isError ? (

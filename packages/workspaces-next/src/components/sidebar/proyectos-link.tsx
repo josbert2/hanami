@@ -13,17 +13,25 @@ export const ProyectosLink = () => {
   const currentWorkspaceId = useCurrentWorkspaceId();
   const workspaces = useQuery(workspacesQuery).data;
   // También queda marcado mientras estás en un chat de un proyecto (sus pestañas son la barra de proyectos).
-  const isCurrent = view === "proyectos" || (view === "workspaces" && Boolean(workspaces?.find((workspace) => workspace.id === currentWorkspaceId)?.project));
+  const currentProject = view === "workspaces" ? workspaces?.find((workspace) => workspace.id === currentWorkspaceId && workspace.project) : undefined;
+  const openIdNow = useProyectosStore((state) => state.openId);
+  // Si lo abierto es un fijado, se marca ese y no «Proyectos».
+  const isCurrent = (view === "proyectos" && !workspaces?.some((workspace) => workspace.pinned && workspace.id === openIdNow)) || Boolean(currentProject && !currentProject.pinned);
+  const openId = useProyectosStore((state) => state.openId);
   const count = workspaces?.filter((workspace) => workspace.project && !workspace.archived).length ?? 0;
+  // Los proyectos fijados van debajo, por nombre; marcado el que tienes abierto (su detalle o uno de sus chats).
+  const pinned = (workspaces ?? []).filter((workspace) => workspace.project && workspace.pinned && !workspace.archived).sort((left, right) => left.name.localeCompare(right.name, "es"));
+  const openProject = (id: string | null) => {
+    useProyectosStore.getState().setOpenId(id);
+    void goToView("proyectos");
+  };
   return (
+    <>
     <button
       type="button"
       className="sidebar-proyectos"
       aria-current={isCurrent ? "page" : undefined}
-      onClick={() => {
-        useProyectosStore.getState().setOpenId(null);
-        void goToView("proyectos");
-      }}
+      onClick={() => openProject(null)}
     >
       {/* Iconsax "box", linear */}
       <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -33,5 +41,20 @@ export const ProyectosLink = () => {
       <span>Proyectos</span>
       {count ? <em>{count}</em> : null}
     </button>
+    {pinned.length ? (
+      <ul className="sidebar-proyectos-pinned" aria-label="Proyectos fijados">
+        {pinned.map((project) => {
+          const isOpen = (view === "proyectos" && openId === project.id) || (view === "workspaces" && currentWorkspaceId === project.id);
+          return (
+            <li key={project.id}>
+              <button type="button" aria-current={isOpen ? "page" : undefined} title={project.name} onClick={() => openProject(project.id)}>
+                <span>{project.name}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    ) : null}
+    </>
   );
 };

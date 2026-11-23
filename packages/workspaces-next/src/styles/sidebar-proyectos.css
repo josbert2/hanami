@@ -6,3 +6,10 @@
 .sidebar-proyectos span { flex: 1; min-width: 0; }
 .sidebar-proyectos em { color: rgba(245, 245, 244, 0.4); font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
 .sidebar.has-nav[data-mini] .sidebar-proyectos span, .sidebar.has-nav[data-mini] .sidebar-proyectos em { display: none; }
+/* Proyectos fijados, debajo de «Proyectos»: sangrados bajo su icono, el abierto con fondo. */
+.sidebar-proyectos-pinned { display: flex; flex-direction: column; gap: 1px; margin: -6px 10px 8px; padding: 0; list-style: none; }
+.sidebar-proyectos-pinned button { display: flex; align-items: center; width: 100%; height: 28px; padding: 0 8px 0 34px; border: 0; border-radius: 8px; background: transparent; color: rgba(245, 245, 244, 0.6); font: 400 13px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.sidebar-proyectos-pinned button:hover { background: rgba(255, 255, 255, 0.05); color: #f5f5f4; }
+.sidebar-proyectos-pinned button[aria-current="page"] { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; }
+.sidebar-proyectos-pinned span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar.has-nav[data-mini] .sidebar-proyectos-pinned { display: none; }

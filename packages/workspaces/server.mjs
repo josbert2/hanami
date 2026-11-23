@@ -5366,6 +5366,18 @@ const route = async (request, response) => {
       const file = join(project.path, PROJECT_FILES_DIR, name);
       if (!existsSync(file)) throw new HttpError(404, "Ese archivo ya no está");
       const stat = statSync(file);
+      // ?raw=1: el archivo tal cual, para la vista previa de imágenes y PDF del modal «Contexto».
+      if (url.searchParams.get("raw")) {
+        const extension = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? "").toLowerCase();
+        response.writeHead(200, {
+          "content-type": ATTACHMENT_TYPES[extension] ?? "application/octet-stream",
+          "content-length": stat.size,
+          "cache-control": "private, no-cache",
+          "x-content-type-options": "nosniff",
+          ...(extension === "svg" ? { "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}),
+        });
+        return createReadStream(file).pipe(response);
+      }
       const text = TEXT_FILE.test(name) && stat.size <= 2 * 1024 * 1024 ? readFileSync(file, "utf8") : null;
       return sendJson(response, 200, { name, size: stat.size, modifiedAt: stat.mtimeMs, text });
     }
