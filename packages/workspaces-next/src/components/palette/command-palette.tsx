@@ -78,6 +78,9 @@ const PaletteDialog = () => {
   const [isPickingProject, setPickingProject] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // Solo las flechas mueven la lista hasta la fila elegida: si cada refresco de sesiones lo hiciera, la rueda no
+  // serviría (la lista volvía sola a la selección).
+  const revealActive = useRef(false);
   const workspaces = useQuery(workspacesQuery).data;
   const sessions = useQuery({ ...paletteSessionsQuery, enabled: isOpen }).data;
   const { actions, openSession, openWorkspace } = usePaletteActions();
@@ -121,8 +124,14 @@ const PaletteDialog = () => {
   }, [isOpen, isPickingProject, query]);
 
   useLayoutEffect(() => {
-    if (isOpen) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, isOpen, rows]);
+    if (!isOpen || !revealActive.current) return;
+    revealActive.current = false;
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, isOpen]);
+  // Otra búsqueda, filtro o proyecto: la lista empieza arriba.
+  useLayoutEffect(() => {
+    if (isOpen) listRef.current?.scrollTo({ top: 0 });
+  }, [isOpen, query, filter, projectId, isPickingProject]);
 
   const runOption = (index: number) => {
     const option = options[index];
@@ -153,6 +162,7 @@ const PaletteDialog = () => {
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
                 if (!options.length) return;
+                revealActive.current = true;
                 setActive((activeIndex + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
               } else if (event.key === "Enter") {
                 event.preventDefault();
