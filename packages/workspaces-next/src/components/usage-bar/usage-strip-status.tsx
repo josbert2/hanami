@@ -5,6 +5,7 @@ import { appUpdateQuery } from "@/components/app-update/app-update-queries";
 import { Bot, ClipboardCheck, Download, Library, Mail, Palette, PenTool, Plug, PlugAlert } from "kubai-icons-react";
 import { botImage, botsQuery, openBotPanel } from "@/components/bots/bots-query";
 import { tareasSpacesQuery } from "@/components/composer/tareas-picker";
+import { useNalaStore } from "@/components/nala/nala-store";
 import { mockupListQuery } from "@/components/views/mockups/mockups-queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useGoToView } from "@/hooks/use-go-to-view";
@@ -66,6 +67,7 @@ interface ClaudeAccount {
 }
 
 export const UsageStripStatus = ({ account }: { account: ClaudeAccount | null }) => {
+  const isNalaHidden = useNalaStore((state) => state.isHidden);
   const openSection = useOpenSettingsSection();
   const update = useQuery(appUpdateQuery(false));
   const connectors = useQuery(connectorsQuery);
@@ -98,6 +100,24 @@ export const UsageStripStatus = ({ account }: { account: ClaudeAccount | null })
 
   return (
     <div className="usage-strip-status">
+      {/* Nala, la gata de la esquina: la muestra o la esconde (lo mismo que «Esconderla» en su menú). */}
+      <button
+        type="button"
+        className="usage-strip-item is-nala"
+        aria-pressed={!isNalaHidden}
+        title={isNalaHidden ? "Mostrar a Nala" : "Esconder a Nala"}
+        onClick={() => useNalaStore.getState().setHidden(!isNalaHidden)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <ellipse cx="12" cy="16" rx="5" ry="4" />
+          <circle cx="6" cy="10" r="2.2" />
+          <circle cx="10" cy="6.5" r="2.2" />
+          <circle cx="14" cy="6.5" r="2.2" />
+          <circle cx="18" cy="10" r="2.2" />
+        </svg>
+        Nala
+        <span className="usage-strip-switch" aria-hidden="true" />
+      </button>
       {behind ? (
         <button type="button" className="usage-strip-item is-update" title="Ver la actualización en Ajustes → General" onClick={() => openSection("general")}>
           <Download size={ICON_PX} trigger="parent" />

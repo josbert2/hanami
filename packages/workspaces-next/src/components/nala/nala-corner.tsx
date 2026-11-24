@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NALA_FRAME_URL, NALA_HIDDEN_KEY, NALA_MENU_EDGE_PX } from "@/constants";
+import { NALA_FRAME_URL, NALA_MENU_EDGE_PX } from "@/constants";
 import { useGoToView } from "@/hooks/use-go-to-view";
+import { useNalaStore } from "./nala-store";
 import type { NalaCommand } from "./nala-types";
 
 // Nala, Josbert's cat, lives in the bottom-left corner. Her engine is the desktop app's (~/root/personal/nala), served
@@ -26,16 +27,8 @@ const MENU: Array<MenuItem | null> = [
   { label: "Dejarla en paz", cmd: { type: "free" } },
 ];
 
-const readHidden = () => {
-  try {
-    return localStorage.getItem(NALA_HIDDEN_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
 export const NalaCorner = () => {
-  const [isHidden, setIsHidden] = useState(readHidden);
+  const isHidden = useNalaStore((state) => state.isHidden);
   const [isOver, setIsOver] = useState(false);
   const [menu, setMenu] = useState<MenuAt | null>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -45,11 +38,8 @@ export const NalaCorner = () => {
   const post = (message: Record<string, unknown>) => frameRef.current?.contentWindow?.postMessage({ nala: true, ...message }, "*");
 
   const setHidden = (hidden: boolean) => {
-    setIsHidden(hidden);
+    useNalaStore.getState().setHidden(hidden);
     setMenu(null);
-    try {
-      localStorage.setItem(NALA_HIDDEN_KEY, hidden ? "1" : "0");
-    } catch {}
   };
 
   useEffect(() => {
@@ -117,20 +107,8 @@ export const NalaCorner = () => {
     post({ type: "command", cmd });
   };
 
-  if (isHidden) {
-    return createPortal(
-      <button type="button" className="nala-corner-paw" aria-label="Mostrar a Nala" title="Nala" onClick={() => setHidden(false)}>
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
-          <ellipse cx="12" cy="16" rx="5" ry="4" />
-          <circle cx="6" cy="10" r="2.2" />
-          <circle cx="10" cy="6.5" r="2.2" />
-          <circle cx="14" cy="6.5" r="2.2" />
-          <circle cx="18" cy="10" r="2.2" />
-        </svg>
-      </button>,
-      document.body,
-    );
-  }
+  // Escondida no deja nada en la esquina: se vuelve a mostrar con «Nala» en la barra de uso.
+  if (isHidden) return null;
 
   return createPortal(
     <>
