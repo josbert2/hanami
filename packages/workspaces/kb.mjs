@@ -1,0 +1,196 @@
+// Base de conocimiento (como supabase.com/kb, pero para Workspaces y sus agentes): artículos en Markdown en
+// ~/.local/share/lens-workspaces/kb/<slug>.md, cada uno con su cabecera (título, tipo, etiquetas, workspace, fecha).
+// Tipos: guía, problema (síntoma → causa → arreglo), pregunta y migración. llms.txt es el índice que leen los agentes.
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+export const KB_DIRECTORY = join(homedir(), ".local", "share", "lens-workspaces", "kb");
+export const KB_TYPES = ["guia", "problema", "pregunta", "migracion"];
+const TYPE_LABELS = { guia: "Guías", problema: "Problemas resueltos", pregunta: "Preguntas frecuentes", migracion: "Migraciones" };
+const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+
+export class KbError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const slugify = (text) =>
+  String(text)
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60) || "articulo";
+
+// The header is a few "key: value" lines between ---, so the file stays readable (and editable) by hand.
+const parse = (slug, text) => {
+  const match = /^---\n([\s\S]*?)\n---\n?/.exec(text);
+  const meta = {};
+  for (const line of (match?.[1] ?? "").split("\n")) {
+    const at = line.indexOf(":");
+    if (at > 0) meta[line.slice(0, at).trim()] = line.slice(at + 1).trim();
+  }
+  const body = match ? text.slice(match[0].length) : text;
+  return {
+    slug,
+    title: meta.title || slug,
+    type: KB_TYPES.includes(meta.type) ? meta.type : "guia",
+    tags: (meta.tags ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+    workspace: meta.workspace || "",
+    source: meta.source || "",
+    updated: meta.updated || "",
+    body: body.trim(),
+  };
+};
+
+const serialize = (article) =>
+  [
+    "---",
+    `title: ${article.title.replace(/\n/g, " ")}`,
+    `type: ${article.type}`,
+    article.tags.length ? `tags: ${article.tags.join(", ")}` : "",
+    article.workspace ? `workspace: ${article.workspace}` : "",
+    article.source ? `source: ${article.source}` : "",
+    `updated: ${article.updated}`,
+    "---",
+    "",
+    article.body.trim(),
+    "",
+  ]
+    .filter((line, index) => line !== "" || index > 6)
+    .join("\n");
+
+// The first real line of the body, for the list and llms.txt; a solved problem shows its fix instead.
+const summaryOf = (body) =>
+  ((/## Arreglo\s*\n+([^\n]+)/.exec(body)?.[1] ? `Arreglo: ${/## Arreglo\s*\n+([^\n]+)/.exec(body)[1]}` : null) ?? body.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? "")
+    .replace(/[*_`>#]/g, "")
+    .trim()
+    .slice(0, 180);
+
+const fileOf = (slug) => {
+  if (!SLUG.test(slug)) throw new KbError(400, "Nombre de artículo inválido");
+  return join(KB_DIRECTORY, `${slug}.md`);
+};
+
+export const listArticles = () => {
+  if (!existsSync(KB_DIRECTORY)) return [];
+  return readdirSync(KB_DIRECTORY)
+    .filter((name) => name.endsWith(".md") && SLUG.test(name.slice(0, -3)))
+    .map((name) => {
+      const article = parse(name.slice(0, -3), readFileSync(join(KB_DIRECTORY, name), "utf8"));
+      const { body, ...meta } = article;
+      return { ...meta, updated: meta.updated || new Date(statSync(join(KB_DIRECTORY, name)).mtimeMs).toISOString(), summary: summaryOf(body), words: body.split(/\s+/).filter(Boolean).length };
+    })
+    .sort((first, second) => second.updated.localeCompare(first.updated));
+};
+
+export const getArticle = (slug) => {
+  const file = fileOf(slug);
+  if (!existsSync(file)) throw new KbError(404, "Ese artículo no existe");
+  return parse(slug, readFileSync(file, "utf8"));
+};
+
+export const getArticleMarkdown = (slug) => readFileSync(fileOf(slug), "utf8");
+
+const clean = (input, slug) => {
+  const title = String(input.title ?? "").trim().slice(0, 160);
+  if (!title) throw new KbError(400, "Ponle un título al artículo");
+  return {
+    slug,
+    title,
+    type: KB_TYPES.includes(input.type) ? input.type : "guia",
+    tags: (Array.isArray(input.tags) ? input.tags : String(input.tags ?? "").split(",")).map((tag) => String(tag).trim().toLowerCase()).filter(Boolean).slice(0, 12),
+    workspace: String(input.workspace ?? "").trim().slice(0, 80),
+    source: String(input.source ?? "").trim().slice(0, 200),
+    updated: new Date().toISOString(),
+    body: String(input.body ?? "").slice(0, 200_000),
+  };
+};
+
+export const createArticle = (input) => {
+  mkdirSync(KB_DIRECTORY, { recursive: true });
+  const base = slugify(input.title ?? "");
+  let slug = base;
+  for (let copy = 2; existsSync(join(KB_DIRECTORY, `${slug}.md`)); copy += 1) slug = `${base}-${copy}`;
+  const article = clean(input, slug);
+  writeFileSync(fileOf(slug), serialize(article));
+  return article;
+};
+
+export const saveArticle = (slug, input) => {
+  const file = fileOf(slug);
+  if (!existsSync(file)) throw new KbError(404, "Ese artículo no existe");
+  const article = clean({ ...parse(slug, readFileSync(file, "utf8")), ...input }, slug);
+  writeFileSync(file, serialize(article));
+  return article;
+};
+
+export const deleteArticle = (slug) => {
+  const file = fileOf(slug);
+  if (existsSync(file)) rmSync(file);
+  return { ok: true };
+};
+
+// The index the agents read: every article by type, with its one-line summary and where its Markdown is.
+export const llmsTxt = () => {
+  const articles = listArticles();
+  const sections = KB_TYPES.map((type) => {
+    const ofType = articles.filter((article) => article.type === type);
+    if (!ofType.length) return "";
+    return [`## ${TYPE_LABELS[type]}`, "", ...ofType.map((article) => `- [${article.title}](${article.slug}.md)${article.summary ? `: ${article.summary}` : ""}`)].join("\n");
+  }).filter(Boolean);
+  return [
+    "# Base de conocimiento de Workspaces",
+    "",
+    "> Lo que ya se resolvió o se explicó en estos proyectos: guías, problemas resueltos (síntoma → causa → arreglo), preguntas frecuentes y migraciones. Cada artículo es un .md en esta misma carpeta.",
+    "",
+    ...sections.flatMap((section) => [section, ""]),
+  ].join("\n");
+};
+
+// Writes llms.txt next to the articles, so an agent can read it from disk without the server.
+export const writeLlmsTxt = () => {
+  mkdirSync(KB_DIRECTORY, { recursive: true });
+  writeFileSync(join(KB_DIRECTORY, "llms.txt"), llmsTxt());
+};
+
+// APRENDIDO.md (one "- síntoma → causa → arreglo" per line) into «problema» articles. Each line keeps the same slug
+// (a hash of the line), so importing again only adds what's new.
+export const importLearned = (files) => {
+  mkdirSync(KB_DIRECTORY, { recursive: true });
+  let added = 0;
+  for (const { path, workspace } of files) {
+    if (!existsSync(path)) continue;
+    for (const line of readFileSync(path, "utf8").split("\n")) {
+      const parts = line.replace(/^\s*-\s*/, "").split(/\s*→\s*/);
+      if (!line.trim().startsWith("-") || parts.length < 3) continue;
+      const [symptom, cause, ...fix] = parts;
+      const slug = `${slugify(symptom).slice(0, 48)}-${createHash("sha1").update(line.trim()).digest("hex").slice(0, 6)}`;
+      if (existsSync(join(KB_DIRECTORY, `${slug}.md`))) continue;
+      const article = {
+        slug,
+        title: symptom.trim().replace(/\.$/, ""),
+        type: "problema",
+        tags: [],
+        workspace: workspace ?? "",
+        source: "APRENDIDO.md",
+        updated: new Date().toISOString(),
+        body: `## Síntoma\n\n${symptom.trim()}\n\n## Causa\n\n${cause.trim()}\n\n## Arreglo\n\n${fix.join(" → ").trim()}`,
+      };
+      writeFileSync(join(KB_DIRECTORY, `${slug}.md`), serialize(article));
+      added += 1;
+    }
+  }
+  writeLlmsTxt();
+  return { added, total: listArticles().length };
+};
+
+// What every (non-bot) run is told: look here before chasing a strange bug, and leave what it learned.
+export const KB_RULES = `Base de conocimiento: en ${KB_DIRECTORY} hay artículos de lo que ya se resolvió en estos proyectos (índice en llms.txt: guías, problemas resueltos con síntoma → causa → arreglo, preguntas frecuentes y migraciones).
+- Antes de depurar algo raro o repetido, busca ahí (grep sobre la carpeta) por el síntoma.
+- Si resolviste un problema que no era obvio, escribe un artículo nuevo en esa carpeta con la misma cabecera que los demás (title, type: problema, tags, workspace, updated) y las secciones Síntoma, Causa y Arreglo. No lo anuncies con más de una línea.`;

@@ -134,6 +134,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
+import { KB_RULES, KbError, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
@@ -2589,7 +2590,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -5461,6 +5462,56 @@ const route = async (request, response) => {
     const bot = listBots().find((entry) => entry.id === parts[2]);
     if (!bot) throw new HttpError(404, "Ese bot no existe");
     return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
+  }
+  // Base de conocimiento (kb.mjs): la lista, llms.txt para los agentes, cada artículo (JSON o su .md con ?md=1), y
+  // traer lo anotado en los APRENDIDO.md del Director como «problemas resueltos».
+  if (parts[1] === "kb") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listArticles());
+      if (parts[2] === "llms.txt" && method === "GET") {
+        response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        return response.end(llmsTxt());
+      }
+      if (parts[2] === "importar" && method === "POST") {
+        const base = join(homedir(), ".config", "react-scan-lens", "director");
+        const workspaces = readWorkspaces();
+        const files = (existsSync(base) ? readdirSync(base) : []).map((id) => ({ path: join(base, id, "APRENDIDO.md"), workspace: workspaces.find((workspace) => workspace.id === id)?.name ?? "" }));
+        const result = importLearned(files);
+        broadcast({ type: "kb" });
+        return sendJson(response, 200, result);
+      }
+      if (!parts[2] && method === "POST") {
+        const article = createArticle(await readBody(request));
+        writeLlmsTxt();
+        broadcast({ type: "kb" });
+        return sendJson(response, 201, article);
+      }
+      if (parts[2] && !parts[3]) {
+        const slug = decodeURIComponent(parts[2]).replace(/\.md$/, "");
+        if (method === "GET" && (url.searchParams.get("md") === "1" || parts[2].endsWith(".md"))) {
+          const markdown = getArticleMarkdown(slug);
+          response.writeHead(200, { "Content-Type": "text/markdown; charset=utf-8", "Cache-Control": "no-store" });
+          return response.end(markdown);
+        }
+        if (method === "GET") return sendJson(response, 200, getArticle(slug));
+        if (method === "PUT") {
+          const article = saveArticle(slug, await readBody(request));
+          writeLlmsTxt();
+          broadcast({ type: "kb" });
+          return sendJson(response, 200, article);
+        }
+        if (method === "DELETE") {
+          deleteArticle(slug);
+          writeLlmsTxt();
+          broadcast({ type: "kb" });
+          return sendJson(response, 200, { ok: true });
+        }
+      }
+    } catch (error) {
+      if (error instanceof KbError) throw new HttpError(error.status, error.message);
+      if (error?.code === "ENOENT") throw new HttpError(404, "Ese artículo no existe");
+      throw error;
+    }
   }
   // Íconos para los proyectos (Kubai Icons, MIT, https://icons.kubai.design): el catálogo (nombre, categoría, etiquetas)
   // y cada SVG, que no cambia con la versión instalada.

@@ -11,6 +11,12 @@ const ICON_PATHS: Record<PaletteIconName, ReactNode> = {
       <path d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  book: (
+    <>
+      <path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2Zm0 0A1.5 1.5 0 0 0 5.5 21H19" />
+      <path d="M9 7h6" />
+    </>
+  ),
   claude: <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />,
 };
 

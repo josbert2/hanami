@@ -1,6 +1,6 @@
 import type { Session } from "@/api/types";
 
-export type PaletteIconName = "chat" | "folder" | "bolt" | "you" | "claude";
+export type PaletteIconName = "chat" | "folder" | "bolt" | "you" | "claude" | "book";
 
 export interface PaletteAction {
   label: string;

@@ -11,6 +11,8 @@ import { paletteSessionsQuery, searchConversations } from "./palette-queries";
 import { usePaletteStore } from "./palette-store";
 import type { ConversationMatch, PaletteOptionRow, PaletteRow } from "./palette-types";
 import { usePaletteActions } from "./use-palette-actions";
+import { kbListQuery, useKbStore } from "@/components/views/kb/kb-queries";
+import { useGoToView } from "@/hooks/use-go-to-view";
 import { usePaletteShortcut } from "./use-palette-shortcut";
 import { buildPaletteRows, buildProjectRows } from "./utils/build-palette-rows";
 
@@ -87,6 +89,15 @@ const PaletteDialog = () => {
   const workspaces = useQuery(workspacesQuery).data;
   const sessions = useQuery({ ...paletteSessionsQuery, enabled: isOpen }).data;
   const { actions, openSession, openWorkspace } = usePaletteActions();
+  const articles = useQuery({ ...kbListQuery, enabled: isOpen }).data;
+  const goToView = useGoToView();
+  const openArticle = useCallback(
+    (slug: string) => {
+      useKbStore.getState().setOpenSlug(slug);
+      void goToView("kb");
+    },
+    [goToView],
+  );
 
   const query = input.trim();
   const pickProject = useCallback((workspaceId: string | null) => {
@@ -97,8 +108,8 @@ const PaletteDialog = () => {
     inputRef.current?.focus();
   }, []);
   const allRows = useMemo(
-    () => buildPaletteRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], actions, matches: found?.query === query ? found.matches : null, projectId, openSession, openWorkspace }),
-    [actions, found, openSession, openWorkspace, projectId, query, sessions, workspaces],
+    () => buildPaletteRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], actions, matches: found?.query === query ? found.matches : null, projectId, openSession, openWorkspace, articles, openArticle }),
+    [actions, articles, found, openArticle, openSession, openWorkspace, projectId, query, sessions, workspaces],
   );
   const projectRows = useMemo(
     () => (isPickingProject ? buildProjectRows({ query, sessions: sessions ?? [], workspaces: workspaces ?? [], pick: pickProject }) : []),

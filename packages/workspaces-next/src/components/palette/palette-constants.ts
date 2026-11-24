@@ -18,3 +18,5 @@ export const PALETTE_SURFACES: [SurfaceId, string][] = [
   ["references", "Referencias"],
   ["agents", "Agentes"],
 ];
+// Base de conocimiento articles shown when a search matches them.
+export const PALETTE_ARTICLE_LIMIT = 6;

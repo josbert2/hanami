@@ -1,7 +1,7 @@
 import type { Workspace } from "@/api/types";
 import { foldText } from "@/components/composer/utils/fold-text";
 import { relativeTime } from "@/utils/relative-time";
-import { PALETTE_RECENT_LIMIT, PALETTE_SEARCH_MIN_CHARS, PALETTE_SESSION_MATCH_LIMIT } from "../palette-constants";
+import { PALETTE_ARTICLE_LIMIT, PALETTE_RECENT_LIMIT, PALETTE_SEARCH_MIN_CHARS, PALETTE_SESSION_MATCH_LIMIT } from "../palette-constants";
 import type { ConversationMatch, PaletteAction, PaletteRow, PaletteSession } from "../palette-types";
 
 interface PaletteSources {
@@ -14,12 +14,15 @@ interface PaletteSources {
   projectId: string | null;
   openSession: (workspaceId: string, sessionId: string, messageId?: string) => void;
   openWorkspace: (workspaceId: string) => void;
+  // Base de conocimiento: the articles that match, when searching.
+  articles?: { slug: string; title: string; summary: string; tags: string[] }[];
+  openArticle?: (slug: string) => void;
 }
 
 const matchesWords = (text: string, words: string[]) => words.every((word) => foldText(text).includes(word));
 
 // Recent sessions (or the ones that match), workspaces, actions and, from two letters on, hits inside the conversations.
-export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: allWorkspaces, actions, matches: allMatches, projectId, openSession, openWorkspace }: PaletteSources): PaletteRow[] => {
+export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: allWorkspaces, actions, matches: allMatches, projectId, openSession, openWorkspace, articles = [], openArticle }: PaletteSources): PaletteRow[] => {
   const inProject = <T>(list: T[], workspaceOf: (item: T) => string) => (projectId ? list.filter((item) => workspaceOf(item) === projectId) : list);
   // The server can list a session twice (same id): once is enough, and a repeated key leaves stray rows behind.
   const sessions = inProject(allSessions, (session) => session.workspaceId).filter((session, index, list) => list.findIndex((other) => other.sessionId === session.sessionId) === index);
@@ -60,6 +63,12 @@ export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: all
     for (const action of shownActions) rows.push({ kind: "option", key: `action-${action.label}`, icon: "bolt", ...action });
   }
   if (!words.length) pushSections();
+
+  const shownArticles = words.length && openArticle ? articles.filter((article) => matchesWords(`${article.title} ${article.summary} ${article.tags.join(" ")}`, words)).slice(0, PALETTE_ARTICLE_LIMIT) : [];
+  if (shownArticles.length && openArticle) {
+    rows.push({ kind: "group", label: "Conocimiento" });
+    for (const article of shownArticles) rows.push({ kind: "option", key: `kb-${article.slug}`, icon: "book", label: article.title, sub: article.summary, run: () => openArticle(article.slug) });
+  }
 
   if (matches?.length) {
     rows.push({ kind: "group", label: "En las conversaciones" });
