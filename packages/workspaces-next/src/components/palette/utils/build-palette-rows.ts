@@ -21,7 +21,8 @@ const matchesWords = (text: string, words: string[]) => words.every((word) => fo
 // Recent sessions (or the ones that match), workspaces, actions and, from two letters on, hits inside the conversations.
 export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: allWorkspaces, actions, matches: allMatches, projectId, openSession, openWorkspace }: PaletteSources): PaletteRow[] => {
   const inProject = <T>(list: T[], workspaceOf: (item: T) => string) => (projectId ? list.filter((item) => workspaceOf(item) === projectId) : list);
-  const sessions = inProject(allSessions, (session) => session.workspaceId);
+  // The server can list a session twice (same id): once is enough, and a repeated key leaves stray rows behind.
+  const sessions = inProject(allSessions, (session) => session.workspaceId).filter((session, index, list) => list.findIndex((other) => other.sessionId === session.sessionId) === index);
   const workspaces = allWorkspaces;
   const matches = allMatches && inProject(allMatches, (match) => match.workspaceId);
   const words = foldText(query).split(/\s+/).filter(Boolean);
@@ -41,7 +42,7 @@ export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: all
     const label = words.length ? "Sesiones" : "Recientes";
     rows.push({ kind: "group", label: projectId ? `${label} en ${workspaceName(projectId)}` : label });
     for (const session of shownSessions) {
-      rows.push({ kind: "option", key: `session-${session.sessionId}`, icon: "chat", label: session.title || "Sesión sin título", workspaceId: session.workspaceId, sub: workspaceName(session.workspaceId), meta: relativeTime(session.lastModified), run: () => openSession(session.workspaceId, session.sessionId) });
+      rows.push({ kind: "option", key: `session-${session.sessionId}`, icon: "chat", label: session.title || "Sesión sin título", workspaceId: session.workspaceId, sub: workspaceName(session.workspaceId), meta: relativeTime(session.lastModified), sessionId: session.sessionId, at: session.lastModified, run: () => openSession(session.workspaceId, session.sessionId) });
     }
   }
 
@@ -71,6 +72,10 @@ export const buildPaletteRows = ({ query, sessions: allSessions, workspaces: all
         label: match.snippet,
         sub: `${session?.title ?? "Sesión"} · ${workspaceName(match.workspaceId)}`,
         meta: relativeTime(match.at),
+        workspaceId: match.workspaceId,
+        sessionId: match.sessionId,
+        messageId: match.messageId,
+        at: match.at,
         run: () => openSession(match.workspaceId, match.sessionId, match.messageId),
       });
     }

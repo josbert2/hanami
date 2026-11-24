@@ -24,6 +24,10 @@ export interface PaletteOptionRow extends PaletteAction {
   workspaceId?: string;
   sub?: string;
   meta?: string;
+  // The preview on the right: which session it shows (and, for a hit inside it, the message).
+  sessionId?: string;
+  messageId?: string;
+  at?: number;
 }
 
 export type PaletteRow = PaletteGroupRow | PaletteOptionRow;

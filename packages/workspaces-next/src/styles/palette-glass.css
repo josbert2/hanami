@@ -1,55 +1,165 @@
-/* Command palette, variant A (mockup manual-20261115-1200-paleta-variantes): the composer's glass (blur through a variable: the minifier drops a literal backdrop-filter and keeps only the
-   -webkit- copy, which Chrome ignores), filter chips under
-   the search, each row an icon box (the workspace's own icon on sessions) with the title over its workspace and the
-   time on the right; the selected row swaps the time for its key. `:root:root` beats the legacy sheet. */
+/* Command palette, premium (mockup manual-20261123-1002-paleta-premium): dark glass with a lit top edge (blur through a
+   variable: the minifier drops a literal backdrop-filter and keeps only the -webkit- copy, which Chrome ignores), two
+   columns — search, chips and list on the left, what's inside the chosen row on the right. The selection is one piece
+   that slides between rows; lime only on «Abrir». `:root:root` beats the legacy sheet. */
+:root:root .palette-backdrop { padding-top: 10vh; background: rgb(5 6 8 / 0.5); --palette-backdrop-blur: blur(3px); backdrop-filter: var(--palette-backdrop-blur); }
 :root:root .palette {
-  width: min(660px, calc(100vw - 32px)); border: 0; border-radius: 18px; corner-shape: round; overflow: hidden;
-  background: rgb(18 19 23 / 0.86); --palette-blur: blur(18px) saturate(140%); backdrop-filter: var(--palette-blur);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 40px 80px rgb(0 0 0 / 0.6);
+  position: relative; display: grid; grid-template-columns: 472px minmax(0, 1fr);
+  width: min(1080px, calc(100vw - 48px)); height: min(624px, calc(100dvh - 96px)); max-height: none;
+  border: 0; border-radius: 20px; corner-shape: round; overflow: hidden; container-type: inline-size;
+  background: linear-gradient(180deg, rgb(30 31 37 / 0.84), rgb(15 16 20 / 0.9)); --palette-blur: blur(28px) saturate(160%); backdrop-filter: var(--palette-blur);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 4px rgb(0 0 0 / 0.3), 0 24px 48px -8px rgb(0 0 0 / 0.55), 0 60px 120px -20px rgb(0 0 0 / 0.6);
+  animation: palette-premium-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-:root:root .palette-search { padding: 16px 18px 12px; border-bottom: 0; }
-:root:root .palette-input { font-size: 15.5px; }
-:root:root .palette-input::placeholder { color: #6f7076; }
+@keyframes palette-premium-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+/* The lit edge: brighter on top, fading down the sides. */
+.palette::before {
+  content: ""; position: absolute; inset: 0; z-index: 3; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06) 18%, rgb(255 255 255 / 0.03) 70%, rgb(255 255 255 / 0.07));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.palette::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(520px 220px at 18% -40px, rgb(255 255 255 / 0.06), transparent 70%); }
 
-.palette-chips { display: flex; gap: 6px; padding: 0 16px 12px; border-bottom: 1px solid rgb(255 255 255 / 0.07); }
+.palette-left { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgb(255 255 255 / 0.07); }
+:root:root .palette-search { gap: 12px; padding: 18px 18px 14px 20px; border-bottom: 0; }
+:root:root .palette-search > svg { width: 18px; height: 18px; color: var(--dim); }
+:root:root .palette-input { font-size: 16px; letter-spacing: -0.01em; caret-color: #c6f432; }
+:root:root .palette-input::placeholder { color: #66676f; }
+:root:root .palette kbd {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 6px; font: 500 11px/1 var(--font); color: var(--dim);
+  background: rgb(255 255 255 / 0.06); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+
+.palette-chips { display: flex; align-items: center; gap: 4px; padding: 0 14px 12px 16px; border-bottom: 1px solid rgb(255 255 255 / 0.07); overflow-x: auto; scrollbar-width: none; }
+.palette-chips > * { flex: none; }
 .palette-chip {
-  padding: 4px 10px; border: 0; border-radius: 99px; background: transparent; color: var(--dim); font: 500 12px/1.3 var(--font);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 9px; background: none; color: var(--dim);
+  font: 500 12.5px/1 var(--font); cursor: pointer; transition: background-color 0.15s, color 0.15s;
 }
-.palette-chip:hover { color: var(--ink); }
-.palette-chip[aria-selected="true"] { background: rgb(255 255 255 / 0.09); color: var(--ink); box-shadow: none; }
+.palette-chip:hover { color: var(--ink); background: rgb(255 255 255 / 0.04); }
+.palette-chip[aria-selected="true"] { color: var(--ink); background: rgb(255 255 255 / 0.09); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07); }
 /* Project filter: pushed to the right of the type chips; set, it shows the project's icon and name. */
-.palette-chips { align-items: center; }
 .palette-chips-gap { flex: 1; }
-.palette-project { display: inline-flex; align-items: center; gap: 6px; max-width: 220px; }
-.palette-project > svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.palette-project-favicon { flex: none; width: 14px; height: 14px; border-radius: 4px; object-fit: contain; }
-.palette-project[aria-pressed="true"], .palette-project.is-set { background: rgb(255 255 255 / 0.09); color: var(--ink); box-shadow: none; }
+.palette-project { max-width: 170px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); }
+.palette-project > svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.palette-project-favicon { flex: none; width: 16px; height: 16px; border-radius: 5px; object-fit: contain; }
+.palette-project[aria-pressed="true"], .palette-project.is-set { background: rgb(255 255 255 / 0.09); color: var(--ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07); }
 .palette-project.is-set { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.palette-project-clear { width: 24px; padding: 4px 0; text-align: center; }
+.palette-project-clear { width: 28px; padding: 0; justify-content: center; }
 
-:root:root .palette-list { padding: 6px 8px 8px; }
-:root:root .palette-group { padding: 10px 10px 6px; color: #6f7076; font-size: 11.5px; font-weight: 500; text-transform: none; letter-spacing: 0; }
-:root:root .palette-row { gap: 10px; padding: 7px 10px; border-radius: 10px; color: var(--ink); }
-:root:root .palette-row[aria-selected="true"] { background: rgb(255 255 255 / 0.07); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+:root:root .palette-list { position: relative; flex: 1; min-height: 0; padding: 6px 8px 10px; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.12) transparent; }
+.palette-hl {
+  position: absolute; top: 0; left: 8px; right: 8px; height: 52px; border-radius: 12px; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.085), rgb(255 255 255 / 0.06)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.15s;
+}
+:root:root .palette-group { padding: 14px 12px 6px; color: #66676f; font-size: 11.5px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+:root:root .palette-row { position: relative; gap: 12px; min-height: 52px; padding: 8px 12px; border-radius: 12px; color: var(--ink); }
+:root:root .palette-row[aria-selected="true"] { background: none; }
 :root:root .palette-row[aria-selected="true"] svg { color: inherit; }
 
-.palette-ic { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; overflow: hidden; background: rgb(255 255 255 / 0.06); color: var(--dim); }
-.palette-ic img { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; }
+.palette-ic {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; overflow: hidden; color: var(--dim);
+  background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.palette-ic svg { width: 16px; height: 16px; }
 .palette-ic.is-claude { color: #e8825a; }
-.palette-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; }
-:root:root .palette-text .palette-label { flex: none; font-weight: 500; }
-.palette-sub { color: #6f7076; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.palette-meta { flex: none; color: #6f7076; font-size: 12px; }
-:root:root .palette-go { display: none; }
-:root:root .palette-row[aria-selected="true"] .palette-meta { display: none; }
-:root:root .palette-row[aria-selected="true"] .palette-go { display: inline-block; }
+.is-tile img { width: 100%; height: 100%; object-fit: cover; }
+.palette-mono { display: grid; place-items: center; width: 100%; height: 100%; color: #0d0e12; font-size: 13px; font-weight: 600; background: var(--c); }
+.palette-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; text-align: left; }
+:root:root .palette-text .palette-label { flex: none; font-size: 13.5px; font-weight: 500; letter-spacing: -0.005em; }
+.palette-sub { color: #66676f; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-meta { flex: none; color: #66676f; font-size: 12px; font-variant-numeric: tabular-nums; }
+.palette-row[aria-selected="true"] .palette-meta { color: var(--dim); }
+:root:root .palette-empty { padding: 40px 24px; color: #66676f; }
 
-:root:root .palette-foot { justify-content: space-between; padding: 9px 14px; border-top: 1px solid rgb(255 255 255 / 0.07); color: #6f7076; }
-.palette-foot-side { display: flex; gap: 12px; align-items: center; }
+:root:root .palette-foot { justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid rgb(255 255 255 / 0.07); color: #66676f; font-size: 12px; }
+.palette-foot-side { display: flex; gap: 14px; align-items: center; }
+.palette-foot-side > span { display: inline-flex; align-items: center; gap: 5px; }
 
-:root[data-scheme="light"] .palette { background: rgb(250 250 252 / 0.9); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), 0 30px 60px rgb(0 0 0 / 0.18); }
-:root[data-scheme="light"] .palette-ic { background: rgb(0 0 0 / 0.05); }
-:root[data-scheme="light"] .palette-chips { border-bottom-color: rgb(0 0 0 / 0.07); }
-:root[data-scheme="light"] .palette-chip { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+/* Preview: what's inside the chosen row, to decide without opening it. */
+.palette-right { position: relative; z-index: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent 40%); }
+.palette-pv { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 26px 30px 0; overflow: hidden; }
+.palette-pv-swap { animation: palette-pv-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes palette-pv-in { from { opacity: 0; transform: translateY(5px); } }
+.palette-pv-head { display: flex; align-items: center; gap: 12px; }
+.palette-pv-tile {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; overflow: hidden;
+  background: rgb(255 255 255 / 0.06); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.palette-pv-tile .palette-mono { font-size: 16px; }
+.palette-pv-ws { display: flex; flex-direction: column; min-width: 0; }
+.palette-pv-ws b { font-size: 13.5px; font-weight: 600; }
+.palette-pv-path { color: #66676f; font: 12px/1.4 ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-pv-branch {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; max-width: 200px; height: 26px; padding: 0 10px; border-radius: 8px;
+  color: var(--dim); font-size: 12px; background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); white-space: nowrap; overflow: hidden;
+}
+.palette-pv-branch svg { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.palette-pv-title {
+  margin: 22px 0 6px; font-size: 21px; line-height: 1.28; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.palette-pv-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; color: #66676f; font-size: 12.5px; }
+.palette-pv-thread {
+  flex: 1; min-height: 0; margin-top: 22px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; overflow: hidden;
+  mask: linear-gradient(180deg, transparent, #000 140px);
+}
+.palette-pv-note { margin: 0; color: #66676f; font-size: 13px; }
+/* What you wrote: light glass. What the agent answered: text over the dark glass. */
+.palette-pv-you {
+  flex: none; align-self: flex-end; max-width: 86%; padding: 11px 14px; border-radius: 16px 16px 6px 16px; color: #16171b; font-size: 13.5px; line-height: 1.5;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  background: linear-gradient(180deg, rgb(246 247 251 / 0.95), rgb(226 229 238 / 0.9)); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 24px -10px rgb(0 0 0 / 0.6);
+}
+.palette-pv-you.is-old { background: rgb(255 255 255 / 0.08); color: var(--dim); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); }
+.palette-pv-agent { flex: none; display: flex; gap: 12px; max-width: 94%; }
+.palette-pv-agent > svg { flex: none; width: 20px; height: 20px; margin-top: 2px; fill: #e8825a; }
+.palette-pv-agent p { margin: 0; color: #c9cad0; font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.palette-pv-agent.is-old p { color: #66676f; }
+.palette-pv-quote { margin-top: 20px; padding: 14px 16px; border-radius: 14px; background: rgb(255 255 255 / 0.04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); color: #c9cad0; font-size: 13.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.palette-pv-quote small { display: block; margin-bottom: 6px; color: #66676f; font-size: 12px; }
+.palette-pv-sessions { margin-top: 20px; display: flex; flex-direction: column; gap: 2px; }
+.palette-pv-sessions div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 12px; border-radius: 10px; background: rgb(255 255 255 / 0.03); }
+.palette-pv-sessions span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-pv-sessions span:last-child { flex: none; color: #66676f; }
+.palette-pv-big {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: var(--ink);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.palette-pv-big svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.palette-pv-desc { margin: 0; color: var(--dim); font-size: 14px; line-height: 1.6; max-width: 46ch; }
+
+.palette-pv-bar { display: flex; align-items: center; gap: 8px; padding: 14px 18px 14px 30px; border-top: 1px solid rgb(255 255 255 / 0.07); }
+.palette-pv-gap { flex: 1; }
+.palette-btn { display: inline-flex; align-items: center; gap: 8px; max-width: 60%; height: 34px; padding: 0 12px 0 14px; border: 0; border-radius: 10px; font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; }
+.palette-btn svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.palette-btn.is-ghost { overflow: hidden; text-overflow: ellipsis; background: none; color: var(--dim); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07); }
+.palette-btn.is-ghost:hover { color: var(--ink); background: rgb(255 255 255 / 0.04); }
+.palette-btn.is-go { flex: none; color: #121407; background: linear-gradient(180deg, #d4fb52, #bde82a); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -8px rgb(198 244 50 / 0.45); }
+:root:root .palette-btn.is-go kbd { color: #2a3208; background: rgb(0 0 0 / 0.1); box-shadow: none; }
+
+/* Narrow (a phone, a split window): the preview goes and the list takes the whole box. */
+@container (max-width: 760px) {
+  .palette-right { display: none; }
+}
+@media (max-width: 760px) {
+  :root:root .palette-backdrop { padding: 12px 10px 0; }
+  :root:root .palette { grid-template-columns: minmax(0, 1fr); width: calc(100vw - 20px); height: calc(100dvh - 24px); border-radius: 18px; }
+  .palette-right { display: none; }
+  .palette-left { border-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:root .palette, .palette-pv-swap { animation: none; }
+  .palette-hl { transition: none; }
+}
+
+:root[data-scheme="light"] .palette { background: rgb(250 250 252 / 0.92); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08), 0 30px 60px rgb(0 0 0 / 0.18); }
+:root[data-scheme="light"] .palette::before, :root[data-scheme="light"] .palette::after { display: none; }
+:root[data-scheme="light"] .palette-left, :root[data-scheme="light"] .palette-chips, :root[data-scheme="light"] .palette-pv-bar { border-color: rgb(0 0 0 / 0.07); }
+:root[data-scheme="light"] .palette-hl { background: rgb(0 0 0 / 0.05); box-shadow: none; }
+:root[data-scheme="light"] .palette-ic, :root[data-scheme="light"] .palette-pv-tile { background: rgb(0 0 0 / 0.05); }
 :root[data-scheme="light"] .palette-chip[aria-selected="true"] { background: rgb(0 0 0 / 0.06); }
+:root[data-scheme="light"] .palette-project { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08); }
+:root[data-scheme="light"] .palette-pv-agent p { color: var(--ink-2); }
+:root[data-scheme="light"] .palette-pv-you.is-old, :root[data-scheme="light"] .palette-pv-quote, :root[data-scheme="light"] .palette-pv-sessions div { background: rgb(0 0 0 / 0.04); }

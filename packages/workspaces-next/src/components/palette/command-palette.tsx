@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { workspacesQuery } from "@/api/queries";
+import type { Workspace } from "@/api/types";
 import { useFavicon } from "@/hooks/use-favicon";
 import { PALETTE_SEARCH_DELAY_MS, PALETTE_SEARCH_MIN_CHARS } from "./palette-constants";
 import { PaletteIcon, PaletteSearchIcon } from "./palette-icons";
+import { PalettePreview, WorkspaceTile } from "./palette-preview";
 import { paletteSessionsQuery, searchConversations } from "./palette-queries";
 import { usePaletteStore } from "./palette-store";
 import type { ConversationMatch, PaletteOptionRow, PaletteRow } from "./palette-types";
@@ -48,15 +50,15 @@ const ProjectChipIcon = ({ workspaceId }: { workspaceId: string }) => {
   return favicon ? <img className="palette-project-favicon" src={favicon} alt="" /> : <PaletteIcon name="folder" />;
 };
 
-// The row's box: the workspace's favicon when it has one, else the row's own icon.
-const PaletteRowIcon = ({ row }: { row: PaletteOptionRow }) => {
-  const favicon = useFavicon(row.workspaceId ?? "");
-  return (
+// The row's box: sessions and projects show their project (its icon, else its initial over its color); the rest, their own icon.
+const PaletteRowIcon = ({ row, workspaces }: { row: PaletteOptionRow; workspaces?: Workspace[] }) =>
+  row.workspaceId && (row.icon === "chat" || row.icon === "folder") ? (
+    <WorkspaceTile workspace={workspaces?.find((workspace) => workspace.id === row.workspaceId)} />
+  ) : (
     <span className={`palette-ic is-${row.icon}`} aria-hidden="true">
-      {row.workspaceId && favicon ? <img src={favicon} alt="" /> : <PaletteIcon name={row.icon} />}
+      <PaletteIcon name={row.icon} />
     </span>
   );
-};
 
 // Command palette (Ctrl+K, after T3 Code): sessions from every workspace, workspaces, actions and, from two letters
 // on, matches inside the conversations themselves.
@@ -78,6 +80,7 @@ const PaletteDialog = () => {
   const [isPickingProject, setPickingProject] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
   // Solo las flechas mueven la lista hasta la fila elegida: si cada refresco de sesiones lo hiciera, la rueda no
   // serviría (la lista volvía sola a la selección).
   const revealActive = useRef(false);
@@ -105,6 +108,7 @@ const PaletteDialog = () => {
   const projectName = workspaces?.find((workspace) => workspace.id === projectId)?.name;
   const options = rows.filter(isOption);
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));
+  const activeRow = options[activeIndex];
 
   useEffect(() => {
     if (isOpen) inputRef.current?.focus();
@@ -122,6 +126,18 @@ const PaletteDialog = () => {
       window.clearTimeout(timer);
     };
   }, [isOpen, isPickingProject, query]);
+
+  // La selección es una sola pieza que se desliza hasta la fila elegida.
+  useLayoutEffect(() => {
+    const highlight = highlightRef.current;
+    const selected = listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!highlight) return;
+    highlight.style.opacity = selected ? "1" : "0";
+    if (selected) {
+      highlight.style.transform = `translateY(${selected.offsetTop}px)`;
+      highlight.style.height = `${selected.offsetHeight}px`;
+    }
+  });
 
   useLayoutEffect(() => {
     if (!isOpen || !revealActive.current) return;
@@ -144,6 +160,7 @@ const PaletteDialog = () => {
   return createPortal(
     <div className="palette-backdrop" hidden={!isOpen} onMouseDown={(event) => event.target === event.currentTarget && close()}>
       <div className="palette" role="dialog" aria-label="Paleta de comandos">
+        <div className="palette-left">
         <div className="palette-search">
           <PaletteSearchIcon />
           <input
@@ -229,6 +246,7 @@ const PaletteDialog = () => {
           ) : null}
         </div>
         <div className="palette-list" role="listbox" ref={listRef}>
+          <div className="palette-hl" ref={highlightRef} aria-hidden="true" />
           {rows.length ? (
             rows.map((row) => {
               if (row.kind === "group") {
@@ -248,13 +266,12 @@ const PaletteDialog = () => {
               const index = optionIndex;
               return (
                 <button key={row.key} type="button" className="palette-row" role="option" data-palette-index={index} aria-selected={index === activeIndex} onClick={() => runOption(index)} onMouseMove={() => index !== activeIndex && setActive(index)}>
-                  <PaletteRowIcon row={row} />
+                  <PaletteRowIcon row={row} workspaces={workspaces} />
                   <span className="palette-text">
                     <span className="palette-label">{row.label}</span>
                     {row.sub || row.hint ? <span className="palette-sub">{row.sub ?? row.hint}</span> : null}
                   </span>
                   {row.meta ? <span className="palette-meta">{row.meta}</span> : null}
-                  <kbd className="palette-go">Enter</kbd>
                 </button>
               );
             })
@@ -281,6 +298,25 @@ const PaletteDialog = () => {
               <kbd>K</kbd> cerrar
             </span>
           </span>
+        </div>
+        </div>
+        <div className="palette-right">
+          <PalettePreview row={activeRow} workspaces={workspaces ?? []} sessions={sessions ?? []} />
+          {activeRow ? (
+            <div className="palette-pv-bar">
+              {activeRow.workspaceId && activeRow.workspaceId !== projectId && !isPickingProject ? (
+                <button type="button" className="palette-btn is-ghost" onMouseDown={(event) => event.preventDefault()} onClick={() => pickProject(activeRow.workspaceId ?? null)}>
+                  <PaletteIcon name="folder" />
+                  Sólo {workspaces?.find((workspace) => workspace.id === activeRow.workspaceId)?.name ?? "este proyecto"}
+                </button>
+              ) : null}
+              <span className="palette-pv-gap" />
+              <button type="button" className="palette-btn is-go" onMouseDown={(event) => event.preventDefault()} onClick={() => runOption(activeIndex)}>
+                {isPickingProject ? "Filtrar" : activeRow.sessionId ? "Abrir sesión" : activeRow.icon === "folder" ? "Abrir proyecto" : "Ejecutar"}
+                <kbd>Enter</kbd>
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </div>,
