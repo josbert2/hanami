@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useFileIcons } from "@/hooks/use-file-icons";
 import type { FileDiff } from "./thread-types";
 
@@ -73,24 +73,64 @@ interface ChangesTreeProps {
   files: FileDiff[];
   traceId: string;
   onOpenFile: (file: string) => void;
+  /** The file's diff, unfolded under its row in the thread; without it a file row opens the diff sheet. */
+  renderDiff?: (file: string) => ReactNode;
 }
 
-export const ChangesTree = ({ files, traceId, onOpenFile }: ChangesTreeProps) => {
+export const ChangesTree = ({ files, traceId, onOpenFile, renderDiff }: ChangesTreeProps) => {
   const tree = useMemo(() => buildTree(files), [files]);
   const [closed, setClosed] = useState<string[]>([]);
+  const [unfolded, setUnfolded] = useState<string[]>([]);
   const icons = useFileIcons();
 
   const renderNode = (node: TreeNode, depth: number): React.ReactNode => {
     const indent = { "--depth": depth } as React.CSSProperties;
     if (node.kind === "file") {
       const icon = icons.fileIcon(node.path);
+      if (!renderDiff) {
+        return (
+          <button key={node.path} type="button" role="treeitem" className="ctree-row is-file" style={indent} data-open-diff={traceId} data-diff-file={node.path} title={node.path} onClick={() => onOpenFile(node.path)}>
+            <span className="ctree-twisty" aria-hidden="true" />
+            {icon ? <img className="ctree-icon" src={icon} alt="" /> : <span className="ctree-icon" />}
+            <span className="ctree-name">{node.label}</span>
+            <Counts add={node.add} del={node.del} />
+          </button>
+        );
+      }
+      // The file's diff unfolds right here (like Orca's changed files); the corner button still opens it in the sheet.
+      const isUnfolded = unfolded.includes(node.path);
       return (
-        <button key={node.path} type="button" role="treeitem" className="ctree-row is-file" style={indent} data-open-diff={traceId} data-diff-file={node.path} title={node.path} onClick={() => onOpenFile(node.path)}>
-          <span className="ctree-twisty" aria-hidden="true" />
-          {icon ? <img className="ctree-icon" src={icon} alt="" /> : <span className="ctree-icon" />}
-          <span className="ctree-name">{node.label}</span>
-          <Counts add={node.add} del={node.del} />
-        </button>
+        <div key={node.path} role="group" className="ctree-file">
+          <div className="ctree-file-head">
+            <button
+              type="button"
+              role="treeitem"
+              aria-expanded={isUnfolded}
+              className="ctree-row is-file is-foldable"
+              style={indent}
+              data-diff-file={node.path}
+              title={node.path}
+              onClick={() => setUnfolded((current) => (isUnfolded ? current.filter((path) => path !== node.path) : [...current, node.path]))}
+            >
+              <svg className="ctree-twisty" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                <path d="m9 6 6 6-6 6" />
+              </svg>
+              {icon ? <img className="ctree-icon" src={icon} alt="" /> : <span className="ctree-icon" />}
+              <span className="ctree-name">{node.label}</span>
+              <Counts add={node.add} del={node.del} />
+            </button>
+            <button type="button" className="ctree-sheet" data-open-diff={traceId} aria-label={`Abrir el diff de ${node.label} aparte`} data-tip="Abrir aparte" onClick={() => onOpenFile(node.path)}>
+              <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+                <path d="M14 4h6v6M20 4l-8 8M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+              </svg>
+            </button>
+          </div>
+          {isUnfolded ? (
+            <div className="ctree-diff" style={indent}>
+              {renderDiff(node.path)}
+            </div>
+          ) : null}
+        </div>
       );
     }
     const isOpen = !closed.includes(node.path);

@@ -1,6 +1,8 @@
 import { memo } from "react";
 import type { FileDiff, TraceEntry } from "./thread-types";
 import { ChangesTree } from "./changes-tree";
+import { DiffCard } from "./diff-card";
+import { diffStat } from "./utils/diff-stat";
 import { useThreadUiStore } from "./thread-ui-store";
 
 interface ChangesBarProps {
@@ -40,7 +42,12 @@ export const ChangesBar = memo(({ trace, files, onOpenDiff }: ChangesBarProps) =
       </div>
       <div className="changes-files">
         <div className="changes-files-clip">
-          <ChangesTree files={files} traceId={trace.id} onOpenFile={(file) => onOpenDiff(trace, file)} />
+          <ChangesTree
+            files={files}
+            traceId={trace.id}
+            onOpenFile={(file) => onOpenDiff(trace, file)}
+            renderDiff={(file) => trace.tools.filter((tool) => tool.summary === file && tool.status !== "error" && diffStat(tool)).map((tool) => <DiffCard key={tool.id} tool={tool} />)}
+          />
         </div>
       </div>
     </div>
