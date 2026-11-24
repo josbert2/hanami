@@ -5,7 +5,7 @@ import { apiRequest } from "@/api/client";
 import "@/styles/lofi-player.css";
 
 // Mini reproductor lofi en la barra de uso, con lo de Lofito (GET /api/lofi, ~/dev/lofitoapp/lofi-resources): las
-// pistas por ánimo (chill, jazzy, sleepy) y sus escenas pasadas a ASCII (tools/ascii-lofito.py → public/lofi). Clic en
+// pistas por ánimo (chill, jazzy, sleepy) y sus escenas (tools/lofi-escenas.py → public/lofi). Clic en
 // la miniatura o el nombre abre el reproductor grande: la escena de fondo y ondas que se mueven con la música (Web
 // Audio, AnalyserNode).
 
@@ -23,7 +23,7 @@ const SCENE_KEY = "lens-lofi-scene";
 const MOOD_LABELS: Record<string, string> = { chill: "Chill", jazzy: "Jazzy", sleepy: "Sleepy" };
 
 const lofiQuery = queryOptions({ queryKey: ["lofi"], queryFn: ({ signal }) => apiRequest<LofiCatalog>("/lofi", { signal }), staleTime: Infinity });
-// Las escenas en ASCII que generó tools/ascii-lofito.py (su lista va en public/lofi/escenas.json).
+// Las escenas que copió tools/lofi-escenas.py (su lista va en public/lofi/escenas.json).
 const scenesQuery = queryOptions({
   queryKey: ["lofi", "escenas"],
   queryFn: async ({ signal }) => {
@@ -32,7 +32,7 @@ const scenesQuery = queryOptions({
   },
   staleTime: Infinity,
 });
-const sceneUrl = (id: string) => `/lofi/${id}.avif`;
+const sceneUrl = (id: string) => `/lofi/${id}.webp`;
 const sceneMiniUrl = (id: string) => `/lofi/${id}-mini.webp`;
 
 const randomIndex = (count: number, not: number) => (count < 2 ? 0 : (not + 1 + Math.floor(Math.random() * (count - 1))) % count);
