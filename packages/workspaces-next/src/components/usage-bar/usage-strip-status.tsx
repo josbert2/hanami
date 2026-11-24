@@ -5,6 +5,8 @@ import { appUpdateQuery } from "@/components/app-update/app-update-queries";
 import { Bot, ClipboardCheck, Download, Library, Mail, Palette, PenTool, Plug, PlugAlert } from "kubai-icons-react";
 import { botImage, botsQuery, openBotPanel } from "@/components/bots/bots-query";
 import { tareasSpacesQuery } from "@/components/composer/tareas-picker";
+import { saveEdgeSettings } from "@/components/edgenotes/edgenotes-actions";
+import { useEdgeNotesStore } from "@/components/edgenotes/edgenotes-store";
 import { useNalaStore } from "@/components/nala/nala-store";
 import { mockupListQuery } from "@/components/views/mockups/mockups-queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -68,6 +70,7 @@ interface ClaudeAccount {
 
 export const UsageStripStatus = ({ account }: { account: ClaudeAccount | null }) => {
   const isNalaHidden = useNalaStore((state) => state.isHidden);
+  const areNotesOn = useEdgeNotesStore((state) => state.settings.enabled);
   const openSection = useOpenSettingsSection();
   const update = useQuery(appUpdateQuery(false));
   const connectors = useQuery(connectorsQuery);
@@ -116,6 +119,15 @@ export const UsageStripStatus = ({ account }: { account: ClaudeAccount | null })
           <circle cx="18" cy="10" r="2.2" />
         </svg>
         Nala
+        <span className="usage-strip-switch" aria-hidden="true" />
+      </button>
+      {/* Las notas del borde: las muestra o las esconde (lo mismo que Ajustes → General → Notas del borde). */}
+      <button type="button" className="usage-strip-item is-nala is-notes" aria-pressed={areNotesOn} title={areNotesOn ? "Esconder las notas del borde" : "Mostrar las notas del borde"} onClick={() => saveEdgeSettings({ enabled: !areNotesOn })}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 4h14a1 1 0 0 1 1 1v9l-6 6H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
+          <path d="M14 20v-5a1 1 0 0 1 1-1h5" />
+        </svg>
+        Notas
         <span className="usage-strip-switch" aria-hidden="true" />
       </button>
       {behind ? (
