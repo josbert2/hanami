@@ -1,43 +1,49 @@
 /* Mini reproductor lofi (lofi-player.tsx), en la barra de uso después del refresco. */
 .lofi-player { display: flex; align-items: center; gap: 2px; height: 22px; padding: 0 6px 0 2px; border-radius: 99px; background: rgba(255, 255, 255, 0.04); }
+.lofi-thumb { flex: none; width: 18px; height: 18px; margin-right: 2px; padding: 0; overflow: hidden; border: 0; border-radius: 99px; background: #222; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12); transition: transform 150ms ease-out, box-shadow 150ms ease-out; }
+.lofi-thumb:hover { transform: scale(1.12); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.lofi-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lofi-player[data-playing] .lofi-thumb img { animation: lofi-spin 12s linear infinite; }
 .lofi-btn { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 99px; background: transparent; color: rgba(245, 245, 244, 0.7); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
 .lofi-btn:hover { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; }
 .lofi-btn svg { width: 12px; height: 12px; fill: currentColor; }
 .lofi-mood { height: 22px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: rgba(245, 245, 244, 0.7); font: inherit; white-space: nowrap; cursor: pointer; }
 .lofi-mood:hover { color: #f5f5f4; }
 .lofi-mood em { color: rgba(245, 245, 244, 0.4); font-style: normal; }
-/* Tres barritas que se mueven mientras suena. */
-.lofi-eq { display: inline-flex; align-items: flex-end; gap: 1.5px; width: 9px; height: 10px; margin-left: 2px; }
-.lofi-eq i { flex: 1; height: 30%; border-radius: 1px; background: rgba(245, 245, 244, 0.35); }
-.lofi-player[data-playing] .lofi-eq i { background: #c6f432; animation: lofi-eq 0.9s ease-in-out infinite alternate; }
-.lofi-player[data-playing] .lofi-eq i:nth-child(2) { animation-delay: -0.3s; }
-.lofi-player[data-playing] .lofi-eq i:nth-child(3) { animation-delay: -0.6s; }
-@keyframes lofi-eq { from { height: 25%; } to { height: 100%; } }
+/* Las ondas: barritas en la barra, capas de onda en el modal. */
+.lofi-waves.is-mini { flex: none; width: 14px; height: 11px; margin-left: 2px; }
 .lofi-volume { width: 0; opacity: 0; margin: 0; accent-color: #c6f432; cursor: pointer; transition: width 180ms ease-out, opacity 150ms ease-out; }
 .lofi-player:hover .lofi-volume, .lofi-volume:focus-visible { width: 56px; opacity: 1; margin-left: 4px; }
-@media (prefers-reduced-motion: reduce) { .lofi-player[data-playing] .lofi-eq i { animation: none; height: 70%; } }
 
-/* El reproductor grande: un fondo ASCII de Minecraft por pista que respira mientras suena, sombra abajo para leer. */
+/* El reproductor grande: la escena de Lofito en video de fondo, las ondas abajo y los controles encima. */
 .lofi-modal-scrim { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(6px); animation: lofi-fade 0.18s ease-out both; }
-.lofi-modal { position: relative; width: min(600px, calc(100vw - 32px)); aspect-ratio: 16 / 10; overflow: hidden; border-radius: 20px; background: #050505; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 30px 80px rgba(0, 0, 0, 0.6); color: #f5f5f4; font: 13px/1.4 Inter, system-ui, sans-serif; animation: lofi-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.lofi-modal-bg { position: absolute; inset: -4%; width: 108%; height: 108%; object-fit: cover; animation: lofi-bg-in 0.6s ease-out both, lofi-drift 24s ease-in-out infinite alternate; animation-play-state: running, paused; }
-.lofi-modal[data-playing] .lofi-modal-bg { animation-play-state: running, running; }
-.lofi-modal-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 28%, transparent 40%, rgba(0, 0, 0, 0.88) 100%); pointer-events: none; }
-.lofi-modal-close { position: absolute; top: 14px; right: 14px; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 99px; background: rgba(0, 0, 0, 0.45); color: rgba(255, 255, 255, 0.8); cursor: pointer; backdrop-filter: blur(8px); }
+.lofi-modal { position: relative; width: min(760px, calc(100vw - 32px)); aspect-ratio: 16 / 9; overflow: hidden; border-radius: 20px; background: #050505; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 30px 80px rgba(0, 0, 0, 0.6); color: #f5f5f4; font: 13px/1.4 Inter, system-ui, sans-serif; animation: lofi-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lofi-modal-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: lofi-bg-in 0.6s ease-out both; }
+.lofi-modal-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, transparent 22%, transparent 42%, rgba(0, 0, 0, 0.85) 100%); pointer-events: none; }
+.lofi-waves.is-big { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; pointer-events: none; mix-blend-mode: screen; }
+.lofi-modal-top { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; }
+.lofi-modal-seg { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(8px); }
+.lofi-modal-seg + .lofi-modal-seg { margin-left: auto; }
+.lofi-modal-seg button { height: 26px; padding: 0 12px; border: 0; border-radius: 99px; background: transparent; color: rgba(255, 255, 255, 0.7); font: 500 12.5px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.lofi-modal-seg button:hover { color: #fff; }
+.lofi-modal-seg button:is([aria-checked="true"], [aria-pressed="true"]) { background: rgba(255, 255, 255, 0.92); color: #111; }
+.lofi-modal-close { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 99px; background: rgba(0, 0, 0, 0.45); color: rgba(255, 255, 255, 0.8); cursor: pointer; backdrop-filter: blur(8px); }
 .lofi-modal-close:hover { background: rgba(0, 0, 0, 0.7); color: #fff; }
 .lofi-modal-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.lofi-modal-moods { position: absolute; top: 14px; left: 14px; z-index: 2; display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(8px); }
-.lofi-modal-moods button { height: 26px; padding: 0 12px; border: 0; border-radius: 99px; background: transparent; color: rgba(255, 255, 255, 0.7); font: 500 12.5px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
-.lofi-modal-moods button:hover { color: #fff; }
-.lofi-modal-moods button[aria-checked="true"] { background: rgba(255, 255, 255, 0.92); color: #111; }
-.lofi-modal-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 28px 22px; }
-.lofi-modal-scene { margin: 0 0 2px; color: rgba(255, 255, 255, 0.6); font-size: 12px; letter-spacing: 0.02em; }
-.lofi-modal h2 { margin: 0 0 14px; font: 400 34px/1.1 "Tiempos Headline", "Source Serif 4", ui-serif, Georgia, serif; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5); }
+.lofi-modal-body { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 0 28px 20px; }
+.lofi-modal-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.lofi-modal-scene { margin: 0 0 2px; color: rgba(255, 255, 255, 0.65); font-size: 12px; letter-spacing: 0.02em; }
+.lofi-modal h2 { margin: 0; font: 400 36px/1.1 "Tiempos Headline", "Source Serif 4", ui-serif, Georgia, serif; text-shadow: 0 2px 20px rgba(0, 0, 0, 0.5); }
 .lofi-modal h2 span { color: rgba(255, 255, 255, 0.5); }
+.lofi-modal-scenes { display: flex; gap: 6px; }
+.lofi-modal-scenes button { width: 40px; height: 28px; padding: 0; overflow: hidden; border: 0; border-radius: 7px; background: #222; opacity: 0.6; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); transition: opacity 150ms ease-out, transform 150ms ease-out, box-shadow 150ms ease-out; }
+.lofi-modal-scenes button:hover { opacity: 1; transform: translateY(-2px); }
+.lofi-modal-scenes button[aria-checked="true"] { opacity: 1; box-shadow: 0 0 0 2px #f5f5f4; }
+.lofi-modal-scenes img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .lofi-modal-seek { --seek: 0%; display: block; width: 100%; height: 4px; margin: 0; border-radius: 99px; background: linear-gradient(90deg, #c6f432 var(--seek), rgba(255, 255, 255, 0.22) var(--seek)); appearance: none; cursor: pointer; }
 .lofi-modal-seek::-webkit-slider-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; appearance: none; opacity: 0; transition: opacity 150ms ease-out; }
 .lofi-modal-seek:hover::-webkit-slider-thumb { opacity: 1; }
-.lofi-modal-times { display: flex; justify-content: space-between; margin-top: 6px; color: rgba(255, 255, 255, 0.55); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.lofi-modal-times { display: flex; justify-content: space-between; margin-top: 6px; color: rgba(255, 255, 255, 0.6); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .lofi-modal-controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 2px; }
 .lofi-modal-controls button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: transparent; color: rgba(255, 255, 255, 0.85); cursor: pointer; transition: background-color 150ms ease-out, transform 150ms ease-out; }
 .lofi-modal-controls button:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
@@ -46,11 +52,11 @@
 .lofi-modal-controls .is-play { width: 54px; height: 54px; background: #f5f5f4; color: #111; }
 .lofi-modal-controls .is-play:hover { background: #fff; color: #000; }
 .lofi-modal-controls .is-play svg { width: 22px; height: 22px; }
-.lofi-modal-volume { position: absolute; right: 28px; bottom: 34px; display: flex; align-items: center; gap: 6px; color: rgba(255, 255, 255, 0.7); }
+.lofi-modal-volume { position: absolute; right: 28px; bottom: 32px; display: flex; align-items: center; gap: 6px; color: rgba(255, 255, 255, 0.75); }
 .lofi-modal-volume svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .lofi-modal-volume input { width: 80px; accent-color: #c6f432; cursor: pointer; }
 @keyframes lofi-fade { from { opacity: 0; } }
 @keyframes lofi-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
-@keyframes lofi-bg-in { from { opacity: 0; filter: blur(8px); } }
-@keyframes lofi-drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.06) translate(-1.5%, -1%); } }
-@media (prefers-reduced-motion: reduce) { .lofi-modal, .lofi-modal-scrim, .lofi-modal-bg { animation: none; } }
+@keyframes lofi-bg-in { from { opacity: 0; } }
+@keyframes lofi-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .lofi-modal, .lofi-modal-scrim, .lofi-modal-bg, .lofi-player[data-playing] .lofi-thumb img { animation: none; } }

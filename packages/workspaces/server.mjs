@@ -1218,7 +1218,7 @@ const sendProgress = (liveRun, force = false) => {
   broadcast({ type: "progress", runId: liveRun.id, sessionId: liveRun.sessionId, ...runProgress(liveRun) });
 };
 
-const LOFI_DIRECTORY = join(homedir(), "dev", "lofitoapp", "lofi-resources", "tracks");
+const LOFI_DIRECTORY = join(homedir(), "dev", "lofitoapp", "lofi-resources");
 
 const runSnapshot = (liveRun) => ({
   runId: liveRun.id,
@@ -5523,18 +5523,33 @@ const route = async (request, response) => {
   }
   // Íconos para los proyectos (Kubai Icons, MIT, https://icons.kubai.design): el catálogo (nombre, categoría, etiquetas)
   // y cada SVG, que no cambia con la versión instalada.
-  // Mini reproductor lofi de la barra de uso: las pistas de Lofito (~/dev/lofitoapp/lofi-resources/tracks/<ánimo>/),
-  // la lista por ánimo y cada mp3 con Range para poder adelantar.
+  // Mini reproductor lofi de la barra de uso, con lo de Lofito (~/dev/lofitoapp/lofi-resources): las pistas por ánimo
+  // (tracks/<ánimo>/), las escenas en video (scenes/<escena>/day|night|day-rain|night-rain.mp4) y sus miniaturas.
+  // Los mp3 y mp4 van con Range para poder adelantar y para que el video arranque sin bajarlo entero.
   if (parts[1] === "lofi" && method === "GET") {
+    const tracksDirectory = join(LOFI_DIRECTORY, "tracks");
+    const scenesDirectory = join(LOFI_DIRECTORY, "scenes");
+    const listOf = (directory) => (existsSync(directory) ? readdirSync(directory) : []).filter((name) => /^[a-z-]+$/.test(name));
     if (!parts[2]) {
-      const moods = (existsSync(LOFI_DIRECTORY) ? readdirSync(LOFI_DIRECTORY) : []).filter((mood) => /^[a-z]+$/.test(mood));
-      return sendJson(response, 200, moods.map((mood) => ({ id: mood, tracks: readdirSync(join(LOFI_DIRECTORY, mood)).filter((name) => /^[\w-]+\.mp3$/.test(name)).sort((left, right) => left.localeCompare(right, "en", { numeric: true })) })));
+      const thumbnails = existsSync(join(LOFI_DIRECTORY, "thumbnails")) ? readdirSync(join(LOFI_DIRECTORY, "thumbnails")) : [];
+      return sendJson(response, 200, {
+        moods: listOf(tracksDirectory).map((mood) => ({ id: mood, tracks: readdirSync(join(tracksDirectory, mood)).filter((name) => /^[\w-]+\.mp3$/.test(name)).sort((left, right) => left.localeCompare(right, "en", { numeric: true })) })),
+        scenes: listOf(scenesDirectory).map((scene) => ({ id: scene, variants: readdirSync(join(scenesDirectory, scene)).filter((name) => /^[a-z-]+\.mp4$/.test(name)).map((name) => name.slice(0, -4)), thumbnail: thumbnails.find((name) => name.replace(/\.\w+$/, "") === scene) ?? null })),
+      });
     }
-    const mood = parts[2];
-    const name = decodeURIComponent(parts[3] ?? "");
-    if (!/^[a-z]+$/.test(mood) || !/^[\w-]+\.mp3$/.test(name)) throw new HttpError(400, "Pista inválida");
-    const file = join(LOFI_DIRECTORY, mood, name);
-    if (!existsSync(file)) throw new HttpError(404, "Esa pista no existe");
+    const name = decodeURIComponent(parts[4] ?? parts[3] ?? "");
+    if (parts[2] === "miniatura" && /^[a-z-]+\.(png|jpe?g)$/.test(name)) {
+      const file = join(LOFI_DIRECTORY, "thumbnails", name);
+      if (!existsSync(file)) throw new HttpError(404, "Esa miniatura no existe");
+      response.writeHead(200, { "Content-Type": name.endsWith(".png") ? "image/png" : "image/jpeg", "Cache-Control": "max-age=86400" });
+      return createReadStream(file).pipe(response);
+    }
+    const isScene = parts[2] === "escena";
+    const folder = isScene ? parts[3] : parts[2];
+    if (!/^[a-z-]+$/.test(folder ?? "") || !(isScene ? /^[a-z-]+\.mp4$/ : /^[\w-]+\.mp3$/).test(name)) throw new HttpError(400, "Archivo inválido");
+    const file = join(isScene ? scenesDirectory : tracksDirectory, folder, name);
+    if (!existsSync(file)) throw new HttpError(404, "Ese archivo no existe");
+    const type = isScene ? "video/mp4" : "audio/mpeg";
     const size = statSync(file).size;
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
     if (range) {
@@ -5544,10 +5559,10 @@ const route = async (request, response) => {
         response.writeHead(416, { "Content-Range": `bytes */${size}` });
         return response.end();
       }
-      response.writeHead(206, { "Content-Type": "audio/mpeg", "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Cache-Control": "max-age=86400" });
+      response.writeHead(206, { "Content-Type": type, "Content-Length": end - start + 1, "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Cache-Control": "max-age=86400" });
       return createReadStream(file, { start, end }).pipe(response);
     }
-    response.writeHead(200, { "Content-Type": "audio/mpeg", "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "max-age=86400" });
+    response.writeHead(200, { "Content-Type": type, "Content-Length": size, "Accept-Ranges": "bytes", "Cache-Control": "max-age=86400" });
     return createReadStream(file).pipe(response);
   }
   if (parts[1] === "kubai-icons" && method === "GET") {
