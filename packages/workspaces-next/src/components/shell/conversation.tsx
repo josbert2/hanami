@@ -112,7 +112,7 @@ export const Conversation = () => {
         }
         composer={
           workspaceId ? (
-            <Composer workspaceId={workspaceId} sessionId={sessionId} runId={sessionId ? undefined : (viewRun?.runId ?? null)} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} ownDropTarget={false} onSent={onSent} />
+            <Composer workspaceId={workspaceId} sessionId={sessionId} runId={sessionId ? undefined : (viewRun?.runId ?? null)} sessionPrompts={sessionPrompts} sessionUsage={sessionUsage} ownDropTarget={false} keepsDrafts onSent={onSent} />
           ) : null
         }
       />

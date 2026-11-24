@@ -5,9 +5,9 @@ import { composerActions } from "./composer-store";
 import type { ComposerAttachment, StashedDraft } from "./composer-types";
 import { readStoredList, writeStoredList } from "./utils/stored-list";
 
-const stashable = (attachment: ComposerAttachment) => attachment.status === "ready" && !(attachment.kind === "file" && attachment.data && attachment.data.length >= STASH_IMAGE_MAX_CHARS);
-const withoutObjectUrl = (attachment: ComposerAttachment): ComposerAttachment => (attachment.kind === "file" ? { ...attachment, url: "" } : attachment);
-const revived = (attachment: ComposerAttachment): ComposerAttachment => {
+export const stashable = (attachment: ComposerAttachment) => attachment.status === "ready" && !(attachment.kind === "file" && attachment.data && attachment.data.length >= STASH_IMAGE_MAX_CHARS);
+export const withoutObjectUrl = (attachment: ComposerAttachment): ComposerAttachment => (attachment.kind === "file" ? { ...attachment, url: "" } : attachment);
+export const revived = (attachment: ComposerAttachment): ComposerAttachment => {
   const id = crypto.randomUUID();
   if (attachment.kind !== "file") return { ...attachment, id };
   return { ...attachment, id, url: attachment.isImage && attachment.data ? `data:${attachment.mediaType};base64,${attachment.data}` : "" };

@@ -42,6 +42,7 @@ import { useComposerLiveEvents } from "./use-composer-live-events";
 import { useComposerMenu } from "./use-composer-menu";
 import { rememberPrompt, usePromptHistory } from "./use-prompt-history";
 import { useStash } from "./use-stash";
+import { useDraftPersistence } from "./use-draft-persistence";
 import { useStashShortcut } from "./use-stash-shortcut";
 import { agentAppliesTo } from "./utils/compose-message-text";
 import { autosizePrompt } from "./utils/autosize-prompt";
@@ -61,6 +62,8 @@ export interface ComposerProps {
   sessionUsage?: ContextUsage | null;
   isSidePanelOpen?: boolean;
   ownDropTarget?: boolean;
+  /** Keep a draft per chat (the main conversation; the team chats share the box as before). */
+  keepsDrafts?: boolean;
   onSent?: (run: SentRun, imageUrls: string[]) => void;
 }
 
@@ -74,7 +77,7 @@ const settingsOf = (workspace: ComposerWorkspace | undefined, fallback: Composer
   mode: workspace?.mode ?? fallback.mode,
 });
 
-export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY_PROMPTS, sessionUsage = null, isSidePanelOpen = false, ownDropTarget = true, onSent }: ComposerProps) => {
+export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY_PROMPTS, sessionUsage = null, isSidePanelOpen = false, ownDropTarget = true, keepsDrafts = false, onSent }: ComposerProps) => {
   const queryClient = useQueryClient();
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +140,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   }, [taskRequest]);
   const history = usePromptHistory(sessionPrompts);
   const stash = useStash(workspaceId);
+  useDraftPersistence(keepsDrafts ? (sessionId ?? `nuevo:${workspaceId}`) : null);
   useStashShortcut(stash.stashDraft);
   useAppCommand("stashMenu", stash.openMenu);
   const composerMenu = useComposerMenu(workspaceId);
