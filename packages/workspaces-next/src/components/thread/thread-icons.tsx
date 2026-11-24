@@ -40,6 +40,13 @@ export const ChipIcon = ({ kind }: { kind: ChipIconKind }) => {
         <path d="M21 21l-4.3-4.3" />
       </svg>
     );
+  if (kind === "book")
+    return (
+      <svg viewBox="0 0 24 24" width="13" height="13">
+        <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z" />
+        <path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z" />
+      </svg>
+    );
   return (
     <svg viewBox="0 0 24 24" width="13" height="13" className="chip-icon-think">
       <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />

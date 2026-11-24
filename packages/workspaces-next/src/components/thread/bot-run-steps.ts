@@ -1,6 +1,7 @@
 import type { ThreadItem, ToolItem } from "./thread-types";
 import { diffStat } from "./utils/diff-stat";
-import { ACTIVE_VERBS, chipLabel, chipText, iconKind, type ChipIconKind } from "./utils/tool-labels";
+import { kbTool } from "./utils/kb-tool";
+import { ACTIVE_VERBS, chipLabel, chipText, type ChipIconKind, toolIconKind } from "./utils/tool-labels";
 import { isPlumbing } from "./utils/tool-status";
 
 // Los pasos que el bot fue dando en su chat, para la tarjeta de run (mockup tarjeta-run-bot).
@@ -44,6 +45,8 @@ const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 const join = (verb: string, target: string) => (target ? `${verb} ${target}` : verb);
 
 const labels = (tool: ToolItem) => {
+  const kb = kbTool(tool);
+  if (kb) return { doing: join(kb.doing, kb.detail), done: join(kb.done, kb.detail) };
   if (tool.name === "Bash" && tool.input?.description) return { doing: String(tool.input.description), done: String(tool.input.description) };
   const target = chipText(tool);
   const active = ACTIVE_VERBS[tool.name];
@@ -62,15 +65,17 @@ export const runSteps = (items: ThreadItem[], since: number, seenAt: Map<string,
     const start = tool.at ?? seenAt.get(tool.id) ?? null;
     const isRunning = tool.status === "running";
     const last = steps.at(-1);
-    if (group && last && group.name === tool.name && GROUPED.has(tool.name)) {
+    // Las consultas a la base de conocimiento van cada una en su paso, con su título.
+    const isKb = Boolean(kbTool(tool));
+    if (group && last && !isKb && group.name === tool.name && GROUPED.has(tool.name)) {
       group.count += 1;
       const [doing, done] = GROUP_NOUN[tool.name] ?? ["", ""];
       const noun = `${group.count} archivos`;
       steps[steps.length - 1] = { ...last, doing: `${doing} ${noun}`, done: `${done} ${noun}`, isRunning };
       continue;
     }
-    group = { name: tool.name, count: 1 };
-    steps.push({ id: tool.id, icon: iconKind(tool.name), ...labels(tool), detail: chipText(tool), start, isRunning });
+    group = isKb ? null : { name: tool.name, count: 1 };
+    steps.push({ id: tool.id, icon: toolIconKind(tool), ...labels(tool), detail: chipText(tool), start, isRunning });
   }
   return steps;
 };

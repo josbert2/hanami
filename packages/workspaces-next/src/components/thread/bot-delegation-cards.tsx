@@ -64,6 +64,8 @@ const STEP_ICONS: Record<ChipIconKind, ReactNode> = {
   ),
   write: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" />,
   run: <path d="m5 7 5 5-5 5M12 19h7" />,
+  // Consultar o guardar en la base de conocimiento.
+  book: <path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2ZM22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7Z" />,
   // Herramientas sin ícono propio (MCP, skills): un bloque, para que no se confunda con un spinner.
   think: <rect x="5" y="5" width="14" height="14" rx="3" />,
 };

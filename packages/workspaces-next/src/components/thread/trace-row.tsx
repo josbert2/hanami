@@ -5,7 +5,8 @@ import { ChipIcon, RowChevron } from "./thread-icons";
 import type { ToolItem } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
 import { diffLines } from "./utils/diff-lines";
-import { chipLabel, chipText, iconKind, MONO_TOOLS, writingCount } from "./utils/tool-labels";
+import { kbTool } from "./utils/kb-tool";
+import { chipLabel, chipText, MONO_TOOLS, toolIconKind, writingCount } from "./utils/tool-labels";
 import { softExit } from "./utils/tool-status";
 
 const MONO_DETAIL_TOOLS = ["Bash", "Read", "Grep", "Glob"];
@@ -30,6 +31,8 @@ export const TraceRow = memo(({ tool, isOpen, onToggle }: TraceRowProps) => {
   const text = chipText(tool);
   const exitCode = softExit(tool);
   const hasDetail = detail.length > 0;
+  // La base de conocimiento: «Consultando conocimiento» con brillo mientras corre y el título en prosa, no en mono.
+  const isKb = Boolean(kbTool(tool));
   return (
     <div className={`chip-row-wrap${enterClass}`} onAnimationEnd={onAnimationEnd}>
       <button type="button" className="chip-row" data-trace-row={tool.id} aria-expanded={isOpen} data-status={tool.status} data-empty={hasDetail ? undefined : ""} onClick={() => hasDetail && onToggle(tool.id, !isOpen)}>
@@ -38,14 +41,14 @@ export const TraceRow = memo(({ tool, isOpen, onToggle }: TraceRowProps) => {
             <span className="trace-spinner" />
           ) : (
             <>
-              <ChipIcon kind={iconKind(tool.name)} />
+              <ChipIcon kind={toolIconKind(tool)} />
               <RowChevron />
             </>
           )}
         </span>
-        <span className="chip-label">{chipLabel(tool)}</span>
+        <span className={`chip-label${isKb && isRunning ? " shimmer" : ""}`}>{chipLabel(tool)}</span>
         {text ? (
-          <span className={`chip${MONO_TOOLS.has(tool.name) ? " mono" : ""}`} title={tool.summary ?? ""}>
+          <span className={`chip${MONO_TOOLS.has(tool.name) && !isKb ? " mono" : ""}`} title={tool.summary ?? ""}>
             {text}
           </span>
         ) : null}

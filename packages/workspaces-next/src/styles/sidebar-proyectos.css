@@ -15,6 +15,12 @@
 .sidebar.has-nav[data-mini] .sidebar-proyectos-pinned { display: none; }
 /* «Espacio» va pegado arriba de «Proyectos». */
 .sidebar-proyectos:is(.is-espacio, .is-kb) { margin-bottom: 0; }
+/* Espacio, Conocimiento y Proyectos como un solo bloque compacto: filas de 28px a 2px una de otra, sin caja en reposo
+   (fondo solo al pasar y en lo activo). La barra es un flex con gap de 14px (.sidebar en workspaces/ui/styles.css);
+   entre estas filas se descuenta con margen negativo. Los fijados quedan a 2px de «Proyectos». */
+.sidebar-proyectos { --sidebar-flow-gap: 14px; height: 28px; margin-top: 0; background-color: transparent; box-shadow: none; }
+.sidebar-proyectos + .sidebar-proyectos { margin-top: calc(2px - var(--sidebar-flow-gap)); }
+.sidebar-proyectos + .sidebar-proyectos-pinned { gap: 2px; margin-top: calc(2px - 8px - 14px); }
 /* Cada fijado con su ícono (Kubai Icons) en la columna del cubo de «Proyectos»; el nombre queda donde estaba. */
 .sidebar-proyectos-pinned button { gap: 9px; padding-left: 7px; }
 .sidebar-proyectos-icon { flex: none; width: 18px; height: 18px; object-fit: contain; opacity: 0.85; transition: opacity 150ms ease-out; }

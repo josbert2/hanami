@@ -1,5 +1,6 @@
 import type { ToolItem } from "../thread-types";
 import { countLines } from "./count-lines";
+import { kbTool } from "./kb-tool";
 
 const TOOL_VERBS: Record<string, string> = {
   Bash: "Ejecutar",
@@ -58,6 +59,9 @@ export const shortSummary = (tool: ToolItem) => {
 
 export const chipLabel = (tool: ToolItem) => {
   const input = tool.input ?? {};
+  // Lo que toca la base de conocimiento se lee como tal, no como el comando o el archivo que abrió.
+  const kb = kbTool(tool);
+  if (kb) return tool.status === "running" ? kb.doing : kb.done;
   // Still being written: just the verb, until its input lands ("Escribir 0 líneas" would be wrong).
   if (tool.pending) return WRITING_LABELS[tool.name] ?? toolVerb(tool.name);
   if (tool.name === "Bash" && input.description) return input.description;
@@ -71,12 +75,14 @@ export const chipLabel = (tool: ToolItem) => {
 export const chipText = (tool: ToolItem) => {
   // The pending row shows its preview growing below, not in the chip.
   if (tool.pending) return "";
+  const kb = kbTool(tool);
+  if (kb) return kb.detail;
   if (tool.name === "Bash") return String(tool.input?.command ?? "").split("\n")[0] ?? "";
   if (tool.name.startsWith("mcp__pedidos__")) return tool.input?.title ?? tool.input?.note ?? (tool.input?.id ? `#${String(tool.input.id).replace(/^#/, "")}` : "");
   return shortSummary(tool);
 };
 
-export type ChipIconKind = "think" | "write" | "run" | "read" | "search";
+export type ChipIconKind = "think" | "write" | "run" | "read" | "search" | "book";
 
 export const iconKind = (toolName: string): ChipIconKind => {
   if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(toolName)) return "write";
@@ -85,3 +91,6 @@ export const iconKind = (toolName: string): ChipIconKind => {
   if (["Grep", "Glob", "WebSearch", "WebFetch"].includes(toolName)) return "search";
   return "think";
 };
+
+// El ícono de una llamada concreta: un libro si consulta o guarda en la base de conocimiento.
+export const toolIconKind = (tool: ToolItem): ChipIconKind => (kbTool(tool) ? "book" : iconKind(tool.name));

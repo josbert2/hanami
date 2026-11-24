@@ -4,13 +4,14 @@ import { apiRequest } from "@/api/client";
 import { foldText } from "@/components/composer/utils/fold-text";
 import { renderMarkdown } from "@/components/thread/markdown/render-markdown";
 import { relativeTime } from "@/utils/relative-time";
+import { KbEditor, type KbDraft } from "./kb-editor";
 import { KB_TYPES, type KbArticle, type KbType, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
 import "@/styles/kb-view.css";
 
 // Base de conocimiento (como supabase.com/kb): guías, problemas resueltos, preguntas y migraciones de estos proyectos,
 // en ~/.local/share/lens-workspaces/kb. Los agentes la leen por su llms.txt y escriben ahí lo que resuelven.
 
-type Draft = Pick<KbArticle, "title" | "type" | "body" | "workspace"> & { tags: string; slug: string | null };
+type Draft = KbDraft;
 
 const TEMPLATES: Record<KbType, string> = {
   guia: "## Para qué sirve\n\n\n\n## Pasos\n\n1. \n",
@@ -22,6 +23,7 @@ const TEMPLATES: Record<KbType, string> = {
 const NEW_DRAFT: Draft = { slug: null, title: "", type: "guia", tags: "", workspace: "", body: TEMPLATES.guia };
 
 const typeLabel = (type: KbType) => KB_TYPES.find((candidate) => candidate.id === type)?.singular ?? type;
+const draftOf = (article: KbArticle): Draft => ({ slug: article.slug, title: article.title, type: article.type, tags: article.tags.join(", "), workspace: article.workspace, body: article.body });
 const updatedAt = (iso: string) => relativeTime(Date.parse(iso));
 
 const SearchIcon = () => (
@@ -142,43 +144,16 @@ export const KbView = () => {
 
       <section className="kb-main">
         {draft ? (
-          <form
-            className="kb-editor"
-            onSubmit={(event) => {
-              event.preventDefault();
-              save.mutate(draft);
-            }}
-          >
-            <input className="kb-title-input" autoFocus value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} placeholder="Título: el síntoma, la pregunta o lo que enseña" aria-label="Título" />
-            <div className="kb-editor-row">
-              <select
-                value={draft.type}
-                aria-label="Tipo"
-                onChange={(event) => {
-                  const next = event.target.value as KbType;
-                  setDraft({ ...draft, type: next, body: draft.body.trim() && draft.body !== TEMPLATES[draft.type] ? draft.body : TEMPLATES[next] });
-                }}
-              >
-                {KB_TYPES.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.singular}
-                  </option>
-                ))}
-              </select>
-              <input value={draft.tags} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} placeholder="Etiquetas, separadas por coma" aria-label="Etiquetas" />
-              <input value={draft.workspace} onChange={(event) => setDraft({ ...draft, workspace: event.target.value })} placeholder="Workspace (opcional)" aria-label="Workspace" />
-            </div>
-            <textarea value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} aria-label="Contenido en Markdown" spellCheck={false} />
-            {save.isError ? <p className="kb-error">{save.error.message}</p> : null}
-            <div className="kb-editor-actions">
-              <button type="button" className="kb-btn" onClick={() => setDraft(null)}>
-                Cancelar
-              </button>
-              <button type="submit" className="kb-btn is-primary" disabled={save.isPending || !draft.title.trim()}>
-                {save.isPending ? "Guardando…" : "Guardar"}
-              </button>
-            </div>
-          </form>
+          <KbEditor
+            key={draft.slug ?? "nuevo"}
+            draft={draft}
+            onChange={setDraft}
+            onTypeChange={(next) => setDraft({ ...draft, type: next, body: draft.body.trim() && draft.body !== TEMPLATES[draft.type] ? draft.body : TEMPLATES[next] })}
+            onSave={() => save.mutate(draft)}
+            onCancel={() => setDraft(null)}
+            isSaving={save.isPending}
+            error={save.isError ? save.error.message : null}
+          />
         ) : current ? (
           <article className="kb-article" key={current.slug}>
             <header>
@@ -199,7 +174,7 @@ export const KbView = () => {
                 </p>
               ) : null}
               <div className="kb-article-actions">
-                <button type="button" className="kb-btn" onClick={() => setDraft({ slug: current.slug, title: current.title, type: current.type, tags: current.tags.join(", "), workspace: current.workspace, body: current.body })}>
+                <button type="button" className="kb-btn" title="También con doble clic sobre el texto" onClick={() => setDraft(draftOf(current))}>
                   Editar
                 </button>
                 <a className="kb-btn" href={`/api/kb/${current.slug}.md`} target="_blank" rel="noreferrer" title="La versión en Markdown, la que leen los agentes">
@@ -217,7 +192,16 @@ export const KbView = () => {
                 </button>
               </div>
             </header>
-            <div className="kb-doc" dangerouslySetInnerHTML={{ __html: renderMarkdown(current.body) }} />
+            {/* Doble clic sobre el texto entra a editarlo (salvo en un enlace o al seleccionar dentro de código). */}
+            <div
+              className="kb-doc"
+              onDoubleClick={(event) => {
+                if (event.target instanceof Element && event.target.closest("a, pre")) return;
+                window.getSelection()?.removeAllRanges();
+                setDraft(draftOf(current));
+              }}
+              dangerouslySetInnerHTML={{ __html: renderMarkdown(current.body) }}
+            />
           </article>
         ) : (
           <div className="kb-empty">

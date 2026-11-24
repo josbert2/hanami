@@ -8,6 +8,7 @@ import { useThreadUiStore } from "./thread-ui-store";
 import { TraceRow } from "./trace-row";
 import { useEnterClass } from "./use-enter-class";
 import { fileDiffs } from "./utils/file-diffs";
+import { kbTool } from "./utils/kb-tool";
 import { subagentCard } from "./utils/subagent-card";
 import { ACTIVE_VERBS, shortSummary } from "./utils/tool-labels";
 import { isFailure, isPlumbing, SUBAGENT_TOOLS, TASK_TOOLS } from "./utils/tool-status";
@@ -24,6 +25,7 @@ export const Trace = memo(({ trace, agents, taskRows, onOpenDiff }: TraceProps) 
   const { enterClass, onAnimationEnd } = useEnterClass(`trace-${trace.id}`);
   const running = trace.tools.find((tool) => tool.status === "running");
   const isWorking = Boolean(running);
+  const runningKb = running ? kbTool(running) : null;
   const isExpanded = useThreadUiStore((state) => state.traceExpanded[trace.id] ?? isWorking);
   const openTraceRows = useThreadUiStore((state) => state.openTraceRows);
   const setToggle = useThreadUiStore((state) => state.setToggle);
@@ -37,7 +39,7 @@ export const Trace = memo(({ trace, agents, taskRows, onOpenDiff }: TraceProps) 
       <button type="button" className="trace-header" data-trace-toggle={trace.id} aria-expanded={isExpanded} onClick={() => setToggle("traceExpanded", trace.id, !isExpanded)}>
         <TraceChevron />
         {running ? (
-          <span className="trace-label shimmer">{`${ACTIVE_VERBS[running.name] ?? "Usando herramientas"}${running.name !== "Bash" && running.summary ? ` ${shortSummary(running)}` : ""}`}</span>
+          <span className="trace-label shimmer">{runningKb ? `${runningKb.doing}${runningKb.detail ? ` · ${runningKb.detail}` : ""}` : `${ACTIVE_VERBS[running.name] ?? "Usando herramientas"}${running.name !== "Bash" && running.summary ? ` ${shortSummary(running)}` : ""}`}</span>
         ) : (
           <span className="trace-label">
             {count} herramienta{count === 1 ? "" : "s"}
