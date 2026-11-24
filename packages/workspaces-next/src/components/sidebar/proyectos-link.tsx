@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { workspacesQuery } from "@/api/queries";
 import { useProyectosStore } from "@/components/views/proyectos/proyectos-store";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -6,6 +7,8 @@ import { useCurrentView } from "@/hooks/use-current-view";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { ProjectIcon } from "@/components/views/proyectos/project-icon";
 import "@/styles/sidebar-proyectos.css";
+
+const FOLDED_KEY = "workspaces.sidebar.proyectosFolded";
 
 // «Proyectos» en la barra lateral, arriba de Workspaces (como en Claude): abre la lista de proyectos.
 export const ProyectosLink = () => {
@@ -22,12 +25,19 @@ export const ProyectosLink = () => {
   const count = workspaces?.filter((workspace) => workspace.project && !workspace.archived).length ?? 0;
   // Los proyectos fijados van debajo, por nombre; marcado el que tienes abierto (su detalle o uno de sus chats).
   const pinned = (workspaces ?? []).filter((workspace) => workspace.project && workspace.pinned && !workspace.archived).sort((left, right) => left.name.localeCompare(right.name, "es"));
+  // Los fijados se pliegan con la flecha de «Proyectos»; se recuerda entre recargas.
+  const [folded, setFolded] = useState(() => localStorage.getItem(FOLDED_KEY) === "1");
+  const toggleFolded = () => {
+    localStorage.setItem(FOLDED_KEY, folded ? "0" : "1");
+    setFolded(!folded);
+  };
   const openProject = (id: string | null) => {
     useProyectosStore.getState().setOpenId(id);
     void goToView("proyectos");
   };
   return (
     <>
+    <div className={`sidebar-proyectos-wrap${pinned.length ? " has-toggle" : ""}`}>
     <button
       type="button"
       className="sidebar-proyectos"
@@ -43,6 +53,14 @@ export const ProyectosLink = () => {
       {count ? <em>{count}</em> : null}
     </button>
     {pinned.length ? (
+      <button type="button" className="sidebar-proyectos-toggle" aria-expanded={!folded} aria-label={folded ? "Mostrar proyectos fijados" : "Ocultar proyectos fijados"} onClick={toggleFolded}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      </button>
+    ) : null}
+    </div>
+    {pinned.length && !folded ? (
       <ul className="sidebar-proyectos-pinned" aria-label="Proyectos fijados">
         {pinned.map((project) => {
           const isOpen = (view === "proyectos" && openId === project.id) || (view === "workspaces" && currentWorkspaceId === project.id);
