@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Bird, Campfire, Car, CloudLightning, CloudRain, Fan, Fish, Flame, Keyboard, Leaf, Moon, Mountain, Planet, Sailboat, Snowflake, Umbrella, Users, Waves, Wind, Zap } from "kubai-icons-react";
 import { apiRequest } from "@/api/client";
 import "@/styles/lofi-player.css";
 
@@ -20,7 +21,68 @@ interface LofiCatalog {
 const MOOD_KEY = "lens-lofi-mood";
 const VOLUME_KEY = "lens-lofi-volume";
 const SCENE_KEY = "lens-lofi-scene";
+const WAVE_KEY = "lens-lofi-wave";
+const EFFECTS_KEY = "lens-lofi-efectos";
 const MOOD_LABELS: Record<string, string> = { chill: "Chill", jazzy: "Jazzy", sleepy: "Sleepy" };
+
+// Los sonidos de ambiente de Lofito (GET /api/lofi/efectos): cada uno con su ícono y nombre; suenan en loop encima
+// de la música, con volumen propio.
+const EFFECTS: Record<string, { label: string; Icon: typeof Bird }> = {
+  "rain-city": { label: "Lluvia", Icon: Umbrella },
+  "window-rain": { label: "Ventana", Icon: CloudRain },
+  "rain-forest": { label: "Selva", Icon: Leaf },
+  thunders: { label: "Truenos", Icon: Zap },
+  "summer-storm": { label: "Tormenta", Icon: CloudLightning },
+  wind: { label: "Viento", Icon: Wind },
+  snow: { label: "Nieve", Icon: Snowflake },
+  birds: { label: "Pájaros", Icon: Bird },
+  "forest-night": { label: "Noche", Icon: Moon },
+  river: { label: "Río", Icon: Mountain },
+  ocean: { label: "Mar", Icon: Sailboat },
+  waves: { label: "Olas", Icon: Waves },
+  underwater: { label: "Bajo el agua", Icon: Fish },
+  campfire: { label: "Fogata", Icon: Campfire },
+  fireplace: { label: "Chimenea", Icon: Flame },
+  "people-talk-inside": { label: "Café", Icon: Users },
+  "city-traffic": { label: "Ciudad", Icon: Car },
+  keyboard: { label: "Teclado", Icon: Keyboard },
+  fan: { label: "Ventilador", Icon: Fan },
+  deepspace: { label: "Espacio", Icon: Planet },
+};
+const effectsQuery = queryOptions({ queryKey: ["lofi", "efectos"], queryFn: ({ signal }) => apiRequest<string[]>("/lofi/efectos", { signal }), staleTime: Infinity });
+
+// Temas de la onda del reproductor grande: el tono de cada capa (hsl sin alfa) y la forma.
+type WaveShape = "ondas" | "barras" | "linea";
+interface WaveTheme {
+  id: string;
+  label: string;
+  hues: (time: number) => [string, string, string];
+}
+const WAVE_THEMES: WaveTheme[] = [
+  { id: "lima", label: "Lima", hues: () => ["80 90% 58%", "60 10% 96%", "80 90% 58%"] },
+  { id: "arcoiris", label: "Arcoíris", hues: (time) => [0, 1, 2].map((layer) => `${(time * 40 + layer * 120) % 360} 95% 62%`) as [string, string, string] },
+  { id: "atardecer", label: "Atardecer", hues: () => ["18 95% 60%", "330 85% 66%", "45 100% 62%"] },
+  { id: "oceano", label: "Océano", hues: () => ["195 95% 55%", "222 90% 68%", "170 80% 55%"] },
+  { id: "aurora", label: "Aurora", hues: () => ["150 85% 55%", "270 80% 70%", "185 90% 60%"] },
+  { id: "neon", label: "Neón", hues: () => ["310 100% 62%", "190 100% 55%", "280 100% 66%"] },
+  { id: "mono", label: "Blanco", hues: () => ["0 0% 100%", "0 0% 100%", "0 0% 100%"] },
+];
+const WAVE_SHAPES: { id: WaveShape; label: string }[] = [
+  { id: "ondas", label: "Ondas" },
+  { id: "barras", label: "Barras" },
+  { id: "linea", label: "Línea" },
+];
+const swatch = (theme: WaveTheme) => {
+  const [a, b, c] = theme.id === "arcoiris" ? ["0 95% 62%", "120 95% 62%", "240 95% 62%"] : theme.hues(0);
+  return `linear-gradient(135deg, hsl(${a}), hsl(${b}), hsl(${c}))`;
+};
+const readJson = <T,>(key: string, fallback: T): T => {
+  try {
+    return (JSON.parse(localStorage.getItem(key) ?? "") as T) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
 
 const lofiQuery = queryOptions({ queryKey: ["lofi"], queryFn: ({ signal }) => apiRequest<LofiCatalog>("/lofi", { signal }), staleTime: Infinity });
 // Las escenas que copió tools/lofi-escenas.py (su lista va en public/lofi/escenas.json).
@@ -87,7 +149,7 @@ const usePrefersReducedMotion = () => typeof window !== "undefined" && window.ma
 
 // Ondas: tres capas que suben con los graves, los medios y los agudos, y se deforman con el espectro. En la barra,
 // cinco barritas con la misma señal.
-const LofiWaves = ({ analyser, isPlaying, variant }: { analyser: RefObject<AnalyserNode | null>; isPlaying: boolean; variant: "big" | "mini" }) => {
+const LofiWaves = ({ analyser, isPlaying, variant, theme = WAVE_THEMES[0]!, shape = "ondas" }: { analyser: RefObject<AnalyserNode | null>; isPlaying: boolean; variant: "big" | "mini"; theme?: WaveTheme; shape?: WaveShape }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = usePrefersReducedMotion();
   useEffect(() => {
@@ -138,26 +200,54 @@ const LofiWaves = ({ analyser, isPlaying, variant }: { analyser: RefObject<Analy
           context.fill();
         }
       } else {
-        const layers = [
-          { energy: smooth[0]!, base: 0.72, amp: 0.22, freq: 1.2, speed: 0.5, color: "rgba(198, 244, 50, 0.2)" },
-          { energy: smooth[1]!, base: 0.78, amp: 0.18, freq: 2.1, speed: -0.8, color: "rgba(245, 245, 244, 0.1)" },
-          { energy: smooth[2]!, base: 0.84, amp: 0.14, freq: 3.4, speed: 1.1, color: "rgba(198, 244, 50, 0.12)" },
-        ];
-        for (const [layerIndex, layer] of layers.entries()) {
-          const amplitude = height * layer.amp * (0.12 + Math.min(1, layer.energy * 1.2));
-          context.beginPath();
-          context.moveTo(0, height);
-          const steps = 96;
-          for (let step = 0; step <= steps; step += 1) {
-            const x = (step / steps) * width;
-            const spectrum = (data[Math.floor((step / steps) * 64) + layerIndex * 8] ?? 0) / 255;
-            const wave = Math.sin((step / steps) * Math.PI * 2 * layer.freq + time * layer.speed + layerIndex) * 0.6 + Math.sin((step / steps) * Math.PI * 5 + time * layer.speed * 1.7) * 0.25;
-            context.lineTo(x, height * layer.base - amplitude * wave - spectrum * height * 0.18 * (0.4 + layer.energy));
+        const hues = theme.hues(time);
+        if (shape === "barras") {
+          // Barras del espectro, con el color de la capa que les toca con más ganancia en los agudos, que traen menos energía.
+          const bars = 48;
+          const gap = 3;
+          const barWidth = (width - gap * (bars - 1)) / bars;
+          for (let index = 0; index < bars; index += 1) {
+            const level = isPlaying ? Math.min(1, ((data[2 + index] ?? 0) / 255) * (1 + index / bars)) : 0;
+            const barHeight = Math.max(2, level * height * 0.55);
+            context.fillStyle = `hsl(${hues[Math.floor((index / bars) * 3)]} / ${0.18 + level * 0.3})`;
+            context.beginPath();
+            context.roundRect(index * (barWidth + gap), height - barHeight, barWidth, barHeight, [2, 2, 0, 0]);
+            context.fill();
           }
-          context.lineTo(width, height);
-          context.closePath();
-          context.fillStyle = layer.color;
-          context.fill();
+        } else {
+          const layers = [
+            { energy: smooth[0]!, base: 0.72, amp: 0.22, freq: 1.2, speed: 0.5, alpha: 0.14 },
+            { energy: smooth[1]!, base: 0.78, amp: 0.18, freq: 2.1, speed: -0.8, alpha: 0.08 },
+            { energy: smooth[2]!, base: 0.84, amp: 0.14, freq: 3.4, speed: 1.1, alpha: 0.1 },
+          ];
+          for (const [layerIndex, layer] of layers.entries()) {
+            const amplitude = height * layer.amp * (0.12 + Math.min(1, layer.energy * 1.2));
+            context.beginPath();
+            const steps = 96;
+            for (let step = 0; step <= steps; step += 1) {
+              const x = (step / steps) * width;
+              const spectrum = (data[Math.floor((step / steps) * 64) + layerIndex * 8] ?? 0) / 255;
+              const wave = Math.sin((step / steps) * Math.PI * 2 * layer.freq + time * layer.speed + layerIndex) * 0.6 + Math.sin((step / steps) * Math.PI * 5 + time * layer.speed * 1.7) * 0.25;
+              const y = height * layer.base - amplitude * wave - spectrum * height * 0.18 * (0.4 + layer.energy);
+              if (step === 0) context.moveTo(x, y);
+              else context.lineTo(x, y);
+            }
+            if (shape === "linea") {
+              // Solo el trazo: no tapa la escena.
+              context.strokeStyle = `hsl(${hues[layerIndex]} / ${0.5 + layer.energy * 0.4})`;
+              context.lineWidth = layerIndex === 0 ? 2 : 1.25;
+              context.shadowColor = `hsl(${hues[layerIndex]})`;
+              context.shadowBlur = 8;
+              context.stroke();
+              context.shadowBlur = 0;
+            } else {
+              context.lineTo(width, height);
+              context.lineTo(0, height);
+              context.closePath();
+              context.fillStyle = `hsl(${hues[layerIndex]} / ${layer.alpha})`;
+              context.fill();
+            }
+          }
         }
       }
       frame = requestAnimationFrame(draw);
@@ -165,7 +255,7 @@ const LofiWaves = ({ analyser, isPlaying, variant }: { analyser: RefObject<Analy
     start = performance.now();
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [analyser, isPlaying, variant, reduced]);
+  }, [analyser, isPlaying, variant, reduced, theme, shape]);
   return <canvas ref={canvasRef} className={`lofi-waves is-${variant}`} aria-hidden="true" />;
 };
 
@@ -181,6 +271,13 @@ export const LofiPlayer = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(() => Number(localStorage.getItem(VOLUME_KEY) ?? 0.5));
   const [isOpen, setIsOpen] = useState(false);
+  const [panel, setPanel] = useState<"sonidos" | "onda" | null>(null);
+  const [wave, setWave] = useState(() => readJson(WAVE_KEY, { theme: "lima", shape: "ondas" as WaveShape }));
+  const servedEffects = useQuery(effectsQuery).data ?? [];
+  const effectIds = Object.keys(EFFECTS).filter((id) => servedEffects.includes(id));
+  // La mezcla: los sonidos encendidos y su volumen. Suenan mientras suena el reproductor.
+  const [mix, setMix] = useState<Record<string, number>>(() => readJson(EFFECTS_KEY, {}));
+  const effectAudios = useRef(new Map<string, HTMLAudioElement>());
   const [time, setTime] = useState({ at: 0, total: 0 });
   const history = useRef<number[]>([]);
   const mood = moods.find((candidate) => candidate.id === moodId) ?? moods[0];
@@ -196,6 +293,26 @@ export const LofiPlayer = () => {
     if (isPlaying) void audioRef.current?.play().catch(() => setIsPlaying(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track]);
+  useEffect(() => {
+    localStorage.setItem(EFFECTS_KEY, JSON.stringify(mix));
+    const audios = effectAudios.current;
+    for (const [id, level] of Object.entries(mix)) {
+      let audio = audios.get(id);
+      if (!audio) {
+        audio = new Audio(`/api/lofi/efectos/${id}.mp3`);
+        audio.loop = true;
+        audios.set(id, audio);
+      }
+      audio.volume = Math.min(1, level * volume);
+      if (isPlaying && audio.paused) void audio.play().catch(() => undefined);
+      if (!isPlaying && !audio.paused) audio.pause();
+    }
+    for (const [id, audio] of audios) if (!(id in mix)) audio.pause();
+  }, [mix, isPlaying, volume]);
+  useEffect(() => () => effectAudios.current.forEach((audio) => audio.pause()), []);
+  useEffect(() => {
+    localStorage.setItem(WAVE_KEY, JSON.stringify(wave));
+  }, [wave]);
   useEffect(() => {
     if (!isOpen) return;
     const close = (event: KeyboardEvent) => event.key === "Escape" && setIsOpen(false);
@@ -241,6 +358,13 @@ export const LofiPlayer = () => {
     localStorage.setItem(SCENE_KEY, id);
     setSceneId(id);
   };
+  // Encender un sonido con el reproductor en pausa también lo pone a sonar.
+  const toggleEffect = (id: string) => {
+    setMix(({ [id]: current, ...rest }) => (current === undefined ? { ...rest, [id]: 0.6 } : rest));
+    if (!(id in mix) && !isPlaying) toggle();
+  };
+  const waveTheme = WAVE_THEMES.find((candidate) => candidate.id === wave.theme) ?? WAVE_THEMES[0]!;
+  const activeEffects = Object.keys(mix).length;
   const number = track.replace(/\.mp3$/, "").split("_").at(-1);
   const label = MOOD_LABELS[mood.id] ?? mood.id;
   const thumbnailUrl = scene ? sceneMiniUrl(scene) : null;
@@ -269,7 +393,7 @@ export const LofiPlayer = () => {
               <div className="lofi-modal" role="dialog" aria-label="Lofi" data-playing={isPlaying || undefined}>
                 {scene ? <img key={scene} className="lofi-modal-bg" src={sceneUrl(scene)} alt="" draggable={false} /> : null}
                 <div className="lofi-modal-shade" aria-hidden="true" />
-                <LofiWaves analyser={analyser} isPlaying={isPlaying} variant="big" />
+                <LofiWaves analyser={analyser} isPlaying={isPlaying} variant="big" theme={waveTheme} shape={wave.shape} />
                 <div className="lofi-modal-top">
                   <div className="lofi-modal-seg" role="radiogroup" aria-label="Ánimo">
                     {moods.map((candidate) => (
@@ -278,12 +402,70 @@ export const LofiPlayer = () => {
                       </button>
                     ))}
                   </div>
+                  <div className="lofi-modal-seg">
+                    <button type="button" aria-pressed={panel === "sonidos"} onClick={() => setPanel(panel === "sonidos" ? null : "sonidos")}>
+                      Sonidos{activeEffects ? <b className="lofi-modal-count">{activeEffects}</b> : null}
+                    </button>
+                    <button type="button" aria-pressed={panel === "onda"} onClick={() => setPanel(panel === "onda" ? null : "onda")}>
+                      Onda
+                    </button>
+                  </div>
                   <button type="button" className="lofi-modal-close" aria-label="Cerrar" onClick={() => setIsOpen(false)}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 6 12 12M18 6 6 18" />
                     </svg>
                   </button>
                 </div>
+                {panel === "sonidos" ? (
+                  <div className="lofi-modal-panel" role="group" aria-label="Sonidos">
+                    <div className="lofi-modal-panel-head">
+                      <span>Sonidos de ambiente</span>
+                      {activeEffects ? (
+                        <button type="button" onClick={() => setMix({})}>
+                          Apagar todos
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="lofi-effects">
+                      {effectIds.map((id) => {
+                        const { label: effectLabel, Icon } = EFFECTS[id]!;
+                        const level = mix[id];
+                        return (
+                          <div key={id} className="lofi-effect" data-on={level !== undefined || undefined}>
+                            <button type="button" aria-pressed={level !== undefined} onClick={() => toggleEffect(id)}>
+                              <Icon size={18} />
+                              <span>{effectLabel}</span>
+                            </button>
+                            {level !== undefined ? <input type="range" min={0.05} max={1} step={0.05} value={level} aria-label={`Volumen de ${effectLabel}`} onChange={(event) => setMix((current) => ({ ...current, [id]: Number(event.target.value) }))} /> : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+                {panel === "onda" ? (
+                  <div className="lofi-modal-panel is-wave" role="group" aria-label="Onda">
+                    <div className="lofi-modal-panel-head">
+                      <span>Tema</span>
+                      <span className="lofi-modal-panel-hint">{waveTheme.label}</span>
+                    </div>
+                    <div className="lofi-wave-themes" role="radiogroup" aria-label="Tema de la onda">
+                      {WAVE_THEMES.map((candidate) => (
+                        <button key={candidate.id} type="button" role="radio" aria-checked={candidate === waveTheme} title={candidate.label} aria-label={candidate.label} style={{ background: swatch(candidate) }} onClick={() => setWave({ ...wave, theme: candidate.id })} />
+                      ))}
+                    </div>
+                    <div className="lofi-modal-panel-head">
+                      <span>Forma</span>
+                    </div>
+                    <div className="lofi-modal-seg is-inline" role="radiogroup" aria-label="Forma de la onda">
+                      {WAVE_SHAPES.map((candidate) => (
+                        <button key={candidate.id} type="button" role="radio" aria-checked={candidate.id === wave.shape} onClick={() => setWave({ ...wave, shape: candidate.id })}>
+                          {candidate.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="lofi-modal-body">
                   <div className="lofi-modal-head">
                     <div>

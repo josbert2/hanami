@@ -1219,6 +1219,7 @@ const sendProgress = (liveRun, force = false) => {
 };
 
 const LOFI_DIRECTORY = join(homedir(), "dev", "lofitoapp", "lofi-resources");
+const LOFI_EFFECT_DIRECTORIES = [join(homedir(), "dev", "lofitoapp", "assets-download", "effects"), join(LOFI_DIRECTORY, "effects")];
 
 const runSnapshot = (liveRun) => ({
   runId: liveRun.id,
@@ -5524,18 +5525,27 @@ const route = async (request, response) => {
   // Íconos para los proyectos (Kubai Icons, MIT, https://icons.kubai.design): el catálogo (nombre, categoría, etiquetas)
   // y cada SVG, que no cambia con la versión instalada.
   // Mini reproductor lofi de la barra de uso: las pistas de Lofito (~/dev/lofitoapp/lofi-resources/tracks/<ánimo>/),
-  // la lista por ánimo y cada mp3 con Range para poder adelantar. Sus escenas en ASCII van aparte, en public/lofi.
+  // la lista por ánimo y cada mp3 con Range para poder adelantar. Los sonidos de ambiente (lluvia, fogata…) salen de
+  // las dos carpetas de efectos de Lofito, sin repetir (city_traffic y city-traffic son el mismo). Sus escenas van
+  // aparte, en public/lofi.
   if (parts[1] === "lofi" && method === "GET") {
     const tracksDirectory = join(LOFI_DIRECTORY, "tracks");
+    const effectFiles = new Map();
+    for (const directory of LOFI_EFFECT_DIRECTORIES) {
+      for (const name of existsSync(directory) ? readdirSync(directory) : []) {
+        const id = name.replace(/\.mp3$/, "").replaceAll("_", "-");
+        if (name.endsWith(".mp3") && /^[a-z-]+$/.test(id) && !effectFiles.has(id)) effectFiles.set(id, join(directory, name));
+      }
+    }
+    if (parts[2] === "efectos" && !parts[3]) return sendJson(response, 200, [...effectFiles.keys()].sort());
     if (!parts[2]) {
       const moods = (existsSync(tracksDirectory) ? readdirSync(tracksDirectory) : []).filter((mood) => /^[a-z]+$/.test(mood));
       return sendJson(response, 200, { moods: moods.map((mood) => ({ id: mood, tracks: readdirSync(join(tracksDirectory, mood)).filter((name) => /^[\w-]+\.mp3$/.test(name)).sort((left, right) => left.localeCompare(right, "en", { numeric: true })) })) });
     }
     const mood = parts[2];
     const name = decodeURIComponent(parts[3] ?? "");
-    if (!/^[a-z]+$/.test(mood) || !/^[\w-]+\.mp3$/.test(name)) throw new HttpError(400, "Pista inválida");
-    const file = join(tracksDirectory, mood, name);
-    if (!existsSync(file)) throw new HttpError(404, "Esa pista no existe");
+    const file = mood === "efectos" ? effectFiles.get(name.replace(/\.mp3$/, "")) : /^[a-z]+$/.test(mood) && /^[\w-]+\.mp3$/.test(name) ? join(tracksDirectory, mood, name) : null;
+    if (!file || !existsSync(file)) throw new HttpError(404, "Esa pista no existe");
     const size = statSync(file).size;
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
     if (range) {

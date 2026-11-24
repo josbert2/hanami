@@ -21,7 +21,7 @@
 .lofi-modal-bg { position: absolute; inset: -3%; width: 106%; height: 106%; object-fit: cover; animation: lofi-bg-in 0.6s ease-out both, lofi-drift 24s ease-in-out infinite alternate; animation-play-state: running, paused; }
 .lofi-modal[data-playing] .lofi-modal-bg { animation-play-state: running, running; }
 .lofi-modal-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, transparent 22%, transparent 42%, rgba(0, 0, 0, 0.85) 100%); pointer-events: none; }
-.lofi-waves.is-big { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 46%; pointer-events: none; mix-blend-mode: screen; }
+.lofi-waves.is-big { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 38%; pointer-events: none; mix-blend-mode: screen; }
 .lofi-modal-top { position: absolute; top: 14px; left: 14px; right: 14px; z-index: 2; display: flex; align-items: center; gap: 8px; }
 .lofi-modal-seg { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(8px); }
 .lofi-modal-seg + .lofi-modal-seg { margin-left: auto; }
@@ -62,3 +62,26 @@
 @keyframes lofi-drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.05) translate(-1.5%, -1%); } }
 @keyframes lofi-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .lofi-modal, .lofi-modal-scrim, .lofi-modal-bg, .lofi-player[data-playing] .lofi-thumb img { animation: none; } }
+
+/* Paneles del modal: los sonidos de ambiente (mezcla) y el tema de la onda. */
+.lofi-modal-count { display: inline-grid; place-items: center; min-width: 16px; height: 16px; margin-left: 6px; padding: 0 4px; border-radius: 99px; background: #c6f432; color: #111; font-size: 10.5px; font-weight: 600; }
+.lofi-modal-panel { position: absolute; top: 56px; right: 14px; z-index: 3; width: 320px; max-height: calc(100% - 70px); padding: 12px; overflow-y: auto; border-radius: 14px; background: rgba(12, 12, 12, 0.72); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 16px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(16px); scrollbar-width: thin; animation: lofi-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.lofi-modal-panel.is-wave { width: 260px; }
+.lofi-modal-panel-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; color: rgba(255, 255, 255, 0.6); font-size: 11.5px; font-weight: 500; }
+.lofi-modal-panel-head:not(:first-child) { margin-top: 14px; }
+.lofi-modal-panel-head button { padding: 0; border: 0; background: none; color: rgba(255, 255, 255, 0.6); font: inherit; cursor: pointer; }
+.lofi-modal-panel-head button:hover { color: #fff; }
+.lofi-modal-panel-hint { color: #fff; }
+.lofi-effects { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.lofi-effect { display: flex; flex-direction: column; gap: 4px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); transition: background-color 150ms ease-out; }
+.lofi-effect:hover { background: rgba(255, 255, 255, 0.1); }
+.lofi-effect[data-on] { background: rgba(255, 255, 255, 0.92); }
+.lofi-effect button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 2px 6px; border: 0; background: none; color: rgba(255, 255, 255, 0.75); font: 500 10.5px/1.2 Inter, system-ui, sans-serif; text-align: center; cursor: pointer; }
+.lofi-effect[data-on] button { color: #111; padding-bottom: 0; }
+.lofi-effect input { width: calc(100% - 12px); height: 12px; margin: 0 6px 6px; accent-color: #111; cursor: pointer; }
+.lofi-wave-themes { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px; }
+.lofi-wave-themes button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 99px; cursor: pointer; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2); transition: transform 150ms ease-out, box-shadow 150ms ease-out; }
+.lofi-wave-themes button:hover { transform: scale(1.1); }
+.lofi-wave-themes button[aria-checked="true"] { box-shadow: 0 0 0 2px #0c0c0c, 0 0 0 4px #f5f5f4; }
+.lofi-modal-seg.is-inline { display: inline-flex; margin-left: 0; background: rgba(255, 255, 255, 0.06); }
+.lofi-modal-seg + .lofi-modal-close { margin-left: 0; }
