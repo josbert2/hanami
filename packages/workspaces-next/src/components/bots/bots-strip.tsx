@@ -43,6 +43,7 @@ const SORTS: { id: BotsSort; label: string }[] = [
 ];
 const DAY_MS = 86_400_000;
 const LIST_CHATS = 3;
+const COMPACT_FACES = 7;
 
 // «Opciones de bots» (como el de Orca): vista, orden y filtros. Va fijo a la pantalla para que la barra no lo recorte.
 const BotsOptionsMenu = () => {
@@ -114,6 +115,11 @@ const BotsOptionsMenu = () => {
               <ListViewIcon />
               <span>Lista con chats</span>
               {prefs.view === "lista" ? <span className="bots-menu-dot is-on" aria-hidden="true" /> : null}
+            </button>
+            <button type="button" role="menuitemradio" aria-checked={prefs.view === "compacta"} className="bots-menu-item" onClick={() => prefs.set({ view: "compacta" })}>
+              <GroupIcon />
+              <span>Compacta</span>
+              {prefs.view === "compacta" ? <span className="bots-menu-dot is-on" aria-hidden="true" /> : null}
             </button>
             <hr />
             <p className="bots-menu-label">Filtros</p>
@@ -208,7 +214,7 @@ const readLastSessions = (): Record<string, string> => {
 
 export const BotsStrip = () => {
   const bots = useQuery(botsQuery);
-  const prefs = useBotsViewStore(useShallow((state) => ({ view: state.view, sort: state.sort, hidePaused: state.hidePaused, hideSleeping: state.hideSleeping, set: state.set })));
+  const prefs = useBotsViewStore(useShallow((state) => ({ view: state.view, sort: state.sort, hidePaused: state.hidePaused, hideSleeping: state.hideSleeping, isCompactOpen: state.isCompactOpen, set: state.set })));
   const runs = useRunsStore(useShallow((state) => Object.values(state.runs).filter((run) => run.state === "working" || run.state === "approval")));
   const currentSessionId = useCurrentSessionId();
   const currentWorkspaceId = useCurrentWorkspaceId();
@@ -329,13 +335,38 @@ export const BotsStrip = () => {
   );
   return (
     <>
-      <div className="bots-strip-label">
-        <span>Bots</span>
-        <span className={waiting ? "is-wait" : undefined}>{waiting ? `${waiting} te necesita${waiting > 1 ? "n" : ""}` : all.length ? String(all.length) : ""}</span>
-        <BotsOptionsMenu />
-        <BotsAddMenu onBlank={() => setModal({ kind: "create", draft: null })} onTemplates={() => setModal({ kind: "templates" })} onGroup={() => setModal({ kind: "group" })} />
-      </div>
-      {prefs.view === "lista" ? (
+      {prefs.view === "compacta" ? (
+        // «Compacta» (como la de Orca): una línea con las caras y su estado; la flecha despliega las mascotas.
+        <div className="bots-strip-label is-compact">
+          <button type="button" className="bots-compact-toggle" aria-expanded={prefs.isCompactOpen} onClick={() => prefs.set({ isCompactOpen: !prefs.isCompactOpen })}>
+            <ChevronIcon />
+            <span>Bots</span>
+          </button>
+          <span className="bots-compact-faces" role="list" aria-label="Bots">
+            {list.slice(0, COMPACT_FACES).map((bot) => {
+              const state = stateOf(bot);
+              const label = state === "wait" ? `${bot.name} te necesita` : state === "work" ? `${bot.name} está trabajando` : `Abrir a ${bot.name}`;
+              return (
+                <button key={bot.id} type="button" role="listitem" className="bots-compact-face" data-state={state} data-paused={bot.active === false || undefined} style={{ background: bot.color ?? BOT_DEFAULT_COLOR }} aria-label={label} data-tip={label} onContextMenu={openMenu(bot)} onClick={() => open.mutate(bot.id)}>
+                  <img src={botImage(bot)} alt="" />
+                  {state === "wait" ? <i className="bots-compact-badge is-wait" aria-hidden="true">?</i> : state === "work" ? <i className="bots-compact-badge is-work" aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
+            {list.length > COMPACT_FACES ? <span className="bots-compact-more">+{list.length - COMPACT_FACES}</span> : null}
+          </span>
+          <BotsOptionsMenu />
+          <BotsAddMenu onBlank={() => setModal({ kind: "create", draft: null })} onTemplates={() => setModal({ kind: "templates" })} onGroup={() => setModal({ kind: "group" })} />
+        </div>
+      ) : (
+        <div className="bots-strip-label">
+          <span>Bots</span>
+          <span className={waiting ? "is-wait" : undefined}>{waiting ? `${waiting} te necesita${waiting > 1 ? "n" : ""}` : all.length ? String(all.length) : ""}</span>
+          <BotsOptionsMenu />
+          <BotsAddMenu onBlank={() => setModal({ kind: "create", draft: null })} onTemplates={() => setModal({ kind: "templates" })} onGroup={() => setModal({ kind: "group" })} />
+        </div>
+      )}
+      {prefs.view === "compacta" && !prefs.isCompactOpen ? null : prefs.view === "lista" ? (
         <div className="bots-list" role="list" aria-label="Bots">
           {list.map((bot) => {
             const live = liveOf(runs, bot);
