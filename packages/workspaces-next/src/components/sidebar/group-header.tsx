@@ -2,10 +2,11 @@ import { PINNED_GROUP } from "@/constants";
 
 const GRIP_DOTS = [6, 12, 18].flatMap((y) => [9, 15].map((x) => ({ x, y })));
 
-export const GroupHeader = ({ group, count, isExpanded, onToggle }: { group: string; count: number; isExpanded: boolean; onToggle: () => void }) => {
+export const GroupHeader = ({ group, color, count, isExpanded, onToggle, onContextMenu }: { group: string; color?: string; count: number; isExpanded: boolean; onToggle: () => void; onContextMenu?: (event: React.MouseEvent) => void }) => {
   const isPinned = group === PINNED_GROUP;
   return (
-    <button type="button" className="group-header" data-group-toggle={group} aria-expanded={isExpanded} data-group-drag={isPinned ? undefined : group} aria-keyshortcuts={isPinned ? undefined : "Alt+ArrowUp Alt+ArrowDown"} onClick={onToggle}>
+    <button type="button" className="group-header" data-group-toggle={group} aria-expanded={isExpanded} data-group-drag={isPinned ? undefined : group} aria-keyshortcuts={isPinned ? undefined : "Alt+ArrowUp Alt+ArrowDown"} onClick={onToggle} onContextMenu={onContextMenu}>
+      {color ? <span className="group-dot" style={{ background: color }} aria-hidden="true" /> : null}
       <span>{group}</span>
       <em>{count}</em>
       <i />

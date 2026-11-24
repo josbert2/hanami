@@ -31,7 +31,7 @@
 /* Group headers: chevron, name, count on the right; no line. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 6px; margin: 0; font-size: 11.5px; color: rgba(245, 245, 244, 0.35); }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header > svg:last-child { order: -1; width: 12px; height: 12px; }
-:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header > span { flex: 1; text-align: left; }
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header > span:not(.group-dot) { flex: 1; text-align: left; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header > i { display: none; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header > em { order: 99; color: rgba(245, 245, 244, 0.35); font-size: 11px; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .group-header:hover { color: rgba(245, 245, 244, 0.7); }
@@ -196,3 +196,9 @@
 .bots-compact-badge.is-work { width: 9px; height: 9px; right: -2px; bottom: -2px; background: #d4f36b; }
 .bots-compact-more { flex: none; font-size: 11px; color: rgba(245, 245, 244, 0.45); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .bots-compact-toggle svg, .bots-compact-face { transition: none; } }
+
+.bots-strip-label.is-workspaces { align-items: center; }
+
+/* Dragging a workspace (use-workspace-drop.ts): the category it would land in lights up. */
+#workspace-list .group-header[data-drop] { background: color-mix(in srgb, var(--accent, #d4f36b) 14%, transparent); color: #f5f5f4; border-radius: 8px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #d4f36b) 45%, transparent); }
+#workspace-list .workspace-row[draggable="true"]:active { cursor: grabbing; }

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { WorkspaceListSkeleton } from "@/components/shell/app-skeletons";
 import { useNavigate } from "@tanstack/react-router";
-import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { profilesQuery, sessionsQuery, workspacesQuery } from "@/api/queries";
 import { profileWorkspaces } from "@/utils/profile-workspaces";
 import type { Session, Workspace } from "@/api/types";
-import { ARCHIVED_GROUP, ARCHIVED_OPEN_KEY, UNREAD_GRACE_MS } from "@/constants";
+import { ARCHIVED_GROUP, ARCHIVED_OPEN_KEY, DEFAULT_CATEGORIES, PINNED_GROUP, UNGROUPED_GROUP, UNREAD_GRACE_MS } from "@/constants";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useFaviconIds } from "@/hooks/use-favicon";
 import { useNow } from "@/hooks/use-now";
@@ -17,6 +17,9 @@ import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { GroupHeader } from "./group-header";
+import { SettingsLinesIcon } from "@/components/bots/bot-icons";
+import { useWorkspaceDrop } from "./use-workspace-drop";
+import { GroupContextMenu, type GroupMenuAnchor } from "./group-context-menu";
 import { SessionSublist } from "./session-sublist";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { SnoozeMenu } from "./snooze-menu";
@@ -50,11 +53,13 @@ export const WorkspaceList = () => {
   const live = useRunsStore(useShallow((store) => ({ runs: store.runs, finishedRuns: store.finishedRuns, permissions: store.permissions })));
   // Workspaces with agents still working in the background after their session's turn ended.
   const agentWorkspaceIds = useBackgroundStore(useShallow((store) => [...new Set(Object.values(store.bySession).filter((entry) => entry.tasks.length).map((entry) => entry.workspaceId))].sort()));
-  const { appearance, collapsedGroups, groupOrder, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline, markSessionSeen } = useSidebarPrefsStore(
+  const { appearance, collapsedGroups, groupOrder, customCategories, categoryStyles, seenSessions, sessionsCollapsed, toggleGroup, toggleSessions, noteSessionsBaseline, markSessionSeen } = useSidebarPrefsStore(
     useShallow((store) => ({
       appearance: store.appearance,
       collapsedGroups: store.collapsedGroups,
       groupOrder: store.groupOrder,
+      customCategories: store.customCategories,
+      categoryStyles: store.categoryStyles,
       seenSessions: store.seenSessions,
       sessionsCollapsed: store.sessionsCollapsed,
       toggleGroup: store.toggleGroup,
@@ -64,6 +69,10 @@ export const WorkspaceList = () => {
     })),
   );
   const now = useNow();
+  const [groupMenu, setGroupMenu] = useState<GroupMenuAnchor | null>(null);
+  const onTop = useMemo(() => Object.entries(categoryStyles).flatMap(([name, style]) => (style.onTop ? [name] : [])), [categoryStyles]);
+  const workspaceDrop = useWorkspaceDrop();
+  const closeGroupMenu = useCallback(() => setGroupMenu(null), []);
   const navigate = useNavigate();
   const currentWorkspaceId = useCurrentWorkspaceId();
   const currentSessionId = useCurrentSessionId();
@@ -117,7 +126,7 @@ export const WorkspaceList = () => {
   // Emular workspaces (temporal) live apart, under their own line at the end; the rest groups as usual.
   const temporal = useMemo(() => shown.filter((workspace) => workspace.temporal && !workspace.archived), [shown]);
   const regular = useMemo(() => shown.filter((workspace) => !workspace.temporal), [shown]);
-  const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: regular, isGrouped: appearance.grouping !== "off", groupOrder, live, now, currentWorkspaceId }), [regular, appearance.grouping, groupOrder, live, now, currentWorkspaceId]);
+  const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: regular, isGrouped: appearance.grouping !== "off", groupOrder, customCategories, onTop, live, now, currentWorkspaceId }), [regular, appearance.grouping, groupOrder, customCategories, onTop, live, now, currentWorkspaceId]);
 
   const withFavicon = useFaviconIds(useMemo(() => shown.map((workspace) => workspace.id), [shown]));
 
@@ -153,12 +162,36 @@ export const WorkspaceList = () => {
     );
   };
 
+  // Yours to rename or remove: everything but the fixed ones (Fijados, En curso, En pausa, Terminados, Archivados).
+  const isOwnCategory = (name: string) => appearance.grouping !== "off" && ![PINNED_GROUP, ARCHIVED_GROUP, UNGROUPED_GROUP, ...DEFAULT_CATEGORIES].includes(name);
+
   const renderGroup = (group: WorkspaceGroup) => {
     const isArchive = group.name === ARCHIVED_GROUP;
     const isExpanded = isArchive ? collapsedGroups.includes(ARCHIVED_OPEN_KEY) : !collapsedGroups.includes(group.name);
     return (
       <Fragment key={group.name}>
-        <GroupHeader group={group.name} count={group.workspaces.length} isExpanded={isExpanded} onToggle={() => !groupSort.isClickAfterDrag() && toggleGroup(isArchive ? ARCHIVED_OPEN_KEY : group.name)} />
+        <GroupHeader
+          group={group.name}
+          color={categoryStyles[group.name]?.color}
+          count={group.workspaces.length}
+          isExpanded={isExpanded}
+          onToggle={() => !groupSort.isClickAfterDrag() && toggleGroup(isArchive ? ARCHIVED_OPEN_KEY : group.name)}
+          onContextMenu={
+            isOwnCategory(group.name)
+              ? (event) => {
+                  event.preventDefault();
+                  setGroupMenu({ name: group.name, x: event.clientX, y: event.clientY });
+                }
+              : undefined
+          }
+        />
+        {isArchive || appearance.grouping === "off" ? null : (
+          <div className="group-config-slot">
+            <button type="button" className="group-config" aria-label={`Configurar «${group.name}»`} data-tip="Configurar" onClick={() => useSidebarPrefsStore.getState().openCategoryDialog({ mode: "edit", name: group.name })}>
+              <SettingsLinesIcon />
+            </button>
+          </div>
+        )}
         {isExpanded ? group.workspaces.map(renderRow) : null}
       </Fragment>
     );
@@ -225,12 +258,13 @@ export const WorkspaceList = () => {
   }
 
   return (
-    <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces" onPointerDown={groupSort.onPointerDown} onKeyDown={groupSort.onKeyDown}>
+    <nav ref={groupSort.listRef} className="workspace-list" id="workspace-list" aria-label="Workspaces" onPointerDown={groupSort.onPointerDown} onKeyDown={groupSort.onKeyDown} {...(appearance.grouping !== "off" ? workspaceDrop : {})}>
       {top.map(renderGroup)}
       {temporalSection}
       {bottom.length ? <div className="sidebar-bottom-groups">{bottom.map((group) => (group.name === ARCHIVED_GROUP ? <div key={group.name} className="sidebar-archived">{renderGroup(group)}</div> : renderGroup(group)))}</div> : null}
       <SnoozeMenu />
       <WorkspaceContextMenu />
+      {groupMenu ? <GroupContextMenu anchor={groupMenu} onClose={closeGroupMenu} /> : null}
     </nav>
   );
 };

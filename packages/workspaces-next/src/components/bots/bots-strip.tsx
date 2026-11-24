@@ -9,6 +9,7 @@ import { EspacioLink } from "@/components/sidebar/espacio-link";
 import { KbLink } from "@/components/sidebar/kb-link";
 import { ProyectosLink } from "@/components/sidebar/proyectos-link";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
+import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { LAST_SESSIONS_KEY, useSessionTabsStore } from "@/components/thread/session-tabs-store";
@@ -483,6 +484,9 @@ export const BotsStrip = () => {
       <ProyectosLink />
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
+        <button type="button" className="bots-strip-options" aria-label="Nueva categoría" data-tip="Nueva categoría" onClick={() => useSidebarPrefsStore.getState().openCategoryDialog({ mode: "new" })}>
+          <PlusIcon />
+        </button>
       </div>
       {menu ? <BotContextMenu anchor={menu} onClose={() => setMenu(null)} /> : null}
       {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.fromWorkspace?.id ?? modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} onCreated={(workspaceId) => void goTo(workspaceId)} />}

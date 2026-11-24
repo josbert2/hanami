@@ -16,6 +16,7 @@ import { sendJson } from "./sidebar-api";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { categoryOf } from "./workspace-status";
+import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 
 export const WorkspaceContextMenu = () => {
   const menu = useSidebarActionsStore((store) => store.workspaceMenu);
@@ -56,7 +57,8 @@ export const WorkspaceContextMenu = () => {
   }, [menu, closeMenu]);
 
   const categoryOfWorkspace = (candidate: Workspace) => categoryOf(candidate, live, now, currentWorkspaceId);
-  const categories = [...new Set([...DEFAULT_CATEGORIES, ...(workspaces.data ?? []).map(categoryOfWorkspace)])];
+  const customCategories = useSidebarPrefsStore((store) => store.customCategories);
+  const categories = [...new Set([...DEFAULT_CATEGORIES, ...customCategories, ...(workspaces.data ?? []).map(categoryOfWorkspace)])];
 
   const moveTo = (target: Workspace, group: string) => {
     closeMenu();
@@ -64,8 +66,7 @@ export const WorkspaceContextMenu = () => {
   };
   const moveToNewCategory = (target: Workspace) => {
     closeMenu();
-    const name = window.prompt("Nombre de la nueva categoría", "En pausa");
-    if (name?.trim()) saveField({ workspaceId: target.id, changes: { group: name.trim() } });
+    useSidebarPrefsStore.getState().openCategoryDialog({ mode: "new", workspaceId: target.id });
   };
   const togglePin = (target: Workspace) => {
     closeMenu();

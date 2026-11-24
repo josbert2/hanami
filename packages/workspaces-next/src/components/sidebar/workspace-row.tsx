@@ -97,6 +97,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
       type="button"
       className={["workspace-row", isQuiet && "is-quiet", workspace.temporal && "is-temporal"].filter(Boolean).join(" ")}
       data-workspace={workspace.id}
+      draggable={!workspace.temporal}
       aria-current={isCurrent}
       aria-label={showTip ? workspace.name : undefined}
       onMouseEnter={(event) => {
