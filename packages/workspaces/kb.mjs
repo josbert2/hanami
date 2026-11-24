@@ -10,6 +10,9 @@ export const KB_DIRECTORY = join(homedir(), ".local", "share", "lens-workspaces"
 export const KB_TYPES = ["guia", "problema", "pregunta", "migracion"];
 const TYPE_LABELS = { guia: "Guías", problema: "Problemas resueltos", pregunta: "Preguntas frecuentes", migracion: "Migraciones" };
 const SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/;
+// Áreas para separar la base por tema (sub-bases): las sugeridas; se acepta cualquier otra corta.
+export const KB_AREAS = ["diseno", "frontend", "backend", "infra", "tecnico", "producto"];
+const areaOf = (value) => slugify(String(value ?? "")).slice(0, 24).replace(/^articulo$/, "");
 
 export class KbError extends Error {
   constructor(status, message) {
@@ -42,6 +45,7 @@ const parse = (slug, text) => {
     type: KB_TYPES.includes(meta.type) ? meta.type : "guia",
     tags: (meta.tags ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
     workspace: meta.workspace || "",
+    area: meta.area ? areaOf(meta.area) : "",
     source: meta.source || "",
     updated: meta.updated || "",
     body: body.trim(),
@@ -55,6 +59,7 @@ const serialize = (article) =>
     `type: ${article.type}`,
     article.tags.length ? `tags: ${article.tags.join(", ")}` : "",
     article.workspace ? `workspace: ${article.workspace}` : "",
+    article.area ? `area: ${article.area}` : "",
     article.source ? `source: ${article.source}` : "",
     `updated: ${article.updated}`,
     "---",
@@ -62,7 +67,7 @@ const serialize = (article) =>
     article.body.trim(),
     "",
   ]
-    .filter((line, index) => line !== "" || index > 6)
+    .filter((line, index) => line !== "" || index > 7)
     .join("\n");
 
 // The first real line of the body, for the list and llms.txt; a solved problem shows its fix instead.
@@ -106,6 +111,7 @@ const clean = (input, slug) => {
     type: KB_TYPES.includes(input.type) ? input.type : "guia",
     tags: (Array.isArray(input.tags) ? input.tags : String(input.tags ?? "").split(",")).map((tag) => String(tag).trim().toLowerCase()).filter(Boolean).slice(0, 12),
     workspace: String(input.workspace ?? "").trim().slice(0, 80),
+    area: areaOf(input.area),
     source: String(input.source ?? "").trim().slice(0, 200),
     updated: new Date().toISOString(),
     body: String(input.body ?? "").slice(0, 200_000),
@@ -142,7 +148,7 @@ export const llmsTxt = () => {
   const sections = KB_TYPES.map((type) => {
     const ofType = articles.filter((article) => article.type === type);
     if (!ofType.length) return "";
-    return [`## ${TYPE_LABELS[type]}`, "", ...ofType.map((article) => `- [${article.title}](${article.slug}.md)${article.summary ? `: ${article.summary}` : ""}`)].join("\n");
+    return [`## ${TYPE_LABELS[type]}`, "", ...ofType.map((article) => `- [${article.title}](${article.slug}.md)${article.area ? ` (${article.area})` : ""}${article.summary ? `: ${article.summary}` : ""}`)].join("\n");
   }).filter(Boolean);
   return [
     "# Base de conocimiento de Workspaces",
@@ -193,4 +199,27 @@ export const importLearned = (files) => {
 // What every (non-bot) run is told: look here before chasing a strange bug, and leave what it learned.
 export const KB_RULES = `Base de conocimiento: en ${KB_DIRECTORY} hay artículos de lo que ya se resolvió en estos proyectos (índice en llms.txt: guías, problemas resueltos con síntoma → causa → arreglo, preguntas frecuentes y migraciones).
 - Antes de depurar algo raro o repetido, busca ahí (grep sobre la carpeta) por el síntoma.
-- Si resolviste un problema que no era obvio, escribe un artículo nuevo en esa carpeta con la misma cabecera que los demás (title, type: problema, tags, workspace, updated) y las secciones Síntoma, Causa y Arreglo. No lo anuncies con más de una línea.`;
+- Si resolviste un problema que no era obvio, escribe un artículo nuevo en esa carpeta con la misma cabecera que los demás (title, type: problema, area, tags, workspace, updated; area es una de ${KB_AREAS.join(", ")}) y las secciones Síntoma, Causa y Arreglo. No lo anuncies con más de una línea.`;
+
+// «Mandar a Conocimiento» desde el menú de un workspace: una sesión en ese workspace que repasa su contexto (código,
+// CLAUDE.md, memoria, lo aprendido y sus sesiones) y deja la base al día: crea lo que falta y actualiza lo que ya hay.
+export const kbSyncPrompt = (workspace) => {
+  const own = listArticles().filter((article) => article.workspace === workspace.name);
+  return `Pon al día la base de conocimiento con lo de este workspace («${workspace.name}», ${workspace.path}).
+
+La base está en ${KB_DIRECTORY}: un .md por artículo con esta cabecera y luego el cuerpo en Markdown:
+---
+title: …
+type: guia | problema | pregunta | migracion
+area: ${KB_AREAS.join(" | ")}
+tags: etiqueta, otra
+workspace: ${workspace.name}
+updated: ${new Date().toISOString()}
+---
+
+1. Repasa el contexto: README, CLAUDE.md y AGENTS.md, la memoria y lo aprendido (APRENDIDO.md / PROGRESO.md si hay), el git log reciente y la estructura del código.
+2. ${own.length ? `Ya hay ${own.length} artículos de este workspace (con workspace: ${workspace.name}); léelos y actualiza los que quedaron viejos o incompletos en el mismo archivo (cambia updated), sin duplicar:\n${own.map((article) => `   - ${article.slug}.md: ${article.title}`).join("\n")}` : "Todavía no hay artículos de este workspace."}
+3. Escribe lo que falte, corto y útil para otro agente o para mí: cómo levantarlo y desplegarlo (guía), decisiones y convenciones de diseño, backend o infra (guía o pregunta), problemas que costaron y su arreglo (problema: Síntoma, Causa, Arreglo) y cambios grandes (migracion). Un tema por artículo, con su area.
+4. El nombre del archivo es el título en minúsculas con guiones (sin acentos), .md. Nada de secretos ni contraseñas.
+5. Al final responde con la lista de artículos creados y actualizados, una línea cada uno.`;
+};

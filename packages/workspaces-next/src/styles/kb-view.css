@@ -137,3 +137,15 @@
 .kb-skeleton .is-short { width: 70%; }
 @keyframes kb-skeleton { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .kb-skeleton span { animation: none; } }
+
+/* Áreas (sub-bases por tema): segunda fila de filtros bajo los tipos, y en el editor píldoras neutras como las del tipo. */
+.kb-areas { display: flex; gap: 4px; padding: 8px 20px 10px 24px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--kb-line); }
+.kb-types:has(+ .kb-areas) { border-bottom: 0; padding-bottom: 0; }
+.kb-areas button { flex: none; height: 24px; padding: 0 9px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.03); color: var(--kb-dim); font-size: 12px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.kb-areas button:hover { color: var(--kb-ink); background: rgba(255, 255, 255, 0.07); }
+.kb-areas button[aria-selected="true"] { color: var(--kb-ink); background: rgba(255, 255, 255, 0.12); }
+.kb-areas em { margin-left: 3px; color: var(--kb-dim); font-style: normal; font-variant-numeric: tabular-nums; }
+.kb-prop-types .kb-area { position: relative; padding: 3px 9px; border-radius: 99px; background: rgba(255, 255, 255, 0.04); color: var(--kb-dim); font-size: 12.5px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.kb-prop-types .kb-area:hover { background: rgba(255, 255, 255, 0.08); color: var(--kb-ink-2); }
+.kb-prop-types .kb-area:has(input:checked) { background: rgba(255, 255, 255, 0.14); color: var(--kb-ink); font-weight: 500; }
+.kb-prop-types .kb-area:has(input:focus-visible) { outline: 2px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; }

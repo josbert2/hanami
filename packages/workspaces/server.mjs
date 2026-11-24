@@ -134,7 +134,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
-import { KB_RULES, KbError, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
+import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
@@ -5479,6 +5479,12 @@ const route = async (request, response) => {
         const result = importLearned(files);
         broadcast({ type: "kb" });
         return sendJson(response, 200, result);
+      }
+      // Una sesión en ese workspace que pone la base al día con su contexto (kbSyncPrompt).
+      if (parts[2] === "workspace" && parts[3] && method === "POST") {
+        const workspace = findWorkspace(decodeURIComponent(parts[3]));
+        if (!workspace) throw new HttpError(404, "Ese workspace no existe");
+        return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text: kbSyncPrompt(workspace), images: [], access: "edits" })));
       }
       if (!parts[2] && method === "POST") {
         const article = createArticle(await readBody(request));

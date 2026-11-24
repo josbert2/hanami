@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { workspacesQuery } from "@/api/queries";
-import { KB_TYPES, type KbArticle, type KbType } from "./kb-queries";
+import { KB_AREAS, KB_TYPES, type KbArticle, type KbType, areaLabel } from "./kb-queries";
 import { filterBlocks, matchSlash, type SlashBlock, SlashMenu, slashOptionId } from "./slash-menu";
 
 // Crear y editar un artículo como en Notion: la página centrada, el título grande en serif sin caja, las propiedades
 // en filas (Tipo, Etiquetas, Workspace) y el cuerpo en la misma letra del lector, que crece con lo que escribes. «/» al
 // principio de una línea abre los bloques. Ctrl/Cmd+S guarda; Escape sale si no cambiaste nada.
 
-export type KbDraft = Pick<KbArticle, "title" | "type" | "body" | "workspace"> & { tags: string; slug: string | null };
+export type KbDraft = Pick<KbArticle, "title" | "type" | "body" | "workspace" | "area"> & { tags: string; slug: string | null };
 
 interface KbEditorProps {
   draft: KbDraft;
@@ -70,6 +70,14 @@ const TagIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M3.5 12.6V5a1.5 1.5 0 0 1 1.5-1.5h7.6l8 8a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z" />
     <circle cx="8" cy="8" r="1.2" />
+  </svg>
+);
+const AreaIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="4" y="4" width="7" height="7" rx="1.5" />
+    <rect x="13" y="4" width="7" height="7" rx="1.5" />
+    <rect x="4" y="13" width="7" height="7" rx="1.5" />
+    <rect x="13" y="13" width="7" height="7" rx="1.5" />
   </svg>
 );
 const FolderIcon = () => (
@@ -214,6 +222,21 @@ export const KbEditor = ({ draft, onChange, onTypeChange, onSave, onCancel, isSa
                 <label key={candidate.id} className={`kb-type is-${candidate.id}`}>
                   <input type="radio" name={`${ids}-tipo`} value={candidate.id} checked={draft.type === candidate.id} onChange={() => onTypeChange(candidate.id)} />
                   {candidate.singular}
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="kb-prop">
+            <span className="kb-prop-label" id={`${ids}-area`}>
+              <AreaIcon />
+              Área
+            </span>
+            <div className="kb-prop-value kb-prop-types" role="radiogroup" aria-labelledby={`${ids}-area`}>
+              {[...KB_AREAS, ...(draft.area && !KB_AREAS.some((candidate) => candidate.id === draft.area) ? [{ id: draft.area, label: areaLabel(draft.area) }] : [])].map((candidate) => (
+                <label key={candidate.id} className="kb-area">
+                  {/* Clic en la elegida la quita: el artículo queda sin área. */}
+                  <input type="radio" name={`${ids}-area`} value={candidate.id} checked={draft.area === candidate.id} onChange={() => onChange({ ...draft, area: candidate.id })} onClick={() => draft.area === candidate.id && onChange({ ...draft, area: "" })} />
+                  {candidate.label}
                 </label>
               ))}
             </div>

@@ -8,6 +8,7 @@ import type { Workspace } from "@/api/types";
 import { DEFAULT_CATEGORIES } from "@/constants";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { requestBotCreate } from "@/components/bots/bots-query";
+import { kbListQuery } from "@/components/views/kb/kb-queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { useRunsStore } from "@/live/runs-store";
@@ -31,6 +32,7 @@ export const WorkspaceContextMenu = () => {
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
   const workspace = menu ? workspaces.data?.find((candidate) => candidate.id === menu.workspaceId) : undefined;
+  const kbCount = useQuery({ ...kbListQuery, enabled: Boolean(workspace) }).data?.filter((article) => article.workspace === workspace?.name).length ?? 0;
 
   useLayoutEffect(() => {
     const element = menuRef.current;
@@ -76,6 +78,12 @@ export const WorkspaceContextMenu = () => {
   const createBot = (target: Workspace) => {
     closeMenu();
     requestBotCreate({ name: target.name, description: `Sabe todo de ${target.name}: su código, sus skills y cómo se trabaja ahí.`, mascot: "H1", color: /^#[0-9a-f]{6}$/i.test(target.color ?? "") ? target.color! : "#a78bfa", fromWorkspace: { id: target.id, name: target.name } });
+  };
+  // Una sesión en ese workspace que repasa su contexto y crea o actualiza sus artículos en Conocimiento (kbSyncPrompt).
+  const sendToKb = async (target: Workspace) => {
+    closeMenu();
+    await sendJson(`/kb/workspace/${encodeURIComponent(target.id)}`, "POST").catch(() => {});
+    void navigate({ to: "/w/$workspaceId", params: { workspaceId: target.id } });
   };
   const configure = (target: Workspace) => {
     closeMenu();
@@ -141,6 +149,9 @@ export const WorkspaceContextMenu = () => {
               Crear bot de este workspace…
             </button>
           )}
+          <button type="button" role="menuitem" className="ctx-item" data-ctx-kb="" title="Una sesión repasa su código, memoria y lo aprendido, y crea o actualiza sus artículos" onClick={() => void sendToKb(workspace)}>
+            {kbCount ? `Actualizar en Conocimiento (${kbCount})` : "Mandar a Conocimiento"}
+          </button>
           <i className="ctx-sep" />
           <button type="button" role="menuitem" className="ctx-item" data-ctx-archive-sessions="" onClick={() => void archiveAllSessions(workspace)}>
             Archivar todas sus sesiones…

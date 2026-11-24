@@ -4,7 +4,7 @@ import { apiRequest } from "@/api/client";
 import { foldText } from "@/components/composer/utils/fold-text";
 import { relativeTime } from "@/utils/relative-time";
 import { KbEditor, type KbDraft } from "./kb-editor";
-import { KB_TYPES, type KbArticle, type KbType, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
+import { KB_AREAS, KB_TYPES, type KbArticle, type KbType, areaLabel, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
 import "@/styles/kb-view.css";
 
 // Base de conocimiento (como supabase.com/kb): guías, problemas resueltos, preguntas y migraciones de estos proyectos,
@@ -19,15 +19,15 @@ const TEMPLATES: Record<KbType, string> = {
   migracion: "## Desde\n\n\n\n## Pasos\n\n1. \n\n## Qué revisar después\n\n",
 };
 
-const NEW_DRAFT: Draft = { slug: null, title: "", type: "guia", tags: "", workspace: "", body: TEMPLATES.guia };
+const NEW_DRAFT: Draft = { slug: null, title: "", type: "guia", area: "", tags: "", workspace: "", body: TEMPLATES.guia };
 
 const typeLabel = (type: KbType) => KB_TYPES.find((candidate) => candidate.id === type)?.singular ?? type;
-const draftOf = (article: KbArticle): Draft => ({ slug: article.slug, title: article.title, type: article.type, tags: article.tags.join(", "), workspace: article.workspace, body: article.body });
+const draftOf = (article: KbArticle): Draft => ({ slug: article.slug, title: article.title, type: article.type, area: article.area ?? "", tags: article.tags.join(", "), workspace: article.workspace, body: article.body });
 const updatedAt = (iso: string) => relativeTime(Date.parse(iso));
 
 const sameDraft = (left: Draft, right: Draft) => (Object.keys(left) as (keyof Draft)[]).every((key) => left[key] === right[key]);
 const putArticle = (draft: Draft) =>
-  apiRequest<KbArticle>(`/kb/${encodeURIComponent(draft.slug ?? "")}`, { method: "PUT", body: { title: draft.title, type: draft.type, tags: draft.tags, workspace: draft.workspace, body: draft.body } });
+  apiRequest<KbArticle>(`/kb/${encodeURIComponent(draft.slug ?? "")}`, { method: "PUT", body: { title: draft.title, type: draft.type, area: draft.area, tags: draft.tags, workspace: draft.workspace, body: draft.body } });
 
 // Un artículo abierto se edita en el sitio, como una página de Notion: cada cambio se guarda solo al rato de dejar de
 // escribir (y al cambiar de artículo). Borrar pide un segundo clic en el mismo botón (sin window.confirm, que la app
@@ -133,13 +133,14 @@ export const KbView = () => {
   const setOpenSlug = useKbStore((state) => state.setOpenSlug);
   const [query, setQuery] = useState("");
   const [type, setType] = useState<KbType | "all">("all");
+  const [area, setArea] = useState<string>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
   const articles = list.data ?? [];
 
   const shown = useMemo(() => {
     const words = foldText(query).split(/\s+/).filter(Boolean);
-    return articles.filter((article) => (type === "all" || article.type === type) && words.every((word) => foldText(`${article.title} ${article.summary} ${article.tags.join(" ")} ${article.workspace}`).includes(word)));
-  }, [articles, query, type]);
+    return articles.filter((article) => (type === "all" || article.type === type) && (area === "all" || article.area === area) && words.every((word) => foldText(`${article.title} ${article.summary} ${article.tags.join(" ")} ${article.workspace} ${article.area}`).includes(word)));
+  }, [articles, query, type, area]);
   const selected = openSlug && articles.some((article) => article.slug === openSlug) ? openSlug : shown[0]?.slug ?? null;
   const article = useQuery({ ...kbArticleQuery(selected ?? ""), enabled: Boolean(selected) && !draft, staleTime: 30_000 });
 
@@ -151,7 +152,7 @@ export const KbView = () => {
   const importLearned = useMutation({ mutationFn: () => apiRequest<{ added: number; total: number }>("/kb/importar", { method: "POST" }), onSuccess: refresh });
   const save = useMutation({
     mutationFn: (next: Draft) => {
-      const body = { title: next.title, type: next.type, tags: next.tags, workspace: next.workspace, body: next.body };
+      const body = { title: next.title, type: next.type, area: next.area, tags: next.tags, workspace: next.workspace, body: next.body };
       return next.slug ? apiRequest<KbArticle>(`/kb/${encodeURIComponent(next.slug)}`, { method: "PUT", body }) : apiRequest<KbArticle>("/kb", { method: "POST", body });
     },
     onSuccess: (saved) => {
@@ -162,6 +163,14 @@ export const KbView = () => {
   });
   const counts = useMemo(() => Object.fromEntries(KB_TYPES.map((candidate) => [candidate.id, articles.filter((entry) => entry.type === candidate.id).length])), [articles]);
   const current = article.data;
+  // Las áreas con artículos, en el orden sugerido y las demás detrás; «Sin área» al final. Solo si alguna tiene.
+  const areas = useMemo(() => {
+    const tally = new Map<string, number>();
+    for (const entry of articles) tally.set(entry.area ?? "", (tally.get(entry.area ?? "") ?? 0) + 1);
+    if (![...tally.keys()].some(Boolean)) return [];
+    const order = (id: string) => (id ? KB_AREAS.findIndex((candidate) => candidate.id === id) + 1 || 99 : 100);
+    return [...tally.entries()].sort((left, right) => order(left[0]) - order(right[0]));
+  }, [articles]);
 
   return (
     <div className="kb-view">
@@ -186,6 +195,18 @@ export const KbView = () => {
             </button>
           ))}
         </div>
+        {areas.length ? (
+          <div className="kb-areas" role="tablist" aria-label="Área">
+            <button type="button" role="tab" aria-selected={area === "all"} onClick={() => setArea("all")}>
+              Todas
+            </button>
+            {areas.map(([id, count]) => (
+              <button key={id} type="button" role="tab" aria-selected={area === id} onClick={() => setArea(area === id ? "all" : id)}>
+                {id ? areaLabel(id) : "Sin área"} <em>{count}</em>
+              </button>
+            ))}
+          </div>
+        ) : null}
         <ul className="kb-list">
           {shown.map((entry) => (
             <li key={entry.slug}>
@@ -201,6 +222,7 @@ export const KbView = () => {
                 <span>{entry.summary}</span>
                 <small>
                   {typeLabel(entry.type)}
+                  {entry.area ? ` · ${areaLabel(entry.area)}` : ""}
                   {entry.workspace ? ` · ${entry.workspace}` : ""} · {updatedAt(entry.updated)}
                 </small>
               </button>
