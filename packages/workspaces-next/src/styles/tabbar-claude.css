@@ -43,3 +43,9 @@
    workspace (same colors as the folded tabs' corner spinner). */
 :root[data-pref-session-tabs="on"] .tabbar-tail-state.is-subagents .tabbar-ring { border-color: color-mix(in srgb, var(--state-subagent, #a5b4fc) 25%, transparent); border-top-color: var(--state-subagent, #a5b4fc); }
 :root[data-pref-session-tabs="on"] .tabbar-tail-state.is-agents .tabbar-ring { border-color: color-mix(in srgb, #3b82f6 25%, transparent); border-top-color: #3b82f6; }
+
+/* Inactive tabs step back further, color and all: icon and title faded (even while working; the ring at the end
+   still shows it), the tab's tint and its top bar at a fraction. Hover or focus brings them back. */
+:root:root[data-pref-session-tabs="on"] .tabbar-tab:not([aria-selected="true"], :hover, :focus-visible) :is(.tabbar-icw, .tabbar-title) { opacity: 0.38; }
+:root[data-pref-session-tabs="on"] .tabbar-tab.has-color:not([aria-selected="true"], :hover, :focus-visible) { background-color: color-mix(in srgb, var(--group) 3%, transparent); }
+:root[data-pref-session-tabs="on"] .tabbar-tab:not([aria-selected="true"], :hover, :focus-visible, .is-drop-target) > .tabbar-group-ring { background: color-mix(in srgb, var(--group) 28%, transparent); }
