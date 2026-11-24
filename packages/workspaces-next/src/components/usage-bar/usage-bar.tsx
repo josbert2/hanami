@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiRequest } from "@/api/client";
 import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import { CodexIcon } from "@/components/thread/session-tab-menu-icons";
+import { LofiPlayer } from "./lofi-player";
 import { UsageStripStatus } from "./usage-strip-status";
 
 // Barra de uso de abajo, como la de Orca: cuánto llevas de cada límite de Claude y de Codex y cuándo se reinicia.
@@ -112,6 +113,7 @@ export const UsageBar = () => {
       <button type="button" className="usage-strip-refresh" aria-label="Actualizar el uso" data-busy={usage.isFetching || undefined} onClick={refresh}>
         <RefreshIcon />
       </button>
+      <LofiPlayer />
       <UsageStripStatus account={usage.data?.account ?? null} />
     </footer>
   );
