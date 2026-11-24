@@ -5,40 +5,39 @@ import { apiRequest } from "@/api/client";
 import "@/styles/lofi-player.css";
 
 // Mini reproductor lofi en la barra de uso, con lo de Lofito (GET /api/lofi, ~/dev/lofitoapp/lofi-resources): las
-// pistas por ánimo (chill, jazzy, sleepy) y las escenas en video (día, noche y con lluvia). Clic en la miniatura o el
-// nombre abre el reproductor grande: la escena de fondo y ondas que se mueven con la música (Web Audio, AnalyserNode).
+// pistas por ánimo (chill, jazzy, sleepy) y sus escenas pasadas a ASCII (tools/ascii-lofito.py → public/lofi). Clic en
+// la miniatura o el nombre abre el reproductor grande: la escena de fondo y ondas que se mueven con la música (Web
+// Audio, AnalyserNode).
 
 interface LofiMood {
   id: string;
   tracks: string[];
 }
-interface LofiScene {
-  id: string;
-  variants: string[];
-  thumbnail: string | null;
-}
 interface LofiCatalog {
   moods: LofiMood[];
-  scenes: LofiScene[];
 }
 
 const MOOD_KEY = "lens-lofi-mood";
 const VOLUME_KEY = "lens-lofi-volume";
 const SCENE_KEY = "lens-lofi-scene";
-const NIGHT_KEY = "lens-lofi-night";
-const RAIN_KEY = "lens-lofi-rain";
 const MOOD_LABELS: Record<string, string> = { chill: "Chill", jazzy: "Jazzy", sleepy: "Sleepy" };
 
 const lofiQuery = queryOptions({ queryKey: ["lofi"], queryFn: ({ signal }) => apiRequest<LofiCatalog>("/lofi", { signal }), staleTime: Infinity });
+// Las escenas en ASCII que generó tools/ascii-lofito.py (su lista va en public/lofi/escenas.json).
+const scenesQuery = queryOptions({
+  queryKey: ["lofi", "escenas"],
+  queryFn: async ({ signal }) => {
+    const response = await fetch("/lofi/escenas.json", { signal });
+    return response.ok ? ((await response.json()) as string[]) : [];
+  },
+  staleTime: Infinity,
+});
+const sceneUrl = (id: string) => `/lofi/${id}.avif`;
+const sceneMiniUrl = (id: string) => `/lofi/${id}-mini.webp`;
 
 const randomIndex = (count: number, not: number) => (count < 2 ? 0 : (not + 1 + Math.floor(Math.random() * (count - 1))) % count);
 const clock = (seconds: number) => (Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}` : "0:00");
 const sceneLabel = (id: string) => id.replaceAll("-", " ").replace(/^./, (first) => first.toUpperCase());
-// Sin elegir, de noche entre las 19 y las 7.
-const isNightNow = () => {
-  const hour = new Date().getHours();
-  return hour >= 19 || hour < 7;
-};
 
 const PlayIcon = ({ isPlaying }: { isPlaying: boolean }) =>
   isPlaying ? (
@@ -169,13 +168,11 @@ const LofiWaves = ({ analyser, isPlaying, variant }: { analyser: RefObject<Analy
 export const LofiPlayer = () => {
   const catalog = useQuery(lofiQuery).data;
   const moods = catalog?.moods ?? [];
-  const scenes = catalog?.scenes ?? [];
+  const scenes = useQuery(scenesQuery).data ?? [];
   const audioRef = useRef<HTMLAudioElement>(null);
   const { analyser, connect } = useAnalyser(audioRef);
   const [moodId, setMoodId] = useState(() => localStorage.getItem(MOOD_KEY) ?? "chill");
   const [sceneId, setSceneId] = useState(() => localStorage.getItem(SCENE_KEY) ?? "cozy-studio");
-  const [isNight, setIsNight] = useState(() => (localStorage.getItem(NIGHT_KEY) ? localStorage.getItem(NIGHT_KEY) === "1" : isNightNow()));
-  const [isRain, setIsRain] = useState(() => localStorage.getItem(RAIN_KEY) === "1");
   const [index, setIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [volume, setVolume] = useState(() => Number(localStorage.getItem(VOLUME_KEY) ?? 0.5));
@@ -184,9 +181,7 @@ export const LofiPlayer = () => {
   const history = useRef<number[]>([]);
   const mood = moods.find((candidate) => candidate.id === moodId) ?? moods[0];
   const track = mood?.tracks[index % mood.tracks.length];
-  const scene = scenes.find((candidate) => candidate.id === sceneId) ?? scenes[0];
-  const wanted = `${isNight ? "night" : "day"}${isRain ? "-rain" : ""}`;
-  const variant = scene?.variants.includes(wanted) ? wanted : scene?.variants[0];
+  const scene = scenes.includes(sceneId) ? sceneId : scenes[0];
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
@@ -242,13 +237,9 @@ export const LofiPlayer = () => {
     localStorage.setItem(SCENE_KEY, id);
     setSceneId(id);
   };
-  const flip = (key: string, value: boolean, set: (next: boolean) => void) => {
-    localStorage.setItem(key, value ? "1" : "0");
-    set(value);
-  };
   const number = track.replace(/\.mp3$/, "").split("_").at(-1);
   const label = MOOD_LABELS[mood.id] ?? mood.id;
-  const thumbnailUrl = scene?.thumbnail ? `/api/lofi/miniatura/${scene.thumbnail}` : null;
+  const thumbnailUrl = scene ? sceneMiniUrl(scene) : null;
 
   return (
     <div className="lofi-player" data-playing={isPlaying || undefined}>
@@ -272,7 +263,7 @@ export const LofiPlayer = () => {
         ? createPortal(
             <div className="lofi-modal-scrim" onPointerDown={(event) => event.target === event.currentTarget && setIsOpen(false)}>
               <div className="lofi-modal" role="dialog" aria-label="Lofi" data-playing={isPlaying || undefined}>
-                {scene && variant ? <video key={`${scene.id}/${variant}`} className="lofi-modal-bg" src={`/api/lofi/escena/${scene.id}/${variant}.mp4`} poster={thumbnailUrl ?? undefined} autoPlay muted loop playsInline /> : null}
+                {scene ? <img key={scene} className="lofi-modal-bg" src={sceneUrl(scene)} alt="" draggable={false} /> : null}
                 <div className="lofi-modal-shade" aria-hidden="true" />
                 <LofiWaves analyser={analyser} isPlaying={isPlaying} variant="big" />
                 <div className="lofi-modal-top">
@@ -283,17 +274,6 @@ export const LofiPlayer = () => {
                       </button>
                     ))}
                   </div>
-                  <div className="lofi-modal-seg">
-                    <button type="button" aria-pressed={!isNight} title="De día" onClick={() => flip(NIGHT_KEY, false, setIsNight)}>
-                      Día
-                    </button>
-                    <button type="button" aria-pressed={isNight} title="De noche" onClick={() => flip(NIGHT_KEY, true, setIsNight)}>
-                      Noche
-                    </button>
-                    <button type="button" aria-pressed={isRain} title="Con lluvia" onClick={() => flip(RAIN_KEY, !isRain, setIsRain)}>
-                      Lluvia
-                    </button>
-                  </div>
                   <button type="button" className="lofi-modal-close" aria-label="Cerrar" onClick={() => setIsOpen(false)}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 6 12 12M18 6 6 18" />
@@ -303,15 +283,15 @@ export const LofiPlayer = () => {
                 <div className="lofi-modal-body">
                   <div className="lofi-modal-head">
                     <div>
-                      <p className="lofi-modal-scene">{scene ? sceneLabel(scene.id) : ""}</p>
+                      <p className="lofi-modal-scene">{scene ? sceneLabel(scene) : ""}</p>
                       <h2>
                         {label} <span>#{number}</span>
                       </h2>
                     </div>
                     <div className="lofi-modal-scenes" role="radiogroup" aria-label="Escena">
                       {scenes.map((candidate) => (
-                        <button key={candidate.id} type="button" role="radio" aria-checked={candidate === scene} title={sceneLabel(candidate.id)} onClick={() => pickScene(candidate.id)}>
-                          {candidate.thumbnail ? <img src={`/api/lofi/miniatura/${candidate.thumbnail}`} alt="" loading="lazy" draggable={false} /> : sceneLabel(candidate.id)}
+                        <button key={candidate} type="button" role="radio" aria-checked={candidate === scene} title={sceneLabel(candidate)} onClick={() => pickScene(candidate)}>
+                          <img src={sceneMiniUrl(candidate)} alt="" loading="lazy" draggable={false} />
                         </button>
                       ))}
                     </div>
