@@ -1837,8 +1837,22 @@ const runSummary = (text) => {
   return plain.length > RUN_SUMMARY_MAX_CHARS ? `${plain.slice(0, RUN_SUMMARY_MAX_CHARS - 1)}…` : plain;
 };
 
+// The plan's usage limit stopped the run: when it resets (ms, or null if Claude didn't say) and which window.
+const LIMIT_KINDS = { five_hour: "5 h", seven_day: "semana", seven_day_opus: "semana de Opus", seven_day_sonnet: "semana de Sonnet" };
+const noteUsageLimit = (liveRun, message) => {
+  if (message.type === "rate_limit_event" && message.rate_limit_info?.status === "rejected" && message.rate_limit_info.overageStatus !== "allowed") {
+    const { resetsAt, rateLimitType } = message.rate_limit_info;
+    liveRun.limitInfo = { resetsAt: resetsAt ? (resetsAt < 1e12 ? resetsAt * 1000 : resetsAt) : null, window: LIMIT_KINDS[rateLimitType] ?? null };
+  }
+  if (message.type === "assistant" && message.error === "rate_limit") liveRun.limitHit = true;
+  // only a run the limit actually cut: with extra usage on, a «rejected» window can still let it finish
+  const isCut = liveRun.limitHit || (liveRun.limitInfo && message.type === "result" && (message.is_error || message.subtype !== "success"));
+  if (message.type === "result" && isCut) liveRun.limit = liveRun.limitInfo ?? { resetsAt: null, window: null };
+};
+
 const handleRunMessage = (liveRun, message) => {
   if (message.type === "system" && message.subtype === "init" && Array.isArray(message.mcp_servers)) rememberConnectors(message.mcp_servers);
+  noteUsageLimit(liveRun, message);
   // The agents this run delegated to: when it ends, the Mentor may offer to train them with it.
   if (message.type === "assistant") {
     // The last thing it said, for the team's «Agente 1 terminó: …» (team.mjs).
@@ -1955,7 +1969,9 @@ const handleRunMessage = (liveRun, message) => {
       type: "result",
       runId: liveRun.id,
       sessionId: liveRun.sessionId,
-      isError: message.subtype !== "success" || Boolean(message.is_error),
+      workspaceId: liveRun.workspaceId,
+      limit: liveRun.limit ?? null,
+      isError: message.subtype !== "success" || Boolean(message.is_error) || Boolean(liveRun.limit),
       costUsd: message.total_cost_usd,
       runCostUsd: liveRun.costBefore === null || typeof message.total_cost_usd !== "number" ? null : Math.max(0, message.total_cost_usd - liveRun.costBefore),
       model: liveRun.usage?.model ?? liveRun.model,
@@ -1963,8 +1979,9 @@ const handleRunMessage = (liveRun, message) => {
       autoModel: liveRun.autoModel,
       autoMode: liveRun.autoMode,
       durationMs: message.duration_ms,
-      text:
-        message.subtype === "success"
+      text: liveRun.limit
+        ? "Llegaste al límite de uso del plan"
+        : message.subtype === "success"
           ? undefined
           : message.subtype === "error_max_budget_usd"
             ? `Se detuvo al llegar al tope de US$${readSettings().runBudgetUsd} por pedido (Ajustes → General). Escribe «sigue» para continuar.`

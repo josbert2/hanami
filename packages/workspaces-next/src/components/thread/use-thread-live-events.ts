@@ -13,6 +13,8 @@ import { finishingClocks, forgetRunStream, shownItemIds, streamClocks } from "./
 import { SECOND_MS, STREAM_FLUSH_MIN_MS, THINKING_TRAIL_CHARS } from "./thread-constants";
 import { incomingItemsOf, isCheckpoint, textOf } from "./thread-guards";
 import { useThreadStore } from "./thread-store";
+import type { UsageLimit } from "./thread-types";
+import type { LiveEvent } from "@/api/types";
 import { autoChoiceLabel } from "./utils/auto-choice-label";
 
 const LIVE_STATES = new Set(["working", "approval"]);
@@ -56,6 +58,14 @@ const finishRunText = (runId: string) => {
 };
 
 // The thread's share of the live stream: text chunks (drawn at most ~30 times a second), reasoning, tools, results and checkpoints.
+const usageLimitOf = (event: LiveEvent): UsageLimit | null => {
+  const limit = event.limit as { resetsAt?: unknown; window?: unknown } | null | undefined;
+  const sessionId = textOf(event.sessionId);
+  const workspaceId = textOf(event.workspaceId);
+  if (!limit || !sessionId || !workspaceId) return null;
+  return { resetsAt: typeof limit.resetsAt === "number" ? limit.resetsAt : null, window: typeof limit.window === "string" ? limit.window : null, workspaceId, sessionId };
+};
+
 export const useThreadLiveEvents = () => {
   const queryClient = useQueryClient();
   useEffect(() => {
@@ -132,8 +142,15 @@ export const useThreadLiveEvents = () => {
     const seconds = durationMs ? `${(durationMs / SECOND_MS).toFixed(1)} s` : "";
     const autoChoice = autoChoiceLabel({ model: event.model, mode: event.mode, autoModel: event.autoModel, autoMode: event.autoMode });
     const cost = runCostUsd ? ` · US$${runCostUsd.toFixed(3)}` : "";
+    const limit = usageLimitOf(event);
     useThreadStore.getState().appendItems(keyOf(event.sessionId, runId), [
-      { kind: "note", id: `result-${runId}`, isError, text: isError ? `Se detuvo: ${textOf(event.text) || "error"}` : `Listo en ${seconds}${autoChoice ? ` · ${autoChoice}` : ""}${cost}` },
+      {
+        kind: "note",
+        id: `result-${runId}`,
+        isError,
+        text: isError ? `Se detuvo: ${textOf(event.text) || "error"}` : `Listo en ${seconds}${autoChoice ? ` · ${autoChoice}` : ""}${cost}`,
+        ...(limit ? { limit } : {}),
+      },
     ]);
   });
   // An agent that finished in the background stops spinning (its run ended long ago).

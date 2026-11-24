@@ -61,12 +61,21 @@ export interface TextItem {
   imageMessage?: string;
 }
 
+/** The plan's usage limit cut the run: when it resets (ms, null if unknown) and where to continue it. */
+export interface UsageLimit {
+  resetsAt: number | null;
+  window: string | null;
+  workspaceId: string;
+  sessionId: string;
+}
+
 export interface NoteItem {
   kind: "note";
   id: string;
   text: string;
   isError?: boolean;
   at?: number;
+  limit?: UsageLimit;
 }
 
 export interface OlderItem {

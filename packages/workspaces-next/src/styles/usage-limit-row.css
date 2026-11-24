@@ -1,0 +1,26 @@
+/* The run stopped at the plan's usage limit (components/thread/usage-limit/usage-limit-row.tsx): one line in the thread
+   with when it resets and how to continue. */
+.limit-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 12px 10px 14px; border-radius: 14px;
+  border: 1px solid var(--hairline-strong); background: var(--card-flat);
+}
+.limit-row-dot {
+  flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--amber);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 18%, transparent);
+}
+.limit-row-text { flex: 1 1 220px; margin: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12.5px; line-height: 1.35; text-wrap: pretty; }
+.limit-row-text b { font-weight: 600; }
+.limit-row-text span { color: var(--dim-3); font-variant-numeric: tabular-nums; }
+.limit-row-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.limit-row-btn {
+  height: 28px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--hairline-strong); background: transparent; color: inherit;
+  font-size: 12.5px; font-weight: 600; cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.limit-row-btn:hover:not(:disabled) { background: color-mix(in srgb, currentColor 8%, transparent); }
+.limit-row-btn.is-main { background: var(--ink); border-color: transparent; color: var(--ground); }
+.limit-row-btn.is-main:hover:not(:disabled) { background: var(--ink); opacity: 0.9; }
+.limit-row-btn:disabled { opacity: 0.6; cursor: default; }
+.limit-row-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

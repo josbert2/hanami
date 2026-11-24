@@ -10,6 +10,7 @@ import { TabFavicon } from "@/components/island/tab-favicon";
 import { NotificationHost } from "@/components/notify/notification-host";
 import { ProfileTransition } from "@/components/profile-transition/profile-transition";
 import { ThreadLiveBridge } from "@/components/thread/thread-live-bridge";
+import { ContinueClock } from "@/components/thread/usage-limit/continue-clock";
 import { MentorTrainingHost } from "@/components/views/agents/mentor/mentor-training-host";
 import { TransferNotifier } from "@/components/views/transfer/use-transfer-notifications";
 import { LiveCacheBridge } from "@/live/live-cache-bridge";
@@ -26,6 +27,7 @@ export const RootLayout = () => {
     <>
       <LiveCacheBridge />
       <ThreadLiveBridge />
+      <ContinueClock />
       <NotificationHost />
       <ProfileTransition />
       <TabFavicon />

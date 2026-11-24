@@ -5,10 +5,12 @@ import type { SessionChecklists } from "./checklist/checklist-model";
 import { KEEPER_AVATAR, KEEPER_AVATAR_PX } from "./thread-constants";
 import type { Checkpoint, NoteItem, PedidoInItem, ThreadItem as ThreadItemData } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
+import { UsageLimitRow } from "./usage-limit/usage-limit-row";
 import { UserMessage } from "./user-message";
 
 const ResultNote = memo(({ item }: { item: NoteItem }) => {
   const { enterClass, onAnimationEnd } = useEnterClass(item.id);
+  if (item.limit) return <UsageLimitRow limit={item.limit} />;
   return <div className={`result-note${item.isError ? " error" : ""}${enterClass}`} onAnimationEnd={onAnimationEnd}>{item.text}</div>;
 });
 
