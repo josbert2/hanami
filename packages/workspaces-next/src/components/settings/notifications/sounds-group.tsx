@@ -1,8 +1,10 @@
 import { useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { playCue } from "@/components/notify/utils/play-cue";
+import { KIT_FOR_CUE, kitPref, playUiSound, UI_ACTIONS, UI_SOUNDS } from "@/components/notify/utils/ui-sounds";
+import "@/styles/ui-sounds.css";
 import type { AppearanceGroupProps } from "@/components/settings/appearance/appearance-group-props";
-import { appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { type AppearanceKey, appearanceNumber, appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { SettingsRowText } from "@/components/settings/appearance/settings-row-text";
 import { SwitchButton } from "@/components/settings/appearance/switch-button";
 import { useNativeChange } from "@/components/settings/appearance/use-native-change";
@@ -29,6 +31,8 @@ export const SoundsGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   const volume = appearanceNumber(values, "soundVolume");
   const soundStyle = appearanceText(values, "soundStyle");
   const isHiddenOnly = appearanceText(values, "soundHidden") === "on";
+  const isUiOn = appearanceText(values, "soundUi") !== "off";
+  const isKit = soundStyle === "kit";
 
   const toggleSounds = () => {
     setAppearance({ sounds: isOn ? "off" : "on" });
@@ -95,6 +99,23 @@ export const SoundsGroup = ({ isSectionShown }: AppearanceGroupProps) => {
                     <b>{event.label}</b>
                     <span>{event.hint}</span>
                   </div>
+                  {isKit ? (
+                    <select
+                      className="sound-kit-pick"
+                      aria-label={`Sonido de ${event.label}`}
+                      value={appearanceText(values, kitPref(event.kind) as AppearanceKey) || KIT_FOR_CUE[event.kind]}
+                      onChange={(change) => {
+                        setAppearance({ [kitPref(event.kind)]: change.target.value });
+                        playUiSound(change.target.value);
+                      }}
+                    >
+                      {UI_SOUNDS.map((sound) => (
+                        <option key={sound.id} value={sound.id}>
+                          {sound.label} · {sound.group}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
                   <button type="button" className="sound-try" data-sound-try={event.kind} aria-label={`Probar ${event.label}`} title="Probar" onClick={() => playCue(event.kind, { force: true })}>
                     <PlayIcon />
                   </button>
@@ -105,6 +126,35 @@ export const SoundsGroup = ({ isSectionShown }: AppearanceGroupProps) => {
               );
             })}
           </div>
+          <div className="sound-line">
+            <span className="sound-line-label">
+              Sonidos de interfaz<small>Al tocar botones, interruptores, pestañas, menús y enlaces</small>
+            </span>
+            <SwitchButton id="sound-ui" label="Sonidos de interfaz" isOn={isUiOn} onToggle={() => setAppearance({ soundUi: isUiOn ? "off" : "on" })} />
+          </div>
+          {isUiOn ? (
+            <div className="sound-ui-actions" data-no-ui-sound>
+              {UI_ACTIONS.map((action) => (
+                <button key={action.label} type="button" onClick={() => playUiSound(action.sound)}>
+                  <b>{action.label}</b>
+                  <span>{UI_SOUNDS.find((sound) => sound.id === action.sound)?.label}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {isKit ? (
+            <div className="sound-kit" data-no-ui-sound>
+              <span className="sound-line-label">El kit · 30 sonidos</span>
+              <div className="sound-kit-grid">
+                {UI_SOUNDS.map((sound) => (
+                  <button key={sound.id} type="button" title={sound.group} onClick={() => playUiSound(sound.id)}>
+                    <PlayIcon />
+                    {sound.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="sound-line">
             <span className="sound-line-label">
               Solo en segundo plano<small>Callado mientras miras la app</small>

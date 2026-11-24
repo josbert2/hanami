@@ -1,5 +1,6 @@
 import { DEFAULT_SOUND_VOLUME, PERCENT, SOUND_CUE_PREFS, SOUND_CUES, SOUND_PEAK_GAIN, SOUND_SILENT_GAIN, SOUND_STOP_TAIL_SECONDS, SOUND_STYLES } from "../notify-constants";
 import { appearanceNumber, readAppearance } from "./read-appearance";
+import { KIT_FOR_CUE, kitPref, playUiSound } from "./ui-sounds";
 
 let soundContext: AudioContext | null = null;
 
@@ -13,6 +14,12 @@ export const playCue = (kind: string, { force = false, style }: { force?: boolea
   const isMuted = appearance.sounds === "off" || (pref !== undefined && appearance[pref] === "off") || (appearance.soundHidden === "on" && document.visibilityState === "visible");
   if (!force && isMuted) return;
   const styleName = style ?? (typeof appearance.soundStyle === "string" ? appearance.soundStyle : "suave");
+  // «Kit»: una muestra del kit de interfaz en vez de las notas sintetizadas.
+  if (styleName === "kit") {
+    const sample = appearance[kitPref(kind)];
+    playUiSound(typeof sample === "string" ? sample : (KIT_FOR_CUE[kind] ?? "tick"));
+    return;
+  }
   const look = SOUND_STYLES[styleName] ?? SOUND_STYLES.suave;
   if (!look) return;
   const volume = (appearanceNumber("soundVolume", DEFAULT_SOUND_VOLUME) / PERCENT) * SOUND_PEAK_GAIN * (look.gain ?? 1);

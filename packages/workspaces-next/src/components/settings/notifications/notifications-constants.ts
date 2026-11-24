@@ -27,6 +27,7 @@ export const SOUND_STYLE_OPTIONS = [
   { id: "cristal", label: "Cristal" },
   { id: "retro", label: "Retro" },
   { id: "madera", label: "Madera" },
+  { id: "kit", label: "Kit" },
 ];
 
 export const ISLAND_PLACES = [

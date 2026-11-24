@@ -8,6 +8,7 @@ import { queryClient } from "./query-client";
 import { profilesQuery, sessionsQuery, syncStatusQuery, workspacesQuery } from "./api/queries";
 import { readStoredText } from "./utils/read-stored-text";
 import { startPrefsMirror } from "./live/prefs-mirror";
+import { installUiSounds } from "./components/notify/utils/ui-sounds";
 import { router } from "./router";
 import "./styles/app.css";
 import "./styles/squircles.css";
@@ -30,6 +31,7 @@ import "./styles/nav-head-premium.css";
 import "./styles/barra-premium.css";
 
 startPrefsMirror();
+installUiSounds();
 
 // Lo que la primera pantalla siempre pide, pedido ya y en paralelo: antes salía en cadena (sesiones → redirección →
 // cuenta de Sync → shell → workspaces) y la app quedaba casi un segundo esperando entre una tanda y la otra.
