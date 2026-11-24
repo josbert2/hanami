@@ -418,7 +418,9 @@ pub fn open_scroll_preview(app: &AppHandle, bounds: (i32, i32, u32, u32)) {
     let right_x = bounds.0 + bounds.2 as i32 + gap;
     let x = if right_x + width <= display.x + display.width as i32 { right_x } else { (bounds.0 - gap - width).max(display.x) };
     let y = bounds.1.clamp(display.y, display.y + display.height as i32 - height);
-    if let Ok(window) = surface(app, SCROLL_PREVIEW).build() {
+    // Sin tomar el foco: mientras captura con scroll sigues escribiendo y usando la ventana de abajo (Esc/Enter de la
+    // vista previa funcionan al hacerle clic; sus botones, siempre).
+    if let Ok(window) = surface(app, SCROLL_PREVIEW).focused(false).build() {
         #[cfg(windows)]
         exclude_from_capture(&window);
         place(&window, x, y, width as u32, height as u32);
