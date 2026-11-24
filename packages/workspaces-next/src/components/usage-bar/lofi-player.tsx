@@ -126,9 +126,13 @@ const LofiWaves = ({ analyser, isPlaying, variant }: { analyser: RefObject<Analy
         const gap = 1.5;
         const barWidth = (width - gap * (bars - 1)) / bars;
         for (let index = 0; index < bars; index += 1) {
-          const level = isPlaying ? Math.max(0.18, band(2 + index * 10, 10 + index * 12)) : 0.2;
+          // Los agudos traen menos energía: más ganancia en las barritas de la derecha para que bailen todas.
+          const level = isPlaying ? Math.min(1, Math.max(0.2, band(1 + index * 9, 8 + index * 11) * (1 + index * 0.7))) : 0.2;
           const barHeight = Math.max(2, level * height);
-          context.fillStyle = isPlaying ? "#c6f432" : "rgba(245, 245, 244, 0.35)";
+          // Arcoíris: cada barrita con su tono, que gira con el tiempo y se aviva con el volumen.
+          context.fillStyle = isPlaying ? `hsl(${(time * 90 + index * 55) % 360} 95% ${55 + level * 20}%)` : "rgba(245, 245, 244, 0.35)";
+          context.shadowColor = isPlaying ? context.fillStyle : "transparent";
+          context.shadowBlur = isPlaying ? 4 : 0;
           context.beginPath();
           context.roundRect(index * (barWidth + gap), height - barHeight, barWidth, barHeight, 1);
           context.fill();
