@@ -11,6 +11,7 @@ import "@/styles/proyectos-view.css";
 import { PinIcon } from "@/components/icons/session-icons";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import { ProjectContext, useProjectUpload } from "./project-context";
+import { ProjectIcon, ProjectIconPicker } from "./project-icon";
 import { useProyectosStore } from "./proyectos-store";
 
 // Proyectos, como en Claude: cada uno es un workspace con carpeta propia y un CLAUDE.md con lo que quieres lograr
@@ -218,6 +219,7 @@ const PinButton = ({ project, className }: { project: Workspace; className: stri
 
 const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => void }) => {
   const navigate = useNavigate();
+  const [isPickingIcon, setPickingIcon] = useState(false);
   const sessions = useQuery(sessionsQuery(project.id));
   const [text, setText] = useState("");
   const goal = project.project?.goal ?? "";
@@ -299,10 +301,14 @@ const ProjectDetail = ({ project, onBack }: { project: Workspace; onBack: () => 
       <div className="proyectos-detail-grid">
         <div className="proyectos-detail-main">
           <h1 className="proyectos-title">
+            <button type="button" className="proyectos-title-icon" title="Cambiar el ícono" aria-label={`Cambiar el ícono de ${project.name}`} onClick={() => setPickingIcon(true)}>
+              <ProjectIcon project={project} />
+            </button>
             {project.name}
             {project.project?.example ? <em className="proyectos-pill">Proyecto de ejemplo</em> : null}
             <PinButton project={project} className="proyectos-pin is-title" />
           </h1>
+          {isPickingIcon ? <ProjectIconPicker project={project} onClose={() => setPickingIcon(false)} /> : null}
           {goal ? <p className="proyectos-goal">{goal}</p> : null}
           <form className="proyectos-composer" onSubmit={(event) => void start(event)}>
             <textarea
@@ -438,8 +444,8 @@ export const ProyectosView = () => {
               <PinButton project={project} className="proyectos-pin" />
               <button type="button" className="proyectos-card" onClick={() => setOpenId(project.id)}>
                 <span className="proyectos-card-top">
-                  <span className="proyectos-card-icon">
-                    <BoxIcon />
+                  <span className="proyectos-card-icon has-image">
+                    <ProjectIcon project={project} />
                   </span>
                   <strong>{project.name}</strong>
                 </span>

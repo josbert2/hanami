@@ -4,6 +4,7 @@ import { useProyectosStore } from "@/components/views/proyectos/proyectos-store"
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useCurrentView } from "@/hooks/use-current-view";
 import { useGoToView } from "@/hooks/use-go-to-view";
+import { ProjectIcon } from "@/components/views/proyectos/project-icon";
 import "@/styles/sidebar-proyectos.css";
 
 // «Proyectos» en la barra lateral, arriba de Workspaces (como en Claude): abre la lista de proyectos.
@@ -48,6 +49,7 @@ export const ProyectosLink = () => {
           return (
             <li key={project.id}>
               <button type="button" aria-current={isOpen ? "page" : undefined} title={project.name} onClick={() => openProject(project.id)}>
+                <ProjectIcon project={project} className="sidebar-proyectos-icon" />
                 <span>{project.name}</span>
               </button>
             </li>

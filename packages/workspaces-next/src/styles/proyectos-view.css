@@ -224,3 +224,27 @@ a.proyectos-icon-btn { text-decoration: none; }
 .proyectos-pin svg { width: 15px; height: 15px; transform: rotate(35deg); }
 .proyectos-pin.is-title { position: static; display: inline-grid; margin-left: 8px; vertical-align: 4px; opacity: 1; }
 .proyectos-card-wrap .proyectos-card-top { padding-right: 28px; }
+
+/* El ícono del proyecto (Kubai Icons): en sus tarjetas, en el título (clic para cambiarlo) y el selector. */
+.proyectos-card-icon.has-image img { width: 24px; height: 24px; object-fit: contain; }
+.proyectos-title-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-right: 12px; padding: 0; border: 1px solid var(--pv-line); border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)); vertical-align: -6px; cursor: pointer; transition: background-color 150ms ease-out, transform 150ms ease-out; }
+.proyectos-title-icon:hover { background-color: rgba(255, 255, 255, 0.06); }
+.proyectos-title-icon:active { transform: scale(0.96); }
+.proyectos-title-icon img { width: 28px; height: 28px; object-fit: contain; }
+.project-icon-picker { width: min(560px, calc(100vw - 32px)); max-height: min(560px, calc(100dvh - 64px)); padding: 0; border: 0; border-radius: 16px; background: #141518; color: var(--pv-ink, #f5f5f4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 80px rgba(0, 0, 0, 0.6); }
+.project-icon-picker[open] { display: flex; flex-direction: column; }
+.project-icon-picker::backdrop { background: rgba(0, 0, 0, 0.5); }
+.project-icon-picker header { display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+.project-icon-picker input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, 0.05); color: inherit; font: 400 14px Inter, system-ui, sans-serif; outline: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.project-icon-picker input:focus { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.project-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 4px; padding: 12px 14px; overflow-y: auto; }
+.project-icon-grid button { display: grid; place-items: center; aspect-ratio: 1; border: 0; border-radius: 10px; background: transparent; cursor: pointer; transition: background-color 120ms ease-out; }
+.project-icon-grid button:hover { background: rgba(255, 255, 255, 0.06); }
+.project-icon-grid button[aria-selected="true"] { background: rgba(255, 255, 255, 0.1); }
+.project-icon-grid img { width: 30px; height: 30px; object-fit: contain; }
+.project-icon-grid p { grid-column: 1 / -1; margin: 24px 0; color: rgba(245, 245, 244, 0.5); text-align: center; }
+.project-icon-picker footer { padding: 10px 14px; border-top: 1px solid rgba(255, 255, 255, 0.07); color: rgba(245, 245, 244, 0.45); font-size: 12px; }
+.project-icon-colors { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 14px 4px; }
+.project-icon-colors button { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); transition: transform 120ms ease-out, box-shadow 120ms ease-out; }
+.project-icon-colors button:hover { transform: scale(1.1); }
+.project-icon-colors button[aria-checked="true"] { box-shadow: 0 0 0 2px #141518, 0 0 0 4px rgba(255, 255, 255, 0.85); }

@@ -936,7 +936,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived", "lensScan"];
+  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived", "lensScan", "projectIcon", "projectIconColor"];
   const next = { ...workspaces[index] };
   // The project's page in dev (where the Lens toolbar runs): only http(s), or empty to forget it.
   if (changes.devUrl !== undefined) {
@@ -956,6 +956,9 @@ const updateWorkspace = (workspaceId, changes) => {
     next.mochiOutfit = [...new Set(ids.map(String).filter((id) => /^[a-zA-Z]{1,24}$/.test(id)))].slice(0, 4);
   }
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
+  // A project's icon: a Kubai Icons name (GET /api/kubai-icons/:name), or empty to go back to the default.
+  if (changes.projectIconColor !== undefined) next.projectIconColor = /^[0-9a-f]{6}$/i.test(String(changes.projectIconColor ?? "")) ? String(changes.projectIconColor).toLowerCase() : "";
+  if (changes.projectIcon !== undefined) next.projectIcon = /^[a-z0-9-]{1,80}$/.test(String(changes.projectIcon ?? "")) ? String(changes.projectIcon) : "";
   // Tareas for this workspace: on or off, and the space its tasks and notes go to ("" = its own project list)
   if (changes.tareas !== undefined) {
     const space = String(changes.tareas?.space ?? "").trim();
@@ -5458,6 +5461,38 @@ const route = async (request, response) => {
     const bot = listBots().find((entry) => entry.id === parts[2]);
     if (!bot) throw new HttpError(404, "Ese bot no existe");
     return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
+  }
+  // Íconos para los proyectos (Kubai Icons, MIT, https://icons.kubai.design): el catálogo (nombre, categoría, etiquetas)
+  // y cada SVG, que no cambia con la versión instalada.
+  if (parts[1] === "kubai-icons" && method === "GET") {
+    const base = join(dirname(fileURLToPath(import.meta.resolve("kubai-icons-static/package.json"))));
+    if (!parts[2]) {
+      response.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "max-age=86400" });
+      return response.end(readFileSync(join(base, "icons.json")));
+    }
+    const name = decodeURIComponent(parts[2]).replace(/\.svg$/, "");
+    if (!/^[a-z0-9-]{1,80}$/.test(name)) throw new HttpError(400, "Ícono inválido");
+    const file = join(base, "svg", `${name}.svg`);
+    if (!existsSync(file)) throw new HttpError(404, "Ese ícono no existe");
+    // ?c=RRGGBB: the icon in that color, with Kubai's own rule (color.js): every color is written against the
+    // reference blue #5393FF and moves to the accent by its relative lightness.
+    const accent = /^[0-9a-f]{6}$/i.test(url.searchParams.get("c") ?? "") ? url.searchParams.get("c").match(/../g).map((pair) => parseInt(pair, 16)) : null;
+    let svg = readFileSync(file, "utf8");
+    if (accent && accent.join() !== "83,147,255") {
+      const reference = [83, 147, 255];
+      svg = svg.replace(/#([0-9a-f]{6})\b/gi, (_, code) => {
+        const source = code.match(/../g).map((pair) => parseInt(pair, 16));
+        return `#${[0, 1, 2]
+          .map((channel) => {
+            const amount = channel === 2 ? (source[0] - reference[0]) / (255 - reference[0]) : (source[channel] - reference[channel]) / (255 - reference[channel]);
+            const value = amount >= 0 ? accent[channel] + (255 - accent[channel]) * amount : accent[channel] * (1 + amount);
+            return Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, "0");
+          })
+          .join("")}`;
+      });
+    }
+    response.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "max-age=604800, immutable", "X-Content-Type-Options": "nosniff" });
+    return response.end(svg);
   }
   // Proyectos (como en Claude): un workspace con carpeta propia en ~/.local/share/lens-workspaces/proyectos y un CLAUDE.md
   // con lo que quieres lograr, así cada chat del proyecto parte del mismo conocimiento. project: {...} lo deja fuera de la

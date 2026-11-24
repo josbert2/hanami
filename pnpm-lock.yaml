@@ -515,6 +515,9 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.288
         version: 0.3.288(@anthropic-ai/sdk@0.131.0(zod@4.4.2))(@modelcontextprotocol/sdk@1.32.0(zod@4.4.2))(zod@4.4.2)
+      kubai-icons-static:
+        specifier: 0.15.0
+        version: 0.15.0
       mysql2:
         specifier: ^3.24.5
         version: 3.24.5(@types/node@25.6.0)
@@ -5582,6 +5585,9 @@ packages:
     resolution: {integrity: sha512-ROCuphbA7kXT0KWJDbBPq32G+9qPCe1Wm6FNiiSyHOwg5D3uYUiRz+zeEQieWRM10brCyHEWPKZLOp5q6FIM3Q==}
     peerDependencies:
       react: '>=18'
+
+  kubai-icons-static@0.15.0:
+    resolution: {integrity: sha512-Nkgn0vaPujk/IjehYPyubgA18OQbgLN/ECCnk06LUgyeIbpMjOfM/BRHEi40XMD72nngeQEtV22aYKY/GrifTw==}
 
   kubai-icons@0.15.0:
     resolution: {integrity: sha512-qBnt+/hUwfA3Q//ECZMitcWbA3740Zdte3QH+858rOIQmDz/aGUlPAAllCx+dFBPnP7jeszErKiaUmhHfUopYQ==}
@@ -12414,6 +12420,8 @@ snapshots:
     dependencies:
       kubai-icons: 0.15.0
       react: 19.2.5
+
+  kubai-icons-static@0.15.0: {}
 
   kubai-icons@0.15.0: {}
 

@@ -15,3 +15,7 @@
 .sidebar.has-nav[data-mini] .sidebar-proyectos-pinned { display: none; }
 /* «Espacio» va pegado arriba de «Proyectos». */
 .sidebar-proyectos.is-espacio { margin-bottom: 0; }
+/* Cada fijado con su ícono (Kubai Icons) en la columna del cubo de «Proyectos»; el nombre queda donde estaba. */
+.sidebar-proyectos-pinned button { gap: 9px; padding-left: 7px; }
+.sidebar-proyectos-icon { flex: none; width: 18px; height: 18px; object-fit: contain; opacity: 0.85; transition: opacity 150ms ease-out; }
+.sidebar-proyectos-pinned button:is(:hover, [aria-current="page"]) .sidebar-proyectos-icon { opacity: 1; }

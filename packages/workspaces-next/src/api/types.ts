@@ -79,6 +79,9 @@ export interface Workspace {
   group?: string;
   icon?: string;
   pinned?: boolean;
+  // A project's icon (a Kubai Icons name); empty means the default cube.
+  projectIcon?: string;
+  projectIconColor?: string;
   sessionCount?: number;
   mochiColor?: string;
   mochiEmote?: string;
