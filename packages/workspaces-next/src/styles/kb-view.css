@@ -125,3 +125,15 @@
   .kb-prop { grid-template-columns: 110px minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .kb-article, .kb-editor, .kb-slash { animation: none; } }
+
+/* Borrar armado: el segundo clic borra. */
+.kb-btn.is-danger.is-armed { background: rgba(239, 68, 68, 0.16); color: #fca5a5; box-shadow: none; }
+/* Placeholder mientras carga otro artículo: la forma de la página con un brillo que pasa. */
+.kb-skeleton { display: flex; flex-direction: column; gap: 14px; max-width: 720px; margin: 0 auto; padding: 96px 48px; }
+.kb-skeleton span { height: 14px; border-radius: 6px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 100%) 0 0 / 200% 100%; animation: kb-skeleton 1.2s ease-in-out infinite; }
+.kb-skeleton .is-title { width: 60%; height: 38px; margin-bottom: 16px; border-radius: 8px; }
+.kb-skeleton .is-prop { width: 40%; height: 18px; }
+.kb-skeleton .is-prop:nth-of-type(4) { margin-bottom: 26px; }
+.kb-skeleton .is-short { width: 70%; }
+@keyframes kb-skeleton { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .kb-skeleton span { animation: none; } }

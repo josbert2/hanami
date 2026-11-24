@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
 import { foldText } from "@/components/composer/utils/fold-text";
-import { renderMarkdown } from "@/components/thread/markdown/render-markdown";
 import { relativeTime } from "@/utils/relative-time";
 import { KbEditor, type KbDraft } from "./kb-editor";
 import { KB_TYPES, type KbArticle, type KbType, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
@@ -26,6 +25,100 @@ const typeLabel = (type: KbType) => KB_TYPES.find((candidate) => candidate.id ==
 const draftOf = (article: KbArticle): Draft => ({ slug: article.slug, title: article.title, type: article.type, tags: article.tags.join(", "), workspace: article.workspace, body: article.body });
 const updatedAt = (iso: string) => relativeTime(Date.parse(iso));
 
+const sameDraft = (left: Draft, right: Draft) => (Object.keys(left) as (keyof Draft)[]).every((key) => left[key] === right[key]);
+const putArticle = (draft: Draft) =>
+  apiRequest<KbArticle>(`/kb/${encodeURIComponent(draft.slug ?? "")}`, { method: "PUT", body: { title: draft.title, type: draft.type, tags: draft.tags, workspace: draft.workspace, body: draft.body } });
+
+// Un artículo abierto se edita en el sitio, como una página de Notion: cada cambio se guarda solo al rato de dejar de
+// escribir (y al cambiar de artículo). Borrar pide un segundo clic en el mismo botón (sin window.confirm, que la app
+// de escritorio no muestra).
+const KbPage = ({ article, onDeleted }: { article: KbArticle; onDeleted: () => void }) => {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState(() => draftOf(article));
+  const [saved, setSaved] = useState(draft);
+  const [confirming, setConfirming] = useState(false);
+  const pending = useRef({ draft, saved });
+  pending.current = { draft, saved };
+  const save = useMutation({
+    mutationFn: putArticle,
+    onSuccess: (result, sent) => {
+      setSaved(sent);
+      queryClient.setQueryData(kbArticleQuery(article.slug).queryKey, result);
+      void queryClient.invalidateQueries({ queryKey: kbListQuery.queryKey, exact: true });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => apiRequest(`/kb/${encodeURIComponent(article.slug)}`, { method: "DELETE" }),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: kbArticleQuery(article.slug).queryKey });
+      void queryClient.invalidateQueries({ queryKey: kbListQuery.queryKey, exact: true });
+      onDeleted();
+    },
+  });
+  const isDirty = !sameDraft(draft, saved);
+
+  useEffect(() => {
+    if (!isDirty || !draft.title.trim()) return;
+    const timer = setTimeout(() => save.mutate(draft), 700);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, saved]);
+  // Lo que quedó sin guardar al irse a otro artículo, se guarda igual.
+  useEffect(
+    () => () => {
+      const { draft: last, saved: done } = pending.current;
+      if (!sameDraft(last, done) && last.title.trim()) void putArticle(last).then(() => queryClient.invalidateQueries({ queryKey: ["kb"] }));
+    },
+    [queryClient],
+  );
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = setTimeout(() => setConfirming(false), 3000);
+    return () => clearTimeout(timer);
+  }, [confirming]);
+
+  const status = save.isError ? "No se pudo guardar" : save.isPending ? "Guardando…" : isDirty ? "Sin guardar" : `Editado ${updatedAt(article.updated)}`;
+  return (
+    <KbEditor
+      draft={draft}
+      onChange={setDraft}
+      onTypeChange={(next) => setDraft({ ...draft, type: next })}
+      onSave={() => save.mutate(draft)}
+      onCancel={() => {}}
+      isSaving={save.isPending}
+      error={save.isError ? save.error.message : remove.isError ? remove.error.message : null}
+      autosave={{
+        status,
+        actions: (
+          <>
+            <a className="kb-btn is-ghost" href={`/api/kb/${article.slug}.md`} target="_blank" rel="noreferrer" title="La versión en Markdown, la que leen los agentes">
+              .md
+            </a>
+            <button type="button" className={`kb-btn ${confirming ? "is-danger is-armed" : "is-ghost"}`} disabled={remove.isPending} onClick={() => (confirming ? remove.mutate() : setConfirming(true))}>
+              {remove.isPending ? "Borrando…" : confirming ? "¿Borrar? Clic otra vez" : "Borrar"}
+            </button>
+          </>
+        ),
+      }}
+    />
+  );
+};
+
+// Mientras carga el artículo elegido: la forma de la página, sin texto.
+const KbSkeleton = () => (
+  <div className="kb-skeleton" aria-busy="true" aria-label="Cargando artículo">
+    <span className="is-title" />
+    <span className="is-prop" />
+    <span className="is-prop" />
+    <span className="is-prop" />
+    <span />
+    <span />
+    <span className="is-short" />
+    <span />
+    <span className="is-short" />
+  </div>
+);
+
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="11" cy="11" r="6.5" />
@@ -48,7 +141,7 @@ export const KbView = () => {
     return articles.filter((article) => (type === "all" || article.type === type) && words.every((word) => foldText(`${article.title} ${article.summary} ${article.tags.join(" ")} ${article.workspace}`).includes(word)));
   }, [articles, query, type]);
   const selected = openSlug && articles.some((article) => article.slug === openSlug) ? openSlug : shown[0]?.slug ?? null;
-  const article = useQuery({ ...kbArticleQuery(selected ?? ""), enabled: Boolean(selected) && !draft });
+  const article = useQuery({ ...kbArticleQuery(selected ?? ""), enabled: Boolean(selected) && !draft, staleTime: 30_000 });
 
   useEffect(() => {
     if (openSlug && list.data && !list.data.some((candidate) => candidate.slug === openSlug)) setOpenSlug(null);
@@ -67,14 +160,6 @@ export const KbView = () => {
       refresh();
     },
   });
-  const remove = useMutation({
-    mutationFn: (slug: string) => apiRequest(`/kb/${encodeURIComponent(slug)}`, { method: "DELETE" }),
-    onSuccess: () => {
-      setOpenSlug(null);
-      refresh();
-    },
-  });
-
   const counts = useMemo(() => Object.fromEntries(KB_TYPES.map((candidate) => [candidate.id, articles.filter((entry) => entry.type === candidate.id).length])), [articles]);
   const current = article.data;
 
@@ -154,55 +239,10 @@ export const KbView = () => {
             isSaving={save.isPending}
             error={save.isError ? save.error.message : null}
           />
-        ) : current ? (
-          <article className="kb-article" key={current.slug}>
-            <header>
-              <p className="kb-meta">
-                <span className={`kb-type is-${current.type}`}>{typeLabel(current.type)}</span>
-                {current.workspace ? <span>{current.workspace}</span> : null}
-                <span>Actualizado {updatedAt(current.updated)}</span>
-                {current.source ? <span>De {current.source}</span> : null}
-              </p>
-              <h2>{current.title}</h2>
-              {current.tags.length ? (
-                <p className="kb-tags">
-                  {current.tags.map((tag) => (
-                    <button key={tag} type="button" onClick={() => setQuery(tag)}>
-                      {tag}
-                    </button>
-                  ))}
-                </p>
-              ) : null}
-              <div className="kb-article-actions">
-                <button type="button" className="kb-btn" title="También con doble clic sobre el texto" onClick={() => setDraft(draftOf(current))}>
-                  Editar
-                </button>
-                <a className="kb-btn" href={`/api/kb/${current.slug}.md`} target="_blank" rel="noreferrer" title="La versión en Markdown, la que leen los agentes">
-                  .md
-                </a>
-                <button
-                  type="button"
-                  className="kb-btn is-danger"
-                  disabled={remove.isPending}
-                  onClick={() => {
-                    if (window.confirm(`¿Borrar «${current.title}»?`)) remove.mutate(current.slug);
-                  }}
-                >
-                  Borrar
-                </button>
-              </div>
-            </header>
-            {/* Doble clic sobre el texto entra a editarlo (salvo en un enlace o al seleccionar dentro de código). */}
-            <div
-              className="kb-doc"
-              onDoubleClick={(event) => {
-                if (event.target instanceof Element && event.target.closest("a, pre")) return;
-                window.getSelection()?.removeAllRanges();
-                setDraft(draftOf(current));
-              }}
-              dangerouslySetInnerHTML={{ __html: renderMarkdown(current.body) }}
-            />
-          </article>
+        ) : current && current.slug === selected ? (
+          <KbPage key={current.slug} article={current} onDeleted={() => setOpenSlug(null)} />
+        ) : selected && article.isFetching ? (
+          <KbSkeleton />
         ) : (
           <div className="kb-empty">
             <h2>{articles.length ? "Elige un artículo" : "Lo que ya se resolvió, en un solo lugar"}</h2>

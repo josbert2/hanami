@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { workspacesQuery } from "@/api/queries";
 import { KB_TYPES, type KbArticle, type KbType } from "./kb-queries";
 import { filterBlocks, matchSlash, type SlashBlock, SlashMenu, slashOptionId } from "./slash-menu";
@@ -18,6 +18,8 @@ interface KbEditorProps {
   onCancel: () => void;
   isSaving: boolean;
   error: string | null;
+  // Un artículo que ya existe se edita en el sitio y se guarda solo: sin Cancelar/Guardar, con su estado y acciones.
+  autosave?: { status: string; actions: ReactNode };
 }
 
 interface SlashState {
@@ -76,7 +78,7 @@ const FolderIcon = () => (
   </svg>
 );
 
-export const KbEditor = ({ draft, onChange, onTypeChange, onSave, onCancel, isSaving, error }: KbEditorProps) => {
+export const KbEditor = ({ draft, onChange, onTypeChange, onSave, onCancel, isSaving, error, autosave }: KbEditorProps) => {
   const [initial] = useState(draft);
   const isDirty = (Object.keys(draft) as (keyof KbDraft)[]).some((key) => draft[key] !== initial[key]);
   const canSave = Boolean(draft.title.trim()) && !isSaving;
@@ -110,7 +112,7 @@ export const KbEditor = ({ draft, onChange, onTypeChange, onSave, onCancel, isSa
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
         save();
-      } else if (event.key === "Escape" && !isDirty) {
+      } else if (event.key === "Escape" && !isDirty && !autosave) {
         event.preventDefault();
         onCancel();
       }
@@ -161,14 +163,20 @@ export const KbEditor = ({ draft, onChange, onTypeChange, onSave, onCancel, isSa
           <span className="kb-editor-crumb-title">{draft.title.trim() || (draft.slug ? "Sin título" : "Nuevo artículo")}</span>
         </p>
         <span className="kb-editor-status" aria-live="polite">
-          {isSaving ? "Guardando…" : isDirty ? "Sin guardar" : ""}
+          {autosave ? autosave.status : isSaving ? "Guardando…" : isDirty ? "Sin guardar" : ""}
         </span>
-        <button type="button" className="kb-btn is-ghost" onClick={onCancel} title={isDirty ? "Descartar los cambios" : "Salir (Esc)"}>
-          Cancelar
-        </button>
-        <button type="submit" className="kb-btn is-primary" disabled={!canSave} title="Guardar (Ctrl+S)">
-          {isSaving ? "Guardando…" : "Guardar"}
-        </button>
+        {autosave ? (
+          autosave.actions
+        ) : (
+          <>
+            <button type="button" className="kb-btn is-ghost" onClick={onCancel} title={isDirty ? "Descartar los cambios" : "Salir (Esc)"}>
+              Cancelar
+            </button>
+            <button type="submit" className="kb-btn is-primary" disabled={!canSave} title="Guardar (Ctrl+S)">
+              {isSaving ? "Guardando…" : "Guardar"}
+            </button>
+          </>
+        )}
       </header>
 
       <div className="kb-page">
@@ -234,7 +242,7 @@ export const KbEditor = ({ draft, onChange, onTypeChange, onSave, onCancel, isSa
         <textarea
           ref={bodyRef}
           className="kb-page-body"
-          autoFocus={Boolean(draft.slug)}
+          autoFocus={Boolean(draft.slug) && !autosave}
           value={draft.body}
           placeholder="Escribe, o usa / para un bloque…"
           aria-label="Contenido"
