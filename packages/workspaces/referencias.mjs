@@ -1,5 +1,5 @@
 // Referencias: the mockups taken apart into fichas the agents look at before designing. Each ficha is one frame of a
-// mockup (a variant or a state, marked with data-frame): its capture, the pattern it solves, its anatomy and the
+// mockup (a variant or a state, marked with data-frame) or one of its big blocks (table, header, empty state, form): its capture, the pattern it solves, its anatomy and the
 // decision behind it. They are references, not templates: an agent reads the capture and the anatomy and designs
 // again, and only opens the HTML for an exact detail.
 import { spawn } from "node:child_process";
@@ -16,6 +16,8 @@ const MOCKUP_ID_PATTERN = /^[\w-]+$/;
 const VIEWPORT_WIDTH = 1440;
 const CAPTURE_MAX_HEIGHT = 2400;
 const FRAMES_PER_MOCKUP = 24;
+const PIECES_PER_MOCKUP = 40;
+const PIECE_TEXT_MAX = 600;
 const FRAME_TEXT_MAX = 1500;
 const SEARCH_LIMIT = 3;
 
@@ -111,19 +113,81 @@ const openChrome = async () => {
   }
 };
 
-// the frames worth a ficha: the ones with no frame inside (a state of a variant, or a variant with no states)
+// the frames worth a ficha: the ones with no frame inside (a state of a variant, or a variant with no states). Each one
+// comes followed by its big blocks (table, header, empty state, form), cut on their own so a search for «tabla» finds
+// the table and not the whole screen around it.
 const MEASURE = `(() => {
   const leaves = [...document.querySelectorAll("[data-frame]")].filter((el) => !el.querySelector("[data-frame]"));
   const seen = new Map();
-  return leaves.slice(0, ${FRAMES_PER_MOCKUP}).map((el) => {
+  const items = [];
+  let pieces = 0;
+  const textOf = (el) => (el.innerText || "").replace(/\\s+/g, " ").trim();
+  const boxOf = (el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height };
+  };
+  const fields = "input:not([type=hidden]), select, textarea";
+  const blockOf = (el, frame) => {
+    let node = el;
+    while (node.parentElement && node.parentElement !== frame && getComputedStyle(node).display.startsWith("inline")) node = node.parentElement;
+    return node;
+  };
+  const findPieces = (frame) => {
+    const found = [];
+    const table = [...frame.querySelectorAll("table, [role=grid], [role=table]")].sort((a, b) => b.offsetHeight * b.offsetWidth - a.offsetHeight * a.offsetWidth)[0];
+    if (table) found.push(["tabla", table]);
+    // the header: a <header>, else the widest band around the first title that stays short (under a third of the frame)
+    let header = frame.querySelector("header, [role=banner]");
+    const heading = frame.querySelector("h1, h2, h3");
+    if (!header && heading) {
+      const limit = frame.getBoundingClientRect().height / 3;
+      for (let node = heading; node && node !== frame && node.getBoundingClientRect().height < limit; node = node.parentElement) header = node;
+    }
+    if (header) found.push(["cabecera", header]);
+    let form = frame.querySelector("form");
+    if (!form) {
+      const first = frame.querySelector(fields);
+      for (let node = first?.parentElement; node && node !== frame; node = node.parentElement) {
+        if (node.querySelectorAll(fields).length >= 2) {
+          form = node;
+          break;
+        }
+      }
+    }
+    if (form) found.push(["formulario", form]);
+    const empty =
+      frame.querySelector("[class*=empty i], [class*=vacio i], [data-empty]") ??
+      [...frame.querySelectorAll("p, h2, h3, h4, strong, b")]
+        .filter((el) => /no hay|todav[ií]a no|a[uú]n no|sin resultados|nada (que|por)|vac[ií]o/i.test(el.textContent))
+        .map((el) => blockOf(el, frame).closest("section, article, div") ?? el)[0];
+    if (empty) found.push(["vacío", empty]);
+    const frameBox = frame.getBoundingClientRect();
+    const used = new Set();
+    return found.filter(([, el]) => {
+      const box = el.getBoundingClientRect();
+      const big = box.width >= 200 && box.height >= 80;
+      const notWhole = box.width * box.height < frameBox.width * frameBox.height * 0.85;
+      if (!big || !notWhole || used.has(el)) return false;
+      used.add(el);
+      return true;
+    });
+  };
+  for (const el of leaves.slice(0, ${FRAMES_PER_MOCKUP})) {
+    const box = boxOf(el);
+    if (box.width <= 40 || box.height <= 40) continue;
     const name = el.getAttribute("data-frame").trim();
     const count = (seen.get(name) ?? 0) + 1;
     seen.set(name, count);
     const parent = el.parentElement?.closest("[data-frame]")?.getAttribute("data-frame") ?? "";
-    const box = el.getBoundingClientRect();
-    const text = (el.innerText || "").replace(/\\s+/g, " ").trim();
-    return { name: count > 1 ? name + " " + count : name, parent, x: box.x + scrollX, y: box.y + scrollY, width: box.width, height: box.height, text, html: el.outerHTML };
-  }).filter((frame) => frame.width > 40 && frame.height > 40);
+    const frameIndex = items.length;
+    items.push({ name: count > 1 ? name + " " + count : name, parent, ...box, text: textOf(el), html: el.outerHTML });
+    for (const [pieza, piece] of findPieces(el)) {
+      if (pieces >= ${PIECES_PER_MOCKUP}) break;
+      pieces++;
+      items.push({ name: items[frameIndex].name, parent, pieza, of: frameIndex, ...boxOf(piece), text: textOf(piece), html: piece.outerHTML });
+    }
+  }
+  return items;
 })()`;
 
 const captureFrames = async (mockupId) => {
@@ -150,15 +214,22 @@ const captureFrames = async (mockupId) => {
 
 // ── The fichas' words: one call per mockup, the pattern, anatomy and decision of each frame ──
 
-const fichasPrompt = (meta, frames) => `Eres un director de diseño que cataloga referencias de UI. Te paso los frames de un mockup (cada uno es una pantalla, variante o estado). Para cada frame escribe una ficha que sirva de referencia a otro diseñador: qué problema resuelve y cómo, sin copiar textos.
+const fichasPrompt = (meta, frames) => `Eres un director de diseño que cataloga referencias de UI. Te paso los frames de un mockup (cada uno es una pantalla, variante o estado) y, debajo de algunos, sus piezas grandes recortadas aparte (tabla, cabecera, vacío, formulario). Para cada frame y cada pieza escribe una ficha que sirva de referencia a otro diseñador: qué problema resuelve y cómo, sin copiar textos.
 
 Pedido del mockup: ${meta.pedido ?? ""}
 ${meta.pagina ? `Página: ${meta.pagina}` : ""}
 
 Frames:
-${frames.map((frame, index) => `[${index}] «${frame.name}»${frame.parent ? ` (dentro de «${frame.parent}»)` : ""}: ${frame.text.slice(0, FRAME_TEXT_MAX)}`).join("\n\n")}
+${frames
+  .map((frame, index) =>
+    frame.pieza
+      ? `[${index}] pieza «${frame.pieza}» de [${frame.of}]: ${frame.text.slice(0, PIECE_TEXT_MAX)}`
+      : `[${index}] «${frame.name}»${frame.parent ? ` (dentro de «${frame.parent}»)` : ""}: ${frame.text.slice(0, FRAME_TEXT_MAX)}`,
+  )
+  .join("\n\n")}
 
-Responde SOLO un JSON, un arreglo con un objeto por frame, en el mismo orden:
+En una pieza, el patrón y la anatomía hablan solo de esa pieza y el tipo es el de la pieza.
+Responde SOLO un JSON, un arreglo con un objeto por frame o pieza, en el mismo orden:
 [{"i": 0, "patron": "nombre corto del patrón, p. ej. «Tabla densa con acciones por fila»", "tipo": "pantalla | tabla | lista | tarjeta | formulario | detalle | vacío | cargando | error | navegación | cabecera | modal | panel | gráfico | otro", "anatomia": ["parte: qué es y cómo va (jerarquía, qué destaca)", "…"], "decision": "por qué está resuelto así, en una o dos frases", "etiquetas": ["palabras", "para", "buscar"]}]
 En español neutro. Anatomía de 3 a 6 puntos.`;
 
@@ -196,9 +267,13 @@ export const extractReferencias = async (mockupId, ask) => {
     mkdirSync(DIRECTORY, { recursive: true });
     const kept = readIndex().filter((ficha) => ficha.mockupId !== mockupId);
     for (const old of readdirSync(DIRECTORY).filter((name) => name.startsWith(`${mockupId}--`))) rmSync(join(DIRECTORY, old), { force: true });
+    const idOf = (index) => {
+      const frame = frames[index];
+      return `${mockupId}--${String(index).padStart(2, "0")}-${slug(frame.pieza ? `${frame.pieza} ${frame.name}` : frame.name)}`;
+    };
     const added = frames.map((frame, index) => {
       const about = words.find((word) => Number(word.i) === index) ?? {};
-      const id = `${mockupId}--${String(index).padStart(2, "0")}-${slug(frame.name)}`;
+      const id = idOf(index);
       writeFileSync(join(DIRECTORY, `${id}.webp`), frame.image);
       writeFileSync(join(DIRECTORY, `${id}.html`), frame.html);
       return {
@@ -209,7 +284,9 @@ export const extractReferencias = async (mockupId, ask) => {
         proyecto: projectOf(meta),
         pedido: meta.pedido ?? "",
         patron: String(about.patron ?? frame.name).slice(0, 120),
-        tipo: String(about.tipo ?? "otro").slice(0, 30),
+        tipo: frame.pieza ?? String(about.tipo ?? "otro").slice(0, 30),
+        pieza: frame.pieza ?? null,
+        padre: frame.pieza ? idOf(frame.of) : null,
         anatomia: (Array.isArray(about.anatomia) ? about.anatomia : []).map(String).slice(0, 8),
         decision: String(about.decision ?? "").slice(0, 600),
         etiquetas: (Array.isArray(about.etiquetas) ? about.etiquetas : []).map(String).slice(0, 12),

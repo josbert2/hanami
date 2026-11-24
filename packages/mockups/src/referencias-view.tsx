@@ -17,6 +17,9 @@ export interface Ficha {
   pedido: string;
   patron: string;
   tipo: string;
+  /** a block cut out of a frame (tabla, cabecera, vacío, formulario), with the id of the frame's ficha */
+  pieza?: string | null;
+  padre?: string | null;
   anatomia: string[];
   decision: string;
   etiquetas: string[];
@@ -97,7 +100,8 @@ const FichaSheet = ({ ficha, onClose, onRemove }: { ficha: Ficha | null; onClose
             </header>
             <h2>{ficha.patron}</h2>
             <p className="ref-sheet-source">
-              {ficha.proyecto || "Sin proyecto"} · {ficha.variante ? `${ficha.variante} › ${ficha.frame}` : ficha.frame}
+              {ficha.proyecto || "Sin proyecto"} · {ficha.pieza ? `${capitalize(ficha.pieza)} de ` : ""}
+              {ficha.variante ? `${ficha.variante} › ${ficha.frame}` : ficha.frame}
             </p>
             {ficha.decision ? (
               <section>
