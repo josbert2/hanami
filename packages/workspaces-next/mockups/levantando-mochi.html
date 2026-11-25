@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspaces · Levantando con Mochi</title>
+<style>
+  /* Mockup de workspaces-desktop/ui/index.html. Misma función: Rust navega cuando backend e interfaz responden;
+     a los 45 s el texto pasa a "tardando". Mochi es el real: vendor/mochi-engine.js (Coucou, MIT) dibujado en canvas.
+     Los objetos de la escena (servidor, enchufe, teclado, reloj) sólo animan transform y opacity. */
+  :root {
+    color-scheme: dark;
+    --ground: #141414;
+    --page: #0b0b0b;
+    --raised: #1b1b1d;
+    --ink: #ededed;
+    --dim: #8a8a8a;
+    --faint: #5c5c5c;
+    --accent: #8e61e3;
+    --accent-ink: #b99bf2;
+    --hair: rgba(255, 255, 255, 0.07);
+    --hair-strong: rgba(255, 255, 255, 0.12);
+    /* Spring suave sin rebote */
+    --spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --k: 1; /* multiplicador de duración (panel) */
+    --display: "Segoe UI Variable Display", "SF Pro Display", "Inter Display", system-ui, sans-serif;
+    --text: "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 var(--text); -webkit-font-smoothing: antialiased; }
+  body { padding: 40px 24px 120px; display: grid; gap: 40px; justify-items: center; overflow-x: hidden; }
+  .page-title { margin: 0; width: min(960px, 100%); font: 600 18px/1.2 var(--display); letter-spacing: -0.01em; }
+
+  /* ---------- Marco (ventana de Tauri) ---------- */
+  .shot { width: min(960px, 100%); display: grid; gap: 12px; margin: 0; }
+  .shot > figcaption { font-size: 12px; color: var(--faint); padding-left: 2px; }
+  .shot > figcaption b { color: var(--dim); font-weight: 500; }
+  .window {
+    position: relative; height: 560px; border-radius: 12px; background: var(--ground);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 40px 80px -40px rgba(0, 0, 0, 0.9);
+    display: grid; place-items: center; overflow: hidden;
+  }
+
+  /* ---------- Pantalla de carga ---------- */
+  .boot { display: grid; justify-items: center; text-align: center; padding: 0 24px; width: 100%; max-width: 460px; }
+  h2 { margin: 18px 0 0; font: 600 22px/1.2 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+  .detail { margin: 8px 0 0; color: var(--dim); max-width: 360px; text-wrap: pretty; }
+  .elapsed { margin-top: 14px; font: 500 12px/1 var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; }
+
+  /* Entrada: sube y aparece en cascada (60 ms entre piezas) */
+  .rise { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .entering .rise { animation: rise calc(260ms * var(--k)) var(--spring) both; animation-delay: calc(var(--i, 0) * 60ms * var(--k)); }
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+  /* Salida (estado listo): se va hacia arriba y se desvanece, Rust ya navega */
+  .boot.leaving { opacity: 0; transform: translateY(-8px) scale(0.985); transition: opacity calc(240ms * var(--k)) ease-out, transform calc(240ms * var(--k)) var(--spring); }
+  @media (prefers-reduced-motion: reduce) { .boot.leaving { transform: none; } }
+
+  /* ---------- Escena ---------- */
+  .scene { position: relative; width: 380px; height: 220px; }
+  .scene canvas { position: absolute; left: 50%; top: 26px; width: 220px; height: 220px; margin-left: -110px; cursor: pointer; z-index: 2; }
+  .floor { position: absolute; left: 50%; bottom: 14px; width: 300px; height: 1px; margin-left: -150px; background: var(--hair); }
+  .shadow { position: absolute; left: 50%; bottom: 9px; width: 96px; height: 10px; margin-left: -48px; border-radius: 50%; background: rgba(0, 0, 0, 0.45); z-index: 1; }
+  .prop { position: absolute; z-index: 1; color: var(--dim); }
+  .prop svg { display: block; overflow: visible; }
+
+  /* Servidor a la derecha */
+  .server { right: 18px; bottom: 15px; }
+  .server .body { fill: var(--raised); stroke: var(--hair-strong); }
+  .server .slot { stroke: rgba(255, 255, 255, 0.1); stroke-linecap: round; }
+  .server .led-off { fill: #2a2a2e; }
+  .server .led { fill: var(--accent-ink); opacity: 0; }
+  .server .socket { fill: #0e0e10; stroke: var(--hair-strong); }
+
+  /* Enchufe + cable: el grupo entero se desliza dentro del zócalo */
+  .plug .cable { fill: none; stroke: #3a3a40; stroke-width: 3; stroke-linecap: round; }
+  .plug .head { fill: #2c2c31; stroke: var(--hair-strong); }
+  .plug .pin { fill: #9a9aa2; }
+  .spark { stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
+
+  /* Teclado delante de Mochi */
+  .keyboard { left: 50%; bottom: 10px; margin-left: -62px; z-index: 3; }
+  .keyboard .base { fill: #202024; stroke: var(--hair-strong); }
+  .keyboard .key { fill: #2e2e34; }
+  .keyboard .key.hot { fill: #3a3a42; }
+
+  /* Reloj a la izquierda */
+  .clock { left: 22px; bottom: 15px; }
+  .clock .face { fill: var(--raised); stroke: var(--hair-strong); }
+  .clock .tick { stroke: rgba(255, 255, 255, 0.18); stroke-linecap: round; }
+  .clock .hand { stroke: var(--ink); stroke-linecap: round; }
+  .clock .hand.min { stroke: var(--accent-ink); }
+  .clock .pin { fill: var(--ink); }
+
+  /* Anillos de "listo" */
+  .rings { position: absolute; left: 50%; top: 50%; width: 150px; height: 150px; margin: -82px 0 0 -75px; z-index: 0; pointer-events: none; }
+  .rings i { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--accent); opacity: 0; }
+
+  /* ---------- Animaciones de escena (sólo con movimiento permitido) ---------- */
+  /* Arrancando · periodo 5,2 s */
+  .s-start { --p: 5200ms; }
+  @media (prefers-reduced-motion: no-preference) {
+    .run.s-start .plug { animation: plugIn calc(var(--p) * var(--k)) var(--spring) infinite; }
+    .run.s-start .spark { animation: spark calc(var(--p) * var(--k)) ease-out infinite; }
+    .run.s-start .led { animation: ledOn calc(var(--p) * var(--k)) ease-out infinite; animation-delay: calc(var(--d) * 90ms * var(--k)); }
+    .run.s-start .keyboard { animation: kbIn calc(var(--p) * var(--k)) var(--spring) infinite; }
+    .run.s-start .key.hot { animation: press calc(360ms * var(--k)) ease-in-out infinite; animation-delay: calc(var(--d) * 90ms * var(--k)); }
+  }
+  @keyframes plugIn {
+    0%, 6% { transform: translateX(-22px); }
+    18%, 92% { transform: translateX(0); }
+    100% { transform: translateX(-22px); }
+  }
+  @keyframes spark { 0%, 17% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1); } 28%, 100% { opacity: 0; transform: scale(1.25); } }
+  @keyframes ledOn { 0%, 22% { opacity: 0; } 28%, 90% { opacity: 1; } 96%, 100% { opacity: 0; } }
+  @keyframes kbIn { 0%, 26% { opacity: 0; transform: translateY(10px); } 34%, 90% { opacity: 1; transform: translateY(0); } 98%, 100% { opacity: 0; transform: translateY(10px); } }
+  @keyframes press { 0%, 100% { transform: translateY(0); opacity: 1; } 50% { transform: translateY(1.5px); opacity: 0.55; } }
+  /* Sin movimiento: enchufado, luces encendidas, teclado quieto */
+  @media (prefers-reduced-motion: reduce) { .s-start .led { opacity: 1; } }
+
+  /* Tardando · periodo 9 s */
+  .s-slow { --p: 9000ms; }
+  .s-slow .led { opacity: 0.35; }
+  .s-slow .led.beat { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .run.s-slow .hand.min { animation: spin calc(var(--p) * var(--k)) linear infinite; }
+    .run.s-slow .hand.hour { animation: spin calc(var(--p) * 12 * var(--k)) linear infinite; }
+    .run.s-slow .led.beat { animation: beat calc(2400ms * var(--k)) ease-in-out infinite; }
+    .run.s-slow .clock { animation: nudge calc(var(--p) * var(--k)) var(--spring) infinite; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes beat { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+  /* El reloj "suena" un instante cuando Mochi se despierta (fin del ciclo) */
+  @keyframes nudge { 0%, 88% { transform: translateY(0); } 91% { transform: translateY(-3px); } 94%, 100% { transform: translateY(0); } }
+
+  /* Listo · periodo 4,4 s */
+  .s-done { --p: 4400ms; }
+  .s-done .led { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .run.s-done .rings i { animation: ring calc(var(--p) * var(--k)) var(--spring) infinite; animation-delay: calc(var(--d) * 140ms * var(--k)); }
+  }
+  @keyframes ring { 0%, 4% { opacity: 0; transform: scale(0.7); } 10% { opacity: 0.6; } 34%, 100% { opacity: 0; transform: scale(1.25); } }
+
+  /* Pausa global (control visible, WCAG 2.2.2) */
+  .paused *, .paused *::before, .paused *::after { animation-play-state: paused !important; }
+
+  /* ---------- Ruta del log ---------- */
+  .log {
+    margin-top: 18px; display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 12px; max-width: 100%;
+    border-radius: 10px; background: var(--raised); box-shadow: 0 0 0 1px var(--hair);
+  }
+  .log code { font: 500 12px/1 var(--mono); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    position: relative; width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 0; border-radius: 7px;
+    background: transparent; color: var(--dim); cursor: pointer;
+    transition: background-color 150ms ease-out, color 150ms ease-out, transform calc(150ms * var(--k)) var(--spring);
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+  .icon-btn:active { transform: scale(0.94); }
+  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon-btn svg { position: absolute; width: 15px; height: 15px; transition: opacity calc(180ms * var(--k)) ease-out, transform calc(220ms * var(--k)) var(--spring); }
+  .icon-btn .ok { opacity: 0; transform: scale(0.6); color: var(--accent-ink); }
+  .icon-btn.done .ok { opacity: 1; transform: scale(1); }
+  .icon-btn.done .cp { opacity: 0; transform: scale(0.6); }
+  @media (prefers-reduced-motion: reduce) { .icon-btn:active, .icon-btn svg { transform: none !important; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* ---------- Panel de motion ---------- */
+  .panel {
+    position: fixed; right: 16px; bottom: 16px; z-index: 10; width: 232px; padding: 12px; display: grid; gap: 10px;
+    border-radius: 12px; background: #1a1a1c; box-shadow: 0 0 0 1px var(--hair-strong), 0 18px 40px -12px rgba(0, 0, 0, 0.8);
+    font-size: 12px; color: var(--dim);
+  }
+  .panel strong { color: var(--ink); font-weight: 600; font-size: 12.5px; }
+  .panel .row { display: flex; gap: 6px; }
+  .panel button {
+    flex: 1; height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: #26262a; color: var(--ink); font: inherit; cursor: pointer;
+    transition: background-color 150ms ease-out, transform calc(150ms * var(--k)) var(--spring);
+  }
+  .panel button:hover { background: #303036; }
+  .panel button:active { transform: scale(0.96); }
+  .panel button:focus-visible, .panel input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .panel label { display: grid; gap: 6px; }
+  .panel .lab { display: flex; justify-content: space-between; }
+  .panel output { font: 500 12px/1 var(--mono); color: var(--ink); }
+  .panel input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+</style>
+</head>
+<body>
+<h1 class="page-title">Levantando con Mochi</h1>
+
+<!-- 1 · Arrancando -->
+<figure class="shot">
+  <figcaption><b>Arrancando</b> · hasta que backend e interfaz responden</figcaption>
+  <div class="window">
+    <div class="boot entering" data-scene="start">
+      <div class="scene s-start run rise" style="--i:0">
+        <div class="floor"></div><div class="shadow"></div>
+        <canvas aria-label="Mochi enchufa el servidor y se pone a teclear" role="img"></canvas>
+        <div class="prop server">
+          <svg width="150" height="92" viewBox="-86 0 150 92" aria-hidden="true">
+            <g class="plug">
+              <path class="cable" d="M-140 74 C -110 74 -100 60 -40 60 L -14 60"/>
+              <rect class="head" x="-16" y="53" width="14" height="14" rx="3"/>
+              <rect class="pin" x="-3" y="56" width="4" height="2.4" rx="1"/>
+              <rect class="pin" x="-3" y="61.6" width="4" height="2.4" rx="1"/>
+            </g>
+            <g class="spark" style="transform-origin:0 60px">
+              <path d="M-4 50 l-3 -6 M2 49 l2 -7 M-6 70 l-4 5"/>
+            </g>
+            <rect class="body" x="0.5" y="4.5" width="60" height="86" rx="9"/>
+            <rect class="socket" x="-2" y="54" width="6" height="12" rx="2"/>
+            <line class="slot" x1="12" y1="22" x2="48" y2="22" stroke-width="2"/>
+            <line class="slot" x1="12" y1="32" x2="48" y2="32" stroke-width="2"/>
+            <line class="slot" x1="12" y1="42" x2="38" y2="42" stroke-width="2"/>
+            <circle class="led-off" cx="16" cy="76" r="3.2"/><circle class="led" style="--d:0" cx="16" cy="76" r="3.2"/>
+            <circle class="led-off" cx="27" cy="76" r="3.2"/><circle class="led" style="--d:1" cx="27" cy="76" r="3.2"/>
+            <circle class="led-off" cx="38" cy="76" r="3.2"/><circle class="led" style="--d:2" cx="38" cy="76" r="3.2"/>
+          </svg>
+        </div>
+        <div class="prop keyboard">
+          <svg width="124" height="30" viewBox="0 0 124 30" aria-hidden="true">
+            <rect class="base" x="0.5" y="0.5" width="123" height="29" rx="7"/>
+            <g>
+              <rect class="key" x="8" y="6" width="12" height="7" rx="2"/><rect class="key hot" style="--d:0" x="23" y="6" width="12" height="7" rx="2"/>
+              <rect class="key" x="38" y="6" width="12" height="7" rx="2"/><rect class="key hot" style="--d:3" x="53" y="6" width="12" height="7" rx="2"/>
+              <rect class="key" x="68" y="6" width="12" height="7" rx="2"/><rect class="key hot" style="--d:1" x="83" y="6" width="12" height="7" rx="2"/>
+              <rect class="key" x="98" y="6" width="18" height="7" rx="2"/>
+              <rect class="key" x="8" y="16" width="18" height="7" rx="2"/><rect class="key hot" style="--d:2" x="29" y="16" width="56" height="7" rx="2"/>
+              <rect class="key" x="88" y="16" width="12" height="7" rx="2"/><rect class="key hot" style="--d:4" x="103" y="16" width="13" height="7" rx="2"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+      <h2 class="rise" style="--i:1">Levantando Workspaces</h2>
+      <p class="detail rise" style="--i:2" role="status">Arranco el backend y la interfaz dentro de WSL si no estaban corriendo.</p>
+      <div class="elapsed rise" style="--i:3" data-elapsed="0">0:00</div>
+    </div>
+  </div>
+</figure>
+
+<!-- 2 · Tardando -->
+<figure class="shot">
+  <figcaption><b>Tardando</b> · a partir de los 45 s</figcaption>
+  <div class="window">
+    <div class="boot entering" data-scene="slow">
+      <div class="scene s-slow run rise" style="--i:0">
+        <div class="floor"></div><div class="shadow"></div>
+        <canvas aria-label="Mochi mira el reloj, bosteza y se queda dormido" role="img"></canvas>
+        <div class="prop clock">
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <circle class="face" cx="32" cy="32" r="29.5"/>
+            <line class="tick" x1="32" y1="8" x2="32" y2="12" stroke-width="2"/>
+            <line class="tick" x1="56" y1="32" x2="52" y2="32" stroke-width="2"/>
+            <line class="tick" x1="32" y1="56" x2="32" y2="52" stroke-width="2"/>
+            <line class="tick" x1="8" y1="32" x2="12" y2="32" stroke-width="2"/>
+            <g transform="translate(32 32)">
+              <g class="hand hour" style="transform:rotate(300deg)"><line x1="0" y1="0" x2="0" y2="-12" stroke-width="3"/></g>
+              <g class="hand min"><line x1="0" y1="2" x2="0" y2="-19" stroke-width="2"/></g>
+            </g>
+            <circle class="pin" cx="32" cy="32" r="2.4"/>
+          </svg>
+        </div>
+        <div class="prop server">
+          <svg width="150" height="92" viewBox="-86 0 150 92" aria-hidden="true">
+            <g class="plug"><path class="cable" d="M-140 74 C -110 74 -100 60 -40 60 L -14 60"/>
+              <rect class="head" x="-16" y="53" width="14" height="14" rx="3"/>
+              <rect class="pin" x="-3" y="56" width="4" height="2.4" rx="1"/><rect class="pin" x="-3" y="61.6" width="4" height="2.4" rx="1"/></g>
+            <rect class="body" x="0.5" y="4.5" width="60" height="86" rx="9"/>
+            <rect class="socket" x="-2" y="54" width="6" height="12" rx="2"/>
+            <line class="slot" x1="12" y1="22" x2="48" y2="22" stroke-width="2"/>
+            <line class="slot" x1="12" y1="32" x2="48" y2="32" stroke-width="2"/>
+            <line class="slot" x1="12" y1="42" x2="38" y2="42" stroke-width="2"/>
+            <circle class="led-off" cx="16" cy="76" r="3.2"/><circle class="led" cx="16" cy="76" r="3.2"/>
+            <circle class="led-off" cx="27" cy="76" r="3.2"/><circle class="led beat" cx="27" cy="76" r="3.2"/>
+            <circle class="led-off" cx="38" cy="76" r="3.2"/>
+          </svg>
+        </div>
+      </div>
+      <h2 class="rise" style="--i:1">Está tardando más de lo normal</h2>
+      <p class="detail rise" style="--i:2" role="status">Sigo intentando. Los logs quedan en WSL.</p>
+      <div class="log rise" style="--i:3">
+        <code>/tmp/workspaces-desktop-*.log</code>
+        <button class="icon-btn" type="button" aria-label="Copiar ruta" data-copy="/tmp/workspaces-desktop-*.log">
+          <svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/></svg>
+          <svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        </button>
+        <span class="sr" aria-live="polite"></span>
+      </div>
+      <div class="elapsed rise" style="--i:4" data-elapsed="45">0:45</div>
+    </div>
+  </div>
+</figure>
+
+<!-- 3 · Listo -->
+<figure class="shot">
+  <figcaption><b>Listo</b> · backend e interfaz responden, justo antes de abrir</figcaption>
+  <div class="window">
+    <div class="boot entering" data-scene="done">
+      <div class="scene s-done run rise" style="--i:0">
+        <div class="floor"></div><div class="shadow"></div>
+        <div class="rings"><i style="--d:0"></i><i style="--d:1"></i></div>
+        <canvas aria-label="Mochi da una vuelta y celebra" role="img"></canvas>
+        <div class="prop server">
+          <svg width="150" height="92" viewBox="-86 0 150 92" aria-hidden="true">
+            <g class="plug"><path class="cable" d="M-140 74 C -110 74 -100 60 -40 60 L -14 60"/>
+              <rect class="head" x="-16" y="53" width="14" height="14" rx="3"/>
+              <rect class="pin" x="-3" y="56" width="4" height="2.4" rx="1"/><rect class="pin" x="-3" y="61.6" width="4" height="2.4" rx="1"/></g>
+            <rect class="body" x="0.5" y="4.5" width="60" height="86" rx="9"/>
+            <rect class="socket" x="-2" y="54" width="6" height="12" rx="2"/>
+            <line class="slot" x1="12" y1="22" x2="48" y2="22" stroke-width="2"/>
+            <line class="slot" x1="12" y1="32" x2="48" y2="32" stroke-width="2"/>
+            <line class="slot" x1="12" y1="42" x2="38" y2="42" stroke-width="2"/>
+            <circle class="led-off" cx="16" cy="76" r="3.2"/><circle class="led" cx="16" cy="76" r="3.2"/>
+            <circle class="led-off" cx="27" cy="76" r="3.2"/><circle class="led" cx="27" cy="76" r="3.2"/>
+            <circle class="led-off" cx="38" cy="76" r="3.2"/><circle class="led" cx="38" cy="76" r="3.2"/>
+          </svg>
+        </div>
+      </div>
+      <h2 class="rise" style="--i:1">Listo</h2>
+      <p class="detail rise" style="--i:2" role="status">Abriendo Workspaces.</p>
+    </div>
+  </div>
+</figure>
+
+<aside class="panel" aria-label="Controles de animación">
+  <strong>Repetir</strong>
+  <div class="row">
+    <button type="button" data-replay="start">Arrancando</button>
+    <button type="button" data-replay="slow">Tardando</button>
+    <button type="button" data-replay="done">Listo</button>
+  </div>
+  <label>
+    <span class="lab"><span>Duración</span><output id="kOut">1,0×</output></span>
+    <input id="k" type="range" min="0.5" max="2" step="0.1" value="1">
+  </label>
+  <button type="button" id="pause">Pausar</button>
+</aside>
+
+<script>
+/* Mochi engine from Coucou (https://github.com/Louis-CFM/coucou), MIT License. Bundled as window.MochiEngine. */
+var MochiEngine=(()=>{var I=Object.defineProperty;var W=Object.getOwnPropertyDescriptor;var x=Object.getOwnPropertyNames;var tt=Object.prototype.hasOwnProperty;var et=(r,t,i)=>t in r?I(r,t,{enumerable:!0,configurable:!0,writable:!0,value:i}):r[t]=i;var it=(r,t)=>{for(var i in t)I(r,i,{get:t[i],enumerable:!0})},st=(r,t,i,e)=>{if(t&&typeof t=="object"||typeof t=="function")for(let s of x(t))!tt.call(r,s)&&s!==i&&I(r,s,{get:()=>t[s],enumerable:!(e=W(t,s))||e.enumerable});return r};var nt=r=>st(I({},"__esModule",{value:!0}),r);var h=(r,t,i)=>et(r,typeof t!="symbol"?t+"":t,i);var pt={};it(pt,{BOT_STATES:()=>N,BotEngine:()=>G});var n={out:r=>1-Math.pow(1-r,3),inOut:r=>r<.5?4*r*r*r:1-Math.pow(-2*r+2,3)/2,back:r=>1+2.7*Math.pow(r-1,3)+1.7*Math.pow(r-1,2),lin:r=>r,easeIn:r=>r*r*r},P=(r,t,i)=>r+(t-r)*i;function at(r,t,i,e){let s=o=>(1-o)**2*3*o*r+3*(1-o)*o*o*i+o**3,a=o=>(1-o)**2*3*o*t+3*(1-o)*o*o*e+o**3;return o=>{let d=0,l=1,u=o;for(let c=0;c<12;c++)s(u)<o?d=u:l=u,u=(d+l)/2;return a(u)}}var ft=at(.45,0,.2,1);var ot=["peek","open","close","hover","blip","slap","annoyed","dizzy","greet","work","finish","error","approval","question","approve","gulp","tick","send","love","pop","proud","wink","yawn","attach","think","search","rate","sleep"],R=class{constructor(){h(this,"enabled",!0);h(this,"volume",.12);h(this,"ctx",null);h(this,"master",null);h(this,"buffers",new Map);h(this,"loading",null);h(this,"idleTimer",null)}preload(){return this.loading?this.loading:(this.loading=(async()=>{let t=window.AudioContext??window.webkitAudioContext;if(!t)return;let i=new t;this.ctx=i;let e=i.createGain();e.gain.value=this.volume,e.connect(i.destination),this.master=e,await Promise.all(ot.map(async s=>{try{let a=await fetch(`/sounds/${s}.wav`);if(!a.ok)return;let o=await i.decodeAudioData(await a.arrayBuffer());this.buffers.set(s,o)}catch{}}))})(),this.loading)}resume(){this.idleTimer!=null&&(window.clearTimeout(this.idleTimer),this.idleTimer=null),this.ctx?.resume()}idle(){!this.ctx||this.ctx.state!=="running"||this.idleTimer!=null||(this.idleTimer=window.setTimeout(()=>{this.idleTimer=null,this.ctx?.suspend()},1500))}setVolume(t){this.volume=Math.max(0,Math.min(.2,t)),this.master&&(this.master.gain.value=this.volume)}setEnabled(t){this.enabled=t}play(t){if(!this.enabled)return;let i=this.ctx,e=this.master,s=this.buffers.get(t);if(!i||!e||!s)return;this.idleTimer!=null&&(window.clearTimeout(this.idleTimer),this.idleTimer=null),i.state==="suspended"&&i.resume();let a=i.createBufferSource();a.buffer=s,a.connect(e),a.start()}},z=new R;var rt=.25,ht=.27,lt=.37,ct=-.12,q=[.929,.929,.937],_=[.769,.773,.792],ut="rgb(26,20,18)",mt="rgb(16,19,26)",f={idle:[.902,.914,.933],working:[.231,.62,1],thinking:[.545,.361,.965],searching:[.388,.396,.949],approval:[.961,.647,.141],question:[.133,.827,.933],error:[.957,.314,.369],finished:[.204,.831,.6],ratelimit:[.984,.573,.235],sleeping:[.58,.635,.722],dizzy:[.957,.447,.714]},k={bounces:!1,scans:!1,breathes:!1,zz:!1,sweat:!1,look:null,tilt:0},N={idle:{...k,color:f.idle,tint:0,eye:"pill",badge:null},working:{...k,color:f.working,tint:.72,eye:"pill",badge:{kind:"dots",color:f.working}},thinking:{...k,color:f.thinking,tint:.72,eye:"pill",badge:{kind:"dots",color:f.thinking},look:[.55,.55]},searching:{...k,color:f.searching,tint:.72,eye:"pill",badge:{kind:"dots",color:f.searching},scans:!0},approval:{...k,color:f.approval,tint:.78,eye:"wide",badge:{kind:"bang",color:f.approval},bounces:!0},question:{...k,color:f.question,tint:.75,eye:"pill",badge:{kind:"question",color:f.question},tilt:.17},error:{...k,color:f.error,tint:.78,eye:"flat",badge:{kind:"dot",color:f.error}},finished:{...k,color:f.finished,tint:.35,eye:"happy",badge:{kind:"dot",color:f.finished}},ratelimit:{...k,color:f.ratelimit,tint:.72,eye:"tired",badge:{kind:"dot",color:f.ratelimit},sweat:!0},sleeping:{...k,color:f.sleeping,tint:.32,eye:"closed",badge:null,breathes:!0,zz:!0},dizzy:{...k,color:f.dizzy,tint:.7,eye:"spiral",badge:null}};var K={love:"heart",surprised:"dot",proud:"star",wink:"wink",yawn:"tired",happy:"happy",annoyed:"line"},v=()=>performance.now()/1e3;var T=(r,t=1)=>`rgba(${Math.round(r[0]*255)},${Math.round(r[1]*255)},${Math.round(r[2]*255)},${t})`,L=(r,t,i)=>[P(r[0],t[0],i),P(r[1],t[1],i),P(r[2],t[2],i)];function B(r,t,i,e,s,a){let o=Math.max(0,Math.min(a,e/2,s/2));r.beginPath(),r.moveTo(t+o,i),r.arcTo(t+e,i,t+e,i+s,o),r.arcTo(t+e,i+s,t,i+s,o),r.arcTo(t,i+s,t,i,o),r.arcTo(t,i,t+e,i,o),r.closePath()}function $(r,t){r.beginPath(),r.moveTo(0,t*.38),r.bezierCurveTo(-t*1.05,-t*.15,-t*.5,-t*.95,0,-t*.38),r.bezierCurveTo(t*.5,-t*.95,t*1.05,-t*.15,0,t*.38),r.closePath()}function U(r,t,i){r.beginPath();for(let e=0;e<10;e++){let s=e%2?i:t,a=-Math.PI/2+e*Math.PI/5;r.lineTo(Math.cos(a)*s,Math.sin(a)*s)}r.closePath()}var H='system-ui, "Segoe UI Variable Text", "Segoe UI", sans-serif',G=class{constructor(){h(this,"isMini",!1);h(this,"bodyColor",null);h(this,"yaw",0);h(this,"pitch",0);h(this,"roll",0);h(this,"tilt",0);h(this,"open",1);h(this,"sx",1);h(this,"sy",1);h(this,"oy",0);h(this,"ox",0);h(this,"tint",0);h(this,"morph",0);h(this,"hands",0);h(this,"blush",0);h(this,"es",1);h(this,"badgeS",0);h(this,"tgYaw",0);h(this,"tgPitch",0);h(this,"tgTilt",0);h(this,"tgSy",1);h(this,"tgSx",1);h(this,"tgEs",1);h(this,"particleOverhang",0);h(this,"slotH",0);h(this,"slotHTarget",0);h(this,"slotHVel",0);h(this,"isChewing",!1);h(this,"col",f.idle);h(this,"colT",f.idle);h(this,"state","idle");h(this,"cfg",N.idle);h(this,"eyeOverride",null);h(this,"eyeOverrideUntil",0);h(this,"permanentEye",null);h(this,"permanentEmote",null);h(this,"miniNextBehavior",0);h(this,"badge",null);h(this,"badgeKey","none");h(this,"badgeToken",0);h(this,"tweens",new Map);h(this,"locks",new Set);h(this,"particles",[]);h(this,"lookX",0);h(this,"lookY",0);h(this,"lastTime",v());h(this,"t0",v()-Math.random()*5);h(this,"nextBlink",v()+1.5+Math.random()*2);h(this,"waveUntil",0);h(this,"waveStart",0);h(this,"greetToken",0);h(this,"lastAmbient",0);h(this,"slapTimes",[]);h(this,"miniLookTarget",{x:0,y:0});h(this,"miniLookNextTime",0);h(this,"onDizzy",null)}setState(t,i=!1){if(this.state===t&&!i)return;let e=this.state;switch(this.state=t,this.cfg=N[t],this.colT=this.cfg.color,this.locks.has("tint")||(this.tint=this.cfg.tint),this.locks.has("tilt")||(this.tgTilt=this.cfg.tilt),this.setBadge(this.cfg.badge),t){case"finished":this.doRoll(950,1),setTimeout(()=>this.emit("spark",5),500);break;case"error":this.anim("ox",[[.08,50,n.out],[-.08,70,n.inOut],[.05,70,n.inOut],[0,90,n.out]]);break;case"approval":this.anim("oy",[[-.2,150,n.out],[0,300,n.back]]);break;case"dizzy":this.doRoll(1300,2);break;case"question":this.blink();break;case"ratelimit":this.emit("sweat",1);break;default:(e!=="idle"||t!=="idle")&&this.blink()}}setBadge(t){let i=t?`${t.kind}-${t.color.join(",")}`:"none";if(i===this.badgeKey)return;this.badgeKey=i;let e=++this.badgeToken;this.anim("badgeS",[[0,90,n.inOut]]),setTimeout(()=>{e===this.badgeToken&&(this.badge=t,t&&this.anim("badgeS",[[1,280,n.back]]))},100)}blink(){this.locks.has("open")||this.anim("open",[[.06,70,n.inOut],[1,130,n.out]])}squash(){this.anim("sy",[[.78,70,n.out],[1.1,130,n.out],[1,170,n.inOut]]),this.anim("sx",[[1.16,70,n.out],[.95,130,n.out],[1,170,n.inOut]])}gulp(){this.slotHTarget=.42,setTimeout(()=>{this.slotHTarget=0,this.isChewing=!0,setTimeout(()=>{this.isChewing=!1},800)},460),this.anim("sy",[[.78,80,n.out],[1.18,130,n.out],[1,220,n.back]]),this.anim("sx",[[1.28,80,n.out],[.92,130,n.out],[1,220,n.back]]),this.blink()}slap(){if(this.interruptGreet(),this.state==="dizzy")return;let t=v();this.slapTimes=this.slapTimes.filter(i=>t-i<1.7),this.slapTimes.push(t),z.play("slap"),this.squash(),this.slapTimes.length>=3?(this.slapTimes=[],this.onDizzy?.()):(this.eyeOverride="line",this.eyeOverrideUntil=t+.8,setTimeout(()=>z.play("annoyed"),60))}doRoll(t,i){this.roll=0,this.anim("roll",[[Math.PI*2*i,t,n.inOut]],()=>{this.roll=0})}greet(){let t=v(),i=++this.greetToken;this.waveStart=t+.45,this.waveUntil=t+1.55,this.eyeOverride="happy",this.eyeOverrideUntil=t+2,this.anim("oy",[[-.06,220,n.out],[0,220,n.back]]),setTimeout(()=>{this.greetToken===i&&(this.anim("hands",[[1,280,n.out]]),this.anim("sy",[[.95,100,n.out],[1,260,n.back]]),this.anim("sx",[[1.04,100,n.out],[1,260,n.back]]),z.play("greet"))},250),setTimeout(()=>{this.greetToken===i&&this.blink()},550),setTimeout(()=>{this.greetToken===i&&this.blink()},1500),setTimeout(()=>{this.greetToken===i&&(this.waveUntil=0,this.anim("hands",[[0,200,n.inOut]]))},1550),setTimeout(()=>{this.greetToken===i&&(this.eyeOverride="happy",this.eyeOverrideUntil=v()+.3)},1750)}interruptGreet(){this.hands<=.01&&v()>=this.waveUntil||(this.greetToken++,this.waveUntil=0,this.waveStart=0,this.anim("hands",[[0,150,n.inOut]]))}setPermanentEmote(t){if(this.permanentEmote=t,t==="wink"){this.miniNextBehavior=v()+.8+Math.random()*1.7;return}this.permanentEye=t?K[t]:null,this.permanentEye?(this.eyeOverride=this.permanentEye,this.eyeOverrideUntil=Number.POSITIVE_INFINITY):this.eyeOverrideUntil===Number.POSITIVE_INFINITY&&(this.eyeOverride=null,this.eyeOverrideUntil=0),this.miniNextBehavior=v()+.8+Math.random()*1.7}triggerEmote(t,i=1.8){let e=v();switch(this.eyeOverride=K[t],this.eyeOverrideUntil=e+i,t){case"love":this.anim("blush",[[1,300,n.out],[1,(i-.6)*1e3,n.lin],[0,300,n.inOut]]),this.emit("heart",4),this.anim("oy",[[-.1,160,n.out],[0,300,n.back]]);break;case"surprised":this.anim("oy",[[-.3,140,n.out],[0,380,n.back]]),this.anim("es",[[1.25,120,n.out],[1,500,n.inOut]]);break;case"proud":this.emit("star",5),this.anim("tilt",[[-.14,220,n.out],[-.14,(i-.5)*1e3,n.lin],[0,280,n.inOut]]),this.anim("blush",[[.7,250,n.out],[.7,(i-.5)*1e3,n.lin],[0,300,n.inOut]]);break;case"wink":this.anim("tilt",[[.12,160,n.out],[.12,(i-.4)*1e3,n.lin],[0,240,n.inOut]]);break;case"yawn":this.anim("sy",[[1.12,500,n.inOut],[1,500,n.inOut]]),this.anim("sx",[[.94,500,n.inOut],[1,500,n.inOut]]),setTimeout(()=>{this.eyeOverride="closed",this.emit("z",2)},700);break;case"happy":this.anim("blush",[[.6,200,n.out],[0,600,n.inOut]]);break;case"annoyed":this.eyeOverride="line",this.eyeOverrideUntil=e+.8,setTimeout(()=>z.play("annoyed"),60);break}}emit(t,i){for(let e=0;e<i;e++){let s=t==="z";this.particles.push({type:t,x:(Math.random()-.5)*.9+(s?.55:0),y:-.7-Math.random()*.2,vx:(Math.random()-.5)*.35+(s?.18:0),vy:-(.45+Math.random()*.35),age:-e*.14,life:1.3+Math.random()*.5,rot:Math.random()*Math.PI*2,size:.15+Math.random()*.08})}}animateMorph(t,i){let e=i??(t>.5?550:650);this.anim("morph",[[t,e,n.inOut]])}resetMorph(){this.tweens.delete("morph"),this.locks.delete("morph"),this.morph=0}get busy(){return this.tweens.size>0||this.particles.length>0||this.cfg.bounces||this.cfg.scans||this.cfg.breathes||this.cfg.zz||this.cfg.sweat||this.isMini||Math.abs(this.tgYaw-this.yaw)>.002||Math.abs(this.tgPitch-this.pitch)>.002||Math.abs(this.tgTilt-this.tilt)>.002||Math.abs(this.tgSy-this.sy)>.002||Math.abs(this.tgSx-this.sx)>.002||Math.abs(this.tgEs-this.es)>.002||this.slotH>.001||Math.abs(this.slotHVel)>.001||Math.abs(this.col[0]-this.colT[0])>.003||Math.abs(this.col[1]-this.colT[1])>.003||Math.abs(this.col[2]-this.colT[2])>.003}anim(t,i,e){this.tweens.set(t,{prop:t,keys:i,index:0,from:this[t],startMs:performance.now(),onComplete:e}),this.locks.add(t)}update(t){let i=v(),e=performance.now();for(let m of[...this.tweens.values()]){let g=m.keys[m.index],y=Math.min(1,Math.max(0,(e-m.startMs)/g[1]));this[m.prop]=m.from+(g[0]-m.from)*g[2](y),y>=1&&(m.from=g[0],m.index+=1,m.startMs=e,m.index>=m.keys.length&&(this.tweens.delete(m.prop),this.locks.delete(m.prop),m.onComplete?.()))}let s=i-this.t0,a=this.lookX*.62,o=this.lookY*.5;if(this.cfg.look&&(a=a*.35+this.cfg.look[0]*.55,o=o*.3+this.cfg.look[1]*.5),this.cfg.scans&&(a=Math.sin(s*2.6)*.6,o=-.06),this.state==="sleeping"&&(a=0,o=-.14),this.state==="dizzy"&&(a=Math.sin(s*9)*.25),this.isMini&&!this.cfg.look&&!this.cfg.scans&&this.state!=="sleeping"&&this.state!=="dizzy"&&(i>this.miniLookNextTime&&(this.miniLookTarget={x:-.88+Math.random()*1.76,y:-.55+Math.random()*1},this.miniLookNextTime=i+.5+Math.random()*1.5),a=this.miniLookTarget.x*.62,o=this.miniLookTarget.y*.5),this.tgYaw=a,this.tgPitch=o,this.tgTilt=this.cfg.tilt,i>this.waveStart&&i<this.waveUntil){let m=i-this.waveStart;this.tgTilt=-.06+Math.sin(2*Math.PI*1.2*m)*.07}let d=this.cfg.bounces?-Math.abs(Math.sin(s*5.2))*.07:0,l=1-Math.pow(8e-4,t);if(this.locks.has("oy")||(this.oy+=(d-this.oy)*l),this.cfg.breathes){let m=this.isMini?.07:.035;this.tgSy=1+Math.sin(s*1.8)*m,this.tgSx=1-Math.sin(s*1.8)*m*.57}else this.isMini?(this.tgSy=1+Math.sin(s*2.2)*.04,this.tgSx=1-Math.sin(s*2.2)*.02):(this.tgSy=1,this.tgSx=1);this.isMini&&i>this.miniNextBehavior&&this.doMiniBehaviorLoop();let u=1-Math.pow(.0025,t);this.locks.has("yaw")||(this.yaw+=(this.tgYaw-this.yaw)*u),this.locks.has("pitch")||(this.pitch+=(this.tgPitch-this.pitch)*u),this.locks.has("tilt")||(this.tilt+=(this.tgTilt-this.tilt)*l),this.locks.has("sy")||(this.sy+=(this.tgSy-this.sy)*l),this.locks.has("sx")||(this.sx+=(this.tgSx-this.sx)*l),this.locks.has("es")||(this.es+=(this.tgEs-this.es)*l),this.col=L(this.col,this.colT,1-Math.pow(.002,t)),i>this.nextBlink&&(this.state!=="sleeping"&&this.state!=="dizzy"&&(this.blink(),Math.random()<.22&&setTimeout(()=>this.blink(),230)),this.nextBlink=i+2.2+Math.random()*3.2),this.eyeOverride&&i>this.eyeOverrideUntil&&(this.eyeOverride=this.permanentEye,this.permanentEye&&(this.eyeOverrideUntil=Number.POSITIVE_INFINITY)),i-this.lastAmbient>1.3&&(this.lastAmbient=i,this.cfg.zz&&this.emit("z",1),!this.isMini&&this.cfg.sweat&&Math.random()<.5&&this.emit("sweat",1));for(let m of this.particles)m.age+=t;this.particles=this.particles.filter(m=>m.age<m.life);let c=2*Math.PI/.25,p=c*c*(this.slotHTarget-this.slotH)-2*.6*c*this.slotHVel;this.slotHVel+=p*t,this.slotH=Math.max(0,this.slotH+this.slotHVel*t),this.lastTime=i}doMiniBehaviorLoop(){let t=v();switch(this.permanentEmote){case"happy":if(this.locks.has("oy")){this.miniNextBehavior=t+.4;return}this.anim("oy",[[-.3,120,n.out],[.03,200,n.inOut],[0,160,n.back]]),this.anim("sy",[[.82,80,n.out],[1.18,130,n.out],[.88,160,n.inOut],[1,200,n.back]]),this.anim("sx",[[1.15,80,n.out],[.88,130,n.out],[1.06,160,n.inOut],[1,200,n.back]]),this.miniNextBehavior=t+2.2+Math.random()*1.2;break;case"annoyed":if(this.locks.has("yaw")){this.miniNextBehavior=t+.5;return}this.anim("yaw",[[-.65,50,n.out],[.65,90,n.inOut],[-.5,80,n.inOut],[.4,75,n.inOut],[-.2,70,n.inOut],[0,140,n.out]]),this.miniNextBehavior=t+3+Math.random()*2.5;break;case"wink":this.eyeOverride="wink",this.eyeOverrideUntil=t+.55,this.anim("tilt",[[.13,100,n.out],[.13,320,n.lin],[0,200,n.inOut]]),this.miniNextBehavior=t+2.2+Math.random()*2;break;case"love":this.emit("heart",2),this.anim("tilt",[[-.1,180,n.out],[.1,340,n.inOut],[0,220,n.inOut]]),this.miniNextBehavior=t+2.6+Math.random()*1.5;break;default:this.miniNextBehavior=t+3+Math.random()*2}}draw(t,i,e){let s=i*.3,a=s*1.14,o=s*.88,d=i/2+this.ox*s,l=e/2+this.particleOverhang/2+this.oy*s+s*.06;this.drawHandsBehind(t,s,a,o,d,l),t.save(),t.translate(d,l),this.tilt!==0&&t.rotate(this.tilt),t.scale(this.sx,this.sy);let u=this.bodyPath(a,o,s);this.drawBody(t,u,s,a,o);let c=Math.max(this.blush,this.tint*.5)*(1-this.morph);if(c>.01){t.save(),t.clip(u);let b=Math.sin(this.yaw)*a*.8;t.fillStyle=`rgba(255,120,150,${.5*c})`;for(let p of[-1,1])t.beginPath(),t.ellipse(p*a*.55+b,o*.2,s*.17,s*.1,0,0,Math.PI*2),t.fill();t.restore()}this.drawEyes(t,u,s,a,o),this.morph>.05&&this.drawMouth(t,u,s),t.restore(),this.badge&&this.badgeS>.01&&this.morph<.25&&this.drawBadge(t,this.badge,s,d,l),this.drawParticles(t,s,d,l)}bodyPath(t,i,e){let a=.7407407407407407,o=e*1,d=e*.94,l=e*.42,u=new Path2D,c=this.morph;for(let b=0;b<=72;b++){let p=b/72*Math.PI*2,m=Math.cos(p),g=Math.sin(p),y=t*(m>=0?Math.pow(m,a):-Math.pow(-m,a)),M=i*(g>=0?Math.pow(g,a):-Math.pow(-g,a)),S=y,w=M;if(c>=.005){let O=dt(m,g,o,d,l);S=P(y,O.x,c),w=P(M,O.y,c)}b===0?u.moveTo(S,w):u.lineTo(S,w)}return u.closePath(),u}drawBody(t,i,e,s,a){if(this.bodyColor){t.fillStyle=T(this.bodyColor,1),t.fill(i);return}let o=t.createLinearGradient(s*.7,-a*.85,-s*.8,a*.9);o.addColorStop(0,T(q)),o.addColorStop(1,T(_)),t.fillStyle=o,t.fill(i);let d=this.tint*(1-this.morph);if(d>.01){let c=t.createLinearGradient(0,a,0,-a);c.addColorStop(0,T(this.col,.72*d)),c.addColorStop(1,T(this.col,0)),t.fillStyle=c,t.fill(i)}let l=t.createRadialGradient(0,0,e*.15,0,0,e*1.25);l.addColorStop(0,"rgba(0,0,0,0)"),l.addColorStop(.6,"rgba(0,0,0,0)"),l.addColorStop(1,"rgba(0,0,0,0.2)"),t.fillStyle=l,t.fill(i);let u=t.createRadialGradient(s*.34,-a*.46,0,s*.34,-a*.46,e*.42);u.addColorStop(0,"rgba(255,255,255,0.55)"),u.addColorStop(1,"rgba(255,255,255,0)"),t.fillStyle=u,t.fill(i)}drawEyes(t,i,e,s,a){let o=this.eyeOverride??this.cfg.eye;this.morph>.5&&(this.isChewing?o="happy":(this.slotHTarget>.05||this.slotH>.1)&&(o="cup")),t.save(),t.clip(i);let d=this.isMini?mt:ut;t.fillStyle=d,t.strokeStyle=d;for(let l of[-1,1]){let u=l*lt+this.yaw,c=ct+this.pitch+this.roll;c=((c+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;let b=Math.cos(c);if(Math.cos(u)*b<=.04)continue;let p=Math.sin(u)*b*s,m=-Math.sin(c)*a+(this.morph>0?a*.14*this.morph:0),g=P(Math.max(.18,Math.cos(u)),1,this.morph*.7),y=P(Math.max(.18,b),1,this.morph*.7),M=this.isMini?1.9:1,S=e*rt*this.es*M,w=e*ht*this.es*M;t.save(),t.translate(p,m),t.scale(g,y),this.drawEyeShape(t,o,S,w,l,d),t.restore()}t.restore()}drawEyeShape(t,i,e,s,a,o){let d=v();switch(i){case"wide":this.drawEyeShape(t,"pill",e*1.16,s*1.12,a,o);break;case"pill":{let l=Math.max(s*this.open,e*.3);B(t,-e/2,-l/2,e,l,Math.min(e/2,l/2)),t.fill();break}case"dot":t.beginPath(),t.arc(0,0,e*.45,0,Math.PI*2),t.fill();break;case"line":t.rotate(-a*.2),B(t,-e*.78,-e*.21,e*1.56,e*.42,e*.21),t.fill();break;case"flat":B(t,-e*.72,-e*.2,e*1.44,e*.4,e*.2),t.fill();break;case"happy":t.lineWidth=e*.5,t.lineCap="round",t.beginPath(),t.arc(0,s*.18,e*.82,Math.PI*1.12,Math.PI*1.88),t.stroke();break;case"closed":t.lineWidth=e*.36,t.lineCap="round",t.beginPath(),t.arc(0,-s*.08,e*.78,Math.PI*.15,Math.PI*.85),t.stroke();break;case"spiral":{t.lineWidth=e*.22,t.lineCap="round",t.beginPath();for(let l=0;l<4.4*Math.PI;l+=.2){let u=e*.06+l*e*.058,c=l+d*9*a,b=Math.cos(c)*u,p=Math.sin(c)*u;l===0?t.moveTo(b,p):t.lineTo(b,p)}t.stroke();break}case"heart":t.fillStyle="#FF4D6D",$(t,e*1.2),t.fill(),t.fillStyle=o;break;case"star":t.fillStyle="#F7B32B",t.rotate(d*1.5*a),U(t,e*1.05,e*.46),t.fill(),t.fillStyle=o;break;case"tired":B(t,-e/2,-s*.02,e,s*.38,e/2),t.fill(),B(t,-e*.62,-s*.1,e*1.24,e*.22,e*.11),t.fill();break;case"wink":if(a<0){let l=Math.max(s*this.open,e*.3);B(t,-e/2,-l/2,e,l,Math.min(e/2,l/2)),t.fill()}else t.lineWidth=e*.5,t.lineCap="round",t.beginPath(),t.arc(0,s*.18,e*.82,Math.PI*1.12,Math.PI*1.88),t.stroke();break;case"cup":{let l=Math.max(s*this.open,e*.3),u=Math.min(e/2,l/2);t.beginPath(),t.moveTo(-e/2,-l/2),t.lineTo(e/2,-l/2),t.lineTo(e/2,l/2-u),t.quadraticCurveTo(e/2,l/2,e/2-u,l/2),t.lineTo(-e/2+u,l/2),t.quadraticCurveTo(-e/2,l/2,-e/2,l/2-u),t.closePath(),t.fill();break}}}drawMouth(t,i,e){let s=this.morph,a=e*1.8*s,o=this.slotH*e*s,d=-a/2,l=-e*(.88+.06*s),u=l+e*.08*s;if(t.save(),t.clip(i),t.strokeStyle=`rgba(255,255,255,${.55*s})`,t.lineWidth=1,t.lineCap="round",t.beginPath(),t.moveTo(-e*.9*s,l+1),t.lineTo(e*.9*s,l+1),t.stroke(),o>.8){let c=Math.min(a/2,o/2),b=t.createLinearGradient(0,u,0,u+o);if(b.addColorStop(0,"rgb(7,8,10)"),b.addColorStop(1,"rgb(16,19,26)"),B(t,d,u,a,o,c),t.fillStyle=b,t.fill(),o>4){let p=Math.min(c,(a-2)/2);t.strokeStyle=`rgba(255,255,255,${.28*s})`,t.beginPath(),t.moveTo(d+p,u+o-.5),t.lineTo(d+a-p,u+o-.5),t.stroke()}}t.restore()}drawHandsBehind(t,i,e,s,a,o){if(this.hands<=.01||this.isMini||i<=14)return;let d=v(),l=2*s,u=.3*s*this.hands,c=.26*s*this.hands,b=e*this.sx,p=s*this.sy,m=d>=this.waveStart&&this.waveStart>0&&d<this.waveUntil;for(let g of[-1,1]){let y,M,S=0;if(g>0&&m){let C=d-this.waveStart,j=Math.min(1,C/.18),D=1-Math.pow(1-j,3),A=b*1.08,F=p*.7,Z=Math.cos(13*C)*.06*l,J=-Math.sin(13*C)*.14*l,Q=b*1.1+Z,X=-p*.15+J;y=A+(Q-A)*D,M=F+(X-F)*D,S=(-.5+Math.sin(13*C)*.35)*D}else if(g<0&&m){let C=d-this.waveStart;y=-b*1.08,M=p*.7+Math.sin(6*C)*.04*l}else y=g*b*1.08,M=p*.7;let w=Math.cos(this.tilt),O=Math.sin(this.tilt),Y=a+w*y-O*M,V=o+O*y+w*M;t.save(),t.translate(Y,V),S!==0&&t.rotate(S);let E=t.createLinearGradient(u*.7,-c*.85,-u*.8,c*.9);this.bodyColor?(E.addColorStop(0,T(L(this.bodyColor,[1,1,1],.35))),E.addColorStop(1,T(this.bodyColor))):(E.addColorStop(0,T(q)),E.addColorStop(1,T(_))),t.beginPath(),t.ellipse(0,0,u,c,0,0,Math.PI*2),t.fillStyle=E,t.fill(),t.strokeStyle="rgba(0,0,0,0.08)",t.lineWidth=1,t.stroke(),t.restore()}}drawBadge(t,i,e,s,a){let o=this.badgeS*(this.isMini?1.25:1),d=s-e*.72*this.sx,l=a-e*.72*this.sy,u=v();t.save(),t.translate(d,l),t.scale(o,o);let c=T(i.color);if(i.kind==="dots")if(this.isMini){let b=u*2.4%1,p=e*.22*(1+.25*Math.sin(b*Math.PI*2));t.fillStyle="#000",t.beginPath(),t.arc(0,0,e*.2,0,Math.PI*2),t.fill(),t.fillStyle=c,t.beginPath(),t.arc(0,0,p,0,Math.PI*2),t.fill()}else{let b=e*.72,p=e*.36;B(t,-b/2,-p/2,b,p,p/2),t.fillStyle=c,t.fill();for(let m=0;m<3;m++){let g=((u*2.4-m*.22)%1+1)%1,y=e*.055*(1+.4*Math.max(0,Math.sin(g*Math.PI*2)));t.fillStyle="#fff",t.beginPath(),t.arc((m-1)*e*.18,0,y,0,Math.PI*2),t.fill()}}else i.kind==="bang"||i.kind==="question"?(t.fillStyle="#000",t.beginPath(),t.arc(0,0,e*.3,0,Math.PI*2),t.fill(),t.fillStyle=c,t.beginPath(),t.arc(0,0,e*.23,0,Math.PI*2),t.fill(),this.isMini||(t.fillStyle="#fff",t.font=`900 ${e*.32}px ${H}`,t.textAlign="center",t.textBaseline="middle",t.fillText(i.kind==="bang"?"!":"?",0,e*.02))):(t.fillStyle="#000",t.beginPath(),t.arc(0,0,e*.2,0,Math.PI*2),t.fill(),t.fillStyle=c,t.beginPath(),t.arc(0,0,e*.135,0,Math.PI*2),t.fill());t.restore()}drawParticles(t,i,e,s){for(let a of this.particles){if(a.age<=0)continue;let o=a.age/a.life,d=o<.2?o/.2:1-(o-.2)/.8,l=e+(a.x+a.vx*a.age)*i*1.3,u=s+(a.y+a.vy*a.age)*i*1.3,c=i*a.size*(1+o*.4);switch(t.save(),t.translate(l,u),t.globalAlpha=Math.min(1,Math.max(0,d)),a.type){case"heart":t.rotate(Math.sin(a.age*6)*.3),t.fillStyle="#FF4D6D",$(t,c),t.fill();break;case"star":t.rotate(a.rot+a.age*2),t.fillStyle="#F7B32B",U(t,c,c*.45),t.fill();break;case"spark":t.rotate(a.rot),t.fillStyle="#fff",U(t,c*.8,c*.18),t.fill();break;case"sweat":t.fillStyle="#7CC7FF",t.beginPath(),t.moveTo(0,-c),t.quadraticCurveTo(c*.8,c*.2,0,c*.6),t.quadraticCurveTo(-c*.8,c*.2,0,-c),t.fill();break;case"z":t.fillStyle="rgb(209,219,235)",t.font=`700 ${c*1.9}px ${H}`,t.textAlign="center",t.textBaseline="middle",t.fillText("z",0,0);break}t.restore()}}};function dt(r,t,i,e,s){let o=r>=0?1:-1,d=t>=0?1:-1,l=o*(i-s),u=d*(e-s),c=r*l+t*u,b=c*c-(l*l+u*u-s*s);if(b>=0){let p=c+Math.sqrt(b);if(p>1e-6){let m=r*p,g=t*p;if(Math.abs(m)>=i-s-1e-6&&Math.abs(g)>=e-s-1e-6)return{x:m,y:g}}}if(Math.abs(t)>1e-6){let p=d*e/t;if(p>1e-6){let m=r*p;if(Math.abs(m)<=i-s+1e-6)return{x:m,y:d*e}}}if(Math.abs(r)>1e-6){let p=o*i/r;if(p>1e-6){let m=t*p;if(Math.abs(m)<=e-s+1e-6)return{x:o*i,y:m}}}return{x:o*i,y:d*e}}return nt(pt);})();
+
+</script>
+<script>
+(() => {
+  const { BotEngine } = window.MochiEngine;
+  const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  const reduced = () => reduceQuery.matches;
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let k = 1, paused = false, pausedAt = 0;
+
+  /* Guion de cada estado: [fracción del ciclo, acción sobre el motor].
+     Con movimiento reducido no hay guion: Mochi queda quieto en su pose final. */
+  const SCRIPTS = {
+    start: {
+      period: 5200,
+      still: (e) => { e.setState("working", true); e.lookY = 0.6; },
+      cues: [
+        [0.00, (e, s) => { e.setState("idle", true); e.lookX = 0.85; e.lookY = 0.2; }],
+        [0.18, (e) => e.triggerEmote("surprised", 0.9)],
+        [0.30, (e) => { e.setState("working", true); e.lookX = 0; e.lookY = 0.65; }],
+        [0.62, (e) => e.triggerEmote("wink", 0.8)],
+        [0.92, (e) => { e.lookX = 0.85; e.lookY = 0.2; }],
+      ],
+    },
+    slow: {
+      period: 9000,
+      still: (e) => { e.setState("sleeping", true); },
+      cues: [
+        [0.00, (e) => { e.setState("ratelimit", true); e.lookX = -0.9; e.lookY = 0.3; }],
+        [0.18, (e) => { e.lookX = 0; e.lookY = 0; }],
+        [0.28, (e) => e.triggerEmote("yawn", 2)],
+        [0.48, (e) => { e.setState("sleeping", true); }],
+        [0.90, (e) => { e.setState("ratelimit", true); e.triggerEmote("surprised", 1); e.lookX = -0.9; e.lookY = 0.3; }],
+      ],
+    },
+    done: {
+      period: 4400,
+      still: (e) => { e.setState("idle", true); e.setPermanentEmote("happy"); },
+      cues: [
+        [0.00, (e, s) => { e.setPermanentEmote(null); e.setState("finished", true); s.boot.classList.remove("leaving"); replayEntry(s.boot); }],
+        [0.40, (e) => e.triggerEmote("proud", 1.4)],
+        [0.66, (e) => e.triggerEmote("love", 1.2)],
+        [0.86, (e, s) => s.boot.classList.add("leaving")],
+      ],
+    },
+  };
+
+  function replayEntry(boot) {
+    boot.classList.remove("entering");
+    void boot.offsetWidth;
+    boot.classList.add("entering");
+  }
+
+  const scenes = [...document.querySelectorAll("[data-scene]")].map((boot) => {
+    const name = boot.dataset.scene;
+    const canvas = boot.querySelector("canvas");
+    canvas.width = canvas.height = Math.round(220 * DPR);
+    const engine = new BotEngine();
+    const s = { name, boot, sceneEl: boot.querySelector(".scene"), canvas, ctx: canvas.getContext("2d"), engine,
+      script: SCRIPTS[name], t0: performance.now(), lastPhase: -1, visible: true, drawUntil: 0, hoverUntil: 0 };
+    // Puntero: Mochi te mira; clic: corazones (respuesta en 150 ms, sin rebote)
+    canvas.addEventListener("pointermove", (ev) => {
+      const r = canvas.getBoundingClientRect();
+      engine.lookX = clamp((ev.clientX - r.left - r.width / 2) / (r.width / 2), -1, 1);
+      engine.lookY = clamp((ev.clientY - r.top - r.height / 2) / (r.height / 2), -1, 1);
+      s.hoverUntil = performance.now() + 1200; s.drawUntil = s.hoverUntil;
+    });
+    canvas.addEventListener("click", () => { engine.triggerEmote("love", 1.2); s.drawUntil = performance.now() + 1600; });
+    return s;
+  });
+
+  const io = new IntersectionObserver((entries) => {
+    for (const en of entries) { const s = scenes.find((x) => x.canvas === en.target); if (s) s.visible = en.isIntersecting; }
+  });
+  scenes.forEach((s) => io.observe(s.canvas));
+
+  function restart(s) {
+    s.t0 = performance.now();
+    s.lastPhase = -1;
+    s.boot.classList.remove("leaving");
+    s.sceneEl.classList.remove("run");
+    void s.sceneEl.offsetWidth;
+    s.sceneEl.classList.add("run");
+    replayEntry(s.boot);
+    s.engine.setPermanentEmote(null);
+    if (reduced()) { s.script.still(s.engine); s.drawUntil = performance.now() + 700; }
+  }
+
+  function runCues(s, now) {
+    const P = s.script.period * k;
+    const phase = ((now - s.t0) % P) / P;
+    const wrapped = phase < s.lastPhase;
+    for (const [at, fn] of s.script.cues) {
+      const crossed = wrapped ? (at > s.lastPhase || at <= phase) : (at > s.lastPhase && at <= phase);
+      if (crossed || (s.lastPhase < 0 && at === 0)) fn(s.engine, s);
+    }
+    s.lastPhase = phase;
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (paused) return;
+    for (const s of scenes) {
+      if (!s.visible) continue;
+      const still = reduced();
+      if (!still && now > s.hoverUntil) runCues(s, now);
+      if (still && now > s.drawUntil) continue;
+      s.engine.update(dt);
+      const { ctx, canvas } = s;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const b = canvas.width * 0.62;
+      ctx.save();
+      ctx.translate((canvas.width - b) / 2, canvas.height * 0.56 - b / 2);
+      s.engine.draw(ctx, b, b);
+      ctx.restore();
+    }
+  }
+  scenes.forEach(restart);
+  requestAnimationFrame(loop);
+  reduceQuery.addEventListener("change", () => scenes.forEach(restart));
+
+  /* Contadores: arrancando cuenta desde 0:00, tardando desde 0:45 */
+  const clocks = [...document.querySelectorAll("[data-elapsed]")].map((el) => ({ el, base: Number(el.dataset.elapsed), t0: Date.now() }));
+  const fmt = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+  setInterval(() => { if (paused) return; for (const c of clocks) { const sec = c.base + Math.floor((Date.now() - c.t0) / 1000) % 45; c.el.textContent = fmt(sec); } }, 1000);
+
+  /* Panel */
+  document.querySelectorAll("[data-replay]").forEach((btn) => btn.addEventListener("click", () => {
+    const s = scenes.find((x) => x.name === btn.dataset.replay);
+    restart(s);
+    s.boot.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
+  }));
+  const kInput = document.getElementById("k"), kOut = document.getElementById("kOut");
+  kInput.addEventListener("input", () => {
+    k = Number(kInput.value);
+    document.documentElement.style.setProperty("--k", String(k));
+    kOut.textContent = k.toFixed(1).replace(".", ",") + "×";
+    scenes.forEach(restart);
+  });
+  const pauseBtn = document.getElementById("pause");
+  pauseBtn.addEventListener("click", () => {
+    paused = !paused;
+    document.body.classList.toggle("paused", paused);
+    pauseBtn.textContent = paused ? "Reanudar" : "Pausar";
+    if (paused) pausedAt = performance.now();
+    else { const gap = performance.now() - pausedAt; scenes.forEach((s) => { s.t0 += gap; }); last = performance.now(); }
+  });
+
+  /* Copiar ruta del log: el icono cambia a check y vuelve a los 1,6 s */
+  document.querySelectorAll("[data-copy]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { await navigator.clipboard?.writeText(btn.dataset.copy); } catch {}
+    btn.classList.add("done");
+    btn.parentElement.querySelector(".sr").textContent = "Ruta copiada";
+    setTimeout(() => { btn.classList.remove("done"); btn.parentElement.querySelector(".sr").textContent = ""; }, 1600);
+  }));
+})();
+</script>
+</body>
+</html>
