@@ -379,8 +379,8 @@ li[data-status="running"] > .cl-update-mark { background: var(--state-working); 
 .tareas-status i, .tareas-status-menu i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dim-3); }
 .tareas-status-menu {
   position-area: bottom span-left; position-try-fallbacks: flip-block; margin: 4px 0; min-width: 160px; padding: 4px;
-  border: 1px solid var(--hairline-strong); border-radius: 12px; background: var(--card); color: var(--ink);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  border: 1px solid var(--hairline-strong); border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--ground)); color: var(--ink);
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.7);
 }
 .tareas-status-menu button {
   display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; padding: 0 9px; border: 0; border-radius: 8px;
