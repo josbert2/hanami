@@ -8,6 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir, tmpdir } from "node:os";
+import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import * as fsPromises from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
@@ -1220,6 +1221,9 @@ const sendProgress = (liveRun, force = false) => {
 
 const LOFI_DIRECTORY = join(homedir(), "dev", "lofitoapp", "lofi-resources");
 const LOFI_EFFECT_DIRECTORIES = [join(homedir(), "dev", "lofitoapp", "assets-download", "effects"), join(LOFI_DIRECTORY, "effects")];
+// Sin las pistas en el disco, el reproductor usa las de Lofito en su bucket público de R2 (ogtracks/<ánimo>/ y
+// effects/), con la lista de lofi-catalog.json.
+const LOFI_REMOTE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "lofi-catalog.json"), "utf8"));
 
 const runSnapshot = (liveRun) => ({
   runId: liveRun.id,
@@ -5537,14 +5541,25 @@ const route = async (request, response) => {
         if (name.endsWith(".mp3") && /^[a-z-]+$/.test(id) && !effectFiles.has(id)) effectFiles.set(id, join(directory, name));
       }
     }
+    if (!effectFiles.size) for (const name of LOFI_REMOTE.effects) effectFiles.set(name.replaceAll("_", "-"), `${LOFI_REMOTE.base}/effects/${name}.mp3`);
     if (parts[2] === "efectos" && !parts[3]) return sendJson(response, 200, [...effectFiles.keys()].sort());
     if (!parts[2]) {
       const moods = (existsSync(tracksDirectory) ? readdirSync(tracksDirectory) : []).filter((mood) => /^[a-z]+$/.test(mood));
+      if (!moods.length) return sendJson(response, 200, { moods: Object.entries(LOFI_REMOTE.moods).map(([id, tracks]) => ({ id, tracks })) });
       return sendJson(response, 200, { moods: moods.map((mood) => ({ id: mood, tracks: readdirSync(join(tracksDirectory, mood)).filter((name) => /^[\w-]+\.mp3$/.test(name)).sort((left, right) => left.localeCompare(right, "en", { numeric: true })) })) });
     }
     const mood = parts[2];
     const name = decodeURIComponent(parts[3] ?? "");
     const file = mood === "efectos" ? effectFiles.get(name.replace(/\.mp3$/, "")) : /^[a-z]+$/.test(mood) && /^[\w-]+\.mp3$/.test(name) ? join(tracksDirectory, mood, name) : null;
+    const remote = file?.startsWith("https://") ? file : file && !existsSync(file) && LOFI_REMOTE.moods[mood]?.includes(name) ? `${LOFI_REMOTE.base}/ogtracks/${mood}/${name}` : null;
+    if (remote) {
+      const upstream = await fetch(remote, { headers: request.headers.range ? { Range: request.headers.range } : {} });
+      if (!upstream.ok || !upstream.body) throw new HttpError(upstream.status === 416 ? 416 : 404, "Esa pista no existe");
+      const headers = { "Content-Type": "audio/mpeg", "Accept-Ranges": "bytes", "Cache-Control": "max-age=86400" };
+      for (const key of ["content-length", "content-range"]) if (upstream.headers.get(key)) headers[key] = upstream.headers.get(key);
+      response.writeHead(upstream.status, headers);
+      return Readable.fromWeb(upstream.body).pipe(response);
+    }
     if (!file || !existsSync(file)) throw new HttpError(404, "Esa pista no existe");
     const size = statSync(file).size;
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range ?? "");
