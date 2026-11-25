@@ -1,9 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { apiRequest } from "@/api/client";
 import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import { CopyButton, itemHtml, NextLine, ProgressBar, SendGlyph, taskPrompt } from "./checklist";
 import type { ChecklistItemView, ChecklistView, SessionChecklists } from "./checklist-model";
 import { useChecklistDoc, useChecklistStore } from "./checklist-store";
 import { useIsTaskSent, useSentTaskStore } from "./sent-task-store";
+import { linkToTareas, useTareasSync } from "./tareas-sync";
+import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 
 // Past this many items the per-task segments get too thin to read: the plain bar takes over.
 const MAX_SEGMENTS = 12;
@@ -19,6 +23,36 @@ const ChevronIcon = () => (
     <path d="m6 15 6-6 6 6" />
   </svg>
 );
+
+const TareasMark = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+    <path d="M4 12.5 9 17.5 20 6.5" />
+  </svg>
+);
+
+// «Tareas» in the bar: links the list to a task in the workspace's project, then shows how the sync is going.
+const TareasBadge = ({ list, sessionId }: { list: ChecklistView; sessionId: string }) => {
+  const workspaceId = useCurrentWorkspaceId();
+  const connection = useQuery({ queryKey: ["tareas"], queryFn: ({ signal }) => apiRequest<{ connected: boolean }>("/tareas", { signal }), staleTime: 5 * 60_000 });
+  const { link, state } = useTareasSync(list, sessionId, workspaceId ?? null);
+  if (!workspaceId || !connection.data?.connected) return null;
+  if (!link) {
+    return (
+      <button type="button" className="cl-dock-action cl-dock-tareas" title="Llevar esta lista a Tareas y mantenerla sincronizada" onClick={() => linkToTareas(list, sessionId, workspaceId)}>
+        Tareas
+      </button>
+    );
+  }
+  const status = state.status === "error" ? "error" : state.status === "syncing" || !link.url ? "syncing" : "ok";
+  const title =
+    state.status === "error" ? `No se pudo sincronizar: ${state.error}` : status === "syncing" ? "Sincronizando con Tareas…" : `Sincronizada con Tareas${link.project ? ` (${link.project})` : ""}. Abrir la tarea`;
+  return (
+    <a className="cl-dock-tareas-badge" data-status={status} href={link.url ?? undefined} target="_blank" rel="noreferrer" title={title} aria-label={title}>
+      {status === "ok" ? <TareasMark /> : <i aria-hidden="true" />}
+      Tareas
+    </a>
+  );
+};
 
 const itemsOf = (list: ChecklistView) => list.phases.flatMap((phase) => phase.items);
 
@@ -104,6 +138,7 @@ export const ChecklistDock = ({ checklists, sessionId }: ChecklistDockProps) => 
             {list.unsent} sin avisar
           </span>
         ) : null}
+        <TareasBadge list={list} sessionId={sessionId} />
         {isOpen && canOpen ? (
           <button type="button" className="cl-dock-action is-on" data-plan-open="" aria-haspopup="dialog" aria-expanded={isPanelOpen} onClick={() => (isPanelOpen ? closePanel() : openPanel(sessionId, list.id))}>
             Abrir panel

@@ -25,7 +25,7 @@ import { summarizeText } from "./summarize.mjs";
 import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
-import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
+import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSyncChecklist, tareasSpaces, tareasStatus } from "./tareas.mjs";
 import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus, doopCanvases } from "./doop.mjs";
 import { normalizeOrigin } from "./page-origin.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
@@ -5117,6 +5117,14 @@ const route = async (request, response) => {
         const detail = tareasTaskDetail(body.detail, body.taskId, body.url);
         const result = await createLensPedido({ workspaceId: workspace.id, title, detail, mode: "now" });
         return sendJson(response, 201, { ...result, workspaceId: workspace.id, url: `http://localhost:5180/w/${workspace.id}` }); // the app (workspaces-next) on :5180
+      }
+      // a chat's checklist kept in sync with a task in the workspace's project (the plan bar's «Tareas»)
+      if (parts[2] === "checklist" && method === "POST") {
+        const body = await readBody(request);
+        const workspace = readWorkspaces().find((candidate) => candidate.id === String(body.workspaceId ?? ""));
+        if (!workspace) throw new HttpError(404, "Ese workspace ya no existe.");
+        const { workspaceId: _workspaceId, ...checklist } = body;
+        return sendJson(response, 200, await tareasSyncChecklist(workspace, checklist));
       }
       if (parts[2] === "pedido" && method === "GET") {
         // how a task sent from Tareas is going: pendiente, trabajando, revisar or listo

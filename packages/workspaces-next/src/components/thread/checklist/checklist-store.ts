@@ -19,9 +19,16 @@ export interface ChecklistDoc {
   isPinned: boolean;
   /** The list the panel shows; none means the session's active one. */
   panelListId: string | null;
+  /** The lists kept in sync with a task in Tareas, with that task's link. */
+  tareas: Record<string, TareasLink>;
 }
 
-const EMPTY_DOC: ChecklistDoc = { marks: {}, hidden: [], isPinned: false, panelListId: null };
+export interface TareasLink {
+  url: string | null;
+  project: string | null;
+}
+
+const EMPTY_DOC: ChecklistDoc = { marks: {}, hidden: [], isPinned: false, panelListId: null, tareas: {} };
 const KEY_PREFIX = "lens-ws-checklist-";
 // The server only keeps prefs keys of this shape (db.mjs), so a session id outside it stays in this tab.
 const STORABLE_ID = /^[\w-]+$/;
@@ -38,7 +45,7 @@ const parseDoc = (raw: string | null): ChecklistDoc => {
     const value: unknown = JSON.parse(raw);
     if (!value || typeof value !== "object") return EMPTY_DOC;
     const record = value as Partial<ChecklistDoc>;
-    return { marks: record.marks && typeof record.marks === "object" ? record.marks : {}, hidden: Array.isArray(record.hidden) ? record.hidden : [], isPinned: record.isPinned === true, panelListId: typeof record.panelListId === "string" ? record.panelListId : null };
+    return { marks: record.marks && typeof record.marks === "object" ? record.marks : {}, hidden: Array.isArray(record.hidden) ? record.hidden : [], isPinned: record.isPinned === true, panelListId: typeof record.panelListId === "string" ? record.panelListId : null, tareas: record.tareas && typeof record.tareas === "object" ? record.tareas : {} };
   } catch {
     return EMPTY_DOC;
   }
@@ -82,6 +89,8 @@ interface ChecklistStoreState {
   openPanel: (sessionId: string, listId?: string | null) => void;
   closePanel: () => void;
   setPinned: (sessionId: string, isPinned: boolean) => void;
+  /** Starts (or updates, or with null stops) keeping a list in sync with Tareas. */
+  setTareas: (sessionId: string, listId: string, link: TareasLink | null) => void;
 }
 
 export const useChecklistStore = create<ChecklistStoreState>((set) => {
@@ -111,6 +120,11 @@ export const useChecklistStore = create<ChecklistStoreState>((set) => {
       set({ openSessionId: sessionId });
     },
     closePanel: () => set({ openSessionId: null }),
+    setTareas: (sessionId, listId, link) =>
+      update(sessionId, (doc) => {
+        const { [listId]: _previous, ...rest } = doc.tareas;
+        return { ...doc, tareas: link ? { ...rest, [listId]: link } : rest };
+      }),
     setPinned: (sessionId, isPinned) => {
       update(sessionId, (doc) => ({ ...doc, isPinned }));
       set({ openSessionId: isPinned ? sessionId : null });
