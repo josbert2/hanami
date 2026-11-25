@@ -15,13 +15,13 @@ import { VaultSecurityCard } from "./vault-security";
 import { VaultUnlock } from "./vault-unlock";
 import type { VaultDraft, VaultEntry } from "./vault-types";
 
-const copyText = (text: string, what: string) =>
+export const copyText = (text: string, what: string) =>
   navigator.clipboard.writeText(text).then(
     () => notify({ kind: "info", title: `${what} copiado` }),
     () => notify({ kind: "error", title: `No pude copiar el ${what.toLowerCase()}` }),
   );
 
-const matches = (entry: VaultEntry, query: string, workspaceName: string) =>
+export const matches = (entry: VaultEntry, query: string, workspaceName: string) =>
   [entry.label, entry.siteName ?? "", entry.origin, entry.username, entry.notes, workspaceName].some((field) => field.toLowerCase().includes(query));
 
 interface VaultRowProps {
@@ -33,7 +33,7 @@ interface VaultRowProps {
   onLocked: (failure: unknown) => void;
 }
 
-const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted, onLocked }: VaultRowProps) => {
+export const VaultRow = ({ entry, workspaceName, now, onEdit, onDeleted, onLocked }: VaultRowProps) => {
   const [shownPassword, setShownPassword] = useState<string | null>(null);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const confirmTimer = useRef(0);

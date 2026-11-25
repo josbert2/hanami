@@ -8,6 +8,7 @@ import { tareasSpacesQuery } from "@/components/composer/tareas-picker";
 import { saveEdgeSettings } from "@/components/edgenotes/edgenotes-actions";
 import { useEdgeNotesStore } from "@/components/edgenotes/edgenotes-store";
 import { useNalaStore } from "@/components/nala/nala-store";
+import { CredentialsSearchButton } from "./credentials-search";
 import { mockupListQuery } from "@/components/views/mockups/mockups-queries";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useGoToView } from "@/hooks/use-go-to-view";
@@ -121,6 +122,8 @@ export const UsageStripStatus = ({ account }: { account: ClaudeAccount | null })
         Nala
         <span className="usage-strip-switch" aria-hidden="true" />
       </button>
+      {/* Buscar una credencial guardada (la bóveda) sin ir a Ajustes → Contraseñas. */}
+      <CredentialsSearchButton onEdit={() => openSection("vault")} />
       {/* Las notas del borde: las muestra o las esconde (lo mismo que Ajustes → General → Notas del borde). */}
       <button type="button" className="usage-strip-item is-nala is-notes" aria-pressed={areNotesOn} title={areNotesOn ? "Esconder las notas del borde" : "Mostrar las notas del borde"} onClick={() => saveEdgeSettings({ enabled: !areNotesOn })}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
