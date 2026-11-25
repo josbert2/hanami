@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workspaces · Levantando (premium)</title>
+<style>
+  /* Mockup de workspaces-desktop/ui/index.html. Misma función: Rust navega cuando backend e interfaz responden;
+     a los 45 s el texto pasa al estado "tardando". Aquí se muestran los dos estados, uno debajo del otro. */
+  :root {
+    color-scheme: dark;
+    --ground: #141414;
+    --page: #0b0b0b;
+    --ink: #ededed;
+    --dim: #8a8a8a;
+    --faint: #5c5c5c;
+    --accent: #8e61e3;
+    --accent-ink: #b99bf2;
+    --hair: rgba(255, 255, 255, 0.07);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --display: "Segoe UI Variable Display", "SF Pro Display", "Inter Display", system-ui, sans-serif;
+    --text: "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 var(--text); -webkit-font-smoothing: antialiased; }
+  body { padding: 48px 24px 80px; display: grid; gap: 56px; justify-items: center; overflow-x: hidden; }
+
+  /* ---------- Marco de mockup (simula la ventana de Tauri) ---------- */
+  .shot { width: min(960px, 100%); display: grid; gap: 12px; }
+  .shot > figcaption { font-size: 12px; color: var(--faint); padding-left: 2px; }
+  .shot > figcaption b { color: var(--dim); font-weight: 500; }
+  .window {
+    position: relative;
+    height: 560px;
+    border-radius: 12px;
+    background: var(--ground);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 40px 80px -40px rgba(0, 0, 0, 0.9);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  /* Luz de techo neutra: da profundidad sin teñir de morado */
+  .window::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(60% 50% at 50% 0%, rgba(255, 255, 255, 0.045), transparent 70%);
+  }
+
+  /* ---------- Pantalla de carga ---------- */
+  .boot { display: grid; justify-items: center; text-align: center; padding: 0 24px; width: 100%; max-width: 440px; }
+
+  /* Marca: la cuadrícula 3x3 de la app, ahora como pieza de vidrio oscuro */
+  .mark {
+    position: relative;
+    width: 76px;
+    height: 76px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.015) 60%),
+      #1b1b1d;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),   /* arista superior */
+      inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+      0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 18px 36px -16px rgba(0, 0, 0, 0.95),
+      0 2px 4px rgba(0, 0, 0, 0.4);
+  }
+  .pixels { display: grid; grid-template-columns: repeat(3, 10px); gap: 4px; }
+  .pixels i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: #2a2a2e;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    position: relative;
+  }
+  /* Capa encendida: sólo opacity + transform */
+  .pixels i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg, #a47ef0, var(--accent));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 8px rgba(142, 97, 227, 0.45);
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  /* Ola diagonal: llega por la esquina, cruza la cuadrícula, se apaga */
+  .is-booting .pixels i::after { animation: lit 1800ms var(--ease-out) infinite; animation-delay: calc(var(--d) * 110ms); }
+  @keyframes lit {
+    0% { opacity: 0.14; transform: scale(0.8); }
+    18% { opacity: 1; transform: scale(1); }
+    46% { opacity: 1; transform: scale(1); }
+    70%, 100% { opacity: 0.14; transform: scale(0.8); }
+  }
+
+  h1 {
+    margin: 28px 0 0;
+    font: 600 22px/1.2 var(--display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .detail { margin: 8px 0 0; color: var(--dim); max-width: 360px; text-wrap: pretty; }
+
+  /* Línea de actividad: indeterminada, fina, bajo el texto */
+  .track {
+    margin-top: 28px;
+    width: 160px;
+    height: 2px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+  }
+  .track span {
+    display: block;
+    width: 40%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, var(--accent-ink), transparent);
+    transform: translateX(-100%);
+    animation: sweep 1600ms cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  @keyframes sweep { to { transform: translateX(250%); } }
+
+  .elapsed {
+    margin-top: 12px;
+    font: 500 12px/1 var(--mono);
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Estado "tardando" ---------- */
+  .is-slow .pixels i::after { opacity: 0.32; transform: scale(1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+  /* Un solo píxel sigue latiendo: todavía está intentando */
+  .is-slow .pixels i:nth-child(5)::after { animation: beat 2400ms ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { opacity: 0.32; } 50% { opacity: 1; } }
+
+  .log {
+    margin-top: 22px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.02));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 0 1px var(--hair);
+    text-align: left;
+  }
+  .log code { flex: 1; min-width: 0; font: 12.5px/1.4 var(--mono); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log code em { font-style: normal; color: var(--dim); }
+  .icon-btn {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--dim);
+    cursor: pointer;
+    transition: background-color 150ms, color 150ms;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
+  .icon-btn svg { width: 15px; height: 15px; }
+
+  .actions { margin-top: 16px; display: flex; gap: 8px; justify-content: center; }
+  .btn {
+    height: 34px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 9px;
+    font: 500 13px/1 var(--text);
+    cursor: pointer;
+    transition: transform 120ms var(--ease-out), background-color 150ms, filter 150ms;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+  .btn.primary {
+    color: #fff;
+    background: linear-gradient(180deg, #9a70ea, #8457dc);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.35), 0 6px 14px -6px rgba(110, 70, 200, 0.8);
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost {
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px var(--hair);
+  }
+  .btn.ghost:hover { background: rgba(255, 255, 255, 0.1); }
+
+  /* ---------- Entrada: llega la marca, luego el texto ---------- */
+  .rise { opacity: 0; transform: translateY(8px); }
+  .in .rise { animation: rise 600ms var(--ease-out) forwards; animation-delay: calc(var(--i, 0) * 70ms); }
+  .in .mark.rise { transform: translateY(8px) scale(0.94); animation-name: rise-mark; animation-duration: 700ms; }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  @keyframes rise-mark { to { opacity: 1; transform: none; } }
+
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  @media (max-width: 520px) {
+    body { padding: 24px 12px 56px; gap: 40px; }
+    .window { height: 520px; }
+    h1 { font-size: 20px; }
+  }
+
+  /* Movimiento reducido: estado final, sin ciclos */
+  @media (prefers-reduced-motion: reduce) {
+    .rise, .in .rise { opacity: 1; transform: none; animation: none; }
+    .is-booting .pixels i::after, .is-slow .pixels i:nth-child(5)::after { animation: none; }
+    .is-booting .pixels i::after { opacity: 0.75; transform: none; }
+    .track span { animation: none; width: 100%; transform: none; opacity: 0.35; }
+    .btn, .icon-btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Estado 1: arrancando -->
+<figure class="shot">
+  <figcaption><b>Arrancando</b> · hasta que backend e interfaz responden</figcaption>
+  <div class="window">
+    <main class="boot is-booting" aria-busy="true">
+      <div class="mark rise" style="--i:0" aria-hidden="true">
+        <div class="pixels">
+          <i style="--d:0"></i><i style="--d:1"></i><i style="--d:2"></i>
+          <i style="--d:1"></i><i style="--d:2"></i><i style="--d:3"></i>
+          <i style="--d:2"></i><i style="--d:3"></i><i style="--d:4"></i>
+        </div>
+      </div>
+      <h1 class="rise" style="--i:1">Levantando Workspaces</h1>
+      <p class="detail rise" style="--i:2" role="status">Arranco el backend y la interfaz dentro de WSL si no estaban corriendo.</p>
+      <div class="track rise" style="--i:3" aria-hidden="true"><span></span></div>
+      <div class="elapsed rise" style="--i:4"><span class="sr">Tiempo: </span><span data-elapsed="0">0:00</span></div>
+    </main>
+  </div>
+</figure>
+
+<!-- Estado 2: tardando (a partir de 45 s) -->
+<figure class="shot">
+  <figcaption><b>Tardando</b> · a partir de los 45 s</figcaption>
+  <div class="window">
+    <main class="boot is-slow" aria-busy="true">
+      <div class="mark rise" style="--i:0" aria-hidden="true">
+        <div class="pixels"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <h1 class="rise" style="--i:1">Está tardando más de lo normal</h1>
+      <p class="detail rise" style="--i:2" role="status">Sigo intentando. Los logs quedan en WSL.</p>
+      <div class="log rise" style="--i:3">
+        <code>/tmp/workspaces-desktop-<em>*</em>.log</code>
+        <button class="icon-btn" type="button" aria-label="Copiar ruta" data-copy="/tmp/workspaces-desktop-*.log">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>
+        </button>
+      </div>
+      <div class="actions rise" style="--i:4">
+        <button class="btn primary" type="button">Reintentar</button>
+        <button class="btn ghost" type="button">Ver logs</button>
+      </div>
+      <div class="elapsed rise" style="--i:5"><span class="sr">Tiempo: </span><span data-elapsed="45">0:45</span></div>
+    </main>
+  </div>
+</figure>
+
+<script>
+  // Entrada por ventana cuando entra en vista; con movimiento reducido el CSS ya deja el estado final.
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("in");
+      io.unobserve(entry.target);
+    }
+  }, { threshold: 0.35 });
+  document.querySelectorAll(".boot").forEach((el) => io.observe(el));
+
+  // Cronómetro real desde que abre la ventana (en el mockup, el segundo arranca en 45 s).
+  const clocks = [...document.querySelectorAll("[data-elapsed]")];
+  const started = performance.now();
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  setInterval(() => {
+    const passed = Math.floor((performance.now() - started) / 1000);
+    for (const el of clocks) el.textContent = fmt(Number(el.dataset.elapsed) + passed);
+  }, 1000);
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", () => navigator.clipboard?.writeText(btn.dataset.copy));
+  });
+</script>
+</body>
+</html>
