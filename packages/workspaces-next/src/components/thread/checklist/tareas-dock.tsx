@@ -82,6 +82,8 @@ export const TareasDock = ({ items }: { items: ThreadItem[] }) => {
   const done = list.filter((task) => task.done).length;
   const next = list.find((task) => task.running) ?? list.find((task) => !task.done);
   const project = list[0]?.project;
+  // the project's list in Tareas: a task's link without the task
+  const projectUrl = list[0]?.url.replace(/\?t=[^&]*$/, "");
   const isComplete = done === list.length;
   return (
     <div className="cl-dock" data-kind="tareas" data-open={isOpen || undefined} data-complete={isComplete || undefined}>
@@ -111,6 +113,12 @@ export const TareasDock = ({ items }: { items: ThreadItem[] }) => {
         <span className="cl-dock-synced" data-error={tasks.isError || undefined} title={tasks.isError ? "No se pudo leer Tareas" : "Sincronizada con tareas.josbert.dev"}>
           {tasks.isError ? "Sin conexión" : "Sincronizada"}
         </span>
+        {projectUrl ? (
+          <a className="cl-dock-action cl-dock-link" href={projectUrl} target="_blank" rel="noreferrer" title={`Abrir ${project ?? "el proyecto"} en tareas.josbert.dev`}>
+            Abrir en Tareas
+            <OpenIcon />
+          </a>
+        ) : null}
         <button type="button" className="cl-dock-action is-icon cl-dock-chevron" aria-label={isOpen ? "Ocultar las tareas" : "Ver las tareas"} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)}>
           <ChevronIcon />
         </button>
