@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
 import { CLOSE_X_PATHS } from "@/components/icons/close-x";
 import type { ThreadItem } from "../thread-types";
@@ -9,9 +9,18 @@ import { itemHtml } from "./checklist";
 // MCP (crear_tarea), with their state there. Checking one here checks it there; what changes there shows up here
 // within half a minute. No switch: it shows as soon as the chat has a task in Tareas.
 
+interface TareasStatus {
+  id: string;
+  name: string;
+  color: string | null;
+  done: boolean;
+}
+
 interface TareasTask {
   id: string;
   name: string;
+  statusId: string;
+  statuses: TareasStatus[];
   status: string | null;
   done: boolean;
   running: boolean;
@@ -55,6 +64,45 @@ const OpenIcon = () => (
   </svg>
 );
 
+const CheckIcon = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+    <path d="M5 12.5 10 17.5 19 7.5" />
+  </svg>
+);
+
+// The task's status as in Tareas (its color and name); a click opens its list's statuses to move it.
+const StatusPicker = ({ task, onPick }: { task: TareasTask; onPick: (statusId: string) => void }) => {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = `tareas-status-${task.id}`;
+  const current = task.statuses.find((status) => status.id === task.statusId);
+  return (
+    <>
+      <button type="button" className="tareas-status" popoverTarget={menuId} style={{ anchorName: `--${menuId}` } as CSSProperties} title="Cambiar el estado en Tareas">
+        <i style={{ background: current?.color ?? undefined }} />
+        {current?.name ?? task.status ?? "Sin estado"}
+      </button>
+      <div ref={menuRef} id={menuId} popover="auto" className="tareas-status-menu" role="menu" aria-label="Estado" style={{ positionAnchor: `--${menuId}` } as CSSProperties}>
+        {task.statuses.map((status) => (
+          <button
+            key={status.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={status.id === task.statusId}
+            onClick={() => {
+              menuRef.current?.hidePopover();
+              if (status.id !== task.statusId) onPick(status.id);
+            }}
+          >
+            <i style={{ background: status.color ?? undefined }} />
+            <span>{status.name}</span>
+            {status.id === task.statusId ? <CheckIcon /> : null}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+};
+
 const statusOf = (task: TareasTask) => (task.done ? "done" : task.running ? "running" : "pending");
 
 export const TareasDock = ({ items }: { items: ThreadItem[] }) => {
@@ -69,12 +117,23 @@ export const TareasDock = ({ items }: { items: ThreadItem[] }) => {
     refetchInterval: POLL_MS,
     refetchOnWindowFocus: true,
   });
-  const check = useMutation({
-    mutationFn: ({ id, done }: { id: string; done: boolean }) => apiRequest(`/tareas/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: { done } }),
-    onMutate: ({ id, done }) =>
-      queryClient.setQueryData<{ tasks: TareasTask[] }>(queryKey, (current) => current && { tasks: current.tasks.map((task) => (task.id === id ? { ...task, done, running: false } : task)) }),
+  // checking moves it to its list's done status, unchecking to the first one; the picker to any of them
+  const move = useMutation({
+    mutationFn: ({ id, statusId }: { id: string; statusId: string }) => apiRequest(`/tareas/tasks/${encodeURIComponent(id)}`, { method: "PATCH", body: { statusId } }),
+    onMutate: ({ id, statusId }) =>
+      queryClient.setQueryData<{ tasks: TareasTask[] }>(queryKey, (current) => current && {
+        tasks: current.tasks.map((task) => {
+          if (task.id !== id) return task;
+          const status = task.statuses.find((candidate) => candidate.id === statusId);
+          return { ...task, statusId, status: status?.name ?? task.status, done: Boolean(status?.done), running: Boolean(status && !status.done && status.id !== task.statuses[0]?.id) };
+        }),
+      }),
     onSettled: () => queryClient.invalidateQueries({ queryKey }),
   });
+  const check = (task: TareasTask, done: boolean) => {
+    const status = done ? task.statuses.find((candidate) => candidate.done) : task.statuses[0];
+    if (status) move.mutate({ id: task.id, statusId: status.id });
+  };
   const [isOpen, setIsOpen] = useState(false);
   const [hiddenKey, setHiddenKey] = useState<string | null>(null);
   const list = tasks.data?.tasks ?? [];
@@ -132,14 +191,16 @@ export const TareasDock = ({ items }: { items: ThreadItem[] }) => {
         <div className="cl-dock-list">
           <div className="cl-dock-scroll">
             {list.map((task) => (
-              <label key={task.id} className="cl-dock-item" data-status={statusOf(task)}>
-                <input type="checkbox" className="cl-box" checked={task.done} onChange={(event) => check.mutate({ id: task.id, done: event.target.checked })} />
-                <span className="cl-dock-item-text" dangerouslySetInnerHTML={{ __html: itemHtml(task.name) }} />
-                {task.running ? <span className="cl-dock-item-tag">En curso</span> : null}
+              <div key={task.id} className="cl-dock-item" data-status={statusOf(task)}>
+                <label className="cl-dock-item-check">
+                  <input type="checkbox" className="cl-box" checked={task.done} onChange={(event) => check(task, event.target.checked)} />
+                  <span className="cl-dock-item-text" dangerouslySetInnerHTML={{ __html: itemHtml(task.name) }} />
+                </label>
+                <StatusPicker task={task} onPick={(statusId) => move.mutate({ id: task.id, statusId })} />
                 <a className="cl-send" href={task.url} target="_blank" rel="noreferrer" title="Abrir en Tareas" aria-label={`Abrir «${task.name}» en Tareas`}>
                   <OpenIcon />
                 </a>
-              </label>
+              </div>
             ))}
           </div>
           <div className="cl-dock-more">

@@ -189,20 +189,21 @@ export const tareasTasks = async (ids) => {
     const task = byId.get(id);
     if (!task) return [];
     const list = listsById.get(task.listId);
-    return [{ id: task.id, name: task.name, ...statesOf(list, task), project: list?.name ?? null, url: `${connection.url}/#/list/${task.listId}/list?t=${task.id}` }];
+    const statuses = (list?.statuses ?? []).map((status) => ({ id: status.id, name: status.name, color: status.color ?? null, done: Boolean(status.done) }));
+    return [{ id: task.id, name: task.name, statusId: task.statusId, statuses, ...statesOf(list, task), project: list?.name ?? null, url: `${connection.url}/#/list/${task.listId}/list?t=${task.id}` }];
   });
 };
 
-/** Checks a task (its list's done status) or unchecks it (back to the first one). */
-export const tareasSetDone = async (id, done) => {
+/** Moves a task to one of its list's statuses (statusId), or checks it (done: its list's done status) or unchecks it. */
+export const tareasSetStatus = async (id, { statusId, done }) => {
   const connection = tareasConnection();
   if (!connection) throw new Error("Workspaces no está conectado a Tareas (Ajustes → Integraciones → Tareas).");
   const { lists, tasks } = await boardOf(connection);
   const task = tasks.find((candidate) => candidate.id === id);
   if (!task) throw Object.assign(new Error("Esa tarea ya no existe en Tareas."), { status: 404 });
   const statuses = lists.find((list) => list.id === task.listId)?.statuses ?? [];
-  const status = done ? statuses.find((candidate) => candidate.done) : statuses[0];
-  if (!status) throw new Error("Esa lista de Tareas no tiene un estado para esto.");
+  const status = statusId ? statuses.find((candidate) => candidate.id === statusId) : done ? statuses.find((candidate) => candidate.done) : statuses[0];
+  if (!status) throw new Error("Ese estado no es de la lista de esta tarea.");
   await call(connection.url, `/api/integrations/me/tasks/${encodeURIComponent(id)}`, { method: "PATCH", token: connection.token, body: { statusId: status.id } });
-  return { id, done };
+  return { id, statusId: status.id };
 };

@@ -25,7 +25,7 @@ import { summarizeText } from "./summarize.mjs";
 import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
-import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSetDone, tareasTasks, tareasSpaces, tareasStatus } from "./tareas.mjs";
+import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSetStatus, tareasTasks, tareasSpaces, tareasStatus } from "./tareas.mjs";
 import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus, doopCanvases } from "./doop.mjs";
 import { normalizeOrigin } from "./page-origin.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
@@ -5125,7 +5125,7 @@ const route = async (request, response) => {
       }
       if (parts[2] === "tasks" && parts[3] && method === "PATCH") {
         const body = await readBody(request);
-        return sendJson(response, 200, await tareasSetDone(decodeURIComponent(parts[3]), body.done === true));
+        return sendJson(response, 200, await tareasSetStatus(decodeURIComponent(parts[3]), { statusId: typeof body.statusId === "string" ? body.statusId : null, done: body.done === true }));
       }
       if (parts[2] === "pedido" && method === "GET") {
         // how a task sent from Tareas is going: pendiente, trabajando, revisar or listo
