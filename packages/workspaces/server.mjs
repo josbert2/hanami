@@ -25,7 +25,7 @@ import { summarizeText } from "./summarize.mjs";
 import { refreshScreens, screensStatus, setScreensBrightness } from "./screens.mjs";
 import { checkGoveeKey, followRuns, goveeSoundConfig, goveeStatus, listGoveeDevices, readGoveeLight, setGoveePower, changeGoveeLight, listGoveeLightScenes, goveePresets, saveGoveePresets, resetGoveePresets, applyGoveePresetToAll, listGoveeEffects, reportSoundListener, testGovee, updateGovee } from "./govee.mjs";
 import { activeProfile, addWorkspaceToActive, profileReadyError, createProfile, deleteProfile, listProfiles, PHOTO_CONTENT_TYPES, profileEnv, profilePhotoPath, setActiveProfile, setProfilePhoto, updateProfile } from "./profiles.mjs";
-import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSpaces, tareasStatus } from "./tareas.mjs";
+import { TAREAS_RULES, connectTareas, disconnectTareas, matchTareasSpace, tareasCreateTask, tareasLinkTask, tareasMcp, tareasSetDone, tareasTasks, tareasSpaces, tareasStatus } from "./tareas.mjs";
 import { connectDoop, disconnectDoop, doopMcp, doopRules, doopStatus, doopCanvases } from "./doop.mjs";
 import { normalizeOrigin } from "./page-origin.mjs";
 import { CREDENTIALS_RULES, credentialsForOrigin, credentialsServer, deleteCredential, deleteVaultEntry, importVaultCsv, isSavedOnPage, listCredentials, listVault, revealCredential, revealVaultEntry, saveCredential, saveFromPage, saveVaultEntry, vaultFillFor, vaultMatchesFor } from "./credentials.mjs";
@@ -5117,6 +5117,15 @@ const route = async (request, response) => {
         const detail = tareasTaskDetail(body.detail, body.taskId, body.url);
         const result = await createLensPedido({ workspaceId: workspace.id, title, detail, mode: "now" });
         return sendJson(response, 201, { ...result, workspaceId: workspace.id, url: `http://localhost:5180/w/${workspace.id}` }); // the app (workspaces-next) on :5180
+      }
+      // the chat's Tareas list (the tasks Claude made there): their state, and checking them from the bar
+      if (parts[2] === "tasks" && !parts[3] && method === "GET") {
+        const ids = String(url.searchParams.get("ids") ?? "").split(",").filter((id) => /^[\w-]{1,40}$/.test(id)).slice(0, 100);
+        return sendJson(response, 200, { tasks: ids.length ? await tareasTasks(ids) : [] });
+      }
+      if (parts[2] === "tasks" && parts[3] && method === "PATCH") {
+        const body = await readBody(request);
+        return sendJson(response, 200, await tareasSetDone(decodeURIComponent(parts[3]), body.done === true));
       }
       if (parts[2] === "pedido" && method === "GET") {
         // how a task sent from Tareas is going: pendiente, trabajando, revisar or listo

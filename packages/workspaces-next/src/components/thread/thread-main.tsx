@@ -20,6 +20,7 @@ import { ChecklistDock } from "./checklist/checklist-dock";
 import { BunkerDock } from "./bunker-dock";
 import { isBunkerPath } from "@/components/views/bunker/bunker-constants";
 import { useChecklistStore } from "./checklist/checklist-store";
+import { TareasDock } from "./checklist/tareas-dock";
 import { useSessionChecklists } from "./checklist/use-session-checklists";
 import { archiveSessionLists } from "./checklist/checklist-history";
 import { PlanView } from "./checklist/plan-view";
@@ -315,6 +316,7 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
       <PermissionDock permissions={dockPermissions} runs={runs} sessions={sessions.data ?? []} viewRunId={run?.runId ?? null} onChoose={choosePermission} onOpenRun={openRun} />
       <QuestionDock questions={questionPermissions} onSubmit={submitAnswers} onDismiss={dismissQuestion} />
       {workspace && !isEmpty && isBunkerPath(workspace.path) ? <BunkerDock workspace={workspace} title={title} items={items} isRunning={Boolean(run)} /> : null}
+      {workspace && !isEmpty ? <TareasDock items={items} /> : null}
       {workspace && !isEmpty ? <ChecklistDock checklists={checklists} sessionId={sessionId} /> : null}
       {isSplit ? null : <PlanView />}
       {composer ?? <div data-composer-slot="" />}
