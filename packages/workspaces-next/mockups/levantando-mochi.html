@@ -187,6 +187,15 @@
   .panel .lab { display: flex; justify-content: space-between; }
   .panel output { font: 500 12px/1 var(--mono); color: var(--ink); }
   .panel input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+
+  /* ---------- El equipo: Mochi despierta a los bots ---------- */
+  .team { position: relative; width: 460px; height: 210px; }
+  .team canvas { position: absolute; inset: 0; width: 460px; height: 210px; cursor: pointer; }
+  .team .floor { bottom: 22px; width: 440px; margin-left: -220px; }
+  .team-names { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; }
+  .team-names span { position: absolute; top: 0; width: 80px; margin-left: -40px; font: 500 11.5px/18px var(--text); color: var(--faint); transition: color 300ms var(--spring), opacity 300ms var(--spring); opacity: 0.55; }
+  .team-names span.on { color: var(--ink); opacity: 1; }
+  .team-names span.mochi { color: var(--accent-ink); opacity: 1; }
 </style>
 </head>
 <body>
@@ -326,12 +335,32 @@
   </div>
 </figure>
 
+<!-- 4 · El equipo -->
+<figure class="shot">
+  <figcaption><b>El equipo</b> · mientras arranca, Mochi despierta a los demás bots</figcaption>
+  <div class="window">
+    <div class="boot entering" data-team style="max-width: 520px">
+      <div class="team rise" style="--i:0">
+        <div class="floor"></div>
+        <canvas aria-label="Mochi despierta a Nala, Poteto, Mentor y Director" role="img"></canvas>
+        <div class="team-names" aria-hidden="true">
+          <span style="left:50px">Nala</span><span style="left:140px">Poteto</span><span class="mochi" style="left:230px">Mochi</span><span style="left:320px">Mentor</span><span style="left:410px">Director</span>
+        </div>
+      </div>
+      <h2 class="rise" style="--i:1">Levantando Workspaces</h2>
+      <p class="detail rise" style="--i:2" role="status" data-team-status>Despertando al equipo.</p>
+      <div class="elapsed rise" style="--i:3" data-elapsed="0">0:00</div>
+    </div>
+  </div>
+</figure>
+
 <aside class="panel" aria-label="Controles de animación">
   <strong>Repetir</strong>
   <div class="row">
     <button type="button" data-replay="start">Arrancando</button>
     <button type="button" data-replay="slow">Tardando</button>
     <button type="button" data-replay="done">Listo</button>
+    <button type="button" data-replay="team">Equipo</button>
   </div>
   <label>
     <span class="lab"><span>Duración</span><output id="kOut">1,0×</output></span>
@@ -476,6 +505,7 @@ var MochiEngine=(()=>{var I=Object.defineProperty;var W=Object.getOwnPropertyDes
   /* Panel */
   document.querySelectorAll("[data-replay]").forEach((btn) => btn.addEventListener("click", () => {
     const s = scenes.find((x) => x.name === btn.dataset.replay);
+    if (!s) return;
     restart(s);
     s.boot.scrollIntoView({ block: "center", behavior: reduced() ? "auto" : "smooth" });
   }));
@@ -502,6 +532,129 @@ var MochiEngine=(()=>{var I=Object.defineProperty;var W=Object.getOwnPropertyDes
     btn.parentElement.querySelector(".sr").textContent = "Ruta copiada";
     setTimeout(() => { btn.classList.remove("done"); btn.parentElement.querySelector(".sr").textContent = ""; }, 1600);
   }));
+})();
+</script>
+<script>
+/* El equipo: Mochi al centro y los bots del ecosistema (mismo motor, otro color) dormidos a los lados. Mochi les
+   manda un pulso por turno; cada uno despierta, saluda y queda prendido. Al final celebran todos y vuelve a empezar. */
+(() => {
+  const { BotEngine } = window.MochiEngine;
+  const boot = document.querySelector("[data-team]");
+  const canvas = boot.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const status = boot.querySelector("[data-team-status]");
+  const names = [...boot.querySelectorAll(".team-names span:not(.mochi)")];
+  const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  const W = 460, H = 210, FLOOR = 188;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  const make = (x, size, color, name) => { const e = new BotEngine(); if (color) e.bodyColor = color; return { e, x, size, name }; };
+  const mochi = make(230, 128, null, "Mochi");
+  const bots = [
+    make(50, 78, [0.96, 0.64, 0.78], "Nala"),
+    make(140, 78, [0.95, 0.75, 0.38], "Poteto"),
+    make(320, 78, [0.45, 0.8, 0.64], "Mentor"),
+    make(410, 78, [0.47, 0.63, 0.98], "Director"),
+  ];
+  const all = [mochi, ...bots];
+  const PERIOD = 9000;
+  // Orden en que los despierta: de adentro hacia afuera, alternando lados.
+  const ORDER = [1, 2, 0, 3];
+  const WAKE_AT = [0.1, 0.27, 0.44, 0.61];
+  const PULSE = 0.07;
+  let t0 = performance.now(), last = -1, paused = false, pausedAt = 0;
+  const k = () => Number(document.getElementById("k")?.value || 1);
+
+  const sleepAll = () => {
+    bots.forEach((b, i) => { b.e.setPermanentEmote(null); b.e.setState("sleeping", true); names[i].classList.remove("on"); });
+    mochi.e.setPermanentEmote(null); mochi.e.setState("working", true);
+    status.textContent = "Despertando al equipo.";
+  };
+  const wake = (i) => {
+    const b = bots[i];
+    b.e.setState("idle", true); b.e.triggerEmote("surprised", 0.7);
+    setTimeout(() => b.e.triggerEmote("happy", 1.2), 700);
+    names[i].classList.add("on");
+    status.textContent = `${b.name} ya está.`;
+  };
+  const stillPose = () => {
+    bots.forEach((b, i) => { b.e.setState("idle", true); names[i].classList.add("on"); });
+    mochi.e.setState("idle", true);
+    status.textContent = "El equipo está listo.";
+  };
+  const cues = [
+    [0, sleepAll],
+    ...ORDER.map((i, n) => [WAKE_AT[n] - PULSE, () => { mochi.e.lookX = bots[i].x < mochi.x ? -0.9 : 0.9; mochi.e.lookY = 0.3; status.textContent = `Despertando a ${bots[i].name}…`; }]),
+    ...ORDER.map((i, n) => [WAKE_AT[n], () => wake(i)]),
+    [0.76, () => { all.forEach((b) => b.e.setState("finished", true)); mochi.e.triggerEmote("proud", 1.6); mochi.e.lookX = 0; mochi.e.lookY = 0; status.textContent = "El equipo está listo."; }],
+    [0.84, () => bots.forEach((b, n) => setTimeout(() => b.e.triggerEmote("love", 1.2), n * 120))],
+  ];
+
+  const pulseOf = (phase) => {
+    for (let n = 0; n < ORDER.length; n += 1) {
+      const from = WAKE_AT[n] - PULSE;
+      if (phase >= from && phase < WAKE_AT[n]) return { i: ORDER[n], at: (phase - from) / PULSE };
+    }
+    return null;
+  };
+  const anchor = (b) => ({ x: b.x, y: FLOOR - b.size * 0.34 });
+  const drawBot = (b) => {
+    ctx.save();
+    ctx.translate(b.x - b.size / 2, FLOOR - b.size * 0.84);
+    b.e.draw(ctx, b.size, b.size);
+    ctx.restore();
+  };
+
+  let prev = performance.now();
+  const loop = (now) => {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    if (paused) return;
+    const reduced = reduceQuery.matches;
+    const P = PERIOD * k();
+    const phase = ((now - t0) % P) / P;
+    if (!reduced) {
+      const wrapped = phase < last;
+      for (const [at, fn] of cues) if ((wrapped ? at > last || at <= phase : at > last && at <= phase) || (last < 0 && at === 0)) fn();
+      last = phase;
+    }
+    all.forEach((b) => b.e.update(dt));
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    // Hilos del ecosistema: tenues; el de quien está despertando, con un pulso que viaja desde Mochi.
+    const pulse = reduced ? null : pulseOf(phase);
+    const m = anchor(mochi);
+    bots.forEach((b, i) => {
+      const a = anchor(b);
+      const awake = names[i].classList.contains("on");
+      ctx.strokeStyle = awake ? "rgba(185, 155, 242, 0.35)" : "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1.2; ctx.setLineDash(awake ? [] : [3, 4]);
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.quadraticCurveTo((m.x + a.x) / 2, m.y - 34, a.x, a.y); ctx.stroke();
+      if (pulse && pulse.i === i) {
+        const t = pulse.at, cx = (m.x + a.x) / 2, cy = m.y - 34;
+        const x = (1 - t) ** 2 * m.x + 2 * (1 - t) * t * cx + t * t * a.x;
+        const y = (1 - t) ** 2 * m.y + 2 * (1 - t) * t * cy + t * t * a.y;
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#b99bf2"; ctx.shadowColor = "#8e61e3"; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      }
+    });
+    ctx.setLineDash([]);
+    bots.forEach(drawBot);
+    drawBot(mochi);
+  };
+
+  const restart = () => { t0 = performance.now(); last = -1; if (reduceQuery.matches) stillPose(); else sleepAll(); };
+  restart();
+  requestAnimationFrame(loop);
+  reduceQuery.addEventListener("change", restart);
+  canvas.addEventListener("click", () => all.forEach((b, n) => setTimeout(() => b.e.triggerEmote("love", 1.2), n * 90)));
+  document.querySelector('[data-replay="team"]').addEventListener("click", () => { restart(); boot.scrollIntoView({ block: "center", behavior: reduceQuery.matches ? "auto" : "smooth" }); });
+  document.getElementById("k").addEventListener("input", restart);
+  document.getElementById("pause").addEventListener("click", () => {
+    paused = !paused;
+    if (paused) pausedAt = performance.now(); else { t0 += performance.now() - pausedAt; prev = performance.now(); }
+  });
 })();
 </script>
 </body>
