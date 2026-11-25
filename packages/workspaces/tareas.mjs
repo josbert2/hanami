@@ -45,12 +45,12 @@ const normalizeUrl = (value) => {
   return url.origin;
 };
 
-const call = async (url, path, { method = "GET", token, body, headers } = {}) => {
+const call = async (url, path, { method = "GET", token, body } = {}) => {
   let response;
   try {
     response = await fetch(`${url}${path}`, {
       method,
-      headers: { ...headers, ...(body && { "content-type": "application/json" }), ...(token && { authorization: `Bearer ${token}` }) },
+      headers: { ...(body && { "content-type": "application/json" }), ...(token && { authorization: `Bearer ${token}` }) },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -168,11 +168,4 @@ export const tareasLinkTask = (taskId, sent) => {
   const connection = tareasConnection();
   if (!connection) return Promise.resolve(null);
   return call(connection.url, `/api/integrations/me/tasks/${encodeURIComponent(taskId)}/sent`, { method: "POST", token: connection.token, body: sent });
-};
-
-/** A chat's checklist as a task (and its steps as subtasks) in the workspace's project; returns Tareas' state of each step. */
-export const tareasSyncChecklist = (workspace, checklist) => {
-  const mcp = tareasMcp(workspace);
-  if (!mcp) throw new Error(tareasConnection() ? "Tareas está apagado para este workspace." : "Workspaces no está conectado a Tareas (Ajustes → Integraciones → Tareas).");
-  return call(mcp.url.replace(/\/api\/mcp$/, ""), "/api/integrations/me/checklists", { method: "POST", token: tareasConnection().token, body: checklist, headers: mcp.headers });
 };
