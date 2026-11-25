@@ -35,6 +35,7 @@ import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
+import { PIZARRA_RULES, PizarraError, createPizarra, deletePizarra, listPizarras, pizarraServer, readPizarra, savePizarra } from "./pizarra.mjs";
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, scheduledAutomationPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
@@ -2080,7 +2081,7 @@ const allowAlways = (liveRun, toolName, input) => {
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
   // The board tools only touch the pedidos list, never the project: no need to ask.
-  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__") || toolName.startsWith("mcp__sala__")) return { behavior: "allow", updatedInput: input };
+  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__") || toolName.startsWith("mcp__pizarra__") || toolName.startsWith("mcp__sala__")) return { behavior: "allow", updatedInput: input };
   if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
@@ -2525,6 +2526,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     mcpServers: {
       pedidos: pedidosServer(workspace.id, () => runRef.current.id, () => broadcast({ type: "pedidos", workspaceId: workspace.id })),
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
+      // Pizarra: the workspace's Excalidraw whiteboards, which the agent can read and draw on
+      pizarra: pizarraServer(workspace.id, (id) => broadcast({ type: "pizarra", workspaceId: workspace.id, id, by: "claude" })),
       // Tareas, when connected in Ajustes → Integraciones and on for this workspace: a project or a space there
       ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
       // Doop, the design canvas (packages/doop), when connected in Ajustes → Integraciones and on for this workspace
@@ -2597,7 +2600,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, PIZARRA_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -6023,6 +6026,32 @@ const route = async (request, response) => {
   // Ajustes → Workspaces: the last commits, commits per day for two weeks and whether the dev URL answers.
   if (parts[3] === "overview" && method === "GET") return sendJson(response, 200, await workspaceOverview(workspace));
 
+  // Pizarra (Excalidraw): the workspace's whiteboards; what you save here, what an agent draws comes through the MCP.
+  if (parts[3] === "pizarras") {
+    const changed = (id) => broadcast({ type: "pizarra", workspaceId: workspace.id, id, by: "tu" });
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, listPizarras(workspace.id));
+      if (!parts[4] && method === "POST") {
+        const board = createPizarra(workspace.id, await readBody(request));
+        changed(board.id);
+        return sendJson(response, 201, board);
+      }
+      if (parts[4] && method === "GET") return sendJson(response, 200, readPizarra(workspace.id, parts[4]));
+      if (parts[4] && method === "PUT") {
+        const saved = savePizarra(workspace.id, parts[4], await readBody(request));
+        changed(parts[4]);
+        return sendJson(response, 200, saved);
+      }
+      if (parts[4] && method === "DELETE") {
+        deletePizarra(workspace.id, parts[4]);
+        changed(parts[4]);
+        return sendJson(response, 200, { ok: true });
+      }
+    } catch (error) {
+      if (error instanceof PizarraError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+  }
   if (parts[3] === "credentials") {
     const changed = () => broadcast({ type: "credentials", workspaceId: workspace.id });
     if (!parts[4] && method === "GET") return sendJson(response, 200, listCredentials(workspace.id));

@@ -44,10 +44,29 @@ const nalaPlugin = (): Plugin => ({
   configurePreviewServer: (server) => void server.middlewares.use("/nala", serveNala),
 });
 
+// Pizarra (Excalidraw): its fonts are served from the package instead of a CDN, at /excalidraw-assets/fonts/… (the
+// view sets window.EXCALIDRAW_ASSET_PATH to it), so the whiteboard works offline.
+const excalidrawDirectory = path.dirname(fileURLToPath(import.meta.resolve("@excalidraw/excalidraw")));
+const FONT_TYPES: Record<string, string> = { ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf" };
+const serveExcalidraw: Connect.NextHandleFunction = (request, response, next) => {
+  const relative = path.posix.normalize(decodeURIComponent((request.url ?? "").split("?")[0] ?? "")).replace(/^\/+/, "");
+  if (!relative.startsWith("fonts/")) return next();
+  const file = path.join(excalidrawDirectory, relative);
+  if (!file.startsWith(excalidrawDirectory + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next();
+  response.setHeader("Content-Type", FONT_TYPES[path.extname(file)] ?? "application/octet-stream");
+  response.setHeader("Cache-Control", "max-age=604800");
+  fs.createReadStream(file).pipe(response);
+};
+const excalidrawPlugin = (): Plugin => ({
+  name: "excalidraw-assets",
+  configureServer: (server) => void server.middlewares.use("/excalidraw-assets", serveExcalidraw),
+  configurePreviewServer: (server) => void server.middlewares.use("/excalidraw-assets", serveExcalidraw),
+});
+
 const legacyProxy = Object.fromEntries(LEGACY_PROXIED_PATHS.map((path) => [path, { target: LEGACY_SERVER_URL }]));
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), nalaPlugin()],
+  plugins: [react(), tailwindcss(), nalaPlugin(), excalidrawPlugin()],
   resolve: {
     alias: {
       "@": sourceDirectory,

@@ -4,6 +4,7 @@ import { apiRequest } from "@/api/client";
 import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import { CodexIcon } from "@/components/thread/session-tab-menu-icons";
 import { LofiPlayer } from "./lofi-player";
+import { PizarraButton } from "./pizarra-button";
 import { UsageStripStatus } from "./usage-strip-status";
 
 // Barra de uso de abajo, como la de Orca: cuánto llevas de cada límite de Claude y de Codex y cuándo se reinicia.
@@ -114,6 +115,7 @@ export const UsageBar = () => {
         <RefreshIcon />
       </button>
       <LofiPlayer />
+      <PizarraButton />
       <UsageStripStatus account={usage.data?.account ?? null} />
     </footer>
   );
