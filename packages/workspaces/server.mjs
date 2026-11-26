@@ -136,6 +136,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
+import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
@@ -5505,6 +5506,14 @@ const route = async (request, response) => {
         if (!workspace) throw new HttpError(404, "Ese workspace no existe");
         return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text: kbSyncPrompt(workspace), images: [], access: "edits" })));
       }
+      // El mapa interactivo del código de un workspace (understand.mjs): si hay, abrir su panel y analizar los cambios.
+      if (parts[2] === "mapa" && parts[3]) {
+        const workspace = findWorkspace(decodeURIComponent(parts[3]));
+        if (!workspace) throw new HttpError(404, "Ese workspace no existe");
+        if (!parts[4] && method === "GET") return sendJson(response, 200, mapStatus(workspace));
+        if (parts[4] === "abrir" && method === "POST") return sendJson(response, 200, { url: await openMap(workspace) });
+        if (parts[4] === "cambios" && method === "POST") return sendJson(response, 202, runSnapshot(startRun({ workspace, sessionId: null, text: understandDiffPrompt(workspace), images: [], access: "edits" })));
+      }
       if (!parts[2] && method === "POST") {
         const article = createArticle(await readBody(request));
         writeLlmsTxt();
@@ -5533,7 +5542,7 @@ const route = async (request, response) => {
         }
       }
     } catch (error) {
-      if (error instanceof KbError) throw new HttpError(error.status, error.message);
+      if (error instanceof KbError || error instanceof UnderstandError) throw new HttpError(error.status, error.message);
       if (error?.code === "ENOENT") throw new HttpError(404, "Ese artículo no existe");
       throw error;
     }

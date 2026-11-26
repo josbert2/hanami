@@ -4,6 +4,7 @@ import { apiRequest } from "@/api/client";
 import { foldText } from "@/components/composer/utils/fold-text";
 import { relativeTime } from "@/utils/relative-time";
 import { KbEditor, type KbDraft } from "./kb-editor";
+import { KbMap } from "./kb-map";
 import { KB_AREAS, KB_TYPES, type KbArticle, type KbType, areaLabel, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
 import "@/styles/kb-view.css";
 
@@ -119,6 +120,18 @@ const KbSkeleton = () => (
   </div>
 );
 
+// Artículos (the base) or Mapa (the interactive map of a workspace's code, kb-map.tsx).
+const ModeTabs = ({ mode, onMode }: { mode: "articulos" | "mapa"; onMode: (mode: "articulos" | "mapa") => void }) => (
+  <div className="kb-mode" role="tablist" aria-label="Qué ver">
+    <button type="button" role="tab" aria-selected={mode === "articulos"} onClick={() => onMode("articulos")}>
+      Artículos
+    </button>
+    <button type="button" role="tab" aria-selected={mode === "mapa"} onClick={() => onMode("mapa")}>
+      Mapa
+    </button>
+  </div>
+);
+
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="11" cy="11" r="6.5" />
@@ -135,6 +148,7 @@ export const KbView = () => {
   const [type, setType] = useState<KbType | "all">("all");
   const [area, setArea] = useState<string>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [mode, setMode] = useState<"articulos" | "mapa">("articulos");
   const articles = list.data ?? [];
 
   const shown = useMemo(() => {
@@ -172,11 +186,19 @@ export const KbView = () => {
     return [...tally.entries()].sort((left, right) => order(left[0]) - order(right[0]));
   }, [articles]);
 
+  if (mode === "mapa")
+    return (
+      <div className="kb-view is-map">
+        <KbMap tabs={<ModeTabs mode={mode} onMode={setMode} />} />
+      </div>
+    );
+
   return (
     <div className="kb-view">
       <aside className="kb-side">
         <header className="kb-head">
           <h1>Conocimiento</h1>
+          <ModeTabs mode={mode} onMode={setMode} />
           <button type="button" className="kb-btn is-primary" onClick={() => setDraft(NEW_DRAFT)}>
             Nuevo
           </button>

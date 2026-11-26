@@ -1,6 +1,7 @@
 // Base de conocimiento (como supabase.com/kb, pero para Workspaces y sus agentes): artículos en Markdown en
 // ~/.local/share/lens-workspaces/kb/<slug>.md, cada uno con su cabecera (título, tipo, etiquetas, workspace, fecha).
 // Tipos: guía, problema (síntoma → causa → arreglo), pregunta y migración. llms.txt es el índice que leen los agentes.
+import { understandStep } from "./understand.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -217,9 +218,10 @@ workspace: ${workspace.name}
 updated: ${new Date().toISOString()}
 ---
 
+0. ${understandStep(workspace)}
 1. Repasa el contexto: README, CLAUDE.md y AGENTS.md, la memoria y lo aprendido (APRENDIDO.md / PROGRESO.md si hay), el git log reciente y la estructura del código.
 2. ${own.length ? `Ya hay ${own.length} artículos de este workspace (con workspace: ${workspace.name}); léelos y actualiza los que quedaron viejos o incompletos en el mismo archivo (cambia updated), sin duplicar:\n${own.map((article) => `   - ${article.slug}.md: ${article.title}`).join("\n")}` : "Todavía no hay artículos de este workspace."}
 3. Escribe lo que falte, corto y útil para otro agente o para mí: cómo levantarlo y desplegarlo (guía), decisiones y convenciones de diseño, backend o infra (guía o pregunta), problemas que costaron y su arreglo (problema: Síntoma, Causa, Arreglo) y cambios grandes (migracion). Un tema por artículo, con su area.
 4. El nombre del archivo es el título en minúsculas con guiones (sin acentos), .md. Nada de secretos ni contraseñas.
-5. Al final responde con la lista de artículos creados y actualizados, una línea cada uno.`;
+5. Al final responde con lo que quedó en el mapa (archivos y capas) y la lista de artículos creados y actualizados, una línea cada uno.`;
 };
