@@ -136,6 +136,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
+import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
@@ -5482,6 +5483,16 @@ const route = async (request, response) => {
     const bot = listBots().find((entry) => entry.id === parts[2]);
     if (!bot) throw new HttpError(404, "Ese bot no existe");
     return sendJson(response, 200, { workspaceId: botWorkspace(bot) });
+  }
+  // Biblioteca de skills (skills-library.mjs): las tuyas y las de los plugins, y cada una con su SKILL.md.
+  if (parts[1] === "skills-library" && method === "GET") {
+    try {
+      if (!parts[2]) return sendJson(response, 200, listSkillLibrary());
+      return sendJson(response, 200, readSkill(decodeURIComponent(parts[2])));
+    } catch (error) {
+      if (error instanceof SkillsError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
   }
   // Base de conocimiento (kb.mjs): la lista, llms.txt para los agentes, cada artículo (JSON o su .md con ?md=1), y
   // traer lo anotado en los APRENDIDO.md del Director como «problemas resueltos».

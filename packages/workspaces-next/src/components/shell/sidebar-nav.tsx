@@ -19,7 +19,7 @@ export const useIsSidebarNav = () => useAppearanceStore((state) => state.values.
 const ARCHIVE_SECTION = "archive";
 // Mockups, Riser, Notas, Pestañas and Copiar live in Ajustes → Herramientas (and Ctrl K). Oficina, Director y Diseño,
 // en el riel derecho, grupo Vistas (tool-rail-views.tsx).
-const FOOT_VIEWS: View[] = ["summary", "board", "agents"];
+const FOOT_VIEWS: View[] = ["summary", "board", "agents", "skills"];
 const FOOT_ITEMS = FOOT_VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 const SearchIcon = () => (

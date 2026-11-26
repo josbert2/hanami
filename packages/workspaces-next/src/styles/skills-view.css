@@ -1,0 +1,65 @@
+/* Biblioteca de skills (skills-view.tsx): la grilla con buscador y orígenes, y la skill abierta a la derecha. */
+.skills-view { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; background: #0b0b0d; color: #f5f5f4; font: 13px/1.45 Inter, system-ui, sans-serif; }
+.skills-view[data-open="true"] { grid-template-columns: minmax(0, 1fr) min(560px, 46%); }
+.skills-view svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.skills-view button, .skills-view input { font: inherit; color: inherit; }
+.skills-main { min-width: 0; min-height: 0; overflow-y: auto; padding: 28px 32px 48px; }
+.skills-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.skills-title { display: flex; align-items: baseline; gap: 10px; }
+.skills-title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.skills-title span { color: rgba(245, 245, 244, 0.45); font-size: 13px; font-variant-numeric: tabular-nums; }
+.skills-search { display: flex; align-items: center; gap: 8px; width: 320px; height: 34px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #141414; transition: border-color 150ms ease-out; }
+.skills-search:focus-within { border-color: rgba(255, 255, 255, 0.2); }
+.skills-search svg { width: 14px; height: 14px; color: rgba(245, 245, 244, 0.45); }
+.skills-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 13px; }
+.skills-search input::placeholder { color: rgba(245, 245, 244, 0.35); }
+.skills-origins { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 18px; }
+.skills-origins button { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: rgba(245, 245, 244, 0.5); font-size: 12.5px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.skills-origins button:hover { color: #f5f5f4; background: rgba(255, 255, 255, 0.04); }
+.skills-origins button[aria-selected="true"] { color: #f5f5f4; background: rgba(255, 255, 255, 0.09); }
+.skills-origins em { margin-left: 3px; color: rgba(245, 245, 244, 0.45); font-style: normal; font-variant-numeric: tabular-nums; }
+.skills-off-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: rgba(245, 245, 244, 0.45); font-size: 12px; cursor: pointer; }
+.skills-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.skills-card { display: flex; flex-direction: column; gap: 8px; width: 100%; height: 100%; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 14px; background: #121214; text-align: left; cursor: pointer; transition: border-color 150ms ease-out, background-color 150ms ease-out; }
+.skills-card:hover { border-color: rgba(255, 255, 255, 0.16); }
+.skills-card[aria-current="true"] { border-color: rgba(255, 255, 255, 0.28); background: #17171a; }
+.skills-card[data-off="true"] { opacity: 0.55; }
+.skills-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.skills-card-top b { overflow: hidden; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.skills-card-top i { flex: none; max-width: 45%; overflow: hidden; padding: 1px 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.06); color: rgba(245, 245, 244, 0.6); font-style: normal; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.skills-card-desc { display: -webkit-box; overflow: hidden; color: rgba(245, 245, 244, 0.6); font-size: 12.5px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 3; text-wrap: pretty; }
+.skills-card code { margin-top: auto; overflow: hidden; color: rgba(245, 245, 244, 0.45); font: 11.5px ui-monospace, "JetBrains Mono", monospace; white-space: nowrap; text-overflow: ellipsis; }
+.skills-state { display: grid; justify-items: start; gap: 10px; color: rgba(245, 245, 244, 0.5); }
+.skills-state p { margin: 0; }
+.skills-clear { height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: #f5f5f4; color: #111 !important; font-weight: 500; cursor: pointer; }
+.skills-doc { min-width: 0; min-height: 0; overflow-y: auto; padding: 24px 28px 48px; border-left: 1px solid rgba(255, 255, 255, 0.07); background: #111; }
+.skills-doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.skills-doc-head h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.skills-doc-head p { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; color: rgba(245, 245, 244, 0.5); }
+.skills-off { padding: 1px 7px; border-radius: 99px; background: rgba(245, 185, 74, 0.14); color: #f5c76a; font-style: normal; font-size: 11px; }
+.skills-x { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: rgba(245, 245, 244, 0.55); cursor: pointer; }
+.skills-x:hover { background: rgba(255, 255, 255, 0.07); color: #f5f5f4; }
+.skills-x svg { width: 16px; height: 16px; }
+.skills-doc-use { display: flex; flex-direction: column; gap: 6px; margin: 16px 0; }
+.skills-cmd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #0b0b0d; cursor: pointer; text-align: left; }
+.skills-cmd:hover { border-color: rgba(255, 255, 255, 0.18); }
+.skills-cmd code { min-width: 0; overflow-wrap: anywhere; font: 12.5px ui-monospace, "JetBrains Mono", monospace; }
+.skills-cmd code span { color: rgba(245, 245, 244, 0.45); }
+.skills-cmd > span { flex: none; color: rgba(245, 245, 244, 0.5); font-size: 12px; }
+.skills-path { align-self: flex-start; max-width: 100%; overflow: hidden; padding: 0; border: 0; background: none; color: rgba(245, 245, 244, 0.4) !important; font: 11.5px ui-monospace, "JetBrains Mono", monospace !important; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.skills-path:hover { color: rgba(245, 245, 244, 0.7) !important; }
+.skills-files { margin-bottom: 16px; color: rgba(245, 245, 244, 0.55); font-size: 12.5px; }
+.skills-files summary { cursor: pointer; }
+.skills-files ul { margin: 8px 0 0; padding-left: 18px; font: 11.5px/1.7 ui-monospace, "JetBrains Mono", monospace; }
+.skills-doc-body { color: rgba(245, 245, 244, 0.82); font-size: 13.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.skills-doc-body h1, .skills-doc-body h2 { margin: 28px 0 10px; color: #f5f5f4; font-size: 16px; font-weight: 600; }
+.skills-doc-body h3, .skills-doc-body h4 { margin: 20px 0 8px; color: #f5f5f4; font-size: 14px; font-weight: 600; }
+.skills-doc-body p, .skills-doc-body ul, .skills-doc-body ol { margin: 0 0 10px; }
+.skills-doc-body ul, .skills-doc-body ol { padding-left: 18px; }
+.skills-doc-body code { padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.07); font: 12px ui-monospace, "JetBrains Mono", monospace; }
+.skills-doc-body pre { overflow-x: auto; padding: 12px 14px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 10px; background: #0b0b0d; }
+.skills-doc-body pre code { padding: 0; background: none; }
+.skills-doc-body blockquote { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); color: rgba(245, 245, 244, 0.7); }
+.skills-doc-body table { display: block; overflow-x: auto; width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: 12.5px; }
+.skills-doc-body th, .skills-doc-body td { padding: 7px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); text-align: left; vertical-align: top; }
+@media (max-width: 900px) { .skills-view[data-open="true"] { grid-template-columns: minmax(0, 1fr); } .skills-view[data-open="true"] .skills-main { display: none; } }
