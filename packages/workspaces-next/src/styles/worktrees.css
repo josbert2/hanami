@@ -1,0 +1,38 @@
+/* Worktrees como Orca (components/sidebar/worktree-row.tsx, new-worktree-dialog.tsx): cuelgan de su proyecto en la
+   barra con una línea fina, su punto de estado, la rama en mono y +/− contra su base. */
+.wt-tree { position: relative; display: grid; gap: 1px; margin: 0 0 4px 21px; padding-left: 10px; border-left: 1px solid rgba(250, 250, 250, 0.1); }
+.wt-row, .wt-new {
+  display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; padding: 0 8px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--dim); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color 100ms ease-out, color 100ms ease-out;
+}
+.wt-row:hover { background: rgba(255, 255, 255, 0.04); color: var(--ink); }
+.wt-row[aria-current="true"] { background: var(--tab-on, rgba(255, 255, 255, 0.08)); color: var(--ink); }
+.wt-row:focus-visible, .wt-new:focus-visible { outline: 2px solid var(--accent, #d4f36b); outline-offset: -2px; }
+.wt-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--state-idle, #6b6b6b); }
+.wt-dot[data-state="working"] { background: var(--state-working, #c6f432); box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-working, #c6f432) 16%, transparent); }
+.wt-dot[data-state="approval"] { background: var(--state-approval, #f5a524); }
+.wt-dot[data-state="finished"] { background: var(--state-done, #34d399); }
+.wt-dot[data-state="error"] { background: var(--red, #f4505e); }
+.wt-branch { flex: 1; min-width: 0; overflow: hidden; font: 500 12px/1 var(--mono, ui-monospace, monospace); white-space: nowrap; text-overflow: ellipsis; }
+.wt-diff { flex: none; font: 11px/1 var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wt-add { color: var(--green, #22c55e); }
+.wt-del { color: var(--red-text, #ff8d97); }
+.wt-ahead { color: var(--dim-3, #6b6f77); }
+.wt-new { height: 28px; color: var(--dim-3, #6b6f77); font-size: 12px; }
+.wt-new:hover { color: var(--ink); }
+.wt-new svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.wt-tree .session-sublist { margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { .wt-row, .wt-new { transition: none; } }
+
+.wt-dialog .wt-mono { font-family: var(--mono, ui-monospace, monospace) !important; font-size: 13px !important; }
+.wt-select, .wt-prompt {
+  width: 100%; border: 1px solid var(--hairline-strong); border-radius: 12px; background: var(--card-flat);
+  color: var(--ink); outline: none; transition: border-color 120ms ease-out;
+}
+.wt-select { height: 40px; padding: 0 12px; }
+.wt-select option { background: var(--ground, #1b1c20); }
+.wt-prompt { min-height: 76px; padding: 10px 14px; font: 14px/1.45 var(--font, inherit); resize: vertical; }
+.wt-prompt::placeholder { color: var(--dim-3); }
+.wt-select:focus-visible, .wt-prompt:focus-visible { border-color: color-mix(in srgb, var(--accent, #d4f36b) 60%, transparent); }
+.wt-path { margin-top: -8px; color: var(--dim-3); font: 11.5px/1.3 var(--mono, ui-monospace, monospace); overflow-wrap: anywhere; }

@@ -135,7 +135,7 @@ import {
   suggestCommitMessage,
   suggestPullRequest,
 } from "./publish.mjs";
-import { EnvironmentError, checkoutBranch, createWorktree, listBranches, openEnvironment, readEnvironment, suggestWorktree } from "./environment.mjs";
+import { EnvironmentError, checkoutBranch, createWorktree, listBranches, mergeWorktree, openEnvironment, openWorktreePr, readEnvironment, removeWorktree, suggestWorktree, worktreeStatus } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
 import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
@@ -6426,6 +6426,49 @@ const route = async (request, response) => {
     const result = await pullRemote(workspace.path);
     return sendJson(response, result.ok ? 200 : 409, { ...result, remote: await readRemote(workspace.path) });
   }
+  // Worktrees como Orca: cada uno es un workspace hijo (worktreeOf: <el proyecto>, worktree: { branch, base }) con su
+  // carpeta, su rama y sus chats; varios agentes trabajan en paralelo sin pisarse los archivos. La barra los cuelga
+  // de su proyecto con su estado, +/− y commits adelante; desde su menú se fusionan, se abren como PR o se borran.
+  if (parts[3] === "worktrees" && !parts[4] && method === "POST") {
+    const body = await readBody(request);
+    let created;
+    try {
+      created = await createWorktree(workspace.path, { branch: body.branch, from: body.from });
+    } catch (error) {
+      if (error instanceof EnvironmentError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+    const base = createWorkspace({ path: created.path, name: created.branch, group: workspace.group, model: workspace.model, effort: workspace.effort, access: workspace.access, rules: workspace.rules });
+    const child = { ...base, worktreeOf: workspace.id, worktree: { branch: created.branch, base: created.from ?? "HEAD" }, color: workspace.color ?? base.color, ...(workspace.mode && { mode: workspace.mode }) };
+    writeWorkspaces(readWorkspaces().map((candidate) => (candidate.id === child.id ? child : candidate)));
+    addWorkspaceToActive(child.id);
+    broadcast({ type: "workspaces" });
+    const prompt = String(body.prompt ?? "").trim();
+    const liveRun = prompt ? startRun({ workspace: child, sessionId: null, text: prompt, images: [], model: child.model, effort: child.effort, access: child.access, mode: child.mode }) : null;
+    return sendJson(response, 201, { workspace: await workspaceSummary(child), run: liveRun ? runSnapshot(liveRun) : null });
+  }
+  if (parts[3] === "worktree" && workspace.worktree) {
+    const parent = workspace.worktreeOf ? findWorkspace(workspace.worktreeOf) : null;
+    const { branch, base } = workspace.worktree;
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, { branch, ...(await worktreeStatus(workspace.path, base)) });
+      const mainPath = (await readEnvironment(workspace.path)).worktree?.mainPath ?? parent?.path;
+      if (!mainPath) throw new HttpError(409, "No encontré la carpeta principal del repo");
+      if (parts[4] === "merge" && method === "POST") return sendJson(response, 200, await mergeWorktree({ path: workspace.path, branch, base, mainPath }));
+      if (parts[4] === "pr" && method === "POST") return sendJson(response, 200, await openWorktreePr({ path: workspace.path, branch, base }));
+      if (!parts[4] && method === "DELETE") {
+        for (const liveRun of runs.values()) if (liveRun.workspaceId === workspace.id) liveRun.abortController.abort();
+        const removed = await removeWorktree({ path: workspace.path, branch, mainPath, force: url.searchParams.get("force") === "1" });
+        removeWorkspace(workspace.id);
+        broadcast({ type: "workspaces" });
+        return sendJson(response, 200, removed);
+      }
+    } catch (error) {
+      if (error instanceof EnvironmentError) throw new HttpError(error.status, error.message);
+      throw error;
+    }
+  }
+
   // The "Entorno" panel: machine, folder/worktree, branch, what's left to push and the diff stat; opening the folder
   // in an editor; and (only after the user confirms in the UI) switching branch or creating a worktree. Push is
   // /publish/push.

@@ -18,12 +18,16 @@ interface SidebarActionsState {
   removingSessionIds: string[];
   snoozeMenu: SnoozeMenuState | null;
   workspaceMenu: WorkspaceMenuState | null;
+  /** The project «Nuevo worktree» is open for. */
+  worktreeDialogFor: string | null;
   popPin: (id: string) => void;
   markRemoving: (sessionId: string, isRemoving: boolean) => void;
   openSnoozeMenu: (menu: SnoozeMenuState) => void;
   closeSnoozeMenu: () => void;
   openWorkspaceMenu: (menu: WorkspaceMenuState) => void;
   closeWorkspaceMenu: () => void;
+  openWorktreeDialog: (workspaceId: string) => void;
+  closeWorktreeDialog: () => void;
 }
 
 export const useSidebarActionsStore = create<SidebarActionsState>((set, get) => ({
@@ -31,6 +35,7 @@ export const useSidebarActionsStore = create<SidebarActionsState>((set, get) => 
   removingSessionIds: [],
   snoozeMenu: null,
   workspaceMenu: null,
+  worktreeDialogFor: null,
   // The pin keeps its pop class long enough for the animation to finish, even across the re-render the save causes.
   popPin: (justPinnedId) => {
     set({ justPinnedId });
@@ -44,4 +49,6 @@ export const useSidebarActionsStore = create<SidebarActionsState>((set, get) => 
   closeSnoozeMenu: () => set({ snoozeMenu: null }),
   openWorkspaceMenu: (workspaceMenu) => set({ workspaceMenu }),
   closeWorkspaceMenu: () => set({ workspaceMenu: null }),
+  openWorktreeDialog: (worktreeDialogFor) => set({ worktreeDialogFor, workspaceMenu: null }),
+  closeWorktreeDialog: () => set({ worktreeDialogFor: null }),
 }));

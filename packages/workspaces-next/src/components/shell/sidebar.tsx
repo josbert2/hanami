@@ -1,4 +1,5 @@
 import { CategoryDialog } from "@/components/sidebar/category-dialog";
+import { NewWorktreeDialog } from "@/components/sidebar/new-worktree-dialog";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
 import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
@@ -39,6 +40,7 @@ export const Sidebar = () => {
       <WorkspaceSettingsDialog />
       <ConfirmDialog />
       <CategoryDialog />
+      <NewWorktreeDialog />
       <Tooltip />
       <MermaidDiagrams />
       <CodeSearchDialog />

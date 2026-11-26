@@ -30,6 +30,7 @@ import { useOpenWorkspace } from "./use-open-workspace";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { groupWorkspaces, type WorkspaceGroup } from "./group-workspaces";
 import { WorkspaceRow } from "./workspace-row";
+import { WorktreeRow } from "./worktree-row";
 import { isIdleWorkspace, isQuietWorkspace, workspaceLiveInfo, workspaceRunState } from "./workspace-status";
 
 // Unread sessions from the summary's newest ones; the open workspace counts from its live list and never counts the
@@ -123,9 +124,20 @@ export const WorkspaceList = () => {
     return profileWorkspaces(list.find((profile) => profile.id === profiles.data?.activeId), list, workspaces.data ?? []).filter((workspace) => !workspace.bot && !workspace.project);
   }, [workspaces.data, profiles.data]);
 
+  // Worktrees hang from their project (its row, not its group), like Orca; the narrow bar has no room for the tree,
+  // so there they stay plain rows. One whose project is gone or archived shows as a workspace of its own.
+  const worktreesOf = useMemo(() => {
+    const parents = new Set(shown.filter((workspace) => !workspace.archived && !workspace.worktreeOf).map((workspace) => workspace.id));
+    const byParent = new Map<string, Workspace[]>();
+    if (isMini) return byParent;
+    for (const workspace of shown) if (workspace.worktreeOf && !workspace.archived && parents.has(workspace.worktreeOf)) byParent.set(workspace.worktreeOf, [...(byParent.get(workspace.worktreeOf) ?? []), workspace]);
+    return byParent;
+  }, [shown, isMini]);
+  const isHanging = useCallback((workspace: Workspace) => Boolean(workspace.worktreeOf && worktreesOf.get(workspace.worktreeOf)?.includes(workspace)), [worktreesOf]);
+
   // Emular workspaces (temporal) live apart, under their own line at the end; the rest groups as usual.
   const temporal = useMemo(() => shown.filter((workspace) => workspace.temporal && !workspace.archived), [shown]);
-  const regular = useMemo(() => shown.filter((workspace) => !workspace.temporal), [shown]);
+  const regular = useMemo(() => shown.filter((workspace) => !workspace.temporal && !isHanging(workspace)), [shown, isHanging]);
   const { top, bottom } = useMemo(() => groupWorkspaces({ workspaces: regular, isGrouped: appearance.grouping !== "off", groupOrder, customCategories, onTop, live, now, currentWorkspaceId }), [regular, appearance.grouping, groupOrder, customCategories, onTop, live, now, currentWorkspaceId]);
 
   const withFavicon = useFaviconIds(useMemo(() => shown.map((workspace) => workspace.id), [shown]));
@@ -158,7 +170,33 @@ export const WorkspaceList = () => {
           onSettings={openWorkspaceSettings}
         />
         {hasSublist ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
+        {renderWorktrees(workspace)}
       </Wrap>
+    );
+  };
+
+  const renderWorktrees = (parent: Workspace) => {
+    const children = worktreesOf.get(parent.id);
+    if (!children?.length) return null;
+    return (
+      <div className="wt-tree" role="group" aria-label={`Worktrees de ${parent.name}`}>
+        {children.map((child) => {
+          const isCurrent = child.id === currentWorkspaceId;
+          const childSessions = isCurrent ? (sessions.data ?? []) : [];
+          return (
+            <Fragment key={child.id}>
+              <WorktreeRow workspace={child} runState={workspaceRunState(live, child.id)} isCurrent={isCurrent} onOpen={openWorkspace} />
+              {isCurrent && childSessions.length && !sessionsCollapsed ? <SessionSublist workspace={child} sessions={childSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
+            </Fragment>
+          );
+        })}
+        <button type="button" className="wt-new" onClick={() => useSidebarActionsStore.getState().openWorktreeDialog(parent.id)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 12h12M12 18V6" />
+          </svg>
+          Nuevo worktree
+        </button>
+      </div>
     );
   };
 

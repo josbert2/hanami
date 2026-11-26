@@ -4,6 +4,7 @@
 // sends them after the user confirms in a dialog.
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -210,8 +211,9 @@ export const suggestWorktree = async (cwd) => {
   throw new EnvironmentError(500, "No encontré un nombre libre para el worktree");
 };
 
-// `git worktree add -b <branch> <folder> HEAD`: a new branch from where you are, in a folder next to the repo.
-export const createWorktree = async (cwd, { branch }) => {
+// `git worktree add -b <branch> <folder> <from>`: a new branch from where you are (or the branch you pick), in a
+// folder next to the repo.
+export const createWorktree = async (cwd, { branch, from }) => {
   const name = String(branch ?? "").trim();
   if (!name || name.startsWith("-")) throw new EnvironmentError(400, "Ponle nombre a la rama del worktree");
   await git(cwd, ["check-ref-format", "--branch", name]).catch(() => {
@@ -222,12 +224,90 @@ export const createWorktree = async (cwd, { branch }) => {
   const mainRoot = environment.worktree?.mainPath ?? environment.root;
   const path = worktreeFolder(mainRoot, name);
   if (existsSync(path)) throw new EnvironmentError(409, `Ya existe la carpeta ${path}`);
+  const start = String(from ?? "").trim() || "HEAD";
+  if (start.startsWith("-") || !(await quietly(git(cwd, ["rev-parse", "--verify", "--quiet", `${start}^{commit}`])))) throw new EnvironmentError(400, `No encontré la rama ${start}`);
   try {
-    const { stdout, stderr } = await run("git", ["-C", cwd, "worktree", "add", "-b", name, path, "HEAD"], { timeout: WORKTREE_TIMEOUT_MS });
-    return { branch: name, path, repo: basename(mainRoot), output: `${stdout}${stderr}`.trim() };
+    const { stdout, stderr } = await run("git", ["-C", cwd, "worktree", "add", "-b", name, path, start], { timeout: WORKTREE_TIMEOUT_MS });
+    return { branch: name, path, repo: basename(mainRoot), mainPath: mainRoot, from: start === "HEAD" ? environment.branch ?? environment.head : start, output: `${stdout}${stderr}`.trim() };
   } catch (error) {
     throw new EnvironmentError(409, gitError(error));
   }
+};
+
+// A worktree against the branch it came from: commits ahead and behind, and the lines it adds and removes since they
+// split (commits plus what's not committed yet, new files included), like Orca shows next to each branch.
+const UNTRACKED_LIMIT = 200;
+const UNTRACKED_MAX_BYTES = 1024 * 1024;
+export const worktreeStatus = async (cwd, base) => {
+  const mergeBase = (await quietly(git(cwd, ["merge-base", base, "HEAD"])))?.trim();
+  const [counts, numstat, untracked, porcelain] = await Promise.all([
+    quietly(git(cwd, ["rev-list", "--left-right", "--count", `HEAD...${base}`])),
+    quietly(git(cwd, ["diff", "--numstat", mergeBase || "HEAD"])),
+    quietly(git(cwd, ["ls-files", "--others", "--exclude-standard", "-z"])),
+    quietly(git(cwd, ["status", "--porcelain"])),
+  ]);
+  const [ahead = "0", behind = "0"] = (counts ?? "0 0").trim().split(/\s+/);
+  let added = 0;
+  let removed = 0;
+  for (const line of (numstat ?? "").split("\n").filter(Boolean)) {
+    const [plus, minus] = line.split("\t");
+    added += Number(plus) || 0;
+    removed += Number(minus) || 0;
+  }
+  for (const file of (untracked ?? "").split("\0").filter(Boolean).slice(0, UNTRACKED_LIMIT)) {
+    const text = await readFile(join(cwd, file)).catch(() => null);
+    if (text && text.length <= UNTRACKED_MAX_BYTES && !text.includes(0)) added += text.toString("utf8").split("\n").length - (text.at(-1) === 10 ? 1 : 0);
+  }
+  return { base, ahead: Number(ahead) || 0, behind: Number(behind) || 0, added, removed, dirty: Boolean(porcelain?.trim()), hasBase: Boolean(mergeBase) };
+};
+
+// «Fusionar a <base>»: a merge commit in the main checkout, only if it's on that branch and clean, and only if the
+// worktree has nothing uncommitted (it would stay behind). A conflict aborts the merge and leaves everything as it was.
+export const mergeWorktree = async ({ path, branch, base, mainPath }) => {
+  if ((await git(path, ["status", "--porcelain"])).trim()) throw new EnvironmentError(409, "El worktree tiene cambios sin commitear. Pídele a Claude que los commitee antes de fusionar.");
+  const current = (await quietly(git(mainPath, ["symbolic-ref", "-q", "--short", "HEAD"])))?.trim();
+  if (current !== base) throw new EnvironmentError(409, `La carpeta principal está en ${current ?? "un commit suelto"}, no en ${base}. Cámbiala a ${base} para fusionar.`);
+  if ((await git(mainPath, ["status", "--porcelain", "--untracked-files=no"])).trim()) throw new EnvironmentError(409, `${base} tiene cambios sin commitear en la carpeta principal. Guárdalos antes de fusionar.`);
+  try {
+    const { stdout, stderr } = await run("git", ["-C", mainPath, "merge", "--no-ff", "--no-edit", branch], { timeout: WORKTREE_TIMEOUT_MS });
+    return { output: `${stdout}${stderr}`.trim() };
+  } catch (error) {
+    await quietly(git(mainPath, ["merge", "--abort"]));
+    throw new EnvironmentError(409, `Hay conflictos al fusionar ${branch} en ${base}; dejé todo como estaba.\n${gitError(error)}`);
+  }
+};
+
+// «Abrir PR»: pushes the branch and opens the pull request with gh (its title and body from the commits).
+export const openWorktreePr = async ({ path, branch, base }) => {
+  if (!(await quietly(git(path, ["remote"])))?.trim()) throw new EnvironmentError(409, "El repo no tiene remoto");
+  try {
+    await run("git", ["-C", path, "push", "-u", "origin", branch], { timeout: WORKTREE_TIMEOUT_MS });
+  } catch (error) {
+    throw new EnvironmentError(409, `No pude empujar ${branch}.\n${gitError(error)}`);
+  }
+  try {
+    const { stdout } = await run("gh", ["pr", "create", "--fill", "--head", branch, "--base", base], { cwd: path, timeout: WORKTREE_TIMEOUT_MS });
+    return { url: stdout.trim().split("\n").at(-1) };
+  } catch (error) {
+    const existing = await run("gh", ["pr", "view", branch, "--json", "url", "-q", ".url"], { cwd: path, timeout: GIT_TIMEOUT_MS }).catch(() => null);
+    if (existing?.stdout.trim()) return { url: existing.stdout.trim(), existing: true };
+    throw new EnvironmentError(409, `gh no pudo abrir el PR.\n${gitError(error)}`);
+  }
+};
+
+// «Borrar worktree»: removes the folder (with --force only if you accepted losing what's uncommitted) and the branch
+// if it's already merged; an unmerged branch stays, so its commits aren't lost.
+export const removeWorktree = async ({ path, branch, mainPath, force }) => {
+  if (existsSync(path)) {
+    if (!force && (await quietly(git(path, ["status", "--porcelain"])))?.trim()) throw new EnvironmentError(409, "dirty");
+    try {
+      await run("git", ["-C", mainPath, "worktree", "remove", ...(force ? ["--force"] : []), path], { timeout: WORKTREE_TIMEOUT_MS });
+    } catch (error) {
+      throw new EnvironmentError(409, gitError(error));
+    }
+  } else await quietly(git(mainPath, ["worktree", "prune"]));
+  const branchDeleted = Boolean(await quietly(git(mainPath, ["branch", "-d", branch])));
+  return { branchDeleted };
 };
 
 // Opens the workspace's folder, or another worktree of the same repo, in an editor, the file explorer or a terminal.

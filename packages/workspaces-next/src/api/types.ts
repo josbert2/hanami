@@ -108,6 +108,10 @@ export interface Workspace {
   // The page the emulated feature came from.
   origin?: string;
   git?: { branch?: string };
+  /** Worktree como Orca: el workspace del proyecto del que cuelga en la barra. */
+  worktreeOf?: string;
+  /** Su rama y la rama de la que salió (contra la que se cuentan +/−, commits y a la que se fusiona). */
+  worktree?: { branch: string; base: string };
   // Its own background for its session tab; without it, Ajustes → Pestañas.
   tabBackground?: TabBackground | null;
 }

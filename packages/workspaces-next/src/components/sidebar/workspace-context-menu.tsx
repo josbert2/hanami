@@ -16,6 +16,7 @@ import { CONTEXT_MENU_EDGE_PX, CONTEXT_SUBMENU_ROOM_PX } from "./sidebar-constan
 import { sendJson } from "./sidebar-api";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
+import { useWorktreeActions } from "./use-worktree-actions";
 import { categoryOf } from "./workspace-status";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 
@@ -31,6 +32,7 @@ export const WorkspaceContextMenu = () => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const menuRef = useRef<HTMLDivElement>(null);
+  const worktreeActions = useWorktreeActions();
   const workspace = menu ? workspaces.data?.find((candidate) => candidate.id === menu.workspaceId) : undefined;
   const kbCount = useQuery({ ...kbListQuery, enabled: Boolean(workspace) }).data?.filter((article) => article.workspace === workspace?.name).length ?? 0;
 
@@ -84,6 +86,10 @@ export const WorkspaceContextMenu = () => {
     closeMenu();
     await sendJson(`/kb/workspace/${encodeURIComponent(target.id)}`, "POST").catch(() => {});
     void navigate({ to: "/w/$workspaceId", params: { workspaceId: target.id } });
+  };
+  const worktreeAction = (action: (target: Workspace) => Promise<void>, target: Workspace) => {
+    closeMenu();
+    void action(target);
   };
   const configure = (target: Workspace) => {
     closeMenu();
@@ -144,6 +150,25 @@ export const WorkspaceContextMenu = () => {
           <button type="button" role="menuitem" className="ctx-item" data-ctx-settings="" onClick={() => configure(workspace)}>
             Configurar…
           </button>
+          {workspace.worktree ? (
+            <>
+              <i className="ctx-sep" />
+              <button type="button" role="menuitem" className="ctx-item" onClick={() => worktreeAction(worktreeActions.merge, workspace)}>
+                Fusionar a {workspace.worktree.base}…
+              </button>
+              <button type="button" role="menuitem" className="ctx-item" onClick={() => worktreeAction(worktreeActions.openPr, workspace)}>
+                Abrir PR
+              </button>
+              <button type="button" role="menuitem" className="ctx-item is-danger" onClick={() => worktreeAction(worktreeActions.remove, workspace)}>
+                Borrar worktree…
+              </button>
+              <i className="ctx-sep" />
+            </>
+          ) : workspace.git && !workspace.bot && !workspace.temporal ? (
+            <button type="button" role="menuitem" className="ctx-item" title="Una copia aparte del repo en su propia rama, con sus propios chats" onClick={() => useSidebarActionsStore.getState().openWorktreeDialog(workspace.worktreeOf ?? workspace.id)}>
+              Nuevo worktree…
+            </button>
+          ) : null}
           {workspace.bot ? null : (
             <button type="button" role="menuitem" className="ctx-item" data-ctx-bot="" onClick={() => createBot(workspace)}>
               Crear bot de este workspace…
