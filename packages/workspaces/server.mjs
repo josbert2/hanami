@@ -17,6 +17,7 @@ import { promisify } from "node:util";
 import { deleteSession, forkSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { AUTO_MODEL, MODELS_WITHOUT_EFFORT, pickModelFor, routeModel } from "./model-router.mjs";
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge, teamAgentNameFor } from "./agentation.mjs";
+import { startLensRemoto } from "./lens-remoto.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
 import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
@@ -33,6 +34,7 @@ import { EnvsError, deleteEnv, envsStatus, forgetEnvsKey, restoreEnv, revealEnv,
 import { extensionFor, isLocked, listExtensions, lockStatus, lockVault, newPairCode, pairExtension, setPin, touchUnlock, unlinkExtension, unlockVault } from "./vault-auth.mjs";
 import { handleTransferApi, startTransferServer } from "./transfer.mjs";
 import { startWorkspaceLogos } from "./logos.mjs";
+import { linkIcon, linkPreview, linkQr } from "./links-preview.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { PIZARRA_RULES, PizarraError, createPizarra, deletePizarra, listPizarras, pizarraServer, readPizarra, savePizarra } from "./pizarra.mjs";
@@ -46,7 +48,7 @@ import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
-import { changeSyncPassword, checkSync, sendShares, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
+import { changeSyncPassword, checkSync, sendShares, syncLinks, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
@@ -5228,6 +5230,36 @@ const route = async (request, response) => {
     if (parts[2] && method === "DELETE") return sendJson(response, 200, await relay(() => sendShares.revoke(parts[2])));
   }
 
+  // Links (el acortador): los links cortos viven en Lens Sync; acá se pasan, se lee la vista previa del destino y se
+  // dibuja el QR. El link corto es <sync>/l/<nombre>.
+  if (parts[1] === "links") {
+    if (parts[2] === "preview" && method === "GET") return sendJson(response, 200, await linkPreview(url.searchParams.get("url") ?? ""));
+    if (parts[2] === "icon" && method === "GET") {
+      const icon = await linkIcon(url.searchParams.get("url") ?? "").catch(() => null);
+      if (!icon) throw new HttpError(404, "Sin ícono");
+      response.writeHead(200, { "Content-Type": icon.type, "Cache-Control": "max-age=86400" });
+      return response.end(icon.bytes);
+    }
+    if (parts[2] === "qr" && method === "GET") {
+      response.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-store" });
+      return response.end(await linkQr(url.searchParams.get("text") ?? "", url.searchParams.get("color") ?? undefined));
+    }
+    const base = sendShares.base();
+    if (!base) throw new HttpError(409, "Activa Lens Sync para crear links cortos");
+    const relay = async (work) => {
+      try {
+        return { base, ...(await work()) };
+      } catch (error) {
+        throw new HttpError(error.status && error.status < 500 ? error.status : 502, error.message);
+      }
+    };
+    if (!parts[2] && method === "GET") return sendJson(response, 200, await relay(() => syncLinks.list()));
+    if (!parts[2] && method === "POST") return sendJson(response, 200, await relay(async () => syncLinks.create(await readBody(request))));
+    if (parts[2] && method === "GET") return sendJson(response, 200, await relay(() => syncLinks.get(parts[2])));
+    if (parts[2] && method === "PATCH") return sendJson(response, 200, await relay(async () => syncLinks.update(parts[2], await readBody(request))));
+    if (parts[2] && method === "DELETE") return sendJson(response, 200, await relay(() => syncLinks.remove(parts[2])));
+  }
+
   if (parts[1] === "sync") {
     if (parts.length === 2 && method === "GET") return sendJson(response, 200, syncStatus());
     if (parts.length === 2 && method === "PUT") {
@@ -6817,6 +6849,8 @@ if (!IS_TEST_INSTANCE) {
   startSync({ onEvent: broadcast });
   startWorkspaceLogos(readWorkspaces, findFavicon);
   startMentorScheduler();
+  // MCP on the LAN for another PC's Claude: specs to Tareas, changes to this PC through Agentation (lens-remoto.mjs)
+  startLensRemoto({ readWorkspaces });
 }
 resumeInterruptedRuns();
 const mobile = createMobile({ route, onChange: (status) => broadcast({ type: "mobile", ...status }) });

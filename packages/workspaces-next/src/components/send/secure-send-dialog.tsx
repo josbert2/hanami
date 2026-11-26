@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { apiRequest } from "@/api/client";
 import { notify } from "@/components/notify/notify";
 import { formatBytes } from "@/components/views/attachments/utils/format-bytes";
+import { shortenEnvio } from "@/components/views/links/links-api";
 import { type SendItem, type SendKind, sealSend } from "./secure-send-crypto";
 import "@/styles/secure-send.css";
 
@@ -184,6 +185,20 @@ const SendBody = ({ preset, onClose }: { preset: SendPreset; onClose: () => void
       setLink(url);
       void navigator.clipboard.writeText(url).then(() => notify({ kind: "info", title: "Link copiado" }), () => {});
       void queryClient.invalidateQueries({ queryKey: ["send"] });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const shorten = async () => {
+    setBusy("Acortando…");
+    try {
+      const short = await shortenEnvio(link, title.trim() || KIND_LABEL[kind]);
+      setLink(short);
+      void navigator.clipboard.writeText(short).then(() => notify({ kind: "info", title: "Link corto copiado" }), () => {});
+      void queryClient.invalidateQueries({ queryKey: ["links"] });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -382,6 +397,11 @@ const SendBody = ({ preset, onClose }: { preset: SendPreset; onClose: () => void
               <button type="button" className="send-ghost" onClick={() => void navigator.clipboard.writeText(link).then(() => notify({ kind: "info", title: "Link copiado" }))}>
                 Copiar
               </button>
+              {link.includes("/s/#") ? (
+                <button type="button" className="send-ghost" disabled={Boolean(busy)} title="Un link más corto en Links, con QR y clicks; la llave sigue solo en el link" onClick={() => void shorten()}>
+                  Acortar
+                </button>
+              ) : null}
             </div>
           ) : null}
           <footer className="send-foot">

@@ -5,7 +5,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const fromBase64url = (text) => Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4)), (char) => char.charCodeAt(0));
-  const [id, keyText] = location.hash.slice(1).split(".");
+  // Shortened (Links): the id comes in ?i= and only the key in the #fragment, which the short link carried over.
+  const fragment = location.hash.slice(1);
+  const [id, keyText] = fragment.includes(".") ? fragment.split(".") : [new URLSearchParams(location.search).get("i"), fragment];
   const KIND_TITLES = { env: "Te compartieron un env", text: "Te compartieron un texto", url: "Te compartieron un link", secret: "Te compartieron una clave", file: "Te compartieron un archivo" };
   const blobUrls = [];
   let key = null;

@@ -22,6 +22,7 @@ import mysql from "mysql2/promise";
 import { createMysqlPushStore, createPush, PUSH_TOKENS_TABLE } from "./push.mjs";
 import { createRelay } from "./relay.mjs";
 import { createBlobStore, createShareFiles } from "./blobs.mjs";
+import { createLinks, LINKS_SCHEMA } from "./links.mjs";
 
 const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
 const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
@@ -57,6 +58,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS shares (id VARCHAR(32) PRIMARY KEY, user_id VARCHAR(16) NOT NULL, name VARCHAR(300) NOT NULL, data MEDIUMTEXT NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, max_views INT NULL, views INT NOT NULL DEFAULT 0, revoked TINYINT(1) NOT NULL DEFAULT 0, INDEX shares_user (user_id))`,
   // The iOS app's APNs tokens (push.mjs): its device token for alerts, and one per Live Activity.
   PUSH_TOKENS_TABLE,
+  // Links (links.mjs): short links and their clicks.
+  ...LINKS_SCHEMA,
 ];
 
 const blobStore = createBlobStore(BLOBS_DIRECTORY);
@@ -300,12 +303,15 @@ setInterval(async () => {
 }, 10 * 60_000).unref();
 
 let relay = null;
+const links = createLinks({ pool, HttpError, sendJson, readJson, hashPassword, verifyPassword, clientAddress, isLockedOut, noteFailure });
 let notifications = null;
 
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
   const method = request.method ?? "GET";
   const parts = url.pathname.split("/").filter(Boolean);
+  // A short link (public): nginx sends /l/ here as it comes.
+  if (parts[0] === "l" && parts.length === 2 && ["GET", "HEAD", "POST"].includes(method)) return links.open(request, response, parts[1]);
   if (parts[0] !== "v1") throw new HttpError(404, "No existe");
 
   if (parts[1] === "health" && method === "GET") return sendJson(response, 200, { ok: true });
@@ -417,6 +423,7 @@ const route = async (request, response) => {
   if (await relay.handle(request, response, parts, url)) return;
 
   const device = await authenticate(request);
+  if (parts[1] === "links") return links.account(request, response, device, parts);
 
   // The iOS app's notifications: registering its tokens (push.mjs).
   if (await notifications.handle(request, response, parts, device)) return;

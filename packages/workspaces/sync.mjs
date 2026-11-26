@@ -836,6 +836,15 @@ export const sendShares = {
   list: () => requestJson("/shares"),
   revoke: (id) => requestJson(`/shares/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
+// Links (el acortador): los links cortos de la cuenta viven en Lens Sync (links.mjs del servidor); esto solo los pasa
+// con la sesión de esta PC.
+export const syncLinks = {
+  list: () => requestJson("/links"),
+  get: (id) => requestJson(`/links/${encodeURIComponent(id)}`),
+  create: (body) => requestJson("/links", { method: "POST", body }),
+  update: (id, body) => requestJson(`/links/${encodeURIComponent(id)}`, { method: "PATCH", body }),
+  remove: (id) => requestJson(`/links/${encodeURIComponent(id)}`, { method: "DELETE" }),
+};
 // Espacio → Compartir: sube el adjunto a Sync si todavía no está y devuelve un link de R2 que vale una hora.
 export const shareUploadLink = async (name, title) => {
   if (!isActive()) throw Object.assign(new Error("Activa Lens Sync para compartir archivos"), { status: 409 });

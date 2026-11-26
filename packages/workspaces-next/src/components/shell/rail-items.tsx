@@ -119,6 +119,12 @@ export const RAIL_ITEMS: RailItem[] = [
     icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3.5 4.5h17v11h-17z" /><path d="M12 15.5V19" /><path d="M8 21l4-2 4 2" /><path d="M7 12l3-3 2.5 2.5L17 7" /></svg>,
   },
   {
+    view: "links",
+    title: "Links: acorta links con su QR, vista previa, vencimiento y clicks",
+    label: "Links",
+    icon: <svg viewBox="0 0 24 24" width="18" height="18"><path d="M3.27 12C2.48 11.05 2 9.83 2 8.5C2 5.48 4.47 3 7.5 3H12.5C15.52 3 18 5.48 18 8.5C18 11.52 15.53 14 12.5 14H10" /><path d="M20.73 12C21.52 12.95 22 14.17 22 15.5C22 18.52 19.53 21 16.5 21H11.5C8.48 21 6 18.52 6 15.5C6 12.48 8.47 10 11.5 10H14" /></svg>,
+  },
+  {
     view: "doop",
     title: "Diseño: el lienzo de Doop donde los agentes diseñan contigo",
     label: "Diseño",
