@@ -2356,6 +2356,21 @@ const LEAN_RULES = "Trabaja directo, como en una sesión de terminal: resuelve e
 const LIVE_RUNS_FILE = join(CONFIG_DIRECTORY, IS_TEST_INSTANCE ? "live-runs.test.json" : "live-runs.json");
 const RESUME_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 const RESUME_PROMPT = "El servidor de Workspaces se reinició mientras trabajabas. Continúa donde quedaste; si ya habías terminado, dilo en una línea.";
+const RESUME_PROMPT_MAX = 20_000;
+const RESUME_PROMPT_PROBE = 60;
+
+// Whether Claude got to write the message down before the restart: if not, resuming with «continúa» answered the
+// previous turn and the message was lost.
+const isPromptInTranscript = (workspace, sessionId, prompt) => {
+  const head = String(prompt ?? "").trim().split("\n")[0].slice(0, RESUME_PROMPT_PROBE);
+  if (!head) return true;
+  try {
+    const transcript = readFileSync(join(homedir(), ".claude", "projects", workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`), "utf8");
+    return transcript.includes(JSON.stringify(head).slice(1, -1));
+  } catch {
+    return false;
+  }
+};
 
 const saveLiveRuns = () => {
   try {
@@ -2380,8 +2395,9 @@ const resumeInterruptedRuns = () => {
     const workspace = readWorkspaces().find((candidate) => candidate.id === entry.workspaceId);
     if (!workspace) continue;
     try {
-      startRun({ workspace, sessionId: entry.sessionId, text: RESUME_PROMPT, images: [], model: entry.model, effort: entry.effort, access: entry.access, mode: entry.mode, source: "restart" });
-      console.log(`[${workspace.name}] retomando «${entry.title}» tras el reinicio`);
+      const isLost = entry.prompt && !isPromptInTranscript(workspace, entry.sessionId, entry.prompt);
+      startRun({ workspace, sessionId: entry.sessionId, text: isLost ? entry.prompt : RESUME_PROMPT, images: [], model: entry.model, effort: entry.effort, access: entry.access, mode: entry.mode, source: "restart" });
+      console.log(`[${workspace.name}] ${isLost ? "reenviando" : "retomando"} «${entry.title}» tras el reinicio`);
     } catch (error) {
       console.error(`[${workspace.name}] no se pudo retomar «${entry.title}»:`, error.message);
     }
@@ -2490,7 +2506,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
   };
   runs.set(liveRun.id, liveRun);
   watchBotMemory(liveRun, workspace);
-  liveRun.resumeWith = { model, effort, access, mode };
+  // The message itself too: a restart right after you sent it (before Claude wrote it down) must send it again.
+  liveRun.resumeWith = { model, effort, access, mode, prompt: source === "restart" ? undefined : text.slice(0, RESUME_PROMPT_MAX) };
   saveLiveRuns();
   broadcast({ type: "run", run: runSnapshot(liveRun) });
   broadcast({
