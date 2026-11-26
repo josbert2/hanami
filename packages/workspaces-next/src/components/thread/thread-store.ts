@@ -41,6 +41,22 @@ interface ThreadState {
   forgetNewSession: (workspaceId: string) => void;
 }
 
+// A full re-read (a reconnect, a stale session) while a message you just sent is still being read by Claude: the
+// transcript doesn't have it yet, and replacing the thread made it vanish. That turn (its prompt and what came live
+// after it) stays at the end until the transcript has the prompt.
+const PROMPT_ID = /-prompt$/;
+const isUserText = (item: ThreadItem): item is ThreadItem & { kind: "text"; role: "user"; text: string; at?: number } => item.kind === "text" && "role" in item && item.role === "user";
+const unsavedTurn = (live: ThreadItem[], saved: ThreadItem[]) => {
+  const promptIndex = live.findLastIndex((item) => PROMPT_ID.test(item.id));
+  const prompt = live[promptIndex];
+  if (!prompt || !isUserText(prompt)) return [];
+  const head = prompt.text.trim().slice(0, 80);
+  const isSaved = saved.some((item) => item.id === prompt.id || (isUserText(item) && ((head && item.text.includes(head)) || (prompt.at && item.at && item.at >= prompt.at - 5000))));
+  if (isSaved) return [];
+  const savedIds = new Set(saved.map((item) => item.id));
+  return live.slice(promptIndex).filter((item) => !savedIds.has(item.id));
+};
+
 const withoutKey = <Value>(record: Record<string, Value>, key: string) => Object.fromEntries(Object.entries(record).filter(([candidate]) => candidate !== key));
 
 const updateToolById = (list: ThreadItem[], toolId: string, update: (tool: ToolItem) => ToolItem) => {
@@ -96,7 +112,7 @@ export const useThreadStore = create<ThreadState>((set) => ({
       if (current.loadedKeys[key] && !options?.replace) return current;
       // Live items that arrived before the transcript was loaded stay at the end.
       const serverIds = new Set(items.map((item) => item.id));
-      const liveOnly = options?.replace ? [] : (current.itemsByKey[key] ?? []).filter((item) => !serverIds.has(item.id));
+      const liveOnly = options?.replace ? unsavedTurn(current.itemsByKey[key] ?? [], items) : (current.itemsByKey[key] ?? []).filter((item) => !serverIds.has(item.id));
       return { itemsByKey: { ...current.itemsByKey, [key]: [...items, ...liveOnly] }, loadedKeys: { ...current.loadedKeys, [key]: true }, cachedByKey: withoutKey(current.cachedByKey, key), staleKeys: withoutKey(current.staleKeys, key) };
     }),
   markLoadedStale: () => set((current) => ({ staleKeys: Object.fromEntries(Object.keys(current.loadedKeys).map((key) => [key, true])) })),
