@@ -7,8 +7,8 @@ import { NAV_FOOT_ICONS } from "./nav-foot-icons";
 import { RAIL_ITEMS } from "./rail-items";
 
 // Mockup manual-20261121-2200-pie-riel-disenador: Oficina, Director y Diseño salen del pie de la barra lateral y quedan
-// al final del riel, en el grupo Vistas. Mismos íconos y handlers que tenían en el pie.
-const VIEWS: View[] = ["office", "director", "doop", "refero"];
+// al final del riel, en el grupo Vistas. Mismos íconos y handlers que tenían en el pie. Copiar (section-grab) también.
+const VIEWS: View[] = ["office", "director", "doop", "refero", "copy"];
 const VIEW_ITEMS = VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 export const ToolRailViews = () => {
