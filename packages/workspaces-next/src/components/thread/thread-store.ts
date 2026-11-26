@@ -13,6 +13,8 @@ interface ThreadState {
   itemsByKey: Record<string, ThreadItem[]>;
   loadedKeys: Record<string, boolean>;
   cachedByKey: Record<string, ThreadItem[]>;
+  /** Loaded sessions that may have missed live events (a reconnect the server couldn't replay): re-read on opening. */
+  staleKeys: Record<string, boolean>;
   streamingByRun: Record<string, string>;
   thinkingByRun: Record<string, string>;
   progressByRun: Record<string, RunProgress>;
@@ -22,6 +24,7 @@ interface ThreadState {
   runsBehindNewSession: Record<string, string[]>;
   receiveSession: (key: string, items: ThreadItem[], options?: { replace?: boolean }) => void;
   showCached: (key: string, items: ThreadItem[]) => void;
+  markLoadedStale: () => void;
   appendItems: (key: string, items: IncomingItem[]) => void;
   updateToolInput: (key: string, toolId: string, writing: { chars: number; preview: string }) => void;
   appendStreaming: (deltas: Record<string, string>) => void;
@@ -80,6 +83,7 @@ export const useThreadStore = create<ThreadState>((set) => ({
   itemsByKey: {},
   loadedKeys: {},
   cachedByKey: {},
+  staleKeys: {},
   streamingByRun: {},
   thinkingByRun: {},
   progressByRun: {},
@@ -93,8 +97,9 @@ export const useThreadStore = create<ThreadState>((set) => ({
       // Live items that arrived before the transcript was loaded stay at the end.
       const serverIds = new Set(items.map((item) => item.id));
       const liveOnly = options?.replace ? [] : (current.itemsByKey[key] ?? []).filter((item) => !serverIds.has(item.id));
-      return { itemsByKey: { ...current.itemsByKey, [key]: [...items, ...liveOnly] }, loadedKeys: { ...current.loadedKeys, [key]: true }, cachedByKey: withoutKey(current.cachedByKey, key) };
+      return { itemsByKey: { ...current.itemsByKey, [key]: [...items, ...liveOnly] }, loadedKeys: { ...current.loadedKeys, [key]: true }, cachedByKey: withoutKey(current.cachedByKey, key), staleKeys: withoutKey(current.staleKeys, key) };
     }),
+  markLoadedStale: () => set((current) => ({ staleKeys: Object.fromEntries(Object.keys(current.loadedKeys).map((key) => [key, true])) })),
   // The last saved copy, shown only until the server's transcript lands.
   showCached: (key, items) => set((current) => (current.loadedKeys[key] ? current : { cachedByKey: { ...current.cachedByKey, [key]: items } })),
   appendItems: (key, items) =>

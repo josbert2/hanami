@@ -79,6 +79,9 @@ export const useThreadLiveEvents = () => {
     };
   }, []);
 
+  // A "hello" after the first one is a reconnect the server couldn't replay (it restarted, or more happened than it
+  // keeps): every loaded session may lack its last messages, so each is read again when it's opened (thread-main).
+  useLiveEvent("hello", () => useThreadStore.getState().markLoadedStale());
   useLiveEvent("delta", (event) => {
     const runId = textOf(event.runId);
     if (!runId) return;

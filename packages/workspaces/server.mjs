@@ -1188,7 +1188,9 @@ const permissions = new Map();
 // Every event carries an id (this boot + a sequence) and the last ones are kept: a page that loses the connection for a
 // moment comes back with Last-Event-ID (or ?after=) and gets what it missed, instead of a live answer with a hole.
 const EVENTS_BOOT_ID = Date.now().toString(36);
-const EVENTS_REPLAY_LIMIT = 2000;
+// Every streamed token is an event, so a few answers at once used to overflow 2000 in a minute and a page that slept
+// came back to a "hello" with holes. ~20k short payloads are a few MB.
+const EVENTS_REPLAY_LIMIT = 20_000;
 const recentEvents = [];
 let eventSequence = 0;
 const broadcast = (event) => {

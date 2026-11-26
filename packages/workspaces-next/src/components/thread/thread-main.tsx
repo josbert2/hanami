@@ -120,6 +120,12 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
     setIsResyncing(true);
     void queryClient.fetchQuery({ ...sessionItemsQuery(workspace.id, sessionId, true), staleTime: 0 }).finally(() => setIsResyncing(false));
   }, [liveStatus]);
+  // A session on screen, or one opened later, that missed live events while the stream was down is read again whole.
+  const isStale = useThreadStore((state) => (sessionId ? Boolean(state.staleKeys[sessionId]) : false));
+  useEffect(() => {
+    if (!workspace || !sessionId || !isSessionLoaded || !isStale) return;
+    void queryClient.fetchQuery({ ...sessionItemsQuery(workspace.id, sessionId, true), staleTime: 0 });
+  }, [workspace?.id, sessionId, isSessionLoaded, isStale]);
   // Opening a session whose run is still going: its transcript is read again in full, so whatever happened while the
   // live stream couldn't reach this tab (a dropped connection, the tab asleep) shows up instead of a frozen turn.
   // Only on opening: a run you start here is already followed live, and re-reading the whole session right then made
