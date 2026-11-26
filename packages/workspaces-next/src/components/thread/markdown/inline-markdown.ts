@@ -1,3 +1,4 @@
+import { COPY_ICON_HTML } from "./copy-icon";
 import { fileChipHtml } from "./file-chip-html";
 
 // A local file Claude points to becomes a button that opens it through Workspaces (/api/local/…): a web page can't follow file:// links.
@@ -21,7 +22,8 @@ const inlineCode = (_match: string, inner: string) => {
   const trimmed = inner.trim();
   if (/^https?:\/\/\S+$/.test(trimmed)) return `<a href="${trimmed}" target="_blank" rel="noreferrer">${trimmed}</a>`;
   if (inner.includes("/") && FILE_PATH.test(trimmed)) return fileChipHtml(trimmed);
-  return `<code>${inner}</code>`;
+  // a command or a value: the copy button shows on hover, like the links' (thread-messages copies data-copy-url)
+  return `<span class="code-pill-wrap"><code>${inner}</code><button type="button" class="url-pill-copy code-pill-copy" data-copy-url="${inner.replaceAll('"', "&quot;")}" aria-label="Copiar" title="Copiar">${COPY_ICON_HTML}</button></span>`;
 };
 
 // Works on text that is already HTML-escaped.

@@ -580,6 +580,10 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 }
 .url-pill-copy svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
 .url-pill-wrap:is(:hover, :focus-within) .url-pill-copy { opacity: 1; pointer-events: auto; }
+/* inline code: same copy button on hover, a little to the right of the badge */
+.code-pill-wrap { position: relative; display: inline; }
+.code-pill-wrap > .code-pill-copy { top: 50%; left: calc(100% + 3px); translate: 0 -50%; }
+.code-pill-wrap:is(:hover, :focus-within) .code-pill-copy { opacity: 1; pointer-events: auto; }
 .url-pill-copy:hover { color: var(--ink); }
 .url-pill-copy.is-done { color: var(--state-done, #3fb950); }
 .url-pill-copy.is-done svg { display: none; }
