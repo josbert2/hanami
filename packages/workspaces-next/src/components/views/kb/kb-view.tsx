@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
+import { workspacesQuery } from "@/api/queries";
 import { foldText } from "@/components/composer/utils/fold-text";
 import { relativeTime } from "@/utils/relative-time";
 import { KbEditor, type KbDraft } from "./kb-editor";
 import { KbMap } from "./kb-map";
-import { KB_AREAS, KB_TYPES, type KbArticle, type KbType, areaLabel, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
+import { GENERAL, KbProjects, ProjectMark, projectsOf } from "./kb-projects";
+import { KB_TYPES, type KbArticle, type KbSummary, type KbType, areaLabel, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
 import "@/styles/kb-view.css";
 
 // Base de conocimiento (como supabase.com/kb): guías, problemas resueltos, preguntas y migraciones de estos proyectos,
@@ -120,18 +122,6 @@ const KbSkeleton = () => (
   </div>
 );
 
-// Artículos (the base) or Mapa (the interactive map of a workspace's code, kb-map.tsx).
-const ModeTabs = ({ mode, onMode }: { mode: "articulos" | "mapa"; onMode: (mode: "articulos" | "mapa") => void }) => (
-  <div className="kb-mode" role="tablist" aria-label="Qué ver">
-    <button type="button" role="tab" aria-selected={mode === "articulos"} onClick={() => onMode("articulos")}>
-      Artículos
-    </button>
-    <button type="button" role="tab" aria-selected={mode === "mapa"} onClick={() => onMode("mapa")}>
-      Mapa
-    </button>
-  </div>
-);
-
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="11" cy="11" r="6.5" />
@@ -139,31 +129,45 @@ const SearchIcon = () => (
   </svg>
 );
 
+const BackIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m15 6-6 6 6 6" />
+  </svg>
+);
+
+const matchesQuery = (article: KbSummary, words: string[]) => words.every((word) => foldText(`${article.title} ${article.summary} ${article.tags.join(" ")} ${article.area}`).includes(word));
+
+// Conocimiento, encapsulated by project: the first level lists the projects (kb-projects.tsx); inside one, only its
+// articles, grouped by type, and its code map. A search on the first level looks in every project, grouped by project.
 export const KbView = () => {
   const queryClient = useQueryClient();
   const list = useQuery(kbListQuery);
+  const workspaces = useQuery(workspacesQuery).data ?? [];
   const openSlug = useKbStore((state) => state.openSlug);
   const setOpenSlug = useKbStore((state) => state.setOpenSlug);
+  const [projectKey, setProjectKey] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [type, setType] = useState<KbType | "all">("all");
-  const [area, setArea] = useState<string>("all");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [mode, setMode] = useState<"articulos" | "mapa">("articulos");
   const articles = list.data ?? [];
+  const projects = useMemo(() => projectsOf(articles, workspaces), [articles, workspaces]);
+  const words = foldText(query).split(/\s+/).filter(Boolean);
 
-  const shown = useMemo(() => {
-    const words = foldText(query).split(/\s+/).filter(Boolean);
-    return articles.filter((article) => (type === "all" || article.type === type) && (area === "all" || article.area === area) && words.every((word) => foldText(`${article.title} ${article.summary} ${article.tags.join(" ")} ${article.workspace} ${article.area}`).includes(word)));
-  }, [articles, query, type, area]);
-  const selected = openSlug && articles.some((article) => article.slug === openSlug) ? openSlug : shown[0]?.slug ?? null;
-  const article = useQuery({ ...kbArticleQuery(selected ?? ""), enabled: Boolean(selected) && !draft, staleTime: 30_000 });
+  // an article opened from elsewhere (the palette, a link) opens its project
+  const opened = openSlug ? articles.find((article) => article.slug === openSlug) : undefined;
+  const activeKey = projectKey ?? (opened ? opened.workspace || GENERAL : null);
+  const project = activeKey === null ? null : (projects.find((candidate) => candidate.key === activeKey) ?? { key: activeKey, name: activeKey || "General", workspace: workspaces.find((workspace) => workspace.name === activeKey) ?? null, articles: [], updated: 0 });
+  const own = project?.articles ?? [];
+  const shown = own.filter((article) => matchesQuery(article, words));
+  const groups = KB_TYPES.map((type) => ({ ...type, items: shown.filter((article) => article.type === type.id).toSorted((first, second) => first.title.localeCompare(second.title, "es")) })).filter((group) => group.items.length);
+  const selected = openSlug && own.some((article) => article.slug === openSlug) ? openSlug : (groups[0]?.items[0]?.slug ?? null);
+  const article = useQuery({ ...kbArticleQuery(selected ?? ""), enabled: Boolean(project) && Boolean(selected) && !draft && mode === "articulos", staleTime: 30_000 });
 
   useEffect(() => {
     if (openSlug && list.data && !list.data.some((candidate) => candidate.slug === openSlug)) setOpenSlug(null);
   }, [list.data, openSlug, setOpenSlug]);
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ["kb"] });
-  const importLearned = useMutation({ mutationFn: () => apiRequest<{ added: number; total: number }>("/kb/importar", { method: "POST" }), onSuccess: refresh });
   const save = useMutation({
     mutationFn: (next: Draft) => {
       const body = { title: next.title, type: next.type, area: next.area, tags: next.tags, workspace: next.workspace, body: next.body };
@@ -175,104 +179,149 @@ export const KbView = () => {
       refresh();
     },
   });
-  const counts = useMemo(() => Object.fromEntries(KB_TYPES.map((candidate) => [candidate.id, articles.filter((entry) => entry.type === candidate.id).length])), [articles]);
-  const current = article.data;
-  // Las áreas con artículos, en el orden sugerido y las demás detrás; «Sin área» al final. Solo si alguna tiene.
-  const areas = useMemo(() => {
-    const tally = new Map<string, number>();
-    for (const entry of articles) tally.set(entry.area ?? "", (tally.get(entry.area ?? "") ?? 0) + 1);
-    if (![...tally.keys()].some(Boolean)) return [];
-    const order = (id: string) => (id ? KB_AREAS.findIndex((candidate) => candidate.id === id) + 1 || 99 : 100);
-    return [...tally.entries()].sort((left, right) => order(left[0]) - order(right[0]));
-  }, [articles]);
+  const openProject = (key: string | null) => {
+    setProjectKey(key);
+    setOpenSlug(null);
+    setDraft(null);
+    setMode("articulos");
+    setQuery("");
+  };
 
-  if (mode === "mapa")
+  if (!project) {
+    const found = words.length ? projects.map((candidate) => ({ ...candidate, articles: candidate.articles.filter((entry) => matchesQuery(entry, words)) })).filter((candidate) => candidate.articles.length) : [];
     return (
-      <div className="kb-view is-map">
-        <KbMap tabs={<ModeTabs mode={mode} onMode={setMode} />} />
-      </div>
-    );
-
-  return (
-    <div className="kb-view">
-      <aside className="kb-side">
-        <header className="kb-head">
+      <div className="kb-view is-index">
+        <header className="kb-index-head">
           <h1>Conocimiento</h1>
-          <ModeTabs mode={mode} onMode={setMode} />
-          <button type="button" className="kb-btn is-primary" onClick={() => setDraft(NEW_DRAFT)}>
-            Nuevo
-          </button>
-        </header>
-        <label className="kb-search">
-          <SearchIcon />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca un error, una guía…" aria-label="Buscar en la base de conocimiento" />
-        </label>
-        <div className="kb-types" role="tablist" aria-label="Tipo">
-          <button type="button" role="tab" aria-selected={type === "all"} onClick={() => setType("all")}>
-            Todo <em>{articles.length}</em>
-          </button>
-          {KB_TYPES.filter((candidate) => counts[candidate.id] || type === candidate.id).map((candidate) => (
-            <button key={candidate.id} type="button" role="tab" aria-selected={type === candidate.id} onClick={() => setType(candidate.id)}>
-              {candidate.label} <em>{counts[candidate.id] ?? 0}</em>
-            </button>
-          ))}
-        </div>
-        {areas.length ? (
-          <div className="kb-areas" role="tablist" aria-label="Área">
-            <button type="button" role="tab" aria-selected={area === "all"} onClick={() => setArea("all")}>
-              Todas
-            </button>
-            {areas.map(([id, count]) => (
-              <button key={id} type="button" role="tab" aria-selected={area === id} onClick={() => setArea(area === id ? "all" : id)}>
-                {id ? areaLabel(id) : "Sin área"} <em>{count}</em>
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <ul className="kb-list">
-          {shown.map((entry) => (
-            <li key={entry.slug}>
-              <button
-                type="button"
-                aria-current={!draft && entry.slug === selected ? "true" : undefined}
-                onClick={() => {
-                  setDraft(null);
-                  setOpenSlug(entry.slug);
-                }}
-              >
-                <strong>{entry.title}</strong>
-                <span>{entry.summary}</span>
-                <small>
-                  {typeLabel(entry.type)}
-                  {entry.area ? ` · ${areaLabel(entry.area)}` : ""}
-                  {entry.workspace ? ` · ${entry.workspace}` : ""} · {updatedAt(entry.updated)}
-                </small>
-              </button>
-            </li>
-          ))}
-          {list.isLoading ? <li className="kb-none">Cargando…</li> : null}
-          {!list.isLoading && !articles.length ? (
-            <li className="kb-none">
-              Todavía no hay artículos.
-              <button type="button" className="kb-btn" disabled={importLearned.isPending} onClick={() => importLearned.mutate()}>
-                {importLearned.isPending ? "Trayendo…" : "Traer lo aprendido del Director"}
-              </button>
-            </li>
-          ) : null}
-          {articles.length && !shown.length ? <li className="kb-none">Nada con «{query.trim()}».</li> : null}
-        </ul>
-        <footer className="kb-foot">
-          <button type="button" className="kb-link" disabled={importLearned.isPending} onClick={() => importLearned.mutate()} title="Convierte cada línea nueva de los APRENDIDO.md del Director en un problema resuelto">
-            {importLearned.isPending ? "Trayendo…" : importLearned.data ? `${importLearned.data.added} nuevos de APRENDIDO` : "Traer de APRENDIDO"}
-          </button>
+          <label className="kb-search">
+            <SearchIcon />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca en todos los proyectos…" aria-label="Buscar en la base de conocimiento" />
+          </label>
           <a className="kb-link" href="/api/kb/llms.txt" target="_blank" rel="noreferrer" title="El índice que leen los agentes">
             llms.txt
           </a>
-        </footer>
+        </header>
+        {list.isLoading ? (
+          <p className="kb-none">Cargando…</p>
+        ) : words.length ? (
+          <div className="kb-found">
+            {found.length ? (
+              found.map((candidate) => (
+                <section key={candidate.key} className="kb-found-group">
+                  <button type="button" className="kb-found-head" onClick={() => openProject(candidate.key)}>
+                    <ProjectMark project={candidate} />
+                    <b>{candidate.name}</b>
+                    <em>{candidate.articles.length}</em>
+                  </button>
+                  <ul>
+                    {candidate.articles.map((entry) => (
+                      <li key={entry.slug}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProjectKey(candidate.key);
+                            setOpenSlug(entry.slug);
+                            setQuery("");
+                          }}
+                        >
+                          <strong>{entry.title}</strong>
+                          <small>{typeLabel(entry.type)}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
+            ) : (
+              <p className="kb-none">Nada con «{query.trim()}» en ningún proyecto.</p>
+            )}
+          </div>
+        ) : (
+          <KbProjects projects={projects} workspaces={workspaces} onOpen={openProject} />
+        )}
+      </div>
+    );
+  }
+
+  const current = article.data;
+  return (
+    <div className="kb-view">
+      <aside className="kb-side">
+        <header className="kb-proj-head">
+          <button type="button" className="kb-back" onClick={() => openProject(null)}>
+            <BackIcon />
+            Proyectos
+          </button>
+          <div className="kb-proj-title">
+            <ProjectMark project={project} />
+            <h1>{project.name}</h1>
+          </div>
+          <div className="kb-proj-tools">
+            <div className="kb-mode" role="tablist" aria-label="Qué ver">
+              <button type="button" role="tab" aria-selected={mode === "articulos"} onClick={() => setMode("articulos")}>
+                Artículos <em>{own.length}</em>
+              </button>
+              {project.workspace ? (
+                <button type="button" role="tab" aria-selected={mode === "mapa"} onClick={() => setMode("mapa")}>
+                  Mapa
+                </button>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="kb-btn is-primary"
+              onClick={() => {
+                setMode("articulos");
+                setDraft({ ...NEW_DRAFT, workspace: project.key });
+              }}
+            >
+              Nuevo
+            </button>
+          </div>
+        </header>
+        <label className="kb-search">
+          <SearchIcon />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Busca en ${project.name}…`} aria-label={`Buscar en ${project.name}`} />
+        </label>
+        <div className="kb-list kb-grouped">
+          {groups.map((group) => (
+            <section key={group.id} className="kb-group">
+              <h2>
+                {group.label} <em>{group.items.length}</em>
+              </h2>
+              <ul>
+                {group.items.map((entry) => (
+                  <li key={entry.slug}>
+                    <button
+                      type="button"
+                      aria-current={mode === "articulos" && !draft && entry.slug === selected ? "true" : undefined}
+                      onClick={() => {
+                        setDraft(null);
+                        setMode("articulos");
+                        setOpenSlug(entry.slug);
+                      }}
+                    >
+                      <strong>{entry.title}</strong>
+                      <span>{entry.summary}</span>
+                      <small>
+                        {entry.area ? `${areaLabel(entry.area)} · ` : ""}
+                        {updatedAt(entry.updated)}
+                      </small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {own.length && !shown.length ? <p className="kb-none">Nada con «{query.trim()}» en {project.name}.</p> : null}
+          {!own.length ? <p className="kb-none">{project.name} todavía no tiene artículos.</p> : null}
+        </div>
       </aside>
 
-      <section className="kb-main">
-        {draft ? (
+      <section className={mode === "mapa" ? "kb-main is-map" : "kb-main"}>
+        {mode === "mapa" && project.workspace ? (
+          <KbMap workspaceId={project.workspace.id} name={project.name} />
+        ) : draft ? (
           <KbEditor
             key={draft.slug ?? "nuevo"}
             draft={draft}
@@ -289,8 +338,8 @@ export const KbView = () => {
           <KbSkeleton />
         ) : (
           <div className="kb-empty">
-            <h2>{articles.length ? "Elige un artículo" : "Lo que ya se resolvió, en un solo lugar"}</h2>
-            <p>Guías, problemas resueltos, preguntas frecuentes y migraciones. Tus agentes la consultan antes de depurar y agregan lo que resuelven.</p>
+            <h2>{own.length ? "Elige un artículo" : `${project.name} todavía no tiene artículos`}</h2>
+            <p>{project.workspace ? "Mándalo a Conocimiento desde su menú para que una sesión arme su mapa y sus artículos." : "Los artículos sin proyecto quedan aquí."}</p>
           </div>
         )}
       </section>

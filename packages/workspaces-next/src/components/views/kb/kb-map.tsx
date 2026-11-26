@@ -1,10 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
 import { apiRequest } from "@/api/client";
-import { workspacesQuery } from "@/api/queries";
 import { notify } from "@/components/notify/notify";
-import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
-import { readStoredText } from "@/utils/read-stored-text";
 import { relativeTime } from "@/utils/relative-time";
 
 // Conocimiento → Mapa: the interactive map of a workspace's code, made by the Understand-Anything plugin when the
@@ -32,12 +28,8 @@ const statusQuery = (workspaceId: string) => ({
   refetchInterval: STATUS_POLL_MS,
 });
 
-export const KbMap = ({ tabs }: { tabs: ReactNode }) => {
+export const KbMap = ({ workspaceId, name }: { workspaceId: string; name: string }) => {
   const queryClient = useQueryClient();
-  const routeWorkspaceId = useCurrentWorkspaceId() ?? readStoredText("lens-ws-current") ?? "";
-  const [picked, setPicked] = useState<string | null>(null);
-  const workspaceId = picked ?? routeWorkspaceId;
-  const workspaces = useQuery(workspacesQuery);
   const status = useQuery({ ...statusQuery(workspaceId), enabled: Boolean(workspaceId) });
   const viewer = useQuery({
     queryKey: ["kb", "mapa", workspaceId, "url", status.data?.analyzedAt],
@@ -45,7 +37,6 @@ export const KbMap = ({ tabs }: { tabs: ReactNode }) => {
     enabled: Boolean(status.data?.exists),
     staleTime: Infinity,
   });
-  const name = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.name ?? "este workspace";
   const started = (what: string) => () => {
     notify({ kind: "info", title: what, body: `Una sesión de ${name} está en eso; el mapa se actualiza al terminar.` });
     void queryClient.invalidateQueries({ queryKey: ["kb", "mapa", workspaceId] });
@@ -58,14 +49,6 @@ export const KbMap = ({ tabs }: { tabs: ReactNode }) => {
   return (
     <section className="kb-map">
       <header className="kb-map-bar">
-        {tabs}
-        <select className="kb-map-ws" value={workspaceId} aria-label="Workspace" onChange={(event) => setPicked(event.target.value)}>
-          {(workspaces.data ?? []).map((workspace) => (
-            <option key={workspace.id} value={workspace.id}>
-              {workspace.name}
-            </option>
-          ))}
-        </select>
         {data?.exists ? (
           <span className="kb-map-meta">
             {data.files} archivos · {data.nodes} piezas · {data.layers} capas{data.languages?.length ? ` · ${data.languages.join(", ")}` : ""}
