@@ -6,7 +6,7 @@ import { foldText } from "@/components/composer/utils/fold-text";
 import { relativeTime } from "@/utils/relative-time";
 import { KbEditor, type KbDraft } from "./kb-editor";
 import { KbMap } from "./kb-map";
-import { GENERAL, KbProjects, ProjectMark, projectsOf } from "./kb-projects";
+import { GENERAL, type KbOpenMode, KbProjects, ProjectMark, projectsOf } from "./kb-projects";
 import { KB_TYPES, type KbArticle, type KbSummary, type KbType, areaLabel, kbArticleQuery, kbListQuery, useKbStore } from "./kb-queries";
 import "@/styles/kb-view.css";
 
@@ -179,11 +179,11 @@ export const KbView = () => {
       refresh();
     },
   });
-  const openProject = (key: string | null) => {
+  const openProject = (key: string | null, nextMode: KbOpenMode = "articulos") => {
     setProjectKey(key);
     setOpenSlug(null);
     setDraft(null);
-    setMode("articulos");
+    setMode(nextMode);
     setQuery("");
   };
 
@@ -193,6 +193,9 @@ export const KbView = () => {
       <div className="kb-view is-index">
         <header className="kb-index-head">
           <h1>Conocimiento</h1>
+          <span className="kb-index-sub">
+            {projects.filter((candidate) => candidate.workspace).length} de {workspaces.filter((workspace) => !workspace.archived && !workspace.temporal && !workspace.bot && workspace.group !== "Bots").length} proyectos documentados
+          </span>
           <label className="kb-search">
             <SearchIcon />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Busca en todos los proyectos…" aria-label="Buscar en la base de conocimiento" />
