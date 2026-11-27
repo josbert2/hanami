@@ -1,0 +1,61 @@
+name: Build Desktop (Windows y Mac)
+
+# Workspaces de escritorio (packages/workspaces-linux, Electron) para Windows y Mac: desde Linux no se pueden armar
+# (el .dmg necesita macOS y el instalador NSIS, Windows o wine). Los instaladores quedan como artefactos del run; se
+# suben a sync.josbert.dev/downloads/ con el resto de la landing (packages/lens-sync/DEPLOY.md).
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'packages/workspaces-linux/src/**'
+      - 'packages/workspaces-linux/icons/**'
+      - 'packages/workspaces-linux/package.json'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win nsis --x64
+            files: |
+              packages/workspaces-linux/dist/*.exe
+              packages/workspaces-linux/dist/latest.yml
+          - os: macos-latest
+            target: --mac dmg --arm64 --x64
+            files: |
+              packages/workspaces-linux/dist/*.dmg
+              packages/workspaces-linux/dist/latest-mac.yml
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: packages/workspaces-linux
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Solo Electron, electron-builder y electron-updater: npm suelto, sin el workspace de pnpm entero.
+      - name: Instalar dependencias
+        run: npm install --no-package-lock --no-audit --no-fund
+
+      - name: Armar el instalador
+        run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workspaces-${{ runner.os }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 14
