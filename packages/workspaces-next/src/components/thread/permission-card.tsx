@@ -4,28 +4,19 @@ import { renderMarkdown } from "./markdown/render-markdown";
 import { PermissionActions } from "./permission-actions";
 import { PERMISSION_MOCHI_PX } from "./thread-constants";
 import { EyeIcon, PermFolderIcon, ShieldTickIcon } from "./thread-icons";
-import type { ShellToken, ThreadPermission } from "./thread-types";
+import type { ThreadPermission } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
-import { highlightShell, isReadOnlyStep, outputTarget, splitShellSteps } from "./utils/shell-steps";
+import { ShellCode } from "./shell-code";
+import { isReadOnlyStep, outputTarget, splitShellSteps } from "./utils/shell-steps";
 
 interface PermissionCardProps {
   permission: ThreadPermission;
   onChoose: (permissionId: string, choice: string) => void;
 }
 
-const SHELL_CLASSES: Record<ShellToken["kind"], string> = { "": "", space: "", op: "sh-op", cmd: "sh-cmd", str: "sh-str", flag: "sh-flag", path: "sh-path" };
-
 const ShellStep = ({ step }: { step: string }) => (
   <code>
-    {highlightShell(step).map((token, index) =>
-      SHELL_CLASSES[token.kind] ? (
-        <span key={index} className={SHELL_CLASSES[token.kind]}>
-          {token.text}
-        </span>
-      ) : (
-        token.text
-      ),
-    )}
+    <ShellCode command={step} />
   </code>
 );
 

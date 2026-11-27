@@ -2,8 +2,8 @@ import type { ShellToken } from "../thread-types";
 
 const READ_ONLY_COMMANDS = new Set(["grep", "rg", "ls", "cat", "head", "tail", "less", "find", "wc", "pwd", "echo", "printf", "tr", "sort", "uniq", "cut", "awk", "jq", "groups", "id", "whoami", "which", "type", "file", "stat", "du", "df", "date", "env", "printenv", "uname", "tree", "realpath", "dirname", "basename", "test", "[", "true", "diff", "cmp", "sha256sum", "md5sum", "nproc", "free", "ps", "lsof", "node", "python3"]);
 const READ_ONLY_GIT = new Set(["status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "blame", "describe", "tag", "config"]);
-// Pipes and words, without breaking what is inside quotes.
-const SHELL_TOKEN = /'[^']*'|"(?:\\.|[^"])*"|\||\s+|(?:[^\s|'"]|'[^']*'|"(?:\\.|[^"])*")+/g;
+// Quoted strings, the operators between commands (&&, ||, |, ;), spaces and words; «2>&1» stays one word.
+const SHELL_TOKEN = /'[^']*'|"(?:\\.|[^"])*"|&&|\|\||[|;]|\s+|(?:[^\s|;&'"]|&(?!&)|'[^']*'|"(?:\\.|[^"])*")+/g;
 
 export const splitShellSteps = (command: string) => {
   const steps: string[] = [];
@@ -59,7 +59,7 @@ export const highlightShell = (step: string): ShellToken[] => {
   let expectCommand = true;
   return (step.match(SHELL_TOKEN) ?? []).map((token): ShellToken => {
     if (/^\s+$/.test(token)) return { text: token, kind: "space" };
-    if (token === "|") {
+    if (token === "|" || token === "&&" || token === "||" || token === ";") {
       expectCommand = true;
       return { text: token, kind: "op" };
     }

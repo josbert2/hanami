@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { DiffCard } from "./diff-card";
+import { ShellCode } from "./shell-code";
 import { TRACE_ROW_DETAIL_LINES } from "./thread-constants";
 import { ChipIcon, RowChevron } from "./thread-icons";
 import type { ToolItem } from "./thread-types";
@@ -49,7 +50,7 @@ export const TraceRow = memo(({ tool, isOpen, onToggle }: TraceRowProps) => {
         <span className={`chip-label${isKb && isRunning ? " shimmer" : ""}`}>{chipLabel(tool)}</span>
         {text ? (
           <span className={`chip${MONO_TOOLS.has(tool.name) && !isKb ? " mono" : ""}`} title={tool.summary ?? ""}>
-            {text}
+            {tool.name === "Bash" && !isKb ? <span className="chip-shell"><ShellCode command={text} /></span> : text}
           </span>
         ) : null}
         {tool.pending && tool.writing?.chars ? <span className="chip-writing-count">{writingCount(tool.writing.chars)}</span> : null}
