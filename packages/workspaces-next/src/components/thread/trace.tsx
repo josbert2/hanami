@@ -1,4 +1,5 @@
 import { memo, useCallback } from "react";
+import { ArtefactoCards, isArtefactoTool } from "./artefacto-cards";
 import { ChangesBar } from "./changes-bar";
 import { SubagentCards } from "./subagent-cards";
 import { TaskRows } from "./task-rows";
@@ -63,6 +64,7 @@ export const Trace = memo(({ trace, agents, taskRows, onOpenDiff }: TraceProps) 
           </div>
         </div>
       </div>
+      <ArtefactoCards tools={trace.tools.filter(isArtefactoTool)} />
       <SubagentCards cards={subagentCards} />
       {taskRows ? <TaskRows rows={taskRows} /> : null}
       {files.length ? <ChangesBar trace={trace} files={files} onOpenDiff={onOpenDiff} /> : null}

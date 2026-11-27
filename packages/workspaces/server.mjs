@@ -140,6 +140,7 @@ import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
 import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
+import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto } from "./artefactos.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
@@ -2551,6 +2552,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       credenciales: credentialsServer(workspace.id, () => broadcast({ type: "credentials", workspaceId: workspace.id })),
       // Pizarra: the workspace's Excalidraw whiteboards, which the agent can read and draw on
       pizarra: pizarraServer(workspace.id, (id) => broadcast({ type: "pizarra", workspaceId: workspace.id, id, by: "claude" })),
+      // Artefactos: páginas, componentes, SVG, diagramas y documentos que se ven al lado del chat (artefactos.mjs)
+      artefactos: artefactosServer(workspace.id, () => runRef.current.sessionId ?? null, (id) => broadcast({ type: "artefactos", workspaceId: workspace.id, id })),
       // Tareas, when connected in Ajustes → Integraciones and on for this workspace: a project or a space there
       ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
       // Doop, the design canvas (packages/doop), when connected in Ajustes → Integraciones and on for this workspace
@@ -2623,7 +2626,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, PIZARRA_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, PIZARRA_RULES, ARTEFACTOS_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -5547,6 +5550,32 @@ const route = async (request, response) => {
   }
   // Base de conocimiento (kb.mjs): la lista, llms.txt para los agentes, cada artículo (JSON o su .md con ?md=1), y
   // traer lo anotado en los APRENDIDO.md del Director como «problemas resueltos».
+  // Artefactos (artefactos.mjs): la lista, cada uno con sus versiones, su fuente y su página para el iframe.
+  if (parts[1] === "artefactos") {
+    try {
+      if (!parts[2] && method === "GET") return sendJson(response, 200, listArtefactos(url.searchParams.get("workspace") || null));
+      const id = decodeURIComponent(parts[2] ?? "");
+      if (!parts[3] && method === "GET") return sendJson(response, 200, getArtefacto(id));
+      if (!parts[3] && method === "DELETE") {
+        deleteArtefacto(id);
+        broadcast({ type: "artefactos", id });
+        return sendJson(response, 200, { ok: true });
+      }
+      if (parts[3] === "ver" && method === "GET") {
+        response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        return response.end(renderArtefacto(id, parts[4]));
+      }
+      if (parts[3] === "fuente" && method === "GET") {
+        response.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        return response.end(artefactoFuente(id, parts[4]).fuente);
+      }
+    } catch (error) {
+      if (error instanceof ArtefactoError) throw new HttpError(404, error.message);
+      throw error;
+    }
+    throw new HttpError(404, "No encontrado");
+  }
+
   if (parts[1] === "kb") {
     try {
       if (!parts[2] && method === "GET") return sendJson(response, 200, listArticles());

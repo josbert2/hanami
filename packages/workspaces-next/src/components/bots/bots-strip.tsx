@@ -6,6 +6,7 @@ import { apiRequest } from "@/api/client";
 import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { EspacioLink } from "@/components/sidebar/espacio-link";
+import { ArtefactosLink } from "@/components/sidebar/artefactos-link";
 import { KbLink } from "@/components/sidebar/kb-link";
 import { ProyectosLink } from "@/components/sidebar/proyectos-link";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
@@ -481,6 +482,7 @@ export const BotsStrip = () => {
       )}
       <EspacioLink />
       <KbLink />
+      <ArtefactosLink />
       <ProyectosLink />
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>

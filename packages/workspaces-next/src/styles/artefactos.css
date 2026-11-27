@@ -1,0 +1,59 @@
+/* Artefactos (views/artefactos y la tarjeta del hilo): galería con miniaturas vivas y el abierto en grande con su
+   barra. Lo elegido va con fondo; sin bordes de color a un lado. */
+.artefactos-view {
+  --af-bg: #0f0f10; --af-s1: #17171a; --af-s2: #1f1f22; --af-line: rgba(255, 255, 255, 0.08); --af-ink: #f5f5f4; --af-ink-2: rgba(245, 245, 244, 0.72); --af-dim: rgba(245, 245, 244, 0.5);
+  display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; height: 100%; overflow: auto;
+  background: radial-gradient(1200px 520px at 60% -180px, rgba(255, 255, 255, 0.045), transparent 70%), var(--af-bg); color: var(--af-ink); font: 13px/1.45 Inter, system-ui, sans-serif;
+}
+.artefactos-view.is-open { overflow: hidden; }
+.artefactos-view button, .artefactos-view select { font: inherit; color: inherit; }
+.artefactos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 28px 28px 18px; }
+.artefactos-head h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+
+.artefactos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; padding: 0 28px 28px; }
+.artefacto-card { display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--af-line); border-radius: 12px; background: var(--af-s1); text-align: left; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out; }
+.artefacto-card:hover { background: var(--af-s2); border-color: rgba(255, 255, 255, 0.14); }
+.artefacto-card:active { transform: scale(0.99); }
+.artefacto-card.is-skeleton { height: 230px; cursor: default; background: linear-gradient(90deg, var(--af-s1), var(--af-s2), var(--af-s1)) 0 0 / 200% 100%; animation: af-skeleton 1.4s linear infinite; }
+@keyframes af-skeleton { to { background-position: -200% 0; } }
+.artefacto-thumb { position: relative; height: 170px; overflow: hidden; background: #fff; }
+/* La miniatura es la página real a 1/3: se dibuja a 300% y se achica, sin recibir clics. */
+.artefacto-thumb iframe { position: absolute; top: 0; left: 0; width: 300%; height: 300%; border: 0; transform: scale(0.3333); transform-origin: 0 0; pointer-events: none; }
+.artefacto-card-text { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px 13px; }
+.artefacto-card-text b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.artefacto-card-text span { overflow: hidden; color: var(--af-dim); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.artefactos-empty { display: flex; flex-direction: column; gap: 6px; max-width: 380px; margin: 80px auto; text-align: center; }
+.artefactos-empty b { font-size: 15px; font-weight: 500; }
+.artefactos-empty span { color: var(--af-dim); }
+
+/* El abierto. */
+.artefacto-viewer { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.artefacto-bar { display: flex; align-items: center; gap: 10px; flex: none; height: 52px; padding: 0 14px; border-bottom: 1px solid var(--af-line, rgba(255, 255, 255, 0.08)); }
+.artefacto-title { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
+.artefacto-title b { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.artefacto-title span { flex: none; color: var(--af-dim, rgba(245, 245, 244, 0.5)); font-size: 12px; }
+.artefacto-version { height: 28px; padding: 0 8px; border: 1px solid var(--af-line); border-radius: 8px; background: var(--af-s1); font-size: 12px; cursor: pointer; }
+.artefacto-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.05); }
+.artefacto-seg button { height: 26px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: var(--af-ink-2); font-size: 12px; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.artefacto-seg button:hover { color: var(--af-ink); }
+.artefacto-seg button[aria-checked="true"] { background: rgba(255, 255, 255, 0.1); color: var(--af-ink); }
+.artefacto-actions { display: flex; gap: 2px; }
+.artefacto-icon-btn { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--af-ink-2, rgba(245, 245, 244, 0.72)); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.artefacto-icon-btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--af-ink, #f5f5f4); }
+.artefacto-icon-btn.is-danger { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+.artefacto-icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.artefacto-frame { flex: 1; width: 100%; min-height: 0; border: 0; background: #fff; }
+.artefacto-code { flex: 1; min-height: 0; margin: 0; padding: 18px 22px; overflow: auto; background: #0b0b0c; color: #e4e4e7; font: 12.5px/1.6 "JetBrains Mono", ui-monospace, monospace; white-space: pre; tab-size: 2; }
+.artefacto-empty { display: grid; flex: 1; place-items: center; color: var(--af-dim); }
+
+/* La tarjeta en el hilo. */
+.artefacto-chat-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.artefacto-chat-card { display: flex; align-items: center; gap: 12px; max-width: 460px; padding: 10px 10px 10px 12px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.artefacto-chat-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.06); color: rgba(245, 245, 244, 0.8); }
+.artefacto-chat-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.artefacto-chat-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.artefacto-chat-text b { overflow: hidden; color: #f5f5f4; font: 500 13px Inter, system-ui, sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.artefacto-chat-text span { overflow: hidden; color: rgba(245, 245, 244, 0.5); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.artefacto-chat-open { flex: none; height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.09); color: #f5f5f4; font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 150ms ease-out; }
+.artefacto-chat-open:hover { background: rgba(255, 255, 255, 0.14); }
+.artefacto-chat-open:active { transform: scale(0.97); }
