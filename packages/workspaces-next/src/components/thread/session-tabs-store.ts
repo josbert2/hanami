@@ -383,3 +383,26 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     joiningGroupId = groupId;
   },
 }));
+
+// Pestañas de sesión nueva sin mensaje todavía, como la «Nueva pestaña» de Chrome: se quedan en la barra al cambiar a
+// otra, hasta que la cierras o mandas el primer mensaje. Una por workspace; solo en esta ventana.
+export interface DraftTab {
+  workspaceId: string;
+  after: string | null;
+}
+interface DraftTabsState {
+  drafts: DraftTab[];
+  addDraft: (workspaceId: string, after: string | null) => void;
+  removeDraft: (workspaceId: string) => void;
+}
+export const useDraftTabsStore = create<DraftTabsState>((set, get) => ({
+  drafts: [],
+  addDraft: (workspaceId, after) => {
+    if (get().drafts.some((draft) => draft.workspaceId === workspaceId)) return;
+    set({ drafts: [...get().drafts, { workspaceId, after }] });
+  },
+  removeDraft: (workspaceId) => {
+    if (!get().drafts.some((draft) => draft.workspaceId === workspaceId)) return;
+    set({ drafts: get().drafts.filter((draft) => draft.workspaceId !== workspaceId) });
+  },
+}));

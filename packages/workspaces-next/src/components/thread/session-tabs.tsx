@@ -26,7 +26,7 @@ import { BotIcon, CloseOthersIcon, CloseTabIcon, CodexIcon, CopyIcon, GroupLeave
 import { SessionTabIcon, shortTitle, TAB_SHORTCUT_KEYS, TabTailState, TabChevronIcon, TabCloseIcon, TabPlusIcon, tabNumber } from "./session-tab-parts";
 import { SessionTabsMenu } from "./session-tabs-menu";
 import { SessionTabsNotice } from "./session-tabs-notice";
-import { groupColorValue, joiningGroupOf, TAB_GROUP_COLORS, type TabGroup, useSessionTabsStore } from "./session-tabs-store";
+import { groupColorValue, joiningGroupOf, TAB_GROUP_COLORS, type TabGroup, useDraftTabsStore, useSessionTabsStore } from "./session-tabs-store";
 import {
   MAX_SESSION_TABS,
   SESSION_TAB_CARD_DELAY_MS,
@@ -74,7 +74,8 @@ interface Overflow {
   hiddenKeys: string[];
 }
 
-const DRAFT_KEY = "draft";
+const draftKeyOf = (workspaceId: string) => `draft:${workspaceId}`;
+const DRAFT_TITLE = "Nueva sesión";
 // Ctrl+Shift+arrows (⌘ on Mac) move the tab; the menu shows the same keys.
 const MOVE_MOD = TAB_SHORTCUT_KEYS[0] ?? "Ctrl";
 const NO_OVERFLOW: Overflow = { isOverflowing: false, fadeLeft: false, fadeRight: false, hiddenKeys: [] };
@@ -186,6 +187,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const cardWarmUntilRef = useRef(0);
   const [announcement, setAnnouncement] = useState("");
   const previousSessionIdRef = useRef(sessionId);
+  const previousWorkspaceIdRef = useRef(workspaceId);
+  const drafts = useDraftTabsStore((state) => state.drafts);
 
   // Only this profile's tabs: a session of another profile's workspace never shows (or stays) in this strip.
   // Bots, proyectos y workspaces son tres barras: en el chat de un bot solo salen pestañas de bots, en un proyecto
@@ -242,6 +245,14 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const workspaceOf = (tab: SessionTab) => workspaces.find((workspace) => workspace.id === tab.workspaceId);
 
   let shown: ShownTab[] = known.map((tab) => ({ ...tab, key: tab.sessionId, isActive: tab.sessionId === sessionId && tab.workspaceId === workspaceId, isDraft: false }));
+  // Las sesiones nuevas sin mensaje siguen en la barra al cambiar de pestaña, junto a la que las abrió.
+  for (const draft of drafts) {
+    const owner = workspaces.find((workspace) => workspace.id === draft.workspaceId);
+    if (!owner || !ownership.isOwnWorkspace(draft.workspaceId) || stripOf(owner) !== currentStrip) continue;
+    const isActive = !sessionId && draft.workspaceId === workspaceId;
+    const from = shown.findIndex((tab) => tab.sessionId === draft.after);
+    shown.splice(from < 0 ? shown.length : from + 1, 0, { workspaceId: draft.workspaceId, sessionId: "", title: isActive ? title : DRAFT_TITLE, key: draftKeyOf(draft.workspaceId), isActive, isDraft: true });
+  }
   // A view that is not a saved tab yet (a new session) shows as the active tab, right after the one you came from.
   if (!shown.some((tab) => tab.isActive)) {
     // Opened from a grouped tab, it goes at the end of that group and joins it (where rememberTab will save it):
@@ -249,7 +260,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     const groupId = joiningGroupOf(known, lastActiveSessionId);
     const lastOfGroup = groupId ? shown.findLastIndex((tab) => tab.groupId === groupId) : -1;
     const from = lastOfGroup >= 0 ? lastOfGroup : shown.findIndex((tab) => tab.sessionId === lastActiveSessionId);
-    shown.splice(from < 0 ? shown.length : from + 1, 0, { workspaceId, sessionId: sessionId ?? "", title, key: sessionId ?? DRAFT_KEY, isActive: true, isDraft: !sessionId || isForeignView, foreignProfile, groupId: lastOfGroup >= 0 ? groupId : undefined });
+    shown.splice(from < 0 ? shown.length : from + 1, 0, { workspaceId, sessionId: sessionId ?? "", title, key: sessionId ?? draftKeyOf(workspaceId), isActive: true, isDraft: !sessionId || isForeignView, foreignProfile, groupId: lastOfGroup >= 0 ? groupId : undefined });
   }
   if (dragOrder) {
     const byKey = new Map(shown.map((tab) => [tab.key, tab]));
@@ -338,14 +349,19 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   statusOfRef.current = statusOf;
   useEffect(() => {
     const cameFrom = previousSessionIdRef.current;
+    const cameFromWorkspace = previousWorkspaceIdRef.current;
     previousSessionIdRef.current = sessionId;
+    previousWorkspaceIdRef.current = workspaceId;
     if (!sessionId) {
-      setOpeningKey(DRAFT_KEY);
+      if (ownership.isReady && !isForeignView) useDraftTabsStore.getState().addDraft(workspaceId, useSessionTabsStore.getState().lastActiveSessionId);
+      setOpeningKey(draftKeyOf(workspaceId));
       return;
     }
     // Until profiles are known nothing is saved; another profile's session is opened but not added to this strip.
     if (!ownership.isReady || isForeignView) return;
     const isNew = !useSessionTabsStore.getState().tabs.some((tab) => tab.sessionId === sessionId);
+    // La sesión nueva ya tiene su primer mensaje: deja de ser borrador y queda como pestaña normal en su lugar.
+    if (isNew && !cameFrom && cameFromWorkspace === workspaceId) useDraftTabsStore.getState().removeDraft(workspaceId);
     const evicted = rememberTab({ workspaceId, sessionId, title }, (tab) => {
       const status = statusOfRef.current(tab);
       return isBusyStatus(status) ? null : status === "unread" ? 1 : 0;
@@ -489,7 +505,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       if (next) openTab(next);
       else void navigate({ to: "/w/$workspaceId", params: { workspaceId: tab.workspaceId } });
     }
-    if (hadFocus) refocusRef.current = tab.isActive ? (next?.sessionId ?? DRAFT_KEY) : activeKey;
+    if (hadFocus) refocusRef.current = tab.isActive ? (next?.sessionId || draftKeyOf(next?.workspaceId ?? workspaceId)) : activeKey;
     const name = shortTitle(tab.title, SESSION_TAB_TITLE_CHARS);
     undoCountRef.current = 1;
     showNotice(isBusyStatus(status) ? `«${name}» sigue en marcha; la encuentras en la barra lateral.` : `Quitaste «${name}» de las pestañas; la sesión sigue en la barra lateral.`, true);
@@ -498,8 +514,10 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const close = (tab: ShownTab) => {
     hideCard();
     if (closingKey) return;
-    // The new-session page isn't a saved tab: closing it goes back to a neighbor.
+    // The new-session page isn't a saved tab: closing it drops it, and if it was open goes back to a neighbor.
     if (tab.isDraft) {
+      useDraftTabsStore.getState().removeDraft(tab.workspaceId);
+      if (!tab.isActive) return;
       const at = shown.indexOf(tab);
       const neighbor = shown[at + 1] ?? shown[at - 1];
       if (neighbor) openTab(neighbor);
