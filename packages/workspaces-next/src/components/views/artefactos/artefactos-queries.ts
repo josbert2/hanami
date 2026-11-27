@@ -14,6 +14,8 @@ export interface Artefacto {
   creado: string;
   actualizado: string;
   versiones: number;
+  /** Publicado en Lens Sync (sync.josbert.dev/a/<id>): su link y la versión que tiene. */
+  publicado?: { url: string; version: number; at: string };
 }
 
 export const TIPO_LABELS: Record<ArtefactoTipo, string> = { html: "Página", react: "Componente", svg: "Gráfico", mermaid: "Diagrama", markdown: "Documento" };
@@ -44,3 +46,6 @@ export const useArtefactosStore = create<ArtefactosState>((set) => ({
   open: (openId, version = 0) => set({ openId, version }),
   setVersion: (version) => set({ version }),
 }));
+
+export const publicarArtefacto = (id: string) => apiRequest<Artefacto>(`/artefactos/${encodeURIComponent(id)}/publicar`, { method: "POST" });
+export const despublicarArtefacto = (id: string) => apiRequest<Artefacto>(`/artefactos/${encodeURIComponent(id)}/publicar`, { method: "DELETE" });

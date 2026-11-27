@@ -48,7 +48,7 @@ import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
-import { changeSyncPassword, checkSync, sendShares, syncLinks, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
+import { changeSyncPassword, checkSync, sendShares, syncArtefactos, syncLinks, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
 import { buildSummary, summarySince } from "./summary.mjs";
 import { PEDIDOS_RULES, createPedido, deletePedido, listPedidos, newPedidosNote, pedidoArrivals, pedidosServer, takeNewPedidos, updatePedido } from "./pedidos.mjs";
@@ -140,7 +140,7 @@ import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
 import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
-import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto } from "./artefactos.mjs";
+import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto, setPublicado } from "./artefactos.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
@@ -1232,6 +1232,27 @@ const LOFI_EFFECT_DIRECTORIES = [join(homedir(), "dev", "lofitoapp", "assets-dow
 // Sin las pistas en el disco, el reproductor usa las de Lofito en su bucket público de R2 (ogtracks/<ánimo>/ y
 // effects/), con la lista de lofi-catalog.json.
 const LOFI_REMOTE = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "lofi-catalog.json"), "utf8"));
+
+// Artefactos en sync.josbert.dev/a/<id>: sube la página ya armada (la última versión) y guarda el link en su meta.
+const publishArtefacto = async (id) => {
+  const meta = getArtefacto(id);
+  const base = sendShares.base();
+  if (!base) throw new HttpError(409, "Activa Lens Sync para publicar artefactos");
+  const published = await syncArtefactos.publish(id, { titulo: meta.titulo, html: renderArtefacto(id), version: meta.versiones });
+  return setPublicado(id, { url: `${base.replace(/\/$/, "")}/a/${published.id}`, version: meta.versiones, at: new Date().toISOString() });
+};
+// Uno ya publicado que Claude cambia se vuelve a subir solo, así el link muestra siempre la última versión.
+const republishArtefacto = (id) => {
+  try {
+    if (!getArtefacto(id).publicado) return;
+  } catch {
+    return;
+  }
+  publishArtefacto(id).then(
+    () => broadcast({ type: "artefactos", id }),
+    (error) => console.warn(`[artefactos] no pude republicar ${id}: ${error.message}`),
+  );
+};
 
 const runSnapshot = (liveRun) => ({
   runId: liveRun.id,
@@ -2553,7 +2574,10 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       // Pizarra: the workspace's Excalidraw whiteboards, which the agent can read and draw on
       pizarra: pizarraServer(workspace.id, (id) => broadcast({ type: "pizarra", workspaceId: workspace.id, id, by: "claude" })),
       // Artefactos: páginas, componentes, SVG, diagramas y documentos que se ven al lado del chat (artefactos.mjs)
-      artefactos: artefactosServer(workspace.id, () => runRef.current.sessionId ?? null, (id) => broadcast({ type: "artefactos", workspaceId: workspace.id, id })),
+      artefactos: artefactosServer(workspace.id, () => runRef.current.sessionId ?? null, (id) => {
+        broadcast({ type: "artefactos", workspaceId: workspace.id, id });
+        republishArtefacto(id);
+      }),
       // Tareas, when connected in Ajustes → Integraciones and on for this workspace: a project or a space there
       ...(tareasMcp(workspace) ? { tareas: tareasMcp(workspace) } : {}),
       // Doop, the design canvas (packages/doop), when connected in Ajustes → Integraciones and on for this workspace
@@ -5552,11 +5576,33 @@ const route = async (request, response) => {
   // traer lo anotado en los APRENDIDO.md del Director como «problemas resueltos».
   // Artefactos (artefactos.mjs): la lista, cada uno con sus versiones, su fuente y su página para el iframe.
   if (parts[1] === "artefactos") {
+    if (parts[3] === "publicar") {
+      const id = decodeURIComponent(parts[2] ?? "");
+      try {
+        if (method === "POST") {
+          const meta = await publishArtefacto(id);
+          broadcast({ type: "artefactos", id });
+          return sendJson(response, 200, meta);
+        }
+        if (method === "DELETE") {
+          getArtefacto(id);
+          if (sendShares.base()) await syncArtefactos.unpublish(id);
+          const meta = setPublicado(id, null);
+          broadcast({ type: "artefactos", id });
+          return sendJson(response, 200, meta);
+        }
+      } catch (error) {
+        if (error instanceof ArtefactoError) throw new HttpError(404, error.message);
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(502, `Lens Sync no pudo publicarlo: ${error.message}`);
+      }
+    }
     try {
       if (!parts[2] && method === "GET") return sendJson(response, 200, listArtefactos(url.searchParams.get("workspace") || null));
       const id = decodeURIComponent(parts[2] ?? "");
       if (!parts[3] && method === "GET") return sendJson(response, 200, getArtefacto(id));
       if (!parts[3] && method === "DELETE") {
+        if (getArtefacto(id).publicado && sendShares.base()) await syncArtefactos.unpublish(id).catch(() => {});
         deleteArtefacto(id);
         broadcast({ type: "artefactos", id });
         return sendJson(response, 200, { ok: true });

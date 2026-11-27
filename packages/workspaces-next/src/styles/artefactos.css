@@ -57,3 +57,11 @@
 .artefacto-chat-open { flex: none; height: 30px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, 0.09); color: #f5f5f4; font: 500 12px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 150ms ease-out; }
 .artefacto-chat-open:hover { background: rgba(255, 255, 255, 0.14); }
 .artefacto-chat-open:active { transform: scale(0.97); }
+
+/* Publicar en Lens Sync (artefacto-viewer.tsx): el botón y, ya publicado, su link corto. */
+.artefacto-publish { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--af-ink, #f5f5f4); color: #111; font: 600 12px/1 var(--font, inherit); cursor: pointer; transition: opacity 150ms ease-out; }
+.artefacto-publish:hover:not(:disabled) { opacity: 0.88; }
+.artefacto-publish:disabled { opacity: 0.5; cursor: default; }
+.artefacto-publicado { max-width: 190px; overflow: hidden; padding: 0 6px; color: var(--af-ink-2, rgba(245, 245, 244, 0.72)); font: 12px/30px "JetBrains Mono", ui-monospace, monospace; white-space: nowrap; text-overflow: ellipsis; text-decoration: none; }
+.artefacto-publicado:hover { color: var(--af-ink, #f5f5f4); text-decoration: underline; }
+.artefacto-viewer.is-compact .artefacto-publicado { max-width: 120px; }

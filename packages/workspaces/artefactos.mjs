@@ -75,6 +75,15 @@ export const updateArtefacto = (id, { contenido, titulo }) => {
   return meta;
 };
 
+// Publicado en Lens Sync: { url, version, at }, o null al dejar de publicarlo.
+export const setPublicado = (id, publicado) => {
+  const meta = readMeta(id);
+  if (publicado) meta.publicado = publicado;
+  else delete meta.publicado;
+  writeMeta(meta);
+  return meta;
+};
+
 export const deleteArtefacto = (id) => {
   readMeta(id);
   rmSync(folder(id), { recursive: true, force: true });

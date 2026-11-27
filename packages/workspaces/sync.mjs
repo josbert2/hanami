@@ -845,6 +845,11 @@ export const syncLinks = {
   update: (id, body) => requestJson(`/links/${encodeURIComponent(id)}`, { method: "PATCH", body }),
   remove: (id) => requestJson(`/links/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };
+// Artefactos publicados: la página ya armada queda en <sync>/a/<id> (artefactos.mjs del servidor).
+export const syncArtefactos = {
+  publish: (localId, body) => requestJson(`/artefactos/${encodeURIComponent(localId)}`, { method: "PUT", body }),
+  unpublish: (localId) => requestJson(`/artefactos/${encodeURIComponent(localId)}`, { method: "DELETE" }),
+};
 // Espacio → Compartir: sube el adjunto a Sync si todavía no está y devuelve un link de R2 que vale una hora.
 export const shareUploadLink = async (name, title) => {
   if (!isActive()) throw Object.assign(new Error("Activa Lens Sync para compartir archivos"), { status: 409 });

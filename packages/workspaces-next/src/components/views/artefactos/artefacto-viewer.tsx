@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { notify } from "@/components/notify/notify";
-import { artefactoFuenteQuery, artefactosQuery, artefactoUrl, TIPO_EXTENSION, TIPO_LABELS, useArtefactosStore } from "./artefactos-queries";
+import { artefactoFuenteQuery, artefactosQuery, artefactoUrl, despublicarArtefacto, publicarArtefacto, TIPO_EXTENSION, TIPO_LABELS, useArtefactosStore } from "./artefactos-queries";
 
 // Un artefacto abierto: barra con título, versión, Vista/Código y acciones; abajo la vista aislada en un iframe o el
 // código. Se usa en la vista Artefactos y en el panel al lado del chat.
@@ -11,6 +11,7 @@ export const ArtefactoViewer = ({ onClose, compact = false }: { onClose?: () => 
   const artefacto = useQuery(artefactosQuery).data?.find((candidate) => candidate.id === openId);
   const [mode, setMode] = useState<"vista" | "codigo">("vista");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isPublishing, setPublishing] = useState(false);
   const shown = artefacto ? (version || artefacto.versiones) : 0;
   const fuente = useQuery({ ...artefactoFuenteQuery(openId ?? "", shown), enabled: Boolean(artefacto) && shown > 0 });
   if (!artefacto) return <div className="artefacto-empty">{openId ? "Ese artefacto ya no está." : "Elige un artefacto."}</div>;
@@ -25,6 +26,26 @@ export const ArtefactoViewer = ({ onClose, compact = false }: { onClose?: () => 
     link.download = `${artefacto.id}.${TIPO_EXTENSION[artefacto.tipo]}`;
     link.click();
     URL.revokeObjectURL(link.href);
+  };
+  // Publicar: la última versión queda en sync.josbert.dev/a/<id>; si Claude lo cambia, el servidor la vuelve a subir.
+  const publish = async () => {
+    setPublishing(true);
+    try {
+      const updated = await publicarArtefacto(artefacto.id);
+      const url = updated.publicado?.url ?? "";
+      await navigator.clipboard.writeText(url).catch(() => {});
+      notify({ kind: "finished", title: artefacto.publicado ? "Link actualizado y copiado" : "Publicado: link copiado", body: url });
+    } catch (error) {
+      notify({ kind: "error", title: "No se pudo publicar", body: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setPublishing(false);
+      void queryClient.invalidateQueries({ queryKey: ["artefactos"] });
+    }
+  };
+  const unpublish = async () => {
+    await despublicarArtefacto(artefacto.id).catch((error: Error) => notify({ kind: "error", title: "No se pudo despublicar", body: error.message }));
+    notify({ kind: "info", title: "El link ya no funciona" });
+    void queryClient.invalidateQueries({ queryKey: ["artefactos"] });
   };
   const remove = async () => {
     if (!confirmDelete) return setConfirmDelete(true);
@@ -65,6 +86,23 @@ export const ArtefactoViewer = ({ onClose, compact = false }: { onClose?: () => 
           </button>
         </div>
         <div className="artefacto-actions">
+          {artefacto.publicado ? (
+            <>
+              <a className="artefacto-publicado" href={artefacto.publicado.url} target="_blank" rel="noreferrer" title={`Publicado (v${artefacto.publicado.version}) · abrir`}>
+                {artefacto.publicado.url.replace(/^https?:\/\//, "")}
+              </a>
+              <button type="button" className="artefacto-icon-btn" aria-label="Copiar link público" title="Copiar link público" onClick={() => void navigator.clipboard.writeText(artefacto.publicado?.url ?? "").then(() => notify({ kind: "info", title: "Link copiado" }))}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" /></svg>
+              </button>
+              <button type="button" className="artefacto-icon-btn" aria-label="Dejar de publicar" title="Dejar de publicar" onClick={() => void unpublish()}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M10 14a4 4 0 0 0 5.66 0l1-1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66" /></svg>
+              </button>
+            </>
+          ) : (
+            <button type="button" className="artefacto-publish" disabled={isPublishing} onClick={() => void publish()} title="Publicar en sync.josbert.dev: lo ve quien tenga el link">
+              {isPublishing ? "Publicando…" : "Publicar"}
+            </button>
+          )}
           <button type="button" className="artefacto-icon-btn" aria-label="Copiar código" title="Copiar código" onClick={() => void copy()}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
           </button>

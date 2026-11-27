@@ -23,6 +23,7 @@ import { createMysqlPushStore, createPush, PUSH_TOKENS_TABLE } from "./push.mjs"
 import { createRelay } from "./relay.mjs";
 import { createBlobStore, createShareFiles } from "./blobs.mjs";
 import { createLinks, LINKS_SCHEMA } from "./links.mjs";
+import { ARTEFACTOS_SCHEMA, createArtefactos } from "./artefactos.mjs";
 
 const PORT = Number(process.env.LENS_SYNC_PORT ?? 8090);
 const HOST = process.env.LENS_SYNC_HOST ?? "0.0.0.0";
@@ -60,6 +61,7 @@ const SCHEMA = [
   PUSH_TOKENS_TABLE,
   // Links (links.mjs): short links and their clicks.
   ...LINKS_SCHEMA,
+  ...ARTEFACTOS_SCHEMA,
 ];
 
 const blobStore = createBlobStore(BLOBS_DIRECTORY);
@@ -304,6 +306,7 @@ setInterval(async () => {
 
 let relay = null;
 const links = createLinks({ pool, HttpError, sendJson, readJson, hashPassword, verifyPassword, clientAddress, isLockedOut, noteFailure });
+const artefactos = createArtefactos({ pool, HttpError, sendJson, readJson });
 let notifications = null;
 
 const route = async (request, response) => {
@@ -312,6 +315,8 @@ const route = async (request, response) => {
   const parts = url.pathname.split("/").filter(Boolean);
   // A short link (public): nginx sends /l/ here as it comes.
   if (parts[0] === "l" && parts.length === 2 && ["GET", "HEAD", "POST"].includes(method)) return links.open(request, response, parts[1]);
+  // A published artefacto (public, sandboxed): nginx sends /a/ here as it comes.
+  if (parts[0] === "a" && parts.length === 2 && ["GET", "HEAD"].includes(method)) return artefactos.open(request, response, parts[1]);
   if (parts[0] !== "v1") throw new HttpError(404, "No existe");
 
   if (parts[1] === "health" && method === "GET") return sendJson(response, 200, { ok: true });
@@ -424,6 +429,7 @@ const route = async (request, response) => {
 
   const device = await authenticate(request);
   if (parts[1] === "links") return links.account(request, response, device, parts);
+  if (parts[1] === "artefactos") return artefactos.account(request, response, device, parts);
 
   // The iOS app's notifications: registering its tokens (push.mjs).
   if (await notifications.handle(request, response, parts, device)) return;
