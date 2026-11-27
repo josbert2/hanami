@@ -68,6 +68,8 @@ export const STASH_DEFAULT_BINDING = "Mod+S";
 export const COST_DECIMALS = 3;
 // AskUserQuestion takes 4 options per question and up to 4 questions: past 3 agents they're split in two questions.
 export const MAX_KEYWORD_AGENTS = 8;
+// Under this many words, or when it is a question, a keyword match is not worth a question (or a subagent) about agents.
+export const KEYWORD_AGENTS_MIN_WORDS = 6;
 export const AGENTS_PER_QUESTION = 4;
 export const TOKENS_PER_MILLION = 1_000_000;
 export const TOKENS_PER_THOUSAND = 1000;

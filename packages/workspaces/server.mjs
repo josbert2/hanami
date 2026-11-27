@@ -2650,7 +2650,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       preset: "claude_code",
       ...(() => {
         const triggerRules = isLean ? "" : agentTriggerRules(agentsForWorkspace(workspace.id));
-        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, PIZARRA_RULES, ARTEFACTOS_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
+        const append = [profilePrompt(workspace.agentProfile), rulesPrompt(workspace.rules), isLean ? LEAN_RULES : workspace.boardAuto === false && source !== "board" ? "" : PEDIDOS_RULES, triggerRules ? `Tus subagentes se activan solos en estos casos:\n${triggerRules}` : "", CREDENTIALS_RULES, isLean ? "" : PIZARRA_RULES, isLean ? "" : ARTEFACTOS_RULES, workspace.bot ? "" : KB_RULES, tareasMcp(workspace) ? TAREAS_RULES : "", doopMcp(workspace) ? doopRules(workspace) : "", CHECKLIST_RULES, isChromeOn ? BROWSER_RULES : "", isLean ? "" : verifyRules(workspace)].filter(Boolean).join("\n\n");
         return append ? { append } : {};
       })(),
     },
@@ -3407,7 +3407,29 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
   const toolsById = new Map();
   const toolStartedAt = new Map();
   const times = transcriptTimes(workspace.path, sessionId);
+  // Tokens de cada vuelta (de tu mensaje a la respuesta final): se suman las llamadas a Claude del hilo principal y van
+  // en la última respuesta de la vuelta. Una respuesta escrita en partes repite su id: cuenta una vez.
+  let turnTokens = null;
+  let turnAnswer = null;
+  const countedCalls = new Set();
+  const closeTurn = () => {
+    if (turnTokens && turnAnswer) turnAnswer.tokens = turnTokens;
+    turnTokens = null;
+    turnAnswer = null;
+  };
   for (const message of messages) {
+    const content = message.message?.content;
+    if (message.type === "user" && !message.parent_tool_use_id && !(Array.isArray(content) && content.length && content.every((block) => block?.type === "tool_result"))) closeTurn();
+    if (message.type === "assistant" && !message.parent_tool_use_id && message.message?.usage && message.message.model !== "<synthetic>") {
+      const callId = message.message.id ?? message.uuid;
+      if (!countedCalls.has(callId)) {
+        countedCalls.add(callId);
+        const usage = usageFrom(message.message.usage);
+        turnTokens ??= { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0, model: message.message.model };
+        for (const field of ["input", "output", "cacheRead", "cacheWrite"]) turnTokens[field] += usage[field];
+        turnTokens.calls += 1;
+      }
+    }
     const imageCount = times.images?.get(message.uuid);
     const normalized = normalizeMessage(message, times.get(message.uuid));
     if (imageCount && message.type === "user") {
@@ -3440,9 +3462,11 @@ const loadSessionItems = async (workspace, sessionId, { all = false, limit = HIS
           continue;
         }
       }
+      if (item.kind === "text" && item.role === "assistant") turnAnswer = item;
       items.push(item);
     }
   }
+  closeTurn();
   // A background agent stays "running" only while the run that launched it is still going and it hasn't reported
   // back; one from an earlier run died with that run, and would otherwise keep the thread looking busy forever.
   const liveStarts = [...runs.values()].filter((liveRun) => liveRun.sessionId === sessionId && ["working", "approval"].includes(liveRun.state)).map((liveRun) => liveRun.startedAt ?? 0);

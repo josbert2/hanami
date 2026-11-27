@@ -10,9 +10,25 @@ import { finishingClocks } from "./stream/stream-registry";
 import { MessageSummary } from "./message-summary";
 import { MESSAGE_COPIED_MS, SUMMARY_MIN_CHARS } from "./thread-constants";
 import { MessageCopyIcon } from "./thread-icons";
-import type { TextItem } from "./thread-types";
+import type { TextItem, TurnTokens } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
 import { useMarkdownPrefix } from "./use-markdown-prefix";
+
+const compact = (value: number) => (value >= 1000 ? `${(value / 1000).toLocaleString("es", { maximumFractionDigits: value >= 100_000 ? 0 : 1 })} k` : String(value));
+const exact = (value: number) => value.toLocaleString("es");
+
+// Los tokens de la vuelta: el total a la vista y el desglose al pasar el mouse. Lo leído de la caché cuesta un
+// décimo, por eso va aparte.
+const TokensUsed = ({ tokens }: { tokens: TurnTokens }) => {
+  const total = tokens.input + tokens.cacheRead + tokens.cacheWrite + tokens.output;
+  const cachedShare = total ? Math.round((tokens.cacheRead / total) * 100) : 0;
+  const detail = [`Entrada nueva: ${exact(tokens.input)}`, `Escrita en caché: ${exact(tokens.cacheWrite)}`, `Leída de la caché: ${exact(tokens.cacheRead)}`, `Salida: ${exact(tokens.output)}`, `${tokens.calls} llamada${tokens.calls === 1 ? "" : "s"} a Claude`].join("\n");
+  return (
+    <span className="message-tokens" title={detail}>
+      {compact(total)} tokens{cachedShare ? ` · ${cachedShare} % caché` : ""}
+    </span>
+  );
+};
 
 interface AssistantMessageProps {
   item: TextItem;
@@ -57,6 +73,7 @@ export const AssistantMessage = memo(({ item, workspaceColor, checklists, sessio
     <div ref={elementRef} className={`message-assistant${enterClass}${isCollapsed ? " is-collapsed" : ""}`} onAnimationEnd={onAnimationEnd} data-text-id={item.id}>
       <div className="message-meta">
         {item.at ? <time title={new Date(item.at).toLocaleString("es")}>{formatWhen(item.at)}</time> : null}
+        {item.tokens ? <TokensUsed tokens={item.tokens} /> : null}
         <button type="button" className={`message-copy${isCopied ? " is-copied" : ""}`} data-copy-message={item.id} aria-label="Copiar respuesta" title="Copiar" onClick={copy}>
           <MessageCopyIcon />
         </button>

@@ -3372,6 +3372,8 @@ li.live-li-empty::marker { color: transparent; }
 .message-assistant:hover .message-meta, .message-assistant:focus-within .message-meta { opacity: 1; }
 @media (pointer: coarse) { .message-meta { opacity: 1; } }
 .message-assistant.is-live .message-meta { display: none; }
+.message-meta .message-tokens { cursor: help; }
+.message-meta time + .message-tokens::before { content: "·"; margin-right: 6px; }
 .message-copy { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; }
 .message-copy:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
 .message-copy svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

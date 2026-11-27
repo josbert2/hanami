@@ -59,6 +59,17 @@ export interface TextItem {
   at?: number;
   images?: number;
   imageMessage?: string;
+  // Lo que gastó la vuelta que termina en esta respuesta (solo el hilo principal; los subagentes van aparte).
+  tokens?: TurnTokens;
+}
+
+export interface TurnTokens {
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  calls: number;
+  model?: string;
 }
 
 /** The plan's usage limit cut the run: when it resets (ms, null if unknown) and where to continue it. */

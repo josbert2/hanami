@@ -1,4 +1,4 @@
-import { AGENTS_PER_QUESTION, MAX_KEYWORD_AGENTS } from "../composer-constants";
+import { AGENTS_PER_QUESTION, KEYWORD_AGENTS_MIN_WORDS, MAX_KEYWORD_AGENTS } from "../composer-constants";
 import type { ComposerAttachment, FileAttachment, LibraryAgent, QuoteAttachment } from "../composer-types";
 import { referencesNote } from "./references-note";
 import { escapeRegExp } from "./escape-reg-exp";
@@ -20,6 +20,16 @@ const agentCallNote = (typedText: string, agents: LibraryAgent[]) =>
     .map((agent) => `Delega lo que pido con @${agent.id} en el subagente "${agent.id}" (${agent.name}): usa la herramienta Agent con subagent_type "${agent.id}".`)
     .join("\n");
 
+// A short message or a question that asks for nothing to be made ("¿cómo va X?", "qué diferencia hay…"), is answered
+// directly: a word in it is no reason to ask about agents, and a subagent would read everything again from zero.
+const QUESTION_START = /^(que|como|cual|cuales|cuanto|cuanta|cuantos|donde|cuando|quien|por que|para que|hay|sabes)\b/;
+const ACTION_WORD = /(^|[^\p{L}])(haz|hazme|hace|crea|creame|arma|armame|disena|dibuja|mockup|mockups|implementa|arregla|corrige|agrega|anade|cambia|pon|quita|saca|mejora|redisena|revisa|prueba|escribe|genera|sube|edita|traduce|anima)([^\p{L}]|$)/u;
+const isSmallAsk = (folded: string) => {
+  if (ACTION_WORD.test(folded)) return false;
+  const words = folded.split(/\s+/).filter(Boolean);
+  return words.length < KEYWORD_AGENTS_MIN_WORDS || folded.includes("?") || QUESTION_START.test(folded.replace(/^[¿\s]+/, ""));
+};
+
 // Triggers that depend on your message (attached images or PDFs, words in it, "always"); agents called with @ aren't repeated.
 const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments: ComposerAttachment[]) => {
   const folded = foldText(typedText);
@@ -35,7 +45,7 @@ const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments
     if (triggers.images && images.length) lines.push(`- Imágenes adjuntas (también en disco):\n${images.map((path) => `  - ${path}`).join("\n")}\n  Antes de responder, ${call}, dándole estas rutas, y usa lo que te devuelva.`);
     else if (triggers.pdfs && pdfs.length) lines.push(`- PDFs adjuntos: ${pdfs.join(", ")}. Antes de responder, ${call} con esas rutas.`);
     else if (triggers.always) lines.push(`- Siempre: ${call} para lo que le corresponde.`);
-    else {
+    else if (!isSmallAsk(folded)) {
       const word = (triggers.keywords ?? []).find((keyword) => new RegExp(`(^|[^\\p{L}])${escapeRegExp(foldText(keyword))}([^\\p{L}]|$)`, "u").test(folded));
       if (word) byWord.push({ agent, word });
     }
