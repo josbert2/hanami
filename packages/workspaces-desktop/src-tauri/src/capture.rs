@@ -252,8 +252,10 @@ pub async fn quick_save(app: AppHandle, id: String) -> CaptureResult {
     }
 }
 
+// Async on purpose: on Windows, building a window inside a synchronous command deadlocks WebView2 (the editor opened
+// blank, frozen and impossible to close). Async commands run off the main thread, so the window gets built.
 #[tauri::command]
-pub fn quick_edit(app: AppHandle, id: String) {
+pub async fn quick_edit(app: AppHandle, id: String) {
     if let Some(path) = quick_path(&app, &id) {
         open_editor(&app, path);
     }
