@@ -1,9 +1,7 @@
 import { create } from "zustand";
 import { log } from "@/utils/log";
 import { readStoredJson } from "@/utils/read-stored-json";
-import { readStoredText } from "@/utils/read-stored-text";
-import { savePref } from "@/utils/save-pref";
-import { BUSY_SEND_STORAGE_KEY, QUEUES_STORAGE_KEY } from "./composer-constants";
+import { BUSY_SEND_MAX_SESSIONS, BUSY_SEND_STORAGE_KEY, QUEUES_STORAGE_KEY } from "./composer-constants";
 import type { BusySendMode, ComposerAttachment, ContextUsage, FileAttachment, QueueItem } from "./composer-types";
 
 interface ComposerState {
@@ -11,7 +9,7 @@ interface ComposerState {
   attachments: ComposerAttachment[];
   uploadWaitPulse: number;
   queues: Record<string, QueueItem[]>;
-  busySend: BusySendMode;
+  busySendByKey: Record<string, BusySendMode>;
   usageByKey: Record<string, ContextUsage>;
   windowByModel: Record<string, number>;
   agentationPending: Record<string, number>;
@@ -25,7 +23,7 @@ interface ComposerState {
   replaceDraft: (text: string, attachments: ComposerAttachment[]) => void;
   pulseUploadWait: () => void;
   setQueue: (key: string, queue: QueueItem[]) => void;
-  setBusySend: (mode: BusySendMode) => void;
+  setBusySend: (key: string, mode: BusySendMode) => void;
   moveQueue: (fromKey: string, toKey: string) => void;
   receiveUsage: (key: string, usage: Partial<ContextUsage>) => void;
   setAgentationPending: (pending: Record<string, number>) => void;
@@ -35,10 +33,9 @@ interface ComposerState {
   clearTaskRequest: () => void;
 }
 
-const storedBusySend = (): BusySendMode => {
-  const stored = readStoredText(BUSY_SEND_STORAGE_KEY);
-  return stored === "now" || stored === "steer" ? stored : "queue";
-};
+// What Enter does while Claude works is each session's own (a session's view key): one picked in a tab doesn't
+// follow you to the others. Kept in this browser only.
+export const busySendOf = (state: Pick<ComposerState, "busySendByKey">, key: string | null | undefined): BusySendMode => (key ? state.busySendByKey[key] : undefined) ?? "queue";
 
 const storedQueues = readStoredJson<Record<string, QueueItem[]>>(QUEUES_STORAGE_KEY, {});
 const initialQueues = Object.fromEntries(Object.entries(storedQueues).filter(([, queue]) => Array.isArray(queue) && queue.length));
@@ -51,7 +48,7 @@ export const useComposerStore = create<ComposerState>((set) => ({
   attachments: [],
   uploadWaitPulse: 0,
   queues: initialQueues,
-  busySend: storedBusySend(),
+  busySendByKey: readStoredJson<Record<string, BusySendMode>>(BUSY_SEND_STORAGE_KEY, {}),
   usageByKey: {},
   windowByModel: {},
   agentationPending: {},
@@ -68,10 +65,15 @@ export const useComposerStore = create<ComposerState>((set) => ({
   replaceDraft: (text, attachments) => set({ text, attachments }),
   pulseUploadWait: () => set((current) => ({ uploadWaitPulse: current.uploadWaitPulse + 1 })),
   setQueue: (key, queue) => set((current) => ({ queues: { ...current.queues, [key]: queue } })),
-  setBusySend: (busySend) => {
-    set({ busySend });
-    savePref(BUSY_SEND_STORAGE_KEY, busySend);
-  },
+  setBusySend: (key, mode) =>
+    set((current) => {
+      const { [key]: _previous, ...rest } = current.busySendByKey;
+      const busySendByKey = Object.fromEntries([...Object.entries(rest), ...(mode === "queue" ? [] : [[key, mode]])].slice(-BUSY_SEND_MAX_SESSIONS));
+      try {
+        localStorage.setItem(BUSY_SEND_STORAGE_KEY, JSON.stringify(busySendByKey));
+      } catch {}
+      return { busySendByKey };
+    }),
   moveQueue: (fromKey, toKey) =>
     set((current) => {
       const moved = current.queues[fromKey];

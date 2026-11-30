@@ -26,6 +26,8 @@ interface SessionTabContextMenuProps {
   title: string;
   icon: ReactNode;
   subtitle?: string;
+  // The session this one continues («Seguir en sesión nueva»): shown under the project, opens it.
+  origin?: { title: string; onOpen: () => void };
   isOpen: boolean;
   groups: SessionTabMenuItem[][];
   colorRow?: SessionTabColorRow;
@@ -35,7 +37,7 @@ interface SessionTabContextMenuProps {
 // Right click on a tab (mockup manual-20261118-1213-menu-pestana, Variante 1): the tab on top with its project and
 // whether it is the open one, then each action with its icon and its shortcut as keys. Kept inside the window, closed
 // by Esc or a click outside. Arrow keys move between the items.
-export const SessionTabContextMenu = ({ x, y, title, icon, subtitle, isOpen, groups, colorRow, onClose }: SessionTabContextMenuProps) => {
+export const SessionTabContextMenu = ({ x, y, title, icon, subtitle, origin, isOpen, groups, colorRow, onClose }: SessionTabContextMenuProps) => {
   const menuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -76,6 +78,19 @@ export const SessionTabContextMenu = ({ x, y, title, icon, subtitle, isOpen, gro
         <span className="tabbar-ctx-what">
           <b>{title}</b>
           {subtitle ? <span>{subtitle}</span> : null}
+          {origin ? (
+            <button
+              type="button"
+              className="tabbar-ctx-origin"
+              title="Abrir la sesión de la que viene"
+              onClick={() => {
+                onClose();
+                origin.onOpen();
+              }}
+            >
+              Sigue de «{origin.title}»
+            </button>
+          ) : null}
         </span>
         {isOpen ? (
           <span className="tabbar-ctx-pill">

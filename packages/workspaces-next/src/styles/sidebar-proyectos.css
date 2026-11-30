@@ -18,7 +18,7 @@
 /* Espacio, Conocimiento y Proyectos como un solo bloque compacto: filas de 28px a 2px una de otra, sin caja en reposo
    (fondo solo al pasar y en lo activo). La barra es un flex con gap de 14px (.sidebar en workspaces/ui/styles.css);
    entre estas filas se descuenta con margen negativo. Los fijados quedan a 2px de «Proyectos». */
-.sidebar-proyectos { --sidebar-flow-gap: 14px; height: 28px; margin-top: 0; background-color: transparent; box-shadow: none; }
+.sidebar-proyectos { --sidebar-flow-gap: 14px; flex: none; height: 28px; margin-top: 0; background-color: transparent; box-shadow: none; }
 .sidebar-proyectos + .sidebar-proyectos { margin-top: calc(2px - var(--sidebar-flow-gap)); }
 .sidebar-proyectos-pinned { gap: 2px; }
 /* «Proyectos» va envuelto para llevar al lado la flecha que pliega los fijados. */

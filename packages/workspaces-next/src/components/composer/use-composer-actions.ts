@@ -9,7 +9,7 @@ import { stopRun } from "@/api/stop-run";
 import { steerRun } from "@/api/steer-run";
 import { apiRequest } from "@/api/client";
 import { postMessage } from "./composer-queries";
-import { composerActions, restoredQueueKeys, useComposerStore } from "./composer-store";
+import { busySendOf, composerActions, restoredQueueKeys, useComposerStore } from "./composer-store";
 import type { ComposerSettings, LibraryAgent, MessageRequest, QueueItem, SentRun } from "./composer-types";
 import { rememberPrompt } from "./use-prompt-history";
 import { usePendingPromptStore } from "@/components/thread/pending-prompt-store";
@@ -217,8 +217,8 @@ export const useComposerActions = ({ workspaceId, sessionId, viewKey, viewedRunI
     const items: QueueItem[] = texts.map((text) => ({ id: crypto.randomUUID(), workspaceId, text, images: [], ...resolveRunSettings(settings, text, 0) }));
     composerActions().setQueue(key, [...(composerActions().queues[key] ?? []), ...items]);
     if (!viewedRunId) void sendNextQueued(key);
-    else if (composerActions().busySend === "now" && items[0]) sendQueuedNow(items[0]);
-    else if (composerActions().busySend === "steer" && items[0]) {
+    else if (busySendOf(composerActions(), viewKey) === "now" && items[0]) sendQueuedNow(items[0]);
+    else if (busySendOf(composerActions(), viewKey) === "steer" && items[0]) {
       const steered = items[0];
       void steerRun(viewedRunId, steered.text).then((isSent) => {
         if (isSent) removeQueued(steered);

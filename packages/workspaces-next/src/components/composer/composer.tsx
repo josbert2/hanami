@@ -21,7 +21,7 @@ import { ComposerNotices } from "./composer-notices";
 import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace } from "./composer-queries";
 import { stopRun } from "@/api/stop-run";
 import { ComposerQueue } from "./composer-queue";
-import { composerActions, useComposerStore } from "./composer-store";
+import { busySendOf, composerActions, useComposerStore } from "./composer-store";
 import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
 import { ContextMeter } from "./context-meter";
 import { DictateButton } from "./dictate-button";
@@ -95,9 +95,9 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const isBot = Boolean(workspaces?.find((candidate) => candidate.id === workspaceId)?.bot);
 
   const rememberedRunId = useComposerStore((state) => state.runIdByWorkspace[workspaceId] ?? null);
-  const busySend = useComposerStore((state) => state.busySend);
   const candidateRunId = sessionId ? null : runId === undefined ? rememberedRunId : runId;
   const viewKey = sessionId ?? (candidateRunId ? `run:${candidateRunId}` : null);
+  const busySend = useComposerStore((state) => busySendOf(state, viewKey));
   const run = useRunsStore((state) =>
     Object.values(state.runs).find((candidate) => candidate.workspaceId === workspaceId && (candidate.sessionId ? candidate.sessionId === sessionId : candidate.runId === candidateRunId)),
   );
@@ -295,6 +295,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     >
       <ComposerQueue
         queue={queue}
+        viewKey={viewKey}
         isRunning={Boolean(run)}
         onSendNow={actions.sendQueuedNow}
         onEdit={(item) => {
@@ -318,8 +319,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
           {/* The saved drafts, in the box's top-right corner (the branch lives in the strip under the box). */}
           <div className="composer-corner">
             <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
-          </div>
             {isBot ? null : <ImprovePromptButton workspaceId={workspaceId} text={text} onReplace={setPromptText} />}
+          </div>
           <AttachmentList />
           <label className="visually-hidden" htmlFor={PROMPT_ELEMENT_ID}>
             Mensaje para Claude

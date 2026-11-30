@@ -26,6 +26,8 @@
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-sub:is(.is-live, .is-approval, .is-done) { color: revert-layer; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-count { display: none; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count) { position: static; flex: none; order: 98; }
+/* El número va pegado al borde derecho de la fila, aunque el nombre sea corto. */
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count):not(.annotation-count ~ *) { margin-left: auto; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-pin, .workspace-gear) { order: 97; }
 
 /* Group headers: chevron, name, count on the right; no line. */

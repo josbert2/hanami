@@ -1,5 +1,5 @@
 import { QueueIcon, SendNowIcon, SteerIcon } from "./composer-icons";
-import { useComposerStore } from "./composer-store";
+import { busySendOf, useComposerStore } from "./composer-store";
 import type { BusySendMode } from "./composer-types";
 
 const MODES: { mode: BusySendMode; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -8,10 +8,10 @@ const MODES: { mode: BusySendMode; label: string; hint: string; icon: React.Reac
   { mode: "now", label: "Enviar ya", hint: "Corta la corrida y lo envía al instante", icon: <SendNowIcon /> },
 ];
 
-// What Enter does while Claude works, kept for every session. The three modes stay in sight as a segmented control,
+// What Enter does while Claude works, kept per session. The three modes stay in sight as a segmented control,
 // with the chosen one explained beside it (variante 2 of manual-20261123-0010). Native radios give the arrow keys.
-export const QueueModeMenu = () => {
-  const busySend = useComposerStore((state) => state.busySend);
+export const QueueModeMenu = ({ viewKey }: { viewKey: string | null }) => {
+  const busySend = useComposerStore((state) => busySendOf(state, viewKey));
   const setBusySend = useComposerStore((state) => state.setBusySend);
   const current = MODES.find((candidate) => candidate.mode === busySend) ?? MODES[0];
 
@@ -20,7 +20,7 @@ export const QueueModeMenu = () => {
       <div className="queue-mode-seg" role="radiogroup" aria-label="Qué hace Enter mientras Claude trabaja">
         {MODES.map((option) => (
           <label key={option.mode} className="queue-mode-option" data-tip={option.hint}>
-            <input type="radio" name="queue-mode" value={option.mode} checked={option.mode === busySend} onChange={() => setBusySend(option.mode)} />
+            <input type="radio" name="queue-mode" value={option.mode} checked={option.mode === busySend} onChange={() => viewKey && setBusySend(viewKey, option.mode)} />
             {option.icon}
             <span>{option.label}</span>
           </label>

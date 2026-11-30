@@ -5,6 +5,7 @@ import { QueueModeMenu } from "./queue-mode-menu";
 
 interface ComposerQueueProps {
   queue: QueueItem[];
+  viewKey: string | null;
   isRunning: boolean;
   onSendNow: (item: QueueItem) => void;
   onEdit: (item: QueueItem) => void;
@@ -13,9 +14,9 @@ interface ComposerQueueProps {
 
 // While Claude works, Enter queues the message (each one goes out when the previous run ends) or, in "Enviar ya" mode,
 // stops the run and sends it. The mode menu shows whenever a run is going, even with nothing queued.
-export const ComposerQueue = ({ queue, isRunning, onSendNow, onEdit, onRemove }: ComposerQueueProps) => (
+export const ComposerQueue = ({ queue, viewKey, isRunning, onSendNow, onEdit, onRemove }: ComposerQueueProps) => (
   <div className="queue" id="queue" hidden={!queue.length && !isRunning}>
-    {isRunning || queue.length ? <QueueModeMenu /> : null}
+    {isRunning || queue.length ? <QueueModeMenu viewKey={viewKey} /> : null}
     {queue.map((item, itemIndex) => (
       // Variante 2 of manual-20261123-0010: what's waiting and where it stands, «Enviar ya» the one strong action.
       <div className="queue-item" key={item.id} data-queue={item.id} style={{ "--stagger": `${itemIndex * QUEUE_STAGGER_MS}ms` }}>

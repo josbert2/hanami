@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { composerActions } from "@/components/composer/composer-store";
+import { busySendOf, composerActions } from "@/components/composer/composer-store";
 import { useRunsStore } from "@/live/runs-store";
 import { useChecklistStore } from "./checklist-store";
 
@@ -29,7 +29,7 @@ export const useSentTaskStore = create<SentTaskState>((set) => ({
   tasks: {},
   send: (task, prompt) => {
     const sentAt = Date.now();
-    set((state) => ({ tasks: { ...state.tasks, [idOf(task.sessionId, task.listId, task.key)]: { ...task, sentAt, isSteer: composerActions().busySend === "steer" } } }));
+    set((state) => ({ tasks: { ...state.tasks, [idOf(task.sessionId, task.listId, task.key)]: { ...task, sentAt, isSteer: busySendOf(composerActions(), task.sessionId) === "steer" } } }));
     composerActions().requestTaskSend([prompt]);
   },
   remove: (id) =>

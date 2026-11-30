@@ -28,6 +28,9 @@
 
   & .tabbar-end { margin-left: 4px; }
   & .tabbar-tail-state.is-working { --tone: var(--dim); }
+  /* Working in a tab you're not on: it reads as alive, brighter than the open one, so you see it from afar. */
+  & .tabbar-tab:not([aria-selected="true"]):has(.tabbar-tail-state.is-working) .tabbar-title { color: color-mix(in srgb, var(--ink) 88%, transparent); font-weight: 500; }
+  & .tabbar-tab:not([aria-selected="true"]) .tabbar-tail-state.is-working { --tone: var(--ink-2, var(--ink)); }
   & .tabbar-ring { width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a3a3e; border-top-color: var(--dim); corner-shape: round; animation: tabbar-badge-spin 900ms linear infinite; }
   & .tabbar-unread-dot { width: 8px; height: 8px; background: #3b82f6; }
 

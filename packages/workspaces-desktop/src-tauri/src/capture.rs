@@ -230,8 +230,31 @@ pub fn quick_layout(app: AppHandle, window: WebviewWindow, height: f64) {
     let _ = window.set_size(tauri::LogicalSize::new(QUICK_WINDOW_WIDTH, height));
     let _ = window.set_position(tauri::LogicalPosition::new(left, top + area_height - height));
     if !window.is_visible().unwrap_or(false) {
-        let _ = window.show();
+        show_without_focus(&window);
     }
+}
+
+// The card appears over whatever you're doing without taking the keyboard: show() activates the window on Windows,
+// so it's shown with SW_SHOWNOACTIVATE and marked WS_EX_NOACTIVATE (clicking Copiar or Guardar doesn't steal focus
+// either). Topmost is set again because a no-activate show doesn't raise it.
+#[cfg(windows)]
+fn show_without_focus(window: &WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_SHOWNOACTIVATE, WS_EX_NOACTIVATE};
+    let Ok(hwnd) = window.hwnd() else {
+        let _ = window.show();
+        return;
+    };
+    let hwnd = hwnd.0 as _;
+    unsafe {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE as isize);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+    }
+}
+
+#[cfg(not(windows))]
+fn show_without_focus(window: &WebviewWindow) {
+    let _ = window.show();
 }
 
 #[tauri::command]

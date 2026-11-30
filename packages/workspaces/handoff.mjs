@@ -15,7 +15,7 @@ const EDIT_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
-export const buildHandoff = async ({ workspace, title, items, target = "codex", instruction = "" }) => {
+export const buildHandoff = async ({ workspace, title, items, target = "codex", instruction = "", summary = "", transcript = "" }) => {
   const prompts = items.filter((item) => item.kind === "text" && item.role === "user" && item.text?.trim()).map((item) => clip(item.text.trim(), PROMPT_CHARS));
   const replies = items.filter((item) => item.kind === "text" && item.role === "assistant" && item.text?.trim()).slice(-REPLIES_MAX).map((item) => clip(item.text.trim(), REPLY_CHARS));
   const files = [...new Set(items.filter((item) => item.kind === "tool" && EDIT_TOOLS.has(item.name)).map((item) => item.input?.file_path ?? item.input?.notebook_path).filter(Boolean))].slice(-FILES_MAX);
@@ -33,6 +33,8 @@ export const buildHandoff = async ({ workspace, title, items, target = "codex", 
       : target === "claude"
       ? "Esto viene de una sesión larga que cerré para gastar menos contexto. Sigue desde donde quedó: primero revisa el estado actual del repo (lo de abajo puede estar a medio hacer), no rehagas lo que ya está y no repitas este resumen. Dime en una o dos líneas en qué quedamos y qué sigue, y espera mi siguiente pedido."
       : "Venías trabajando esto con Claude. Sigue tú desde donde quedó: primero revisa el estado actual del repo (lo de abajo puede estar a medio hacer), no rehagas lo que ya está y pregúntame si algo no queda claro. Respóndeme en español neutro.",
+    summary ? `## El traspaso que escribió la sesión anterior\n${clip(summary.trim(), HANDOFF_CHARS / 2)}` : "",
+    transcript ? `## Historial completo\nLa conversación anterior está en ${transcript}. Si te falta un detalle, búscalo ahí con grep (por palabra clave); no lo leas entero.` : "",
     instruction ? `## Qué quiere que hagas con esto\n${clip(instruction.trim(), PROMPT_CHARS * 4)}` : "",
     `## Lo que pedí, en orden${prompts.length > PROMPTS_MAX ? ` (los últimos ${PROMPTS_MAX} de ${prompts.length})` : ""}\n${prompts.slice(-PROMPTS_MAX).map((prompt, index) => `${index + 1}. ${prompt}`).join("\n") || "(nada)"}`,
     replies.length ? `## Lo último que respondió Claude\n${replies.join("\n\n---\n\n")}` : "",

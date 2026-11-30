@@ -17,7 +17,6 @@ import { promisify } from "node:util";
 import { deleteSession, forkSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { AUTO_MODEL, MODELS_WITHOUT_EFFORT, pickModelFor, routeModel } from "./model-router.mjs";
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge, teamAgentNameFor } from "./agentation.mjs";
-import { startLensRemoto } from "./lens-remoto.mjs";
 import { attachSession, createCheckpoint, listCheckpoints, previewRestore, restoreCheckpoint } from "./checkpoints.mjs";
 import { addressAnnotation, readBoard, setReviewed, stackCards, unstackCard, dissolveStack, deleteAnnotation, markAnnotationStacked, listStacks } from "./board.mjs";
 import { readConsoleScript, ensureGrab, portSection } from "./grab.mjs";
@@ -140,6 +139,7 @@ import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
 import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
+import { buildGrafo, GrafoError, grafoDatos, grafoHtml, grafoState } from "./grafo.mjs";
 import { buildImprovePrompt, cleanImprovedPrompt } from "./improve-prompt.mjs";
 import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto, setPublicado } from "./artefactos.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
@@ -454,6 +454,11 @@ const MCP_OUTPUT_MAX_TOKENS = 10000;
 // PreCompact callback's systemMessage as extra instructions for the summary.
 const COMPACT_INSTRUCTIONS = `Al resumir, conserva textual (citado) cada pedido del usuario que siga abierto y sus últimos 3 mensajes; las decisiones tomadas y por qué; los archivos tocados con su ruta; lo que quedó pendiente y el siguiente paso exacto; las reglas o preferencias que el usuario dio en esta conversación. Omite las salidas de herramientas y el texto que se puede volver a leer de los archivos.`;
 const HANDOFF_SESSION_WAIT_MS = 20000;
+const HANDOFF_SUMMARY_WAIT_MS = 120000;
+const HANDOFF_TITLE_TRIES = 30;
+// «Seguir en sesión nueva»: which session each continuation came from (child id → parent id).
+const HANDOFF_PARENTS_FILE = join(CONFIG_DIRECTORY, "handoff-parents.json");
+const HANDOFF_SUMMARY_PROMPT = "Voy a cerrar esta sesión y seguir en una nueva. Escribe el traspaso para esa sesión, sin usar herramientas y sin hacer nada más: ## Decisiones (y por qué), ## Reglas y preferencias que te di, ## Hecho, ## Pendiente, ## Siguiente paso exacto, ## Archivos clave. Concreto, máximo 400 palabras.";
 const HANDOFF_SESSION_POLL_MS = 250;
 const contextEnv = () => {
   const { compactAt } = readSettings();
@@ -3335,11 +3340,13 @@ const listWorkspaceSessions = async (workspace) => {
   const sessions = await listSessions({ dir: workspace.path, limit: SESSION_LIST_LIMIT }).catch(() => []);
   // The Estudio's sessions live inside the Estudio only, never in the workspace's list or tabs.
   const studioSessions = studioSessionIds();
+  const parents = readJson(HANDOFF_PARENTS_FILE);
   return sessions.filter((session) => !studioSessions.has(session.sessionId)).map((session) => ({
     sessionId: session.sessionId,
     title: session.customTitle || session.summary || "Sesión sin título",
     lastModified: session.lastModified,
     gitBranch: session.gitBranch,
+    ...(parents[session.sessionId] ? { parentSessionId: parents[session.sessionId] } : {}),
   }));
 };
 
@@ -6428,6 +6435,7 @@ const route = async (request, response) => {
   if (parts[3] === "commands" && method === "GET") return sendJson(response, 200, listCommands(workspace));
 
   if (parts[3] === "changes" && method === "GET") return sendJson(response, 200, await gitChanges(workspace.path));
+
   // «Mejorar prompt» (improve-prompt.mjs): Haiku rewrites the composer's draft; nothing is sent or saved.
   if (parts[3] === "improve-prompt" && method === "POST") {
     const { text } = await readBody(request);
@@ -6441,6 +6449,25 @@ const route = async (request, response) => {
     }
   }
 
+  // «Grafo del proyecto» (grafo.mjs): Graphify's map of the code, its report, and the button that rebuilds it.
+  if (parts[3] === "grafo") {
+    try {
+      if (!parts[4] && method === "GET") return sendJson(response, 200, grafoState(workspace));
+      if (parts[4] === "datos" && method === "GET") return sendJson(response, 200, grafoDatos(workspace));
+      if (parts[4] === "ver" && method === "GET") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+        return response.end(grafoHtml(workspace));
+      }
+      if (!parts[4] && method === "POST") {
+        const { label } = await readBody(request);
+        buildGrafo(workspace, { label: Boolean(label), env: { ...process.env, ...profileEnv() }, onChange: (error) => broadcast({ type: "grafo", workspaceId: workspace.id, ...(error ? { error } : {}) }) });
+        return sendJson(response, 202, grafoState(workspace));
+      }
+    } catch (error) {
+      if (error instanceof GrafoError) throw new HttpError(409, error.message);
+      throw error;
+    }
+  }
 
   // "Pasar a Codex": the session condensed and handed to Codex in a terminal at the project.
   // "Seguir en sesión nueva" (to: "claude"): the same handoff opens a fresh Claude session, which costs far less per
@@ -6466,10 +6493,46 @@ const route = async (request, response) => {
       return sendJson(response, 200, { workspaceId: botSpace.id, sessionId: liveRun.sessionId ?? null, chars: prompt.length });
     }
     if (body.to === "claude") {
-      const prompt = await buildHandoff({ workspace, title, items, target: "claude" });
       const previous = [...runs.values()].filter((liveRun) => liveRun.sessionId === parts[4]).at(-1)?.resumeWith ?? {};
-      const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], model: previous.model, effort: previous.effort, access: previous.access, mode: previous.mode });
+      const settings = { model: previous.model, effort: previous.effort, access: previous.access, mode: previous.mode };
+      // Before closing, the old session writes its own handoff (decisions, rules, what's left): one more turn on the
+      // same prompt, so it reads from the cache. If it's busy or takes too long, the mechanical summary stands alone.
+      let summary = "";
+      if (![...runs.values()].some((liveRun) => liveRun.sessionId === parts[4])) {
+        try {
+          // Pinned first: a session without its own title takes it from its prompts, and this one isn't a title.
+          if (title) await renameSession(parts[4], title, { dir: workspace.path });
+          const summaryRun = startRun({ workspace, sessionId: parts[4], text: HANDOFF_SUMMARY_PROMPT, images: [], ...settings, source: "handoff" });
+          for (let waited = 0; !summaryRun.ended && waited < HANDOFF_SUMMARY_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
+          if (summaryRun.ended) summary = summaryRun.lastText ?? "";
+        } catch (error) {
+          console.error("Traspaso: no pude pedir el resumen:", error);
+        }
+      }
+      const transcript = join(CLAUDE_PROJECTS_DIRECTORY, workspace.path.replace(/[^a-zA-Z0-9]/g, "-"), `${parts[4]}.jsonl`);
+      const prompt = await buildHandoff({ workspace, title, items, target: "claude", summary, transcript });
+      const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], ...settings });
       for (let waited = 0; !liveRun.sessionId && waited < HANDOFF_SESSION_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
+      // «Workspaces» → «Workspaces 2» → «Workspaces 3»: the continuation reads as the same thread.
+      if (liveRun.sessionId) {
+        const childId = liveRun.sessionId;
+        writeFileAtomic(HANDOFF_PARENTS_FILE, JSON.stringify({ ...readJson(HANDOFF_PARENTS_FILE), [childId]: parts[4] }));
+        const number = Number(/\s(\d+)$/.exec(title)?.[1] ?? 1) + 1;
+        const childTitle = `${title.replace(/\s\d+$/, "") || "Sesión"} ${number}`;
+        // The session's file appears a moment after its id: the title waits for it (and beats the SDK's own summary).
+        void (async () => {
+          for (let tries = 0; tries < HANDOFF_TITLE_TRIES; tries += 1) {
+            try {
+              await renameSession(childId, childTitle, { dir: workspace.path });
+              broadcast({ type: "workspaces" });
+              return;
+            } catch {
+              await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS * 4));
+            }
+          }
+          console.error(`Traspaso: no pude ponerle título a ${childId}`);
+        })();
+      }
       return sendJson(response, 200, { ...runSnapshot(liveRun), chars: prompt.length });
     }
     const prompt = await buildHandoff({ workspace, title, items });
@@ -7025,7 +7088,7 @@ if (!IS_TEST_INSTANCE) {
   startWorkspaceLogos(readWorkspaces, findFavicon);
   startMentorScheduler();
   // MCP on the LAN for another PC's Claude: specs to Tareas, changes to this PC through Agentation (lens-remoto.mjs)
-  startLensRemoto({ readWorkspaces });
+  import("./lens-remoto.mjs").then((m) => m.startLensRemoto({ readWorkspaces })).catch((e) => console.warn("[lens-remoto] no disponible:", e.message));
 }
 resumeInterruptedRuns();
 const mobile = createMobile({ route, onChange: (status) => broadcast({ type: "mobile", ...status }) });

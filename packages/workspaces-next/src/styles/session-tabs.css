@@ -300,6 +300,8 @@
 .tabbar-ctx-what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tabbar-ctx-what b { overflow: hidden; color: var(--ink); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .tabbar-ctx-what span { overflow: hidden; color: var(--dim-3); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.tabbar-ctx-origin { overflow: hidden; margin-top: 1px; padding: 0; border: 0; background: none; color: var(--dim-2, var(--dim-3)); font: inherit; font-size: 11.5px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tabbar-ctx-origin:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; outline: none; }
 .tabbar-ctx-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--state-done, #34d399) 12%, transparent); color: var(--state-done, #34d399); font-size: 11px; font-weight: 500; }
 .tabbar-ctx-pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .tabbar-ctx .ctx-sep { margin: 6px 10px; }

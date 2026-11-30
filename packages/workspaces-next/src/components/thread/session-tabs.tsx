@@ -19,6 +19,7 @@ import { bindingLabel } from "@/components/side-panel/utils/binding-label";
 import { SessionTabCard } from "./session-tab-card";
 import { SessionTabContextMenu, type SessionTabMenuItem } from "./session-tab-context-menu";
 import { BOT_DEFAULT_COLOR, botGroupsQuery, botsQuery, GROUP_PREFIX, isGroupRef } from "@/components/bots/bots-query";
+import { sessionsQuery } from "@/api/queries";
 import { SessionTabGroupEditor } from "./session-tab-group-editor";
 import { GroupIconGlyph } from "./session-tab-group-icons";
 import { useSplitViewStore } from "./split-view-store";
@@ -647,7 +648,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         ? []
         : [
             { label: "Seguir en sesión nueva", icon: <NewSessionIcon />, hint: "Gasta menos", onSelect: () => {
-                showNotice("Abriendo una sesión nueva con el resumen de esta…");
+                showNotice("Claude está resumiendo esta sesión para seguir en una nueva…");
                 void continueInNewSession(tab.workspaceId, tab.sessionId, navigate);
               },
             },
@@ -803,6 +804,10 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
 
   const cardTab = card ? shown.find((tab) => tab.key === card.key) : undefined;
   const menuTab = tabMenu ? shown.find((tab) => tab.key === tabMenu.key) : undefined;
+  // A continuation («Seguir en sesión nueva») says which session it came from, and that one opens from the menu.
+  const menuSessions = useQuery({ ...sessionsQuery(menuTab?.workspaceId ?? ""), enabled: Boolean(menuTab?.workspaceId) }).data;
+  const parentId = menuSessions?.find((session) => session.sessionId === menuTab?.sessionId)?.parentSessionId;
+  const parentTitle = parentId ? (menuSessions?.find((session) => session.sessionId === parentId)?.title ?? "una sesión anterior") : undefined;
   const closeTabMenu = useCallback(() => setTabMenu(null), []);
   const closeGroupEditor = useCallback(() => setGroupEditor(null), []);
   const hiddenCount = overflow.hiddenKeys.length;
@@ -1018,6 +1023,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
           icon={<SessionTabIcon workspace={workspaceOf(menuTab)} isLarge asClaude />}
           subtitle={workspaceOf(menuTab)?.name}
           isOpen={menuTab.isActive}
+          origin={parentId && parentTitle ? { title: shortTitle(parentTitle, SESSION_TAB_TITLE_CHARS), onOpen: () => void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: menuTab.workspaceId, sessionId: parentId } }) } : undefined}
           groups={menuGroupsFor(menuTab)}
           colorRow={menuTab.isDraft || !menuTab.sessionId ? undefined : { colors: TAB_GROUP_COLORS, current: menuTab.color, onPick: (color) => setTabColor(menuTab.sessionId, color) }}
           onClose={closeTabMenu}

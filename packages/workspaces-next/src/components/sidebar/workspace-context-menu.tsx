@@ -8,7 +8,9 @@ import type { Workspace } from "@/api/types";
 import { DEFAULT_CATEGORIES } from "@/constants";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { requestBotCreate } from "@/components/bots/bots-query";
+import { useGrafoStore } from "@/components/views/grafo/grafo-store";
 import { kbListQuery } from "@/components/views/kb/kb-queries";
+import { useGoToView } from "@/hooks/use-go-to-view";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { useRunsStore } from "@/live/runs-store";
@@ -31,6 +33,7 @@ export const WorkspaceContextMenu = () => {
   const { mutate: saveField } = useSaveWorkspaceField();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const goToView = useGoToView();
   const menuRef = useRef<HTMLDivElement>(null);
   const worktreeActions = useWorktreeActions();
   const workspace = menu ? workspaces.data?.find((candidate) => candidate.id === menu.workspaceId) : undefined;
@@ -86,6 +89,11 @@ export const WorkspaceContextMenu = () => {
     closeMenu();
     await sendJson(`/kb/workspace/${encodeURIComponent(target.id)}`, "POST").catch(() => {});
     void navigate({ to: "/w/$workspaceId", params: { workspaceId: target.id } });
+  };
+  const openGrafo = (target: Workspace) => {
+    closeMenu();
+    useGrafoStore.getState().open(target.id);
+    void goToView("grafo");
   };
   const worktreeAction = (action: (target: Workspace) => Promise<void>, target: Workspace) => {
     closeMenu();
@@ -177,6 +185,11 @@ export const WorkspaceContextMenu = () => {
           <button type="button" role="menuitem" className="ctx-item" data-ctx-kb="" title="Una sesión repasa su código, memoria y lo aprendido, y crea o actualiza sus artículos" onClick={() => void sendToKb(workspace)}>
             {kbCount ? `Actualizar en Conocimiento (${kbCount})` : "Mandar a Conocimiento"}
           </button>
+          {workspace.bot ? null : (
+            <button type="button" role="menuitem" className="ctx-item" data-ctx-grafo="" title="El mapa de su código con Graphify: módulos, funciones y cómo se conectan" onClick={() => openGrafo(workspace)}>
+              Ver grafo del proyecto
+            </button>
+          )}
           <i className="ctx-sep" />
           <button type="button" role="menuitem" className="ctx-item" data-ctx-archive-sessions="" onClick={() => void archiveAllSessions(workspace)}>
             Archivar todas sus sesiones…

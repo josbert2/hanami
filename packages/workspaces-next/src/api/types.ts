@@ -130,6 +130,8 @@ export interface Session {
   title: string;
   lastModified: number;
   gitBranch?: string;
+  // Set when it came from «Seguir en sesión nueva» on that session.
+  parentSessionId?: string;
 }
 
 export interface Run {
