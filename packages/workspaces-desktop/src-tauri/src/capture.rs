@@ -36,6 +36,8 @@ pub const EDITOR_LABEL_PREFIX: &str = "capture-";
 const QUICK_LABEL: &str = "quick";
 const QUICK_CARD_HEIGHT: f64 = 156.0;
 const QUICK_PADDING: f64 = 12.0;
+// A bit longer than the card's leave animation (quick.js LEAVE_MS).
+const QUICK_HIDE_AFTER_DISMISS: Duration = Duration::from_millis(600);
 const QUICK_WINDOW_WIDTH: f64 = 248.0 + QUICK_PADDING * 2.0;
 
 // The capture each editor window opened with, by window label.
@@ -263,7 +265,21 @@ pub async fn quick_edit(app: AppHandle, id: String) {
 
 #[tauri::command]
 pub fn quick_dismiss(app: AppHandle, id: String) {
-    app.state::<QuickCards>().paths.lock().unwrap().remove(&id);
+    let cards = app.state::<QuickCards>();
+    cards.paths.lock().unwrap().remove(&id);
+    // The last card gone: hide the window from here too. It is transparent, topmost and sits over the bottom-left
+    // corner, so if the page's quick_layout(0) never arrives it would swallow every click there.
+    if cards.paths.lock().unwrap().is_empty() {
+        let app = app.clone();
+        thread::spawn(move || {
+            thread::sleep(QUICK_HIDE_AFTER_DISMISS);
+            let cards = app.state::<QuickCards>();
+            let is_empty = cards.paths.lock().unwrap().is_empty() && cards.pending.lock().unwrap().is_empty();
+            if let (true, Some(window)) = (is_empty, app.get_webview_window(QUICK_LABEL)) {
+                let _ = window.hide();
+            }
+        });
+    }
 }
 
 // Opens every new file in a screenshots folder once it has stopped growing. Files already there, or in a folder seen

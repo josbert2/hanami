@@ -25,6 +25,7 @@ import { composerActions, useComposerStore } from "./composer-store";
 import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
 import { ContextMeter } from "./context-meter";
 import { DictateButton } from "./dictate-button";
+import { ImprovePromptButton } from "./improve-prompt-button";
 import { ModelPicker } from "./model-picker";
 import { PickerSelect } from "./picker-select";
 import { describePickerOption } from "./picker-details";
@@ -318,6 +319,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
           <div className="composer-corner">
             <StashBadge count={stash.stashes.length} onToggle={() => (stash.isMenuOpen ? stash.setIsMenuOpen(false) : stash.openMenu())} />
           </div>
+            {isBot ? null : <ImprovePromptButton workspaceId={workspaceId} text={text} onReplace={setPromptText} />}
           <AttachmentList />
           <label className="visually-hidden" htmlFor={PROMPT_ELEMENT_ID}>
             Mensaje para Claude

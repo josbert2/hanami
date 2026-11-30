@@ -22,12 +22,52 @@
 <link rel="stylesheet" href="/agent-doc.css">
 <script>
   // Theme before first paint, so there is no flash of the other one. Run again if synced prefs change it.
+  // Mirror of custom-themes.ts (themeTokens + themeCss): the saved custom theme paints before the app loads.
+  window.lensCustomThemeCss = function (knobs) {
+    var chroma = (knobs.tint / 100) * 0.05;
+    var ground = 0.1 + (knobs.depth / 100) * 0.17;
+    var spread = 0.85 + (knobs.contrast / 100) * 0.3;
+    var color = function (lightness, c) { return "oklch(" + lightness.toFixed(3) + " " + c.toFixed(4) + " " + knobs.hue.toFixed(1) + ")"; };
+    var surface = function (step) { return color(Math.min(0.6, ground + step * spread), chroma); };
+    var text = function (lightness) { return color(Math.min(0.98, lightness), chroma * 0.35); };
+    var tokens = {
+      "--ground": surface(0), "--raised": surface(0.028), "--raised-2": surface(0.052), "--card": surface(0.028), "--card-flat": surface(0.018),
+      "--tab-on": surface(0.068), "--hairline": surface(0.05), "--hairline-strong": surface(0.085), "--glass": surface(0.028), "--glass-strong": surface(0.028),
+      "--glass-edge": "inset 0 0 0 1px " + surface(0.085),
+      "--ink": text(0.9 + knobs.contrast * 0.0007), "--ink-2": text(0.82 + knobs.contrast * 0.0007), "--dim": text(0.6 + knobs.contrast * 0.0012), "--dim-3": text(0.44 + knobs.contrast * 0.001),
+    };
+    // Hand-picked colors (vista «Tema»): known tokens and #rrggbb only; --raised carries card/glass, --glass-edge follows --hairline-strong.
+    var overrides = knobs.overrides || {};
+    var picked = Object.keys(overrides).filter(function (name) { return name in tokens && name !== "--glass-edge" && /^#[0-9a-f]{6}$/i.test(overrides[name]); });
+    if (picked.length) {
+      if (picked.indexOf("--raised") >= 0) ["--card", "--glass", "--glass-strong"].forEach(function (name) { tokens[name] = overrides["--raised"]; });
+      picked.forEach(function (name) { tokens[name] = overrides[name]; });
+      tokens["--glass-edge"] = "inset 0 0 0 1px " + tokens["--hairline-strong"];
+    }
+    var body = Object.keys(tokens).map(function (name) { return name + ": " + tokens[name] + ";"; });
+    if (knobs.accent) {
+      var rgb = [1, 3, 5].map(function (start) { return parseInt(knobs.accent.slice(start, start + 2), 16) / 255; });
+      body.push("--accent: " + knobs.accent + ";", "--accent-ink: " + (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] > 0.45 ? "#111111" : "#ffffff") + ";");
+    }
+    return ':root[data-theme="grafito"][data-palette="custom"]:not([data-scheme="light"]) { ' + body.join(" ") + " }";
+  };
   window.lensApplyTheme = function () {
     try {
       var savedTheme = localStorage.getItem("lens-ws-theme") || "grafito";
       var palettes = ["medianoche", "tinta", "bosque", "ciruela", "oled"];
       document.documentElement.dataset.theme = palettes.indexOf(savedTheme) >= 0 ? "grafito" : savedTheme;
       if (palettes.indexOf(savedTheme) >= 0) document.documentElement.dataset.palette = savedTheme;
+      else delete document.documentElement.dataset.palette;
+      // A theme made in Ajustes → Temas → «Crear tema»: same CSS as custom-themes.ts themeCss, kept in step by hand.
+      if (savedTheme.indexOf("custom-") === 0) {
+        var custom = JSON.parse(localStorage.getItem("lens-ws-custom-themes") || "[]").filter(function (theme) { return theme.id === savedTheme; })[0];
+        if (custom) {
+          document.documentElement.dataset.theme = "grafito";
+          document.documentElement.dataset.palette = "custom";
+          var style = document.getElementById("lens-custom-theme") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "lens-custom-theme" }));
+          style.textContent = lensCustomThemeCss(custom);
+        } else document.documentElement.dataset.theme = "grafito";
+      }
       document.documentElement.dataset.accent = localStorage.getItem("lens-ws-accent") || "lima";
       var prefs = JSON.parse(localStorage.getItem("lens-ws-appearance") || "{}");
       for (var key in prefs) document.documentElement.dataset["pref" + key.charAt(0).toUpperCase() + key.slice(1)] = prefs[key];

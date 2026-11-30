@@ -1,4 +1,6 @@
+import { lazy, Suspense } from "react";
 import { CommandPalette } from "@/components/palette/command-palette";
+import { useTemaStore } from "@/components/views/tema/tema-store";
 import { NalaCorner } from "@/components/nala/nala-corner";
 import { EdgeNotes } from "@/components/edgenotes/edgenotes";
 import { AfkLayer } from "@/components/settings/general/afk/afk-layer";
@@ -26,6 +28,9 @@ import { SecureSendDialog } from "@/components/send/secure-send-dialog";
 import { useChatBackdropRotation } from "@/components/settings/appearance/use-chat-backdrop-rotation";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 
+// The theme editor floats over the app (Ajustes → Temas → «Crear tema»); loaded only when opened.
+const TemaPanel = lazy(() => import("@/components/views/tema/tema-view").then((module) => ({ default: module.TemaPanel })));
+
 export const AppShell = () => {
   const currentView = useCurrentView();
   useBodyView(currentView);
@@ -40,6 +45,7 @@ export const AppShell = () => {
   useChatBackdropRotation();
   const isSidebarNav = useIsSidebarNav();
   const isUsageBarOn = useAppearanceStore((state) => state.values.usageBar === "on");
+  const isTemaOpen = useTemaStore((state) => state.isOpen);
   return (
     <>
       <div className="app">
@@ -59,6 +65,11 @@ export const AppShell = () => {
       {isUsageBarOn ? <UsageBar /> : null}
       <SpacesWelcome />
       <SecureSendDialog />
+      {isTemaOpen ? (
+        <Suspense fallback={null}>
+          <TemaPanel />
+        </Suspense>
+      ) : null}
     </>
   );
 };

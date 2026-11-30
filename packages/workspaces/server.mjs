@@ -140,6 +140,7 @@ import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
 import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
+import { buildImprovePrompt, cleanImprovedPrompt } from "./improve-prompt.mjs";
 import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto, setPublicado } from "./artefactos.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
@@ -6427,6 +6428,19 @@ const route = async (request, response) => {
   if (parts[3] === "commands" && method === "GET") return sendJson(response, 200, listCommands(workspace));
 
   if (parts[3] === "changes" && method === "GET") return sendJson(response, 200, await gitChanges(workspace.path));
+  // «Mejorar prompt» (improve-prompt.mjs): Haiku rewrites the composer's draft; nothing is sent or saved.
+  if (parts[3] === "improve-prompt" && method === "POST") {
+    const { text } = await readBody(request);
+    if (typeof text !== "string" || !text.trim()) return sendJson(response, 400, { error: "Escribe algo primero" });
+    try {
+      const improved = cleanImprovedPrompt(await askClaudeOnce(buildImprovePrompt({ text, workspaceName: workspace.name })));
+      if (!improved) return sendJson(response, 502, { error: "Haiku no devolvió nada" });
+      return sendJson(response, 200, { text: improved });
+    } catch (error) {
+      return sendJson(response, 502, { error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
 
   // "Pasar a Codex": the session condensed and handed to Codex in a terminal at the project.
   // "Seguir en sesión nueva" (to: "claude"): the same handoff opens a fresh Claude session, which costs far less per

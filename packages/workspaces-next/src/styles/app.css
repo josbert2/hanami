@@ -541,6 +541,9 @@ body[data-view="backgrounds"] .sidebar, body[data-view="backgrounds"] .main, bod
 .app { background: color-mix(in srgb, var(--ground) 72%, black); }
 /* Dark: the side bars (left list and right rail) in the near-black #08090b the user picked. */
 :root:not([data-scheme="light"]):not([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app { background: #08090b; }
+/* A theme made in «Crear tema» owns the frame too: the near-black above (and the rail and session tabs that match it)
+   follow its Fondo, so picking that color repaints the whole window. */
+:root[data-palette="custom"]:not([data-scheme="light"]):not([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) :is(body, .app, .app > .main, .tool-rail, #thread .thread-header.has-tabbar) { background: var(--ground); }
 /* In glass mode the frame is see-through: the blurred wallpaper behind is the whole point. */
 :root:is([data-pref-glass-mode="desktop"], [data-pref-glass-mode="video"]) .app { background: transparent; }
 /* …and the card itself adds no second tint: the body's one is the "Tinte del vidrio" you chose. */

@@ -1,0 +1,18 @@
+/* Ajustes → Temas: the cards of the themes you made and «Crear tema»; the hue slider is shared with the Tema view. */
+.theme-card-new .theme-orbs i { display: grid; place-items: center; background: transparent; box-shadow: inset 0 0 0 1px var(--hairline-strong); color: var(--dim); }
+.theme-card-new .theme-orbs svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.theme-card-new:hover .theme-orbs i { color: var(--ink); }
+
+.theme-card-custom { position: relative; display: grid; }
+.theme-card-tools { position: absolute; top: 10px; right: 10px; display: flex; gap: 2px; opacity: 0; transition: opacity 140ms ease; }
+.theme-card-custom:hover .theme-card-tools, .theme-card-tools:focus-within { opacity: 1; }
+.theme-card-tools button { display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; }
+.theme-card-tools button:hover { background: var(--raised-2); color: var(--ink); }
+.theme-card-tools svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The hue slider shows the hues it picks from instead of a fill. */
+.theme-gen-hue input[type="range"] {
+  --fill: 0%;
+  background: linear-gradient(90deg, oklch(0.62 0.13 0), oklch(0.62 0.13 60), oklch(0.62 0.13 120), oklch(0.62 0.13 180), oklch(0.62 0.13 240), oklch(0.62 0.13 300), oklch(0.62 0.13 360));
+  border-radius: 99px;
+}
