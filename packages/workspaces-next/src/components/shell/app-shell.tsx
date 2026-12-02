@@ -23,7 +23,6 @@ import { ProfileDialog } from "@/components/dialogs/profile-dialog";
 import { useProfileShortcuts } from "./use-profile-shortcuts";
 import { useSidebarToggleShortcut } from "./use-sidebar-toggle";
 import { UsageBar } from "@/components/usage-bar/usage-bar";
-import { SpacesWelcome } from "@/components/spaces/spaces-welcome";
 import { SecureSendDialog } from "@/components/send/secure-send-dialog";
 import { useChatBackdropRotation } from "@/components/settings/appearance/use-chat-backdrop-rotation";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
@@ -63,7 +62,6 @@ export const AppShell = () => {
         <NalaCorner />
       </div>
       {isUsageBarOn ? <UsageBar /> : null}
-      <SpacesWelcome />
       <SecureSendDialog />
       {isTemaOpen ? (
         <Suspense fallback={null}>

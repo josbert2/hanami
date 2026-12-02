@@ -5,8 +5,6 @@ import { appearanceNumber, appearanceText, useAppearanceStore } from "./appearan
 import { RangeInput } from "./range-input";
 import { useChatBackdropRandom } from "./use-chat-backdrop-rotation";
 import { SettingsRowText } from "./settings-row-text";
-import { SwitchButton } from "./switch-button";
-import { useSpacesWelcome } from "@/components/spaces/spaces-welcome";
 import "@/styles/chat-backdrop.css";
 
 // Shuffle (Iconsax outline).
@@ -25,8 +23,6 @@ export const ChatBackdropCard = () => {
   const overlay = appearanceText(values, "chatBgOverlay");
   const strength = appearanceNumber(values, "chatBgOverlayStrength");
   const isOn = backdrop !== "off";
-  const isSpacesOn = appearanceText(values, "spacesWelcome") === "on";
-  const openSpaces = useSpacesWelcome((state) => state.open);
   const isRandom = backdrop === "random";
   const everyMinutes = appearanceNumber(values, "chatBgEvery");
   const randomUrl = useChatBackdropRandom((state) => state.url);
@@ -37,15 +33,6 @@ export const ChatBackdropCard = () => {
   const reset = () => setAppearance({ chatBgOpacity: APPEARANCE_DEFAULTS.chatBgOpacity, chatBgOverlay: APPEARANCE_DEFAULTS.chatBgOverlay, chatBgOverlayStrength: APPEARANCE_DEFAULTS.chatBgOverlayStrength });
   return (
       <div className="settings-card">
-        <div className="settings-row">
-          <SettingsRowText label="Bienvenida Spaces" hint="Al abrir la app, un cielo de estrellas con tus workspaces flotando." />
-          <div className="chat-backdrop-every">
-            <button type="button" className="welcome-bg-reset" onClick={openSpaces}>
-              Ver ahora
-            </button>
-            <SwitchButton id="pref-spaces-welcome" label="Bienvenida Spaces" isOn={isSpacesOn} onToggle={() => setAppearance({ spacesWelcome: isSpacesOn ? "off" : "on" })} />
-          </div>
-        </div>
         <div className="settings-row">
           <SettingsRowText label="Imagen de fondo" />
           <AppearancePicker id="pref-chat-bg" title="Imagen de fondo" srLabel="Imagen de fondo del chat" options={CHAT_BACKDROPS} value={backdrop} onChange={(value) => setAppearance({ chatBg: value })} />

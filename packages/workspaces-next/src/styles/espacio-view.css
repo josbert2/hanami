@@ -4,8 +4,7 @@
 .esp-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .esp-side { display: flex; flex-direction: column; gap: 1px; min-height: 0; padding: 10px 6px; overflow: auto; border-right: 1px solid rgba(255, 255, 255, 0.06); }
-.esp-side-title { align-self: start; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: 600 14px Inter, system-ui, sans-serif; cursor: pointer; }
-.esp-side-title:hover { background: rgba(255, 255, 255, 0.05); }
+.esp-side-title { align-self: start; margin-bottom: 8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: 600 14px Inter, system-ui, sans-serif; }
 .esp-side-label { padding: 18px 8px 6px; color: rgba(245, 245, 244, 0.55); font-size: 12px; }
 .esp-nav { display: flex; align-items: center; gap: 9px; height: 29px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: rgba(245, 245, 244, 0.82); font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease-out; }
 .esp-nav:hover { background: rgba(255, 255, 255, 0.05); }

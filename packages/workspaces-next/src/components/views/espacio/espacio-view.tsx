@@ -8,7 +8,6 @@ import { useOpenWorkspace } from "@/components/sidebar/use-open-workspace";
 import type { Attachment } from "@/components/views/attachments/attachments-types";
 import { attachmentFileUrl } from "@/components/views/attachments/utils/attachment-file-url";
 import { formatBytes } from "@/components/views/attachments/utils/format-bytes";
-import { useSpacesWelcome } from "@/components/spaces/spaces-welcome";
 import { EspacioCreateMenu } from "./espacio-create-menu";
 import { EspacioDropZone, useEspacioDrop } from "./espacio-drop-zone";
 import { LoadingImage } from "./espacio-loading-image";
@@ -109,7 +108,6 @@ export const EspacioView = () => {
   const workspaces = useQuery(workspacesQuery);
   const openWorkspace = useOpenWorkspace();
   const openNewSession = useOpenNewSession();
-  const openWelcome = useSpacesWelcome((state) => state.open);
   const [section, setSection] = useState<Section>("all");
   const [tab, setTab] = useState<Tab>("suggested");
   const [search, setSearch] = useState("");
@@ -152,9 +150,7 @@ export const EspacioView = () => {
     <SkulletProvider mode="dark" reveal="sequence" theme={SKULLET_THEME}>
     <section className="espacio-view">
       <aside className="esp-side">
-        <button type="button" className="esp-side-title" title="Ver la bienvenida" onClick={openWelcome}>
-          Espacio
-        </button>
+        <h2 className="esp-side-title">Espacio</h2>
         <button type="button" className="esp-nav" onClick={openNewSession}>
           <Icon path={PATHS.add} />
           Crear

@@ -50,8 +50,6 @@ export const APPEARANCE_DEFAULTS = {
   chatBgOverlayStrength: 50,
   // With chatBg "random": every how many minutes the backdrop changes.
   chatBgEvery: 10,
-  // Bienvenida «Spaces» al abrir la app: "on" or "off".
-  spacesWelcome: "off",
   composerBeam: "off",
   composerBeamColors: "colorful",
   // "on": the beam follows the run (works, waits, ends well or with an error); "off": always on.
