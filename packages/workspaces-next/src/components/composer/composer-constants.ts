@@ -53,6 +53,10 @@ export const CONTEXT_RING_LENGTH_PX = 2 * Math.PI * 7.5;
 export const DEFAULT_CONTEXT_WINDOW_TOKENS = 200_000;
 export const CONTEXT_HIGH_PERCENT = 85;
 export const CONTEXT_MID_PERCENT = 60;
+// What a turn costs grows with what it re-reads, not with how full the window is: past these, the meter turns yellow and
+// red, and asks for a new session, even on a 1M window.
+export const CONTEXT_MID_TOKENS = 100_000;
+export const CONTEXT_HIGH_TOKENS = 200_000;
 export const COMPACT_SUGGEST_PERCENT = 50;
 export const COMPACT_SUGGEST_TOKENS = 150_000;
 

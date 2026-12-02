@@ -10,7 +10,7 @@ const JUST_DONE_SWEEP_MS = 1800;
 const ACTIVE_DONE_MS = 10_000;
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { type CSSProperties, type DragEvent, type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { Permission, Run, Workspace } from "@/api/types";
 import { useProfileOwnership } from "@/hooks/use-profile-ownership";
@@ -36,6 +36,7 @@ import {
   SESSION_TAB_CARD_WIDTH_PX,
   SESSION_TAB_CLOSE_MS,
   SESSION_TAB_DRAG_EDGE_PX,
+  SESSION_TAB_DRAG_START_PX,
   SESSION_TAB_DRAG_SCROLL_PX,
   SESSION_TAB_FADE_PX,
   SESSION_TAB_TITLE_CHARS,
@@ -149,8 +150,10 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const ownership = useProfileOwnership();
   const [dragOrder, setDragOrder] = useState<string[] | null>(null);
   const [dragKey, setDragKey] = useState<string | null>(null);
-  const draggingRef = useRef<string | null>(null);
-  const droppedRef = useRef(false);
+  // The tab being dragged: where it was grabbed, where the pointer is and how far it's shifted from its slot. Active
+  // only once the pointer has moved a few px, so a plain click still just opens the tab.
+  const dragRef = useRef<{ key: string; pointerId: number; startX: number; grab: number; x: number; shift: number; isActive: boolean } | null>(null);
+  const settleRef = useRef<{ key: string; left: number } | null>(null);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const refocusRef = useRef<string | null>(null);
   const [closingKey, setClosingKey] = useState<string | null>(null);
@@ -729,37 +732,58 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     }
   };
 
-  // Drag to reorder: the gap stays dashed where the tab will land; Esc or dropping outside keeps the old order.
-  const onDragStart = (event: DragEvent<HTMLDivElement>, tab: ShownTab) => {
-    if (tab.isDraft) return event.preventDefault();
-    hideCard();
-    droppedRef.current = false;
-    draggingRef.current = tab.key;
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", tab.title);
-    setDragOrder(shown.map((candidate) => candidate.key));
-    setDropGroupId(tab.groupId ?? null);
-    requestAnimationFrame(() => setDragKey(tab.key));
-  };
-  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
-    const dragging = draggingRef.current;
+  // Drag to reorder, like Chrome: the tab follows the pointer along the strip and the others slide out of its way; Esc
+  // puts everything back. Pointer events, not HTML drag: the browser's ghost image floated off the strip.
+  const placeDragged = () => {
+    const drag = dragRef.current;
+    const element = drag?.isActive ? tabRefs.current.get(drag.key) : undefined;
     const strip = stripRef.current;
-    if (!dragging || !dragOrder || !strip) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    const others = dragOrder.filter((key) => key !== dragging);
+    if (!drag || !element || !strip) return;
+    const rect = element.getBoundingClientRect();
+    const stripRect = strip.getBoundingClientRect();
+    const home = rect.left - drag.shift;
+    const left = Math.min(Math.max(drag.x - drag.grab, stripRect.left), stripRect.right - rect.width);
+    drag.shift = left - home;
+    element.style.transform = `translateX(${drag.shift}px)`;
+  };
+  const onTabPointerDown = (event: ReactPointerEvent<HTMLDivElement>, tab: ShownTab) => {
+    if (event.button !== 0 || tab.isDraft || (event.target instanceof Element && event.target.closest("[data-tab-close]"))) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    dragRef.current = { key: tab.key, pointerId: event.pointerId, startX: event.clientX, grab: event.clientX - rect.left, x: event.clientX, shift: 0, isActive: false };
+  };
+  const moveDrag = (event: PointerEvent) => {
+    const drag = dragRef.current;
+    const strip = stripRef.current;
+    if (!drag || event.pointerId !== drag.pointerId || !strip) return;
+    drag.x = event.clientX;
+    let order = dragOrder;
+    if (!drag.isActive) {
+      if (Math.abs(event.clientX - drag.startX) < SESSION_TAB_DRAG_START_PX) return;
+      drag.isActive = true;
+      hideCard();
+      tabRefs.current.get(drag.key)?.setPointerCapture(drag.pointerId);
+      order = shown.map((candidate) => candidate.key);
+      setDragOrder(order);
+      setDragKey(drag.key);
+      setDropGroupId(shown.find((candidate) => candidate.key === drag.key)?.groupId ?? null);
+    }
+    if (!order) return;
+    // Its slot is where its middle is, measured against the others' slots (offsetLeft: not thrown off while they slide).
+    const width = tabRefs.current.get(drag.key)?.offsetWidth ?? 0;
+    const middle = event.clientX - drag.grab + width / 2 - strip.getBoundingClientRect().left + strip.scrollLeft;
+    const others = order.filter((key) => key !== drag.key);
     const before = others.find((key) => {
-      const rect = tabRefs.current.get(key)?.getBoundingClientRect();
-      return rect ? event.clientX < rect.left + rect.width / 2 : false;
+      const element = tabRefs.current.get(key);
+      return element ? middle < element.offsetLeft + element.offsetWidth / 2 : false;
     });
     const next = [...others];
-    next.splice(before ? next.indexOf(before) : next.length, 0, dragging);
-    if (next.join() !== dragOrder.join()) setDragOrder(next);
+    next.splice(before ? next.indexOf(before) : next.length, 0, drag.key);
+    if (next.join() !== order.join()) setDragOrder(next);
     // Over a group's chip or between its first and last tab (not counting the dragged one), the tab joins that group.
     const over = groups.find((group) => {
       const head = strip.querySelector(`[data-group-head="${group.id}"]`)?.getBoundingClientRect();
       if (!head) return false;
-      const members = shown.filter((tab) => tab.groupId === group.id && tab.key !== dragging);
+      const members = shown.filter((tab) => tab.groupId === group.id && tab.key !== drag.key);
       const right = Math.max(head.right, ...members.map((tab) => tabRefs.current.get(tab.key)?.getBoundingClientRect().right ?? 0));
       return event.clientX >= head.left && event.clientX <= right;
     });
@@ -767,24 +791,68 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     const stripRect = strip.getBoundingClientRect();
     if (event.clientX < stripRect.left + SESSION_TAB_DRAG_EDGE_PX) strip.scrollLeft -= SESSION_TAB_DRAG_SCROLL_PX;
     else if (event.clientX > stripRect.right - SESSION_TAB_DRAG_EDGE_PX) strip.scrollLeft += SESSION_TAB_DRAG_SCROLL_PX;
+    placeDragged();
   };
-  const onDragEnd = () => {
-    const dragging = draggingRef.current;
+  const endDrag = (isDropped: boolean) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag?.isActive) return;
+    const element = tabRefs.current.get(drag.key);
+    // It glides from under the pointer into its slot (or back to where it was) instead of jumping.
+    if (element) {
+      settleRef.current = { key: drag.key, left: element.getBoundingClientRect().left };
+      element.style.transform = "";
+      if (element.hasPointerCapture(drag.pointerId)) element.releasePointerCapture(drag.pointerId);
+    }
     const order = dragOrder;
     const joined = dropGroupId;
-    draggingRef.current = null;
     setDragOrder(null);
     setDragKey(null);
     setDropGroupId(null);
-    if (!droppedRef.current || !order || !dragging) return;
+    if (!isDropped || !order) return;
     const saved = order.filter((key) => known.some((tab) => tab.sessionId === key));
-    setOrder(saved, { sessionId: dragging, groupId: joined ?? undefined });
-    const moved = known.find((tab) => tab.sessionId === dragging);
-    if (moved) setAnnouncement(`${moved.title}: posición ${saved.indexOf(dragging) + 1} de ${saved.length}`);
+    setOrder(saved, { sessionId: drag.key, groupId: joined ?? undefined });
+    const moved = known.find((tab) => tab.sessionId === drag.key);
+    if (moved) setAnnouncement(`${moved.title}: posición ${saved.indexOf(drag.key) + 1} de ${saved.length}`);
   };
+  // The window listeners are added once and call the latest handlers, which read this render's tabs and order.
+  const dragHandlersRef = useRef({ moveDrag, endDrag });
+  dragHandlersRef.current = { moveDrag, endDrag };
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => dragHandlersRef.current.moveDrag(event);
+    const onUp = (event: PointerEvent) => dragRef.current?.pointerId === event.pointerId && dragHandlersRef.current.endDrag(event.type === "pointerup");
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || !dragRef.current?.isActive) return;
+      event.preventDefault();
+      dragHandlersRef.current.endDrag(false);
+    };
+    const onBlur = () => dragHandlersRef.current.endDrag(false);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+  // After every render: a new order moves the dragged tab's slot, and it has to stay under the pointer.
+  useLayoutEffect(placeDragged);
+  useLayoutEffect(() => {
+    const settle = settleRef.current;
+    settleRef.current = null;
+    const element = settle ? tabRefs.current.get(settle.key) : undefined;
+    if (!settle || !element || prefersReducedMotion()) return;
+    const from = settle.left - element.getBoundingClientRect().left;
+    if (Math.abs(from) >= 1) element.animate([{ transform: `translateX(${from}px)` }, { transform: "none" }], { duration: TAB_MOVE_MS, easing: TAB_MOVE_EASE });
+  });
 
   const onTabPointerEnter = (tab: ShownTab) => {
-    if (draggingRef.current || isMenuOpen || tabMenu) return;
+    if (dragRef.current?.isActive || isMenuOpen || tabMenu) return;
     window.clearTimeout(cardTimerRef.current);
     cardTimerRef.current = window.setTimeout(
       () => {
@@ -832,12 +900,6 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
         aria-orientation="horizontal"
         ref={stripRef}
         style={stripStyle}
-        onDragOver={onDragOver}
-        onDrop={(event) => {
-          if (!draggingRef.current) return;
-          event.preventDefault();
-          droppedRef.current = true;
-        }}
         onPointerDown={hideCard}
         onBlur={(event) => {
           if (!(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))) setFocusKey(null);
@@ -907,7 +969,6 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               aria-keyshortcuts="Delete"
               tabIndex={tab.key === rovingKey && !isFolded ? 0 : -1}
               aria-hidden={isFolded || undefined}
-              draggable={!tab.isDraft}
               style={isClosing ? CLOSING_STYLE : group ? groupStyle(group) : tab.color ? ({ "--group": groupColorValue(tab.color) } as CSSProperties) : undefined}
               onClick={(event) => {
                 if (event.target instanceof Element && event.target.closest("[data-tab-close]")) return close(tab);
@@ -933,8 +994,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               onFocus={() => setFocusKey(tab.key)}
               onPointerEnter={() => onTabPointerEnter(tab)}
               onPointerLeave={hideCard}
-              onDragStart={(event) => onDragStart(event, tab)}
-              onDragEnd={onDragEnd}
+              onPointerDown={(event) => onTabPointerDown(event, tab)}
               onAnimationEnd={() => openingKey === tab.key && setOpeningKey(null)}
             >
               <span className="tabbar-hover" aria-hidden="true" />

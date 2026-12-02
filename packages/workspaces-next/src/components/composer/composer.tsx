@@ -168,7 +168,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   if (agentationPending) notices.push({ id: "agentation", icon: "agentation", title: `${agentationPending} anotación${agentationPending === 1 ? "" : "es"} de Agentation`, text: "Claude las toma en cuanto esté libre" });
   if (isArchived) notices.push({ id: "archived", icon: "archived", title: "Esta sesión está archivada", text: "Manda un mensaje para reabrirla", action: "Reabrir" });
   if (botResult) notices.push({ id: "bot", icon: "bot", title: botResult.ok ? (botResult.bot ? `Se lo pasé a ${botResult.bot.name}` : "Bot") : "Ningún bot la toma", text: botResult.reason, ...(botResult.ok && botResult.workspaceId ? { action: "Ver" } : {}), dismiss: true });
-  if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", ...(sessionId ? { secondaryAction: "Sesión nueva" } : {}), dismiss: true });
+  if (isCompactSuggested) notices.push({ id: "compact", icon: "compact", title: "Retomar con menos contexto", text: `${compactTokens(usedTokens)} tokens de antes`, action: "Compactar", dismiss: true });
 
   const setPromptText = (nextText: string) => {
     composerActions().setText(nextText);
@@ -386,7 +386,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             />
           ) : null}
           <span className="spacer"></span>
-          <ContextMeter usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} />
+          <ContextMeter key={sessionId ?? "draft"} usage={usage} contextWindow={contextWindow} modelLabel={modelLabel} onNewSession={sessionId && !run ? () => void continueInNewSession(workspaceId, sessionId, navigate) : undefined} />
           <ModelPicker
             models={config?.models ?? []}
             efforts={config?.efforts ?? []}

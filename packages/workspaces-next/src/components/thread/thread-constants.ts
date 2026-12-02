@@ -60,6 +60,8 @@ export const SESSION_TAB_CARD_WIDTH_PX = 300;
 export const SESSION_TAB_CLOSE_MS = 170;
 export const SESSION_TAB_NOTICE_MS = 5000;
 export const SESSION_TAB_FADE_PX = 28;
+// How far the pointer moves before a press on a tab becomes a drag.
+export const SESSION_TAB_DRAG_START_PX = 5;
 export const SESSION_TAB_DRAG_EDGE_PX = 32;
 export const SESSION_TAB_DRAG_SCROLL_PX = 12;
 export const SESSION_TAB_TITLE_CHARS = 34;

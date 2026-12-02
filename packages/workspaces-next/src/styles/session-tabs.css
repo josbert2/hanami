@@ -101,11 +101,12 @@
 @keyframes tabbar-in { from { opacity: 0; transform: translateY(8px); } }
 .tabbar-tab.is-closing { opacity: 0; overflow: hidden; pointer-events: none; transition: flex-basis 170ms var(--tabbar-ease), padding 170ms var(--tabbar-ease), opacity 110ms ease; }
 
-/* Dragging: the gap stays dashed where the tab will land. */
+/* Dragging: the tab rides on top of the strip under the pointer (session-tabs.tsx moves it); the others slide aside. */
+.tabbar-tabs.is-dragging { cursor: grabbing; }
 .tabbar-tabs.is-dragging .tabbar-tab:hover .tabbar-hover { background: transparent; }
-.tabbar-tab.is-drag-source > :not(.tabbar-hover) { visibility: hidden; }
-.tabbar-tab.is-drag-source .tabbar-hover { inset: 6px 3px 4px; border: 1px dashed color-mix(in srgb, var(--ink) 24%, transparent); background: color-mix(in srgb, var(--ink) 3%, transparent); }
-.tabbar-tab.is-drag-source[aria-selected="true"] { background: transparent; }
+.tabbar-tab.is-drag-source { z-index: 3; color: var(--ink); cursor: grabbing; }
+.tabbar-tab.is-drag-source:not([aria-selected="true"]) .tabbar-hover { background: var(--tabbar-hover); box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7); }
+.tabbar-tab.is-drag-source[aria-selected="true"] { box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.7); }
 
 .tabbar-new, .tabbar-more { flex: none; height: 28px; margin-bottom: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 120ms ease, color 120ms ease; }
 /* "+": a ghost the size of a tab's hover pill (30px, radius 8, 5px off the bottom), so it lines up with the tabs. */
