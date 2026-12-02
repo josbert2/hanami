@@ -6518,13 +6518,16 @@ const route = async (request, response) => {
         const childId = liveRun.sessionId;
         writeFileAtomic(HANDOFF_PARENTS_FILE, JSON.stringify({ ...readJson(HANDOFF_PARENTS_FILE), [childId]: parts[4] }));
         const number = Number(/\s(\d+)$/.exec(title)?.[1] ?? 1) + 1;
-        const childTitle = `${title.replace(/\s\d+$/, "") || "Sesión"} ${number}`;
+        // The tab's group names the thread when it has one («Wasin Lite» → «Wasin Lite 2»), else the session itself.
+        const base = String(body.baseTitle ?? "").trim().replace(/\s\d+$/, "") || title.replace(/\s\d+$/, "");
+        const childTitle = `${base || "Sesión"} ${number}`;
         // The session's file appears a moment after its id: the title waits for it (and beats the SDK's own summary).
         void (async () => {
           for (let tries = 0; tries < HANDOFF_TITLE_TRIES; tries += 1) {
             try {
               await renameSession(childId, childTitle, { dir: workspace.path });
               broadcast({ type: "workspaces" });
+              broadcast({ type: "session-title", workspaceId: workspace.id, sessionId: childId, title: childTitle });
               return;
             } catch {
               await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS * 4));

@@ -74,6 +74,8 @@ interface SessionTabsState {
   leaveGroup: (sessionId: string) => void;
   updateGroup: (groupId: string, patch: Partial<Omit<TabGroup, "id">>) => void;
   setTabColor: (sessionId: string, color: string | undefined) => void;
+  // The server named the session (a continuation's «Wasin Lite 2»): the tab follows, open or not.
+  renameTab: (sessionId: string, title: string) => void;
   ungroup: (groupId: string) => void;
   // The next tab that opens joins this group («Nueva pestaña en el grupo»).
   joinNextTo: (groupId: string | null) => void;
@@ -378,6 +380,13 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
   ungroup: (groupId) => {
     const { tabs, groups } = get();
     set(commit(tabs.map((tab) => (tab.groupId === groupId ? { ...tab, groupId: undefined } : tab)), groups.filter((group) => group.id !== groupId)));
+  },
+  renameTab: (sessionId, title) => {
+    const { tabs } = get();
+    if (!tabs.some((tab) => tab.sessionId === sessionId && tab.title !== title)) return;
+    const renamed = tabs.map((tab) => (tab.sessionId === sessionId ? { ...tab, title } : tab));
+    saveTabs(renamed);
+    set({ tabs: renamed });
   },
   joinNextTo: (groupId) => {
     joiningGroupId = groupId;

@@ -25,9 +25,22 @@ const ContextRow = ({ label, value }: { label: string; value: number }) => (
   </div>
 );
 
+// «No volver a mostrar» turns the bubble off for every session; the ring still changes color, and clicking it opens the
+// bubble by hand (with «Volver a avisarme»).
+const NUDGE_OFF_KEY = "lens-ws-context-nudge-off";
+const isNudgeOffSaved = () => {
+  try {
+    return localStorage.getItem(NUDGE_OFF_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 export const ContextMeter = ({ usage, contextWindow, modelLabel, onNewSession }: ContextMeterProps) => {
   // «Ahora no» hides the bubble until the next level: dismissed at yellow, it comes back at red.
   const [dismissedLevel, setDismissedLevel] = useState<ContextLevel>("low");
+  const [isNudgeOff, setIsNudgeOff] = useState(isNudgeOffSaved);
+  const [isOpenedByHand, setIsOpenedByHand] = useState(false);
   if (!usage) return <div className="context-wrap" id="context-wrap" hidden></div>;
   const used = usage.input + usage.cacheRead + usage.cacheWrite + usage.output;
   const percent = Math.round(Math.min(1, used / contextWindow) * 100);
@@ -35,43 +48,70 @@ export const ContextMeter = ({ usage, contextWindow, modelLabel, onNewSession }:
   // same as its color and the bubble; the card keeps the share of the window.
   const ratio = Math.min(1, Math.max(used / CONTEXT_HIGH_TOKENS, used / contextWindow));
   const level = contextLevel(used, percent);
-  const isNudging = Boolean(onNewSession) && LEVEL_RANK[level] > LEVEL_RANK[dismissedLevel];
+  const isNudging = Boolean(onNewSession) && level !== "low" && (isOpenedByHand || (!isNudgeOff && LEVEL_RANK[level] > LEVEL_RANK[dismissedLevel]));
+  const later = () => {
+    setDismissedLevel(level);
+    setIsOpenedByHand(false);
+  };
+  const setNudgeOff = (isOff: boolean) => {
+    try {
+      if (isOff) localStorage.setItem(NUDGE_OFF_KEY, "1");
+      else localStorage.removeItem(NUDGE_OFF_KEY);
+    } catch {
+      // Without storage it still holds for this view.
+    }
+    setIsNudgeOff(isOff);
+    if (isOff) later();
+  };
   return (
     <div className="context-wrap" id="context-wrap" data-nudging={isNudging || undefined}>
       {isNudging ? (
-        <div className="context-nudge" role="status" data-level={level}>
-          <strong>{level === "high" ? "Hora de pasar a una sesión nueva" : "La sesión se está poniendo larga"}</strong>
-          <p>{compactTokens(used)} tokens: cada mensaje los vuelve a leer enteros. Una sesión nueva sigue desde un resumen y gasta mucho menos.</p>
-          <div className="context-nudge-actions">
-            <button type="button" className="context-nudge-later" onClick={() => setDismissedLevel(level)}>
-              Ahora no
+        <div className="context-nudge" role="dialog" aria-labelledby="context-nudge-title" data-level={level}>
+          <div className="context-nudge-head">
+            <strong id="context-nudge-title">{level === "high" ? "Conviene una sesión nueva" : "La sesión se está alargando"}</strong>
+            <span>{compactTokens(used)}</span>
+          </div>
+          <div className="context-nudge-bar" aria-hidden="true">
+            <i style={{ width: `${Math.round(ratio * 100)}%` }}></i>
+          </div>
+          <p>Cada mensaje relee toda la conversación. Una sesión nueva arranca desde un resumen y cuesta mucho menos.</p>
+          <button
+            type="button"
+            className="context-nudge-go"
+            onClick={() => {
+              later();
+              onNewSession?.();
+            }}
+          >
+            Seguir en sesión nueva
+          </button>
+          <div className="context-nudge-foot">
+            <button type="button" onClick={() => setNudgeOff(!isNudgeOff)}>
+              {isNudgeOff ? "Volver a avisarme" : "No volver a mostrar"}
             </button>
-            <button
-              type="button"
-              className="context-nudge-go"
-              onClick={() => {
-                setDismissedLevel(level);
-                onNewSession?.();
-              }}
-            >
-              Seguir en sesión nueva
+            <button type="button" onClick={later}>
+              Ahora no
             </button>
           </div>
         </div>
       ) : null}
-      <button type="button" className="context-meter" id="context-meter" aria-describedby="context-card" data-level={level}>
+      <button type="button" className="context-meter" id="context-meter" aria-describedby="context-card" data-level={level} onClick={() => onNewSession && level !== "low" && setIsOpenedByHand((open) => !open)}>
         <ContextRingIcon arcDash={`${CONTEXT_RING_LENGTH_PX * ratio} ${CONTEXT_RING_LENGTH_PX}`} />
         <span id="context-percent">{compactTokens(used)}</span>
       </button>
       <div className="context-card" id="context-card" role="tooltip">
         <div className="context-head">
-          <span>{percent}%</span>
+          <span>{compactTokens(used)} tokens</span>
           <span>
-            {compactTokens(used)} / {compactTokens(contextWindow)} tokens
+            {percent}% de {compactTokens(contextWindow)}
           </span>
         </div>
         <div className="context-bar" data-level={level}>
-          <i style={{ width: `${percent}%` }}></i>
+          <i style={{ width: `${Math.round(ratio * 100)}%` }}></i>
+        </div>
+        <div className="context-scale">
+          <span>Lo que Claude relee en cada mensaje</span>
+          <span>sesión nueva a {compactTokens(CONTEXT_HIGH_TOKENS)}</span>
         </div>
         <div className="context-rows">
           <ContextRow label="Entrada" value={usage.input} />

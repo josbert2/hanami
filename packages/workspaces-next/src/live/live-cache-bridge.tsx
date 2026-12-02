@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { syncStatusQuery, workspacesQuery } from "@/api/queries";
+import { sessionsQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
+import { useSessionTabsStore } from "@/components/thread/session-tabs-store";
 import { FINISHED_VISIBLE_MS } from "@/constants";
 import { useBackgroundStore } from "./background-store";
 import { isBackgroundTask, isLensConnection, isPermission, isRun, isSyncStatus, listOf } from "./event-guards";
@@ -35,6 +36,11 @@ export const LiveCacheBridge = () => {
     useBackgroundStore.getState().receive(event.sessionId, { workspaceId: event.workspaceId, tasks: listOf(event.tasks, isBackgroundTask), since: Number(event.since) || Date.now() });
   });
   useLiveEvent("workspaces", () => void queryClient.invalidateQueries({ queryKey: workspacesQuery.queryKey, exact: true }));
+  useLiveEvent("session-title", (event) => {
+    if (typeof event.workspaceId !== "string" || typeof event.sessionId !== "string" || typeof event.title !== "string") return;
+    useSessionTabsStore.getState().renameTab(event.sessionId, event.title);
+    void queryClient.invalidateQueries({ queryKey: sessionsQuery(event.workspaceId).queryKey, exact: true });
+  });
   // Una actualización que empezó en otra pestaña (o la simulada): el aviso se entera al momento.
   useLiveEvent("app-update", () => void queryClient.invalidateQueries({ queryKey: ["app-update"], exact: true }));
   useLiveEvent("lens", (event) => useLensConnectionsStore.getState().setConnections(listOf(event.connections, isLensConnection)));
