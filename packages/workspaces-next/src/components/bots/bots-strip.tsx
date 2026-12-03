@@ -8,6 +8,7 @@ import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { EspacioLink } from "@/components/sidebar/espacio-link";
 import { ArtefactosLink } from "@/components/sidebar/artefactos-link";
 import { KbLink } from "@/components/sidebar/kb-link";
+import { TeamsSidebar } from "./teams/teams-sidebar";
 import { ProyectosLink } from "@/components/sidebar/proyectos-link";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
@@ -481,6 +482,7 @@ export const BotsStrip = () => {
         ) : null}
         </div>
       )}
+      <TeamsSidebar />
       <EspacioLink />
       <KbLink />
       <ArtefactosLink />

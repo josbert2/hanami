@@ -4,6 +4,8 @@ import { ModelPicker, type ModelChoice } from "./model-picker";
 import { ModePicker } from "./mode-picker";
 import { SkillsPicker } from "./SkillsPicker";
 import { AgentsPicker } from "./agents-picker";
+import type { WorkspaceStyle } from "./style-packs";
+import { PalettePicker, SuperpowersPicker } from "./style-pickers";
 import type { ImagePayload, MockupNote } from "./types";
 import { AttachButton, ImageStrip } from "./image-attach";
 import { useImageAttachments } from "./use-image-attachments";
@@ -16,6 +18,9 @@ interface ComposeProps {
   onRemoveNote: (noteId: number) => void;
   change: string;
   onChange: (text: string) => void;
+  style: WorkspaceStyle;
+  projectStyle: WorkspaceStyle;
+  onStyle: (style: WorkspaceStyle) => void;
   skills: string[];
   onSkills: (skills: string[]) => void;
   agents: string[];
@@ -43,7 +48,7 @@ const SendIcon = () => (
 
 // The floating composer, like a chat: notes pinned on the mockup, a few ready-made asks and the text, sent as one
 // change the agent makes in the same file. Enter sends, Shift+Enter breaks the line.
-export const Compose = ({ notes, isPicking, onTogglePicking, onNoteText, onRemoveNote, change, onChange, skills, onSkills, agents, onAgents, choice, runLabel, runState, onOpenRun, isSending, onApply, onImplement, onVary, frameLabel, onClearFrame, sendSlot }: ComposeProps) => {
+export const Compose = ({ notes, isPicking, onTogglePicking, onNoteText, onRemoveNote, change, onChange, style, projectStyle, onStyle, skills, onSkills, agents, onAgents, choice, runLabel, runState, onOpenRun, isSending, onApply, onImplement, onVary, frameLabel, onClearFrame, sendSlot }: ComposeProps) => {
   const [isAllChips, setIsAllChips] = useState(false);
   const [attachNotice, setAttachNotice] = useState("");
   const attachments = useImageAttachments(setAttachNotice);
@@ -144,6 +149,14 @@ export const Compose = ({ notes, isPicking, onTogglePicking, onNoteText, onRemov
         <button type="button" className="send" aria-label="Aplicar al mockup" disabled={!canSend} onClick={apply}>
           <SendIcon />
         </button>
+      </div>
+      <div className="compose-skills">
+        <span className="eyebrow">Paleta</span>
+        <PalettePicker value={style.palette} projectId={projectStyle.palette} onChange={(palette) => onStyle({ ...style, palette })} side="top" />
+      </div>
+      <div className="compose-skills">
+        <span className="eyebrow">Superpowers</span>
+        <SuperpowersPicker value={style.superpowers} projectIds={projectStyle.superpowers} onChange={(superpowers) => onStyle({ ...style, superpowers })} side="top" />
       </div>
       <div className="compose-skills">
         <span className="eyebrow">Skills</span>

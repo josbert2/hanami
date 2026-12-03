@@ -40,6 +40,7 @@ import { PIZARRA_RULES, PizarraError, createPizarra, deletePizarra, listPizarras
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, scheduledAutomationPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
+import { botLevels, createTeam as createBotTeam, finishTeamRun, listTeamTasks, listTeams as listBotTeams, newTeamTask, removeTeam as removeBotTeam, saveTeamTask, taskMembers, teamTaskPrompt, updateTeam as updateBotTeam } from "./bot-equipos.mjs";
 import { addedFacts, factKey, forgetFact, logLearning, memoryFilesSince, readLearning, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
@@ -2476,7 +2477,7 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
   }, STUDIO_LINK_POLL_MS);
 };
 
-const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effort, access, source, mode, autoMode, studioDirectory, team: agentTeam }) => {
+const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effort, access, source, mode, autoMode, studioDirectory, team: agentTeam, extraDirectories = [] }) => {
   // Archived for being idle, it comes back as soon as something runs in it (one archived by hand stays put).
   if (workspace.archived && workspace.autoArchived) {
     const workspaces = readWorkspaces();
@@ -2565,7 +2566,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     cwd: workspace.path,
     // Un bot trabaja también en las carpetas de sus proyectos (las que lo alimentaron o con que lo combinaron).
     // Un proyecto, en las carpetas que le agregaste.
-    ...(botProjectDirs(workspace).length || projectDirs(workspace).length ? { additionalDirectories: [...botProjectDirs(workspace), ...projectDirs(workspace)] } : {}),
+    // Y en una tarea de equipo de bots, en la carpeta del equipo.
+    ...(botProjectDirs(workspace).length || projectDirs(workspace).length || extraDirectories.length ? { additionalDirectories: [...new Set([...botProjectDirs(workspace), ...projectDirs(workspace), ...extraDirectories])] } : {}),
     model: model || workspace.model,
     ...(MODELS_WITHOUT_EFFORT.has(model || workspace.model) ? {} : { effort: EFFORTS.includes(effort) ? effort : workspace.effort }),
     permissionMode: accessMode.permissionMode,
@@ -2806,6 +2808,13 @@ const endRun = (liveRun, finalState) => {
       protectBotMemory(liveRun);
     } catch (error) {
       console.error("No pude revisar la memoria del bot:", error);
+    }
+    if (liveRun.teamTaskId) {
+      try {
+        if (finishTeamRun(liveRun.id, { state: finalState, result: liveRun.lastText, sessionId: liveRun.sessionId })) broadcast({ type: "bot-equipos" });
+      } catch (error) {
+        console.error("No pude cerrar la corrida del equipo:", error);
+      }
     }
     setRunState(liveRun, finalState, finalState === "finished" ? "Listo" : "Se detuvo");
     // A mockup the run registered without a folder or page goes to this run's workspace, not «Sin workspace».
@@ -5896,6 +5905,58 @@ const route = async (request, response) => {
       syncProjectContext(project);
       return sendJson(response, 200, projectContext(project));
     }
+  }
+  // Equipos de bots (bot-equipos.mjs): categorías con bots y tareas que corren en paralelo, con su nivel.
+  if (parts[1] === "bot-equipos" && !parts[2] && method === "GET") return sendJson(response, 200, { teams: listBotTeams(), tasks: listTeamTasks(), levels: botLevels() });
+  if (parts[1] === "bot-equipos" && !parts[2] && method === "POST") {
+    const created = createBotTeam(await readBody(request));
+    if (created.error) throw new HttpError(400, created.error);
+    broadcast({ type: "bot-equipos" });
+    return sendJson(response, 201, created);
+  }
+  if (parts[1] === "bot-equipos" && parts[2] && !parts[3] && method === "PATCH") {
+    const team = updateBotTeam(parts[2], await readBody(request));
+    if (!team) throw new HttpError(404, "Ese equipo no existe");
+    broadcast({ type: "bot-equipos" });
+    return sendJson(response, 200, { team });
+  }
+  if (parts[1] === "bot-equipos" && parts[2] && !parts[3] && method === "DELETE") {
+    if (!removeBotTeam(parts[2])) throw new HttpError(404, "Ese equipo no existe");
+    broadcast({ type: "bot-equipos" });
+    return sendJson(response, 200, { ok: true });
+  }
+  // body: { text, categoryIds }. Cada bot de esas categorías arranca su corrida, en su workspace, todas a la vez.
+  if (parts[1] === "bot-equipos" && parts[2] && parts[3] === "tareas" && method === "POST") {
+    const team = listBotTeams().find((entry) => entry.id === parts[2]);
+    if (!team) throw new HttpError(404, "Ese equipo no existe");
+    const body = await readBody(request);
+    const text = String(body.text ?? "").trim().slice(0, 8000);
+    if (!text) throw new HttpError(400, "Escribe la tarea");
+    const categoryIds = Array.isArray(body.categoryIds) ? body.categoryIds.map(String) : [];
+    const members = taskMembers(team, categoryIds);
+    if (!members.length) throw new HttpError(400, "Esas categorías no tienen bots");
+    const bots = listBots();
+    const project = team.workspaceId ? findWorkspace(team.workspaceId) : null;
+    const extraDirectories = project ? [project.path, ...projectDirs(project)].filter((path) => path && existsSync(path)) : [];
+    const task = newTeamTask({ team, text, categoryIds });
+    for (const member of members) {
+      const bot = bots.find((entry) => entry.id === member.botId);
+      const workspace = bot ? findWorkspace(botWorkspace(bot)) : null;
+      if (!workspace) {
+        task.runs.push({ ...member, runId: null, state: "error", result: "No encontré el workspace del bot", startedAt: Date.now(), endedAt: Date.now() });
+        continue;
+      }
+      const others = members.filter((entry) => entry.botId !== member.botId).map((entry) => bots.find((candidate) => candidate.id === entry.botId)?.name).filter(Boolean);
+      const category = team.categories.find((entry) => entry.id === member.categoryId);
+      const prompt = teamTaskPrompt({ team, category, bot, others, text, projectPath: project?.path ?? null });
+      const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], access: "edits", source: "bot", extraDirectories });
+      liveRun.teamTaskId = task.id;
+      task.runs.push({ ...member, runId: liveRun.id, workspaceId: workspace.id, sessionId: liveRun.sessionId, state: "working", startedAt: Date.now() });
+    }
+    saveTeamTask(task);
+    broadcast({ type: "workspaces" });
+    broadcast({ type: "bot-equipos" });
+    return sendJson(response, 201, { task });
   }
   // Grupos de bots: comparten una sala.
   if (parts[1] === "bot-grupos" && !parts[2] && method === "GET") return sendJson(response, 200, { groups: listBotGroups() });

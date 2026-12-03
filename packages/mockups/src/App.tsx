@@ -11,6 +11,7 @@ import { SegIndicator } from "./SegIndicator";
 import { SelectMenu } from "./select-menu";
 import { ThemeToggle } from "./ThemeToggle";
 import { WorkspaceIcon } from "./workspace-icon";
+import { WorkspacePicker } from "./workspace-picker";
 import { WorkingCanvas, WorkingStrip } from "./working-canvas";
 import { ArtboardCanvas } from "./artboard-canvas";
 import { BoardBar } from "./board-bar";
@@ -19,6 +20,7 @@ import { SendToWorkspaces } from "./send-to-workspaces";
 import { useRunMode } from "./mode-picker";
 import { DitherField, DitherMark } from "./dither-field";
 import { MockupsHome } from "./mockups-home";
+import { paletteLine, superpowerSkills, usePalettes, useSuperpowers, useWorkspaceStyle, type WorkspaceStyle } from "./style-packs";
 import type { MockupItem, Run } from "./types";
 import { MockupMenu } from "./mockup-menu";
 import { MockupThumb } from "./mockup-thumb";
@@ -320,6 +322,12 @@ export const App = () => {
 
   const modelBody = { model: modelChoice.model ?? undefined, effort: modelChoice.effort ?? undefined, mode: runMode };
   const runWorkspaceId =current?.workspaceId && workspaces.some((workspace) => workspace.id === current.workspaceId) ? current.workspaceId : activeWorkspaceId;
+  // The workspace's superpowers and palette go with every request; a change here lasts until another mockup or the send.
+  const projectStyle = useWorkspaceStyle(runWorkspaceId ?? null);
+  const [styleChoice, setStyleChoice] = useState<{ mockupId: string; style: WorkspaceStyle } | null>(null);
+  const requestStyle = styleChoice && styleChoice.mockupId === current?.id ? styleChoice.style : projectStyle;
+  const powers = useSuperpowers();
+  const palettes = usePalettes();
   const send = async (action: "edit" | "implement" | "vary", images: ImagePayload[] = []) => {
     if (!current || !runWorkspaceId) return;
     setIsSending(true);
@@ -330,11 +338,13 @@ export const App = () => {
       const scope = frameLabel && action !== "implement" ? `Cambia solo «${frameLabel}» (su contenedor data-frame); deja igual las demás variantes y estados.` : "";
       // On the whole mockup, a new request becomes new artboards instead of rewriting the ones already there.
       const newCanvases = action === "edit" && !frameLabel ? NEW_REQUEST_RULE : "";
-      const withSkills = [scope, change.trim(), newCanvases, skillsLine(skills), handOff].filter(Boolean).join("\n");
+      const allSkills = [...new Set([...skills, ...superpowerSkills(requestStyle.superpowers, powers)])];
+      const withSkills = [scope, change.trim(), newCanvases, skillsLine(allSkills), paletteLine(requestStyle.palette, palettes), handOff].filter(Boolean).join("\n");
       const started = await runMockupAction(runWorkspaceId, { action, mockupId: current.id, change: withSkills, notes: pinned, variant: frameLabel ?? undefined, images, ...modelBody });
       setRunId(started.runId);
       setPref(ACTION_RUN_KEY, { runId: started.runId, kind: action });
       if (action === "implement") setPref(IMPLEMENTED_KEY, { ...getPref<Record<string, ImplementedEntry>>(IMPLEMENTED_KEY, {}), [current.id]: { at: Date.now(), runId: started.runId } });
+      setStyleChoice(null);
       if (action === "edit") {
         setNotes([]);
         setChange("");
@@ -426,7 +436,6 @@ export const App = () => {
   const recents = mockups.filter((mockup) => mockup.workspaceId === activeWorkspaceId).slice(0, RECENTS);
   const workspaceName = workspaces.find((workspace) => workspace.id === activeWorkspaceId)?.name ?? "";
   const shortLabel = (label: string) => label.replace(/^variante\s*/i, "");
-  const workspaceOptions = workspaces.map((workspace) => ({ id: workspace.id, label: workspace.name, icon: `/api/workspaces/${workspace.id}/favicon` }));
   const versionOptions = [
     { id: CURRENT_VERSION, label: "Actual", hint: "Lo último que guardó Mochi", meta: updatedAt ? relativeTime(updatedAt) : undefined },
     ...versions.map((item) => ({ id: String(item.version), label: `v${item.version}`, hint: item.reason, meta: relativeTime(item.savedAt) })),
@@ -517,20 +526,7 @@ export const App = () => {
         <WorkspaceIcon workspaceId={activeWorkspaceId} />
         <div className="titlebar-text">
           <span className="meta">
-            <SelectMenu
-              label="Workspace"
-              value={activeWorkspaceId}
-              options={workspaceOptions}
-              onChange={pickWorkspace}
-              triggerClassName="ws-trigger"
-              triggerLabel={`Workspace: ${workspaceName || "ninguno"}`}
-              panelClassName="popover-workspace"
-              searchPlaceholder="Buscar workspace"
-              emptyText="Ningún workspace coincide."
-            >
-              <span>{workspaceName || "Workspace"}</span>
-              <ChevronIcon />
-            </SelectMenu>
+            <WorkspacePicker label="Workspace" workspaces={workspaces} value={activeWorkspaceId} onChange={pickWorkspace} />
             {waitingSince ? <span className="creating">· Creando…</span> : null}
             {current && !waitingSince ? (
               <>
@@ -587,6 +583,9 @@ export const App = () => {
         <a className="btn ghost" href="/?vista=referencias">
           Referencias
         </a>
+        <a className="btn ghost" href="/?vista=componentes">
+          Componentes
+        </a>
         <a className="btn ghost" href={WORKSPACES_URL} target="_blank" rel="noreferrer">
           Workspaces
         </a>
@@ -636,7 +635,7 @@ export const App = () => {
           {recents.map((item) => (
             <div key={item.id} className="recent-row">
             <button type="button" className="recent" aria-current={(!waitingSince && item.id === current?.id) || undefined} onClick={() => select(item.id)}>
-              <MockupThumb mockupId={item.id} hasCapture={item.hasCapture} />
+              <MockupThumb mockupId={item.id} hasCapture={item.hasCapture} kind={item.kind} />
               <span className="recent-text">
                 <span className="recent-title">{item.request}</span>
                 <span className="recent-meta">
@@ -726,6 +725,9 @@ export const App = () => {
           onRemoveNote={(noteId) => setNotes((items) => items.filter((note) => note.id !== noteId))}
           change={change}
           onChange={setChange}
+          style={requestStyle}
+          projectStyle={projectStyle}
+          onStyle={(style) => setStyleChoice({ mockupId: current.id, style })}
           skills={skills}
           onSkills={setSkills}
           agents={editAgents}
@@ -762,6 +764,8 @@ export const App = () => {
           mockups={mockups}
           renderMenu={(item) => menuFor(item, "on-card")}
           workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          onPickWorkspace={pickWorkspace}
           isLoading={!list.data && !list.error}
           onOpen={(mockup) => {
             if (mockup.workspaceId && workspaces.some((workspace) => workspace.id === mockup.workspaceId)) pickWorkspace(mockup.workspaceId);

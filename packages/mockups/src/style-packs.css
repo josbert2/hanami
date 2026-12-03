@@ -1,0 +1,76 @@
+/* Superpowers and Paletas: the seal, chips, colour strips and the cards of their pages. Chips take the text colour
+   of where they sit (the light composer or the dark home); cards are drawn on the home's glass. */
+.sp-seal { flex: none; display: grid; place-items: center; width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.32); border: 1px solid color-mix(in srgb, var(--sp) 40%, transparent); background: color-mix(in srgb, var(--sp) 16%, transparent); color: var(--sp); font: italic 400 calc(var(--size) * 0.5) / 1 var(--serif); }
+
+.sp-chip, .pl-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 4px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; animation: pop-in 180ms ease-out both; }
+.sp-chip { border: 1px solid color-mix(in srgb, var(--sp) 38%, transparent); background: color-mix(in srgb, var(--sp) 9%, transparent); }
+.pl-chip { border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-1); }
+.home .pl-chip { border-color: var(--glass-line); background: var(--glass); color: var(--home-ink); }
+.sp-chip small, .pl-chip small { font-size: inherit; font-weight: 400; opacity: 0.6; }
+.sp-chip button { display: grid; place-items: center; width: 22px; height: 22px; margin-right: -6px; padding: 0; border: 0; border-radius: 999px; background: none; color: inherit; opacity: 0.55; transition: opacity 150ms ease-out, background 150ms ease-out; }
+.sp-chip button:hover { opacity: 1; background: color-mix(in srgb, var(--sp) 16%, transparent); }
+.sp-chip button svg { width: 12px; height: 12px; stroke-width: 2.2; }
+.pl-chip .pl-strip { width: 36px; }
+
+.pl-strip { display: flex; overflow: hidden; box-shadow: inset 0 0 0 1px #0b0b0b14; }
+.pl-strip > span { min-width: 0; }
+
+.pl-preview { display: grid; gap: 8px; padding: 12px; border-radius: 16px; background: var(--pl-bg); box-shadow: inset 0 0 0 1px #0b0b0b14; }
+.pl-preview-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--pl-surface); }
+.pl-preview-row > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.pl-preview-row b { color: var(--pl-ink); font-size: 13px; font-weight: 600; }
+.pl-preview-row small { color: var(--pl-text); font-size: 11.5px; }
+.pl-preview-row i { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--pl-pill); color: var(--pl-pill-ink); font-size: 11px; font-style: normal; font-weight: 700; }
+.pl-preview-actions { display: flex; gap: 6px; }
+.pl-preview-actions i { display: inline-flex; align-items: center; height: 26px; padding: 0 12px; border-radius: 999px; font-size: 11.5px; font-style: normal; font-weight: 600; }
+.pl-preview-actions i:first-child { background: var(--pl-accent); color: var(--pl-on-accent); }
+.pl-preview-actions i:last-child { background: var(--pl-surface); color: var(--pl-ink); box-shadow: inset 0 0 0 1px #0b0b0b14; }
+
+/* The Superpowers and Paletas pages, on the home's dark glass */
+.pack-page { padding: 44px 0 0; }
+.pack-head { display: flex; align-items: flex-end; gap: 16px; }
+.pack-head h2 { font: 400 clamp(28px, 3vw, 38px)/1.15 var(--serif); color: var(--home-ink); }
+.pack-head p { max-width: 62ch; margin-top: 6px; color: var(--home-dim); text-wrap: pretty; }
+.pack-new { flex: none; margin-left: auto; background: var(--home-ink); color: #161618; }
+.pack-new:hover:not(:disabled) { background: var(--home-ink); color: #161618; opacity: 0.88; }
+.pack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 22px; }
+.pack-card { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--glass-line); border-radius: 24px; background: #16161873; backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
+.pack-card header { display: flex; align-items: center; gap: 10px; min-height: 34px; }
+.pack-card header b { color: var(--home-ink); font-size: 15px; font-weight: 600; }
+.pack-card-action { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.pack-card > p { color: var(--home-dim); font-size: 13px; text-wrap: pretty; }
+.pack-card > small { color: var(--home-faint); font-size: 12px; }
+.pack-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; background: color-mix(in srgb, var(--violet) 22%, transparent); color: #c9b2ff; font-size: 10.5px; font-weight: 700; }
+.pack-always { color: var(--home-faint); font: 400 11.5px/1 var(--mono); }
+.pack-skills { display: flex; flex-wrap: wrap; gap: 5px; }
+.pack-skills code { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 8px; background: var(--glass); color: var(--home-dim); font: 400 11.5px/1 var(--mono); }
+.pack-projects { margin-top: 24px; padding: 14px 18px 6px; border: 1px solid var(--glass-line); border-radius: 24px; background: #16161873; }
+.pack-projects h3 { margin-bottom: 4px; color: var(--home-ink); font-size: 15px; font-weight: 600; }
+.pack-project { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; }
+.pack-project + .pack-project { border-top: 1px solid var(--glass-line); }
+.pack-project > b { flex: none; width: 150px; overflow: hidden; color: var(--home-ink); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.pack-project .ws-favicon img { display: block; width: 18px; height: 18px; border-radius: 5px; }
+.pack-project-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; color: var(--home-ink); }
+.pack-none { color: var(--home-faint); font-size: 13px; }
+
+/* New superpower / palette: a light dialog over the home */
+.pack-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--border-strong); border-radius: 28px; background: var(--surface); color: var(--ink-2); box-shadow: var(--pop); }
+.pack-dialog::backdrop { background: color-mix(in srgb, #000 40%, transparent); }
+.pack-dialog form { display: grid; gap: 14px; padding: 20px 22px; }
+.pack-dialog header { display: flex; align-items: center; }
+.pack-dialog h2 { color: var(--ink-1); font: 400 24px/1.2 var(--serif); }
+.pack-dialog-close { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ink-3); }
+.pack-dialog-close:hover { background: var(--hover); color: var(--ink-1); }
+.pack-dialog footer { display: flex; justify-content: flex-end; gap: 6px; }
+.pack-field { display: grid; gap: 6px; }
+.pack-field > span { color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
+.pack-field input:not([type="color"]):not([type="checkbox"]) { height: 38px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--ink-1); outline: 0; }
+.pack-field input:focus-visible { border-color: var(--ink-3); }
+.pack-field-row { display: flex; align-items: center; gap: 10px; }
+.pack-field input[type="color"], .pack-token input { width: 34px; height: 28px; padding: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: none; cursor: pointer; }
+.pack-skill-list { display: flex; flex-direction: column; max-height: 240px; padding: 4px; border: 1px solid var(--border-strong); border-radius: 16px; }
+.pack-tokens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+.pack-token { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-1); }
+.pack-token code { margin-left: auto; color: var(--ink-4); font: 400 11.5px/1 var(--mono); }
+/* The preview card inside the light dialog keeps the dark home's look */
+.pack-dialog .pack-card { --home-ink: #f2f2f3; --home-dim: #ffffffa3; --home-faint: #ffffff66; --glass: #ffffff0d; --glass-line: #ffffff1a; background: #1b1b20; }

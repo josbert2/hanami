@@ -22,7 +22,7 @@ export const SkillsPicker = ({ value, onChange, side = "bottom" }: SkillsPickerP
     () =>
       [...(skills.data ?? [])]
         .sort((first, second) => Number(DESIGN_SKILL.test(second.name)) - Number(DESIGN_SKILL.test(first.name)) || first.name.localeCompare(second.name))
-        .map((skill) => ({ id: skill.name, label: skill.name, hint: skill.description })),
+        .map((skill) => ({ id: skill.name, label: skill.name, hint: skill.description, group: DESIGN_SKILL.test(skill.name) ? "Diseño" : "Otras" })),
     [skills.data],
   );
   const toggle = (name: string) => onChange(value.includes(name) ? value.filter((item) => item !== name) : [...value, name]);

@@ -86,7 +86,13 @@ export const OptionList = ({ label, options, isSelected, onPick, isMultiple, has
     if (!shown.length) return <p className="option-note">{emptyText}</p>;
     return shown.map((option, index) => {
       const isChosen = isSelected(option.id);
-      return (
+      const heading = option.group && option.group !== shown[index - 1]?.group ? option.group : null;
+      return [
+        heading ? (
+          <span key={`group-${heading}`} className="option-group" role="presentation">
+            {heading}
+          </span>
+        ) : null,
         <div
           key={option.id}
           id={optionId(index)}
@@ -108,8 +114,8 @@ export const OptionList = ({ label, options, isSelected, onPick, isMultiple, has
             {option.hint ? <small>{option.hint}</small> : null}
           </span>
           {option.meta ? <em className="option-meta">{option.meta}</em> : null}
-        </div>
-      );
+        </div>,
+      ];
     });
   };
 

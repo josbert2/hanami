@@ -6,6 +6,8 @@ export interface MockupItem {
   createdAt: number;
   updatedAt?: number;
   hasCapture?: boolean;
+  // "react": a mockup.tsx rendered by this server's Vite, with hot reload.
+  kind?: "html" | "react";
   category?: string;
   workspaceId?: string | null;
   workspaceName?: string | null;
@@ -74,6 +76,8 @@ export interface MenuOption {
   icon?: string;
   hint?: string;
   meta?: string;
+  /** A heading shown above the first option of each group (the options come already sorted by group). */
+  group?: string;
 }
 
 export interface ChoiceOption {

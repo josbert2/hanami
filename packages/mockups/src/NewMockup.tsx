@@ -7,6 +7,8 @@ import { AttachButton, ImageStrip } from "./image-attach";
 import { ModelPicker, type ModelChoice } from "./model-picker";
 import { ModePicker, RUN_MODES, useRunMode } from "./mode-picker";
 import { SkillsPicker } from "./SkillsPicker";
+import { paletteLine, superpowerSkills, usePalettes, useSuperpowers, useWorkspaceStyle, type WorkspaceStyle } from "./style-packs";
+import { PalettePicker, SuperpowersPicker } from "./style-pickers";
 import type { ChoiceOption, ImagePayload, MockupAssist, WorkspaceDesignSystem } from "./types";
 import { DesignSystemPicker, NO_SYSTEM, PROJECT_SYSTEM, TemplateGrid, designSystemLine, projectSystemLine, templateOf } from "./templates";
 import { useImageAttachments } from "./use-image-attachments";
@@ -168,6 +170,12 @@ const NextIcon = () => (
 export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCancel, onSubmit, launch }: NewMockupProps) => {
   const baseId = useId();
   const [answers, setAnswers] = useState<NewMockupAnswers>(() => ({ ...DEFAULT_ANSWERS, skills: [...DEFAULT_SKILLS], what: launch?.idea ?? "", page: launch?.page ?? "" }));
+  // The workspace's superpowers and palette come already set; changing them here is only for this mockup.
+  const projectStyle = useWorkspaceStyle(workspaceId || null);
+  const [styleChoice, setStyleChoice] = useState<WorkspaceStyle | null>(null);
+  const style = styleChoice ?? projectStyle;
+  const powers = useSuperpowers();
+  const palettes = usePalettes();
   const [stepIndex, setStepIndex] = useState(0);
   const [visited, setVisited] = useState(0);
   const [touched, setTouched] = useState<ChoiceId[]>([]);
@@ -301,7 +309,8 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
     const handOff = agentsLine(agentIds.map((agentId) => ({ id: agentId, name: agentList.find((agent) => agent.id === agentId)?.name ?? agentId })));
     const imagesLine = imageCount ? `Te adjunto ${imageCount === 1 ? "una imagen" : `${imageCount} imágenes`} como referencia: úsala${imageCount === 1 ? "" : "s"} para entender lo que quiero.` : "";
     const referenceLine = flow === "quick" && answers.page.trim() ? `Esa URL es la referencia: ábrela (WebFetch si es una página o una imagen en la web) y úsala para entender lo que quiero${answers.designSystem !== NO_SYSTEM ? " (estructura y contenido; las fuentes y colores siguen siendo los del proyecto)" : ""}.` : "";
-    onSubmit([buildNewMockupRequest(answers, assist?.brief ?? "", projectSystem), referenceLine, imagesLine, handOff].filter(Boolean).join("\n"), attachments.payload());
+    const withPowers = { ...answers, skills: [...new Set([...answers.skills, ...superpowerSkills(style.superpowers, powers)])] };
+    onSubmit([buildNewMockupRequest(withPowers, assist?.brief ?? "", projectSystem), paletteLine(style.palette, palettes), referenceLine, imagesLine, handOff].filter(Boolean).join("\n"), attachments.payload());
   };
   const next = () => (isLast ? submit() : goTo(stepIndex + 1));
   const letMochiDecide = () => {
@@ -416,6 +425,14 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
           <div className="wiz-field">
             <span className="wiz-label">Skills</span>
             <SkillsPicker value={answers.skills} onChange={(skills) => set("skills", skills)} />
+          </div>
+          <div className="wiz-field">
+            <span className="wiz-label">Paleta</span>
+            <PalettePicker value={style.palette} projectId={projectStyle.palette} onChange={(palette) => setStyleChoice({ ...style, palette })} />
+          </div>
+          <div className="wiz-field">
+            <span className="wiz-label">Superpowers</span>
+            <SuperpowersPicker value={style.superpowers} projectIds={projectStyle.superpowers} onChange={(superpowers) => setStyleChoice({ ...style, superpowers })} />
           </div>
           <div className="wiz-field">
             <span className="wiz-label">Agentes de Workspaces</span>
@@ -533,6 +550,14 @@ export const NewMockup = ({ workspaceId, workspaceName, isSending, choice, onCan
               <div className="wiz-field">
                 <span className="wiz-label">Skills</span>
                 <SkillsPicker value={answers.skills} onChange={(skills) => set("skills", skills)} />
+              </div>
+              <div className="wiz-field">
+                <span className="wiz-label">Paleta</span>
+                <PalettePicker value={style.palette} projectId={projectStyle.palette} onChange={(palette) => setStyleChoice({ ...style, palette })} />
+              </div>
+              <div className="wiz-field">
+                <span className="wiz-label">Superpowers</span>
+                <SuperpowersPicker value={style.superpowers} projectIds={projectStyle.superpowers} onChange={(superpowers) => setStyleChoice({ ...style, superpowers })} />
               </div>
               <div className="wiz-field">
                 <span className="wiz-label">Agentes</span>

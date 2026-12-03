@@ -79,3 +79,14 @@
   .ref-sheet-inner { grid-template-columns: 1fr; grid-template-rows: 45% 1fr; }
   .ref-sheet-info { border-left: 0; border-top: 1px solid var(--border); }
 }
+
+/* Componentes (?vista=componentes): same gallery, each tile is the component alive in an iframe */
+.cat-group { max-width: 1520px; margin: 36px auto 0; }
+.cat-group h2 { margin: 0; font: 400 22px/1.2 var(--serif); color: var(--ink-1); }
+.cat-group .ref-grid { margin-top: 16px; }
+.cat-tile { cursor: default; }
+.cat-thumb { display: grid; place-items: center; background: var(--card); }
+.cat-thumb iframe { width: 100%; height: 100%; border: 0; }
+.cat-no-example { font-size: 12.5px; color: var(--ink-3); }
+.cat-import { font: 12px/1.4 var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.cat-tile a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
