@@ -35,3 +35,18 @@
 .sidebar-proyectos-pinned button { gap: 9px; padding-left: 18px; }
 .sidebar-proyectos-icon { flex: none; width: 18px; height: 18px; object-fit: contain; opacity: 0.85; transition: opacity 150ms ease-out; }
 .sidebar-proyectos-pinned button:is(:hover, [aria-current="page"]) .sidebar-proyectos-icon { opacity: 1; }
+
+/* Una sola grilla en la barra normal: cada fila ocupa el ancho del buscador (12px de la orilla) con 10px por dentro, así
+   íconos, chevrons y conteos caen en las mismas columnas que la lupa y los botones de arriba. Los fijados se sangran
+   hasta la columna del texto de «Proyectos». */
+:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav {
+  & .sidebar-proyectos { width: 100%; margin-inline: 0; padding-inline: 10px; }
+  & .sidebar-proyectos-wrap.has-toggle > .sidebar-proyectos { padding-right: 34px; }
+  & .sidebar-proyectos-toggle { right: 7px; }
+  & .sidebar-proyectos-pinned { margin-inline: 0; }
+  & .sidebar-proyectos-pinned button { gap: 10px; padding-left: 36px; padding-right: 10px; }
+  & .sidebar-proyectos-icon { width: 16px; height: 16px; }
+  & .bots-strip-label.is-compact { padding-inline: 10px; }
+  & .bots-strip-label.is-workspaces { margin-inline: 0; padding-inline: 10px; }
+  & .bots-compact-faces { gap: 3px; }
+}

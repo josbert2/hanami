@@ -46,7 +46,8 @@ const SORTS: { id: BotsSort; label: string }[] = [
 ];
 const DAY_MS = 86_400_000;
 const LIST_CHATS = 3;
-const COMPACT_FACES = 7;
+// As many as fit between «Bots» and its two buttons in the 272px sidebar; the rest go in «+N».
+const COMPACT_FACES = 4;
 
 // «Opciones de bots» (como el de Orca): vista, orden y filtros. Va fijo a la pantalla para que la barra no lo recorte.
 const BotsOptionsMenu = () => {
