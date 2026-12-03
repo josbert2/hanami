@@ -29,7 +29,12 @@ const currentAppearance = () => ({ ...DEFAULTS, ...readStoredAppearance() });
 
 export const useAppearanceStore = create<AppearanceState>((set) => ({
   values: currentAppearance(),
-  theme: document.documentElement.dataset.palette || document.documentElement.dataset.theme || readStoredText(THEME_STORAGE_KEY) || DEFAULT_THEME,
+  // A theme you made paints as palette "custom": its id ("custom-…") is the stored one, so its card shows as on.
+  theme:
+    (document.documentElement.dataset.palette === "custom" ? readStoredText(THEME_STORAGE_KEY) : document.documentElement.dataset.palette) ||
+    document.documentElement.dataset.theme ||
+    readStoredText(THEME_STORAGE_KEY) ||
+    DEFAULT_THEME,
   accent: document.documentElement.dataset.accent || readStoredText(ACCENT_STORAGE_KEY) || DEFAULT_ACCENT,
   // Merges over what is stored right now, so keys other sections wrote in the meantime survive; like the legacy, only
   // what differs from the defaults is saved.

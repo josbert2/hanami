@@ -34,6 +34,7 @@ import { BUNKER_QUICK_ACTIONS, isBunkerPath } from "@/components/views/bunker/bu
 import { SendButton } from "./send-button";
 import { StashBadge, StashMenu } from "./stash-controls";
 import { ModePicker } from "./mode-picker";
+import { SkillsPicker } from "./skills-picker";
 import { TareasPicker } from "./tareas-picker";
 import { FluidSweep } from "./fluid-sweep";
 import { BOT_MENTION, type BotTaskResult, useComposerActions } from "./use-composer-actions";
@@ -422,6 +423,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         <VerifyChip workspaceId={workspaceId} />
         <span className="spacer"></span>
         <TareasPicker workspace={workspace} />
+        <SkillsPicker workspaceId={workspaceId} />
         <ModePicker workspaceId={workspaceId} settings={settings} fallback={fallbackSettings} onChange={(key, value) => changeSetting(key, value, false)} onEnableFast={() => setSweepKey((current) => current + 1)} />
       </div>
       </div>

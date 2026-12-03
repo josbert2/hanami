@@ -137,7 +137,7 @@ import {
 import { EnvironmentError, checkoutBranch, createWorktree, listBranches, mergeWorktree, openEnvironment, openWorktreePr, readEnvironment, removeWorktree, suggestWorktree, worktreeStatus } from "./environment.mjs";
 import { Px0Error, closeAllPx0, openPx0 } from "./px0.mjs";
 import { createBtw } from "./btw.mjs";
-import { SkillsError, listSkillLibrary, readSkill } from "./skills-library.mjs";
+import { SkillsError, activeSkillIds, downloadMobbinSkills, listSkillLibrary, listWorkspaceSkills, loadMobbinSkills, mobbinCategories, readSkill, readWorkspaceSkill, skillRunOptions, skillUsage } from "./skills-library.mjs";
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
 import { buildGrafo, GrafoError, grafoDatos, grafoHtml, grafoState } from "./grafo.mjs";
 import { buildImprovePrompt, cleanImprovedPrompt } from "./improve-prompt.mjs";
@@ -970,6 +970,10 @@ const updateWorkspace = (workspaceId, changes) => {
     next.mochiOutfit = [...new Set(ids.map(String).filter((id) => /^[a-zA-Z]{1,24}$/.test(id)))].slice(0, 4);
   }
   if (changes.rules !== undefined) next.rules = cleanRules(changes.rules);
+  // The skills its runs use: a list of ids from GET /workspaces/:id/skills, or null to go back to every skill.
+  if (changes.skills !== undefined) next.skills = Array.isArray(changes.skills) ? [...new Set(changes.skills.map(String).filter((id) => id.length <= 200))].slice(0, 500) : null;
+  // Mobbin skills only exist online: their SKILL.md is fetched as soon as they're picked, so the next run has it.
+  if (Array.isArray(next.skills)) void downloadMobbinSkills(next.skills);
   // A project's icon: a Kubai Icons name (GET /api/kubai-icons/:name), or empty to go back to the default.
   if (changes.projectIconColor !== undefined) next.projectIconColor = /^[0-9a-f]{6}$/i.test(String(changes.projectIconColor ?? "")) ? String(changes.projectIconColor).toLowerCase() : "";
   if (changes.projectIcon !== undefined) next.projectIcon = /^[a-z0-9-]{1,80}$/.test(String(changes.projectIcon ?? "")) ? String(changes.projectIcon) : "";
@@ -2647,6 +2651,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     ...(deniedConnectorsFor(studioDirectory).length ? { managedSettings: { deniedMcpServers: deniedConnectorsFor(studioDirectory).map((serverName) => ({ serverName })) } } : {}),
     // The workspace's agents (global ones plus the ones scoped to it) as real subagents.
     agents: isLean ? {} : toSdkAgents(agentsForWorkspace(workspace.id)),
+    // The skills chosen in the composer's «Skills» button (none chosen: every skill, as always).
+    ...skillRunOptions(workspace, readWorkspaces()),
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     // The active profile's Claude account (its own config folder) when it isn't the main one.
@@ -2675,7 +2681,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     });
 
   if (readSettings().warmSessions) {
-    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, sandbox: Boolean(options.sandbox), budget: options.maxBudgetUsd ?? 0, agents: options.agents, append: options.systemPrompt.append, env: { ...contextEnv(), ...profileEnv() }, denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
+    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, sandbox: Boolean(options.sandbox), budget: options.maxBudgetUsd ?? 0, agents: options.agents, skills: options.skills ?? null, plugins: options.plugins ?? null, append: options.systemPrompt.append, env: { ...contextEnv(), ...profileEnv() }, denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
     const warm = sessionId ? warmBySession.get(sessionId) : null;
     if (warm && warm.key === warmKey && warm.runRef.current?.ended !== false) {
       clearTimeout(warm.idleTimer);
@@ -6253,6 +6259,21 @@ const route = async (request, response) => {
       deleteCredential(workspace.id, parts[4]);
       changed();
       return sendJson(response, 200, { ok: true });
+    }
+  }
+
+  // The composer's «Skills»: every skill it can pick (its own, yours, plugins', other projects') and the ones on.
+  if (parts[3] === "skills" && !parts[4] && method === "GET") {
+    await loadMobbinSkills();
+    const skills = listWorkspaceSkills(workspace, readWorkspaces());
+    return sendJson(response, 200, { isCustom: Array.isArray(workspace.skills), active: activeSkillIds(workspace, skills), usage: skillUsage(workspace), mobbinCategories: mobbinCategories(), skills: skills.map(({ path, ...skill }) => skill) });
+  }
+  if (parts[3] === "skills" && parts[4] && method === "GET") {
+    try {
+      return sendJson(response, 200, await readWorkspaceSkill(workspace, readWorkspaces(), decodeURIComponent(parts[4])));
+    } catch (error) {
+      if (error instanceof SkillsError) throw new HttpError(error.status, error.message);
+      throw error;
     }
   }
 

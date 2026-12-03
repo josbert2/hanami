@@ -17,7 +17,7 @@
 
 /* ── The bar: tabs on the left, then the workspace's actions; Mochi in the middle when it lives in the header ───── */
 :root[data-pref-session-tabs="on"] #thread .thread-header.has-tabbar {
-  height: 48px; min-height: 48px; padding: 0 10px 0 0; gap: 0; align-items: stretch; border-bottom: 0;
+  height: 60px; min-height: 60px; padding: 0 10px 0 0; gap: 0; align-items: stretch; border-bottom: 0;
   /* The strip in the composer's glass (its color and blur) instead of a darker shade of the ground. */
   background: var(--glass); backdrop-filter: blur(24px) saturate(160%); -webkit-backdrop-filter: blur(24px) saturate(160%);
 }

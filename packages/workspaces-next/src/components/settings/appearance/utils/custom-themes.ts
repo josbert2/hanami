@@ -16,12 +16,26 @@ export interface ThemeKnobs {
   accent: string | null;
   // Colors picked by hand in the «Tema» view (token → #rrggbb), on top of the ones the knobs make.
   overrides?: Record<string, string>;
+  // Colors for one element of the app (a selector and its properties), for what the tokens don't reach.
+  rules?: ThemeRule[];
+}
+
+export interface ThemeRule {
+  selector: string;
+  props: Record<string, string>;
 }
 
 export interface CustomTheme extends ThemeKnobs {
   id: string;
   name: string;
+  // «Guardar el actual» in Ajustes → Temas: a built-in theme (Vidrio, Medianoche…) with your accent and the rest of the
+  // appearance, saved as they were. Picking it puts all three back; its knobs are unused.
+  base?: string;
+  accentId?: string;
+  appearance?: Record<string, unknown>;
 }
+
+export const isSnapshotTheme = (theme: CustomTheme) => typeof theme.base === "string";
 
 export const DEFAULT_KNOBS: ThemeKnobs = { hue: 250, tint: 30, depth: 30, contrast: 60, accent: null };
 
@@ -89,11 +103,23 @@ export const accentInk = (hex: string) => {
   return luminance > 0.45 ? "#111111" : "#ffffff";
 };
 
+const THEME_SCOPE = ':root[data-theme="grafito"][data-palette="custom"]:not([data-scheme="light"])';
+
+// They come from synced prefs and end up inside a <style>: one plain selector each, no braces, semicolons or escapes.
+const isSafeCssText = (text: unknown): text is string => typeof text === "string" && text.length <= 300 && !/[{}<;\\]/.test(text);
+
+export const themeRulesCss = (rules: ThemeRule[] | undefined) =>
+  (Array.isArray(rules) ? rules : []).flatMap((rule) => {
+    if (!isSafeCssText(rule?.selector) || rule.selector.includes(",") || !rule.props) return [];
+    const props = Object.entries(rule.props).filter(([name, value]) => /^-{0,2}[a-z][a-z-]*$/.test(name) && isSafeCssText(value));
+    return props.length ? [`${THEME_SCOPE} ${rule.selector} { ${props.map(([name, value]) => `${name}: ${value} !important;`).join(" ")} }`] : [];
+  });
+
 export const themeCss = (knobs: ThemeKnobs) => {
   const tokens = themeTokens(knobs);
   const body = Object.entries(tokens).map(([name, value]) => `${name}: ${value};`);
   if (knobs.accent) body.push(`--accent: ${knobs.accent};`, `--accent-ink: ${accentInk(knobs.accent)};`);
-  return `:root[data-theme="grafito"][data-palette="custom"]:not([data-scheme="light"]) { ${body.join(" ")} }`;
+  return [`${THEME_SCOPE} { ${body.join(" ")} }`, ...themeRulesCss(knobs.rules)].join("\n");
 };
 
 // The color a theme card shows for it: its ground with a lit spot of its hue, like the built-in orbs.

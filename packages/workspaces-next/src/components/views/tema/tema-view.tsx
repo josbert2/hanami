@@ -41,7 +41,7 @@ interface Draft {
   base: Record<string, string> | null;
 }
 
-const knobsOf = (theme: CustomTheme): ThemeKnobs => ({ hue: theme.hue, tint: theme.tint, depth: theme.depth, contrast: theme.contrast, accent: theme.accent, overrides: theme.overrides });
+const knobsOf = (theme: CustomTheme): ThemeKnobs => ({ hue: theme.hue, tint: theme.tint, depth: theme.depth, contrast: theme.contrast, accent: theme.accent, overrides: theme.overrides, rules: theme.rules });
 
 // Editing one you made, a copy of the custom theme you have on, or the built-in palette on screen as hand-picked colors.
 const startingDraft = (themeId: string | null): Draft => {
@@ -127,6 +127,7 @@ const TemaEditor = ({ themeId }: { themeId: string | null }) => {
       contrast: knobs.contrast,
       accent: knobs.accent,
       ...(hasOverrides ? { overrides } : {}),
+      ...(knobs.rules?.length ? { rules: knobs.rules } : {}),
     };
     const others = readCustomThemes().filter((candidate) => candidate.id !== theme.id);
     saveCustomThemes([...others, theme]);

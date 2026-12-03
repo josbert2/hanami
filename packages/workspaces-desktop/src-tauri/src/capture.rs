@@ -218,7 +218,7 @@ pub fn quick_take(app: AppHandle) -> Vec<QuickCapture> {
 #[tauri::command]
 pub fn quick_layout(app: AppHandle, window: WebviewWindow, height: f64) {
     if height <= 0.0 {
-        let _ = window.hide();
+        hide_quick(&window);
         return;
     }
     let Some(monitor) = app.primary_monitor().ok().flatten() else { return };
@@ -255,6 +255,26 @@ fn show_without_focus(window: &WebviewWindow) {
 #[cfg(not(windows))]
 fn show_without_focus(window: &WebviewWindow) {
     let _ = window.show();
+}
+
+// Hidden the same way it was shown. Tauri never saw the raw ShowWindow above, still thinks the window is hidden and
+// skips its own hide(): the empty, transparent, topmost window stayed in the corner swallowing every click there.
+#[cfg(windows)]
+fn hide_quick(window: &WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE};
+    match window.hwnd() {
+        Ok(hwnd) => unsafe {
+            ShowWindowAsync(hwnd.0 as _, SW_HIDE);
+        },
+        Err(_) => {
+            let _ = window.hide();
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn hide_quick(window: &WebviewWindow) {
+    let _ = window.hide();
 }
 
 #[tauri::command]
@@ -299,7 +319,7 @@ pub fn quick_dismiss(app: AppHandle, id: String) {
             let cards = app.state::<QuickCards>();
             let is_empty = cards.paths.lock().unwrap().is_empty() && cards.pending.lock().unwrap().is_empty();
             if let (true, Some(window)) = (is_empty, app.get_webview_window(QUICK_LABEL)) {
-                let _ = window.hide();
+                hide_quick(&window);
             }
         });
     }

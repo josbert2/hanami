@@ -98,3 +98,7 @@
 .profile-photo { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .profile-photo-actions { display: flex; gap: 8px; }
 .profile-photo-actions label { cursor: pointer; }
+
+/* The brand row sits on the tab bar's center line (60px bar in tabbar-v4.css, so 30px down) with 12px above it: the
+   sidebar's 16px top padding left it 4px lower. Only the normal sidebar; the mini one stacks its head in a column. */
+:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav .nav-head { margin-top: -4px; }

@@ -49,7 +49,15 @@
       var rgb = [1, 3, 5].map(function (start) { return parseInt(knobs.accent.slice(start, start + 2), 16) / 255; });
       body.push("--accent: " + knobs.accent + ";", "--accent-ink: " + (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] > 0.45 ? "#111111" : "#ffffff") + ";");
     }
-    return ':root[data-theme="grafito"][data-palette="custom"]:not([data-scheme="light"]) { ' + body.join(" ") + " }";
+    // Rules for one element (selector → properties), same filter as custom-themes.ts themeRulesCss.
+    var scope = ':root[data-theme="grafito"][data-palette="custom"]:not([data-scheme="light"])';
+    var safe = function (text) { return typeof text === "string" && text.length <= 300 && !/[{}<;\\]/.test(text); };
+    var rules = (Array.isArray(knobs.rules) ? knobs.rules : []).map(function (rule) {
+      if (!rule || !safe(rule.selector) || /,/.test(rule.selector) || !rule.props) return "";
+      var props = Object.keys(rule.props).filter(function (name) { return /^-{0,2}[a-z][a-z-]*$/.test(name) && safe(rule.props[name]); });
+      return props.length ? scope + " " + rule.selector + " { " + props.map(function (name) { return name + ": " + rule.props[name] + " !important;"; }).join(" ") + " }" : "";
+    }).filter(Boolean);
+    return [scope + " { " + body.join(" ") + " }"].concat(rules).join("\n");
   };
   window.lensApplyTheme = function () {
     try {

@@ -1,0 +1,71 @@
+/* «Skills» del composer (components/composer/skills-picker.tsx): un modal de tres paneles, grupos, lista y detalle.
+   Sin bordes, divisores ni animaciones: los paneles se separan por tono de fondo, el resto con espacio, tamaño y peso.
+   Dos colores (texto y verde) y sus tonos; tamaños 18, 14, 13 y 12; pesos 400 y 700. */
+#composer .composer-foot .skills-trigger { gap: 7px; }
+
+.skp-backdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgb(0 0 0 / 0.55); }
+.skp {
+  --skp-bg: rgb(24 25 30); --skp-nav: rgb(19 20 24); --skp-side: rgb(29 30 36); --skp-hover: rgb(255 255 255 / 0.05); --skp-pick: rgb(255 255 255 / 0.08);
+  --skp-on: var(--state-done, #34d399);
+  display: grid; grid-template-columns: 236px minmax(0, 1fr) minmax(0, 400px); width: min(1180px, 100%); height: min(740px, calc(100vh - 48px));
+  overflow: hidden; border-radius: 20px; background: var(--skp-bg); color: var(--ink); font: 400 13px/1.45 var(--font);
+  box-shadow: 0 40px 100px -30px rgb(0 0 0 / 0.85);
+}
+:root[data-scheme="light"] .skp { --skp-bg: #fff; --skp-nav: rgb(246 246 248); --skp-side: rgb(250 250 251); --skp-hover: rgb(0 0 0 / 0.04); --skp-pick: rgb(0 0 0 / 0.06); }
+.skp button { font: inherit; color: inherit; }
+.skp-count { flex: none; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.skp-muted { margin: 14px 12px; color: var(--dim); }
+
+/* Grupos */
+.skp-nav { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow-y: auto; padding: 22px 12px 16px; background: var(--skp-nav); }
+.skp-nav h2 { margin: 0 10px 14px; font-size: 18px; font-weight: 700; }
+.skp-nav h3 { margin: 18px 10px 6px; color: var(--dim); font-size: 12px; font-weight: 700; }
+.skp-nav-item { display: flex; flex: none; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; cursor: pointer; }
+.skp-nav-item:hover { background: var(--skp-hover); }
+.skp-nav-item[aria-current="true"] { background: var(--skp-pick); font-weight: 700; }
+.skp-nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skp-icon { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; object-fit: contain; }
+.skp-icon.is-letter { background: var(--skp-pick); color: var(--dim); font-size: 12px; font-weight: 700; }
+
+/* Lista */
+.skp-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 18px 10px 0 18px; }
+.skp-main-head { display: flex; align-items: center; gap: 8px; padding-right: 8px; }
+.skp-find { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--skp-hover); color: var(--ink); font: inherit; font-size: 14px; outline: none; }
+.skp-find:focus { background: var(--skp-pick); }
+.skp-text-button { flex: none; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--skp-on) !important; font-weight: 700; cursor: pointer; }
+.skp-text-button:hover { background: var(--skp-hover); }
+.skp-close { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--dim) !important; cursor: pointer; }
+.skp-close:hover { background: var(--skp-hover); color: var(--ink) !important; }
+.skp-group-head { display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 18px 8px 6px 12px; }
+.skp-group-head h3 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; font-weight: 700; }
+.skp-group-head .skp-text-button { margin-left: auto; }
+.skp-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px 0; }
+.skp-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 12px; cursor: pointer; }
+.skp-row:hover { background: var(--skp-hover); }
+.skp-row.is-selected { background: var(--skp-pick); }
+.skp-row-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.skp-row-name, .skp-row-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skp-row-name { font-size: 14px; font-weight: 700; }
+.skp-row-desc { color: var(--dim); }
+.skp-box { display: grid; flex: none; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 6px; background: var(--skp-pick); cursor: pointer; }
+.skp-box:hover { background: rgb(255 255 255 / 0.16); }
+:root[data-scheme="light"] .skp-box:hover { background: rgb(0 0 0 / 0.12); }
+.skp-box.is-on, .skp-box.is-on:hover { background: var(--skp-on); color: #000 !important; }
+.skp-box svg { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Detalle */
+.skp-side { min-width: 0; min-height: 0; overflow-y: auto; padding: 24px 24px 28px; background: var(--skp-side); }
+.skp-detail-head { display: flex; align-items: flex-start; gap: 12px; }
+.skp-detail-head h3 { flex: 1; min-width: 0; margin: 4px 0 0; overflow-wrap: anywhere; font-size: 18px; font-weight: 700; }
+.skp-switch { flex: none; height: 34px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--skp-on); color: #000 !important; font-weight: 700 !important; cursor: pointer; }
+.skp-switch.is-on { background: var(--skp-pick); color: var(--ink) !important; }
+.skp-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 22px 0 0; }
+.skp-facts div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.skp-facts dt { color: var(--dim); font-size: 12px; }
+.skp-facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.skp-facts dd.is-on { color: var(--skp-on); }
+.skp-detail-desc { margin: 22px 0 0; font-size: 14px; }
+.skp .skp-doc { margin-top: 22px; color: var(--dim); font-size: 13px; }
+.skp .skp-doc :is(h1, h2, h3, h4) { margin: 22px 0 8px; color: var(--ink); font-size: 14px; font-weight: 700; }
+.skp .skp-doc :is(strong, b) { color: var(--ink); font-weight: 700; }
+.skp .skp-doc hr { display: none; }
