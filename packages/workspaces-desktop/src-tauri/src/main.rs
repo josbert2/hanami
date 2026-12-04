@@ -28,6 +28,12 @@ const TOGGLE_SHORTCUT: &str = "ctrl+alt+w";
 const PORT_PROBE_TIMEOUT: Duration = Duration::from_millis(400);
 const PORT_POLL_INTERVAL: Duration = Duration::from_millis(500);
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
+// A server that stays down this long while the app runs is started again (long enough not to race a restart in
+// progress: kill, then start).
+const RESTART_GRACE: Duration = Duration::from_secs(12);
+const WATCH_INTERVAL: Duration = Duration::from_secs(3);
+// Restarts in a row of a server that never came back before the app stops trying (and stops calling wsl.exe).
+const MAX_RESTARTS: u32 = 3;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 struct Service {
@@ -46,6 +52,33 @@ struct StartedServices(Mutex<Vec<(&'static str, Child)>>);
 
 fn is_up(port: u16) -> bool {
     TcpStream::connect_timeout(&SocketAddr::from(([127, 0, 0, 1], port)), PORT_PROBE_TIMEOUT).is_ok()
+}
+
+// Whether WSL is there with its Ubuntu, read from the registry: calling wsl.exe on a PC without it pops up an empty
+// Windows error box (and the watchdog would pop one up again on every retry).
+fn wsl_ready() -> bool {
+    let system32 = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()) + r"\System32\wsl.exe";
+    if !std::path::Path::new(&system32).exists() {
+        return false;
+    }
+    let Ok(lxss) = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Lxss") else {
+        return false;
+    };
+    lxss.enum_keys().flatten().any(|id| {
+        lxss.open_subkey(&id)
+            .and_then(|distro| distro.get_value::<String, _>("DistributionName"))
+            .is_ok_and(|name| name.eq_ignore_ascii_case(WSL_DISTRO))
+    })
+}
+
+// Tells the loading page (ui/index.html) what went wrong, by its URL's fragment.
+fn show_problem(handle: &AppHandle, problem: &str) {
+    if let Some(window) = handle.get_webview_window("main") {
+        if let Ok(mut url) = window.url() {
+            url.set_fragment(Some(problem));
+            let _ = window.navigate(url);
+        }
+    }
 }
 
 fn pid_file(name: &str) -> String {
@@ -75,12 +108,59 @@ fn start(service: &Service) -> Option<Child> {
     wsl(&script).spawn().ok()
 }
 
+// Stops the servers an app started, this one or the one before an update (the setup closes only the exe, so the
+// servers keep running across it and this app adopts them): their pid files say which.
 fn stop_started(app: &AppHandle) {
     let started = std::mem::take(&mut *app.state::<StartedServices>().0.lock().unwrap());
-    for (name, mut child) in started {
-        let pid = pid_file(name);
-        let _ = wsl(&format!("[ -f {pid} ] && kill -TERM -- -$(cat {pid}) 2>/dev/null; rm -f {pid}")).status();
+    let script = SERVICES
+        .iter()
+        .map(|service| {
+            let pid = pid_file(service.name);
+            format!("[ -f {pid} ] && kill -TERM -- -$(cat {pid}) 2>/dev/null; rm -f {pid}")
+        })
+        .collect::<Vec<_>>()
+        .join("; ");
+    let _ = wsl(&script).status();
+    for (_, mut child) in started {
         let _ = child.kill();
+    }
+}
+
+// Keeps the servers up while the app runs: one that went down (a crash, killed from outside) comes back on its own,
+// and when the UI comes back the window loads it again.
+fn watch_services(handle: AppHandle) {
+    let mut down_since: [Option<Instant>; 2] = [None, None];
+    let mut restarted_at: [Option<Instant>; 2] = [None, None];
+    let mut restarts: [u32; 2] = [0, 0];
+    let mut reload_ui = false;
+    loop {
+        thread::sleep(WATCH_INTERVAL);
+        for (i, service) in SERVICES.iter().enumerate() {
+            if is_up(service.port) {
+                down_since[i] = None;
+                restarts[i] = 0;
+                if reload_ui && service.name == "ui" {
+                    reload_ui = false;
+                    if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), UI_URL.parse()) {
+                        let _ = window.navigate(url);
+                    }
+                }
+                continue;
+            }
+            if restarted_at[i].is_some_and(|at| at.elapsed() < STARTUP_TIMEOUT) {
+                continue;
+            }
+            if down_since[i].get_or_insert_with(Instant::now).elapsed() < RESTART_GRACE || restarts[i] >= MAX_RESTARTS {
+                continue;
+            }
+            restarts[i] += 1;
+            if let Some(child) = start(service) {
+                handle.state::<StartedServices>().0.lock().unwrap().push((service.name, child));
+            }
+            restarted_at[i] = Some(Instant::now());
+            down_since[i] = None;
+            reload_ui |= service.name == "ui";
+        }
     }
 }
 
@@ -298,6 +378,12 @@ fn main() {
                 .build()?;
 
             thread::spawn(move || {
+                if !wsl_ready() {
+                    // Give the loading page a moment to load before changing its fragment.
+                    thread::sleep(Duration::from_millis(800));
+                    show_problem(&handle, "sin-wsl");
+                    return;
+                }
                 for service in SERVICES.iter().filter(|service| !is_up(service.port)) {
                     if let Some(child) = start(service) {
                         handle.state::<StartedServices>().0.lock().unwrap().push((service.name, child));
@@ -310,6 +396,7 @@ fn main() {
                 if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), UI_URL.parse()) {
                     let _ = window.navigate(url);
                 }
+                watch_services(handle);
             });
             Ok(())
         })

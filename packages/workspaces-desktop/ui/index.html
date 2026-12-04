@@ -74,7 +74,7 @@
     }, 1000);
     document.getElementById("copy").addEventListener("click", async (event) => {
       const button = event.currentTarget;
-      try { await navigator.clipboard.writeText("/tmp/workspaces-desktop-*.log"); } catch {}
+      try { await navigator.clipboard.writeText(document.querySelector(".log code").textContent); } catch {}
       button.classList.add("done");
       setTimeout(() => button.classList.remove("done"), 1600);
     });
@@ -87,6 +87,20 @@
       status.textContent = "Sigo intentando. Los logs quedan en WSL.";
     };
     setTimeout(goSlow, SLOW_MS);
+
+    // Rust pone #sin-wsl cuando este PC no tiene WSL con Ubuntu: no hay nada que esperar, se explica qué falta.
+    const INSTALL_WSL = "wsl --install -d Ubuntu";
+    const noWsl = () => {
+      goSlow();
+      title.textContent = "Falta WSL con Ubuntu";
+      status.textContent = "Workspaces corre dentro de Ubuntu en WSL. Instálalo con este comando en una terminal y vuelve a abrir la app.";
+      document.querySelector(".log code").textContent = INSTALL_WSL;
+      document.getElementById("copy").setAttribute("aria-label", "Copiar comando");
+      document.getElementById("copy").title = "Copiar comando";
+      elapsed.hidden = true;
+    };
+    if (location.hash === "#sin-wsl") noWsl();
+    addEventListener("hashchange", () => location.hash === "#sin-wsl" && noWsl());
 
     const Engine = window.MochiEngine?.BotEngine;
     if (!Engine) return;

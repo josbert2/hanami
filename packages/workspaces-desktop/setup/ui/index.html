@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Workspaces</title>
+<!-- The setup's only page: install (or, as uninstall.exe, uninstall) in one window, no wizard steps.
+     Geist (and Geist Mono for the folder), embedded so it works offline. Ink and its tones plus one accent, for what is
+     on (switches, progress); sizes 28, 15, 14, 13 and 12, weights 400, 500 and 600; panels by background tone. -->
+<style>
+  @font-face { font-family: "Geist"; src: url("fonts/Geist.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+  @font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+  :root {
+    --bg: rgb(17 17 20); --panel: rgb(27 27 31); --hover: rgb(255 255 255 / 0.05); --press: rgb(255 255 255 / 0.09); --track: rgb(255 255 255 / 0.1);
+    --ink: rgb(242 242 245); --dim: rgb(242 242 245 / 0.62); --faint: rgb(242 242 245 / 0.42); --danger: rgb(255 120 110);
+    --accent: rgb(196 240 112);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; overflow: hidden; color: var(--ink);
+    font: 400 14px/1.45 "Geist", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default;
+    -webkit-font-smoothing: antialiased;
+    background: radial-gradient(120% 70% at 50% 0%, rgb(255 255 255 / 0.045), transparent 60%), var(--bg);
+  }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+
+  .bar { position: absolute; inset: 0 0 auto; z-index: 1; display: flex; justify-content: flex-end; height: 40px; padding: 4px; }
+  .bar button { display: grid; place-items: center; width: 40px; height: 32px; border-radius: 8px; background: transparent; color: var(--dim); }
+  .bar button:hover { background: var(--hover); color: var(--ink); }
+  .bar .close:hover { background: rgb(232 17 35); color: #fff; }
+  .bar svg { width: 12px; height: 12px; stroke: currentColor; stroke-width: 1.2; fill: none; }
+
+  .hero { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 22px 40px 16px; text-align: center; }
+  /* The mascot of the app's icon, drawn so it can move: it blinks and looks around, follows the bar while installing
+     and smiles when it's done. */
+  .mascot { display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 16px; border-radius: 17px; background: linear-gradient(rgb(42 39 51), rgb(23 21 28)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 30px -12px rgb(0 0 0 / 0.8); }
+  .face { display: flex; align-items: center; justify-content: center; gap: 13px; width: 50px; height: 39px; padding-top: 4px; border-radius: 46% / 50%; background: radial-gradient(circle at 66% 28%, rgb(246 246 248), rgb(196 197 202) 78%); pointer-events: none; }
+  .eyes { display: flex; gap: 13px; animation: look 9s ease-in-out infinite; }
+  .eye { width: 6px; height: 7.5px; border-radius: 50%; background: rgb(17 16 20); animation: blink 4.6s infinite; }
+  .eye + .eye { animation-delay: 0.02s; }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.12); } }
+  @keyframes look { 0%, 38%, 100% { translate: 0 0; } 44%, 58% { translate: 3px -1px; } 64%, 82% { translate: -3px 0; } 88% { translate: 0 0; } }
+  .is-working .face { animation: bob 0.9s ease-in-out infinite alternate; }
+  .is-working .eyes { animation: none; translate: 3px 1px; transition: translate 0.3s; }
+  @keyframes bob { from { transform: translateY(1px); } to { transform: translateY(-2px); } }
+  .is-done .mascot { animation: hop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  .is-done .eyes { animation: none; }
+  .is-done .eye { width: 8px; height: 5px; border: 2px solid rgb(17 16 20); border-bottom: 0; border-radius: 8px 8px 0 0; background: none; animation: none; }
+  .is-bye .eye { height: 2px; border-radius: 1px; animation: none; }
+  @keyframes hop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-10px) scale(1.04); } 100% { transform: translateY(0) scale(1); } }
+
+  /* Entrance once the window shows, then each part that swaps in. */
+  .rise { animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); animation-play-state: paused; }
+  .ready .rise { animation-play-state: running; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+  .swap { animation: rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .hero h1 { margin: 0; font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; }
+  .hero p { max-width: 400px; margin: 8px 0 0; color: var(--dim); font-size: 14px; }
+
+  .foot { flex: none; padding: 0 24px 24px; }
+  .panel { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 16px; background: var(--panel); }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 12px; border-radius: 11px; }
+  label.row { cursor: pointer; }
+  label.row:hover { background: var(--hover); }
+  .row .text { flex: 1; min-width: 0; }
+  .place { min-height: 52px; margin-bottom: 2px; background: rgb(255 255 255 / 0.03); }
+  .place .text { display: flex; flex-direction: column; gap: 1px; }
+  .place small { color: var(--faint); font-size: 12px; }
+  .path { overflow: hidden; color: var(--ink); font: 400 12.5px/1.4 "Geist Mono", ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+  .link { flex: none; height: 30px; padding: 0 12px; border-radius: 9px; background: var(--hover); font-size: 13px; font-weight: 500; }
+  .link:hover { background: var(--press); }
+  .link:focus-visible, .primary:focus-visible, .secondary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .switch { position: relative; flex: none; width: 34px; height: 20px; border-radius: 10px; background: var(--track); transition: background 0.15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: transform 0.15s, background 0.15s; }
+  input { position: absolute; opacity: 0; pointer-events: none; }
+  input:checked + .switch { background: var(--accent); }
+  input:checked + .switch::after { transform: translateX(14px); background: rgb(20 26 8); }
+  input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .primary { display: block; width: 100%; height: 46px; margin-top: 10px; border-radius: 14px; background: var(--ink); color: var(--bg); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; transition: background 0.15s, transform 0.1s; }
+  .primary:hover { background: #fff; }
+  .primary:active { transform: scale(0.99); }
+  .primary:disabled { opacity: 0.4; cursor: default; }
+  .secondary { display: block; width: 100%; height: 42px; margin-top: 6px; border-radius: 14px; background: transparent; color: var(--dim); font-weight: 500; }
+  .secondary:hover { background: var(--hover); color: var(--ink); }
+
+  .progress { padding: 18px 20px 20px; border-radius: 16px; background: var(--panel); }
+  .progress-head { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; font-weight: 500; }
+  .progress-head span:last-child { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .track { height: 6px; overflow: hidden; border-radius: 3px; background: var(--track); }
+  .fill { position: relative; width: 0; height: 100%; overflow: hidden; border-radius: 3px; background: var(--accent); transition: width 0.35s ease-out; }
+  .fill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.9), transparent); translate: -100% 0; animation: sweep 1.3s ease-in-out infinite; }
+  @keyframes sweep { to { translate: 100% 0; } }
+  .error { margin: 12px 4px 0; color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
+
+  [hidden] { display: none !important; }
+  /* With reduced motion (also what Windows reports over Remote Desktop, the Sandbox included) nothing travels: no entrance
+     or hop. The mascot's small blink and glance and the bar's sweep stay, they are the setup's life. */
+  @media (prefers-reduced-motion: reduce) { .rise, .swap, .is-done .mascot { animation: none !important; } }
+</style>
+</head>
+<body>
+  <div class="bar" data-tauri-drag-region>
+    <button id="min" aria-label="Minimizar"><svg viewBox="0 0 12 12"><path d="M1 6.5h10"/></svg></button>
+    <button id="close" class="close" aria-label="Cerrar"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
+  </div>
+
+  <main class="hero" data-tauri-drag-region>
+    <div class="mascot rise" data-tauri-drag-region><div class="face"><span class="eyes"><i class="eye"></i><i class="eye"></i></span></div></div>
+    <h1 id="title" class="rise" style="--i: 1" data-tauri-drag-region>Workspaces</h1>
+    <p id="subtitle" class="rise" style="--i: 2" data-tauri-drag-region></p>
+  </main>
+
+  <section class="foot">
+    <div id="options" class="rise" style="--i: 3">
+      <div class="panel" id="install-options">
+        <div class="row place">
+          <span class="text"><small>Se instala en</small><span class="path" id="dir" title=""></span></span>
+          <button class="link" id="change">Cambiar</button>
+        </div>
+        <label class="row">
+          <span class="text">Acceso directo en el escritorio</span>
+          <input type="checkbox" id="desktop" checked><span class="switch"></span>
+        </label>
+        <label class="row">
+          <span class="text">Abrir Workspaces al terminar</span>
+          <input type="checkbox" id="open" checked><span class="switch"></span>
+        </label>
+      </div>
+      <button class="primary" id="go">Instalar</button>
+    </div>
+
+    <div id="working" hidden>
+      <div class="progress">
+        <div class="progress-head"><span id="step">Preparando</span><span id="pct">0%</span></div>
+        <div class="track"><div class="fill" id="fill"></div></div>
+      </div>
+      <p class="error" id="error" hidden></p>
+      <button class="primary" id="retry" hidden>Reintentar</button>
+    </div>
+
+    <div id="done" hidden>
+      <button class="primary" id="launch">Abrir Workspaces</button>
+      <button class="secondary" id="done-close">Cerrar</button>
+    </div>
+  </section>
+
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+  const win = window.__TAURI__.window.getCurrentWindow();
+  const $ = (id) => document.getElementById(id);
+  let info, dir, busy = false;
+
+  const show = (part) => {
+    ["options", "working", "done"].forEach((id) => {
+      $(id).hidden = id !== part;
+      $(id).classList.remove("rise", "swap");
+    });
+    void $(part).offsetWidth;
+    $(part).classList.add("swap");
+    document.body.classList.toggle("is-working", part === "working");
+  };
+  // The folder, shortened in the middle when long: the drive and the app's folder are what tell where it goes.
+  const shortPath = (path) => (path.length <= 44 ? path : `${path.slice(0, 12)}…${path.slice(-28)}`);
+  const setDir = (path) => { dir = path; $("dir").textContent = shortPath(path); $("dir").title = path; };
+  const setStep = ({ label, pct }) => { $("step").textContent = label; $("pct").textContent = pct + "%"; $("fill").style.width = pct + "%"; };
+
+  listen("progress", (e) => setStep(e.payload));
+  $("min").onclick = () => win.minimize();
+  $("close").onclick = $("done-close").onclick = () => { if (!busy) invoke("finish"); };
+  $("change").onclick = async () => { const picked = await invoke("pick_folder"); if (picked) setDir(picked); };
+  $("launch").onclick = async () => { await invoke("launch", { dir }).catch(() => {}); invoke("finish"); };
+
+  async function run() {
+    busy = true;
+    show("working");
+    $("error").hidden = $("retry").hidden = true;
+    setStep({ label: "Preparando", pct: 0 });
+    try {
+      if (info.mode === "uninstall") {
+        await invoke("uninstall");
+        $("title").textContent = "Workspaces se desinstaló";
+        $("subtitle").textContent = "Tus proyectos y sesiones siguen donde estaban.";
+        $("launch").hidden = true;
+        document.body.classList.add("is-bye");
+        show("done");
+      } else {
+        await invoke("install", { dir, desktop: $("desktop").checked });
+        $("title").textContent = "Workspaces quedó instalado";
+        $("subtitle").textContent = $("open").checked ? "Abriendo Workspaces…" : "Lo encuentras en el menú Inicio.";
+        show("done");
+        document.body.classList.add("is-done");
+        if ($("open").checked) {
+          // A beat to see it done before the app opens.
+          $("done").hidden = true;
+          await new Promise((r) => setTimeout(r, 1100));
+          await invoke("launch", { dir }).catch(() => {});
+          return invoke("finish");
+        }
+      }
+    } catch (err) {
+      $("error").textContent = String(err);
+      $("error").hidden = $("retry").hidden = false;
+    } finally {
+      busy = false;
+    }
+  }
+  $("go").onclick = $("retry").onclick = run;
+
+  invoke("setup_info").then((i) => {
+    info = i;
+    setDir(i.dir);
+    if (i.mode === "uninstall") {
+      document.title = "Desinstalar Workspaces";
+      $("title").textContent = "Desinstalar Workspaces";
+      $("subtitle").textContent = "Se quitan la app, sus accesos y su entrada en Windows. Tus proyectos y sesiones no se tocan.";
+      $("install-options").hidden = true;
+      $("go").textContent = "Desinstalar";
+    } else if (i.installed !== null) {
+      $("subtitle").textContent = i.installed && i.installed !== i.version
+        ? `Se actualiza de la ${i.installed} a la ${i.version}.`
+        : `Versión ${i.version} · ya está instalado, se reemplaza.`;
+      $("go").textContent = "Actualizar";
+    } else {
+      $("subtitle").textContent = `Versión ${i.version} para Windows`;
+    }
+    requestAnimationFrame(async () => {
+      await win.show();
+      document.body.classList.add("ready");
+    });
+  });
+</script>
+</body>
+</html>
