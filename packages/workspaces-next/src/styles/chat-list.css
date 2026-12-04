@@ -22,7 +22,9 @@
     border: 0; border-radius: 8px; background: transparent; color: rgba(250, 250, 250, 0.72); font: 400 13px/1.2 inherit; text-align: left; cursor: pointer;
   }
   & .chat-row:hover { background: rgba(255, 255, 255, 0.04); color: #fafafa; }
-  & .chat-row[aria-current="true"], & .chat-row:is(.is-live, .is-done) {
+  /* La lámina con sombra es solo de la actual; trabajando o recién terminada, las demás llevan solo el color. */
+  & .chat-row:is(.is-live, .is-done) { color: #fafafa; }
+  & .chat-row[aria-current="true"] {
     color: #fafafa; background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.03));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.45);
   }
