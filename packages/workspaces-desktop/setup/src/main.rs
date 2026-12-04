@@ -1,11 +1,12 @@
-// Workspaces' own installer: one exe with the app inside (payload/, copied there by scripts/build-windows.sh) and a
-// page of its own (ui/) instead of NSIS' wizard. It installs per user, no admin: the exe to
-// %LOCALAPPDATA%\Workspaces, a Start menu (and optionally desktop) shortcut, and the "Apps" entry under the same
-// registry key the old NSIS installer used, so installing over it just updates. Copied as uninstall.exe it uninstalls.
+// Workspaces' own installer: one exe with a page of its own (ui/) instead of NSIS' wizard and, zipped at its end, all
+// the app needs to run on Windows (the app, Node, the backend, the built UI; Claude's binary is downloaded). It installs
+// per user, no admin: to %LOCALAPPDATA%\Workspaces, a Start menu (and optionally desktop) shortcut, and the "Apps"
+// entry under the same registry key the old NSIS installer used, so installing over it just updates. Copied as
+// uninstall.exe (without the zip) it uninstalls.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs;
-use std::io::Write;
+use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -18,7 +19,14 @@ use tauri_plugin_dialog::DialogExt;
 use winreg::enums::HKEY_CURRENT_USER;
 use winreg::RegKey;
 
-const PAYLOAD: &[u8] = include_bytes!("../payload/workspaces-desktop.exe");
+// What gets installed travels zipped at the end of this exe (scripts/build-windows.sh appends it): the app, Node, the
+// backend and the built UI, then the zip's length and this mark.
+const PAYLOAD_MARK: &[u8; 8] = b"WSPAYLD1";
+// Claude's own binary for Windows (~360 MB) is downloaded rather than shipped: the npm package the SDK looks for.
+const CLAUDE_PACKAGE: &str = r"backend\node_modules\@anthropic-ai\claude-agent-sdk-win32-x64";
+const CLAUDE_TARBALL: &str = "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-win32-x64/-/claude-agent-sdk-win32-x64-";
+// What an update replaces (the user's data lives in their profile, not here).
+const BUNDLE_PARTS: [&str; 3] = ["backend", "app", "runtime"];
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const APP_EXE: &str = "workspaces-desktop.exe";
 const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Workspaces";
@@ -89,11 +97,15 @@ fn ps_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "''"))
 }
 
-// Closes Workspaces if it is open, so its exe can be replaced or removed. Only the exe: its servers in WSL keep
-// running (sessions included) and the updated app picks them up. Uninstalling stops them too, by the pid files the
-// app writes when it starts them.
-fn close_app(stop_servers: bool) {
+// Closes Workspaces if it is open, so its exe can be replaced or removed, and the backend it runs on Windows (its
+// files get replaced). The servers in WSL keep running (sessions included) and the updated app picks them up;
+// uninstalling stops them too, by the pid files the app writes when it starts them.
+fn close_app(dir: &Path, stop_servers: bool) {
     let _ = hidden("taskkill.exe", &["/F", "/IM", APP_EXE]);
+    let node = ps_quote(&dir.join("runtime").join("node.exe").to_string_lossy());
+    let _ = powershell(&format!(
+        "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object {{ $_.ExecutablePath -eq {node} }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}"
+    ));
     if stop_servers {
         let _ = hidden(
             "wsl.exe",
@@ -114,6 +126,91 @@ fn shortcut(link: &str, exe: &Path, dir: &Path) -> Result<(), String> {
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut({link}); $s.TargetPath = {exe}; \
          $s.WorkingDirectory = {dir}; $s.IconLocation = {exe} + ',0'; $s.Description = 'Workspaces'; $s.Save()"
     ))
+}
+
+// The zip at the end of this exe, and where the setup itself ends.
+fn read_payload() -> Result<(Vec<u8>, u64), String> {
+    let me = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut file = fs::File::open(&me).map_err(|e| e.to_string())?;
+    let total = file.metadata().map_err(|e| e.to_string())?.len();
+    let mut tail = [0u8; 16];
+    file.seek(SeekFrom::End(-16)).and_then(|_| file.read_exact(&mut tail)).map_err(|e| e.to_string())?;
+    if &tail[8..] != PAYLOAD_MARK {
+        return Err("Este instalador no trae la app adentro".into());
+    }
+    let len = u64::from_le_bytes(tail[..8].try_into().unwrap());
+    let start = total.checked_sub(16 + len).ok_or("El instalador está dañado")?;
+    let mut payload = vec![0u8; len as usize];
+    file.seek(SeekFrom::Start(start)).and_then(|_| file.read_exact(&mut payload)).map_err(|e| e.to_string())?;
+    Ok((payload, start))
+}
+
+fn read_zip_text(zip: &mut zip::ZipArchive<Cursor<Vec<u8>>>, name: &str) -> Result<String, String> {
+    let mut text = String::new();
+    zip.by_name(name).map_err(|e| e.to_string())?.read_to_string(&mut text).map_err(|e| e.to_string())?;
+    Ok(text)
+}
+
+fn package_version(package: &Path) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(&fs::read_to_string(package.join("package.json")).ok()?).ok()?;
+    json.get("version")?.as_str().map(str::to_string)
+}
+
+// Downloads Claude's npm package for Windows and unpacks it where the SDK looks for it.
+fn download_claude(version: &str, target: &Path, progress: impl Fn(u32)) -> Result<(), String> {
+    let response = ureq::get(&format!("{CLAUDE_TARBALL}{version}.tgz"))
+        .call()
+        .map_err(|e| format!("No se pudo descargar Claude (¿hay internet?): {e}"))?;
+    let size: u64 = response.header("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let mut reader = response.into_reader();
+    let mut data = Vec::with_capacity(size as usize);
+    let mut buffer = vec![0u8; 256 * 1024];
+    let mut last = u32::MAX;
+    loop {
+        let read = reader.read(&mut buffer).map_err(|e| format!("Se cortó la descarga de Claude: {e}"))?;
+        if read == 0 {
+            break;
+        }
+        data.extend_from_slice(&buffer[..read]);
+        let pct = if size > 0 { (data.len() as u64 * 100 / size) as u32 } else { 50 };
+        if pct != last {
+            last = pct;
+            progress(pct.min(100));
+        }
+    }
+    let _ = fs::remove_dir_all(target);
+    fs::create_dir_all(target).map_err(|e| e.to_string())?;
+    let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(Cursor::new(data)));
+    for entry in archive.entries().map_err(|e| e.to_string())? {
+        let mut entry = entry.map_err(|e| e.to_string())?;
+        let path = entry.path().map_err(|e| e.to_string())?.into_owned();
+        // The package's files come under package/.
+        let Ok(relative) = path.strip_prefix("package") else { continue };
+        if relative.as_os_str().is_empty() {
+            continue;
+        }
+        let out = target.join(relative);
+        if let Some(parent) = out.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        entry.unpack(&out).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn folder_size(dir: &Path) -> u64 {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| match e.metadata() {
+                    Ok(m) if m.is_dir() => folder_size(&e.path()),
+                    Ok(m) => m.len(),
+                    Err(_) => 0,
+                })
+                .sum()
+        })
+        .unwrap_or(0)
 }
 
 #[tauri::command]
@@ -143,30 +240,64 @@ async fn install(window: Window, dir: String, desktop: bool) -> Result<(), Strin
     let dir = PathBuf::from(dir);
     let exe = dir.join(APP_EXE);
 
-    step("Cerrando Workspaces", 4);
-    close_app(false);
-
-    step("Copiando la app", 8);
+    step("Cerrando Workspaces", 3);
+    close_app(&dir, false);
     fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear {}: {e}", dir.display()))?;
-    let tmp = dir.join(format!("{APP_EXE}.new"));
-    {
-        let mut file = fs::File::create(&tmp).map_err(|e| format!("No se pudo escribir en {}: {e}", dir.display()))?;
-        let chunks = PAYLOAD.chunks(512 * 1024);
-        let total = chunks.len().max(1) as u32;
-        for (i, chunk) in chunks.enumerate() {
-            file.write_all(chunk).map_err(|e| e.to_string())?;
-            step("Copiando la app", 8 + 62 * (i as u32 + 1) / total);
-        }
-        file.sync_all().map_err(|e| e.to_string())?;
+
+    step("Preparando", 5);
+    let (payload, setup_len) = read_payload()?;
+    let mut zip = zip::ZipArchive::new(Cursor::new(payload)).map_err(|e| format!("El instalador está dañado: {e}"))?;
+
+    // Claude's binary stays across updates when it's the same version: it's the slow part.
+    let claude = dir.join(CLAUDE_PACKAGE);
+    let kept_claude = dir.join(".claude-keep");
+    let _ = fs::remove_dir_all(&kept_claude);
+    let wanted = read_zip_text(&mut zip, "claude-version.txt")?.trim().to_string();
+    let has_claude = package_version(&claude).as_deref() == Some(wanted.as_str()) && claude.join("claude.exe").exists();
+    if has_claude {
+        fs::rename(&claude, &kept_claude).map_err(|e| e.to_string())?;
     }
-    fs::rename(&tmp, &exe).map_err(|e| format!("Workspaces sigue abierto o bloqueado: {e}"))?;
+    for part in BUNDLE_PARTS {
+        let _ = fs::remove_dir_all(dir.join(part));
+    }
 
-    // The uninstaller is this same exe: it notices its name.
+    let total: u64 = (0..zip.len()).filter_map(|i| zip.by_index(i).ok().map(|f| f.size())).sum::<u64>().max(1);
+    let mut done = 0u64;
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        let Some(name) = entry.enclosed_name() else { continue };
+        let target = dir.join(name);
+        if entry.is_dir() {
+            fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let mut out = fs::File::create(&target).map_err(|e| format!("No se pudo escribir {}: {e}", target.display()))?;
+        std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+        done += entry.size();
+        step("Copiando la app", 5 + (55 * done / total) as u32);
+    }
+    let exe = dir.join(APP_EXE);
+
+    if has_claude {
+        if let Some(parent) = claude.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::rename(&kept_claude, &claude).map_err(|e| e.to_string())?;
+    } else {
+        download_claude(&wanted, &claude, |pct| step("Descargando Claude", 60 + pct * 25 / 100))?;
+    }
+
+    // The uninstaller is this same exe without the payload: it notices its name.
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
-    fs::copy(&me, dir.join("uninstall.exe")).map_err(|e| e.to_string())?;
-    step("Copiando la app", 76);
+    let mut setup = vec![0u8; setup_len as usize];
+    fs::File::open(&me).and_then(|mut f| f.read_exact(&mut setup)).map_err(|e| e.to_string())?;
+    fs::write(dir.join("uninstall.exe"), setup).map_err(|e| e.to_string())?;
+    step("Copiando la app", 87);
 
-    step("Creando accesos", 80);
+    step("Creando accesos", 90);
     shortcut(START_MENU_LINK, &exe, &dir)?;
     if desktop {
         shortcut(DESKTOP_LINK, &exe, &dir)?;
@@ -174,7 +305,7 @@ async fn install(window: Window, dir: String, desktop: bool) -> Result<(), Strin
         let _ = powershell(&format!("Remove-Item -LiteralPath ({DESKTOP_LINK}) -ErrorAction SilentlyContinue"));
     }
 
-    step("Registrando en Windows", 92);
+    step("Registrando en Windows", 96);
     let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(UNINSTALL_KEY).map_err(|e| e.to_string())?;
     let quoted = |p: &Path| format!("\"{}\"", p.display());
     let set = |name: &str, value: &str| key.set_value(name, &value.to_string()).map_err(|e| e.to_string());
@@ -188,7 +319,7 @@ async fn install(window: Window, dir: String, desktop: bool) -> Result<(), Strin
     set("MainBinaryName", APP_EXE)?;
     key.set_value("NoModify", &1u32).map_err(|e| e.to_string())?;
     key.set_value("NoRepair", &1u32).map_err(|e| e.to_string())?;
-    key.set_value("EstimatedSize", &((PAYLOAD.len() as u32 + me.metadata().map(|m| m.len() as u32).unwrap_or(0)) / 1024))
+    key.set_value("EstimatedSize", &(folder_size(&dir) / 1024).min(u32::MAX as u64).try_into().unwrap_or(u32::MAX))
         .map_err(|e| e.to_string())?;
 
     step("Listo", 100);
@@ -205,7 +336,7 @@ async fn uninstall(window: Window, leftover: tauri::State<'_, Leftover>) -> Resu
         .ok_or("No se encontró dónde está instalado")?;
 
     step("Cerrando Workspaces", 10);
-    close_app(true);
+    close_app(&dir, true);
 
     step("Quitando la app", 40);
     for entry in fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten() {

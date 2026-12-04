@@ -114,3 +114,46 @@ export const RebuildRow = () => {
     </div>
   );
 };
+
+// Windows app only: run the backend with the Node that came with the app, or from the repo in WSL. Changing it restarts the app.
+export const BackendRow = () => {
+  const [modes, setModes] = useState<DesktopBackendModes | null>(null);
+  const [error, setError] = useState("");
+  const [isSwitching, setIsSwitching] = useState(false);
+  useEffect(() => {
+    void desktop?.getBackendMode?.().then(setModes);
+  }, []);
+  if (!modes) return null;
+  const pick = (mode: DesktopBackendModes["mode"]) => {
+    if (mode === modes.mode) return;
+    setIsSwitching(true);
+    setError("");
+    desktop?.setBackendMode?.(mode).catch((reason: unknown) => {
+      setIsSwitching(false);
+      setError(String(reason));
+    });
+  };
+  return (
+    <div className="settings-row">
+      <div>
+        <div className="settings-label">Backend</div>
+        <div className="settings-hint">
+          {error ||
+            (isSwitching
+              ? "Reiniciando la app…"
+              : modes.mode === "windows"
+                ? "Corre en Windows con lo que trae la app. No necesita WSL."
+                : "Corre en WSL (Ubuntu) desde el repo, en localhost:4360 y 5180.")}
+        </div>
+      </div>
+      <select className="settings-input" id="setting-backend" aria-label="Backend" value={modes.mode} disabled={isSwitching} onChange={(event) => pick(event.target.value as DesktopBackendModes["mode"])}>
+        <option value="windows" disabled={!modes.windowsAvailable}>
+          Windows
+        </option>
+        <option value="wsl" disabled={!modes.wslAvailable}>
+          WSL{modes.wslAvailable ? "" : " (no instalado)"}
+        </option>
+      </select>
+    </div>
+  );
+};

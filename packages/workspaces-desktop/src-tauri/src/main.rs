@@ -6,7 +6,8 @@ mod capture;
 use std::net::{SocketAddr, TcpStream};
 use std::os::windows::process::CommandExt;
 use std::process::{Child, Command, Stdio};
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -17,8 +18,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, UserAttentionType, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-// Workspaces lives in WSL: its backend (Claude Agent SDK, the repos) and its Vite UI. The window only shows the UI;
-// whatever isn't running when the app opens, the app starts there, and stops again on quit.
+// Workspaces runs its backend (Claude Agent SDK) one of two ways, chosen in Ajustes (backend_mode_set):
+// - Windows (the default when the setup installed it): the Node, backend and built UI next to this exe, on LOCAL_PORT,
+//   one server that also serves the page. No WSL needed.
+// - WSL: the backend and the Vite UI of the repo in Ubuntu, on 4360 and 5180.
+// Whatever isn't running when the app opens, the app starts, and stops again on quit.
+const LOCAL_PORT: u16 = 4370;
+const MODE_FILE: &str = "backend-mode.txt";
 const WSL_DISTRO: &str = "Ubuntu";
 const PACKAGES_DIR: &str = "$HOME/root/personal/react-scan/packages";
 // fnm's default Node and pnpm, so the servers start without loading the interactive shell.
@@ -42,10 +48,57 @@ struct Service {
     package: &'static str,
 }
 
-const SERVICES: [Service; 2] = [
+const WSL_SERVICES: [Service; 2] = [
     Service { name: "backend", port: 4360, package: "workspaces" },
     Service { name: "ui", port: 5180, package: "workspaces-next" },
 ];
+const LOCAL_SERVICES: [Service; 1] = [Service { name: "backend", port: LOCAL_PORT, package: "workspaces" }];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Windows,
+    Wsl,
+}
+
+static MODE: OnceLock<Mode> = OnceLock::new();
+
+fn mode() -> Mode {
+    *MODE.get().unwrap_or(&Mode::Wsl)
+}
+
+// The folder with runtime\node.exe, backend\ and app\ that the setup puts next to the exe, if it's there.
+fn bundle_dir() -> Option<PathBuf> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    (dir.join("runtime").join("node.exe").exists() && dir.join("backend").join("server.mjs").exists()).then_some(dir)
+}
+
+fn mode_file(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_config_dir().ok().map(|dir| dir.join(MODE_FILE))
+}
+
+// The chosen mode; without a choice, Windows when the bundle is there. Windows without the bundle falls back to WSL.
+fn read_mode(app: &AppHandle) -> Mode {
+    let chosen = mode_file(app).and_then(|file| std::fs::read_to_string(file).ok()).unwrap_or_default();
+    match chosen.trim() {
+        "wsl" => Mode::Wsl,
+        _ if bundle_dir().is_some() => Mode::Windows,
+        _ => Mode::Wsl,
+    }
+}
+
+fn services() -> &'static [Service] {
+    match mode() {
+        Mode::Windows => &LOCAL_SERVICES,
+        Mode::Wsl => &WSL_SERVICES,
+    }
+}
+
+fn ui_url() -> String {
+    match mode() {
+        Mode::Windows => format!("http://localhost:{LOCAL_PORT}"),
+        Mode::Wsl => UI_URL.to_string(),
+    }
+}
 
 // The wsl.exe processes of the servers this app started (never the ones that were already up).
 struct StartedServices(Mutex<Vec<(&'static str, Child)>>);
@@ -96,9 +149,33 @@ fn wsl(script: &str) -> Command {
     command
 }
 
+// The backend on Windows: the bundled Node runs it, serving the built UI too. Its log goes to %TEMP%.
+fn start_local() -> Option<Child> {
+    let dir = bundle_dir()?;
+    let runtime = dir.join("runtime");
+    let log = std::fs::File::create(std::env::temp_dir().join("workspaces-backend.log")).ok()?;
+    // The bundled Node first on the PATH, for what the backend runs with `node` / `npx`.
+    let path = format!("{};{}", runtime.display(), std::env::var("PATH").unwrap_or_default());
+    Command::new(runtime.join("node.exe"))
+        .arg("server.mjs")
+        .current_dir(dir.join("backend"))
+        .env("LENS_WORKSPACES_PORT", LOCAL_PORT.to_string())
+        .env("LENS_WORKSPACES_APP_DIR", dir.join("app"))
+        .env("PATH", path)
+        .stdin(Stdio::null())
+        .stdout(log.try_clone().ok()?)
+        .stderr(log)
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .ok()
+}
+
 // `setsid` gives the server its own process group (its pid is `$!`), so quitting can stop pnpm and everything it
 // spawned; `wait` keeps wsl.exe alive while it runs.
 fn start(service: &Service) -> Option<Child> {
+    if mode() == Mode::Windows {
+        return start_local();
+    }
     let script = format!(
         "export PATH=\"{WSL_PATH}\"; cd \"{PACKAGES_DIR}/{package}\" && setsid pnpm dev > /tmp/workspaces-desktop-{name}.log 2>&1 & echo $! > {pid}; wait",
         package = service.package,
@@ -112,7 +189,17 @@ fn start(service: &Service) -> Option<Child> {
 // servers keep running across it and this app adopts them): their pid files say which.
 fn stop_started(app: &AppHandle) {
     let started = std::mem::take(&mut *app.state::<StartedServices>().0.lock().unwrap());
-    let script = SERVICES
+    if mode() == Mode::Windows {
+        // The backend and what it started (Claude's processes, terminals).
+        for (_, child) in started {
+            let _ = Command::new("taskkill.exe")
+                .args(["/PID", &child.id().to_string(), "/T", "/F"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .status();
+        }
+        return;
+    }
+    let script = WSL_SERVICES
         .iter()
         .map(|service| {
             let pid = pid_file(service.name);
@@ -129,19 +216,22 @@ fn stop_started(app: &AppHandle) {
 // Keeps the servers up while the app runs: one that went down (a crash, killed from outside) comes back on its own,
 // and when the UI comes back the window loads it again.
 fn watch_services(handle: AppHandle) {
-    let mut down_since: [Option<Instant>; 2] = [None, None];
-    let mut restarted_at: [Option<Instant>; 2] = [None, None];
-    let mut restarts: [u32; 2] = [0, 0];
+    let services = services();
+    let mut down_since: Vec<Option<Instant>> = vec![None; services.len()];
+    let mut restarted_at: Vec<Option<Instant>> = vec![None; services.len()];
+    let mut restarts: Vec<u32> = vec![0; services.len()];
+    // The server whose coming back means the page has to load again (on Windows the backend serves it).
+    let page_service = if mode() == Mode::Windows { "backend" } else { "ui" };
     let mut reload_ui = false;
     loop {
         thread::sleep(WATCH_INTERVAL);
-        for (i, service) in SERVICES.iter().enumerate() {
+        for (i, service) in services.iter().enumerate() {
             if is_up(service.port) {
                 down_since[i] = None;
                 restarts[i] = 0;
-                if reload_ui && service.name == "ui" {
+                if reload_ui && service.name == page_service {
                     reload_ui = false;
-                    if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), UI_URL.parse()) {
+                    if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), ui_url().parse()) {
                         let _ = window.navigate(url);
                     }
                 }
@@ -159,7 +249,7 @@ fn watch_services(handle: AppHandle) {
             }
             restarted_at[i] = Some(Instant::now());
             down_since[i] = None;
-            reload_ui |= service.name == "ui";
+            reload_ui |= service.name == page_service;
         }
     }
 }
@@ -265,7 +355,43 @@ fn window_attention(app: AppHandle, window: WebviewWindow, attention: Attention)
 }
 
 fn is_workspaces(url: &Url) -> bool {
-    matches!(url.host_str(), Some("localhost") | Some("127.0.0.1")) && url.port() == Some(5180)
+    matches!(url.host_str(), Some("localhost") | Some("127.0.0.1")) && matches!(url.port(), Some(5180) | Some(LOCAL_PORT))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackendModes {
+    mode: &'static str,
+    windows_available: bool,
+    wsl_available: bool,
+}
+
+// Ajustes → General asks which backend runs and which ones this PC has.
+#[tauri::command]
+fn backend_mode_get() -> BackendModes {
+    BackendModes {
+        mode: if mode() == Mode::Windows { "windows" } else { "wsl" },
+        windows_available: bundle_dir().is_some(),
+        wsl_available: wsl_ready(),
+    }
+}
+
+// Saves the choice and restarts the app on it (stopping the backend it ran).
+#[tauri::command]
+fn backend_mode_set(app: AppHandle, mode: String) -> Result<(), String> {
+    let mode = match mode.as_str() {
+        "windows" if bundle_dir().is_some() => "windows",
+        "wsl" if wsl_ready() => "wsl",
+        "windows" => return Err("Esta instalación no trae el backend para Windows".into()),
+        _ => return Err("Este PC no tiene WSL con Ubuntu".into()),
+    };
+    let file = mode_file(&app).ok_or("No hay carpeta de configuración")?;
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&file, mode).map_err(|e| e.to_string())?;
+    stop_started(&app);
+    app.restart();
 }
 
 fn is_app_page(url: &Url) -> bool {
@@ -333,6 +459,8 @@ fn main() {
             window_get_state,
             window_attention,
             open_external,
+            backend_mode_get,
+            backend_mode_set,
             capture::capture_image,
             capture::capture_copy,
             capture::capture_save,
@@ -377,23 +505,24 @@ fn main() {
                 })
                 .build()?;
 
+            let _ = MODE.set(read_mode(&handle));
             thread::spawn(move || {
-                if !wsl_ready() {
+                if mode() == Mode::Wsl && !wsl_ready() {
                     // Give the loading page a moment to load before changing its fragment.
                     thread::sleep(Duration::from_millis(800));
                     show_problem(&handle, "sin-wsl");
                     return;
                 }
-                for service in SERVICES.iter().filter(|service| !is_up(service.port)) {
+                for service in services().iter().filter(|service| !is_up(service.port)) {
                     if let Some(child) = start(service) {
                         handle.state::<StartedServices>().0.lock().unwrap().push((service.name, child));
                     }
                 }
                 let started_at = Instant::now();
-                while !SERVICES.iter().all(|service| is_up(service.port)) && started_at.elapsed() < STARTUP_TIMEOUT {
+                while !services().iter().all(|service| is_up(service.port)) && started_at.elapsed() < STARTUP_TIMEOUT {
                     thread::sleep(PORT_POLL_INTERVAL);
                 }
-                if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), UI_URL.parse()) {
+                if let (Some(window), Ok(url)) = (handle.get_webview_window("main"), ui_url().parse()) {
                     let _ = window.navigate(url);
                 }
                 watch_services(handle);

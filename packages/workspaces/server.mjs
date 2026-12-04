@@ -153,6 +153,10 @@ const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
 const IS_TEST_INSTANCE = process.env.LENS_WORKSPACES_TEST === "1";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_DIRECTORY = join(HERE, "ui");
+// The packaged app (Windows without WSL) has no Vite on 5180: this server also serves the built Workspaces Next
+// (packages/workspaces-next/dist) from here, its routes falling back to its index.html.
+const APP_DIRECTORY = process.env.LENS_WORKSPACES_APP_DIR ? resolve(process.env.LENS_WORKSPACES_APP_DIR) : null;
+const APP_FILE_TYPES = { ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".woff": "font/woff", ".ttf": "font/ttf", ".wasm": "application/wasm", ".lottie": "application/zip" };
 const CONFIG_DIRECTORY = join(homedir(), ".config", "react-scan-lens");
 // Files attached in the composer land here; the message names their paths so Claude reads them.
 const UPLOADS_DIRECTORY = join(homedir(), ".cache", "react-scan-lens", "workspaces-adjuntos");
@@ -3551,6 +3555,20 @@ const serveStatic = (request, response, urlPath) => {
     return;
   }
   const relativePath = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
+  if (APP_DIRECTORY) {
+    const appFile = resolve(APP_DIRECTORY, relativePath);
+    const isFile = appFile.startsWith(APP_DIRECTORY) && existsSync(appFile) && statSync(appFile).isFile();
+    // A route of the app (no extension, not a legacy file) is its page.
+    const isRoute = !extname(urlPath) && !existsSync(resolve(UI_DIRECTORY, relativePath));
+    if (isFile || isRoute) {
+      const file = isFile ? appFile : join(APP_DIRECTORY, "index.html");
+      // Built files carry their hash in the name: they never change, so they are cached for good.
+      const cache = file.includes(`${join(APP_DIRECTORY, "assets")}`) ? "public, max-age=31536000, immutable" : "no-cache";
+      response.writeHead(200, { "Content-Type": CONTENT_TYPES[extname(file)] ?? LOCAL_FILE_TYPES[extname(file)] ?? APP_FILE_TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": cache });
+      createReadStream(file).pipe(response);
+      return;
+    }
+  }
   let filePath = resolve(UI_DIRECTORY, relativePath);
   // A folder serves its index.html (the feature log lives at /features/).
   if (filePath.startsWith(UI_DIRECTORY) && existsSync(filePath) && statSync(filePath).isDirectory()) filePath = join(filePath, "index.html");

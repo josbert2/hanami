@@ -6,7 +6,7 @@ import { ChatBackdropCard } from "../appearance/chat-backdrop-card";
 import { ArchiveIcon, BoxIcon, Brush2Icon, CloudConnectionIcon, CopyIcon, CpuIcon, EmojiHappyIcon, MonitorIcon, ProfileCircleIcon, Setting2Icon } from "../settings-icons";
 import { SyncSettingsCard, syncStateLine } from "../sync-settings-card";
 import { AfkSettingsCard } from "./afk/afk-settings-card";
-import { AppUpdatePanel, AppVersionRow, RebuildRow, useAppUpdate } from "./app-status";
+import { AppUpdatePanel, AppVersionRow, BackendRow, RebuildRow, useAppUpdate } from "./app-status";
 import { DatabaseCard, useDbStatus } from "./database-group";
 import { ProfileBoard } from "./profile-board";
 import { AutoArchiveCard, SessionBehaviorCard, WorkspaceDefaultsCard } from "./session-cards";
@@ -96,11 +96,12 @@ const chaptersFor = (app: ReturnType<typeof useAppUpdate>): Chapter[] => [
     id: "gp-dev",
     group: "data",
     title: "Aplicación",
-    hint: "La versión instalada y cómo se recompila la interfaz.",
+    hint: "La versión instalada, dónde corre el backend y cómo se recompila la interfaz.",
     Icon: BoxIcon,
     body: (
       <div className="settings-card gp-rows">
         <AppVersionRow app={app} />
+        <BackendRow />
         <RebuildRow />
       </div>
     ),

@@ -1,14 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "workspaces",
-  "description": "Workspaces itself (localhost:5180) calls the window commands of src/bridge.js and listens to window-state.",
+  "description": "Workspaces itself (localhost:5180 from WSL, localhost:4370 on Windows) calls the window commands of src/bridge.js and listens to window-state.",
   "windows": [
     "main"
   ],
   "remote": {
     "urls": [
       "http://localhost:5180",
-      "http://localhost:5180/*"
+      "http://localhost:5180/*",
+      "http://localhost:4370",
+      "http://localhost:4370/*"
     ]
   },
   "permissions": [
@@ -21,6 +23,8 @@
     "allow-window-show",
     "allow-window-get-state",
     "allow-window-attention",
-    "allow-open-external"
+    "allow-open-external",
+    "allow-backend-mode-get",
+    "allow-backend-mode-set"
   ]
 }

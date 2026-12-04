@@ -1,10 +1,10 @@
-// Runs before the page's own scripts in every window of the app. Workspaces (localhost:5180) gets window.workspacesDesktop,
+// Runs before the page's own scripts in every window of the app. Workspaces (localhost:5180, or 4370 on Windows) gets window.workspacesDesktop,
 // the bridge Workspaces Next looks for (workspaces-next/src/types/desktop-bridge.d.ts) and the same one the Linux app
 // exposes from its preload: with it, the UI draws its own minimize / maximize / close and the window has no native
 // frame. The capture editor (ui/editor) gets window.captureEditor, like the Linux app's editor-preload.cjs, and the
 // capture cards (ui/quick) window.quickCaptures.
 (() => {
-  const isWorkspaces = location.port === "5180";
+  const isWorkspaces = location.hostname === "localhost" && (location.port === "5180" || location.port === "4370");
   const isEditor = location.hostname === "tauri.localhost" && location.pathname.startsWith("/editor/");
   const isQuick = location.hostname === "tauri.localhost" && location.pathname.startsWith("/quick/");
   if (!isWorkspaces && !isEditor && !isQuick) return;
@@ -20,6 +20,9 @@
       show: () => void invoke("window_show"),
       setAttention: (attention) => void invoke("window_attention", { attention }),
       getState: () => invoke("window_get_state"),
+      // Where the backend runs: { mode: "windows" | "wsl", windowsAvailable, wslAvailable }; setting it restarts the app.
+      getBackendMode: () => invoke("backend_mode_get"),
+      setBackendMode: (mode) => invoke("backend_mode_set", { mode }),
       onState: (listener) => {
         let unlisten;
         let isOff = false;
