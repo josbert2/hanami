@@ -40,6 +40,9 @@ const DONE_STEPS = 2;
 const NO_ITEMS: never[] = [];
 const GLOBE_ACTION_SELECTOR = "[data-globe-permission], [data-globe-open-run], [data-globe-water], [data-globe-music]";
 
+// «mcp__tareas__listar_tareas» reads as «tareas · listar_tareas», like the steps above it.
+const toolLabel = (name: string) => name.replace(/^mcp__/, "").replaceAll("__", " · ");
+
 const globeContent = (model: IslandModel, permissions: Record<string, Permission>): GlobeContent => {
   const content: GlobeContent = { activity: model.activity, isCommand: false, permission: null };
   if (model.state !== "approval") return content;
@@ -52,7 +55,7 @@ const globeContent = (model: IslandModel, permissions: Record<string, Permission
   if (permission.toolName === "AskUserQuestion") return { ...content, permission, activity: permission.question || model.activity };
   if (permission.toolName === "ExitPlanMode") return { ...content, permission, activity: "Propuso un plan para que lo revises" };
   const isCommand = permission.toolName === "Bash" && Boolean(permission.command);
-  return { permission, isCommand, activity: isCommand ? permission.command : `Quiere usar ${permission.toolName} ${permission.summary}`.trim() };
+  return { permission, isCommand, activity: isCommand ? permission.command : `Quiere usar ${toolLabel(permission.toolName)} ${permission.summary}`.trim() };
 };
 
 // Mochi in the corner is only a bubble: what the header pill says (and a waiting permission's buttons) goes in a

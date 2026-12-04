@@ -12,6 +12,8 @@ export interface TeamCategory {
   id: string;
   name: string;
   bots: string[];
+  // Dirección: su bot reparte la tarea en fases y revisa al final, en vez de que todos arranquen a la vez.
+  lead?: boolean;
 }
 
 export interface BotTeam {
@@ -32,6 +34,10 @@ export interface TeamTaskRun {
   startedAt: number;
   endedAt?: number;
   result?: string;
+  botName?: string;
+  // Con director: «plan», «trabajo» (en la fase `wave`) o «revision».
+  step?: "" | "plan" | "trabajo" | "revision";
+  wave?: number;
 }
 
 export interface TeamTask {
@@ -41,6 +47,9 @@ export interface TeamTask {
   categoryIds: string[];
   createdAt: number;
   runs: TeamTaskRun[];
+  phase?: "plan" | "trabajo" | "revision" | "lista" | "detenida";
+  wave?: number;
+  plan?: { summary: string; waves: { categoryId: string; text: string }[][] };
 }
 
 export interface BotLevel {

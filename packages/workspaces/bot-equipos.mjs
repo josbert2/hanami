@@ -9,6 +9,10 @@ import { listBots } from "./bots.mjs";
 // ya existen. Una tarea se lanza a una o varias categorías: cada bot de ellas corre en su propio workspace, en
 // paralelo, con la carpeta del equipo a mano. Al terminar anota lo que aprendió en su MEMORY.md, y eso (más las tareas
 // que cerró) le da experiencia y nivel.
+//
+// Si el equipo tiene una categoría de dirección (lead), la tarea no va a todos a la vez: el director la lee, arma un
+// plan por fases (qué hace cada categoría y en qué orden), las fases corren una tras otra (los bots de una misma
+// fase, en paralelo) y al final el director revisa lo que quedó y cierra.
 
 const CONFIG_DIR = join(homedir(), ".config", "react-scan-lens");
 const TEAMS_FILE = join(CONFIG_DIR, "bot-equipos.json");
@@ -54,7 +58,7 @@ const cleanCategories = (raw, bots = listBots()) => {
     if (!name) continue;
     const id = entry?.id && /^[a-z0-9-]{1,48}$/.test(entry.id) ? entry.id : freeId(slugOf(name), categories.map((category) => category.id));
     const members = [...new Set(Array.isArray(entry?.bots) ? entry.bots.map(String) : [])].filter((botId) => bots.some((bot) => bot.id === botId));
-    categories.push({ id, name, bots: members });
+    categories.push({ id, name, bots: members, ...(entry?.lead ? { lead: true } : {}) });
   }
   return categories;
 };
@@ -102,7 +106,7 @@ export const removeTeam = (id) => {
 export const taskMembers = (team, categoryIds) => {
   const seen = new Set();
   const members = [];
-  for (const category of team.categories.filter((entry) => categoryIds.includes(entry.id))) {
+  for (const category of team.categories.filter((entry) => categoryIds.includes(entry.id) && !entry.lead)) {
     for (const botId of category.bots) {
       if (seen.has(botId)) continue;
       seen.add(botId);
@@ -143,7 +147,7 @@ export const finishTeamRun = (runId, { state, result, sessionId }) => {
   if (!task) return null;
   task.runs = task.runs.map((run) => (run.runId === runId ? { ...run, state, sessionId: sessionId ?? run.sessionId, endedAt: Date.now(), result: String(result ?? "").trim().slice(0, RESULT_MAX) } : run));
   writeList(TASKS_FILE, tasks);
-  return task;
+  return { task, run: task.runs.find((run) => run.runId === runId), fullText: String(result ?? "") };
 };
 
 // Lo que lleva aprendido cada bot (líneas que sumó a su memoria y archivos de memory/) y las tareas de equipo que
@@ -166,3 +170,109 @@ export const botLevels = () => {
   }
   return levels;
 };
+
+// ── Dirección ──
+
+export const leadOf = (team) => team.categories.find((category) => category.lead && category.bots.length) ?? null;
+
+const teamLines = (team, categoryIds, bots) =>
+  team.categories
+    .filter((category) => categoryIds.includes(category.id) && !category.lead && category.bots.length)
+    .map((category) => `- \`${category.id}\` (${category.name}): ${category.bots.map((id) => bots.find((bot) => bot.id === id)).filter(Boolean).map((bot) => `${bot.name}${bot.description ? ` — ${bot.description.slice(0, 160)}` : ""}`).join("; ")}`);
+
+export const directorPlanPrompt = ({ team, text, categoryIds, bots, projectPath }) =>
+  [
+    `Diriges el equipo «${team.name}». Te llega una tarea: no la hagas tú. Léela, mira el proyecto lo necesario para entenderla y repártela entre tu equipo.`,
+    projectPath ? `El proyecto está en ${projectPath}.` : "",
+    "",
+    "## Tu equipo (categoría: bots)",
+    "",
+    ...teamLines(team, categoryIds, bots),
+    "",
+    "## La tarea",
+    "",
+    text,
+    "",
+    "## Cómo repartir",
+    "",
+    "- Ordena en fases: lo que otro necesita para empezar va en una fase antes (por ejemplo UX define el comportamiento, UI el aspecto, y después frontend y backend lo construyen en paralelo). Los de una misma fase trabajan a la vez.",
+    "- Usa solo las categorías que de verdad hacen falta: si la tarea no toca el backend, no le des trabajo al backend.",
+    "- A cada una dale un encargo concreto: qué entrega, en qué archivos o pantalla, y qué no debe tocar. Ellos ven lo que entregaron las fases anteriores.",
+    "- Si hay que decidir algo de diseño o de código, decídelo tú en el encargo: que nadie tenga que adivinar.",
+    "",
+    "## Formato",
+    "",
+    "Cierra tu respuesta con el plan en un bloque ```json exactamente así (categoria es el id entre acentos graves de arriba):",
+    "",
+    "```json",
+    '{"resumen": "una línea con la idea", "fases": [{"fase": 1, "asignaciones": [{"categoria": "ux", "tarea": "..."}]}]}',
+    "```",
+  ]
+    .filter((line, index, lines) => line || lines[index - 1])
+    .join("\n");
+
+// El último bloque ```json del director, solo con categorías elegidas que tienen bots; fases sin trabajo se caen.
+export const parseTeamPlan = (raw, team, categoryIds) => {
+  const blocks = [...String(raw).matchAll(/```json\s*([\s\S]*?)```/g)];
+  const valid = new Set(team.categories.filter((category) => categoryIds.includes(category.id) && !category.lead && category.bots.length).map((category) => category.id));
+  try {
+    const data = JSON.parse(blocks.at(-1)?.[1] ?? "");
+    const waves = (Array.isArray(data.fases) ? data.fases : [])
+      .map((wave) => (Array.isArray(wave?.asignaciones) ? wave.asignaciones : []).filter((entry) => valid.has(String(entry?.categoria)) && String(entry?.tarea ?? "").trim()).map((entry) => ({ categoryId: String(entry.categoria), text: String(entry.tarea).trim().slice(0, 4000) })))
+      .filter((wave) => wave.length)
+      .slice(0, 6);
+    return waves.length ? { summary: String(data.resumen ?? "").slice(0, 300), waves } : null;
+  } catch {
+    return null;
+  }
+};
+
+const earlierResults = (task, wave) =>
+  task.runs
+    .filter((run) => run.step === "trabajo" && run.wave < wave && run.result)
+    .map((run) => `### ${run.botName ?? run.botId} (${run.categoryId}, fase ${run.wave})\n\n${run.result}`);
+
+export const memberPrompt = ({ team, category, bot, others, task, assignment, wave, projectPath }) =>
+  [
+    `Tarea del equipo «${team.name}», categoría «${category.name}», fase ${wave}. El director repartió el trabajo; esta es tu parte como ${bot.name}.${others.length ? ` En esta fase trabajan contigo: ${others.join(", ")}; no hagas lo suyo.` : ""}`,
+    projectPath ? `El proyecto está en ${projectPath}: léelo y trabaja ahí.` : "",
+    "",
+    "## Tu encargo",
+    "",
+    assignment,
+    "",
+    "## La tarea completa (para contexto)",
+    "",
+    task.text,
+    ...(earlierResults(task, wave).length ? ["", "## Lo que entregaron las fases anteriores", "", ...earlierResults(task, wave)] : []),
+    "",
+    "## Al terminar",
+    "",
+    "- Cierra con un resumen corto (3 a 6 líneas) que empiece con «Resultado:»: qué hiciste, qué archivos tocaste y qué queda para otro.",
+    "- Anota en tu MEMORY.md lo que aprendiste en esta tarea que te sirva la próxima vez en este proyecto (una línea por dato, sin repetir lo que ya está). Así subes de nivel.",
+  ]
+    .filter((line, index, lines) => line || lines[index - 1])
+    .join("\n");
+
+export const directorReviewPrompt = ({ team, task, projectPath }) =>
+  [
+    `Diriges el equipo «${team.name}». Tu equipo terminó la tarea que repartiste: revisa que esté completa y bien hecha.`,
+    projectPath ? `El proyecto está en ${projectPath}.` : "",
+    "",
+    "## La tarea",
+    "",
+    task.text,
+    "",
+    "## Lo que entregó cada uno",
+    "",
+    ...task.runs.filter((run) => run.step === "trabajo").map((run) => `### ${run.botName ?? run.botId} (${run.categoryId}, fase ${run.wave}, ${run.state})\n\n${run.result || "Sin resumen."}`),
+    "",
+    "## Qué hacer",
+    "",
+    "- Mira los archivos que tocaron: que encajen entre sí (lo que el frontend llama existe en el backend, lo que dijo UX está en la UI) y que compile.",
+    "- Si algo chico quedó suelto o no encaja, arréglalo tú. Si falta algo grande, dilo.",
+    "- Cierra con «Resultado:» en 3 a 6 líneas para el dueño: qué quedó, dónde verlo y qué falta si falta algo.",
+    "- Anota en tu MEMORY.md cómo conviene repartir este tipo de tareas en este equipo.",
+  ]
+    .filter((line, index, lines) => line || lines[index - 1])
+    .join("\n");

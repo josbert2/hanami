@@ -4,9 +4,10 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } f
 import { workspacesQuery } from "@/api/queries";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { AddIcon, CategoryIcon, CloseIcon, SendIcon, TimerIcon, TrashIcon } from "@/components/bots/bot-icons";
-import { type Bot, BOT_DEFAULT_COLOR, botImage, botsQuery, openBotPanel } from "@/components/bots/bots-query";
-import { NewTeamDialog, teamColor } from "@/components/bots/teams/teams-sidebar";
+import { type Bot, BOT_DEFAULT_COLOR, botImage, botsQuery } from "@/components/bots/bots-query";
+import { NewTeamDialog, TeamSeal } from "@/components/bots/teams/teams-sidebar";
 import { type BotLevel, type BotTeam, botTeamsQuery, type LaneState, type TeamCategory, type TeamTask, type TeamTaskRun, useActiveTeamStore, useLiveTaskRun, useTeamMutations } from "@/components/bots/teams/teams-query";
+import { BotChatDock, useBotChatStore } from "./bot-chat-dock";
 import "@/styles/bot-equipos.css";
 
 // Equipos de bots, variante 2 del mockup manual-20261203-1930-equipos-de-bots: a la izquierda el árbol de categorías
@@ -32,7 +33,7 @@ const newCategoryId = (name: string, taken: string[]) => {
 };
 
 const Face = ({ bot, size = 24, lane }: { bot: Bot; size?: number; lane?: LaneState }) => (
-  <span className="team-face" data-lane={lane} style={{ "--size": `${size}px`, background: bot.color ?? BOT_DEFAULT_COLOR } as CSSProperties}>
+  <span className="eq-face" data-lane={lane} style={{ "--size": `${size}px`, background: bot.color ?? BOT_DEFAULT_COLOR } as CSSProperties}>
     <img src={botImage(bot)} alt="" />
   </span>
 );
@@ -111,6 +112,15 @@ const CategoryTree = ({ team, bots, levels }: { team: BotTeam; bots: Bot[]; leve
             <em>{category.bots.length}</em>
             <button
               type="button"
+              className="team-lead-toggle"
+              aria-pressed={Boolean(category.lead)}
+              title={category.lead ? "Dirige: reparte la tarea en fases y revisa al final" : "Que esta categoría dirija al equipo"}
+              onClick={() => save(team.categories.map((entry) => ({ ...entry, lead: entry.id === category.id ? !category.lead : false })))}
+            >
+              Dirige
+            </button>
+            <button
+              type="button"
               className="team-icon-btn is-quiet"
               aria-label={`Borrar ${category.name}`}
               onClick={() => void confirmAction({ title: `¿Borrar la categoría ${category.name}?`, detail: "Los bots siguen existiendo; solo salen de esta categoría.", confirmLabel: "Borrar" }).then((isOk) => isOk && save(team.categories.filter((entry) => entry.id !== category.id)))}
@@ -123,7 +133,7 @@ const CategoryTree = ({ team, bots, levels }: { team: BotTeam; bots: Bot[]; leve
             if (!bot) return null;
             return (
               <div key={id} className="team-tree-bot">
-                <button type="button" className="team-tree-bot-main" title={`Abrir a ${bot.name}`} onClick={() => openBotPanel(bot.id, "aprendizaje")}>
+                <button type="button" className="team-tree-bot-main" title={`Ver el chat de ${bot.name}`} onClick={() => useBotChatStore.getState().open(bot.id)}>
                   <Face bot={bot} size={20} />
                   <span>{bot.name}</span>
                   <LevelBadge level={levels[id]} />
@@ -188,6 +198,7 @@ const Lane = ({ run, bot, t0, span, now, onOpen }: { run: TeamTaskRun; bot: Bot 
       <button type="button" className="team-lane-who" title={`Abrir la sesión de ${bot?.name ?? run.botId}`} onClick={() => onOpen(run, live.sessionId)}>
         {bot ? <Face bot={bot} size={24} lane={live.lane} /> : null}
         <b>{bot?.name ?? run.botId}</b>
+        {run.step ? <small className="team-lane-step">{STEP_LABELS[run.step] ?? `Fase ${run.wave}`}</small> : null}
       </button>
       <span className="team-lane-track">
         {live.lane === "cola" ? (
@@ -206,16 +217,33 @@ const Lane = ({ run, bot, t0, span, now, onOpen }: { run: TeamTaskRun; bot: Bot 
   );
 };
 
+const STEP_LABELS: Record<string, string> = { plan: "Planea", revision: "Revisa" };
+const phaseText = (task: TeamTask, leadName: string) => {
+  const waves = task.plan?.waves.length ?? 0;
+  if (task.phase === "plan") return `${leadName} está repartiendo la tarea`;
+  if (task.phase === "trabajo") return `Fase ${task.wave} de ${waves}`;
+  if (task.phase === "revision") return `${leadName} revisa lo que entregaron`;
+  if (task.phase === "detenida") return "Se detuvo antes de terminar";
+  if (task.phase === "lista") return `Lista · ${waves} ${waves === 1 ? "fase" : "fases"}`;
+  return null;
+};
+
 const TaskCard = ({ task, bots, onOpen }: { task: TeamTask; bots: Bot[]; onOpen: (run: TeamTaskRun, sessionId: string | null) => void }) => {
   const isLive = task.runs.some((run) => run.state === "working" || run.state === "approval");
   const now = useNow(isLive);
   const lastEnd = Math.max(task.createdAt, ...task.runs.map((run) => run.endedAt ?? (isLive ? now : run.startedAt)));
   const span = Math.max(MIN_SPAN_MS, Math.ceil((lastEnd - task.createdAt) / (TICKS - 1) / 60_000) * (TICKS - 1) * 60_000);
-  const isDone = !isLive && task.runs.length > 0;
+  const isDone = !isLive && task.runs.length > 0 && (!task.phase || task.phase === "lista" || task.phase === "detenida");
   const results = task.runs.filter((run) => run.result?.trim());
   return (
     <article className="team-task">
       <p className="team-task-ask">{task.text}</p>
+      {task.phase ? (
+        <p className="team-task-phase" data-phase={task.phase}>
+          <b>{phaseText(task, task.runs.find((run) => run.step === "plan")?.botName ?? "El director")}</b>
+          {task.plan?.summary ? <span>{task.plan.summary}</span> : null}
+        </p>
+      ) : null}
       <div className="team-lanes">
         <div className="team-lanes-axis" aria-hidden="true">
           <span />
@@ -238,10 +266,11 @@ const TaskCard = ({ task, bots, onOpen }: { task: TeamTask; bots: Bot[]; onOpen:
           {results.map((run) => {
             const bot = bots.find((entry) => entry.id === run.botId);
             return (
-              <section key={run.botId}>
+              <section key={run.runId ?? `${run.botId}-${run.step}`}>
                 <b>
                   {bot ? <Face bot={bot} size={18} /> : null}
                   {bot?.name ?? run.botId}
+                  {run.step ? <small>{STEP_LABELS[run.step] ?? `Fase ${run.wave}`}</small> : null}
                 </b>
                 <p>{run.result}</p>
               </section>
@@ -253,29 +282,58 @@ const TaskCard = ({ task, bots, onOpen }: { task: TeamTask; bots: Bot[]; onOpen:
   );
 };
 
+// Un chip por categoría, mínimo: la cara redonda de su bot y su nombre (la categoría va en el title).
+const ChipBody = ({ category, bots, label }: { category: TeamCategory; bots: Bot[]; label?: string }) => {
+  const members = category.bots.flatMap((id) => bots.filter((bot) => bot.id === id));
+  return (
+    <>
+      <span className="team-chip-faces" aria-hidden="true">
+        {members.slice(0, 3).map((bot) => (
+          <Face key={bot.id} bot={bot} size={22} />
+        ))}
+      </span>
+      <span className="team-chip-name">{members.length ? `${members[0]?.name}${members.length > 1 ? ` +${members.length - 1}` : ""}` : category.name}</span>
+      {label ? <small className="team-chip-tag">{label}</small> : null}
+    </>
+  );
+};
+
 const Composer = ({ team, bots }: { team: BotTeam; bots: Bot[] }) => {
   const { launch } = useTeamMutations();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<string[] | null>(null);
-  const withBots = team.categories.filter((category) => category.bots.length);
-  const chosen = picked ?? withBots.map((category) => category.id);
-  const count = new Set(team.categories.filter((category) => chosen.includes(category.id)).flatMap((category) => category.bots)).size;
+  // La categoría que dirige no se elige: con bots, siempre reparte ella.
+  const lead = team.categories.find((category) => category.lead && category.bots.length);
+  const workers = team.categories.filter((category) => !category.lead);
+  const withBots = workers.filter((category) => category.bots.length);
+  const chosen = (picked ?? withBots.map((category) => category.id)).filter((id) => workers.some((category) => category.id === id));
+  const count = new Set(workers.filter((category) => chosen.includes(category.id)).flatMap((category) => category.bots)).size;
+  const leadName = lead ? bots.find((bot) => bot.id === lead.bots[0])?.name : undefined;
   const canSend = Boolean(text.trim()) && count > 0 && !launch.isPending;
   const send = () => {
     if (!canSend) return;
     launch.mutate({ id: team.id, text: text.trim(), categoryIds: chosen }, { onSuccess: () => setText("") });
   };
-  const names = [...new Set(team.categories.filter((category) => chosen.includes(category.id)).flatMap((category) => category.bots))].map((id) => bots.find((bot) => bot.id === id)?.name).filter(Boolean);
+  const names = [...new Set(workers.filter((category) => chosen.includes(category.id)).flatMap((category) => category.bots))].map((id) => bots.find((bot) => bot.id === id)?.name).filter(Boolean);
   return (
     <div className="team-composer">
       <div className="team-composer-to">
         <span>Para</span>
-        {team.categories.map((category) => {
+        {lead ? (
+          <span className="team-chip is-lead" title={`${lead.name}: reparte la tarea en fases y revisa al final`}>
+            <ChipBody category={lead} bots={bots} label="dirige" />
+          </span>
+        ) : null}
+        {lead ? (
+          <svg className="team-composer-arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        ) : null}
+        {workers.map((category) => {
           const isOn = chosen.includes(category.id);
           return (
-            <button key={category.id} type="button" className="team-chip" aria-pressed={isOn} disabled={!category.bots.length} title={category.bots.length ? undefined : "Asígnale bots primero"} onClick={() => setPicked(isOn ? chosen.filter((id) => id !== category.id) : [...chosen, category.id])}>
-              {category.name}
-              <em>{category.bots.length}</em>
+            <button key={category.id} type="button" className="team-chip" aria-pressed={isOn} disabled={!category.bots.length} title={category.bots.length ? category.name : `${category.name}: asígnale bots primero`} onClick={() => setPicked(isOn ? chosen.filter((id) => id !== category.id) : [...chosen, category.id])}>
+              <ChipBody category={category} bots={bots} />
             </button>
           );
         })}
@@ -284,7 +342,7 @@ const Composer = ({ team, bots }: { team: BotTeam; bots: Bot[] }) => {
         <textarea
           rows={2}
           value={text}
-          placeholder={count ? `Escribe la tarea para ${count} ${count === 1 ? "bot" : "bots"}…` : "Elige una categoría con bots"}
+          placeholder={count ? (leadName ? "¿Qué necesitas? Por ejemplo: hazme un botón animado" : `Escribe la tarea para ${count} ${count === 1 ? "bot" : "bots"}…`) : "Elige una categoría con bots"}
           aria-label="Tarea para el equipo"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -299,7 +357,13 @@ const Composer = ({ team, bots }: { team: BotTeam; bots: Bot[] }) => {
         </button>
       </div>
       <p className="team-composer-foot" data-error={launch.error ? true : undefined}>
-        {launch.error ? launch.error.message : count ? `${count} en paralelo, cada uno en su sesión: ${names.join(", ")}` : "Ninguna categoría elegida tiene bots"}
+        {launch.error
+          ? launch.error.message
+          : !count
+            ? "Ninguna categoría elegida tiene bots"
+            : leadName
+              ? `${leadName} lee la tarea, le da a cada uno lo suyo por fases y revisa al final`
+              : `${count} en paralelo, cada uno en su sesión: ${names.join(", ")}`}
       </p>
     </div>
   );
@@ -346,9 +410,11 @@ export const EquiposView = () => {
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight });
   }, [lastTaskId]);
+  // La sesión de un bot en una tarea se abre en su pestaña del panel de chats, sin salir de Equipos.
   const openRun = (run: TeamTaskRun, sessionId: string | null) => {
     if (!run.workspaceId) return;
-    void (sessionId ? navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: run.workspaceId, sessionId } }) : navigate({ to: "/w/$workspaceId", params: { workspaceId: run.workspaceId } }));
+    if (sessionId) useBotChatStore.getState().open(run.botId, sessionId);
+    else void navigate({ to: "/w/$workspaceId", params: { workspaceId: run.workspaceId } });
   };
   if (!data) return <div className="team-view is-loading" aria-busy="true" />;
   if (!team)
@@ -381,9 +447,7 @@ export const EquiposView = () => {
       <CategoryTree team={team} bots={bots} levels={data.levels} />
       <section className="team-main">
         <header className="team-head">
-          <span className="team-seal is-big" style={{ "--team": teamColor(team, colors) } as CSSProperties}>
-            {team.name.trim().charAt(0).toUpperCase()}
-          </span>
+          <TeamSeal team={team} colors={colors} isBig />
           <span className="team-head-text">
             <h2>Equipo {team.name}</h2>
             <small>
@@ -437,6 +501,7 @@ export const EquiposView = () => {
         <ApprovalNotices tasks={tasks} bots={bots} onOpen={openRun} />
         <Composer key={team.id} team={team} bots={bots} />
       </section>
+      <BotChatDock />
     </div>
   );
 };

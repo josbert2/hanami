@@ -10,8 +10,40 @@ import { SearchIcon } from "../bot-icons";
 const NONE = "";
 const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+// La forma del ícono del proyecto: cuadrado (un favicon de verdad) o apaisado (sin favicon el servidor manda el logo;
+// wasin-lite tiene uno de 1991×500). Un logo apaisado en un cuadradito queda recortado o ilegible.
+const shapes = new Map<string, Promise<"square" | "wide" | null>>();
+const shapeOf = (url: string) => {
+  let result = shapes.get(url);
+  if (!result) {
+    result = new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth / Math.max(1, image.naturalHeight) > 1.34 ? "wide" : "square");
+      image.onerror = () => resolve(null);
+      image.src = url;
+    });
+    shapes.set(url, result);
+  }
+  return result;
+};
+export const useProjectIcon = (workspaceId: string) => {
+  const favicon = useFavicon(workspaceId);
+  const [icon, setIcon] = useState<{ url: string; isWide: boolean } | null>(null);
+  useEffect(() => {
+    let isCurrent = true;
+    if (favicon) void shapeOf(favicon).then((shape) => isCurrent && setIcon(shape ? { url: favicon, isWide: shape === "wide" } : null));
+    else setIcon(null);
+    return () => {
+      isCurrent = false;
+    };
+  }, [favicon]);
+  return icon;
+};
+
 export const WorkspaceMark = ({ workspace, size = 20 }: { workspace: Workspace | null; size?: number }) => {
-  const favicon = useFavicon(workspace?.id ?? "none");
+  const icon = useProjectIcon(workspace?.id ?? "none");
+  // En la lista, chiquito: un logo apaisado no se lee, va la inicial.
+  const favicon = icon && !icon.isWide ? icon.url : null;
   const style = { "--size": `${size}px`, "--ws": workspace?.color ?? "var(--hairline-strong, #2e2e2e)" } as CSSProperties;
   if (workspace && favicon && workspace.icon !== "letter") return <img className="ws-mark is-favicon" src={favicon} alt="" style={style} />;
   return (

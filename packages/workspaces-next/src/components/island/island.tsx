@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import type { Workspace } from "@/api/types";
+import { useComposerStore } from "@/components/composer/composer-store";
 import { useOpenRunSession } from "@/components/notify/use-open-run-session";
 import { appearanceText } from "@/components/notify/utils/read-appearance";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
@@ -76,7 +77,12 @@ export const Island = () => {
   // The globe speaks for the sessions you aren't looking at: for the open one, the thread's own card already says it.
   const featuredWorkspaceId = model?.featured.workspaceId ?? "";
   const otherProfileName = model && featuredWorkspaceId && ownership.isReady && !ownership.isOwnWorkspace(featuredWorkspaceId) ? ownership.ownerOf(featuredWorkspaceId)?.name : undefined;
-  const isAboutOpenSession = Boolean(model && SESSION_STATES.has(model.state) && model.featured.workspaceId === currentWorkspaceId && (model.featured.sessionId ?? null) === currentSessionId);
+  // A new chat keeps its URL without a session while it runs, though the run already has one: the run the composer
+  // is showing counts as the open session too.
+  const viewedRunId = useComposerStore((state) => state.runIdByWorkspace[currentWorkspaceId ?? ""] ?? null);
+  const isAboutOpenSession = Boolean(
+    model && SESSION_STATES.has(model.state) && model.featured.workspaceId === currentWorkspaceId && ((model.featured.sessionId ?? null) === currentSessionId || (!currentSessionId && model.featured.runId === viewedRunId)),
+  );
 
   useLayoutEffect(() => {
     const island = islandRef.current;

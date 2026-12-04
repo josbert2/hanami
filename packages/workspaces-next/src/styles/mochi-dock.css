@@ -21,6 +21,13 @@
 .island-globe-steps { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .island-globe-steps li { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--dim); font-size: 12px; }
 .island-globe-steps li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* What it waits on gets two lines instead of an ellipsis: «Quiere usar tareas · listar_tareas» has to read whole. */
+.island-globe-steps .is-now { align-items: flex-start; }
+.island-globe-steps .is-now svg, .island-globe-steps .is-now .island-globe-ring { margin-top: 2px; }
+.island-globe-steps .is-now span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+/* The buttons size to their label and wrap as a row: equal thirds cut «Permitir siempre» over «Rechazar». */
+.island-globe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.island-globe-actions .toast-action { flex: 1 1 auto; min-width: max-content; white-space: nowrap; }
 .island-globe-steps svg { flex: none; width: 13px; height: 13px; fill: currentColor; }
 .island-globe-steps .is-done svg { color: var(--state-done, #34d399); }
 .island-globe-steps .is-now { --tone: var(--state-working, var(--accent)); color: var(--ink); }

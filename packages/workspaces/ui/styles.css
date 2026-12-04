@@ -3888,7 +3888,8 @@ body[data-view="agents"] .main { display: none !important; }
 .workspace-row .workspace-pin, .workspace-row .workspace-gear { display: none; }
 .workspace-row:hover .workspace-pin, .workspace-row:hover .workspace-gear, .workspace-row:focus-visible .workspace-pin, .workspace-row:focus-visible .workspace-gear { display: inline-flex; opacity: 1; }
 .workspace-row:hover .workspace-count, .workspace-row:focus-visible .workspace-count { display: none; }
-.workspace-row .workspace-count, :root[data-scheme] .workspace-row .workspace-count { background: transparent; color: var(--dim-3); min-width: 0; padding: 0 2px; font-variant-numeric: tabular-nums; }
+/* Same 18 px box as .workspace-unread, so a plain count and an unread badge line up on the same center. */
+.workspace-row .workspace-count, :root[data-scheme] .workspace-row .workspace-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; background: transparent; color: var(--dim-3); font: 500 10.5px/1 var(--font); font-variant-numeric: tabular-nums; }
 .session-sublist { margin-left: 12px; padding-left: 8px; }
 /* Session rows: a little air between them and inside them. */
 .session-sublist:has(.is-two-line) { gap: 4px; }
@@ -5789,12 +5790,14 @@ body[data-view="copy"] .main { display: none !important; }
 .cv-dialog-actions { display: flex; align-items: center; gap: 8px; padding: 14px 20px 18px; }
 .cv-dialog-actions .cv-hint { margin-right: auto; color: var(--green, #3dd68c); }
 /* Unread sessions: a count on each workspace row and «No leídas (N)» to see only those in the open one. */
-.workspace-unread { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--state-unread); box-shadow: 0 0 8px color-mix(in srgb, var(--state-unread) 55%, transparent); color: #141414; font: 700 10.5px/1 var(--font); font-variant-numeric: tabular-nums; }
+.workspace-unread { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--state-unread); box-shadow: none; color: #141414; font: 700 10.5px/1 var(--font); font-variant-numeric: tabular-nums; }
 .session-more.is-unread-filter { color: var(--ink); }
-.session-more.is-unread-filter::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 99px; background: var(--state-unread); box-shadow: 0 0 6px var(--state-unread); vertical-align: 1px; }
+.session-more.is-unread-filter::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 99px; background: var(--state-unread); vertical-align: 1px; }
 .session-more.is-unread-filter[aria-pressed="true"]::before { display: none; }
 /* «Solo un punto»: the workspace gets a dot instead of the count of unread sessions. */
 .workspace-unread.is-dot { min-width: 8px; width: 8px; height: 8px; padding: 0; }
+/* In the row it takes the count's place: last, same margin, so both sit on the same right edge. */
+.workspace-row .workspace-unread { order: 99; margin-left: 2px; }
 /* Links handed over on their own: a soft pastel pill, one click opens it (local servers in green, sites in blue). */
 .url-pill { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 22px; padding: 0 8px; margin: 0 1px; border-radius: 6px; vertical-align: -0.2em; font: 500 0.88em/1 var(--font); text-decoration: none; white-space: nowrap; overflow: hidden; transition: background 120ms ease-out; }
 /* a.url-pill twice: beats «.message-assistant a» (the theme's link color). Neutral chip: only the dot or favicon has color. */

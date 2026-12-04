@@ -40,7 +40,7 @@ import { PIZARRA_RULES, PizarraError, createPizarra, deletePizarra, listPizarras
 import { planUsage } from "./plan-usage.mjs";
 import { botPrompts, lookAroundPrompt, scheduledAutomationPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
-import { botLevels, createTeam as createBotTeam, finishTeamRun, listTeamTasks, listTeams as listBotTeams, newTeamTask, removeTeam as removeBotTeam, saveTeamTask, taskMembers, teamTaskPrompt, updateTeam as updateBotTeam } from "./bot-equipos.mjs";
+import { botLevels, createTeam as createBotTeam, directorPlanPrompt, directorReviewPrompt, finishTeamRun, leadOf, listTeamTasks, listTeams as listBotTeams, memberPrompt, newTeamTask, parseTeamPlan, removeTeam as removeBotTeam, saveTeamTask, taskMembers, teamTaskPrompt, updateTeam as updateBotTeam } from "./bot-equipos.mjs";
 import { addedFacts, factKey, forgetFact, logLearning, memoryFilesSince, readLearning, readMemory, removedFacts, restoreFacts } from "./bot-memory.mjs";
 import { ComposioError, botComposio, composioConnection, composioStatus, connectComposioApp, disconnectComposioApp, removeComposioKey, saveComposioKey } from "./bot-composio.mjs";
 import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-login.mjs";
@@ -2811,7 +2811,11 @@ const endRun = (liveRun, finalState) => {
     }
     if (liveRun.teamTaskId) {
       try {
-        if (finishTeamRun(liveRun.id, { state: finalState, result: liveRun.lastText, sessionId: liveRun.sessionId })) broadcast({ type: "bot-equipos" });
+        const closed = finishTeamRun(liveRun.id, { state: finalState, result: liveRun.lastText, sessionId: liveRun.sessionId });
+        if (closed) {
+          advanceTeamTask(closed);
+          broadcast({ type: "bot-equipos" });
+        }
       } catch (error) {
         console.error("No pude cerrar la corrida del equipo:", error);
       }
@@ -4121,6 +4125,64 @@ const applyPotetoRules = (workspace, options = {}) => {
 const route = async (request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
   const parts = url.pathname.split("/").filter(Boolean);
+// ── Equipos de bots: lanzar a un bot de una tarea y, con director, pasar de fase cuando termina la anterior. ──
+const teamProject = (team) => (team.workspaceId ? findWorkspace(team.workspaceId) : null);
+const startTeamRun = (team, task, member, promptFor, { step = "trabajo", wave = 0 }) => {
+  const bot = listBots().find((entry) => entry.id === member.botId);
+  const workspace = bot ? findWorkspace(botWorkspace(bot)) : null;
+  const base = { ...member, botName: bot?.name ?? member.botId, step, wave, startedAt: Date.now() };
+  if (!workspace) {
+    task.runs.push({ ...base, runId: null, state: "error", result: "No encontré el workspace del bot", endedAt: Date.now() });
+    return;
+  }
+  const project = teamProject(team);
+  const extraDirectories = project ? [project.path, ...projectDirs(project)].filter((path) => path && existsSync(path)) : [];
+  try {
+    const liveRun = startRun({ workspace, sessionId: null, text: promptFor(bot), images: [], access: "edits", source: "bot", extraDirectories });
+    liveRun.teamTaskId = task.id;
+    task.runs.push({ ...base, runId: liveRun.id, workspaceId: workspace.id, sessionId: liveRun.sessionId, state: "working" });
+  } catch (error) {
+    task.runs.push({ ...base, runId: null, state: "error", result: error.message, endedAt: Date.now() });
+  }
+};
+const startTeamWave = (team, task, wave) => {
+  const assignments = task.plan.waves[wave - 1];
+  const bots = listBots();
+  const members = assignments.flatMap((assignment) => (team.categories.find((category) => category.id === assignment.categoryId)?.bots ?? []).map((botId) => ({ botId, categoryId: assignment.categoryId, assignment: assignment.text })));
+  task.phase = "trabajo";
+  task.wave = wave;
+  for (const member of members) {
+    const others = members.filter((entry) => entry.botId !== member.botId).map((entry) => bots.find((bot) => bot.id === entry.botId)?.name).filter(Boolean);
+    const category = team.categories.find((entry) => entry.id === member.categoryId);
+    startTeamRun(team, task, { botId: member.botId, categoryId: member.categoryId }, (bot) => memberPrompt({ team, category, bot, others, task, assignment: member.assignment, wave, projectPath: teamProject(team)?.path ?? null }), { wave });
+  }
+};
+const isOpenRun = (run) => run.state === "working" || run.state === "approval";
+const advanceTeamTask = ({ task, run, fullText }) => {
+  const team = listBotTeams().find((entry) => entry.id === task.teamId);
+  // Sin director (step vacío) no hay fases: cada bot cierra solo lo suyo.
+  if (!team || !run?.step || (run.step === "trabajo" && !task.plan)) return;
+  const lead = leadOf(team);
+  if (run.step === "plan") {
+    if (run.state !== "finished") task.phase = "detenida";
+    else {
+      // Sin un plan legible, cada categoría elegida hace la tarea entera en una sola fase.
+      task.plan = parseTeamPlan(fullText, team, task.categoryIds) ?? { summary: "", waves: [taskMembers(team, task.categoryIds).map((member) => member.categoryId).filter((id, index, ids) => ids.indexOf(id) === index).map((categoryId) => ({ categoryId, text: task.text }))] };
+      if (task.plan.waves[0]?.length) startTeamWave(team, task, 1);
+      else task.phase = "detenida";
+    }
+  } else if (run.step === "trabajo") {
+    if (task.runs.some((entry) => entry.step === "trabajo" && entry.wave === task.wave && isOpenRun(entry))) return;
+    if (task.wave < task.plan.waves.length) startTeamWave(team, task, task.wave + 1);
+    else if (lead) {
+      task.phase = "revision";
+      startTeamRun(team, task, { botId: lead.bots[0], categoryId: lead.id }, () => directorReviewPrompt({ team, task, projectPath: teamProject(team)?.path ?? null }), { step: "revision" });
+    } else task.phase = "lista";
+  } else if (run.step === "revision") task.phase = "lista";
+  saveTeamTask(task);
+  broadcast({ type: "workspaces" });
+};
+
   const method = request.method ?? "GET";
 
   if (parts[0] !== "api") return serveStatic(request, response, url.pathname);
@@ -5937,21 +5999,18 @@ const route = async (request, response) => {
     if (!members.length) throw new HttpError(400, "Esas categorías no tienen bots");
     const bots = listBots();
     const project = team.workspaceId ? findWorkspace(team.workspaceId) : null;
-    const extraDirectories = project ? [project.path, ...projectDirs(project)].filter((path) => path && existsSync(path)) : [];
     const task = newTeamTask({ team, text, categoryIds });
-    for (const member of members) {
-      const bot = bots.find((entry) => entry.id === member.botId);
-      const workspace = bot ? findWorkspace(botWorkspace(bot)) : null;
-      if (!workspace) {
-        task.runs.push({ ...member, runId: null, state: "error", result: "No encontré el workspace del bot", startedAt: Date.now(), endedAt: Date.now() });
-        continue;
+    const lead = leadOf(team);
+    // Con director: él planea primero y las fases salen de su plan (advanceTeamTask). Sin director: todos a la vez.
+    if (lead) {
+      task.phase = "plan";
+      startTeamRun(team, task, { botId: lead.bots[0], categoryId: lead.id }, (bot) => directorPlanPrompt({ team, text, categoryIds, bots, projectPath: project?.path ?? null }), { step: "plan" });
+    } else {
+      for (const member of members) {
+        const others = members.filter((entry) => entry.botId !== member.botId).map((entry) => bots.find((candidate) => candidate.id === entry.botId)?.name).filter(Boolean);
+        const category = team.categories.find((entry) => entry.id === member.categoryId);
+        startTeamRun(team, task, member, (bot) => teamTaskPrompt({ team, category, bot, others, text, projectPath: project?.path ?? null }), { step: "" });
       }
-      const others = members.filter((entry) => entry.botId !== member.botId).map((entry) => bots.find((candidate) => candidate.id === entry.botId)?.name).filter(Boolean);
-      const category = team.categories.find((entry) => entry.id === member.categoryId);
-      const prompt = teamTaskPrompt({ team, category, bot, others, text, projectPath: project?.path ?? null });
-      const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], access: "edits", source: "bot", extraDirectories });
-      liveRun.teamTaskId = task.id;
-      task.runs.push({ ...member, runId: liveRun.id, workspaceId: workspace.id, sessionId: liveRun.sessionId, state: "working", startedAt: Date.now() });
     }
     saveTeamTask(task);
     broadcast({ type: "workspaces" });

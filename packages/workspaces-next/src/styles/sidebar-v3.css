@@ -26,6 +26,13 @@
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-sub:is(.is-live, .is-approval, .is-done) { color: revert-layer; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-count { display: none; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count) { position: static; flex: none; order: 98; }
+/* The count sits on the row's vertical center (not up by the name) and in a quiet neutral pill: no cyan, no glow. */
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count, .workspace-count) {
+  align-self: center; margin-block: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px;
+  background: color-mix(in srgb, var(--ink, #ededed) 12%, transparent); color: var(--ink, #ededed); box-shadow: none;
+  font: 600 11px/20px var(--font, Inter, system-ui, sans-serif); font-variant-numeric: tabular-nums; text-align: center;
+}
+:root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .workspace-unread.is-dot { min-width: 7px; width: 7px; height: 7px; padding: 0; background: var(--ink, #ededed); }
 /* El número va pegado al borde derecho de la fila, aunque el nombre sea corto. */
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-unread, .annotation-count):not(.annotation-count ~ *) { margin-left: auto; }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list :is(.workspace-pin, .workspace-gear) { order: 97; }

@@ -7,13 +7,32 @@ import { useSessionTabsStore } from "@/components/thread/session-tabs-store";
 import { useLiveEvent } from "@/live/use-live-event";
 import { AddIcon, CloseIcon } from "../bot-icons";
 import { BOT_DEFAULT_COLOR, botImage, botsQuery } from "../bots-query";
-import { WorkspaceCombobox } from "./workspace-combobox";
+import { useProjectIcon, WorkspaceCombobox } from "./workspace-combobox";
 import { type BotTeam, botTeamsQuery, type TeamTask, useActiveTeamStore, useTeamMutations } from "./teams-query";
 import "@/styles/bot-equipos.css";
 
 // «Equipos» en la barra lateral, debajo de los bots: cada equipo con sus caras y cómo va su última tarea.
 
 export const teamColor = (team: BotTeam, colors: Record<string, string | undefined>) => colors[team.categories.flatMap((category) => category.bots)[0] ?? ""] ?? BOT_DEFAULT_COLOR;
+
+// El sello del equipo: el favicon de su proyecto; sin proyecto o sin favicon, la inicial en el color de su primer bot.
+export const TeamSeal = ({ team, colors, isBig = false }: { team: BotTeam; colors: Record<string, string | undefined>; isBig?: boolean }) => {
+  const project = (useQuery(workspacesQuery).data ?? []).find((workspace) => workspace.id === team.workspaceId);
+  const icon = useProjectIcon(team.workspaceId ?? "none");
+  const className = `team-seal${isBig ? " is-big" : ""}`;
+  if (project && icon && project.icon !== "letter") {
+    return (
+      <span className={`${className} ${icon.isWide ? "is-logo" : "is-favicon"}`} aria-hidden="true">
+        <img src={icon.url} alt="" />
+      </span>
+    );
+  }
+  return (
+    <span className={className} style={{ "--team": teamColor(team, colors) } as CSSProperties} aria-hidden="true">
+      {team.name.trim().charAt(0).toUpperCase()}
+    </span>
+  );
+};
 
 const taskStatus = (task: TeamTask | undefined) => {
   if (!task) return "Sin tareas";
@@ -111,25 +130,23 @@ export const TeamsSidebar = () => {
         </button>
       </div>
       {teams.length ? (
-        <ul className="team-rows">
+        <ul className="eq-rows">
           {teams.map((team) => {
             const task = data?.tasks.find((entry) => entry.teamId === team.id);
             const isLive = task?.runs.some((run) => run.state === "working" || run.state === "approval");
             const faces = [...new Set(team.categories.flatMap((category) => category.bots))].flatMap((id) => bots.filter((bot) => bot.id === id));
             return (
               <li key={team.id}>
-                <button type="button" className="team-row" aria-current={isTeamsView && teamId === team.id ? "page" : undefined} onClick={() => open(team.id)}>
-                  <span className="team-seal" style={{ "--team": teamColor(team, colors) } as CSSProperties}>
-                    {team.name.trim().charAt(0).toUpperCase()}
-                  </span>
-                  <span className="team-row-text">
+                <button type="button" className="eq-row" aria-current={isTeamsView && teamId === team.id ? "page" : undefined} onClick={() => open(team.id)}>
+                  <TeamSeal team={team} colors={colors} />
+                  <span className="eq-row-text">
                     <b>{team.name}</b>
                     <small>
                       {isLive ? <i className="team-live" aria-hidden="true" /> : null}
                       {taskStatus(task)}
                     </small>
                   </span>
-                  <span className="team-faces" aria-hidden="true">
+                  <span className="eq-faces" aria-hidden="true">
                     {faces.slice(0, 3).map((bot) => (
                       <img key={bot.id} src={botImage(bot)} alt="" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }} />
                     ))}
