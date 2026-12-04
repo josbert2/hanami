@@ -10,6 +10,14 @@
   body { display: grid; place-items: center; overflow: hidden; }
   /* El campo de letras (el fondo vacío de Synara): toda la ventana, por detrás; un clic suelta una onda lima. */
   .field { position: fixed; inset: 0; width: 100%; height: 100%; font-family: "Cascadia Code", ui-monospace, Consolas, monospace; }
+  /* El templo (el otro fondo de Synara): un píxel del canvas por celda, escalado y cortado en puntos por la máscara. */
+  .dots { position: fixed; left: 0; top: 0; image-rendering: pixelated; opacity: 0; transition: opacity 700ms ease-out;
+    -webkit-mask-image: radial-gradient(circle at center, #000 0.8px, transparent 1.2px); -webkit-mask-size: 2px 2px;
+    mask-image: radial-gradient(circle at center, #000 0.8px, transparent 1.2px); mask-size: 2px 2px; }
+  /* El lima brilla mucho más que el naranjo de Synara: a media opacidad pesa parecido. */
+  .dots.ready { opacity: 0.5; }
+  .templo main > * { text-shadow: 0 0 1px var(--ground), 0 0 2px var(--ground), 0 0 4px var(--ground), 0 0 8px var(--ground), 0 0 14px var(--ground); }
+  @media (prefers-reduced-motion: reduce) { .dots { transition: none; } }
   main { position: relative; display: grid; justify-items: center; text-align: center; padding: 0 24px; pointer-events: none; }
   main .log { pointer-events: auto; }
   h1 { margin: 0; font: 600 22px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
@@ -32,6 +40,7 @@
 </head>
 <body>
 <canvas class="field" aria-hidden="true"></canvas>
+<canvas class="dots" aria-hidden="true"></canvas>
 <main id="boot">
   <h1 class="rise" style="--i:0" id="title">Levantando Workspaces</h1>
   <p class="rise" style="--i:1" id="detail" role="status">Arrancando el servidor.</p>
@@ -45,6 +54,10 @@
   <div class="elapsed rise" style="--i:2" id="elapsed">0:00</div>
 </main>
 <script>
+  // Cada arranque sale uno de los dos fondos de Synara, al azar; ?fondo=letras o ?fondo=templo fija uno para probar.
+  const FONDO = new URLSearchParams(location.search).get("fondo") || (Math.random() < 0.5 ? "letras" : "templo");
+  document.body.classList.add(FONDO);
+
   // Rust navega esta ventana a Workspaces apenas responden los servidores; esto solo acompaña la espera.
   (() => {
     const SLOW_MS = 45000;
@@ -89,6 +102,7 @@
   // El campo de letras, portado de AsciiWaveBackground de Synara: letras al azar que solo se ven dentro de manchas de
   // ruido que derivan; cada 20 s cambia de patrón (manchas, corrientes, anillos) y un clic suelta una onda de acento.
   (() => {
+    if (FONDO !== "letras") return;
     const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     const FONT_SIZE_PX = 10, LINE_HEIGHT_PX = 13;
     const MAX_BACKING_PIXELS = 4000000;
@@ -282,6 +296,165 @@
     addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
     resize();
     requestAnimationFrame(tick);
+  })();
+
+  // El templo, portado de EmptyChatBackdrop de Synara (estilo "temple", tema oscuro): la foto de unas ruinas tramada
+  // en puntos lima con un dither ordenado; el centro queda más tenue y un clic suelta una onda que ilumina los puntos.
+  (() => {
+    if (FONDO !== "templo") return;
+    const CELL = 2;
+    const SCENE_MIN_WIDTH = 1600, SCENE_ASPECT = 9 / 16;
+    const LEVELS = { low: 0.14, high: 0.9, max: 0.85, fade: 0.12, blur: 0.6, quietFloor: 0.15 };
+    // El suelo iluminado bajo el templo brilla más que el resto; se baja un poco.
+    const GROUND = { x: 0.55, y: 0.6, rx: 0.16, ry: 0.07, amount: 0.18 };
+    const QUIET_PAD = 60, QUIET_INNER = 0.5, QUIET_OUTER = 1.35;
+    const RIPPLE_SPEED = 0.5, RIPPLE_BAND = 26, RIPPLE_LIFETIME = 2400, RIPPLE_WOBBLE = 22, RIPPLE_STRENGTH = 0.7;
+    const HIGHLIGHT_MIX = 0.6, TROUGH_STRENGTH = 0.6, TROUGH_LAG = 30;
+    const RIPPLE_REACH = RIPPLE_BAND * 2.5 + RIPPLE_WOBBLE + TROUGH_LAG;
+    const MAX_RIPPLES = 4, RIPPLE_SETTLED = 0.04, STRAY_RADIUS = 2;
+    const BAYER = Uint8Array.from([0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+      3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21], (v) => Math.round(((v + 0.5) / 64) * 255));
+    const ACCENT = [196, 240, 112];
+    const HIGHLIGHT = ACCENT.map((c) => Math.round(c + (255 - c) * HIGHLIGHT_MIX));
+
+    const canvas = document.querySelector(".dots");
+    const ctx = canvas.getContext("2d");
+    const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
+    const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    let field = null, ripples = [], dirty = null, frame = 0;
+
+    const densityOf = (scene, cols, rows) => {
+      const scratch = document.createElement("canvas");
+      scratch.width = cols; scratch.height = rows;
+      const sctx = scratch.getContext("2d", { willReadFrequently: true });
+      const width = cols * CELL, height = rows * CELL;
+      // Cubre la ventana: en ventanas altas la escena crece para no terminar antes del borde de arriba.
+      const sceneWidth = Math.max(width, SCENE_MIN_WIDTH, height / SCENE_ASPECT), sceneHeight = sceneWidth * SCENE_ASPECT;
+      const left = (width - sceneWidth) / 2, top = height - sceneHeight;
+      sctx.imageSmoothingQuality = "high";
+      sctx.filter = `blur(${LEVELS.blur}px)`;
+      sctx.drawImage(scene, left / CELL, top / CELL, sceneWidth / CELL, sceneHeight / CELL);
+      const pixels = sctx.getImageData(0, 0, cols, rows).data;
+      const box = document.getElementById("boot").getBoundingClientRect();
+      const qx = (box.left + box.right) / 2, qy = (box.top + box.bottom) / 2;
+      const qrx = box.width / 2 + QUIET_PAD, qry = box.height / 2 + QUIET_PAD;
+      const density = new Uint8Array(cols * rows);
+      for (let row = 0; row < rows; row += 1) {
+        const y = row * CELL + CELL / 2;
+        const fade = smoothstep(top, top + sceneHeight * LEVELS.fade, y);
+        if (fade === 0) continue;
+        for (let col = 0; col < cols; col += 1) {
+          const index = row * cols + col, base = index * 4;
+          if (pixels[base + 3] === 0) continue;
+          const luminance = (0.2126 * pixels[base] + 0.7152 * pixels[base + 1] + 0.0722 * pixels[base + 2]) / 255;
+          const tone = smoothstep(LEVELS.low, LEVELS.high, luminance);
+          if (tone === 0) continue;
+          const x = col * CELL;
+          const gx = (x - width * GROUND.x) / (width * GROUND.rx), gy = (y - height * GROUND.y) / (height * GROUND.ry);
+          const ground = 1 - GROUND.amount * Math.exp(-(gx * gx + gy * gy));
+          // Detrás del texto, un óvalo casi vacío (queda el 15 %) para que el estado y el tiempo se lean.
+          const quiet = LEVELS.quietFloor + (1 - LEVELS.quietFloor) * smoothstep(QUIET_INNER, QUIET_OUTER, Math.hypot((x - qx) / qrx, (y - qy) / qry));
+          density[index] = Math.round(255 * LEVELS.max * tone * fade * quiet * ground);
+        }
+      }
+      return density;
+    };
+
+    // Dither ordenado y sin puntos sueltos (sin otro punto a 2 celdas).
+    const ditherDots = (density, cols, rows) => {
+      const dots = new Uint8Array(cols * rows);
+      for (let row = 0; row < rows; row += 1) for (let col = 0; col < cols; col += 1) {
+        const index = row * cols + col;
+        dots[index] = density[index] > BAYER[(row & 7) * 8 + (col & 7)] ? 1 : 0;
+      }
+      const clean = dots.slice();
+      for (let row = 0; row < rows; row += 1) for (let col = 0; col < cols; col += 1) {
+        const index = row * cols + col;
+        if (!dots[index]) continue;
+        let lonely = true;
+        for (let dy = -STRAY_RADIUS; dy <= STRAY_RADIUS && lonely; dy += 1) {
+          const y = row + dy;
+          if (y < 0 || y >= rows) continue;
+          for (let dx = -STRAY_RADIUS; dx <= STRAY_RADIUS; dx += 1) {
+            const x = col + dx;
+            if ((dx || dy) && x >= 0 && x < cols && dots[y * cols + x]) { lonely = false; break; }
+          }
+        }
+        if (lonely) clean[index] = 0;
+      }
+      return clean;
+    };
+
+    const paintCell = (col, row, now) => {
+      const index = row * field.cols + col;
+      let value = field.density[index] / 255, crest = 0, disturbance = 0;
+      if (ripples.length) {
+        const x = col * CELL + CELL / 2, y = row * CELL + CELL / 2;
+        for (const r of ripples) {
+          const age = now - r.start, radius = age * RIPPLE_SPEED;
+          const dx = x - r.x, dy = y - r.y, distance = Math.sqrt(dx * dx + dy * dy);
+          if (Math.abs(distance - radius) > RIPPLE_REACH) continue;
+          const angle = Math.atan2(dy, dx);
+          const wobble = RIPPLE_WOBBLE * (0.6 * Math.sin(angle * 3 + r.phaseA + age / 400) + 0.4 * Math.sin(angle * 5 + r.phaseB));
+          const offset = (distance + wobble - radius) / RIPPLE_BAND, troughOffset = offset + TROUGH_LAG / RIPPLE_BAND;
+          const life = 1 - age / RIPPLE_LIFETIME, fade = life * life;
+          const ring = Math.exp(-offset * offset) * fade;
+          crest += ring;
+          const delta = RIPPLE_STRENGTH * ring - TROUGH_STRENGTH * Math.exp(-troughOffset * troughOffset) * fade;
+          value += delta; disturbance += Math.abs(delta);
+        }
+      }
+      const bytes = field.image.data, base = index * 4;
+      const lit = Math.min(1, crest * 1.4);
+      for (let c = 0; c < 3; c += 1) bytes[base + c] = ACCENT[c] + (HIGHLIGHT[c] - ACCENT[c]) * lit;
+      const on = disturbance < RIPPLE_SETTLED ? field.dots[index] === 1 : value * 255 > BAYER[(row & 7) * 8 + (col & 7)];
+      bytes[base + 3] = on ? 255 : 0;
+    };
+    const paintRect = (rect, now) => {
+      for (let row = rect.y0; row < rect.y1; row += 1) for (let col = rect.x0; col < rect.x1; col += 1) paintCell(col, row, now);
+      ctx.putImageData(field.image, 0, 0, rect.x0, rect.y0, rect.x1 - rect.x0, rect.y1 - rect.y0);
+    };
+    const union = (a, b) => ({ x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) });
+    const rippleRect = (now) => ripples.reduce((rect, r) => {
+      const reach = (now - r.start) * RIPPLE_SPEED + RIPPLE_REACH;
+      const next = { x0: Math.max(0, Math.floor((r.x - reach) / CELL)), y0: Math.max(0, Math.floor((r.y - reach) / CELL)),
+        x1: Math.min(field.cols, Math.ceil((r.x + reach) / CELL)), y1: Math.min(field.rows, Math.ceil((r.y + reach) / CELL)) };
+      return rect ? union(rect, next) : next;
+    }, null);
+
+    const tick = (now) => {
+      frame = 0;
+      if (!field) return;
+      ripples = ripples.filter((r) => now - r.start < RIPPLE_LIFETIME);
+      const live = rippleRect(now);
+      const rect = live && dirty ? union(live, dirty) : live || dirty;
+      if (rect && rect.x1 > rect.x0 && rect.y1 > rect.y0) paintRect(rect, now);
+      dirty = live;
+      if (ripples.length || dirty) frame = requestAnimationFrame(tick);
+    };
+
+    const scene = new Image();
+    scene.src = "empty-chat-scene.jpg";
+    const build = () => {
+      const cols = Math.ceil(innerWidth / CELL), rows = Math.ceil(innerHeight / CELL);
+      const density = densityOf(scene, cols, rows);
+      canvas.width = cols; canvas.height = rows;
+      canvas.style.width = `${cols * CELL}px`; canvas.style.height = `${rows * CELL}px`;
+      field = { cols, rows, density, dots: ditherDots(density, cols, rows), image: ctx.createImageData(cols, rows) };
+      dirty = null;
+      paintRect({ x0: 0, y0: 0, x1: cols, y1: rows }, performance.now());
+      canvas.classList.add("ready");
+    };
+    scene.decode().then(build, () => {});
+
+    addEventListener("pointerup", (event) => {
+      if (!field || reduceQuery.matches || event.button !== 0 || event.target.closest("button, code")) return;
+      ripples.push({ x: event.clientX, y: event.clientY, start: performance.now(), phaseA: Math.random() * Math.PI * 2, phaseB: Math.random() * Math.PI * 2 });
+      if (ripples.length > MAX_RIPPLES) ripples.shift();
+      if (!frame) frame = requestAnimationFrame(tick);
+    });
+    let resizeTimer = 0;
+    addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => scene.complete && build(), 120); });
   })();
 </script>
 </body>
