@@ -4,10 +4,11 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
-const { z } = await import(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod"));
+const { z } = await import(pathToFileURL(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod")).href);
 
 export const ARTEFACTOS_DIRECTORY = join(homedir(), ".cache", "agentation", "artefactos");
 export const ARTEFACTO_TIPOS = ["html", "react", "svg", "mermaid", "markdown"];

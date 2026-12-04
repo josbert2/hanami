@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { basename, delimiter, dirname, join, resolve } from "node:path";
+import { IS_WINDOWS, onPath } from "./platform.mjs";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -34,11 +35,10 @@ const EDITORS = [
   { id: "cursor", label: "Cursor", command: "cursor" },
   { id: "windsurf", label: "Windsurf", command: "windsurf" },
   { id: "zed", label: "Zed", command: "zed" },
-  { id: "files", label: WSL_DISTRO ? "Explorador de archivos" : "Carpeta", command: WSL_DISTRO ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open" },
-  { id: "terminal", label: "Terminal", command: WSL_DISTRO ? "wt.exe" : process.platform === "darwin" ? "open" : "x-terminal-emulator" },
+  { id: "files", label: WSL_DISTRO || IS_WINDOWS ? "Explorador de archivos" : "Carpeta", command: WSL_DISTRO || IS_WINDOWS ? "explorer.exe" : process.platform === "darwin" ? "open" : "xdg-open" },
+  { id: "terminal", label: "Terminal", command: WSL_DISTRO || IS_WINDOWS ? "wt.exe" : process.platform === "darwin" ? "open" : "x-terminal-emulator" },
 ];
 
-const onPath = (command) => (process.env.PATH ?? "").split(delimiter).some((folder) => folder && existsSync(join(folder, command)));
 // Revisar el PATH es síncrono y en WSL cruza a /mnt/c (unos 0,8 s que congelaban el servidor entero en cada pedido
 // del entorno): se calcula una vez y se guarda diez minutos.
 const EDITORS_TTL_MS = 10 * 60 * 1000;
@@ -57,6 +57,7 @@ const launchArgs = async (editorId, path) => {
   }
   if (editorId === "terminal") {
     if (WSL_DISTRO) return ["wt.exe", ["-w", "0", "new-tab", "wsl.exe", "-d", WSL_DISTRO, "--cd", path]];
+    if (IS_WINDOWS) return ["wt.exe", ["-w", "0", "new-tab", "-d", path]];
     if (process.platform === "darwin") return ["open", ["-a", "Terminal", path]];
     return ["x-terminal-emulator", ["--working-directory", path]];
   }
@@ -67,7 +68,11 @@ const launchArgs = async (editorId, path) => {
 // Detached and without a shell: the editor outlives the request (and the server), and the path is never parsed.
 const launch = (command, args, cwd) =>
   new Promise((resolvePromise, reject) => {
-    const child = spawn(command, args, { cwd, detached: true, stdio: "ignore" });
+    // On Windows `code`, `cursor`… are .cmd wrappers, which only start through the shell (args quoted for it).
+    const viaShell = IS_WINDOWS && !command.endsWith(".exe");
+    const child = viaShell
+      ? spawn(command, args.map((arg) => `"${arg}"`), { cwd, detached: true, stdio: "ignore", shell: true, windowsHide: true })
+      : spawn(command, args, { cwd, detached: true, stdio: "ignore" });
     child.once("error", reject);
     child.once("spawn", () => {
       child.unref();

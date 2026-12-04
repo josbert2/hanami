@@ -3,11 +3,12 @@
 // habilidades y conectores) y en su propia sesión de esa sala, que se retoma en el turno siguiente. Si un bot nombra
 // a otro con @, el moderador le pasa el turno.
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { relative } from "node:path";
 import { createSdkMcpServer, query, tool } from "@anthropic-ai/claude-agent-sdk";
 import { botMcpServers, listBotGroups, listBots, updateBotGroup } from "./bots.mjs";
 
-const { z } = await import(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod"));
+const { z } = await import(pathToFileURL(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod")).href);
 
 const TURNS_PER_RUN = 8;
 const TURN_TIMEOUT_MS = 4 * 60_000;

@@ -14,6 +14,7 @@ import * as fsPromises from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { IS_WINDOWS, killTree, shellFor } from "./platform.mjs";
 import { deleteSession, forkSession, getSessionMessages, listSessions, query, renameSession } from "@anthropic-ai/claude-agent-sdk";
 import { AUTO_MODEL, MODELS_WITHOUT_EFFORT, pickModelFor, routeModel } from "./model-router.mjs";
 import { WAKE_PROMPT, agentNameFor, startAgentationBridge, teamAgentNameFor } from "./agentation.mjs";
@@ -2188,7 +2189,8 @@ const terminalSnapshot = (terminal) => ({
 
 const startTerminal = (terminal) => {
   // Its own process group, so stopping it also stops whatever it started (vite, artisan…).
-  const child = spawn("bash", ["-lc", terminal.command], {
+  const [shell, shellArgs] = shellFor(terminal.command);
+  const child = spawn(shell, shellArgs, {
     cwd: terminal.cwd,
     env: { ...process.env, FORCE_COLOR: "0", CI: "", PYTHONUNBUFFERED: "1" },
     detached: true,
@@ -2222,13 +2224,9 @@ const stopTerminal = (terminal) =>
     const child = terminal.child;
     if (!child || terminal.status !== "running") return resolveStop();
     child.once("exit", () => resolveStop());
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {}
+    killTree(child);
     setTimeout(() => {
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {}
+      killTree(child, "SIGKILL");
       resolveStop();
     }, 3000);
   });
@@ -2240,11 +2238,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
     for (const warm of warmPool) closeWarm(warm);
     closeAllPx0();
-    for (const terminal of terminals.values()) {
-      try {
-        process.kill(-terminal.child.pid, "SIGTERM");
-      } catch {}
-    }
+    for (const terminal of terminals.values()) killTree(terminal.child);
     // What hasn't reached the other PCs yet goes up before closing (never more than a few seconds).
     await flushSync();
     process.exit(0);
@@ -3743,6 +3737,7 @@ const detectInFolder = (folder) => {
 // Listening ports whose process works inside the project (its cwd), read from `ss` and /proc; not those of a workspace
 // nested inside it. The port in APP_URL wins (a Laravel page, not its Vite assets), then front-end folders.
 const runningDevUrl = (projectPath, nestedPaths) => {
+  if (IS_WINDOWS) return null;
   let listing = "";
   try {
     listing = execFileSync("ss", ["-ltnpH"], { encoding: "utf8", timeout: 2000 });
