@@ -31,7 +31,7 @@
   & #workspace-list .ws-open-card .session-row[aria-current="true"] { box-shadow: inset 0 0 0 1px rgba(250, 250, 250, .06); }
   & #workspace-list .ws-open-card .session-row[aria-current="true"] .session-node:not(.is-live, .is-approval, .is-question, .is-new) { display: block; background: #d4f36b; box-shadow: none; }
   & #workspace-list .ws-open-card .session-row .session-when { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; font-variant-numeric: tabular-nums; }
-  & #workspace-list .ws-open-card .session-row .session-extra { color: rgba(250, 250, 250, .38); }
+  & #workspace-list .ws-open-card .session-row .session-extra { color: rgba(250, 250, 250, .62); }
   & #workspace-list .ws-open-card :is(.session-empty, .session-more) { padding-left: 40px; }
 }
 :root:root:is([data-pref-sidebar-mini="off"], :not([data-pref-session-tabs="on"])) .app > .sidebar.has-nav #workspace-list .ws-open-card .session-row::before { content: none; }

@@ -45,6 +45,8 @@ export const APPEARANCE_DEFAULTS = {
   // Fondo del chat: an image behind the whole thread ("off" or a CHAT_BACKDROPS id), how strong it shows and the
   // overlay on top so the text stays readable.
   chatBg: "off",
+  // Barra lateral: "workspaces" (por categoría) o "chats" (todas las sesiones sueltas en una lista).
+  sidebarView: "workspaces",
   chatBgOpacity: 70,
   chatBgOverlay: "dim",
   chatBgOverlayStrength: 50,
@@ -223,6 +225,11 @@ export const PINNED_ASK_MODES = [
 export const SESSION_STYLE_OPTIONS = [
   { id: "list", label: "Lista" },
   { id: "cards", label: "Tarjetas" },
+];
+
+export const SIDEBAR_VIEW_OPTIONS = [
+  { id: "workspaces", label: "Por workspace" },
+  { id: "chats", label: "Chats sueltos" },
 ];
 
 export const COMPACT_OPTIONS = [

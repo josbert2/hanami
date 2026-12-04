@@ -24,6 +24,8 @@ import "./styles/palette-glass.css";
 import "./styles/subagent-card.css";
 import "./styles/permission-term.css";
 import "./styles/sidebar-session-card.css";
+import "./styles/sidebar-group-live.css";
+import "./styles/sidebar-card-motion.css";
 import "./styles/local-file-chip.css";
 import "./styles/sidebar-premium.css";
 import "./styles/bot-working.css";

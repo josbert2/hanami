@@ -1,6 +1,6 @@
 /* The right-hand bar and the frame in #08090B, the color of the tab bar, so rail, tabs and this bar read as one frame. */
 .app { background: #08090b; }
-.tool-rail { flex: none; width: 52px; box-sizing: border-box; padding-right: 8px !important; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 14px; background: #08090b; border-left: 1px solid var(--hairline); }
+.tool-rail { flex: none; width: 45px; box-sizing: border-box; padding-inline: 0 !important; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0 14px; background: #08090b; border-left: 1px solid var(--hairline); }
 /* Fuera de Workspaces el riel queda solo con Vistas, abajo: el hueco lo empuja. Los slots siguen montados (el header
    los vuelve a usar al volver), solo ocultos. */
 body:not([data-view="workspaces"]) .tool-rail > :not(.tool-rail-gap, .tool-rail-views) { display: none; }

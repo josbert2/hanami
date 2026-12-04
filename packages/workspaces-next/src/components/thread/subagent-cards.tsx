@@ -10,18 +10,18 @@ import { useThreadUiStore } from "./thread-ui-store";
 import { useEnterClass } from "./use-enter-class";
 import type { SubagentCardData } from "./utils/subagent-card";
 
-const PILLS: Record<TaskRowStatus, { className: string; label: string }> = {
-  pending: { className: "subagent-pill is-running", label: "En cola" },
-  running: { className: "subagent-pill is-running", label: "Trabajando" },
-  done: { className: "subagent-pill is-done", label: "Completada" },
-  failed: { className: "subagent-pill is-failed", label: "Falló" },
+const PILLS: Record<TaskRowStatus, { label: string }> = {
+  pending: { label: "En cola" },
+  running: { label: "Trabajando" },
+  done: { label: "Completada" },
+  failed: { label: "Falló" },
 };
 
 const stepsLabel = (count: number) => (count ? `${count} paso${count === 1 ? "" : "s"}` : "Sin herramientas");
 
-// A subagent in the thread (mockup manual-20261116-1500-tarjeta-subagente, variante 2): who and what on top, the result
-// in two lines without opening it, and a foot with the steps and the toggle. Open, it lists the last steps and the
-// full answer.
+// A subagent in the thread (mockup manual-20261204-2000-subagente-variantes, variante 2 «Lo que hace, primero»): who and
+// the task small on top, what it is doing now as the headline with the two steps before under it, and the status in the
+// foot. Done, the task is the headline with the result in two lines; open, the last steps and the full answer.
 const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: number }) => {
   const { enterClass, onAnimationEnd } = useEnterClass(`subagent-${card.key}`);
   const isOpen = useThreadUiStore((state) => state.openTaskRows[card.key] ?? false);
@@ -32,6 +32,9 @@ const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: num
   const bots = useQuery({ ...botsQuery, enabled: card.bot !== undefined }).data?.bots;
   const wanted = card.bot?.trim().toLocaleLowerCase();
   const bot = wanted ? bots?.find((candidate) => candidate.id === wanted || candidate.name.toLocaleLowerCase() === wanted) : undefined;
+  // Corriendo, el último paso es el que está en curso; los dos de antes quedan debajo, el más reciente arriba.
+  const current = isRunning && card.bot === undefined ? card.steps.at(-1) : undefined;
+  const previous = isRunning && card.bot === undefined ? card.steps.slice(-3, -1).reverse() : [];
   const outputHtml = useMemo(() => (isOpen && card.output ? renderMarkdown(card.output) : ""), [isOpen, card.output]);
   return (
     <div className={`subagent-card${enterClass}`} onAnimationEnd={onAnimationEnd} data-open={isOpen} data-status={card.status} style={{ "--stagger": `${index * TASK_STAGGER_MS}ms` }}>
@@ -41,18 +44,39 @@ const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: num
             <img className={`subagent-bot${isRunning ? " is-working" : ""}`} src={botImage(bot)} alt="" style={{ background: bot.color ?? "#262626" }} />
           ) : card.agent ? <AgentAvatarCanvas avatar={card.agent.avatar ?? {}} sizePx={TASK_AGENT_AVATAR_PX} hasInlineSize={false} className={`task-agent${isRunning ? " is-working" : ""}`} title={card.agent.name} /> : <span className="subagent-avatar-blank" />}
         </span>
-        <span className="subagent-name">{bot?.name ?? card.name}</span>
-        <span className={pill.className}>
-          {isRunning ? <i className="subagent-spin" aria-hidden="true" /> : null}
-          {pill.label}
-        </span>
-      </div>
-      <div className="subagent-task">{card.task}</div>
-      {isRunning ? (
-        <div className="subagent-bar" aria-hidden="true">
-          <i />
+        <div className="subagent-head">
+          <div className="subagent-who">
+            <b>{bot?.name ?? card.name}</b>
+            {isRunning ? (
+              <>
+                <span className="subagent-sep">·</span>
+                <span className="subagent-task">{card.task}</span>
+              </>
+            ) : null}
+          </div>
+          {/* Lo que hace ahora es el titular; cambia con una transición cada vez que pasa a otro paso. */}
+          {isRunning ? (
+            <div className="subagent-hero" aria-live="polite">
+              <span key={card.stepCount} className="subagent-hero-text">{current?.label ?? card.current}</span>
+              {current?.meta ? <span key={`m${card.stepCount}`} className="subagent-hero-meta">{current.meta}</span> : null}
+            </div>
+          ) : (
+            <div className="subagent-hero">
+              <span className="subagent-hero-text">{card.task}</span>
+            </div>
+          )}
         </div>
-      ) : card.summary && !isOpen ? (
+      </div>
+      {isRunning && previous.length ? (
+        <div className="subagent-trail">
+          {previous.map((step, stepIndex) => (
+            <div key={`${card.stepCount}-${stepIndex}`} className={`subagent-trail-row${step.isFailed ? " is-failed" : ""}${stepIndex ? " is-old" : ""}`}>
+              {step.isFailed ? <TaskXIcon /> : <TaskCheckIcon />}
+              <span>{[step.label, step.meta].filter(Boolean).join(" ")}</span>
+            </div>
+          ))}
+        </div>
+      ) : !isRunning && card.summary && !isOpen ? (
         <div className="subagent-summary">{card.summary}</div>
       ) : null}
       {canOpen ? (
@@ -72,7 +96,11 @@ const SubagentCard = memo(({ card, index }: { card: SubagentCardData; index: num
         </div>
       ) : null}
       <div className="subagent-foot">
-        <span className="subagent-meta">{card.bot !== undefined ? (isRunning ? card.current : (card.foot ?? "Turno en la sala")) : isRunning ? `Paso ${card.stepCount + 1} · ${card.current}` : stepsLabel(card.stepCount)}</span>
+        <span className="subagent-meta">
+          <span className={`subagent-state is-${card.status}`}>{pill.label}</span>
+          <span className="subagent-sep">·</span>
+          {card.bot !== undefined ? (isRunning ? "Turno en la sala" : (card.foot ?? "Turno en la sala")) : isRunning ? `paso ${Math.max(card.stepCount, 1)}` : stepsLabel(card.stepCount)}
+        </span>
         {canOpen && !isRunning ? (
           <button type="button" className={isOpen ? "subagent-toggle is-on" : "subagent-toggle"} aria-expanded={isOpen} onClick={() => setToggle("openTaskRows", card.key, !isOpen)}>
             {isOpen ? "Ocultar" : card.steps.length ? "Ver pasos" : "Ver respuesta"}

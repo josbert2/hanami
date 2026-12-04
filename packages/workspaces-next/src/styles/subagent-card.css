@@ -1,25 +1,47 @@
-/* Subagent card in the thread (mockup manual-20261116-1500-tarjeta-subagente, variante 2): two floors, the result
-   readable without opening it, the status only in the pill. */
+/* Subagent card in the thread (mockup manual-20261204-2000-subagente-variantes, variante 2 «Lo que hace, primero»):
+   the current action as the headline, the two steps before under it, the status in the foot. */
 .subagent-cards { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 560px; margin-top: 10px; }
 .subagent-card { overflow: hidden; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hairline); }
 .subagent-card.enter { animation: fade-up 450ms cubic-bezier(0.23, 1, 0.32, 1) var(--stagger, 0ms) both; }
 .subagent-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; }
 .subagent-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
 .subagent-avatar-blank { width: 22px; height: 22px; border-radius: 7px; background: var(--hairline-strong); }
-.subagent-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
-.subagent-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500; }
-.subagent-pill.is-running { background: color-mix(in srgb, var(--state-working) 12%, transparent); color: var(--state-working); }
-.subagent-pill.is-done { background: color-mix(in srgb, var(--state-done) 14%, transparent); color: var(--state-done); }
-.subagent-pill.is-failed { background: color-mix(in srgb, var(--state-error) 14%, transparent); color: var(--state-error); }
-.subagent-spin { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; animation: spin 0.9s linear infinite; }
-.subagent-task { padding: 5px 14px 0 48px; font-size: 13px; color: var(--ink); }
+.subagent-top { align-items: flex-start; }
+.subagent-avatar { margin-top: 1px; }
+.subagent-head { flex: 1; min-width: 0; }
+.subagent-who { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; color: var(--dim-3); white-space: nowrap; }
+.subagent-who b { flex: none; color: var(--ink); font-weight: 600; }
+.subagent-task { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.subagent-sep { flex: none; color: color-mix(in srgb, var(--dim-3) 55%, transparent); }
+.subagent-hero { display: grid; min-width: 0; padding-top: 2px; }
+.subagent-hero-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 500; letter-spacing: -0.005em; color: var(--ink); }
+.subagent-hero-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; font-family: var(--mono); font-size: 11.5px; color: var(--dim-3); }
 .subagent-summary {
-  margin: 4px 14px 0 48px; font-size: 12.5px; line-height: 1.45; color: var(--dim);
+  margin: 6px 14px 0 48px; font-size: 12.5px; line-height: 1.45; color: var(--dim);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.subagent-bar { height: 3px; margin: 9px 14px 0 48px; overflow: hidden; border-radius: 999px; background: var(--hairline-strong); }
-.subagent-bar i { display: block; width: 40%; height: 100%; border-radius: inherit; background: var(--state-working); animation: subagent-slide 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-@keyframes subagent-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+/* Los dos pasos de antes, bajo el titular; el más viejo más tenue. */
+.subagent-trail { display: flex; flex-direction: column; gap: 6px; margin: 12px 14px 0 48px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--hairline); }
+.subagent-trail-row { display: grid; grid-template-columns: 14px minmax(0, 1fr); align-items: center; gap: 8px; font-size: 12.5px; color: var(--dim-3); }
+.subagent-trail-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subagent-trail-row svg { width: 12px; height: 12px; stroke-width: 3; color: var(--state-done); }
+.subagent-trail-row.is-old { opacity: 0.55; }
+.subagent-trail-row.is-failed { color: var(--state-error); opacity: 1; }
+.subagent-trail-row.is-failed svg { color: var(--state-error); }
+.subagent-state { font-weight: 500; }
+.subagent-state.is-running, .subagent-state.is-pending { color: var(--state-working); }
+.subagent-state.is-done { color: var(--state-done); }
+.subagent-state.is-failed { color: var(--state-error); }
+.subagent-meta .subagent-sep { margin: 0 6px; }
+/* Cambio de paso: el titular nuevo entra desde abajo y la fila de antes baja a su lugar. */
+@media (prefers-reduced-motion: no-preference) {
+  .subagent-hero-text, .subagent-hero-meta { animation: subagent-step-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .subagent-hero-meta { animation-delay: 40ms; }
+  .subagent-trail-row { animation: subagent-trail-in 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .subagent-trail-row.is-old { animation-delay: 50ms; }
+}
+@keyframes subagent-step-in { from { opacity: 0; translate: 0 6px; filter: blur(2px); } }
+@keyframes subagent-trail-in { from { opacity: 0; translate: 0 -4px; } }
 
 .subagent-detail { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 300ms cubic-bezier(0.23, 1, 0.32, 1), opacity 300ms cubic-bezier(0.23, 1, 0.32, 1); }
 .subagent-card[data-open="true"] .subagent-detail { grid-template-rows: 1fr; opacity: 1; }
@@ -47,7 +69,6 @@
 .subagent-toggle.is-on .task-chevron { transform: rotate(180deg); }
 :root[data-scheme="light"] .subagent-output { background: rgb(0 0 0 / 0.04); }
 :root[data-scheme="light"] .subagent-toggle:hover, :root[data-scheme="light"] .subagent-toggle.is-on { background: rgb(0 0 0 / 0.05); }
-@media (prefers-reduced-motion: reduce) { .subagent-bar i, .subagent-spin { animation: none; } }
 .subagent-output > :first-child { margin-top: 0; }
 .subagent-output > :last-child { margin-bottom: 0; }
 .subagent-output :is(p, li) { font-size: 12.5px; line-height: 1.5; }

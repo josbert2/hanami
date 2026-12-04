@@ -1,3 +1,4 @@
+import { CardHoverPill } from "./card-hover-pill";
 import { useQuery } from "@tanstack/react-query";
 import { WorkspaceListSkeleton } from "@/components/shell/app-skeletons";
 import { useNavigate } from "@tanstack/react-router";
@@ -16,6 +17,7 @@ import { useBackgroundStore } from "@/live/background-store";
 import { useRunsStore } from "@/live/runs-store";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
+import { ChatList } from "./chat-list";
 import { GroupHeader } from "./group-header";
 import { SettingsLinesIcon } from "@/components/bots/bot-icons";
 import { useWorkspaceDrop } from "./use-workspace-drop";
@@ -86,6 +88,7 @@ export const WorkspaceList = () => {
   // Narrow sidebar (session tabs on): only the Mochis show, so the name goes in the tooltip.
   const miniListRef = useRef<HTMLElement | null>(null);
   const isMini = useAppearanceStore((state) => state.values.sessionTabs === "on" && state.values.sidebarMini !== "off");
+  const sidebarView = useAppearanceStore((state) => state.values.sidebarView);
 
   useEffect(() => {
     if (sessions.data) noteSessionsBaseline(sessions.data);
@@ -145,11 +148,13 @@ export const WorkspaceList = () => {
   const renderRow = (workspace: Workspace) => {
     const isCurrent = workspace.id === currentWorkspaceId;
     const currentSessions = isCurrent ? (sessions.data ?? []) : [];
-    const hasSublist = Boolean(isCurrent && currentSessions.length && !sessionsCollapsed);
+    // The card stays while collapsed so the sessions can fold away with an animation instead of vanishing.
+    const hasSublist = Boolean(isCurrent && currentSessions.length);
     // The open workspace and its sessions read as one card (no connector lines), see sidebar-session-card.css.
     const Wrap = hasSublist ? "div" : Fragment;
     return (
-      <Wrap key={workspace.id} {...(hasSublist && { className: "ws-open-card" })}>
+      <Wrap key={workspace.id} {...(hasSublist && { className: sessionsCollapsed ? "ws-open-card is-collapsed" : "ws-open-card" })}>
+        {hasSublist ? <CardHoverPill /> : null}
         <WorkspaceRow
           workspace={workspace}
           runState={workspaceRunState(live, workspace.id)}
@@ -169,7 +174,13 @@ export const WorkspaceList = () => {
           onTogglePin={onTogglePin}
           onSettings={openWorkspaceSettings}
         />
-        {hasSublist ? <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} /> : null}
+        {hasSublist ? (
+          <div className="session-collapse" inert={sessionsCollapsed}>
+            <div>
+              <SessionSublist workspace={workspace} sessions={currentSessions} currentSessionId={currentSessionId} now={now} onOpen={openSession} />
+            </div>
+          </div>
+        ) : null}
         {renderWorktrees(workspace)}
       </Wrap>
     );
@@ -237,6 +248,8 @@ export const WorkspaceList = () => {
 
   // First load: Skullet draws the list's shape until the workspaces arrive.
   if (workspaces.isPending) return <WorkspaceListSkeleton />;
+  // Ajustes → Barra lateral → Vista «Chats sueltos»: una sola lista de chats en vez de los workspaces por categoría.
+  if (sidebarView === "chats" && !isMini) return <ChatList workspaces={shown} />;
 
   const temporalSection = temporal.length ? (
     <div className="ws-temp" role="group" aria-label="Emular: se borran solos">
