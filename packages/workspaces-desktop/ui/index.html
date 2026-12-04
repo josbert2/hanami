@@ -5,22 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Workspaces</title>
 <style>
-  :root { color-scheme: dark; --ground: #141414; --ink: #ededed; --dim: #8a8a8a; --faint: #5c5c5c; --accent: #8e61e3; --accent-ink: #b99bf2; --hair: rgba(255, 255, 255, 0.07); --spring: cubic-bezier(0.22, 1, 0.36, 1); }
+  :root { color-scheme: dark; --ground: #141414; --ink: #ededed; --dim: #8a8a8a; --faint: #5c5c5c; --accent: rgb(196 240 112); --spring: cubic-bezier(0.22, 1, 0.36, 1); }
   html, body { height: 100%; margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   body { display: grid; place-items: center; overflow: hidden; }
-  main { display: grid; justify-items: center; text-align: center; padding: 0 24px; }
-  /* El equipo: Mochi al centro despierta a los bots de los lados (mochi-engine.js, el motor de Mochi). */
-  .team { position: relative; width: 460px; height: 210px; }
-  .team canvas { position: absolute; inset: 0; width: 460px; height: 210px; cursor: pointer; }
-  .floor { position: absolute; left: 10px; right: 10px; bottom: 22px; height: 1px; background: var(--hair); }
-  .names { position: absolute; left: 0; right: 0; bottom: 0; height: 18px; }
-  .names span { position: absolute; top: 0; width: 80px; margin-left: -40px; font-size: 11.5px; line-height: 18px; color: var(--faint); opacity: 0.55; transition: color 300ms var(--spring), opacity 300ms var(--spring); }
-  .names span.on { color: var(--ink); opacity: 1; }
-  .names span.mochi { color: var(--accent-ink); opacity: 1; }
-  h1 { margin: 18px 0 0; font: 600 22px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
+  /* El campo de letras (el fondo vacío de Synara): toda la ventana, por detrás; un clic suelta una onda lima. */
+  .field { position: fixed; inset: 0; width: 100%; height: 100%; font-family: "Cascadia Code", ui-monospace, Consolas, monospace; }
+  main { position: relative; display: grid; justify-items: center; text-align: center; padding: 0 24px; pointer-events: none; }
+  main .log { pointer-events: auto; }
+  h1 { margin: 0; font: 600 22px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
   p { margin: 8px 0 0; max-width: 360px; color: var(--dim); text-wrap: pretty; }
   .elapsed { margin-top: 14px; font: 500 12px/1 "Cascadia Code", ui-monospace, Consolas, monospace; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .log { display: none; align-items: center; gap: 4px; margin-top: 14px; padding: 4px 4px 4px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+  .log { display: none; align-items: center; gap: 4px; margin-top: 14px; padding: 4px 4px 4px 12px; border-radius: 10px; background: rgba(20, 20, 20, 0.85); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
   .slow .log { display: inline-flex; }
   .log code { font: 12px "Cascadia Code", ui-monospace, Consolas, monospace; color: var(--ink); }
   .log button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--dim); cursor: pointer; }
@@ -28,7 +23,7 @@
   .log svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .log .check { display: none; }
   .log button.done .copy { display: none; }
-  .log button.done .check { display: block; color: var(--accent-ink); }
+  .log button.done .check { display: block; color: var(--accent); }
   @media (prefers-reduced-motion: no-preference) {
     .rise { animation: rise 260ms var(--spring) both; animation-delay: calc(var(--i, 0) * 60ms); }
   }
@@ -36,16 +31,10 @@
 </style>
 </head>
 <body>
+<canvas class="field" aria-hidden="true"></canvas>
 <main id="boot">
-  <div class="team rise" style="--i:0">
-    <div class="floor"></div>
-    <canvas aria-label="Mochi despierta a Nala, Poteto, Mentor y Director" role="img"></canvas>
-    <div class="names" aria-hidden="true">
-      <span style="left:50px">Nala</span><span style="left:140px">Poteto</span><span class="mochi" style="left:230px">Mochi</span><span style="left:320px">Mentor</span><span style="left:410px">Director</span>
-    </div>
-  </div>
-  <h1 class="rise" style="--i:1" id="title">Levantando Workspaces</h1>
-  <p class="rise" style="--i:2" id="detail" role="status">Despertando al equipo.</p>
+  <h1 class="rise" style="--i:0" id="title">Levantando Workspaces</h1>
+  <p class="rise" style="--i:1" id="detail" role="status">Arrancando el servidor.</p>
   <div class="log">
     <code>/tmp/workspaces-desktop-*.log</code>
     <button type="button" id="copy" aria-label="Copiar ruta" title="Copiar ruta">
@@ -53,20 +42,16 @@
       <svg class="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
     </button>
   </div>
-  <div class="elapsed rise" style="--i:3" id="elapsed">0:00</div>
+  <div class="elapsed rise" style="--i:2" id="elapsed">0:00</div>
 </main>
-<script src="mochi-engine.js"></script>
 <script>
-  // Rust navega esta ventana a Workspaces apenas responden los dos servidores; esto solo acompaña la espera.
-  // Mochi despierta por turno a los demás bots (un pulso por su hilo), celebran y vuelve a empezar. A los 45 s todos
-  // se cansan y se duermen, y aparece dónde quedan los logs.
+  // Rust navega esta ventana a Workspaces apenas responden los servidores; esto solo acompaña la espera.
   (() => {
     const SLOW_MS = 45000;
     const boot = document.getElementById("boot");
     const title = document.getElementById("title");
     const status = document.getElementById("detail");
     const elapsed = document.getElementById("elapsed");
-    const names = [...document.querySelectorAll(".names span:not(.mochi)")];
     const started = Date.now();
     setInterval(() => {
       const seconds = Math.floor((Date.now() - started) / 1000);
@@ -79,9 +64,7 @@
       setTimeout(() => button.classList.remove("done"), 1600);
     });
 
-    let isSlow = false;
     const goSlow = () => {
-      isSlow = true;
       boot.classList.add("slow");
       title.textContent = "Está tardando más de lo normal";
       status.textContent = "Sigo intentando. Los logs quedan en WSL.";
@@ -101,123 +84,204 @@
     };
     if (location.hash === "#sin-wsl") noWsl();
     addEventListener("hashchange", () => location.hash === "#sin-wsl" && noWsl());
+  })();
 
-    const Engine = window.MochiEngine?.BotEngine;
-    if (!Engine) return;
-    const canvas = document.querySelector(".team canvas");
+  // El campo de letras, portado de AsciiWaveBackground de Synara: letras al azar que solo se ven dentro de manchas de
+  // ruido que derivan; cada 20 s cambia de patrón (manchas, corrientes, anillos) y un clic suelta una onda de acento.
+  (() => {
+    const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    const FONT_SIZE_PX = 10, LINE_HEIGHT_PX = 13;
+    const MAX_BACKING_PIXELS = 4000000;
+    const AMBIENT_FRAME_MS = 1000 / 15, RIPPLE_FRAME_MS = 1000 / 40;
+    const IDLE_SCRAMBLE_RATE = 0.025, RIPPLE_SCRAMBLE_RATE = 0.35;
+    const RIPPLE_SPEED = 0.55, RIPPLE_BAND = 30, RIPPLE_LIFETIME = 2600, MAX_RIPPLES = 6, RIPPLE_WOBBLE = 34;
+    const PATCH_LOW = 0.4, PATCH_HIGH = 0.78, INK_ALPHA_MAX = 0.18;
+    const QUIET_PAD = 60, QUIET_INNER = 0.5, QUIET_OUTER = 1.35;
+    const PATTERN_MS = 20000, CROSSFADE_MS = 4000, FIELD_STEP = 2, REVEAL_MS = 1200;
+    const PATTERNS = [
+      { scaleX: 190, scaleY: 150, driftX: 0.1, driftY: -0.06, waveX: 0.8, waveY: 0.6, waveLength: 70, waveSpeed: 1.3, radial: false },
+      { scaleX: 360, scaleY: 80, driftX: 0.16, driftY: 0.01, waveX: 0.25, waveY: 1, waveLength: 38, waveSpeed: 1.8, radial: false },
+      { scaleX: 150, scaleY: 150, driftX: -0.06, driftY: 0.09, waveX: 0, waveY: 0, waveLength: 55, waveSpeed: 1.5, radial: true },
+    ];
+    const INK = "#ededed";
+    const ACCENT = "rgb(196, 240, 112)";
+
+    const canvas = document.querySelector(".field");
     const ctx = canvas.getContext("2d");
     const reduceQuery = matchMedia("(prefers-reduced-motion: reduce)");
-    const DPR = Math.min(2, window.devicePixelRatio || 1);
-    const W = 460, H = 210, FLOOR = 188;
-    canvas.width = W * DPR; canvas.height = H * DPR;
-    const make = (x, size, color, name) => { const engine = new Engine(); if (color) engine.bodyColor = color; return { e: engine, x, size, name }; };
-    const mochi = make(230, 128, null, "Mochi");
-    const bots = [
-      make(50, 78, [0.96, 0.64, 0.78], "Nala"),
-      make(140, 78, [0.95, 0.75, 0.38], "Poteto"),
-      make(320, 78, [0.45, 0.8, 0.64], "Mentor"),
-      make(410, 78, [0.47, 0.63, 0.98], "Director"),
-    ];
-    const all = [mochi, ...bots];
-    const PERIOD = 9000;
-    // De adentro hacia afuera, alternando lados.
-    const ORDER = [1, 2, 0, 3];
-    const WAKE_AT = [0.1, 0.27, 0.44, 0.61];
-    const PULSE = 0.07;
 
-    const sleepAll = () => {
-      bots.forEach((bot, index) => { bot.e.setPermanentEmote(null); bot.e.setState("sleeping", true); names[index].classList.remove("on"); });
-      mochi.e.setPermanentEmote(null);
-      mochi.e.setState("working", true);
-      status.textContent = "Despertando al equipo.";
+    const surface = (w, h) => {
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, w); c.height = Math.max(1, h);
+      return { canvas: c, ctx: c.getContext("2d") };
     };
-    const wake = (index) => {
-      const bot = bots[index];
-      bot.e.setState("idle", true);
-      bot.e.triggerEmote("surprised", 0.7);
-      setTimeout(() => !isSlow && bot.e.triggerEmote("happy", 1.2), 700);
-      names[index].classList.add("on");
-      status.textContent = `${bot.name} ya está.`;
+    const mask = (cols, rows) => { const s = surface(cols, rows); return { ...s, image: s.ctx.createImageData(cols, rows) }; };
+    const randomGlyph = () => Math.floor(Math.random() * GLYPHS.length);
+    const hash3 = (x, y, z) => {
+      let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     };
-    const cues = [
-      [0, sleepAll],
-      ...ORDER.map((index, n) => [WAKE_AT[n] - PULSE, () => { mochi.e.lookX = bots[index].x < mochi.x ? -0.9 : 0.9; mochi.e.lookY = 0.3; status.textContent = `Despertando a ${bots[index].name}…`; }]),
-      ...ORDER.map((index, n) => [WAKE_AT[n], () => wake(index)]),
-      [0.76, () => { all.forEach((bot) => bot.e.setState("finished", true)); mochi.e.triggerEmote("proud", 1.6); mochi.e.lookX = 0; mochi.e.lookY = 0; status.textContent = "El equipo está listo."; }],
-      [0.84, () => bots.forEach((bot, n) => setTimeout(() => !isSlow && bot.e.triggerEmote("love", 1.2), n * 120))],
-    ];
-    // Tardando: Mochi cansado y sudando, los demás se quedan dormidos.
-    const tired = () => {
-      bots.forEach((bot, index) => { bot.e.setPermanentEmote(null); bot.e.setState("sleeping", true); names[index].classList.remove("on"); });
-      mochi.e.setPermanentEmote(null);
-      mochi.e.setState("ratelimit", true);
-      mochi.e.lookX = 0; mochi.e.lookY = 0;
+    const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const plane = (x0, y0, z, fx, fy) => lerp(lerp(hash3(x0, y0, z), hash3(x0 + 1, y0, z), fx), lerp(hash3(x0, y0 + 1, z), hash3(x0 + 1, y0 + 1, z), fx), fy);
+    const noise3 = (x, y, z) => {
+      const x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
+      const fx = smoothstep(0, 1, x - x0), fy = smoothstep(0, 1, y - y0);
+      return lerp(plane(x0, y0, z0, fx, fy), plane(x0, y0, z0 + 1, fx, fy), smoothstep(0, 1, z - z0));
     };
-    const stillPose = () => {
-      bots.forEach((bot, index) => { bot.e.setState("idle", true); names[index].classList.add("on"); });
-      mochi.e.setState("idle", true);
+    const sample = (p, x, y, cx, cy, t) => {
+      const n = 0.68 * noise3(x / p.scaleX + t * p.driftX, y / p.scaleY + t * p.driftY, t * 0.18) + 0.32 * noise3(x / 70 - t * 0.08, y / 52, t * 0.35 + 17);
+      const band = p.radial ? Math.hypot(x - cx, y - cy) : x * p.waveX + y * p.waveY;
+      const wave = 0.5 + 0.5 * Math.sin(band / p.waveLength - t * p.waveSpeed + n * 5);
+      return { patch: smoothstep(PATCH_LOW, PATCH_HIGH, n + 0.1 * (wave - 0.5)), wave };
     };
 
-    const pulseOf = (phase) => {
-      for (let n = 0; n < ORDER.length; n += 1) {
-        const from = WAKE_AT[n] - PULSE;
-        if (phase >= from && phase < WAKE_AT[n]) return { index: ORDER[n], at: (phase - from) / PULSE };
-      }
-      return null;
-    };
-    const anchor = (bot) => ({ x: bot.x, y: FLOOR - bot.size * 0.34 });
-    const drawBot = (bot) => {
-      ctx.save();
-      ctx.translate(bot.x - bot.size / 2, FLOOR - bot.size * 0.84);
-      bot.e.draw(ctx, bot.size, bot.size);
-      ctx.restore();
+    const fontFamily = getComputedStyle(canvas).fontFamily || "monospace";
+    let dpr = 1, width = 0, height = 0, atlas = null, field = null, revealStart = null, lastFrame = 0;
+    let ripples = [];
+    const startMs = performance.now();
+    const seed = Math.random() * 1000;
+    const firstPattern = Math.floor(Math.random() * PATTERNS.length);
+
+    const drawGlyph = (index) => {
+      const { cols, cellW, cellH, layerCtx, glyphs } = field;
+      const x = (index % cols) * cellW, y = Math.floor(index / cols) * cellH;
+      layerCtx.clearRect(x, y, cellW, cellH);
+      layerCtx.drawImage(atlas, glyphs[index] * cellW, 0, cellW, cellH, x, y, cellW, cellH);
     };
 
-    const t0 = performance.now();
-    let last = -1, prev = t0, wasSlow = false;
-    if (reduceQuery.matches) stillPose(); else sleepAll();
-    const loop = (now) => {
-      requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - prev) / 1000);
-      prev = now;
+    const resize = () => {
+      width = innerWidth; height = innerHeight;
+      dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_BACKING_PIXELS / Math.max(1, width * height)));
+      revealStart = null;
+      canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+      ctx.font = `${FONT_SIZE_PX}px ${fontFamily}`;
+      const cellW = Math.max(1, Math.round((ctx.measureText("M").width + 1) * dpr));
+      const cellH = Math.max(1, Math.round(LINE_HEIGHT_PX * dpr));
+      const cols = Math.ceil(canvas.width / cellW), rows = Math.ceil(canvas.height / cellH);
+      const a = surface(GLYPHS.length * cellW, cellH);
+      a.ctx.font = `${FONT_SIZE_PX * dpr}px ${fontFamily}`;
+      a.ctx.textBaseline = "middle"; a.ctx.textAlign = "center"; a.ctx.fillStyle = INK;
+      for (let i = 0; i < GLYPHS.length; i += 1) a.ctx.fillText(GLYPHS[i], i * cellW + cellW / 2, cellH / 2);
+      atlas = a.canvas;
+      const layer = surface(cols * cellW, rows * cellH), scratch = surface(cols * cellW, rows * cellH);
+      const glyphs = new Uint8Array(cols * rows);
+      for (let i = 0; i < glyphs.length; i += 1) glyphs[i] = randomGlyph();
+      const latticeCols = Math.ceil(cols / FIELD_STEP) + 1;
+      const latticeSize = latticeCols * (Math.ceil(rows / FIELD_STEP) + 1);
+      field = { cols, rows, cellW, cellH, glyphs, layer: layer.canvas, layerCtx: layer.ctx, scratch: scratch.canvas, scratchCtx: scratch.ctx,
+        inkMask: mask(cols, rows), accentMask: mask(cols, rows), latticeCols, patchLattice: new Float32Array(latticeSize), waveLattice: new Float32Array(latticeSize) };
+      for (let i = 0; i < glyphs.length; i += 1) drawGlyph(i);
+    };
+
+    const composite = (m, color) => {
+      const { scratchCtx, layer, cols, rows } = field;
+      m.ctx.putImageData(m.image, 0, 0);
+      scratchCtx.globalCompositeOperation = "copy";
+      scratchCtx.drawImage(layer, 0, 0);
+      if (color) { scratchCtx.globalCompositeOperation = "source-in"; scratchCtx.fillStyle = color; scratchCtx.fillRect(0, 0, layer.width, layer.height); }
+      scratchCtx.globalCompositeOperation = "destination-in";
+      scratchCtx.drawImage(m.canvas, 0, 0, cols, rows, 0, 0, layer.width, layer.height);
+      ctx.drawImage(field.scratch, 0, 0);
+    };
+
+    const draw = (now) => {
       const reduced = reduceQuery.matches;
-      const phase = ((now - t0) % PERIOD) / PERIOD;
-      if (isSlow && !wasSlow) { wasSlow = true; tired(); }
-      if (!reduced && !isSlow) {
-        const wrapped = phase < last;
-        for (const [at, run] of cues) if ((wrapped ? at > last || at <= phase : at > last && at <= phase) || (last < 0 && at === 0)) run();
-        last = phase;
-      }
-      all.forEach((bot) => bot.e.update(dt));
-      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      // Los hilos: tenues; el de quien está despertando lleva un pulso que viaja desde Mochi.
-      const pulse = reduced || isSlow ? null : pulseOf(phase);
-      const from = anchor(mochi);
-      bots.forEach((bot, index) => {
-        const to = anchor(bot);
-        const isAwake = names[index].classList.contains("on");
-        const cx = (from.x + to.x) / 2, cy = from.y - 34;
-        ctx.strokeStyle = isAwake ? "rgba(185, 155, 242, 0.35)" : "rgba(255, 255, 255, 0.06)";
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash(isAwake ? [] : [3, 4]);
-        ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.quadraticCurveTo(cx, cy, to.x, to.y); ctx.stroke();
-        if (pulse && pulse.index === index) {
-          const t = pulse.at;
-          const x = (1 - t) ** 2 * from.x + 2 * (1 - t) * t * cx + t * t * to.x;
-          const y = (1 - t) ** 2 * from.y + 2 * (1 - t) * t * cy + t * t * to.y;
-          ctx.setLineDash([]);
-          ctx.fillStyle = "#b99bf2"; ctx.shadowColor = "#8e61e3"; ctx.shadowBlur = 12;
-          ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
-          ctx.shadowBlur = 0;
+      if (revealStart === null) revealStart = now;
+      const reveal = reduced ? 1 : smoothstep(0, REVEAL_MS, now - revealStart);
+      const { cols, rows, cellW, cellH, glyphs, latticeCols, patchLattice, waveLattice } = field;
+      const inkBytes = field.inkMask.image.data, accentBytes = field.accentMask.image.data;
+      const fieldMs = reduced ? startMs : now;
+      const t = fieldMs / 1000 + seed;
+      const since = fieldMs - startMs;
+      const cycle = Math.floor(since / PATTERN_MS);
+      const pattern = PATTERNS[(firstPattern + cycle) % PATTERNS.length];
+      const mix = smoothstep(PATTERN_MS - CROSSFADE_MS, PATTERN_MS, since % PATTERN_MS);
+      const next = mix > 0 ? PATTERNS[(firstPattern + cycle + 1) % PATTERNS.length] : null;
+      const cx = width / 2, cy = height / 2;
+      // Zona limpia detrás del texto: un óvalo que se apaga de a poco, sin esquinas que se noten.
+      const box = document.getElementById("boot").getBoundingClientRect();
+      const qx = (box.left + box.right) / 2, qy = (box.top + box.bottom) / 2;
+      const rx = box.width / 2 + QUIET_PAD, ry = box.height / 2 + QUIET_PAD;
+      const quiet = (x, y) => smoothstep(QUIET_INNER, QUIET_OUTER, Math.hypot((x - qx) / rx, (y - qy) / ry));
+      ripples = ripples.filter((r) => now - r.start < RIPPLE_LIFETIME);
+      let hasAccent = false;
+
+      const latticeRows = patchLattice.length / latticeCols;
+      for (let ly = 0; ly < latticeRows; ly += 1) {
+        const y = ((ly * FIELD_STEP + 0.5) * cellH) / dpr;
+        for (let lx = 0; lx < latticeCols; lx += 1) {
+          const x = ((lx * FIELD_STEP + 0.5) * cellW) / dpr;
+          let { patch, wave } = sample(pattern, x, y, cx, cy, t);
+          if (next) { const n = sample(next, x, y, cx, cy, t); patch += (n.patch - patch) * mix; wave += (n.wave - wave) * mix; }
+          patchLattice[ly * latticeCols + lx] = patch;
+          waveLattice[ly * latticeCols + lx] = wave;
         }
-      });
-      ctx.setLineDash([]);
-      bots.forEach(drawBot);
-      drawBot(mochi);
+      }
+
+      for (let row = 0; row < rows; row += 1) {
+        const y = ((row + 0.5) * cellH) / dpr;
+        for (let col = 0; col < cols; col += 1) {
+          const x = ((col + 0.5) * cellW) / dpr;
+          const index = row * cols + col;
+          const lx = Math.floor(col / FIELD_STEP), ly = Math.floor(row / FIELD_STEP);
+          const fx = (col % FIELD_STEP) / FIELD_STEP, fy = (row % FIELD_STEP) / FIELD_STEP;
+          const top = ly * latticeCols + lx, bottom = top + latticeCols;
+          const patch = lerp(lerp(patchLattice[top], patchLattice[top + 1], fx), lerp(patchLattice[bottom], patchLattice[bottom + 1], fx), fy);
+          const wave = lerp(lerp(waveLattice[top], waveLattice[top + 1], fx), lerp(waveLattice[bottom], waveLattice[bottom + 1], fx), fy);
+          // El centro más tenue, para que el título se lea.
+          const dx = (x - cx) / (width * 0.3), dy = (y - cy) / (height * 0.3);
+          const centerFade = Math.min(1, 0.45 + 0.55 * Math.sqrt(dx * dx + dy * dy));
+          const inkAlpha = INK_ALPHA_MAX * patch * patch * (0.4 + 0.6 * wave) * centerFade * reveal;
+
+          let strength = 0;
+          const warp = ripples.length ? (noise3(x / 60, y / 60, t * 0.6) - 0.5) * RIPPLE_WOBBLE : 0;
+          for (const r of ripples) {
+            const age = now - r.start;
+            const rx = x - r.x, ry = y - r.y;
+            const distance = Math.hypot(rx, ry), radius = age * RIPPLE_SPEED;
+            if (Math.abs(distance - radius) > 2 * RIPPLE_BAND + RIPPLE_WOBBLE + 0.1 * radius) continue;
+            const angle = Math.atan2(ry, rx);
+            const lobes = radius * (0.06 * Math.sin(3 * angle + r.phaseA + t) + 0.04 * Math.sin(5 * angle + r.phaseB - t * 1.3));
+            const offset = (distance - radius - lobes - warp) / RIPPLE_BAND;
+            if (offset > -2 && offset < 2) { const fade = 1 - age / RIPPLE_LIFETIME; strength += Math.exp(-offset * offset) * fade * fade; }
+          }
+          strength = Math.min(1, strength);
+          const useAccent = strength > 0.08;
+          const clear = quiet(x, y);
+          const accentAlpha = useAccent ? Math.min(1, inkAlpha + strength * (0.4 + 0.55 * patch)) * clear : 0;
+          inkBytes[index * 4 + 3] = useAccent ? 0 : Math.round(inkAlpha * clear * 255);
+          accentBytes[index * 4 + 3] = Math.round(accentAlpha * 255);
+          if (useAccent) hasAccent = true;
+          if (reduced || (inkAlpha < 0.01 && !useAccent)) continue;
+          if (Math.random() < IDLE_SCRAMBLE_RATE + RIPPLE_SCRAMBLE_RATE * strength) { glyphs[index] = randomGlyph(); drawGlyph(index); }
+        }
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      composite(field.inkMask, null);
+      if (hasAccent) composite(field.accentMask, ACCENT);
     };
-    requestAnimationFrame(loop);
-    canvas.addEventListener("click", () => all.forEach((bot, n) => setTimeout(() => bot.e.triggerEmote("love", 1.2), n * 90)));
+
+    const tick = (now) => {
+      requestAnimationFrame(tick);
+      if (document.hidden || !field) return;
+      const interval = ripples.length ? RIPPLE_FRAME_MS : AMBIENT_FRAME_MS;
+      if (now - lastFrame < interval) return;
+      if (reduceQuery.matches && revealStart !== null && !ripples.length) return;
+      lastFrame = now;
+      draw(now);
+    };
+
+    addEventListener("pointerup", (event) => {
+      if (event.button !== 0 || event.target.closest("button, code")) return;
+      ripples.push({ x: event.clientX, y: event.clientY, start: performance.now(), phaseA: Math.random() * Math.PI * 2, phaseB: Math.random() * Math.PI * 2 });
+      if (ripples.length > MAX_RIPPLES) ripples.shift();
+    });
+    let resizeTimer = 0;
+    addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120); });
+    resize();
+    requestAnimationFrame(tick);
   })();
 </script>
 </body>
