@@ -47,6 +47,9 @@ export const APPEARANCE_DEFAULTS = {
   chatBg: "off",
   // Barra lateral: "workspaces" (por categoría) o "chats" (todas las sesiones sueltas en una lista).
   sidebarView: "workspaces",
+  // Vista «Chats sueltos»: días sin uso tras los que un chat deja de listarse (0 = nunca) y si se ve el favicon.
+  chatsMaxAgeDays: 0,
+  chatsFavicon: "on",
   chatBgOpacity: 70,
   chatBgOverlay: "dim",
   chatBgOverlayStrength: 50,

@@ -8,7 +8,8 @@ import { Mochi } from "@/components/mochi/mochi";
 import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from "@/components/motion/collapsible";
 import { DEFAULT_SYNC_URL, LOGIN_LEAVE_MS, LOGIN_MOOD_RESET_MS, LOGIN_POKE_RESET_MS } from "@/constants";
 import { ArrowDownIcon, GlobalIcon, LockIcon, MailIcon, MonitorIcon } from "./login-icons";
-import { LoginTemple } from "./login-temple";
+import "@/styles/login-backdrop.css";
+import { LoginBackdrop } from "./login-backdrop";
 import { DotMatrix } from "@/components/ui/dot-matrix/dot-matrix";
 import type { DotMatrixLook } from "@/components/ui/dot-matrix/dot-matrix-preset";
 import { useMochiVoice } from "./use-mochi-voice";
@@ -104,7 +105,7 @@ export const LoginGate = ({ status }: { status: SyncStatus | undefined }) => {
   // A direct child of <body>: the legacy CSS hides every other child while the app is locked.
   return createPortal(
     <div className={isLeaving ? "login-gate is-minimal is-leaving" : "login-gate is-minimal"} role="dialog" aria-modal="true" aria-labelledby="login-gate-title" onPointerMove={followPointer}>
-      <LoginTemple quietRef={stageRef} />
+      <LoginBackdrop quietRef={stageRef} />
       <div className="login-stage" ref={stageRef}>
         <div className="login-mochi" aria-hidden="true" ref={mochiStageRef}>
           <Mochi sizePx={88} resolutionPx={320} state={mood} lookX={gaze?.x ?? null} lookY={gaze?.y ?? null} onClick={poke} />

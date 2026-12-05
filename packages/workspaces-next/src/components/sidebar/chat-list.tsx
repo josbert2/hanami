@@ -5,6 +5,7 @@ import { type CSSProperties, memo, type MouseEvent, useEffect, useMemo, useRef, 
 import { sessionsQuery } from "@/api/queries";
 import type { Session, Workspace } from "@/api/types";
 import { PinIcon, SnoozeIcon } from "@/components/icons/session-icons";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { useCurrentSessionId } from "@/hooks/use-current-workspace";
 import { useFavicon } from "@/hooks/use-favicon";
 import { useNow } from "@/hooks/use-now";
@@ -16,6 +17,7 @@ import { useSessionActions } from "./use-session-actions";
 // Ajustes → Apariencia → Barra lateral → Vista «Chats sueltos»: todas las sesiones de todos los workspaces en una sola
 // lista bajo «Chats», las fijadas primero y después la más reciente. El workspace va en el tooltip de la fila.
 const SHOWN = 40;
+const DAY_MS = 86_400_000;
 // Cuánto queda el lavado verde en una fila que acaba de terminar (si no es la actual, después se apaga).
 const DONE_MS = 4000;
 // Filas que entran escalonadas al abrir la vista; el resto entra junto con la última.
@@ -64,7 +66,8 @@ const ChatRow = memo(({ chat, index, isCurrent, isLive, now, onOpen }: { chat: C
   const isDone = useJustDone(isLive);
   // El favicon del proyecto si tiene (y no eligió la letra); si no, la chispa.
   const favicon = useFavicon(workspace.id);
-  const hasFavicon = workspace.icon !== "letter" && Boolean(favicon);
+  const isFaviconOn = useAppearanceStore((state) => state.values.chatsFavicon !== "off");
+  const hasFavicon = isFaviconOn && workspace.icon !== "letter" && Boolean(favicon);
   const time = isLive ? "ahora" : relativeTime(session.lastModified, now).replace(/^hace /, "");
   const state = isLive ? " is-live" : isDone ? " is-done" : "";
   return (
@@ -119,7 +122,11 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaces, dataKey]);
   const liveSessions = useMemo(() => new Set(Object.values(runs).map((run) => run.sessionId)), [runs]);
-  const visible = showAll ? chats : chats.slice(0, SHOWN);
+  // Opciones de la barra → «Ocultar chats»: los que no se tocan hace N días no se listan (no se archivan). Los fijados,
+  // el abierto y los que trabajan siempre se ven.
+  const maxAgeDays = Number(useAppearanceStore((state) => state.values.chatsMaxAgeDays) ?? 0);
+  const shownChats = maxAgeDays ? chats.filter((chat) => chat.isPinned || chat.session.sessionId === currentSessionId || liveSessions.has(chat.session.sessionId) || chat.session.lastModified >= now - maxAgeDays * DAY_MS) : chats;
+  const visible = showAll ? shownChats : shownChats.slice(0, SHOWN);
   const openChat = (chat: Chat) => void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: chat.workspace.id, sessionId: chat.session.sessionId } });
 
   return (
@@ -129,9 +136,9 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
             <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} onOpen={openChat} />
           ))}
           {!visible.length && results.every((result) => !result.isPending) ? <p className="chat-list-empty">Todavía no hay chats.</p> : null}
-          {chats.length > visible.length ? (
+          {shownChats.length > visible.length ? (
             <button type="button" className="chat-list-more" onClick={() => setShowAll(true)}>
-              Ver {chats.length - visible.length} más
+              Ver {shownChats.length - visible.length} más
             </button>
           ) : null}
       </div>

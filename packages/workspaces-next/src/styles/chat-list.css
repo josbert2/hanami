@@ -95,6 +95,6 @@
 @keyframes chat-sweep { 0% { opacity: 1; translate: -100% 0; } 70%, 100% { opacity: 1; translate: 100% 0; } }
 @keyframes chat-spark-pulse { 50% { opacity: 0.45; } }
 
-/* Ícono del encabezado «Workspaces» que cambia entre las dos vistas, pegado al +. */
+/* Opciones de la barra en el encabezado «Workspaces», pegado al +. */
 .bots-strip-label.is-workspaces > span:first-child { flex: 1; }
-.bots-strip-label.is-workspaces .bots-strip-options.is-view { margin-right: 2px; }
+.bots-strip-label.is-workspaces .bots-strip-options.is-settings { margin-right: 2px; }
