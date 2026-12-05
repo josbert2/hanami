@@ -4,12 +4,13 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 
 // zod comes with the Agent SDK (its peer); resolving it from there avoids a second copy.
-const { z } = await import(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod"));
+const { z } = await import(pathToFileURL(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod")).href);
 
 const PEDIDOS_DIR = join(homedir(), ".config", "react-scan-lens");
 const PEDIDOS_FILE = join(PEDIDOS_DIR, "pedidos.json");

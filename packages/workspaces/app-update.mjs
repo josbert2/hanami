@@ -4,6 +4,7 @@
 // interface, and restart the server when its own files changed.
 import { execFile, spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -13,7 +14,7 @@ const SERVER_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const REPO_DIRECTORY = join(SERVER_DIRECTORY, "..", "..");
 const UI_DIRECTORY = join(REPO_DIRECTORY, "packages", "workspaces-next");
 const VITE_PLUS = join(REPO_DIRECTORY, "node_modules", ".bin", "vp");
-const BACKEND_LOG = "/tmp/workspaces-desktop-backend.log";
+const BACKEND_LOG = join(tmpdir(), "workspaces-desktop-backend.log");
 const FETCH_EVERY_MS = 4 * 60_000;
 const COMMITS_SHOWN = 30;
 const STEP_TIMEOUT_MS = 5 * 60_000;

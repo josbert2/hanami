@@ -12,6 +12,7 @@ import { TeamsSidebar } from "./teams/teams-sidebar";
 import { ProyectosLink } from "@/components/sidebar/proyectos-link";
 import { useSaveWorkspaceField } from "@/components/sidebar/use-save-workspace-field";
 import { useSidebarPrefsStore } from "@/stores/sidebar-prefs-store";
+import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import type { Run, Session } from "@/api/types";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { LAST_SESSIONS_KEY, useSessionTabsStore } from "@/components/thread/session-tabs-store";
@@ -489,6 +490,7 @@ export const BotsStrip = () => {
       <ProyectosLink />
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>
+        <SidebarViewToggle />
         <button type="button" className="bots-strip-options" aria-label="Nueva categoría" data-tip="Nueva categoría" onClick={() => useSidebarPrefsStore.getState().openCategoryDialog({ mode: "new" })}>
           <PlusIcon />
         </button>
@@ -498,6 +500,18 @@ export const BotsStrip = () => {
       {modal?.kind === "group" && <BotGroupDialog onClose={() => setModal(null)} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "templates" && <BotTemplatesDialog onClose={() => setModal(null)} onPick={(draft) => setModal({ kind: "create", draft })} />}
     </>
+  );
+};
+
+/** Cambia la vista del sidebar entre workspaces por categoría y chats sueltos (lo mismo que Ajustes → Barra lateral → Vista). */
+const SidebarViewToggle = () => {
+  const isChats = useAppearanceStore((state) => state.values.sidebarView === "chats");
+  const setAppearance = useAppearanceStore((state) => state.setAppearance);
+  const label = isChats ? "Ver por workspace" : "Ver solo chats";
+  return (
+    <button type="button" className="bots-strip-options is-view" aria-label={label} data-tip={label} onClick={() => setAppearance({ sidebarView: isChats ? "workspaces" : "chats" })}>
+      {isChats ? <CategoryIcon /> : <ChatIcon />}
+    </button>
   );
 };
 

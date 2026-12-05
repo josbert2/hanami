@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { IS_WINDOWS } from "./platform.mjs";
 import { fileURLToPath } from "node:url";
 
 const API_URL = "https://openapi.api.govee.com/router/api/v1";
@@ -374,6 +375,10 @@ let soundListener = null;
 let soundError = null;
 
 export const findWindowsSoundDirectory = () => {
+  if (IS_WINDOWS) {
+    const directory = join(homedir(), ".govee-sound");
+    return existsSync(join(directory, "venv", "Scripts", "python.exe")) ? { directory, windowsDirectory: directory } : null;
+  }
   try {
     for (const user of readdirSync("/mnt/c/Users")) {
       const directory = join("/mnt/c/Users", user, ".govee-sound");

@@ -5,11 +5,12 @@
 import { execFile, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk";
 
-const { z } = await import(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod"));
+const { z } = await import(pathToFileURL(createRequire(import.meta.resolve("@anthropic-ai/claude-agent-sdk")).resolve("zod")).href);
 
 const CONTEXT_LINES = 2;
 const LINE_MAX_CHARS = 300;

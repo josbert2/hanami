@@ -1,0 +1,100 @@
+/* Vista «Chats sueltos» del sidebar (components/sidebar/chat-list.tsx): una fila por sesión, con la hora a la derecha
+   que en hover se cambia por fijar y posponer.
+   Color de la fila: la actual lleva el lavado lima; trabajando, un lavado azul que corre; al terminar el color pasa de
+   azul a verde (--chat-wash es un <color> registrado, así que el gradiente se transiciona en vez de saltar). */
+@property --chat-wash { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --chat-wash-strong { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+:root {
+  --chat-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --chat-lime: 196 240 112;
+  --chat-blue: 96 165 250;
+}
+
+:root:root:root .app > .sidebar #workspace-list.chat-list {
+  display: flex; flex-direction: column; padding: 6px 6px 8px;
+
+  & .chat-list-rows { display: flex; flex-direction: column; gap: 2px; }
+
+  & .chat-row {
+    --chat-wash: transparent; --chat-wash-strong: transparent; --chat-tone: 250 250 250;
+    position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px;
+    border: 0; border-radius: 8px; background: transparent; color: rgba(250, 250, 250, 0.72); font: 400 13px/1.2 inherit; text-align: left; cursor: pointer;
+  }
+  & .chat-row:hover { background: rgba(255, 255, 255, 0.04); color: #fafafa; }
+  /* La lámina con sombra es solo de la actual; trabajando o recién terminada, las demás llevan solo el color. */
+  & .chat-row:is(.is-live, .is-done) { color: #fafafa; }
+  & .chat-row[aria-current="true"] {
+    color: #fafafa; background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.03));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.45);
+  }
+  /* El lavado: nace del ícono y se abre hacia la derecha. */
+  & .chat-row::after {
+    content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(160px 46px at 16px 50%, var(--chat-wash-strong), var(--chat-wash) 45%, transparent 78%);
+    transform-origin: 16px 50%;
+  }
+  & .chat-row[aria-current="true"], & .chat-row.is-done { --chat-wash: rgb(var(--chat-lime) / 0.04); --chat-wash-strong: rgb(var(--chat-lime) / 0.16); --chat-tone: var(--chat-lime); }
+  & .chat-row.is-live { --chat-wash: rgb(var(--chat-blue) / 0.07); --chat-wash-strong: rgb(var(--chat-blue) / 0.24); --chat-tone: var(--chat-blue); }
+  /* Trabajando: un brillo azul que cruza la fila una y otra vez. */
+  & .chat-row::before {
+    content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: 0;
+    background: linear-gradient(100deg, transparent 20%, rgb(var(--chat-blue) / 0.16) 45%, rgb(var(--chat-blue) / 0.05) 60%, transparent 80%);
+    translate: -100% 0;
+  }
+
+  & .chat-row-icon { flex: none; width: 13px; height: 13px; fill: none; stroke: rgba(250, 250, 250, 0.38); stroke-width: 2; stroke-linecap: round; }
+  & .chat-row:is([aria-current="true"], .is-live, .is-done) .chat-row-icon { stroke: rgb(var(--chat-tone)); }
+  & .chat-row-favicon { flex: none; width: 14px; height: 14px; border-radius: 3px; object-fit: contain; opacity: 0.8; }
+  & .chat-row:is(:hover, [aria-current="true"], .is-live, .is-done) .chat-row-favicon { opacity: 1; }
+  & .chat-row-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  & .chat-row-pinned { display: grid; flex: none; color: rgba(250, 250, 250, 0.38); }
+  & .chat-row-pinned svg, & .chat-row-actions svg { width: 12px; height: 12px; }
+  & .chat-row-when { flex: none; font: 400 11px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: rgba(250, 250, 250, 0.35); }
+  & .chat-row:is(.is-live, .is-done) .chat-row-when { color: rgb(var(--chat-tone) / 0.85); }
+
+  /* Hora y acciones comparten lugar: en hover la hora se va hacia la izquierda y entran las acciones. */
+  & .chat-row-actions { position: absolute; right: 4px; top: 50%; display: flex; align-items: center; gap: 2px; opacity: 0; visibility: hidden; translate: 6px -50%; }
+  & .chat-row-actions > span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: rgba(250, 250, 250, 0.5); }
+  & .chat-row-actions > span:hover { background: rgba(255, 255, 255, 0.08); color: #fafafa; }
+  & .chat-row-actions > span:active { scale: 0.9; }
+  & .chat-row-actions > span[aria-pressed="true"] { color: rgb(var(--chat-lime)); }
+  & .chat-row:is(:hover, :focus-visible) .chat-row-actions { opacity: 1; visibility: visible; translate: 0 -50%; }
+  & .chat-row:is(:hover, :focus-visible) :is(.chat-row-when, .chat-row-pinned) { opacity: 0; translate: -6px 0; }
+  & .chat-row:is(:hover, :focus-visible) .chat-row-title { margin-right: 44px; }
+
+  & .chat-list-empty { margin: 4px 8px; font-size: 12.5px; color: rgba(250, 250, 250, 0.4); }
+  & .chat-list-more { align-self: flex-start; margin: 4px 8px 0; padding: 4px 0; border: 0; background: none; font: 400 12px/1.2 inherit; color: rgba(250, 250, 250, 0.45); cursor: pointer; transition: color 160ms ease; }
+  & .chat-list-more:hover { color: #fafafa; }
+}
+
+/* Con «Movimiento» apagado en Ajustes la app corta las transiciones con !important; esta vista se lo salta como la
+   tarjeta del workspace abierto. prefers-reduced-motion sí lo apaga. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:root:root .app > .sidebar #workspace-list.chat-list {
+    /* Solo al abrir la vista (.is-entering dura lo que la entrada): cuando la lista se reordena porque un chat terminó,
+       React mueve las filas en el DOM y eso reinicia las animaciones; sin este corte parpadeaban. */
+    &.is-entering .chat-row { animation: chat-row-in 300ms var(--chat-spring) calc(var(--i, 0) * 35ms) both !important; }
+    & .chat-row {
+      transition: background-color 180ms var(--chat-spring), color 180ms var(--chat-spring), box-shadow 240ms var(--chat-spring), scale 150ms var(--chat-spring), --chat-wash 700ms ease, --chat-wash-strong 700ms ease, --chat-tone 700ms ease !important; }
+    & .chat-row:active { scale: 0.98; }
+    & .chat-row-icon { transition: stroke 600ms ease !important; }
+    & .chat-row-when, & .chat-row-pinned, & .chat-row-actions { transition: opacity 160ms var(--chat-spring), translate 220ms var(--chat-spring), visibility 0s linear 160ms, color 600ms ease !important; }
+    & .chat-row:is(:hover, :focus-visible) .chat-row-actions { transition: opacity 180ms var(--chat-spring), translate 220ms var(--chat-spring), visibility 0s !important; }
+    & .chat-row-title { transition: margin-right 220ms var(--chat-spring) !important; }
+    /* El lavado entra y cambia de color con la transición de --chat-wash (no con una animación, que se reiniciaría al
+       mover la fila); trabajando, además respira. */
+    & .chat-row.is-live::after { animation: chat-wash-breathe 2.4s ease-in-out infinite !important; }
+    & .chat-row.is-live::before { animation: chat-sweep 2.2s cubic-bezier(0.45, 0, 0.25, 1) infinite !important; }
+    & .chat-row.is-live .chat-row-favicon { animation: chat-spark-pulse 1.6s ease-in-out infinite !important; }
+    & .chat-row.is-live .chat-row-icon { animation: chat-spark-pulse 1.6s ease-in-out infinite !important; }
+  }
+}
+@keyframes chat-row-in { from { opacity: 0; translate: 0 -4px; } }
+@keyframes chat-wash-breathe { 50% { opacity: 0.6; } }
+@keyframes chat-sweep { 0% { opacity: 1; translate: -100% 0; } 70%, 100% { opacity: 1; translate: 100% 0; } }
+@keyframes chat-spark-pulse { 50% { opacity: 0.45; } }
+
+/* Ícono del encabezado «Workspaces» que cambia entre las dos vistas, pegado al +. */
+.bots-strip-label.is-workspaces > span:first-child { flex: 1; }
+.bots-strip-label.is-workspaces .bots-strip-options.is-view { margin-right: 2px; }

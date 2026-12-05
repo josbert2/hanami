@@ -1,4 +1,4 @@
-// What the Linux desktop app (packages/workspaces-linux/src/preload.cjs) exposes; absent in the browser.
+// What the desktop apps (packages/workspaces-linux/src/preload.cjs, packages/workspaces-desktop/src-tauri/src/bridge.js) expose; absent in the browser.
 interface DesktopWindowState {
   isMaximized: boolean;
   isFullScreen: boolean;
@@ -31,6 +31,13 @@ interface DesktopAppInfo {
   update: DesktopUpdateStatus;
 }
 
+// Where the Windows app runs the backend (packages/workspaces-desktop): bundled Node on Windows, or the repo in WSL.
+interface DesktopBackendModes {
+  mode: "windows" | "wsl";
+  windowsAvailable: boolean;
+  wslAvailable: boolean;
+}
+
 interface DesktopBridge {
   platform: string;
   minimize: () => void;
@@ -48,6 +55,9 @@ interface DesktopBridge {
   cancelDownload?: () => void;
   installUpdate?: () => void;
   onUpdate?: (listener: (status: DesktopUpdateStatus) => void) => () => void;
+  // Only the Windows app; setting it restarts the app on the other backend.
+  getBackendMode?: () => Promise<DesktopBackendModes>;
+  setBackendMode?: (mode: DesktopBackendModes["mode"]) => Promise<void>;
 }
 
 interface Window {

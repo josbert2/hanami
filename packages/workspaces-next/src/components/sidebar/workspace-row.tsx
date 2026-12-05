@@ -13,7 +13,7 @@ import { WorkspaceTip } from "./workspace-tip";
 import { TOOLTIP_HIDE_EVENTS, TOOLTIP_SHOW_DELAY_MS } from "@/components/tooltip/tooltip-constants";
 
 const TIP_LEAVE_MS = 160;
-import { ClaudeAsterisk, STATE_GLYPHS } from "@/components/thread/session-tab-parts";
+import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import type { WorkspaceLiveInfo, WorkspaceRunState } from "./workspace-status";
 
 const RUN_STATE_TO_MOCHI: Record<string, string> = { working: "working", approval: "approval", finished: "finished", error: "error" };
@@ -57,7 +57,7 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
   const ring = isAgentsWork ? "is-working is-agents" : isQuestion ? "is-wait is-question" : runState ? WORKSPACE_RING[runState] : undefined;
   // Permission, question and error get their own Iconsax glyph (shield, question bubble, alert) like the tabs, over a
   // border in their color.
-  const waitGlyph = isAgentsWork ? undefined : runState === "approval" ? STATE_GLYPHS[isQuestion ? "question" : "approval"] : runState === "error" ? STATE_GLYPHS.error : undefined;
+  // The state reads from the ring and the subline only (mockup grupo-sesiones): no glyph over the avatar.
   // Agents still working in the background count as working: the green border waits until they're done too.
   const doneRing = useDoneRing(workspace.id, isAgentsWork ? "working" : runState);
   // A project with its own icon (favicon) shows only that icon in the wide sidebar; the Mochi stays for the rest.
@@ -107,7 +107,8 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
         tipTimer.current = window.setTimeout(() => row.isConnected && setTipAnchor(row.getBoundingClientRect()), tipAnchor ? 0 : TOOLTIP_SHOW_DELAY_MS);
       }}
       onMouseLeave={leaveTip}
-      onClick={() => onOpen(workspace.id)}
+      // The open workspace's own row folds its sessions; any other row opens that workspace.
+      onClick={() => (isCurrent && sessionsToggle ? sessionsToggle.onToggle() : onOpen(workspace.id))}
       onContextMenu={(event) => {
         event.preventDefault();
         openWorkspaceMenu({ workspaceId: workspace.id, x: event.clientX, y: event.clientY });
@@ -142,15 +143,6 @@ export const WorkspaceRow = memo(({ workspace, runState, hasBackgroundAgents, wo
           <svg key={doneRing.at} className="workspace-done-ring" viewBox="0 0 34 34" aria-hidden="true" style={{ "--done-ms": `${DONE_RING_MS}ms`, "--done-delay": `${doneRing.delayMs}ms` } as CSSProperties}>
             <rect x=".75" y=".75" width="32.5" height="32.5" rx="11" pathLength={100} />
           </svg>
-        ) : null}
-        {waitGlyph ? (
-          <span className="workspace-wait-glyph" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              {waitGlyph.map((path) => (
-                <path key={path.slice(0, 24)} d={path} />
-              ))}
-            </svg>
-          </span>
         ) : null}
       </span>
       <span className="workspace-text">

@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { Socket } from "node:net";
 import { homedir, networkInterfaces } from "node:os";
 import { basename, extname, join } from "node:path";
+import { IS_WINDOWS } from "./platform.mjs";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
@@ -26,6 +27,7 @@ const PIN_LOCK_MS = 60_000;
 
 // Received files land in Windows' Downloads/Lens when this is WSL, else ~/Descargas/Lens.
 const defaultFolder = () => {
+  if (IS_WINDOWS) return join(homedir(), "Downloads", "Lens");
   const windowsUser = existsSync("/mnt/c/Users") && readdirSync("/mnt/c/Users").find((name) => !["Public", "Default", "Default User", "All Users"].includes(name) && existsSync(`/mnt/c/Users/${name}/Downloads`));
   return windowsUser ? `/mnt/c/Users/${windowsUser}/Downloads/Lens` : join(homedir(), "Descargas", "Lens");
 };
@@ -427,8 +429,7 @@ export const handleTransferApi = async (request, response, url, parts, method) =
     const target = item?.path && existsSync(item.path) ? item.path : config.folder;
     mkdirSync(config.folder, { recursive: true });
     try {
-      const { stdout } = await run("wslpath", ["-w", target]);
-      const windowsPath = stdout.trim();
+      const windowsPath = IS_WINDOWS ? target : (await run("wslpath", ["-w", target])).stdout.trim();
       // explorer.exe always exits with 1, so its result says nothing.
       await run("explorer.exe", target === config.folder ? [windowsPath] : [`/select,${windowsPath}`]).catch(() => {});
     } catch {

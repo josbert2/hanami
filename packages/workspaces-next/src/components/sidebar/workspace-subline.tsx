@@ -23,6 +23,7 @@ export const WorkspaceSubline = ({ workspace, runState, workingCount, isSubagent
     return (
       <span className="workspace-sub is-live" data-loader-state={loaderState} title={workingCount > 1 ? `Trabajando · ${workingCount} sesiones` : "Trabajando"}>
         <PixelLoader loaderState={loaderState} />
+        <span className="workspace-sub-text is-shimmer">Trabajando</span>
       </span>
     );
   }

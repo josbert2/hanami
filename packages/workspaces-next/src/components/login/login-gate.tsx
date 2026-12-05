@@ -5,11 +5,19 @@ import { apiRequest } from "@/api/client";
 import { syncStatusQuery } from "@/api/queries";
 import type { SyncStatus } from "@/api/types";
 import { Mochi } from "@/components/mochi/mochi";
+import { Collapsible, CollapsibleContent, CollapsibleIndicator, CollapsibleTrigger } from "@/components/motion/collapsible";
 import { DEFAULT_SYNC_URL, LOGIN_LEAVE_MS, LOGIN_MOOD_RESET_MS, LOGIN_POKE_RESET_MS } from "@/constants";
+import { ArrowDownIcon, GlobalIcon, LockIcon, MailIcon, MonitorIcon } from "./login-icons";
+import { LoginTemple } from "./login-temple";
+import { DotMatrix } from "@/components/ui/dot-matrix/dot-matrix";
+import type { DotMatrixLook } from "@/components/ui/dot-matrix/dot-matrix-preset";
 import { useMochiVoice } from "./use-mochi-voice";
 
 const POKE_LINES = ["¡Eso hace cosquillas!", "¡Hola!", "Escribe tu contraseña y entramos"];
 const PASSWORD_GAZE = { x: -0.9, y: -0.8 };
+// El "Pulse" de dotsengine.dev (el look que pasó Jos): dos anillos que salen del centro. En tinta oscura para que se
+// lea sobre el botón lima; el original es cian (#2BD4E0).
+const LOADING_LOOK: DotMatrixLook = { pattern: "pulse", lattice: "rounded", dot: "round", glow: 0.6, floor: 1, speed: 1, colors: ["#111111"], morph: "wave" };
 
 interface LoginBody {
   url: string;
@@ -21,7 +29,7 @@ interface LoginBody {
 export const LoginGate = ({ status }: { status: SyncStatus | undefined }) => {
   const queryClient = useQueryClient();
   const isReturning = Boolean(status?.email);
-  const { voice, say, hide } = useMochiVoice(isReturning ? "¡Hola de nuevo!" : "¡Hola! Soy Mochi");
+  const { say, hide } = useMochiVoice(isReturning ? "¡Hola de nuevo!" : "¡Hola! Soy Mochi");
   const [mood, setMood] = useState("idle");
   const [gaze, setGaze] = useState<{ x: number; y: number } | null>(null);
   const [isPeekingAway, setIsPeekingAway] = useState(false);
@@ -29,6 +37,7 @@ export const LoginGate = ({ status }: { status: SyncStatus | undefined }) => {
   const [isLeaving, setIsLeaving] = useState(false);
   const [error, setError] = useState("");
   const mochiStageRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
 
@@ -94,36 +103,35 @@ export const LoginGate = ({ status }: { status: SyncStatus | undefined }) => {
 
   // A direct child of <body>: the legacy CSS hides every other child while the app is locked.
   return createPortal(
-    <div className={isLeaving ? "login-gate is-leaving" : "login-gate"} role="dialog" aria-modal="true" aria-labelledby="login-gate-title" onPointerMove={followPointer}>
-      <div className="login-aurora" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </div>
-      <div className="login-stage">
+    <div className={isLeaving ? "login-gate is-minimal is-leaving" : "login-gate is-minimal"} role="dialog" aria-modal="true" aria-labelledby="login-gate-title" onPointerMove={followPointer}>
+      <LoginTemple quietRef={stageRef} />
+      <div className="login-stage" ref={stageRef}>
         <div className="login-mochi" aria-hidden="true" ref={mochiStageRef}>
-          <p className={`login-bubble${voice.isPopping ? " is-pop" : ""}${voice.isVisible ? "" : " is-out"}`}>{voice.line}</p>
-          <Mochi sizePx={150} resolutionPx={320} state={mood} lookX={gaze?.x ?? null} lookY={gaze?.y ?? null} onClick={poke} />
-          <span className="login-shadow" />
+          <Mochi sizePx={88} resolutionPx={320} state={mood} lookX={gaze?.x ?? null} lookY={gaze?.y ?? null} onClick={poke} />
         </div>
         <form className={isShaking ? "login-card is-shaking" : "login-card"} noValidate onSubmit={submit} onAnimationEnd={(event) => event.animationName === "login-shake" && setIsShaking(false)}>
           <div className="login-head">
             <h1 id="login-gate-title">Lens Workspaces</h1>
-            <p>{isReturning ? "Entra para seguir donde quedaste." : "Inicia sesión con tu cuenta para entrar."}</p>
           </div>
           <label className="login-field">
             <span>Correo</span>
-            <input ref={emailRef} name="email" type="email" autoComplete="username" required defaultValue={status?.email ?? ""} onFocus={() => {
+            <div className="login-input">
+              <span className="login-input-icon" aria-hidden="true"><MailIcon /></span>
+              <input ref={emailRef} name="email" type="email" placeholder="Correo" autoComplete="username" required defaultValue={status?.email ?? ""} onFocus={() => {
                 setMood("searching");
                 say("¿Con qué correo entras?");
               }} onBlur={() => setMood((current) => (current === "searching" ? "idle" : current))} />
+            </div>
           </label>
           <label className="login-field">
             <span>Contraseña</span>
-            <input
+            <div className="login-input">
+              <span className="login-input-icon" aria-hidden="true"><LockIcon /></span>
+              <input
               ref={passwordRef}
               name="password"
               type="password"
+              placeholder="Contraseña"
               autoComplete="current-password"
               required
               onFocus={() => {
@@ -137,25 +145,39 @@ export const LoginGate = ({ status }: { status: SyncStatus | undefined }) => {
                 hide();
               }}
             />
+            </div>
           </label>
-          <details className="login-more">
-            <summary>Opciones</summary>
-            <label className="login-field">
-              <span>Servidor</span>
-              <input name="url" autoComplete="url" defaultValue={status?.url || DEFAULT_SYNC_URL} />
-            </label>
-            <label className="login-field">
-              <span>Nombre de esta PC</span>
-              <input name="device" maxLength={80} defaultValue={status?.deviceName ?? ""} />
-            </label>
-          </details>
+          <Collapsible className="login-more" contentClassName="flex flex-col items-center">
+            <CollapsibleTrigger className="mx-auto min-h-0 w-auto justify-center gap-1 rounded-none border-0 bg-transparent px-2 py-1 font-normal text-[13px] text-[var(--dim)] hover:bg-transparent hover:text-[var(--ink-2)]">
+              Opciones
+              <CollapsibleIndicator className="ml-0 text-current">
+                <span className="login-more-arrow"><ArrowDownIcon /></span>
+              </CollapsibleIndicator>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="w-full" contentClassName="flex flex-col gap-3 pt-3">
+              <label className="login-field">
+                <span>Servidor</span>
+                <div className="login-input">
+                  <span className="login-input-icon" aria-hidden="true"><GlobalIcon /></span>
+                  <input name="url" autoComplete="url" defaultValue={status?.url || DEFAULT_SYNC_URL} />
+                </div>
+              </label>
+              <label className="login-field">
+                <span>Nombre de esta PC</span>
+                <div className="login-input">
+                  <span className="login-input-icon" aria-hidden="true"><MonitorIcon /></span>
+                  <input name="device" maxLength={80} defaultValue={status?.deviceName ?? ""} />
+                </div>
+              </label>
+            </CollapsibleContent>
+          </Collapsible>
           <p className="login-error" role="alert">
             {error}
           </p>
           <button type="submit" className={login.isPending ? "primary login-submit is-busy" : "primary login-submit"} disabled={login.isPending}>
-            <span>Entrar</span>
+            <span className="login-shine" aria-hidden="true" />
+            {login.isPending ? <DotMatrix className="login-dots" look={LOADING_LOOK} size={22} aria-label="Entrando" /> : <span>Entrar</span>}
           </button>
-          <p className="login-hint">La sesión queda abierta en esta PC hasta que la cierres.</p>
         </form>
       </div>
     </div>,

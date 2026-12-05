@@ -10,6 +10,8 @@ const COMMANDS: &[&str] = &[
     "window_get_state",
     "window_attention",
     "open_external",
+    "backend_mode_get",
+    "backend_mode_set",
     "capture_image",
     "capture_copy",
     "capture_save",

@@ -1,0 +1,93 @@
+/* Movimiento de la tarjeta del proyecto abierto en el sidebar (encabezado + sesiones).
+   Solo CSS: el fondo de la sesión actual es una sola pieza que se desliza entre filas según qué fila tiene
+   aria-current, así que no toca la lógica. Curva tipo spring sin rebote y duraciones de 150 a 320 ms. */
+:root {
+  --card-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Alto de una fila de sesión (min-height en la tarjeta) más el espacio entre filas. */
+  --card-row-h: 30px;
+  --card-row-step: calc(var(--card-row-h) + 4px);
+}
+
+:root:root:root:root .app > .sidebar #workspace-list .ws-open-card.ws-open-card {
+  /* Fondo de la sesión actual: una lámina casi neutra que se mueve con translate, a 4 px de cada borde. El lima lo pone
+     la fila (abajo): un lavado muy tenue que nace del punto. */
+  & .session-sublist::before {
+    content: ""; position: absolute; z-index: 0; left: 4px; right: 4px; top: 0; height: var(--card-row-h);
+    border-radius: 8px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.03));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.45);
+    pointer-events: none; opacity: 0;
+  }
+  & .session-row[aria-current="true"] { position: relative; isolation: isolate; }
+  & .session-row[aria-current="true"]::after {
+    content: ""; position: absolute; z-index: -1; inset: 0 4px; border-radius: 8px; pointer-events: none;
+    background: radial-gradient(150px 46px at 18px 50%, rgb(196 240 112 / 0.17), rgb(196 240 112 / 0.05) 45%, transparent 75%);
+    transform-origin: 18px 50%;
+  }
+  & .session-sublist:has(> .session-row:nth-child(-n + 12 of .session-row)[aria-current="true"])::before { opacity: 1; }
+  /* La fila actual deja de pintar su propio fondo cuando la pastilla la cubre (las 12 primeras). */
+  & .session-row:nth-child(-n + 12 of .session-row)[aria-current="true"],
+  & .session-row:nth-child(-n + 12 of .session-row)[aria-current="true"]:hover { background: transparent; box-shadow: none; }
+  & .session-sublist:has(> .session-row:nth-child(2 of .session-row)[aria-current="true"])::before { translate: 0 calc(1 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(3 of .session-row)[aria-current="true"])::before { translate: 0 calc(2 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(4 of .session-row)[aria-current="true"])::before { translate: 0 calc(3 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(5 of .session-row)[aria-current="true"])::before { translate: 0 calc(4 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(6 of .session-row)[aria-current="true"])::before { translate: 0 calc(5 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(7 of .session-row)[aria-current="true"])::before { translate: 0 calc(6 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(8 of .session-row)[aria-current="true"])::before { translate: 0 calc(7 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(9 of .session-row)[aria-current="true"])::before { translate: 0 calc(8 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(10 of .session-row)[aria-current="true"])::before { translate: 0 calc(9 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(11 of .session-row)[aria-current="true"])::before { translate: 0 calc(10 * var(--card-row-step)); }
+  & .session-sublist:has(> .session-row:nth-child(12 of .session-row)[aria-current="true"])::before { translate: 0 calc(11 * var(--card-row-step)); }
+
+  /* El asterisco de la insignia ya no gira al pasar el mouse. */
+  & > .workspace-row:hover .workspace-badge svg { transform: none; }
+}
+
+/* Con «Movimiento» apagado en Ajustes (data-pref-motion="off") la app corta toda transición con !important; esta tarjeta
+   se salta ese corte porque su movimiento es lo que se pidió. prefers-reduced-motion sí lo apaga entero. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:root:root:root .app > .sidebar #workspace-list .ws-open-card.ws-open-card {
+    /* Hover: la pastilla compartida, el avatar y la flecha, sin rebote. */
+    & .card-hover-pill { transition: transform 260ms var(--card-spring), width 260ms var(--card-spring), height 260ms var(--card-spring), opacity 160ms var(--card-spring), filter 160ms var(--card-spring) !important; }
+    & > .workspace-row .workspace-avatar { transition: transform 220ms var(--card-spring) !important; }
+    & > .workspace-row .workspace-collapse svg { transition: transform 280ms var(--card-spring), translate 200ms var(--card-spring) !important; }
+    & .session-row .session-title { transition: transform 220ms var(--card-spring), color 200ms ease !important; }
+    & .session-row .session-node.session-node { transition: transform 200ms var(--card-spring) !important; }
+
+    /* Pliegue: la altura se recoge y el contenido se desvanece un poco antes. */
+    & .session-collapse { transition: grid-template-rows 320ms var(--card-spring), opacity 200ms var(--card-spring) !important; }
+    &.is-collapsed .session-collapse { transition: grid-template-rows 280ms var(--card-spring), opacity 150ms var(--card-spring) !important; }
+
+    /* Al desplegar, las sesiones entran escalonadas; al plegar, salen juntas hacia arriba. */
+    &:not(.is-collapsed) .session-row { animation: card-row-in 300ms var(--card-spring) calc(var(--i, 0) * 45ms + 50ms) both !important; }
+    &.is-collapsed .session-row { opacity: 0; translate: 0 -6px; transition: opacity 150ms var(--card-spring), translate 200ms var(--card-spring) !important; }
+
+    /* La pastilla de la sesión actual se desliza a la fila nueva. */
+    & .session-sublist::before { transition: translate 300ms var(--card-spring), opacity 180ms var(--card-spring) !important; }
+    &:not(.is-collapsed) .session-sublist::before { animation: card-fade-in 240ms var(--card-spring) 80ms both !important; }
+    &:not(.is-collapsed) .session-row { transition: background-color 200ms var(--card-spring), color 200ms var(--card-spring), transform 150ms var(--card-spring) !important; }
+
+    /* La línea que une el avatar con las filas se dibuja de arriba hacia abajo. */
+    & .session-sublist::after { transform-origin: top; }
+    &:not(.is-collapsed) .session-sublist::after { animation: card-line-draw 320ms var(--card-spring) 40ms both !important; }
+    &.is-collapsed .session-sublist::after { scale: 1 0; transition: scale 200ms var(--card-spring) !important; }
+
+    /* El punto lima aparece con un pequeño scale y un halo que se abre una vez. */
+    &:not(.is-collapsed) .session-row[aria-current="true"] .session-node:not(.is-live, .is-approval, .is-question, .is-new) { animation: card-dot-in 260ms var(--card-spring) 120ms both !important; }
+    /* El lima se abre desde el punto después de que la lámina llega a la fila. */
+    &:not(.is-collapsed) .session-row[aria-current="true"]::after { animation: card-wash-in 360ms var(--card-spring) 200ms both !important; }
+    &:not(.is-collapsed) .session-row[aria-current="true"] .session-node:not(.is-live, .is-approval, .is-question, .is-new)::after {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; background: inherit; pointer-events: none; animation: card-dot-pulse 320ms var(--card-spring) 160ms both !important;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* La entrada de filas anterior (group-row-in) se colaba aquí por especificidad. */
+  :root:root:root:root .app > .sidebar #workspace-list .ws-open-card.ws-open-card .session-sublist > .session-row.session-row { animation: none; }
+}
+@keyframes card-wash-in { from { opacity: 0; scale: 0.7 1; } }
+@keyframes card-row-in { from { opacity: 0; translate: 0 -6px; } }
+@keyframes card-fade-in { from { opacity: 0; } }
+@keyframes card-line-draw { from { scale: 1 0; } }
+@keyframes card-dot-in { from { opacity: 0; scale: 0.3; } }
+@keyframes card-dot-pulse { from { opacity: 0.45; scale: 0.6; } to { opacity: 0; scale: 2.2; } }

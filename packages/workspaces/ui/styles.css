@@ -6371,6 +6371,59 @@ body.is-locked > :not(.login-gate):not(script) { visibility: hidden; }
 @keyframes login-in { from { opacity: 0; } }
 @keyframes login-out { to { opacity: 0; transform: scale(1.04); filter: blur(6px); } }
 
+/* El templo en puntos (Workspaces Next): un píxel del canvas por celda, escalado y cortado en puntos por la máscara. */
+.login-temple { position: fixed; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; opacity: 0; transition: opacity 700ms ease-out;
+  -webkit-mask-image: radial-gradient(circle at center, #000 0.8px, transparent 1.2px); -webkit-mask-size: 2px 2px;
+  mask-image: radial-gradient(circle at center, #000 0.8px, transparent 1.2px); mask-size: 2px 2px; }
+/* El lima brilla mucho más que el naranjo de Synara: a media opacidad pesa parecido. */
+.login-temple.is-ready { opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .login-temple { transition: none; } }
+/* Login mínimo (Workspaces Next): sin tarjeta, sin globo ni animaciones; el templo hace de fondo. */
+.login-gate.is-minimal .login-stage { width: min(300px, 100%); }
+.login-gate.is-minimal .login-mochi { width: 88px; height: 88px; margin-bottom: 20px; animation: none; }
+.login-gate.is-minimal .login-mochi canvas { width: 88px; height: 88px; animation: none; filter: none; }
+.login-gate.is-minimal .login-card { gap: 10px; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; box-shadow: none; }
+.login-gate.is-minimal .login-card > * { animation: none; }
+.login-gate.is-minimal .login-head { margin-bottom: 14px; }
+.login-gate.is-minimal .login-head h1 { font-size: 18px; font-weight: 700; letter-spacing: 0; }
+.login-gate.is-minimal .login-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.login-gate.is-minimal .login-more .login-field > span { position: static; width: auto; height: auto; clip-path: none; }
+
+/* Campos con el corte del input de beui: píldora de 40px, borde fino y el ícono a la izquierda. */
+.login-gate.is-minimal .login-input { position: relative; height: 40px; overflow: hidden; border-radius: 999px; background: var(--ground); box-shadow: inset 0 0 0 1px var(--hairline-strong); transition: box-shadow 200ms ease; }
+.login-gate.is-minimal .login-input:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent); }
+.login-gate.is-minimal .login-input-icon { position: absolute; left: 14px; top: 50%; display: flex; transform: translateY(-50%); color: var(--dim); pointer-events: none; }
+.login-gate.is-minimal .login-input-icon svg { width: 16px; height: 16px; }
+.login-gate.is-minimal .login-more-arrow { display: flex; }
+.login-gate.is-minimal .login-more-arrow svg { width: 13px; height: 13px; }
+.login-gate.is-minimal .login-field .login-input input { width: 100%; height: 100%; padding: 0 14px 0 40px; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 14px; line-height: 24px; caret-color: var(--ink); }
+.login-gate.is-minimal .login-field .login-input input:focus { background: transparent; box-shadow: none; }
+.login-gate.is-minimal .login-more .login-field > span { padding-left: 14px; }
+.login-gate.is-minimal .login-field input::placeholder { color: color-mix(in srgb, var(--dim) 60%, transparent); }
+
+.login-gate.is-minimal .login-more, .login-gate.is-minimal .login-error { font-size: 13px; }
+.login-gate.is-minimal .login-more { display: block; }
+/* Anclado arriba del centro: abrir Opciones crece hacia abajo, sin mover el formulario. */
+.login-gate.is-minimal { place-items: start center; padding-top: max(24px, calc(50vh - 230px)); }
+
+.login-gate.is-minimal .login-more [data-slot="collapsible-trigger"]:active { transform: none; }
+.login-gate.is-minimal .login-submit { height: 42px; margin-top: 4px; border-radius: 8px; font-weight: 700; transition: none; }
+.login-gate.is-minimal .login-submit:hover, .login-gate.is-minimal .login-submit:active { transform: none; }
+/* Entrar con el acabado de "Get lifetime access" de beui: degradado del acento, brillo interno y un destello que cruza. */
+.login-gate.is-minimal .login-submit { isolation: isolate; overflow: hidden; height: 36px; border: 0; border-radius: 999px; color: #111; font-size: 14px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent, #c6f432), white 18%), var(--accent, #c6f432));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.3); transition: background 150ms ease; }
+.login-gate.is-minimal .login-submit:hover { filter: none; background: linear-gradient(180deg, color-mix(in oklab, var(--accent, #c6f432), white 28%), color-mix(in oklab, var(--accent, #c6f432), white 8%)); }
+.login-gate.is-minimal .login-submit:focus-visible { outline: none; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 0 0 2px var(--ground), 0 0 0 4px var(--accent, #c6f432); }
+.login-gate.is-minimal .login-shine { position: absolute; inset-block: 0; left: 0; z-index: -1; width: 50%; pointer-events: none; filter: blur(2px);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.4), transparent); animation: login-pro-shine 3s ease-in-out infinite; }
+.login-gate.is-minimal .login-submit.is-busy .login-shine { display: none; }
+/* Cargando: los puntos de dotsengine en lugar del spinner de siempre. */
+.login-gate.is-minimal .login-submit.is-busy { color: #111; }
+.login-gate.is-minimal .login-submit.is-busy::after { content: none; }
+.login-gate.is-minimal .login-dots { display: inline-flex; vertical-align: middle; }
+@keyframes login-pro-shine { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(220%); } }
+@media (prefers-reduced-motion: reduce) { .login-gate.is-minimal .login-shine { display: none; } }
 .login-aurora { position: absolute; inset: -20%; filter: blur(90px) saturate(1.2); opacity: 0.55; pointer-events: none; }
 .login-aurora i { position: absolute; width: 55vmax; height: 55vmax; border-radius: 50%; mix-blend-mode: screen; }
 .login-aurora i:nth-child(1) { left: 5%; top: 0; background: radial-gradient(circle, color-mix(in srgb, var(--indigo-soft) 70%, transparent), transparent 65%); animation: login-drift-a 22s ease-in-out infinite alternate; }
