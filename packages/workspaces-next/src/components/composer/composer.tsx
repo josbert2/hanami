@@ -21,6 +21,7 @@ import { ComposerNotices } from "./composer-notices";
 import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace } from "./composer-queries";
 import { stopRun } from "@/api/stop-run";
 import { ComposerQueue } from "./composer-queue";
+import { QueueModeMenu } from "./queue-mode-menu";
 import { busySendOf, composerActions, useComposerStore } from "./composer-store";
 import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
 import { ContextMeter } from "./context-meter";
@@ -296,8 +297,6 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
     >
       <ComposerQueue
         queue={queue}
-        viewKey={viewKey}
-        isRunning={Boolean(run)}
         onSendNow={actions.sendQueuedNow}
         onEdit={(item) => {
           actions.removeQueued(item);
@@ -407,6 +406,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
               promptRef.current?.focus();
             }}
           />
+          {run || queue.length ? <QueueModeMenu viewKey={viewKey} /> : null}
           <SendButton isRunning={Boolean(run)} />
         </div>
         <StashMenu stashes={stash.stashes} isOpen={stash.isMenuOpen} onRestore={stash.restore} onRemove={stash.remove} onClose={() => stash.setIsMenuOpen(false)} />

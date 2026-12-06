@@ -87,7 +87,9 @@ const CARD_GAP_PX = 6;
 const CARD_EDGE_PX = 8;
 const TAB_MOVE_MS = 240;
 const TAB_MOVE_EASE = "cubic-bezier(0.2, 0, 0, 1)";
-const CLOSING_STYLE: CSSProperties = { flexBasis: 0, minWidth: 0, paddingLeft: 0, paddingRight: 0 };
+// Cerrar: la pestaña se encoge y se apaga acelerando (sale), las demás llegan frenando con TAB_MOVE_EASE.
+const TAB_CLOSE_EASE = "cubic-bezier(0.4, 0, 1, 1)";
+const TAB_CLOSE_SCALE = 0.9;
 
 // El color de grupo más parecido al de un bot (los grupos usan la paleta de Chrome).
 const nearestGroupColor = (hex: string) => {
@@ -157,6 +159,10 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const refocusRef = useRef<string | null>(null);
   const [closingKey, setClosingKey] = useState<string | null>(null);
+  // El cierre en curso: si cierras otra antes de que termine, este se completa al instante y sigue la nueva.
+  const pendingCloseRef = useRef<{ key: string; timer: number; finish: () => void } | null>(null);
+  const sessionIdRef = useRef(sessionId);
+  sessionIdRef.current = sessionId;
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const [overflow, setOverflow] = useState(NO_OVERFLOW);
   // Variante 4: when the strip can't give every tab its name, the quiet ones (nothing running, waiting or new) fold
@@ -432,6 +438,8 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   // Motion: when tabs change places (a drag, a move, joining or leaving a group) each slides from where it was to where
   // it lands instead of jumping. Positions are read after every render; only a new order animates.
   const positionsRef = useRef(new Map<string, number>());
+  // Los deslizamientos que lanzó un cierre: el FLIP de abajo no los pisa y un cierre nuevo los corta y sigue desde ahí.
+  const slidesRef = useRef(new WeakMap<Element, Animation>());
   const orderRef = useRef("");
   const orderSignature = shown.map((tab) => `${tab.key}:${tab.groupId ?? ""}`).join("|");
   useLayoutEffect(() => {
@@ -448,7 +456,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     for (const element of items) {
       const from = before.get(keyOf(element));
       const to = after.get(keyOf(element));
-      if (from === undefined || to === undefined || Math.abs(from - to) < 1 || element.classList.contains("is-drag-source")) continue;
+      if (from === undefined || to === undefined || Math.abs(from - to) < 1 || element.classList.contains("is-drag-source") || slidesRef.current.get(element)?.playState === "running") continue;
       element.animate([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], { duration: TAB_MOVE_MS, easing: TAB_MOVE_EASE });
     }
   });
@@ -505,19 +513,43 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
   const finishClose = (tab: ShownTab, status: SessionTabStatus, hadFocus: boolean) => {
     setClosingKey(null);
     const next = closeTab(tab.sessionId);
-    if (tab.isActive) {
+    // Activa al cerrar (no solo al hacer clic): cerrar varias seguidas puede dejar abierta la que venía detrás.
+    if (tab.isActive || tab.sessionId === sessionIdRef.current) {
       if (next) openTab(next);
       else void navigate({ to: "/w/$workspaceId", params: { workspaceId: tab.workspaceId } });
     }
-    if (hadFocus) refocusRef.current = tab.isActive ? (next?.sessionId || draftKeyOf(next?.workspaceId ?? workspaceId)) : activeKey;
+    if (hadFocus) refocusRef.current = tab.isActive || tab.sessionId === sessionIdRef.current ? (next?.sessionId || draftKeyOf(next?.workspaceId ?? workspaceId)) : activeKey;
     const name = shortTitle(tab.title, SESSION_TAB_TITLE_CHARS);
     undoCountRef.current = 1;
     showNotice(isBusyStatus(status) ? `«${name}» sigue en marcha; la encuentras en la barra lateral.` : `Quitaste «${name}» de las pestañas; la sesión sigue en la barra lateral.`, true);
   };
 
+  // La pestaña sale del flujo en su sitio (absoluta) y se encoge apagándose; las demás, el «+» y «más» se corren a su
+  // lugar con FLIP. Solo transform y opacity, con WAAPI: «Movimiento» apagado (CSS con !important) no lo corta.
+  const animateClose = (element: HTMLElement) => {
+    const strip = stripRef.current;
+    const bar = strip?.parentElement;
+    if (!strip || !bar) return;
+    const movers = [...strip.querySelectorAll<HTMLElement>("[data-tab-key]:not(.is-closing), [data-group-head]"), ...bar.querySelectorAll<HTMLElement>(":scope > .tabbar-new, :scope > .tabbar-more")].filter((item) => item !== element);
+    const first = new Map(movers.map((item) => [item, item.getBoundingClientRect().left]));
+    for (const item of movers) slidesRef.current.get(item)?.cancel();
+    Object.assign(element.style, { position: "absolute", left: `${element.offsetLeft}px`, top: `${element.offsetTop}px`, width: `${element.offsetWidth}px`, margin: "0", boxSizing: "border-box" });
+    element.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `scale(${TAB_CLOSE_SCALE})` }], { duration: SESSION_TAB_CLOSE_MS, easing: TAB_CLOSE_EASE, fill: "forwards" });
+    for (const item of movers) {
+      const from = (first.get(item) ?? 0) - item.getBoundingClientRect().left;
+      if (Math.abs(from) >= 1) slidesRef.current.set(item, item.animate([{ transform: `translateX(${from}px)` }, { transform: "none" }], { duration: TAB_MOVE_MS, easing: TAB_MOVE_EASE }));
+    }
+  };
+
   const close = (tab: ShownTab) => {
     hideCard();
-    if (closingKey) return;
+    const pending = pendingCloseRef.current;
+    if (pending?.key === tab.key) return;
+    if (pending) {
+      window.clearTimeout(pending.timer);
+      pendingCloseRef.current = null;
+      pending.finish();
+    }
     // The new-session page isn't a saved tab: closing it drops it, and if it was open goes back to a neighbor.
     if (tab.isDraft) {
       useDraftTabsStore.getState().removeDraft(tab.workspaceId);
@@ -537,8 +569,15 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
     const hadFocus = Boolean(tabRefs.current.get(tab.key)?.contains(document.activeElement));
     const status = statusFor(tab);
     if (prefersReducedMotion()) return finishClose(tab, status, hadFocus);
+    const element = tabRefs.current.get(tab.key);
+    if (element) animateClose(element);
     setClosingKey(tab.key);
-    window.setTimeout(() => finishClose(tab, status, hadFocus), SESSION_TAB_CLOSE_MS);
+    const finish = () => finishClose(tab, status, hadFocus);
+    const timer = window.setTimeout(() => {
+      pendingCloseRef.current = null;
+      finish();
+    }, SESSION_TAB_CLOSE_MS);
+    pendingCloseRef.current = { key: tab.key, timer, finish };
   };
 
   const leaveBot = () => {
@@ -969,7 +1008,7 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
               aria-keyshortcuts="Delete"
               tabIndex={tab.key === rovingKey && !isFolded ? 0 : -1}
               aria-hidden={isFolded || undefined}
-              style={isClosing ? CLOSING_STYLE : group ? groupStyle(group) : tab.color ? ({ "--group": groupColorValue(tab.color) } as CSSProperties) : undefined}
+              style={group ? groupStyle(group) : tab.color ? ({ "--group": groupColorValue(tab.color) } as CSSProperties) : undefined}
               onClick={(event) => {
                 if (event.target instanceof Element && event.target.closest("[data-tab-close]")) return close(tab);
                 if (!tab.isActive) openTab(tab);

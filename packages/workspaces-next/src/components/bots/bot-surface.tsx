@@ -127,6 +127,11 @@ export const useBotPanelFollowsRoute = () => {
   const ref = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.bot;
   const botId = ref && !isGroupRef(ref) ? ref : undefined;
   const isLoaded = workspaces.isSuccess;
+  // Al abrir el panel vuelve la última pestaña guardada; si era la del bot y aquí no hay bot, van las opciones.
+  const isStaleBotPanel = useSidePanelStore((state) => state.isOpen && state.surface === "bot" && isLoaded && !botId);
+  useEffect(() => {
+    if (isStaleBotPanel) useSidePanelStore.getState().setSurface("menu");
+  }, [isStaleBotPanel]);
   useEffect(() => {
     if (!isLoaded) return;
     const panel = useSidePanelStore.getState();

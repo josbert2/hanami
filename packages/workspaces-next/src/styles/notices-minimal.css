@@ -1,36 +1,83 @@
-/* Avisos sobre el composer, versión minimalista (mockup manual-20261205-1100-stack-avisos): cada aviso es una tarjeta
-   suelta, baja y plana, sin pegarse al composer. Apilados, los de atrás asoman como un borde fino; al pasar el mouse
-   se abren en lista. Color solo en el ícono cuando importa; las acciones son texto. `:root:root:root` le gana a
-   composer-glass.css y a composer-notices.css. */
-:root:root:root #composer .composer-notices { margin: 0 0 8px; gap: 0; border-radius: 0; overflow: visible; box-shadow: none; background: none; }
-:root:root:root #composer .composer-notices > .notice,
-:root:root:root #composer .composer-notices.is-stack > .notice:first-child {
-  min-height: 44px; padding: 0 6px 0 14px; gap: 10px; border-radius: 12px;
-  background: rgb(20 20 24 / 0.96); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 12px 28px -14px rgb(0 0 0 / 0.9);
+/* Avisos sobre el composer, igual al mockup manual-20261205-1100-stack-avisos: tarjetas sueltas de 44px, 20px más
+   angostas que el composer por lado y separadas 12px de él. Plegado: el primero adelante y hasta dos asomando 7px
+   detrás, más chicos y apagados, sin contenido. Al pasar el mouse o con foco se abren en lista, separados 8px. Color
+   solo en el ícono (gris terminó, ámbar permiso, azul pregunta, rojo error); las acciones son texto.
+   `#composer #composer-notices` (dos ids) le gana a composer-glass.css, composer-notices.css y al .notice legacy de
+   workspaces/ui/styles.css; el color del ícono lleva !important porque el legacy lo fija con !important. */
+#composer #composer-notices {
+  --ntc-ink: rgb(240 240 236); --ntc-dim: rgb(240 240 236 / 0.58); --ntc-faint: rgb(240 240 236 / 0.42);
+  --ntc-bg: rgb(20 20 24 / 0.96); --ntc-hover: rgb(255 255 255 / 0.07); --ntc-chip: rgb(255 255 255 / 0.06);
+  --ntc-edge: inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 12px 28px -14px rgb(0 0 0 / 0.9);
+  --ntc-lime: 196 240 112; --ntc-amber: 245 190 90; --ntc-blue: 120 170 255; --ntc-red: 255 110 110;
+  --ntc-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex; flex-direction: column-reverse; gap: 0; margin: 0 20px 12px; padding: 0;
+  border-radius: 0; overflow: visible; background: none; box-shadow: none;
 }
-:root:root:root #composer .composer-notices.is-stack > .notice:not(:first-child) { min-height: 44px; }
+:root[data-scheme="light"] #composer #composer-notices {
+  --ntc-ink: var(--ink); --ntc-dim: var(--ink-2, var(--dim)); --ntc-faint: var(--dim);
+  --ntc-bg: var(--card, rgb(255 255 255)); --ntc-hover: rgb(0 0 0 / 0.05); --ntc-chip: rgb(0 0 0 / 0.05);
+  --ntc-edge: inset 0 0 0 1px rgb(0 0 0 / 0.08), 0 12px 28px -14px rgb(0 0 0 / 0.25);
+}
 
-/* Plegado: los de atrás asoman 7px, cada uno un poco más chico. */
-:root:root:root #composer .composer-notices.is-stack:not(:hover, :focus-within) > .notice:not(:first-child) { margin-bottom: calc(-44px + 7px); max-height: 44px; }
-:root:root:root #composer .composer-notices.is-stack:not(:hover, :focus-within) > .notice:nth-child(2) { scale: 0.96; }
-:root:root:root #composer .composer-notices.is-stack:not(:hover, :focus-within) > .notice:nth-child(3) { scale: 0.92; filter: brightness(0.8); }
-/* Abierto: tarjetas separadas, no una lista pegada. */
-:root:root:root #composer .composer-notices.is-stack:is(:hover, :focus-within) { gap: 8px; overflow: visible; box-shadow: none; }
-:root:root:root #composer .composer-notices.is-stack:is(:hover, :focus-within) > .notice { border-radius: 12px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 12px 28px -14px rgb(0 0 0 / 0.9); }
+/* La tarjeta: también el último hijo y el de adelante del stack (el legacy y composer-notices.css los pegaban al
+   composer con padding-bottom 18px y radio 14 14 0 0). */
+#composer #composer-notices > .notice,
+#composer #composer-notices > .notice:is(:first-child, :last-child),
+#composer #composer-notices > .notice + .notice {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  min-height: 44px; height: 44px; padding: 0 6px 0 14px; border-radius: 12px;
+  background: var(--ntc-bg); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%);
+  box-shadow: var(--ntc-edge); color: var(--ntc-ink); font-size: 13px; line-height: 1.4;
+  transform-origin: 50% 100%;
+  animation: ntc-in 0.5s var(--ntc-spring) both;
+  transition: scale 0.42s var(--ntc-spring), margin 0.42s var(--ntc-spring), filter 0.3s ease;
+}
+@keyframes ntc-in { from { opacity: 0; translate: 0 16px; scale: 0.96; } }
+#composer #composer-notices > .notice:nth-child(1) { z-index: 3; }
+#composer #composer-notices > .notice:nth-child(2) { z-index: 2; }
+#composer #composer-notices > .notice:nth-child(3) { z-index: 1; }
+#composer #composer-notices > .notice > * { transition: opacity 0.24s ease 0.08s; }
+
+/* Plegado: los de atrás asoman 7px, cada uno más chico y apagado, sin contenido; del cuarto en adelante no se ven. */
+#composer #composer-notices.is-stack:not(:hover, :focus-within) > .notice:not(:first-child) { margin-bottom: -37px; max-height: 44px; overflow: hidden; filter: brightness(0.82); }
+#composer #composer-notices.is-stack:not(:hover, :focus-within) > .notice:not(:first-child) > * { opacity: 0; transition: opacity 0.2s ease; }
+#composer #composer-notices.is-stack:not(:hover, :focus-within) > .notice:nth-child(2) { scale: 0.96; }
+#composer #composer-notices.is-stack:not(:hover, :focus-within) > .notice:nth-child(3) { scale: 0.92; }
+#composer #composer-notices.is-stack:not(:hover, :focus-within) > .notice:nth-child(n + 4) { display: none; }
+/* Abierto: lista a tamaño completo, tarjetas separadas 8px. */
+#composer #composer-notices.is-stack:is(:hover, :focus-within) { gap: 8px; }
+#composer #composer-notices.is-stack:is(:hover, :focus-within) > .notice { margin-bottom: 0; scale: 1; filter: none; }
 
 /* Contenido */
-:root:root:root #composer .notice .notice-icon { color: rgb(240 240 236 / 0.36); }
-:root:root:root #composer .notice .notice-icon svg { width: 13px; height: 13px; }
-:root:root:root #composer .notice[data-notice^="permission-"] .notice-icon { color: rgb(245 190 90 / 0.9); }
-:root:root:root #composer .notice[data-notice="offline"] .notice-icon { color: rgb(255 110 110 / 0.9); }
-:root:root:root #composer .notice .notice-text { color: rgb(240 240 236 / 0.58); }
-:root:root:root #composer .notice .notice-text code { padding: 1px 5px; border-radius: 5px; background: rgb(255 255 255 / 0.06); }
-/* Acciones: solo texto; la primera en blanco, las demás más apagadas. */
-:root:root:root #composer .notice .notice-action,
-:root:root:root #composer .notice .notice-action:is(.is-warn, .is-primary) { height: 28px; padding: 0 10px; background: transparent; color: rgb(240 240 236 / 0.58); font-weight: 600; box-shadow: none; }
-:root:root:root #composer .notice .spacer + .notice-action { color: rgb(240 240 236); }
-:root:root:root #composer .notice .notice-action:hover { background: rgb(255 255 255 / 0.07); color: rgb(240 240 236); }
-:root:root:root #composer .notice .notice-action kbd { background: rgb(255 255 255 / 0.08); box-shadow: none; color: rgb(240 240 236 / 0.58); }
-:root:root:root #composer .notice .notice-dismiss { width: 28px; height: 28px; border-radius: 9px; color: rgb(240 240 236 / 0.36); }
-:root:root:root #composer .notice .notice-dismiss:hover { background: rgb(255 255 255 / 0.07); color: rgb(240 240 236); }
+#composer #composer-notices .notice .notice-icon { display: grid; place-items: center; flex: none; color: var(--ntc-faint) !important; }
+#composer #composer-notices .notice .notice-icon svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#composer #composer-notices .notice:is([data-kind="approval"], [data-notice^="permission-"]:not([data-kind])) .notice-icon { color: rgb(var(--ntc-amber) / 0.9) !important; }
+#composer #composer-notices .notice[data-kind="question"] .notice-icon { color: rgb(var(--ntc-blue) / 0.9) !important; }
+#composer #composer-notices .notice:is([data-kind="error"], [data-notice$="offline"]) .notice-icon { color: rgb(var(--ntc-red) / 0.9) !important; }
+#composer #composer-notices .notice strong { flex: none; color: var(--ntc-ink); font-weight: 600; white-space: nowrap; }
+#composer #composer-notices .notice .notice-text { min-width: 0; overflow: hidden; color: var(--ntc-dim); text-overflow: ellipsis; white-space: nowrap; }
+#composer #composer-notices .notice .notice-text code { padding: 1px 5px; border-radius: 5px; background: var(--ntc-chip); color: var(--ntc-ink); font: 12px var(--mono, ui-monospace, monospace); }
+#composer #composer-notices .notice .notice-text .add { color: rgb(var(--ntc-lime)); }
+#composer #composer-notices .notice .notice-text .del { color: rgb(var(--ntc-red)); }
+#composer #composer-notices .notice .spacer { flex: 1; min-width: 0; }
+
+/* Acciones: solo texto, 2px entre ellas; la primera en blanco, las demás apagadas. */
+#composer #composer-notices .notice .notice-action,
+#composer #composer-notices .notice .notice-action:is(.is-warn, .is-primary) {
+  flex: none; height: 28px; padding: 0 10px; border-radius: 9px; background: transparent; box-shadow: none;
+  color: var(--ntc-dim); font-size: 13px; font-weight: 600; transition: background-color 0.16s, color 0.16s;
+}
+#composer #composer-notices .notice .spacer + .notice-action { color: var(--ntc-ink); }
+#composer #composer-notices .notice .notice-action + .notice-action { margin-left: -8px; }
+#composer #composer-notices .notice .notice-action:hover { background: var(--ntc-hover); color: var(--ntc-ink); }
+#composer #composer-notices .notice .notice-action kbd { background: var(--ntc-hover); box-shadow: none; color: var(--ntc-dim); }
+#composer #composer-notices .notice .notice-dismiss {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 9px;
+  background: transparent; color: var(--ntc-faint); font-size: 12px; line-height: 1; transition: background-color 0.16s, color 0.16s;
+}
+#composer #composer-notices .notice .notice-dismiss:hover { background: var(--ntc-hover); color: var(--ntc-ink); }
+#composer #composer-notices .notice :is(.notice-action, .notice-dismiss):focus-visible { outline: 2px solid rgb(var(--ntc-lime) / 0.6); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #composer #composer-notices > .notice, #composer #composer-notices > .notice > * { animation: none; transition: none; }
+}

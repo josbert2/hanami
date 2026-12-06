@@ -11,7 +11,7 @@ interface LiveNoticeRowProps {
 
 // One notification docked above the composer (the default "composer" style), same markup as the legacy's notices.
 export const LiveNoticeRow = memo(({ notice, isKeyed }: LiveNoticeRowProps) => (
-  <div className="notice" data-notice={notice.id}>
+  <div className="notice" data-notice={notice.id} data-kind={notice.kind}>
     <span className="notice-icon">{LIVE_NOTICE_ICONS[notice.kind]}</span>
     <strong>{notice.title}</strong>
     <span className="notice-text" dangerouslySetInnerHTML={{ __html: notice.body }} />

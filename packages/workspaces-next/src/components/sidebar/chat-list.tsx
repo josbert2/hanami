@@ -1,7 +1,7 @@
 import "@/styles/chat-list.css";
 import { useQueries } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, memo, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, memo, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sessionsQuery } from "@/api/queries";
 import type { Session, Workspace } from "@/api/types";
 import { PinIcon, SnoozeIcon } from "@/components/icons/session-icons";
@@ -11,6 +11,7 @@ import { useFavicon } from "@/hooks/use-favicon";
 import { useNow } from "@/hooks/use-now";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
+import { ChatContextMenu, type ChatMenuTarget } from "./chat-context-menu";
 import { SnoozeMenu } from "./snooze-menu";
 import { useSessionActions } from "./use-session-actions";
 
@@ -22,6 +23,9 @@ const DAY_MS = 86_400_000;
 const DONE_MS = 4000;
 // Filas que entran escalonadas al abrir la vista; el resto entra junto con la última.
 const STAGGERED = 12;
+// Sin tocar hace más de una hora (ni fijados, ni el abierto, ni trabajando): bajan al pie, plegados tras «Inactivos».
+const INACTIVE_MS = 3_600_000;
+const INACTIVE_OPEN_KEY = "chats-inactive-open";
 
 interface Chat {
   workspace: Workspace;
@@ -60,7 +64,7 @@ const useJustDone = (isLive: boolean) => {
   return isDone;
 };
 
-const ChatRow = memo(({ chat, index, isCurrent, isLive, now, onOpen }: { chat: Chat; index: number; isCurrent: boolean; isLive: boolean; now: number; onOpen: (chat: Chat) => void }) => {
+const ChatRow = memo(({ chat, index, isCurrent, isLive, now, onOpen, onMenu }: { chat: Chat; index: number; isCurrent: boolean; isLive: boolean; now: number; onOpen: (chat: Chat) => void; onMenu: (target: ChatMenuTarget) => void }) => {
   const { workspace, session, isPinned } = chat;
   const actions = useSessionActions(workspace.id, isCurrent ? session.sessionId : null);
   const isDone = useJustDone(isLive);
@@ -71,7 +75,10 @@ const ChatRow = memo(({ chat, index, isCurrent, isLive, now, onOpen }: { chat: C
   const time = isLive ? "ahora" : relativeTime(session.lastModified, now).replace(/^hace /, "");
   const state = isLive ? " is-live" : isDone ? " is-done" : "";
   return (
-    <button type="button" className={`chat-row${state}`} style={{ "--i": Math.min(index, STAGGERED) } as CSSProperties} aria-current={isCurrent} data-tip={workspace.name} onClick={() => onOpen(chat)}>
+    <button type="button" className={`chat-row${state}`} style={{ "--i": Math.min(index, STAGGERED) } as CSSProperties} aria-current={isCurrent} data-tip={workspace.name} onClick={() => onOpen(chat)} onContextMenu={(event) => {
+      event.preventDefault();
+      onMenu({ workspaceId: workspace.id, sessionId: session.sessionId, isPinned, anchor: event.currentTarget, x: event.clientX, y: event.clientY });
+    }}>
       {hasFavicon ? <img className="chat-row-favicon" src={favicon ?? undefined} alt="" /> : <ClaudeSpark />}
       <span className="chat-row-title">{session.title}</span>
       {isPinned ? (
@@ -101,6 +108,8 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
   const now = useNow();
   const [showAll, setShowAll] = useState(false);
   const [isEntering, setIsEntering] = useState(true);
+  const [menu, setMenu] = useState<ChatMenuTarget | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   useEffect(() => {
     const timer = setTimeout(() => setIsEntering(false), 800);
     return () => clearTimeout(timer);
@@ -126,22 +135,59 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
   // el abierto y los que trabajan siempre se ven.
   const maxAgeDays = Number(useAppearanceStore((state) => state.values.chatsMaxAgeDays) ?? 0);
   const shownChats = maxAgeDays ? chats.filter((chat) => chat.isPinned || chat.session.sessionId === currentSessionId || liveSessions.has(chat.session.sessionId) || chat.session.lastModified >= now - maxAgeDays * DAY_MS) : chats;
-  const visible = showAll ? shownChats : shownChats.slice(0, SHOWN);
+  const isInactive = (chat: Chat) => !chat.isPinned && chat.session.sessionId !== currentSessionId && !liveSessions.has(chat.session.sessionId) && chat.session.lastModified < now - INACTIVE_MS;
+  const activeChats = shownChats.filter((chat) => !isInactive(chat));
+  const inactiveChats = shownChats.filter(isInactive);
+  const [isInactiveOpen, setInactiveOpen] = useState(() => localStorage.getItem(INACTIVE_OPEN_KEY) === "1");
+  const inactiveRef = useRef<HTMLDivElement>(null);
+  const toggleInactive = () => {
+    setInactiveOpen(!isInactiveOpen);
+    // Si al abrir no caben, la lista baja con ellas cuando terminan de desplegarse.
+    if (!isInactiveOpen) setTimeout(() => inactiveRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 300);
+    localStorage.setItem(INACTIVE_OPEN_KEY, isInactiveOpen ? "0" : "1");
+  };
+  const visible = showAll ? activeChats : activeChats.slice(0, SHOWN);
+  const visibleInactive = showAll ? inactiveChats : inactiveChats.slice(0, SHOWN);
+  const hiddenCount = activeChats.length - visible.length + (isInactiveOpen ? inactiveChats.length - visibleInactive.length : 0);
   const openChat = (chat: Chat) => void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: chat.workspace.id, sessionId: chat.session.sessionId } });
 
   return (
     <nav className={`workspace-list chat-list${isEntering ? " is-entering" : ""}`} id="workspace-list" aria-label="Chats">
       <div className="chat-list-rows">
           {visible.map((chat, index) => (
-            <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} onOpen={openChat} />
+            <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} onOpen={openChat} onMenu={setMenu} />
           ))}
-          {!visible.length && results.every((result) => !result.isPending) ? <p className="chat-list-empty">Todavía no hay chats.</p> : null}
-          {shownChats.length > visible.length ? (
+          {!shownChats.length && results.every((result) => !result.isPending) ? <p className="chat-list-empty">Todavía no hay chats.</p> : null}
+          {hiddenCount > 0 ? (
             <button type="button" className="chat-list-more" onClick={() => setShowAll(true)}>
-              Ver {shownChats.length - visible.length} más
+              Ver {hiddenCount} más
             </button>
           ) : null}
+          {inactiveChats.length ? (
+            <div ref={inactiveRef} className={isInactiveOpen ? "chat-inactive is-open" : "chat-inactive"}>
+              <button type="button" className="chat-inactive-toggle" aria-expanded={isInactiveOpen} onClick={toggleInactive} data-tip="Sin tocar hace más de una hora">
+                <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                <span>Inactivos</span>
+                <em>{inactiveChats.length}</em>
+                <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                  <path d={isInactiveOpen ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} />
+                </svg>
+              </button>
+              {/* Siempre montadas para que abran y cierren con animación; cerradas no se enfocan ni se leen. */}
+              <div className="chat-inactive-rows" inert={!isInactiveOpen}>
+                <div>
+                  {visibleInactive.map((chat, index) => (
+                    <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={false} isLive={false} now={now} onOpen={openChat} onMenu={setMenu} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : null}
       </div>
+      {menu ? <ChatContextMenu key={`${menu.workspaceId}:${menu.sessionId}`} target={menu} onClose={closeMenu} /> : null}
       <SnoozeMenu />
     </nav>
   );

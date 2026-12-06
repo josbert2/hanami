@@ -62,7 +62,7 @@ export const useLiveNotifications = () => {
       playCue(run.state === "error" ? "error" : run.state === "finished" ? "finished" : "");
       const name = workspaceNameRef.current(run.workspaceId);
       if (run.state === "error") {
-        notify({ id: `run-${run.runId}`, workspaceId: run.workspaceId, kind: "error", title: `${name} se detuvo con un error`, body: escapeHtml(run.title ?? ""), actions: [{ label: "Abrir", run: () => openRun(run) }], onOpen: () => openRun(run) });
+        notify({ id: `run-${run.runId}`, workspaceId: run.workspaceId, kind: "error", title: `${name} se detuvo`, body: escapeHtml(run.title ?? ""), actions: [{ label: "Abrir", run: () => openRun(run) }], onOpen: () => openRun(run) });
         return;
       }
       if (run.state !== "finished") return;
@@ -106,7 +106,7 @@ export const useLiveNotifications = () => {
     const openRun = () => void openRunRef.current(run);
     const id = `permission-${permission.id}`;
     if (permission.toolName === "ExitPlanMode") {
-      notify({ id, workspaceId: permission.workspaceId, kind: "question", title: `${name} propuso un plan`, body: "Revísalo y elige si lo implementa.", persistent: true, actions: [{ label: "Ver plan", tone: "primary", run: openRun }], onOpen: openRun });
+      notify({ id, workspaceId: permission.workspaceId, kind: "question", title: `${name} propuso un plan`, body: "", persistent: true, actions: [{ label: "Ver plan", tone: "primary", run: openRun }], onOpen: openRun });
       return;
     }
     if (permission.toolName === "AskUserQuestion") {

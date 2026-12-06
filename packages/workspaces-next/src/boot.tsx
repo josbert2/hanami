@@ -34,6 +34,7 @@ import "./styles/bot-working.css";
 import "./styles/bot-delegation.css";
 import "./styles/nav-head-premium.css";
 import "./styles/barra-premium.css";
+import "./styles/surface-menu.css";
 
 startPrefsMirror();
 installUiSounds();

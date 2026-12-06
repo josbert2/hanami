@@ -99,7 +99,9 @@
 
 .tabbar-tab.is-opening { animation: tabbar-in 220ms var(--tabbar-ease); }
 @keyframes tabbar-in { from { opacity: 0; transform: translateY(8px); } }
-.tabbar-tab.is-closing { opacity: 0; overflow: hidden; pointer-events: none; transition: flex-basis 170ms var(--tabbar-ease), padding 170ms var(--tabbar-ease), opacity 110ms ease; }
+/* Cerrando: session-tabs.tsx la deja absoluta en su sitio y la apaga con WAAPI (no le afecta «Movimiento»); aquí solo
+   queda debajo de las que llegan y no se puede tocar. */
+.tabbar-tab.is-closing { z-index: 0; pointer-events: none; }
 
 /* Dragging: the tab rides on top of the strip under the pointer (session-tabs.tsx moves it); the others slide aside. */
 .tabbar-tabs.is-dragging { cursor: grabbing; }

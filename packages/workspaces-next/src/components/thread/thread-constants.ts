@@ -57,7 +57,7 @@ export const SESSION_TAB_CARD_DELAY_MS = 520;
 export const SESSION_TAB_CARD_WARM_DELAY_MS = 60;
 export const SESSION_TAB_CARD_WARM_MS = 350;
 export const SESSION_TAB_CARD_WIDTH_PX = 300;
-export const SESSION_TAB_CLOSE_MS = 170;
+export const SESSION_TAB_CLOSE_MS = 190;
 export const SESSION_TAB_NOTICE_MS = 5000;
 export const SESSION_TAB_FADE_PX = 28;
 // How far the pointer moves before a press on a tab becomes a drag.
