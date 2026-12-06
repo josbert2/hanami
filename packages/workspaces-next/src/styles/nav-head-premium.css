@@ -38,7 +38,10 @@
   }
   & .nav-head-actions:has(.nav-head-action:hover, .nav-head-action:focus-visible, .nav-head-action[aria-expanded="true"]) .nav-head-pill { opacity: 1; }
   & .nav-head-actions:has(.nav-head-action:hover, .nav-head-action:focus-visible, .nav-head-action[aria-expanded="true"]) .nav-head-actions-sep { opacity: 0; }
+  & .nav-head-actions:has(.nav-head-action[data-view="tabs"] + .nav-head-action:is(:hover, :focus-visible)) .nav-head-pill { translate: 30px 0; }
+  & .nav-head-action[data-view="tabs"][aria-current="true"] { color: #f5f5f4; }
   & .nav-head-actions:has(.ws-split .nav-head-action:hover, .ws-split .nav-head-action:focus-visible, .ws-split .nav-head-action[aria-expanded="true"]) .nav-head-pill { translate: 33px 0; }
+  & .nav-head-actions:has(.nav-head-action[data-view="tabs"]):has(.ws-split .nav-head-action:hover, .ws-split .nav-head-action:focus-visible, .ws-split .nav-head-action[aria-expanded="true"]) .nav-head-pill { translate: 63px 0; }
 
   /* Buscador de vidrio con luz de borde que sigue al puntero */
   & .nav-search {

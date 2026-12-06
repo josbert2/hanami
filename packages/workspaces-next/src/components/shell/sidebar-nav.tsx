@@ -20,6 +20,8 @@ const ARCHIVE_SECTION = "archive";
 // Mockups, Riser, Notas, Pestañas and Copiar live in Ajustes → Herramientas (and Ctrl K). Oficina, Director y Diseño,
 // en el riel derecho, grupo Vistas (tool-rail-views.tsx).
 const FOOT_VIEWS: View[] = ["summary", "board", "agents", "skills"];
+// Las pestañas que guarda la extensión de Chrome, a un clic desde la cabecera.
+const TABS_ITEM = RAIL_ITEMS.find((item) => item.view === "tabs");
 const FOOT_ITEMS = FOOT_VIEWS.flatMap((view) => RAIL_ITEMS.filter((item) => item.view === view));
 
 const SearchIcon = () => (
@@ -31,6 +33,7 @@ const SearchIcon = () => (
 
 export const SidebarNavHead = () => {
   const goToView = useGoToView();
+  const currentView = useCurrentView();
   const openPalette = usePaletteStore((state) => state.open);
   // Ajustes → Archivados, where the archived sessions are listed and restored.
   const openArchive = () => {
@@ -47,6 +50,9 @@ export const SidebarNavHead = () => {
         </button>
         <div className="nav-head-actions">
           <span className="nav-head-pill" aria-hidden="true" />
+          <button type="button" className="nav-head-action" data-view="tabs" aria-current={currentView === "tabs"} aria-label="Pestañas guardadas" data-tip="Pestañas guardadas" onClick={() => void goToView("tabs")}>
+            {TABS_ITEM?.icon}
+          </button>
           <button type="button" className="nav-head-action" aria-label="Archivados" data-tip="Sesiones archivadas" onClick={openArchive}>
             {/* Iconsax "box", linear */}
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
