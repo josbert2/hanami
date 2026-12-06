@@ -3959,7 +3959,8 @@ const lensDestinations = (agent, origin, chosenId) => {
     return live ? (live.state === "approval" ? "approval" : "working") : "free";
   };
   const workspaces = readWorkspaces()
-    .filter((workspace) => !workspace.archived && !workspace.scratch && !workspace.temporal)
+    // The ones archived for being idle stay: sending them a request brings them back (startRun).
+    .filter((workspace) => (!workspace.archived || workspace.autoArchived) && !workspace.scratch && !workspace.temporal)
     .map((workspace) => ({ id: workspace.id, name: workspace.name, color: workspace.color, state: stateOf(workspace), match: workspace.id === match?.id, tareas: Boolean(tareasSpaceOf(workspace)), access: ACCESS_MODES[workspace.access] ? workspace.access : readSettings().defaults.access }));
   const chosen = workspaces.find((workspace) => workspace.id === chosenId) ?? workspaces.find((workspace) => workspace.match) ?? null;
   // El equipo de la sesión que tienes abierta en ese workspace (su última sesión): es la Oficina que ves.

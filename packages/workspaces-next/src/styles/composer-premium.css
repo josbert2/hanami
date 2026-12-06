@@ -1,42 +1,32 @@
 /* Composer premium (mockup manual-20261205-0902-composer-premium) sobre el formato de siempre: la bandeja con la caja
-   adentro y el pie debajo no cambian. Solo el material: vidrio oscuro con luz que cae en la arista de arriba, la arista
-   que se enciende en lima al escribir y, mientras Claude trabaja, una luz rosa que recorre el borde de la caja.
+   adentro y el pie debajo no cambian. Solo el material: vidrio esmerilado suave con luz en la arista de arriba, la arista
+   que se aclara al escribir y, mientras Claude trabaja, un brillo rosa suave en la bandeja.
    Solo esquema oscuro; `:root:root` le gana a composer-glass.css. */
-@property --cmp-sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 
 :root:root:not([data-scheme="light"]) #composer {
   --cmp-lime: 196 240 112;
   --cmp-mode: 255 128 181;
 
-  /* La bandeja: luz ambiente desde arriba, un punto más oscura que la caja. */
+  /* La bandeja: vidrio esmerilado casi transparente, deja ver lo que pasa detrás. */
   & .composer-shell {
-    background: radial-gradient(120% 80% at 50% -20%, rgb(255 255 255 / 0.04), transparent 60%), rgb(13 13 16 / 0.72);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05), 0 1px 1px rgb(0 0 0 / 0.5), 0 24px 60px -24px rgb(0 0 0 / 0.8);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.01)), rgb(18 18 22 / 0.42);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 24px 60px -28px rgb(0 0 0 / 0.7);
   }
 
-  /* La caja: vidrio con un degradé que se apaga hacia abajo. */
+  /* La caja: una lámina de vidrio más clara encima, con la luz suave en la arista de arriba. */
   & .composer-shell .composer-box {
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.018) 45%, rgb(255 255 255 / 0.012)), rgb(17 17 20 / 0.9);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.07), 0 1px 1px rgb(0 0 0 / 0.5), 0 10px 28px -10px rgb(0 0 0 / 0.7);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.03) 60%, rgb(255 255 255 / 0.02)), rgb(28 28 34 / 0.38);
+    -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 24px -12px rgb(0 0 0 / 0.55);
   }
+  /* Al escribir solo se aclara la arista, sin color. */
   & .composer-shell .composer-box:focus-within {
-    box-shadow: inset 0 1px 0 rgb(214 248 150 / 0.35), inset 0 0 0 1px rgb(var(--cmp-lime) / 0.3), 0 1px 1px rgb(0 0 0 / 0.5), 0 14px 34px -10px rgb(0 0 0 / 0.75);
-  }
-  /* Una sola arista, con box-shadow: el anillo con máscara dibujaba una segunda línea pegada a esta. El ::after queda
-     solo para la luz que recorre el borde mientras trabaja. */
-  & .composer-shell .composer-box::after {
-    content: ""; position: absolute; inset: 0; z-index: 3; padding: 1px; border-radius: inherit; pointer-events: none;
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  }
-  /* Trabajando: la luz del modo recorre el borde. */
-  & .composer-shell .composer-box::after {
-    opacity: 0;
-    background: conic-gradient(from var(--cmp-sweep), transparent 0deg 220deg, rgb(var(--cmp-mode) / 0) 250deg, rgb(var(--cmp-mode)) 330deg, rgb(255 220 236) 352deg, transparent 360deg);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.14), 0 10px 28px -12px rgb(0 0 0 / 0.6);
   }
   &:has(#send[data-mode="stop"]) .composer-shell {
-    background: radial-gradient(90% 70% at 50% 120%, rgb(var(--cmp-mode) / 0.07), transparent 65%), radial-gradient(120% 80% at 50% -20%, rgb(255 255 255 / 0.04), transparent 60%), rgb(13 13 16 / 0.72);
+    background: radial-gradient(90% 70% at 50% 120%, rgb(var(--cmp-mode) / 0.07), transparent 65%), linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.01)), rgb(18 18 22 / 0.42);
   }
-  &:has(#send[data-mode="stop"]) .composer-shell .composer-box::after { opacity: 0.9; }
 
   & textarea { caret-color: rgb(var(--cmp-lime)); }
 
@@ -51,8 +41,6 @@
 @media (prefers-reduced-motion: no-preference) {
   :root:root:not([data-scheme="light"]) #composer {
     & .composer-shell .composer-box { transition: box-shadow 240ms cubic-bezier(0.2, 0.8, 0.2, 1) !important; }
-    & .composer-shell .composer-box::after { transition: opacity 500ms cubic-bezier(0.2, 0.8, 0.2, 1) !important; }
-    &:has(#send[data-mode="stop"]) .composer-shell .composer-box::after { animation: cmp-sweep 3.2s linear infinite !important; }
   }
   /* Los menús de la fila (Modo, Acceso, Modelo…): las opciones entran de a una. */
   .picker-menu .picker-option { animation: cmp-row-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both !important; }
@@ -62,5 +50,37 @@
   .picker-menu .picker-option:nth-of-type(5) { animation-delay: 100ms !important; }
   .picker-menu .picker-option:nth-of-type(n + 6) { animation-delay: 125ms !important; }
 }
-@keyframes cmp-sweep { to { --cmp-sweep: 360deg; } }
 @keyframes cmp-row-in { from { opacity: 0; translate: 0 4px; } }
+
+/* Grafito (mockup manual-20261205-2350-composer-vidrio, variante 3): vidrio ahumado casi mate. La bandeja hace de marco,
+   la caja lleva una arista fina, una línea separa el texto de los controles y enviar es un cuadrado redondeado. */
+:root:root:not([data-scheme="light"]) #composer {
+  & .composer-shell, &:has(#send[data-mode="stop"]) .composer-shell {
+    padding: 5px; border-radius: 24px; corner-shape: round;
+    background: rgb(20 20 22 / 0.7);
+    -webkit-backdrop-filter: blur(20px) saturate(120%); backdrop-filter: blur(20px) saturate(120%);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 20px 50px -24px rgb(0 0 0 / 0.9);
+  }
+  & .composer-shell .composer-box {
+    border-radius: 19px; corner-shape: round;
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 30%), rgb(26 26 29 / 0.82);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+  & .composer-shell .composer-box:focus-within { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.1); }
+  & .composer-shell .composer-box .composer-field { border-radius: 19px 19px 0 0; }
+  & textarea { caret-color: var(--ink, #ededed); }
+  & textarea::placeholder { color: rgb(255 255 255 / 0.42); }
+
+  & .composer-row { margin: 0 6px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 0.05); }
+  & .composer-row :is(.picker-trigger, .picker-trigger.is-warn) { background: transparent; color: rgb(255 255 255 / 0.62); font-weight: 500; }
+  & .composer-row :is(.picker-trigger, .attach, .dictate, .context-meter):hover { background: rgb(255 255 255 / 0.06); color: var(--ink, #ededed); }
+  & .composer-row :is(.attach, .dictate) { color: rgb(255 255 255 / 0.55); }
+  & .composer-row .context-meter { height: 18px; margin: 0 6px; border-radius: 0; border-inline: 1px solid rgb(255 255 255 / 0.07); }
+
+  & .composer-row .send { width: 32px; height: 32px; border-radius: 10px; box-shadow: none; background: var(--ink, #ededed); color: #111; transition: background-color 160ms ease-out, color 160ms ease-out; }
+  &:has(textarea:placeholder-shown) .composer-row .send[data-mode="send"] { background: rgb(255 255 255 / 0.08); color: rgb(255 255 255 / 0.4); }
+  & .composer-row .send[data-mode="stop"] { border-radius: 10px; }
+
+  & .composer-foot { padding: 6px 4px 2px; }
+}
