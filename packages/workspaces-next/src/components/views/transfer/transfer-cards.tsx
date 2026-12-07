@@ -166,7 +166,7 @@ interface NetworkCardProps {
 }
 
 const emptyNetworkText = (lan: TransferLan | null) =>
-  lan?.scanning ? "Buscando PCs en la red…" : lan?.at ? "Ninguna otra PC de tu red tiene Workspaces abierto. Ábrelo allá y busca de nuevo." : "Todavía no se buscó en la red.";
+  lan?.scanning ? "Buscando PCs en la red…" : lan?.at ? "Ninguna otra PC de tu red tiene Hanami abierto. Ábrelo allá y busca de nuevo." : "Todavía no se buscó en la red.";
 
 export const TransferNetworkCard = ({ lan, renamingKey, onScan, onStartRename, onSaveName, onCancelRename }: NetworkCardProps) => {
   // Only the other PCs with Workspaces open (their Transferir answers on 4361); the rest of the wifi is noise.

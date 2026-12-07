@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Workspaces</title>
+<title>Hanami</title>
 <!-- The setup's only page: install (or, as uninstall.exe, uninstall) in one window, no wizard steps.
      Geist (and Geist Mono for the folder), embedded so it works offline. Ink and its tones plus one accent, for what is
      on (switches, progress); sizes 28, 15, 14, 13 and 12, weights 400, 500 and 600; panels by background tone. -->
@@ -109,7 +109,7 @@
 
   <main class="hero" data-tauri-drag-region>
     <div class="mascot rise" data-tauri-drag-region><div class="face"><span class="eyes"><i class="eye"></i><i class="eye"></i></span></div></div>
-    <h1 id="title" class="rise" style="--i: 1" data-tauri-drag-region>Workspaces</h1>
+    <h1 id="title" class="rise" style="--i: 1" data-tauri-drag-region>Hanami</h1>
     <p id="subtitle" class="rise" style="--i: 2" data-tauri-drag-region></p>
   </main>
 
@@ -125,7 +125,7 @@
           <input type="checkbox" id="desktop" checked><span class="switch"></span>
         </label>
         <label class="row">
-          <span class="text">Abrir Workspaces al terminar</span>
+          <span class="text">Abrir Hanami al terminar</span>
           <input type="checkbox" id="open" checked><span class="switch"></span>
         </label>
       </div>
@@ -142,7 +142,7 @@
     </div>
 
     <div id="done" hidden>
-      <button class="primary" id="launch">Abrir Workspaces</button>
+      <button class="primary" id="launch">Abrir Hanami</button>
       <button class="secondary" id="done-close">Cerrar</button>
     </div>
   </section>
@@ -182,15 +182,15 @@
     try {
       if (info.mode === "uninstall") {
         await invoke("uninstall");
-        $("title").textContent = "Workspaces se desinstaló";
+        $("title").textContent = "Hanami se desinstaló";
         $("subtitle").textContent = "Tus proyectos y sesiones siguen donde estaban.";
         $("launch").hidden = true;
         document.body.classList.add("is-bye");
         show("done");
       } else {
         await invoke("install", { dir, desktop: $("desktop").checked });
-        $("title").textContent = "Workspaces quedó instalado";
-        $("subtitle").textContent = $("open").checked ? "Abriendo Workspaces…" : "Lo encuentras en el menú Inicio.";
+        $("title").textContent = "Hanami quedó instalado";
+        $("subtitle").textContent = $("open").checked ? "Abriendo Hanami…" : "Lo encuentras en el menú Inicio.";
         show("done");
         document.body.classList.add("is-done");
         if ($("open").checked) {
@@ -214,8 +214,8 @@
     info = i;
     setDir(i.dir);
     if (i.mode === "uninstall") {
-      document.title = "Desinstalar Workspaces";
-      $("title").textContent = "Desinstalar Workspaces";
+      document.title = "Desinstalar Hanami";
+      $("title").textContent = "Desinstalar Hanami";
       $("subtitle").textContent = "Se quitan la app, sus accesos y su entrada en Windows. Tus proyectos y sesiones no se tocan.";
       $("install-options").hidden = true;
       $("go").textContent = "Desinstalar";

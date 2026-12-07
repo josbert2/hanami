@@ -133,7 +133,7 @@ pub fn open_editor(app: &AppHandle, image_path: PathBuf) {
         .unwrap_or((1280.0, 800.0));
     app.state::<Editors>().0.lock().unwrap().insert(label.clone(), image_path);
     let built = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("editor/editor.html".into()))
-        .title("Captura · Workspaces")
+        .title("Captura · Hanami")
         .inner_size(width.max(EDITOR_MIN_SIZE.0), height.max(EDITOR_MIN_SIZE.1))
         .min_inner_size(EDITOR_MIN_SIZE.0 * 0.6, EDITOR_MIN_SIZE.1)
         .center()
@@ -183,7 +183,7 @@ pub fn show_quick_card(app: &AppHandle, image_path: PathBuf) {
         return;
     }
     let _ = WebviewWindowBuilder::new(app, QUICK_LABEL, WebviewUrl::App("quick/quick.html".into()))
-        .title("Capturas · Workspaces")
+        .title("Capturas · Hanami")
         .inner_size(QUICK_WINDOW_WIDTH, QUICK_CARD_HEIGHT + QUICK_PADDING * 2.0)
         .decorations(false)
         .transparent(true)

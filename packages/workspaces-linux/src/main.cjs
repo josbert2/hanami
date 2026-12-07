@@ -196,7 +196,7 @@ const startServicesHere = async (units) => {
   const searchPath = servicePath();
   const node = findNode(searchPath);
   if (!node) {
-    dialog.showErrorBox("Workspaces", "No encontré Node (>= 22). Instálalo o pon su ruta en nodePath de " + SETTINGS_FILE);
+    dialog.showErrorBox("Hanami", "No encontré Node (>= 22). Instálalo o pon su ruta en nodePath de " + SETTINGS_FILE);
     return;
   }
   fs.mkdirSync(SERVICE_LOG_DIR, { recursive: true });
@@ -210,6 +210,32 @@ const startServicesHere = async (units) => {
   }
 };
 // Only what the app started is stopped; services that were already running are left alone.
+// ── Windows: the services run inside WSL ───────────────────────────────────────────────────────────────────────────
+// The repo lives in WSL (wslRepoDir in settings.json, ~/react-scan-lens by default) and runs with WSL's Node: a login,
+// interactive bash so nvm or fnm put it on the PATH. WSL forwards localhost, so the window sees :4360 and :5180.
+// `setsid` gives each server its own process group, saved in a pid file so quitting can stop it and what it spawned.
+const startedInWsl = [];
+const wslPidFile = (unit) => `/tmp/workspaces-${unit}.pid`;
+const wslBash = (script) => spawn("wsl.exe", ["-e", "bash", "-lic", script], { windowsHide: true, stdio: "ignore" });
+const startServicesInWsl = (units) => {
+  const repoDir = readSettings().wslRepoDir || "~/react-scan-lens";
+  for (const service of SERVICES.filter((candidate) => units.includes(candidate.unit))) {
+    const script = service.script.split(path.sep).join("/");
+    const child = wslBash(`cd ${repoDir} && setsid node ${script} > /tmp/workspaces-${service.unit}.log 2>&1 & echo $! > ${wslPidFile(service.unit)}; wait`);
+    child.on("error", () => dialog.showErrorBox("Hanami", "No pude abrir WSL. Instálalo con «wsl --install» y deja el repo en " + repoDir + " (o pon wslRepoDir en " + SETTINGS_FILE + ")."));
+    startedInWsl.push({ unit: service.unit, child });
+  }
+};
+const stopStartedInWsl = () => {
+  for (const { unit, child } of startedInWsl.splice(0)) {
+    const pid = wslPidFile(unit);
+    try {
+      execFileSync("wsl.exe", ["-e", "bash", "-c", `[ -f ${pid} ] && kill -TERM -- -$(cat ${pid}) 2>/dev/null; rm -f ${pid}`], { windowsHide: true, timeout: 5000 });
+    } catch {}
+    child.kill();
+  }
+};
+
 const stopStartedServices = () => {
   for (const child of startedServices.splice(0)) {
     try {
@@ -280,7 +306,7 @@ const createWindow = () => {
     minHeight: 600,
     frame: false,
     show: false,
-    title: "Workspaces",
+    title: "Hanami",
     icon: ICON,
     backgroundColor: BACKGROUND,
     autoHideMenuBar: true,
@@ -341,7 +367,7 @@ const createWindow = () => {
     const now = Date.now();
     while (crashTimes.length && now - crashTimes[0] > CRASH_WINDOW_MS) crashTimes.shift();
     crashTimes.push(now);
-    const message = crashTimes.length > CRASH_RELOADS ? `Workspaces se cerró ${crashTimes.length} veces seguidas (${details.reason}). Recarga con Ctrl+R.` : null;
+    const message = crashTimes.length > CRASH_RELOADS ? `Hanami se cerró ${crashTimes.length} veces seguidas (${details.reason}). Recarga con Ctrl+R.` : null;
     void mainWindow.loadURL(message ? loadingPage(message) : UI_URL);
   });
   // A page stuck for a while (a frozen loop) gets reloaded once it has been unresponsive for UNRESPONSIVE_RELOAD_MS.
@@ -372,7 +398,7 @@ const createWindow = () => {
     mainWindow = null;
   });
 
-  void mainWindow.loadURL(loadingPage("Abriendo Workspaces…"));
+  void mainWindow.loadURL(loadingPage("Abriendo Hanami…"));
   void ensureServices().then((isReady) => {
     if (!mainWindow) return;
     void mainWindow.loadURL(isReady ? UI_URL : loadingPage("No respondieron los servicios lens-workspaces / workspaces-next."));
@@ -388,10 +414,10 @@ const buildTray = () => {
     tray = null;
     return;
   }
-  tray.setToolTip("Workspaces");
+  tray.setToolTip("Hanami");
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Mostrar Workspaces", click: showMain },
+      { label: "Mostrar Hanami", click: showMain },
       {
         label: "Editar la última captura",
         click: () => {
@@ -476,7 +502,7 @@ ipcMain.on("window:attention", (event, attention) => {
       const image = nativeImage.createFromDataURL(attention.icon);
       if (!image.isEmpty()) tray.setImage(trayImageOf(image));
     }
-    tray.setToolTip(typeof attention.title === "string" && attention.title ? attention.title : "Workspaces");
+    tray.setToolTip(typeof attention.title === "string" && attention.title ? attention.title : "Hanami");
   }
 });
 
@@ -595,7 +621,7 @@ const openEditor = (imagePath) => {
     x: workArea.x + Math.round((workArea.width - width) / 2),
     y: workArea.y + Math.round((workArea.height - height) / 2),
     frame: false,
-    title: "Captura · Workspaces",
+    title: "Captura · Hanami",
     icon: ICON,
     backgroundColor: "#141414",
     show: false,
@@ -638,7 +664,7 @@ const ensureQuickWindow = () => {
     alwaysOnTop: true,
     skipTaskbar: true,
     show: false,
-    title: "Capturas · Workspaces",
+    title: "Capturas · Hanami",
     icon: ICON,
     webPreferences: { preload: path.join(__dirname, "quick", "quick-preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });

@@ -100,7 +100,7 @@ export const MODE_LABELS: { value: MentorMode; label: string; hint: string }[] =
 export const AUTHOR_LABELS: Record<string, string> = {
   tu: "Tú",
   mentor: "Mentor",
-  base: "Lens Workspaces",
+  base: "Hanami",
 };
 
 export const AGENT_LIST_STALE_MS = 30_000;

@@ -124,7 +124,7 @@ fn shortcut(link: &str, exe: &Path, dir: &Path) -> Result<(), String> {
     let dir = ps_quote(&dir.to_string_lossy());
     powershell(&format!(
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut({link}); $s.TargetPath = {exe}; \
-         $s.WorkingDirectory = {dir}; $s.IconLocation = {exe} + ',0'; $s.Description = 'Workspaces'; $s.Save()"
+         $s.WorkingDirectory = {dir}; $s.IconLocation = {exe} + ',0'; $s.Description = 'Hanami'; $s.Save()"
     ))
 }
 
@@ -225,7 +225,7 @@ fn setup_info() -> Info {
 
 #[tauri::command]
 async fn pick_folder(window: Window) -> Option<String> {
-    let picked = window.dialog().file().set_parent(&window).set_title("Dónde instalar Workspaces").blocking_pick_folder()?;
+    let picked = window.dialog().file().set_parent(&window).set_title("Dónde instalar Hanami").blocking_pick_folder()?;
     let path = picked.into_path().ok()?;
     // A folder of its own: picking "D:\Apps" installs to "D:\Apps\Workspaces".
     let path = if path.file_name().map(|n| n.eq_ignore_ascii_case("Workspaces")).unwrap_or(false) { path } else { path.join("Workspaces") };
@@ -240,7 +240,7 @@ async fn install(window: Window, dir: String, desktop: bool) -> Result<(), Strin
     let dir = PathBuf::from(dir);
     let exe = dir.join(APP_EXE);
 
-    step("Cerrando Workspaces", 3);
+    step("Cerrando Hanami", 3);
     close_app(&dir, false);
     fs::create_dir_all(&dir).map_err(|e| format!("No se pudo crear {}: {e}", dir.display()))?;
 
@@ -309,7 +309,7 @@ async fn install(window: Window, dir: String, desktop: bool) -> Result<(), Strin
     let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(UNINSTALL_KEY).map_err(|e| e.to_string())?;
     let quoted = |p: &Path| format!("\"{}\"", p.display());
     let set = |name: &str, value: &str| key.set_value(name, &value.to_string()).map_err(|e| e.to_string());
-    set("DisplayName", "Workspaces")?;
+    set("DisplayName", "Hanami")?;
     set("DisplayVersion", VERSION)?;
     set("Publisher", "Josbert")?;
     set("DisplayIcon", &quoted(&exe))?;
@@ -335,7 +335,7 @@ async fn uninstall(window: Window, leftover: tauri::State<'_, Leftover>) -> Resu
         .or_else(|| std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)))
         .ok_or("No se encontró dónde está instalado")?;
 
-    step("Cerrando Workspaces", 10);
+    step("Cerrando Hanami", 10);
     close_app(&dir, true);
 
     step("Quitando la app", 40);
@@ -383,7 +383,7 @@ fn main() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("setup") {
                 if uninstalling() {
-                    let _ = window.set_title("Desinstalar Workspaces");
+                    let _ = window.set_title("Desinstalar Hanami");
                 }
             }
             Ok(())

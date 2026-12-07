@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workspaces</title>
+<title>Hanami</title>
 <style>
   :root { color-scheme: dark; --ground: #141414; --ink: #ededed; --dim: #8a8a8a; --faint: #5c5c5c; --accent: rgb(196 240 112); --spring: cubic-bezier(0.22, 1, 0.36, 1); }
   html, body { height: 100%; margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -42,7 +42,7 @@
 <canvas class="field" aria-hidden="true"></canvas>
 <canvas class="dots" aria-hidden="true"></canvas>
 <main id="boot">
-  <h1 class="rise" style="--i:0" id="title">Levantando Workspaces</h1>
+  <h1 class="rise" style="--i:0" id="title">Levantando Hanami</h1>
   <p class="rise" style="--i:1" id="detail" role="status">Arrancando el servidor.</p>
   <div class="log">
     <code>/tmp/workspaces-desktop-*.log</code>
@@ -89,7 +89,7 @@
     const noWsl = () => {
       goSlow();
       title.textContent = "Falta WSL con Ubuntu";
-      status.textContent = "Workspaces corre dentro de Ubuntu en WSL. Instálalo con este comando en una terminal y vuelve a abrir la app.";
+      status.textContent = "Hanami corre dentro de Ubuntu en WSL. Instálalo con este comando en una terminal y vuelve a abrir la app.";
       document.querySelector(".log code").textContent = INSTALL_WSL;
       document.getElementById("copy").setAttribute("aria-label", "Copiar comando");
       document.getElementById("copy").title = "Copiar comando";

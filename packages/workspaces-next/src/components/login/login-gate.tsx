@@ -112,7 +112,7 @@ export const LoginGate = ({ status }: { status: SyncStatus | undefined }) => {
         </div>
         <form className={isShaking ? "login-card is-shaking" : "login-card"} noValidate onSubmit={submit} onAnimationEnd={(event) => event.animationName === "login-shake" && setIsShaking(false)}>
           <div className="login-head">
-            <h1 id="login-gate-title">Lens Workspaces</h1>
+            <h1 id="login-gate-title">Hanami</h1>
           </div>
           <label className="login-field">
             <span>Correo</span>

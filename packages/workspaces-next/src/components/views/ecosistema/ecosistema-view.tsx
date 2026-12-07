@@ -66,7 +66,7 @@ export const EcosistemaView = () => {
       if (created) await queryClient.invalidateQueries({ queryKey: ["workspaces"] });
       await openWorkspace(workspaceId);
     } catch (error) {
-      notify({ kind: "error", title: "No pude abrirlo en Workspaces", body: escapeHtml(error instanceof Error ? error.message : String(error)) });
+      notify({ kind: "error", title: "No pude abrirlo en Hanami", body: escapeHtml(error instanceof Error ? error.message : String(error)) });
     } finally {
       setOpeningIndex(null);
     }
@@ -203,7 +203,7 @@ export const EcosistemaView = () => {
                 {app.descripcion ? <p>{app.descripcion}</p> : null}
                 {app.workspace || app.github ? (
                   <button type="button" className="eco-open" disabled={openingIndex !== null} title={app.workspace ? `Abrir ${app.workspace.path}` : `Usa tu clon de ${app.github} (o lo clona en ~/dev) y lo abre como workspace`} onClick={() => void openInWorkspaces(index)}>
-                    {openingIndex === index ? (app.workspace ? "Abriendo…" : "Preparando…") : app.workspace ? `Abrir en Workspaces · ${app.workspace.name}` : "Crear workspace y abrir"}
+                    {openingIndex === index ? (app.workspace ? "Abriendo…" : "Preparando…") : app.workspace ? `Abrir en Hanami · ${app.workspace.name}` : "Crear workspace y abrir"}
                   </button>
                 ) : null}
                 <div className="eco-links">

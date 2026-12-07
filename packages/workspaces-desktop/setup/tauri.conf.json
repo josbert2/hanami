@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "setup",
-        "title": "Instalar Workspaces",
+        "title": "Instalar Hanami",
         "width": 560,
         "height": 420,
         "resizable": false,

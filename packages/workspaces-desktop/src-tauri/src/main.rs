@@ -346,7 +346,7 @@ fn window_get_state(window: WebviewWindow) -> WindowState {
 #[tauri::command]
 fn window_attention(app: AppHandle, window: WebviewWindow, attention: Attention) {
     if let Some(tray) = app.tray_by_id("main") {
-        let tooltip = if attention.count > 0 { format!("Workspaces · {} esperando", attention.count) } else { "Workspaces".into() };
+        let tooltip = if attention.count > 0 { format!("Hanami · {} esperando", attention.count) } else { "Hanami".into() };
         let _ = tray.set_tooltip(Some(tooltip));
     }
     let is_in_front = window.is_focused().unwrap_or(false) && !window.is_minimized().unwrap_or(false);
@@ -403,7 +403,7 @@ fn open_outside(url: &Url) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "Mostrar Workspaces", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Mostrar Hanami", true, None::<&str>)?;
     let edit_latest = MenuItem::with_id(app, "edit-latest", "Editar la última captura", true, None::<&str>)?;
     let edit_each = CheckMenuItem::with_id(app, "edit-each", "Mostrar cada captura", true, capture::is_editing_captures(app), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
@@ -411,7 +411,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&show, &separator, &edit_latest, &edit_each, &PredefinedMenuItem::separator(app)?, &quit])?;
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("app icon"))
-        .tooltip("Workspaces")
+        .tooltip("Hanami")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {
@@ -485,7 +485,7 @@ fn main() {
             // Inside the window only Workspaces itself navigates; any other link (a project page, docs) opens in
             // the default browser, and so do window.open / target=_blank.
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("Workspaces")
+                .title("Hanami")
                 .inner_size(1440.0, 920.0)
                 .min_inner_size(900.0, 600.0)
                 // No native frame: Workspaces draws the window controls and drag regions (src/bridge.js).
