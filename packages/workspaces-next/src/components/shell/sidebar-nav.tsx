@@ -45,7 +45,7 @@ export const SidebarNavHead = () => {
     <div className="nav-head">
       <div className="nav-head-row">
         <button type="button" className="nav-brand" data-tip="Efectos de Mochi" onClick={() => void goToView("mochi")}>
-          <HanamiMark sizePx={22} />
+          <HanamiMark sizePx={26} />
           <span>Hanami</span>
         </button>
         <div className="nav-head-actions">
