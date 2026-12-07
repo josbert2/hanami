@@ -88,6 +88,23 @@ code, kbd { font-family: var(--mono); font-size: 0.86em; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .statue { position: absolute; z-index: 1; left: 50%; bottom: -6px; width: 720px; height: auto; transform: translateX(-50%); }
 
+/* Entrada del hero: el texto sube en cascada, después la estatua emerge desde abajo. */
+.nav { animation: hero-fade 500ms ease-out both; }
+.hero-body > * { animation: hero-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hero-body > :nth-child(1) { animation-delay: 80ms; }
+.hero-body > :nth-child(2) { animation-delay: 160ms; }
+.hero-body > :nth-child(3) { animation-delay: 260ms; }
+.hero-body > :nth-child(4) { animation-delay: 360ms; }
+.statue { animation: statue-rise 1400ms cubic-bezier(0.16, 1, 0.3, 1) 300ms both; }
+@keyframes hero-fade { from { opacity: 0; } }
+@keyframes hero-rise { from { opacity: 0; translate: 0 14px; } }
+@keyframes statue-rise { from { opacity: 0; translate: 0 90px; } }
+
+/* Tarjetas que aparecen al llegar a ellas (app.js marca .reveal solo lo que está fuera de pantalla al cargar). */
+.reveal { opacity: 0; }
+.reveal.is-in { opacity: 1; animation: card-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 90ms) both; }
+@keyframes card-rise { from { opacity: 0; translate: 0 20px; } }
+
 /* ---------- secciones ---------- */
 main > section { padding: 64px var(--pad); }
 main > section > * { max-width: var(--max); margin-inline: auto; }
@@ -335,4 +352,6 @@ kbd { padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; bac
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .btn, .option, .copied { transition: none; }
+  .nav, .hero-body > *, .statue, .reveal.is-in { animation: none; }
+  .reveal { opacity: 1; }
 }

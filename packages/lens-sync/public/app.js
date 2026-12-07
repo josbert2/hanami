@@ -88,7 +88,12 @@ const valueNoise = (x, y) => {
 };
 const fbm = (x, y) => valueNoise(x, y) * 0.55 + valueNoise(x * 2.3, y * 2.3) * 0.3 + valueNoise(x * 5.1, y * 5.1) * 0.15;
 
-const ascii = { canvas: null, context: null, width: 0, height: 0, isVisible: true };
+const ascii = { canvas: null, context: null, width: 0, height: 0, isVisible: true, bloomStart: -Infinity };
+// On load the blossoms open outward from each branch: a cell shows up when the bloom reaches it and climbs the ramp
+// (. · : + * ✿) to its own character. BLOOM_FRAME_MS runs it smoother than the slow idle drift.
+const BLOOM_MS = 2200;
+const BLOOM_FRAME_MS = 33;
+const CELL_GROW_MS = 380;
 
 const sizeAscii = () => {
   const { canvas } = ascii;
@@ -114,8 +119,15 @@ const drawAscii = (time) => {
       const branch = BRANCHES.reduce((sum, [bx, by, r]) => sum + Math.exp(-((nx - bx) ** 2 + ((ny - by) * (height / width)) ** 2) / (r * r)), 0);
       const seed = hash(x * 0.37, y * 0.71);
       const pulse = Math.sin(time * 0.0012 + seed * 6.283) * 0.08;
-      const value = fbm(x * 0.02 + drift * 40, y * 0.02 - drift * 18) * 1.1 + branch * 0.72 - 1.02 + pulse;
+      let value = fbm(x * 0.02 + drift * 40, y * 0.02 - drift * 18) * 1.1 + branch * 0.72 - 1.02 + pulse;
       if (value <= 0) continue;
+      const sinceBloom = time - ascii.bloomStart;
+      if (sinceBloom < BLOOM_MS) {
+        const reach = Math.min(...BRANCHES.map(([bx, by]) => Math.hypot(nx - bx, (ny - by) * (height / width))));
+        const grown = (sinceBloom - reach * 1500 - seed * 260) / CELL_GROW_MS;
+        if (grown <= 0) continue;
+        value *= Math.min(1, grown);
+      }
       const isSpeck = seed < 0.14;
       context.fillStyle = isSpeck ? INK.speck : INK.blossom;
       context.globalAlpha = isSpeck ? 0.85 : Math.min(1, 0.45 + value * 1.6);
@@ -128,7 +140,8 @@ const setupAscii = () => {
   ascii.canvas = document.querySelector(".ascii");
   if (!ascii.canvas) return;
   sizeAscii();
-  drawAscii(0);
+  if (!reducedMotion.matches) ascii.bloomStart = performance.now();
+  drawAscii(performance.now());
   new IntersectionObserver(([entry]) => (ascii.isVisible = entry.isIntersecting)).observe(ascii.canvas);
   let lastWidth = window.innerWidth;
   let timer = 0;
@@ -143,7 +156,8 @@ const setupAscii = () => {
   });
   let lastFrame = 0;
   const frame = (now) => {
-    if (ascii.isVisible && !reducedMotion.matches && now - lastFrame >= FRAME_MS) {
+    const frameMs = now - ascii.bloomStart < BLOOM_MS ? BLOOM_FRAME_MS : FRAME_MS;
+    if (ascii.isVisible && !reducedMotion.matches && now - lastFrame >= frameMs) {
       lastFrame = now;
       drawAscii(now);
     }
@@ -211,7 +225,31 @@ function setupDial() {
   io.observe(dial);
 }
 
+// Cards rise in when scrolled to, staggered within their group. Whatever is already on screen at load stays put,
+// so nothing visible ever blinks out.
+const REVEAL_SELECTOR = ".feature, .extras > div, .featured, .os-card, .steps > li, .card.app, .sync";
+function setupReveal() {
+  if (reducedMotion.matches || !("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      entry.target.classList.add("is-in");
+      io.unobserve(entry.target);
+    }
+  }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+  const siblingIndex = new Map();
+  for (const element of document.querySelectorAll(REVEAL_SELECTOR)) {
+    if (element.getBoundingClientRect().top < window.innerHeight) continue;
+    const index = siblingIndex.get(element.parentElement) ?? 0;
+    siblingIndex.set(element.parentElement, index + 1);
+    element.style.setProperty("--i", String(index));
+    element.classList.add("reveal");
+    io.observe(element);
+  }
+}
+
 setupAscii();
 drawBars();
 setupFeaturedDownload();
 setupDial();
+setupReveal();
