@@ -88,12 +88,16 @@ const valueNoise = (x, y) => {
 };
 const fbm = (x, y) => valueNoise(x, y) * 0.55 + valueNoise(x * 2.3, y * 2.3) * 0.3 + valueNoise(x * 5.1, y * 5.1) * 0.15;
 
-const ascii = { canvas: null, context: null, width: 0, height: 0, isVisible: true, bloomStart: -Infinity };
+const ascii = { canvas: null, context: null, width: 0, height: 0, isVisible: true, bloomStart: -Infinity, ripples: [] };
 // On load the blossoms open outward from each branch: a cell shows up when the bloom reaches it and climbs the ramp
 // (. · : + * ✿) to its own character. BLOOM_FRAME_MS runs it smoother than the slow idle drift.
 const BLOOM_MS = 2200;
 const BLOOM_FRAME_MS = 33;
 const CELL_GROW_MS = 380;
+// A click in the hero sends a ring of blossoms out from the pointer; it widens and fades over RIPPLE_MS.
+const RIPPLE_MS = 1600;
+const RIPPLE_SPEED = 0.55; // px per ms
+const RIPPLE_WIDTH = 38;
 
 const sizeAscii = () => {
   const { canvas } = ascii;
@@ -120,6 +124,11 @@ const drawAscii = (time) => {
       const seed = hash(x * 0.37, y * 0.71);
       const pulse = Math.sin(time * 0.0012 + seed * 6.283) * 0.08;
       let value = fbm(x * 0.02 + drift * 40, y * 0.02 - drift * 18) * 1.1 + branch * 0.72 - 1.02 + pulse;
+      for (const ripple of ascii.ripples) {
+        const age = time - ripple.start;
+        const ring = (Math.hypot(x - ripple.x, y - ripple.y) - age * RIPPLE_SPEED) / RIPPLE_WIDTH;
+        value += Math.exp(-ring * ring) * (1 - age / RIPPLE_MS) * 0.55;
+      }
       if (value <= 0) continue;
       const sinceBloom = time - ascii.bloomStart;
       if (sinceBloom < BLOOM_MS) {
@@ -156,7 +165,8 @@ const setupAscii = () => {
   });
   let lastFrame = 0;
   const frame = (now) => {
-    const frameMs = now - ascii.bloomStart < BLOOM_MS ? BLOOM_FRAME_MS : FRAME_MS;
+    ascii.ripples = ascii.ripples.filter((ripple) => now - ripple.start < RIPPLE_MS);
+    const frameMs = now - ascii.bloomStart < BLOOM_MS || ascii.ripples.length ? BLOOM_FRAME_MS : FRAME_MS;
     if (ascii.isVisible && !reducedMotion.matches && now - lastFrame >= frameMs) {
       lastFrame = now;
       drawAscii(now);
@@ -165,6 +175,11 @@ const setupAscii = () => {
   };
   requestAnimationFrame(frame);
   document.fonts?.ready.then(() => drawAscii(performance.now()));
+  ascii.canvas.parentElement.addEventListener("pointerdown", (event) => {
+    if (reducedMotion.matches || event.target.closest("a, button")) return;
+    const rect = ascii.canvas.getBoundingClientRect();
+    ascii.ripples.push({ x: event.clientX - rect.left, y: event.clientY - rect.top, start: performance.now() });
+  });
 };
 
 // The thin bars of the "Automático" card.
