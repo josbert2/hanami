@@ -1,121 +1,47 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Workspace } from "@/api/types";
-import type { MochiEntry } from "@/components/mochi/mochi-loop";
-import { mochiColorFor } from "@/utils/mochi-color-for";
-import { mochiOutfitFor } from "@/utils/mochi-outfit-for";
-import { PlainMochi } from "./plain-mochi";
-import {
-  HERO_MOCHI_RESOLUTION_PX,
-  HERO_MOVES,
-  MOCHI_BUBBLE_DIZZY_MS,
-  MOCHI_BUBBLE_HOVER_MS,
-  MOCHI_BUBBLE_SLAP_MS,
-  MOCHI_DIZZY_MS,
-  MOCHI_LOOK_RANGE_X_PX,
-  MOCHI_LOOK_RANGE_Y_PX,
-  MOCHI_MOVE_EMOTE_SECONDS,
-  MOCHI_MOVE_EVERY_MS,
-  MOCHI_MOVE_LINE_CHANCE,
-  MOCHI_REGREET_MS,
-  MOCHI_SPEAK_CHANCE,
-} from "./thread-constants";
-import { useMochiBubble } from "./use-mochi-bubble";
-import { pickMochiLine } from "./utils/pick-mochi-line";
+import { HanamiMark } from "@/components/shell/hanami-mark";
+import "@/styles/hero-empty.css";
 
-const clampUnit = (value: number) => Math.max(-1, Math.min(1, value));
+// Pétalo chico que cae detrás del saludo: base en el origen, punta hacia arriba, con la muesca del cerezo.
+const FALLING_PETAL = "M0 0C-11.25 -3.96 -12.15 -17.6 -4.95 -22Q-1.8 -21.34 0 -18.92Q1.8 -21.34 4.95 -22C12.15 -17.6 11.25 -3.96 0 0Z";
+const FALLING = Array.from({ length: 9 }, (_, index) => ({
+  leftPercent: ((index * 37) % 100) + 2,
+  delayS: (index * 1.7) % 9,
+  durationS: 9 + ((index * 3) % 6),
+  sizePx: 8 + ((index * 5) % 7),
+  isLight: index % 3 === 0,
+}));
 
-// A fresh session gets the welcome: big Mochi, a question, the composer in the middle. Mochi follows the pointer,
-// does something cute every few seconds, greets you on hover and gets annoyed when tapped (three quick taps: dizzy).
+// A fresh session gets the welcome: the Hanami mark, a question, the composer in the middle. Petals drift down behind it
+// (hanami is looking at the cherry blossoms); hovering turns the flower one petal, a click blooms it again with a gust.
 export const HeroEmpty = ({ workspace }: { workspace: Workspace }) => {
-  const entryRef = useRef<MochiEntry | null>(null);
-  const isGreetedRef = useRef(false);
-  const isDizzyRef = useRef(false);
-  const timersRef = useRef<number[]>([]);
-  const [isDizzy, setIsDizzy] = useState(false);
-  const { bubble, say } = useMochiBubble();
-  const workspaceName = workspace.name;
-
-  const visibleEngine = () => {
-    const entry = entryRef.current;
-    return entry?.canvas.offsetParent ? entry.engine : null;
-  };
-
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
-
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      const engine = visibleEngine();
-      if (!engine || document.hidden) return;
-      const move = HERO_MOVES[Math.floor(Math.random() * HERO_MOVES.length)] ?? "happy";
-      if (move === "greet") engine.greet?.();
-      else engine.triggerEmote?.(move, MOCHI_MOVE_EMOTE_SECONDS);
-      if (Math.random() < MOCHI_SPEAK_CHANCE) say(pickMochiLine(Math.random() < MOCHI_MOVE_LINE_CHANCE ? move : "idle", workspaceName));
-    }, MOCHI_MOVE_EVERY_MS);
-    return () => window.clearInterval(interval);
-  }, [say, workspaceName]);
-
-  useEffect(() => {
-    const onPointerMove = (event: PointerEvent) => {
-      const entry = entryRef.current;
-      const engine = visibleEngine();
-      if (!entry || !engine) return;
-      const rect = entry.canvas.getBoundingClientRect();
-      engine.lookX = clampUnit((event.clientX - rect.left - rect.width / 2) / MOCHI_LOOK_RANGE_X_PX);
-      engine.lookY = clampUnit((event.clientY - rect.top - rect.height / 2) / MOCHI_LOOK_RANGE_Y_PX);
-    };
-    document.addEventListener("pointermove", onPointerMove);
-    return () => document.removeEventListener("pointermove", onPointerMove);
-  }, []);
-
-  const greet = () => {
-    if (isGreetedRef.current) return;
-    isGreetedRef.current = true;
-    timersRef.current.push(window.setTimeout(() => (isGreetedRef.current = false), MOCHI_REGREET_MS));
-    say(pickMochiLine("hover", workspaceName), MOCHI_BUBBLE_HOVER_MS);
-  };
-
-  const slap = () => {
-    const engine = entryRef.current?.engine;
-    if (!engine || isDizzyRef.current) return;
-    engine.onDizzy = () => {
-      say(pickMochiLine("dizzy", workspaceName), MOCHI_BUBBLE_DIZZY_MS);
-      isDizzyRef.current = true;
-      setIsDizzy(true);
-      timersRef.current.push(
-        window.setTimeout(() => {
-          isDizzyRef.current = false;
-          setIsDizzy(false);
-        }, MOCHI_DIZZY_MS),
-      );
-    };
-    engine.slap?.();
-    if (!isDizzyRef.current) say(pickMochiLine("slap", workspaceName), MOCHI_BUBBLE_SLAP_MS);
-  };
-
+  const [bloomCount, setBloomCount] = useState(0);
   return (
-    <div className="hero-empty" style={{ "--ws": workspace.color }}>
-      <div className={`hero-stage${isDizzy ? " is-dizzy" : ""}`}>
-        <span className="hero-glow" aria-hidden="true" />
-        <PlainMochi
-          className="hero-mochi"
-          state={isDizzy ? "dizzy" : "idle"}
-          color={mochiColorFor(workspace)}
-          emote={workspace.mochiEmote ?? ""}
-          outfit={mochiOutfitFor(workspace)}
-          stage="hero"
-          hasColorAttributes
-          resolutionPx={HERO_MOCHI_RESOLUTION_PX}
-          entryRef={entryRef}
-          onMouseOver={greet}
-          onClick={slap}
-        />
-        <div key={bubble.playId} className={`hero-bubble${bubble.isLeaving ? " is-leaving" : ""}`} id="hero-bubble" role="status" aria-live="polite" hidden={bubble.isHidden}>
-          {bubble.text}
-        </div>
+    <div className="hero-empty hero-hanami">
+      <div className="hero-petals" aria-hidden="true">
+        {FALLING.map((petal, index) => (
+          <svg
+            key={`${bloomCount}-${index}`}
+            className="hero-petal"
+            width={petal.sizePx}
+            height={petal.sizePx}
+            viewBox="-12 -24 24 26"
+            style={
+              {
+                left: `${petal.leftPercent}%`,
+                animationDelay: `${bloomCount ? index * 0.08 : petal.delayS}s`,
+                animationDuration: `${bloomCount ? 3.2 + index * 0.2 : petal.durationS}s`,
+              } as CSSProperties
+            }
+          >
+            <path d={FALLING_PETAL} fill={petal.isLight ? "#F7A3BD" : "#F0648F"} />
+          </svg>
+        ))}
       </div>
+      <button type="button" className="hero-flower" onClick={() => setBloomCount((count) => count + 1)} aria-label="Hanami">
+        <HanamiMark key={bloomCount} sizePx={132} strokeScale={0.5} />
+      </button>
       <h2>
         ¿Qué hacemos en <em>{workspace.name}</em>?
       </h2>
