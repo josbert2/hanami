@@ -9,7 +9,7 @@
 
   :is([class*="dot"], [class*="-dot"], .tabbar-badge, .workspace-unread, .annotation-count, .rail-status, .rail-status i,
     .switch, .switch i, canvas.mochi, .mochi, input[type="radio"], input[type="checkbox"], .tabbar-dot, .bd, .pedidos-chip-dot,
-    .ichip-badge, .island-dots *, .hero-glow, .spinner, [class*="spinner"], [class*="loader"], [role="switch"], [role="switch"] *) {
+    .ichip-badge, .island-dots *, .spinner, [class*="spinner"], [class*="loader"], [role="switch"], [role="switch"] *) {
     corner-shape: round;
   }
 
