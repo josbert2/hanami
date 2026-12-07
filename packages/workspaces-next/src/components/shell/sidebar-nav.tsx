@@ -1,6 +1,6 @@
 import { NAV_FOOT_ICONS } from "./nav-foot-icons";
 import { SETTINGS_SECTION_STORAGE_KEY } from "@/constants";
-import { Mochi } from "@/components/mochi/mochi";
+import { HanamiMark } from "./hanami-mark";
 import { usePaletteStore } from "@/components/palette/palette-store";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { SyncDot } from "@/components/sync-dot/sync-dot";
@@ -45,7 +45,7 @@ export const SidebarNavHead = () => {
     <div className="nav-head">
       <div className="nav-head-row">
         <button type="button" className="nav-brand" data-tip="Efectos de Mochi" onClick={() => void goToView("mochi")}>
-          <Mochi sizePx={24} resolutionPx={48} state="idle" />
+          <HanamiMark sizePx={22} />
           <span>Hanami</span>
         </button>
         <div className="nav-head-actions">
