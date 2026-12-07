@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Workspace } from "@/api/types";
 import { HanamiMark } from "@/components/shell/hanami-mark";
 import "@/styles/hero-empty.css";
@@ -17,8 +17,26 @@ const FALLING = Array.from({ length: 9 }, (_, index) => ({
 // (hanami is looking at the cherry blossoms); hovering turns the flower one petal, a click blooms it again with a gust.
 export const HeroEmpty = ({ workspace }: { workspace: Workspace }) => {
   const [bloomCount, setBloomCount] = useState(0);
+  const [introCount, setIntroCount] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  // The hero can mount while the thread is still hidden (session loading, another tab), so the entrance would play
+  // unseen: replay it every time the hero actually comes into view, and when switching workspace.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let wasVisible = false;
+    const observer = new IntersectionObserver(([entry]) => {
+      const isVisible = Boolean(entry?.isIntersecting);
+      if (isVisible && !wasVisible) setIntroCount((count) => count + 1);
+      wasVisible = isVisible;
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [workspace.id]);
+
   return (
-    <div className="hero-empty hero-hanami">
+    <div className="hero-empty hero-hanami" ref={rootRef}>
       <div className="hero-petals" aria-hidden="true">
         {FALLING.map((petal, index) => (
           <svg
@@ -40,7 +58,7 @@ export const HeroEmpty = ({ workspace }: { workspace: Workspace }) => {
         ))}
       </div>
       <button type="button" className="hero-flower" onClick={() => setBloomCount((count) => count + 1)} aria-label="Hanami">
-        <HanamiMark key={bloomCount} sizePx={132} strokeScale={0.5} />
+        <HanamiMark key={`${workspace.id}-${introCount}-${bloomCount}`} sizePx={132} strokeScale={0.5} />
       </button>
       <h2>
         ¿Qué hacemos en <em>{workspace.name}</em>?
