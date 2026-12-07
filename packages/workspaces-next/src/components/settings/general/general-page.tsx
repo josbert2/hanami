@@ -50,7 +50,7 @@ const StatusStrip = ({ app }: { app: ReturnType<typeof useAppUpdate> }) => {
   return (
     <div className="gp-strip" aria-label="Estado">
       <span className="gp-strip-label">Estado</span>
-      <StatusChip tone={appTone} label="Workspaces" value={appValue} jump="gp-dev" />
+      <StatusChip tone={appTone} label="Hanami" value={appValue} jump="gp-dev" />
       <StatusChip tone={!db.data ? undefined : db.data.connected ? "ok" : "error"} label="MySQL" value={!db.data ? "…" : db.data.connected ? "Conectado" : "Sin conexión"} jump="gp-data" />
       <StatusChip tone={syncTone} label="Sync" value={syncValue} jump="gp-data" />
     </div>

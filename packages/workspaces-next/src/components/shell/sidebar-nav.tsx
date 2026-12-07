@@ -46,7 +46,7 @@ export const SidebarNavHead = () => {
       <div className="nav-head-row">
         <button type="button" className="nav-brand" data-tip="Efectos de Mochi" onClick={() => void goToView("mochi")}>
           <Mochi sizePx={24} resolutionPx={48} state="idle" />
-          <span>Workspaces</span>
+          <span>Hanami</span>
         </button>
         <div className="nav-head-actions">
           <span className="nav-head-pill" aria-hidden="true" />

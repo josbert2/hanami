@@ -192,7 +192,7 @@ export const BotTemplatesDialog = ({ onClose, onPick }: { onClose: () => void; o
               <Mascot template={selected} size="head" />
               <div>
                 <h3>{selected.name}</h3>
-                <p>{CATEGORY_LABEL[selected.category]} · de Workspaces</p>
+                <p>{CATEGORY_LABEL[selected.category]} · de Hanami</p>
               </div>
             </div>
             <p className="bot-tpl-description">{selected.description}</p>

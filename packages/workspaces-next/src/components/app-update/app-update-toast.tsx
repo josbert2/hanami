@@ -128,7 +128,7 @@ export const AppUpdateToast = () => {
           <span className="app-update-icon">{lastProgress.state === "restarting" ? <RefreshIcon /> : <ImportIcon />}</span>
           <span>
             <b>{lastProgress.state === "restarting" ? "Reiniciando el servidor…" : "Actualizando…"}</b>
-            <small>No cierres Workspaces</small>
+            <small>No cierres Hanami</small>
           </span>
           {lastProgress.steps.length ? <span className="app-update-count">{`${Math.min(lastProgress.steps.length, lastProgress.steps.filter((step) => step.state === "done").length + 1)} de ${lastProgress.steps.length}`}</span> : null}
         </div>

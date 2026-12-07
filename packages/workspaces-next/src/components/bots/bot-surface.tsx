@@ -948,7 +948,7 @@ const BotPrompts = ({ bot }: { bot: Bot }) => {
                     {isOpen ? (
                       <div className="bot-panel-prompt-body">
                         <div className="bot-panel-prompt-meta">
-                          {prompt.file ? <code>{prompt.file}</code> : <code>Lo guarda Workspaces</code>}
+                          {prompt.file ? <code>{prompt.file}</code> : <code>Lo guarda Hanami</code>}
                           {prompt.isUserSkill ? (
                             <button type="button" className="bot-panel-share" disabled={patch.isPending} onClick={() => toggleSkill(prompt.title)}>
                               Quitar

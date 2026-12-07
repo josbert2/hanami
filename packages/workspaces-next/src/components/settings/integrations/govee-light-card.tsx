@@ -214,7 +214,7 @@ export const GoveeLightCard = ({ light, presets, isChosen, onToggleChosen }: Gov
         ) : null}
         <label className="flex cursor-pointer items-center gap-[8px] text-[12px]">
           <input type="checkbox" checked={isChosen} onChange={onToggleChosen} />
-          <span className="settings-hint m-0">Sigue a Workspaces</span>
+          <span className="settings-hint m-0">Sigue a Hanami</span>
         </label>
       </div>
     </article>
