@@ -145,7 +145,7 @@ const MoreActions = ({ workspace, canLearn, onLearnSession }: { workspace: Works
       </span>
       {isOpen ? (
         <div className="tabbar-more-menu" role="menu">
-          <button type="button" role="menuitem" onClick={openPx0}>
+          <button type="button" role="menuitem" disabled={Boolean(workspace.scratch)} title={workspace.scratch ? "Las consultas no tienen carpeta" : undefined} onClick={openPx0}>
             <span className="tabbar-more-ic">
               <span className="tabbar-more-mono">px0</span>
             </span>
