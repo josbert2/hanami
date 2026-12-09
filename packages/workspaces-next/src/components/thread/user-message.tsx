@@ -40,6 +40,19 @@ const imagesOf = (item: TextItem, imageCount: number, sentImages: string[] | und
   return Array.from({ length: count }, (_, index) => `${imageBase}?msg=${encodeURIComponent(item.imageMessage ?? "")}&i=${index}`);
 };
 
+// A message that starts with a slash command (/ai-sdk-refactor …) shows the command in the accent color.
+const COMMAND = /^\/[\w:.-]+(?=\s|$)/;
+const withCommand = (text: string) => {
+  const command = COMMAND.exec(text)?.[0];
+  if (!command) return text;
+  return (
+    <>
+      <span className="message-user-command">{command}</span>
+      {text.slice(command.length)}
+    </>
+  );
+};
+
 export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOpen, onToggleOpen, onRewind, onFork, onOpenBoard }: UserMessageProps) => {
   const { enterClass, onAnimationEnd } = useEnterClass(item.id);
   const parsed = parseUserMessage(item.text);
@@ -65,7 +78,7 @@ export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOp
           {quote}
         </div>
       ))}
-      {parsed.text ? <div className="message-user-text">{parsed.text}</div> : null}
+      {parsed.text ? <div className="message-user-text">{withCommand(parsed.text)}</div> : null}
       {hasChips ? (
         <div className="message-user-chips">
           {annotationPage ? (
