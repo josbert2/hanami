@@ -7,7 +7,7 @@
 .plg-title .settings-tag { margin-left: 6px; }
 .plg-subtitle { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
 
-.plg-notice { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 10px 10px 14px; border-radius: 12px; background: rgba(245, 165, 36, 0.07); box-shadow: inset 0 0 0 1px rgba(245, 165, 36, 0.26); color: var(--ink-2); font-size: 12.5px; }
+.plg-notice { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 10px 10px 10px 14px; border-radius: 12px; background: rgba(222, 218, 244, 0.07); box-shadow: inset 0 0 0 1px rgba(222, 218, 244, 0.26); color: var(--ink-2); font-size: 12.5px; }
 .plg-notice strong { color: #f5c46a; font-weight: 600; }
 .plg-notice-close { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; margin-left: auto; border: 0; border-radius: 7px; background: none; color: var(--dim); cursor: pointer; }
 .plg-notice-close:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
@@ -46,7 +46,7 @@
 .plg-review { -webkit-line-clamp: 4; color: var(--ink-2); }
 .plg-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .plg-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--tab-on); color: var(--dim); font-size: 11px; font-weight: 500; white-space: nowrap; }
-.plg-badge.is-warn { background: rgba(245, 165, 36, 0.12); color: #f5c46a; }
+.plg-badge.is-warn { background: rgba(222, 218, 244, 0.12); color: #f5c46a; }
 .plg-card-foot { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: auto; padding-top: 12px; }
 .plg-installed { margin-right: auto; color: #34d399; font-size: 12px; font-weight: 500; }
 
@@ -74,3 +74,12 @@
   .plg-row { flex-wrap: wrap; }
   .plg-row-side { width: 100%; justify-content: flex-end; }
 }
+
+/* Plugins de Claude Code (claude-plugins-list.tsx): qué trae cada uno y cuánto contexto ocupa, y si está prendido. */
+.plg-row-meta { margin-top: 2px; font-family: var(--mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--dim-3); }
+.plg-state { font-size: 12px; color: var(--dim-3); }
+.plg-state.is-on { color: var(--green-2); }
+.plg-more { align-self: flex-start; margin-top: 8px; }
+.plg-part { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--hairline); }
+.plg-done { margin: 12px 0 0; }
+.plg-scope { margin-bottom: 4px; }

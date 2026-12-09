@@ -1,0 +1,57 @@
+{
+  "name": "ayu-theme",
+  "version": "1.0.0",
+  "description": "Ayu Dark y Ayu Mirage para Workspaces: fondos azulados y acento ámbar o naranja.",
+  "author": {
+    "name": "Workspaces"
+  },
+  "license": "MIT",
+  "keywords": [
+    "workspaces",
+    "theme"
+  ],
+  "workspaces": {
+    "themes": [
+      {
+        "id": "dark",
+        "name": "Ayu Dark",
+        "hint": "Casi negro, acento naranja",
+        "accent": "#ff8f40",
+        "tokens": {
+          "--ground": "#0b0e14",
+          "--raised": "#0f131a",
+          "--raised-2": "#131721",
+          "--card": "#0f131a",
+          "--card-flat": "#0b0e14",
+          "--tab-on": "#1a1f29",
+          "--hairline": "#131721",
+          "--hairline-strong": "#1c212b",
+          "--ink": "#bfbdb6",
+          "--ink-2": "#acaaa2",
+          "--dim": "#7a7e88",
+          "--dim-3": "#565b66"
+        }
+      },
+      {
+        "id": "mirage",
+        "name": "Ayu Mirage",
+        "hint": "Azul pizarra, acento ámbar",
+        "accent": "#ffcc66",
+        "tokens": {
+          "--ground": "#1f2430",
+          "--raised": "#242936",
+          "--raised-2": "#282e3b",
+          "--card": "#242936",
+          "--card-flat": "#1f2430",
+          "--tab-on": "#2d3342",
+          "--hairline": "#282e3b",
+          "--hairline-strong": "#323a4b",
+          "--ink": "#cccac2",
+          "--ink-2": "#b8b6ad",
+          "--dim": "#8a8f9a",
+          "--dim-3": "#5c6773"
+        }
+      }
+    ]
+  }
+}

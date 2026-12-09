@@ -34,7 +34,7 @@
   border-radius: 4px; background: color-mix(in srgb, var(--ink) 10%, transparent); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ink) 12%, transparent);
   color: var(--dim); font: 600 10px/1 var(--font, inherit); font-variant-numeric: tabular-nums; opacity: 1;
 }
-.notice .notice-action.is-warn, .toast-action.is-warn { background: #f5a524; color: #1a1205; }
+.notice .notice-action.is-warn, .toast-action.is-warn { background: #DEDAF4; color: #1a1205; }
 .notice .notice-action.is-warn:hover, .toast-action.is-warn:hover { background: #ffb940; }
 .notice .notice-action.is-warn kbd, .toast-action.is-warn kbd { background: rgba(26, 18, 5, 0.16); box-shadow: none; color: #1a1205; }
 .notice .notice-action:focus-visible, .toast-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

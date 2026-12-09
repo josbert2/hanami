@@ -35,7 +35,7 @@ export const StudioStage = ({ prefix, draft }: StudioStageProps) => (
           <SampleRow stateKey="unread" />
           <SampleRow stateKey="idle" />
         </div>
-        <WorkspaceHead name="Wasin" color="#f5a524" meta="master" />
+        <WorkspaceHead name="Wasin" color="#DEDAF4" meta="master" />
         <div className="st-list">
           <SampleRow stateKey="approval" />
           <SampleRow stateKey="question" />

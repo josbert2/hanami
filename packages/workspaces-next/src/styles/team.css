@@ -19,7 +19,7 @@
   background: var(--tone, var(--dim)); box-shadow: 0 0 0 2px var(--ring);
 }
 .team-badge.is-free { --tone: var(--state-done, #34d399); }
-.team-badge.is-wait { --tone: var(--state-approval, #f5a524); }
+.team-badge.is-wait { --tone: var(--state-approval, #DEDAF4); }
 .team-badge.is-error { width: 7px; height: 7px; right: -2px; bottom: -2px; border-radius: 1.5px; transform: rotate(45deg); --tone: var(--state-error, #f2555a); }
 .team-badge.is-working {
   width: 9px; height: 9px; background: var(--ring);
@@ -44,7 +44,7 @@
 .team-row:disabled { cursor: default; }
 .team-row b { flex: none; color: var(--ink); font-weight: 600; }
 .team-row-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-row-line.is-warn { color: var(--state-approval, #f5a524); }
+.team-row-line.is-warn { color: var(--state-approval, #DEDAF4); }
 .team-row-line.is-err { color: var(--state-error, #f2555a); }
 .team-row-line.is-free { color: var(--state-done, #34d399); }
 .team-queue { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--env-rule, var(--hairline)); }
@@ -69,4 +69,4 @@
 .team-faces .tc-face + .tc-face { margin-left: -5px; }
 .team-trigger { position: relative; }
 .team-unread { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--state-unread, #3ddcff); color: var(--ground, #111); font: 700 10px/16px var(--font); text-align: center; font-variant-numeric: tabular-nums; }
-.team-unread.is-waiting { background: var(--state-approval, #f5a524); }
+.team-unread.is-waiting { background: var(--state-approval, #DEDAF4); }

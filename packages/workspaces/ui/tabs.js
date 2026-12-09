@@ -1,6 +1,6 @@
 // Pestañas guardadas (variante 3): categories on the side, one box that searches or saves the URLs you paste, and
 // each tab with its favicon, title, link and what Claude says it is for. Opening one reopens it in a new tab.
-const CATEGORY_COLORS = ["#3b9eff", "#a78bfa", "#f5a524", "#f472b6", "#3dd68c", "#22d3ee", "#ff8d97", "#c6f432", "#ededed"];
+const CATEGORY_COLORS = ["#3b9eff", "#a78bfa", "#DEDAF4", "#f472b6", "#3dd68c", "#22d3ee", "#ff8d97", "#c6f432", "#ededed"];
 const OPEN_ICON = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"></path></svg>';
 const TRASH_ICON = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>';
 const SPARK_ICON = '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>';

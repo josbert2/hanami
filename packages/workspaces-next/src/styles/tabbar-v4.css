@@ -50,7 +50,7 @@
   & .tabbar-badge.is-working.is-elsewhere { --state-working: #3b82f6; }
   /* Subagents left in the background after the turn ended: purple. */
   & .tabbar-badge.is-working.is-subagents { --state-working: #a855f7; }
-  & .tabbar-badge.is-approval { --tone: var(--state-approval, #f5a524); }
+  & .tabbar-badge.is-approval { --tone: var(--state-approval, #DEDAF4); }
   & .tabbar-badge.is-question { background: var(--ring); border: 2.5px solid var(--state-question, #22d3ee); }
   & .tabbar-badge.is-error { width: 8px; height: 8px; right: -2px; bottom: -2px; border-radius: 1.5px; transform: rotate(45deg); --tone: var(--state-error, #f2555a); }
   /* With a title the waiting states show in the tail; the corner signal is only for folded tabs. */
@@ -59,7 +59,7 @@
   & .tabbar-state { display: none; }
   & .tabbar-tail-state { flex: none; width: 18px; height: 18px; display: grid; place-items: center; color: var(--tone); }
   & .tabbar-tail-state svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
-  & .tabbar-tail-state.is-approval { --tone: var(--state-approval, #f5a524); }
+  & .tabbar-tail-state.is-approval { --tone: var(--state-approval, #DEDAF4); }
   & .tabbar-tail-state.is-question { --tone: var(--state-question, #22d3ee); }
   & .tabbar-tail-state.is-error { --tone: var(--state-error, #f2555a); }
   & .tabbar-unread-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--state-unread, #3ddcff); }

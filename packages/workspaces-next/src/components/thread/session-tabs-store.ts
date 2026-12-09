@@ -76,6 +76,8 @@ interface SessionTabsState {
   setTabColor: (sessionId: string, color: string | undefined) => void;
   // The server named the session (a continuation's «Wasin Lite 2»): the tab follows, open or not.
   renameTab: (sessionId: string, title: string) => void;
+  // «Seguir en sesión nueva»: the same tab (place, group, color, name) now shows the continuation.
+  swapTabSession: (sessionId: string, nextSessionId: string) => void;
   ungroup: (groupId: string) => void;
   // The next tab that opens joins this group («Nueva pestaña en el grupo»).
   joinNextTo: (groupId: string | null) => void;
@@ -387,6 +389,13 @@ export const useSessionTabsStore = create<SessionTabsState>((set, get) => ({
     const renamed = tabs.map((tab) => (tab.sessionId === sessionId ? { ...tab, title } : tab));
     saveTabs(renamed);
     set({ tabs: renamed });
+  },
+  swapTabSession: (sessionId, nextSessionId) => {
+    const { tabs, lastActiveSessionId } = get();
+    if (!tabs.some((tab) => tab.sessionId === sessionId)) return;
+    const swapped = tabs.filter((tab) => tab.sessionId !== nextSessionId).map((tab) => (tab.sessionId === sessionId ? { ...tab, sessionId: nextSessionId } : tab));
+    saveTabs(swapped);
+    set({ tabs: swapped, lastActiveSessionId: lastActiveSessionId === sessionId ? nextSessionId : lastActiveSessionId });
   },
   joinNextTo: (groupId) => {
     joiningGroupId = groupId;

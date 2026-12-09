@@ -35,6 +35,7 @@ import {
 } from "~web/utils/enrich-annotation";
 import { enrichNewAnnotation } from "~web/utils/enrich-new-annotation";
 import { consumeArmedBoard, sendAnnotationToBoard } from "~web/utils/board-delivery";
+import { addAnnotationToLensChat } from "~web/utils/lens-chat";
 import { offerQuickSend } from "~web/utils/quick-send";
 import { readSavedDestination } from "./agentation-send-bar";
 import { resetStyleEdits, resetStyleEditsWithin } from "~web/utils/style-edits";
@@ -376,7 +377,8 @@ const AgentationMenuContent = ({ anchor, onFeedbackEnded }: AgentationMenuProps)
           if (isNewAnnotation) {
             const boardMode = consumeArmedBoard(annotation);
             const enriched = enrichNewAnnotation(annotation);
-            if (boardMode) void enriched.then(() => sendAnnotationToBoard(annotation, boardMode));
+            if (boardMode === "chat") void enriched.then(() => addAnnotationToLensChat(annotation));
+            else if (boardMode) void enriched.then(() => sendAnnotationToBoard(annotation, boardMode));
             else offerQuickSend(annotation, readSavedDestination());
           }
         }

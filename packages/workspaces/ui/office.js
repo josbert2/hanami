@@ -48,7 +48,7 @@ const PALETTE = {
   rugEdge: "#a78bfa",
   paper: "#f6f3ea",
   outline: "#0f1013",
-  book: ["#ff8d97", "#f5a524", "#3b9eff", "#a78bfa", "#3dd68c"],
+  book: ["#ff8d97", "#DEDAF4", "#3b9eff", "#a78bfa", "#3dd68c"],
 };
 
 // Pixel helpers: every sprite sits on a PIXEL grid and gets a dark outline, so it reads as a sprite at any size.
@@ -671,7 +671,7 @@ export const initOffice = ({ state, escapeHtml, mochiAttrs, openWorkspace, openR
         if (previous && previous !== info.status) {
           const name = `<b>${escapeHtml(workspace.name)}</b>`;
           if (info.status === "working") pushFeed(`${name} se puso a trabajar`, "#3b9eff");
-          if (info.status === "approval" || info.status === "question") pushFeed(`${name} fue a tu lugar: ${escapeHtml(info.text)}`, "#f5a524");
+          if (info.status === "approval" || info.status === "question") pushFeed(`${name} fue a tu lugar: ${escapeHtml(info.text)}`, "#DEDAF4");
           if (info.status === "finished") pushFeed(`${name} terminó`, "#3dd68c");
           if (info.status === "error") pushFeed(`${name} se trabó con un error`, "#ff5a5f");
           if (info.status === "idle" && previous !== "idle") pushFeed(`${name} se fue al sofá`, "#a78bfa");

@@ -16,12 +16,19 @@ interface WorkspaceMenuState {
 interface SidebarActionsState {
   justPinnedId: string | null;
   removingSessionIds: string[];
+  /** Sessions «Nombrar con IA» is naming right now: their row shimmers until the title arrives. */
+  namingSessionIds: string[];
+  /** The session whose title is being edited in its row. */
+  renamingSessionId: string | null;
   snoozeMenu: SnoozeMenuState | null;
   workspaceMenu: WorkspaceMenuState | null;
   /** The project «Nuevo worktree» is open for. */
   worktreeDialogFor: string | null;
   popPin: (id: string) => void;
   markRemoving: (sessionId: string, isRemoving: boolean) => void;
+  markNaming: (sessionId: string, isNaming: boolean) => void;
+  startRenaming: (sessionId: string) => void;
+  stopRenaming: () => void;
   openSnoozeMenu: (menu: SnoozeMenuState) => void;
   closeSnoozeMenu: () => void;
   openWorkspaceMenu: (menu: WorkspaceMenuState) => void;
@@ -33,6 +40,8 @@ interface SidebarActionsState {
 export const useSidebarActionsStore = create<SidebarActionsState>((set, get) => ({
   justPinnedId: null,
   removingSessionIds: [],
+  namingSessionIds: [],
+  renamingSessionId: null,
   snoozeMenu: null,
   workspaceMenu: null,
   worktreeDialogFor: null,
@@ -45,6 +54,12 @@ export const useSidebarActionsStore = create<SidebarActionsState>((set, get) => 
     const others = get().removingSessionIds.filter((candidate) => candidate !== sessionId);
     set({ removingSessionIds: isRemoving ? [...others, sessionId] : others });
   },
+  markNaming: (sessionId, isNaming) => {
+    const others = get().namingSessionIds.filter((candidate) => candidate !== sessionId);
+    set({ namingSessionIds: isNaming ? [...others, sessionId] : others });
+  },
+  startRenaming: (renamingSessionId) => set({ renamingSessionId }),
+  stopRenaming: () => set({ renamingSessionId: null }),
   openSnoozeMenu: (snoozeMenu) => set({ snoozeMenu }),
   closeSnoozeMenu: () => set({ snoozeMenu: null }),
   openWorkspaceMenu: (workspaceMenu) => set({ workspaceMenu }),

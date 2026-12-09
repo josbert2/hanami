@@ -181,7 +181,7 @@
 [data-theme="grafito"] .diff-chip { background: var(--raised); box-shadow: inset 0 0 0 1px #2e2e2e; }
 [data-theme="grafito"] .diff-popover { background: var(--raised); box-shadow: inset 0 0 0 1px #2e2e2e, 0 10px 28px -12px rgba(0, 0, 0, 0.5); }
 [data-theme="grafito"] .island { --island-bg: var(--raised); --island-a: var(--accent); --island-b: color-mix(in srgb, var(--accent) 45%, #fff); box-shadow: none; }
-[data-theme="grafito"] .island[data-state="approval"] { --island-a: #f5a524; --island-b: #ffd27a; }
+[data-theme="grafito"] .island[data-state="approval"] { --island-a: #DEDAF4; --island-b: #ffd27a; }
 [data-theme="grafito"] .island[data-state="finished"] { --island-a: #3dd68c; --island-b: #a7f3d0; }
 [data-theme="grafito"] .island[data-state="error"] { --island-a: #e5484d; --island-b: #ffb3b6; }
 [data-theme="grafito"] .island {

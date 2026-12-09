@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import "@/styles/theme-generator.css";
 import { useShallow } from "zustand/react/shallow";
 import { useTemaStore } from "@/components/views/tema/tema-store";
@@ -7,13 +8,27 @@ import { ACCENT_OPTIONS, THEME_CARDS, THEME_OPTIONS } from "./appearance-constan
 import type { AppearanceGroupProps } from "./appearance-group-props";
 import { AppearancePicker } from "./appearance-picker";
 import { type AppearanceChanges, useAppearanceStore } from "./appearance-store";
+import { claudePluginsQuery } from "@/components/settings/plugins/plugins-queries";
 import { CUSTOM_THEME_PREFIX, type CustomTheme, DEFAULT_KNOBS, isSnapshotTheme, readCustomThemes, saveCustomThemes, themeOrb } from "./utils/custom-themes";
+import { pluginThemeOrb, readPluginThemes, savePluginThemes, toPluginThemes } from "./utils/plugin-themes";
 
 export const ThemesGroup = ({ isSectionShown }: AppearanceGroupProps) => {
   const { theme, setTheme, accent, values } = useAppearanceStore(useShallow((state) => ({ theme: state.theme, setTheme: state.setTheme, accent: state.accent, values: state.values })));
   const [customThemes, setCustomThemes] = useState(readCustomThemes);
   const goToView = useGoToView();
-  const options = [...THEME_OPTIONS, ...customThemes.filter((custom) => !isSnapshotTheme(custom)).map((custom) => ({ id: custom.id, label: custom.name, description: "Hecho por ti" }))];
+  // Los temas de los plugins prendidos (Ajustes → Plugins). Mientras se leen, los que quedaron guardados en este equipo.
+  const plugins = useQuery(claudePluginsQuery(null));
+  const pluginThemes = plugins.data ? toPluginThemes(plugins.data.extras.themes) : readPluginThemes();
+  const pluginThemesText = JSON.stringify(pluginThemes);
+  // index.html y applyTheme los leen del almacenamiento: se guarda cada vez que cambia lo que traen los plugins.
+  useEffect(() => {
+    if (plugins.data) savePluginThemes(JSON.parse(pluginThemesText));
+  }, [plugins.data, pluginThemesText]);
+  const options = [
+    ...THEME_OPTIONS,
+    ...customThemes.filter((custom) => !isSnapshotTheme(custom)).map((custom) => ({ id: custom.id, label: custom.name, description: "Hecho por ti" })),
+    ...pluginThemes.map((pluginTheme) => ({ id: pluginTheme.id, label: pluginTheme.name, description: `Del plugin ${pluginTheme.plugin}` })),
+  ];
   const describeTheme = (value: string) => ({ description: options.find((option) => option.id === value)?.description });
   const remove = (custom: CustomTheme) => {
     const rest = customThemes.filter((candidate) => candidate.id !== custom.id);
@@ -88,6 +103,16 @@ export const ThemesGroup = ({ isSectionShown }: AppearanceGroupProps) => {
             </div>
           );
         })}
+        {pluginThemes.map((pluginTheme) => (
+          <button key={pluginTheme.id} type="button" className={pluginTheme.id === theme ? "theme-card is-on" : "theme-card"} data-theme-pick={pluginTheme.id} onClick={() => setTheme(pluginTheme.id)}>
+            <span className="theme-orbs">
+              <i style={{ background: pluginThemeOrb(pluginTheme) }}></i>
+              <i className="is-accent" style={pluginTheme.accent ? { background: pluginTheme.accent } : undefined}></i>
+            </span>
+            <strong>{pluginTheme.name}</strong>
+            <span>{pluginTheme.hint || `Del plugin ${pluginTheme.plugin}`}</span>
+          </button>
+        ))}
         {canSaveCurrent && (
           <button type="button" className="theme-card theme-card-new" onClick={saveCurrent}>
             <span className="theme-orbs">

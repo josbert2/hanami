@@ -5,6 +5,7 @@ import { CheckIcon, ChevronIcon } from "./composer-icons";
 import type { ComposerOption, ContextUsage } from "./composer-types";
 import { describePickerOption } from "./picker-details";
 import { compactTokens } from "./utils/compact-tokens";
+import { modelLabel } from "@/components/thread/utils/auto-choice-label";
 
 // Model and effort in one pill (mockup manual-20261116-1200-selector-modelo, variante 3): search, the recent pairs
 // first (each one keeps its effort), then every model with stars, the effort of the current one and the context.
@@ -53,9 +54,11 @@ interface ModelPickerProps {
   usage: ContextUsage | null;
   contextWindow: number;
   onChange: (changes: Partial<RecentPick>) => void;
+  /** With «Automático», what it picked last in this session: the pill shows it instead of a bare «Automático». */
+  autoChoice?: { model: string; effort?: string | null; reason?: string | null } | null;
 }
 
-export const ModelPicker = ({ models, efforts, model, effort, usage, contextWindow, onChange }: ModelPickerProps) => {
+export const ModelPicker = ({ models, efforts, model, effort, usage, contextWindow, onChange, autoChoice }: ModelPickerProps) => {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -219,6 +222,8 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
   ) : null;
 
   const triggerIcon = describePickerOption("model", model).icon;
+  const shownAuto = model === AUTO_MODEL_OPTION.id && autoChoice ? autoChoice : null;
+  const autoModelLabel = shownAuto ? (models.find((option) => option.id === shownAuto.model)?.label ?? modelLabel(shownAuto.model)) : "";
   // The hidden native selects stay as the value holders: the side panel reads #model and #effort (composer-setting.ts).
   return (
     <>
@@ -242,12 +247,19 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
         ref={triggerRef}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={`Modelo: ${labelOf(model)}, esfuerzo ${effortLabel}`}
+        aria-label={shownAuto ? `Modelo: Automático, usando ${autoModelLabel}` : `Modelo: ${labelOf(model)}, esfuerzo ${effortLabel}`}
+        title={shownAuto ? `Automático eligió ${autoModelLabel}${shownAuto.reason ? `: ${shownAuto.reason}` : ""}` : undefined}
         onClick={() => (isOpen ? close() : open())}
       >
         {triggerIcon ? <span className="picker-icon">{triggerIcon}</span> : null}
-        <span className="picker-label">{labelOf(model)}</span>
-        {efforts.length ? <span className="model-trigger-effort">{effortLabel}</span> : null}
+        {shownAuto ? (
+          <span className="picker-label">
+            Auto <span className="model-trigger-auto">{autoModelLabel}</span>
+          </span>
+        ) : (
+          <span className="picker-label">{labelOf(model)}</span>
+        )}
+        {shownAuto ? (shownAuto.effort ? <span className="model-trigger-effort">{EFFORT_LABELS[shownAuto.effort] ?? shownAuto.effort}</span> : null) : efforts.length ? <span className="model-trigger-effort">{effortLabel}</span> : null}
         <ChevronIcon />
       </button>
       {menu ? createPortal(menu, document.body) : null}

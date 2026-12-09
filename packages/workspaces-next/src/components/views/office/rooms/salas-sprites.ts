@@ -33,7 +33,7 @@ export const SALAS_PALETTE = {
   rugEdge: "#a78bfa",
   paper: "#f6f3ea",
   outline: "#0f1013",
-  book: ["#ff8d97", "#f5a524", "#3b9eff", "#a78bfa", "#3dd68c"],
+  book: ["#ff8d97", "#DEDAF4", "#3b9eff", "#a78bfa", "#3dd68c"],
 };
 
 const P = SALAS_PALETTE;

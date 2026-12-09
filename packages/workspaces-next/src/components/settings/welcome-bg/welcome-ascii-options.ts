@@ -39,7 +39,7 @@ export const WELCOME_CHARACTER_SETS: [string, string][] = [
 
 export const WELCOME_PRESETS: { id: string; label: string; colors: string[]; shape: WelcomeAsciiOptions["shape"] }[] = [
   { id: "atmosphere", label: "Atmosphere", colors: ["#1e3fd8", "#f6f8ff", "#a5d8ff", "#38bdf8"], shape: "horizon" },
-  { id: "sunset", label: "Atardecer", colors: ["#3b0764", "#f43f5e", "#fb923c", "#fde68a"], shape: "horizon" },
+  { id: "sunset", label: "Atardecer", colors: ["#3b0764", "#f43f5e", "#fb923c", "#DEDAF4"], shape: "horizon" },
   { id: "aurora", label: "Aurora", colors: ["#022c22", "#10b981", "#a7f3d0", "#7c3aed"], shape: "pinch" },
   { id: "ember", label: "Brasa", colors: ["#450a0a", "#dc2626", "#f97316", "#fde047"], shape: "rise" },
   { id: "eclipse", label: "Eclipse", colors: ["#0f172a", "#6366f1", "#e0e7ff", "#f472b6"], shape: "eclipse" },

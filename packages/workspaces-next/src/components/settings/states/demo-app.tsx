@@ -215,7 +215,7 @@ export const DemoApp = ({ frameIndex, prefix, draft, onNext }: DemoAppProps) => 
           <DemoRow title="Soporte multiplataforma" when="12 min" node={key === "unread" ? " is-new" : ""} sub={<span>{key === "unread" ? "respuesta nueva" : "main"}</span>} isUnread={key === "unread"} />
           <DemoRow title="Lo más pesado" when="2 h" node="" sub={<span>main</span>} />
         </div>
-        <div className="sd-ws" style={{ "--w": "#f5a524" }}>
+        <div className="sd-ws" style={{ "--w": "#DEDAF4" }}>
           <i>W</i>
           <span>
             <b>Wasin</b>

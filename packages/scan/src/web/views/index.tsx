@@ -32,6 +32,7 @@ import { QuickSendStrip } from './toolbar/quick-send-strip';
 import { SaveComponentModal } from './toolbar/save-component-modal';
 import { DrawOverlay } from './toolbar/draw-overlay';
 import { LensTooltip } from './toolbar/lens-tooltip';
+import { LensChatPanel } from './toolbar/lens-chat-panel';
 
 const isInspecting = computed(
   () => Store.inspectState.value.kind === 'inspecting',
@@ -116,6 +117,7 @@ export const Content = () => {
       <WorkBoardModal />
       <LensHistoryModal />
       <ThreadModal />
+      <LensChatPanel />
       <RecordingModal />
       <CapturePicker />
       <FeatureExtractor />

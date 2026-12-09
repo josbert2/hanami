@@ -121,6 +121,18 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
       ),
       description: "Ciclo completo con el contexto del proyecto",
     },
+    poteto: {
+      // La cara de poteto (Lauren Tan, autora de pstack), con brillitos que saltan al pasar el mouse (composer-glass.css).
+      icon: (
+        <span className="poteto-avatar" aria-hidden="true">
+          <img src="/modes/poteto.jpg" alt="" width={18} height={18} />
+          <i className="poteto-sparkle is-one">✦</i>
+          <i className="poteto-sparkle is-two">✦</i>
+          <i className="poteto-sparkle is-three">✧</i>
+        </span>
+      ),
+      description: "pstack: a fondo, código simple y verificado",
+    },
   },
 };
 

@@ -52,8 +52,8 @@ export const MAP_HOP_PX = 4;
 
 export const STATUS_COLORS: Record<OfficeStatus, string> = {
   working: "#3b9eff",
-  approval: "#f5a524",
-  question: "#f5a524",
+  approval: "#DEDAF4",
+  question: "#DEDAF4",
   finished: "#3dd68c",
   error: "#ff5a5f",
   idle: "#a78bfa",
@@ -81,7 +81,7 @@ export const OFFICE_MODES: [string, string][] = [
 ];
 export const LEGEND: [string, string][] = [
   ["#3b9eff", "trabaja"],
-  ["#f5a524", "te necesita"],
+  ["#DEDAF4", "te necesita"],
   ["#3dd68c", "terminó"],
   ["#a78bfa", "libre"],
 ];

@@ -33,7 +33,7 @@
   & .bot-panel-icon-btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: rgba(245, 245, 244, 0.65); }
   & .bot-panel-icon-btn:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
   & .bot-panel-icon-btn.is-small { width: 24px; height: 24px; border-radius: 8px; margin-left: auto; }
-  & .bot-panel-note { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(245, 185, 74, 0.08); color: #f5b94a; font-size: 12.5px; }
+  & .bot-panel-note { margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(245, 185, 74, 0.08); color: #DEDAF4; font-size: 12.5px; }
 
   & .bot-panel-label { display: flex; align-items: center; gap: 6px; margin: 18px 4px 8px; font-size: 12.5px; color: rgba(245, 245, 244, 0.55); }
   & .bot-panel-label > span { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -53,7 +53,7 @@
   & .bot-panel-row-text em { display: block; margin-top: 1px; font-style: normal; font-size: 12px; line-height: 1.4; color: rgba(245, 245, 244, 0.5); }
 
   & .bot-panel-badge { flex: none; padding: 3px 9px; border-radius: 999px; background: #262626; color: rgba(245, 245, 244, 0.6); font-size: 11.5px; font-weight: 500; }
-  & .bot-panel-badge.is-wait { background: rgba(245, 185, 74, 0.14); color: #f5b94a; }
+  & .bot-panel-badge.is-wait { background: rgba(245, 185, 74, 0.14); color: #DEDAF4; }
   & .bot-panel-badge.is-work { background: rgba(212, 243, 107, 0.12); color: #d4f36b; }
   & .bot-panel-badge.is-toggle { transition: background-color 150ms ease-out, color 150ms ease-out; }
   & .bot-panel-badge.is-toggle.is-on { color: #f5f5f4; }

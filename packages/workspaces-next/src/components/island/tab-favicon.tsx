@@ -19,7 +19,7 @@ type FaviconLookName = "approval" | "question" | "water" | "error" | "working" |
 
 const FAVICON_LOOKS: Record<FaviconLookName, FaviconLook> = {
   approval: { mochi: "approval", badge: "#ff5a5f", title: "Pide permiso", isAnimated: true },
-  question: { mochi: "question", badge: "#f5a524", title: "Te pregunta", isAnimated: true },
+  question: { mochi: "question", badge: "#DEDAF4", title: "Te pregunta", isAnimated: true },
   water: { mochi: "question", badge: "water", title: "Hora de tomar agua" },
   error: { mochi: "error", badge: "#ff5a5f", title: "Se detuvo con un error" },
   working: { mochi: "working", title: "Trabajando", isAnimated: true },

@@ -146,7 +146,7 @@ export const BOT_TEMPLATES: BotTemplate[] = [
     name: "Dr. Eggbot",
     category: "planificacion",
     mascot: "trazo-pearl-clam",
-    color: "#fde68a",
+    color: "#DEDAF4",
     summary: "Diseña tus bots nuevos con tus estándares y los crea cuando le das el OK.",
     description: "Te ayuda a armar el equipo: cuando un bot hace demasiadas cosas distintas o quieres uno nuevo, propone qué hace y qué no, su alma, sus skills y automatizaciones, sin pisar a los que ya tienes. Lo crea solo con tu OK.",
     sample: ["Frontend está haciendo UI y también releases. Te propongo «Releases»: changelog, versión y publicar; Frontend deja de tocarlo.", "Antes de crearlo: no le doy oil-ui, eso ya es de Oil UI. ¿Lo creo?"],

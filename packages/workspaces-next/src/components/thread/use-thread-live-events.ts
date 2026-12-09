@@ -143,7 +143,7 @@ export const useThreadLiveEvents = () => {
     const runCostUsd = typeof event.runCostUsd === "number" ? event.runCostUsd : null;
     const isError = Boolean(event.isError);
     const seconds = durationMs ? `${(durationMs / SECOND_MS).toFixed(1)} s` : "";
-    const autoChoice = autoChoiceLabel({ model: event.model, mode: event.mode, autoModel: event.autoModel, autoMode: event.autoMode });
+    const autoChoice = autoChoiceLabel({ model: event.model, mode: event.mode, autoModel: event.autoModel, autoEffort: event.autoEffort, autoMode: event.autoMode });
     const cost = runCostUsd ? ` · US$${runCostUsd.toFixed(3)}` : "";
     const limit = usageLimitOf(event);
     useThreadStore.getState().appendItems(keyOf(event.sessionId, runId), [

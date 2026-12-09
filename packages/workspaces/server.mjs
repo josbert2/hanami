@@ -91,10 +91,12 @@ import {
   setPotetoVerify,
   verifyRules,
 } from "./poteto.mjs";
+import { ClaudePluginsError, isClaudePluginOn, listClaudePlugins, runClaudePluginAction, setWorkspacePlugin } from "./claude-plugins.mjs";
 import { readVaultNotes, syncDirectorVault } from "./director-vault.mjs";
 import { readSessionHistory } from "./history-pool.mjs";
 import { TEAM_DEFAULT_SIZE, createTeam, editedFileOf } from "./team.mjs";
 import { extractReferencias, listReferencias, referenciaFile, referenciasStatus, removeReferencia } from "./referencias.mjs";
+import { componentFile, componentPage, listCatalog } from "./catalogo.mjs";
 import { claimRunMockups, listMockups, mockupAssetBase, mockupAssistPrompt, mockupInfo, parseMockupAssist, mockupVersionFile, organizeMockups, mockupFile, mockupPrompt, restoreMockup, snapshotMockup, withBaseHref } from "./mockups.mjs";
 import { searchScreens, suggestScreens } from "./references.mjs";
 import { agentPromptFor, agentTriggerRules, agentsForWorkspace, createAgent, deleteAgent, listAgents, restoreDefaultAgents, toSdkAgents, updateAgent } from "./agents.mjs";
@@ -145,7 +147,6 @@ import { buildGrafo, GrafoError, grafoDatos, grafoHtml, grafoState } from "./gra
 import { buildImprovePrompt, cleanImprovedPrompt } from "./improve-prompt.mjs";
 import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto, setPublicado } from "./artefactos.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
-import { PluginsError, installPlugin, listPlugins, setPluginEnabled, uninstallPlugin } from "./plugins.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
 
 const PORT = Number(process.env.LENS_WORKSPACES_PORT ?? 4360);
@@ -349,6 +350,66 @@ const findFavicon = (projectPath) =>
     }
   }) ?? null;
 
+// A monorepo's apps live in apps/* (hanami-ui/apps/www/public/hanami.svg): besides the usual spots, each app's public/
+// may name its icon after the repo.
+const findRepoFavicon = (repoPath) => {
+  const known = findFavicon(repoPath);
+  if (known) return known;
+  const names = [...new Set([basename(repoPath), basename(repoPath).split(/[-_.]/)[0]])];
+  let apps = [];
+  try {
+    apps = readdirSync(join(repoPath, "apps"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => join("apps", entry.name));
+  } catch {}
+  for (const folder of ["", ...apps]) {
+    const inApp = folder ? findFavicon(join(repoPath, folder)) : null;
+    if (inApp) return inApp;
+    for (const name of names) {
+      for (const extension of [".svg", ".png", ".ico"]) {
+        const filePath = join(repoPath, folder, "public", `${name}${extension}`);
+        try {
+          if (statSync(filePath).size > 0) return filePath;
+        } catch {}
+      }
+    }
+  }
+  return null;
+};
+
+// Which repo a chat is about: the git root its messages and tool calls point at most (a path under the home, not the
+// config/cache folders); with none, the workspace's own repo.
+const REPO_SKIPPED = [".claude", ".config", ".cache", ".local", ".nvm", ".bun", ".npm", "node_modules"];
+const repoRoots = new Map();
+const repoRootOf = (filePath) => {
+  let folder = filePath;
+  const checked = [];
+  while (folder.startsWith(`${homedir()}/`)) {
+    if (repoRoots.has(folder)) break;
+    checked.push(folder);
+    if (existsSync(join(folder, ".git"))) {
+      repoRoots.set(folder, folder);
+      break;
+    }
+    folder = dirname(folder);
+  }
+  const root = repoRoots.get(folder) ?? null;
+  for (const candidate of checked) repoRoots.set(candidate, root);
+  return root;
+};
+const sessionRepo = (messages, ownPath) => {
+  const counts = new Map();
+  const home = homedir().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  for (const message of messages) {
+    const text = JSON.stringify(message.message?.content ?? "");
+    for (const [path] of text.matchAll(new RegExp(`${home}/[^\\s"'\`)<>*,;]+`, "g"))) {
+      const clean = path.replace(/\\[nt].*$/, "").replace(/[.:]+$/, "");
+      if (clean.split("/").some((part) => REPO_SKIPPED.includes(part))) continue;
+      const root = repoRootOf(clean);
+      if (root) counts.set(root, (counts.get(root) ?? 0) + 1);
+    }
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? repoRootOf(resolve(ownPath));
+};
+
 const run = promisify(execFile);
 
 // El ícono de un workspace se muestra a 16-28 px, pero hay proyectos con un PNG de medio mega: se achica una vez a
@@ -445,6 +506,11 @@ const DEFAULT_SETTINGS = {
   archiveIdleHours: 5,
   // Ajustes → General → Tope por pedido (Codex's /goal budget): a run stops once it has spent this many dollars. 0 = no cap.
   runBudgetUsd: 0,
+  // Ajustes → General → Rutinas de los bots: off, no bot runs on its own (they still run from their panel); the model
+  // their routines use ("" = the bot's own) and the hour of «Mirar alrededor».
+  botRoutines: true,
+  botRoutineModel: "",
+  lookAroundHour: 9,
 };
 
 const BROWSER_RULES = `Navegador: tienes el Chrome del usuario con sus sesiones iniciadas (herramientas mcp__claude-in-chrome__*).
@@ -466,6 +532,13 @@ const HANDOFF_TITLE_TRIES = 30;
 const HANDOFF_PARENTS_FILE = join(CONFIG_DIRECTORY, "handoff-parents.json");
 const HANDOFF_SUMMARY_PROMPT = "Voy a cerrar esta sesión y seguir en una nueva. Escribe el traspaso para esa sesión, sin usar herramientas y sin hacer nada más: ## Decisiones (y por qué), ## Reglas y preferencias que te di, ## Hecho, ## Pendiente, ## Siguiente paso exacto, ## Archivos clave. Concreto, máximo 400 palabras.";
 const HANDOFF_SESSION_POLL_MS = 250;
+// The lens's side chat (/api/lens/chat): how many marks one message carries, how much of each, and how far back it reads.
+const LENS_CHAT_MARKS = "Marcas en la página:";
+const LENS_CHAT_MAX_MARKS = 12;
+const LENS_CHAT_MARK_MAX_CHARS = 6000;
+const LENS_CHAT_HISTORY = 120;
+const LENS_CHAT_SESSIONS = 20;
+const LENS_CHAT_MAX_IMAGES = 6;
 const contextEnv = () => {
   const { compactAt } = readSettings();
   return {
@@ -505,6 +578,9 @@ const updateSettings = (changes) => {
   if (Number.isInteger(changes.compactAt) && (changes.compactAt === 0 || changes.compactAt >= 50000)) next.compactAt = changes.compactAt;
   if (typeof changes.runBudgetUsd === "number" && changes.runBudgetUsd >= 0 && changes.runBudgetUsd <= 100) next.runBudgetUsd = changes.runBudgetUsd;
   if (Number.isInteger(changes.archiveIdleHours) && changes.archiveIdleHours >= 0 && changes.archiveIdleHours <= 720) next.archiveIdleHours = changes.archiveIdleHours;
+  if (typeof changes.botRoutines === "boolean") next.botRoutines = changes.botRoutines;
+  if (changes.botRoutineModel === "" || MODELS.some((model) => model.id === changes.botRoutineModel)) next.botRoutineModel = changes.botRoutineModel;
+  if (Number.isInteger(changes.lookAroundHour) && changes.lookAroundHour >= 0 && changes.lookAroundHour <= 23) next.lookAroundHour = changes.lookAroundHour;
   if (Array.isArray(changes.disabledConnectors)) next.disabledConnectors = [...new Set(changes.disabledConnectors.filter((name) => typeof name === "string" && name))];
   for (const [key, value] of Object.entries(changes.notifications ?? {})) {
     if (key in DEFAULT_NOTIFICATIONS && typeof value === "boolean") next.notifications[key] = value;
@@ -596,9 +672,24 @@ const createWorkspace = (input) => {
     rules: cleanRules(input.rules),
     color: WORKSPACE_COLORS[workspaces.length % WORKSPACE_COLORS.length],
     createdAt: new Date().toISOString(),
+    ...(chatGroupName(input.chatGroup) ? { chatGroup: chatGroupName(input.chatGroup) } : {}),
   };
   writeWorkspaces([...workspaces, workspace]);
   return workspace;
+};
+
+// The folder a workspace's chats go in, in the «Chats» view (Hanami holds hanami-ui, the web, the docs…).
+const chatGroupName = (value) => String(value ?? "").trim().slice(0, 60);
+
+// POST /api/workspaces with parentId: a sub-workspace of that one. Both end up in the parent's chat group; a parent
+// without one starts it, named after the first word of its name («Hanami UI» → «Hanami»).
+const joinParentGroup = (input) => {
+  if (!input.parentId) return input;
+  const parent = readWorkspaces().find((workspace) => workspace.id === String(input.parentId));
+  if (!parent) throw new HttpError(404, "No existe el workspace padre");
+  const group = chatGroupName(parent.chatGroup) || chatGroupName(input.chatGroup) || chatGroupName(String(parent.name).split(/[\s\-_.·]+/)[0]);
+  if (parent.chatGroup !== group) updateWorkspace(parent.id, { chatGroup: group });
+  return { ...input, chatGroup: group };
 };
 
 // Cada bot chatea en un workspace propio, en su carpeta y marcado con bot: <id> para que la lista de workspaces lo
@@ -650,6 +741,7 @@ const SCHEDULED_RUN = { access: "plan", prompt: scheduledAutomationPrompt };
 // Cómo corre una automatización y, si tiene, su horario (hour, minute, weekday). null si no se puede correr.
 const botAutomationRun = (automation) => {
   const run = BOT_AUTOMATION_RUNS[automation.kind];
+  if (automation.kind === "look") return { ...run, hour: readSettings().lookAroundHour };
   if (run) return run;
   if (automation.kind !== "trigger" && automation.kind !== "schedule") return null;
   const schedule = automationSchedule(automation);
@@ -899,7 +991,7 @@ const runBotAutomation = (bot, automation) => {
   if (!run) throw new HttpError(400, "Esa automatización no se puede correr a mano");
   const workspace = findWorkspace(botWorkspace(bot));
   if (!workspace) throw new HttpError(404, "No encontré el workspace del bot");
-  const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], access: run.access, source: "bot" });
+  const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], model: readSettings().botRoutineModel || undefined, access: run.access, source: "bot" });
   // Ordenar la memoria es justamente mover líneas de MEMORY.md a memory/: esa corrida no se vigila.
   if (automation.kind === "memory") liveRun.memory = null;
   updateBot(bot.id, { automations: (listBots().find((entry) => entry.id === bot.id)?.automations ?? []).map((entry) => (entry.id === automation.id ? { ...entry, lastRunAt: Date.now() } : entry)) });
@@ -926,6 +1018,7 @@ const nextBotSlot = (automation, now = Date.now()) => {
 const withNextRuns = (bot) => (bot.automations ? { ...bot, automations: bot.automations.map((automation) => ({ ...automation, nextRunAt: automation.active === false ? null : nextBotSlot(automation) })) } : bot);
 
 const runDueBotAutomations = () => {
+  if (readSettings().botRoutines === false) return;
   const now = Date.now();
   for (const bot of listBots()) {
     if (bot.active === false) continue;
@@ -956,7 +1049,7 @@ const updateWorkspace = (workspaceId, changes) => {
   const workspaces = readWorkspaces();
   const index = workspaces.findIndex((workspace) => workspace.id === workspaceId);
   if (index === -1) throw new HttpError(404, "Workspace no encontrado");
-  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived", "lensScan", "projectIcon", "projectIconColor"];
+  const allowed = ["name", "group", "model", "effort", "access", "mode", "color", "icon", "mochiColor", "mochiEmote", "pinned", "pinnedSessions", "archivedSessions", "snoozedSessions", "agentProfile", "boardAuto", "boardQueue", "neverPause", "archived", "lensScan", "projectIcon", "projectIconColor", "chatGroup"];
   const next = { ...workspaces[index] };
   // The project's page in dev (where the Lens toolbar runs): only http(s), or empty to forget it.
   if (changes.devUrl !== undefined) {
@@ -1281,7 +1374,7 @@ const runSnapshot = (liveRun) => ({
   source: liveRun.source,
   model: liveRun.model,
   mode: liveRun.mode,
-  ...(liveRun.autoModel ? { autoModel: true } : {}),
+  ...(liveRun.autoModel ? { autoModel: true, autoEffort: liveRun.autoEffort, autoReason: liveRun.autoReason } : {}),
   ...(liveRun.autoMode ? { autoMode: true } : {}),
   ...(liveRun.directorStep ? { directorStep: liveRun.directorStep } : {}),
   ...runProgress(liveRun),
@@ -2033,6 +2126,8 @@ const handleRunMessage = (liveRun, message) => {
       model: liveRun.usage?.model ?? liveRun.model,
       mode: liveRun.mode,
       autoModel: liveRun.autoModel,
+      autoEffort: liveRun.autoEffort,
+      autoReason: liveRun.autoReason,
       autoMode: liveRun.autoMode,
       durationMs: message.duration_ms,
       text: liveRun.limit
@@ -2498,9 +2593,13 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
   // corridas del tablero, de Agentation y del equipo.
   const route = (pickedModel || workspace.model) === AUTO_MODEL ? routeModel({ text, imageCount: images?.length ?? 0, workspacePath: workspace.path, sessionId }) : null;
   const model = route ? route.model : pickedModel === AUTO_MODEL ? undefined : pickedModel;
+  // The effort comes with the route too; what the composer had picked only applies to a model you chose yourself.
+  if (route && !MODELS_WITHOUT_EFFORT.has(route.model)) effort = route.effort;
   // /operator: Claude reads the request with the orchestrator's instructions (operator.mjs); the thread shows what you typed.
   // Director: el ciclo completo y el contexto guardado de ESTE proyecto (director.mjs) viajan con el pedido.
-  const sdkText = isOperatorText(text) ? operatorPrompt(text) : isGoalText(text) ? goalPrompt(text) : mode === "director" ? directorPrompt(workspace, text, agentsForWorkspace(workspace.id)) : text;
+  // Poteto: el pedido va por /pstack:poteto-mode (el plugin pstack de Claude Code). Un comando escrito a mano pasa tal cual.
+  if (mode === "poteto" && !text.trimStart().startsWith("/") && !isClaudePluginOn("pstack")) throw new HttpError(409, "El modo Poteto usa el plugin pstack: instálalo y préndelo en Ajustes → Plugins");
+  const sdkText = isOperatorText(text) ? operatorPrompt(text) : isGoalText(text) ? goalPrompt(text) : mode === "director" ? directorPrompt(workspace, text, agentsForWorkspace(workspace.id)) : mode === "poteto" && !text.trimStart().startsWith("/") ? `/pstack:poteto-mode ${text}` : text;
   // "normal" and "fast" work like a terminal session: no subagents firing on their own, no board rules.
   const isLean = mode === "normal" || mode === "fast";
   const busyRun = [...runs.values()].find(
@@ -2531,6 +2630,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     goal: isGoalText(text) ? goalOf(text) : null,
     goalRounds: 0,
     autoModel: Boolean(route),
+    autoEffort: route && !MODELS_WITHOUT_EFFORT.has(route.model) ? route.effort : null,
+    autoReason: route?.reason ?? null,
     autoMode: Boolean(autoMode),
     // The SDK reports the session's cost so far, not the run's: what the session had cost before this run is subtracted.
     costBefore: sessionId ? (readRunLog().findLast((entry) => entry.sessionId === sessionId && typeof entry.costUsd === "number")?.costUsd ?? null) : 0,
@@ -4136,9 +4237,6 @@ const applyPotetoRules = (workspace, options = {}) => {
   return liveRun;
 };
 
-const route = async (request, response) => {
-  const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
-  const parts = url.pathname.split("/").filter(Boolean);
 // ── Equipos de bots: lanzar a un bot de una tarea y, con director, pasar de fase cuando termina la anterior. ──
 const teamProject = (team) => (team.workspaceId ? findWorkspace(team.workspaceId) : null);
 const startTeamRun = (team, task, member, promptFor, { step = "trabajo", wave = 0 }) => {
@@ -4197,6 +4295,9 @@ const advanceTeamTask = ({ task, run, fullText }) => {
   broadcast({ type: "workspaces" });
 };
 
+const route = async (request, response) => {
+  const url = new URL(request.url ?? "/", `http://localhost:${PORT}`);
+  const parts = url.pathname.split("/").filter(Boolean);
   const method = request.method ?? "GET";
 
   if (parts[0] !== "api") return serveStatic(request, response, url.pathname);
@@ -4247,6 +4348,45 @@ const advanceTeamTask = ({ task, run, fullText }) => {
     }
     if (parts[2] === "state" && method === "GET") return sendJson(response, 200, lensState(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? origin));
     if (parts[2] === "pedidos" && method === "POST") return sendJson(response, 201, await createLensPedido(await readBody(request)));
+    // The lens's side chat: a normal session of the page's workspace (it shows in Workspaces too). What you marked
+    // with Agentation travels after your text, under LENS_CHAT_MARKS, and the lens shows it back as chips.
+    // Where the side chat can send: the workspaces (the page's first) and the chosen one's recent sessions.
+    if (parts[2] === "chat" && parts[3] === "sessions" && method === "GET") {
+      const all = readWorkspaces().filter((candidate) => !candidate.archived && !candidate.temporal && !candidate.bot);
+      const pageWorkspace = lensWorkspaceFor(url.searchParams.get("agent") ?? "", url.searchParams.get("origin") ?? "");
+      const workspace = findWorkspace(url.searchParams.get("workspaceId") ?? "") ?? pageWorkspace;
+      const sessions = workspace ? (await listWorkspaceSessions(workspace)).slice(0, LENS_CHAT_SESSIONS) : [];
+      const liveIds = new Set([...runs.values()].filter((liveRun) => !liveRun.ended).map((liveRun) => liveRun.sessionId));
+      return sendJson(response, 200, {
+        workspace: workspace ? { id: workspace.id, name: workspace.name, color: workspace.color ?? null } : null,
+        pageWorkspaceId: pageWorkspace?.id ?? null,
+        workspaces: [...(pageWorkspace ? [pageWorkspace] : []), ...all.filter((candidate) => candidate.id !== pageWorkspace?.id)].map((candidate) => ({ id: candidate.id, name: candidate.name, color: candidate.color ?? null })),
+        sessions: sessions.map((session) => ({ sessionId: session.sessionId, title: session.title, lastModified: session.lastModified, isLive: liveIds.has(session.sessionId) })),
+      });
+    }
+    if (parts[2] === "chat" && method === "POST") {
+      const body = await readBody(request);
+      const workspace = (body.workspaceId && findWorkspace(String(body.workspaceId))) || lensWorkspaceFor(String(body.agent ?? ""), String(body.origin ?? ""));
+      if (!workspace) throw new HttpError(404, "Esta página no es de ningún workspace: elige uno en el popup de Agentation");
+      const marks = (Array.isArray(body.attachments) ? body.attachments : []).slice(0, LENS_CHAT_MAX_MARKS).map((mark, index) => `${index + 1}. ${String(mark?.title ?? "Elemento").slice(0, 200)}\n${String(mark?.detail ?? "").slice(0, LENS_CHAT_MARK_MAX_CHARS)}`);
+      const said = String(body.text ?? "").trim();
+      if (!said && !marks.length && !body.images?.length) throw new HttpError(400, "Escribe algo o marca un elemento");
+      const sessionId = /^[0-9a-f-]{36}$/i.test(String(body.sessionId ?? "")) ? String(body.sessionId) : null;
+      const text = [said || "Mira lo que marqué en la página.", marks.length ? `${LENS_CHAT_MARKS}\n\n${marks.join("\n\n")}` : ""].filter(Boolean).join("\n\n");
+      const images = (Array.isArray(body.images) ? body.images : []).filter((image) => typeof image?.data === "string" && IMAGE_TYPES.has(String(image?.mediaType))).slice(0, LENS_CHAT_MAX_IMAGES);
+      const liveRun = startRun({ workspace, sessionId, text, images });
+      broadcast({ type: "workspaces" });
+      for (let waited = 0; !liveRun.sessionId && !liveRun.ended && waited < HANDOFF_SESSION_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
+      return sendJson(response, 200, { workspaceId: workspace.id, workspaceName: workspace.name, sessionId: liveRun.sessionId ?? null });
+    }
+    if (parts[2] === "chat" && method === "GET") {
+      const workspace = findWorkspace(url.searchParams.get("workspaceId") ?? "");
+      const sessionId = url.searchParams.get("sessionId") ?? "";
+      if (!workspace || !/^[0-9a-f-]{36}$/i.test(sessionId)) throw new HttpError(404, "No encuentro esa conversación");
+      const items = (await loadSessionItems(workspace, sessionId, { limit: LENS_CHAT_HISTORY })).filter((item) => item.kind === "text" && item.text?.trim()).map((item) => ({ id: item.id, role: item.role, text: item.text }));
+      const live = [...runs.values()].find((liveRun) => liveRun.sessionId === sessionId && !liveRun.ended);
+      return sendJson(response, 200, { items, run: live ? { state: live.state, activity: live.activity ?? "" } : null });
+    }
     if (parts[2] === "tarea" && method === "POST") {
       try {
         return sendJson(response, 201, await createLensTarea(await readBody(request)));
@@ -4707,14 +4847,20 @@ const advanceTeamTask = ({ task, run, fullText }) => {
   }
   // Ajustes → Plugins: el catálogo con lo instalado, instalar (los que corren código, solo revisados), prender y quitar.
   if (parts[1] === "plugins") {
-    try {
-      if (!parts[2] && method === "GET") return sendJson(response, 200, listPlugins());
-      if (parts[2] && parts[3] === "install" && method === "POST") return sendJson(response, 200, installPlugin(parts[2], { reviewed: (await readBody(request)).reviewed === true }));
-      if (parts[2] && !parts[3] && method === "PATCH") return sendJson(response, 200, setPluginEnabled(parts[2], (await readBody(request)).enabled));
-      if (parts[2] && !parts[3] && method === "DELETE") return sendJson(response, 200, uninstallPlugin(parts[2]));
-    } catch (error) {
-      if (error instanceof PluginsError) throw new HttpError(error.status, error.message);
-      throw error;
+    // Los plugins de Claude Code (claude-plugins.mjs): lo que cargan las sesiones, y sus extras para Workspaces.
+    if (parts[2] === "claude") {
+      try {
+        const workspaceId = url.searchParams.get("workspace");
+        const workspace = workspaceId ? findWorkspace(workspaceId) : null;
+        if (workspaceId && !workspace) throw new HttpError(404, "No existe ese workspace");
+        if (!parts[3] && method === "GET") return sendJson(response, 200, await listClaudePlugins({ workspacePath: workspace?.path }));
+        const id = decodeURIComponent(parts[3] ?? "");
+        if (parts[3] && parts[4] === "workspace" && workspace && method === "PATCH") return sendJson(response, 200, setWorkspacePlugin(workspace.path, id, (await readBody(request)).enabled ?? null));
+        if (parts[3] && parts[4] && !parts[5] && method === "POST") return sendJson(response, 200, await runClaudePluginAction(parts[4], id, { reviewed: (await readBody(request)).reviewed === true }));
+      } catch (error) {
+        if (error instanceof ClaudePluginsError) throw new HttpError(error.status, error.message);
+        throw error;
+      }
     }
   }
   // Agent pages: skills, 7-day usage, prompt versions, the Mentor's suggestions and comments, and the Mentor itself.
@@ -4901,6 +5047,18 @@ const advanceTeamTask = ({ task, run, fullText }) => {
       }
       return sendJson(response, 200, { ok: true });
     }
+  }
+  // ── Catálogo de componentes: the React pieces the mockups reuse, per workspace (catalogo.mjs). ──
+  if (parts[1] === "catalogo" && method === "GET") {
+    if (!parts[2]) return sendJson(response, 200, listCatalog());
+    let page;
+    try {
+      page = parts[4] === "codigo" ? readFileSync(componentFile(parts[2], parts[3] ?? ""), "utf8") : componentPage(parts[2], parts[3] ?? "");
+    } catch (error) {
+      throw new HttpError(404, error.message);
+    }
+    response.writeHead(200, { "content-type": parts[4] === "codigo" ? "text/plain; charset=utf-8" : "text/html; charset=utf-8", "cache-control": "no-store" });
+    return response.end(page);
   }
   if (parts[1] === "mockups" && !parts[2] && method === "PATCH") {
     const body = await readBody(request);
@@ -6309,10 +6467,12 @@ const advanceTeamTask = ({ task, run, fullText }) => {
   if (!parts[2]) {
     if (method === "GET") return sendJson(response, 200, await Promise.all(readWorkspaces().map(workspaceSummary)));
     if (method === "POST") {
-      const created = createWorkspace(await readBody(request));
+      const body = await readBody(request);
+      const created = createWorkspace(joinParentGroup(body));
       addWorkspaceToActive(created.id);
-      // A new project starts with the user's Poteto rules when its repo lints with something.
-      if (isGlobalAutoApply() && potetoState(created, runs).detected.tool) {
+      // A new project starts with the user's Poteto rules when its repo lints with something. Not a sub-workspace
+      // (parentId): it lives in its parent's repo, and making several at once started a Poteto chat in each.
+      if (!body.parentId && isGlobalAutoApply() && potetoState(created, runs).detected.tool) {
         try {
           applyPotetoRules(created);
         } catch (error) {
@@ -6412,7 +6572,7 @@ const advanceTeamTask = ({ task, run, fullText }) => {
   }
 
   if (parts[3] === "favicon" && method === "GET") {
-    const faviconPath = findFavicon(workspace.path);
+    const faviconPath = findRepoFavicon(workspace.path);
     // No favicon is a normal answer (most projects), not an error: 204 keeps the browser console clean.
     if (!faviconPath) {
       response.writeHead(204, { "Cache-Control": "max-age=300" });
@@ -6668,14 +6828,14 @@ const advanceTeamTask = ({ task, run, fullText }) => {
       const prompt = await buildHandoff({ workspace, title, items, target: "claude", summary, transcript });
       const liveRun = startRun({ workspace, sessionId: null, text: prompt, images: [], ...settings });
       for (let waited = 0; !liveRun.sessionId && waited < HANDOFF_SESSION_WAIT_MS; waited += HANDOFF_SESSION_POLL_MS) await new Promise((resolvePromise) => setTimeout(resolvePromise, HANDOFF_SESSION_POLL_MS));
-      // «Workspaces» → «Workspaces 2» → «Workspaces 3»: the continuation reads as the same thread.
+      // The continuation takes the same name and the same tab (the app swaps it); the old session goes to Archivadas,
+      // so the list doesn't fill up with «Workspaces 2», «Workspaces 3»…
       if (liveRun.sessionId) {
         const childId = liveRun.sessionId;
         writeFileAtomic(HANDOFF_PARENTS_FILE, JSON.stringify({ ...readJson(HANDOFF_PARENTS_FILE), [childId]: parts[4] }));
-        const number = Number(/\s(\d+)$/.exec(title)?.[1] ?? 1) + 1;
-        // The tab's group names the thread when it has one («Wasin Lite» → «Wasin Lite 2»), else the session itself.
-        const base = String(body.baseTitle ?? "").trim().replace(/\s\d+$/, "") || title.replace(/\s\d+$/, "");
-        const childTitle = `${base || "Sesión"} ${number}`;
+        const childTitle = String(body.sameTitle ?? "").trim() || title || "Sesión";
+        const archived = findWorkspace(workspace.id)?.archivedSessions ?? [];
+        if (!archived.includes(parts[4])) updateWorkspace(workspace.id, { archivedSessions: [...archived, parts[4]] });
         // The session's file appears a moment after its id: the title waits for it (and beats the SDK's own summary).
         void (async () => {
           for (let tries = 0; tries < HANDOFF_TITLE_TRIES; tries += 1) {
@@ -6700,6 +6860,54 @@ const advanceTeamTask = ({ task, run, fullText }) => {
       throw new HttpError(500, `No pude abrir Codex: ${error.message}`);
     }
     return sendJson(response, 200, { ok: true, chars: prompt.length });
+  }
+
+  // «Nombrar con IA»: a chat about one repo takes the repo's name (hanami-ui → «hanami ui») and its favicon; only a
+  // chat that never touched a repo gets a short name from Haiku.
+  if (parts[3] === "sessions" && parts[4] && parts[5] === "name" && method === "POST") {
+    const messages = await getSessionMessages(parts[4], { dir: workspace.path });
+    let title = "";
+    const repo = sessionRepo(messages, workspace.path);
+    if (repo) title = basename(repo).replace(/[-_.]+/g, " ").trim();
+    else {
+      const lines = messages
+        .filter((message) => message.type === "user" || message.type === "assistant")
+        .map((message) => `${message.type === "user" ? "Usuario" : "Asistente"}: ${messageText(message.message?.content).replace(/\s+/g, " ").trim().slice(0, 400)}`)
+        .filter((line) => !line.endsWith(": "));
+      if (!lines.length) throw new HttpError(400, "La sesión todavía no tiene mensajes");
+      const excerpt = (lines.length > 24 ? [...lines.slice(0, 12), "…", ...lines.slice(-12)] : lines).join("\n");
+      const answer = await askClaudeOnce(
+        `Ponle nombre a esta conversación entre un usuario y un asistente de programación, como se nombra una tarea en una lista: corto, de 2 a 4 palabras, en español. Di la cosa concreta que se hizo o se pidió, no el tema en general. Nada de «Introducción a…», «Qué es…», «Conversación sobre…», «Ayuda con…» ni «Consulta de…». Sin comillas, sin punto final, sin emojis. Responde solo con el nombre.\n\n${excerpt}`,
+      );
+      title = answer.split("\n")[0].replace(/^["'«*\s]+|["'»*.\s]+$/g, "").slice(0, 48);
+    }
+    if (!title) throw new HttpError(502, "No pude sacar un nombre; prueba de nuevo");
+    await renameSession(parts[4], title, { dir: workspace.path });
+    const workspaces = readWorkspaces();
+    const stored = workspaces.find((candidate) => candidate.id === workspace.id);
+    if (stored) {
+      const sessionRepos = { ...(stored.sessionRepos ?? {}) };
+      if (repo) sessionRepos[parts[4]] = repo;
+      else delete sessionRepos[parts[4]];
+      stored.sessionRepos = sessionRepos;
+      writeWorkspaces(workspaces);
+      broadcast({ type: "workspaces" });
+    }
+    broadcast({ type: "session-title", workspaceId: workspace.id, sessionId: parts[4], title });
+    return sendJson(response, 200, { title, repo });
+  }
+
+  // The favicon of the repo a chat is about (set by «Nombrar con IA»); 204 when it has none.
+  if (parts[3] === "sessions" && parts[4] && parts[5] === "favicon" && method === "GET") {
+    const repo = workspace.sessionRepos?.[parts[4]];
+    const faviconPath = repo ? findRepoFavicon(repo) : null;
+    if (!faviconPath) {
+      response.writeHead(204, { "Cache-Control": "max-age=300" });
+      return response.end();
+    }
+    const small = await smallFavicon(faviconPath);
+    response.writeHead(200, { "Content-Type": small ? "image/png" : (CONTENT_TYPES[extname(faviconPath)] ?? "application/octet-stream"), "Cache-Control": "max-age=300" });
+    return response.end(small ?? readFileSync(faviconPath));
   }
 
   // "Bifurcar desde acá" (Codex's /fork): a new session with the conversation up to just before one of your requests,

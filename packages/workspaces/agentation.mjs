@@ -136,6 +136,9 @@ const isUnroutedEmulation = (annotation) =>
   annotation.attributes?.destino === TEMPORARY_SESSION &&
   !annotation.attributes?.tomadoPor;
 
+// A reply in the thread stamps respuestaEnHilo, so it counts as a new nudge and the conversation can go on.
+const nudgeKeyOf = (annotation) => `${annotation.id}:${annotation.attributes?.respuestaEnHilo ?? ""}`;
+
 const isWaitingFor = (agentName) => (annotation) =>
   annotation.comment !== PRESENCE_COMMENT &&
   annotation.attributes?.destino === agentName &&
@@ -187,9 +190,9 @@ export const startAgentationBridge = ({ readWorkspaces, isBusy, wake, routeEmula
         const waiting = annotations.filter(isWaitingFor(agentNameFor(workspace)));
         if (!waiting.length) continue;
         pending[workspace.id] = waiting.length;
-        const fresh = waiting.filter((annotation) => !nudgedIds.has(annotation.id));
+        const fresh = waiting.filter((annotation) => !nudgedIds.has(nudgeKeyOf(annotation)));
         if (!fresh.length || isBusy(workspace.id)) continue;
-        for (const annotation of fresh) nudgedIds.add(annotation.id);
+        for (const annotation of fresh) nudgedIds.add(nudgeKeyOf(annotation));
         wake(workspace);
       }
       // Unlike a workspace (whose session claims through the hook), a team agent gets its annotations from here:

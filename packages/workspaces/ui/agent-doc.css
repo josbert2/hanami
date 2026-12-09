@@ -13,7 +13,7 @@
   --adoc-accent-soft: color-mix(in srgb, var(--adoc-accent) 14%, transparent);
   --adoc-danger: var(--red-text, #ff8d97);
   --adoc-success: var(--green-2, #34d399);
-  --adoc-warning: var(--amber, #f5a524);
+  --adoc-warning: var(--amber, #DEDAF4);
   flex: 1;
   min-height: 0;
   margin: 0 -28px;

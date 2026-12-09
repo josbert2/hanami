@@ -1,0 +1,37 @@
+{
+  "name": "dracula-theme",
+  "version": "1.0.0",
+  "description": "Dracula para Workspaces: oscuro con acento violeta.",
+  "author": {
+    "name": "Workspaces"
+  },
+  "license": "MIT",
+  "keywords": [
+    "workspaces",
+    "theme"
+  ],
+  "workspaces": {
+    "themes": [
+      {
+        "id": "dracula",
+        "name": "Dracula",
+        "hint": "Oscuro con violeta",
+        "accent": "#bd93f9",
+        "tokens": {
+          "--ground": "#282a36",
+          "--raised": "#2f3241",
+          "--raised-2": "#353849",
+          "--card": "#2f3241",
+          "--card-flat": "#282a36",
+          "--tab-on": "#44475a",
+          "--hairline": "#343746",
+          "--hairline-strong": "#44475a",
+          "--ink": "#f8f8f2",
+          "--ink-2": "#e2e2dc",
+          "--dim": "#a4a9c8",
+          "--dim-3": "#6272a4"
+        }
+      }
+    ]
+  }
+}

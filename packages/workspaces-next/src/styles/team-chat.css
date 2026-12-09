@@ -6,7 +6,7 @@
 .tc-face.is-xl { width: 40px; height: 40px; border-radius: 12px; background-size: calc(80px * var(--face-cols, 1)) 80px; background-position: -20px -4px; }
 .tc-bd { position: absolute; right: -3px; bottom: -3px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; box-shadow: 0 0 0 2px var(--ring); }
 .tc-bd.is-arc { background: var(--ring); border: 2px solid color-mix(in srgb, var(--state-working, var(--accent)) 25%, transparent); border-top-color: var(--state-working, var(--accent)); border-right-color: var(--state-working, var(--accent)); animation: tabbar-badge-spin 900ms linear infinite; }
-.tc-bd.is-fill { background: var(--state-approval, #f5a524); }
+.tc-bd.is-fill { background: var(--state-approval, #DEDAF4); }
 .tc-bd.is-diamond { width: 9px; height: 9px; border-radius: 2px; background: var(--state-error, #f2555a); transform: rotate(45deg); right: -2px; bottom: -2px; }
 .tc-bd.is-dot { width: 9px; height: 9px; background: var(--state-done, #34d399); }
 .tc-tabs { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px; border-bottom: 1px solid var(--hairline); }
@@ -17,7 +17,7 @@
 .tc-tab.is-face { padding: 0 7px; }
 .tc-tab.is-face[aria-selected="true"] { padding-right: 11px; }
 .tc-tabs-sep { width: 1px; height: 18px; margin: 0 2px; background: var(--hairline-strong); }
-.tc-nb { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--state-approval, #f5a524); color: var(--ground); font: 700 10.5px/18px var(--font); text-align: center; }
+.tc-nb { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--state-approval, #DEDAF4); color: var(--ground); font: 700 10.5px/18px var(--font); text-align: center; }
 .tc-feed { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 10px; }
 .tc-feed > :first-child { margin-top: auto; }
 .tc-msg { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; align-items: start; animation: tc-rise 220ms ease-out both; }
@@ -63,7 +63,7 @@
 .tc-agent-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
 .tc-agent-meta b { font-size: 14px; font-weight: 600; }
 .tc-tone.is-work { color: var(--state-working, var(--accent)); }
-.tc-tone.is-wait { color: var(--state-approval, #f5a524); }
+.tc-tone.is-wait { color: var(--state-approval, #DEDAF4); }
 .tc-tone.is-err { color: var(--state-error, #f2555a); }
 .tc-tone.is-free { color: var(--state-done, #34d399); }
 .tc-queue { flex: none; margin: 0 10px 8px; padding: 8px 6px 4px 10px; border-radius: 14px; background: var(--raised-2, #2a2a2a); box-shadow: inset 0 0 0 1px var(--hairline-strong); }

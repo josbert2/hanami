@@ -173,7 +173,7 @@ export const SECONDS_PER_MINUTE = 60;
 export const VIDEO_LABEL_COLORS: Record<string, string> = {
   Música: "#f472b6",
   Tutorial: "#3b9eff",
-  Podcast: "#f5a524",
+  Podcast: "#DEDAF4",
   Charla: "#a78bfa",
   Noticias: "#22d3ee",
   Entretenimiento: "#3dd68c",

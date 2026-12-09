@@ -15,8 +15,8 @@ export const STATE_INFO: Record<string, { label: string; hint: string; sample: s
 
 // "accent" is the theme accent. Every color passes 3:1 on #1a1a1a.
 export const STATE_PALETTES: StatePalette[] = [
-  { id: "grafito", label: "Grafito", colors: { working: "accent", subagent: "#a5b4fc", approval: "#f5a524", question: "#22d3ee", done: "#34d399", error: "#ff8d97", unread: "#3ddcff", idle: "#6b6b6b" } },
-  { id: "neon", label: "Neón", colors: { working: "#b4ff39", subagent: "#ff3cac", approval: "#fbbf24", question: "#00c6ff", done: "#39ffb6", error: "#ff6b6b", unread: "#00d4ff", idle: "#6b6b6b" } },
+  { id: "grafito", label: "Grafito", colors: { working: "accent", subagent: "#a5b4fc", approval: "#DEDAF4", question: "#22d3ee", done: "#34d399", error: "#ff8d97", unread: "#3ddcff", idle: "#6b6b6b" } },
+  { id: "neon", label: "Neón", colors: { working: "#b4ff39", subagent: "#ff3cac", approval: "#DEDAF4", question: "#00c6ff", done: "#39ffb6", error: "#ff6b6b", unread: "#00d4ff", idle: "#6b6b6b" } },
   { id: "pastel", label: "Pastel", colors: { working: "#dcf58f", subagent: "#c4b5fd", approval: "#ffd27a", question: "#bae6fd", done: "#a7f3d0", error: "#ffb3b6", unread: "#a5f3fc", idle: "#737373" } },
   { id: "mono", label: "Mono", hint: "por forma", colors: { working: "#ededed", subagent: "#d6d6d6", approval: "#d6d6d6", question: "#d6d6d6", done: "#a3a3a3", error: "#ededed", unread: "#ffffff", idle: "#6b6b6b" } },
   { id: "atardecer", label: "Atardecer", colors: { working: "#ff9f43", subagent: "#e8417f", approval: "#ffc371", question: "#ffd9a0", done: "#ffe29a", error: "#ff5f6d", unread: "#f472b6", idle: "#7a6e60" } },
@@ -53,8 +53,8 @@ export const MOCHI_ANIMS: [id: string, label: string][] = [
 export const MOCHI_DEFAULT_ANIM: Record<string, string> = { working: "working", subagent: "working", approval: "approval", question: "question", done: "finished", error: "error", unread: "idle", idle: "sleeping" };
 export const RUN_STATE_TO_MOCHI: Record<string, string> = { working: "working", approval: "approval", finished: "finished", error: "error", idle: "idle", rest: "sleeping" };
 
-export const STATE_SWATCHES = ["#c6f432", "#a5b4fc", "#a78bfa", "#22d3ee", "#4da3ff", "#f472b6", "#34d399", "#ff9f43", "#f5a524", "#ff8d97", "#ededed"];
-export const MOCHI_SWATCHES = ["#3b9eff", "#a78bfa", "#22d3ee", "#34d399", "#f5a524", "#f472b6"];
+export const STATE_SWATCHES = ["#c6f432", "#a5b4fc", "#a78bfa", "#22d3ee", "#4da3ff", "#f472b6", "#34d399", "#ff9f43", "#DEDAF4", "#ff8d97", "#ededed"];
+export const MOCHI_SWATCHES = ["#3b9eff", "#a78bfa", "#22d3ee", "#34d399", "#DEDAF4", "#f472b6"];
 export const STATE_NODE: Record<string, string> = { working: "is-live", subagent: "is-live is-sub", approval: "is-approval", question: "is-approval is-question", done: "is-done", error: "is-error", unread: "is-new", idle: "" };
 export const STATE_SAMPLE_TITLE: Record<string, string> = { working: "Personalización de colores", subagent: "Dónde está lo de Instagram", approval: "Scraper de referencias", question: "Revisar el onboarding", done: "Levantar Workspaces", error: "Configurar el puente", unread: "Soporte multiplataforma", idle: "Lo más pesado" };
 export const STATE_SAMPLE_WHEN: Record<string, string> = { working: "ahora", subagent: "1 min", approval: "3 min", question: "5 min", done: "8 min", error: "1 h", unread: "12 min", idle: "2 h" };

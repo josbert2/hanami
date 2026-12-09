@@ -328,11 +328,11 @@ select.sx-input { cursor: pointer; }
 .sx-status-head { display: flex; align-items: center; gap: 10px; }
 .sx-status-mark { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dim); }
 .sx-status.is-working .sx-status-mark { background: var(--sx-accent); animation: sx-pulse 1.2s ease-in-out infinite; }
-.sx-status.is-approval .sx-status-mark { background: var(--amber, #f5a524); animation: sx-pulse 1.2s ease-in-out infinite; }
+.sx-status.is-approval .sx-status-mark { background: var(--amber, #DEDAF4); animation: sx-pulse 1.2s ease-in-out infinite; }
 .sx-status.is-finished .sx-status-mark { background: var(--green, #2fb37a); }
 .sx-status.is-error .sx-status-mark { background: var(--red, #e5484d); }
 .sx-status.is-stopped .sx-status-mark { background: var(--dim); }
-.sx-status.is-approval { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, #f5a524) 55%, transparent); }
+.sx-status.is-approval { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--amber, #DEDAF4) 55%, transparent); }
 .sx-status.is-error { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red, #e5484d) 55%, transparent); }
 @keyframes sx-pulse { 50% { opacity: 0.35; transform: scale(0.8); } }
 .sx-status-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

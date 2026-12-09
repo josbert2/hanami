@@ -45,7 +45,7 @@ var MochiExtras = (() => {
     { id: "beanie", name: "Gorro de lana", color: "#4F8EF7" },
     { id: "santaHat", name: "Gorro navideño", color: "#E53935" },
     { id: "partyHat", name: "Gorro de fiesta", color: "#F15BAE" },
-    { id: "crown", name: "Corona", color: "#FBBF24" },
+    { id: "crown", name: "Corona", color: "#DEDAF4" },
     { id: "witchHat", name: "Sombrero de bruja", color: "#7C3AED" },
     { id: "sunglasses", name: "Lentes de sol", color: "#9CA3AF" },
     { id: "roundGlasses", name: "Lentes redondos", color: "#B7712A" },

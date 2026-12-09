@@ -1716,3 +1716,63 @@ textarea.ws-input { height: auto; padding: 7px 9px; line-height: 1.45; resize: n
 .lens-design-foot-actions .lens-dock-action.is-pri { flex: 1 0 100%; }
 .lens-dock-action.is-quiet { background: transparent; color: var(--lh-dim); }
 .lens-dock-action.is-quiet:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
+
+/* Chat lateral (lens-chat-panel.tsx): el panel entra desde la derecha con un resorte corto y sale más rápido; los
+   adjuntos aparecen con un pop, el indicador de trabajo respira y el botón se hunde al tocarlo. Solo transform y opacity. */
+@keyframes lensChatIn {
+  from { opacity: 0; transform: translateX(28px) scale(0.985); }
+}
+@keyframes lensChatOut {
+  to { opacity: 0; transform: translateX(20px) scale(0.99); }
+}
+@keyframes lensChatChipIn {
+  0% { opacity: 0; transform: scale(0.82) translateY(4px); }
+  70% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes lensChatChipOut {
+  to { opacity: 0; transform: scale(0.85); }
+}
+@keyframes lensChatFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.lens-chat-panel {
+  transform-origin: right center;
+  animation: lensChatIn 320ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.lens-chat-panel.is-closing {
+  animation: lensChatOut 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+.lens-chat-chip {
+  animation: lensChatChipIn 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.lens-chat-chip.is-leaving {
+  animation: lensChatChipOut 140ms ease-in forwards;
+}
+.lens-chat-fade-up {
+  animation: lensChatFadeUp 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.lens-chat-press {
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 180ms ease, color 180ms ease;
+}
+.lens-chat-press:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.lens-chat-composer {
+  transition: box-shadow 200ms ease, background-color 200ms ease;
+}
+.lens-chat-composer:focus-within {
+  background-color: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(212, 243, 107, 0.35) !important;
+}
+.lens-chat-dot.is-working {
+  animation: lensChatBreathe 1.4s ease-in-out infinite;
+}
+@keyframes lensChatBreathe {
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lens-chat-panel, .lens-chat-panel.is-closing, .lens-chat-chip, .lens-chat-chip.is-leaving, .lens-chat-fade-up, .lens-chat-dot.is-working { animation-duration: 1ms; }
+  .lens-chat-panel { animation: none; }
+  .lens-chat-press:active:not(:disabled) { transform: none; }
+}

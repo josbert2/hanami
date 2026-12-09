@@ -7,6 +7,8 @@ import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { formatWhen } from "@/utils/format-when";
 import { relativeTime } from "@/utils/relative-time";
 import { runAttention } from "@/utils/run-attention";
+import { useSidebarActionsStore } from "./sidebar-actions-store";
+import { SessionRenameInput } from "./session-rename-input";
 import type { SessionActions } from "./use-session-actions";
 import { isSubagentRun } from "./workspace-status";
 
@@ -45,11 +47,12 @@ export const SessionRow = memo(({ session, index, run, permissions, isCurrent, i
   const prefetch = () => {
     if (!isCurrent && workspaceId) prefetchSession(queryClient, workspaceId, session.sessionId);
   };
+  const isRenaming = useSidebarActionsStore((store) => store.renamingSessionId === session.sessionId);
   const time = snoozedUntil ? `hasta ${formatWhen(snoozedUntil)}` : run ? "ahora" : relativeTime(session.lastModified, now).replace(/^hace /, "");
   return (
     <button type="button" className={`session-row is-two-line is-node${isUnread ? " is-unread" : ""}${isRemoving ? " is-removing" : ""}`} style={{ "--i": index }} data-session={session.sessionId} aria-current={isCurrent} title={session.title} onPointerEnter={prefetch} onFocus={prefetch} onClick={() => onOpen(session.sessionId)}>
       <span className={`session-node${node}`} aria-hidden="true" />
-      <span className="session-title">{session.title}</span>
+      {isRenaming ? <SessionRenameInput className="session-title" title={session.title} onSave={(title) => actions.saveName(session.sessionId, title)} /> : <span className="session-title">{session.title}</span>}
       <span className="session-when">{time}</span>
       <span className="session-sub">
         {run ? (

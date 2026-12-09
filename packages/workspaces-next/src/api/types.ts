@@ -93,6 +93,10 @@ export interface Workspace {
   archivedSessions?: string[];
   pinnedSessions?: string[];
   snoozedSessions?: Record<string, number>;
+  /** Its folder in the «Chats» view (Hanami holds hanami-ui, the web, the docs…); empty means loose. */
+  chatGroup?: string;
+  /** The repo each chat is about, set by «Nombrar con IA» (its favicon goes on the chat row). */
+  sessionRepos?: Record<string, string>;
   neverPause?: boolean;
   // Archived whole: it leaves its group and waits in «Archivados» at the end of the sidebar.
   archived?: boolean;
@@ -154,6 +158,9 @@ export interface Run {
   mode?: string | null;
   /** What «Automático» chose for this run (model and/or mode). */
   autoModel?: boolean;
+  /** The effort «Automático» picked with the model (none for Haiku) and why it picked them. */
+  autoEffort?: string | null;
+  autoReason?: string | null;
   autoMode?: boolean;
 }
 
@@ -161,4 +168,20 @@ export interface Permission {
   id: string;
   runId: string;
   toolName: string;
+}
+
+/** A background from the gallery (GET /api/fondos, workspaces/fondos.mjs). */
+export interface Fondo {
+  id: string;
+  group: string;
+  label: string;
+  image?: string;
+  video?: string;
+  thumb?: string;
+}
+
+export interface FondosResponse {
+  fondos: Fondo[];
+  groups: { group: string; label: string }[];
+  folder: string;
 }

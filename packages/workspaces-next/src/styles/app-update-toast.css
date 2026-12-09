@@ -10,7 +10,7 @@
 .app-update-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #262626; color: #d4f36b; font-weight: 700; }
 .app-update-icon svg { width: 18px; height: 18px; }
 .app-update-icon.is-done { color: #3dd68c; }
-.app-update-icon.is-error { color: #f5a524; }
+.app-update-icon.is-error { color: #DEDAF4; }
 .app-update-count { flex: none; padding: 3px 9px; border-radius: 999px; background: #262626; color: rgba(245, 245, 244, 0.55); font-size: 12px; font-variant-numeric: tabular-nums; }
 .app-update-x { display: grid; flex: none; place-items: center; align-self: flex-start; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: rgba(245, 245, 244, 0.35); cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
 .app-update-x:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
@@ -22,7 +22,7 @@
 .app-update-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .app-update-tags span { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 999px; background: #262626; color: rgba(245, 245, 244, 0.55); font-size: 12px; }
 .app-update-tags svg { width: 13px; height: 13px; }
-.app-update-tags span.is-warn { background: rgba(245, 165, 36, 0.1); color: #f5a524; }
+.app-update-tags span.is-warn { background: rgba(222, 218, 244, 0.1); color: #DEDAF4; }
 .app-update-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .app-update-btn { height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #262626; color: #f5f5f4; font: 600 13px Inter, ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
 .app-update-btn:hover { background: #303030; }
@@ -36,8 +36,8 @@
 .app-update-step.is-done i { box-shadow: none; color: #3dd68c; }
 .app-update-step.is-running { color: #f5f5f4; font-weight: 500; }
 .app-update-step.is-running i { border: 2px solid rgba(212, 243, 107, 0.2); border-top-color: #d4f36b; box-shadow: none; animation: app-update-spin 0.9s linear infinite; }
-.app-update-step.is-error { color: #f5a524; }
-.app-update-step.is-error i { background: rgba(245, 165, 36, 0.15); box-shadow: none; color: #f5a524; }
+.app-update-step.is-error { color: #DEDAF4; }
+.app-update-step.is-error i { background: rgba(222, 218, 244, 0.15); box-shadow: none; color: #DEDAF4; }
 @keyframes app-update-spin { to { transform: rotate(1turn); } }
 .app-update-bar { height: 4px; border-radius: 999px; background: #262626; overflow: hidden; }
 .app-update-bar i { display: block; height: 100%; background: #d4f36b; transform-origin: left; transition: transform 300ms ease-out; }

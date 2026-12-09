@@ -1,0 +1,37 @@
+{
+  "name": "nord-theme",
+  "version": "1.0.0",
+  "description": "Nord para Workspaces: la paleta ártica, gris azulado con acento celeste.",
+  "author": {
+    "name": "Workspaces"
+  },
+  "license": "MIT",
+  "keywords": [
+    "workspaces",
+    "theme"
+  ],
+  "workspaces": {
+    "themes": [
+      {
+        "id": "nord",
+        "name": "Nord",
+        "hint": "Gris ártico, acento celeste",
+        "accent": "#88c0d0",
+        "tokens": {
+          "--ground": "#2e3440",
+          "--raised": "#3b4252",
+          "--raised-2": "#434c5e",
+          "--card": "#3b4252",
+          "--card-flat": "#2e3440",
+          "--tab-on": "#4c566a",
+          "--hairline": "#3b4252",
+          "--hairline-strong": "#4c566a",
+          "--ink": "#eceff4",
+          "--ink-2": "#e5e9f0",
+          "--dim": "#a3abb9",
+          "--dim-3": "#6b7589"
+        }
+      }
+    ]
+  }
+}

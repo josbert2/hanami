@@ -16,22 +16,20 @@ export const PotetoSuggestionCard = ({ workspaceId, sessionId }: { workspaceId: 
   if (!suggestion) return null;
   const isBusy = busyId === suggestion.id;
   return (
+    // A tab on the composer's top edge: one line, the quote cut to fit (the whole of it on hover).
     <div className="poteto-suggestion" role="status">
-      <span className="poteto-suggestion-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="16" height="16">
-          <path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.2 7.5 9.5 4.3-1.3 7.5-5 7.5-9.5V6L12 3Z" />
-          <path d="m8.8 12.2 2.2 2.2 4.4-4.6" />
-        </svg>
+      <span className="poteto-suggestion-dot" aria-hidden="true" />
+      <b className="poteto-suggestion-title">¿Lo convertimos en regla?</b>
+      <span className="poteto-suggestion-quote" title={suggestion.text}>
+        «{suggestion.text}»
       </span>
-      <div className="poteto-suggestion-text">
-        <b>¿Lo convertimos en regla?</b>
-        <span title={suggestion.text}>«{suggestion.text}»</span>
-      </div>
-      <button type="button" className="poteto-suggestion-btn is-quiet" onClick={() => dismiss(suggestion)}>
-        Ahora no
-      </button>
       <button type="button" className="poteto-suggestion-btn" disabled={isBusy} onClick={() => void accept(suggestion)}>
-        {isBusy ? "Abriendo…" : "Convertir en regla"}
+        {isBusy ? "Abriendo…" : "Convertir"}
+      </button>
+      <button type="button" className="poteto-suggestion-close" aria-label="Ahora no" title="Ahora no" onClick={() => dismiss(suggestion)}>
+        <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+          <path d="M22 2 2 22M2 2l20 20" />
+        </svg>
       </button>
     </div>
   );

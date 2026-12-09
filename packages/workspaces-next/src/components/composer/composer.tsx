@@ -163,6 +163,12 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
   const usedTokens = usage ? usage.input + usage.cacheRead + usage.cacheWrite + usage.output : 0;
   const usedPercent = Math.round(Math.min(1, usedTokens / contextWindow) * 100);
   const isCompactSuggested = Boolean(usage) && (usedPercent >= COMPACT_SUGGEST_PERCENT || usedTokens >= COMPACT_SUGGEST_TOKENS) && !run && !isCompactDismissed;
+  // What «Automático» is using: the live run's pick, else this session's last one, else the model of its last answer.
+  const lastAutoRun = useRunsStore((state) =>
+    sessionId ? Object.values(state.finishedRuns).findLast((candidate) => candidate.sessionId === sessionId && candidate.autoModel) : undefined,
+  );
+  const autoRun = run?.autoModel ? run : lastAutoRun;
+  const autoChoice = autoRun?.model ? { model: autoRun.model, effort: autoRun.autoEffort, reason: autoRun.autoReason } : usage?.model ? { model: usage.model } : null;
   const modelLabel = usage?.model ? (config?.models.find((model) => model.id === usage.model)?.label ?? usage.model) : "—";
 
   const notices: ComposerNotice[] = [];
@@ -306,8 +312,9 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
         onRemove={actions.removeQueued}
       />
       <QuickActions actions={isBunker ? BUNKER_QUICK_ACTIONS : QUICK_ACTIONS} isHidden={Boolean(run) || isBot} onPick={(prompt) => void actions.sendPrompt(prompt)} />
-      <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => (noticeId === "bot" ? setBotResult(null) : noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey))} />
+      {/* Last, so its tab sits right on the composer's top edge. */}
+      <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
       {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}
       <div className="composer-shell">
       <ComposerBeam run={run} isWelcome={!sessionId}>
@@ -394,6 +401,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             effort={settings.effort}
             usage={usage}
             contextWindow={contextWindow}
+            autoChoice={autoChoice}
             onChange={(changes) => {
               if (changes.effort) changeSetting("effort", changes.effort);
               if (changes.model) changeSetting("model", changes.model);

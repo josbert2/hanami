@@ -48,7 +48,8 @@ export const ContextMeter = ({ usage, contextWindow, modelLabel, onNewSession }:
   // same as its color and the bubble; the card keeps the share of the window.
   const ratio = Math.min(1, Math.max(used / CONTEXT_HIGH_TOKENS, used / contextWindow));
   const level = contextLevel(used, percent);
-  const isNudging = Boolean(onNewSession) && level !== "low" && (isOpenedByHand || (!isNudgeOff && LEVEL_RANK[level] > LEVEL_RANK[dismissedLevel]));
+  // Yellow only colors the ring; the bubble opens by itself at red (or by hand, clicking the ring).
+  const isNudging = Boolean(onNewSession) && level !== "low" && (isOpenedByHand || (level === "high" && !isNudgeOff && LEVEL_RANK[level] > LEVEL_RANK[dismissedLevel]));
   const later = () => {
     setDismissedLevel(level);
     setIsOpenedByHand(false);

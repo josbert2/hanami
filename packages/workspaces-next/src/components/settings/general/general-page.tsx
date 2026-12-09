@@ -9,7 +9,7 @@ import { AfkSettingsCard } from "./afk/afk-settings-card";
 import { AppUpdatePanel, AppVersionRow, BackendRow, RebuildRow, useAppUpdate } from "./app-status";
 import { DatabaseCard, useDbStatus } from "./database-group";
 import { ProfileBoard } from "./profile-board";
-import { AutoArchiveCard, SessionBehaviorCard, WorkspaceDefaultsCard } from "./session-cards";
+import { AutoArchiveCard, BotRoutinesCard, SessionBehaviorCard, WorkspaceDefaultsCard } from "./session-cards";
 import { SettingsWorkspaces } from "./settings-workspaces";
 import "@/styles/general-page.css";
 
@@ -69,6 +69,7 @@ const chaptersFor = (app: ReturnType<typeof useAppUpdate>): Chapter[] => [
   { id: "gp-defaults", group: "sessions", title: "Workspaces nuevos", hint: "Con qué modelo, esfuerzo y acceso nace cada workspace.", Icon: CpuIcon, body: <WorkspaceDefaultsCard /> },
   { id: "gp-sessions", group: "sessions", title: "Conversaciones", hint: "Cómo trabaja Claude en cada sesión y cuánto puede gastar.", Icon: Setting2Icon, body: <SessionBehaviorCard /> },
   { id: "gp-archive", group: "sessions", title: "Orden automático", hint: "Qué pasa solo a Archivadas para que la barra no se llene.", Icon: ArchiveIcon, body: <AutoArchiveCard /> },
+  { id: "gp-bot-routines", group: "sessions", title: "Rutinas de los bots", hint: "Lo que cada bot hace solo, con qué modelo y a qué hora.", Icon: EmojiHappyIcon, body: <BotRoutinesCard /> },
   { id: "gp-backdrop", group: "look", title: "Fondo y bienvenida", hint: "La imagen detrás del chat y la pantalla al abrir la app.", Icon: Brush2Icon, body: <ChatBackdropCard /> },
   { id: "afk-section", group: "look", title: "Modo ausente", hint: "Lo que ves cuando dejas la PC un rato.", Icon: EmojiHappyIcon, body: <AfkSettingsCard /> },
   { id: "gp-edge-notes", group: "look", title: "Notas del borde", hint: "Notas rápidas que salen del costado de la pantalla.", Icon: CopyIcon, body: <EdgeNotesSettingsCard /> },

@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { homedir } from "node:os";
 import { mockupStatuses } from "./mockups-db.mjs";
 import { normalizeOrigin } from "./page-origin.mjs";
+import { reactPage } from "./react-page.mjs";
 import { join, normalize } from "node:path";
 
 const MOCKUPS_DIRECTORY = join(homedir(), ".cache", "agentation", "mockups");
@@ -55,6 +56,20 @@ const mockupDirectory = (mockupId) => {
 };
 
 // Each mockup is filed under the workspace it belongs to: same page origin as the project, or made by its agent.
+// A React mockup (mockup.tsx) gets its mockup.html written once: the page that loads it, so everything that reads a
+// mockup's page (the views, thumbnails, captures) works the same for both kinds.
+const ensureReactPage = (mockupId) => {
+  if (!MOCKUP_ID_PATTERN.test(mockupId)) return;
+  const directory = join(MOCKUPS_DIRECTORY, mockupId);
+  const source = join(directory, "mockup.tsx");
+  const page = join(directory, "mockup.html");
+  if (!existsSync(source) || existsSync(page)) return;
+  const meta = readJson(join(directory, "meta.json"), {});
+  writeFileSync(page, reactPage({ file: source, title: meta.pedido || mockupId }));
+};
+
+const kindOf = (directory) => (existsSync(join(directory, "mockup.tsx")) ? "react" : "html");
+
 export const listMockups = ({ workspaces, currentId, includeArchived = false }) => {
   if (!existsSync(MOCKUPS_DIRECTORY)) return [];
   const projects = readJson(PROJECTS_FILE, []);
@@ -71,7 +86,10 @@ export const listMockups = ({ workspaces, currentId, includeArchived = false }) 
   owners.sort((first, second) => Number(second.id === currentId) - Number(first.id === currentId));
   const statuses = mockupStatuses();
   return readdirSync(MOCKUPS_DIRECTORY)
-    .filter((mockupId) => existsSync(join(MOCKUPS_DIRECTORY, mockupId, "mockup.html")))
+    .filter((mockupId) => {
+      ensureReactPage(mockupId);
+      return existsSync(join(MOCKUPS_DIRECTORY, mockupId, "mockup.html"));
+    })
     .filter((mockupId) => !statuses.get(mockupId)?.deletedAt && (includeArchived || !statuses.get(mockupId)?.archivedAt))
     .map((mockupId) => {
       const directory = join(MOCKUPS_DIRECTORY, mockupId);
@@ -92,6 +110,7 @@ export const listMockups = ({ workspaces, currentId, includeArchived = false }) 
         madeBy: meta.generadoPor || "",
         createdAt: Date.parse(meta.creado ?? "") || statSync(join(directory, "mockup.html")).mtimeMs,
         hasCapture: existsSync(join(directory, "captura.webp")),
+        kind: kindOf(directory),
         updatedAt: statSync(join(directory, "mockup.html")).mtimeMs,
         archived: Boolean(statuses.get(mockupId)?.archivedAt),
         category: categoryOf(meta, mockupId),
@@ -165,6 +184,7 @@ export const organizeMockups = ({ ids, workspaceId, category }) => {
 };
 
 export const mockupFile = (mockupId, fileName) => {
+  if (fileName === "mockup.html") ensureReactPage(mockupId);
   const filePath = join(mockupDirectory(mockupId), fileName);
   if (!existsSync(filePath)) throw new Error("No existe ese archivo");
   return filePath;
@@ -198,6 +218,7 @@ export const mockupInfo = (mockupId) => {
     page: meta.pagina || "",
     folder: meta.carpeta || "",
     category: categoryOf(meta, mockupId),
+    kind: kindOf(directory),
     createdAt: Date.parse(meta.creado ?? "") || 0,
     updatedAt: statSync(join(directory, "mockup.html")).mtimeMs,
     versions: readVersions(directory).filter((item) => existsSync(join(directory, VERSIONS_FOLDER, `v${item.version}.html`))),

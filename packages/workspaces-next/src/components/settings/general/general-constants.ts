@@ -1,6 +1,6 @@
 export const EFFORT_LABELS: Record<string, string> = { low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" };
 
-export const WORKSPACE_SWATCHES = ["#22d3ee", "#f5a524", "#a5b4fc", "#f472b6", "#34d399", "#ff8d97", "#c6f432", "#ededed"];
+export const WORKSPACE_SWATCHES = ["#22d3ee", "#DEDAF4", "#a5b4fc", "#f472b6", "#34d399", "#ff8d97", "#c6f432", "#ededed"];
 
 export const PRINCIPAL_PROFILE_ID = "principal";
 
@@ -31,6 +31,16 @@ export const ARCHIVE_IDLE_OPTIONS = [
 ];
 
 export const ARCHIVE_IDLE_DEFAULT = 5;
+
+// Rutinas de los bots: con qué modelo corren y a qué hora miran alrededor.
+export const BOT_ROUTINE_MODEL_OPTIONS = [
+  { value: "", label: "El de cada bot" },
+  { value: "claude-haiku-4-5", label: "Haiku 4.5" },
+  { value: "claude-sonnet-5-5", label: "Sonnet 5.5" },
+  { value: "claude-opus-5-5", label: "Opus 5.5" },
+];
+export const LOOK_AROUND_HOUR_DEFAULT = 9;
+export const LOOK_AROUND_HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${String(hour).padStart(2, "0")}:00` }));
 
 export const RUN_BUDGET_OPTIONS = [
   { value: 0, label: "Sin tope" },

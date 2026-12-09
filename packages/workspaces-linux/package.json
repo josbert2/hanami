@@ -1,6 +1,6 @@
 {
   "name": "@react-scan/workspaces-linux",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Workspaces Next como app de escritorio de Linux (Electron): ventana sin marco con controles propios, bandeja y atajo global; el backend y la UI siguen en los servicios systemd.",
   "main": "src/main.cjs",

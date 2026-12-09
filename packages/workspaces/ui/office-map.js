@@ -13,7 +13,7 @@ const CORRIDOR = 3;
 const MARGIN = 4;
 const FRAME_MS = 140;
 const WALK_TILES_S = 2.6;
-const STATUS_COLORS = { working: "#3b9eff", approval: "#f5a524", question: "#f5a524", finished: "#3dd68c", error: "#ff5a5f", idle: "#a78bfa" };
+const STATUS_COLORS = { working: "#3b9eff", approval: "#DEDAF4", question: "#DEDAF4", finished: "#3dd68c", error: "#ff5a5f", idle: "#a78bfa" };
 const STATUS_WORDS = { working: "trabajando", approval: "te necesita", question: "te pregunta", finished: "terminó", error: "se trabó", idle: "libre" };
 
 // Painted floors (two-tone patterns) and the building colors, from the Gather office look.

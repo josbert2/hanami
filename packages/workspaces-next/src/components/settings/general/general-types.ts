@@ -11,6 +11,9 @@ export interface ServerSettings {
   compactAt?: number;
   archiveIdleHours?: number;
   runBudgetUsd?: number;
+  botRoutines?: boolean;
+  botRoutineModel?: string;
+  lookAroundHour?: number;
 }
 
 export interface ServerSettingsChanges {
@@ -24,6 +27,9 @@ export interface ServerSettingsChanges {
   compactAt?: number;
   archiveIdleHours?: number;
   runBudgetUsd?: number;
+  botRoutines?: boolean;
+  botRoutineModel?: string;
+  lookAroundHour?: number;
 }
 
 export interface SettingsWorkspace extends Workspace {

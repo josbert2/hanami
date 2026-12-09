@@ -248,7 +248,7 @@ var MochiOutfits = (() => {
     for (let i = keep.length - 1; i >= 0; i--) shape.lineTo(keep[i].b.x, keep[i].b.y);
     shape.closePath();
     const dark = side < 0;
-    ctx.fillStyle = lin(ctx, 0, -H.ry * 1.05, 0, -H.ry * 0.45, dark ? [[0, "#C98A12"], [1, "#8A5A06"]] : [[0, "#FFE58A"], [0.5, "#FBBF24"], [1, "#D08A0B"]]);
+    ctx.fillStyle = lin(ctx, 0, -H.ry * 1.05, 0, -H.ry * 0.45, dark ? [[0, "#C98A12"], [1, "#8A5A06"]] : [[0, "#FFE58A"], [0.5, "#DEDAF4"], [1, "#D08A0B"]]);
     ctx.fill(shape);
     if (dark) return;
     ctx.save(); ctx.clip(shape);
@@ -336,7 +336,7 @@ var MochiOutfits = (() => {
       const bk0 = proj(H, [0, by, baseR]); const bk = { x: bk0.x, y: bk0.y - H.ry * 0.11 };
       const bw = H.R * 0.2, bh = H.R * 0.16;
       ctx.save(); ctx.translate(bk.x, bk.y);
-      roundRect(ctx, -bw / 2, -bh / 2, bw, bh, bh * 0.25); ctx.fillStyle = "#FCD34D"; ctx.fill();
+      roundRect(ctx, -bw / 2, -bh / 2, bw, bh, bh * 0.25); ctx.fillStyle = "#DEDAF4"; ctx.fill();
       roundRect(ctx, -bw / 2 + bw * 0.24, -bh / 2 + bh * 0.28, bw * 0.52, bh * 0.44, bh * 0.1); ctx.fillStyle = "#C2410C"; ctx.fill();
       ctx.restore();
     },

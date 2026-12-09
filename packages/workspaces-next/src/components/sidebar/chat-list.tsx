@@ -11,7 +11,12 @@ import { useFavicon } from "@/hooks/use-favicon";
 import { useNow } from "@/hooks/use-now";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
-import { ChatContextMenu, type ChatMenuTarget } from "./chat-context-menu";
+import { ChatContextMenu, type ChatMenuTarget, WorkspaceContextMenu, type WorkspaceMenuTarget } from "./chat-context-menu";
+import { ChatFolder, ClaudeSpark, MergeSlot, startChatDrag, suggestGroupName, useChatDrop } from "./chat-folder";
+import { useChatGroupsStore } from "./chat-groups-store";
+import { useSaveWorkspaceField } from "./use-save-workspace-field";
+import { useSidebarActionsStore } from "./sidebar-actions-store";
+import { SessionRenameInput } from "./session-rename-input";
 import { SnoozeMenu } from "./snooze-menu";
 import { useSessionActions } from "./use-session-actions";
 
@@ -39,13 +44,6 @@ const actionHandler = (run: (event: MouseEvent<HTMLSpanElement>) => void) => (ev
   run(event);
 };
 
-// La chispa de Claude: quien responde en todas las sesiones.
-const ClaudeSpark = () => (
-  <svg className="chat-row-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6M5.3 5.3l4.2 4.2M14.5 14.5l4.2 4.2M18.7 5.3l-4.2 4.2M9.5 14.5l-4.2 4.2" />
-  </svg>
-);
-
 // Trabajando: lavado azul que corre. Al terminar pasa a verde (el color se transiciona, no salta) y en las que no son la
 // actual el verde se apaga a los pocos segundos.
 const useJustDone = (isLive: boolean) => {
@@ -64,28 +62,36 @@ const useJustDone = (isLive: boolean) => {
   return isDone;
 };
 
-const ChatRow = memo(({ chat, index, isCurrent, isLive, now, onOpen, onMenu }: { chat: Chat; index: number; isCurrent: boolean; isLive: boolean; now: number; onOpen: (chat: Chat) => void; onMenu: (target: ChatMenuTarget) => void }) => {
+// tag: inside a folder of several workspaces, which one the chat is from.
+const ChatRow = memo(({ chat, index, isCurrent, isLive, now, tag, onOpen, onMenu }: { chat: Chat; index: number; isCurrent: boolean; isLive: boolean; now: number; tag?: string; onOpen: (chat: Chat) => void; onMenu: (target: ChatMenuTarget) => void }) => {
   const { workspace, session, isPinned } = chat;
   const actions = useSessionActions(workspace.id, isCurrent ? session.sessionId : null);
   const isDone = useJustDone(isLive);
+  const isNaming = useSidebarActionsStore((store) => store.namingSessionIds.includes(session.sessionId));
+  const isRenaming = useSidebarActionsStore((store) => store.renamingSessionId === session.sessionId);
   // El favicon del proyecto si tiene (y no eligió la letra); si no, la chispa.
-  const favicon = useFavicon(workspace.id);
+  const favicon = useFavicon(workspace.id, workspace.sessionRepos?.[session.sessionId] ? session.sessionId : null);
   const isFaviconOn = useAppearanceStore((state) => state.values.chatsFavicon !== "off");
   const hasFavicon = isFaviconOn && workspace.icon !== "letter" && Boolean(favicon);
   const time = isLive ? "ahora" : relativeTime(session.lastModified, now).replace(/^hace /, "");
   const state = isLive ? " is-live" : isDone ? " is-done" : "";
   return (
-    <button type="button" className={`chat-row${state}`} style={{ "--i": Math.min(index, STAGGERED) } as CSSProperties} aria-current={isCurrent} data-tip={workspace.name} onClick={() => onOpen(chat)} onContextMenu={(event) => {
+    <button type="button" className={`chat-row${state}`} aria-busy={isNaming || undefined} style={{ "--i": Math.min(index, STAGGERED) } as CSSProperties} aria-current={isCurrent} data-tip={workspace.name} draggable onDragStart={(event) => startChatDrag(event, workspace.id, session.sessionId)} onClick={() => onOpen(chat)} onContextMenu={(event) => {
       event.preventDefault();
       onMenu({ workspaceId: workspace.id, sessionId: session.sessionId, isPinned, anchor: event.currentTarget, x: event.clientX, y: event.clientY });
     }}>
       {hasFavicon ? <img className="chat-row-favicon" src={favicon ?? undefined} alt="" /> : <ClaudeSpark />}
-      <span className="chat-row-title">{session.title}</span>
+      {isRenaming ? (
+        <SessionRenameInput className="chat-row-title" title={session.title} onSave={(title) => actions.saveName(session.sessionId, title)} />
+      ) : (
+        <span className={isNaming ? "chat-row-title is-naming" : "chat-row-title"}>{isNaming ? "Buscándole nombre…" : session.title}</span>
+      )}
       {isPinned ? (
         <span className="chat-row-pinned" aria-label="Fijada">
           <PinIcon />
         </span>
       ) : null}
+      {tag ? <span className="chat-row-tag">{tag}</span> : null}
       <span className="chat-row-when">{time}</span>
       <span className="chat-row-actions">
         <span role="button" tabIndex={-1} aria-pressed={isPinned} aria-label={isPinned ? "Desfijar" : "Fijar arriba"} title={isPinned ? "Desfijar" : "Fijar arriba"} onClick={actionHandler(() => actions.togglePin(session.sessionId))}>
@@ -110,6 +116,8 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
   const [isEntering, setIsEntering] = useState(true);
   const [menu, setMenu] = useState<ChatMenuTarget | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  const [workspaceMenu, setWorkspaceMenu] = useState<WorkspaceMenuTarget | null>(null);
+  const closeWorkspaceMenu = useCallback(() => setWorkspaceMenu(null), []);
   useEffect(() => {
     const timer = setTimeout(() => setIsEntering(false), 800);
     return () => clearTimeout(timer);
@@ -135,9 +143,41 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
   // el abierto y los que trabajan siempre se ven.
   const maxAgeDays = Number(useAppearanceStore((state) => state.values.chatsMaxAgeDays) ?? 0);
   const shownChats = maxAgeDays ? chats.filter((chat) => chat.isPinned || chat.session.sessionId === currentSessionId || liveSessions.has(chat.session.sessionId) || chat.session.lastModified >= now - maxAgeDays * DAY_MS) : chats;
+  // Groups of workspaces (variante 1 of manual-20261209-1130): each workspace's `chatGroup` on the server. Made by
+  // dropping a chat on a loose chat of another workspace, or by an agent (POST /api/workspaces with parentId).
+  const looseSessionIds = useChatGroupsStore((store) => store.looseSessionIds);
+  const { mutate: saveField } = useSaveWorkspaceField();
+  const setChatGroup = (workspaceIds: string[], chatGroup: string) => {
+    for (const workspaceId of workspaceIds) saveField({ workspaceId, changes: { chatGroup } });
+  };
+  const [bornGroup, setBornGroup] = useState("");
+  useEffect(() => {
+    if (!bornGroup) return;
+    const timer = setTimeout(() => setBornGroup(""), 1000);
+    return () => clearTimeout(timer);
+  }, [bornGroup]);
+  const mergeInto = (target: Chat) => (draggedId: string, draggedSession: string) => {
+    const dragged = workspaces.find((workspace) => workspace.id === draggedId);
+    if (!dragged) return;
+    // The target already in a group: the dragged one joins it; if not, a new one named after both.
+    const name = target.workspace.chatGroup || suggestGroupName([target.workspace.name, dragged.name]);
+    setChatGroup([target.workspace.id, dragged.id], name);
+    useChatGroupsStore.getState().setLoose([target.session.sessionId, draggedSession], false);
+    if (!target.workspace.chatGroup) setBornGroup(name);
+  };
+  const openNewChat = (workspaceId: string) => void navigate({ to: "/w/$workspaceId", params: { workspaceId } }).then(() => document.getElementById("prompt")?.focus());
+  const groupNames = [...new Set(workspaces.flatMap((workspace) => (workspace.chatGroup ? [workspace.chatGroup] : [])))];
+  // A chat is in its workspace's group unless it was taken out alone.
+  const isLooseAlone = (sessionId: string) => looseSessionIds.includes(sessionId);
+  const groupOfChat = (chat: Chat) => (isLooseAlone(chat.session.sessionId) ? undefined : chat.workspace.chatGroup || undefined);
+  const groupOfWorkspace = (workspaceId: string) => workspaces.find((workspace) => workspace.id === workspaceId)?.chatGroup || undefined;
+  // Dragged out of a folder, only that chat leaves; «Sacar todo» in its menu takes the whole workspace out.
+  const looseDrop = useChatDrop((_workspaceId, sessionId) => useChatGroupsStore.getState().setLoose([sessionId], true), (workspaceId, sessionId) => Boolean(groupOfWorkspace(workspaceId)) && !isLooseAlone(sessionId));
+  const folders = groupNames.map((name) => ({ name, members: workspaces.filter((workspace) => workspace.chatGroup === name), chats: shownChats.filter((chat) => groupOfChat(chat) === name) }));
+  const looseChats = shownChats.filter((chat) => !groupOfChat(chat));
   const isInactive = (chat: Chat) => !chat.isPinned && chat.session.sessionId !== currentSessionId && !liveSessions.has(chat.session.sessionId) && chat.session.lastModified < now - INACTIVE_MS;
-  const activeChats = shownChats.filter((chat) => !isInactive(chat));
-  const inactiveChats = shownChats.filter(isInactive);
+  const activeChats = looseChats.filter((chat) => !isInactive(chat));
+  const inactiveChats = looseChats.filter(isInactive);
   const [isInactiveOpen, setInactiveOpen] = useState(() => localStorage.getItem(INACTIVE_OPEN_KEY) === "1");
   const inactiveRef = useRef<HTMLDivElement>(null);
   const toggleInactive = () => {
@@ -153,9 +193,41 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
 
   return (
     <nav className={`workspace-list chat-list${isEntering ? " is-entering" : ""}`} id="workspace-list" aria-label="Chats">
-      <div className="chat-list-rows">
+      {folders.length ? (
+        <div className="chat-folders">
+          {folders.map((folder) => (
+            <ChatFolder
+              key={folder.name}
+              name={folder.name}
+              busyIds={[...new Set(folder.chats.map((chat) => chat.workspace.id))]}
+              isNew={folder.name === bornGroup}
+              members={folder.members}
+              count={folder.chats.length}
+              hasLive={folder.chats.some((chat) => liveSessions.has(chat.session.sessionId))}
+              onNewChat={openNewChat}
+              onWorkspaceMenu={(workspace, event) => setWorkspaceMenu({ workspaceId: workspace.id, workspaceName: workspace.name, group: folder.name, x: event.clientX, y: event.clientY })}
+              onDropChat={(workspaceId, sessionId) => {
+                setChatGroup([workspaceId], folder.name);
+                useChatGroupsStore.getState().setLoose([sessionId], false);
+              }}
+              onRename={(name) => {
+                setChatGroup(folder.members.map((workspace) => workspace.id), name);
+                useChatGroupsStore.getState().renameCollapsed(folder.name, name);
+              }}
+              onRemove={() => setChatGroup(folder.members.map((workspace) => workspace.id), "")}
+            >
+              {folder.chats.map((chat, index) => (
+                <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} tag={folder.members.length > 1 ? chat.workspace.name : undefined} onOpen={openChat} onMenu={setMenu} />
+              ))}
+            </ChatFolder>
+          ))}
+        </div>
+      ) : null}
+      <div className={`chat-list-rows${looseDrop.isOver ? " is-drop" : ""}`} {...looseDrop.handlers}>
           {visible.map((chat, index) => (
-            <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} onOpen={openChat} onMenu={setMenu} />
+            <MergeSlot key={`${chat.workspace.id}:${chat.session.sessionId}`} workspace={chat.workspace} workspaces={workspaces} onMerge={mergeInto(chat)}>
+              <ChatRow chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} onOpen={openChat} onMenu={setMenu} />
+            </MergeSlot>
           ))}
           {!shownChats.length && results.every((result) => !result.isPending) ? <p className="chat-list-empty">Todavía no hay chats.</p> : null}
           {hiddenCount > 0 ? (
@@ -180,14 +252,41 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
               <div className="chat-inactive-rows" inert={!isInactiveOpen}>
                 <div>
                   {visibleInactive.map((chat, index) => (
-                    <ChatRow key={`${chat.workspace.id}:${chat.session.sessionId}`} chat={chat} index={index} isCurrent={false} isLive={false} now={now} onOpen={openChat} onMenu={setMenu} />
+                    <MergeSlot key={`${chat.workspace.id}:${chat.session.sessionId}`} workspace={chat.workspace} workspaces={workspaces} onMerge={mergeInto(chat)}>
+                      <ChatRow chat={chat} index={index} isCurrent={false} isLive={false} now={now} onOpen={openChat} onMenu={setMenu} />
+                    </MergeSlot>
                   ))}
                 </div>
               </div>
             </div>
           ) : null}
       </div>
-      {menu ? <ChatContextMenu key={`${menu.workspaceId}:${menu.sessionId}`} target={menu} onClose={closeMenu} /> : null}
+      {menu ? (
+        <ChatContextMenu
+          key={`${menu.workspaceId}:${menu.sessionId}`}
+          target={menu}
+          groups={groupNames}
+          currentGroup={groupOfWorkspace(menu.workspaceId)}
+          isAlone={isLooseAlone(menu.sessionId)}
+          workspaceName={workspaces.find((workspace) => workspace.id === menu.workspaceId)?.name ?? "el workspace"}
+          onMove={(name) => {
+            setChatGroup([menu.workspaceId], name);
+            useChatGroupsStore.getState().setLoose([menu.sessionId], false);
+          }}
+          onLoose={(isLoose) => useChatGroupsStore.getState().setLoose([menu.sessionId], isLoose)}
+          onClose={closeMenu}
+        />
+      ) : null}
+      {workspaceMenu ? (
+        <WorkspaceContextMenu
+          key={workspaceMenu.workspaceId}
+          target={workspaceMenu}
+          groups={groupNames}
+          onNewChat={() => openNewChat(workspaceMenu.workspaceId)}
+          onMove={(name) => setChatGroup([workspaceMenu.workspaceId], name)}
+          onClose={closeWorkspaceMenu}
+        />
+      ) : null}
       <SnoozeMenu />
     </nav>
   );

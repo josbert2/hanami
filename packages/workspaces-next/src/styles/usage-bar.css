@@ -1,7 +1,7 @@
 /* Barra de uso de abajo (Ajustes → Apariencia → Interfaz → Barra de uso). */
 :root { --usage-strip-h: 28px; }
 :root:has(.usage-strip) .app { height: calc(100vh - var(--usage-strip-h)); }
-.usage-strip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: var(--usage-strip-h); display: flex; align-items: center; gap: 14px; padding: 0 12px; background: #0d0d0d; border-top: 1px solid rgba(255, 255, 255, 0.08); font: 500 11.5px/1 Inter, system-ui, sans-serif; color: rgba(245, 245, 244, 0.55); font-variant-numeric: tabular-nums; }
+.usage-strip { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; height: var(--usage-strip-h); display: flex; align-items: center; gap: 14px; padding: 0 12px; background: #202020; border-top: 1px solid rgba(255, 255, 255, 0.08); font: 500 11.5px/1 Inter, system-ui, sans-serif; color: rgba(245, 245, 244, 0.55); font-variant-numeric: tabular-nums; }
 .usage-strip-title { color: rgba(245, 245, 244, 0.55); }
 .usage-strip-group { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .usage-strip-group + .usage-strip-group { padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.08); }
@@ -10,7 +10,7 @@
 .usage-strip-logo .claude-asterisk, .usage-strip-group:first-of-type .usage-strip-logo { color: #d97757; }
 .usage-strip-meter { width: 44px; height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .usage-strip-meter i { display: block; height: 100%; min-width: 3px; border-radius: 99px; background: rgba(245, 245, 244, 0.7); }
-.usage-strip-meter[data-level="warn"] i { background: #f5b94a; }
+.usage-strip-meter[data-level="warn"] i { background: #DEDAF4; }
 .usage-strip-meter[data-level="danger"] i { background: #f87171; }
 .usage-strip-value { color: #f5f5f4; }
 .usage-strip-extra::before { content: "·"; margin-right: 8px; color: rgba(245, 245, 244, 0.35); }
@@ -30,13 +30,13 @@ button.usage-strip-item:hover { background: rgba(255, 255, 255, 0.08); color: #f
 .usage-strip-item[data-level="new"] { color: var(--ink, #f5f5f4); }
 .usage-strip-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent, #c6f432); }
 .usage-strip-item.is-update { color: #c7f6dc; }
-.usage-strip-item[data-level="warn"] { color: #f5b94a; }
+.usage-strip-item[data-level="warn"] { color: #DEDAF4; }
 .usage-strip-item.is-bots { cursor: default; }
 .usage-strip-bot { position: relative; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.06); cursor: pointer; }
 .usage-strip-bot img { width: 16px; height: 16px; border-radius: 99px; object-fit: cover; }
 .usage-strip-bot:hover { background: rgba(255, 255, 255, 0.16); }
-.usage-strip-bot[data-state="work"]::after, .usage-strip-bot[data-state="wait"]::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 6px; height: 6px; border-radius: 99px; background: #34d399; box-shadow: 0 0 0 1.5px #0d0d0d; }
-.usage-strip-bot[data-state="wait"]::after { background: #f5b94a; }
+.usage-strip-bot[data-state="work"]::after, .usage-strip-bot[data-state="wait"]::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 6px; height: 6px; border-radius: 99px; background: #34d399; box-shadow: 0 0 0 1.5px #202020; }
+.usage-strip-bot[data-state="wait"]::after { background: #DEDAF4; }
 .usage-strip-account { position: relative; cursor: default; }
 .usage-strip-account:hover, .usage-strip-account:focus-visible { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; outline: none; }
 .usage-strip-account-card { position: absolute; right: 0; bottom: calc(100% + 8px); display: none; gap: 3px; min-width: 200px; padding: 9px 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: #161616; box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); text-align: left; white-space: nowrap; }

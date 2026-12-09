@@ -28,6 +28,7 @@ process.on("uncaughtException", (error) => {
 const UI_URL = "http://localhost:5180/";
 const UI_ORIGINS = new Set(["http://localhost:5180", "http://127.0.0.1:5180"]);
 const IS_MAC = process.platform === "darwin";
+const IS_WINDOWS = process.platform === "win32";
 // On Linux these are systemd user units; macOS has no systemd, so the app runs the same scripts from the repo itself.
 const SERVICES = [
   { unit: "lens-workspaces", port: 4360, script: path.join("packages", "workspaces", "server.mjs") },
@@ -209,7 +210,6 @@ const startServicesHere = async (units) => {
     startedServices.push(child);
   }
 };
-// Only what the app started is stopped; services that were already running are left alone.
 // ── Windows: the services run inside WSL ───────────────────────────────────────────────────────────────────────────
 // The repo lives in WSL (wslRepoDir in settings.json, ~/react-scan-lens by default) and runs with WSL's Node: a login,
 // interactive bash so nvm or fnm put it on the PATH. WSL forwards localhost, so the window sees :4360 and :5180.
@@ -236,7 +236,9 @@ const stopStartedInWsl = () => {
   }
 };
 
+// Only what the app started is stopped; services that were already running are left alone.
 const stopStartedServices = () => {
+  if (IS_WINDOWS) return stopStartedInWsl();
   for (const child of startedServices.splice(0)) {
     try {
       process.kill(-child.pid, "SIGTERM");
@@ -248,6 +250,7 @@ const ensureServices = async () => {
   const down = [];
   for (const service of SERVICES) if (!(await isUp(service.port))) down.push(service.unit);
   if (down.length && IS_MAC) await startServicesHere(down);
+  else if (down.length && IS_WINDOWS) startServicesInWsl(down);
   else if (down.length) execFile("systemctl", ["--user", "start", ...down], () => {});
   const startedAt = Date.now();
   while (Date.now() - startedAt < STARTUP_TIMEOUT_MS) {

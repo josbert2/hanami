@@ -1,7 +1,7 @@
 import { COPY_ICON_HTML } from "./copy-icon";
 import { fileTypeIconHtml } from "./file-type-icons";
 
-const FILE_COLORS: Record<string, string> = { ts: "#3b9eff", tsx: "#3b9eff", js: "#f5d76e", jsx: "#f5d76e", mjs: "#f5d76e", cjs: "#f5d76e", css: "#f472b6", scss: "#f472b6", php: "#a78bfa", py: "#3dd68c", json: "#f5a524", md: "#a3a3a3", mdx: "#a3a3a3", html: "#ff8d97", htm: "#ff8d97", vue: "#3dd68c", svelte: "#ff8d97", sql: "#22d3ee", sh: "#c6f432", yml: "#ff8d97", yaml: "#ff8d97" };
+const FILE_COLORS: Record<string, string> = { ts: "#3b9eff", tsx: "#3b9eff", js: "#f5d76e", jsx: "#f5d76e", mjs: "#f5d76e", cjs: "#f5d76e", css: "#f472b6", scss: "#f472b6", php: "#a78bfa", py: "#3dd68c", json: "#DEDAF4", md: "#a3a3a3", mdx: "#a3a3a3", html: "#ff8d97", htm: "#ff8d97", vue: "#3dd68c", svelte: "#ff8d97", sql: "#22d3ee", sh: "#c6f432", yml: "#ff8d97", yaml: "#ff8d97" };
 const DEFAULT_FILE_COLOR = "#a3a3a3";
 
 export const fileChipHtml = (path: string) => {

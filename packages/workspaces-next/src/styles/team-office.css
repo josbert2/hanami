@@ -140,7 +140,7 @@
 .tof .map { transform-origin: top left; }
 .tof .mtag.is-agent { cursor: pointer; border: 0; }
 .tof .mtag.is-agent:hover { filter: brightness(1.25); }
-.tof .sg.wait { width: 8px; height: 8px; border-radius: 50%; background: var(--state-approval, #f5a524); }
+.tof .sg.wait { width: 8px; height: 8px; border-radius: 50%; background: var(--state-approval, #DEDAF4); }
 @keyframes tof-spin { to { transform: rotate(360deg); } }
 @keyframes tof-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .tof :is(.sg.arc, .typing i) { animation: none; } }
@@ -207,7 +207,7 @@
 .tof .tof-room-name { top: 10px; }
 /* Your presence (tag and bar), reactions over your head and the desks' tip. */
 .tof .tof-presence, .tof-bar .tof-presence { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--state-done, #34d399); }
-.tof-presence.is-focus { background: var(--state-approval, #f5a524) !important; }
+.tof-presence.is-focus { background: var(--state-approval, #DEDAF4) !important; }
 .tof-presence.is-away { background: var(--dim, #888) !important; }
 .tof .mtag.is-me { gap: 5px; }
 .tof .tof-reaction { position: absolute; z-index: 63; transform: translateX(-50%); padding: 5px 11px; border-radius: 12px 12px 12px 3px; background: #fff; color: #1b1b1b; font: 600 12px var(--font); white-space: nowrap; box-shadow: 0 4px 12px rgb(0 0 0 / 0.25); animation: tof-pop 2600ms ease-out both; pointer-events: none; }
@@ -297,7 +297,7 @@ body > .tof-page .tof-body { flex: 1; min-width: 0; display: flex; align-items: 
 button.toa-person:hover { background: #f3f4f7; }
 .toa-avatar { position: relative; flex: none; width: 36px; height: 36px; border-radius: 50%; background-color: #bdeccb; background-size: calc(72px * var(--face-cols, 1)) 72px; background-position: -18px -3px; background-repeat: no-repeat; image-rendering: pixelated; }
 .toa-dot { position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 2px #fff; background: #22c55e; }
-.toa-dot.is-wait, .toa-dot.is-focus { background: #f59e0b; }
+.toa-dot.is-wait, .toa-dot.is-focus { background: #DEDAF4; }
 .toa-dot.is-err { background: #e5484d; }
 .toa-dot.is-work { background: #6366f1; }
 .toa-dot.is-away { background: #9ca3af; }
@@ -476,7 +476,7 @@ body > .tof-page .tc-tab[aria-selected="true"] { --ring: var(--tab-on); }
 .tof .tst-zone { position: absolute; z-index: 39; pointer-events: none; border-radius: 6px; background: rgb(79 70 229 / 0.08); box-shadow: inset 0 0 0 2px rgb(79 70 229 / 0.55); }
 .tof .tst-zone b { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 99px; background: #4f46e5; color: #fff; font: 600 12px/18px var(--font); white-space: nowrap; }
 .tof .tst-zone.is-focus { background: rgb(245 158 11 / 0.08); box-shadow: inset 0 0 0 2px rgb(217 119 6 / 0.6); }
-.tof .tst-zone.is-focus b { background: #d97706; }
+.tof .tst-zone.is-focus b { background: #DEDAF4; }
 .tof .tst-zone.is-library { background: rgb(34 197 94 / 0.08); box-shadow: inset 0 0 0 2px rgb(22 163 74 / 0.6); }
 .tof .tst-zone.is-library b { background: #16a34a; }
 .tof .tst-zone.is-kitchen { background: rgb(14 165 233 / 0.08); box-shadow: inset 0 0 0 2px rgb(2 132 199 / 0.6); }
@@ -511,7 +511,7 @@ body > .tof-page .tc-tab[aria-selected="true"] { --ring: var(--tab-on); }
 .tof .tof-bubble::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
 .tof .tof-bubble span { overflow: hidden; text-overflow: ellipsis; }
 .tof .tof-bubble b { flex: none; padding: 2px 8px; border-radius: 99px; background: #4f46e5; color: #fff; font-size: 11.5px; }
-.tof .tof-bubble.is-needs-you { background: #fff4d6; box-shadow: 0 0 0 2px #f59e0b, 0 4px 14px rgb(245 158 11 / 0.35); animation: tof-bubble-call 1.4s ease-in-out infinite; }
+.tof .tof-bubble.is-needs-you { background: #fff4d6; box-shadow: 0 0 0 2px #DEDAF4, 0 4px 14px rgb(245 158 11 / 0.35); animation: tof-bubble-call 1.4s ease-in-out infinite; }
 .tof .tof-bubble.is-activity { background: rgb(255 255 255 / 0.92); color: #3a3d4c; font-size: 11px; max-width: 220px; }
 .tof .tof-bubble.is-reply { background: #e8f8ee; box-shadow: 0 0 0 1.5px #22c55e, 0 2px 8px rgb(0 0 0 / 0.18); max-width: 300px; white-space: normal; }
 .tof .tof-bubble.is-chat { padding: 3px 9px; font-weight: 700; letter-spacing: 1px; }

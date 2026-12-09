@@ -4,29 +4,29 @@
   --nudge-tone: var(--amber);
   position: absolute; right: -4px; bottom: calc(100% + 12px); z-index: 30; width: 272px; padding: 14px;
   display: flex; flex-direction: column; gap: 10px;
-  border-radius: 16px; background: rgba(30, 31, 36, 0.98); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09), 0 18px 40px -16px rgba(0, 0, 0, 0.7);
+  /* El cristal del compositor: deja ver el chat detrás, con borde de luz arriba. */
+  border-radius: 18px; background: var(--glass); backdrop-filter: blur(28px) saturate(170%); -webkit-backdrop-filter: blur(28px) saturate(170%);
+  box-shadow: var(--glass-edge), 0 24px 48px -20px rgba(0, 0, 0, 0.75);
   transform-origin: bottom right; animation: context-nudge-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 .context-nudge[data-level="high"] { --nudge-tone: var(--red); }
-.context-nudge::after {
-  content: ""; position: absolute; right: 26px; bottom: -5px; width: 10px; height: 10px; transform: rotate(45deg);
-  background: inherit; box-shadow: inset -1px -1px 0 rgba(255, 255, 255, 0.09);
-}
+
 .context-nudge-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .context-nudge-head strong { font-size: 13px; font-weight: 600; color: var(--ink); text-wrap: balance; }
 .context-nudge-head span { font-family: var(--mono); font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--nudge-tone); }
-.context-nudge-bar { height: 4px; border-radius: 999px; background: var(--hairline-strong); overflow: hidden; }
+.context-nudge-bar { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .context-nudge-bar i { display: block; height: 100%; border-radius: inherit; background: var(--nudge-tone); }
 .context-nudge p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--dim); text-wrap: pretty; }
 .context-nudge-go {
-  height: 32px; margin-top: 2px; border: 0; border-radius: 9px; background: var(--ink); color: var(--ground);
-  font-size: 12.5px; font-weight: 600; cursor: pointer; transition: opacity 120ms ease;
+  height: 34px; margin-top: 2px; border: 0; border-radius: 11px; background: rgba(255, 255, 255, 0.12); color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background 120ms ease;
 }
-.context-nudge-go:hover { opacity: 0.88; }
+.context-nudge-go:hover { background: rgba(255, 255, 255, 0.18); }
 .context-nudge-go:focus-visible, .context-nudge-foot button:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
 .context-nudge-foot { display: flex; justify-content: space-between; margin: -2px -6px -6px; }
 .context-nudge-foot button { height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--dim-3); font-size: 11.5px; cursor: pointer; }
-.context-nudge-foot button:hover { background: var(--tab-on); color: var(--ink); }
+.context-nudge-foot button:hover { background: rgba(255, 255, 255, 0.07); color: var(--ink); }
 .context-wrap[data-nudging] .context-card { display: none; }
 .context-scale { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--dim-3); }
 @keyframes context-nudge-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }

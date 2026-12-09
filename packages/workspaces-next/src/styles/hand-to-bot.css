@@ -26,7 +26,7 @@
 .hand-bot-input::placeholder { color: rgba(245, 245, 244, 0.35); }
 .hand-bot-hint { margin: 8px 0 0; color: rgba(245, 245, 244, 0.4); font-size: 12px; text-wrap: pretty; }
 .hand-bot-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-.hand-bot-error { flex: 1; margin: 0; color: #f5a524; font-size: 12.5px; }
+.hand-bot-error { flex: 1; margin: 0; color: #DEDAF4; font-size: 12.5px; }
 .hand-bot-btn { height: 36px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; background: #262626; color: #f5f5f4; font: 600 13px Inter, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms ease-out, transform 120ms ease-out; }
 .hand-bot-btn:hover { background: #303030; }
 .hand-bot-btn:active { transform: scale(0.97); }

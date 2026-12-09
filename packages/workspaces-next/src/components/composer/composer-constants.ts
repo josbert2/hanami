@@ -54,11 +54,13 @@ export const DEFAULT_CONTEXT_WINDOW_TOKENS = 200_000;
 export const CONTEXT_HIGH_PERCENT = 85;
 export const CONTEXT_MID_PERCENT = 60;
 // What a turn costs grows with what it re-reads, not with how full the window is: past these, the meter turns yellow and
-// red, and asks for a new session, even on a 1M window.
-export const CONTEXT_MID_TOKENS = 100_000;
-export const CONTEXT_HIGH_TOKENS = 200_000;
+// red (and at red asks for a new session), even on a 1M window. A fresh session already starts near 60K (system prompt,
+// tools, CLAUDE.md), and a few requests with screenshots or long commands add 100K+, so lower marks fired after three
+// messages. 200K is also where Claude Code and t3code start suggesting a compaction.
+export const CONTEXT_MID_TOKENS = 200_000;
+export const CONTEXT_HIGH_TOKENS = 400_000;
 export const COMPACT_SUGGEST_PERCENT = 50;
-export const COMPACT_SUGGEST_TOKENS = 150_000;
+export const COMPACT_SUGGEST_TOKENS = 400_000;
 
 export const CITE_BUTTON_WIDTH_PX = 90;
 export const CITE_BUTTON_EDGE_PX = 8;
@@ -111,6 +113,7 @@ export const RUN_MODES = [
   { id: "normal", label: "Normal" },
   { id: "full", label: "Full" },
   { id: "director", label: "Director" },
+  { id: "poteto", label: "Poteto" },
 ];
 export const DEFAULT_RUN_MODE = "normal";
 export const FAST_MODE = "fast";

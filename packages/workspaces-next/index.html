@@ -68,7 +68,7 @@
       else delete document.documentElement.dataset.palette;
       // A theme made in Ajustes → Temas → «Crear tema»: same CSS as custom-themes.ts themeCss, kept in step by hand.
       if (savedTheme.indexOf("custom-") === 0) {
-        var custom = JSON.parse(localStorage.getItem("lens-ws-custom-themes") || "[]").filter(function (theme) { return theme.id === savedTheme; })[0];
+        var custom = JSON.parse(localStorage.getItem("lens-ws-custom-themes") || "[]").concat(JSON.parse(localStorage.getItem("lens-ws-plugin-themes") || "[]")).filter(function (theme) { return theme.id === savedTheme; })[0];
         if (custom) {
           document.documentElement.dataset.theme = "grafito";
           document.documentElement.dataset.palette = "custom";

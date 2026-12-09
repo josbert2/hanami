@@ -28,5 +28,5 @@
 :root[data-theme="grafito"][data-accent="cian"] { --accent: #22d3ee; --accent-ink: #04161a; }
 :root[data-theme="grafito"][data-accent="menta"] { --accent: #34d399; --accent-ink: #03170f; }
 :root[data-theme="grafito"][data-accent="rojo"] { --accent: #ff6b6b; --accent-ink: #200606; }
-:root[data-theme="grafito"][data-accent="ambar"] { --accent: #fbbf24; --accent-ink: #1f1503; }
+:root[data-theme="grafito"][data-accent="ambar"] { --accent: #DEDAF4; --accent-ink: #1f1503; }
 :root[data-theme="grafito"][data-accent="blanco"] { --accent: #f1f1f1; --accent-ink: #141414; }

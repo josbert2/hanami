@@ -230,7 +230,7 @@ button.rail-logo { border: 0; padding: 0; background: none; color: inherit; curs
 .toast-ws { color: var(--ink-2); font-weight: 500; }
 .toast-kind { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ws) 18%, transparent); color: color-mix(in srgb, var(--ws) 60%, #fff); font-size: 10.5px; font-weight: 600; letter-spacing: 0.02em; }
 .toast.is-error .toast-kind { background: rgba(255, 141, 151, 0.16); color: #ff8d97; }
-.toast.is-approval .toast-kind { background: rgba(245, 165, 36, 0.16); color: #f5a524; }
+.toast.is-approval .toast-kind { background: rgba(222, 218, 244, 0.16); color: #DEDAF4; }
 
 /* Pestañas guardadas como galería (docs/mockups/20261007-pestanas-guardadas.html, variante 1). */
 .tabs-cols.is-gallery { display: flex; flex-direction: column; }
@@ -361,8 +361,8 @@ section.message-summary { padding: 14px 16px; border-radius: 16px; background: c
 .summary-tldr { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.45; color: var(--ink); }
 .summary-points { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
 .summary-points li::marker { color: var(--accent); }
-.summary-action { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--state-approval, #f5a524) 12%, transparent); color: var(--ink); font-size: 13px; }
-.summary-action b { color: var(--state-approval, #f5a524); font-weight: 600; }
+.summary-action { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--state-approval, #DEDAF4) 12%, transparent); color: var(--ink); font-size: 13px; }
+.summary-action b { color: var(--state-approval, #DEDAF4); font-weight: 600; }
 .message-assistant.is-collapsed { max-height: 120px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
 
 /* Cambio de perfil con Mochi (components/profile-transition). Dos mitades: cubre (antes del reload) y descubre. */

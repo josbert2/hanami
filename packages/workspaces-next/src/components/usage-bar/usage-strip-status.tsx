@@ -191,7 +191,7 @@ export const UsageStripStatus = ({ account }: { account: ClaudeAccount | null })
           title={problems.length ? `Piden atención: ${problems.map((connector) => connector.name).join(", ")}` : "Conectores MCP"}
           onClick={() => openSection("connectors")}
         >
-          {problems.length ? <PlugAlert size={ICON_PX} trigger="parent" badgeColor="semantic" /> : <Plug size={ICON_PX} trigger="parent" />}
+          {problems.length ? <PlugAlert size={ICON_PX} trigger="parent" badgeColor="currentColor" /> : <Plug size={ICON_PX} trigger="parent" />}
           {problems.length ? `${problems.length} con problemas` : `${list.filter((connector) => connector.enabled).length} conectores`}
         </button>
       ) : null}

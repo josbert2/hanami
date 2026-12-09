@@ -34,7 +34,7 @@ export const AFK_SCREEN_PIXEL_RATIO = 1.5;
 export const AFK_PREVIEW_PIXEL_RATIO = 1;
 
 export const AFK_WORKING_COLOR = "#3b9eff";
-export const AFK_WAITING_COLOR = "#f5a524";
+export const AFK_WAITING_COLOR = "#DEDAF4";
 export const AFK_FINISHED_COLOR = "#3dd68c";
 export const AFK_ERROR_COLOR = "#ff5a5f";
 

@@ -272,7 +272,7 @@ export const initOcio = ({ notify, onMusicChange = () => {}, onWater = () => {},
   const videoState = read("lens-ws-video", { url: "", muted: false, loop: false, history: [] });
   // Each watched video gets a label from Claude (Música, Tutorial, Podcast…) by its title and channel; "Vistos"
   // filters by it.
-  const VIDEO_LABEL_COLORS = { Música: "#f472b6", Tutorial: "#3b9eff", Podcast: "#f5a524", Charla: "#a78bfa", Noticias: "#22d3ee", Entretenimiento: "#3dd68c", Otro: "#a3a3a3" };
+  const VIDEO_LABEL_COLORS = { Música: "#f472b6", Tutorial: "#3b9eff", Podcast: "#DEDAF4", Charla: "#a78bfa", Noticias: "#22d3ee", Entretenimiento: "#3dd68c", Otro: "#a3a3a3" };
   let videoLabelFilter = null;
   const labelVideo = async (entry) => {
     if (entry.labelState) return;

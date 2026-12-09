@@ -47,7 +47,7 @@ export const MOCHI_MOODS = [
   { value: "annoyed", label: "Gruñón" },
 ];
 
-export const WORKSPACE_PALETTE = ["#22d3ee", "#3b9eff", "#a78bfa", "#f472b6", "#ff8d97", "#f5a524", "#c6f432", "#34d399"];
+export const WORKSPACE_PALETTE = ["#22d3ee", "#3b9eff", "#a78bfa", "#f472b6", "#ff8d97", "#DEDAF4", "#c6f432", "#34d399"];
 
 export const PICKER_MENU_GAP_PX = 8;
 export const PICKER_VIEWPORT_MARGIN_PX = 12;
@@ -118,6 +118,6 @@ export const AGENT_LABEL_MAX_CHARS = 60;
 export const AGENT_DESCRIPTION_MAX_CHARS = 500;
 export const FULL_TURN_DEG = 360;
 
-export const PROFILE_SWATCH_COLORS = ["#a78bfa", "#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#c6f432"];
-export const NEW_PROFILE_COLORS = ["#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#a78bfa"];
+export const PROFILE_SWATCH_COLORS = ["#a78bfa", "#38bdf8", "#3dd68c", "#DEDAF4", "#ff6b6b", "#f472b6", "#c6f432"];
+export const NEW_PROFILE_COLORS = ["#38bdf8", "#3dd68c", "#DEDAF4", "#ff6b6b", "#f472b6", "#a78bfa"];
 export const PROFILE_NAME_MAX_LENGTH = 40;

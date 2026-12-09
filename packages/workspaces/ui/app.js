@@ -27,7 +27,7 @@ const QUICK_ACTIONS = [
   { label: "¿Qué cambió?", prompt: "Resume los cambios sin commit que hay en el repo." },
 ];
 const RUN_STATE_TO_MOCHI = { working: "working", approval: "approval", finished: "finished", error: "error", idle: "idle", rest: "sleeping" };
-const STATE_COLORS = { working: "#22d3ee", approval: "#f5a524", finished: "#34d399", error: "#ff8d97", idle: "#6b7079", rest: "#6b7079" };
+const STATE_COLORS = { working: "#22d3ee", approval: "#DEDAF4", finished: "#34d399", error: "#ff8d97", idle: "#6b7079", rest: "#6b7079" };
 const STATE_LABELS = { working: "trabajando", approval: "espera tu permiso", finished: "listo", error: "con error", idle: "detenido", rest: "en calma" };
 const SHORT_STATE_LABELS = { working: "trabajando", approval: "permiso", finished: "listo", error: "error", idle: "detenido" };
 const FINISHED_VISIBLE_MS = 8000;
@@ -62,7 +62,7 @@ const PICKER_DETAILS = {
   },
 };
 // A golden crown for the one workspace that deserves it (Ajustes del workspace → Apariencia → Corona).
-const CROWN_ICON = '<svg viewBox="0 0 24 24" class="crown-icon" aria-hidden="true"><defs><linearGradient id="crown-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#f5a524"/></linearGradient></defs><path d="M3 8.5 7.5 12 12 5l4.5 7L21 8.5 19 18H5Z" fill="url(#crown-gold)" stroke="#8a5a0b" stroke-width="1.2" stroke-linejoin="round"/><rect x="5" y="18.5" width="14" height="2.5" rx="1" fill="#f5a524" stroke="#8a5a0b" stroke-width="1"/><circle cx="12" cy="13.5" r="1.4" fill="#ff5a5f"/></svg>';
+const CROWN_ICON = '<svg viewBox="0 0 24 24" class="crown-icon" aria-hidden="true"><defs><linearGradient id="crown-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#DEDAF4"/></linearGradient></defs><path d="M3 8.5 7.5 12 12 5l4.5 7L21 8.5 19 18H5Z" fill="url(#crown-gold)" stroke="#8a5a0b" stroke-width="1.2" stroke-linejoin="round"/><rect x="5" y="18.5" width="14" height="2.5" rx="1" fill="#DEDAF4" stroke="#8a5a0b" stroke-width="1"/><circle cx="12" cy="13.5" r="1.4" fill="#ff5a5f"/></svg>';
 const GAUGE_ICON = svgIcon('<path d="m12 14 4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path>');
 const pickerFor = (kind, title) => ({
   title,
@@ -577,7 +577,7 @@ const localFileButton = (_, path) => {
 // and name, the full path on hover, and a click opens it in the side panel with its diff and Claude's edits.
 const FILE_EXTENSIONS = "tsx?|jsx?|mjs|cjs|css|scss|sass|less|php|py|rb|go|rs|java|kt|swift|vue|svelte|astro|json|mdx?|ya?ml|toml|sql|sh|env|twig|html?|xml|prisma|graphql|lock";
 const FILE_PATH = new RegExp(`^(?:~|\\.{1,2})?\\/?[\\w@.$[\\]()+-]+(?:\\/[\\w@.$[\\]()+-]+)*\\.(?:${FILE_EXTENSIONS})$`);
-const FILE_COLORS = { ts: "#3b9eff", tsx: "#3b9eff", js: "#f5d76e", jsx: "#f5d76e", mjs: "#f5d76e", cjs: "#f5d76e", css: "#f472b6", scss: "#f472b6", php: "#a78bfa", py: "#3dd68c", json: "#f5a524", md: "#a3a3a3", mdx: "#a3a3a3", html: "#ff8d97", htm: "#ff8d97", vue: "#3dd68c", svelte: "#ff8d97", sql: "#22d3ee", sh: "#c6f432", yml: "#ff8d97", yaml: "#ff8d97" };
+const FILE_COLORS = { ts: "#3b9eff", tsx: "#3b9eff", js: "#f5d76e", jsx: "#f5d76e", mjs: "#f5d76e", cjs: "#f5d76e", css: "#f472b6", scss: "#f472b6", php: "#a78bfa", py: "#3dd68c", json: "#DEDAF4", md: "#a3a3a3", mdx: "#a3a3a3", html: "#ff8d97", htm: "#ff8d97", vue: "#3dd68c", svelte: "#ff8d97", sql: "#22d3ee", sh: "#c6f432", yml: "#ff8d97", yaml: "#ff8d97" };
 const fileChip = (path) => {
   const name = path.split("/").pop();
   const extension = name.split(".").pop().toLowerCase();
@@ -1016,8 +1016,8 @@ const STATE_INFO = {
 };
 // "accent" is the theme accent. Every color passes 3:1 on #1a1a1a.
 const STATE_PALETTES = [
-  { id: "grafito", label: "Grafito", colors: { working: "accent", subagent: "#a5b4fc", approval: "#f5a524", question: "#22d3ee", done: "#34d399", error: "#ff8d97", unread: "#3ddcff", idle: "#6b6b6b" } },
-  { id: "neon", label: "Neón", colors: { working: "#b4ff39", subagent: "#ff3cac", approval: "#fbbf24", question: "#00c6ff", done: "#39ffb6", error: "#ff6b6b", unread: "#00d4ff", idle: "#6b6b6b" } },
+  { id: "grafito", label: "Grafito", colors: { working: "accent", subagent: "#a5b4fc", approval: "#DEDAF4", question: "#22d3ee", done: "#34d399", error: "#ff8d97", unread: "#3ddcff", idle: "#6b6b6b" } },
+  { id: "neon", label: "Neón", colors: { working: "#b4ff39", subagent: "#ff3cac", approval: "#DEDAF4", question: "#00c6ff", done: "#39ffb6", error: "#ff6b6b", unread: "#00d4ff", idle: "#6b6b6b" } },
   { id: "pastel", label: "Pastel", colors: { working: "#dcf58f", subagent: "#c4b5fd", approval: "#ffd27a", question: "#bae6fd", done: "#a7f3d0", error: "#ffb3b6", unread: "#a5f3fc", idle: "#737373" } },
   { id: "mono", label: "Mono", hint: "por forma", colors: { working: "#ededed", subagent: "#d6d6d6", approval: "#d6d6d6", question: "#d6d6d6", done: "#a3a3a3", error: "#ededed", unread: "#ffffff", idle: "#6b6b6b" } },
   { id: "atardecer", label: "Atardecer", colors: { working: "#ff9f43", subagent: "#e8417f", approval: "#ffc371", question: "#ffd9a0", done: "#ffe29a", error: "#ff5f6d", unread: "#f472b6", idle: "#7a6e60" } },
@@ -5614,7 +5614,7 @@ const THEME_DETAILS = {
   oled: { description: "Negro puro" },
   vidrio: { description: "Vidrio translúcido con reflejos de color" },
 };
-const ACCENT_COLORS = { lima: "#c6f432", azul: "#4da3ff", violeta: "#a78bfa", naranja: "#ff9f43", rosa: "#f472b6", cian: "#22d3ee", menta: "#34d399", rojo: "#ff6b6b", ambar: "#fbbf24", blanco: "#f1f1f1" };
+const ACCENT_COLORS = { lima: "#c6f432", azul: "#4da3ff", violeta: "#a78bfa", naranja: "#ff9f43", rosa: "#f472b6", cian: "#22d3ee", menta: "#34d399", rojo: "#ff6b6b", ambar: "#DEDAF4", blanco: "#f1f1f1" };
 const setupAccentPicker = () => {
   const select = byId("accent");
   select.value = document.documentElement.dataset.accent;
@@ -7169,7 +7169,7 @@ const showKnowledge = () => {
 
 const workPanel = { periodDays: 1, recent: [] };
 const PANEL_STATES = {
-  approval: { label: "Permiso", color: "#f5a524", mochi: "approval" },
+  approval: { label: "Permiso", color: "#DEDAF4", mochi: "approval" },
   question: { label: "Pregunta", color: "#22d3ee", mochi: "question" },
   working: { label: "Trabajando", color: "#3b9eff", mochi: "working" },
   finished: { label: "Listo", color: "#34d399", mochi: "finished" },
@@ -7211,7 +7211,7 @@ const renderWorkPanel = () => {
   const working = rows.filter((row) => row.status === "working");
   const stats = [
     ["En curso", working.length, "#3b9eff", [...new Set(working.map((row) => workspaceName(row.workspaceId)))].join(" · ") || "nada corriendo"],
-    ["Esperándote", count("approval") + count("question"), "#f5a524", `${count("approval")} permiso · ${count("question")} pregunta`],
+    ["Esperándote", count("approval") + count("question"), "#DEDAF4", `${count("approval")} permiso · ${count("question")} pregunta`],
     ["Terminados", count("finished"), "#34d399", workPanel.periodDays === 1 ? "hoy" : `últimos ${workPanel.periodDays} días`],
     ["Con error", count("error"), "#f4505e", count("error") ? "revísalos" : "ninguno"],
   ];
@@ -7293,7 +7293,7 @@ const MOCHI_MOODS = [
   ["wink", "Guiñador"],
   ["annoyed", "Gruñón"],
 ];
-const WORKSPACE_PALETTE = ["#22d3ee", "#3b9eff", "#a78bfa", "#f472b6", "#ff8d97", "#f5a524", "#c6f432", "#34d399"];
+const WORKSPACE_PALETTE = ["#22d3ee", "#3b9eff", "#a78bfa", "#f472b6", "#ff8d97", "#DEDAF4", "#c6f432", "#34d399"];
 
 const openWorkspaceSettings = (workspaceId) => {
   const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
@@ -9783,8 +9783,8 @@ byId("settings-search").addEventListener("input", applySettingsFilter);
 // ── Ajustes → Estados: the studio. Everything you touch goes to a draft that only the preview shows; «Aplicar»
 // saves it in the appearance prefs (and so in MySQL and the seeds), «Descartar» goes back to what is saved. ──
 const STATE_SAVED_KEY = "lens-ws-state-palettes";
-const STATE_SWATCHES = ["#c6f432", "#a5b4fc", "#a78bfa", "#22d3ee", "#4da3ff", "#f472b6", "#34d399", "#ff9f43", "#f5a524", "#ff8d97", "#ededed"];
-const MOCHI_SWATCHES = ["#3b9eff", "#a78bfa", "#22d3ee", "#34d399", "#f5a524", "#f472b6"];
+const STATE_SWATCHES = ["#c6f432", "#a5b4fc", "#a78bfa", "#22d3ee", "#4da3ff", "#f472b6", "#34d399", "#ff9f43", "#DEDAF4", "#ff8d97", "#ededed"];
+const MOCHI_SWATCHES = ["#3b9eff", "#a78bfa", "#22d3ee", "#34d399", "#DEDAF4", "#f472b6"];
 const STATE_NODE = { working: "is-live", subagent: "is-live is-sub", approval: "is-approval", question: "is-approval is-question", done: "is-done", error: "is-error", unread: "is-new", idle: "" };
 const STATE_SAMPLE_TITLE = { working: "Personalización de colores", subagent: "Dónde está lo de Instagram", approval: "Scraper de referencias", question: "Revisar el onboarding", done: "Levantar Workspaces", error: "Configurar el puente", unread: "Soporte multiplataforma", idle: "Lo más pesado" };
 const STATE_SAMPLE_WHEN = { working: "ahora", subagent: "1 min", approval: "3 min", question: "5 min", done: "8 min", error: "1 h", unread: "12 min", idle: "2 h" };
@@ -9956,7 +9956,7 @@ const renderStatesStudio = () => {
       <div class="st-side">
         ${workspaceHead("Lens-Mochi", "#ff8d97", "4")}
         <div class="st-list">${sampleRow("working", { current: true })}${sampleRow("subagent")}${sampleRow("unread")}${sampleRow("idle")}</div>
-        ${workspaceHead("Wasin", "#f5a524", "master")}
+        ${workspaceHead("Wasin", "#DEDAF4", "master")}
         <div class="st-list">${sampleRow("approval")}${sampleRow("question")}</div>
         ${workspaceHead("ERP", "#4da3ff", "rediseno")}
         <div class="st-list">${sampleRow("done")}${sampleRow("error")}</div>
@@ -10408,7 +10408,7 @@ const renderDemoApp = () => {
         ${row("Soporte multiplataforma", "12 min", key === "unread" ? " is-new" : "", key === "unread" ? "<span>respuesta nueva</span>" : "<span>main</span>", { unread: key === "unread" })}
         ${row("Lo más pesado", "2 h", "", "<span>main</span>")}
       </div>
-      <div class="sd-ws" style="--w: #f5a524"><i>W</i><span><b>Wasin</b><span class="workspace-sub">hace 1 h</span></span></div>
+      <div class="sd-ws" style="--w: #DEDAF4"><i>W</i><span><b>Wasin</b><span class="workspace-sub">hace 1 h</span></span></div>
       <div class="session-sublist is-timeline">${row("Scraper de referencias", "1 h", "", "<span>master</span>")}${row("Revisar el onboarding", "3 h", "", "<span>master</span>")}</div>
     </aside>`;
 
@@ -10941,7 +10941,7 @@ const renderSettings = () => {
     }
   }
 };
-const WORKSPACE_SWATCHES = ["#22d3ee", "#f5a524", "#a5b4fc", "#f472b6", "#34d399", "#ff8d97", "#c6f432", "#ededed"];
+const WORKSPACE_SWATCHES = ["#22d3ee", "#DEDAF4", "#a5b4fc", "#f472b6", "#34d399", "#ff8d97", "#c6f432", "#ededed"];
 
 byId("settings").addEventListener("click", async (event) => {
   const swatch = event.target.closest("[data-color]");
@@ -11451,7 +11451,7 @@ const openProfileDialog = (id) => {
   const editing = profiles.list.find((profile) => profile.id === id) ?? null;
   const draft = {
     name: editing?.name ?? "",
-    color: editing?.color ?? ["#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#a78bfa"][profiles.list.length % 6],
+    color: editing?.color ?? ["#38bdf8", "#3dd68c", "#DEDAF4", "#ff6b6b", "#f472b6", "#a78bfa"][profiles.list.length % 6],
     account: editing ? editing.account : "main",
     workspaceIds: editing ? (Array.isArray(editing.workspaceIds) ? [...editing.workspaceIds] : null) : [],
   };
@@ -11462,7 +11462,7 @@ const openProfileDialog = (id) => {
     dialog.innerHTML = `<form method="dialog" class="profile-form">
       <header class="profile-form-head"><span class="profile-avatar is-big" style="--profile: ${draft.color}">${escapeHtml((draft.name || "?")[0].toUpperCase())}</span><div><h2>${editing ? "Editar perfil" : "Nuevo perfil"}</h2><p>Una cuenta de Claude, sus workspaces y su color.</p></div></header>
       <label class="profile-field"><span>Nombre</span><input name="name" maxlength="40" required value="${escapeHtml(draft.name)}" placeholder="Por ejemplo: Personal"></label>
-      <div class="profile-field"><span>Color</span><div class="profile-swatches">${["#a78bfa", "#38bdf8", "#3dd68c", "#f5a524", "#ff6b6b", "#f472b6", "#c6f432"].map((color) => `<button type="button" class="profile-swatch" data-profile-color="${color}" style="--profile: ${color}" aria-pressed="${draft.color === color}" aria-label="Color ${color}"></button>`).join("")}</div></div>
+      <div class="profile-field"><span>Color</span><div class="profile-swatches">${["#a78bfa", "#38bdf8", "#3dd68c", "#DEDAF4", "#ff6b6b", "#f472b6", "#c6f432"].map((color) => `<button type="button" class="profile-swatch" data-profile-color="${color}" style="--profile: ${color}" aria-pressed="${draft.color === color}" aria-label="Color ${color}"></button>`).join("")}</div></div>
       ${isPrincipal ? "" : `<div class="profile-field"><span>Cuenta de Claude</span>${editing
         ? `<div class="profile-account">${draft.account === "own" ? (current?.signedIn ? `<b>${escapeHtml(current.signedIn.email)}</b><small>${escapeHtml(current.signedIn.organization || "")}</small>` : `<b>Todavía sin iniciar sesión</b><small>Corre esto en tu terminal y entra con la otra cuenta (/login):</small><code>${escapeHtml(current?.loginCommand ?? "")}</code><div class="profile-account-actions"><button type="button" class="profile-mini" data-profile-copy>Copiar comando</button><button type="button" class="profile-mini" data-profile-recheck>Ya inicié sesión</button></div>`) : "<b>La misma de Principal</b><small>Comparten límites de uso.</small>"}</div>`
         : `<div class="profile-options"><button type="button" class="profile-option" data-profile-account="main" aria-pressed="${draft.account === "main"}"><b>La misma de Principal</b><small>Comparten límites de uso</small></button><button type="button" class="profile-option" data-profile-account="new" aria-pressed="${draft.account === "new"}"><b>Otra cuenta</b><small>Su propio login y su propio plan</small></button></div>`}</div>`}
@@ -11627,7 +11627,7 @@ let lastActivityAt = Date.now();
 for (const type of ["pointerdown", "keydown", "wheel", "pointermove"]) document.addEventListener(type, () => (lastActivityAt = Date.now()), { passive: true, capture: true });
 const FAVICON_LOOKS = {
   approval: { mochi: "approval", badge: "#ff5a5f", title: "Pide permiso", animate: true },
-  question: { mochi: "question", badge: "#f5a524", title: "Te pregunta", animate: true },
+  question: { mochi: "question", badge: "#DEDAF4", title: "Te pregunta", animate: true },
   water: { mochi: "question", badge: "water", title: "Hora de tomar agua" },
   error: { mochi: "error", badge: "#ff5a5f", title: "Se detuvo con un error" },
   working: { mochi: "working", title: "Trabajando", animate: true },
@@ -11727,7 +11727,7 @@ const afkMinutes = () => Math.max(1, Math.round((Date.now() - afkSince) / 60000)
 const afkActivity = (since) => {
   const items = [];
   for (const run of state.runs.values()) items.push({ color: "#3b9eff", text: `${workspaceName(run.workspaceId) || "Sesión"} · trabajando` });
-  if (state.permissions.size) items.push({ color: "#f5a524", text: `${state.permissions.size === 1 ? "Una sesión pide" : `${state.permissions.size} sesiones piden`} tu respuesta` });
+  if (state.permissions.size) items.push({ color: "#DEDAF4", text: `${state.permissions.size === 1 ? "Una sesión pide" : `${state.permissions.size} sesiones piden`} tu respuesta` });
   for (const run of state.finishedRuns.values()) {
     if ((run.endedAt ?? 0) < since) continue;
     items.push({ color: run.state === "error" ? "#ff5a5f" : "#3dd68c", text: `${workspaceName(run.workspaceId) || "Sesión"} · ${run.state === "error" ? "se detuvo" : "terminó"}`, at: afkClock(run.endedAt) });

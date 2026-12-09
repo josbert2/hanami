@@ -29,5 +29,5 @@ export const BUILTIN_TEMPLATES: BackgroundTemplate[] = [
   { id: "gradiente-noche", name: "Noche", backgroundId: "gradiente", values: { ...palette(NIGHT), u_exposure: [0.9], u_waveFreq: [5] }, speed: 0.6, swatch: NIGHT },
   { id: "iridiscente-petopia", name: "Petopia", backgroundId: "iridiscente", values: {}, speed: 1, swatch: ["#e7e2ff", "#8fd3ff", "#7dffd6"] },
   { id: "iridiscente-pastel", name: "Pastel", backgroundId: "iridiscente", values: { u_saturation: [1.8] }, speed: 0.6, swatch: ["#f3efff", "#cfeeff", "#d8fff1"] },
-  { id: "iridiscente-intenso", name: "Intenso", backgroundId: "iridiscente", values: { u_exposure: [4.5], u_saturation: [6], u_bandSpread: [3], u_fringeFreq: [0.08] }, speed: 1, swatch: ["#7c3aed", "#06b6d4", "#22c55e", "#f59e0b"] },
+  { id: "iridiscente-intenso", name: "Intenso", backgroundId: "iridiscente", values: { u_exposure: [4.5], u_saturation: [6], u_bandSpread: [3], u_fringeFreq: [0.08] }, speed: 1, swatch: ["#7c3aed", "#06b6d4", "#22c55e", "#DEDAF4"] },
 ];

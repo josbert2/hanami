@@ -11,10 +11,12 @@ import { isMockupArmed, readDetailLevel } from "./agentation-bridge";
 import { type AgentationAnnotation, updateAnnotationAttributes } from "./agentation-server";
 import { playEventSound } from "./agentation-sounds";
 import { formatAnnotationOutput } from "./format-annotation-detail";
+import { signalIsLensChatOpen } from "./lens-chat";
 import { readLocalStorage, saveLocalStorage } from "./helpers";
 import { refreshWorkspaceLens, signalWorkspaceLens } from "./workspaces-bridge";
 
-export type BoardMode = "board" | "now" | "queue" | "tarea" | "tarea-now";
+// "chat": with the lens's side chat open, the annotation goes there as an attachment (lens-chat.ts), not to the board.
+export type BoardMode = "board" | "now" | "queue" | "tarea" | "tarea-now" | "chat";
 
 interface BoardModeOption {
   id: BoardMode;
@@ -112,6 +114,15 @@ const readBoardMode = (): BoardMode => {
   return BOARD_MODE_OPTIONS.find((option) => option.id === saved)?.id ?? "now";
 };
 
+// What «Agregar» does right now: into the open chat, else the remembered board choice.
+const armedModeFor = (mode: BoardMode): BoardMode => (signalIsLensChatOpen.value ? "chat" : mode);
+
+// Where the side chat's first message goes: the workspace picked in the popup, else the one that claims the page.
+export const readBoardDestination = () => {
+  const chosen = destinations?.workspaces.find((workspace) => workspace.id === chosenWorkspaceId);
+  return { workspaceId: chosenWorkspaceId, name: chosen?.name ?? describeDestination()?.name ?? null };
+};
+
 const readPopupText = (popup: Element) => popup.querySelector("textarea")?.value.trim() ?? "";
 
 export const closeBoardArm = () => {
@@ -161,7 +172,8 @@ const renderBoardActions = (container: HTMLElement) => {
   const option = BOARD_MODE_OPTIONS.find((candidate) => candidate.id === mode) ?? BOARD_MODE_OPTIONS[1];
   // Runs from Agentation's MutationObserver too: writing only what changed keeps it from feeding itself.
   const mainButton = container.querySelector<HTMLButtonElement>("[data-board-main]");
-  if (mainButton && mainButton.textContent !== option.label) mainButton.textContent = option.label;
+  const label = signalIsLensChatOpen.value ? "Agregar al chat" : option.label;
+  if (mainButton && mainButton.textContent !== label) mainButton.textContent = label;
   // Nowhere to send it yet (no workspace claims the page and none picked): pick one first.
   const hasDestination = Boolean(chosenWorkspaceId || describeDestination());
   if (mainButton && mainButton.disabled === hasDestination) {
@@ -387,7 +399,7 @@ export const injectBoardActions = (popup: Element) => {
   const armWith = (mode: BoardMode) => {
     armedBoard = { mode, comment: readPopupText(popup), armedAt: Date.now(), closedAt: null };
   };
-  armWith(readBoardMode());
+  armWith(armedModeFor(readBoardMode()));
   popup.addEventListener("input", () => {
     if (armedBoard && !armedBoard.closedAt) armedBoard.comment = readPopupText(popup);
   });
@@ -418,12 +430,12 @@ export const injectBoardActions = (popup: Element) => {
       tareaChoice = { ...tareaChoice, note: "" };
       // React applies the new text on its next render; submit after it
       if (isMockupArmed()) armedBoard = null;
-      else armWith(readBoardMode());
+      else armWith(armedModeFor(readBoardMode()));
       setTimeout(() => nativeSubmit.click(), 0);
       return;
     }
     if (isMockupArmed()) armedBoard = null;
-    else armWith(isTareaMode(readBoardMode()) && !hasTareasSpace() ? "now" : readBoardMode());
+    else armWith(armedModeFor(isTareaMode(readBoardMode()) && !hasTareasSpace() ? "now" : readBoardMode()));
     nativeSubmit.click();
   });
 

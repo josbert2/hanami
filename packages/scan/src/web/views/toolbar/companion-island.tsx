@@ -120,6 +120,7 @@ import {
   toggleAnnotating,
   toggleScanOutlines,
 } from "./index";
+import { setLensChatOpen, signalIsLensChatOpen } from "~web/utils/lens-chat";
 import { Toggle } from "~web/components/toggle";
 import { ReactScanInternals } from "~core/index";
 import { FPSMeter } from "~web/widget/fps-meter";
@@ -1194,7 +1195,11 @@ export const CompanionIsland = () => {
       collapse();
     },
     onCollapse: collapse,
-    onShowPrompt: () => openView("prompt"),
+    // «Pídele a Claude» opens the side chat (lens-chat-panel.tsx), where Agentation marks come in as attachments.
+    onShowPrompt: () => {
+      setLensChatOpen(true);
+      collapse();
+    },
     waterMinutes: waterMinutes || 60,
     onDrankWater: () => {
       if (simulatedView) {
@@ -1513,6 +1518,19 @@ export const CompanionIsland = () => {
               )}
             >
               <Icon name="icon-annotate" size={15} />
+            </button>
+            <button
+              type="button"
+              aria-label="Chat con Claude"
+              aria-pressed={signalIsLensChatOpen.value}
+              title="Chat con Claude (lo que marques con Agentation entra como adjunto)"
+              onClick={() => setLensChatOpen(!signalIsLensChatOpen.value)}
+              className={cn(
+                "flex items-center justify-center w-7 h-7 rounded-full transition-colors",
+                signalIsLensChatOpen.value ? "bg-[#d4f36b]/20 text-[#d4f36b]" : "hover:text-white hover:bg-white/10",
+              )}
+            >
+              <Icon name="icon-send" size={14} />
             </button>
             {isNarrowViewport ? (
               <button

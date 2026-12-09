@@ -6,7 +6,7 @@ import { describePickerOption } from "@/components/composer/picker-details";
 import { PickerSelect } from "@/components/composer/picker-select";
 import { appearanceNumber, appearanceText, useAppearanceStore } from "../appearance/appearance-store";
 import { SwitchButton } from "../appearance/switch-button";
-import { ARCHIVE_IDLE_DEFAULT, ARCHIVE_IDLE_OPTIONS, RUN_BUDGET_OPTIONS, AUTO_ARCHIVE_OPTIONS, COMPACT_AT_DEFAULT, COMPACT_AT_OPTIONS } from "./general-constants";
+import { ARCHIVE_IDLE_DEFAULT, BOT_ROUTINE_MODEL_OPTIONS, LOOK_AROUND_HOUR_DEFAULT, LOOK_AROUND_HOUR_OPTIONS, ARCHIVE_IDLE_OPTIONS, RUN_BUDGET_OPTIONS, AUTO_ARCHIVE_OPTIONS, COMPACT_AT_DEFAULT, COMPACT_AT_OPTIONS } from "./general-constants";
 import { serverSettingsQuery } from "./general-queries";
 import { useSaveServerSettings } from "./use-save-server-settings";
 import { useSettingOptions } from "./use-setting-options";
@@ -150,6 +150,40 @@ export const AutoArchiveCard = () => {
         value={String(settings.data?.archiveIdleHours ?? ARCHIVE_IDLE_DEFAULT)}
         options={ARCHIVE_IDLE_OPTIONS}
         onChange={(value) => saveSettings.mutate({ archiveIdleHours: Number(value) })}
+      />
+    </div>
+  );
+};
+
+// Lo que los bots hacen solos: «Mirar alrededor» cada día, «Ordenar la memoria» los domingos y las de su plantilla.
+export const BotRoutinesCard = () => {
+  const settings = useQuery(serverSettingsQuery);
+  const saveSettings = useSaveServerSettings();
+  const isOn = settings.data?.botRoutines !== false;
+  return (
+    <div className="settings-card gp-rows">
+      <div className="settings-row">
+        <div>
+          <div className="settings-label">Que corran solos</div>
+          <div className="settings-hint">«Mirar alrededor», «Ordenar la memoria» y las de cada bot en su horario. Apagado, solo corren cuando las lanzas tú desde el bot.</div>
+        </div>
+        <SwitchButton id="setting-botRoutines" label="Rutinas de los bots en su horario" isOn={isOn} onToggle={() => saveSettings.mutate({ botRoutines: !isOn })} />
+      </div>
+      <SelectRow
+        id="setting-botRoutineModel"
+        label="Modelo"
+        hint="Con cuál corren las rutinas. Haiku sale unas diez veces más barato que Opus."
+        value={settings.data?.botRoutineModel ?? ""}
+        options={BOT_ROUTINE_MODEL_OPTIONS}
+        onChange={(value) => saveSettings.mutate({ botRoutineModel: value })}
+      />
+      <SelectRow
+        id="setting-lookAroundHour"
+        label="Hora de «Mirar alrededor»"
+        hint="Cada bot revisa una vez al día lo que te espera y te deja hasta 3 sugerencias."
+        value={String(settings.data?.lookAroundHour ?? LOOK_AROUND_HOUR_DEFAULT)}
+        options={LOOK_AROUND_HOUR_OPTIONS}
+        onChange={(value) => saveSettings.mutate({ lookAroundHour: Number(value) })}
       />
     </div>
   );

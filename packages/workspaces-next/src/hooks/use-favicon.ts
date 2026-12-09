@@ -16,15 +16,17 @@ const probe = (url: string) => {
   return result;
 };
 
-export const useFavicon = (workspaceId: string) => {
+// A chat's own repo icon (sessionId given) wins over the workspace's; without one it falls back to the workspace's.
+export const useFavicon = (workspaceId: string, sessionId?: string | null) => {
   const [favicon, setFavicon] = useState<string | null>(null);
   useEffect(() => {
     let isCurrent = true;
-    void probe(`/api/workspaces/${workspaceId}/favicon`).then((url) => isCurrent && setFavicon(url));
+    const own = sessionId ? probe(`/api/workspaces/${workspaceId}/sessions/${sessionId}/favicon`) : Promise.resolve(null);
+    void own.then((url) => url ?? probe(`/api/workspaces/${workspaceId}/favicon`)).then((url) => isCurrent && setFavicon(url));
     return () => {
       isCurrent = false;
     };
-  }, [workspaceId]);
+  }, [workspaceId, sessionId]);
   return favicon;
 };
 

@@ -67,7 +67,7 @@
 .bunker-state { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 99px; background: rgb(255 255 255 / 0.05); color: var(--ink-2); font-size: 12px; white-space: nowrap; }
 .bunker-state i { width: 7px; height: 7px; border-radius: 99px; background: var(--dim-3, #6b6b6b); }
 .bunker-state[data-state="working"] i { background: var(--state-working, var(--accent)); }
-.bunker-state[data-state="approval"] i { background: var(--state-approval, #fbbf24); }
+.bunker-state[data-state="approval"] i { background: var(--state-approval, #DEDAF4); }
 .bunker-state[data-state="finished"] i { background: var(--state-done, #34d399); }
 .bunker-state[data-state="error"] i { background: var(--state-error, #f87171); }
 .bunker-files { display: flex; flex-direction: column; gap: 14px; }

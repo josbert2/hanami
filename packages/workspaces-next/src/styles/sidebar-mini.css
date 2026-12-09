@@ -304,7 +304,7 @@
   background: color-mix(in srgb, var(--tone) 12%, transparent); color: var(--tone);
 }
 .ws-tip-state.is-subagent { --tone: var(--state-subagent, #a5b4fc); }
-.ws-tip-state.is-approval { --tone: var(--state-approval, #f5a524); }
+.ws-tip-state.is-approval { --tone: var(--state-approval, #DEDAF4); }
 .ws-tip-state.is-question { --tone: var(--state-question, #22d3ee); }
 .ws-tip-state.is-error { --tone: var(--state-error, #ff8d97); }
 .ws-tip-state svg { width: 13px; height: 13px; fill: currentColor; }

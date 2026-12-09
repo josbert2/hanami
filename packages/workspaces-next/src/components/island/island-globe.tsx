@@ -85,6 +85,8 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
   };
   const permission = content?.permission;
   const plan = content?.isCommand ? commandPlan(content.activity) : null;
+  // Variante 3 of manual-20261209-1056: a command of several steps continues the timeline, one numbered line per step.
+  const stepsPlan = plan && plan.steps.length > 1 ? plan : null;
   const actions = !model || !content ? null : model.state === "approval" && permission ? (
     permission.toolName === "AskUserQuestion" || permission.toolName === "ExitPlanMode" ? (
       <button type="button" className="toast-action is-primary" data-globe-open-run={permission.id} onClick={() => onOpenPermission(permission)}>
@@ -133,7 +135,7 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
             <span id="island-globe-title">{`${profileName ? `Perfil ${profileName} · ` : ""}${model.panelWorkspace}`}</span>
             {startedAt && model.isFeaturedLive ? <small>{formatTook(Date.now() - startedAt)}</small> : null}
           </strong>
-          <ul className="island-globe-steps">
+          <ul className={`island-globe-steps${stepsPlan ? " is-timeline" : ""}`}>
             {steps.map((step, index) => (
               // Labels repeat ("Leyó 1 archivo" twice), so the position keys them.
               // eslint-disable-next-line react/no-array-index-key
@@ -154,24 +156,30 @@ export const IslandGlobe = ({ model, isShown, profileName, permissions, onOpenPe
                   ))}
                 </svg>
               )}
-              <span id="island-globe-activity">{content.isCommand ? (plan && plan.steps.length > 1 ? `Quiere ejecutar ${plan.steps.length} pasos` : "Quiere ejecutar") : content.activity || model.title}</span>
+              {stepsPlan ? (
+                <span id="island-globe-activity">
+                  Espera tu permiso para {stepsPlan.steps.length} pasos
+                  {stepsPlan.folder ? <small>en {stepsPlan.folder}</small> : null}
+                </span>
+              ) : (
+                <span id="island-globe-activity">{content.isCommand ? "Quiere ejecutar" : content.activity || model.title}</span>
+              )}
               {plan?.isReadOnly ? <em className="island-globe-pill">Solo lectura</em> : null}
             </li>
-          </ul>
-          {plan && plan.steps.length > 1 ? (
-            <div className="island-globe-plan">
-              {plan.folder ? <span className="island-globe-folder">{plan.folder}</span> : null}
-              <ol className="island-globe-cmd-steps">
-                {plan.steps.map((step, index) => (
+            {stepsPlan
+              ? stepsPlan.steps.map((step, index) => (
                   // eslint-disable-next-line react/no-array-index-key
-                  <li key={`${index}-${step.code}`}>
-                    <b>{step.label}</b>
-                    <code>{step.code}</code>
+                  <li key={`${index}-${step.code}`} className={`is-next${step.isReadOnly ? "" : " is-writes"}`} title={step.isReadOnly ? undefined : "Cambia archivos"}>
+                    <i className="island-globe-mark">{index + 1}</i>
+                    <span>
+                      <b>{step.label}</b>
+                      <code>{step.code}</code>
+                    </span>
                   </li>
-                ))}
-              </ol>
-            </div>
-          ) : content.isCommand ? (
+                ))
+              : null}
+          </ul>
+          {stepsPlan ? null : content.isCommand ? (
             <pre className="island-globe-cmd">{content.activity}</pre>
           ) : null}
           <button type="button" className="visually-hidden">

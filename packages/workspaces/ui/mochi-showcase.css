@@ -202,8 +202,8 @@ canvas { display: block; }
   transition: width 520ms cubic-bezier(.2, .9, .25, 1.15), height 520ms cubic-bezier(.2, .9, .25, 1.15), border-radius 500ms;
 }
 .lens-island canvas { width: 40px; height: 40px; flex: 0 0 auto; }
-.lens-status { display: flex; align-items: center; gap: 7px; min-width: 0; font: 11px var(--mono); color: #fbbf24; white-space: nowrap; transition: opacity 200ms; }
-.lens-status i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
+.lens-status { display: flex; align-items: center; gap: 7px; min-width: 0; font: 11px var(--mono); color: #DEDAF4; white-space: nowrap; transition: opacity 200ms; }
+.lens-status i { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #DEDAF4; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
 .lens-status em { font-style: normal; color: #b3b3b3; overflow: hidden; text-overflow: ellipsis; }
 .lens-island .notch-open { position: absolute; left: 76px; }
 .lens-island.open, .lens-island:hover, .lens-island:focus-visible { width: 420px; height: 76px; border-radius: 0 0 30px 30px; margin-bottom: -76px; }

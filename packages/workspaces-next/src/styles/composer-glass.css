@@ -143,7 +143,7 @@
 :root:root #composer .branch-chip :is(.branch-dirty, .branch-behind) { display: inline-flex; align-items: center; gap: 5px; height: auto; margin: 0; padding: 0; border-radius: 0; background: none; color: var(--dim, #a1a1a6); font: 400 12px var(--font); }
 :root:root #composer .branch-chip :is(.branch-dirty, .branch-behind)[hidden] { display: none; }
 :root:root #composer .branch-chip :is(.branch-dirty, .branch-behind)::before { content: "·"; margin-right: 1px; color: #3c3d42; }
-:root:root #composer .branch-chip .branch-dirty::after { content: ""; order: -1; width: 5px; height: 5px; border-radius: 50%; corner-shape: round; background: #f5a524; }
+:root:root #composer .branch-chip .branch-dirty::after { content: ""; order: -1; width: 5px; height: 5px; border-radius: 50%; corner-shape: round; background: #DEDAF4; }
 :root:root #composer .branch-chip .branch-dirty::before { order: -2; }
 :root:root #composer .branch-chip .branch-behind { color: #7cb7ff; }
 :root:root[data-scheme="light"] #composer .branch-chip :is(.branch-dirty, .branch-behind)::before { color: #c4c4c8; }
@@ -157,6 +157,8 @@
 /* Model + effort in one pill (mockup manual-20261116-1200-selector-modelo, variante 3) */
 .model-trigger-effort { color: var(--dim-3); font-weight: 500; }
 .model-trigger-effort::before { content: "·"; margin-right: 6px; }
+.model-trigger .picker-label:has(.model-trigger-auto) { color: var(--dim-3); }
+.model-trigger-auto { color: var(--ink); }
 .model-menu {
   position: absolute; z-index: 60; display: flex; flex-direction: column; max-height: min(520px, calc(100vh - 24px));
   border-radius: 16px; background: rgba(28, 29, 35, 0.96); color: var(--ink);
@@ -237,19 +239,20 @@
 .composer-foot .verify-chip.is-on .verify-chip-dot { background: var(--state-done, #34d399); box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-done, #34d399) 22%, transparent); }
 @media (prefers-reduced-motion: reduce) { .composer-foot .verify-chip-dot { transition: none; } }
 
-/* Poteto: "¿Lo convertimos en regla?" over the composer after correcting the agent. */
-.poteto-suggestion { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; padding: 10px 10px 10px 12px; border-radius: 16px; background: rgb(14 14 17 / 0.72); box-shadow: inset 0 0 0 1px rgb(198 244 50 / 0.22); color: var(--ink); backdrop-filter: blur(18px); animation: poteto-suggestion-in 220ms cubic-bezier(0.23, 1, 0.32, 1); }
-:root[data-scheme="light"] .poteto-suggestion { background: rgb(255 255 255 / 0.85); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); }
-.poteto-suggestion-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: #c6f432; color: #0b0b0d; }
-.poteto-suggestion-icon svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.poteto-suggestion-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; font-size: 12.5px; line-height: 1.35; }
-.poteto-suggestion-text b { font-weight: 600; }
-.poteto-suggestion-text span { overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
-.poteto-suggestion-btn { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--ink); color: var(--ground, #0b0b0d); font: 500 12.5px var(--font); white-space: nowrap; cursor: pointer; }
-.poteto-suggestion-btn:disabled { opacity: 0.55; cursor: default; }
-.poteto-suggestion-btn.is-quiet { background: transparent; color: var(--dim); }
-.poteto-suggestion-btn.is-quiet:hover { background: rgb(255 255 255 / 0.06); color: var(--ink); }
-:root[data-scheme="light"] .poteto-suggestion-btn.is-quiet:hover { background: rgb(0 0 0 / 0.05); }
+/* «¿Lo convertimos en regla?» (poteto-suggestion.tsx): a tab glued to the composer's top edge, inset from its sides. */
+.poteto-suggestion { display: flex; align-items: center; gap: 10px; margin: 0 14px; padding: 6px 6px 6px 14px; border-radius: 14px 14px 0 0; background: #1c1e17; box-shadow: inset 0 1px 0 rgb(212 243 107 / 0.25), inset 1px 0 0 rgb(255 255 255 / 0.1), inset -1px 0 0 rgb(255 255 255 / 0.1); color: var(--ink); font-size: 13px; animation: poteto-suggestion-in 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+:root[data-scheme="light"] .poteto-suggestion { background: #f6f8ec; box-shadow: inset 0 1px 0 rgb(120 150 20 / 0.35), inset 1px 0 0 rgb(0 0 0 / 0.08), inset -1px 0 0 rgb(0 0 0 / 0.08); }
+.poteto-suggestion-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #d4f36b; box-shadow: 0 0 0 4px rgb(212 243 107 / 0.14); }
+.poteto-suggestion-title { flex: none; font-weight: 500; }
+.poteto-suggestion-quote { flex: 1; min-width: 0; overflow: hidden; color: var(--dim); text-overflow: ellipsis; white-space: nowrap; }
+.poteto-suggestion-btn { flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: 9px; background: #d4f36b; color: #10130a; font: 600 12.5px var(--font); white-space: nowrap; cursor: pointer; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background 160ms ease; }
+.poteto-suggestion-btn:hover:not(:disabled) { background: #def78b; }
+.poteto-suggestion-btn:active:not(:disabled) { transform: scale(0.97); }
+.poteto-suggestion-btn:disabled { opacity: 0.6; cursor: progress; }
+.poteto-suggestion-close { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 8px; background: transparent; color: var(--dim); cursor: pointer; }
+.poteto-suggestion-close:hover { background: rgb(255 255 255 / 0.07); color: var(--ink); }
+:root[data-scheme="light"] .poteto-suggestion-close:hover { background: rgb(0 0 0 / 0.06); }
+.poteto-suggestion-close svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 @keyframes poteto-suggestion-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .poteto-suggestion { animation: none; } }
 
@@ -317,3 +320,28 @@
 }
 :root:root:root[data-pref-motion="off"] .composer-corner .improve-prompt-live { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 :root:root:not([data-scheme="light"]) #composer .composer-field:has(.improve-prompt:not([hidden])) textarea { padding-right: 112px; }
+
+/* Modo Poteto (picker-details.tsx): la cara redonda con un aro rosa; al pasar el mouse da un saltito y le salen
+   brillitos, y elegido los brillitos titilan. Solo transform y opacity; sin movimiento si el sistema lo pide. */
+.poteto-avatar { --kawaii: #f9a8d4; position: relative; display: inline-flex; width: 18px; height: 18px; }
+.poteto-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1.5px var(--kawaii); transition: transform 180ms ease-out; }
+.poteto-sparkle { position: absolute; font-style: normal; font-size: 8px; line-height: 1; color: var(--kawaii); opacity: 0; transform: scale(0.4); transition: opacity 160ms ease-out, transform 180ms ease-out; pointer-events: none; }
+.poteto-sparkle.is-one { top: -5px; right: -5px; }
+.poteto-sparkle.is-two { bottom: -3px; left: -6px; font-size: 6px; transition-delay: 40ms; }
+.poteto-sparkle.is-three { top: -4px; left: -4px; font-size: 6px; transition-delay: 80ms; }
+.picker-option:hover .poteto-avatar img { transform: translateY(-2px) rotate(-8deg) scale(1.08); }
+.picker-option:hover .poteto-sparkle,
+.picker-option[aria-selected="true"] .poteto-sparkle,
+.picker-trigger .poteto-sparkle { opacity: 1; transform: scale(1); }
+.picker-option[aria-selected="true"] .poteto-sparkle,
+.picker-trigger .poteto-sparkle { animation: poteto-twinkle 1.8s ease-in-out infinite; }
+.picker-option[aria-selected="true"] .poteto-sparkle.is-two,
+.picker-trigger .poteto-sparkle.is-two { animation-delay: 0.6s; }
+.picker-option[aria-selected="true"] .poteto-sparkle.is-three,
+.picker-trigger .poteto-sparkle.is-three { animation-delay: 1.2s; }
+@keyframes poteto-twinkle { 0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); } 50% { opacity: 0.35; transform: scale(0.6) rotate(20deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .poteto-avatar img, .poteto-sparkle { transition: none; }
+  .picker-option:hover .poteto-avatar img { transform: none; }
+  .poteto-sparkle { animation: none !important; }
+}

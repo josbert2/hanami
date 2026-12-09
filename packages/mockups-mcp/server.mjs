@@ -9,6 +9,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { listMockups, mockupFile, mockupInfo } from "../workspaces/mockups.mjs";
+import { componentFile, listCatalog, workspaceSlug } from "../workspaces/catalogo.mjs";
 import { listReferencias, referenciaFile } from "../workspaces/referencias.mjs";
 
 const WORKSPACES_FILE = join(homedir(), ".config", "react-scan-lens", "workspaces.json");
@@ -29,7 +30,14 @@ const readWorkspaces = () => {
 const allMockups = (includeArchived) => listMockups({ workspaces: readWorkspaces(), currentId: null, includeArchived });
 const linkOf = (mockupId, variant) => `${WORKSPACES_URL}/api/mockups/${mockupId}${variant ? `#${variant}` : ""}`;
 const fold = (text) => String(text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-const readHtml = (mockupId) => readFileSync(mockupFile(mockupId, "mockup.html"), "utf8");
+// A React mockup's page only loads its mockup.tsx: what there is to read is the source.
+const readHtml = (mockupId) => {
+  try {
+    return readFileSync(mockupFile(mockupId, "mockup.tsx"), "utf8");
+  } catch {
+    return readFileSync(mockupFile(mockupId, "mockup.html"), "utf8");
+  }
+};
 
 // ── Cómo está armado: el HTML se lee con expresiones, sin DOM; alcanza para un mockup autocontenido. ──
 
@@ -213,7 +221,7 @@ const TOOLS = [
   },
   {
     name: "leer_html",
-    description: "El HTML del mockup tal cual, para copiar el detalle exacto. Con elemento (un id) devuelve solo ese bloque; si no, por páginas de 40 000 caracteres.",
+    description: "El HTML del mockup tal cual (o su mockup.tsx, si es un mockup en React), para copiar el detalle exacto. Con elemento (un id) devuelve solo ese bloque; si no, por páginas de 40 000 caracteres.",
     inputSchema: {
       type: "object",
       properties: {
@@ -245,6 +253,37 @@ const TOOLS = [
       const info = mockupInfo(String(id));
       return { content: [{ type: "image", data: screenshot(info.id, { ancho, alto, variante }), mimeType: "image/png" }, { type: "text", text: linkOf(info.id, variante) }] };
     },
+  },
+  {
+    name: "buscar_componentes",
+    description: "Busca en el catálogo de componentes en React de los mockups (~/.cache/agentation/catalogo/<workspace>/<Nombre>.tsx). Míralo antes de dibujar una pieza: si existe, impórtala con su importPath y mejórala en vez de rehacerla. Devuelve nombre, descripción, importPath, archivo y en qué mockups se usa.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        texto: { type: "string", description: "Palabras a buscar en el nombre o la descripción" },
+        proyecto: { type: "string", description: "Nombre del workspace/proyecto; sin él, todos" },
+      },
+    },
+    run: ({ texto, proyecto }) => {
+      const words = fold(texto).split(/\s+/).filter(Boolean);
+      const slug = proyecto ? workspaceSlug(proyecto) : "";
+      const found = listCatalog()
+        .filter((group) => !slug || group.workspace.includes(slug))
+        .flatMap((group) => group.components.map((component) => ({ ...component, workspace: group.workspace })))
+        .filter((component) => words.every((word) => fold(`${component.name} ${component.description}`).includes(word)))
+        .map((component) => ({ workspace: component.workspace, nombre: component.name, descripcion: component.description, importPath: component.importPath, archivo: component.file, usadoEn: component.usedIn, conEjemplo: component.hasExample }));
+      return text(found.length ? found : "No hay componentes con esos filtros.");
+    },
+  },
+  {
+    name: "leer_componente",
+    description: "El código de un componente del catálogo (su .tsx), para reusarlo o mejorarlo.",
+    inputSchema: {
+      type: "object",
+      properties: { workspace: { type: "string" }, nombre: { type: "string" } },
+      required: ["workspace", "nombre"],
+    },
+    run: ({ workspace, nombre }) => text(readFileSync(componentFile(String(workspace), String(nombre)), "utf8")),
   },
   {
     name: "buscar_referencias",
@@ -287,6 +326,7 @@ const INSTRUCTIONS =
   "Mockups de Lens Workspaces. Antes de implementar una pantalla que tiene mockup: buscar_mockups para encontrarlo, " +
   "ver_mockup (con captura=true) para entender cómo está armado, leer_html con elemento para el detalle exacto. " +
   "Antes de diseñar un mockup nuevo: buscar_referencias con el patrón que vas a armar, para tomar criterio (no para copiar). " +
+  "Las piezas en React de los mockups están en el catálogo por workspace: buscar_componentes antes de dibujar una pieza, y si existe, impórtala y mejórala. " +
   "Al usuario se le entrega siempre el link http del mockup, nunca una ruta de archivo.";
 
 const handle = async (message) => {

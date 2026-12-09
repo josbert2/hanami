@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { reactPage } from "../../packages/workspaces/react-page.mjs";
 
 const ENDPOINT = process.env.AGENTATION_ENDPOINT ?? "http://localhost:4747";
 const REQUEST_TIMEOUT_MS = 1500;
@@ -674,8 +675,12 @@ const MOCKUPS_URL =
 const writeMockupRecord = (annotationId, recordFields) => {
   const annotationDir = join(MOCKUP_FILES_DIR, annotationId);
   const mockupPath = join(annotationDir, "mockup.html");
+  const reactSource = join(annotationDir, "mockup.tsx");
+  // A React mockup gets the page that loads it (Lens Mockups' Vite compiles it, with hot reload).
+  if (existsSync(reactSource) && !existsSync(mockupPath))
+    writeFileSync(mockupPath, reactPage({ file: reactSource, title: recordFields.pedido || annotationId }));
   if (!existsSync(mockupPath))
-    throw new Error(`No existe ${mockupPath}: escribe ahí el mockup antes de registrarlo`);
+    throw new Error(`No existe ${mockupPath} ni mockup.tsx: escribe ahí el mockup antes de registrarlo`);
   const previousRecord = readJsonFile(join(annotationDir, "meta.json"));
   writeJsonFile(join(annotationDir, "meta.json"), {
     creado: new Date().toISOString(),

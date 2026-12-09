@@ -1,0 +1,37 @@
+{
+  "name": "tokyo-night-theme",
+  "version": "1.0.0",
+  "description": "Tokyo Night para Workspaces: azules profundos con acento azul.",
+  "author": {
+    "name": "Workspaces"
+  },
+  "license": "MIT",
+  "keywords": [
+    "workspaces",
+    "theme"
+  ],
+  "workspaces": {
+    "themes": [
+      {
+        "id": "tokyo-night",
+        "name": "Tokyo Night",
+        "hint": "Azul profundo, de noche",
+        "accent": "#7aa2f7",
+        "tokens": {
+          "--ground": "#1a1b26",
+          "--raised": "#1f2335",
+          "--raised-2": "#24283b",
+          "--card": "#1f2335",
+          "--card-flat": "#1a1b26",
+          "--tab-on": "#292e42",
+          "--hairline": "#232433",
+          "--hairline-strong": "#2f334d",
+          "--ink": "#c0caf5",
+          "--ink-2": "#a9b1d6",
+          "--dim": "#787c99",
+          "--dim-3": "#565f89"
+        }
+      }
+    ]
+  }
+}

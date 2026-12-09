@@ -51,7 +51,7 @@ export const grafoDatosQuery = (workspaceId: string, builtAt: number | null) =>
   });
 
 // Colors that read on the dark canvas and stay apart from each other; groups past these reuse them a step dimmer.
-const PALETTE = ["#7aa2f7", "#f5a524", "#f7768e", "#4fd6be", "#9ece6a", "#e0af68", "#bb9af7", "#ff9e64", "#73daca", "#2ac3de", "#c0caf5", "#ff007c", "#b4f9f8", "#d4f36b"];
+const PALETTE = ["#7aa2f7", "#DEDAF4", "#f7768e", "#4fd6be", "#9ece6a", "#e0af68", "#bb9af7", "#ff9e64", "#73daca", "#2ac3de", "#c0caf5", "#ff007c", "#b4f9f8", "#d4f36b"];
 // Groups this small are leftovers (a lone constant, one config key): drawn gray and listed apart.
 export const SMALL_GROUP_SIZE = 3;
 const SMALL_GROUP_COLOR = "#5b5b63";

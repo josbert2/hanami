@@ -193,7 +193,7 @@ export const ACCENT_OPTIONS = [
   { id: "cian", label: "Cian", color: "#22d3ee" },
   { id: "menta", label: "Menta", color: "#34d399" },
   { id: "rojo", label: "Rojo", color: "#ff6b6b" },
-  { id: "ambar", label: "Ámbar", color: "#fbbf24" },
+  { id: "ambar", label: "Ámbar", color: "#DEDAF4" },
   { id: "blanco", label: "Blanco", color: "#f1f1f1" },
 ];
 
@@ -504,4 +504,4 @@ export const COMPOSER_BEAM_COLORS = [
 // Dark tones for the tab bar (Ajustes → Pestañas → Color de la barra).
 export const TAB_BAR_SWATCHES = ["#0B0B0D", "#141417", "#1C1C21", "#17142A", "#0F1A2A", "#0F1F1A", "#231414"];
 
-export const TAB_SOLID_SWATCHES = ["#7B3DFF", "#F472B6", "#3B9EFF", "#22C55E", "#F59E0B", "#EF4444", "#14B8A6", "#A3A3A3", "#1E293B"];
+export const TAB_SOLID_SWATCHES = ["#7B3DFF", "#F472B6", "#3B9EFF", "#22C55E", "#DEDAF4", "#EF4444", "#14B8A6", "#A3A3A3", "#1E293B"];

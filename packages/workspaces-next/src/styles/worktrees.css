@@ -11,7 +11,7 @@
 .wt-row:focus-visible, .wt-new:focus-visible { outline: 2px solid var(--accent, #d4f36b); outline-offset: -2px; }
 .wt-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--state-idle, #6b6b6b); }
 .wt-dot[data-state="working"] { background: var(--state-working, #c6f432); box-shadow: 0 0 0 3px color-mix(in srgb, var(--state-working, #c6f432) 16%, transparent); }
-.wt-dot[data-state="approval"] { background: var(--state-approval, #f5a524); }
+.wt-dot[data-state="approval"] { background: var(--state-approval, #DEDAF4); }
 .wt-dot[data-state="finished"] { background: var(--state-done, #34d399); }
 .wt-dot[data-state="error"] { background: var(--red, #f4505e); }
 .wt-branch { flex: 1; min-width: 0; overflow: hidden; font: 500 12px/1 var(--mono, ui-monospace, monospace); white-space: nowrap; text-overflow: ellipsis; }

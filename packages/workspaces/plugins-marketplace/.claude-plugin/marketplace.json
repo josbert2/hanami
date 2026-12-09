@@ -1,0 +1,39 @@
+{
+  "name": "workspaces-plugins",
+  "owner": {
+    "name": "Workspaces"
+  },
+  "metadata": {
+    "description": "Extras para Workspaces: temas y lo que venga, como plugins de Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "ayu-theme",
+      "source": "./plugins/ayu-theme",
+      "description": "Ayu Dark y Ayu Mirage para Workspaces: fondos azulados y acento ámbar o naranja.",
+      "version": "1.0.0",
+      "category": "themes"
+    },
+    {
+      "name": "nord-theme",
+      "source": "./plugins/nord-theme",
+      "description": "Nord para Workspaces: la paleta ártica, gris azulado con acento celeste.",
+      "version": "1.0.0",
+      "category": "themes"
+    },
+    {
+      "name": "dracula-theme",
+      "source": "./plugins/dracula-theme",
+      "description": "Dracula para Workspaces: oscuro con acento violeta.",
+      "version": "1.0.0",
+      "category": "themes"
+    },
+    {
+      "name": "tokyo-night-theme",
+      "source": "./plugins/tokyo-night-theme",
+      "description": "Tokyo Night para Workspaces: azules profundos con acento azul.",
+      "version": "1.0.0",
+      "category": "themes"
+    }
+  ]
+}

@@ -11,6 +11,8 @@ export interface SessionActions {
   togglePin: (sessionId: string) => void;
   snooze: (sessionId: string, anchor: Element) => void;
   rename: (sessionId: string) => void;
+  saveName: (sessionId: string, title: string) => void;
+  autoName: (sessionId: string) => void;
   remove: (sessionId: string) => void;
 }
 
@@ -53,14 +55,33 @@ export const useSessionActions = (workspaceId: string, currentSessionId: string 
     [workspaceOf, saveField, workspaceId],
   );
 
-  const rename = useCallback(
-    async (sessionId: string) => {
-      const title = window.prompt("Nuevo nombre de la sesión", sessionOf(sessionId)?.title ?? "");
-      if (!workspaceOf() || !title?.trim()) return;
-      await sendJson(`/workspaces/${workspaceId}/sessions/${sessionId}`, "PATCH", { title: title.trim() }).catch((error: Error) => window.alert(error.message));
+  const rename = useCallback((sessionId: string) => useSidebarActionsStore.getState().startRenaming(sessionId), []);
+
+  // Optimistic: the row shows the new name at once; if saving fails, the list reloads with the old one.
+  const saveName = useCallback(
+    async (sessionId: string, title: string) => {
+      if (!workspaceOf()) return;
+      queryClient.setQueryData(sessionsKey, (sessions) => sessions?.map((session) => (session.sessionId === sessionId ? { ...session, title } : session)));
+      await sendJson(`/workspaces/${workspaceId}/sessions/${sessionId}`, "PATCH", { title }).catch((error: Error) => window.alert(error.message));
       await queryClient.invalidateQueries({ queryKey: sessionsKey });
     },
-    [sessionOf, workspaceOf, workspaceId, queryClient, sessionsKey],
+    [workspaceOf, workspaceId, queryClient, sessionsKey],
+  );
+
+  // Haiku reads the session and names it; the new title arrives with the list refresh (and the live event).
+  const autoName = useCallback(
+    async (sessionId: string) => {
+      if (!workspaceOf()) return;
+      const { markNaming } = useSidebarActionsStore.getState();
+      markNaming(sessionId, true);
+      try {
+        await sendJson(`/workspaces/${workspaceId}/sessions/${sessionId}/name`, "POST", {}).catch((error: Error) => window.alert(error.message));
+        await queryClient.invalidateQueries({ queryKey: sessionsKey });
+      } finally {
+        markNaming(sessionId, false);
+      }
+    },
+    [workspaceOf, workspaceId, queryClient, sessionsKey],
   );
 
   // Optimistic: the row leaves right away and the delete runs behind it; if it fails, it comes back.
@@ -94,5 +115,5 @@ export const useSessionActions = (workspaceId: string, currentSessionId: string 
     [workspaceOf, sessionOf, queryClient, sessionsKey, currentSessionId, navigate, workspaceId],
   );
 
-  return useMemo(() => ({ togglePin, snooze, rename: (id) => void rename(id), remove }), [togglePin, snooze, rename, remove]);
+  return useMemo(() => ({ togglePin, snooze, rename, saveName: (id, title) => void saveName(id, title), autoName: (id) => void autoName(id), remove }), [togglePin, snooze, rename, saveName, autoName, remove]);
 };

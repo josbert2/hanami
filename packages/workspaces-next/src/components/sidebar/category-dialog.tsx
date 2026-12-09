@@ -17,7 +17,7 @@ import { categoryOf } from "./workspace-status";
 export const CATEGORY_COLORS = [
   { id: "", label: "Sin color" },
   { id: "#d4f36b", label: "Lima" },
-  { id: "#f5b94a", label: "Ámbar" },
+  { id: "#DEDAF4", label: "Ámbar" },
   { id: "#fb7185", label: "Coral" },
   { id: "#f472b6", label: "Rosa" },
   { id: "#a78bfa", label: "Violeta" },
