@@ -36,8 +36,9 @@
   }
   & .chat-row[aria-current="true"], & .chat-row.is-done { --chat-wash: rgb(var(--chat-lime) / 0.04); --chat-wash-strong: rgb(var(--chat-lime) / 0.16); --chat-tone: var(--chat-lime); }
   & .chat-row.is-live { --chat-wash: rgb(var(--chat-blue) / 0.07); --chat-wash-strong: rgb(var(--chat-blue) / 0.24); --chat-tone: var(--chat-blue); }
-  /* Trabajando: un brillo azul que cruza la fila una y otra vez. */
-  & .chat-row::before {
+  /* Trabajando: un brillo azul que cruza la fila una y otra vez. Solo existe mientras trabaja: si quedara montado, al
+     terminar la app de escritorio podía dejar pintado el último cuadro del barrido (un azul fijo a la derecha). */
+  & .chat-row.is-live::before {
     content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; opacity: 0;
     background: linear-gradient(100deg, transparent 20%, rgb(var(--chat-blue) / 0.16) 45%, rgb(var(--chat-blue) / 0.05) 60%, transparent 80%);
     translate: -100% 0;
@@ -62,6 +63,9 @@
   & .chat-row-pinned svg, & .chat-row-actions svg { width: 12px; height: 12px; }
   & .chat-row-when { flex: none; font: 400 11px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; color: rgba(250, 250, 250, 0.35); }
   & .chat-row:is(.is-live, .is-done) .chat-row-when { color: rgb(var(--chat-tone) / 0.85); }
+  /* Recién terminada: el check verde en lugar de la hora, los 30 s que dura el verde. */
+  & .chat-row-when.is-check { display: grid; place-items: center; width: 14px; height: 14px; }
+  & .chat-row-when.is-check svg { width: 13px; height: 13px; fill: rgb(var(--chat-lime)); }
 
   /* Hora y acciones comparten lugar: en hover la hora se va hacia la izquierda y entran las acciones. */
   & .chat-row-actions { position: absolute; right: 4px; top: 50%; display: flex; align-items: center; gap: 2px; opacity: 0; visibility: hidden; translate: 6px -50%; }

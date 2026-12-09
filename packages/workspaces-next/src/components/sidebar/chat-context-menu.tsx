@@ -138,6 +138,7 @@ export const ChatContextMenu = ({ target, groups, currentGroup, isAlone, workspa
 export interface WorkspaceMenuTarget {
   workspaceId: string;
   workspaceName: string;
+  // "" when it is loose.
   group: string;
   x: number;
   y: number;
@@ -157,7 +158,7 @@ interface WorkspaceContextMenuProps {
 export const WorkspaceContextMenu = ({ target, groups, onNewChat, onMove, onClose }: WorkspaceContextMenuProps) => {
   const { menuRef, run } = useMenu(onClose);
   const otherGroups = groups.filter((group) => group !== target.group);
-  const height = ITEM_HEIGHT * (3 + otherGroups.length) + RULE_HEIGHT + 12;
+  const height = ITEM_HEIGHT * (2 + (target.group ? 1 : 0) + otherGroups.length) + RULE_HEIGHT + 12;
   return (
     <div ref={menuRef} className="bots-menu chat-context-menu" role="menu" aria-label={`Acciones de ${target.workspaceName}`} style={{ left: Math.min(target.x, window.innerWidth - MENU_WIDTH - 8), top: Math.max(8, Math.min(target.y, window.innerHeight - height - 8)), width: MENU_WIDTH }}>
       <button type="button" role="menuitem" className="bots-menu-item" onClick={run(onNewChat)}>
@@ -168,11 +169,13 @@ export const WorkspaceContextMenu = ({ target, groups, onNewChat, onMove, onClos
         <CopyIcon />
         <span>Copiar ID del workspace</span>
       </button>
-      <hr />
-      <button type="button" role="menuitem" className="bots-menu-item" onClick={run(() => onMove(""))}>
-        <FolderIcon />
-        <span>Sacar de {target.group}</span>
-      </button>
+      {target.group || otherGroups.length ? <hr /> : null}
+      {target.group ? (
+        <button type="button" role="menuitem" className="bots-menu-item" onClick={run(() => onMove(""))}>
+          <FolderIcon />
+          <span>Sacar de {target.group}</span>
+        </button>
+      ) : null}
       {otherGroups.map((group) => (
         <button type="button" role="menuitem" key={group} className="bots-menu-item" onClick={run(() => onMove(group))}>
           <FolderIcon />

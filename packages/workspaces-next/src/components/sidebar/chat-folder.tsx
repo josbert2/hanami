@@ -173,6 +173,24 @@ const MemberIcon = ({ workspace }: { workspace: Workspace }) => {
   return favicon && workspace.icon !== "letter" ? <img src={favicon} alt="" /> : <ClaudeSpark />;
 };
 
+// A workspace with no chat yet (in a group, or just made and loose): a click opens its first chat.
+export const EmptyWorkspaceRow = ({ workspace, onNewChat, onMenu }: { workspace: Workspace; onNewChat: (workspaceId: string) => void; onMenu: (workspace: Workspace, event: MouseEvent) => void }) => (
+  <button
+    type="button"
+    className="chat-row chat-folder-ws"
+    data-tip={workspace.displayPath || workspace.path}
+    onClick={() => onNewChat(workspace.id)}
+    onContextMenu={(event) => {
+      event.preventDefault();
+      onMenu(workspace, event);
+    }}
+  >
+    <WorkspaceIcon workspace={workspace} />
+    <span className="chat-row-title">{workspace.name}</span>
+    <span className="chat-row-when">sin chats</span>
+  </button>
+);
+
 interface ChatFolderProps {
   name: string;
   // The members that have chats in the folder; the rest get a row to start one.
@@ -298,14 +316,7 @@ export const ChatFolder = ({ name, busyIds, isNew = false, members, count, hasLi
           {members
             .filter((workspace) => !busyIds.includes(workspace.id))
             .map((workspace) => (
-              <button type="button" key={workspace.id} className="chat-row chat-folder-ws" data-tip={workspace.displayPath || workspace.path} onClick={() => onNewChat(workspace.id)} onContextMenu={(event) => {
-                event.preventDefault();
-                onWorkspaceMenu(workspace, event);
-              }}>
-                <WorkspaceIcon workspace={workspace} />
-                <span className="chat-row-title">{workspace.name}</span>
-                <span className="chat-row-when">sin chats</span>
-              </button>
+              <EmptyWorkspaceRow key={workspace.id} workspace={workspace} onNewChat={onNewChat} onMenu={onWorkspaceMenu} />
             ))}
         </div>
       </div>

@@ -8,11 +8,12 @@ import { PinIcon, SnoozeIcon } from "@/components/icons/session-icons";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { useCurrentSessionId } from "@/hooks/use-current-workspace";
 import { useFavicon } from "@/hooks/use-favicon";
+import { DONE_CHECK_PATH } from "@/components/thread/session-tab-parts";
 import { useNow } from "@/hooks/use-now";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
 import { ChatContextMenu, type ChatMenuTarget, WorkspaceContextMenu, type WorkspaceMenuTarget } from "./chat-context-menu";
-import { ChatFolder, ClaudeSpark, MergeSlot, startChatDrag, suggestGroupName, useChatDrop } from "./chat-folder";
+import { ChatFolder, ClaudeSpark, EmptyWorkspaceRow, MergeSlot, startChatDrag, suggestGroupName, useChatDrop } from "./chat-folder";
 import { useChatGroupsStore } from "./chat-groups-store";
 import { useSaveWorkspaceField } from "./use-save-workspace-field";
 import { useSidebarActionsStore } from "./sidebar-actions-store";
@@ -25,7 +26,8 @@ import { useSessionActions } from "./use-session-actions";
 const SHOWN = 40;
 const DAY_MS = 86_400_000;
 // Cuánto queda el lavado verde en una fila que acaba de terminar (si no es la actual, después se apaga).
-const DONE_MS = 4000;
+const DONE_MS = 30_000;
+const NEW_WORKSPACE_MS = 7 * DAY_MS;
 // Filas que entran escalonadas al abrir la vista; el resto entra junto con la última.
 const STAGGERED = 12;
 // Sin tocar hace más de una hora (ni fijados, ni el abierto, ni trabajando): bajan al pie, plegados tras «Inactivos».
@@ -45,7 +47,7 @@ const actionHandler = (run: (event: MouseEvent<HTMLSpanElement>) => void) => (ev
 };
 
 // Trabajando: lavado azul que corre. Al terminar pasa a verde (el color se transiciona, no salta) y en las que no son la
-// actual el verde se apaga a los pocos segundos.
+// actual el verde dura 30 s y se apaga.
 const useJustDone = (isLive: boolean) => {
   const [isDone, setIsDone] = useState(false);
   const wasLive = useRef(isLive);
@@ -92,7 +94,15 @@ const ChatRow = memo(({ chat, index, isCurrent, isLive, now, tag, onOpen, onMenu
         </span>
       ) : null}
       {tag ? <span className="chat-row-tag">{tag}</span> : null}
-      <span className="chat-row-when">{time}</span>
+      {isDone ? (
+        <span className="chat-row-when is-check" aria-label="Terminó">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={DONE_CHECK_PATH} />
+          </svg>
+        </span>
+      ) : (
+        <span className="chat-row-when">{time}</span>
+      )}
       <span className="chat-row-actions">
         <span role="button" tabIndex={-1} aria-pressed={isPinned} aria-label={isPinned ? "Desfijar" : "Fijar arriba"} title={isPinned ? "Desfijar" : "Fijar arriba"} onClick={actionHandler(() => actions.togglePin(session.sessionId))}>
           <PinIcon />
@@ -175,6 +185,8 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
   const looseDrop = useChatDrop((_workspaceId, sessionId) => useChatGroupsStore.getState().setLoose([sessionId], true), (workspaceId, sessionId) => Boolean(groupOfWorkspace(workspaceId)) && !isLooseAlone(sessionId));
   const folders = groupNames.map((name) => ({ name, members: workspaces.filter((workspace) => workspace.chatGroup === name), chats: shownChats.filter((chat) => groupOfChat(chat) === name) }));
   const looseChats = shownChats.filter((chat) => !groupOfChat(chat));
+  // Workspaces made in the last days that have no chat yet and no group: they show too, to open their first chat.
+  const emptyWorkspaces = workspaces.filter((workspace, index) => !workspace.chatGroup && results[index]?.isSuccess && !chats.some((chat) => chat.workspace.id === workspace.id) && now - Date.parse(workspace.createdAt ?? "") < NEW_WORKSPACE_MS);
   const isInactive = (chat: Chat) => !chat.isPinned && chat.session.sessionId !== currentSessionId && !liveSessions.has(chat.session.sessionId) && chat.session.lastModified < now - INACTIVE_MS;
   const activeChats = looseChats.filter((chat) => !isInactive(chat));
   const inactiveChats = looseChats.filter(isInactive);
@@ -224,12 +236,15 @@ export const ChatList = ({ workspaces: all }: { workspaces: Workspace[] }) => {
         </div>
       ) : null}
       <div className={`chat-list-rows${looseDrop.isOver ? " is-drop" : ""}`} {...looseDrop.handlers}>
+          {emptyWorkspaces.map((workspace) => (
+            <EmptyWorkspaceRow key={workspace.id} workspace={workspace} onNewChat={openNewChat} onMenu={(target, event) => setWorkspaceMenu({ workspaceId: target.id, workspaceName: target.name, group: "", x: event.clientX, y: event.clientY })} />
+          ))}
           {visible.map((chat, index) => (
             <MergeSlot key={`${chat.workspace.id}:${chat.session.sessionId}`} workspace={chat.workspace} workspaces={workspaces} onMerge={mergeInto(chat)}>
               <ChatRow chat={chat} index={index} isCurrent={chat.session.sessionId === currentSessionId} isLive={liveSessions.has(chat.session.sessionId)} now={now} onOpen={openChat} onMenu={setMenu} />
             </MergeSlot>
           ))}
-          {!shownChats.length && results.every((result) => !result.isPending) ? <p className="chat-list-empty">Todavía no hay chats.</p> : null}
+          {!shownChats.length && !emptyWorkspaces.length && results.every((result) => !result.isPending) ? <p className="chat-list-empty">Todavía no hay chats.</p> : null}
           {hiddenCount > 0 ? (
             <button type="button" className="chat-list-more" onClick={() => setShowAll(true)}>
               Ver {hiddenCount} más
