@@ -5,6 +5,7 @@ import { timeLabel } from "@/components/views/notes/utils/day-label";
 import { NalaPortrait } from "./nala-portrait";
 import { useNalaDiary } from "./use-nala-diary";
 import { useNalaLive } from "./use-nala-live";
+import "@/styles/nala-view.css";
 
 const SHOWN_NEEDS: Record<string, { label: string; low: string }> = {
   comida: { label: "Comida", low: "Con hambre" },

@@ -9,6 +9,7 @@ import { parseGrabShaders } from "./utils/parse-grab-shaders";
 import { type ImportedBackground, readImported, readUserTemplates } from "./utils/read-saved-backgrounds";
 import { rgbaToHex } from "./utils/rgba-to-hex";
 import { sliderRange } from "./utils/slider-range";
+import { useMochiPremium } from "@/utils/mochi-scripts";
 
 // The colors a template shows on its chip: the palette it sets, or the shader's current one.
 const swatchOf = (values: Record<string, number[]>, fallback: string[]) => {
@@ -33,7 +34,7 @@ export const BackgroundsView = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const backgroundRef = useRef<PremiumBackground | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const library = window.MochiPremium;
+  const library = useMochiPremium();
 
   useEffect(() => {
     try {

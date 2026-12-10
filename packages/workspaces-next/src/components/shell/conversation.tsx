@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo } from "react";
+import { lazy, useCallback, useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
 import { addComposerReference } from "@/components/composer/add-files";
@@ -8,7 +8,7 @@ import { Composer } from "@/components/composer/composer";
 import { useComposerStore } from "@/components/composer/composer-store";
 import type { ContextUsage, SentRun } from "@/components/composer/composer-types";
 import { BtwSheet } from "@/components/btw/btw-sheet";
-import { AgentProfileDialog } from "@/components/dialogs/agent-profile-dialog";
+import { OnceOpened } from "@/components/dialogs/once-opened";
 import { useDialogsStore } from "@/components/dialogs/dialogs-store";
 import { MemoryDialog, openMemoryDialog } from "@/components/dialogs/memory-dialog";
 import { openWithLens } from "@/components/dialogs/open-with-lens";
@@ -28,6 +28,8 @@ import { useViewRun } from "@/components/thread/use-view-run";
 import { useGoToView } from "@/hooks/use-go-to-view";
 import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useRunsStore } from "@/live/runs-store";
+
+const AgentProfileDialog = lazy(() => import("@/components/dialogs/agent-profile-dialog").then((module) => ({ default: module.AgentProfileDialog })));
 
 // The thread and its composer: a sent message becomes a live run, rises to the top of the view and, once it has a
 // session, the route follows it.
@@ -62,6 +64,7 @@ export const Conversation = () => {
   const isSplit = Boolean(splitTab && sessionId && splitTab.sessionId !== sessionId);
   const rewind = useRewind(workspaceId);
   const openNewWorkspace = useDialogsStore((store) => store.openNewWorkspace);
+  const isAgentEditorOpen = useDialogsStore((store) => Boolean(store.agentEditorWorkspaceId));
   // What the composer needs from the transcript: your earlier messages (for ↑) and the session's token usage. Selected
   // (not the whole list), so a tool event doesn't re-render the composer, the island and the side panel.
   const sessionPrompts = useThreadStore(useShallow((store) => promptsOf(sessionId ? (store.itemsByKey[sessionId] ?? EMPTY_ITEMS) : EMPTY_ITEMS)));
@@ -117,7 +120,9 @@ export const Conversation = () => {
         }
       />
       <MemoryDialog />
-      <AgentProfileDialog />
+      <OnceOpened open={isAgentEditorOpen}>
+        <AgentProfileDialog />
+      </OnceOpened>
       <BtwSheet workspaceId={workspaceId} sessionId={sessionId} />
     </>
   );

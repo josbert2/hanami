@@ -14,7 +14,7 @@
 
 :root[data-pref-session-tabs="on"] {
   & .tabbar { align-items: center; }
-  & .tabbar-tabs { height: 60px; align-items: center; padding: 0 8px; box-shadow: none !important; border-radius: 0; background: none; }
+  & .tabbar-tabs { height: 46px; align-items: center; padding: 0 8px; box-shadow: none !important; border-radius: 0; background: none; }
   /* Todas del mismo ancho, abiertas o no: cambia el fondo, nunca el tamaño. */
   & .tabbar-tab, & .tabbar-tab[aria-selected="true"] { flex: 0 0 172px; min-width: 0; height: 32px; padding: 0 6px 0 10px; gap: 9px; border-radius: var(--tabbar-radius); }
   & .tabbar-tab { color: var(--dim); font-weight: 500; transition: color 120ms ease, background-color 120ms ease; }

@@ -191,117 +191,6 @@ dialog.bot-tpl {
   dialog.bot-tpl .bot-tpl-detail { display: none; }
 }
 
-/* «Nuevo grupo» (components/bots/bot-group-dialog.tsx), como el de Orca. */
-.bot-group-dialog { width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 24px; background: #1c1c1c; color: #f5f5f4; font-family: Inter, system-ui, sans-serif; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
-.bot-group-dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
-.bot-group-dialog[open] { animation: bot-group-in 180ms ease-out; }
-@keyframes bot-group-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
-@media (prefers-reduced-motion: reduce) { .bot-group-dialog[open] { animation: none; } }
-.bot-group-dialog form { position: relative; display: grid; padding: 24px; }
-.bot-group-dialog h2 { margin: 0; font-size: 17px; font-weight: 600; }
-.bot-group-sub { margin: 6px 0 0; font-size: 13.5px; color: rgba(245, 245, 244, 0.55); }
-.bot-group-close { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 10px; background: transparent; color: rgba(245, 245, 244, 0.55); cursor: pointer; }
-.bot-group-close:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
-.bot-group-close svg { width: 16px; height: 16px; }
-.bot-group-avatar { display: grid; place-items: center; height: 100px; margin-top: 20px; }
-.bot-group-empty-face { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, 0.18); color: rgba(245, 245, 244, 0.6); }
-.bot-group-empty-face svg { width: 30px; height: 30px; }
-.bot-group-name { margin-top: 18px; padding: 8px 0 12px; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.2); background: transparent; outline: none; text-align: center; font: 600 24px Inter, system-ui, sans-serif; color: #f5f5f4; }
-.bot-group-name::placeholder { font-weight: 400; color: rgba(245, 245, 244, 0.4); }
-.bot-group-name:focus { border-bottom-color: rgba(255, 255, 255, 0.5); }
-.bot-group-label { display: flex; justify-content: space-between; margin: 22px 0 8px; font-size: 14px; font-weight: 500; }
-.bot-group-label span { font-size: 12.5px; font-weight: 400; color: rgba(245, 245, 244, 0.5); }
-.bot-group-members { display: grid; gap: 4px; max-height: 240px; overflow-y: auto; }
-.bot-group-member { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 8px; border: 1px solid transparent; border-radius: 12px; background: transparent; text-align: left; font: 400 13.5px Inter, system-ui, sans-serif; color: #f5f5f4; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; }
-.bot-group-member:hover { background: rgba(255, 255, 255, 0.04); }
-.bot-group-member[aria-checked="true"] { background: #262626; border-color: rgba(255, 255, 255, 0.1); }
-.bot-group-member-face { position: relative; width: 28px; height: 28px; flex: none; border-radius: 9px; }
-.bot-group-member-face img { width: 100%; height: 100%; display: block; border-radius: 9px; }
-.bot-group-check { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #f5f5f4; box-shadow: 0 0 0 2px #262626; }
-.bot-group-check svg { width: 14px; height: 14px; fill: #1a1a1a; }
-.bot-group-foot { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
-.bot-group-hint, .bot-group-error { flex: 1; margin: 0; font-size: 12.5px; color: rgba(245, 245, 244, 0.5); }
-.bot-group-error { color: #f28b82; }
-.bot-group-cancel, .bot-group-create { height: 34px; padding: 0 14px; border: 0; border-radius: 10px; font: 500 13.5px Inter, system-ui, sans-serif; cursor: pointer; }
-.bot-group-cancel { background: transparent; color: #f5f5f4; }
-.bot-group-cancel:hover { background: rgba(255, 255, 255, 0.06); }
-.bot-group-create { background: #f5f5f4; color: #1a1a1a; }
-.bot-group-create:disabled { background: rgba(255, 255, 255, 0.12); color: rgba(245, 245, 244, 0.4); cursor: default; }
-
-/* Mascotas encimadas de un grupo: en el modal, en la barra y arriba de su sala. */
-.bot-group-faces { position: relative; display: block; flex: none; }
-.bot-group-face { position: absolute; display: block; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 2px var(--faces-ring, #1c1c1c); }
-.bot-group-face img { width: 100%; height: 100%; display: block; }
-.bot-group-faces.is-lg { width: 112px; height: 100px; }
-.bot-group-faces.is-lg .bot-group-face { width: 72px; height: 72px; }
-.bot-group-faces.is-lg[data-count="1"] .bot-group-face { left: 16px; top: 12px; width: 80px; height: 80px; }
-.bot-group-faces.is-lg[data-count="2"] .bot-group-face:nth-child(1) { left: 0; bottom: 0; z-index: 2; }
-.bot-group-faces.is-lg[data-count="2"] .bot-group-face:nth-child(2) { right: 0; top: 0; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face { width: 60px; height: 60px; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face:nth-child(1) { left: 0; bottom: 0; z-index: 3; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face:nth-child(2) { right: 0; bottom: 0; z-index: 2; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face:nth-child(3) { left: 26px; top: 0; }
-.bot-group-faces.is-md { width: 44px; height: 44px; --faces-ring: #0d0d0d; }
-.bot-group-faces.is-sm { width: 34px; height: 34px; --faces-ring: #0d0d0d; }
-.bot-group-faces:is(.is-md, .is-sm) .bot-group-face { width: 66%; height: 66%; }
-.bot-group-faces:is(.is-md, .is-sm) .bot-group-face:nth-child(1) { left: 0; bottom: 0; z-index: 2; }
-.bot-group-faces:is(.is-md, .is-sm) .bot-group-face:nth-child(2) { right: 0; top: 0; }
-.bot-group-faces:is(.is-md, .is-sm) .bot-group-face:nth-child(3) { display: none; }
-.bot-group-faces:is(.is-md, .is-sm)[data-count="1"] .bot-group-face { width: 100%; height: 100%; }
-.messages .bot-intro.is-group .bot-group-faces { --faces-ring: #141414; }
-.bots-strip-item.is-group .bot-group-faces { margin: 0 auto; }
-.bots-menu.is-add { width: 210px; }
-.bots-strip-options svg { fill: currentColor; }
-
-/* Arreglo: una regla global le ponía borde blanco al check. */
-.bot-group-check svg path { stroke: none; fill: #141414; }
-
-/* Movimiento del modal de grupo: las mascotas entran con un pop y se reacomodan al elegir otra; el check aparece con
-   rebote; el nombre subraya al enfocar. */
-.bot-group-faces.is-lg { width: 120px; height: 104px; }
-.bot-group-faces.is-lg .bot-group-face,
-.bot-group-faces.is-lg[data-count] .bot-group-face:nth-child(n) { left: 24px; top: 16px; right: auto; bottom: auto; width: 72px; height: 72px; transition: translate 320ms cubic-bezier(0.34, 1.4, 0.64, 1), scale 320ms cubic-bezier(0.34, 1.4, 0.64, 1); animation: bot-face-pop 360ms cubic-bezier(0.34, 1.5, 0.64, 1) both; }
-.bot-group-faces.is-lg[data-count="1"] .bot-group-face { scale: 1.1; }
-.bot-group-faces.is-lg[data-count="2"] .bot-group-face:nth-child(1) { translate: -20px 10px; z-index: 2; }
-.bot-group-faces.is-lg[data-count="2"] .bot-group-face:nth-child(2) { translate: 20px -10px; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face { scale: 0.86; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face:nth-child(1) { translate: -26px 12px; z-index: 3; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face:nth-child(2) { translate: 26px 12px; z-index: 2; }
-.bot-group-faces.is-lg[data-count="3"] .bot-group-face:nth-child(3) { translate: 0 -16px; }
-@keyframes bot-face-pop { from { opacity: 0; scale: 0.4; } }
-.bot-group-empty-face { animation: bot-face-fade 220ms ease-out both; }
-@keyframes bot-face-fade { from { opacity: 0; transform: scale(0.85); } }
-.bot-group-check { animation: bot-check-pop 300ms cubic-bezier(0.34, 1.6, 0.64, 1) both; }
-@keyframes bot-check-pop { from { opacity: 0; transform: scale(0.2) rotate(-30deg); } }
-.bot-group-member { transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 120ms ease-out; }
-.bot-group-member:active { transform: scale(0.985); }
-.bot-group-member-face img { transition: transform 200ms cubic-bezier(0.34, 1.5, 0.64, 1); }
-.bot-group-member[aria-checked="true"] .bot-group-member-face img { transform: scale(1.06); }
-.bot-group-members .bot-group-member { animation: bot-member-in 260ms ease-out both; }
-.bot-group-members .bot-group-member:nth-child(2) { animation-delay: 40ms; }
-.bot-group-members .bot-group-member:nth-child(3) { animation-delay: 80ms; }
-.bot-group-members .bot-group-member:nth-child(n + 4) { animation-delay: 120ms; }
-@keyframes bot-member-in { from { opacity: 0; transform: translateY(6px); } }
-.bot-group-name { border-bottom-color: rgba(255, 255, 255, 0.14); background: linear-gradient(#f5f5f4, #f5f5f4) center bottom / 0% 1px no-repeat; transition: background-size 260ms ease-out; }
-.bot-group-name:focus { background-size: 100% 1px; }
-.bot-group-create { transition: background-color 180ms ease-out, color 180ms ease-out, transform 120ms ease-out; }
-.bot-group-create:not(:disabled):active, .bot-group-cancel:active { transform: scale(0.97); }
-.bot-group-label span { animation: bot-face-fade 180ms ease-out both; }
-
-/* Menús de Bots: el submenú entra desde el costado; los grupos de la barra aparecen suaves. */
-.bots-menu.is-sub { animation: bots-sub-in 160ms ease-out both; }
-@keyframes bots-sub-in { from { opacity: 0; transform: translateX(-6px); } }
-.bots-list-bot.is-group, .bots-strip-item.is-group { animation: bot-member-in 260ms ease-out both; }
-.bots-strip-item:active .bots-strip-mascot, .bots-strip-item:active .bot-group-faces { transform: scale(0.94); }
-.bots-strip-mascot, .bots-strip-item .bot-group-faces { transition: transform 160ms ease-out; }
-.bots-strip-item:hover .bots-strip-mascot, .bots-strip-item:hover .bot-group-faces { transform: translateY(-2px); }
-
-@media (prefers-reduced-motion: reduce) {
-  .bot-group-face, .bot-group-check, .bot-group-empty-face, .bot-group-members .bot-group-member, .bots-menu.is-sub, .bots-list-bot.is-group, .bots-strip-item.is-group, .bot-group-label span { animation: none !important; }
-  .bot-group-face { transition: none !important; }
-}
-.bot-group-member-face .bot-group-check { width: 17px; height: 17px; border-radius: 999px !important; overflow: hidden; padding: 0; }
-.bot-group-member[aria-checked="true"] { border-color: rgba(212, 243, 107, 0.35); background: rgba(212, 243, 107, 0.06); }
 
 /* Conectores del bot (como Orca): estado vacío con cuatro logos, lista y el diálogo «Agregar a <bot>». */
 .bot-app-logo { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #f5f5f4; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
@@ -518,8 +407,6 @@ dialog.bot-create .bot-create-linked strong { display: block; margin-bottom: 2px
 img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit: contain; }
 
 /* Bots en el menú «@» del composer: su mascota sobre su color, del tamaño de los avatares de agente. */
-.menu-icon .menu-bot { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; }
-.menu-icon .menu-bot[src*="/mascotas/trazo/"] { padding: 2px; object-fit: contain; }
 
 /* Conectores en tarjetas: título con «+ Agregar» a la derecha y una tarjeta por conector con su estado y chevron. */
 .bot-connectors-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 4px 10px; }

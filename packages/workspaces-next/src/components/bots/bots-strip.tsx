@@ -1,6 +1,6 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, workspacesQuery } from "@/api/queries";
@@ -18,15 +18,18 @@ import { useCurrentSessionId, useCurrentWorkspaceId } from "@/hooks/use-current-
 import { LAST_SESSIONS_KEY, useSessionTabsStore } from "@/components/thread/session-tabs-store";
 import { useRunsStore } from "@/live/runs-store";
 import { relativeTime } from "@/utils/relative-time";
-import { type BotMenuAnchor, BotContextMenu } from "./bot-context-menu";
-import { BotCreateDialog } from "./bot-create-dialog";
+import type { BotMenuAnchor } from "./bot-context-menu";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
 import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
 import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel, useBotCreateRequest } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import { useDragOrder } from "./use-drag-order";
 import type { BotDraft } from "./bot-templates";
-import { BotTemplatesDialog } from "./bot-templates-dialog";
+
+// The menu and the create dialogs load when they open.
+const BotContextMenu = lazy(() => import("./bot-context-menu").then((module) => ({ default: module.BotContextMenu })));
+const BotCreateDialog = lazy(() => import("./bot-create-dialog").then((module) => ({ default: module.BotCreateDialog })));
+const BotTemplatesDialog = lazy(() => import("./bot-templates-dialog").then((module) => ({ default: module.BotTemplatesDialog })));
 
 // Barra lateral, variante 3 del mockup manual-20261120-barra: los bots como una fila de mascotas arriba, con un anillo
 // de estado (ámbar te necesita, lima trabajando), y debajo la lista de workspaces. Son dos cosas separadas.
@@ -495,10 +498,12 @@ export const BotsStrip = () => {
           <PlusIcon />
         </button>
       </div>
+      <Suspense fallback={null}>
       {menu ? <BotContextMenu anchor={menu} onClose={() => setMenu(null)} /> : null}
       {modal?.kind === "create" && <BotCreateDialog key={modal.draft?.fromWorkspace?.id ?? modal.draft?.name ?? "blank"} initial={modal.draft} onClose={() => setModal(null)} onTemplates={() => setModal({ kind: "templates" })} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "group" && <BotGroupDialog onClose={() => setModal(null)} onCreated={(workspaceId) => void goTo(workspaceId)} />}
       {modal?.kind === "templates" && <BotTemplatesDialog onClose={() => setModal(null)} onPick={(draft) => setModal({ kind: "create", draft })} />}
+      </Suspense>
     </>
   );
 };

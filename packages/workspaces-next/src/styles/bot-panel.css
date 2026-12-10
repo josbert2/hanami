@@ -1,7 +1,5 @@
 /* Panel de un bot en el panel lateral (components/bots/bot-surface.tsx), como el de Orca: pestañas arriba, tarjetas
    rounded-3xl con filas, compositor abajo. Se muestra cuando el panel está en la superficie «bot». */
-.dev-pane .surface-bot { display: none; }
-.dev-pane[data-surface="bot"] .surface-bot { display: flex; }
 .surface-bot {
   flex: 1;
   min-height: 0;
@@ -104,12 +102,8 @@
 
 /* Como en Orca: el panel del bot es una columna angosta, sus pestañas van arriba del todo (sin la fila de superficies)
    y el chat del bot tiene fondo liso, sin la decoración de los workspaces. */
-.main.has-dev > .dev-pane[data-surface="bot"] { flex-basis: clamp(420px, 34vw, 580px); }
-.dev-pane[data-surface="bot"] > .surface-head { display: none; }
 .surface-bot .bot-panel-close { display: grid; place-items: center; width: 30px; height: 30px; margin-left: auto; border-radius: 999px; color: rgba(245, 245, 244, 0.5); flex: none; }
 .surface-bot .bot-panel-close:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
-.thread.is-bot { background: #141414; }
-:root:root .thread.is-bot::before { display: none; }
 .surface-bot .bot-panel-share { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px; font-size: 13px; font-weight: 500; transition: background-color 150ms ease-out; }
 .surface-bot .bot-panel-share:hover { background: rgba(255, 255, 255, 0.05); }
 .surface-bot .bot-panel-crumbs { padding-block: 14px; }

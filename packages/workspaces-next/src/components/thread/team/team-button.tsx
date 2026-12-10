@@ -4,10 +4,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { setTeamSize, type TeamAgent, teamQueryKey } from "@/api/team";
 import { Face, badgeOf } from "./team-chat";
 import { agentFace } from "./team-names";
-import { TeamOffice } from "./team-office";
 import { useTeamOfficeStore } from "./team-office-store";
+import { Suspense, lazy } from "react";
 import { useTeam } from "./use-team";
 import { useTeamNotices } from "./use-team-notices";
+
+// The office (its map and studio) loads when it opens.
+const TeamOffice = lazy(() => import("./team-office").then((module) => ({ default: module.TeamOffice })));
 
 // Agentes de la sesión, next to Plan: their faces with the tab's state signals. A click opens the team office (map and
 // chat) as its own screen; «Volver al chat» brings the session back.
@@ -52,6 +55,7 @@ export const TeamButton = ({ workspaceId, workspaceName, sessionId }: { workspac
         ) : null}
       </button>
       {isOfficeOpen && isOfficeReady ? (
+        <Suspense fallback={null}>
         <TeamOffice
           workspaceId={workspaceId}
           workspaceName={workspaceName}
@@ -62,6 +66,7 @@ export const TeamButton = ({ workspaceId, workspaceName, sessionId }: { workspac
           onResize={(size) => void setTeamSize(sessionId, workspaceId, size).then((next) => queryClient.setQueryData(teamQueryKey(sessionId), next))}
           onClose={closeOffice}
         />
+        </Suspense>
       ) : null}
     </div>
   );

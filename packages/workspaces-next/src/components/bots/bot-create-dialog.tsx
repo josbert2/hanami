@@ -5,6 +5,7 @@ import { workspacesQuery } from "@/api/queries";
 import { FolderIcon, TickIcon } from "./bot-icons";
 import type { BotDraft } from "./bot-templates";
 import { mascotSrc } from "./bots-query";
+import "@/styles/bot-create.css";
 
 // Modal «Nuevo bot» (como el de Orca): mascota en carrusel con color de fondo, o una imagen propia (subir, arrastrar o
 // pegar), nombre, descripción y con qué agente corre. Crea la carpeta del bot en ~/bots y lo suma a la fila de la barra.

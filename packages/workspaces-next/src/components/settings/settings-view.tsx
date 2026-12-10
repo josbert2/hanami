@@ -5,6 +5,7 @@ import { readStoredText } from "@/utils/read-stored-text";
 import { savePref } from "@/utils/save-pref";
 import { SettingsMarkup } from "./settings-markup";
 import { SettingsSearchDialog } from "./settings-search-dialog";
+import "@/styles/vault.css";
 
 export const SettingsView = () => {
   const [section, setSection] = useState(() => readStoredText(SETTINGS_SECTION_STORAGE_KEY) || "general");

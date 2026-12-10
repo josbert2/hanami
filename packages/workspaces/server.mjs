@@ -3939,7 +3939,12 @@ setInterval(() => {
   if (changed) broadcast({ type: "lens", connections: lensConnections() });
 }, 3000).unref();
 // Workspaces with no activity for archiveIdleHours go to «Archivados» by themselves; the next run brings them back.
+// Never the ones in a chat group: a sub-workspace lives in its parent's group, and grouped work stays in view.
+// Nor the ones open as tabs: the app reports them (POST /api/open-tabs) every few minutes while it's open.
 const ARCHIVE_IDLE_CHECK_MS = 10 * 60_000;
+const OPEN_TAB_GRACE_MS = 15 * 60_000;
+const openInTabs = new Map();
+const isOpenInTabs = (workspaceId) => (openInTabs.get(workspaceId) ?? 0) > Date.now() - OPEN_TAB_GRACE_MS;
 const archiveIdleWorkspaces = () => {
   const { archiveIdleHours } = readSettings();
   if (!archiveIdleHours) return;
@@ -3948,7 +3953,7 @@ const archiveIdleWorkspaces = () => {
   const workspaces = readWorkspaces();
   let changed = false;
   for (const workspace of workspaces) {
-    if (workspace.archived || workspace.pinned || workspace.scratch || workspace.temporal || live.has(workspace.id)) continue;
+    if (workspace.archived || workspace.pinned || workspace.scratch || workspace.temporal || workspace.chatGroup || live.has(workspace.id) || isOpenInTabs(workspace.id)) continue;
     const lastSeen = Math.max(sessionActivity(workspace.path).lastActivity, workspace.activeAt ?? 0, Date.parse(workspace.createdAt ?? "") || 0);
     if (lastSeen > cutoff) continue;
     Object.assign(workspace, { archived: true, autoArchived: true });
@@ -5670,6 +5675,22 @@ const route = async (request, response) => {
       broadcast({ type: "pedidos", workspaceId: workspace.id });
     }
     return sendJson(response, 201, { pedido, started, tokens: ported.tokens, port: ported.file });
+  }
+
+  // The workspaces open as tabs in the app: they never go to «Archivados» by themselves, and one that already went
+  // (on its own, not by hand) comes back.
+  if (parts[1] === "open-tabs" && method === "POST") {
+    const { workspaceIds } = await readBody(request);
+    const ids = new Set(Array.isArray(workspaceIds) ? workspaceIds.filter((id) => typeof id === "string") : []);
+    for (const id of ids) openInTabs.set(id, Date.now());
+    const workspaces = readWorkspaces();
+    const back = workspaces.filter((workspace) => ids.has(workspace.id) && workspace.archived && workspace.autoArchived);
+    for (const workspace of back) Object.assign(workspace, { archived: false, autoArchived: false, activeAt: Date.now() });
+    if (back.length) {
+      writeWorkspaces(workspaces);
+      broadcast({ type: "workspaces" });
+    }
+    return sendJson(response, 200, { ok: true });
   }
 
   if (parts[1] === "tabs") {

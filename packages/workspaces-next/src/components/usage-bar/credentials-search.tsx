@@ -12,6 +12,7 @@ import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
 import { useNow } from "@/hooks/use-now";
 import { useLiveEvent } from "@/live/use-live-event";
 import "@/styles/credentials-search.css";
+import "@/styles/vault.css";
 
 // «Credenciales» in the usage bar, next to Nala: a modal to find any saved login (the vault: each workspace's and the
 // personal ones) and copy its user or password without going to Ajustes → Contraseñas. The current workspace's go first.

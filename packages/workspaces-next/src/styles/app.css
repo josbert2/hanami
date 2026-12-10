@@ -8,13 +8,10 @@
 @import "./px0.css";
 @import "./diff-comment.css";
 @import "./nala-corner.css";
-@import "./usage-bar.css";
 @import "./sidebar-v3.css";
-@import "./bot-create.css";
+@import "./bot-group.css";
 @import "./bot-thread.css";
 @import "./sync-toast.css";
-@import "./bot-panel.css";
-@import "./nala-view.css";
 
 /* The legacy root font is 14px, so Tailwind's rem scale would come out 12% small: spacing, text and radii in px. */
 @theme {

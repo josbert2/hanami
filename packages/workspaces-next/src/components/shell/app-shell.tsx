@@ -19,19 +19,23 @@ import { useNewSessionShortcut } from "./use-new-session-shortcut";
 import { useActivityRefresh } from "@/components/sidebar/use-activity-refresh";
 import { useRemoteCommitsNotice } from "@/components/sync-dot/use-remote-commits-notice";
 import { CurrentView } from "./current-view";
-import { ProfileDialog } from "@/components/dialogs/profile-dialog";
+import { useDialogsStore } from "@/components/dialogs/dialogs-store";
+import { OnceOpened } from "@/components/dialogs/once-opened";
 import { useProfileShortcuts } from "./use-profile-shortcuts";
 import { useSidebarToggleShortcut } from "./use-sidebar-toggle";
-import { UsageBar } from "@/components/usage-bar/usage-bar";
 import { SecureSendDialog } from "@/components/send/secure-send-dialog";
 import { useChatBackdropRotation } from "@/components/settings/appearance/use-chat-backdrop-rotation";
 import { useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 
 // The theme editor floats over the app (Ajustes → Temas → «Crear tema»); loaded only when opened.
+// Off by default (Ajustes → Apariencia): its lofi player and animated icons load only when it is on.
+const UsageBar = lazy(() => import("@/components/usage-bar/usage-bar").then((module) => ({ default: module.UsageBar })));
+const ProfileDialog = lazy(() => import("@/components/dialogs/profile-dialog").then((module) => ({ default: module.ProfileDialog })));
 const TemaPanel = lazy(() => import("@/components/views/tema/tema-view").then((module) => ({ default: module.TemaPanel })));
 
 export const AppShell = () => {
   const currentView = useCurrentView();
+  const isProfileEditorOpen = useDialogsStore((store) => store.isProfileEditorOpen);
   useBodyView(currentView);
   useNewSessionShortcut();
   useRemoteCommitsNotice();
@@ -58,10 +62,16 @@ export const AppShell = () => {
         <GlassBackdrop />
         <AfkLayer />
         <CommandPalette />
-        <ProfileDialog />
+        <OnceOpened open={isProfileEditorOpen}>
+          <ProfileDialog />
+        </OnceOpened>
         <NalaCorner />
       </div>
-      {isUsageBarOn ? <UsageBar /> : null}
+      {isUsageBarOn ? (
+        <Suspense fallback={null}>
+          <UsageBar />
+        </Suspense>
+      ) : null}
       <SecureSendDialog />
       {isTemaOpen ? (
         <Suspense fallback={null}>

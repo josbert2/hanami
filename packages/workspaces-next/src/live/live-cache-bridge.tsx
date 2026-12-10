@@ -7,6 +7,7 @@ import { isBackgroundTask, isLensConnection, isPermission, isRun, isSyncStatus, 
 import { useLensConnectionsStore } from "./lens-connections-store";
 import { useRunsStore } from "./runs-store";
 import { useLiveEvent } from "./use-live-event";
+import { useReportOpenTabs } from "./use-report-open-tabs";
 import { useSyncArrivedNotice } from "./use-sync-arrived-notice";
 
 // Live events that update data the app already holds, so nothing has to refetch.
@@ -14,6 +15,7 @@ export const LiveCacheBridge = () => {
   const queryClient = useQueryClient();
   const runsStore = useRunsStore.getState();
   useSyncArrivedNotice();
+  useReportOpenTabs();
 
   useLiveEvent("sync", (event) => {
     if (isSyncStatus(event.status)) queryClient.setQueryData(syncStatusQuery.queryKey, event.status);

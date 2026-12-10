@@ -56,6 +56,8 @@ import {
   openBotPanel,
   useBotPanelStore,
 } from "./bots-query";
+import "@/styles/bot-create.css";
+import "@/styles/bot-panel.css";
 
 // El panel de un bot (como en Orca): vive en el panel lateral, al lado del chat que estés mirando. Inicio (qué tiene
 // en curso, sus automatizaciones y un compositor para pedirle algo), Conectores, Chats, Archivos y sus Ajustes.

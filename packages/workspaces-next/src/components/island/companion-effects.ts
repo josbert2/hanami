@@ -1,5 +1,6 @@
 import type { AppearanceKey } from "@/components/settings/appearance/appearance-store";
-import { BALL_PRESETS, type BallPreset } from "@/vendor/crystalized-ball/CrystalizedBall";
+import { BALL_PRESETS } from "@/vendor/crystalized-ball/ball-presets";
+import type { BallPreset } from "@/vendor/crystalized-ball/CrystalizedBall";
 import { readCompanionTune } from "./companion-tune";
 
 export type EffectValue = number | boolean | string | string[];

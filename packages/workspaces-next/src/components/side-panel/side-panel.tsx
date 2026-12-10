@@ -1,23 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect } from "react";
+import { lazy, useCallback, useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { workspacesQuery } from "@/api/queries";
+import { OnceOpened } from "@/components/dialogs/once-opened";
 import { useCurrentWorkspaceId } from "@/hooks/use-current-workspace";
-import { AgentsSurface } from "./agents-surface";
-import { BotSurface } from "@/components/bots/bot-surface";
 import { BrowserPreview } from "./browser-preview";
 import { DevResizer } from "./dev-resizer";
-import { DeviceSurface } from "./device-surface";
-import { DiffSurface } from "./diff-surface";
 import { FilesSurface } from "./files-surface";
-import { GithubSurface } from "./github-surface";
 import { HistorySurface } from "./history-surface";
-import { MockupsSurface } from "./mockups-surface";
-import { MusicSurface } from "./ocio/music-surface";
 import { useOcio } from "./ocio/use-ocio";
-import { VideoSurface } from "./ocio/video-surface";
-import { WaterSurface } from "./ocio/water-surface";
 import { ReferencesSurface } from "./references-surface";
 import { terminalsQuery } from "./side-panel-queries";
 import { useSidePanelStore } from "./side-panel-store";
@@ -34,11 +26,23 @@ export interface SidePanelProps {
 }
 
 const NO_REFERENCE_IDS: number[] = [];
+
+// Surfaces that load the first time they open (and stay mounted after, like the rest).
+const AgentsSurface = lazy(() => import("./agents-surface").then((module) => ({ default: module.AgentsSurface })));
+const BotSurface = lazy(() => import("@/components/bots/bot-surface").then((module) => ({ default: module.BotSurface })));
+const DeviceSurface = lazy(() => import("./device-surface").then((module) => ({ default: module.DeviceSurface })));
+const DiffSurface = lazy(() => import("./diff-surface").then((module) => ({ default: module.DiffSurface })));
+const GithubSurface = lazy(() => import("./github-surface").then((module) => ({ default: module.GithubSurface })));
+const MockupsSurface = lazy(() => import("./mockups-surface").then((module) => ({ default: module.MockupsSurface })));
+const MusicSurface = lazy(() => import("./ocio/music-surface").then((module) => ({ default: module.MusicSurface })));
+const VideoSurface = lazy(() => import("./ocio/video-surface").then((module) => ({ default: module.VideoSurface })));
+const WaterSurface = lazy(() => import("./ocio/water-surface").then((module) => ({ default: module.WaterSurface })));
+
 const TERMINAL_SURFACES: Surface[] = ["terminal", "browser"];
 
 // The thread's side pane (legacy "dev-pane"): the surfaces grid and tabs, and every surface (browser, terminal, files,
-// diff, GitHub, mockups, references, history, device, agents and Ocio). Each surface is always in the DOM, like the
-// legacy; the CSS shows the one in data-surface, and a surface reads its data when it's opened.
+// diff, GitHub, mockups, references, history, device, agents and Ocio). Each surface stays in the DOM once it has
+// opened, like the legacy; the CSS shows the one in data-surface, and a surface reads its data when it's opened.
 export const SidePanel = ({
   usedReferenceIds = NO_REFERENCE_IDS,
   onUseReference,
@@ -94,10 +98,18 @@ export const SidePanel = ({
           workspaceName={workspace?.name ?? ""}
           isActive={isActive("files")}
         />
-        <DiffSurface workspaceId={workspaceId} isActive={isActive("diff")} />
-        <AgentsSurface workspaceId={workspaceId} isActive={isActive("agents")} />
-        <GithubSurface workspaceId={workspaceId} isActive={isActive("github")} />
-        <MockupsSurface workspaceId={workspaceId} isActive={isActive("mockups")} />
+        <OnceOpened open={isActive("diff")}>
+          <DiffSurface workspaceId={workspaceId} isActive={isActive("diff")} />
+        </OnceOpened>
+        <OnceOpened open={isActive("agents")}>
+          <AgentsSurface workspaceId={workspaceId} isActive={isActive("agents")} />
+        </OnceOpened>
+        <OnceOpened open={isActive("github")}>
+          <GithubSurface workspaceId={workspaceId} isActive={isActive("github")} />
+        </OnceOpened>
+        <OnceOpened open={isActive("mockups")}>
+          <MockupsSurface workspaceId={workspaceId} isActive={isActive("mockups")} />
+        </OnceOpened>
         <ReferencesSurface
           workspace={workspace}
           usedReferenceIds={usedReferenceIds}
@@ -108,11 +120,21 @@ export const SidePanel = ({
           isActive={isActive("history")}
           onOpenSession={openSession}
         />
-        <MusicSurface />
-        <WaterSurface />
-        <VideoSurface />
-        <DeviceSurface isActive={isActive("device")} />
-        <BotSurface isActive={isActive("bot")} />
+        <OnceOpened open={isActive("music")}>
+          <MusicSurface />
+        </OnceOpened>
+        <OnceOpened open={isActive("water")}>
+          <WaterSurface />
+        </OnceOpened>
+        <OnceOpened open={isActive("video")}>
+          <VideoSurface />
+        </OnceOpened>
+        <OnceOpened open={isActive("device")}>
+          <DeviceSurface isActive={isActive("device")} />
+        </OnceOpened>
+        <OnceOpened open={isActive("bot")}>
+          <BotSurface isActive={isActive("bot")} />
+        </OnceOpened>
         <BrowserPreview />
         <TerminalPanel workspaceId={workspaceId} />
       </section>

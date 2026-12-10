@@ -2,7 +2,9 @@ import { CategoryDialog } from "@/components/sidebar/category-dialog";
 import { NewWorktreeDialog } from "@/components/sidebar/new-worktree-dialog";
 import { ConfirmDialog } from "@/components/dialogs/confirm-dialog";
 import { WorkspaceDialog } from "@/components/dialogs/workspace-dialog";
-import { WorkspaceSettingsDialog } from "@/components/dialogs/workspace-settings-dialog";
+import { lazy } from "react";
+import { useDialogsStore } from "@/components/dialogs/dialogs-store";
+import { OnceOpened } from "@/components/dialogs/once-opened";
 import { useAgentationStore } from "@/components/settings/integrations/agentation-store";
 import { WorkspaceList } from "@/components/sidebar/workspace-list";
 import { BotsStrip } from "@/components/bots/bots-strip";
@@ -14,6 +16,8 @@ import { SentTasksWatcher } from "@/components/thread/checklist/sent-task-store"
 import { Tooltip } from "@/components/tooltip/tooltip";
 import { NewWorkspaceSplit } from "./new-workspace-split";
 import { SidebarNavFoot, SidebarNavHead, useIsSidebarNav } from "./sidebar-nav";
+
+const WorkspaceSettingsDialog = lazy(() => import("@/components/dialogs/workspace-settings-dialog").then((module) => ({ default: module.WorkspaceSettingsDialog })));
 
 const AgentationStatus = () => {
   const isConnected = useAgentationStore((state) => state.isConnected);
@@ -27,6 +31,7 @@ const AgentationStatus = () => {
 
 export const Sidebar = () => {
   const isSidebarNav = useIsSidebarNav();
+  const isSettingsOpen = useDialogsStore((store) => Boolean(store.settingsWorkspaceId));
   return (
     <aside className={isSidebarNav ? "sidebar has-nav" : "sidebar"}>
       {isSidebarNav ? <SidebarNavHead /> : <NewWorkspaceSplit />}
@@ -37,7 +42,9 @@ export const Sidebar = () => {
       </div>
       {isSidebarNav ? <SidebarNavFoot /> : null}
       <WorkspaceDialog />
-      <WorkspaceSettingsDialog />
+      <OnceOpened open={isSettingsOpen}>
+        <WorkspaceSettingsDialog />
+      </OnceOpened>
       <ConfirmDialog />
       <CategoryDialog />
       <NewWorktreeDialog />

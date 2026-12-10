@@ -1,7 +1,6 @@
-import { useEffect, useRef } from "react";
+import { Suspense, lazy, useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { TabBackground } from "@/api/types";
-import { GradientCanvas } from "./gradient-tab-canvas";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
 import { readEmberOptions } from "@/components/settings/tabs-ember/read-ember-options";
 import "@/vendor/glyph-ember.js";
@@ -16,6 +15,9 @@ interface GlyphEmberApi {
   BASE: Record<string, string | number | boolean>;
   PRESETS: Record<string, Record<string, string | number | boolean>>;
 }
+// The gradient engine (vendor/gradientes) only loads when a tab background uses it.
+const GradientCanvas = lazy(() => import("./gradient-tab-canvas").then((module) => ({ default: module.GradientCanvas })));
+
 declare global {
   interface Window {
     GlyphEmber?: GlyphEmberApi;
@@ -98,7 +100,9 @@ export const TabStripEmber = ({ override = null }: { override?: TabBackground | 
       {isSolidSource ? (
         <span className={`tab-strip-ember is-solid${isLightSolid ? " is-light" : ""}`} aria-hidden="true" style={{ background: solidColor, opacity: opacity / 100 }} />
       ) : isGradientSource ? (
-        <GradientCanvas type={gradientType} presetName={gradientPreset} speed={gradientSpeed} className="tab-strip-ember is-gradient" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
+        <Suspense fallback={null}>
+          <GradientCanvas type={gradientType} presetName={gradientPreset} speed={gradientSpeed} className="tab-strip-ember is-gradient" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
+        </Suspense>
       ) : (
         <canvas ref={canvasRef} className="tab-strip-ember" aria-hidden="true" style={{ opacity: opacity / 100, filter: blur ? `blur(${blur}px)` : undefined }} />
       )}

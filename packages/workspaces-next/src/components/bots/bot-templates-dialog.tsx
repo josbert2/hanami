@@ -4,6 +4,7 @@ import { apiRequest } from "@/api/client";
 import { AddIcon, CalendarIcon, CategoryIcon, CloseIcon, CodeIcon, CopyIcon, DocumentIcon, FlashIcon, LinkIcon, RocketIcon, SearchIcon, SupportIcon } from "./bot-icons";
 import { mascotSrc } from "./bots-query";
 import { BOT_TEMPLATES, type BotDraft, type BotTemplate, draftOf, TEMPLATE_CATEGORIES, type TemplateCategory } from "./bot-templates";
+import "@/styles/bot-create.css";
 
 // Modal «Plantillas de bots» (como el de Orca): a la izquierda buscar, filtrar por categoría y elegir; a la derecha el
 // detalle de la plantilla, con un ejemplo de lo que dice en su chat, qué hace primero y con qué viene. «Usar plantilla»

@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { appearanceText, useAppearanceStore } from "@/components/settings/appearance/appearance-store";
-import CrystalizedBall, { BALL_PRESETS, type BallPreset, type CrystalizedBallProps } from "@/vendor/crystalized-ball/CrystalizedBall";
-import WebThreads from "@/vendor/web-threads/WebThreads";
-import SoftAurora from "@/vendor/soft-aurora/SoftAurora";
-import Orb from "@/vendor/orb/Orb";
+import { BALL_PRESETS } from "@/vendor/crystalized-ball/ball-presets";
+import type { BallPreset, CrystalizedBallProps } from "@/vendor/crystalized-ball/CrystalizedBall";
+
+// The effects are WebGL (ogl) and only show when a companion is picked: they load then, not with the app.
+const CrystalizedBall = lazy(() => import("@/vendor/crystalized-ball/CrystalizedBall"));
+const WebThreads = lazy(() => import("@/vendor/web-threads/WebThreads"));
+const SoftAurora = lazy(() => import("@/vendor/soft-aurora/SoftAurora"));
+const Orb = lazy(() => import("@/vendor/orb/Orb"));
 import { COMPANION_EFFECTS, companionEffect, configColors, effectKeys, configFlag, configNumber, configText, readEffectConfig, type CompanionEffect } from "./companion-effects";
 import "@/styles/mochi-companion.css";
 
@@ -274,8 +278,11 @@ export const CompanionOrb = ({ state, activity, extraPulse = 0 }: CompanionEffec
 };
 
 // Whichever effect is picked in Ajustes → Cerebro de Mochi → Compañero.
-export const CompanionEffectView = ({ kind, ...props }: CompanionEffectProps & { kind: string }) =>
-  kind === "threads" ? <CompanionThreads {...props} /> : kind === "aurora" ? <CompanionAurora {...props} /> : kind === "orb" ? <CompanionOrb {...props} /> : <CompanionBall {...props} />;
+export const CompanionEffectView = ({ kind, ...props }: CompanionEffectProps & { kind: string }) => (
+  <Suspense fallback={null}>
+    {kind === "threads" ? <CompanionThreads {...props} /> : kind === "aurora" ? <CompanionAurora {...props} /> : kind === "orb" ? <CompanionOrb {...props} /> : <CompanionBall {...props} />}
+  </Suspense>
+);
 
 // Ajustes → Cerebro de Mochi → Compañero: a live visual inside the corner bubble that reacts to the run: every new activity
 // kicks it, the state sets its pace, and the end of a run (done, permission, error) flashes its color.
