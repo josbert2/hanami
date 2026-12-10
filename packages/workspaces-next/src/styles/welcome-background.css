@@ -21,5 +21,7 @@
   -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent 100%); mask-image: linear-gradient(180deg, #000 55%, transparent 100%);
   animation: welcome-photo-in 600ms ease-out both;
 }
+/* The ASCII of Ajustes → Inicio, when it's on: it follows the pointer from window events. */
+.welcome-ascii.gradient-ascii-container { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 @keyframes welcome-photo-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .welcome-photo, .welcome-clouds { animation: none; } }
