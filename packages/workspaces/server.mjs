@@ -2207,7 +2207,10 @@ const commandPrefix = (command) => {
   if (RUN_SUBCOMMANDS.has(subcommand)) return words[2] && !words[2].startsWith("-") ? words.slice(0, 3).join(" ") : null;
   return `${program} ${subcommand}`;
 };
-const alwaysKeyOf = (toolName, input) => (toolName === "Bash" ? (commandPrefix(input?.command) ? `Bash:${commandPrefix(input.command)}` : null) : toolName);
+// An MCP tool is allowed for its whole server (mcp__chrome-devtools__): its tools come one after another (new_page,
+// click, take_screenshot…), and asking for each one made «Permitir siempre» look like it did nothing.
+const mcpServerKey = (toolName) => /^mcp__.+?__/.exec(toolName)?.[0] ?? toolName;
+const alwaysKeyOf = (toolName, input) => (toolName === "Bash" ? (commandPrefix(input?.command) ? `Bash:${commandPrefix(input.command)}` : null) : toolName.startsWith("mcp__") ? mcpServerKey(toolName) : toolName);
 const isAlwaysAllowed = (liveRun, toolName, input) => {
   const key = alwaysKeyOf(toolName, input);
   return Boolean(key) && sessionKeysOf(liveRun).some((sessionKey) => alwaysAllowedTools.get(sessionKey)?.has(key));
