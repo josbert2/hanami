@@ -7,6 +7,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { syncBotPrompts } from "./bot-prompts.mjs";
 import { mcpAuthState } from "./mcp-login.mjs";
+import { isWinkfoldMascot } from "./winkfold.mjs";
+
+// A pixel mascot (A1), a «trazo» drawing or a Winkfold avatar (wf:…, winkfold.mjs).
+const isMascot = (mascot) => typeof mascot === "string" && (/^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(mascot) || isWinkfoldMascot(mascot));
 
 const BOTS_FILE = join(homedir(), ".config", "react-scan-lens", "bots.json");
 // Los bots y grupos que quitaste a mano: el sync solo borra en las otras PCs los que están acá. Si un bot desaparece
@@ -123,7 +127,7 @@ export const draftFromLink = async (rawUrl) => {
     draft: {
       name,
       description: String(draft.description ?? "").replace(/\s+/g, " ").trim().slice(0, 500),
-      mascot: /^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(draft.mascot ?? "") ? draft.mascot : "A1",
+      mascot: isMascot(draft.mascot) ? draft.mascot : "A1",
       color: /^#[0-9a-f]{6}$/i.test(draft.color ?? "") ? draft.color : "#7dd3fc",
     },
   };
@@ -143,7 +147,7 @@ export const createBot = (body) => {
     id,
     name,
     description,
-    mascot: /^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(body.mascot ?? "") ? body.mascot : "A1",
+    mascot: isMascot(body.mascot) ? body.mascot : "A1",
     color: /^#[0-9a-f]{6}$/i.test(body.color ?? "") ? body.color : "#7dd3fc",
     agent,
     folder,
@@ -201,7 +205,9 @@ export const patchBot = (id, body) => {
     changes.name = name;
   }
   if (body.description !== undefined) changes.description = String(body.description).trim().slice(0, 500);
-  if (body.mascot !== undefined && /^(?:[A-Z]\d|trazo-[a-z0-9-]+)$/.test(body.mascot)) changes.mascot = body.mascot;
+  if (body.mascot !== undefined && isMascot(body.mascot)) changes.mascot = body.mascot;
+  // Elegir una mascota desde el panel deja de lado la foto subida (el archivo queda en la carpeta).
+  if (body.avatar === null) changes.avatar = undefined;
   if (body.color !== undefined && /^#[0-9a-f]{6}$/i.test(body.color)) changes.color = body.color;
   if (body.active !== undefined) changes.active = Boolean(body.active);
   // «Marcar como leído» desde el menú del bot: deja de esperarte.

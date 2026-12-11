@@ -477,3 +477,9 @@ img[src*="/mascotas/trazo/"] { box-sizing: border-box; padding: 14%; object-fit:
 .surface-bot .bot-login-dialog-open:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
 .surface-bot .bot-login-dialog-open:disabled { opacity: 0.5; cursor: default; }
 .surface-bot .bot-login-dialog-open svg { width: 14px; height: 14px; }
+
+/* Pestaña Winkfold: una sola ficha, que abre el selector (winkfold-picker.css). */
+dialog.bot-create .bot-create-main.is-winkfold { padding: 0; border: 0; cursor: pointer; transition: background-color 180ms ease-out, scale 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+dialog.bot-create .bot-create-main.is-winkfold:hover { scale: 1.03; }
+dialog.bot-create .bot-create-main.is-winkfold:active { scale: 0.97; }
+dialog.bot-create .bot-create-main.is-winkfold:focus-visible { outline: 2px solid #d4f36b; outline-offset: 3px; }

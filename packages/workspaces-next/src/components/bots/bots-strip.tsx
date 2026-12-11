@@ -21,10 +21,11 @@ import { relativeTime } from "@/utils/relative-time";
 import type { BotMenuAnchor } from "./bot-context-menu";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
 import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
-import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery, openBotPanel, useBotCreateRequest } from "./bots-query";
+import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botsQuery, openBotPanel, useBotCreateRequest } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import { useDragOrder } from "./use-drag-order";
 import type { BotDraft } from "./bot-templates";
+import { BotFace } from "./winkfold/winkfold-face";
 
 // The menu and the create dialogs load when they open.
 const BotContextMenu = lazy(() => import("./bot-context-menu").then((module) => ({ default: module.BotContextMenu })));
@@ -356,7 +357,7 @@ export const BotsStrip = () => {
               const label = state === "wait" ? `${bot.name} te necesita` : state === "work" ? `${bot.name} está trabajando` : `Abrir a ${bot.name}`;
               return (
                 <button key={bot.id} type="button" role="listitem" className="bots-compact-face" data-state={state} data-paused={bot.active === false || undefined} style={{ background: bot.color ?? BOT_DEFAULT_COLOR }} aria-label={label} data-tip={label} onContextMenu={openMenu(bot)} onClick={() => open.mutate(bot.id)}>
-                  <img src={botImage(bot)} alt="" />
+                  <BotFace bot={bot} />
                   {state === "wait" ? <i className="bots-compact-badge is-wait" aria-hidden="true">?</i> : state === "work" ? <i className="bots-compact-badge is-work" aria-hidden="true" /> : null}
                 </button>
               );
@@ -386,7 +387,7 @@ export const BotsStrip = () => {
               <div key={bot.id} role="listitem" className="bots-list-bot" data-state={stateOf(bot)} data-paused={bot.active === false || undefined} {...listDrag(bot.id)} onContextMenu={openMenu(bot)}>
                 <button type="button" className="bots-list-head" onClick={() => open.mutate(bot.id)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`}>
                   <span className="bots-list-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
-                    <img src={botImage(bot)} alt="" />
+                    <BotFace bot={bot} />
                   </span>
                   <span className="bots-list-text">
                     <strong>{bot.name}</strong>
@@ -460,7 +461,7 @@ export const BotsStrip = () => {
           {list.map((bot) => (
             <button key={bot.id} type="button" role="listitem" className="bots-strip-item" data-state={stateOf(bot)} data-paused={bot.active === false || undefined} {...stripDrag(bot.id)} onContextMenu={openMenu(bot)} title={open.error && open.variables === bot.id ? `${bot.name}: ${open.error.message}` : `Abrir a ${bot.name}`} onClick={() => open.mutate(bot.id)}>
               <span className="bots-strip-mascot" style={{ background: bot.color ?? BOT_DEFAULT_COLOR }}>
-                <img src={botImage(bot)} alt="" />
+                <BotFace bot={bot} />
               </span>
               <span className="bots-strip-name">{bot.name}</span>
             </button>

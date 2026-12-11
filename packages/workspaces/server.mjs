@@ -48,6 +48,7 @@ import { McpLoginError, mcpLoginStatus, mcpLogout, startMcpLogin } from "./mcp-l
 import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
+import { renderWinkfold } from "./winkfold.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, sendShares, syncArtefactos, syncLinks, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -5516,6 +5517,15 @@ const route = async (request, response) => {
       throw new HttpError(error.status ?? 400, error.message);
     }
   }
+  // A bot's Winkfold mascot as SVG (winkfold.mjs): ?m=wf:…&name=&size=&color=. Same query, same picture: cached for good.
+  if (parts[1] === "winkfold" && method === "GET") {
+    const svg = renderWinkfold({ mascot: url.searchParams.get("m"), name: url.searchParams.get("name") ?? "", size: url.searchParams.get("size"), color: url.searchParams.get("color") });
+    if (!svg) throw new HttpError(400, "Esa mascota no es de Winkfold");
+    response.writeHead(200, { "Content-Type": "image/svg+xml; charset=utf-8", "Cache-Control": "public, max-age=31536000, immutable" });
+    response.end(svg);
+    return;
+  }
+
   if (parts[1] === "settings") {
     if (method === "GET") return sendJson(response, 200, readSettings());
     if (method === "PATCH") return sendJson(response, 200, updateSettings(await readBody(request)));

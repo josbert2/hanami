@@ -1,0 +1,13 @@
+"use client";
+import { PIXELS_AVATARS } from "./generated/pixels.js";
+import { renderSvgFromPool, resolveFromPool, toSvgDataUri } from "./engine.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { PALETTES } from "./palettes.js";
+export const PixelsAvatar = createAvatarComponent(PIXELS_AVATARS, "PixelsAvatar");
+export const PixelsAvatarGroup = createAvatarGroupComponent(PIXELS_AVATARS, PixelsAvatar, "PixelsAvatarGroup");
+export default PixelsAvatar;
+export const resolvePixelsAvatar = (options = {}) => resolveFromPool(PIXELS_AVATARS, { ...options, variant: "pixels" });
+export const renderPixelsSvg = (options = {}) => renderSvgFromPool(PIXELS_AVATARS, { ...options, variant: "pixels" });
+export const renderPixelsDataUri = (options = {}) => toSvgDataUri(renderPixelsSvg(options));
+export { PIXELS_AVATARS, PALETTES };

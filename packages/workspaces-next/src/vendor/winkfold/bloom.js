@@ -1,0 +1,14 @@
+"use client";
+import { BLOOM_AVATARS } from "./generated/bloom.js";
+import { renderSvgFromPool, resolveFromPool, toSvgDataUri } from "./engine.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { WinkfoldProvider, useWinkfoldConfig } from "./react/config.js";
+import { PALETTES } from "./palettes.js";
+export const BloomAvatar = createAvatarComponent(BLOOM_AVATARS, "BloomAvatar");
+export const BloomAvatarGroup = createAvatarGroupComponent(BLOOM_AVATARS, BloomAvatar, "BloomAvatarGroup");
+export default BloomAvatar;
+export const resolveBloomAvatar = (options = {}) => resolveFromPool(BLOOM_AVATARS, { ...options, variant: "bloom" });
+export const renderBloomSvg = (options = {}) => renderSvgFromPool(BLOOM_AVATARS, { ...options, variant: "bloom" });
+export const renderBloomDataUri = (options = {}) => toSvgDataUri(renderBloomSvg(options));
+export { BLOOM_AVATARS, PALETTES, WinkfoldProvider, useWinkfoldConfig };

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { apiRequest } from "@/api/client";
 import { sessionsQuery, syncStatusQuery, workspacesQuery } from "@/api/queries";
@@ -48,7 +48,7 @@ import {
   type Bot,
   type BotAutomation,
   type BotPanelView,
-  botImage,
+  
   botsQuery,
   DEFAULT_AUTOMATIONS,
   DEFAULT_NOTIFICATIONS,
@@ -58,6 +58,11 @@ import {
 } from "./bots-query";
 import "@/styles/bot-create.css";
 import "@/styles/bot-panel.css";
+import { BotFace } from "./winkfold/winkfold-face";
+import { isWinkfoldMascot, parseWinkfoldMascot, winkfoldLabel } from "./winkfold/winkfold-mascot";
+
+const WinkfoldPicker = lazy(() => import("./winkfold/winkfold-picker").then((module) => ({ default: module.WinkfoldPicker })));
+const avatarLabel = (bot: Bot) => (bot.avatar ? "Foto subida" : isWinkfoldMascot(bot.mascot) ? winkfoldLabel(parseWinkfoldMascot(bot.mascot)) : bot.mascot.startsWith("trazo-") ? "Dibujo" : "Mascota");
 
 // El panel de un bot (como en Orca): vive en el panel lateral, al lado del chat que estés mirando. Inicio (qué tiene
 // en curso, sus automatizaciones y un compositor para pedirle algo), Conectores, Chats, Archivos y sus Ajustes.
@@ -80,7 +85,7 @@ const kbOf = (bytes: number) => (bytes < 1024 ? `${bytes} B` : `${Math.round(byt
 
 const Mascot = ({ bot, size }: { bot: Bot; size: number }) => (
   <span className="bot-panel-mascot" style={{ width: size, height: size, background: bot.color ?? BOT_DEFAULT_COLOR } as CSSProperties}>
-    <img src={botImage(bot)} alt="" />
+    <BotFace bot={bot} />
   </span>
 );
 
@@ -192,9 +197,10 @@ export const BotSurface = ({ isActive }: { isActive: boolean }) => {
 const usePatchBot = (bot: Bot) => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (changes: Partial<Bot>) => apiRequest<{ bot: Bot }>(`/bots/${bot.id}`, { method: "PATCH", body: changes }),
+    // avatar: null quita la foto subida (al elegir un avatar de Winkfold).
+    mutationFn: (changes: Partial<Omit<Bot, "avatar">> & { avatar?: string | null }) => apiRequest<{ bot: Bot }>(`/bots/${bot.id}`, { method: "PATCH", body: changes }),
     onMutate: (changes) => {
-      queryClient.setQueryData(botsQuery.queryKey, (data) => (data ? { bots: data.bots.map((entry) => (entry.id === bot.id ? { ...entry, ...changes } : entry)) } : data));
+      queryClient.setQueryData(botsQuery.queryKey, (data) => (data ? { bots: data.bots.map((entry) => (entry.id === bot.id ? { ...entry, ...changes, avatar: changes.avatar === null ? undefined : (changes.avatar ?? entry.avatar) } : entry)) } : data));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: botsQuery.queryKey }),
   });
@@ -1021,6 +1027,7 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
   };
   const look = automationOf("look");
   const memory = automationOf("memory");
+  const [isPickerOpen, setPickerOpen] = useState(false);
   return (
     <div className="bot-panel-settings">
       <header className="bot-panel-crumbs">
@@ -1042,6 +1049,25 @@ const BotSettings = ({ bot }: { bot: Bot }) => {
             {isShared ? "Copiado" : "Compartir…"}
           </button>
         </div>
+
+        <p className="bot-panel-label">Apariencia</p>
+        <div className="bot-panel-card">
+          <Row Icon={SmileIcon} title="Avatar" detail={avatarLabel(bot)} onClick={() => setPickerOpen(true)} />
+        </div>
+        {isPickerOpen ? (
+          <Suspense fallback={null}>
+            <WinkfoldPicker
+              mascot={bot.mascot}
+              botName={bot.name}
+              botColor={bot.color ?? BOT_DEFAULT_COLOR}
+              onClose={() => setPickerOpen(false)}
+              onPick={(mascot) => {
+                patch.mutate({ mascot, ...(bot.avatar ? { avatar: null } : {}) });
+                setPickerOpen(false);
+              }}
+            />
+          </Suspense>
+        ) : null}
 
         <p className="bot-panel-label">Agente</p>
         <div className="bot-panel-card">

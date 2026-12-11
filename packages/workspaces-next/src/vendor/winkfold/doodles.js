@@ -1,0 +1,14 @@
+"use client";
+import { DOODLES_AVATARS } from "./generated/doodles.js";
+import { renderSvgFromPool, resolveFromPool, toSvgDataUri } from "./engine.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { WinkfoldProvider, useWinkfoldConfig } from "./react/config.js";
+import { PALETTES } from "./palettes.js";
+export const DoodlesAvatar = createAvatarComponent(DOODLES_AVATARS, "DoodlesAvatar");
+export const DoodlesAvatarGroup = createAvatarGroupComponent(DOODLES_AVATARS, DoodlesAvatar, "DoodlesAvatarGroup");
+export default DoodlesAvatar;
+export const resolveDoodlesAvatar = (options = {}) => resolveFromPool(DOODLES_AVATARS, { ...options, variant: "doodles" });
+export const renderDoodlesSvg = (options = {}) => renderSvgFromPool(DOODLES_AVATARS, { ...options, variant: "doodles" });
+export const renderDoodlesDataUri = (options = {}) => toSvgDataUri(renderDoodlesSvg(options));
+export { DOODLES_AVATARS, PALETTES, WinkfoldProvider, useWinkfoldConfig };

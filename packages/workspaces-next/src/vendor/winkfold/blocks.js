@@ -1,0 +1,14 @@
+"use client";
+import { BLOCKS_AVATARS } from "./generated/blocks.js";
+import { renderSvgFromPool, resolveFromPool, toSvgDataUri } from "./engine.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { WinkfoldProvider, useWinkfoldConfig } from "./react/config.js";
+import { PALETTES } from "./palettes.js";
+export const BlocksAvatar = createAvatarComponent(BLOCKS_AVATARS, "BlocksAvatar");
+export const BlocksAvatarGroup = createAvatarGroupComponent(BLOCKS_AVATARS, BlocksAvatar, "BlocksAvatarGroup");
+export default BlocksAvatar;
+export const resolveBlocksAvatar = (options = {}) => resolveFromPool(BLOCKS_AVATARS, { ...options, variant: "blocks" });
+export const renderBlocksSvg = (options = {}) => renderSvgFromPool(BLOCKS_AVATARS, { ...options, variant: "blocks" });
+export const renderBlocksDataUri = (options = {}) => toSvgDataUri(renderBlocksSvg(options));
+export { BLOCKS_AVATARS, PALETTES, WinkfoldProvider, useWinkfoldConfig };

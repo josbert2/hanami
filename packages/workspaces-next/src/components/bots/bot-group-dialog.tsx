@@ -2,20 +2,26 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
 import { CloseIcon, GroupIcon } from "./bot-icons";
-import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botImage, botsQuery } from "./bots-query";
+import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botsQuery } from "./bots-query";
+import { BotFace, WinkfoldGroup } from "./winkfold/winkfold-face";
+import { isWinkfoldMascot } from "./winkfold/winkfold-mascot";
 
 // «Nuevo grupo» (como el de Orca): nombre grande al centro, los bots para elegir (2 o más) y arriba sus mascotas
 // encimadas a medida que se eligen. Crea la sala del grupo y la abre.
 
-export const GroupFaces = ({ bots, size }: { bots: Bot[]; size: "sm" | "md" | "lg" }) => (
-  <span className={`bot-group-faces is-${size}`} data-count={Math.min(bots.length, 3)}>
-    {bots.slice(0, 3).map((bot) => (
-      <span key={bot.id} className="bot-group-face" style={{ background: bot.color ?? BOT_DEFAULT_COLOR } as CSSProperties}>
-        <img src={botImage(bot)} alt="" />
-      </span>
-    ))}
-  </span>
-);
+export const GroupFaces = ({ bots, size }: { bots: Bot[]; size: "sm" | "md" | "lg" }) => {
+  const faces = (
+    <span className={`bot-group-faces is-${size}`} data-count={Math.min(bots.length, 3)}>
+      {bots.slice(0, 3).map((bot) => (
+        <span key={bot.id} className="bot-group-face" style={{ background: bot.color ?? BOT_DEFAULT_COLOR } as CSSProperties}>
+          <BotFace bot={bot} />
+        </span>
+      ))}
+    </span>
+  );
+  // En grande, si hay alguno de Winkfold, la fila de AvatarGroup de la librería (con sus caras vivas).
+  return size === "lg" && bots.some((bot) => !bot.avatar && isWinkfoldMascot(bot.mascot)) ? <WinkfoldGroup bots={bots} size={64} fallback={faces} /> : faces;
+};
 
 export const BotGroupDialog = ({ onClose, onCreated }: { onClose: () => void; onCreated: (workspaceId: string) => void }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -92,7 +98,7 @@ export const BotGroupDialog = ({ onClose, onCreated }: { onClose: () => void; on
             return (
               <button key={bot.id} type="button" role="checkbox" aria-checked={isPicked} className="bot-group-member" onClick={() => toggle(bot.id)}>
                 <span className="bot-group-member-face" style={{ background: bot.color ?? BOT_DEFAULT_COLOR } as CSSProperties}>
-                  <img src={botImage(bot)} alt="" />
+                  <BotFace bot={bot} />
                   {isPicked ? (
                     <span className="bot-group-check" aria-hidden="true">
                       <svg viewBox="0 0 24 24">

@@ -1,0 +1,13 @@
+"use client";
+import { STAMPS_AVATARS } from "./generated/stamps.js";
+import { renderSvgFromPool, resolveFromPool, toSvgDataUri } from "./engine.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { PALETTES } from "./palettes.js";
+export const StampsAvatar = createAvatarComponent(STAMPS_AVATARS, "StampsAvatar");
+export const StampsAvatarGroup = createAvatarGroupComponent(STAMPS_AVATARS, StampsAvatar, "StampsAvatarGroup");
+export default StampsAvatar;
+export const resolveStampsAvatar = (options = {}) => resolveFromPool(STAMPS_AVATARS, { ...options, variant: "stamps" });
+export const renderStampsSvg = (options = {}) => renderSvgFromPool(STAMPS_AVATARS, { ...options, variant: "stamps" });
+export const renderStampsDataUri = (options = {}) => toSvgDataUri(renderStampsSvg(options));
+export { STAMPS_AVATARS, PALETTES };

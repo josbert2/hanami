@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { apiRequest } from "@/api/client";
 import { useSidePanelStore } from "@/components/side-panel/side-panel-store";
 import type { BotDraft } from "./bot-templates";
+import { isWinkfoldMascot, winkfoldUrl } from "./winkfold/winkfold-mascot";
 
 // Los bots (~/.config/react-scan-lens/bots.json), para la fila de mascotas, su chat y sus pestañas.
 
@@ -79,10 +80,12 @@ export const BOT_DEFAULT_COLOR = "#7dd3fc";
 
 export const botsQuery = queryOptions({ queryKey: ["bots"], queryFn: () => apiRequest<{ bots: Bot[] }>("/bots"), refetchInterval: 30_000 });
 
-// Las mascotas «trazo-…» son SVG en /mascotas/trazo; las de siempre, webp.
-export const mascotSrc = (mascot: string) => (mascot.startsWith("trazo-") ? `/mascotas/trazo/${mascot.slice(6)}.svg` : `/mascotas/${mascot}.webp`);
+// Las mascotas «trazo-…» son SVG en /mascotas/trazo; las de Winkfold (wf:…) las dibuja el servidor; las de siempre, webp.
+// Una de Winkfold sin cara fija sale del nombre del bot, y la paleta «Color del bot», de su color: por eso van en la URL.
+export const mascotSrc = (mascot: string, name = "", color?: string) =>
+  isWinkfoldMascot(mascot) ? winkfoldUrl(mascot, name, color) : mascot.startsWith("trazo-") ? `/mascotas/trazo/${mascot.slice(6)}.svg` : `/mascotas/${mascot}.webp`;
 
-export const botImage = (bot: Pick<Bot, "id" | "mascot" | "avatar">) => (bot.avatar ? `/api/bots/${bot.id}/avatar` : mascotSrc(bot.mascot));
+export const botImage = (bot: Pick<Bot, "id" | "mascot" | "avatar"> & Partial<Pick<Bot, "name" | "color">>) => (bot.avatar ? `/api/bots/${bot.id}/avatar` : mascotSrc(bot.mascot, bot.name, bot.color));
 
 // El bot de un workspace (workspace.bot), o undefined si no es de un bot o la lista no llegó todavía.
 export const useBot = (botId: string | undefined) => {

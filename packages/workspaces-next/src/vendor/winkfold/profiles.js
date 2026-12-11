@@ -1,0 +1,15 @@
+"use client";
+import { PROFILES_AVATARS } from "./generated/profiles.js";
+import { PROFILES_REACTION_CSS } from "./generated/profile-reactions.js";
+import { renderSvgFromPool, resolveFromPool, toSvgDataUri } from "./engine.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { WinkfoldProvider, useWinkfoldConfig } from "./react/config.js";
+import { PALETTES } from "./palettes.js";
+export const ProfilesAvatar = createAvatarComponent(PROFILES_AVATARS, "ProfilesAvatar", PROFILES_REACTION_CSS);
+export const ProfilesAvatarGroup = createAvatarGroupComponent(PROFILES_AVATARS, ProfilesAvatar, "ProfilesAvatarGroup");
+export default ProfilesAvatar;
+export const resolveProfilesAvatar = (options = {}) => resolveFromPool(PROFILES_AVATARS, { ...options, variant: "profiles" });
+export const renderProfilesSvg = (options = {}) => renderSvgFromPool(PROFILES_AVATARS, { ...options, variant: "profiles" }, PROFILES_REACTION_CSS);
+export const renderProfilesDataUri = (options = {}) => toSvgDataUri(renderProfilesSvg(options));
+export { PROFILES_AVATARS, PALETTES, WinkfoldProvider, useWinkfoldConfig };

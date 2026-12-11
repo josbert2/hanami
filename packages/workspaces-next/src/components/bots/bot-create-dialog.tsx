@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react";
+import { type ClipboardEvent, type DragEvent, lazy, Suspense, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/api/client";
 import { workspacesQuery } from "@/api/queries";
 import { FolderIcon, TickIcon } from "./bot-icons";
 import type { BotDraft } from "./bot-templates";
 import { mascotSrc } from "./bots-query";
+import { WinkfoldFace } from "./winkfold/winkfold-face";
+import { formatWinkfoldMascot, isWinkfoldMascot, WINKFOLD_DEFAULTS } from "./winkfold/winkfold-mascot";
 import "@/styles/bot-create.css";
 
 // Modal «Nuevo bot» (como el de Orca): mascota en carrusel con color de fondo, o una imagen propia (subir, arrastrar o
@@ -15,7 +17,9 @@ const PIXEL_MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1
 // Stickers de trazo-stickers (MIT, trazo.akoder.xyz): dibujos a crayón, servidos como SVG. Van en su propia pestaña.
 const TRAZO_MASCOTS = ["trazo-baby-squid", "trazo-blue-minnow", "trazo-bowtie-cat", "trazo-cheering-cat", "trazo-conch-shell", "trazo-daisy-cat", "trazo-dolphin", "trazo-double-hearts", "trazo-earth", "trazo-flapjack-octopus", "trazo-flower-cat", "trazo-flower-red", "trazo-flower-yellow", "trazo-heart-burst", "trazo-heart-cat", "trazo-heart-hug", "trazo-hugging-cats", "trazo-lightning-bolt", "trazo-little-green-alien", "trazo-pearl-clam", "trazo-pink-dino", "trazo-pink-jellyfish", "trazo-puffy-cloud", "trazo-red-crab", "trazo-red-octopus", "trazo-scallop-shell", "trazo-sea-turtle", "trazo-seahorse", "trazo-shrimp", "trazo-solid-star", "trazo-sparkle-four", "trazo-stacked-cats", "trazo-star-outline", "trazo-starfish", "trazo-striped-fish", "trazo-sun-burst"];
 const MASCOT_SETS = { mascotas: PIXEL_MASCOTS, trazo: TRAZO_MASCOTS } as const;
-type MascotSet = keyof typeof MASCOT_SETS;
+// Winkfold (MIT, winkfold.akoder.xyz): 118 avatares animados; se eligen en su propio selector, no en el carrusel.
+type MascotSet = keyof typeof MASCOT_SETS | "winkfold";
+const WinkfoldPicker = lazy(() => import("./winkfold/winkfold-picker").then((module) => ({ default: module.WinkfoldPicker })));
 export const BOT_MASCOTS = [...PIXEL_MASCOTS, ...TRAZO_MASCOTS];
 export const BOT_COLORS = ["#7dd3fc", "#f5f5f4", "#c4b5fd", "#f9a8d4", "#fdba74", "#a78bfa", "#fde047", "#86efac", "#5eead4", "#94a3b8", "#262626"];
 
@@ -63,10 +67,13 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
-  const initialSet: MascotSet = initial?.mascot.startsWith("trazo-") ? "trazo" : "mascotas";
+  const initialSet: MascotSet = isWinkfoldMascot(initial?.mascot) ? "winkfold" : initial?.mascot.startsWith("trazo-") ? "trazo" : "mascotas";
   const [mascotSet, setMascotSet] = useState<MascotSet>(initialSet);
-  const mascots: readonly string[] = MASCOT_SETS[mascotSet];
-  const initialIndex = initial ? Math.max(0, MASCOT_SETS[initialSet].indexOf(initial.mascot)) : 5;
+  const isWinkfold = mascotSet === "winkfold";
+  const mascots: readonly string[] = isWinkfold ? [] : MASCOT_SETS[mascotSet];
+  const initialIndex = initial && initialSet !== "winkfold" ? Math.max(0, MASCOT_SETS[initialSet].indexOf(initial.mascot)) : 5;
+  const [winkfold, setWinkfold] = useState(() => (initialSet === "winkfold" && initial ? initial.mascot : formatWinkfoldMascot(WINKFOLD_DEFAULTS)));
+  const [isPickerOpen, setPickerOpen] = useState(false);
   const [mascotIndex, setMascotIndex] = useState(initialIndex);
   const [color, setColor] = useState(initial?.color ?? BOT_COLORS[5]);
   const [image, setImage] = useState<string | null>(null);
@@ -95,7 +102,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     mutationFn: () =>
       apiRequest<{ bot: { id: string; workspaceId: string } }>("/bots", {
         method: "POST",
-        body: { name, description, mascot: mascots[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom, fromWorkspace: initial?.fromWorkspace?.id },
+        body: { name, description, mascot: isWinkfold ? winkfold : mascots[mascotIndex], color, agent: "claude", model: model?.id, image: image ?? undefined, template: initial?.template, learnFrom, fromWorkspace: initial?.fromWorkspace?.id },
       }),
     onSuccess: ({ bot }) => {
       queryClient.invalidateQueries({ queryKey: ["bots"] });
@@ -122,6 +129,7 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     if (!create.isPending) create.mutate();
   };
   const step = (delta: number) => {
+    if (isWinkfold) return;
     const next = wrap(mascotIndex + delta, mascots.length);
     setSlide((current) => ({ dir: delta, key: current.key + 1 }));
     setMascotIndex(next);
@@ -132,8 +140,9 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
     if (next === mascotSet) return;
     setMascotSet(next);
     setMascotIndex(0);
-    setColor(colorOf(0));
     setImage(null);
+    if (next === "winkfold") setPickerOpen(true);
+    else setColor(colorOf(0));
   };
   const takeImage = async (file: File | undefined) => {
     if (!file) return;
@@ -199,28 +208,51 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
       </p>
 
       <div className="bot-create-sets" role="tablist" aria-label="Tipo de mascota">
-        {([["mascotas", "Mascotas"], ["trazo", "Dibujos"]] as const).map(([id, label]) => (
+        {([["mascotas", "Mascotas"], ["trazo", "Dibujos"], ["winkfold", "Winkfold"]] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={mascotSet === id} className="bot-create-set" onClick={() => pickSet(id)}>
             {label}
           </button>
         ))}
       </div>
 
-      <div className="bot-create-carousel">
-        <button type="button" className="bot-create-arrow is-prev" onClick={() => step(-1)} aria-label="Mascota anterior">
-          <ChevronIcon />
-        </button>
-        <div key={slide.key} className="bot-create-track" data-dir={slide.key ? (slide.dir < 0 ? "prev" : "next") : undefined}>
-          {side(-1)}
-          <span className="bot-create-main" style={{ background: color }}>
-            <img src={image ?? mascotSrc(mascots[mascotIndex] ?? "A1")} alt="" className={image ? "is-photo" : undefined} />
-          </span>
-          {side(1)}
+      {isWinkfold ? (
+        <div className="bot-create-carousel">
+          <button type="button" className="bot-create-main is-winkfold" style={{ background: color }} onClick={() => setPickerOpen(true)} aria-label="Elegir el avatar de Winkfold" data-tip="Elegir avatar">
+            {image ? <img src={image} alt="" className="is-photo" /> : <WinkfoldFace mascot={winkfold} name={name} color={color} />}
+          </button>
         </div>
-        <button type="button" className="bot-create-arrow" onClick={() => step(1)} aria-label="Mascota siguiente">
-          <ChevronIcon />
-        </button>
-      </div>
+      ) : (
+        <div className="bot-create-carousel">
+          <button type="button" className="bot-create-arrow is-prev" onClick={() => step(-1)} aria-label="Mascota anterior">
+            <ChevronIcon />
+          </button>
+          <div key={slide.key} className="bot-create-track" data-dir={slide.key ? (slide.dir < 0 ? "prev" : "next") : undefined}>
+            {side(-1)}
+            <span className="bot-create-main" style={{ background: color }}>
+              <img src={image ?? mascotSrc(mascots[mascotIndex] ?? "A1")} alt="" className={image ? "is-photo" : undefined} />
+            </span>
+            {side(1)}
+          </div>
+          <button type="button" className="bot-create-arrow" onClick={() => step(1)} aria-label="Mascota siguiente">
+            <ChevronIcon />
+          </button>
+        </div>
+      )}
+      {isPickerOpen ? (
+        <Suspense fallback={null}>
+          <WinkfoldPicker
+            mascot={winkfold}
+            botName={name}
+            botColor={color}
+            onClose={() => setPickerOpen(false)}
+            onPick={(mascot) => {
+              setWinkfold(mascot);
+              setImage(null);
+              setPickerOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       <div className="bot-create-colors" role="radiogroup" aria-label="Color de fondo">
         {BOT_COLORS.map((swatch) => (
@@ -231,7 +263,11 @@ export const BotCreateDialog = ({ initial, onClose, onTemplates, onCreated }: { 
         <button type="button" onClick={() => fileRef.current?.click()}>
           Sube
         </button>
-        , arrastra o pega una imagen · o elige una mascota
+        , arrastra o pega una imagen · o {isWinkfold ? (
+          <button type="button" onClick={() => setPickerOpen(true)}>
+            elige un avatar
+          </button>
+        ) : "elige una mascota"}
         {image && (
           <>
             {" · "}

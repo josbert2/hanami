@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import { BOT_DEFAULT_COLOR, botImage, useBot } from "./bots-query";
+import { BOT_DEFAULT_COLOR, useBot } from "./bots-query";
+import { BotFace } from "./winkfold/winkfold-face";
 
 // Arriba del chat de un bot (como en Orca): su ficha (mascota, nombre, qué hace) y su saludo, que es suyo y no de un
 // workspace. No es un mensaje guardado: se arma con lo que dice SOUL.md al crearlo.
@@ -12,7 +13,7 @@ export const BotIntro = ({ botId }: { botId: string }) => {
     <div className="bot-intro" style={style}>
       <header className="bot-intro-card">
         <span className="bot-intro-mascot">
-          <img src={botImage(bot)} alt="" />
+          <BotFace bot={bot} />
         </span>
         <span className="bot-intro-text">
           <strong>{bot.name}</strong>
@@ -22,7 +23,7 @@ export const BotIntro = ({ botId }: { botId: string }) => {
       <div className="bot-intro-hello">
         <p className="bot-intro-who">
           <span className="bot-intro-mascot is-small">
-            <img src={botImage(bot)} alt="" />
+            <BotFace bot={bot} />
           </span>
           {bot.name}
         </p>

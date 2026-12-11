@@ -1,0 +1,11 @@
+"use client";
+import { ALL_AVATARS, PROFILES_REACTION_CSS } from "./generated/index.js";
+import { createAvatarComponent } from "./react/avatar-renderer.js";
+import { createAvatarGroupComponent } from "./react/avatar-group.js";
+import { WinkfoldProvider, useWinkfoldConfig } from "./react/config.js";
+import { PALETTES } from "./palettes.js";
+import { buildAvatarStylesheet, hashSeed, renderAvatarDataUri, renderAvatarSvg, resolveAvatar, } from "./core.js";
+export const Avatar = createAvatarComponent(ALL_AVATARS, "Avatar", PROFILES_REACTION_CSS);
+export const AvatarGroup = createAvatarGroupComponent(ALL_AVATARS, Avatar);
+export default Avatar;
+export { ALL_AVATARS, PALETTES, WinkfoldProvider, buildAvatarStylesheet, hashSeed, renderAvatarDataUri, renderAvatarSvg, resolveAvatar, useWinkfoldConfig, };

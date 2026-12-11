@@ -1,0 +1,87 @@
+/* Selector de avatares Winkfold (components/bots/winkfold/winkfold-picker.tsx). Se abre en la capa superior encima de
+   «Nuevo bot» o del panel del bot, con el mismo material que «Nuevo bot» (bot-create.css). */
+dialog.wf-picker {
+  width: min(980px, calc(100vw - 32px));
+  max-height: min(720px, calc(100vh - 32px));
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  background: #161616;
+  color: #f5f5f4;
+  font-family: Inter, system-ui, sans-serif;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+
+  &[open] { display: flex; flex-direction: column; animation: wf-picker-in 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+  &::backdrop { background: rgba(0, 0, 0, 0.55); }
+  & button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  & fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+  & .wf-picker-close { position: absolute; top: 14px; right: 14px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; color: rgba(245, 245, 244, 0.5); }
+  & .wf-picker-close:hover { color: #f5f5f4; background: rgba(255, 255, 255, 0.06); }
+  & .wf-picker-close svg { width: 16px; height: 16px; fill: currentColor; }
+
+  & .wf-picker-head { padding: 22px 24px 14px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  & .wf-picker-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+  & .wf-picker-head p { margin: 4px 0 0; font-size: 13px; color: rgba(245, 245, 244, 0.55); }
+
+  & .wf-picker-body { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 0; flex: 1; }
+  & .wf-picker-side { display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; border-right: 1px solid rgba(255, 255, 255, 0.06); overflow-y: auto; }
+  & .wf-picker-preview { display: grid; place-items: center; height: 172px; border-radius: 20px; background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.06), transparent 70%), rgba(255, 255, 255, 0.025); }
+  & .wf-picker-caption { margin: -8px 0 0; font-size: 12.5px; color: rgba(245, 245, 244, 0.6); text-align: center; }
+
+  & .wf-picker-field legend { margin-bottom: 7px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.02em; color: rgba(245, 245, 244, 0.45); }
+  & .wf-picker-segment { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+  & .wf-picker-segment button { height: 28px; border-radius: 8px; font-size: 12px; color: rgba(245, 245, 244, 0.6); transition: background-color 150ms ease-out, color 150ms ease-out; }
+  & .wf-picker-segment button:hover { color: #f5f5f4; }
+  & .wf-picker-segment button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.1); color: #f5f5f4; }
+
+  & .wf-picker-palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  & .wf-picker-palettes button { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: rgba(245, 245, 244, 0.7); box-shadow: inset 0 0 0 1px transparent; transition: background-color 150ms ease-out; }
+  & .wf-picker-palettes button:hover { background: rgba(255, 255, 255, 0.04); }
+  & .wf-picker-palettes button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); color: #f5f5f4; }
+  & .wf-picker-dots { display: inline-flex; flex: none; }
+  & .wf-picker-dots i { width: 12px; height: 12px; margin-left: -4px; border-radius: 999px; box-shadow: 0 0 0 1.5px #161616; }
+  & .wf-picker-dots i:first-child { margin-left: 0; }
+  & .wf-picker-dots i.is-original { background: conic-gradient(#ee774d, #f4d35e, #00d85a, #108dfb, #743fe5, #ee774d); }
+
+  & .wf-picker-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+  & .wf-picker-toggle b { display: block; font-size: 13px; font-weight: 500; }
+  & .wf-picker-toggle em { display: block; margin-top: 2px; font-size: 11.5px; font-style: normal; line-height: 1.4; color: rgba(245, 245, 244, 0.45); }
+  & .wf-picker-toggle input { appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); cursor: pointer; transition: background-color 160ms ease-out; }
+  & .wf-picker-toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 999px; background: #f5f5f4; transition: translate 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+  & .wf-picker-toggle input:checked { background: #d4f36b; }
+  & .wf-picker-toggle input:checked::after { translate: 14px 0; background: #1a1f05; }
+  & .wf-picker-toggle input:focus-visible { outline: 2px solid rgba(212, 243, 107, 0.6); outline-offset: 2px; }
+
+  & .wf-picker-main { display: flex; flex-direction: column; min-height: 0; }
+  & .wf-picker-tabs { display: flex; gap: 2px; padding: 12px 16px 10px; overflow-x: auto; scrollbar-width: none; }
+  & .wf-picker-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px; font-size: 12.5px; color: rgba(245, 245, 244, 0.6); white-space: nowrap; transition: background-color 150ms ease-out, color 150ms ease-out; }
+  & .wf-picker-tabs button:hover { color: #f5f5f4; }
+  & .wf-picker-tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.08); color: #f5f5f4; }
+  & .wf-picker-tabs span { font-size: 11px; color: rgba(245, 245, 244, 0.4); font-variant-numeric: tabular-nums; }
+
+  & .wf-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); align-content: start; gap: 6px; padding: 4px 16px 16px; overflow-y: auto; }
+  & .wf-picker-face { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 10px 4px 8px; border-radius: 14px; box-shadow: inset 0 0 0 1px transparent; transition: background-color 150ms ease-out, box-shadow 150ms ease-out; }
+  & .wf-picker-face:hover { background: rgba(255, 255, 255, 0.04); }
+  & .wf-picker-face:active { scale: 0.97; }
+  & .wf-picker-face[aria-selected="true"] { background: rgba(212, 243, 107, 0.08); box-shadow: inset 0 0 0 1.5px rgba(212, 243, 107, 0.7); }
+  & .wf-picker-face:focus-visible { outline: 2px solid rgba(212, 243, 107, 0.6); outline-offset: -2px; }
+  & .wf-picker-face span { max-width: 100%; overflow: hidden; font-size: 11px; color: rgba(245, 245, 244, 0.55); text-overflow: ellipsis; white-space: nowrap; }
+  & .wf-picker-face.is-name span { color: #d4f36b; }
+
+  & .wf-picker-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 24px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  & .wf-picker-foot > span { margin-right: auto; font-size: 11.5px; color: rgba(245, 245, 244, 0.35); }
+  & .wf-picker-cancel { height: 36px; padding: 0 14px; border-radius: 999px; font-size: 13px; color: rgba(245, 245, 244, 0.7); }
+  & .wf-picker-cancel:hover { background: rgba(255, 255, 255, 0.06); color: #f5f5f4; }
+  & .wf-picker-use { height: 36px; padding: 0 16px; border-radius: 999px; background: #d4f36b; color: #1a1f05; font-size: 13px; font-weight: 600; }
+  & .wf-picker-use:hover { background: #dcf683; }
+  & .wf-picker-use:active { scale: 0.97; }
+}
+
+@media (max-width: 720px) {
+  dialog.wf-picker .wf-picker-body { grid-template-columns: 1fr; overflow-y: auto; }
+  dialog.wf-picker .wf-picker-side { border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+}
+@keyframes wf-picker-in { from { opacity: 0; scale: 0.97; } }
+@media (prefers-reduced-motion: reduce) { dialog.wf-picker[open] { animation: none; } }
