@@ -1017,6 +1017,8 @@ const nextBotSlot = (automation, now = Date.now()) => {
 };
 const withNextRuns = (bot) => (bot.automations ? { ...bot, automations: bot.automations.map((automation) => ({ ...automation, nextRunAt: automation.active === false ? null : nextBotSlot(automation) })) } : bot);
 
+// Lo que tocó con el equipo apagado no se corre al arrancar: varios bots a la vez apenas se prende la PC la ahogaban.
+const SERVER_STARTED_AT = Date.now();
 const runDueBotAutomations = () => {
   if (readSettings().botRoutines === false) return;
   const now = Date.now();
@@ -1026,13 +1028,15 @@ const runDueBotAutomations = () => {
       const run = botAutomationRun(automation);
       if (!run || run.hour == null || automation.active === false) continue;
       const slot = lastBotSlot(run, now);
-      // Una por turno; si el equipo estuvo apagado más de 6 horas, se salta esa y espera la siguiente.
-      if ((automation.lastRunAt ?? 0) >= slot || now - slot > BOT_AUTOMATION_LATE_MS) continue;
+      // Una por turno, solo si su hora llegó con el servidor prendido y hace menos de 6 horas.
+      if ((automation.lastRunAt ?? 0) >= slot || slot < SERVER_STARTED_AT || now - slot > BOT_AUTOMATION_LATE_MS) continue;
       try {
         runBotAutomation(bot, automation);
       } catch (error) {
         console.error(`Bot ${bot.id}: no pude correr «${automation.name}»:`, error);
       }
+      // De a una por minuto: las demás que tocan a la misma hora salen en las vueltas siguientes.
+      return;
     }
   }
 };
@@ -2222,8 +2226,8 @@ const allowAlways = (liveRun, toolName, input) => {
 };
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
-  // The board tools only touch the pedidos list, never the project: no need to ask.
-  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__credenciales__") || toolName.startsWith("mcp__pizarra__") || toolName.startsWith("mcp__sala__")) return { behavior: "allow", updatedInput: input };
+  // The board tools only touch the pedidos list (and Tareas, your tasks and notes), never the project: no need to ask.
+  if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__tareas__") || toolName.startsWith("mcp__credenciales__") || toolName.startsWith("mcp__pizarra__") || toolName.startsWith("mcp__sala__")) return { behavior: "allow", updatedInput: input };
   if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   const permissionId = randomUUID();
