@@ -1,7 +1,6 @@
-<h1 align="center">
-  <img src=".github/assets/hanami-icon.png" width="64" height="64" align="center" alt="" />
-  Hanami
-</h1>
+<p align="center">
+  <img src=".github/assets/hanami-cover.png" alt="Hanami: la ventana de la app con sesiones, chat y lista de tareas, y Mochi al lado" width="100%" />
+</p>
 
 <p align="center">
   <a href="https://github.com/josbert2/hanami/stargazers"><img src="https://img.shields.io/github/stars/josbert2/hanami?style=flat&label=%E2%98%85&color=2b7bb9" alt="Estrellas" /></a>
