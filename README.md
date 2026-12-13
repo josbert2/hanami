@@ -1,6 +1,6 @@
-# Workspaces
+# Hanami
 
-Un espacio de trabajo local para Claude Code, sin terminal. Cada proyecto es un **workspace** con sus sesiones,
+Hanami es un espacio de trabajo local para Claude Code, sin terminal. Cada proyecto es un **workspace** con sus sesiones,
 sus agentes, sus listas de tareas y sus vistas previas, todo en una sola ventana.
 
 Corre en tu máquina: un servidor en `:4360` que usa el [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk)
