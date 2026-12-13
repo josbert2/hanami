@@ -32,6 +32,23 @@ Corre en tu máquina: un servidor en `:4360` que maneja varios agentes (Claude C
 [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), Codex y otros) y una interfaz en `:5180`. Las sesiones son las mismas de Claude Code (`~/.claude/projects`): lo que empiezas aquí se
 retoma con `claude --resume` y al revés, con tus `CLAUDE.md`, skills, hooks y MCP.
 
+## Galería
+
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/galeria/main.webp" alt="Sesión con plan en curso, pestañas y barra lateral de workspaces" /><br /><sub><b>Sesiones en pestañas</b> · el plan del agente avanza en vivo</sub></td>
+    <td width="50%"><img src=".github/assets/galeria/plan.webp" alt="Panel de la lista de tareas con fases y progreso" /><br /><sub><b>Lista de tareas</b> · fases, progreso y lo que está en curso</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/galeria/buscar.webp" alt="Buscador con sesiones recientes y vista previa" /><br /><sub><b>Buscar o ir a…</b> · sesiones, acciones y mensajes con vista previa</sub></td>
+    <td width="50%"><img src=".github/assets/galeria/proyectos.webp" alt="Vista de proyectos" /><br /><sub><b>Proyectos</b> · chats que comparten contexto e instrucciones</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/galeria/login.webp" alt="Pantalla de entrada con Mochi" /><br /><sub><b>Entrada</b> · tu cuenta sincroniza entre PCs</sub></td>
+    <td width="50%"></td>
+  </tr>
+</table>
+
 ## Qué tiene
 
 - **Workspaces y sesiones:** proyectos agrupados, con modelo, esfuerzo y nivel de acceso propios, y pestañas para
