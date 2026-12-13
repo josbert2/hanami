@@ -13,22 +13,23 @@
   <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-4c8bf5?style=flat" alt="Windows y Linux" />
 </p>
 
-<h3 align="center">Tus agentes de Claude Code, en una sola ventana.</h3>
+<h3 align="center">Todos tus agentes de código, en una sola ventana.</h3>
 
 <p align="center">
-  Open source y local. Cada proyecto es un workspace con sus sesiones, agentes, listas de tareas y vistas previas.
-  Sin terminal: cuando Claude te necesita, está a una pestaña.
+  Open source y local. Trae tus propios agentes: Claude Code, Codex y los que vengan. Cada proyecto es un workspace
+  con sus sesiones, agentes, listas de tareas y vistas previas. Sin terminal: cuando un agente te necesita, está a una pestaña.
 </p>
 
 <p align="center">
+  <a href="https://sync.josbert.dev"><b>Web</b></a> ·
   <a href="https://sync.josbert.dev/downloads"><b>Descargar Hanami</b></a> ·
   <a href="#uso"><b>Levantarlo en local →</b></a>
 </p>
 
 ---
 
-Corre en tu máquina: un servidor en `:4360` que usa el [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk)
-y una interfaz en `:5180`. Las sesiones son las mismas de Claude Code (`~/.claude/projects`): lo que empiezas aquí se
+Corre en tu máquina: un servidor en `:4360` que maneja varios agentes (Claude Code con el
+[Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk), Codex y otros) y una interfaz en `:5180`. Las sesiones son las mismas de Claude Code (`~/.claude/projects`): lo que empiezas aquí se
 retoma con `claude --resume` y al revés, con tus `CLAUDE.md`, skills, hooks y MCP.
 
 ## Qué tiene
