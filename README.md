@@ -1,7 +1,28 @@
-# Hanami
+<h1 align="center">
+  <img src=".github/assets/hanami-icon.png" width="64" height="64" align="center" alt="" />
+  Hanami
+</h1>
 
-Hanami es un espacio de trabajo local para Claude Code, sin terminal. Cada proyecto es un **workspace** con sus sesiones,
-sus agentes, sus listas de tareas y sus vistas previas, todo en una sola ventana.
+<p align="center">
+  <a href="https://github.com/josbert2/hanami/stargazers"><img src="https://img.shields.io/github/stars/josbert2/hanami?style=flat&label=%E2%98%85&color=2b7bb9" alt="Estrellas" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b7bb9?style=flat" alt="Licencia MIT" /></a>
+  <img src="https://img.shields.io/badge/Claude%20Code-Agent%20SDK-d97757?style=flat" alt="Claude Agent SDK" />
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-4c8bf5?style=flat" alt="Windows y Linux" />
+</p>
+
+<h3 align="center">Tus agentes de Claude Code, en una sola ventana.</h3>
+
+<p align="center">
+  Open source y local. Cada proyecto es un workspace con sus sesiones, agentes, listas de tareas y vistas previas.
+  Sin terminal: cuando Claude te necesita, está a una pestaña.
+</p>
+
+<p align="center">
+  <a href="https://sync.josbert.dev/downloads"><b>Descargar Hanami</b></a> ·
+  <a href="#uso"><b>Levantarlo en local →</b></a>
+</p>
+
+---
 
 Corre en tu máquina: un servidor en `:4360` que usa el [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk)
 y una interfaz en `:5180`. Las sesiones son las mismas de Claude Code (`~/.claude/projects`): lo que empiezas aquí se
