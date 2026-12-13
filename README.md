@@ -5,7 +5,6 @@
 <p align="center">
   <a href="https://github.com/josbert2/hanami/stargazers"><img src="https://img.shields.io/github/stars/josbert2/hanami?style=flat&label=%E2%98%85&color=2b7bb9" alt="Estrellas" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b7bb9?style=flat" alt="Licencia MIT" /></a>
-  <img src="https://img.shields.io/badge/Claude%20Code-Agent%20SDK-d97757?style=flat" alt="Claude Agent SDK" />
   <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-4c8bf5?style=flat" alt="Windows y Linux" />
 </p>
 
