@@ -3,7 +3,7 @@
 </p>
 
 <h1 align="center">
-  <img src=".github/assets/hanami-icon.png" width="56" height="56" align="center" alt="" />
+  <img src=".github/assets/hanami-icon.png" width="56" height="56" align="absmiddle" alt="" />
   Hanami
 </h1>
 
